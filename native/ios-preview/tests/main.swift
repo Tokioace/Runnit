@@ -117,3 +117,24 @@ do {
     precondition(!gap.observe(time: 1, east: 0, north: 0, accuracyM: 3))
     precondition(gap.filter.time == 0)
 }
+
+
+do {
+    let identity: [Double] = [1,0,0,0,1,0,0,0,1]
+    let rotated: [Double] = [0,-1,0,1,0,0,0,0,1]
+    let a = RunnitEarthAcceleration.project(x: 1, y: 0, z: 0, matrix: identity)!
+    let b = RunnitEarthAcceleration.project(x: 0, y: 1, z: 0, matrix: rotated)!
+    check(abs(a.north - 9.80665) < 0.000001 && abs(a.east) < 0.000001, "north axis")
+    check(abs(a.north-b.north) < 0.000001 && abs(a.east-b.east) < 0.000001, "rotation invariant")
+    check(RunnitEarthAcceleration.project(x: .nan, y: 0, z: 0, matrix: identity) == nil, "invalid acceleration")
+    var fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    fusion.observe(time: 1, east: 1, north: 0, accuracy: 3)
+    check(fusion.accepted == 0, "wait for IMU")
+    for i in 1...50 { fusion.push(.init(time: Double(i)/50, east: 2, north: 0)) }
+    check(fusion.accepted == 1 && !fusion.failed, "queued GPS applied at measurement time")
+    check(abs(fusion.timeline.filter.distanceM-1) < 0.000001, "fused displacement")
+    var gap = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    gap.observe(time: 1, east: 1, north: 0, accuracy: 3)
+    gap.push(.init(time: 1, east: 2, north: 0))
+    check(gap.failed && gap.accepted == 0, "gap fails closed")
+}
