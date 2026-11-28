@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Activity, ArrowRight, CalendarDays, Check, Flag, Footprints, Gauge,
   RefreshCw, Route, ShieldCheck, Target, Trophy, Zap
@@ -88,6 +88,15 @@ function SpeedGauge({fraction,active,measured}:{
 export default function StatsScreen({userId}:Props) {
  const {races,ghostSessions,totals,loading,error,refresh,now}=useRunnerHistory(userId);
  const goal=useStatsGoal(userId);
+ const {search}=useLocation();
+ const historyRequested=new URLSearchParams(search).get('history')==='1';
+ const [historyOpen,setHistoryOpen]=useState(historyRequested);
+ useEffect(()=>{if(historyRequested)setHistoryOpen(true);},[historyRequested]);
+ useEffect(()=>{
+   if(!historyRequested || !userId || loading || error)return;
+   const frame=requestAnimationFrame(()=>document.getElementById('stats-history')?.scrollIntoView({block:'start'}));
+   return()=>cancelAnimationFrame(frame);
+ },[historyRequested,userId,loading,error]);
  const [goalDraft,setGoalDraft]=useState(goal.goalM);
  const [saved,setSaved]=useState(false);
  const [active,setActive]=useState(false);
@@ -219,7 +228,7 @@ export default function StatsScreen({userId}:Props) {
          </details>
        </section>
 
-       <details className="stats-v2-panel stats-v2-history" aria-labelledby="stats-history">
+       <details className="stats-v2-panel stats-v2-history" aria-labelledby="stats-history" open={historyOpen} onToggle={event=>setHistoryOpen(event.currentTarget.open)}>
          <summary><Headline id="stats-history" detail={entries.length+' EINTRÄGE'}>LETZTE <em>LÄUFE</em></Headline></summary>
          {entries.length===0?<p className="stats-v2-caption">Noch keine abgeschlossenen Läufe gespeichert.</p>:
          <ol>{entries.map(e=><li key={e.id}><span><strong>{e.title}</strong><small>{e.sub} · {Number.isFinite(Date.parse(e.at))?new Date(e.at).toLocaleDateString('de-DE'):''}</small></span><b>{e.time}</b></li>)}</ol>}
