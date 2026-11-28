@@ -34,6 +34,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var observer: NSObjectProtocol?
     private var sceneObserver: NSObjectProtocol?
     private var latestGoodFix: CLLocation?
+    private var latestFixTimestamp: Date?
     private var sprintAnchor: CLLocation?
     private var sprintPrevious: CLLocation?
     private var sprintStart: Date?
@@ -97,7 +98,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         timer?.invalidate(); timer = nil
         gps.stopUpdatingLocation()
         motion.stopDeviceMotionUpdates()
-        latestGoodFix = nil; sprintAnchor = nil; sprintPrevious = nil
+        latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
         sprintStart = nil; sprintUptime = nil
     }
     @objc public func previewPing(_ call: CAPPluginCall) {
@@ -128,11 +129,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
-            self.latestGoodFix = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
+            self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.motionAvailable = self.motion.isDeviceMotionAvailable
             self.status = "running"
-            self.gps.desiredAccuracy = kCLLocationAccuracyBest
+            self.gps.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+            self.gps.activityType = .fitness
+            self.gps.pausesLocationUpdatesAutomatically = false
             self.gps.distanceFilter = kCLDistanceFilterNone
             self.gps.allowsBackgroundLocationUpdates = false
             self.gps.startUpdatingLocation()
@@ -216,8 +219,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             fixes += 1
             accuracy = fix.horizontalAccuracy
-            if fix.horizontalAccuracy <= 15 && (latestGoodFix == nil || fix.timestamp > latestGoodFix!.timestamp) {
-                latestGoodFix = fix
+            if latestFixTimestamp.map({ fix.timestamp > $0 }) ?? true {
+                latestFixTimestamp = fix.timestamp
+                latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid(fix.coordinate) ? fix : nil
             }
             if var measurement = sprint, let anchor = sprintAnchor, let previous = sprintPrevious,
                let start = sprintStart, let uptime = sprintUptime, measurement.finishSeconds == nil, !measurement.invalid {
