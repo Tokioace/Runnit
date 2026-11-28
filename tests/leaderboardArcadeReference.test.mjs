@@ -90,3 +90,12 @@ test('navigation retires pending region requests and escape closes the search di
  assert.match(s,/onClick=\{closeRegion\}/);
  assert.match(s,/removeEventListener\('keydown',escape\)/);
 });
+
+test('region dialog escapes isolated stage and stacks above shared dock',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ assert.match(s,/createPortal\(<div role="dialog"/);
+ assert.match(s,/z-\[1000\]/);
+ assert.match(s,/,document\.body\)\}/);
+ assert.match(s,/overflow-y-auto overscroll-contain/);
+ assert.match(s,/if\(!hit\)\{if\(automatic\)setAutoNeedsPermission\(true\)/);
+});
