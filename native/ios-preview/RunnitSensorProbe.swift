@@ -46,6 +46,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var trueNorthFrame = false
     private var magneticQualityReady = false
     private var fusionPermissionLost = false
+    private var stationaryBias = RunnitStationaryBias()
+    private var sprintBias: (east: Double, north: Double)?
     private var finalMotion: RunnitMotionSummary?
 
     public override func load() {
@@ -103,6 +105,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         status = reason
         finalMotion = motionSummary()
         motionCapture = RunnitMotionCapture()
+        stationaryBias = RunnitStationaryBias(); sprintBias = nil
         fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
         gps.stopUpdatingLocation()
@@ -138,6 +141,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
+            self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fusion = nil; self.fusionPlane = nil
@@ -174,11 +178,22 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
                     self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
                     if !self.magneticQualityReady { self.fusion = nil; self.fusionPlane = nil }
+                    if self.sprint == nil {
+                        if self.trueNorthFrame, self.magneticQualityReady, !self.fusionPermissionLost {
+                            let m = data.attitude.rotationMatrix
+                            let rotation = data.rotationRate
+                            if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
+                                matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
+                                self.stationaryBias.push(time: data.timestamp, east: p.east, north: p.north,
+                                    rotation: hypot(hypot(rotation.x, rotation.y), rotation.z), magnitude: magnitude)
+                            } else { self.stationaryBias = RunnitStationaryBias() }
+                        } else { self.stationaryBias = RunnitStationaryBias() }
+                    }
                     if self.trueNorthFrame, self.fusion != nil, data.timestamp > (self.sprintUptime ?? .infinity) {
                         let m = data.attitude.rotationMatrix
                         if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
                             matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
-                            self.fusion?.push(.init(time: data.timestamp, east: p.east, north: p.north))
+                            self.fusion?.push(.init(time: data.timestamp, east: p.east - (self.sprintBias?.east ?? 0), north: p.north - (self.sprintBias?.north ?? 0)))
                         } else { self.fusion = nil; self.fusionPlane = nil }
                     }
                 }
@@ -205,6 +220,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                   abs(now.timeIntervalSince(self.startedWall) - (uptime - self.started)) <= 1,
                   let estimator = RunnitSprintEstimator(targetM: target, anchorSeconds: -age)
             else { call.reject("Fresh GPS fix and remaining test time required"); return }
+            self.sprintBias = self.stationaryBias.estimate(at: uptime)
+            self.stationaryBias = RunnitStationaryBias()
             self.sprint = estimator
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
