@@ -899,3 +899,16 @@
   .runnit-stats-v2 .stats-v2-panel,
   .runnit-stats-v2 .stats-v2-tile {transition:none;}
 }
+
+/* Exceptional values and backend errors must remain readable on narrow phones.
+ * Normal short values keep their existing typography and card geometry. */
+.runnit-stats-v2 .stats-v2-error {min-width:0;flex-wrap:wrap;}
+.runnit-stats-v2 .stats-v2-error>span {flex:1 1 120px;min-width:0;overflow-wrap:anywhere;}
+.runnit-stats-v2 .stats-v2-error button {min-width:0;max-width:100%;white-space:normal;}
+.runnit-stats-v2 .stats-v2-history li>div {min-width:0;overflow-wrap:anywhere;}
+@media(max-width:480px) {
+  .runnit-stats-v2 .stats-v2-tile-value,
+  .runnit-stats-v2 .stats-v2-compare-values strong,
+  .runnit-stats-v2 .stats-v2-record strong {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+  .runnit-stats-v2 .stats-v2-compare-values small {white-space:normal;overflow-wrap:anywhere;}
+}
