@@ -1,0 +1,25 @@
+BEGIN;
+\ir regional_elo.sql
+INSERT INTO public.runner_ranking_regions VALUES
+ ('00000000-0000-4000-8000-000000000011','DE','osm:R:1','Alpha city'),
+ ('00000000-0000-4000-8000-000000000012','GR','osm:R:2','Beta city');
+SET ROLE anon;
+DO $t$ BEGIN
+ IF (SELECT count(*) FROM public.list_beta_runnit_regional_elo(10,'global'))<>2 THEN RAISE EXCEPTION 'global missing'; END IF;
+ IF (SELECT rating FROM public.list_beta_runnit_regional_elo(10,'city','GR','osm:R:2')) IS DISTINCT FROM 984 THEN RAISE EXCEPTION 'regional rating changed'; END IF;
+ IF (SELECT rank_position FROM public.list_beta_runnit_regional_elo(10,'country','GR')) IS DISTINCT FROM 1::bigint THEN RAISE EXCEPTION 'regional rank wrong'; END IF;
+ IF EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'city','DE','osm:R:2')) THEN RAISE EXCEPTION 'wrong country match'; END IF;
+ BEGIN PERFORM 1 FROM public.runner_ranking_regions; RAISE EXCEPTION 'guest membership read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $t$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000011',true);
+DO $t$ BEGIN
+ IF (SELECT count(*) FROM public.runner_ranking_regions)<>1 THEN RAISE EXCEPTION 'foreign membership read'; END IF;
+ UPDATE public.runner_ranking_regions SET country_code='US' WHERE user_id='00000000-0000-4000-8000-000000000012';
+ IF FOUND THEN RAISE EXCEPTION 'foreign membership update'; END IF;
+ DELETE FROM public.runner_ranking_regions WHERE user_id=auth.uid();
+ IF EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'country','DE')) THEN RAISE EXCEPTION 'withdrawal ignored'; END IF;
+END $t$;
+RESET ROLE;
+ROLLBACK;
