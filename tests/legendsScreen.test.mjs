@@ -12,7 +12,7 @@ test('LEGENDS keeps real Supabase data and the shared dock',()=>{
  assert.match(source,/summarizeRivals/);
  assert.match(source,/history\.totals\.wins/);
  assert.match(source,/<BottomNav\/>/);
- assert.match(dock,/display: 'RANGLISTE'/);
+ assert.match(dock,/display: 'LEGENDS'/);
  assert.match(css,/runnit-legends-hero\.webp/);
  assert.doesNotMatch(source,/Math\.random\(|#482/);
 });
@@ -29,9 +29,10 @@ test('LEGENDS screenshot art stays visible and the route keeps real data',()=>{
  assert.match(screen,/rival\.wins/);
  assert.match(screen,/rival\.losses/);
 });
-test('LEGENDS dock caption appears only on leaderboard and other slots stay unchanged',()=>{
+test('LEGENDS dock caption stays consistent on every route and other slots stay unchanged',()=>{
  const dock=read('src/components/ui/BottomNav.tsx');
- assert.match(dock,/active && href === '\/leaderboard' \? 'LEGENDS' : display/);
+ assert.match(dock,/\{display\}<\/span>/);
+ assert.doesNotMatch(dock,/active && href === '\/leaderboard'/);
  for (const slot of ['HOME','KARTE','STATS','PROFIL']) assert.ok(dock.includes("display: '"+slot+"'"));
 });
 
@@ -89,7 +90,8 @@ test('LEGENDS reuses the global bottom dock appearance without route-specific ov
  assert.match(screen,/<BottomNav\s*\/>/);
  assert.match(nav,/runnit-game-dock fixed inset-x-0 bottom-0/);
  assert.match(nav,/runnit-dock-active text-cyan-100/);
- assert.match(nav,/active && href === '\/leaderboard' \? 'LEGENDS' : display/);
+ assert.match(nav,/\{display\}<\/span>/);
+ assert.doesNotMatch(nav,/active && href === '\/leaderboard'/);
 });
 
 
