@@ -11,6 +11,7 @@ export type StatsOverview = {
   activeDaysThisWeek: number;
   currentStreak: number;
   bestTimes: Record<50 | 75 | 100, number | null>;
+  ghostBestTimes: Record<50 | 75 | 100, number | null>;
 };
 
 const finiteNonnegative = (v: number | null | undefined): v is number =>
@@ -105,6 +106,10 @@ export function calculateStatsOverview(
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
     bestTimes:{50:best(50),75:best(75),100:best(100)},
+    ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
+      const times=finishedGhosts.filter(g=>g.target_distance_m===distance).map(g=>g.elapsed_ms as number);
+      return [distance,times.length?Math.min(...times):null];
+    })) as StatsOverview['ghostBestTimes'],
   };
 }
 

@@ -100,6 +100,7 @@ export default function StatsScreen({userId}:Props) {
  const [goalDraft,setGoalDraft]=useState(goal.goalM);
  const [saved,setSaved]=useState(false);
  const [active,setActive]=useState(false);
+ const [recordMode,setRecordMode]=useState<'duel'|'ghost'>('duel');
  const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now),[races,ghostSessions,now]);
  useEffect(()=>setGoalDraft(goal.goalM),[goal.goalM]);
  useEffect(()=>{
@@ -190,11 +191,11 @@ export default function StatsScreen({userId}:Props) {
          <Headline id="stats-records" detail={<Trophy size={17} aria-hidden="true" />}>PERSÖNLICHE BESTZEITEN</Headline>
          <div className="stats-v2-record-grid">
            {([50,75,100] as const).map(d=><div className="stats-v2-record" key={d}>
-             <span>{d} m</span><strong>{formatStatsTime(stats.bestTimes[d])}</strong>
+             <span>{d} m</span><strong>{formatStatsTime(recordMode==='duel'?stats.bestTimes[d]:stats.ghostBestTimes[d])}</strong>
            </div>)}
-           <div className="stats-v2-record is-future"><span>1 km</span><strong>—</strong></div>
+           <button type="button" className="stats-v2-record" aria-label="Bestzeiten zwischen Duell und Ghost wechseln" onClick={()=>setRecordMode(mode=>mode==='duel'?'ghost':'duel')}><span>MODUS ↻</span><strong>{recordMode==='duel'?'1V1':'GHOST'}</strong></button>
          </div>
-         <p className="stats-v2-caption">Beidseitig erfasste Duelle · 1 km: noch nicht verfügbar.</p>
+         <p className="stats-v2-caption">{recordMode==='duel'?'Beidseitig erfasste Duelle · Modus antippen für Ghost.':'Private Ghost-Bestzeiten · keine Ranglistenwertung.'}</p>
        </section>
 
        <section className="stats-v2-panel stats-v2-form" aria-labelledby="stats-form">

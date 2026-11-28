@@ -32,7 +32,7 @@ function metricLabel(metric:Metric):string { return metrics.find(m=>m.id===metri
 function valueText(value:number,metric:Metric):string {
  if(!Number.isFinite(value))return '—';
  if(metric==='times')return formatRaceTime(value);
- if(metric==='speed')return value.toFixed(2).replace('.',',')+' m/s';
+ if(metric==='speed')return (value*3.6).toFixed(1).replace('.',',')+' km/h';
  if(metric==='acceleration')return value.toFixed(2).replace('.',',')+' m/s²';
  return String(Math.round(value));
 }
