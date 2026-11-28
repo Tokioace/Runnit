@@ -181,3 +181,58 @@ struct RunnitKalmanAxis {
         return true
     }
 }
+
+
+// Local tangent-plane approximation for short sprints. Longitude wraps at the
+// antimeridian. Polar regions are deliberately unsupported by this approximation.
+struct RunnitLocalPlane {
+    let latitude: Double
+    let longitude: Double
+    init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, abs(latitude) <= 85, longitude.isFinite,
+              abs(longitude) <= 180 else { return nil }
+        self.latitude = latitude; self.longitude = longitude
+    }
+    func project(latitude lat: Double, longitude lon: Double) -> (east: Double, north: Double)? {
+        guard lat.isFinite, abs(lat) <= 90, lon.isFinite, abs(lon) <= 180 else { return nil }
+        let delta = (lon - longitude + 540).truncatingRemainder(dividingBy: 360) - 180
+        let scale = 6371000.0 * Double.pi / 180
+        let east = delta * scale * cos(latitude * Double.pi / 180)
+        let north = (lat - latitude) * scale
+        guard hypot(east, north) <= 1000 else { return nil }
+        return (east, north)
+    }
+}
+
+// Both axes commit atomically. Inputs must already share the same earth-frame
+// timestamp; delayed GPS observations must not be applied at a later state time.
+struct RunnitKalmanPlane {
+    private(set) var east: RunnitKalmanAxis
+    private(set) var north: RunnitKalmanAxis
+    private(set) var time: Double
+    private(set) var lastObservation: Double
+    init?(time: Double, accuracyM: Double) {
+        guard time.isFinite, let axis = RunnitKalmanAxis(accuracyM: accuracyM) else { return nil }
+        east = axis; north = axis; self.time = time; lastObservation = time
+    }
+    var distanceM: Double { hypot(east.position, north.position) }
+    var speedMps: Double { hypot(east.velocity, north.velocity) }
+    mutating func predict(to timestamp: Double, eastAcceleration: Double, northAcceleration: Double) -> Bool {
+        guard timestamp.isFinite, timestamp - lastObservation <= 3,
+              hypot(eastAcceleration, northAcceleration) <= 40 else { return false }
+        var e = east, n = north
+        guard e.predict(dt: timestamp-time, acceleration: eastAcceleration),
+              n.predict(dt: timestamp-time, acceleration: northAcceleration) else { return false }
+        east = e; north = n; time = timestamp
+        return true
+    }
+    mutating func observe(at timestamp: Double, east eastM: Double, north northM: Double, accuracyM: Double) -> Bool {
+        guard timestamp == time, timestamp > lastObservation,
+              hypot(eastM, northM) <= 1000 else { return false }
+        var e = east, n = north
+        guard e.observe(position: eastM, accuracyM: accuracyM),
+              n.observe(position: northM, accuracyM: accuracyM) else { return false }
+        east = e; north = n; lastObservation = timestamp
+        return true
+    }
+}
