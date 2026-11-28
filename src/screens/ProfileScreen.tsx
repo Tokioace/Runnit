@@ -22,7 +22,8 @@ import '../styles/profileHub.css';
  * This data never authorizes actions and is not published in leaderboards.
  * Public ranking consent remains in public.users.leaderboard_opt_in.
  */
-type Avatar = 'original' | 'arcade' | 'classic';
+type Avatar = 'original' | 'arcade' | 'classic' | 'zak' | 'zoe';
+const AVATARS: readonly Avatar[] = ['original', 'arcade', 'classic', 'zak', 'zoe'];
 type RunnerProfile = {
   birthYear: string;
   gender: string;
@@ -55,9 +56,11 @@ const avatarImages: Record<Avatar, string> = {
   original: '/runnit-profile-avatar.avif',
   arcade: '/runnit-home-half-face-v2.avif',
   classic: '/runnit-launch-portrait.avif',
+  zak: '/runnit-legends-zak-photo.webp',
+  zoe: '/runnit-legends-zoe-photo.webp',
 };
 const avatarNames: Record<Avatar, string> = {
-  original: 'ORIGINAL', arcade: 'ARCADE', classic: 'CLASSIC',
+  original: 'ORIGINAL', arcade: 'ARCADE', classic: 'CLASSIC', zak: 'ZAK', zoe: 'ZOE',
 };
 const labelForPane: Record<Exclude<Pane, null>, string> = {
   account: 'KONTO & EINSTELLUNGEN',
@@ -83,7 +86,7 @@ function profileFromMetadata(metadata: unknown): RunnerProfile {
     gender: str('gender', 24),
     heightCm: str('heightCm', 6),
     weightKg: str('weightKg', 6),
-    avatar: avatar === 'arcade' || avatar === 'classic' ? avatar : 'original',
+    avatar: avatar === 'arcade' || avatar === 'classic' || avatar === 'zak' || avatar === 'zoe' ? avatar : 'original',
     bio: str('bio', 180),
     focus: str('focus', 100),
     focusDone: data.focusDone === true,
@@ -414,7 +417,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <div className="rp-hub-detail-head"><h2>RUNNER STYLE</h2><span>DEIN LOOK</span></div>
             <div className="rp-hub-style-layout">
               <div className="rp-hub-style-avatars" aria-label="Vorhandene Profilbilder">
-                {(['original', 'arcade', 'classic'] as Avatar[]).map(item =>
+                {AVATARS.map(item =>
                   <button key={item} type="button" onClick={() => { open('editor'); setDraft({ ...profile, avatar: item }); }}
                     aria-label={'Profilbild ' + avatarNames[item] + ' im Editor auswählen'}
                     className={profile.avatar === item ? 'is-current' : ''}>
@@ -505,7 +508,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               {pane === 'editor' && <>
                 <p className="rp-mini-note">Wähle dein RUNNIT-Profilbild. Die Auswahl wird mit deinem Konto synchronisiert.</p>
                 <div className="rp-avatar-grid">
-                  {(['original', 'arcade', 'classic'] as Avatar[]).map(item => (
+                  {AVATARS.map(item => (
                     <button type="button" key={item} aria-pressed={draft.avatar === item}
                       onClick={() => setDraft({ ...draft, avatar: item })}>
                       <img src={avatarImages[item]} alt="" />{avatarNames[item]}
