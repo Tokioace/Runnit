@@ -228,7 +228,14 @@ struct RunnitKalmanPlane {
     }
     mutating func observe(at timestamp: Double, east eastM: Double, north northM: Double, accuracyM: Double) -> Bool {
         guard timestamp == time, timestamp > lastObservation,
-              hypot(eastM, northM) <= 1000 else { return false }
+              hypot(eastM, northM) <= 1000,
+              accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15 else { return false }
+        // Joint normalized innovation: diagonal outliers must not pass two
+        // independent axis gates. Accuracy is a provisional noise proxy.
+        let r = max(1, accuracyM * accuracyM)
+        let de = eastM - east.position, dn = northM - north.position
+        let score = de*de/(east.p00+r) + dn*dn/(north.p00+r)
+        guard score.isFinite, score <= 16 else { return false }
         var e = east, n = north
         guard e.observe(position: eastM, accuracyM: accuracyM),
               n.observe(position: northM, accuracyM: accuracyM) else { return false }

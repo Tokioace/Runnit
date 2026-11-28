@@ -149,3 +149,20 @@ do {
     let a = RunnitEarthAcceleration.project(x: c, y: 0, z: -c, matrix: tilted)!
     check(abs(a.north - 9.80665) < 0.000001 && abs(a.east) < 0.000001, "tilted phone preserves north acceleration")
 }
+
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    check(plane.predict(to: 0.1, eastAcceleration: 0, northAcceleration: 0), "predict for joint gate")
+    let before = plane.distanceM
+    check(!plane.observe(at: 0.1, east: 14, north: 14, accuracyM: 3), "reject diagonal outlier")
+    check(plane.distanceM == before && plane.lastObservation == 0, "joint rejection is atomic")
+    check(plane.observe(at: 0.1, east: 14, north: 0, accuracyM: 3), "accept plausible axial innovation")
+    var precise = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    var noisy = precise
+    check(precise.predict(to: 0.1, eastAcceleration: 0, northAcceleration: 0), "predict precise")
+    check(noisy.predict(to: 0.1, eastAcceleration: 0, northAcceleration: 0), "predict noisy")
+    check(precise.observe(at: 0.1, east: 3, north: 0, accuracyM: 1), "precise observation")
+    check(noisy.observe(at: 0.1, east: 3, north: 0, accuracyM: 10), "noisy observation")
+    check(precise.distanceM > noisy.distanceM, "more precise GPS receives greater weight")
+}
