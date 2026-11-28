@@ -28,6 +28,7 @@ SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',false);
 UPDATE public.users SET leaderboard_opt_in=true WHERE id=auth.uid();
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
+INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name) VALUES(auth.uid(),'DE','osm:R:1','Fixture city');
 INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',6500);
 INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
@@ -101,7 +102,10 @@ DO $optin$
 BEGIN
  IF (SELECT count(*) FROM public.list_beta_duel_leaderboard(50,100))<>1
  OR NOT EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(50,100) WHERE username='Alpha' AND best_time_ms=5500)
- OR (SELECT count(*) FROM public.list_beta_runnit_records('times',50,10))<>1 THEN
+ OR (SELECT count(*) FROM public.list_beta_runnit_records('times',50,10))<>1
+ OR (SELECT rating FROM public.list_beta_runnit_regional_elo(10,'city','DE','osm:R:1')) IS DISTINCT FROM 1016
+ OR (SELECT metric_value FROM public.list_beta_runnit_regional_records('times',50,10,'country','DE')) IS DISTINCT FROM 5500::double precision
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'country','GR')) THEN
   RAISE EXCEPTION 'Public opt-in ranking failed';
  END IF;
 END
@@ -134,6 +138,7 @@ BEGIN
  OR EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE user_id=actor)
  OR EXISTS(SELECT 1 FROM public.runner_stats_preferences WHERE user_id=actor)
  OR EXISTS(SELECT 1 FROM public.account_deletion_requests WHERE user_id=actor)
+ OR EXISTS(SELECT 1 FROM public.runner_ranking_regions WHERE user_id=actor)
  OR EXISTS(SELECT 1 FROM public.duels)
  OR EXISTS(SELECT 1 FROM public.duel_results)
  OR (SELECT count(*) FROM public.archived_personal_duel_times)<>1
@@ -179,7 +184,9 @@ SET ROLE anon;
 DO $no_rank$
 BEGIN
  IF EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(50,100))
- OR EXISTS(SELECT 1 FROM public.list_beta_runnit_records('times',50,10)) THEN
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_records('times',50,10))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records('times',50,10,'country','DE'))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'country','DE')) THEN
   RAISE EXCEPTION 'Archived result still public';
  END IF;
 END
