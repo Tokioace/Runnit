@@ -69,3 +69,32 @@
 .runnit-ghost-top>span:nth-child(2){min-width:0;flex:1;text-align:center;letter-spacing:.07em;white-space:nowrap;font-size:clamp(8px,2.4vw,10px)}
 .runnit-ghost-beta{flex-shrink:0;padding:6px 5px;font-size:clamp(8px,2.3vw,10px);letter-spacing:.02em}
 .runnit-ghost-hero h1{font-size:clamp(37px,11vw,66px);overflow-wrap:normal;white-space:nowrap}
+
+/* Keep intrinsic grid widths and shared arcade buttons within the phone viewport. */
+.runnit-ghost-page{width:100%;max-width:100%;padding-inline:12px}
+.runnit-ghost-wrap{width:100%;max-width:560px;grid-template-columns:minmax(0,1fr);gap:10px}
+.runnit-ghost-card{grid-template-columns:minmax(0,1fr);gap:9px;padding:12px}
+.runnit-ghost-wrap>* ,.runnit-ghost-card>*{min-width:0;max-width:100%}
+.runnit-ghost-hero{margin:3px 0}
+.runnit-ghost-hero h1{font-size:clamp(23px,7.2vw,44px);white-space:normal;overflow-wrap:anywhere;margin:6px 0;line-height:1}
+.runnit-ghost-hero p,.runnit-ghost-hero>span{font-size:9px;letter-spacing:.1em}
+.runnit-ghost-page .race-arcade-primary,.runnit-ghost-page .race-arcade-danger-link{box-sizing:border-box;min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.2;padding:9px 8px;min-height:44px;letter-spacing:.02em}
+.runnit-ghost-timer{font-size:clamp(38px,13vw,65px)}
+.runnit-ghost-distance{font-size:clamp(20px,6vw,32px)}
+.runnit-ghost-grid{gap:6px}
+.runnit-ghost-grid>div{min-width:0;gap:2px;padding:6px 8px}
+.runnit-ghost-grid svg{width:15px;height:15px}
+.runnit-ghost-grid strong{font-size:22px;line-height:1.1}
+.runnit-ghost-grid small{font-size:9px;overflow-wrap:anywhere}
+.runnit-ghost-secondary{box-sizing:border-box;min-width:0;min-height:44px;padding:9px 8px;font-size:11px;white-space:normal}
+.runnit-ghost-status,.runnit-ghost-small{font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.runnit-ghost-safety{font-size:10px;color:#ffe0ac;line-height:1.4}
+.runnit-ghost-safety summary{cursor:pointer;padding:5px 0}
+.runnit-ghost-safety .runnit-ghost-disclaimer{margin-top:5px}
+.runnit-ghost-result{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+.runnit-ghost-result .runnit-ghost-wrap{gap:7px}
+.runnit-ghost-result .runnit-ghost-card{gap:7px;padding:10px}
+.runnit-ghost-result .runnit-ghost-hero h1{font-size:clamp(22px,7vw,40px)}
+.runnit-ghost-metric{padding:6px 2px;gap:6px}
+.runnit-ghost-targets button{min-height:48px}
+/* Preserve scrolling as an accessibility fallback for large text or extra error messages. */

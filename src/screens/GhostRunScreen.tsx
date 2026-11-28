@@ -874,7 +874,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const progress = Math.min(100, Math.max(0, distance / target * 100));
 
   return (
-    <main className="runnit-ghost-page">
+    <main className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
       <div className="runnit-ghost-wrap">
         <header className="runnit-ghost-top">
           {isActive
@@ -978,7 +978,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : 'Messung abgeschlossen.')}</p>
                 {interrupted && <p className="runnit-ghost-alert">Safari-Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
-                <button type="button" className="race-arcade-primary" onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE-JSON EXPORTIEREN »</button>
+                <button type="button" className="race-arcade-primary" onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE EXPORTIEREN »</button>
                 <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>NEUER GHOST RUN</button>
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
                   : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
@@ -997,7 +997,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
               </section>
             )}
             <p className="runnit-ghost-status" role="status">{notice}</p>
-            <p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p>
+            <details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise</summary><p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p></details>
           </>
         )}
       </div>
