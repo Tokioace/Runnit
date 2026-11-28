@@ -29,6 +29,6 @@ test('countdown anchor is cleared on invalid observations and ordering resets wi
  assert.ok(a>=0&&b>a);
  const gps=source.slice(a,b);
  assert.match(gps,/const order = ghostFixOrder\(latestPreparationFixMs.current, sample, observedNow\);\s*if \(order.ignore\) return;\s*latestPreparationFixMs.current = order.timestampMs;/);
- assert.match(gps,/\} else \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*readyRef.current = null;\s*if \(current !== 'countdown'\)/);
+ assert.match(gps,/\} else \{\s*startFixesRef.current = \[\];\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*readyRef.current = null;\s*if \(current !== 'countdown'\)/);
  assert.match(source,/gpsLifetime.current.close\(\);[^\n]*\n\s*latestPreparationFixMs.current = null;/);
 });

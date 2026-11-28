@@ -48,5 +48,5 @@ test('background and pagehide retire preparation and clear the watch before retu
  const stopEnd=source.indexOf('const refreshSaved =',stopStart);
  assert.ok(stopStart>=0&&stopEnd>stopStart);
  const stop=source.slice(stopStart,stopEnd);
- assert.match(stop,/gpsLifetime.current.close\(\);[^\n]*\n\s*latestPreparationFixMs.current = null;\s*const id = watchRef.current;\s*watchRef.current = null;[\s\S]*?clearWatch\(id\)/);
+ assert.match(stop,/gpsLifetime.current.close\(\);[^\n]*\n\s*latestPreparationFixMs.current = null;\s*startFixesRef.current = \[\];\s*const id = watchRef.current;\s*watchRef.current = null;[\s\S]*?clearWatch\(id\)/);
 });
