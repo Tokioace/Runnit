@@ -107,3 +107,17 @@ test('mixed preview output with additional project URL or private key fails clos
  writeFileSync(js,expected);
  verifyPreviewBundle(dir,config);
 });
+
+test('native ranking flags are enabled only for connected RUNNIT-BETA, never inherited by offline or other projects',()=>{
+ const ref='jyimbfnrqszduomisvfj';
+ const inherited={VITE_BETA_ELO_ENABLED:'true',VITE_BETA_REGIONS_ENABLED:'true'};
+ for(const env of [{...testEnv,...inherited,RUNNIT_NATIVE_BACKEND_MODE:'offline',RUNNIT_NATIVE_TEST_REF:ref},{...testEnv,...inherited}]){
+  const result=previewEnvironment(env);
+  assert.equal(result.VITE_BETA_ELO_ENABLED,'false');
+  assert.equal(result.VITE_BETA_REGIONS_ENABLED,'false');
+ }
+ const result=previewEnvironment({...testEnv,RUNNIT_NATIVE_TEST_REF:ref});
+ assert.equal(result.VITE_BETA_ELO_ENABLED,'true');
+ assert.equal(result.VITE_BETA_REGIONS_ENABLED,'true');
+ assert.equal(result.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'false');
+});
