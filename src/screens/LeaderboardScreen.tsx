@@ -142,27 +142,27 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   const controller=new AbortController();regionPending.current=controller;
   setRegionBusy(true);setRegionMessage('');setRegionHits([]);
   try{
-   const hits=await geocoder.search(regionInput,undefined,controller.signal);
+   const hits=await geocoder.search(regionInput,undefined,controller.signal,scope==='global'?undefined:scope);
    if(regionActive.current&&!controller.signal.aborted){setRegionHits(hits);if(!hits.length)setRegionMessage('Keine passenden Orte gefunden.');}
   }catch{if(regionActive.current&&!controller.signal.aborted)setRegionMessage('Ortssuche nicht verfügbar. Bitte erneut versuchen.');}
   finally{if(regionPending.current===controller){regionPending.current=null;if(regionActive.current)setRegionBusy(false);}}
  };
  const regionControls=regional?<div>
   <div className="arena-distance" role="group" aria-label="Ranglistenregion">
-   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>setScope(item)}>{['STADT','LAND','GLOBAL'][i]}</button>)}
+   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{regionPending.current?.abort();setScope(item);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
   </div>
   {scope!=='global'&&<div className="arena-scope-note">
    <button type="button" aria-expanded={regionOpen} onClick={()=>setRegionOpen(v=>!v)}>{scopeLabel} · ORT WÄHLEN ›</button>
-   {regionOpen&&<div className="space-y-2">
-    <p>Ortsauswahl ändert nicht deine persönliche Ranglistenzugehörigkeit.</p>
-    <label htmlFor="legends-region-search">Stadt oder Land suchen</label>
+   {regionOpen&&<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={()=>{regionPending.current?.abort();setRegionOpen(false);}}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={()=>{regionPending.current?.abort();setRegionOpen(false);}}>✕</button></div>
+    <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
+    <label htmlFor="legends-region-search">{scope==='country'?'Land suchen':'Stadt suchen'}</label>
     <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
     <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>MEIN STANDORT</button>
     <label className="flex items-center gap-2"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
     <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten an Photon übertragen. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung. Die Einstellung gilt für dieses Gerät.</p>
-    {regionHits.map(({region,context})=><button className="block w-full text-left" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
+    {regionHits.map(({region,context})=><button className="block w-full rounded-lg border border-cyan-300/30 px-3 py-2 text-left" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
     {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
-   </div>}
+   </div></div>}
   </div>}
  </div>:null;
  const consentKey=JSON.stringify([userId??null,revision]);

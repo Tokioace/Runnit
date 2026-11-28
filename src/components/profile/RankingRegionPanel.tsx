@@ -75,16 +75,16 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
  return <section className="mt-5 space-y-3 border-t border-white/10 pt-5" aria-label="Ranglistenregion">
   <h3 className="text-sm font-bold text-white">Ranglistenregion</h3>
   <p className="text-xs text-white/70">{loading?'Lädt …':!ready?'Nicht verfügbar':membership?(membership.city_name?membership.city_name+' · ':'')+membership.country_code:'Keine regionale Teilnahme'}</p>
-  <p className="text-xs text-white/60">Freiwillige Ortsangabe. Bei öffentlicher Ranglistenteilnahme ist deine Zuordnung über regionale Ranglisten erkennbar. Die globale Wertung bleibt gleich.</p>
+  <p className="text-xs text-white/60">Freiwillig. Deine Region ist bei öffentlicher Ranglistenteilnahme sichtbar. Global bleibt deine Wertung gleich.</p>
   {ready&&<>
    <label htmlFor="ranking-region-query" className="block text-xs font-semibold">Stadt oder Land suchen</label>
    <div className="flex gap-2">
     <input id="ranking-region-query" value={query} maxLength={100} disabled={busy} onChange={e=>{setQuery(e.target.value);setSelected(null);setHits([]);}} className="min-w-0 flex-1 rounded-xl border border-white/20 bg-[#101322] px-3 text-sm text-white" />
     <button type="button" className={button} disabled={busy||query.trim().length<2} onClick={()=>{void run(search);}}>Suchen</button>
    </div>
-   <button type="button" className={button+' w-full'} disabled={busy} onClick={()=>{void run(locate);}}>Meinen Standort vorschlagen</button>
-   <p className="text-[11px] text-white/50">Suche und Standortvorschlag nutzen Photon / © OpenStreetMap-Mitwirkende. Beim Standortvorschlag werden gerundete Koordinaten an Photon übertragen. Es wird nichts automatisch gespeichert.</p>
-   {hits.map(({region,context})=><button type="button" key={region.countryCode+':'+(region.cityId??'country')} aria-pressed={selected===region} disabled={busy} onClick={()=>setSelected(region)} className={button+' w-full text-left'}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}{selected===region?' ✓':''}</button>)}
+   <button type="button" className={button+' w-full'} disabled={busy} onClick={()=>{void run(locate);}}>Mein Standort</button>
+   <p className="text-[11px] text-white/50">Photon / © OpenStreetMap-Mitwirkende. Standortabfrage überträgt gerundete Koordinaten an Photon. Speicherung nur nach Bestätigung.</p>
+   {hits.map(({region,context})=><button type="button" key={region.countryCode+':'+(region.cityId??'country')} aria-pressed={selected===region} disabled={busy} onClick={()=>setSelected(region)} className={button+' w-full text-left'}><span className="block font-bold">{region.cityName??region.countryName}{selected===region?' ✓':''}</span>{region.cityName&&<span className="block text-xs opacity-75">{region.countryName}{context?' · '+context:''}</span>}</button>)}
    {selected&&<button type="button" className={button+' w-full'} disabled={busy} onClick={()=>{void run(()=>save(selected));}}>Ausgewählte Region bestätigen</button>}
    {membership&&<button type="button" className={button+' w-full'} disabled={busy} onClick={()=>{void run(()=>save(null));}}>Regionale Teilnahme entfernen</button>}
   </>}

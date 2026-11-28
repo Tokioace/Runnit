@@ -2,7 +2,7 @@ import { normalizeRankingRegion, type RankingRegion } from './leaderboardRegion.
 
 export type RegionHit = { region:RankingRegion; context:string };
 export interface RankingGeocoder {
- search(query:string,countryCode?:string,signal?:AbortSignal):Promise<RegionHit[]>;
+ search(query:string,countryCode?:string,signal?:AbortSignal,scope?:'city'|'country'):Promise<RegionHit[]>;
  locate(lat:number,lon:number,signal?:AbortSignal):Promise<RegionHit|null>;
 }
 const text=(v:unknown)=>typeof v==='string'?v.trim().slice(0,120):'';
@@ -19,6 +19,7 @@ export function parsePhotonRegions(payload:unknown):RegionHit[]{
   const isCity=p.type==='city'||(p.osm_key==='place'&&['city','town','village','municipality'].includes(String(p.osm_value)));
   const isCountry=p.type==='country'||(p.osm_key==='place'&&p.osm_value==='country');
   if(!isCity&&!isCountry)continue;
+  if(isCity&&(/^VVG\b|^Verwaltungsgemeinschaft\b|^Gemeindeverwaltungsverband\b|^Samtgemeinde\b|^Verbandsgemeinde\b/i.test(text(p.name))))continue;
   const osmType=String(p.osm_type), osmId=String(p.osm_id);
   if(isCity&&(!/^[NWR]$/.test(osmType)||!/^\d{1,18}$/.test(osmId)))continue;
   const region=normalizeRankingRegion({countryCode,countryName,cityId:isCity?'osm:'+osmType+':'+osmId:null,cityName:isCity?text(p.name):null});
@@ -58,15 +59,15 @@ export function createPhotonGeocoder(fetcher:typeof fetch=fetch):RankingGeocoder
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);busy=false;}
  }
  return {
-  async search(query,countryCode,signal){
+  async search(query,countryCode,signal,scope){
    const q=query.trim();
    if(q.length<2||q.length>100)return [];
    if(countryCode&&!/^[A-Z]{2}$/.test(countryCode))throw new Error('Invalid country code');
    const p=new URLSearchParams({q,limit:'10'});
-   p.append('layer','city');p.append('layer','country');
+   if(scope!=='country')p.append('layer','city');if(scope!=='city')p.append('layer','country');
    if(countryCode)p.set('countrycode',countryCode);
    const hits=await request('api/',p,signal);
-   return countryCode?hits.filter(h=>h.region.countryCode===countryCode):hits;
+   return hits.filter(h=>(!countryCode||h.region.countryCode===countryCode)&&(!scope||(scope==='city')===(h.region.cityId!==null)));
   },
   async locate(lat,lon,signal){
    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new Error('Invalid coordinates');

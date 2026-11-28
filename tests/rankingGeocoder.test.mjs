@@ -30,3 +30,12 @@ test('country search is scoped and short query does not call provider',async()=>
  assert.equal((await api.search('Stuttgart','DE')).length,1);
  assert.equal(calls,1);
 });
+
+test('administrative associations are not selectable and country scope excludes homonymous cities',async()=>{
+ const country={type:'country',countrycode:'JP',name:'Japan',country:'Japan'};
+ const association={...city,name:'VVG der Stadt Backnang',osm_id:456};
+ assert.equal(parsePhotonRegions(payload(association,city)).length,1);
+ const api=createPhotonGeocoder(async(url)=>{assert.deepEqual(new URL(url).searchParams.getAll('layer'),['country']);return {ok:true,json:async()=>payload(country,{...city,name:'Japan'})};});
+ const hits=await api.search('Japan',undefined,undefined,'country');
+ assert.equal(hits.length,1);assert.equal(hits[0].region.countryCode,'JP');assert.equal(hits[0].region.cityId,null);
+});
