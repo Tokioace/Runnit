@@ -155,7 +155,6 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.gps.startUpdatingLocation()
             if self.motionAvailable {
                 self.motion.deviceMotionUpdateInterval = 0.02
-                self.motion.showsDeviceMovementDisplay = self.trueNorthFrame
                 self.motion.startDeviceMotionUpdates(using: self.trueNorthFrame ? .xTrueNorthZVertical : .xArbitraryZVertical, to: .main) { [weak self] data, error in
                     guard let self = self, self.status == "running", self.runID == currentID else { return }
                     if ProcessInfo.processInfo.systemUptime - self.started >= 30 { self.finish("completed"); return }
