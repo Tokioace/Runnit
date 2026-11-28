@@ -118,3 +118,10 @@ test('private Ghost Run summaries normalize fractional GPS finish timestamps to 
   }
   assert.equal(ghostSummary(initial,0,0,0,'unavailable',false,true).elapsed_ms,null);
 });
+
+test('Ghost Run long terminal labels cannot force intrinsic grid track width',()=>{
+ const css=source('src/styles/ghostRun.css');
+ assert.match(css,/\.runnit-ghost-wrap,\.runnit-ghost-card\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(css,/\.runnit-ghost-hero h1\{[^}]*overflow-wrap:anywhere;white-space:normal\}/);
+ assert.match(css,/\.runnit-ghost-card \.race-arcade-primary,[^}]*min-width:0;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere/);
+});
