@@ -34,9 +34,15 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(swift,/allowsBackgroundLocationUpdates = false/);
  assert.match(swift,/stopUpdatingLocation/);
  assert.match(swift,/stopDeviceMotionUpdates/);
- // The sole coordinate access is a local validity predicate, not a bridge payload.
+ // Allow only explicit local validation and tangent-plane projection; never bridge raw coordinates.
  assert.match(swift,/CLLocationCoordinate2DIsValid\(fix\.coordinate\)/);
- assert.doesNotMatch(swift.replace('CLLocationCoordinate2DIsValid(fix.coordinate)', 'localValidityCheck'),/\.coordinate|URLSession|UserDefaults/);
+ assert.doesNotMatch(swift.replace('CLLocationCoordinate2DIsValid(fix.coordinate)', 'localValidityCheck')
+  .replace('RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localPlane')
+  .replace('plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localProjection'),/\.coordinate|URLSession|UserDefaults/);
+ const payload=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
+ assert.doesNotMatch(payload,/coordinate|latitude|longitude|fusion\.timeline|fusionPlane/);
+ assert.match(payload,/result\["experimentalFusion"\] = \["accepted": fusion.accepted, "failed": fusion.failed\]/);
+ assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
  assert.match(swift,/desiredAccuracy = kCLLocationAccuracyBestForNavigation/);
