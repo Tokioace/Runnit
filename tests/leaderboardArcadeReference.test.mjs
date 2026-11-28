@@ -64,3 +64,12 @@ test('three live competition tabs retain the five-slot dock without an internal 
   assert.match(s,/if\(regional&&!regionArgs\)/);
   assert.doesNotMatch(s,/runner_ranking_regions|confirmRankingMembership|\.upsert\(/);
  });
+
+ test('automatic region detection requires opt-in, granted permission and no manual region',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ assert.match(s,/!regional\|\|!autoRegion\|\|scope==='global'\|\|regionState\.browsing/);
+ assert.match(s,/permission\.state!=='granted'/);
+ assert.match(s,/if\(!enabled&&autoPending\.current\)regionPending\.current\?\.abort\(\)/);
+ assert.match(s,/detectRankingRegion\(automatic\?prev:returnToCurrentRegion\(prev\),hit\.region\)/);
+ assert.match(s,/void locateRegion\(true\)/);
+ });
