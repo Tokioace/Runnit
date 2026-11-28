@@ -41,6 +41,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprintUptime: Double?
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
+    private var fusion: RunnitNativeFusion?
+    private var fusionPlane: RunnitLocalPlane?
+    private var trueNorthFrame = false
     private var finalMotion: RunnitMotionSummary?
 
     public override func load() {
@@ -87,6 +90,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let cadence = summary.cadence { motionMetrics["cadenceSpm"] = cadence }
         else { motionMetrics["cadenceSpm"] = NSNull() }
         result["motionAnalysis"] = motionMetrics
+        if let fusion = fusion {
+            result["experimentalFusion"] = ["accepted": fusion.accepted, "failed": fusion.failed]
+        }
         return result
     }
     private func finish(_ reason: String) {
@@ -95,6 +101,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         status = reason
         finalMotion = motionSummary()
         motionCapture = RunnitMotionCapture()
+        fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
         gps.stopUpdatingLocation()
         motion.stopDeviceMotionUpdates()
@@ -131,6 +138,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
+            self.fusion = nil; self.fusionPlane = nil
+            self.trueNorthFrame = CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical)
+                && self.gps.accuracyAuthorization == .fullAccuracy
             self.motionAvailable = self.motion.isDeviceMotionAvailable
             self.status = "running"
             self.gps.desiredAccuracy = kCLLocationAccuracyBestForNavigation
@@ -141,7 +151,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.gps.startUpdatingLocation()
             if self.motionAvailable {
                 self.motion.deviceMotionUpdateInterval = 0.02
-                self.motion.startDeviceMotionUpdates(to: .main) { [weak self] data, error in
+                self.motion.startDeviceMotionUpdates(using: self.trueNorthFrame ? .xTrueNorthZVertical : .xArbitraryZVertical, to: .main) { [weak self] data, error in
                     guard let self = self, self.status == "running", self.runID == currentID else { return }
                     if ProcessInfo.processInfo.systemUptime - self.started >= 30 { self.finish("completed"); return }
                     if error != nil { self.finish("sensor-error"); return }
@@ -157,6 +167,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     let a = data.userAcceleration
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
                     self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
+                    if self.trueNorthFrame, self.fusion != nil, data.timestamp > (self.sprintUptime ?? .infinity) {
+                        let m = data.attitude.rotationMatrix
+                        if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
+                            matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
+                            self.fusion?.push(.init(time: data.timestamp, east: p.east, north: p.north))
+                        } else { self.fusion = nil; self.fusionPlane = nil }
+                    }
                 }
             }
             let deadline = Timer(timeInterval: 30, repeats: false) { [weak self] _ in
@@ -184,6 +201,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprint = estimator
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
+            // Start diagnostic fusion at GO, not at the stale anchor timestamp.
+            if self.trueNorthFrame, self.motionAvailable,
+               let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
+               let filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
+                self.fusionPlane = plane
+                self.fusion = RunnitNativeFusion(filter: filter)
+            }
             call.resolve(self.report())
         }
     }
@@ -228,6 +252,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 if abs(Date().timeIntervalSince(start) - (ProcessInfo.processInfo.systemUptime - uptime)) > 1 {
                     measurement.invalidate(); sprint = measurement; finish("sensor-error"); return
                 }
+                if let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
+                   let p = plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) {
+                    fusion?.observe(time: uptime + fix.timestamp.timeIntervalSince(start),
+                        east: p.east, north: p.north, accuracy: fix.horizontalAccuracy)
+                } else { fusion = nil; fusionPlane = nil }
                 let accepted = measurement.accept(seconds: fix.timestamp.timeIntervalSince(start),
                     displacementM: fix.distance(from: anchor), segmentM: fix.distance(from: previous),
                     accuracyM: fix.horizontalAccuracy)
