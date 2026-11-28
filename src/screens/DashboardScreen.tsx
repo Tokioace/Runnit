@@ -57,6 +57,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
             <span className="runnit-showcase-lime-line" aria-hidden="true" />
             <p className="runnit-showcase-challenge">BEREIT FÜR DAS<br />NÄCHSTE DUELL?</p>
           </div>
+          <Link to="/ghost-run" className="runnit-showcase-solo">GHOST RUN SOLO <span aria-hidden="true">›</span></Link>
           {messagesOpen && (
             <div className="runnit-showcase-messages" id="runnit-showcase-messages" role="region" aria-label="Meldungen">
               <div className="runnit-showcase-messages-title"><strong>DEINE MELDUNGEN</strong>
@@ -68,7 +69,6 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
                     : pendingCount > 0 ? <p>{pendingCount} Duell{pendingCount === 1 ? '' : 'e'} noch nicht abgeschlossen.</p>
                       : completed ? <p>Letztes Duell vom {formatDate(completed.occurredAt)}: {outcome.toLowerCase()}.</p>
                         : <p>Noch keine gespeicherten Duelle.</p>}
-              <Link to="/ghost-run" className="runnit-showcase-solo">GHOST RUN SOLO ›</Link>
               <small>Keine Push-Benachrichtigungen aktiviert.</small>
             </div>
           )}
@@ -83,7 +83,6 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
         <Link to="/map" className="runnit-showcase-cta" aria-label="Zur Karte, um ein Duell zu starten oder einem Duell beizutreten">
           <Play aria-hidden="true" fill="none" /><strong>DUELL STARTEN</strong><span aria-hidden="true">»</span>
         </Link>
-
 
         <section className="runnit-showcase-recent" aria-labelledby="recent-race-title">
           <div className="runnit-showcase-section-head">
