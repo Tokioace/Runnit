@@ -197,3 +197,22 @@ do {
     let before = moving.speedMps
     check(!moving.observeStationary(at: 0.2) && moving.speedMps == before, "reject moving state atomically")
 }
+
+
+do {
+    var evidence = RunnitStationaryEvidence()
+    for i in 0...60 {
+        evidence.motion(time: Double(i)*0.02, magnitude: 0.1, rotation: 0.01)
+    }
+    check(!evidence.confirmed(at: 1.2), "IMU alone cannot establish rest")
+    evidence.gps(time: 0.2, speed: 0.1, accuracy: 0.2)
+    evidence.gps(time: 1.2, speed: 0.1, accuracy: 0.2)
+    check(evidence.confirmed(at: 1.2), "overlapping stationary evidence")
+    check(!evidence.confirmed(at: 1.4), "reject stale motion evidence")
+    evidence.gps(time: 1.21, speed: 4, accuracy: 0.1)
+    check(!evidence.confirmed(at: 1.21), "constant velocity is not rest")
+    evidence.gps(time: 1.22, speed: 0, accuracy: -1)
+    check(!evidence.confirmed(at: 1.22), "unknown speed accuracy is not rest")
+    evidence.motion(time: 1.23, magnitude: 0.1, rotation: 1)
+    check(!evidence.confirmed(at: 1.23), "rotation invalidates evidence")
+}
