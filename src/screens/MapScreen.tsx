@@ -1151,7 +1151,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       await listHostedOpenDuels(supabase, authUser.id)
         .then(runs => {
           if (!hostedReadCurrent()) return;
-          const open = runs.filter(run => !knownNonOpenRunIdsRef.current.has(run.id));
+          // A delayed response can arrive after the event expired locally.
+          const now = Date.now();
+          const open = runs.filter(run => !knownNonOpenRunIdsRef.current.has(run.id) &&
+            (!run.expiresAt || isOpenEventAvailable(run.expiresAt, now)));
           setHostedOpenDuels(open);
           setOpenRuns(previous => {
             const restored: OpenRun[] = open
