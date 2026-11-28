@@ -24,7 +24,16 @@ Domain optional für TestFlight; öffentlich erreichbare Datenschutz-/Supportsei
 - Keine automatischen Merges, main-Releases, Produktionsmigrationen, Uploads oder kostenpflichtigen Aktionen ohne ausdrückliche Freigabe. Bestehende Sicherheitsregeln und fünf Pflichtchecks auf main respektieren.
 - Vor Veröffentlichung: vollständige Zwei-Geräte-Matrix, Ghost 50/75/100, 30–50 Referenz-Sprints mit vorab festgelegten Kriterien, FairPlay/Ranking, Konto-Löschung inkl. Session-Entzug, Datenschutz/Support/Impressum, Sicherheitsbefunde, Rollback und finaler Kandidat. Keine P0/P1 offen.
 - Bei jeder Entwicklungsrunde Fortschritt, konkrete Änderungen, PR-Link, tatsächlichen CI-Stand, Blocker und nächsten Schritt berichten. Keine unnötige Wiederholung erfolgreich belegter Arbeiten.
-- Nächster Schwerpunkt: aktuellen nativen iOS-Stand und Build-Blocker prüfen, dann auf ersten signierten TestFlight-Build hinarbeiten. Keine unnötige öffentliche Web-Beta.
+- Nächster Schwerpunkt: Apple Developer-Mitgliedschaft klären, endgültige Bundle-ID, Signing und App Store Connect vorbereiten; anschließend signierten TestFlight-Build und physische Abnahme. Erfolgreiche Simulator-Vorbereitung nicht ohne konkreten Grund wiederholen.
+
+## Aktueller Übergabestand (28.11.2026)
+- Geprüfte Basis: develop `ab9675134b0ad15835dc4ff78bbafb89fa49bda7`, PR #463 gemergt. Vor Weiterarbeit erneut prüfen.
+- PRs #451–458: regionale ELO-/Rekord-Ranglisten, Photon, freiwillige Profilzugehörigkeit, temporäre Legends-Ortsauswahl, automatische Ortung opt-in, RLS und Session-Guard. PRs #459–462: Suchfilter, mobile Pop-ups, Ghost-Button, einheitliche Legends-Navigation und Lifecycle. #463: native Beta-Feature-Flags. Physische UI-Abnahme offen.
+- RUNNIT-BETA `jyimbfnrqszduomisvfj`: regionale SQL-Kandidaten installiert, grundlegende RPC-/RLS-Prüfungen erfolgt. Develop-Vercel-Preview nutzt Beta und beide Ranking-Flags. Keine Produktionsmigration.
+- GitHub Actions Variables RUNNIT_NATIVE_TEST_REF und RUNNIT_NATIVE_TEST_DATA_CONFIRMED sowie Secret RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY vom Nutzer eingerichtet. Keine Schlüsselwerte dokumentieren. Manuelle Workflow-Auslösung durch Nutzer.
+- [Workflow #117](https://github.com/Tokioace/Runnit/actions/runs/46178864888): verbundener synthetischer Beta-Build, native Projekterstellung, Swift-Tests, Xcode-Kompilierung, frischer Simulator, React/native Bridge-Smoke und App-Paket erfolgreich. Kein signierter Gerätebuild und keine physische Sensor-/Auth-Abnahme.
+- Release-Tracker #399 weiterhin 8/20 (40 %). Apple-Mitgliedschaft noch nicht bestätigt; keine endgültige Distributionsidentität oder TestFlight-Freigabe. Keine kostenpflichtigen Aktionen ohne Zustimmung.
+- Bei neuen Chats diesen Abschnitt und Tracker zuerst lesen; nach wesentlichen Meilensteinen Übergabestand per PR aktualisieren.
 
 ## Dokumentation
 Aktuelle Details aus #399 und docs/ios-native-preview.md, docs/duel-two-device-recovery-matrix.md, docs/gps-field-validation.md, docs/hosted-auth-smoke.md, docs/account-deletion-release-gate.md, docs/legal-release-drafts.md beziehen. Keine Geheimnisse, Roh-GPS oder privaten Kontaktdaten in GitHub ablegen.
