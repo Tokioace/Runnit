@@ -84,6 +84,16 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const [regionHits,setRegionHits]=useState<RegionHit[]>([]);
  const [regionBusy,setRegionBusy]=useState(false);
  const [regionMessage,setRegionMessage]=useState('');
+ const autoRegionKey='runnit:legends:auto-region:v1';
+ const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
+ const autoAttempted=useRef(false);
+ const autoPending=useRef(false);
+ const changeAutoRegion=(enabled:boolean)=>{
+  if(!enabled&&autoPending.current)regionPending.current?.abort();
+  try{if(enabled)localStorage.setItem(autoRegionKey,'yes');else localStorage.removeItem(autoRegionKey);}catch{/* session-only preference */}
+  autoAttempted.current=false;
+  setAutoRegion(enabled);
+ };
  const [geocoder]=useState(()=>createPhotonGeocoder());
  const regionPending=useRef<AbortController|null>(null);
  const regionActive=useRef(false);
@@ -98,8 +108,9 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   return()=>{regionActive.current=false;regionPending.current?.abort();};
  },[]);
  const locateRegion=useCallback(async(automatic=false)=>{
-  if(regionPending.current||!navigator.geolocation)return;
-  const controller=new AbortController();regionPending.current=controller;
+  if(regionPending.current)return;
+  if(!navigator.geolocation){if(!automatic)setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');return;}
+  const controller=new AbortController();regionPending.current=controller;autoPending.current=automatic;
   setRegionBusy(true);setRegionMessage('');
   try{
    if(automatic){
@@ -112,13 +123,20 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
    if(controller.signal.aborted)return;
    const hit=await geocoder.locate(pos.coords.latitude,pos.coords.longitude,controller.signal);
    if(!controller.signal.aborted&&regionActive.current){
-    setRegionState(prev=>detectRankingRegion(automatic?prev:returnToCurrentRegion(prev),hit?.region??null));
+    if(hit){setRegionState(prev=>detectRankingRegion(automatic?prev:returnToCurrentRegion(prev),hit.region));if(!automatic)setScope(hit.region.cityId?'city':'country');}
+    else setRegionState(prev=>detectRankingRegion(prev,null));
     if(!hit)setRegionMessage('Kein Ort erkannt. Bitte manuell suchen.');
    }
   }catch{if(regionActive.current&&!controller.signal.aborted&&!automatic)setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');}
-  finally{if(regionPending.current===controller){regionPending.current=null;if(regionActive.current)setRegionBusy(false);}}
+  finally{if(regionPending.current===controller){regionPending.current=null;autoPending.current=false;if(regionActive.current)setRegionBusy(false);}}
  },[geocoder]);
- // No third-party GPS request before the user explicitly chooses location lookup.
+ // Automatic lookup is opt-in, only with previously granted OS permission.
+ useEffect(()=>{
+  if(!regional||!autoRegion||scope==='global'||regionState.browsing||regionBusy||autoAttempted.current)return;
+  autoAttempted.current=true;
+  void locateRegion(true);
+ },[regional,autoRegion,scope,regionState.browsing,regionBusy,locateRegion]);
+ // No location transmission without explicit lookup or automatic opt-in.
  const searchRegion=async()=>{
   if(regionPending.current||regionInput.trim().length<2)return;
   const controller=new AbortController();regionPending.current=controller;
@@ -140,7 +158,8 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     <label htmlFor="legends-region-search">Stadt oder Land suchen</label>
     <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
     <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>MEIN STANDORT</button>
-    <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten übertragen.</p>
+    <label className="flex items-center gap-2"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
+    <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten an Photon übertragen. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung. Die Einstellung gilt für dieses Gerät.</p>
     {regionHits.map(({region,context})=><button className="block w-full text-left" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
     {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
    </div>}
