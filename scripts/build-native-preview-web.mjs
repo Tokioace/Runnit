@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const RANKING_BETA_REF='jyimbfnrqszduomisvfj';
 const PRODUCTION_REF='fcbffqcmvgdojsdfwgyt';
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
@@ -12,6 +13,8 @@ export function previewEnvironment(env){
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
   VITE_LEGAL_PAGES_ENABLED:'false',
   VITE_IOS_PREVIEW_SMOKE:'true',
+  VITE_BETA_ELO_ENABLED:'false',
+  VITE_BETA_REGIONS_ENABLED:'false',
  };
  if(mode==='offline')return {...flags,VITE_SUPABASE_URL:'https://runnit-preview.invalid',VITE_SUPABASE_ANON_KEY:'preview-not-a-real-key'};
  if(env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.GITHUB_REF!=='refs/heads/develop')
@@ -24,7 +27,8 @@ export function previewEnvironment(env){
   throw Error('Synthetic-only test project confirmation missing');
  if(typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(key))
   throw Error('Only a Supabase publishable key is allowed');
- return {...flags,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_ANON_KEY:key};
+ const rankingEnabled=ref===RANKING_BETA_REF?'true':'false';
+ return {...flags,VITE_BETA_ELO_ENABLED:rankingEnabled,VITE_BETA_REGIONS_ENABLED:rankingEnabled,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_ANON_KEY:key};
 }
 function isApprovedTestConfig(config){
  return typeof config?.VITE_SUPABASE_URL==='string'&&
