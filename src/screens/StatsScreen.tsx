@@ -91,6 +91,8 @@ export default function StatsScreen({userId}:Props) {
  const {search}=useLocation();
  const historyRequested=new URLSearchParams(search).get('history')==='1';
  const [historyOpen,setHistoryOpen]=useState(historyRequested);
+ const [historyLimit,setHistoryLimit]=useState(12);
+ useEffect(()=>setHistoryLimit(12),[userId]);
  useEffect(()=>{if(historyRequested)setHistoryOpen(true);},[historyRequested]);
  useEffect(()=>{
    if(!historyRequested || !userId || loading || error)return;
@@ -110,14 +112,15 @@ export default function StatsScreen({userId}:Props) {
    return()=>cancelAnimationFrame(frame);
  },[userId,loading,error]);
  const progress=stats.weeklyMeasuredDistanceM===null?0:stats.weeklyMeasuredDistanceM/goal.goalM;
- const entries=useMemo(()=>[
+ const allEntries=useMemo(()=>[
    ...races.map(r=>({id:'d-'+r.id,at:r.occurredAt,
      title:'1V1 · '+r.distanceM+' M',time:formatStatsTime(r.timeMs),
      sub:r.archivedPersonal?'PRIVATE LAUFZEIT · OHNE WERTUNG':r.completed?r.outcome==='won'?'DUELL GEWONNEN':r.outcome==='lost'?'DUELL VERLOREN':r.outcome==='tie'?'REMIS':'ERGEBNIS GESPEICHERT':'DUELL NICHT ABGESCHLOSSEN'})),
    ...ghostSessions.map(g=>({id:'g-'+g.id,at:g.created_at,
      title:'GHOST · '+g.target_distance_m+' M',time:formatStatsTime(g.elapsed_ms),
      sub:g.run_state==='finished'?'SOLO-TRAINING · ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
- ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,12),[races,ghostSessions]);
+ ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id)),[races,ghostSessions]);
+ const entries=allEntries.slice(0,historyLimit);
 
  const winRate=stats.completedDuels?Math.round(stats.wins/stats.completedDuels*100):null;
  const saveGoal=async()=>{
@@ -230,9 +233,12 @@ export default function StatsScreen({userId}:Props) {
        </section>
 
        <details className="stats-v2-panel stats-v2-history" aria-labelledby="stats-history" open={historyOpen} onToggle={event=>setHistoryOpen(event.currentTarget.open)}>
-         <summary><Headline id="stats-history" detail={entries.length+' EINTRÄGE'}>LETZTE <em>LÄUFE</em></Headline></summary>
-         {entries.length===0?<p className="stats-v2-caption">Noch keine abgeschlossenen Läufe gespeichert.</p>:
+         <summary><Headline id="stats-history" detail={allEntries.length+' GELADEN'}>LETZTE <em>LÄUFE</em></Headline></summary>
+         {entries.length===0?<p className="stats-v2-caption">Noch keine Läufe gespeichert.</p>:
          <ol>{entries.map(e=><li key={e.id}><span><strong>{e.title}</strong><small>{e.sub} · {Number.isFinite(Date.parse(e.at))?new Date(e.at).toLocaleDateString('de-DE'):''}</small></span><b>{e.time}</b></li>)}</ol>}
+         {entries.length<allEntries.length&&<button type="button" className="stats-v2-link" onClick={()=>setHistoryLimit(n=>n+12)}>ÄLTERE LÄUFE ANZEIGEN ({allEntries.length-entries.length})</button>}
+         {entries.length>12&&<button type="button" className="stats-v2-link" onClick={()=>setHistoryLimit(12)}>WENIGER ANZEIGEN</button>}
+         {allEntries.length>0&&<p className="stats-v2-caption">Bis zu 150 geladene Duell-/Archiveinträge und 150 Ghost Runs. Ältere Daten können fehlen.</p>}
        </details>
        <p className="stats-v2-safety"><ShieldCheck aria-hidden="true" size={18}/>
          Die Anzeige basiert auf gespeicherten Beta-Renndaten. GPS-/IMU-Messungen sind noch nicht unabhängig manipulationssicher.
