@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, BarChart3, Crown, Flame, Gauge, RefreshCw, ShieldAlert, Swords, Timer, Trophy, UserRound, Users, Zap } from 'lucide-react';
 import BottomNav from '../components/ui/BottomNav';
@@ -141,7 +142,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      if(!automatic){setRegionOpen(false);setRegionHits([]);}
     }
     else setRegionState(prev=>detectRankingRegion(prev,null));
-    if(!hit)setRegionMessage('Kein Ort erkannt. Bitte manuell suchen.');
+    if(!hit){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Kein Ort erkannt. Bitte manuell suchen.');}
    }
   }catch{if(regionActive.current&&!controller.signal.aborted){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');}}
   finally{if(regionPending.current===controller){regionPending.current=null;autoPending.current=false;if(regionActive.current)setRegionBusy(false);}}
@@ -185,7 +186,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   {scope!=='global'&&<div className="arena-scope-note">
    <button type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
    {autoRegion&&autoNeedsPermission&&<p className="text-xs text-white/70" role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
-   {regionOpen&&<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
+   {regionOpen&&createPortal(<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
     <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
     <label htmlFor="legends-region-search">{scope==='country'?'Land suchen':'Stadt suchen'}</label>
     <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
@@ -194,7 +195,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten an Photon übertragen. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung. Die Einstellung gilt für dieses Gerät.</p>
     {regionHits.map(({region,context})=><button className="block w-full rounded-lg border border-cyan-300/30 px-3 py-2 text-left" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
     {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
-   </div></div>}
+   </div></div>,document.body)}
   </div>}
  </div>:null;
  const consentKey=JSON.stringify([userId??null,revision]);
