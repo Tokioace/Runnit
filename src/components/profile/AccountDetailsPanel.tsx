@@ -3,6 +3,7 @@ import { CheckCircle2, LogOut, Mail, Pencil, Save, ShieldAlert, UserRound } from
 import type { AuthUser, UseSupabaseUserReturn } from '../../hooks/useSupabaseUser';
 import { getAccountDisplayNameError } from '../../lib/accountProfile';
 import AccountDeletionPanel from './AccountDeletionPanel';
+import RankingRegionPanel from './RankingRegionPanel';
 
 type Props = {
   user: AuthUser;
@@ -189,6 +190,7 @@ export default function AccountDetailsPanel({ user, updateDisplayName, changePas
           <LogOut className="h-4 w-4" aria-hidden="true" /> Abmelden
         </button>
       )}
+      {import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true' && <RankingRegionPanel key={user.id} userId={user.id} />}
       {import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true' && <AccountDeletionPanel key={user.id} userId={user.id} />}
     </section>
   );
