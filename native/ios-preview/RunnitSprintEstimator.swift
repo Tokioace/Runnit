@@ -236,3 +236,40 @@ struct RunnitKalmanPlane {
         return true
     }
 }
+
+
+// Bounded in-memory acceleration timeline. GPS updates are evaluated at their
+// measurement time, not callback time. No extrapolation across missing IMU data.
+struct RunnitFusionTimeline {
+    struct Sample {
+        let time: Double
+        let east: Double
+        let north: Double
+    }
+    private(set) var filter: RunnitKalmanPlane
+    private var samples: [Sample] = []
+    init(filter: RunnitKalmanPlane) { self.filter = filter }
+    mutating func push(_ sample: Sample) -> Bool {
+        guard sample.time.isFinite, sample.time > filter.time,
+              sample.time > (samples.last?.time ?? filter.time),
+              hypot(sample.east, sample.north) <= 40,
+              samples.count < 300 else { return false }
+        samples.append(sample)
+        return true
+    }
+    mutating func observe(time: Double, east: Double, north: Double, accuracyM: Double) -> Bool {
+        guard time > filter.time, time - filter.time <= 3,
+              let last = samples.last, last.time >= time else { return false }
+        var next = filter
+        for sample in samples {
+            let end = min(time, sample.time)
+            guard sample.time - next.time <= 0.25,
+                  next.predict(to: end, eastAcceleration: sample.east, northAcceleration: sample.north) else { return false }
+            if end == time { break }
+        }
+        guard next.observe(at: time, east: east, north: north, accuracyM: accuracyM) else { return false }
+        filter = next
+        samples.removeAll { $0.time <= time }
+        return true
+    }
+}
