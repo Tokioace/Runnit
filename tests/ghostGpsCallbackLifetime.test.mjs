@@ -33,5 +33,5 @@ test('automatic, manual and countdown one-shot GPS callbacks cannot mutate subse
  assert.match(source,/if \(stillPreparing\(\) && phaseRef.current === 'acquiring'\) \{\s*setNotice/);
  assert.match(source,/pos => \{\s*const current = stillPreparing\(\);\s*release\(\);\s*if \(current\) onGps\(pos\);/);
  assert.match(source,/const stillCounting = \(\) => !cancelled && isGpsLive\(\) && phaseRef.current === 'countdown'/);
- assert.match(source,/pos => \{ if \(stillCounting\(\)\) onGps\(pos\); \}/);
+ assert.match(source,/pos => \{ pending = false; if \(stillCounting\(\)\) onGps\(pos\); \}/);
 });
