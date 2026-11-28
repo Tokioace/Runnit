@@ -296,3 +296,17 @@ test('Guest identity panel is usable and never shows a fake runner ID', () => {
  assert.ok(s.includes('disabled={saving || profileLoading || profileReadError}'));
  assert.ok(s.includes("open('editor'); setDraft({ ...profile, avatar: item });"));
  });
+
+test('official Zak and Zoe portraits are selectable and survive metadata decoding',()=>{
+ const s=read('src/screens/ProfileScreen.tsx');
+ assert.ok(s.includes("zak: '/runnit-legends-zak-photo.webp'"));
+ assert.ok(s.includes("zoe: '/runnit-legends-zoe-photo.webp'"));
+ assert.ok(s.includes("avatar === 'zak' || avatar === 'zoe'"));
+ assert.equal((s.match(/AVATARS\.map/g)||[]).length,2);
+ for(const name of ['zak','zoe']){
+  const art=readFileSync(new URL('../public/runnit-legends-'+name+'-photo.webp',import.meta.url));
+  assert.equal(art.toString('ascii',0,4),'RIFF');
+  assert.equal(art.toString('ascii',8,12),'WEBP');
+ }
+ assert.match(s,/src="\/assets\/runnit-reference-runner\.webp"/);
+});
