@@ -13,6 +13,7 @@ import LegalLinks from '../components/legal/LegalLinks';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime } from '../lib/runnerHistory';
+import { runnerMedals } from '../lib/runnerMedals';
 import '../styles/profileY2k.css';
 import '../styles/profileHub.css';
 
@@ -456,10 +457,15 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
           </>}
           {activeSection === 'badges' && <>
             <div className="rp-hub-detail-head"><h2>BADGES</h2><span>ECHTE AUSZEICHNUNGEN</span></div>
-            <div className="rp-hub-badges-empty"><Trophy aria-hidden="true" />
-              <div><strong>DEIN TROPHÄENREGAL</strong>
-                <p>Noch keine vergebenen Badges. Hier erscheinen nur tatsächlich freigeschaltete Auszeichnungen.</p></div>
-            </div>
+            {!historyAvailable ? <p className="rp-hub-mininote" role="status">{!user ? 'Melde dich für deine Medaillen an.' : history.loading ? 'Laufdaten werden geladen …' : 'Medaillen derzeit nicht verfügbar.'}</p> : <>
+              <div className="rp-hub-medals">
+                {runnerMedals(history.races, history.ghostSessions, history.now.getTime()).map(medal =>
+                  <div className={'rp-hub-medal' + (medal.earned ? ' is-earned' : '')} key={medal.id}>
+                    <Trophy aria-hidden="true" /><div><strong>{medal.name}</strong><small>{medal.description} · {medal.earned ? 'ERREICHT' : 'GESPERRT'}</small></div>
+                  </div>)}
+              </div>
+              <p className="rp-hub-mininote">Private Beta-Medaillen aus den letzten geladenen Läufen (bis zu 150 je Typ). Keine verifizierte Wettkampfwertung; bei gelöschten oder älteren Läufen können sie entfallen.</p>
+            </>}
           </>}
           {!user && activeSection !== 'identity' && <Link className="rp-login-inline rp-hub-login" to="/login?next=%2Fprofile">ANMELDEN, UM DEIN PROFIL ZU SPEICHERN</Link>}
         </section>
