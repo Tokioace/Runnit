@@ -56,8 +56,8 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
             <h1 title={name}>{name}</h1>
             <span className="runnit-showcase-lime-line" aria-hidden="true" />
             <p className="runnit-showcase-challenge">BEREIT FÜR DAS<br />NÄCHSTE DUELL?</p>
+            <Link to="/ghost-run" className="runnit-showcase-solo">GHOST RUN SOLO <span aria-hidden="true">›</span></Link>
           </div>
-          <Link to="/ghost-run" className="runnit-showcase-solo">GHOST RUN SOLO <span aria-hidden="true">›</span></Link>
           {messagesOpen && (
             <div className="runnit-showcase-messages" id="runnit-showcase-messages" role="region" aria-label="Meldungen">
               <div className="runnit-showcase-messages-title"><strong>DEINE MELDUNGEN</strong>
