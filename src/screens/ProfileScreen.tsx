@@ -134,7 +134,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const history = useRunnerHistory(user?.id);
   const [profile, setProfile] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
   const [draft, setDraft] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
-  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(Boolean(user?.id));
+  const [profileReadError, setProfileReadError] = useState(false);
   const [performance, setPerformance] = useState<Performance>(EMPTY_PERFORMANCE);
   const [performanceError, setPerformanceError] = useState(false);
   const [pane, setPane] = useState<Pane>(null);
@@ -156,6 +157,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setPerformanceError(false);
       setOptedIn(false);
       setProfileLoading(false);
+      setProfileReadError(false);
       setConsentLoading(false);
       setConsentError('');
       return;
@@ -168,6 +170,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setOptedIn(false);
     setConsentError('');
     setProfileLoading(true);
+    setProfileReadError(false);
     setConsentLoading(true);
     setPerformanceError(false);
     void (async () => {
@@ -184,7 +187,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         const loaded = profileFromMetadata(identity.data.user.user_metadata);
         setProfile(loaded);
         setDraft(loaded);
-      }
+      } else { setProfileReadError(true); }
       setProfileLoading(false);
       if (consent.error) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
       else { setConsentError(''); setOptedIn(consent.data?.leaderboard_opt_in === true); }
@@ -227,7 +230,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     if (!user?.id) { setError('Melde dich an, um dein Profil zu speichern.'); return false; }
     const validation = validateProfile(next);
     if (validation) { setError(validation); return false; }
-    if (saving) return false;
+    if (saving || profileLoading || profileReadError) return false;
     setSaving(true); setError(null);
     try {
       const assertCurrent = beginAccountMutation();
@@ -245,7 +248,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setError('Speichern fehlgeschlagen. Bitte prüfe deine Anmeldung.');
       return false;
     } finally { setSaving(false); }
-  }, [user?.id, saving, beginAccountMutation]);
+  }, [user?.id, saving, profileLoading, profileReadError, beginAccountMutation]);
 
   async function submitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -411,7 +414,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <div className="rp-hub-style-layout">
               <div className="rp-hub-style-avatars" aria-label="Vorhandene Profilbilder">
                 {(['original', 'arcade', 'classic'] as Avatar[]).map(item =>
-                  <button key={item} type="button" onClick={() => open('editor')}
+                  <button key={item} type="button" onClick={() => { open('editor'); setDraft({ ...profile, avatar: item }); }}
                     aria-label={'Profilbild ' + avatarNames[item] + ' im Editor auswählen'}
                     className={profile.avatar === item ? 'is-current' : ''}>
                     <img src={avatarImages[item]} alt="" /><span>{avatarNames[item]}</span>
@@ -440,7 +443,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <div className="rp-hub-detail-head"><h2>TRAINING & ZIELE</h2><button type="button" onClick={() => open('training')}><Dumbbell size={15} /> TRAINING</button></div>
             <div className="rp-hub-detail-inline"><span>LAUFSTIL</span><strong>{profile.runningStyle || 'Keine Angabe'}</strong></div>
             <div className="rp-hub-detail-copy">
-              <label><input type="checkbox" checked={profile.focusDone} disabled={isGuest || !profile.focus || saving}
+              <label><input type="checkbox" checked={profile.focusDone} disabled={isGuest || !profile.focus || saving || profileLoading || profileReadError}
                 aria-label="Persönliches Ziel als erledigt markieren" onChange={() => { void toggleGoal(); }} />
                 <span>{profile.focus || 'Noch kein Ziel gesetzt'}</span></label>
               <button type="button" onClick={() => open('goals')} aria-label="Ziel bearbeiten"><Pencil size={16} /></button>
@@ -492,6 +495,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
           </div>}
           {pane !== 'account' && pane !== 'privacy' && pane !== 'badges' && (user ?
             <form className="rp-modal-form" onSubmit={(event) => { void submitProfile(event); }}>
+              {(profileLoading || profileReadError) && <p role="status" className="rp-modal-error">{profileLoading ? 'Profildaten werden geladen …' : 'Profil konnte nicht geladen werden. Bitte öffne die Profilseite erneut.'}</p>
               {pane === 'editor' && <>
                 <p className="rp-mini-note">Wähle dein RUNNIT-Profilbild. Die Auswahl wird mit deinem Konto synchronisiert.</p>
                 <div className="rp-avatar-grid">
@@ -560,7 +564,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
                 <textarea maxLength={180} value={draft.bio} onChange={event => setDraft({ ...draft, bio: event.currentTarget.value })} placeholder="Wer bist du? Was motiviert dich?" />
               </label>}
               {error && <p role="alert" className="rp-modal-error">{error}</p>}
-              <button className="rp-modal-save" type="submit" disabled={saving}>{saving ? 'SPEICHERT …' : 'IN SUPABASE SPEICHERN'}</button>
+              <button className="rp-modal-save" type="submit" disabled={saving || profileLoading || profileReadError}>{saving ? 'SPEICHERT …' : 'IN SUPABASE SPEICHERN'}</button>
               <button className="rp-modal-secondary" type="button" onClick={() => setPane('privacy')}><ShieldCheck size={15}/> PRIVATSPHÄRE</button>
             </form> : <div className="rp-modal-form"><p>Als Gast kannst du das Profil ansehen. Zum Speichern melde dich an.</p>
               <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>
