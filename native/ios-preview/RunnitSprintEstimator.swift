@@ -282,6 +282,19 @@ struct RunnitEarthAcceleration {
     static func project(x: Double, y: Double, z: Double, matrix m: [Double]) -> (east: Double, north: Double)? {
         guard m.count == 9, m.allSatisfy({ $0.isFinite }),
               x.isFinite, y.isFinite, z.isFinite else { return nil }
+        // A proper rotation preserves lengths and handedness. Reject corrupt
+        // matrices rather than scaling or reflecting physical acceleration.
+        let tolerance = 0.001
+        for i in 0..<3 {
+            for j in i..<3 {
+                let dot = (0..<3).reduce(0.0) { $0 + m[i*3+$1]*m[j*3+$1] }
+                guard abs(dot - (i == j ? 1.0 : 0.0)) <= tolerance else { return nil }
+            }
+        }
+        let determinant = m[0]*(m[4]*m[8]-m[5]*m[7])
+            - m[1]*(m[3]*m[8]-m[5]*m[6])
+            + m[2]*(m[3]*m[7]-m[4]*m[6])
+        guard abs(determinant - 1) <= tolerance else { return nil }
         let north = (m[0]*x + m[3]*y + m[6]*z) * 9.80665
         let east = -(m[1]*x + m[4]*y + m[7]*z) * 9.80665
         guard hypot(east, north) <= 40 else { return nil }

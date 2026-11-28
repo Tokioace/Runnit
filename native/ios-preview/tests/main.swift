@@ -138,3 +138,14 @@ do {
     gap.push(.init(time: 1, east: 2, north: 0))
     check(gap.failed && gap.accepted == 0, "gap fails closed")
 }
+
+
+do {
+    for matrix: [Double] in [[0,0,0,0,0,0,0,0,0], [2,0,0,0,1,0,0,0,1], [1,0,0,1,0,0,0,0,1], [-1,0,0,0,1,0,0,0,1], [1,0,0,0,1,0,0,0,Double.nan]] {
+        check(RunnitEarthAcceleration.project(x: 0.1, y: 0, z: 0, matrix: matrix) == nil, "reject invalid rotation")
+    }
+    let c = sqrt(0.5)
+    let tilted: [Double] = [c,0,c,0,1,0,-c,0,c]
+    let a = RunnitEarthAcceleration.project(x: c, y: 0, z: -c, matrix: tilted)!
+    check(abs(a.north - 9.80665) < 0.000001 && abs(a.east) < 0.000001, "tilted phone preserves north acceleration")
+}
