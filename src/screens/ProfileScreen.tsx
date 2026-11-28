@@ -495,7 +495,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
           </div>}
           {pane !== 'account' && pane !== 'privacy' && pane !== 'badges' && (user ?
             <form className="rp-modal-form" onSubmit={(event) => { void submitProfile(event); }}>
-              {(profileLoading || profileReadError) && <p role="status" className="rp-modal-error">{profileLoading ? 'Profildaten werden geladen …' : 'Profil konnte nicht geladen werden. Bitte öffne die Profilseite erneut.'}</p>
+              {(profileLoading || profileReadError) && <p role="status" className="rp-modal-error">{profileLoading ? 'Profildaten werden geladen …' : 'Profil konnte nicht geladen werden. Bitte öffne die Profilseite erneut.'}</p>}
               {pane === 'editor' && <>
                 <p className="rp-mini-note">Wähle dein RUNNIT-Profilbild. Die Auswahl wird mit deinem Konto synchronisiert.</p>
                 <div className="rp-avatar-grid">
