@@ -183,3 +183,17 @@ do {
     }
     check(bias.estimate(at: 3.2) == nil, "reject unstable acceleration")
 }
+
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    check(plane.predict(to: 0.2, eastAcceleration: 1, northAcceleration: 1), "predict small drift")
+    let speed = plane.speedMps
+    check(!plane.observeStationary(at: 0.1), "reject stale zero velocity")
+    check(plane.observeStationary(at: 0.2), "accept confirmed stationary update")
+    check(plane.speedMps < speed && plane.lastObservation == 0, "reduce drift without refreshing GPS")
+    var moving = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    check(moving.predict(to: 0.2, eastAcceleration: 5, northAcceleration: 0), "predict moving runner")
+    let before = moving.speedMps
+    check(!moving.observeStationary(at: 0.2) && moving.speedMps == before, "reject moving state atomically")
+}
