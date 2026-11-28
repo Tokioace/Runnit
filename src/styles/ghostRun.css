@@ -68,4 +68,16 @@
 .runnit-ghost-top{min-width:0;gap:clamp(5px,2vw,12px)}
 .runnit-ghost-top>span:nth-child(2){min-width:0;flex:1;text-align:center;letter-spacing:.07em;white-space:nowrap;font-size:clamp(8px,2.4vw,10px)}
 .runnit-ghost-beta{flex-shrink:0;padding:6px 5px;font-size:clamp(8px,2.3vw,10px);letter-spacing:.02em}
-.runnit-ghost-hero h1{font-size:clamp(37px,11vw,66px);overflow-wrap:normal;white-space:nowrap}
+.runnit-ghost-wrap,.runnit-ghost-card{grid-template-columns:minmax(0,1fr)}
+.runnit-ghost-wrap{width:100%;max-width:560px}
+.runnit-ghost-wrap>*,.runnit-ghost-card>*{min-width:0;max-width:100%}
+.runnit-ghost-hero h1{font-size:clamp(30px,10vw,66px);overflow-wrap:anywhere;white-space:normal}
+.runnit-ghost-hero p,.runnit-ghost-hero>span,.runnit-ghost-status,.runnit-ghost-small,.runnit-ghost-disclaimer{overflow-wrap:anywhere}
+.runnit-ghost-top>span:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+.runnit-ghost-grid>div{min-width:0;overflow-wrap:anywhere}
+.runnit-ghost-grid small{letter-spacing:.05em}
+.runnit-ghost-card .race-arcade-primary,.runnit-ghost-card .race-arcade-danger-link,.runnit-ghost-secondary{box-sizing:border-box;min-width:0;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere}
+.runnit-ghost-card .race-arcade-primary{font-size:clamp(14px,4.5vw,20px);padding-inline:10px}
+.runnit-ghost-metric>span{min-width:0;overflow-wrap:anywhere}
+.runnit-ghost-metric strong{white-space:normal;overflow-wrap:anywhere;text-align:right}
+
