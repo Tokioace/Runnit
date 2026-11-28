@@ -1,0 +1,31 @@
+-- Run immediately after concurrent finish fixture, in disposable PostgreSQL only.
+BEGIN;
+\ir beta_elo.sql
+SET ROLE anon;
+DO $test$
+BEGIN
+ IF (SELECT count(*) FROM public.list_beta_runnit_elo(10)) <> 2 THEN RAISE EXCEPTION 'missing paired ratings'; END IF;
+ IF (SELECT rating FROM public.list_beta_runnit_elo(10) WHERE rank_position=1) IS DISTINCT FROM 1016 THEN RAISE EXCEPTION 'wrong winner Elo'; END IF;
+ IF (SELECT rating FROM public.list_beta_runnit_elo(10) WHERE rank_position=2) IS DISTINCT FROM 984 THEN RAISE EXCEPTION 'wrong loser Elo'; END IF;
+ IF (SELECT count(*) FROM public.list_beta_runnit_elo(1)) <> 1 THEN RAISE EXCEPTION 'guest limit ignored'; END IF;
+ IF EXISTS (SELECT 1 FROM public.list_beta_runnit_elo(10) WHERE upset_wins<>0 OR races_count<>1) THEN RAISE EXCEPTION 'invalid counts'; END IF;
+END
+$test$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
+DO $test$
+BEGIN
+ IF (SELECT count(*) FROM public.list_beta_runnit_elo(1)) <> 2 THEN RAISE EXCEPTION 'own rank beyond cutoff missing'; END IF;
+END
+$test$;
+RESET ROLE;
+UPDATE public.users SET leaderboard_opt_in=false WHERE id='00000000-0000-4000-8000-000000000012';
+SET ROLE authenticated;
+DO $test$
+BEGIN
+ IF (SELECT count(*) FROM public.list_beta_runnit_elo(10)) <> 1 THEN RAISE EXCEPTION 'private player exposed'; END IF;
+END
+$test$;
+RESET ROLE;
+ROLLBACK;
