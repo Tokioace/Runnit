@@ -540,25 +540,29 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     setCurrentPhase('countdown');
   };
 
-  // While stationary iOS may throttle watchPosition. Ask for a genuinely
-  // current GPS fix shortly before GO; never fabricate a newer timestamp.
+  // While stationary iOS may throttle watchPosition. Request genuinely
+  // current GPS fixes throughout the countdown; never fabricate a newer timestamp.
   useEffect(() => {
     if (phase !== 'countdown' || countdownAt === null || !navigator.geolocation) return;
     let cancelled = false;
     const isGpsLive = gpsLifetime.current.capture();
     const stillCounting = () => !cancelled && isGpsLive() && phaseRef.current === 'countdown' &&
       countdownAtRef.current === countdownAt && document.visibilityState === 'visible';
-    const timer = window.setTimeout(() => {
-      if (!stillCounting()) return;
+    let pending = false;
+    const requestFix = () => {
+      if (!stillCounting() || pending) return;
+      pending = true;
       try {
         navigator.geolocation.getCurrentPosition(
-          pos => { if (stillCounting()) onGps(pos); },
-          () => {}, // existing watch remains authoritative on error
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 2500 },
+          pos => { pending = false; if (stillCounting()) onGps(pos); },
+          () => { pending = false; },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 2000 },
         );
-      } catch { /* existing watch remains authoritative */ }
-    }, Math.max(0, countdownAt - Date.now() - 2300));
-    return () => { cancelled = true; window.clearTimeout(timer); };
+      } catch { pending = false; }
+    };
+    requestFix();
+    const timer = window.setInterval(requestFix, 750);
+    return () => { cancelled = true; window.clearInterval(timer); };
   }, [phase, countdownAt, onGps]);
 
   const beginRun = (): boolean => {
