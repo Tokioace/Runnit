@@ -34,7 +34,13 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(swift,/allowsBackgroundLocationUpdates = false/);
  assert.match(swift,/stopUpdatingLocation/);
  assert.match(swift,/stopDeviceMotionUpdates/);
- assert.doesNotMatch(swift,/\.coordinate|URLSession|UserDefaults/);
+ // The sole coordinate access is a local validity predicate, not a bridge payload.
+ assert.match(swift,/CLLocationCoordinate2DIsValid\(fix\.coordinate\)/);
+ assert.doesNotMatch(swift.replace('CLLocationCoordinate2DIsValid(fix.coordinate)', 'localValidityCheck'),/\.coordinate|URLSession|UserDefaults/);
+ assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
+ assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
+ assert.match(swift,/desiredAccuracy = kCLLocationAccuracyBestForNavigation/);
+ assert.match(swift,/pausesLocationUpdatesAutomatically = false/);
  assert.doesNotMatch(read('src/screens/NativeSensorScreen.tsx'),/supabase|localStorage|fetch\(/);
  assert.match(read('src/App.tsx'),/isNativeAuthRuntime\(\) && <Route path="\/native-sensors"/);
 });
