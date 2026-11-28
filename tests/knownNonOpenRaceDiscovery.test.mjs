@@ -6,7 +6,7 @@ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'
 test('confirmed non-open events cannot be restored by delayed nearby, regional or hosted reads',()=>{
   assert.match(map,/reconcileOpenRaces\(previous, mapped, authUser.id\)\s*\.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\)\)/);
   assert.match(map,/setRegionalRuns\(\(data \?\? \[\]\).flatMap\(row => \{\s*if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) return \[\];/);
-  assert.match(map,/const open = runs.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\)\);\s*setHostedOpenDuels\(open\)/);
+  assert.match(map,/const open = runs.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\) &&\s*\(!run.expiresAt \|\| isOpenEventAvailable\(run.expiresAt, now\)\)\);\s*setHostedOpenDuels\(open\)/);
   const cancellation=map.slice(map.indexOf('const confirmCancelHostedRun ='),map.indexOf('const sendFinishedTime ='));
   assert.match(cancellation,/requestHostedDiscoveryRef.current\?\.\(\);/);
   assert.doesNotMatch(cancellation,/listHostedOpenDuels\(/);
@@ -33,4 +33,8 @@ test('late host creation cannot republish an already matched or expired event',(
   assert.match(guard,/if \(!isOpenEventAvailable\(data.expires_at\)\) \{\s*setDiscoveryRefreshTick\(tick => tick \+ 1\);\s*setRaceNotice\([^\n]+\);\s*return;\s*\}/);
   assert.ok(host.indexOf('setOpenRuns(previous => [created')>publish);
   assert.ok(host.indexOf('setHostedOpenDuels(previous => [')>publish);
+});
+
+test('hosted discovery checks expiry at response application',()=>{
+  assert.match(map,/if \(!hostedReadCurrent\(\)\) return;\s*\/\/[^\n]*\n\s*const now = Date.now\(\);\s*const open = runs.filter/);
 });
