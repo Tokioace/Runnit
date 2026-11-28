@@ -11,7 +11,7 @@ test('one visible player cannot stretch into a full-height leaderboard tile', ()
   assert.match(fixes, /\.runnit-competition \.arena-live-board \{[\s\S]*?flex: 0 1 auto;/);
   assert.match(fixes, /\.runnit-competition \.arena-board-row,[\s\S]*?flex: 0 0 clamp\(29px, 3\.7dvh, 34px\);/);
   assert.match(fixes, /\.runnit-competition \.arena-board-list \{[\s\S]*?overflow-y: auto;/);
-  assert.match(screen, /rows\.slice\(0,10\)/);
+  assert.match(screen, /rows\.filter\(row=>row\.rank_position<=10\)\.slice\(0,10\)/);
 });
 
 test('real rival panels are content-sized rather than half-screen blank cards', () => {
