@@ -58,3 +58,22 @@ stationary.push(time:3,magnitude:10)
 let still = stationary.summarize(from:0,through:4)
 check(still.candidates == 0 && still.cadence == nil && still.samples == 201, "invalid and stationary samples")
 print("Swift motion candidate synthetic tests passed")
+
+
+// Experimental Kalman core: deterministic synthetic input, not field evidence.
+do {
+    var axis = RunnitKalmanAxis(accuracyM: 3)!
+    for _ in 0..<50 { precondition(axis.predict(dt: 0.02, acceleration: 2)) }
+    precondition(abs(axis.position - 1) < 0.000001)
+    precondition(abs(axis.velocity - 2) < 0.000001)
+    let prior = axis.position
+    precondition(!axis.observe(position: 500, accuracyM: 2))
+    precondition(axis.position == prior)
+    precondition(!axis.predict(dt: 1, acceleration: 0))
+    precondition(!axis.predict(dt: 0.02, acceleration: .nan))
+    let variance = axis.p00
+    precondition(axis.observe(position: 1.2, accuracyM: 3))
+    precondition(axis.position > prior && axis.position < 1.2)
+    precondition(axis.p00 >= 0 && axis.p00 < variance && axis.p11 >= 0)
+    precondition(RunnitKalmanAxis(accuracyM: 20) == nil)
+}

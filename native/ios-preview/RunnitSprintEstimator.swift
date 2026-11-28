@@ -134,3 +134,50 @@ struct RunnitMotionCapture {
         return result(cadence >= 140 && cadence <= 300 ? "sprint-like" : "other-rhythm", cadence)
     }
 }
+
+
+// Experimental one-axis constant-velocity Kalman core. Acceleration is an
+// externally supplied, earth-frame control input (m/s²), not phone-frame magnitude.
+// Two independent axes can be used in a local tangent plane. No race authority.
+struct RunnitKalmanAxis {
+    private(set) var position = 0.0
+    private(set) var velocity = 0.0
+    private(set) var p00: Double
+    private(set) var p11 = 25.0
+    private var p01 = 0.0
+
+    init?(accuracyM: Double) {
+        guard accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15 else { return nil }
+        p00 = max(1, accuracyM * accuracyM)
+    }
+
+    mutating func predict(dt: Double, acceleration: Double) -> Bool {
+        guard dt.isFinite, dt > 0, dt <= 0.25, acceleration.isFinite,
+              abs(acceleration) <= 40 else { return false }
+        let q = 9.0 // provisional acceleration noise variance
+        position += velocity * dt + 0.5 * acceleration * dt * dt
+        velocity += acceleration * dt
+        p00 += 2 * dt * p01 + dt * dt * p11 + q * pow(dt, 4) / 4
+        p01 += dt * p11 + q * pow(dt, 3) / 2
+        p11 += q * dt * dt
+        return true
+    }
+
+    mutating func observe(position measurement: Double, accuracyM: Double) -> Bool {
+        guard measurement.isFinite, abs(measurement) <= 1000, accuracyM.isFinite,
+              accuracyM >= 0, accuracyM <= 15 else { return false }
+        let r = max(1, accuracyM * accuracyM)
+        let innovation = measurement - position
+        let variance = p00 + r
+        guard variance.isFinite, variance > 0, innovation * innovation <= 16 * variance else { return false }
+        let k0 = p00 / variance, k1 = p01 / variance
+        let old00 = p00, old01 = p01, old11 = p11
+        position += k0 * innovation
+        velocity += k1 * innovation
+        // Joseph covariance update avoids subtractive cancellation.
+        p00 = pow(1-k0, 2) * old00 + k0*k0*r
+        p01 = (1-k0)*(old01-k1*old00) + k0*k1*r
+        p11 = max(0, old11 - 2*k1*old01 + k1*k1*(old00+r))
+        return true
+    }
+}
