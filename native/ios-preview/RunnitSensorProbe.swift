@@ -44,6 +44,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var fusion: RunnitNativeFusion?
     private var fusionPlane: RunnitLocalPlane?
     private var trueNorthFrame = false
+    private var magneticQualityReady = false
     private var fusionPermissionLost = false
     private var finalMotion: RunnitMotionSummary?
 
@@ -141,6 +142,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fusion = nil; self.fusionPlane = nil
             self.fusionPermissionLost = false
+            self.magneticQualityReady = false
             self.trueNorthFrame = CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical)
                 && self.gps.accuracyAuthorization == .fullAccuracy
             self.motionAvailable = self.motion.isDeviceMotionAvailable
@@ -170,6 +172,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
                     self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
+                    self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
+                    if !self.magneticQualityReady { self.fusion = nil; self.fusionPlane = nil }
                     if self.trueNorthFrame, self.fusion != nil, data.timestamp > (self.sprintUptime ?? .infinity) {
                         let m = data.attitude.rotationMatrix
                         if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
@@ -205,7 +209,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
             // Start diagnostic fusion at GO, not at the stale anchor timestamp.
-            if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable,
+            if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
                let filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
                 self.fusionPlane = plane

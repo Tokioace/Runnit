@@ -140,5 +140,14 @@ test('repeated background or stop events do not discard a pending stop confirmat
  assert.match(swift,/if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
- assert.match(swift,/self.fusionPermissionLost = false\s*self.trueNorthFrame/);
+ const start = swift.slice(swift.indexOf('@objc public func startProbe'), swift.indexOf('@objc public func armSprint'));
+ assert.match(start,/self\.fusionPermissionLost = false\s*self\.magneticQualityReady = false\s*self\.trueNorthFrame/);
+});
+
+test('native fusion requires calibrated magnetic field quality',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/self\.magneticQualityReady = false/);
+ assert.match(swift,/self\.magneticQualityReady = data\.magneticField\.accuracy == \.high \|\| data\.magneticField\.accuracy == \.medium/);
+ assert.match(swift,/if !self\.magneticQualityReady \{ self\.fusion = nil; self\.fusionPlane = nil \}/);
+ assert.match(swift,/self\.motionAvailable, self\.magneticQualityReady,/);
 });
