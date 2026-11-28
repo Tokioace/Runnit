@@ -163,6 +163,22 @@ struct RunnitKalmanAxis {
         return true
     }
 
+    // Zero velocity is an independent measurement, not a position reset.
+    mutating func observeStationaryVelocity() -> Bool {
+        let r = 0.04
+        let variance = p11 + r
+        guard variance.isFinite, variance > 0, velocity.isFinite,
+              velocity*velocity <= 9*variance, abs(velocity) <= 0.5 else { return false }
+        let k0 = p01/variance, k1 = p11/variance
+        let old00 = p00, old01 = p01, old11 = p11
+        position -= k0*velocity
+        velocity *= 1-k1
+        p00 = max(0, old00 - 2*k0*old01 + k0*k0*(old11+r))
+        p01 = (1-k1)*(old01-k0*old11) + k0*k1*r
+        p11 = pow(1-k1,2)*old11 + k1*k1*r
+        return true
+    }
+
     mutating func observe(position measurement: Double, accuracyM: Double) -> Bool {
         guard measurement.isFinite, abs(measurement) <= 1000, accuracyM.isFinite,
               accuracyM >= 0, accuracyM <= 15 else { return false }
@@ -214,6 +230,14 @@ struct RunnitKalmanPlane {
     init?(time: Double, accuracyM: Double) {
         guard time.isFinite, let axis = RunnitKalmanAxis(accuracyM: accuracyM) else { return nil }
         east = axis; north = axis; self.time = time; lastObservation = time
+    }
+    // Caller must establish independent stationary evidence at this timestamp.
+    mutating func observeStationary(at timestamp: Double) -> Bool {
+        guard timestamp == time, speedMps <= 0.5 else { return false }
+        var e = east, n = north
+        guard e.observeStationaryVelocity(), n.observeStationaryVelocity() else { return false }
+        east = e; north = n
+        return true
     }
     var distanceM: Double { hypot(east.position, north.position) }
     var speedMps: Double { hypot(east.velocity, north.velocity) }
