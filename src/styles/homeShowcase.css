@@ -162,7 +162,7 @@
 }
 
 /* Preserve solo training access without another redundant dashboard card. */
-.runnit-showcase-solo { position:absolute; left:20px; bottom:8px; display:flex; align-items:center; gap:6px; width:max-content; min-height:44px; padding:0 10px; border:1px solid #5cf2ff; border-radius:8px; background:rgba(5,13,39,.9); color:#5cf2ff; font-size:12px; font-weight:900; font-style:italic; letter-spacing:.04em; text-decoration:none; }
+.runnit-showcase-solo { position:static; margin-top:8px; display:flex; align-items:center; gap:6px; width:max-content; min-height:44px; padding:0 10px; border:1px solid #5cf2ff; border-radius:8px; background:rgba(5,13,39,.9); color:#5cf2ff; font-size:12px; font-weight:900; font-style:italic; letter-spacing:.04em; text-decoration:none; }
 .runnit-showcase-solo span { font-size:16px; vertical-align:-1px; }
 
 
@@ -206,4 +206,13 @@
   .runnit-showcase-goal { margin-top:8px; }
   .runnit-showcase-records { margin-top:8px; }
   .runnit-showcase-record { min-height:49px; }
+}
+
+/* Keep greeting and solo shortcut in one flowing stack; the hero can grow
+ * when text or safe-area insets require more space. */
+.runnit-showcase-hero { height:auto; min-height:clamp(270px,35.3dvh,344px); display:flex; flex-direction:column; padding-bottom:12px; }
+.runnit-showcase-greeting { position:static; margin-top:auto; padding-top:12px; max-width:60%; }
+.runnit-showcase-greeting .runnit-showcase-solo { max-width:100%; white-space:normal; }
+@media (max-height:740px) {
+ .runnit-showcase-hero { min-height:clamp(244px,34.4dvh,272px); }
 }
