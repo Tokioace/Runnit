@@ -209,3 +209,13 @@ test('STATS screenshot refinement does not change dimensions, Supabase values or
  assert.match(screen,/stats-v2-speed-needle/);
  assert.match(screen,/strokeDashoffset/);
 });
+
+ test('profile links directly to the existing private run archive',()=>{
+ const profile=read('src/screens/ProfileScreen.tsx');
+ const stats=read('src/screens/StatsScreen.tsx');
+ assert.ok(profile.includes('to="/stats?history=1"'));
+ assert.ok(stats.includes("new URLSearchParams(search).get('history')==='1'"));
+ assert.ok(stats.includes('open={historyOpen}'));
+ assert.ok(stats.includes('if(!historyRequested || !userId || loading || error)return;'));
+ assert.ok(stats.includes('onToggle={event=>setHistoryOpen(event.currentTarget.open)}'));
+ });
