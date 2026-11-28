@@ -11,6 +11,7 @@ import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
 import { createGpsSprint, advanceLiveGpsSprint, type GpsSprintState, type GpsSample } from '../lib/sprintGps';
 import { ghostSummary, ghostFinishMotion, ghostRelativeGpsFix, ghostTraceDiagnostics, safeNumber, type DiagnosticSummary, type MotionPermission } from '../lib/ghostRunSummary';
+import { estimateGhostStartAnchor } from '../lib/ghostStartAnchor';
 import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClockChanged } from '../lib/gpsField';
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
@@ -74,6 +75,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
   const readyRef = useRef<GpsSample | null>(null);
+  const startFixesRef = useRef<GpsSample[]>([]);
   const latestPreparationFixMs = useRef<number | null>(null);
   const manualGpsRequestRef = useRef<symbol | null>(null);
   const startedRef = useRef<number | null>(null);
@@ -106,6 +108,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const stopGps = useCallback(() => {
     gpsLifetime.current.close(); // retire queued watch and one-shot callbacks first
     latestPreparationFixMs.current = null;
+    startFixesRef.current = [];
     const id = watchRef.current;
     watchRef.current = null;
     manualGpsRequestRef.current = null;
@@ -293,12 +296,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       setFixTimestampMs(Number.isFinite(sample.timestampMs) ? sample.timestampMs : null);
       setFixIssue(info.issue);
       if (info.issue === 'ready' && isFreshStartFix(sample, observedNow)) {
-        readyRef.current = sample;
+        readyRef.current = estimateGhostStartAnchor(startFixesRef.current, sample, observedNow);
+        startFixesRef.current = [...startFixesRef.current.filter(fix => isFreshStartFix(fix, observedNow)), sample].slice(-8);
         if (current === 'acquiring') {
           setCurrentPhase('ready');
           setNotice('GPS bereit. An die Startlinie stellen und Ghost Run starten.');
         }
       } else {
+        startFixesRef.current = [];
         // Even during countdown, the last observed poor fix invalidates
         // the old anchor. GO requires a subsequent valid fresh fix.
         readyRef.current = null;
