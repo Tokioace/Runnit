@@ -7,6 +7,8 @@ import { formatRaceTime } from '../lib/runnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
 import { currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
+import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
+import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 import '../styles/runnitCompetition.css';
 import '../styles/legendsShowcase.css';
 
@@ -14,6 +16,7 @@ type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
 type Distance = 50 | 75 | 100;
 const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
+const regionsEnabled = import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true';
 type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
 type BoardRow = { rank_position:number; user_id:string; username:string; value:number; races_count:number; wins_count:number; upset_wins?:number };
 type PublicRow = { rank_position:number; user_id:string; username:string; best_time_ms:number|null; races_count:number; wins_count:number };
@@ -47,10 +50,10 @@ function Avatar({large=false}:{large?:boolean}) {
 function SectionBar({icon,children}:{icon:ReactNode;children:ReactNode}) {
  return <div className="arena-section-bar"><span aria-hidden="true">{icon}</span><strong>{children}</strong><span className="arena-section-sky" aria-hidden="true"/></div>;
 }
-function Board({title,rows,metric,userId,loading,error,refresh}:{title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  return <section className="arena-board arena-live-board" aria-label={'Echte Top 10: '+title} aria-busy={loading}>
-  <h2 className="arena-board-title"><BarChart3 aria-hidden="true"/> TOP 10 · {title} <em>GLOBAL</em></h2>
+  <h2 className="arena-board-title"><BarChart3 aria-hidden="true"/> TOP 10 · {title} <em>{scopeLabel}</em></h2>
   <div className="arena-board-head" aria-hidden="true"><span>#</span><span>SPIELER</span><span>DUELLE</span><span>WERT</span></div>
   {loading?<p className="arena-live-message" role="status">ERGEBNISSE LADEN …</p>:
    error?<div className="arena-live-message" role="alert"><p>{error}</p><button type="button" onClick={refresh}><RefreshCw size={15}/> NOCHMAL</button></div>:
@@ -74,7 +77,75 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
- const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision]);
+ const [regionState,setRegionState]=useState(emptyRegionSelection);
+ const [scope,setScope]=useState<RankingScope>('city');
+ const [regionOpen,setRegionOpen]=useState(false);
+ const [regionInput,setRegionInput]=useState('');
+ const [regionHits,setRegionHits]=useState<RegionHit[]>([]);
+ const [regionBusy,setRegionBusy]=useState(false);
+ const [regionMessage,setRegionMessage]=useState('');
+ const [geocoder]=useState(()=>createPhotonGeocoder());
+ const regionPending=useRef<AbortController|null>(null);
+ const regionActive=useRef(false);
+ const regional=regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
+ const query=rankingQuery(regionState,scope);
+ const effectiveRegion=regionState.browsing??regionState.detected;
+ const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
+ const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
+ const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,regional?query:null]);
+ useEffect(()=>{
+  regionActive.current=true;
+  return()=>{regionActive.current=false;regionPending.current?.abort();};
+ },[]);
+ const locateRegion=useCallback(async(automatic=false)=>{
+  if(regionPending.current||!navigator.geolocation)return;
+  const controller=new AbortController();regionPending.current=controller;
+  setRegionBusy(true);setRegionMessage('');
+  try{
+   if(automatic){
+    if(!navigator.permissions)return;
+    const permission=await navigator.permissions.query({name:'geolocation'});
+    if(permission.state!=='granted')return;
+   }
+   if(controller.signal.aborted)return;
+   const pos=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}));
+   if(controller.signal.aborted)return;
+   const hit=await geocoder.locate(pos.coords.latitude,pos.coords.longitude,controller.signal);
+   if(!controller.signal.aborted&&regionActive.current){
+    setRegionState(prev=>detectRankingRegion(automatic?prev:returnToCurrentRegion(prev),hit?.region??null));
+    if(!hit)setRegionMessage('Kein Ort erkannt. Bitte manuell suchen.');
+   }
+  }catch{if(regionActive.current&&!controller.signal.aborted&&!automatic)setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');}
+  finally{if(regionPending.current===controller){regionPending.current=null;if(regionActive.current)setRegionBusy(false);}}
+ },[geocoder]);
+ // No third-party GPS request before the user explicitly chooses location lookup.
+ const searchRegion=async()=>{
+  if(regionPending.current||regionInput.trim().length<2)return;
+  const controller=new AbortController();regionPending.current=controller;
+  setRegionBusy(true);setRegionMessage('');setRegionHits([]);
+  try{
+   const hits=await geocoder.search(regionInput,undefined,controller.signal);
+   if(regionActive.current&&!controller.signal.aborted){setRegionHits(hits);if(!hits.length)setRegionMessage('Keine passenden Orte gefunden.');}
+  }catch{if(regionActive.current&&!controller.signal.aborted)setRegionMessage('Ortssuche nicht verfügbar. Bitte erneut versuchen.');}
+  finally{if(regionPending.current===controller){regionPending.current=null;if(regionActive.current)setRegionBusy(false);}}
+ };
+ const regionControls=regional?<div>
+  <div className="arena-distance" role="group" aria-label="Ranglistenregion">
+   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>setScope(item)}>{['STADT','LAND','GLOBAL'][i]}</button>)}
+  </div>
+  {scope!=='global'&&<div className="arena-scope-note">
+   <button type="button" aria-expanded={regionOpen} onClick={()=>setRegionOpen(v=>!v)}>{scopeLabel} · ORT WÄHLEN ›</button>
+   {regionOpen&&<div className="space-y-2">
+    <p>Ortsauswahl ändert nicht deine persönliche Ranglistenzugehörigkeit.</p>
+    <label htmlFor="legends-region-search">Stadt oder Land suchen</label>
+    <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
+    <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>MEIN STANDORT</button>
+    <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten übertragen.</p>
+    {regionHits.map(({region,context})=><button className="block w-full text-left" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
+    {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
+   </div>}
+  </div>}
+ </div>:null;
  const consentKey=JSON.stringify([userId??null,revision]);
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
  const rows=currentBoard?.rows??[];
@@ -92,10 +163,11 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  useEffect(()=>{
   if(tab==='rivals'){setBoard(null);return;}
   let active=true;setBoard(null);
+  if(regional&&!regionArgs){setBoard({key:boardKey,rows:[],error:'Bitte eine Stadt oder ein Land auswählen.'});return;}
   async function load(){
    try {
     if(tab==='ladder'&&eloEnabled){
-     const response=await supabase.rpc('list_beta_runnit_elo',{p_limit:10});
+     const response=regional?await supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_elo',{p_limit:10});
      if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid ELO response');
      const normalized:BoardRow[]=(response.data as EloRow[]).map(r=>{
       if(!Number.isSafeInteger(r.rank_position)||r.rank_position<1||!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.races_count)||r.races_count<1||!Number.isSafeInteger(r.wins_count)||r.wins_count<0||r.wins_count>r.races_count||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count||typeof r.user_id!=='string'||typeof r.username!=='string'||(r.rank_position>10&&r.user_id!==userId))throw new Error('Invalid ELO row');
@@ -107,7 +179,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     }
     const response=tab==='ladder'
      ?await supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
-     :await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
+     :regional?await supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
     if(response.error)throw response.error;
     const normalized:BoardRow[]=tab==='ladder'
       ?((response.data??[]) as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
@@ -197,9 +269,9 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
       </>}
     </div>:tab==='ladder'?<div className="arena-ladder arena-panel-area">
      <SectionBar icon={<BarChart3/>}>RANGLISTE <em>{eloEnabled?'// ELO BETA':'// SIEGE'}</em></SectionBar>
-     <p className="arena-scope-note">GLOBAL · FREIGEGEBENE ERGEBNISSE</p>
+     {regionControls}<p className="arena-scope-note">{scopeLabel} · FREIGEGEBENE ERGEBNISSE</p>
      <div className="arena-ladder-grid">
-      <Board title={eloEnabled?"ELO":"DUELLSIEGE"} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh}/>
+      <Board title={eloEnabled?"ELO":"DUELLSIEGE"} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
       <aside className="arena-live-personal" aria-label="Deine Wettkampfbilanz">
        <UserRound size={18} aria-hidden="true"/><strong>{userId?currentName:'GAST'}</strong>
        <span>{userId?(countLabel(history.totals.wins,'SIEG','SIEGE')+' · '+countLabel(history.totals.completedDuels,'DUELL','DUELLE')):'ANMELDEN FÜR DEINE BILANZ'}</span>
@@ -210,7 +282,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      </div>
     </div>:<div className="arena-legends arena-panel-area">
      <SectionBar icon={<Trophy/>}>REKORDE <em>// BETA</em></SectionBar>
-     <div className="arena-metrics" role="group" aria-label="Rekordkategorie">
+     {regionControls}<div className="arena-metrics" role="group" aria-label="Rekordkategorie">
       {metrics.map(({id,label,Icon})=><button type="button" key={id}
        aria-pressed={metric===id} className={'arena-metric'+(metric===id?' is-active':'')}
        onClick={()=>{setMetric(id);resetScroll();}}><Icon aria-hidden="true"/><span>{label}</span></button>)}
@@ -227,7 +299,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
       </div>
      </div>
      <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' M':'')}
-      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh}/>
+      rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
     </div>}
    </div>
    <div className="arena-beta-note" role="note"><ShieldAlert size={12} aria-hidden="true"/>
