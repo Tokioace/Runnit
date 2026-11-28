@@ -1,5 +1,5 @@
-import { haversineMeters, type GpsSample } from './sprintGps';
-import { isFreshStartFix } from './gpsField';
+import { haversineMeters, type GpsSample } from './sprintGps.ts';
+import { isFreshStartFix } from './gpsField.ts';
 
 /** Conservative stationary start estimate. Correlated GNSS errors do not
  * disappear through averaging; retain at least the newest reported uncertainty.
