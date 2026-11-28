@@ -2,6 +2,7 @@ export type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
 export type StoredDuelResult = {
   duel_id: string; user_id: string; time_ms: number;
   steps_count: number | null; distance_m: number | null; created_at: string;
+  max_speed_mps?: number | null; max_accel_mps2?: number | null;
 };
 export type StoredDuel = {
   id: string; status: string; target_distance_m: number | null;
@@ -11,7 +12,7 @@ export type PairedResult = { user_id: string; time_ms: number; username?: string
 export type StoredGhostSession = {
   id: string; created_at: string; target_distance_m: number;
   run_state: string; elapsed_ms: number | null;
-  observed_distance_m: number; steps_count: number; motion_permission?: string;
+  observed_distance_m: number; steps_count: number; motion_permission?: string; max_speed_mps?: number | null;
 };
 export type RaceHistoryItem = {
   id: string; occurredAt: string; distanceM: number; timeMs: number;
@@ -19,6 +20,7 @@ export type RaceHistoryItem = {
   completed: boolean; outcome: RaceOutcome; opponentTimeMs: number | null;
   opponentUserId?: string | null; opponentName?: string | null;
   archivedPersonal?: boolean;
+  maxSpeedMps?: number | null; maxAccelMps2?: number | null;
 };
 export type ActivityTotals = {
   completedDuels: number; wins: number; losses: number; ties: number;
@@ -116,6 +118,7 @@ export function raceHistoryFromServer(
       distanceM: nonnegative(duel.target_distance_m) ?? 0,
       timeMs: result.time_ms, stepsCount: nonnegative(result.steps_count),
       measuredDistanceM, completed, outcome,
+      maxSpeedMps: nonnegative(result.max_speed_mps), maxAccelMps2: nonnegative(result.max_accel_mps2),
       opponentTimeMs: rival?.time_ms ?? null,
       opponentUserId: rival?.user_id ?? null,
       opponentName: typeof rival?.username === 'string' ? rival.username.trim() || null : null,
