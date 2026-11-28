@@ -77,3 +77,25 @@ do {
     precondition(axis.p00 >= 0 && axis.p00 < variance && axis.p11 >= 0)
     precondition(RunnitKalmanAxis(accuracyM: 20) == nil)
 }
+
+
+do {
+    let plane = RunnitLocalPlane(latitude: 0, longitude: 179.9999)!
+    let p = plane.project(latitude: 0.0001, longitude: -179.9999)!
+    precondition(abs(p.east - 22.239) < 0.02 && abs(p.north - 11.1195) < 0.02)
+    precondition(plane.project(latitude: 1, longitude: 0) == nil)
+    precondition(RunnitLocalPlane(latitude: 90, longitude: 0) == nil)
+    var filter = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    for i in 1...50 {
+        precondition(filter.predict(to: Double(i)/50, eastAcceleration: 2, northAcceleration: 2))
+    }
+    precondition(abs(filter.distanceM - sqrt(2)) < 0.000001)
+    precondition(abs(filter.speedMps - 2*sqrt(2)) < 0.000001)
+    let old = filter.east.position
+    precondition(!filter.observe(at: 1, east: 1.2, north: 500, accuracyM: 3))
+    precondition(filter.east.position == old)
+    precondition(!filter.observe(at: 0.9, east: 1, north: 1, accuracyM: 3))
+    precondition(filter.observe(at: 1, east: 1.2, north: 1.2, accuracyM: 3))
+    precondition(!filter.observe(at: 1, east: 1.2, north: 1.2, accuracyM: 3))
+    precondition(!filter.predict(to: 5, eastAcceleration: 0, northAcceleration: 0))
+}
