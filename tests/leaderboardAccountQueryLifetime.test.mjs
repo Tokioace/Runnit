@@ -28,3 +28,14 @@ test('Legends remounts with account and scopes async state before rendering',()=
  assert.ok(screen.includes('if(active)setConsentResult({key:consentKey'));
  assert.ok(screen.includes('return()=>{active=false;};'));
 });
+
+test('Elo is explicitly gated and own rank never enters the top ten list',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ assert.ok(s.includes("import.meta.env.VITE_BETA_ELO_ENABLED === 'true'"));
+ assert.ok(s.includes("if(tab==='ladder'&&eloEnabled)"));
+ assert.ok(s.includes("rpc('list_beta_runnit_elo',{p_limit:10})"));
+ assert.ok(s.includes("rpc('list_beta_duel_leaderboard'"));
+ assert.ok(s.includes('rows.filter(row=>row.rank_position<=10)'));
+ assert.ok(s.includes('r.rank_position>10&&r.user_id!==userId'));
+ assert.ok(s.includes('upset_wins:r.upset_wins'));
+});
