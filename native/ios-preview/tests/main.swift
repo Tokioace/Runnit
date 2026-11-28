@@ -99,3 +99,21 @@ do {
     precondition(!filter.observe(at: 1, east: 1.2, north: 1.2, accuracyM: 3))
     precondition(!filter.predict(to: 5, eastAcceleration: 0, northAcceleration: 0))
 }
+
+
+do {
+    var timeline = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    for i in 1...100 {
+        precondition(timeline.push(.init(time: Double(i)/50, east: 2, north: 0)))
+    }
+    precondition(timeline.observe(time: 0.99, east: 0.9801, north: 0, accuracyM: 3))
+    precondition(abs(timeline.filter.distanceM - 0.9801) < 0.000001)
+    precondition(!timeline.observe(time: 0.9, east: 0, north: 0, accuracyM: 3))
+    precondition(!timeline.observe(time: 2.1, east: 4, north: 0, accuracyM: 3))
+    precondition(timeline.observe(time: 2, east: 4, north: 0, accuracyM: 3))
+    precondition(abs(timeline.filter.distanceM - 4) < 0.000001)
+    var gap = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    precondition(gap.push(.init(time: 1, east: 0, north: 0)))
+    precondition(!gap.observe(time: 1, east: 0, north: 0, accuracyM: 3))
+    precondition(gap.filter.time == 0)
+}
