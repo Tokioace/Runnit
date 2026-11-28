@@ -832,6 +832,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
 
   const reset = () => {
     if (savePendingRef.current || phaseRef.current === 'running' || phaseRef.current === 'countdown') return;
+    if ((uncertainSaveRef.current !== null || saveStatus === 'error') && !window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du wirklich einen neuen Lauf beginnen? Exportiere bei Bedarf zuerst die Diagnose.')) return;
     uncertainSaveRef.current = null;
     stopGps(); readyRef.current = null; activeRef.current = null;
     terminalReportRef.current = null;
@@ -851,6 +852,17 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     setAccuracyM(null); setSavedMessage(''); setSaveStatus('idle'); setMotionGaps(0);
     setCurrentPhase('idle'); setNotice('Bereit für deinen nächsten Ghost Run.');
   };
+  // Keep the terminal screen alive until the pending write has settled.
+  // An uncertain/failed write can still be discarded explicitly by the runner.
+  const guardFinishExit = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (savePendingRef.current) {
+      event.preventDefault();
+      return;
+    }
+    if (uncertainSaveRef.current !== null || saveStatus === 'error') {
+      if (!window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du die Messung wirklich verlassen? Exportiere bei Bedarf zuerst die Diagnose.')) event.preventDefault();
+    }
+  };
   const elapsedMs = summary?.elapsed_ms ?? (phase === 'running'
     ? Math.max(0, now - (startedRef.current ?? now)) : null);
   const phaseLabel = phase === 'finished' ? 'ZIEL ERREICHT!' : phase === 'stopped'
@@ -867,7 +879,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         <header className="runnit-ghost-top">
           {isActive
             ? <span className="runnit-ghost-back" aria-label="Lauf aktiv, Zurück erst nach Abbruch"><Flag size={19} /></span>
-            : <Link to="/home" className="runnit-ghost-back" aria-label="Zur Startseite"><ArrowLeft size={20} /></Link>}
+            : saveStatus === 'saving' ? <span className="runnit-ghost-back" aria-label="Speicherung läuft"><Flag size={19} /></span>
+            : <Link to="/home" className="runnit-ghost-back" aria-label="Zur Startseite" onClick={guardFinishExit}><ArrowLeft size={20} /></Link>}
           <span>RUNNIT // SOLO LAB</span>
           <span className="runnit-ghost-beta">GHOST BETA</span>
         </header>
@@ -967,7 +980,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 <button type="button" className="race-arcade-primary" onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE-JSON EXPORTIEREN »</button>
                 <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>NEUER GHOST RUN</button>
-                <Link to="/map" className="runnit-ghost-secondary">ZUR KARTE</Link>
+                {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
+                  : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
               </section>
             )}
 
