@@ -73,3 +73,20 @@ test('three live competition tabs retain the five-slot dock without an internal 
  assert.match(s,/detectRankingRegion\(automatic\?prev:returnToCurrentRegion\(prev\),hit\.region\)/);
  assert.match(s,/void locateRegion\(true\)/);
  });
+
+test('regional lookup reports missing permission without automatic browser prompt and preserves country scope',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ assert.match(s,/navigator\.permissions\?\.query/);
+ assert.match(s,/!permission\|\|permission\.state!=='granted'/);
+ assert.match(s,/setAutoNeedsPermission\(true\)/);
+ assert.match(s,/setScope\(previous=>previous==='city'&&!hit\.region\.cityId\?'country':previous\)/);
+ assert.match(s,/if\(!automatic\)\{setRegionOpen\(false\);setRegionHits\(\[\]\);\}/);
+});
+test('navigation retires pending region requests and escape closes the search dialog',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ assert.match(s,/\[location\.key,tab\]/);
+ assert.match(s,/if\(regionPending\.current\)\{if\(autoPending\.current\)autoAttempted\.current=false;regionPending\.current\.abort\(\);\}/);
+ assert.match(s,/event\.key==='Escape'/);
+ assert.match(s,/onClick=\{closeRegion\}/);
+ assert.match(s,/removeEventListener\('keydown',escape\)/);
+});

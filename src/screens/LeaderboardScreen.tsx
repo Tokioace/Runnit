@@ -87,11 +87,13 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const autoRegionKey='runnit:legends:auto-region:v1';
  const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
  const autoAttempted=useRef(false);
+ const [autoNeedsPermission,setAutoNeedsPermission]=useState(false);
  const autoPending=useRef(false);
  const changeAutoRegion=(enabled:boolean)=>{
   if(!enabled&&autoPending.current)regionPending.current?.abort();
   try{if(enabled)localStorage.setItem(autoRegionKey,'yes');else localStorage.removeItem(autoRegionKey);}catch{/* session-only preference */}
   autoAttempted.current=false;
+  setAutoNeedsPermission(false);
   setAutoRegion(enabled);
  };
  const [geocoder]=useState(()=>createPhotonGeocoder());
@@ -109,27 +111,46 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  },[]);
  const locateRegion=useCallback(async(automatic=false)=>{
   if(regionPending.current)return;
-  if(!navigator.geolocation){if(!automatic)setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');return;}
+  if(!navigator.geolocation){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');return;}
   const controller=new AbortController();regionPending.current=controller;autoPending.current=automatic;
   setRegionBusy(true);setRegionMessage('');
   try{
    if(automatic){
-    if(!navigator.permissions)return;
-    const permission=await navigator.permissions.query({name:'geolocation'});
-    if(permission.state!=='granted')return;
+    // Never trigger a browser permission prompt from an automatic lookup.
+    // Safari may not expose Permissions API; provide an explicit fallback.
+    try {
+     const permission=await navigator.permissions?.query({name:'geolocation'});
+     if(!permission||permission.state!=='granted'){
+      if(!controller.signal.aborted&&regionActive.current)setAutoNeedsPermission(true);
+      return;
+     }
+    } catch {
+     if(!controller.signal.aborted&&regionActive.current)setAutoNeedsPermission(true);
+     return;
+    }
    }
    if(controller.signal.aborted)return;
    const pos=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}));
    if(controller.signal.aborted)return;
    const hit=await geocoder.locate(pos.coords.latitude,pos.coords.longitude,controller.signal);
    if(!controller.signal.aborted&&regionActive.current){
-    if(hit){setRegionState(prev=>detectRankingRegion(automatic?prev:returnToCurrentRegion(prev),hit.region));if(!automatic)setScope(hit.region.cityId?'city':'country');}
+    if(hit){
+     setAutoNeedsPermission(false);
+     setRegionState(prev=>detectRankingRegion(automatic?prev:returnToCurrentRegion(prev),hit.region));
+     setScope(previous=>previous==='city'&&!hit.region.cityId?'country':previous);
+     if(!automatic){setRegionOpen(false);setRegionHits([]);}
+    }
     else setRegionState(prev=>detectRankingRegion(prev,null));
     if(!hit)setRegionMessage('Kein Ort erkannt. Bitte manuell suchen.');
    }
-  }catch{if(regionActive.current&&!controller.signal.aborted&&!automatic)setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');}
+  }catch{if(regionActive.current&&!controller.signal.aborted){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');}}
   finally{if(regionPending.current===controller){regionPending.current=null;autoPending.current=false;if(regionActive.current)setRegionBusy(false);}}
  },[geocoder]);
+ useEffect(()=>{
+  // Route changes or tab changes retire all pending location requests.
+  setRegionOpen(false);setRegionHits([]);setRegionMessage('');
+  if(regionPending.current){if(autoPending.current)autoAttempted.current=false;regionPending.current.abort();}
+ },[location.key,tab]);
  // Automatic lookup is opt-in, only with previously granted OS permission.
  useEffect(()=>{
   if(!regional||!autoRegion||scope==='global'||regionState.browsing||regionBusy||autoAttempted.current)return;
@@ -147,13 +168,24 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   }catch{if(regionActive.current&&!controller.signal.aborted)setRegionMessage('Ortssuche nicht verfügbar. Bitte erneut versuchen.');}
   finally{if(regionPending.current===controller){regionPending.current=null;if(regionActive.current)setRegionBusy(false);}}
  };
+ const closeRegion=useCallback(()=>{
+  if(!autoPending.current)regionPending.current?.abort();
+  setRegionOpen(false);setRegionHits([]);setRegionMessage('');
+ },[]);
+ useEffect(()=>{
+  if(!regionOpen)return;
+  const escape=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();closeRegion();}};
+  document.addEventListener('keydown',escape);
+  return()=>document.removeEventListener('keydown',escape);
+ },[regionOpen,closeRegion]);
  const regionControls=regional?<div>
   <div className="arena-distance" role="group" aria-label="Ranglistenregion">
-   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{regionPending.current?.abort();setScope(item);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
+   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{if(autoPending.current)autoAttempted.current=false;regionPending.current?.abort();setScope(item);setRegionOpen(false);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
   </div>
   {scope!=='global'&&<div className="arena-scope-note">
-   <button type="button" aria-expanded={regionOpen} onClick={()=>setRegionOpen(v=>!v)}>{scopeLabel} · ORT WÄHLEN ›</button>
-   {regionOpen&&<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={()=>{regionPending.current?.abort();setRegionOpen(false);}}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={()=>{regionPending.current?.abort();setRegionOpen(false);}}>✕</button></div>
+   <button type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
+   {autoRegion&&autoNeedsPermission&&<p className="text-xs text-white/70" role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
+   {regionOpen&&<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
     <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
     <label htmlFor="legends-region-search">{scope==='country'?'Land suchen':'Stadt suchen'}</label>
     <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
