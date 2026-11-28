@@ -273,3 +273,46 @@ struct RunnitFusionTimeline {
         return true
     }
 }
+
+
+// Core Motion true-north frame: X north, Y west, Z up.
+// Attitude rotation matrix maps reference vectors to device vectors;
+// transpose maps gravity-free device acceleration back to reference.
+struct RunnitEarthAcceleration {
+    static func project(x: Double, y: Double, z: Double, matrix m: [Double]) -> (east: Double, north: Double)? {
+        guard m.count == 9, m.allSatisfy({ $0.isFinite }),
+              x.isFinite, y.isFinite, z.isFinite else { return nil }
+        let north = (m[0]*x + m[3]*y + m[6]*z) * 9.80665
+        let east = -(m[1]*x + m[4]*y + m[7]*z) * 9.80665
+        guard hypot(east, north) <= 40 else { return nil }
+        return (east, north)
+    }
+}
+
+// Diagnostic-only adapter. Wait for IMU coverage of each GPS timestamp.
+struct RunnitNativeFusion {
+    private(set) var timeline: RunnitFusionTimeline
+    private var pending: [(time: Double, east: Double, north: Double, accuracy: Double)] = []
+    private(set) var accepted = 0
+    private(set) var failed = false
+    init(filter: RunnitKalmanPlane) { timeline = RunnitFusionTimeline(filter: filter) }
+    mutating func push(_ sample: RunnitFusionTimeline.Sample) {
+        guard !failed else { return }
+        guard timeline.push(sample) else { failed = true; pending.removeAll(); return }
+        while let fix = pending.first, fix.time <= sample.time {
+            pending.removeFirst()
+            if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy) { accepted += 1 }
+            else { failed = true; pending.removeAll(); return }
+        }
+    }
+    mutating func observe(time: Double, east: Double, north: Double, accuracy: Double) {
+        guard !failed, time.isFinite, time > timeline.filter.time,
+              time > (pending.last?.time ?? timeline.filter.time),
+              accuracy.isFinite, accuracy >= 0, accuracy <= 15 else { return }
+        if pending.isEmpty && timeline.observe(time: time, east: east, north: north, accuracyM: accuracy) {
+            accepted += 1; return
+        }
+        guard pending.count < 16 else { failed = true; pending.removeAll(); return }
+        pending.append((time, east, north, accuracy))
+    }
+}
