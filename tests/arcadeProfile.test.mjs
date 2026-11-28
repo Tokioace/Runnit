@@ -287,3 +287,12 @@ test('Guest identity panel is usable and never shows a fake runner ID', () => {
   assert.match(styles, /\.rp-hub \.rp-hub-guest-login/);
   assert.doesNotMatch(source, /3\.420 \/ 5\.000 XP|LVL 14/);
 });
+
+ test('profile edits cannot overwrite metadata before a successful identity read',()=>{
+ const s=read('src/screens/ProfileScreen.tsx');
+ assert.ok(s.includes('useState(Boolean(user?.id))'));
+ assert.ok(s.includes('else { setProfileReadError(true); }'));
+ assert.ok(s.includes('if (saving || profileLoading || profileReadError) return false;'));
+ assert.ok(s.includes('disabled={saving || profileLoading || profileReadError}'));
+ assert.ok(s.includes("open('editor'); setDraft({ ...profile, avatar: item });"));
+ });
