@@ -55,6 +55,7 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker cp db/release-candidates/regional_elo.sql "$DB_CONTAINER:/tmp/regional_elo.sql"
+          docker cp db/release-candidates/regional_records.sql "$DB_CONTAINER:/tmp/regional_records.sql"
           docker cp db/release-candidates/test_regional_elo.sql "$DB_CONTAINER:/tmp/test_regional_elo.sql"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_test -v ON_ERROR_STOP=1 -f /tmp/test_regional_elo.sql
       - name: Verify account deletion request permissions
