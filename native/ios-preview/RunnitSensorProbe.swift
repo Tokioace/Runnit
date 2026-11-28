@@ -44,6 +44,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var fusion: RunnitNativeFusion?
     private var fusionPlane: RunnitLocalPlane?
     private var trueNorthFrame = false
+    private var fusionPermissionLost = false
     private var finalMotion: RunnitMotionSummary?
 
     public override func load() {
@@ -139,6 +140,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fusion = nil; self.fusionPlane = nil
+            self.fusionPermissionLost = false
             self.trueNorthFrame = CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical)
                 && self.gps.accuracyAuthorization == .fullAccuracy
             self.motionAvailable = self.motion.isDeviceMotionAvailable
@@ -167,6 +169,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     let a = data.userAcceleration
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
                     self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
+                    if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
                     if self.trueNorthFrame, self.fusion != nil, data.timestamp > (self.sprintUptime ?? .infinity) {
                         let m = data.attitude.rotationMatrix
                         if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
@@ -202,7 +205,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
             // Start diagnostic fusion at GO, not at the stale anchor timestamp.
-            if self.trueNorthFrame, self.motionAvailable,
+            if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
                let filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
                 self.fusionPlane = plane
@@ -234,6 +237,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     }
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard status == "running" else { return }
+        if manager.accuracyAuthorization != .fullAccuracy { disableFusionForPermissionLoss() }
         if ProcessInfo.processInfo.systemUptime - started >= 30 { finish("completed"); return }
         for fix in locations {
             let age = Date().timeIntervalSince(fix.timestamp)
@@ -271,9 +275,15 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if (error as? CLError)?.code == .locationUnknown { return }
         finish("sensor-error")
     }
+    private func disableFusionForPermissionLoss() {
+        fusionPermissionLost = true
+        fusion = nil; fusionPlane = nil
+    }
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
             finish("sensor-error")
+        } else if status == "running", manager.accuracyAuthorization != .fullAccuracy {
+            disableFusionForPermissionLoss()
         }
     }
 }
