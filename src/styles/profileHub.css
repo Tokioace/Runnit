@@ -458,3 +458,10 @@
     width:62%;
   }
 }
+
+.rp-hub-medals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.rp-hub-medal{display:flex;align-items:center;gap:5px;padding:5px;border:1px solid #387f9970;border-radius:6px;color:#a9cbd7;min-width:0}
+.rp-hub-medal>svg{width:18px;height:18px;flex:none}
+.rp-hub-medal strong,.rp-hub-medal small{display:block;overflow-wrap:anywhere;font-size:10px;line-height:1.2}
+.rp-hub-medal small{font-size:9px}
+.rp-hub-medal.is-earned{border-color:#caff00;color:#dfff70}
