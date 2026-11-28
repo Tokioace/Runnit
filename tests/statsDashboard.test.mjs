@@ -227,3 +227,13 @@ test('private Ghost records remain separate by distance and exclude stopped or f
  const page=read('src/screens/StatsScreen.tsx');
  assert.match(page,/recordMode==='duel'\?stats\.bestTimes\[d\]:stats\.ghostBestTimes\[d\]/);
 });
+
+test('run archive expands on demand without silently claiming complete lifetime data',()=>{
+ const screen=read('src/screens/StatsScreen.tsx');
+ assert.ok(screen.includes('useState(12)'));
+ assert.ok(screen.includes('setHistoryLimit(12),[userId]'));
+ assert.ok(screen.includes('allEntries.slice(0,historyLimit)'));
+ assert.ok(screen.includes('entries.length<allEntries.length'));
+ assert.ok(screen.includes('setHistoryLimit(n=>n+12)'));
+ assert.ok(screen.includes('Ältere Daten können fehlen.'));
+});
