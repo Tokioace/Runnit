@@ -140,7 +140,8 @@ test('repeated background or stop events do not discard a pending stop confirmat
  assert.match(swift,/if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
- assert.match(swift,/self.fusionPermissionLost = false\s*self.trueNorthFrame/);
+ const start = swift.slice(swift.indexOf('@objc public func startProbe'), swift.indexOf('@objc public func armSprint'));
+ assert.match(start,/self\.fusionPermissionLost = false\s*self\.magneticQualityReady = false\s*self\.trueNorthFrame/);
 });
 
 test('native fusion requires calibrated magnetic field quality',()=>{
