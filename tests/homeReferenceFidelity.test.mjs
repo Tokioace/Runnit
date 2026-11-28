@@ -23,7 +23,10 @@ test('solo training stays accessible but never pushes best times below the dock'
  const solo=screen.indexOf('<Link to="/ghost-run" className="runnit-showcase-solo">');
  const messages=screen.indexOf('{messagesOpen && (');
  assert.ok(hero>=0 && solo>hero && messages>solo, "solo shortcut is visible outside the notification condition");
- assert.match(css,/\.runnit-showcase-solo \{ position:absolute;[^}]*min-height:44px/);
+ assert.match(css,/\.runnit-showcase-solo \{ position:static;[^}]*min-height:44px/);
+ assert.match(css,/\.runnit-showcase-greeting \{ position:static; margin-top:auto;/);
+ assert.match(css,/\.runnit-showcase-hero \{ height:auto; min-height:/);
+ assert.ok(screen.indexOf('runnit-showcase-challenge')<solo && solo<screen.indexOf('</div>',solo));
 });
 test('compact sections fit on a normal mobile screen',()=>{
  assert.match(css,/\.runnit-showcase-scoreboard \{ min-height:49px/);
