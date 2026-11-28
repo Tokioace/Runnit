@@ -45,3 +45,10 @@ test('map has a neutral initial center and explicit tile failure handling', () =
 test('Stats is the sole personal weekly steps and distance screen', () => {
   const home=read('src/screens/DashboardScreen.tsx');const stats=read('src/screens/StatsScreen.tsx');assert.match(stats,/SCHRITTE/);assert.match(stats,/STRECKE/);assert.doesNotMatch(home,/SCHRITTE|KALORIEN|runnit-game-activity/);
 });
+
+test('Legends dock caption stays identical on every route',()=>{
+ const nav=read('src/components/ui/BottomNav.tsx');
+ assert.match(nav,/href: '\/leaderboard', label: 'Legends', display: 'LEGENDS'/);
+ assert.match(nav,/\{display\}<\/span>/);
+ assert.doesNotMatch(nav,/active && href === '\/leaderboard'/);
+});
