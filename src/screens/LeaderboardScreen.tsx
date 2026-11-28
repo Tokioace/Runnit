@@ -13,7 +13,9 @@ import '../styles/legendsShowcase.css';
 type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
 type Distance = 50 | 75 | 100;
-type BoardRow = { rank_position:number; user_id:string; username:string; value:number; races_count:number; wins_count:number };
+const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
+type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
+type BoardRow = { rank_position:number; user_id:string; username:string; value:number; races_count:number; wins_count:number; upset_wins?:number };
 type PublicRow = { rank_position:number; user_id:string; username:string; best_time_ms:number|null; races_count:number; wins_count:number };
 type RecordRow = { rank_position:number; user_id:string; username:string; metric_value:number|null; races_count:number; wins_count:number };
 const tabs = [
@@ -53,7 +55,7 @@ function Board({title,rows,metric,userId,loading,error,refresh}:{title:string;ro
   {loading?<p className="arena-live-message" role="status">ERGEBNISSE LADEN …</p>:
    error?<div className="arena-live-message" role="alert"><p>{error}</p><button type="button" onClick={refresh}><RefreshCw size={15}/> NOCHMAL</button></div>:
    rows.length===0?<p className="arena-live-message" role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
-   <ol className="arena-board-list">{rows.slice(0,10).map(row=>
+   <ol className="arena-board-list">{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
     <li key={row.user_id} className={'arena-board-row'+(row.rank_position===1?' is-first':'')+(row.user_id===userId?' is-current':'')}>
      <span className="arena-board-rank">{row.rank_position===1?<Crown aria-label="Platz 1"/>:'#'+row.rank_position}</span>
      <Avatar/><strong className="arena-board-name" title={row.username}>{row.username}{row.user_id===userId?' · DU':''}</strong>
@@ -92,6 +94,17 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   let active=true;setBoard(null);
   async function load(){
    try {
+    if(tab==='ladder'&&eloEnabled){
+     const response=await supabase.rpc('list_beta_runnit_elo',{p_limit:10});
+     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid ELO response');
+     const normalized:BoardRow[]=(response.data as EloRow[]).map(r=>{
+      if(!Number.isSafeInteger(r.rank_position)||r.rank_position<1||!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.races_count)||r.races_count<1||!Number.isSafeInteger(r.wins_count)||r.wins_count<0||r.wins_count>r.races_count||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count||typeof r.user_id!=='string'||typeof r.username!=='string'||(r.rank_position>10&&r.user_id!==userId))throw new Error('Invalid ELO row');
+      return {rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.rating,races_count:r.races_count,wins_count:r.wins_count,upset_wins:r.upset_wins};
+     });
+     if(new Set(normalized.map(r=>r.user_id)).size!==normalized.length||new Set(normalized.map(r=>r.rank_position)).size!==normalized.length)throw new Error('Duplicate ELO rows');
+     if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
+     return;
+    }
     const response=tab==='ladder'
      ?await supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
      :await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
@@ -183,14 +196,15 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
        </div>
       </>}
     </div>:tab==='ladder'?<div className="arena-ladder arena-panel-area">
-     <SectionBar icon={<BarChart3/>}>RANGLISTE <em>// SIEGE</em></SectionBar>
+     <SectionBar icon={<BarChart3/>}>RANGLISTE <em>{eloEnabled?'// ELO BETA':'// SIEGE'}</em></SectionBar>
      <p className="arena-scope-note">GLOBAL · FREIGEGEBENE ERGEBNISSE</p>
      <div className="arena-ladder-grid">
-      <Board title="DUELLSIEGE" rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh}/>
+      <Board title={eloEnabled?"ELO":"DUELLSIEGE"} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh}/>
       <aside className="arena-live-personal" aria-label="Deine Wettkampfbilanz">
        <UserRound size={18} aria-hidden="true"/><strong>{userId?currentName:'GAST'}</strong>
        <span>{userId?(countLabel(history.totals.wins,'SIEG','SIEGE')+' · '+countLabel(history.totals.completedDuels,'DUELL','DUELLE')):'ANMELDEN FÜR DEINE BILANZ'}</span>
        {userId&&consent===true&&rows.some(r=>r.user_id===userId)&&<b>RANG #{rows.find(r=>r.user_id===userId)?.rank_position}</b>}
+       {eloEnabled&&userId&&consent===true&&rows.some(r=>r.user_id===userId)&&<span>{rows.find(r=>r.user_id===userId)?.value} ELO · {rows.find(r=>r.user_id===userId)?.upset_wins} SIEGE GEGEN STÄRKERE</span>}
        {userId&&consent===false&&<Link to="/profile">RANGLISTE FREIGEBEN ›</Link>}
       </aside>
      </div>
