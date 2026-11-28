@@ -151,3 +151,11 @@ test('native fusion requires calibrated magnetic field quality',()=>{
  assert.match(swift,/if !self\.magneticQualityReady \{ self\.fusion = nil; self\.fusionPlane = nil \}/);
  assert.match(swift,/self\.motionAvailable, self\.magneticQualityReady,/);
 });
+
+test('native bias is learned only before sprint and frozen at arm',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/if self\.sprint == nil \{\s*if self\.trueNorthFrame, self\.magneticQualityReady, !self\.fusionPermissionLost/);
+ assert.match(swift,/self\.sprintBias = self\.stationaryBias\.estimate\(at: uptime\)\s*self\.stationaryBias = RunnitStationaryBias\(\)\s*self\.sprint = estimator/);
+ assert.match(swift,/east: p\.east - \(self\.sprintBias\?\.east \?\? 0\), north: p\.north - \(self\.sprintBias\?\.north \?\? 0\)/);
+ assert.match(swift,/stationaryBias = RunnitStationaryBias\(\); sprintBias = nil/);
+});
