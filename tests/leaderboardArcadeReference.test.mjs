@@ -13,7 +13,7 @@ test('Leaderboard removes all fictional names, levels and fantasy points', () =>
 });
 
 test('Leaderboard uses meaningful wins and independent distance rankings', () => {
-  const s=read('src/screens/LeaderboardScreen.tsx');for(const x of ['RIVALEN','RANGLISTE','REKORDE','50,75,100'])assert.ok(s.includes(x),x);assert.match(s,/role="tablist"/);assert.match(s,/aria-selected/);assert.doesNotMatch(s,/friends|region|Freunde|FRIENDS/);
+  const s=read('src/screens/LeaderboardScreen.tsx');for(const x of ['RIVALEN','RANGLISTE','REKORDE','50,75,100'])assert.ok(s.includes(x),x);assert.match(s,/role="tablist"/);assert.match(s,/aria-selected/);assert.doesNotMatch(s,/friends|Freunde|FRIENDS/);
 });
 
 test('avatar art and skyline are local static assets, no remote profile data or photo permissions', () => {
@@ -53,3 +53,14 @@ test('three live competition tabs retain the five-slot dock without an internal 
   assert.doesNotMatch(screen,/>ARENA</);
   assert.match(app,/displayName=\{auth.user\?\.displayName\}/);
 });
+
+ test('regional browsing is feature-gated and does not modify membership or Rivals', () => {
+  const s=read('src/screens/LeaderboardScreen.tsx');
+  assert.match(s,/VITE_BETA_REGIONS_ENABLED === 'true'/);
+  assert.match(s,/regionsEnabled&&\(tab==='records'\|\|\(tab==='ladder'&&eloEnabled\)\)/);
+  assert.match(s,/list_beta_runnit_regional_elo/);
+  assert.match(s,/list_beta_runnit_regional_records/);
+  assert.match(s,/regional\?query:null/);
+  assert.match(s,/if\(regional&&!regionArgs\)/);
+  assert.doesNotMatch(s,/runner_ranking_regions|confirmRankingMembership|\.upsert\(/);
+ });
