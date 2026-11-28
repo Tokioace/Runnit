@@ -76,7 +76,7 @@ CREATE TEMP VIEW release_catalog_snapshot AS
    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname IN ('public','runnit_private','runnit_session_private')
      AND c.relname IN ('users','duels','duel_results','ghost_runs','ghost_run_sessions',
-       'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times')
+       'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions')
  ), functions AS (
    SELECT p.oid,n.nspname,p.proname,p.proacl,pg_get_functiondef(p.oid) AS definition
    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -84,7 +84,7 @@ CREATE TEMP VIEW release_catalog_snapshot AS
      n.nspname IN ('runnit_private','runnit_session_private')
      OR (n.nspname='public' AND p.proname IN ('join_duel','ready_for_duel','abort_duel',
        'submit_duel_result','get_duel_results','get_top_ghost_runs',
-       'list_beta_duel_leaderboard','list_beta_runnit_records')))
+       'list_beta_duel_leaderboard','list_beta_runnit_records','list_beta_runnit_elo','list_beta_runnit_regional_elo','list_beta_runnit_regional_records')))
  )
  SELECT jsonb_build_object(
    'schemas',(SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n.oid),'[]'::jsonb)
@@ -136,7 +136,7 @@ DO $catalog$
 DECLARE tab text;
 BEGIN
  FOREACH tab IN ARRAY ARRAY['users','duels','duel_results','ghost_runs','ghost_run_sessions',
-  'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times'] LOOP
+  'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions'] LOOP
   IF NOT EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.'||tab) AND c.relrowsecurity)
      OR NOT EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=to_regclass('public.'||tab)
        AND p.polname='runnit_live_session' AND NOT p.polpermissive)
@@ -190,11 +190,12 @@ END
 $nearby$;
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
+INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name) VALUES(auth.uid(),'DE','osm:R:1','Fixture city');
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000012',true);
 DO $privacy$
 BEGIN
- IF EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) THEN
+ IF EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) OR EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN
   RAISE EXCEPTION 'Cross-account private data exposed';
  END IF;
 END
@@ -223,7 +224,7 @@ SET LOCAL ROLE authenticated;
 DO $stale$
 BEGIN
  IF EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM public.duels)
-   OR EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) THEN
+   OR EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) OR EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN
   RAISE EXCEPTION 'Revoked session still has access';
  END IF;
 END
