@@ -20,3 +20,14 @@ test('uncertain transport failures do not allow duplicate blind inserts',()=>{
  assert.match(save,/else if \(error\) \{\s*savedRef.current = false;/);
  assert.match(source,/saveStatus === 'error' && <button/);
 });
+
+test('finish navigation protects the pending write and warns before abandoning unconfirmed measurements',()=>{
+ const guard=source.slice(source.indexOf('const guardFinishExit ='),source.indexOf('const elapsedMs ='));
+ assert.match(guard,/if \(savePendingRef.current\) \{\s*event.preventDefault\(\);\s*return;/);
+ assert.match(guard,/uncertainSaveRef.current !== null \|\| saveStatus === 'error'/);
+ assert.match(guard,/window.confirm/);
+ assert.match(source,/to="\/home"[^>]*onClick=\{guardFinishExit\}/);
+ assert.match(source,/to="\/map"[^>]*onClick=\{guardFinishExit\}/);
+ const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const guardFinishExit ='));
+ assert.match(reset,/window.confirm/);
+});
