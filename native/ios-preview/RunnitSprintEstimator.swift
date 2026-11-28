@@ -336,3 +336,27 @@ struct RunnitNativeFusion {
         pending.append((time, east, north, accuracy))
     }
 }
+
+
+// Conservative pre-start bias candidate. Never learn from sprint samples.
+struct RunnitStationaryBias {
+    private var samples: [(t: Double, e: Double, n: Double)] = []
+    mutating func push(time: Double, east: Double, north: Double, rotation: Double, magnitude: Double) {
+        guard time.isFinite, rotation.isFinite, rotation >= 0, rotation <= 0.1,
+              magnitude.isFinite, magnitude >= 0, magnitude <= 0.5,
+              hypot(east, north) <= 0.5 else { samples.removeAll(); return }
+        if let last = samples.last, time <= last.t || time-last.t > 0.1 { samples.removeAll() }
+        samples.append((time,east,north))
+        samples.removeAll { time-$0.t > 2 }
+        if samples.count > 200 { samples.removeFirst() }
+    }
+    func estimate(at time: Double) -> (east: Double, north: Double)? {
+        guard let first = samples.first, let last = samples.last, samples.count >= 40,
+              last.t-first.t >= 1, time >= last.t, time-last.t <= 0.1 else { return nil }
+        let count = Double(samples.count)
+        let e = samples.reduce(0.0) { $0+$1.e }/count
+        let n = samples.reduce(0.0) { $0+$1.n }/count
+        guard samples.allSatisfy({ hypot($0.e-e,$0.n-n) <= 0.2 }) else { return nil }
+        return (e,n)
+    }
+}

@@ -166,3 +166,20 @@ do {
     check(noisy.observe(at: 0.1, east: 3, north: 0, accuracyM: 10), "noisy observation")
     check(precise.distanceM > noisy.distanceM, "more precise GPS receives greater weight")
 }
+
+
+do {
+    var bias = RunnitStationaryBias()
+    for i in 0...60 {
+        bias.push(time: Double(i)*0.02, east: 0.1, north: -0.05, rotation: 0.01, magnitude: 0.12)
+    }
+    let estimate = bias.estimate(at: 1.22)
+    check(estimate != nil && abs(estimate!.east-0.1) < 0.000001, "stationary bias estimate")
+    check(bias.estimate(at: 1.5) == nil, "reject stale calibration")
+    bias.push(time: 1.24, east: 0.1, north: 0, rotation: 0.5, magnitude: 0.1)
+    check(bias.estimate(at: 1.24) == nil, "rotation resets calibration")
+    for i in 0...60 {
+        bias.push(time: 2+Double(i)*0.02, east: i % 2 == 0 ? 0.3 : -0.3, north: 0, rotation: 0, magnitude: 0.3)
+    }
+    check(bias.estimate(at: 3.2) == nil, "reject unstable acceleration")
+}
