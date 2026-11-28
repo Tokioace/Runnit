@@ -1,9 +1,28 @@
 BEGIN;
 \ir regional_elo.sql
+\ir regional_records.sql
+\ir beta_ranking_guard.sql
 INSERT INTO public.runner_ranking_regions VALUES
  ('00000000-0000-4000-8000-000000000011','DE','osm:R:1','Alpha city'),
  ('00000000-0000-4000-8000-000000000012','GR','osm:R:2','Beta city');
 SET ROLE anon;
+DO $records$
+DECLARE metric text;
+BEGIN
+ FOREACH metric IN ARRAY ARRAY['times','speed','acceleration','wins','streak','duels'] LOOP
+  IF EXISTS (
+    (SELECT * FROM public.list_beta_runnit_records(metric,50,100)
+     EXCEPT SELECT * FROM public.list_beta_runnit_regional_records(metric,50,100,'global'))
+    UNION ALL
+    (SELECT * FROM public.list_beta_runnit_regional_records(metric,50,100,'global')
+     EXCEPT SELECT * FROM public.list_beta_runnit_records(metric,50,100))
+  ) THEN RAISE EXCEPTION 'global record mismatch: %',metric; END IF;
+ END LOOP;
+ IF (SELECT count(*) FROM public.list_beta_runnit_regional_records('wins',50,10,'city','GR','osm:R:2'))<>1 THEN RAISE EXCEPTION 'missing regional record'; END IF;
+ IF (SELECT rank_position FROM public.list_beta_runnit_regional_records('wins',50,10,'country','GR')) IS DISTINCT FROM 1::bigint THEN RAISE EXCEPTION 'wrong regional record rank'; END IF;
+ IF EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records('wins',50,10,'city','DE','osm:R:2')) THEN RAISE EXCEPTION 'wrong country record'; END IF;
+END
+$records$;
 DO $t$ BEGIN
  IF (SELECT count(*) FROM public.list_beta_runnit_regional_elo(10,'global'))<>2 THEN RAISE EXCEPTION 'global missing'; END IF;
  IF (SELECT rating FROM public.list_beta_runnit_regional_elo(10,'city','GR','osm:R:2')) IS DISTINCT FROM 984 THEN RAISE EXCEPTION 'regional rating changed'; END IF;
