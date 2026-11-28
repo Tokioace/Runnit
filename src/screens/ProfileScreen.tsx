@@ -447,6 +447,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             </div>
             <div className="rp-hub-detail-actions">
               <Link to="/calibration"><Footprints size={16} /> SCHRITTLÄNGE KALIBRIEREN</Link>
+              <Link to="/stats?history=1"><Activity size={16} /> LAUFHISTORIE</Link>
               <button type="button" onClick={() => open('training')}><Gauge size={16} /> LABORE & TESTS</button>
             </div>
           </>}
