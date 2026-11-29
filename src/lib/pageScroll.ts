@@ -2,10 +2,10 @@
  * Only reset the document viewport, never scrollable map controls, dialogs or
  * in-page lab result panels. Dependency-injected for browser-free regression tests.
  */
-export type PageScrollWindow = {
+type PageScrollWindow = {
   scrollTo: (x: number, y: number) => void;
 };
-export type PageScrollDocument = {
+type PageScrollDocument = {
   scrollingElement?: { scrollTop: number; scrollLeft: number } | null;
   documentElement?: { scrollTop: number; scrollLeft: number } | null;
   body?: { scrollTop: number; scrollLeft: number } | null;
