@@ -2,12 +2,13 @@ import type { ProbeReport } from './nativeSensorProbe';
 
 /** Local shadow report only. Never promote a diagnostic crossing to a race result. */
 export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number) {
- if (!report?.sprint || report.sprint.targetM !== target) return null;
+ if (![50, 75, 100].includes(target) || !report?.sprint || report.sprint.targetM !== target) return null;
  const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
  const sprint = report.sprint;
  const completed = finished && report.status === 'completed' && !sprint.invalid &&
-   sprint.finishMs !== null && Number.isFinite(sprint.finishMs) && sprint.finishMs > 0 &&
-   sprint.distanceM >= target && sprint.accepted >= 2;
+   sprint.finishMs !== null && Number.isFinite(sprint.finishMs) && sprint.finishMs > 0 && sprint.finishMs <= 30000 &&
+   Number.isFinite(report.elapsedMs) && sprint.finishMs <= report.elapsedMs + 100 &&
+   Number.isFinite(sprint.distanceM) && sprint.distanceM >= target && Number.isInteger(sprint.accepted) && sprint.accepted >= 2;
  const fusion = experimentalFusion;
  const crossing = completed && fusion && !fusion.failed && fusion.accepted > 0 &&
    fusion.crossingSeconds !== undefined && Number.isFinite(fusion.crossingSeconds) &&

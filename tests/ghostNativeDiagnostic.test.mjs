@@ -35,3 +35,21 @@ test('missing or invalid timing evidence remains insufficient',()=>{
  }
  assert.equal(ghostNativeDiagnostic(report,50,false,9000).timing_comparison.absolute_delta_ms,null);
 });
+
+for(const target of [50,75,100]){
+ test(`native diagnostic distance matrix: ${target}m`,()=>{
+  const valid={...report,sprint:{...report.sprint,targetM:target,distanceM:target}};
+  assert.equal(ghostNativeDiagnostic(valid,target,true,9000).native_finish_available,true);
+  for(const other of [50,75,100].filter(x=>x!==target)) assert.equal(ghostNativeDiagnostic(valid,other,true),null);
+  for(const patch of [{distanceM:target-.01},{distanceM:Infinity},{accepted:1},{accepted:2.5},{finishMs:10101},{finishMs:30001}]){
+   const result=ghostNativeDiagnostic({...valid,sprint:{...valid.sprint,...patch}},target,true,9000);
+   assert.equal(result.native_finish_available,false);
+   assert.equal(result.sprint.finishMs,null);
+   assert.equal(result.experimentalFairPlay,undefined);
+   assert.equal(result.timing_comparison.status,'insufficient');
+  }
+ });
+}
+test('unsupported distance cannot export native diagnostic',()=>{
+ assert.equal(ghostNativeDiagnostic({...report,sprint:{...report.sprint,targetM:60,distanceM:60}},60,true),null);
+});
