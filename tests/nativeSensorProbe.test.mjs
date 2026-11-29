@@ -240,7 +240,7 @@ test('native ballistic capture uses gravity-inclusive force only after GO',()=>{
  assert.match(swift,/if let go = self.sprintUptime, data.timestamp > go \{\s*let g = data.gravity/);
  assert.match(swift,/hypot\(hypot\(a.x \+ g.x, a.y \+ g.y\), a.z \+ g.z\) \* 9.80665/);
  assert.match(swift,/self.ballistic.push\(time: data.timestamp, specificForce: force,\s*rotationRate: hypot\(hypot\(rate.x, rate.y\), rate.z\)\)/);
- assert.match(swift,/self.sprintStart = now; self.sprintUptime = uptime\s*self.ballistic = RunnitBallisticEvidence\(\)/);
- assert.match(swift,/finalBallistic = sprint == nil \? nil : \(ballistic.detected, ballistic.rotationCorroborated\)/);
+ assert.match(swift,/self.sprintStart = now; self.sprintUptime = uptime\s*self.ballistic = RunnitBallisticCapture\(\)/);
+ assert.match(swift,/finalBallistic = ballistic.summarize\(from: go, through: go \+ crossing\)/);
  assert.doesNotMatch(swift,/result\["(?:ballistic|finalBallistic)"\]/);
 });

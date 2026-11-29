@@ -760,3 +760,35 @@ enum RunnitFairPlayAssessment: String {
         return .noContradiction
     }
 }
+
+
+// Bounded native-only capture permits replay through the interpolated finish.
+struct RunnitBallisticCapture {
+    private struct Sample {
+        let time: Double
+        let force: Double
+        let rotation: Double?
+    }
+    private var samples: [Sample] = []
+    private var truncated = false
+    mutating func push(time: Double, specificForce: Double, rotationRate: Double?) {
+        guard time.isFinite, samples.last.map({ time > $0.time }) ?? true else { return }
+        guard samples.count < 3000 else { truncated = true; return }
+        samples.append(Sample(time: time, force: specificForce, rotation: rotationRate))
+    }
+    func summarize(from start: Double, through end: Double) -> (detected: Bool?, rotation: Bool) {
+        guard start.isFinite, end.isFinite, end-start >= 0.5, end-start <= 30 else { return (nil, false) }
+        var detector = RunnitBallisticEvidence()
+        var previous = start
+        var complete = !truncated
+        var count = 0
+        for s in samples where s.time >= start && s.time <= end {
+            if s.time-previous > 0.05 || !s.force.isFinite || s.force < 0 || s.force > 200 { complete = false }
+            detector.push(time: s.time, specificForce: s.force, rotationRate: s.rotation)
+            previous = s.time
+            count += 1
+        }
+        if detector.detected { return (true, detector.rotationCorroborated) }
+        return (complete && end-previous <= 0.05 && Double(count) >= (end-start)*25 ? false : nil, false)
+    }
+}

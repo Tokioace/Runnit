@@ -534,3 +534,21 @@ do {
     check(A.evaluate(speed: .inconsistent, acceleration: .consistent, displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: nil) == .review, "missing ballistic coverage does not hide contradiction")
     check(A.evaluate(speed: .consistent, acceleration: .consistent, displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: false) == .noContradiction, "observed absence with complete evidence")
 }
+
+do {
+    var capture = RunnitBallisticCapture()
+    for i in 0...100 {
+        let force: Double = i >= 60 && i < 76 ? 0.5 : (i == 76 ? 40 : 9.81)
+        capture.push(time: Double(i)*0.02, specificForce: force, rotationRate: 8)
+    }
+    check(capture.summarize(from: 0, through: 1).detected == false, "post-finish event excluded")
+    check(capture.summarize(from: 0, through: 2).detected == true, "in-window event detected")
+    check(capture.summarize(from: 0, through: 1.4).detected == false, "impact outside window excluded")
+    check(capture.summarize(from: -0.2, through: 1).detected == nil, "missing leading coverage")
+    check(capture.summarize(from: 0, through: 0.2).detected == nil, "short window")
+    var gap = RunnitBallisticCapture()
+    for i in 0...50 where i != 20 && i != 21 && i != 22 {
+        gap.push(time: Double(i)*0.02, specificForce: 9.81, rotationRate: nil)
+    }
+    check(gap.summarize(from: 0, through: 1).detected == nil, "gap cannot imply absence")
+}
