@@ -10,7 +10,7 @@ import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { LocateFixed } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { fetchDuelClock, duelMonotonicDeadline } from '../lib/duelClock';
+import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
@@ -2438,6 +2438,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   const motionCapture = useRef(new DuelMotionCapture(startedAt));
   // Align monotonic motion timestamps with the local GPS epoch at race mount.
   const [motionEpoch] = useState(() => Date.now() - performance.now());
+  const clockInvalidRef = useRef(false);
   const [liveStepCount, setLiveStepCount] = useState(0);
   const finishedRef = useRef(false);
   const measurementLifetime = useRef(createMeasurementLifetime());
@@ -2495,6 +2496,11 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
     const handle = (pos: GeolocationPosition) => {
       if (!active || finishedRef.current) return;
       if (!isLive()) return;
+      if (clockInvalidRef.current || duelClockDiscontinuous(motionEpoch, Date.now(), performance.now())) {
+        clockInvalidRef.current = true;
+        setGpsErrorNotice('Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.');
+        return;
+      }
       const next = advanceDuelGpsMeasurement(measurementRef.current, {
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,

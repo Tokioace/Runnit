@@ -19,7 +19,7 @@ test('retiring a measurement session rejects queued callbacks even if a new sess
 test('live duel retires its session synchronously and guards GPS, motion and timer callbacks',()=>{
  assert.match(overlay,/const measurementLifetime = useRef\(createMeasurementLifetime\(\)\);\s*React.useLayoutEffect\(\(\) => \{\s*const lifetime = measurementLifetime.current;\s*lifetime.open\(\);\s*return \(\) => lifetime.close\(\);\s*\}, \[\]\);/);
  assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const id = setInterval\(\(\) => \{\s*if \(!isLive\(\)\) return;\s*setElapsedMs/);
- assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handle = \(pos: GeolocationPosition\) => \{\s*if \(!active \|\| finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*const next = advanceDuelGpsMeasurement/);
+ assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handle = \(pos: GeolocationPosition\) => \{\s*if \(!active \|\| finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*if \(clockInvalidRef.current \|\| duelClockDiscontinuous\(motionEpoch, Date.now\(\), performance.now\(\)\)\) \{[\s\S]*?return;\s*\}\s*const next = advanceDuelGpsMeasurement/);
  assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handler = \(event: DeviceMotionEvent\) => \{\s*if \(finishedRef.current\) return;\s*if \(!isLive\(\)\) return;/);
  assert.match(overlay,/active = false;[\s\S]*?navigator.geolocation.clearWatch/);
  assert.match(overlay,/window.removeEventListener\('devicemotion', handler\)/);

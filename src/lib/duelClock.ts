@@ -94,3 +94,9 @@ export function duelMonotonicDeadline(
   const deadline = monoNowMs + (serverDeadlineMs - serverNow);
   return Number.isFinite(deadline) ? deadline : null;
 }
+
+/** Fail closed on material wall-clock changes relative to the race epoch. */
+export function duelClockDiscontinuous(epochOffsetMs: number, wallMs: number, monoMs: number): boolean {
+  return ![epochOffsetMs, wallMs, monoMs].every(Number.isFinite) ||
+    Math.abs(wallMs - monoMs - epochOffsetMs) > 250;
+}
