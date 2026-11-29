@@ -3,6 +3,7 @@ import type { ProbeReport } from './nativeSensorProbe';
 type Probe = {
  start(): Promise<ProbeReport | 'permission-requested' | 'permission-denied'>;
  arm?(id: string, target: 50|75|100): Promise<ProbeReport>;
+ read?(id: string): Promise<ProbeReport>;
  stop(id: string): Promise<ProbeReport>;
 };
 
@@ -10,6 +11,7 @@ type Probe = {
 export function createGhostNativePreparation(probe: Probe) {
  let generation = 0;
  let armIssued = false;
+ let reading = false;
  let pending: Promise<ProbeReport | null> | null = null;
  let active: ProbeReport | null = null;
  let cleanup: Promise<unknown> | null = null;
@@ -54,6 +56,23 @@ export function createGhostNativePreparation(probe: Probe) {
     if (token === generation) this.close();
     return null;
    }
+  },
+  async read(): Promise<ProbeReport | null> {
+   const started = active;
+   if (reading || !started?.sprint || started.status !== 'running' || !probe.read) return null;
+   const token = generation;
+   reading = true;
+   try {
+    const result = await probe.read(started.runId);
+    if (token !== generation) return null;
+    if (result.runId !== started.runId || result.sprint?.targetM !== started.sprint.targetM ||
+        result.elapsedMs < started.elapsedMs) { this.close(); return null; }
+    active = result;
+    return result;
+   } catch {
+    if (token === generation) this.close();
+    return null;
+   } finally { reading = false; }
   },
   close() {
    armIssued = false;
