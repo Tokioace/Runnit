@@ -36,7 +36,7 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(swift,/stopDeviceMotionUpdates/);
  // Allow only explicit local validation and tangent-plane projection; never bridge raw coordinates.
  assert.match(swift,/CLLocationCoordinate2DIsValid\(fix\.coordinate\)/);
- assert.doesNotMatch(swift.replace('CLLocationCoordinate2DIsValid(fix.coordinate)', 'localValidityCheck')
+ assert.doesNotMatch(swift.replaceAll('CLLocationCoordinate2DIsValid(fix.coordinate)', 'localValidityCheck')
   .replace('RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localPlane')
   .replace('plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localProjection'),/\.coordinate|URLSession|UserDefaults/);
  const payload=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
@@ -243,4 +243,13 @@ test('native ballistic capture uses gravity-inclusive force only after GO',()=>{
  assert.match(swift,/self.sprintStart = now; self.sprintUptime = uptime\s*self.ballistic = RunnitBallisticCapture\(\)/);
  assert.match(swift,/finalBallistic = ballistic.summarize\(from: go, through: go \+ crossing\)/);
  assert.doesNotMatch(swift,/result\["(?:ballistic|finalBallistic)"\]/);
+});
+
+test('native FairPlay GPS displacement uses precise in-window segments',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/if !fusionPermissionLost, manager.accuracyAuthorization == .fullAccuracy, seconds > 0,\s*seconds <= \(measurement.finishSeconds \?\? .infinity\)/);
+ assert.match(swift,/distance: fix.distance\(from: prior\), startAccuracy: prior.horizontalAccuracy,\s*endAccuracy: fix.horizontalAccuracy, interval: fix.timestamp.timeIntervalSince\(prior.timestamp\)/);
+ assert.match(swift,/if evidence == .inconsistent \|\| \(evidence == .consistent && fairPlayDisplacement == .insufficient\)/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacement = .insufficient/);
+ assert.doesNotMatch(swift,/result\["fairPlayDisplacement"\]/);
 });
