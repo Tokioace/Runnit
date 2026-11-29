@@ -1,4 +1,4 @@
-import type { GpsSample, GpsSprintState } from './sprintGps';
+import { isFreshLiveGpsFix, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 
 /**
  * Experimental reports are deliberately NEVER eligible for the leaderboard.
@@ -19,19 +19,15 @@ export type ExperimentalRunReport = Readonly<{
   finished: boolean;
 }>;
 
-const MAX_FIX_AGE_MS = 3_000;
 const MAX_ANCHOR_ACCURACY_M = 15;
 
 export function isFreshStartFix(sample: GpsSample | null, atMs: number): sample is GpsSample {
   return !!sample &&
-    Number.isFinite(atMs) &&
     Number.isFinite(sample.latitude) && sample.latitude >= -90 && sample.latitude <= 90 &&
     Number.isFinite(sample.longitude) && sample.longitude >= -180 && sample.longitude <= 180 &&
     Number.isFinite(sample.accuracyM) && sample.accuracyM >= 0 &&
     sample.accuracyM <= MAX_ANCHOR_ACCURACY_M &&
-    Number.isFinite(sample.timestampMs) &&
-    sample.timestampMs <= atMs &&
-    atMs - sample.timestampMs <= MAX_FIX_AGE_MS;
+    isFreshLiveGpsFix(sample, atMs);
 }
 
 /**
