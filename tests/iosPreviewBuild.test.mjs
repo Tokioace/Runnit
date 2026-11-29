@@ -79,3 +79,16 @@ test('native dependency graph is committed, integrity checked and never regenera
  assert.match(flow,/cmp package-lock\.json/);
  assert.doesNotMatch(flow,/npm install --package-lock-only/);
 });
+
+
+test('native layout preserves launch hit geometry and reserves dashboard dock space',()=>{
+ const main=read('src/main.tsx');
+ const css=read('src/index.css');
+ const home=read('src/styles/homeShowcase.css');
+ assert.match(main,/if \(isNativeAuthRuntime\(\)\) document\.documentElement\.dataset\.runnitNative = 'ios'/);
+ assert.match(css,/html\[data-runnit-native="ios"\] \.runnit-launch-art\s*\{[^}]*height: auto;[^}]*transform: none;/s);
+ assert.match(css,/padding-top: calc\(env\(safe-area-inset-top, 0px\) \+ 1\.25rem\)/);
+ assert.match(read('src/components/auth/WelcomeAuthScreen.tsx'),/runnit-native-auth-safe/);
+ assert.match(home,/html\[data-runnit-native="ios"\] \.runnit-showcase-stage\s*\{[^}]*overflow-y: auto;/s);
+ assert.match(home,/html\[data-runnit-native="ios"\] \.runnit-showcase-home > \.runnit-game-dock\s*\{[^}]*position: relative;[^}]*flex: 0 0 auto;/s);
+});
