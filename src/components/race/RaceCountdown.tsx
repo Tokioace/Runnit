@@ -15,11 +15,11 @@ function countdownSecond(startsAt: number, now: number): number {
   return Math.max(0, Math.min(ARCADE_COUNTDOWN_SECONDS, Math.ceil((startsAt - now) / 1000)));
 }
 
-type Props = { startsAt: number; targetDistanceM: number; soundEnabled: boolean;
+type Props = { startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
   mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ startsAt, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, mode = 'duel' }: Props) {
-  const [remaining, setRemaining] = useState(() => countdownSecond(startsAt, Date.now()));
+export default function RaceCountdown({ startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, mode = 'duel' }: Props) {
+  const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [aborting, setAborting] = useState(false);
   const [abortError, setAbortError] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export default function RaceCountdown({ startsAt, targetDistanceM, soundEnabled,
     const isLive = lifetime.current.capture();
     const tick = () => {
       if (!isLive()) return;
-      const next = countdownSecond(startsAt, Date.now());
+      const next = countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now());
       setRemaining(value => value === next ? value : next);
       if (next === 0 && !finishedRef.current) {
         finishedRef.current = true;
@@ -73,20 +73,20 @@ export default function RaceCountdown({ startsAt, targetDistanceM, soundEnabled,
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [startsAt]);
+  }, [startsAt, monotonicDeadline]);
   const audioSession = useRef<ReturnType<typeof createCountdownAudioSession> | null>(null);
   useEffect(() => {
     if (!soundEnabled) return;
-    const session = createCountdownAudioSession(() => scheduleArcadeStartSfx(startsAt), unlockRaceAudio);
+    const session = createCountdownAudioSession(() => scheduleArcadeStartSfx(monotonicDeadline === undefined ? startsAt : Date.now() + monotonicDeadline - performance.now()), unlockRaceAudio);
     audioSession.current = session;
     session.start();
     return () => {
       audioSession.current = null;
       session.close(handedOffStart.current === startsAt);
     };
-  }, [startsAt, soundEnabled]);
+  }, [startsAt, soundEnabled, monotonicDeadline]);
   const color = ARCADE_COUNTDOWN_COLORS[ARCADE_COUNTDOWN_SECONDS - Math.max(1, remaining)];
-  const progress = Math.max(0, Math.min(100, (startsAt - Date.now()) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
+  const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
   return (
     <div className="race-arcade-screen race-arcade-countdown" role="status"
       aria-label={`Rennstart in ${remaining} Sekunden`}>
