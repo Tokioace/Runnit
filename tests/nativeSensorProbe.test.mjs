@@ -210,6 +210,6 @@ test('fusion bridge retains only bounded sprint aggregates and ignores malformed
 
 test('diagnostic fusion starts only with fresh anchor and confirmed rest',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/if age <= 1, stationaryAtGO,[\s\S]*?var filter = RunnitKalmanPlane\(time: uptime, accuracyM: fix.horizontalAccuracy\) \{\s*_ = filter.observeStationary\(at: uptime\)/);
+ assert.match(swift,/if age <= 1, stationaryAtGO,[\s\S]*?let goAccuracy = RunnitKalmanPlane\.goAnchorAccuracy\(accuracyM: fix\.horizontalAccuracy, age: age\),\s*var filter = RunnitKalmanPlane\(time: uptime, accuracyM: goAccuracy\) \{\s*_ = filter.observeStationary\(at: uptime\)/);
  assert.match(swift,/guard age >= 0, age <= 3, uptime - self.started <= 15/);
 });
