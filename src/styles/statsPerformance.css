@@ -912,3 +912,25 @@
   .runnit-stats-v2 .stats-v2-record strong {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
   .runnit-stats-v2 .stats-v2-compare-values small {white-space:normal;overflow-wrap:anywhere;}
 }
+
+
+html[data-runnit-native="ios"] .runnit-stats-v2 {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-brand { top: 0; }
+html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-compare-values small {
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: clamp(6px, 1.65vw, 9px);
+}
+

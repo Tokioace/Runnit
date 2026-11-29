@@ -1146,3 +1146,22 @@
 .runnit-competition.runnit-legends .arena-versus strong {
   background-image:url('/runnit-legends-vs-refined.svg');
 }
+
+
+html[data-runnit-native="ios"] .runnit-competition.runnit-legends {
+  --arena-dock-reserve: var(--runnit-native-dock-height);
+}
+html[data-runnit-native="ios"] .runnit-competition.runnit-legends .arena-stage {
+  padding-top: max(5px, env(safe-area-inset-top, 0px));
+}
+html[data-runnit-native="ios"] .runnit-competition.runnit-legends .arena-rivals-empty {
+  position: relative;
+  z-index: 3;
+  margin: auto 4px 36px;
+  padding: 4px 6px;
+  background: rgba(6, 12, 35, .88);
+  border-radius: 5px;
+  font-size: clamp(10px, 2.9vw, 13px);
+  line-height: 1.2;
+}
+

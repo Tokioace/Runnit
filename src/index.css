@@ -640,3 +640,14 @@ html[data-runnit-native="ios"] .runnit-launch-art {
 html[data-runnit-native="ios"] .runnit-native-auth-safe {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
 }
+
+
+/* Keep the image ratio and hit zones; use the existing ambient layer above and below. */
+html[data-runnit-native="ios"] .runnit-launch-screen > div.relative {
+  justify-content: flex-start;
+  padding-top: max(0px, env(safe-area-inset-top, 0px));
+}
+html[data-runnit-native="ios"] .runnit-launch-screen > div.pointer-events-none {
+  background: #070c20;
+}
+

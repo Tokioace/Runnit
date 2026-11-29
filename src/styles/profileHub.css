@@ -465,3 +465,12 @@
 .rp-hub-medal strong,.rp-hub-medal small{display:block;overflow-wrap:anywhere;font-size:10px;line-height:1.2}
 .rp-hub-medal small{font-size:9px}
 .rp-hub-medal.is-earned{border-color:#caff00;color:#dfff70}
+
+
+html[data-runnit-native="ios"] .rp-hub .rp-hub-layout {
+  height: calc(100dvh - var(--runnit-native-dock-height));
+  grid-template-rows: clamp(38px,5.4dvh,50px) clamp(55px,8.1dvh,70px)
+    minmax(175px,1fr) clamp(46px,6.7dvh,57px) minmax(132px,22dvh);
+  overflow-y: auto;
+}
+

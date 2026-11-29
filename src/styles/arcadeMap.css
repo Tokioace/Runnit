@@ -532,3 +532,19 @@
 @media(prefers-reduced-motion:reduce){
   .runnit-open-countdown-track>span{transition:none}
 }
+
+
+/* Readable system status bar over map tiles without intercepting map input. */
+html[data-runnit-native="ios"] .runnit-map-arcade::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 940;
+  background: linear-gradient(#061326e8, #06132680);
+  pointer-events: none;
+}
+html[data-runnit-native="ios"] .runnit-arcade-map-list {
+  bottom: calc(var(--runnit-native-dock-height) + 8px);
+}
+
