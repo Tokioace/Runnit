@@ -66,3 +66,15 @@ export async function requestDuelClock(
     signal?.removeEventListener('abort', cancel);
   }
 }
+
+/** Use the existing authenticated client; unavailable staged RPCs return null. */
+export function fetchDuelClock(
+  client: { rpc: (name: 'duel_server_clock') => { abortSignal: (signal: AbortSignal) => PromiseLike<{ data: unknown; error: unknown }> } },
+  signal?: AbortSignal,
+  monotonicNow: () => number = () => performance.now(),
+) {
+  return sampleDuelClock(
+    () => requestDuelClock(inner => client.rpc('duel_server_clock').abortSignal(inner), signal),
+    monotonicNow, signal,
+  );
+}

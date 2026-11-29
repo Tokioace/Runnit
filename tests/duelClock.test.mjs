@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -74,4 +74,25 @@ test('clock transport propagates caller cancellation', async () => {
   }, controller.signal);
   assert.equal(await pending, null);
   assert.equal(observed.aborted, true);
+});
+
+test('clock RPC adapter uses the existing client and forwards abort signals', async () => {
+  let calls = 0;
+  let now = 0;
+  const sample = await fetchDuelClock({
+    rpc(name) {
+      assert.equal(name, 'duel_server_clock');
+      calls++;
+      return { abortSignal(signal) {
+        assert.equal(signal.aborted, false);
+        return Promise.resolve({data: 1800000000000, error: null});
+      }};
+    }
+  }, undefined, () => now += 10);
+  assert.equal(calls, 3);
+  assert.equal(sample.uncertaintyMs, 5);
+});
+test('missing staged clock RPC is handled without a fabricated time', async () => {
+  const client = {rpc: () => ({abortSignal: async () => ({data: null, error: {code: 'PGRST202'}})})};
+  assert.equal(await fetchDuelClock(client, undefined, () => 0), null);
 });
