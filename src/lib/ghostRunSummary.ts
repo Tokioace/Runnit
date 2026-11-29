@@ -1,3 +1,4 @@
+import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics } from './sprintGps.ts';
@@ -68,10 +69,7 @@ export function ghostSummary(state: GpsSprintState, steps: number, imu: number, 
 /** Local diagnostic values: unknown is null, never a fabricated zero.
  * Relative positions are approximate and do not change the sprint evaluator. */
 export function ghostRelativeGpsFix(sample: GpsSample, origin: GpsSample | null, startedAtMs: number) {
-  const validPosition = (p: GpsSample) =>
-    Number.isFinite(p.latitude) && p.latitude >= -90 && p.latitude <= 90 &&
-    Number.isFinite(p.longitude) && p.longitude >= -180 && p.longitude <= 180;
-  const validCoordinates = origin !== null && validPosition(origin) && validPosition(sample);
+  const validCoordinates = origin !== null && hasValidGpsCoordinates(origin) && hasValidGpsCoordinates(sample);
   const deltaMs = sample.timestampMs - startedAtMs;
   const validTime = Number.isFinite(deltaMs) && deltaMs >= 0;
   return {
