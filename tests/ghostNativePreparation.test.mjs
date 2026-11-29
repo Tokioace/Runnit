@@ -108,3 +108,17 @@ test('new preparation waits for retired outstanding read',async()=>{
  resolve(armed);assert.equal(await pending,null);
  await owner.prepare();assert.equal(starts,2);
 });
+
+test('retired GO request blocks new preparation until settled',async()=>{
+ let starts=0;let resolve;
+ const owner=createGhostNativePreparation({start:async()=>({runId:String(++starts)}),arm:()=>new Promise(r=>{resolve=r}),stop:async()=>{}});
+ await owner.prepare();
+ const pending=owner.arm(75);
+ owner.close();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(await owner.prepare(),null);
+ assert.equal(starts,1);
+ resolve({runId:'1',status:'running',sprint:{targetM:75,invalid:false,finishMs:null}});
+ assert.equal(await pending,null);
+ assert.equal((await owner.prepare()).runId,'2');
+});
