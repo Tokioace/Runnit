@@ -829,3 +829,21 @@ struct RunnitMotionFairPlayWindow {
                 RunnitTransportEvidence.evaluate(motion: motion, minimumSpeed: minimum, maximumSpeedRMS: rms, duration: duration))
     }
 }
+
+
+// Segment consistency is not full-race coverage. Retain contradictions,
+// but do not promote sparse observations into a clean assessment.
+struct RunnitFairPlayRaceSummary {
+    static func evaluate(from go: Double, through finish: Double,
+                         samples: [(time: Double, speed: RunnitFairPlayEvidence, acceleration: RunnitFairPlayEvidence)],
+                         displacement: RunnitFairPlayEvidence, stride: RunnitFairPlayEvidence,
+                         transport: RunnitTransportEvidence, ballistic: Bool?) -> RunnitFairPlayAssessment {
+        guard go.isFinite, finish.isFinite, finish > go, finish-go <= 30 else { return .insufficient }
+        let window = samples.filter { $0.time > go && $0.time <= finish }
+        let speed: RunnitFairPlayEvidence = window.contains { $0.speed == .inconsistent } ? .inconsistent : .insufficient
+        let acceleration: RunnitFairPlayEvidence = window.contains { $0.acceleration == .inconsistent } ? .inconsistent : .insufficient
+        return RunnitFairPlayAssessment.evaluate(speed: speed, acceleration: acceleration,
+            displacement: displacement == .inconsistent ? .inconsistent : .insufficient,
+            stride: stride, transport: transport, ballistic: ballistic)
+    }
+}
