@@ -179,7 +179,8 @@ jobs:
           unset ASC_PRIVATE_KEY
           openssl pkey -in "$key" -noout
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runnit.xcarchive" "${auth[@]}" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          # Distribution signing belongs to export, not the device-development archive.
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runnit.xcarchive" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
           python3 - <<'PY'
           import os, plistlib
           from pathlib import Path
@@ -191,5 +192,37 @@ jobs:
               plistlib.dump({"method": "app-store-connect", "destination": "export", "signingStyle": "automatic", "teamID": os.environ["APPLE_TEAM_ID"], "manageAppVersionAndBuildNumber": False}, f)
           PY
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runnit.xcarchive" -exportPath "$RUNNER_TEMP/runnit-export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" "${auth[@]}"
-          find "$RUNNER_TEMP/runnit-export" -maxdepth 1 -name '*.ipa' -type f | grep -q .
-          echo "Signed export completed; no upload performed."
+          # Fail closed: the unsigned archive alone is never a successful rehearsal.
+          shopt -s nullglob
+          ipas=("$RUNNER_TEMP/runnit-export/"*.ipa)
+          [[ ${#ipas[@]} -eq 1 && -s "${ipas[0]}" ]]
+          checked="$(mktemp -d)"
+          trap 'rm -rf "$keydir" "$checked"' EXIT
+          ditto -x -k "${ipas[0]}" "$checked"
+          apps=("$checked/Payload/"*.app)
+          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
+          app="${apps[0]}"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements :- "$app" > "$checked/entitlements.plist"
+          security cms -D -i "$app/embedded.mobileprovision" > "$checked/profile.plist"
+          python3 - "$app" "$checked" <<'PY'
+          import os, plistlib, sys
+          from pathlib import Path
+          app, checked = map(Path, sys.argv[1:])
+          team = os.environ["APPLE_TEAM_ID"]
+          def load(path):
+              return plistlib.loads(path.read_bytes())
+          info = load(app / "Info.plist")
+          ent = load(checked / "entitlements.plist")
+          profile = load(checked / "profile.plist")
+          pe = profile["Entitlements"]
+          assert info["CFBundleIdentifier"] == "app.runnit.ios"
+          assert ent["com.apple.developer.team-identifier"] == team
+          assert team in profile["TeamIdentifier"]
+          assert ent["application-identifier"] == pe["application-identifier"]
+          assert ent["application-identifier"].endswith(".app.runnit.ios")
+          assert ent.get("get-task-allow", False) is False
+          assert pe.get("get-task-allow", False) is False
+          assert not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices")
+          PY
+          echo "Signed App Store export verified; no upload performed."
