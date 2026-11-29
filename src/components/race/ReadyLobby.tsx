@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
-export type ReadyLobbyProps = {
+type ReadyLobbyProps = {
   hostName: string;
   challengerName: string;
   hostReady: boolean;
