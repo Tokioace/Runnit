@@ -294,8 +294,16 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 }
                 if let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
                    let p = plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) {
+                    let velocity: RunnitGPSVelocity? = {
+                        guard fix.speed.isFinite, fix.speed >= 1, fix.speed <= 15,
+                              fix.speedAccuracy.isFinite, fix.speedAccuracy >= 0, fix.speedAccuracy <= 2,
+                              fix.course.isFinite, fix.course >= 0, fix.course < 360,
+                              fix.courseAccuracy.isFinite, fix.courseAccuracy >= 0, fix.courseAccuracy <= 30 else { return nil }
+                        return RunnitGPSVelocity(speed: fix.speed, speedAccuracy: fix.speedAccuracy,
+                            course: fix.course, courseAccuracy: fix.courseAccuracy)
+                    }()
                     fusion?.observe(time: uptime + fix.timestamp.timeIntervalSince(start),
-                        east: p.east, north: p.north, accuracy: fix.horizontalAccuracy)
+                        east: p.east, north: p.north, accuracy: fix.horizontalAccuracy, velocity: velocity)
                 } else { fusion = nil; fusionPlane = nil }
                 let accepted = measurement.accept(seconds: fix.timestamp.timeIntervalSince(start),
                     displacementM: fix.distance(from: anchor), segmentM: fix.distance(from: previous),
