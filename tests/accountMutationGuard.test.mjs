@@ -40,3 +40,9 @@ test('password and name mutations verify identity before write and returned iden
   assert.match(block,/data.user(?:\?|)\.id !== user\?\.id/);
  }
 });
+
+test('auth mutations share the server identity reader without caching identity',()=>{
+ const hook=read('src/hooks/useSupabaseUser.ts');
+ assert.match(hook,/async function readAuthenticatedUserId\(\): Promise<string \| null> \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;/);
+ assert.equal(hook.split('confirmMutationIdentity(user?.id ?? null, assertCurrent, readAuthenticatedUserId)').length-1,2);
+});
