@@ -552,3 +552,17 @@ do {
     }
     check(gap.summarize(from: 0, through: 1).detected == nil, "gap cannot imply absence")
 }
+
+do {
+    var timeline = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 0, accuracyM: 1)!)
+    for i in 1...10 {
+        check(timeline.push(.init(time: Double(i)*0.02, east: 0, north: 0)), "FairPlay replay sample")
+    }
+    check(timeline.observe(time: 0.2, east: 0, north: 0, accuracyM: 1), "FairPlay accepted fix")
+    check(timeline.fairPlaySamples.count == 1, "one aligned evidence sample")
+    check(timeline.fairPlaySamples.first?.time == 0.2, "evidence timestamp")
+    check(timeline.fairPlaySamples.first?.speed == .insufficient, "missing GPS velocity")
+    check(timeline.fairPlaySamples.first?.acceleration == .insufficient, "short acceleration interval")
+    check(!timeline.observe(time: 0.2, east: 0, north: 0, accuracyM: 1), "duplicate rejected")
+    check(timeline.fairPlaySamples.count == 1, "rejected fix adds no evidence")
+}
