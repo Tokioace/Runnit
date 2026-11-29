@@ -631,7 +631,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [race, setRace] = useState<
     | { status: 'idle' }
     | { status: 'countdown'; duelId: string; startsAt: number; targetDistanceM: number }
-    | { status: 'running'; duelId: string; startedAt: number; targetDistanceM: number }
+    | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; targetDistanceM: number }
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number }
   >({ status: 'idle' });
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
@@ -2268,16 +2268,17 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           key={race.duelId}
           startFix={userCoords}
           wakeStatus={wakeStatus}
-          startedAt={race.startedAt}
+          startedAt={race.measurementStartedAt ?? race.startedAt}
           targetDistanceM={race.targetDistanceM}
           onAbort={() => confirmAbortMatchedDuel(race.duelId)}
           onFinish={(endedAt, metrics) => {
             if (finishAccountRef.current !== authUser.id || endedDuelIdsRef.current.has(race.duelId)) return;
             if (completedDuelIdsRef.current.has(race.duelId) ||
                 (!race.duelId.startsWith('demo-run-') && activeDuelIdRef.current !== race.duelId)) return;
-            const timeMs = Math.max(1, endedAt - race.startedAt);
+            const timeMs = Math.max(1, endedAt - (race.measurementStartedAt ?? race.startedAt));
+            const serverEndedAt = race.startedAt + timeMs;
             setRace({ status: 'finished', duelId: race.duelId,
-              startedAt: race.startedAt, endedAt, targetDistanceM: race.targetDistanceM });
+              startedAt: race.startedAt, endedAt: serverEndedAt, targetDistanceM: race.targetDistanceM });
             setFinishSubmissionError(null);
             if (!race.duelId.startsWith('demo-run-')) {
               const payload: PendingFinish = { userId: authUser.id, duelId: race.duelId,
