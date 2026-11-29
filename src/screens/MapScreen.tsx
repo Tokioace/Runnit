@@ -1345,7 +1345,6 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (payload.eventType === 'DELETE') {
             setOpenRuns(previous => previous.filter(run => run.id !== row.id));
             setHostedOpenDuels(previous => previous.filter(run => run.id !== row.id));
-            setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
             return;
           }
 
