@@ -44,8 +44,8 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(payload,/result\["experimentalFusion"\] = fusionSummary\(fusion, failed: false\)/);
  const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
  assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
- assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed\]/);
- assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['gpsAgeSeconds','positionUncertaintyM','velocityUncertaintyMps']);
+ assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed \|\| predicted == nil\]/);
+ assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
@@ -212,4 +212,13 @@ test('diagnostic fusion starts only with fresh anchor and confirmed rest',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/if age <= 1, stationaryAtGO,[\s\S]*?let goAccuracy = RunnitKalmanPlane\.goAnchorAccuracy\(accuracyM: fix\.horizontalAccuracy, age: age\),\s*var filter = RunnitKalmanPlane\(time: uptime, accuracyM: goAccuracy\) \{\s*_ = filter.observeStationary\(at: uptime\)/);
  assert.match(swift,/guard age >= 0, age <= 3, uptime - self.started <= 15/);
+});
+
+test('predicted fusion metrics require a healthy accepted fix and complete pair',()=>{
+ const base={...report,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
+ const experimentalFusion={accepted:1,failed:false,distanceM:2,speedMps:3};
+ assert.deepEqual(parseProbeReport({...base,experimentalFusion}),{...base,experimentalFusion});
+ for(const bad of [{...experimentalFusion,failed:true},{...experimentalFusion,accepted:0},{...experimentalFusion,speedMps:undefined},{...experimentalFusion,distanceM:-1}]){
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:bad}),base);
+ }
 });
