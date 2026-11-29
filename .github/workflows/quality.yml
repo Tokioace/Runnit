@@ -42,6 +42,29 @@ jobs:
           set -e
           cat "$RUNNER_TEMP/runnit-unused-code.log"
           echo "Unused-code diagnostic exit status: $status"
+      - name: Report candidate unused exports (temporary)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import ts from 'typescript';
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const files = execFileSync('git', ['ls-files', '-z'], {encoding:'utf8'}).split('\0').filter(p => p && !/^(node_modules|dist)\//.test(p) && /\.(tsx?|[cm]?jsx?|swift|json|html|ya?ml|css|sql|md)$/.test(p) && !p.endsWith('lock.json'));
+          const sources = new Map(files.map(p => [p, readFileSync(p,'utf8')]));
+          for (const [path, source] of sources) {
+            if (!/^src\/.*\.tsx?$/.test(path) || path.endsWith('.d.ts')) continue;
+            const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+            for (const node of ast.statements) {
+              if (!node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) || node.modifiers.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) continue;
+              const names = ts.isVariableStatement(node) ? node.declarationList.declarations.map(d=>d.name) : [node.name];
+              for (const name of names) {
+                if (!name || !ts.isIdentifier(name)) continue;
+                const word = new RegExp('\\b' + name.text.replace(/[$]/g,'\\      - name: Full automated regression suite') + '\\b');
+                if (![...sources].some(([p,s]) => p !== path && word.test(s))) console.log(path + ': ' + name.text);
+              }
+            }
+          }
+          NODE
       - name: Full automated regression suite
         env:
           NO_COLOR: '1'
