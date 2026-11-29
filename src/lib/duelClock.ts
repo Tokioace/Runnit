@@ -40,3 +40,29 @@ export async function sampleDuelClock(
   }
   return best;
 }
+
+/** Bound each RPC request, even when a transport ignores abort. */
+export async function requestDuelClock(
+  rpc: (signal: AbortSignal) => PromiseLike<{ data: unknown; error: unknown }>,
+  signal?: AbortSignal,
+  timeoutMs = 2000,
+): Promise<unknown> {
+  if (signal?.aborted) return null;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancel: () => void = () => {};
+  try {
+    const stopped = new Promise<null>(resolve => {
+      cancel = () => { controller.abort(); resolve(null); };
+      signal?.addEventListener('abort', cancel, { once: true });
+      timer = setTimeout(cancel, timeoutMs);
+    });
+    const response = await Promise.race([Promise.resolve().then(() => rpc(controller.signal)), stopped]);
+    return controller.signal.aborted || !response || response.error ? null : response.data;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}

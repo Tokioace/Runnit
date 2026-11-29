@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -49,4 +49,29 @@ test('sampling rejects malformed responses and cancellation', async () => {
     return 1800000000000;
   }, () => 0, controller.signal), null);
   assert.equal(calls, 1);
+});
+
+test('clock transport returns data only for successful responses', async () => {
+  assert.equal(await requestDuelClock(async () => ({data: 123, error: null})), 123);
+  assert.equal(await requestDuelClock(async () => ({data: 123, error: 'missing RPC'})), null);
+  assert.equal(await requestDuelClock(async () => { throw Error('offline'); }), null);
+});
+test('clock transport times out even when RPC never resolves', async () => {
+  let observed;
+  assert.equal(await requestDuelClock(signal => {
+    observed = signal;
+    return new Promise(() => {});
+  }, undefined, 5), null);
+  assert.equal(observed.aborted, true);
+});
+test('clock transport propagates caller cancellation', async () => {
+  const controller = new AbortController();
+  let observed;
+  const pending = requestDuelClock(signal => {
+    observed = signal;
+    controller.abort();
+    return new Promise(() => {});
+  }, controller.signal);
+  assert.equal(await pending, null);
+  assert.equal(observed.aborted, true);
 });
