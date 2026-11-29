@@ -13,11 +13,23 @@ test('duel transitions share local discovery removal without moving regional cle
     ['closeCompletedDuel', 'duelId', false],
     ['applyMatchedDuel', 'row.id', true],
   ]) {
-    const body = source.split('const ' + name + ' =')[1].split('}, [authUser?.id, removeDuelFromLocalDiscovery]);')[0];
+    const body = source.split('const ' + name + ' =')[1].split('}, [authUser?.id, removeDuelFromLocalDiscovery')[0];
     const removal = body.indexOf('removeDuelFromLocalDiscovery(' + id + ')');
     assert.ok(removal > 0, name);
     assert.equal(body.includes('setRegionalRuns('), regional, name);
     if (regional) assert.ok(body.indexOf('setRegionalRuns(') < removal, name);
     assert.ok(!body.includes('setHostedOpenDuels('), name);
+  }
+});
+
+test('terminal transitions clear only overlays belonging to the target duel', () => {
+  const helper = source.split('const clearDuelLobbyOverlays =')[1].split('}, []);')[0];
+  assert.match(helper, /setMatchOverlay\(previous => previous\?\.duelId === duelId \? null : previous\)/);
+  assert.match(helper, /setMatchedDuel\(previous => previous\?\.id === duelId \? null : previous\)/);
+  for (const [name,id] of [['clearAbortedDuel','duelId'],['closeCompletedDuel','duelId'],['showCompletedDuel','row.id']]) {
+    const body = source.split('const ' + name + ' =')[1].split('}, [authUser?.id')[0];
+    assert.ok(body.includes('clearDuelLobbyOverlays(' + id + ')'), name);
+    assert.ok(body.indexOf('setFinishSubmissionError(null)') < body.indexOf('clearDuelLobbyOverlays('), name);
+    assert.ok(body.indexOf('clearDuelLobbyOverlays(') < body.indexOf('setDismissedMatchId(null)'), name);
   }
 });
