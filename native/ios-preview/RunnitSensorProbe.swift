@@ -42,6 +42,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprintUptime: Double?
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
+    private var ballistic = RunnitBallisticEvidence()
+    private var finalBallistic: (detected: Bool, rotation: Bool)?
     private var fusion: RunnitNativeFusion?
     private var finalFusion: [String: Any]?
     private var fusionPlane: RunnitLocalPlane?
@@ -144,6 +146,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         status = reason
         finalMotion = motionSummary()
         motionCapture = RunnitMotionCapture()
+        finalBallistic = sprint == nil ? nil : (ballistic.detected, ballistic.rotationCorroborated)
+        ballistic = RunnitBallisticEvidence()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
         stationaryEvidence = RunnitStationaryEvidence()
         if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: reason != "completed") }
@@ -183,6 +187,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
+            self.ballistic = RunnitBallisticEvidence(); self.finalBallistic = nil
             self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
             self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
@@ -219,6 +224,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     let a = data.userAcceleration
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
                     self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
+                    if let go = self.sprintUptime, data.timestamp > go {
+                        let g = data.gravity
+                        let rate = data.rotationRate
+                        let force = hypot(hypot(a.x + g.x, a.y + g.y), a.z + g.z) * 9.80665
+                        self.ballistic.push(time: data.timestamp, specificForce: force,
+                            rotationRate: hypot(hypot(rate.x, rate.y), rate.z))
+                    }
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
                     self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
                     if !self.magneticQualityReady { self.retainFusionFailure(); self.fusion = nil; self.fusionPlane = nil }
@@ -278,6 +290,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprint = estimator
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
+            self.ballistic = RunnitBallisticEvidence()
             // Only initialize diagnostic fusion with a recent anchor and independently confirmed rest.
             if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
