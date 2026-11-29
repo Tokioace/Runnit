@@ -589,3 +589,17 @@ do {
     check(assess(2, .consistent, true) == .review, "ballistic review")
     check(assess(2, .consistent, nil) == .insufficient, "missing ballistic evidence")
 }
+
+ // Shared GPS velocity validation retains every original boundary.
+ for speed in [-Double.infinity, -1, 0, 1, 15, 15.01, Double.infinity, Double.nan] {
+    check(RunnitGPSVelocity.isValid(speed: speed, speedAccuracy: 0, course: 0, courseAccuracy: 0) == (speed.isFinite && speed >= 1 && speed <= 15), "GPS speed boundary")
+ }
+ for accuracy in [-1.0, 0, 2, 2.01, Double.nan] {
+    check(RunnitGPSVelocity.isValid(speed: 4, speedAccuracy: accuracy, course: 0, courseAccuracy: 0) == (accuracy.isFinite && accuracy >= 0 && accuracy <= 2), "GPS speed accuracy boundary")
+ }
+ for course in [-1.0, 0, 359.99, 360, Double.nan] {
+    check(RunnitGPSVelocity.isValid(speed: 4, speedAccuracy: 0, course: course, courseAccuracy: 0) == (course.isFinite && course >= 0 && course < 360), "GPS course boundary")
+ }
+ for accuracy in [-1.0, 0, 30, 30.01, Double.nan] {
+    check(RunnitGPSVelocity.isValid(speed: 4, speedAccuracy: 0, course: 0, courseAccuracy: accuracy) == (accuracy.isFinite && accuracy >= 0 && accuracy <= 30), "GPS course accuracy boundary")
+ }

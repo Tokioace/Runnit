@@ -257,10 +257,7 @@ struct RunnitKalmanPlane {
     mutating func observeGPSVelocity(at timestamp: Double, speed: Double, speedAccuracy: Double,
                                      course: Double, courseAccuracy: Double) -> Bool {
         guard timestamp == time, timestamp == lastObservation,
-              speed.isFinite, speed >= 1, speed <= 15,
-              speedAccuracy.isFinite, speedAccuracy >= 0, speedAccuracy <= 2,
-              course.isFinite, course >= 0, course < 360,
-              courseAccuracy.isFinite, courseAccuracy >= 0, courseAccuracy <= 30 else { return false }
+              RunnitGPSVelocity.isValid(speed: speed, speedAccuracy: speedAccuracy, course: course, courseAccuracy: courseAccuracy) else { return false }
         let angle = course * Double.pi / 180
         let r = max(0.25, pow(speedAccuracy + speed*courseAccuracy*Double.pi/180, 2))
         let ve = speed*sin(angle), vn = speed*cos(angle)
@@ -325,6 +322,13 @@ struct RunnitKalmanPlane {
 // Bounded in-memory acceleration timeline. GPS updates are evaluated at their
 // measurement time, not callback time. No extrapolation across missing IMU data.
 struct RunnitGPSVelocity {
+    static func isValid(speed: Double, speedAccuracy: Double, course: Double, courseAccuracy: Double) -> Bool {
+        speed.isFinite && speed >= 1 && speed <= 15 &&
+        speedAccuracy.isFinite && speedAccuracy >= 0 && speedAccuracy <= 2 &&
+        course.isFinite && course >= 0 && course < 360 &&
+        courseAccuracy.isFinite && courseAccuracy >= 0 && courseAccuracy <= 30
+    }
+
     let speed: Double
     let speedAccuracy: Double
     let course: Double
