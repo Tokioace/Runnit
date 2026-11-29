@@ -647,6 +647,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setMatchedDuel(previous => previous?.id === duelId ? null : previous);
   }, []);
 
+  const clearLocalFinishState = React.useCallback((duelId: string) => {
+    if (latestFinishPayloadRef.current?.duelId === duelId) latestFinishPayloadRef.current = null;
+    setFinishSubmissionError(null);
+  }, []);
+
   const clearAbortedDuel = React.useCallback((duelId: string, remote: boolean) => {
     if (!authUser || finishAccountRef.current !== authUser.id || activeDuelIdRef.current !== duelId) return;
     recoveryRevisionRef.current += 1;
@@ -657,8 +662,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
-    if (latestFinishPayloadRef.current?.duelId === duelId) latestFinishPayloadRef.current = null;
-    setFinishSubmissionError(null);
+    clearLocalFinishState(duelId);
     matchStartHandledRef.current = null;
     clearDuelLobbyOverlays(duelId);
     setRace(previous => previous.status !== 'idle' && previous.duelId === duelId
@@ -672,7 +676,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       ? 'Dein Gegner hat das Duell abgebrochen. Du kannst wieder ein Rennen starten.'
       : 'Duell für beide Spieler abgebrochen. Du kannst ein neues Rennen starten.');
     setDiscoveryRefreshTick(tick => tick + 1);
-  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState]);
 
   // Once the server confirms completed, both participants must see their
   // results. Do not mark the race as seen until THIS phone closes the overlay.
@@ -691,8 +695,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     activeDuelIdRef.current = row.id;
     rememberActiveDuelId(authUser.id, row.id);
     forgetPendingFinish(authUser.id, row.id);
-    if (latestFinishPayloadRef.current?.duelId === row.id) latestFinishPayloadRef.current = null;
-    setFinishSubmissionError(null);
+    clearLocalFinishState(row.id);
     clearDuelLobbyOverlays(row.id);
     setDismissedMatchId(null);
     const start = typeof row.start_at === 'string' ? Date.parse(row.start_at) : NaN;
@@ -701,7 +704,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setRace(previous => previous.status === 'finished' && previous.duelId === row.id
       ? previous : { status: 'finished', duelId: row.id, startedAt,
         endedAt: Date.now(), targetDistanceM });
-  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState]);
 
   const closeCompletedDuel = React.useCallback((duelId: string) => {
     if (!authUser || finishAccountRef.current !== authUser.id) return;
@@ -714,15 +717,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
     matchStartHandledRef.current = null;
-    if (latestFinishPayloadRef.current?.duelId === duelId) latestFinishPayloadRef.current = null;
-    setFinishSubmissionError(null);
+    clearLocalFinishState(duelId);
     clearDuelLobbyOverlays(duelId);
     setDismissedMatchId(null);
     setRace(previous => previous.status !== 'idle' && previous.duelId === duelId
       ? { status: 'idle' } : previous);
     removeDuelFromLocalDiscovery(duelId);
     setDiscoveryRefreshTick(tick => tick + 1);
-  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState]);
 
   // A DB-confirmed match is authoritative. Realtime, a join response and
   // foreground recovery all use this same idempotent transition.
