@@ -1,3 +1,4 @@
+import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS, type GpsSample } from './sprintGps.ts';
 
 export type GhostGpsFixIssue = 'missing' | 'invalid' | 'poor-accuracy' | 'stale' | 'future-timestamp' | 'ready';
@@ -17,9 +18,7 @@ export function inspectGhostGpsFix(sample: GpsSample | null, atMs: number): Ghos
   const accuracyM = Number.isFinite(sample.accuracyM) ? sample.accuracyM : null;
   const ageMs = Number.isFinite(atMs) && Number.isFinite(sample.timestampMs)
     ? atMs - sample.timestampMs : null;
-  if (!Number.isFinite(atMs) || !Number.isFinite(sample.latitude) ||
-      sample.latitude < -90 || sample.latitude > 90 ||
-      !Number.isFinite(sample.longitude) || sample.longitude < -180 || sample.longitude > 180 ||
+  if (!Number.isFinite(atMs) || !hasValidGpsCoordinates(sample) ||
       accuracyM === null || accuracyM < 0 || ageMs === null)
     return { issue: 'invalid', ageMs, accuracyM };
   if (accuracyM > MAX_ACCURACY_M) return { issue: 'poor-accuracy', ageMs, accuracyM };
