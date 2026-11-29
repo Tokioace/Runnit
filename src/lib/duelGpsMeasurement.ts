@@ -4,7 +4,7 @@ import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
 
 /** Unverified client measurement only. Not server-side anti-cheat or proof of a sprint. */
-export type DuelGpsMeasurement = Readonly<{
+type DuelGpsMeasurement = Readonly<{
   sprint: GpsSprintState;
   accuracySum: number;
   previousSpeedMps: number | null;
