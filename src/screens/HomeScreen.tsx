@@ -29,6 +29,7 @@ export default function HomeScreen({ isSignedIn, guestAccess, onStart, onContinu
         <img
           src="/runnit-launch-portrait.avif"
           alt=""
+          decoding="async"
           className="h-full w-full scale-110 object-cover object-center opacity-35 blur-[30px]"
           draggable={false}
         />
