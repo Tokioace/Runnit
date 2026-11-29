@@ -70,7 +70,6 @@ struct RunnitMotionCapture {
         let magnitude: Double
     }
     private var samples: [Sample] = []
-    var coveredThrough: Double { samples.last?.time ?? filter.time }
     private var truncated = false
     mutating func push(time: Double, magnitude: Double) {
         guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude < 200,
@@ -340,6 +339,7 @@ struct RunnitFusionTimeline {
     }
     private(set) var filter: RunnitKalmanPlane
     private var samples: [Sample] = []
+    var coveredThrough: Double { samples.last?.time ?? filter.time }
     private(set) var correctedCrossing: Double?
     private(set) var crossingUncertainty: Double?
     private let go: Double
