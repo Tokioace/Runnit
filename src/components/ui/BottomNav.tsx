@@ -1,14 +1,16 @@
 import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Home, Map, Trophy, User } from 'lucide-react';
 
+import { MAIN_TAB_PATHS } from '../../lib/tabSwipe';
+
 // All screens use one five-slot dock. Keep labels, order, icons and sizing
 // stable when navigating; only the current route changes its highlighted state.
 const tabs = [
-  { href: '/home', label: 'Start', display: 'HOME', icon: Home },
-  { href: '/map', label: 'Karte', display: 'KARTE', icon: Map },
-  { href: '/stats', label: 'Stats', display: 'STATS', icon: BarChart3 },
-  { href: '/leaderboard', label: 'Legends', display: 'LEGENDS', icon: Trophy },
-  { href: '/profile', label: 'Profil', display: 'PROFIL', icon: User },
+  { href: MAIN_TAB_PATHS[0], label: 'Start', display: 'HOME', icon: Home },
+  { href: MAIN_TAB_PATHS[1], label: 'Karte', display: 'KARTE', icon: Map },
+  { href: MAIN_TAB_PATHS[2], label: 'Stats', display: 'STATS', icon: BarChart3 },
+  { href: MAIN_TAB_PATHS[3], label: 'Legends', display: 'LEGENDS', icon: Trophy },
+  { href: MAIN_TAB_PATHS[4], label: 'Profil', display: 'PROFIL', icon: User },
 ];
 
 export default function BottomNav() {
