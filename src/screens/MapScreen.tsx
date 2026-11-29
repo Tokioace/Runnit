@@ -1871,6 +1871,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       if (confirmed.challenger_user_id !== authUser.id) {
         throw new Error('Beitritt nicht für dieses Konto bestätigt.');
       }
+      if (confirmed.host_user_id !== run.hostUserId || confirmed.target_distance_m !== (run.targetDistanceM ?? run.distanceMeters)) {
+        throw new Error('Beitritt stimmt nicht mit dem ausgewählten Event überein.');
+      }
       applyMatchedDuel(confirmed);
       setRaceNotice(null);
     } catch (e) {
