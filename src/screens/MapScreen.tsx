@@ -10,6 +10,7 @@ import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { LocateFixed } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { fetchDuelClock } from '../lib/duelClock';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
@@ -597,6 +598,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     return () => { finishAccountRef.current = null; };
   }, [authUser?.id]);
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; lobby?: MatchedDuelState } | null>(null);
+  const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
   const [readyBusyDuelId, setReadyBusy] = useState<string | null>(null);
@@ -802,6 +804,25 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt: null,
     }));
   }, [authUser?.id, removeDuelFromLocalDiscovery]);
+
+  // Calibrate only while a confirmed, not-yet-started lobby is active.
+  // Missing staged RPCs must not prevent Ready or existing race recovery.
+  useEffect(() => {
+    if (!authUser || !matchedDuel || matchedDuel.startAt !== null) return;
+    const controller = new AbortController();
+    const accountId = authUser.id;
+    const duelId = matchedDuel.id;
+    void fetchDuelClock(supabase, controller.signal).then(sample => {
+      if (controller.signal.aborted || finishAccountRef.current !== accountId ||
+          activeDuelIdRef.current !== duelId) return;
+      lobbyClockRef.current = sample ? { accountId, duelId, sample } : null;
+    });
+    return () => {
+      controller.abort();
+      if (lobbyClockRef.current?.accountId === accountId &&
+          lobbyClockRef.current.duelId === duelId) lobbyClockRef.current = null;
+    };
+  }, [authUser?.id, matchedDuel?.id, matchedDuel?.startAt]);
 
   // Display only profile nicknames (never email addresses). Names are optional:
   // the lobby still works when public.users is temporarily unavailable.
