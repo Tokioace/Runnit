@@ -340,11 +340,14 @@ do {
     var timeline = RunnitFusionTimeline(filter: plane, targetM: 50)
     check(timeline.push(.init(time: 5.5, east: 0, north: 0)), "crossing buffer")
     check(timeline.correctedCrossing == nil, "prediction alone cannot commit crossing")
+    check(timeline.crossingUncertainty == nil, "prediction alone cannot commit uncertainty")
     check(timeline.observe(time: 5.5, east: 50, north: 0, accuracyM: 3), "accept crossing correction")
     check(timeline.correctedCrossing != nil, "GPS-supported candidate")
+    check((timeline.crossingUncertainty ?? -1) > 0, "crossing has positive timing uncertainty")
     check(timeline.push(.init(time: 5.75, east: 0, north: 0)), "buffer next fix")
     check(timeline.observe(time: 5.75, east: 45, north: 0, accuracyM: 1), "accept retreat correction")
     check(timeline.correctedCrossing == nil, "retract crossing after correction below target")
+    check(timeline.crossingUncertainty == nil, "retract paired uncertainty")
 }
 
 do {
