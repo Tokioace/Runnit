@@ -163,6 +163,21 @@ struct RunnitKalmanAxis {
         return true
     }
 
+    mutating func observeVelocity(_ measurement: Double, variance r: Double) -> Bool {
+        let variance = p11 + r
+        let innovation = measurement - velocity
+        guard measurement.isFinite, abs(measurement) <= 15, r.isFinite, r >= 0.25,
+              variance.isFinite, variance > 0, innovation*innovation <= 16*variance else { return false }
+        let k0 = p01/variance, k1 = p11/variance
+        let old00 = p00, old01 = p01, old11 = p11
+        position += k0*innovation
+        velocity += k1*innovation
+        p00 = max(0, old00 - 2*k0*old01 + k0*k0*(old11+r))
+        p01 = (1-k1)*(old01-k0*old11) + k0*k1*r
+        p11 = pow(1-k1,2)*old11 + k1*k1*r
+        return true
+    }
+
     // Zero velocity is an independent measurement, not a position reset.
     mutating func observeStationaryVelocity() -> Bool {
         let r = 0.04
@@ -231,6 +246,27 @@ struct RunnitKalmanPlane {
         guard time.isFinite, let axis = RunnitKalmanAxis(accuracyM: accuracyM) else { return nil }
         east = axis; north = axis; self.time = time; lastObservation = time
     }
+    // Course is clockwise from geographic north. Use conservative isotropic
+    // variance to cover both speed and direction uncertainty.
+    mutating func observeGPSVelocity(at timestamp: Double, speed: Double, speedAccuracy: Double,
+                                     course: Double, courseAccuracy: Double) -> Bool {
+        guard timestamp == time, timestamp == lastObservation,
+              speed.isFinite, speed >= 1, speed <= 15,
+              speedAccuracy.isFinite, speedAccuracy >= 0, speedAccuracy <= 2,
+              course.isFinite, course >= 0, course < 360,
+              courseAccuracy.isFinite, courseAccuracy >= 0, courseAccuracy <= 30 else { return false }
+        let angle = course * Double.pi / 180
+        let r = max(0.25, pow(speedAccuracy + speed*courseAccuracy*Double.pi/180, 2))
+        let ve = speed*sin(angle), vn = speed*cos(angle)
+        let de = ve-east.velocity, dn = vn-north.velocity
+        let score = de*de/(east.p11+r) + dn*dn/(north.p11+r)
+        guard score.isFinite, score <= 16 else { return false }
+        var e = east, n = north
+        guard e.observeVelocity(ve, variance: r), n.observeVelocity(vn, variance: r) else { return false }
+        east = e; north = n
+        return true
+    }
+
     // Caller must establish independent stationary evidence at this timestamp.
     mutating func observeStationary(at timestamp: Double) -> Bool {
         guard timestamp == time, speedMps <= 0.5 else { return false }
