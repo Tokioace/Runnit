@@ -303,3 +303,26 @@ do {
     check(gap.push(.init(time: 0.3, east: 0, north: 0)), "buffer gap")
     check(gap.predictedState() == nil, "reject prediction across motion gap")
 }
+
+do {
+    for target in [50, 75, 100] {
+        var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+        // Accelerate at 10 m/s² for one second, then coast at 10 m/s.
+        for i in 1...4 {
+            check(plane.predict(to: Double(i)/4, eastAcceleration: 10, northAcceleration: 0), "accelerate crossing fixture")
+        }
+        let expected = (Double(target)-5)/10+1
+        for i in 5...Int(expected*4-1) {
+            check(plane.predict(to: Double(i)/4, eastAcceleration: 0, northAcceleration: 0), "coast crossing fixture")
+            if i % 4 == 0 {
+                check(plane.observe(at: Double(i)/4, east: 5 + 10*(Double(i)/4-1), north: 0, accuracyM: 3), "periodic GPS correction in crossing fixture")
+            }
+        }
+        let before = plane
+        check(plane.predict(to: expected, eastAcceleration: 0, northAcceleration: 0), "reach target")
+        check(abs((RunnitFusionCrossing.estimate(targetM: target, go: 0, before: before, after: plane) ?? -1)-expected)<0.000001, "interpolate target crossing")
+        check(RunnitFusionCrossing.estimate(targetM: target, go: 0, before: plane, after: before) == nil, "reject reversed samples")
+        check(RunnitFusionCrossing.estimate(targetM: target, go: 0, before: before, after: before) == nil, "reject duplicate samples")
+        check(RunnitFusionCrossing.estimate(targetM: target, go: expected, before: before, after: plane) == nil, "reject pre-GO samples")
+    }
+}

@@ -514,3 +514,24 @@ struct RunnitStationaryEvidence {
         return true
     }
 }
+
+
+// Experimental crossing candidate, not an official finish. Both samples must
+// bracket the target in the same prediction history.
+struct RunnitFusionCrossing {
+    static func estimate(targetM: Int, go: Double, before: RunnitKalmanPlane,
+                         after: RunnitKalmanPlane) -> Double? {
+        let target = Double(targetM)
+        let dt = after.time - before.time
+        let start = before.time - go
+        let end = after.time - go
+        let d0 = before.distanceM, d1 = after.distanceM
+        guard [50, 75, 100].contains(targetM), go.isFinite,
+              start.isFinite, end.isFinite, start >= 0, end <= 30,
+              dt > 0, dt <= 0.25, d0.isFinite, d1.isFinite,
+              d0 < target, d1 >= target, d1 > d0,
+              (d1 - d0) / dt <= 15 else { return nil }
+        let crossing = start + dt * (target - d0) / (d1 - d0)
+        return crossing.isFinite && crossing > 0 ? crossing : nil
+    }
+}
