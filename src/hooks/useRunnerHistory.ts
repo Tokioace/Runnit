@@ -34,6 +34,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
       return;
     }
     let active = true;
+    const controller = new AbortController();
     async function read() {
       if (!active) return;
       setState(prev => ({ ...(prev.ownerId === userId ? prev : EMPTY), ownerId: userId!, loading: true, error: null }));
@@ -41,10 +42,10 @@ export function useRunnerHistory(userId: string | null | undefined) {
         const [ownResultResponse, ghostResponse] = await Promise.all([
           supabase.from('duel_results')
             .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2')
-            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150),
+            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
           supabase.from('ghost_run_sessions')
             .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,max_speed_mps')
-            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150),
+            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
         ]);
         if (!active) return;
         if (ownResultResponse.error) throw ownResultResponse.error;
@@ -63,7 +64,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
         if (ids.length) {
           const response = await supabase.from('duels')
             .select('id,status,target_distance_m,host_user_id,challenger_user_id,created_at')
-            .in('id', ids);
+            .in('id', ids).abortSignal(controller.signal);
           if (!active) return;
           if (response.error) throw response.error;
           if (!Array.isArray(response.data)) throw new Error('Invalid duel history response');
@@ -75,7 +76,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
         // Cap simultaneous RPCs to avoid a burst of up to 150 requests on focus/reload.
         const pairResponses = await mapWithConcurrency(completed, 4, async duel => {
           if (!active) throw new Error('Retired history request');
-          const response = await supabase.rpc('get_duel_results', { p_duel_id: duel.id });
+          const response = await supabase.rpc('get_duel_results', { p_duel_id: duel.id }).abortSignal(controller.signal);
           if (response.error) throw response.error;
           // Fail inside the worker so malformed responses stop queued RPCs.
           if (!Array.isArray(response.data)) throw new Error('Invalid paired history response');
@@ -90,7 +91,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
         if (import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true') {
           const response = await supabase.from('archived_personal_duel_times')
             .select('id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m')
-            .eq('user_id', userId).order('occurred_at', { ascending:false }).limit(150);
+            .eq('user_id', userId).order('occurred_at', { ascending:false }).limit(150).abortSignal(controller.signal);
           if (response.error) throw response.error;
           if (!active) return;
           if (!Array.isArray(response.data)) throw new Error('Invalid archived history response');
@@ -123,6 +124,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
     return () => {
       active = false;
       queue.close();
+      controller.abort();
       if (requestRefresh.current === request) requestRefresh.current = null;
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onFocus);
