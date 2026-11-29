@@ -25,10 +25,12 @@ test('countdown schedules all ten warning tones and preserves the GO scheduler',
   assert.match(s,/preserveGo/);
 });
 
-test('background soundtrack defaults to 5 percent without overriding saved preferences',()=>{
+test('background soundtrack defaults to 2 percent with a new beta preference key',()=>{
   const music=read('src/lib/backgroundMusic.ts');
-  assert.match(music,/let volume = 0\.05;/);
-  assert.match(music,/localStorage\.getItem\('runnit:music-volume'\)/);
+  assert.match(music,/let volume = 0\.02;/);
+  assert.match(music,/const VOLUME_KEY = 'runnit:music-volume-v2'/);
+  assert.match(music,/localStorage\.getItem\(VOLUME_KEY\)/);
+  assert.match(music,/localStorage\.setItem\(VOLUME_KEY, String\(volume\)\)/);
 });
 
 test('soundtrack attempts autoplay at mount and retains gesture fallback and fade-in',()=>{
@@ -39,4 +41,14 @@ test('soundtrack attempts autoplay at mount and retains gesture fallback and fad
   assert.match(music,/node\.gain\.value = 0/);
   assert.match(music,/if \(mayPlay\(\)\) setGain\(volume, FADE_IN_SECONDS\)/);
   assert.match(music,/if \(ramp\.to !== volume\) setGain\(volume, FADE_IN_SECONDS\)/);
+});
+
+test('profile gear opens sound settings and music slider is visible only when enabled',()=>{
+  const profile=read('src/screens/ProfileScreen.tsx');
+  const settings=read('src/components/ui/AudioSettings.tsx');
+  assert.match(profile,/onClick=\{\(\) => open\('account'\)\} aria-label="Kontoeinstellungen öffnen"/);
+  assert.match(profile,/pane === 'account' && <AudioSettings \/>/);
+  assert.match(settings,/checked=\{music.enabled\}/);
+  assert.match(settings,/music.enabled && <label>Musiklautstärke/);
+  assert.match(settings,/step="1" value=\{Math.round\(music.volume \* 100\)\}/);
 });

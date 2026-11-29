@@ -6,10 +6,12 @@ const SOURCE = '/system-rock.mp3';
 const FADE_OUT_SECONDS = 2;
 const FADE_IN_SECONDS = 3;
 let enabled = true;
-let volume = 0.05;
+let volume = 0.02;
+// Reset the previous beta volume once; subsequent slider choices persist.
+const VOLUME_KEY = 'runnit:music-volume-v2';
 try {
   enabled = localStorage.getItem('runnit:music-enabled') !== '0';
-  const stored = localStorage.getItem('runnit:music-volume');
+  const stored = localStorage.getItem(VOLUME_KEY);
   if (stored !== null && Number.isFinite(Number(stored))) volume = Math.max(0, Math.min(1, Number(stored)));
 } catch { /* Optional preferences. */ }
 let player: HTMLAudioElement | null = null;
@@ -128,7 +130,7 @@ export function setMusicPreferences(next: { enabled: boolean; volume: number }) 
   if (Number.isFinite(next.volume)) volume = Math.max(0, Math.min(1, next.volume));
   try {
     localStorage.setItem('runnit:music-enabled', enabled ? '1' : '0');
-    localStorage.setItem('runnit:music-volume', String(volume));
+    localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {}
   if (enabled && !unlocked) activate();
   else reconcile();
