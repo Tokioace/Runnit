@@ -314,6 +314,9 @@ do {
         let expected = (Double(target)-5)/10+1
         for i in 5...Int(expected*4-1) {
             check(plane.predict(to: Double(i)/4, eastAcceleration: 0, northAcceleration: 0), "coast crossing fixture")
+            if i % 4 == 0 {
+                check(plane.observe(at: Double(i)/4, east: 5 + 10*(Double(i)/4-1), north: 0, accuracyM: 3), "periodic GPS correction in crossing fixture")
+            }
         }
         let before = plane
         check(plane.predict(to: expected, eastAcceleration: 0, northAcceleration: 0), "reach target")
