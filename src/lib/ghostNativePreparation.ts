@@ -74,6 +74,19 @@ export function createGhostNativePreparation(probe: Probe) {
     return null;
    } finally { reading = false; }
   },
+  finish(): Promise<ProbeReport | null> {
+   const old = active;
+   this.close();
+   if (!old?.sprint) return Promise.resolve(null);
+   const final = cleanup;
+   if (old.status !== 'running') return Promise.resolve(old);
+   return Promise.resolve(final).then(raw => {
+    const result = raw as ProbeReport | null;
+    return result && result.runId === old.runId &&
+      result.sprint?.targetM === old.sprint?.targetM &&
+      result.elapsedMs >= old.elapsedMs && result.status !== 'running' ? result : old;
+   });
+  },
   close() {
    armIssued = false;
    generation++;
