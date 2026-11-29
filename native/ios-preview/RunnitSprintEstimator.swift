@@ -342,6 +342,7 @@ struct RunnitFusionTimeline {
     var coveredThrough: Double { samples.last?.time ?? filter.time }
     private(set) var correctedCrossing: Double?
     private(set) var crossingUncertainty: Double?
+    private(set) var fairPlaySamples: [(time: Double, speed: RunnitFairPlayEvidence, acceleration: RunnitFairPlayEvidence)] = []
     private let go: Double
     private let targetM: Int?
     init(filter: RunnitKalmanPlane, targetM: Int? = nil) { self.filter = filter; self.go = filter.time; self.targetM = targetM }
@@ -388,6 +389,14 @@ struct RunnitFusionTimeline {
             }
             if end == time { break }
         }
+        // Compare at the GPS timestamp before incorporating that fix.
+        let speedEvidence = RunnitFairPlayEvidence.speedAgreement(gpsSpeed: velocity?.speed,
+            gpsAccuracy: velocity?.speedAccuracy, fusionSpeed: next.speedMps, fusionRMS: next.velocityUncertaintyMps)
+        let accelerationEvidence: RunnitFairPlayEvidence = {
+            guard let a = filter.velocityUncertaintyMps, let b = next.velocityUncertaintyMps else { return .insufficient }
+            return RunnitFairPlayEvidence.accelerationEvidence(startSpeed: filter.speedMps, endSpeed: next.speedMps,
+                startRMS: a, endRMS: b, interval: time - filter.time)
+        }()
         guard next.observe(at: time, east: east, north: north, accuracyM: accuracyM) else { return false }
         // Inflate uncertainty because position and velocity may share GNSS errors.
         if let v = velocity {
@@ -402,6 +411,9 @@ struct RunnitFusionTimeline {
             } else if correctedCrossing == nil, let candidate = candidate, let uncertainty = candidateUncertainty {
                 correctedCrossing = candidate; crossingUncertainty = uncertainty
             }
+        }
+        if time - go <= 30, fairPlaySamples.count < 300 {
+            fairPlaySamples.append((time, speedEvidence, accelerationEvidence))
         }
         filter = next
         samples.removeAll { $0.time <= time }
