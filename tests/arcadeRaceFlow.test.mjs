@@ -49,7 +49,7 @@ test('rainbow countdown has ten separate colors and uses authoritative timestamp
   assert.match(screen, /Math.ceil\(\(startsAt - now\) \/ 1000\)/);
   assert.match(screen, /\}, \[startsAt\]\)/);
   assert.match(screen, /scheduleArcadeStartSfx\(startsAt\)/);
-  assert.match(map, /startsAt=\{matchOverlay.startsAt\}/);
+  assert.match(map, /startsAt=\{matchOverlay.measurementStartedAt \?\? matchOverlay.startsAt\}/);
   assert.match(map, /ARCADE_COUNTDOWN_SECONDS \* 1000/);
   assert.doesNotMatch(map, /function MatchCountdownOverlay/);
 });
