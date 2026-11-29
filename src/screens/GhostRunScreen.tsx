@@ -75,7 +75,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
-  const nativeTerminal = useRef<{ report: ProbeReport | null } | null>(null);
+  const nativeTerminal = useRef<{ report: ProbeReport | null; pending: boolean } | null>(null);
   const nativePreparation = useRef<ReturnType<typeof createGhostNativePreparation> | null>(null);
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
@@ -241,14 +241,15 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!state) return;
     setCurrentPhase(reason);
     const isNativeResultLive = lifetime.current.capture();
-    const nativeResult = { report: null as ProbeReport | null };
+    const nativeResult = { report: null as ProbeReport | null, pending: false };
     nativeTerminal.current = nativeResult;
     const owner = nativePreparation.current;
     if (owner) {
       nativeResult.report = owner.current()?.sprint ? owner.current() : null;
+      nativeResult.pending = true;
       void owner.finish().then(report => {
         if (nativeTerminal.current === nativeResult && isNativeResultLive() && report) nativeResult.report = report;
-      });
+      }).finally(() => { nativeResult.pending = false; });
     }
     stopGps();
     let finalSteps = stepRef.current.count;
@@ -876,6 +877,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       ...summary,
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current),
+      native_diagnostic_pending: nativeTerminal.current?.pending === true,
       native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms),
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
