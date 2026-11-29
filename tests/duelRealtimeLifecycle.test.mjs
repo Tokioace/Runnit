@@ -36,7 +36,9 @@ test('map closes callback lifetime before asynchronous removal and deletes marke
  assert.match(screen,/if \(!lifetime\.isActive\(\)\) return;\s*const row: any = duelRealtimeRow\(payload\)/);
  assert.match(screen,/lifetime\.close\(\);\s*void supabase\.removeChannel\(channel\)/);
  const block=screen.slice(screen.indexOf('// DELETE supplies only'),screen.indexOf('// A second browser/device'));
- assert.match(block,/setOpenRuns/);assert.match(block,/setHostedOpenDuels/);assert.match(block,/setRegionalRuns/);
+ assert.match(block,/setOpenRuns/);assert.match(block,/setHostedOpenDuels/);
+ const retirement=screen.slice(screen.indexOf("if (payload.eventType === 'DELETE' || row.status !== 'open') {"),screen.indexOf('// DELETE supplies only'));
+ assert.match(retirement,/if \(payload\.eventType === 'DELETE' \|\| row\.status !== 'open'\) \{\s*knownNonOpenRunIdsRef\.current\.add\(row\.id\);\s*setRegionalRuns\(previous => previous\.filter\(run => run\.id !== row\.id\)\);/);
  assert.doesNotMatch(block,/showCompletedDuel|clearAbortedDuel|applyMatchedDuel/);
  assert.match(screen,/if \(status === 'SUBSCRIBED'\) setDiscoveryRefreshTick/);
 });
