@@ -20,6 +20,45 @@ sql -c "DO \$check\$ BEGIN IF (SELECT status FROM public.duels WHERE id='$id') I
 submit 00000000-0000-4000-8000-000000000011 7000
 sql -c "DO \$check\$ BEGIN IF (SELECT time_ms FROM public.duel_results WHERE duel_id='$id' AND user_id='00000000-0000-4000-8000-000000000011') IS DISTINCT FROM 5500 THEN RAISE EXCEPTION 'retry changed result'; END IF; END \$check\$;"
 sql -c "SET ROLE anon; DO \$check\$ BEGIN IF (SELECT count(*) FROM public.list_beta_duel_leaderboard(50,100)) <> 2 THEN RAISE EXCEPTION 'completed pair missing from beta ranking'; END IF; END \$check\$;"
+# Exercise Ready and abort from separate committed sessions, in both lock orders.
+host=00000000-0000-4000-8000-000000000011
+guest=00000000-0000-4000-8000-000000000012
+for first in ready abort; do
+  race="$(sql -Atq <<SQL
+SET ROLE authenticated;
+SELECT set_config('test.actor','$host',false) AS actor \\gset
+INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES (auth.uid(),'fixture',1,75,'open') RETURNING id;
+SQL
+)"
+  [[ "$race" =~ ^[0-9a-f-]{36}$ ]]
+  sql -c "SET ROLE authenticated; SELECT set_config('test.actor','$guest',false); SELECT public.join_duel('$race'); SELECT public.ready_for_duel('$race');"
+  # Hold the row lock in the first transaction until the competing request arrives.
+  if [[ "$first" == ready ]]; then
+    rpc=ready_for_duel
+  else
+    rpc=abort_duel
+  fi
+  sql -c "BEGIN; SET ROLE authenticated; SELECT set_config('test.actor','$host',false); SELECT public.$rpc('$race'); SELECT pg_sleep(1); COMMIT;" & locker=$!
+  # Observe the actual lock, rather than assuming the background process started.
+  locked=false
+  for attempt in {1..100}; do
+    if [[ "$(sql -Atq -c "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND query LIKE '%SELECT public.$rpc(''$race'')%' AND wait_event='PgSleep')")" == t ]]; then
+      locked=true
+      break
+    fi
+    sleep 0.05
+  done
+  [[ "$locked" == true ]]
+  if [[ "$first" == ready ]]; then
+    sql -c "SET ROLE authenticated; SELECT set_config('test.actor','$guest',false); SELECT public.abort_duel('$race');"
+  else
+    sql -c "SET ROLE authenticated; SELECT set_config('test.actor','$guest',false); DO \$check\$ BEGIN BEGIN PERFORM public.ready_for_duel('$race'); RAISE EXCEPTION 'Ready accepted after abort'; EXCEPTION WHEN check_violation THEN NULL; END; END \$check\$;"
+  fi
+  wait "$locker"
+  sql -c "DO \$check\$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.duels WHERE id='$race' AND status='abandoned' AND challenger_ready AND (('$first'='ready' AND host_ready AND start_at IS NOT NULL) OR ('$first'='abort' AND NOT host_ready AND start_at IS NULL))) THEN RAISE EXCEPTION 'Ready/abort ordering violated'; END IF; END \$check\$;"
+done
+
 # Abort a second matched event and verify the host slot is released again.
 sql <<'SQL'
 SET ROLE authenticated;
