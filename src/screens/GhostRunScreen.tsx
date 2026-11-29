@@ -666,6 +666,17 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     return true;
   };
 
+  // Shadow measurement only: native snapshots never drive the web finish.
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const owner = nativePreparation.current;
+    if (!owner) return;
+    const timer = window.setInterval(() => {
+      if (phaseRef.current === 'running' && document.visibilityState === 'visible') void owner.read();
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
   useEffect(() => {
     if (phase !== 'running') return;
     const isGpsLive = gpsLifetime.current.capture();
