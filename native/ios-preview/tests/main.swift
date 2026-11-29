@@ -515,7 +515,7 @@ do {
 
 do {
     typealias A = RunnitFairPlayAssessment
-    func assess(_ values: [RunnitFairPlayEvidence], _ transport: RunnitTransportEvidence = .noPattern, _ ballistic: Bool = false) -> A {
+    func assess(_ values: [RunnitFairPlayEvidence], _ transport: RunnitTransportEvidence = .noPattern, _ ballistic: Bool? = false) -> A {
         A.evaluate(speed: values[0], acceleration: values[1], displacement: values[2], stride: values[3], transport: transport, ballistic: ballistic)
     }
     check(assess([.consistent,.consistent,.consistent,.consistent]) == .noContradiction, "complete consistent evidence")
@@ -526,4 +526,11 @@ do {
     check(assess([.consistent,.consistent,.consistent,.consistent], .transportLike) == .review, "ambiguous transport review")
     check(assess([.insufficient,.insufficient,.insufficient,.insufficient], .insufficient, true) == .review, "ballistic review not verdict")
     check(assess([.consistent,.consistent,.consistent,.consistent], .insufficient) == .insufficient, "missing transport evidence")
+}
+
+do {
+    typealias A = RunnitFairPlayAssessment
+    check(A.evaluate(speed: .consistent, acceleration: .consistent, displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: nil) == .insufficient, "missing ballistic coverage cannot be clean")
+    check(A.evaluate(speed: .inconsistent, acceleration: .consistent, displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: nil) == .review, "missing ballistic coverage does not hide contradiction")
+    check(A.evaluate(speed: .consistent, acceleration: .consistent, displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: false) == .noContradiction, "observed absence with complete evidence")
 }
