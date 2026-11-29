@@ -1,3 +1,5 @@
+import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
+import { nativeProbeForWindow } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
 import { isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
@@ -72,6 +74,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
+  const nativePreparation = useRef<ReturnType<typeof createGhostNativePreparation> | null>(null);
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
   const readyRef = useRef<GpsSample | null>(null);
@@ -106,6 +109,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!unmountedRef.current) setPhase(p);
   }, []);
   const stopGps = useCallback(() => {
+    nativePreparation.current?.close();
     gpsLifetime.current.close(); // retire queued watch and one-shot callbacks first
     latestPreparationFixMs.current = null;
     startFixesRef.current = [];
@@ -545,6 +549,12 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!gpsLifetime.current.isActive() || document.visibilityState !== 'visible') return;
     if (expireReadyFix(Date.now())) return;
     if (soundEnabledRef.current) unlockRaceAudio(); // User gesture; do not require sound permission later.
+    // Optional native diagnostic preparation; never delay the existing GO clock.
+    if (!nativePreparation.current) {
+      const probe = nativeProbeForWindow();
+      if (probe) nativePreparation.current = createGhostNativePreparation(probe);
+    }
+    void nativePreparation.current?.prepare();
     const wall = Date.now();
     countdownClockRef.current = {wall, mono:performance.now()};
     const start = wall + ARCADE_COUNTDOWN_SECONDS * 1000;
@@ -596,6 +606,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       return false;
     }
     if (!canStartGhostCountdown(countdownAt, startMs, document.visibilityState === 'visible')) {
+      nativePreparation.current?.close();
       readyRef.current = null;
       setFixIssue('missing');
       setFixTimestampMs(null);
@@ -609,6 +620,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const anchor = readyRef.current;
     // Countdown could have suspended in Safari. Do not silently start from stale GPS.
     if (!isFreshStartFix(anchor, startMs)) {
+      nativePreparation.current?.close();
       readyRef.current = null;
       setFixIssue(inspectGhostGpsFix(anchor, startMs).issue);
       setNow(startMs);
@@ -621,6 +633,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     try {
       first = primeGpsSprint(createGpsSprint(target, startMs), anchor);
     } catch {
+      nativePreparation.current?.close();
       readyRef.current = null;
       setFixIssue('missing');
       setFixTimestampMs(null);
@@ -1023,6 +1036,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         <RaceCountdown key={countdownAt} startsAt={countdownAt} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost"
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
+            nativePreparation.current?.close();
             countdownAtRef.current = null;
             countdownClockRef.current = null;
             setCountdownAt(null);
