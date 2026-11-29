@@ -6,7 +6,7 @@ const SOURCE = '/system-rock.mp3';
 const FADE_OUT_SECONDS = 2;
 const FADE_IN_SECONDS = 3;
 let enabled = true;
-let volume = 0.6;
+let volume = 0.2;
 try {
   enabled = localStorage.getItem('runnit:music-enabled') !== '0';
   const stored = localStorage.getItem('runnit:music-volume');
