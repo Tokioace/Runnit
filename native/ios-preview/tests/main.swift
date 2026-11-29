@@ -421,3 +421,15 @@ do {
     check(E.speedAgreement(gpsSpeed: 10, gpsAccuracy: 0.2, fusionSpeed: 9, fusionRMS: .nan) == .insufficient, "invalid uncertainty")
     check(E.speedAgreement(gpsSpeed: 10, gpsAccuracy: 0, fusionSpeed: 8, fusionRMS: 0) == .consistent, "inclusive tolerance")
 }
+
+do {
+    typealias E = RunnitFairPlayEvidence
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 8, startRMS: 0.2, endRMS: 0.2, interval: 1) == .consistent, "plausible sprint acceleration")
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 0.1, endRMS: 0.1, interval: 1) == .inconsistent, "large sustained speed change")
+    check(E.accelerationEvidence(startSpeed: 20, endSpeed: 0, startRMS: 0.1, endRMS: 0.1, interval: 1) == .inconsistent, "large sustained deceleration")
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 1, endRMS: 1, interval: 1) == .consistent, "uncertainty allowance")
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 3, endRMS: 1, interval: 1) == .insufficient, "poor speed estimate")
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 0, endRMS: 0, interval: 0.1) == .insufficient, "short spike not evidence")
+    check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 0, endRMS: 0, interval: 3) == .insufficient, "long interval not evidence")
+    check(E.accelerationEvidence(startSpeed: .nan, endSpeed: 20, startRMS: 0, endRMS: 0, interval: 1) == .insufficient, "invalid speed")
+}
