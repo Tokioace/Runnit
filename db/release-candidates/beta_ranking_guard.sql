@@ -4,6 +4,17 @@
 -- Ignore client-supplied verification flags and motion diagnostics for eligibility.
 -- Keep original RPC signatures and existing public opt-in access.
 
+CREATE SCHEMA IF NOT EXISTS runnit_private;
+REVOKE ALL ON SCHEMA runnit_private FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION runnit_private.beta_time_plausible(p_distance integer,p_time integer,p_start timestamptz,p_created timestamptz)
+RETURNS boolean LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path = 'pg_catalog'
+AS $time$
+ SELECT p_created >= p_start
+    AND p_time >= ceil(p_distance * 1000.0 / 15)
+    AND p_time <= extract(epoch FROM (p_created - p_start)) * 1000 + 2000;
+$time$;
+REVOKE ALL ON FUNCTION runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated;
+
 -- Make the voluntary public Beta ranking browseable in guest mode.
 -- The function exposes ONLY players whose leaderboard_opt_in is TRUE.
 CREATE OR REPLACE FUNCTION public.list_beta_duel_leaderboard(
@@ -44,12 +55,8 @@ BEGIN
       AND d.host_user_id<>d.challenger_user_id
       AND d.target_distance_m IN (50,75,100)
       AND d.start_at IS NOT NULL
-      AND host_r.created_at >= d.start_at
-      AND guest_r.created_at >= d.start_at
-      AND host_r.time_ms >= CEIL(d.target_distance_m * 1000.0 / 15)
-      AND guest_r.time_ms >= CEIL(d.target_distance_m * 1000.0 / 15)
-      AND host_r.time_ms <= EXTRACT(EPOCH FROM (host_r.created_at - d.start_at)) * 1000 + 2000
-      AND guest_r.time_ms <= EXTRACT(EPOCH FROM (guest_r.created_at - d.start_at)) * 1000 + 2000
+      AND runnit_private.beta_time_plausible(d.target_distance_m,host_r.time_ms,d.start_at,host_r.created_at)
+      AND runnit_private.beta_time_plausible(d.target_distance_m,guest_r.time_ms,d.start_at,guest_r.created_at)
       AND (p_target_distance_m IS NULL OR d.target_distance_m=p_target_distance_m)
       AND (SELECT count(*) FROM public.duel_results all_r WHERE all_r.duel_id=d.id)=2
   ),
@@ -121,12 +128,8 @@ AS $scores$
       AND d.host_user_id <> d.challenger_user_id
       AND d.target_distance_m IN (50,75,100)
       AND d.start_at IS NOT NULL
-      AND own.created_at >= d.start_at
-      AND rival.created_at >= d.start_at
-      AND own.time_ms >= CEIL(d.target_distance_m * 1000.0 / 15)
-      AND rival.time_ms >= CEIL(d.target_distance_m * 1000.0 / 15)
-      AND own.time_ms <= EXTRACT(EPOCH FROM (own.created_at - d.start_at)) * 1000 + 2000
-      AND rival.time_ms <= EXTRACT(EPOCH FROM (rival.created_at - d.start_at)) * 1000 + 2000
+      AND runnit_private.beta_time_plausible(d.target_distance_m,own.time_ms,d.start_at,own.created_at)
+      AND runnit_private.beta_time_plausible(d.target_distance_m,rival.time_ms,d.start_at,rival.created_at)
       AND (SELECT COUNT(*) FROM public.duel_results total
            WHERE total.duel_id = d.id) = 2
   ),

@@ -1,5 +1,6 @@
 -- Run immediately after concurrent finish fixture, in disposable PostgreSQL only.
 BEGIN;
+\ir beta_ranking_guard.sql
 \ir beta_elo.sql
 SET ROLE anon;
 DO $test$
