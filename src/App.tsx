@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mountBackgroundMusic } from './lib/backgroundMusic';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Footprints, LoaderCircle } from 'lucide-react';
 import MapScreen from './screens/MapScreen';
@@ -50,6 +51,7 @@ export default function App() {
   const navigate = useNavigate();
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
   const previousSignedInId = useRef<string | null>(null);
+  useEffect(() => mountBackgroundMusic(), []);
 
   // On navigation, do not retain the previous screen's scroll position.
   useEffect(() => {
