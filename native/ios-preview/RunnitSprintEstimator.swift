@@ -339,7 +339,10 @@ struct RunnitFusionTimeline {
     }
     private(set) var filter: RunnitKalmanPlane
     private var samples: [Sample] = []
-    init(filter: RunnitKalmanPlane) { self.filter = filter }
+    private(set) var correctedCrossing: Double?
+    private let go: Double
+    private let targetM: Int?
+    init(filter: RunnitKalmanPlane, targetM: Int? = nil) { self.filter = filter; self.go = filter.time; self.targetM = targetM }
     mutating func push(_ sample: Sample) -> Bool {
         guard sample.time.isFinite, sample.time > filter.time,
               sample.time > (samples.last?.time ?? filter.time),
@@ -362,10 +365,15 @@ struct RunnitFusionTimeline {
         guard time > filter.time, time - filter.time <= 3,
               let last = samples.last, last.time >= time else { return false }
         var next = filter
+        var candidate: Double?
         for sample in samples {
+            let before = next
             let end = min(time, sample.time)
             guard sample.time - next.time <= 0.25,
                   next.predict(to: end, eastAcceleration: sample.east, northAcceleration: sample.north) else { return false }
+            if let target = targetM, candidate == nil {
+                candidate = RunnitFusionCrossing.estimate(targetM: target, go: go, before: before, after: next)
+            }
             if end == time { break }
         }
         guard next.observe(at: time, east: east, north: north, accuracyM: accuracyM) else { return false }
@@ -374,6 +382,10 @@ struct RunnitFusionTimeline {
             _ = next.observeGPSVelocity(at: time, speed: v.speed,
                 speedAccuracy: v.speedAccuracy * 2, course: v.course,
                 courseAccuracy: v.courseAccuracy * 2)
+        }
+        if let target = targetM {
+            if next.distanceM < Double(target) { correctedCrossing = nil }
+            else if correctedCrossing == nil { correctedCrossing = candidate }
         }
         filter = next
         samples.removeAll { $0.time <= time }
