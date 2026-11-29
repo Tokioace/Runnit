@@ -1,3 +1,4 @@
+import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
 import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
 import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
@@ -873,9 +874,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       ...summary,
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current),
-      native_diagnostic: nativeTerminal.current?.report
-        ? (({ runId: _runId, ...diagnostic }) => diagnostic)(nativeTerminal.current.report)
-        : null,
+      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished'),
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };
