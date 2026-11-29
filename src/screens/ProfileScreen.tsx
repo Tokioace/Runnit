@@ -10,6 +10,7 @@ import BottomNav from '../components/ui/BottomNav';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import LegalLinks from '../components/legal/LegalLinks';
+import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime } from '../lib/runnerHistory';
@@ -239,9 +240,11 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setSaving(true); setError(null);
     try {
       const assertCurrent = beginAccountMutation();
-      const { data: identity, error: authError } = await supabase.auth.getUser();
+      await confirmMutationIdentity(user.id, assertCurrent, async () => {
+        const { data, error } = await supabase.auth.getUser();
+        return error ? null : data.user?.id ?? null;
+      });
       assertCurrent();
-      if (authError || identity.user?.id !== user.id) throw new Error('session');
       const { data, error: saveError } = await supabase.auth.updateUser({
         data: { runnit_profile_v1: next },
       });
