@@ -164,3 +164,11 @@ test('GO recovery uses monotonic time when calibrated', async () => {
  assert.ok(source.includes('const handoffNow = deadline === undefined ? Date.now() : performance.now()'));
  assert.ok(source.includes('isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)'));
 });
+
+test('duel motion epoch is captured once at race mount', async () => {
+ const {readFileSync} = await import('node:fs');
+ const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+ const overlay = source.slice(source.indexOf('function RaceOverlay('));
+ assert.ok(overlay.includes('useState(() => Date.now() - performance.now())'));
+ assert.ok(overlay.includes('motionEventSample(event, motionEpoch, performance.now())'));
+});
