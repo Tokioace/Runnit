@@ -75,7 +75,7 @@ class CompiledAppTest(unittest.TestCase):
             (folder / "index.html").write_bytes(b"html")
             (folder / "app.js").write_bytes(b"script")
         self.manifest = {"CFBundleIdentifier": "app.runnit.ios",
-                         "CFBundleExecutable": "App", **verifier.PURPOSES}
+                         "CFBundleExecutable": "App", "ITSAppUsesNonExemptEncryption": False, **verifier.PURPOSES}
         self.write_manifest()
         (self.app / "App").write_bytes(b"synthetic binary")
         (self.app / "App").chmod(0o755)
@@ -106,6 +106,16 @@ class CompiledAppTest(unittest.TestCase):
 
     def test_valid_compiled_app(self):
         self.verify()
+
+    def test_export_compliance_requires_boolean_false(self):
+        for value in (None, True, "false", 0):
+            if value is None:
+                self.manifest.pop("ITSAppUsesNonExemptEncryption", None)
+            else:
+                self.manifest["ITSAppUsesNonExemptEncryption"] = value
+            self.write_manifest()
+            with self.assertRaisesRegex(AssertionError, "export compliance declaration"):
+                self.verify()
 
     def test_wrong_bundle_id(self):
         self.manifest["CFBundleIdentifier"] = "com.example.other"
