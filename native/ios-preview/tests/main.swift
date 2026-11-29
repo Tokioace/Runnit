@@ -372,3 +372,23 @@ do {
     let fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!, targetM: 50)
     check(fusion.crossingQuality(at: 0) == .unavailable, "adapter starts without crossing")
 }
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    for i in 1...21 {
+        let time = Double(i)/4
+        check(plane.predict(to: time, eastAcceleration: i <= 4 ? 10 : 0, northAcceleration: 0), "retreat fixture")
+        if i % 4 == 0 {
+            check(plane.observe(at: time, east: 5+10*(time-1), north: 0, accuracyM: 3), "retreat fixture GPS")
+        }
+    }
+    var timeline = RunnitFusionTimeline(filter: plane, targetM: 50)
+    // Cross 50m, reverse, then receive a GPS correction above the target.
+    for i in 22...26 {
+        check(timeline.push(.init(time: Double(i)/4, east: i == 22 ? 0 : -40, north: 0)), "buffer retreat")
+    }
+    check(timeline.predictedState()!.distanceM < 50, "prediction retreated below target")
+    check(timeline.observe(time: 6.5, east: 55, north: 0, accuracyM: 0), "accept correction after retreat")
+    check(timeline.filter.distanceM >= 50, "correction above target")
+    check(timeline.correctedCrossing == nil && timeline.crossingUncertainty == nil, "correction cannot resurrect abandoned crossing")
+}

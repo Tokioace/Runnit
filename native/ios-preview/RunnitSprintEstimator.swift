@@ -368,11 +368,16 @@ struct RunnitFusionTimeline {
         var next = filter
         var candidate: Double?
         var candidateUncertainty: Double?
+        var retreated = false
         for sample in samples {
             let before = next
             let end = min(time, sample.time)
             guard sample.time - next.time <= 0.25,
                   next.predict(to: end, eastAcceleration: sample.east, northAcceleration: sample.north) else { return false }
+            if let target = targetM, next.distanceM < Double(target) {
+                candidate = nil; candidateUncertainty = nil
+                retreated = true
+            }
             if let target = targetM, candidate == nil {
                 candidate = RunnitFusionCrossing.estimate(targetM: target, go: go, before: before, after: next)
                 if candidate != nil, let a = before.positionUncertaintyM, let b = next.positionUncertaintyM {
@@ -390,6 +395,7 @@ struct RunnitFusionTimeline {
                 courseAccuracy: v.courseAccuracy * 2)
         }
         if let target = targetM {
+            if retreated { correctedCrossing = nil; crossingUncertainty = nil }
             if next.distanceM < Double(target) {
                 correctedCrossing = nil; crossingUncertainty = nil
             } else if correctedCrossing == nil, let candidate = candidate, let uncertainty = candidateUncertainty {
