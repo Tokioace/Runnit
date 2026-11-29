@@ -399,6 +399,15 @@ struct RunnitNativeFusion {
     private var pending: [(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity?)] = []
     private(set) var accepted = 0
     private(set) var failed = false
+    // Freshness is measured from the last accepted GPS measurement, not callback arrival.
+    func gpsAge(at time: Double) -> Double? {
+        let age = time - timeline.filter.lastObservation
+        return age.isFinite && age >= 0 ? age : nil
+    }
+    func isGPSFresh(at time: Double) -> Bool {
+        guard !failed, accepted > 0, let age = gpsAge(at: time) else { return false }
+        return age <= 3
+    }
     init(filter: RunnitKalmanPlane) { timeline = RunnitFusionTimeline(filter: filter) }
     mutating func push(_ sample: RunnitFusionTimeline.Sample) {
         guard !failed else { return }
@@ -407,6 +416,10 @@ struct RunnitNativeFusion {
             pending.removeFirst()
             if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy, velocity: fix.velocity) { accepted += 1 }
             else { failed = true; pending.removeAll(); return }
+        }
+        // Process covered queued fixes first; they may restore freshness.
+        if let age = gpsAge(at: sample.time), age > 3 {
+            failed = true; pending.removeAll()
         }
     }
     mutating func observe(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity? = nil) {
