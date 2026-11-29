@@ -45,3 +45,15 @@ test('local finish cleanup preserves payloads for other duels', () => {
     assert.ok(clear < body.indexOf('clearDuelLobbyOverlays('), name);
   }
 });
+
+test('abort and dismissal reset only the matching non-idle race', () => {
+  const helper = source.split('const resetRaceForDuel =')[1].split('}, []);')[0];
+  assert.match(helper, /setRace\(previous => previous.status !== 'idle' && previous.duelId === duelId\s*\? \{ status: 'idle' \} : previous\);/);
+  for (const name of ['clearAbortedDuel','closeCompletedDuel']) {
+    const body = source.split('const ' + name + ' =')[1].split('}, [authUser?.id')[0];
+    assert.ok(body.indexOf('clearDuelLobbyOverlays(') < body.indexOf('resetRaceForDuel(duelId)'), name);
+    assert.ok(body.indexOf('resetRaceForDuel(duelId)') < body.indexOf('removeDuelFromLocalDiscovery('), name);
+  }
+  const completed = source.split('const showCompletedDuel =')[1].split('}, [authUser?.id')[0];
+  assert.ok(!completed.includes('resetRaceForDuel('));
+});
