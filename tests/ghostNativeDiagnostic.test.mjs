@@ -22,3 +22,16 @@ test('crossing beyond observed duration is discarded',()=>{
  const result=ghostNativeDiagnostic({...report,experimentalFusion:{...report.experimentalFusion,crossingSeconds:12}},50,true);
  assert.equal(result.experimentalFusion.crossingSeconds,undefined);
 });
+
+test('finish disagreement is review only, never verified or cheating',()=>{
+ for(const [elapsed,status,delta] of [[9000,'within_provisional_tolerance',0],[10000,'within_provisional_tolerance',1000],[10001,'review',1001],[7999,'review',1001]]){
+ const result=ghostNativeDiagnostic(report,50,true,elapsed);
+ assert.deepEqual(result.timing_comparison,{status,absolute_delta_ms:delta,tolerance_ms:1000,calibrated:false});
+ }
+});
+test('missing or invalid timing evidence remains insufficient',()=>{
+ for(const elapsed of [undefined,NaN,Infinity,0,-1,30001]){
+ assert.equal(ghostNativeDiagnostic(report,50,true,elapsed).timing_comparison.status,'insufficient');
+ }
+ assert.equal(ghostNativeDiagnostic(report,50,false,9000).timing_comparison.absolute_delta_ms,null);
+});
