@@ -1,3 +1,5 @@
+import { sensorMedian } from './sensorMedian.ts';
+
 /**
  * Experimental sprint-cadence candidate detector, isolated from the proven
  * walking counter. Peaks are NOT verified steps and cannot establish speed,
@@ -35,9 +37,7 @@ const MIN_PROMINENCE_MPS2 = 1.8;
 const MIN_RHYTHMIC_PEAKS = 6;
 
 function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return sensorMedian(values) ?? NaN;
 }
 
 /**
