@@ -1,7 +1,7 @@
 export type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null}>;
 export type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
-export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number}>;
+export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number}>;
 export type ProbeReport = Readonly<{
  runId:string; status:'running'|'completed'|'stopped'|'interrupted'|'sensor-error';
  elapsedMs:number; gpsFixes:number; rejectedFixes:number; accuracyM:number|null;
@@ -63,11 +63,13 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
   if(count(f.accepted)&&f.accepted<=r.gpsFixes&&typeof f.failed==='boolean'&&
      (f.positionUncertaintyM===undefined||numberIn(f.positionUncertaintyM,100000))&&
      (f.velocityUncertaintyMps===undefined||numberIn(f.velocityUncertaintyMps,100000))&&
-     (f.gpsAgeSeconds===undefined||numberIn(f.gpsAgeSeconds,30))){
+     (f.gpsAgeSeconds===undefined||numberIn(f.gpsAgeSeconds,30))&&
+     ((f.distanceM===undefined&&f.speedMps===undefined)||(!f.failed&&f.accepted>0&&numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)))){
    experimentalFusion={accepted:f.accepted,failed:f.failed,
     ...(numberIn(f.positionUncertaintyM,100000)?{positionUncertaintyM:f.positionUncertaintyM}:{}),
     ...(numberIn(f.velocityUncertaintyMps,100000)?{velocityUncertaintyMps:f.velocityUncertaintyMps}:{}),
-    ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{})};
+    ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{}),
+    ...(numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)?{distanceM:f.distanceM,speedMps:f.speedMps}:{})};
   }
  }
  return {runId:r.runId,status:r.status as ProbeReport['status'],elapsedMs:r.elapsedMs,gpsFixes:r.gpsFixes,
