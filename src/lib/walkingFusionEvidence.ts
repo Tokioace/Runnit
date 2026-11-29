@@ -5,7 +5,7 @@ import type { PositionSample, MotionSample } from './fairPlay';
  * streams and its relative walking-phase diagnostic. No sensor access,
  * persistence, calibration writes, race timing or anti-cheat decisions.
  */
-export type WalkingFusionEvidence = Readonly<{
+type WalkingFusionEvidence = Readonly<{
   usable: boolean;
   reason: string;
   phaseStartMs: number | null;
