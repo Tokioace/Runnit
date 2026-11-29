@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { readAccountDeletionRequest, requestAccountDeletion } from '../../db/accountDeletionRequest';
 import { isDeletionConfirmation, type DeletionRequest } from '../../lib/accountDeletionRequest';
 
@@ -12,25 +13,29 @@ export default function AccountDeletionPanel({ userId }: { userId: string }) {
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const pendingRef = useRef(false);
+  const [lifetime] = useState(() => createMeasurementLifetime());
   useEffect(() => {
-    let active = true;
+    lifetime.open();
+    const current = lifetime.capture();
     setLoading(true); setLoadFailed(false);
     void readAccountDeletionRequest(userId).then(value => {
-      if (active) setRequest(value);
-    }).catch(() => { if (active) setLoadFailed(true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [userId, revision]);
+      if (current()) setRequest(value);
+    }).catch(() => { if (current()) setLoadFailed(true); })
+      .finally(() => { if (current()) setLoading(false); });
+    return () => { lifetime.close(); };
+  }, [userId, revision, lifetime]);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingRef.current || !isDeletionConfirmation(confirmation)) return;
+    const current = lifetime.capture();
+    if (!current()) return;
     pendingRef.current = true;
     setBusy(true); setError(false);
     try {
       const value = await requestAccountDeletion(userId, confirmation);
-      setRequest(value); setOpen(false); setConfirmation('');
-    } catch { setError(true); }
-    finally { pendingRef.current = false; setBusy(false); }
+      if (current()) { setRequest(value); setOpen(false); setConfirmation(''); }
+    } catch { if (current()) setError(true); }
+    finally { pendingRef.current = false; if (lifetime.isActive()) setBusy(false); }
   };
   return <div className="mt-5 border-t border-white/10 pt-5">
     <h3 className="text-sm font-bold text-white">Konto löschen</h3>
