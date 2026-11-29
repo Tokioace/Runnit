@@ -107,7 +107,7 @@ export default function StatsScreen({userId}:Props) {
  const performance=useMemo(()=>performanceHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
  const [performanceMode,setPerformanceMode]=useState<'duel'|'ghost'>('duel');
  const performanceRows=useMemo(()=>performance.filter(r=>r.mode===performanceMode).slice(0,12),[performance,performanceMode]);
- const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now),[races,ghostSessions,now]);
+ const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now,totals),[races,ghostSessions,now,totals]);
  useEffect(()=>setGoalDraft(goal.goalM),[goal.goalM]);
  useEffect(()=>{
    setActive(false);

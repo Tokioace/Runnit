@@ -1,4 +1,4 @@
-import { isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
+import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
 export type StatsDay = { key: string; label: string; sessions: number; measuredDistanceM: number };
 export type StatsOverview = {
@@ -36,7 +36,8 @@ const localKey = (date: Date): string => [
 export function calculateStatsOverview(
   races: readonly RaceHistoryItem[],
   ghostSessions: readonly StoredGhostSession[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  totals: ActivityTotals = calculateActivityTotals(races, ghostSessions, currentLocalWeekStart(now), now.getTime())
 ): StatsOverview {
   const asOfMs = now.getTime();
   const completed = races.filter(r=>r.completed && r.timeMs>0 && Number.isFinite(r.timeMs) &&
@@ -46,8 +47,7 @@ export function calculateStatsOverview(
     isRecordedBy(g.created_at, asOfMs));
 
   const today = new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  const monday = new Date(today);
-  monday.setDate(today.getDate()-((today.getDay()+6)%7));
+  const monday = new Date(currentLocalWeekStart(now));
   const labels = ['MO','DI','MI','DO','FR','SA','SO'];
   const days: StatsDay[] = labels.map((label,i)=>{
     const day = new Date(monday);
@@ -57,7 +57,6 @@ export function calculateStatsOverview(
   const byKey = new Map(days.map(day=>[day.key,day]));
   const activeDates = new Set<string>();
   let totalDistance = 0, totalMeasurements = 0;
-  let weekDistance = 0, weekMeasurements = 0;
   let soloDistance = 0, soloMeasurements = 0;
   const add = (stamp:string, distance:number|null|undefined) => {
     const key=dateKey(stamp);
@@ -68,7 +67,7 @@ export function calculateStatsOverview(
     if(finiteNonnegative(distance)){
       totalDistance+=distance;
       totalMeasurements++;
-      if(day){day.measuredDistanceM+=distance;weekDistance+=distance;weekMeasurements++;}
+      if(day)day.measuredDistanceM+=distance;
     }
   };
   completed.forEach(r=>add(r.occurredAt,r.measuredDistanceM));
@@ -88,24 +87,20 @@ export function calculateStatsOverview(
     streak++;
     cursor.setDate(cursor.getDate()-1);
   }
-  const best = (distance:50|75|100) => {
-    const times=completed.filter(r=>r.distanceM===distance).map(r=>r.timeMs);
-    return times.length?Math.min(...times):null;
-  };
   return {
     days,
-    completedDuels:completed.length,
-    wins:completed.filter(r=>r.outcome==='won').length,
-    losses:completed.filter(r=>r.outcome==='lost').length,
-    ties:completed.filter(r=>r.outcome==='tie').length,
+    completedDuels:totals.completedDuels,
+    wins:totals.wins,
+    losses:totals.losses,
+    ties:totals.ties,
     ghostTrainings:finishedGhosts.length,
     soloTrainings:finishedGhosts.length,
     soloMeasuredDistanceM:soloMeasurements?soloDistance:null,
     totalRecordedDistanceM:totalMeasurements?totalDistance:null,
-    weeklyMeasuredDistanceM:weekMeasurements?weekDistance:null,
+    weeklyMeasuredDistanceM:totals.weeklyDistanceM,
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
-    bestTimes:{50:best(50),75:best(75),100:best(100)},
+    bestTimes:{50:totals.best50Ms,75:totals.best75Ms,100:totals.best100Ms},
     ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
       const times=finishedGhosts.filter(g=>g.target_distance_m===distance).map(g=>g.elapsed_ms as number);
       return [distance,times.length?Math.min(...times):null];

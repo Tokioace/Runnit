@@ -1,3 +1,4 @@
+import {calculateActivityTotals,currentLocalWeekStart} from '../src/lib/runnerHistory.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -237,3 +238,16 @@ test('run archive expands on demand without silently claiming complete lifetime 
  assert.ok(screen.includes('setHistoryLimit(n=>n+12)'));
  assert.ok(screen.includes('Ältere Daten können fehlen.'));
 });
+
+ test('stats reuses history totals without changing results or excluding valid zero distance',()=>{
+ const races=[owner,{...owner,id:'lost',outcome:'lost',distanceM:100,timeMs:18000,measuredDistanceM:0},{...owner,id:'future',occurredAt:'2099-01-01',timeMs:1},{...owner,id:'pending',completed:false}];
+ const ghosts=[ghost,{...ghost,id:'stopped',run_state:'stopped'}];
+ const totals=calculateActivityTotals(races,ghosts,currentLocalWeekStart(when),when.getTime());
+ const data=calculateStatsOverview(races,ghosts,when,totals);
+ assert.deepEqual(data,calculateStatsOverview(races,ghosts,when));
+ assert.deepEqual(data.bestTimes,{50:14521,75:null,100:18000});
+ assert.equal(data.completedDuels,2);assert.equal(data.wins,1);assert.equal(data.losses,1);
+ assert.equal(data.weeklyMeasuredDistanceM,totals.weeklyDistanceM);
+ assert.equal(calculateStatsOverview([{...owner,measuredDistanceM:0}],[],when).weeklyMeasuredDistanceM,0);
+ assert.match(read('src/screens/StatsScreen.tsx'),/calculateStatsOverview\(races,ghostSessions,now,totals\)/);
+ });
