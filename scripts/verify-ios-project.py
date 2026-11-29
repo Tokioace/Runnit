@@ -112,7 +112,39 @@ def validate_preview_privacy(source: Path, target: Path, project: Path | None = 
         for anchor, entry in PRIVACY_ENTRIES:
             assert content.count(anchor + entry) == 1, "privacy manifest not registered in Xcode resources"
 
+ICON_NAME = "Runnit-AppIcon.png"
+ICON_SHA256 = "f4f31b29a3c178792cb92610526117357918dfec41d950880ce828ae256c053d"
+ICON_SET = APP / "Assets.xcassets/AppIcon.appiconset"
+
+def read_app_icon(path):
+    assert path.is_file() and not path.is_symlink(), "missing approved RUNNIT icon"
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR", "invalid icon PNG"
+    assert int.from_bytes(data[16:20], "big") == int.from_bytes(data[20:24], "big") == 1024, "icon must be square 1024"
+    assert data[24:26] == bytes((8, 2)), "icon must be opaque 8-bit RGB"
+    assert hashlib.sha256(data).hexdigest() == ICON_SHA256, "approved icon changed"
+    return data
+
+def icon_catalog():
+    return {"images": [{"filename": ICON_NAME, "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
+            "info": {"author": "xcode", "version": 1}}
+
+def install_app_icon():
+    data = read_app_icon(ROOT / ICON_NAME)
+    assert ICON_SET.is_dir() and not ICON_SET.is_symlink(), "missing app icon catalog"
+    for entry in ICON_SET.iterdir():
+        assert entry.is_file() and not entry.is_symlink(), "unexpected app icon catalog entry"
+        entry.unlink()
+    (ICON_SET / ICON_NAME).write_bytes(data)
+    (ICON_SET / "Contents.json").write_text(json.dumps(icon_catalog(), indent=2) + "\n")
+
+def validate_app_icon():
+    assert read_app_icon(ROOT / ICON_NAME) == read_app_icon(ICON_SET / ICON_NAME)
+    assert json.loads((ICON_SET / "Contents.json").read_text()) == icon_catalog(), "incorrect icon catalog"
+    assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;" in PROJECT.read_text(), "app icon not selected"
+
 def validate():
+    validate_app_icon()
     scene = SCENE.read_text()
     assert all(scene.count(item) == 1 for item in REQUIRED), "native bridge/estimator missing or duplicate"
     assert "SceneDelegate.swift" in PROJECT.read_text(), "scene not registered in Xcode project"
@@ -161,7 +193,7 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
 
 def hashes():
     files = [ROOT / "package.json", ROOT / "package-lock.json", ROOT / "capacitor.config.json",
-             ROOT / "build-ios-preview.sh", ROOT / "verify-ios-project.py", ROOT / "smoke-ios-preview.sh", ROOT / PRIVACY_NAME]
+             ROOT / "build-ios-preview.sh", ROOT / "verify-ios-project.py", ROOT / "smoke-ios-preview.sh", ROOT / PRIVACY_NAME, ROOT / ICON_NAME]
     for folder in (ROOT / "www", ROOT / "ios"):
         files.extend(p for p in folder.rglob("*") if p.is_file() and not p.is_symlink())
     return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
@@ -182,6 +214,7 @@ if __name__ == "__main__":
         manifest.update(PURPOSES)
         PLIST.write_bytes(plistlib.dumps(manifest, sort_keys=False))
         install_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
+        install_app_icon()
         validate()
         MANIFEST.write_text(json.dumps(hashes(), indent=2, sort_keys=True) + "\n")
     elif sys.argv[1:] == ["--verify"]:
