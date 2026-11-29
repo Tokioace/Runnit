@@ -1,12 +1,14 @@
 export type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null}>;
 export type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
+export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number}>;
 export type ProbeReport = Readonly<{
  runId:string; status:'running'|'completed'|'stopped'|'interrupted'|'sensor-error';
  elapsedMs:number; gpsFixes:number; rejectedFixes:number; accuracyM:number|null;
  motionSamples:number; motionGaps:number; motionAvailable:boolean;
  sprint?:SprintProbeReport;
  motionAnalysis?:MotionProbeAnalysis;
+ experimentalFusion?:FusionProbeAnalysis;
 }>;
 type Bridge={nativePromise(plugin:string,method:string,options:Record<string,string>):Promise<unknown>};
 const states=['running','completed','stopped','interrupted','sensor-error'];
@@ -54,9 +56,23 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
   motionAnalysis={candidates:m.candidates,samples:m.samples,gaps:m.gaps,coverage:m.coverage,
    cadenceSpm,state:m.state as MotionProbeAnalysis['state'],window:m.window};
  }
+ let experimentalFusion:FusionProbeAnalysis|undefined;
+ // Optional diagnostics must never invalidate the existing sprint report.
+ if(sprint && r.experimentalFusion && typeof r.experimentalFusion==='object'){
+  const f=r.experimentalFusion as Record<string,unknown>;
+  if(count(f.accepted)&&f.accepted<=r.gpsFixes&&typeof f.failed==='boolean'&&
+     (f.positionUncertaintyM===undefined||numberIn(f.positionUncertaintyM,100000))&&
+     (f.velocityUncertaintyMps===undefined||numberIn(f.velocityUncertaintyMps,100000))&&
+     (f.gpsAgeSeconds===undefined||numberIn(f.gpsAgeSeconds,30))){
+   experimentalFusion={accepted:f.accepted,failed:f.failed,
+    ...(numberIn(f.positionUncertaintyM,100000)?{positionUncertaintyM:f.positionUncertaintyM}:{}),
+    ...(numberIn(f.velocityUncertaintyMps,100000)?{velocityUncertaintyMps:f.velocityUncertaintyMps}:{}),
+    ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{})};
+  }
+ }
  return {runId:r.runId,status:r.status as ProbeReport['status'],elapsedMs:r.elapsedMs,gpsFixes:r.gpsFixes,
     rejectedFixes:r.rejectedFixes,accuracyM:accuracy,motionSamples:r.motionSamples,
-    motionGaps:r.motionGaps,motionAvailable:r.motionAvailable,...(sprint?{sprint}:{}),...(motionAnalysis?{motionAnalysis}:{})};
+    motionGaps:r.motionGaps,motionAvailable:r.motionAvailable,...(sprint?{sprint}:{}),...(motionAnalysis?{motionAnalysis}:{}),...(experimentalFusion?{experimentalFusion}:{})};
 }
 export function createNativeProbe(bridge:Bridge){
  const invoke=(method:string,options:Record<string,string>={})=>bridge.nativePromise('RunnitSensorProbe',method,options);
