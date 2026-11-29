@@ -220,6 +220,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
    try {
     if(tab==='ladder'&&eloEnabled){
      const response=regional?await supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_elo',{p_limit:10});
+     if(!active)return;
      if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid ELO response');
      const normalized:BoardRow[]=(response.data as EloRow[]).map(r=>{
       if(!Number.isSafeInteger(r.rank_position)||r.rank_position<1||!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.races_count)||r.races_count<1||!Number.isSafeInteger(r.wins_count)||r.wins_count<0||r.wins_count>r.races_count||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count||typeof r.user_id!=='string'||typeof r.username!=='string'||(r.rank_position>10&&r.user_id!==userId))throw new Error('Invalid ELO row');
@@ -232,6 +233,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     const response=tab==='ladder'
      ?await supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
      :regional?await supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
+    if(!active)return;
     if(response.error)throw response.error;
     const normalized:BoardRow[]=tab==='ladder'
       ?((response.data??[]) as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
