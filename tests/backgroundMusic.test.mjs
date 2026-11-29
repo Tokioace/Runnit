@@ -24,3 +24,9 @@ test('countdown schedules all ten warning tones and preserves the GO scheduler',
   assert.match(s,/if \(delay < -0\.08\) continue/);
   assert.match(s,/preserveGo/);
 });
+
+test('background soundtrack defaults to 20 percent without overriding saved preferences',()=>{
+  const music=read('src/lib/backgroundMusic.ts');
+  assert.match(music,/let volume = 0\.2;/);
+  assert.match(music,/localStorage\.getItem\('runnit:music-volume'\)/);
+});
