@@ -748,15 +748,15 @@ enum RunnitFairPlayAssessment: String {
                          displacement: RunnitFairPlayEvidence,
                          stride: RunnitFairPlayEvidence,
                          transport: RunnitTransportEvidence,
-                         ballistic: Bool) -> Self {
+                         ballistic: Bool?) -> Self {
         let kinematics = [speed, acceleration, displacement, stride]
         // Never count correlated tests as independent votes.
-        if kinematics.contains(.inconsistent) || transport == .transportLike || ballistic {
+        if kinematics.contains(.inconsistent) || transport == .transportLike || ballistic == true {
             return .review
         }
         // Missing evidence cannot be promoted to a clean assessment.
         guard kinematics.allSatisfy({ $0 == .consistent }),
-              transport == .noPattern else { return .insufficient }
+              transport == .noPattern, ballistic == false else { return .insufficient }
         return .noContradiction
     }
 }
