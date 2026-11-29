@@ -737,3 +737,26 @@ struct RunnitBallisticEvidence {
         }
     }
 }
+
+
+// Diagnostic routing, not a probability or cheating verdict. All speed,
+// displacement and cadence comparisons share speed/location dependencies.
+enum RunnitFairPlayAssessment: String {
+    case insufficient, noContradiction, review
+    static func evaluate(speed: RunnitFairPlayEvidence,
+                         acceleration: RunnitFairPlayEvidence,
+                         displacement: RunnitFairPlayEvidence,
+                         stride: RunnitFairPlayEvidence,
+                         transport: RunnitTransportEvidence,
+                         ballistic: Bool) -> Self {
+        let kinematics = [speed, acceleration, displacement, stride]
+        // Never count correlated tests as independent votes.
+        if kinematics.contains(.inconsistent) || transport == .transportLike || ballistic {
+            return .review
+        }
+        // Missing evidence cannot be promoted to a clean assessment.
+        guard kinematics.allSatisfy({ $0 == .consistent }),
+              transport == .noPattern else { return .insufficient }
+        return .noContradiction
+    }
+}
