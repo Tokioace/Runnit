@@ -1,3 +1,5 @@
+import { sensorMedian } from './sensorMedian.ts';
+
 import { haversineMeters } from './sprintGps.ts';
 
 /**
@@ -36,12 +38,7 @@ export type FairPlayReport = Readonly<{
   motionCoverage: number;
 }>;
 
-function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
+
 
 /**
  * Inputs are expected to use the SAME monotonic clock (e.g. performance.now).
@@ -62,7 +59,7 @@ export function assessFairPlay(
     Number.isFinite(m.timestampMs) && Number.isFinite(m.accelerationMagnitudeMps2) &&
     m.accelerationMagnitudeMps2 >= 0 && m.accelerationMagnitudeMps2 < 200
   ).sort((a, b) => a.timestampMs - b.timestampMs);
-  const accuracy = median(gps.map(p => p.accuracyM));
+  const accuracy = sensorMedian(gps.map(p => p.accuracyM));
   const reliableGps = gps.filter(p => p.accuracyM <= 15);
   const first = reliableGps[0];
   const last = reliableGps[reliableGps.length - 1];
