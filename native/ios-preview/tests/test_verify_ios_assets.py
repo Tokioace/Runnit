@@ -74,7 +74,7 @@ class CompiledAppTest(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / "index.html").write_bytes(b"html")
             (folder / "app.js").write_bytes(b"script")
-        self.manifest = {"CFBundleIdentifier": "com.tokioace.runnit.preview",
+        self.manifest = {"CFBundleIdentifier": "app.runnit.ios",
                          "CFBundleExecutable": "App", **verifier.PURPOSES}
         self.write_manifest()
         (self.app / "App").write_bytes(b"synthetic binary")
@@ -91,7 +91,7 @@ class CompiledAppTest(unittest.TestCase):
             (folder / "app.js").write_bytes(b"script")
             (folder / "cordova.js").write_bytes(b"generated support")
         self.compiled_config = self.app / "capacitor.config.json"
-        self.config = {"appId": "com.tokioace.runnit.preview", "webDir": "www",
+        self.config = {"appId": "app.runnit.ios", "webDir": "www",
                        "server": {"hostname": "localhost", "iosScheme": "capacitor"},
                        "ios": {"webContentsDebuggingEnabled": False}, "loggingBehavior": "none"}
         self.source_config.write_text(json.dumps(self.config))

@@ -144,7 +144,7 @@ enum RunnitPreviewSmoke {
     }
     static func nonce() -> String? {
         #if DEBUG && targetEnvironment(simulator)
-        guard Bundle.main.bundleIdentifier == "com.tokioace.runnit.preview",
+        guard Bundle.main.bundleIdentifier == "app.runnit.ios",
               let value = ProcessInfo.processInfo.environment["RUNNIT_SMOKE_NONCE"],
               value.range(of: #"^[a-f0-9]{32}$"#, options: .regularExpression) != nil
         else { return nil }

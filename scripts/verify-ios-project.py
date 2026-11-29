@@ -54,7 +54,7 @@ def read_config(path: Path):
     return config
 
 def validate_source_config(config):
-    assert config.get("appId") == "com.tokioace.runnit.preview", "unexpected bundle identifier"
+    assert config.get("appId") == "app.runnit.ios", "unexpected bundle identifier"
     assert config.get("webDir") == "www", "unexpected web directory"
     assert config.get("server") == {"hostname": "localhost", "iosScheme": "capacitor"}, "unexpected native server configuration"
     assert config.get("ios", {}).get("webContentsDebuggingEnabled") is False, "native WebView debugging must remain disabled"
@@ -125,7 +125,7 @@ def validate():
         "NSLocationAlwaysUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription",
         "NSMicrophoneUsageDescription", "UIBackgroundModes")), "unexpected background/extra permissions"
     validate_bundled_assets(ROOT / "www", APP / "public")
-    assert "com.tokioace.runnit.preview" in PROJECT.read_text(), "preview bundle identifier missing"
+    assert "app.runnit.ios" in PROJECT.read_text(), "preview bundle identifier missing"
     lock = json.loads((ROOT / "package-lock.json").read_text())
     for name in ("@capacitor/core", "@capacitor/ios", "@capacitor/cli"):
         assert lock["packages"]["node_modules/" + name]["version"] == "8.6.2", "Capacitor version drift"
@@ -140,7 +140,7 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     info = app / "Info.plist"
     assert info.is_file() and not info.is_symlink(), "compiled Info.plist missing or linked"
     manifest = plistlib.loads(info.read_bytes())
-    assert manifest.get("CFBundleIdentifier") == "com.tokioace.runnit.preview", "compiled bundle identifier mismatch"
+    assert manifest.get("CFBundleIdentifier") == "app.runnit.ios", "compiled bundle identifier mismatch"
     for key, value in PURPOSES.items():
         assert manifest.get(key) == value, "compiled permission description mismatch"
     assert not any(key in manifest for key in (

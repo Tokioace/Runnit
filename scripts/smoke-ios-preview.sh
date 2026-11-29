@@ -2,7 +2,7 @@
 # Optional macOS CI only. Fresh simulator, preview bundle, no real backend.
 set -euo pipefail
 [[ "$(uname -s)" == Darwin ]]
-bundle=com.tokioace.runnit.preview
+bundle=app.runnit.ios
 app=derived/Build/Products/Debug-iphonesimulator/App.app
 [[ -d "$app" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle" ]]
