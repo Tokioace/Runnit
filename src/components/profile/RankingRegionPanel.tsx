@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { supabase } from '../../lib/supabaseClient';
 import { createPhotonGeocoder, type RegionHit } from '../../lib/rankingGeocoder';
 import type { RankingRegion } from '../../lib/leaderboardRegion';
@@ -14,12 +15,12 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  const [error,setError]=useState('');
- const active=useRef(false);
+ const [lifetime]=useState(()=>createMeasurementLifetime());
  const lock=useRef(false);
  const pending=useRef<AbortController|null>(null);
  const [geocoder]=useState(()=>createPhotonGeocoder());
  useEffect(()=>{
-  active.current=true;
+  lifetime.open();
   let cancelled=false;
   setLoading(true);setReady(false);
   void (async()=>{
@@ -30,46 +31,50 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
    }catch{if(!cancelled)setError('Region konnte nicht geladen werden. Bitte Einstellungen erneut öffnen.');}
    finally{if(!cancelled)setLoading(false);}
   })();
-  return ()=>{cancelled=true;active.current=false;pending.current?.abort();};
- },[userId]);
+  return ()=>{cancelled=true;lifetime.close();pending.current?.abort();};
+ },[userId,lifetime]);
  async function run(action:()=>Promise<void>){
   if(lock.current||!ready)return;
+  const current=lifetime.capture();
   lock.current=true;setBusy(true);setError('');setMessage('');
-  try{await action();}catch{if(active.current)setError('Vorgang fehlgeschlagen. Bitte erneut versuchen.');}
-  finally{lock.current=false;if(active.current)setBusy(false);}
+  try{await action();}catch{if(current())setError('Vorgang fehlgeschlagen. Bitte erneut versuchen.');}
+  finally{lock.current=false;if(lifetime.isActive())setBusy(false);}
  }
  async function search(){
+  const current=lifetime.capture();
   setSelected(null);setHits([]);
   const controller=new AbortController();pending.current=controller;
   try{
    const rows=await geocoder.search(query,undefined,controller.signal);
-   if(active.current&&!controller.signal.aborted){setHits(rows);if(!rows.length)setMessage('Keine passenden Orte gefunden.');}
+   if(current()&&!controller.signal.aborted){setHits(rows);if(!rows.length)setMessage('Keine passenden Orte gefunden.');}
   }finally{if(pending.current===controller)pending.current=null;}
  }
  async function locate(){
+  const current=lifetime.capture();
   setSelected(null);setHits([]);
   if(!navigator.geolocation)throw new Error('Location unavailable');
   const controller=new AbortController();pending.current=controller;
   try{
    const position=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}));
-   if(!active.current||controller.signal.aborted)return;
+   if(!current()||controller.signal.aborted)return;
    const hit=await geocoder.locate(position.coords.latitude,position.coords.longitude,controller.signal);
-   if(active.current&&!controller.signal.aborted){setHits(hit?[hit]:[]);if(!hit)setMessage('Kein Ort erkannt. Bitte manuell suchen.');}
+   if(current()&&!controller.signal.aborted){setHits(hit?[hit]:[]);if(!hit)setMessage('Kein Ort erkannt. Bitte manuell suchen.');}
   }finally{if(pending.current===controller)pending.current=null;}
  }
  async function save(region:RankingRegion|null){
+  const current=lifetime.capture();
   const {data:identity,error:authError}=await supabase.auth.getUser();
-  if(authError||identity.user?.id!==userId||!active.current)throw new Error('Session changed');
+  if(authError||identity.user?.id!==userId||!current())throw new Error('Session changed');
   if(region){
    const {data,error}=await supabase.from('runner_ranking_regions').upsert({user_id:userId,country_code:region.countryCode,city_id:region.cityId,city_name:region.cityName},{onConflict:'user_id'}).select('country_code,city_id,city_name').single();
    if(error||!data)throw new Error('Save failed');
-   if(active.current){setMembership(data);setMessage('Region gespeichert.');}
+   if(current()){setMembership(data);setMessage('Region gespeichert.');}
   }else{
    const {error}=await supabase.from('runner_ranking_regions').delete().eq('user_id',userId);
    if(error)throw error;
-   if(active.current){setMembership(null);setMessage('Regionale Teilnahme entfernt.');}
+   if(current()){setMembership(null);setMessage('Regionale Teilnahme entfernt.');}
   }
-  if(active.current){setSelected(null);setHits([]);}
+  if(current()){setSelected(null);setHits([]);}
  }
  const button='min-h-10 rounded-xl border border-violet-300/25 bg-violet-500/15 px-3 text-xs font-bold text-violet-100 disabled:opacity-50';
  return <section className="mt-5 space-y-3 border-t border-white/10 pt-5" aria-label="Ranglistenregion">
