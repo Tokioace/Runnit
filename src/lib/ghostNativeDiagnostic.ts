@@ -1,7 +1,7 @@
 import type { ProbeReport } from './nativeSensorProbe';
 
 /** Local shadow report only. Never promote a diagnostic crossing to a race result. */
-export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean) {
+export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number) {
  if (!report?.sprint || report.sprint.targetM !== target) return null;
  const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
  const sprint = report.sprint;
@@ -15,6 +15,11 @@ export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, ta
    fusion.crossingUncertaintySeconds !== undefined && Number.isFinite(fusion.crossingUncertaintySeconds) &&
    fusion.crossingUncertaintySeconds >= 0 &&
    (fusion.crossingQuality === 'lowUncertainty' || fusion.crossingQuality === 'elevatedUncertainty');
+ // Provisional diagnostic threshold, not an independent cheating detector.
+ const comparable = completed && typeof webElapsedMs === 'number' && Number.isFinite(webElapsedMs) &&
+   webElapsedMs > 0 && webElapsedMs <= 30000 && sprint.finishMs! <= 30000;
+ const deltaMs = comparable ? Math.abs(webElapsedMs! - sprint.finishMs!) : null;
+ const comparison = deltaMs === null ? 'insufficient' : deltaMs > 1000 ? 'review' : 'within_provisional_tolerance';
  const safeFusion = fusion ? {
    ...fusion,
    crossingSeconds: crossing ? fusion.crossingSeconds : undefined,
@@ -24,5 +29,6 @@ export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, ta
  return {...base, sprint: {...sprint, finishMs: completed ? sprint.finishMs : null},
    experimentalFusion: safeFusion,
    experimentalFairPlay: completed ? experimentalFairPlay : undefined,
-   diagnostic_only: true, native_finish_available: completed};
+   diagnostic_only: true, native_finish_available: completed,
+   timing_comparison: {status: comparison, absolute_delta_ms: deltaMs, tolerance_ms: 1000, calibrated: false}};
 }
