@@ -1,3 +1,5 @@
+import { raceClockDriftExceeded } from './raceClockIntegrity.ts';
+
 /** Estimate server epoch time using a monotonic request interval.
  * The midpoint assumes symmetric transit; half RTT bounds the error
  * if the server sample was taken between send and receive.
@@ -98,5 +100,5 @@ export function duelMonotonicDeadline(
 /** Fail closed on material wall-clock changes relative to the race epoch. */
 export function duelClockDiscontinuous(epochOffsetMs: number, wallMs: number, monoMs: number): boolean {
   return ![epochOffsetMs, wallMs, monoMs].every(Number.isFinite) ||
-    Math.abs(wallMs - monoMs - epochOffsetMs) > 250;
+    raceClockDriftExceeded(wallMs - monoMs - epochOffsetMs, 250);
 }
