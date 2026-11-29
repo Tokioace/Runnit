@@ -90,3 +90,21 @@ test('finish falls back to last snapshot if native stop fails',async()=>{
  await owner.prepare();await owner.arm(100);
  assert.deepEqual(await owner.finish(),armed);assert.equal(owner.current(),null);
 });
+
+test('closing before deferred preparation dispatch never starts native sensors',async()=>{
+ let starts=0;
+ const owner=createGhostNativePreparation({start:async()=>{starts++;return {runId:'a'};},stop:async()=>{}});
+ const pending=owner.prepare();owner.close();
+ assert.equal(await pending,null);assert.equal(starts,0);
+});
+test('new preparation waits for retired outstanding read',async()=>{
+ let starts=0;let resolve;
+ const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:50,invalid:false,finishMs:null}};
+ const owner=createGhostNativePreparation({start:async()=>{starts++;return {runId:'a'};},arm:async()=>armed,read:()=>new Promise(r=>{resolve=r}),stop:async()=>{}});
+ await owner.prepare();await owner.arm(50);
+ const pending=owner.read();owner.close();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(await owner.prepare(),null);assert.equal(starts,1);
+ resolve(armed);assert.equal(await pending,null);
+ await owner.prepare();assert.equal(starts,2);
+});
