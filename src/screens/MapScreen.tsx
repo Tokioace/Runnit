@@ -1919,6 +1919,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     }
   };
 
+  const arcadePlayers = useMemo(() => players.filter((player) => player.source !== 'server-unverified').map((player) => ({
+    id: player.id,
+    location: player.location,
+    colorHex: player.colorHex,
+    source: player.source,
+  })), [players]);
+
   const arcadeRuns: ArcadeMapEntry[] = openRuns.map((run) => ({
     id: run.id,
     hostUsername: run.hostUsername,
@@ -1939,12 +1946,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         recenterTick={recenterTick}
         retryTick={tileRetryCount}
         view={arcadeMapView}
-        players={players.filter((player) => player.source !== 'server-unverified').map((player) => ({
-          id: player.id,
-          location: player.location,
-          colorHex: player.colorHex,
-          source: player.source,
-        }))}
+        players={arcadePlayers}
         regionalRuns={regionalRuns}
         hotspotDemoEnabled={hotspotDemoEnabled}
         hotspotFocus={hotspotFocus}
