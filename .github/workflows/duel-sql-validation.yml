@@ -43,6 +43,13 @@ jobs:
           docker cp supabase/migrations/20261116_004_abort_matched_duel.sql "$DB_CONTAINER:/tmp/abort.sql"
           docker cp db/release-candidates/duel_integration_setup.sql "$DB_CONTAINER:/tmp/duel_integration_setup.sql"
           bash db/release-candidates/test_duel_integration.sh "$DB_CONTAINER"
+      - name: Verify staged duel server clock
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp db/release-candidates/duel_server_clock.sql "$DB_CONTAINER:/tmp/duel_server_clock.sql"
+          docker cp db/release-candidates/test_duel_server_clock.sql "$DB_CONTAINER:/tmp/test_duel_server_clock.sql"
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_test -v ON_ERROR_STOP=1 -f /tmp/test_duel_server_clock.sql
       - name: Verify staged Beta Elo and own rank
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
