@@ -240,13 +240,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const state = activeRef.current;
     if (!state) return;
     setCurrentPhase(reason);
+    const isNativeResultLive = lifetime.current.capture();
     const nativeResult = { report: null as ProbeReport | null };
     nativeTerminal.current = nativeResult;
     const owner = nativePreparation.current;
     if (owner) {
       nativeResult.report = owner.current()?.sprint ? owner.current() : null;
       void owner.finish().then(report => {
-        if (nativeTerminal.current === nativeResult && lifetime.current.isActive() && report) nativeResult.report = report;
+        if (nativeTerminal.current === nativeResult && isNativeResultLive() && report) nativeResult.report = report;
       });
     }
     stopGps();
@@ -801,6 +802,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       preparingRef.current = false;
       readyRef.current = null;
       activeRef.current = null;
+      nativeTerminal.current = null;
       terminalReportRef.current = null;
       startedRef.current = null;
       monotonicStartRef.current = null;
