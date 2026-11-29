@@ -1,7 +1,7 @@
 import { normalizeRankingRegion, type RankingRegion } from './leaderboardRegion.ts';
 
 export type RegionHit = { region:RankingRegion; context:string };
-export interface RankingGeocoder {
+interface RankingGeocoder {
  search(query:string,countryCode?:string,signal?:AbortSignal,scope?:'city'|'country'):Promise<RegionHit[]>;
  locate(lat:number,lon:number,signal?:AbortSignal):Promise<RegionHit|null>;
 }
