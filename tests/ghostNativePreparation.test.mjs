@@ -32,3 +32,27 @@ test('permission and bridge failure do not create active ownership',async()=>{
  const failed=createGhostNativePreparation({start:async()=>{throw Error('bridge');},stop:async()=>{}});
  assert.equal(await failed.prepare(),null);
 });
+
+test('GO arms prepared run once and rejects retired response',async()=>{
+ let resolve;let calls=0;const stopped=[];
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:(id,target)=>{calls++;assert.equal(id,'a');assert.equal(target,75);return new Promise(r=>{resolve=r});},stop:async id=>{stopped.push(id);}});
+ await owner.prepare();
+ const armed=owner.arm(75);
+ assert.equal(await owner.arm(75),null);
+ owner.close();
+ resolve({runId:'a',status:'running',sprint:{targetM:75,invalid:false,finishMs:null}});
+ assert.equal(await armed,null);
+ assert.equal(owner.current(),null);
+ assert.equal(calls,1);
+ assert.deepEqual(stopped,['a']);
+});
+test('GO never waits for a pending native start',async()=>{
+ let resolve;let calls=0;const stopped=[];
+ const owner=createGhostNativePreparation({start:()=>new Promise(r=>{resolve=r}),arm:async()=>{calls++;},stop:async id=>{stopped.push(id);}});
+ const pending=owner.prepare();await Promise.resolve();
+ assert.equal(await owner.arm(50),null);
+ resolve({runId:'late'});
+ assert.equal(await pending,null);
+ assert.equal(calls,0);
+ assert.deepEqual(stopped,['late']);
+});
