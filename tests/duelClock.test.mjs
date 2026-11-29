@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -25,4 +25,28 @@ test('asymmetric transit remains within half round-trip uncertainty', () => {
   for (const trueTime of [10000, 10020, 10100]) {
     assert.ok(Math.abs(estimated - trueTime) <= sample.uncertaintyMs);
   }
+});
+
+test('sampling selects the lowest RTT and tolerates a failed request', async () => {
+  const times = [0, 100, 110, 120, 140];
+  let calls = 0;
+  const best = await sampleDuelClock(async () => {
+    calls++;
+    if (calls === 2) throw new Error('network');
+    return 1800000000000 + calls;
+  }, () => times.shift());
+  assert.equal(calls, 3);
+  assert.equal(best.uncertaintyMs, 10);
+  assert.equal(best.anchorServerMs, 1800000000003);
+});
+test('sampling rejects malformed responses and cancellation', async () => {
+  assert.equal(await sampleDuelClock(async () => '123', () => 0), null);
+  const controller = new AbortController();
+  let calls = 0;
+  assert.equal(await sampleDuelClock(async () => {
+    calls++;
+    controller.abort();
+    return 1800000000000;
+  }, () => 0, controller.signal), null);
+  assert.equal(calls, 1);
 });

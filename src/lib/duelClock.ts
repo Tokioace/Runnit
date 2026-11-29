@@ -14,3 +14,29 @@ export function duelServerNow(sample: NonNullable<ReturnType<typeof estimateDuel
   const now = sample.anchorServerMs + (monoMs - sample.anchorMonoMs);
   return Number.isFinite(now) ? now : null;
 }
+
+/** Sample sequentially, preferring the tightest observed uncertainty.
+ * The caller owns transport cancellation and timeout enforcement.
+ */
+export async function sampleDuelClock(
+  request: () => Promise<unknown>,
+  monotonicNow: () => number,
+  signal?: AbortSignal,
+): Promise<ReturnType<typeof estimateDuelClock>> {
+  let best: ReturnType<typeof estimateDuelClock> = null;
+  for (let i = 0; i < 3; i++) {
+    if (signal?.aborted) return null;
+    const sent = monotonicNow();
+    try {
+      const value = await request();
+      const received = monotonicNow();
+      if (signal?.aborted) return null;
+      if (typeof value !== 'number') continue;
+      const sample = estimateDuelClock(sent, received, value);
+      if (sample && (!best || sample.uncertaintyMs < best.uncertaintyMs)) best = sample;
+    } catch {
+      if (signal?.aborted) return null;
+    }
+  }
+  return best;
+}
