@@ -1,3 +1,4 @@
+import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 /**
  * Experimental GPS sprint evaluator. Pure and deterministic: no permissions,
  * network calls or writes. It does NOT certify timing accuracy or prevent cheating.
@@ -73,8 +74,7 @@ function reject(state: GpsSprintState, reason: GpsDecision): GpsSprintState {
 export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsSprintState {
   if (state.finishTimestampMs !== null) return { ...state, lastDecision: 'already-finished' };
   if (
-    !Number.isFinite(sample.latitude) || sample.latitude < -90 || sample.latitude > 90 ||
-    !Number.isFinite(sample.longitude) || sample.longitude < -180 || sample.longitude > 180 ||
+    !hasValidGpsCoordinates(sample) ||
     !Number.isFinite(sample.accuracyM) || sample.accuracyM < 0 ||
     !Number.isFinite(sample.timestampMs)
   ) return reject(state, 'invalid-sample');

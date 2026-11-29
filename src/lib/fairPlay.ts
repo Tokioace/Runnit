@@ -1,3 +1,4 @@
+import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { sensorMedian } from './sensorMedian.ts';
 
@@ -52,9 +53,7 @@ export function assessFairPlay(
 ): FairPlayReport {
   const reasons: string[] = [];
   const gps = [...positions].filter(p =>
-    Number.isFinite(p.timestampMs) && Number.isFinite(p.latitude) &&
-    Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 &&
-    Math.abs(p.longitude) <= 180 && Number.isFinite(p.accuracyM) && p.accuracyM >= 0
+    Number.isFinite(p.timestampMs) && hasValidGpsCoordinates(p) && Number.isFinite(p.accuracyM) && p.accuracyM >= 0
   ).sort((a, b) => a.timestampMs - b.timestampMs);
   const imu = [...motion].filter(m =>
     Number.isFinite(m.timestampMs) && isValidAccelerationMagnitude(m.accelerationMagnitudeMps2)
