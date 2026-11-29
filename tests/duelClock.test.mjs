@@ -149,3 +149,11 @@ test('lobby refresh avoids overlapping requests and cleans up timer and visibili
   assert.match(block, /window.clearInterval\(timer\)/);
   assert.match(block, /document.removeEventListener\('visibilitychange', onVisible\)/);
 });
+
+test('calibrated countdown uses monotonic deadline and preserves legacy fallback', async () => {
+ const {readFileSync} = await import('node:fs');
+ const source = readFileSync(new URL('../src/components/race/RaceCountdown.tsx', import.meta.url), 'utf8');
+ assert.ok(source.includes('monotonicDeadline === undefined ? Date.now() : performance.now()'));
+ const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+ assert.ok(map.includes('monotonicDeadline={matchOverlay.monotonicDeadline}'));
+});
