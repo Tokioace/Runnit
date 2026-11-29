@@ -260,16 +260,17 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                   abs(now.timeIntervalSince(self.startedWall) - (uptime - self.started)) <= 1,
                   let estimator = RunnitSprintEstimator(targetM: target, anchorSeconds: -age)
             else { call.reject("Fresh GPS fix and remaining test time required"); return }
-            self.sprintBias = self.stationaryBias.estimate(at: uptime)
+            let stationaryAtGO = self.stationaryEvidence.confirmed(at: uptime)
+            self.sprintBias = stationaryAtGO ? self.stationaryBias.estimate(at: uptime) : nil
             self.stationaryBias = RunnitStationaryBias()
             self.sprint = estimator
             self.sprintAnchor = fix; self.sprintPrevious = fix
             self.sprintStart = now; self.sprintUptime = uptime
-            // Start diagnostic fusion at GO, not at the stale anchor timestamp.
-            if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
+            // Only initialize diagnostic fusion with a recent anchor and independently confirmed rest.
+            if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
                var filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
-                if self.stationaryEvidence.confirmed(at: uptime) { _ = filter.observeStationary(at: uptime) }
+                _ = filter.observeStationary(at: uptime)
                 self.fusionPlane = plane
                 self.fusion = RunnitNativeFusion(filter: filter)
             }
