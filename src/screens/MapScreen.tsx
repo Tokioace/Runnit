@@ -36,6 +36,7 @@ import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } fro
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement } from '../lib/duelGpsMeasurement';
 import { duelGpsLiveNotice, duelGpsErrorNotice } from '../lib/duelGpsStatus';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
+import { useRaceMusic } from '../hooks/useRaceMusic';
 import { screenWakeLockMessage, type ScreenWakeLockStatus } from '../lib/screenWakeLock';
 import { canHostAt, HOST_PLACEMENT_RADIUS_METERS, mapDistanceMeters } from '../lib/mapHostPlacement';
 import type { HotspotTestCity } from '../lib/mapHotspotSignals';
@@ -637,6 +638,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
+  useRaceMusic(race.status === 'running' ? 'running' : matchOverlay || race.status === 'countdown' ? 'countdown' : 'menu');
 
   // Regional removal stays at its original lifecycle position.
   const removeDuelFromLocalDiscovery = React.useCallback((duelId: string) => {
