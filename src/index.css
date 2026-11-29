@@ -656,14 +656,27 @@ html[data-runnit-native="ios"] .runnit-native-auth-safe {
   html[data-runnit-native="ios"] .runnit-launch-art > img {
     object-fit: fill;
   }
-  /* Carry the same artwork into the system bars; no blank letterbox bands. */
+  /* Extend the edge colors, not a second copy of the artwork. Preserve the
+     safe-area geometry of every visible control and the full-size main image. */
   html[data-runnit-native="ios"] .runnit-launch-screen > div.pointer-events-none > img {
-    opacity: 1;
-    filter: none;
-    transform: none;
-    object-fit: fill;
+    display: none;
   }
   html[data-runnit-native="ios"] .runnit-launch-screen > div.pointer-events-none > div {
-    background: linear-gradient(to bottom, #070c2070, transparent 12%, transparent 88%, #070c2080);
+    background: linear-gradient(180deg, #10102d 0%, #070c20 12%, #070c20 100%);
+  }
+  html[data-runnit-native="ios"] .runnit-launch-art {
+    overflow: visible;
+  }
+  html[data-runnit-native="ios"] .runnit-launch-art > img {
+    clip-path: inset(0);
+  }
+  /* Signed-in footer extends its solid base into the home-indicator area. */
+  html[data-runnit-native="ios"] .runnit-launch-art > nav[aria-label="Schnellzugriff für angemeldete Nutzer"]::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: env(safe-area-inset-bottom, 0px);
+    background: #070b20;
+    pointer-events: none;
   }
 }
