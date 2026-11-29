@@ -56,3 +56,22 @@ test('GO never waits for a pending native start',async()=>{
  assert.equal(calls,0);
  assert.deepEqual(stopped,['late']);
 });
+
+test('native reads are single flight and retired responses cannot revive a run',async()=>{
+ const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:50,invalid:false,finishMs:null}};
+ let resolve;let calls=0;
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,read:()=>{calls++;return new Promise(r=>{resolve=r});},stop:async()=>{}});
+ await owner.prepare();await owner.arm(50);
+ const pending=owner.read();
+ assert.equal(await owner.read(),null);
+ owner.close();resolve({...armed,elapsedMs:200});
+ assert.equal(await pending,null);assert.equal(owner.current(),null);assert.equal(calls,1);
+});
+test('native snapshot updates only matching armed run and rejects backwards elapsed time',async()=>{
+ const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:75,invalid:false,finishMs:null}};
+ let next={...armed,elapsedMs:200,experimentalFusion:{distanceM:5,speedMps:3}};
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,read:async()=>next,stop:async()=>{}});
+ await owner.prepare();assert.equal(await owner.read(),null);await owner.arm(75);
+ assert.equal((await owner.read()).experimentalFusion.distanceM,5);
+ next={...armed,elapsedMs:150};assert.equal(await owner.read(),null);assert.equal(owner.current(),null);
+});
