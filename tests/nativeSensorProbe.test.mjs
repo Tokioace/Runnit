@@ -176,3 +176,11 @@ test('native GPS velocity uses same fix timestamp and rejects invalid metadata',
  assert.match(swift,/return RunnitGPSVelocity\(speed: fix\.speed, speedAccuracy: fix\.speedAccuracy,\s*course: fix\.course, courseAccuracy: fix\.courseAccuracy\)/);
  assert.match(swift,/fusion\?\.observe\(time: uptime \+ fix\.timestamp\.timeIntervalSince\(start\),\s*east: p\.east, north: p\.north, accuracy: fix\.horizontalAccuracy, velocity: velocity\)/);
 });
+
+test('fusion watchdog checks freshness without sensor callbacks and stops on finish',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/Timer\(timeInterval: 0\.1, repeats: true\) \{ \[weak self\] _ in\s*self\?\.checkFusionWatchdog\(\)/);
+ assert.match(swift,/gpsAge <= 3, motionAge >= 0, motionAge <= 0\.25/);
+ assert.match(swift,/fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
+ assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
+});
