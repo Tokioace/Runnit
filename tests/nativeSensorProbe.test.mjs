@@ -197,3 +197,13 @@ test('native fusion retains aggregate diagnostics and clears them on next probe'
  assert.match(swift,/filter\.positionUncertaintyM/);
  assert.match(swift,/filter\.velocityUncertaintyMps/);
 });
+
+test('fusion bridge retains only bounded sprint aggregates and ignores malformed diagnostics',()=>{
+ const base={...report,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
+ const experimentalFusion={accepted:1,failed:false,positionUncertaintyM:3,velocityUncertaintyMps:0.5,gpsAgeSeconds:0.2};
+ assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...experimentalFusion,latitude:42,raw:[1]}}),{...base,experimentalFusion});
+ for(const bad of [{...experimentalFusion,accepted:2},{...experimentalFusion,positionUncertaintyM:NaN},{...experimentalFusion,velocityUncertaintyMps:-1},{...experimentalFusion,gpsAgeSeconds:31},{...experimentalFusion,failed:'false'}]){
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:bad}),base);
+ }
+ assert.deepEqual(parseProbeReport({...report,experimentalFusion}),report);
+});
