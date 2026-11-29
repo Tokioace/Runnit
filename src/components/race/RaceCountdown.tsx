@@ -113,7 +113,7 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
                 style={{ color: tone }}>{ARCADE_COUNTDOWN_SECONDS - index}</span>
             ))}
           </div>
-          <p className="race-arcade-sound-caption">◖)) &nbsp; 3 · 2 · 1 &nbsp; — &nbsp; BEEP · BEEP · GOOOO!</p>
+          <p className="race-arcade-sound-caption">◖)) &nbsp; 10 · 9 · … · 3 · 2 · 1 &nbsp; — &nbsp; GOOOO!</p>
           {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
           {soundEnabled && <button type="button" className="race-arcade-link"
             onClick={() => { void audioSession.current?.activate(); }}>
