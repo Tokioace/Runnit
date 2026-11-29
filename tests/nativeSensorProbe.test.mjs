@@ -175,8 +175,11 @@ test('stationary velocity update is one-shot at arm with independent live eviden
 
 test('native GPS velocity uses same fix timestamp and rejects invalid metadata',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/fix\.speedAccuracy\.isFinite, fix\.speedAccuracy >= 0/);
- assert.match(swift,/fix\.courseAccuracy\.isFinite, fix\.courseAccuracy >= 0/);
+ const estimator=readFileSync(new URL('../native/ios-preview/RunnitSprintEstimator.swift',import.meta.url),'utf8');
+ assert.match(swift,/guard RunnitGPSVelocity\.isValid\(speed: fix\.speed, speedAccuracy: fix\.speedAccuracy, course: fix\.course, courseAccuracy: fix\.courseAccuracy\) else \{ return nil \}/);
+ assert.match(estimator,/RunnitGPSVelocity\.isValid\(speed: speed, speedAccuracy: speedAccuracy, course: course, courseAccuracy: courseAccuracy\) else \{ return false \}/);
+ assert.match(estimator,/speedAccuracy\.isFinite && speedAccuracy >= 0 && speedAccuracy <= 2/);
+ assert.match(estimator,/courseAccuracy\.isFinite && courseAccuracy >= 0 && courseAccuracy <= 30/);
  assert.match(swift,/return RunnitGPSVelocity\(speed: fix\.speed, speedAccuracy: fix\.speedAccuracy,\s*course: fix\.course, courseAccuracy: fix\.courseAccuracy\)/);
  assert.match(swift,/fusion\?\.observe\(time: uptime \+ fix\.timestamp\.timeIntervalSince\(start\),\s*east: p\.east, north: p\.north, accuracy: fix\.horizontalAccuracy, velocity: velocity\)/);
 });
