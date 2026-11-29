@@ -136,7 +136,7 @@ test('repeated background or stop events do not discard a pending stop confirmat
 
  test('precise location loss disables fusion for the remainder of the native probe',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*fusion = nil; fusionPlane = nil/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*fusion = nil; fusionPlane = nil/);
  assert.match(swift,/if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
@@ -154,8 +154,17 @@ test('native fusion requires calibrated magnetic field quality',()=>{
 
 test('native bias is learned only before sprint and frozen at arm',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/if self\.sprint == nil \{\s*if self\.trueNorthFrame, self\.magneticQualityReady, !self\.fusionPermissionLost/);
+ assert.match(swift,/if self\.sprint == nil \{[\s\S]*?if self\.trueNorthFrame, self\.magneticQualityReady, !self\.fusionPermissionLost/);
  assert.match(swift,/self\.sprintBias = self\.stationaryBias\.estimate\(at: uptime\)\s*self\.stationaryBias = RunnitStationaryBias\(\)\s*self\.sprint = estimator/);
  assert.match(swift,/east: p\.east - \(self\.sprintBias\?\.east \?\? 0\), north: p\.north - \(self\.sprintBias\?\.north \?\? 0\)/);
  assert.match(swift,/stationaryBias = RunnitStationaryBias\(\); sprintBias = nil/);
+});
+
+test('stationary velocity update is one-shot at arm with independent live evidence',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/if self\.sprint == nil \{\s*let rate = data\.rotationRate\s*self\.stationaryEvidence\.motion/);
+ assert.match(swift,/stationaryEvidence\.gps\(time: started \+ fix\.timestamp\.timeIntervalSince\(startedWall\),\s*speed: fix\.speed, accuracy: fix\.speedAccuracy\)/);
+ assert.match(swift,/if self\.stationaryEvidence\.confirmed\(at: uptime\) \{ _ = filter\.observeStationary\(at: uptime\) \}/);
+ assert.equal((swift.match(/filter\.observeStationary\(/g)||[]).length,1);
+ assert.match(swift,/fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)/);
 });
