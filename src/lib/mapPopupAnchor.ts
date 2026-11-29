@@ -1,7 +1,7 @@
 /** A race popup is pinned to the tapped event, NOT the user's GPS fix.
  * MapLibre's coordinate order is [longitude, latitude].
  */
-export type PopupEventCoordinate = {
+type PopupEventCoordinate = {
   location: { lat: number; lng: number };
 };
 
