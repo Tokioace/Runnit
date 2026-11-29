@@ -50,7 +50,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
-  useTabSwipe(location.pathname, isNativeAuthRuntime() && !auth.loading);
+  const tabRootRef = useTabSwipe(location.pathname, isNativeAuthRuntime() && !auth.loading);
   const previousSignedInId = useRef<string | null>(null);
 
   // On navigation, do not retain the previous screen's scroll position.
@@ -147,7 +147,7 @@ export default function App() {
   }
 
   return (
-    <div className="dark">
+    <div className="dark" ref={tabRootRef}>
       <Routes>
         <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
         <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />

@@ -1,9 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MAIN_TAB_PATHS, swipeDestination } from '../lib/tabSwipe';
 
 export function useTabSwipe(path: string, enabled: boolean) {
   const navigate = useNavigate();
+  const transition = useRef<{ destination: string; direction: 'next' | 'previous' } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pending = transition.current;
+    transition.current = null;
+    const root = rootRef.current;
+    if (!enabled || !root || pending?.destination !== path) return;
+    root.dataset.tabTransition = pending.direction;
+    const clear = () => { delete root.dataset.tabTransition; };
+    // A bounded cleanup also handles reduced motion and interrupted animations.
+    const timer = window.setTimeout(clear, 240);
+    return () => { window.clearTimeout(timer); clear(); };
+  }, [path, enabled]);
   useEffect(() => {
     if (!enabled || !MAIN_TAB_PATHS.some(tab => tab === path)) return;
     let start: { x: number; y: number; t: number; id: number; width: number } | null = null;
@@ -34,7 +47,10 @@ export function useTabSwipe(path: string, enabled: boolean) {
       const p = e.changedTouches[0];
       if (p.identifier !== s.id || document.documentElement.clientWidth !== s.width) return;
       const next = swipeDestination(path, s.width, p.clientX - s.x, p.clientY - s.y, performance.now() - s.t);
-      if (next) navigate(next);
+      if (next) {
+        transition.current = { destination: next, direction: p.clientX < s.x ? 'next' : 'previous' };
+        navigate(next);
+      }
     };
     const options = { capture: true, passive: true } as const;
     document.addEventListener('touchstart', begin, options);
@@ -50,4 +66,5 @@ export function useTabSwipe(path: string, enabled: boolean) {
       document.removeEventListener('visibilitychange', cancel);
     };
   }, [path, enabled, navigate]);
+  return rootRef;
 }
