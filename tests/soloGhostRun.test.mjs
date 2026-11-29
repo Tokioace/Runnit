@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { syntheticPoint, createGpsSprint, advanceGpsSprint } from '../src/lib/sprintGps.ts';
+import { syntheticPoint, createGpsSprint, advanceGpsSprint, MAX_LIVE_FIX_AGE_MS } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
 import { ghostSummary } from '../src/lib/ghostRunSummary.ts';
 import { determineDuelOutcome } from '../src/lib/duelOutcome.ts';
@@ -50,7 +50,8 @@ test('solo run reuses real GPS evaluator and same live IMU peak detector as 1v1'
   assert.match(live,/if \(!isFreshLiveGpsFix\(sample, receivedAtMs\)\)/);
   const freshness = gps.slice(gps.indexOf('export function isFreshLiveGpsFix('), gps.indexOf('export function advanceLiveGpsSprint('));
   assert.match(freshness,/Number\.isFinite\(receivedAtMs\) && Number\.isFinite\(sample\.timestampMs\)/);
-  assert.match(freshness,/sample\.timestampMs <= receivedAtMs && receivedAtMs - sample\.timestampMs <= 3000/);
+  assert.match(freshness,/sample\.timestampMs <= receivedAtMs && receivedAtMs - sample\.timestampMs <= MAX_LIVE_FIX_AGE_MS/);
+  assert.equal(MAX_LIVE_FIX_AGE_MS, 3000);
   assert.match(live,/const next = advanceGpsSprint\(state, sample\);\s*return hasGpsObservationGap\(state.lastAccepted, sample\)\s*\? separateGpsCrossingAfterGap\(state, next\) : next;/);
   assert.match(ghost,/new LiveStepPeakCounter\(\)/);
   assert.match(map,/new LiveStepPeakCounter\(\)/);

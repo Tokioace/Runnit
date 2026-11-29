@@ -40,7 +40,8 @@ export type GpsSprintState = Readonly<{
   longestObservationGapMs?: number;
 }>;
 
-const MAX_ACCURACY_M = 15;
+export const MAX_ACCURACY_M = 15;
+export const MAX_LIVE_FIX_AGE_MS = 3000;
 const MAX_SPEED_MPS = 12;
 const MIN_SAMPLE_INTERVAL_MS = 200;
 
@@ -121,7 +122,7 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
 /** All live GPS consumers share this epoch-clock freshness check. */
 export function isFreshLiveGpsFix(sample: GpsSample, receivedAtMs: number): boolean {
   return Number.isFinite(receivedAtMs) && Number.isFinite(sample.timestampMs) &&
-    sample.timestampMs <= receivedAtMs && receivedAtMs - sample.timestampMs <= 3000;
+    sample.timestampMs <= receivedAtMs && receivedAtMs - sample.timestampMs <= MAX_LIVE_FIX_AGE_MS;
 }
 
 /** A gap is measured between accepted observations, not callback arrivals. */

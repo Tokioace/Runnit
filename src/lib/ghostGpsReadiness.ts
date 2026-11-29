@@ -1,4 +1,4 @@
-import type { GpsSample } from './sprintGps';
+import { MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS, type GpsSample } from './sprintGps.ts';
 
 export type GhostGpsFixIssue = 'missing' | 'invalid' | 'poor-accuracy' | 'stale' | 'future-timestamp' | 'ready';
 export type GhostGpsFixInfo = Readonly<{
@@ -22,9 +22,9 @@ export function inspectGhostGpsFix(sample: GpsSample | null, atMs: number): Ghos
       !Number.isFinite(sample.longitude) || sample.longitude < -180 || sample.longitude > 180 ||
       accuracyM === null || accuracyM < 0 || ageMs === null)
     return { issue: 'invalid', ageMs, accuracyM };
-  if (accuracyM > 15) return { issue: 'poor-accuracy', ageMs, accuracyM };
+  if (accuracyM > MAX_ACCURACY_M) return { issue: 'poor-accuracy', ageMs, accuracyM };
   if (ageMs < 0) return { issue: 'future-timestamp', ageMs, accuracyM };
-  if (ageMs > 3000) return { issue: 'stale', ageMs, accuracyM };
+  if (ageMs > MAX_LIVE_FIX_AGE_MS) return { issue: 'stale', ageMs, accuracyM };
   // GhostRunScreen also checks isFreshStartFix; this helper only explains its failure.
   return { issue: 'ready', ageMs, accuracyM };
 }
