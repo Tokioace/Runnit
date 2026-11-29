@@ -1,0 +1,28 @@
+import type { ProbeReport } from './nativeSensorProbe';
+
+/** Local shadow report only. Never promote a diagnostic crossing to a race result. */
+export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean) {
+ if (!report?.sprint || report.sprint.targetM !== target) return null;
+ const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
+ const sprint = report.sprint;
+ const completed = finished && report.status === 'completed' && !sprint.invalid &&
+   sprint.finishMs !== null && Number.isFinite(sprint.finishMs) && sprint.finishMs > 0 &&
+   sprint.distanceM >= target && sprint.accepted >= 2;
+ const fusion = experimentalFusion;
+ const crossing = completed && fusion && !fusion.failed && fusion.accepted > 0 &&
+   fusion.crossingSeconds !== undefined && Number.isFinite(fusion.crossingSeconds) &&
+   fusion.crossingSeconds > 0 && fusion.crossingSeconds * 1000 <= report.elapsedMs + 100 &&
+   fusion.crossingUncertaintySeconds !== undefined && Number.isFinite(fusion.crossingUncertaintySeconds) &&
+   fusion.crossingUncertaintySeconds >= 0 &&
+   (fusion.crossingQuality === 'lowUncertainty' || fusion.crossingQuality === 'elevatedUncertainty');
+ const safeFusion = fusion ? {
+   ...fusion,
+   crossingSeconds: crossing ? fusion.crossingSeconds : undefined,
+   crossingUncertaintySeconds: crossing ? fusion.crossingUncertaintySeconds : undefined,
+   crossingQuality: crossing ? fusion.crossingQuality : fusion.failed ? 'invalid' : 'unavailable',
+ } : undefined;
+ return {...base, sprint: {...sprint, finishMs: completed ? sprint.finishMs : null},
+   experimentalFusion: safeFusion,
+   experimentalFairPlay: completed ? experimentalFairPlay : undefined,
+   diagnostic_only: true, native_finish_available: completed};
+}
