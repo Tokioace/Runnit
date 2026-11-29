@@ -621,8 +621,9 @@ html, body, #root {
   .runnit-stats-period { font-size: 8px; }
 }
 
-/* Native iOS: retain the entire approved artwork and its relative hit areas.
-   Ambient background fills the remaining safe-area space. Web/PWA unchanged. */
+/* Native iOS: keep the original proportional layout on wide screens.
+   On tall portrait phones fill the safe viewport with the same image and
+   percentage-based hit regions, accepting a modest vertical stretch. */
 html[data-runnit-native="ios"] .runnit-launch-screen > div.relative {
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -639,4 +640,30 @@ html[data-runnit-native="ios"] .runnit-launch-art {
 }
 html[data-runnit-native="ios"] .runnit-native-auth-safe {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  html[data-runnit-native="ios"] .runnit-launch-screen > div.relative {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html[data-runnit-native="ios"] .runnit-launch-art {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  html[data-runnit-native="ios"] .runnit-launch-art > img {
+    object-fit: fill;
+  }
+  /* Carry the same artwork into the system bars; no blank letterbox bands. */
+  html[data-runnit-native="ios"] .runnit-launch-screen > div.pointer-events-none > img {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    object-fit: fill;
+  }
+  html[data-runnit-native="ios"] .runnit-launch-screen > div.pointer-events-none > div {
+    background: linear-gradient(to bottom, #070c2070, transparent 12%, transparent 88%, #070c2080);
+  }
 }
