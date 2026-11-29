@@ -636,6 +636,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
 
+  // Regional removal stays at its original lifecycle position.
+  const removeDuelFromLocalDiscovery = React.useCallback((duelId: string) => {
+    setOpenRuns(previous => previous.filter(run => run.id !== duelId));
+    setHostedOpenDuels(previous => previous.filter(run => run.id !== duelId));
+  }, []);
+
   const clearAbortedDuel = React.useCallback((duelId: string, remote: boolean) => {
     if (!authUser || finishAccountRef.current !== authUser.id || activeDuelIdRef.current !== duelId) return;
     recoveryRevisionRef.current += 1;
@@ -657,13 +663,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setReadyError(null);
     setCancelError(null);
     setCancelConfirmation(previous => previous?.id === duelId ? null : previous);
-    setOpenRuns(previous => previous.filter(run => run.id !== duelId));
-    setHostedOpenDuels(previous => previous.filter(run => run.id !== duelId));
+    removeDuelFromLocalDiscovery(duelId);
     setRaceNotice(remote
       ? 'Dein Gegner hat das Duell abgebrochen. Du kannst wieder ein Rennen starten.'
       : 'Duell für beide Spieler abgebrochen. Du kannst ein neues Rennen starten.');
     setDiscoveryRefreshTick(tick => tick + 1);
-  }, [authUser?.id]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery]);
 
   // Once the server confirms completed, both participants must see their
   // results. Do not mark the race as seen until THIS phone closes the overlay.
@@ -676,8 +681,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     completedDuelIdsRef.current.add(row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
-    setOpenRuns(previous => previous.filter(run => run.id !== row.id));
-    setHostedOpenDuels(previous => previous.filter(run => run.id !== row.id));
+    removeDuelFromLocalDiscovery(row.id);
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
     activeDuelIdRef.current = row.id;
@@ -694,7 +698,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setRace(previous => previous.status === 'finished' && previous.duelId === row.id
       ? previous : { status: 'finished', duelId: row.id, startedAt,
         endedAt: Date.now(), targetDistanceM });
-  }, [authUser?.id]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery]);
 
   const closeCompletedDuel = React.useCallback((duelId: string) => {
     if (!authUser || finishAccountRef.current !== authUser.id) return;
@@ -714,10 +718,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setDismissedMatchId(null);
     setRace(previous => previous.status !== 'idle' && previous.duelId === duelId
       ? { status: 'idle' } : previous);
-    setOpenRuns(previous => previous.filter(run => run.id !== duelId));
-    setHostedOpenDuels(previous => previous.filter(run => run.id !== duelId));
+    removeDuelFromLocalDiscovery(duelId);
     setDiscoveryRefreshTick(tick => tick + 1);
-  }, [authUser?.id]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery]);
 
   // A DB-confirmed match is authoritative. Realtime, a join response and
   // foreground recovery all use this same idempotent transition.
@@ -743,8 +746,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     rememberActiveDuelId(authUser.id, row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
-    setOpenRuns(previous => previous.filter(run => run.id !== row.id));
-    setHostedOpenDuels(previous => previous.filter(run => run.id !== row.id));
+    removeDuelFromLocalDiscovery(row.id);
     setCancelConfirmation(previous => previous?.id === row.id ? null : previous);
     setSelectedRunId(previous => previous === row.id ? null : previous);
     const targetDistanceM = Number(row.target_distance_m) > 0 ? Number(row.target_distance_m) : 50;
@@ -792,7 +794,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       challengerUserId: row.challenger_user_id, targetDistanceM,
       hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt: null,
     }));
-  }, [authUser?.id]);
+  }, [authUser?.id, removeDuelFromLocalDiscovery]);
 
   // Display only profile nicknames (never email addresses). Names are optional:
   // the lobby still works when public.users is temporarily unavailable.
