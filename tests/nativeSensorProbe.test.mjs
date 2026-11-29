@@ -136,7 +136,7 @@ test('repeated background or stop events do not discard a pending stop confirmat
 
  test('precise location loss disables fusion for the remainder of the native probe',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*fusion = nil; fusionPlane = nil/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
  assert.match(swift,/if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
@@ -148,7 +148,7 @@ test('native fusion requires calibrated magnetic field quality',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/self\.magneticQualityReady = false/);
  assert.match(swift,/self\.magneticQualityReady = data\.magneticField\.accuracy == \.high \|\| data\.magneticField\.accuracy == \.medium/);
- assert.match(swift,/if !self\.magneticQualityReady \{ self\.fusion = nil; self\.fusionPlane = nil \}/);
+ assert.match(swift,/if !self\.magneticQualityReady \{ self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil \}/);
  assert.match(swift,/self\.motionAvailable, self\.magneticQualityReady,/);
 });
 
@@ -183,4 +183,13 @@ test('fusion watchdog checks freshness without sensor callbacks and stops on fin
  assert.match(swift,/gpsAge <= 3, motionAge >= 0, motionAge <= 0\.25/);
  assert.match(swift,/fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
  assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
+});
+
+test('native fusion retains aggregate diagnostics and clears them on next probe',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/self\.finalFusion = nil/);
+ assert.match(swift,/if fusion == nil, let finalFusion = finalFusion \{ result\["experimentalFusion"\] = finalFusion \}/);
+ assert.match(swift,/if let fusion = fusion \{ finalFusion = fusionSummary\(fusion, failed: reason != "completed"\) \}/);
+ assert.match(swift,/filter\.positionUncertaintyM/);
+ assert.match(swift,/filter\.velocityUncertaintyMps/);
 });
