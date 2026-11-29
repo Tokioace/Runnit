@@ -14,8 +14,8 @@ export type ViewerGpsFix = MapPoint & {
   accuracyMeters?: number;
   sampledAtMs?: number;
 };
-export type OwnRacePoint = MapPoint & { id: string; isOwn?: boolean };
-export type OwnGpsBadge = {
+type OwnRacePoint = MapPoint & { id: string; isOwn?: boolean };
+type OwnGpsBadge = {
   raceId: string;
   state: 'at-event' | 'in-radius';
   distanceMeters: number;

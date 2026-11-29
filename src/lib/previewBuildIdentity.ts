@@ -1,4 +1,4 @@
-export type PreviewBuildIdentity = Readonly<{
+type PreviewBuildIdentity = Readonly<{
   schema: 'runnit-preview-build-v1';
   branch: 'develop';
   commit: string;

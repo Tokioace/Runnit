@@ -6,7 +6,7 @@
 export type ScreenWakeLockStatus =
   | 'requesting' | 'held' | 'blocked' | 'unsupported' | 'hidden' | 'released';
 
-export interface ScreenWakeLockHandle {
+interface ScreenWakeLockHandle {
   readonly released: boolean;
   release(): Promise<void>;
   addEventListener(type: 'release', listener: () => void): void;

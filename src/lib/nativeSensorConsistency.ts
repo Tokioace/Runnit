@@ -1,6 +1,6 @@
 import type { ProbeReport } from './nativeSensorProbe.ts';
 
-export type NativeConsistency = Readonly<{
+type NativeConsistency = Readonly<{
   status:'insufficient'|'discrepancy'|'compatible';
   reasons:readonly string[];
   averageSpeedMps:number|null;

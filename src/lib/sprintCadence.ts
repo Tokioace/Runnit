@@ -13,14 +13,14 @@ export type SprintMotionSample = Readonly<{
   accelerationMagnitudeMps2: number;
 }>;
 
-export type SprintCadenceStatus =
+type SprintCadenceStatus =
   | 'sprint-like-rhythm'
   | 'slow-rhythm'
   | 'irregular'
   | 'sensor-gap'
   | 'insufficient-evidence';
 
-export type SprintCadenceAnalysis = Readonly<{
+type SprintCadenceAnalysis = Readonly<{
   status: SprintCadenceStatus;
   candidatePeakTimesMs: readonly number[];
   candidateCount: number;

@@ -4,7 +4,7 @@
  */
 export type DemoRaceMeters = 50 | 75 | 100;
 export type DemoRaceScenario = 'balanced' | 'chase' | 'fast-rival';
-export type DemoRaceSnapshot = Readonly<{
+type DemoRaceSnapshot = Readonly<{
   targetMeters: DemoRaceMeters;
   elapsedMs: number;
   /** Your on-screen stopwatch stops at your own finish, independently of rival. */

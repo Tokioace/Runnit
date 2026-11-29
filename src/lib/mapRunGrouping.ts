@@ -1,13 +1,13 @@
 /** Screen-space grouping is visual only: it never changes a race's
  * real longitude/latitude or replaces its original event ID. */
-export type ProjectedRun = {
+type ProjectedRun = {
   index: number;
   x: number;
   y: number;
   isOwn: boolean;
   isDemo: boolean;
 };
-export type RunGroup = {
+type RunGroup = {
   anchor: number;
   members: number[];
   demoCount: number;

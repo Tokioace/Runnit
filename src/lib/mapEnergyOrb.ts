@@ -7,9 +7,9 @@ import type { Map as GLMap } from 'maplibre-gl';
  * style from local canvas instructions. No external fonts, image downloads,
  * user data, continuous canvas painting, or per-player HTML elements.
  */
-export type EnergyOrbTone = 'open-race' | 'own-race' | 'visible-runner' | 'running-match' | 'mixed';
-export type OrbSeed = { kind: Exclude<EnergyOrbTone, 'mixed'>; count: number };
-export type EnergyOrbSpec = { id: string; count: number; tone: EnergyOrbTone };
+type EnergyOrbTone = 'open-race' | 'own-race' | 'visible-runner' | 'running-match' | 'mixed';
+type OrbSeed = { kind: Exclude<EnergyOrbTone, 'mixed'>; count: number };
+type EnergyOrbSpec = { id: string; count: number; tone: EnergyOrbTone };
 
 export const ENERGY_ORB_PREFIX = 'runnit-energy-orb';
 export const ENERGY_ORB_PIXEL_RATIO = 2;

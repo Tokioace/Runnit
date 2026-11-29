@@ -1,7 +1,7 @@
 /** The map heading follows the *visible map scale*, not the phone GPS city.
  * All titles remain truthful when users pan far from their home location. */
 export type MapCameraScope = { zoom: number; lat: number; lng: number };
-export type MapHeading = { title: string; subtitle: string };
+type MapHeading = { title: string; subtitle: string };
 
 const validZoom = (zoom: number) => Number.isFinite(zoom) ? zoom : 2;
 const centeredOnEurope = (camera: MapCameraScope) =>
