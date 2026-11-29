@@ -12,7 +12,7 @@ export type GpsSample = Readonly<{
   timestampMs: number;
 }>;
 
-export type GpsDecision =
+type GpsDecision =
   | 'accepted'
   | 'poor-accuracy'
   | 'invalid-sample'
