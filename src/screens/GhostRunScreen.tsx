@@ -1,5 +1,5 @@
 import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
-import { nativeProbeForWindow } from '../lib/nativeSensorProbe';
+import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
 import { isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
@@ -74,6 +74,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
+  const nativeTerminal = useRef<{ report: ProbeReport | null } | null>(null);
   const nativePreparation = useRef<ReturnType<typeof createGhostNativePreparation> | null>(null);
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
@@ -238,6 +239,15 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const state = activeRef.current;
     if (!state) return;
     setCurrentPhase(reason);
+    const nativeResult = { report: null as ProbeReport | null };
+    nativeTerminal.current = nativeResult;
+    const owner = nativePreparation.current;
+    if (owner) {
+      nativeResult.report = owner.current()?.sprint ? owner.current() : null;
+      void owner.finish().then(report => {
+        if (nativeTerminal.current === nativeResult && lifetime.current.isActive() && report) nativeResult.report = report;
+      });
+    }
     stopGps();
     let finalSteps = stepRef.current.count;
     if (reason === 'finished' && state.finishTimestampMs !== null) {
@@ -644,6 +654,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     }
     setCountdownAt(null);
     activeRef.current = first;
+    nativeTerminal.current = null;
     terminalReportRef.current = null;
     startedRef.current = startMs;
     monotonicStartRef.current = startMono;
@@ -862,6 +873,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       ...summary,
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current),
+      native_diagnostic: nativeTerminal.current?.report
+        ? (({ runId: _runId, ...diagnostic }) => diagnostic)(nativeTerminal.current.report)
+        : null,
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };
@@ -878,6 +892,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if ((uncertainSaveRef.current !== null || saveStatus === 'error') && !window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du wirklich einen neuen Lauf beginnen? Exportiere bei Bedarf zuerst die Diagnose.')) return;
     uncertainSaveRef.current = null;
     stopGps(); readyRef.current = null; activeRef.current = null;
+    nativeTerminal.current = null;
     terminalReportRef.current = null;
     startedRef.current = null;
     monotonicStartRef.current = null;

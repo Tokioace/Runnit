@@ -75,3 +75,18 @@ test('native snapshot updates only matching armed run and rejects backwards elap
  assert.equal((await owner.read()).experimentalFusion.distanceM,5);
  next={...armed,elapsedMs:150};assert.equal(await owner.read(),null);assert.equal(owner.current(),null);
 });
+
+test('finish retains matching terminal native report and retires ownership',async()=>{
+ const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:50,invalid:false,finishMs:null}};
+ const terminal={...armed,status:'stopped',elapsedMs:200,motionAnalysis:{candidates:12}};
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,stop:async()=>terminal});
+ await owner.prepare();await owner.arm(50);
+ const result=owner.finish();owner.close();
+ assert.equal(owner.current(),null);assert.deepEqual(await result,terminal);
+});
+test('finish falls back to last snapshot if native stop fails',async()=>{
+ const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:100,invalid:false,finishMs:null}};
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,stop:async()=>{throw Error('stop');}});
+ await owner.prepare();await owner.arm(100);
+ assert.deepEqual(await owner.finish(),armed);assert.equal(owner.current(),null);
+});

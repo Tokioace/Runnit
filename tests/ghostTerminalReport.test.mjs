@@ -18,7 +18,7 @@ test('Ghost Run records a stable terminal timestamp before displaying the summar
 test('terminal export cannot use a previous run snapshot after a new start or screen retirement',()=>{
  const a=source.indexOf('const beginRun ='),b=source.indexOf('useEffect(() =>',a);
  assert.ok(a>=0&&b>a);
- assert.match(source.slice(a,b),/activeRef.current = first;\s*terminalReportRef.current = null;/);
+ assert.match(source.slice(a,b),/activeRef.current = first;\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
  const c=source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),d=source.indexOf('}, [stopGps]);',c);
  assert.ok(c>=0&&d>c);
  assert.match(source.slice(c,d),/activeRef.current = null;\s*terminalReportRef.current = null;/);
@@ -28,7 +28,7 @@ test('explicit reset drops discarded measurement data immediately without deleti
  assert.ok(a>=0&&b>a);
  const reset=source.slice(a,b);
  assert.match(reset,/if \(savePendingRef.current \|\| phaseRef.current === 'running' \|\| phaseRef.current === 'countdown'\) return;/);
- assert.match(reset,/activeRef.current = null;\s*terminalReportRef.current = null;\s*startedRef.current = null;/);
+ assert.match(reset,/activeRef.current = null;\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;\s*startedRef.current = null;/);
  assert.match(reset,/gpsTraceRef.current = \[\];\s*motionTraceRef.current = \[\];\s*gpsTraceOmittedRef.current = 0;\s*firstMotionOmittedMsRef.current = null;/);
  assert.match(reset,/stepRef.current.reset\(\);\s*lastMotionAt.current = null;\s*gapCountRef.current = 0;/);
  assert.doesNotMatch(reset,/supabase|localStorage|setSavedRuns/);
