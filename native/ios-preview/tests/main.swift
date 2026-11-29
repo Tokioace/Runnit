@@ -433,3 +433,15 @@ do {
     check(E.accelerationEvidence(startSpeed: 0, endSpeed: 20, startRMS: 0, endRMS: 0, interval: 3) == .insufficient, "long interval not evidence")
     check(E.accelerationEvidence(startSpeed: .nan, endSpeed: 20, startRMS: 0, endRMS: 0, interval: 1) == .insufficient, "invalid speed")
 }
+
+do {
+    typealias E = RunnitFairPlayEvidence
+    check(E.displacementEvidence(distance: 12, startAccuracy: 1, endAccuracy: 1, interval: 1) == .consistent, "plausible sprint displacement")
+    check(E.displacementEvidence(distance: 50, startAccuracy: 1, endAccuracy: 1, interval: 1) == .inconsistent, "large precise GPS jump")
+    check(E.displacementEvidence(distance: 21, startAccuracy: 1, endAccuracy: 1, interval: 1) == .consistent, "inclusive speed envelope")
+    check(E.displacementEvidence(distance: 21, startAccuracy: 0.5, endAccuracy: 0.5, interval: 1) == .inconsistent, "smaller uncertainty exposes contradiction")
+    check(E.displacementEvidence(distance: 50, startAccuracy: 6, endAccuracy: 1, interval: 1) == .insufficient, "poor fix not evidence")
+    check(E.displacementEvidence(distance: 50, startAccuracy: 1, endAccuracy: 1, interval: 0) == .insufficient, "duplicate timestamp")
+    check(E.displacementEvidence(distance: 50, startAccuracy: 1, endAccuracy: 1, interval: 3) == .insufficient, "long gap")
+    check(E.displacementEvidence(distance: .infinity, startAccuracy: 1, endAccuracy: 1, interval: 1) == .insufficient, "invalid distance")
+}
