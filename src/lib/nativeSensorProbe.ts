@@ -2,6 +2,7 @@ export type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; a
 export type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
 export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number; crossingQuality?:'unavailable'|'invalid'|'lowUncertainty'|'elevatedUncertainty'; crossingSeconds?:number; crossingUncertaintySeconds?:number}>;
+export type FairPlayProbeAssessment = 'insufficient'|'review';
 export type ProbeReport = Readonly<{
  runId:string; status:'running'|'completed'|'stopped'|'interrupted'|'sensor-error';
  elapsedMs:number; gpsFixes:number; rejectedFixes:number; accuracyM:number|null;
@@ -9,6 +10,7 @@ export type ProbeReport = Readonly<{
  sprint?:SprintProbeReport;
  motionAnalysis?:MotionProbeAnalysis;
  experimentalFusion?:FusionProbeAnalysis;
+ experimentalFairPlay?:FairPlayProbeAssessment;
 }>;
 type Bridge={nativePromise(plugin:string,method:string,options:Record<string,string>):Promise<unknown>};
 const states=['running','completed','stopped','interrupted','sensor-error'];
@@ -76,9 +78,11 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
       ?{crossingQuality:f.crossingQuality,crossingSeconds:f.crossingSeconds,crossingUncertaintySeconds:f.crossingUncertaintySeconds}:{})};
   }
  }
+ const experimentalFairPlay = r.status==='completed' && sprint && !sprint.invalid && sprint.finishMs!==null &&
+   (r.experimentalFairPlay==='insufficient'||r.experimentalFairPlay==='review') ? r.experimentalFairPlay : undefined;
  return {runId:r.runId,status:r.status as ProbeReport['status'],elapsedMs:r.elapsedMs,gpsFixes:r.gpsFixes,
     rejectedFixes:r.rejectedFixes,accuracyM:accuracy,motionSamples:r.motionSamples,
-    motionGaps:r.motionGaps,motionAvailable:r.motionAvailable,...(sprint?{sprint}:{}),...(motionAnalysis?{motionAnalysis}:{}),...(experimentalFusion?{experimentalFusion}:{})};
+    motionGaps:r.motionGaps,motionAvailable:r.motionAvailable,...(sprint?{sprint}:{}),...(motionAnalysis?{motionAnalysis}:{}),...(experimentalFusion?{experimentalFusion}:{}),...(experimentalFairPlay?{experimentalFairPlay}:{})};
 }
 export function createNativeProbe(bridge:Bridge){
  const invoke=(method:string,options:Record<string,string>={})=>bridge.nativePromise('RunnitSensorProbe',method,options);

@@ -253,3 +253,19 @@ test('native FairPlay GPS displacement uses precise in-window segments',()=>{
  assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacement = .insufficient/);
  assert.doesNotMatch(swift,/result\["fairPlayDisplacement"\]/);
 });
+
+test('FairPlay bridge accepts only final bounded diagnostic states',()=>{
+ const base={...report,status:'completed',elapsedMs:8000,gpsFixes:8,sprint:{targetM:50,distanceM:50,accepted:7,rejected:0,invalid:false,finishMs:6000}};
+ for(const state of ['review','insufficient']){
+  assert.deepEqual(parseProbeReport({...base,experimentalFairPlay:state}),{...base,experimentalFairPlay:state});
+ }
+ for(const state of ['noContradiction','verified',true,null,{state:'review',latitude:42}]){
+  assert.deepEqual(parseProbeReport({...base,experimentalFairPlay:state}),base);
+ }
+ assert.deepEqual(parseProbeReport({...report,experimentalFairPlay:'review'}),report);
+ const timeout={...base,sprint:{...base.sprint,finishMs:null}};
+ assert.deepEqual(parseProbeReport({...timeout,experimentalFairPlay:'review'}),timeout);
+ assert.equal(parseProbeReport({...base,experimentalFairPlay:'review'},'other'),null);
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/if status == "completed", let sprint = sprint, !sprint.invalid, sprint.finishSeconds != nil,\s*let assessment = finalFairPlay \{\s*result\["experimentalFairPlay"\] = assessment.rawValue/);
+});
