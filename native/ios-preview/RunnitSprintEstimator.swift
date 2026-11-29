@@ -645,3 +645,23 @@ extension RunnitFairPlayEvidence {
         return lowerDistance / interval > 15 ? .inconsistent : .consistent
     }
 }
+
+
+extension RunnitFairPlayEvidence {
+    // Speed and motion summary must describe the same window. Motion peaks
+    // are not verified footfalls; agreement is not proof of running.
+    static func strideEvidence(motion: RunnitMotionSummary, speed: Double,
+                               speedRMS: Double, duration: Double) -> Self {
+        guard duration.isFinite, duration >= 3, duration <= 10,
+              speed.isFinite, speed >= 0, speedRMS.isFinite, speedRMS >= 0, speedRMS <= 1,
+              motion.coverage.isFinite, motion.coverage >= 0.9, motion.coverage <= 1,
+              motion.gaps == 0, motion.samples >= 60, motion.candidates >= 6,
+              motion.state == "sprint-like", let cadence = motion.cadence,
+              cadence.isFinite, cadence >= 140, cadence <= 300 else { return .insufficient }
+        let lowerSpeed = max(0, speed - 3 * speedRMS)
+        guard lowerSpeed >= 3 else { return .insufficient }
+        // Allow 20% cadence variation and a generous provisional step length.
+        let lowerStepLength = lowerSpeed / (cadence * 1.2 / 60)
+        return lowerStepLength > 4 ? .inconsistent : .consistent
+    }
+}
