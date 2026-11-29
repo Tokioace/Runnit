@@ -26,7 +26,7 @@ test('profile account switch remounts draft, history and password form state',()
  const app=read('src/App.tsx'),screen=read('src/screens/ProfileScreen.tsx');
  assert.match(app,/<ProfileScreen key=\{auth\.user\?\.id \?\? 'guest'\} auth=\{auth\}/);
  assert.doesNotMatch(screen,/useSupabaseUser\(\)/);
- assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*const \{ data: identity, error: authError \} = await supabase.auth.getUser\(\);\s*assertCurrent\(\)/);
+ assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
  assert.match(screen,/assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
  assert.match(screen,/assertCurrent\(\);\s*if \(updateError \|\| data\?\.leaderboard_opt_in !== next\)/);
 });

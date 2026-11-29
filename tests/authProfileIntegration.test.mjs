@@ -33,7 +33,9 @@ test('account flows stay within Supabase Auth and never store passwords in custo
 test('the real account page shows only current user details and edits current auth metadata', () => {
   const profile = read('src/screens/ProfileScreen.tsx');
   assert.match(profile, /const name = loading \? 'LADEN/);
-  assert.match(profile, /identity\.user\?\.id !== user\.id/);
+  assert.match(profile, /await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);/);
+  assert.match(read('src/lib/accountMutationGuard.ts'), /if \(!expected \|\| actual !== expected\) throw new Error/);
+  assert.match(profile, /saveError \|\| data.user\?\.id !== user.id/);
   assert.match(profile, /pane === 'account' && \(user \?/);
   const details = read('src/components/profile/AccountDetailsPanel.tsx');
   assert.match(details, /user\.email/);
