@@ -1,4 +1,4 @@
-export type DuelJoinErrorKind = 'unavailable' | 'permission' | 'unknown';
+type DuelJoinErrorKind = 'unavailable' | 'permission' | 'unknown';
 
 /** PostgREST errors are often plain objects rather than Error instances.
  * Only known server rejections justify removing the open challenge marker. */

@@ -13,7 +13,7 @@ export type HostedOpenDuel = Readonly<{
   location?: GeoCoordinates | null;
 }>;
 
-export type CancelHostedDuelResult =
+type CancelHostedDuelResult =
   | { status: 'cancelled' }
   | { status: 'not-cancelled'; reason: 'not-open-or-forbidden' | 'permission' | 'network' | 'server' };
 

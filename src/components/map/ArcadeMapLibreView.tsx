@@ -26,16 +26,16 @@ const COUNTRY_GLOW_LAYER_ID = 'runnit-country-boundary-glow';
 const PITCH_DEGREES = 46;
 const BEARING_DEGREES = -13;
 
-export type MapCoordinate = { lat: number; lng: number; accuracyMeters?: number; sampledAtMs?: number };
+type MapCoordinate = { lat: number; lng: number; accuracyMeters?: number; sampledAtMs?: number };
 export type ArcadeVectorRun = ArcadeMapEntry & { location: MapCoordinate };
-export type ArcadeVectorPlayer = {
+type ArcadeVectorPlayer = {
   id: string;
   location: MapCoordinate;
   colorHex: string;
   source: string;
 };
 
-export type ArcadeMapLibreProps = {
+type ArcadeMapLibreProps = {
   initialCenter: MapCoordinate;
   initialZoom: number;
   userCoords: MapCoordinate | null;

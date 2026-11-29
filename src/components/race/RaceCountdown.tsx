@@ -10,7 +10,7 @@ export const ARCADE_COUNTDOWN_COLORS = [
 ] as const;
 export const ARCADE_COUNTDOWN_SECONDS = 10;
 
-export function countdownSecond(startsAt: number, now: number): number {
+function countdownSecond(startsAt: number, now: number): number {
   if (!Number.isFinite(startsAt) || !Number.isFinite(now)) return 0;
   return Math.max(0, Math.min(ARCADE_COUNTDOWN_SECONDS, Math.ceil((startsAt - now) / 1000)));
 }

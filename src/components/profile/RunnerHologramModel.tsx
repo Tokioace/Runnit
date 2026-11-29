@@ -3,7 +3,7 @@ import RunnerHologram3D from './RunnerHologram3D';
 import { poseRunnerGlb } from '../../lib/poseRunnerGlb';
 
 /** CC0 Quaternius Superhero Male, pinned upstream copy. See docs/runner-model.md. */
-export const MODEL_VIEWER_SCRIPT = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js';
+const MODEL_VIEWER_SCRIPT = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js';
 // Self-hosted, customized RUNNIT runner. Real skinned 3D mesh with navy kit,
 // cyan accents, tan skin, spiked hair, visor and shoes. The model rotates.
 export const RUNNER_MODEL_URL = '/assets/runnit-runner-3d.glb';

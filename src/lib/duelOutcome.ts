@@ -1,7 +1,7 @@
 /** A relative winner/loser label from BOTH server-stored times.
  *  Does not claim anti-cheat verification or an official ranking result. */
-export type DuelTime = { user_id: string; time_ms: number };
-export type DuelOutcome = 'won' | 'lost' | 'tie' | 'pending';
+type DuelTime = { user_id: string; time_ms: number };
+type DuelOutcome = 'won' | 'lost' | 'tie' | 'pending';
 
 /** Validate the entire result snapshot rather than discarding contradictory rows.
  * One valid row is allowed while the other participant has not finished. */

@@ -6,7 +6,7 @@ import {
 } from '../../lib/leaderboardProvenance';
 import { LeaderboardRow } from './Row';
 
-export type LeaderboardDisplayEntry = {
+type LeaderboardDisplayEntry = {
   rank: number;
   name: string;
   time: string;

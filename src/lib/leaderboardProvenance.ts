@@ -7,7 +7,7 @@
  */
 export type LeaderboardSource = 'demo' | 'server-unverified' | 'local-unverified';
 
-export type SourcedLeaderboardEntry = Readonly<{ source: LeaderboardSource }>;
+type SourcedLeaderboardEntry = Readonly<{ source: LeaderboardSource }>;
 
 export const SOURCE_LABELS: Readonly<Record<LeaderboardSource, string>> = {
   demo: 'Demo · erfunden',

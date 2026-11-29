@@ -31,7 +31,7 @@ function distanceLabel(meters: number | null): string {
   if (meters >= 1000) return (meters / 1000).toFixed(1).replace('.', ',') + ' km entfernt';
   return Math.round(meters) + ' m entfernt';
 }
-export function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'list' }: {
+function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'list' }: {
   entry: ArcadeMapEntry;
   onJoin: (id: string) => void;
   onCancel: (id: string) => void;

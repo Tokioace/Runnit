@@ -1,6 +1,6 @@
 import type { RaceHistoryItem } from './runnerHistory';
 
-export type RivalSummary = {
+type RivalSummary = {
   userId: string;
   name: string;
   duels: number;

@@ -6,9 +6,9 @@ import { MAX_ACCURACY_M, isFreshLiveGpsFix, type GpsSample, type GpsSprintState 
  * Real-world device GPS is not proof of distance, effort or identity. A future
  * server-authorized result flow must be designed, implemented and audited separately.
  */
-export type ExperimentalRunSource = 'simulation' | 'device-gps';
+type ExperimentalRunSource = 'simulation' | 'device-gps';
 
-export type ExperimentalRunReport = Readonly<{
+type ExperimentalRunReport = Readonly<{
   source: ExperimentalRunSource;
   eligibility: 'not-eligible';
   targetMeters: number;
