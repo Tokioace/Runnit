@@ -390,10 +390,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 if let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
                    let p = plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) {
                     let velocity: RunnitGPSVelocity? = {
-                        guard fix.speed.isFinite, fix.speed >= 1, fix.speed <= 15,
-                              fix.speedAccuracy.isFinite, fix.speedAccuracy >= 0, fix.speedAccuracy <= 2,
-                              fix.course.isFinite, fix.course >= 0, fix.course < 360,
-                              fix.courseAccuracy.isFinite, fix.courseAccuracy >= 0, fix.courseAccuracy <= 30 else { return nil }
+                        guard RunnitGPSVelocity.isValid(speed: fix.speed, speedAccuracy: fix.speedAccuracy, course: fix.course, courseAccuracy: fix.courseAccuracy) else { return nil }
                         return RunnitGPSVelocity(speed: fix.speed, speedAccuracy: fix.speedAccuracy,
                             course: fix.course, courseAccuracy: fix.courseAccuracy)
                     }()
