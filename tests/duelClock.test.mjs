@@ -121,3 +121,12 @@ test('lobby calibration is scoped to account and duel and cancels on cleanup', a
   assert.match(block, /activeDuelIdRef.current !== duelId/);
   assert.match(block, /controller.abort\(\)/);
 });
+
+test('duel measurement epoch is separate from persisted server start', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('startedAt={race.measurementStartedAt ?? race.startedAt}'));
+  assert.ok(source.includes('endedAt - (race.measurementStartedAt ?? race.startedAt)'));
+  assert.ok(source.includes('endedAt: serverEndedAt'));
+  assert.ok(source.includes('timeMs: Math.round(timeMs), startedAt: race.startedAt'));
+});
