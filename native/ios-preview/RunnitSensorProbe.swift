@@ -43,6 +43,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
     private var ballistic = RunnitBallisticEvidence()
+    private var finalBallistic: (detected: Bool, rotation: Bool)?
     private var fusion: RunnitNativeFusion?
     private var finalFusion: [String: Any]?
     private var fusionPlane: RunnitLocalPlane?
@@ -145,6 +146,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         status = reason
         finalMotion = motionSummary()
         motionCapture = RunnitMotionCapture()
+        finalBallistic = sprint == nil ? nil : (ballistic.detected, ballistic.rotationCorroborated)
         ballistic = RunnitBallisticEvidence()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
         stationaryEvidence = RunnitStationaryEvidence()
@@ -185,7 +187,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
-            self.ballistic = RunnitBallisticEvidence()
+            self.ballistic = RunnitBallisticEvidence(); self.finalBallistic = nil
             self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
             self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
