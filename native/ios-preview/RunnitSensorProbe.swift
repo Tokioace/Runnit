@@ -45,6 +45,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var ballistic = RunnitBallisticCapture()
     private var fairPlayGPSPrevious: CLLocation?
     private var fairPlayDisplacement = RunnitFairPlayEvidence.insufficient
+    private var finalMotionFairPlay: (stride: RunnitFairPlayEvidence, transport: RunnitTransportEvidence)?
     private var finalBallistic: (detected: Bool?, rotation: Bool)?
     private var fusion: RunnitNativeFusion?
     private var finalFusion: [String: Any]?
@@ -147,6 +148,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         elapsed = ProcessInfo.processInfo.systemUptime - started
         status = reason
         finalMotion = motionSummary()
+        if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds,
+           let fusion = fusion, !fusion.failed {
+            let end = go + crossing
+            let start = max(go, end - 6)
+            finalMotionFairPlay = RunnitMotionFairPlayWindow.evaluate(from: start, through: end,
+                speeds: fusion.timeline.fairPlayMotionSpeeds, motion: motionCapture.summarize(from: start, through: end))
+        } else { finalMotionFairPlay = nil }
         motionCapture = RunnitMotionCapture()
         if let go = sprintUptime, let crossing = sprint?.finishSeconds, reason == "completed" {
             finalBallistic = ballistic.summarize(from: go, through: go + crossing)
@@ -198,6 +206,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fairPlayGPSPrevious = nil; self.fairPlayDisplacement = .insufficient
+            self.finalMotionFairPlay = nil
             self.finalFusion = nil
             self.fusion = nil; self.fusionPlane = nil
             self.fusionPermissionLost = false

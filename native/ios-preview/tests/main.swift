@@ -566,3 +566,12 @@ do {
     check(!timeline.observe(time: 0.2, east: 0, north: 0, accuracyM: 1), "duplicate rejected")
     check(timeline.fairPlaySamples.count == 1, "rejected fix adds no evidence")
 }
+
+do {
+    let motion = RunnitMotionSummary(candidates: 0, samples: 250, gaps: 0, coverage: 1, cadence: nil, state: "insufficient")
+    let points = (0...5).map { (time: Double($0), speed: 8.0, rms: 0.5) }
+    check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: points, motion: motion).transport == .transportLike, "matched transport window")
+    check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: Array(points.dropFirst()), motion: motion).transport == .insufficient, "missing start coverage")
+    check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: points.filter { $0.time != 2 }, motion: motion).transport == .insufficient, "missing interior coverage")
+    check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: points + [(time: 6, speed: 0, rms: 9)], motion: motion).transport == .transportLike, "post-finish speed ignored")
+}
