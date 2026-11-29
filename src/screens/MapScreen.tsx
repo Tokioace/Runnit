@@ -818,13 +818,27 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const controller = new AbortController();
     const accountId = authUser.id;
     const duelId = matchedDuel.id;
-    void fetchDuelClock(supabase, controller.signal).then(sample => {
-      if (controller.signal.aborted || finishAccountRef.current !== accountId ||
-          activeDuelIdRef.current !== duelId) return;
-      lobbyClockRef.current = sample ? { accountId, duelId, sample } : null;
-    });
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing || controller.signal.aborted || document.visibilityState !== 'visible') return;
+      refreshing = true;
+      try {
+        const sample = await fetchDuelClock(supabase, controller.signal);
+        if (controller.signal.aborted || finishAccountRef.current !== accountId ||
+            activeDuelIdRef.current !== duelId) return;
+        if (sample) lobbyClockRef.current = { accountId, duelId, sample };
+      } finally {
+        refreshing = false;
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 30000);
+    const onVisible = () => { void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
       if (lobbyClockRef.current?.accountId === accountId &&
           lobbyClockRef.current.duelId === duelId) lobbyClockRef.current = null;
     };
