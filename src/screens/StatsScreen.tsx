@@ -30,8 +30,8 @@ function StatTile({icon:Icon,label,value,foot}:{
  </div>;
 }
 
-function ActivityChart({days,active}:{
- days:{key:string;label:string;sessions:number}[];active:boolean
+function ActivityChart({days}:{
+ days:{key:string;label:string;sessions:number}[]
 }){
  const high=Math.max(1,...days.map(d=>d.sessions));
  return <div className="stats-v2-chart" role="img"
@@ -167,7 +167,7 @@ export default function StatsScreen({userId}:Props) {
 
        <section className="stats-v2-panel" aria-labelledby="stats-activity">
          <Headline id="stats-activity" detail="LÄUFE PRO TAG">AKTIVITÄT</Headline>
-         <ActivityChart days={stats.days} active={active}/>
+         <ActivityChart days={stats.days}/>
        </section>
 
        <section className="stats-v2-panel" aria-labelledby="stats-duel">
