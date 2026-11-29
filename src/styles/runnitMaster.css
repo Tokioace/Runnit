@@ -671,3 +671,22 @@
     font-size:8px;
   }
 }
+
+
+/* Native dock: one shared height budget, including the home indicator exactly once. */
+html[data-runnit-native="ios"] {
+  --runnit-native-dock-height: calc(54px + max(4px, env(safe-area-inset-bottom, 0px)));
+}
+html[data-runnit-native="ios"] .runnit-game-dock {
+  height: var(--runnit-native-dock-height);
+}
+html[data-runnit-native="ios"] .runnit-game-dock ul {
+  padding-top: 3px;
+  padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+}
+html[data-runnit-native="ios"] .runnit-game-dock .runnit-dock-item {
+  min-height: 48px;
+  padding-block: 3px;
+  gap: 2px;
+}
+
