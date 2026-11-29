@@ -1,11 +1,24 @@
 BEGIN;
+\ir beta_ranking_guard.sql
 \ir beta_elo.sql
 \ir regional_elo.sql
-\ir beta_ranking_guard.sql
 \ir regional_records.sql
 INSERT INTO public.runner_ranking_regions VALUES
  ('00000000-0000-4000-8000-000000000011','DE','osm:R:1','Alpha city'),
  ('00000000-0000-4000-8000-000000000012','GR','osm:R:2','Beta city');
+DO $boundary$
+DECLARE s timestamptz := '2026-01-01 00:00:00+00';
+BEGIN
+ IF runnit_private.beta_time_plausible(50,3334,s,s+interval '2 seconds') IS DISTINCT FROM true
+ OR runnit_private.beta_time_plausible(50,3333,s,s+interval '2 seconds') IS DISTINCT FROM false
+ OR runnit_private.beta_time_plausible(50,4000,s,s+interval '2 seconds') IS DISTINCT FROM true
+ OR runnit_private.beta_time_plausible(50,4001,s,s+interval '2 seconds') IS DISTINCT FROM false
+ OR runnit_private.beta_time_plausible(50,3334,s,s-interval '1 second') IS DISTINCT FROM false
+ OR has_function_privilege('anon','runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz)','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz)','EXECUTE')
+ THEN RAISE EXCEPTION 'beta time boundary or ACL changed'; END IF;
+END
+$boundary$;
 DO $acl$
 BEGIN
  IF has_function_privilege('anon','runnit_private.beta_record_scores(integer)','EXECUTE')
