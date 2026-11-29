@@ -1,4 +1,4 @@
-import { haversineMeters, type GpsSample } from './sprintGps.ts';
+import { MAX_ACCURACY_M, haversineMeters, type GpsSample } from './sprintGps.ts';
 import { isFreshStartFix } from './gpsField.ts';
 
 /** Conservative stationary start estimate. Correlated GNSS errors do not
@@ -23,5 +23,5 @@ export function estimateGhostStartAnchor(samples: readonly GpsSample[], newest: 
   const candidate = {...newest, latitude: Math.atan2(z,Math.hypot(x,y))*180/Math.PI,
     longitude: Math.atan2(y,x)*180/Math.PI};
   const accuracyM=Math.max(...fixes.map(fix=>fix.accuracyM+haversineMeters(fix,candidate)));
-  return accuracyM <= 15 ? {...candidate,accuracyM} : newest;
+  return accuracyM <= MAX_ACCURACY_M ? {...candidate,accuracyM} : newest;
 }
