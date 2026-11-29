@@ -106,7 +106,7 @@ export default function StatsScreen({userId}:Props) {
  const [recordMode,setRecordMode]=useState<'duel'|'ghost'>('duel');
  const performance=useMemo(()=>performanceHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
  const [performanceMode,setPerformanceMode]=useState<'duel'|'ghost'>('duel');
- const performanceRows=performance.filter(r=>r.mode===performanceMode).slice(0,12);
+ const performanceRows=useMemo(()=>performance.filter(r=>r.mode===performanceMode).slice(0,12),[performance,performanceMode]);
  const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now),[races,ghostSessions,now]);
  useEffect(()=>setGoalDraft(goal.goalM),[goal.goalM]);
  useEffect(()=>{
@@ -124,7 +124,7 @@ export default function StatsScreen({userId}:Props) {
      title:'GHOST · '+g.target_distance_m+' M',time:formatStatsTime(g.elapsed_ms),
      sub:g.run_state==='finished'?'SOLO-TRAINING · ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
  ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id)),[races,ghostSessions]);
- const entries=allEntries.slice(0,historyLimit);
+ const entries=useMemo(()=>allEntries.slice(0,historyLimit),[allEntries,historyLimit]);
 
  const winRate=stats.completedDuels?Math.round(stats.wins/stats.completedDuels*100):null;
  const saveGoal=async()=>{
