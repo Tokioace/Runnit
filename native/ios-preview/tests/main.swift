@@ -512,3 +512,18 @@ do {
     check(!rotated(.nan).rotationCorroborated, "invalid gyro")
     check(!rotated(100).rotationCorroborated, "out of range gyro")
 }
+
+do {
+    typealias A = RunnitFairPlayAssessment
+    func assess(_ values: [RunnitFairPlayEvidence], _ transport: RunnitTransportEvidence = .noPattern, _ ballistic: Bool = false) -> A {
+        A.evaluate(speed: values[0], acceleration: values[1], displacement: values[2], stride: values[3], transport: transport, ballistic: ballistic)
+    }
+    check(assess([.consistent,.consistent,.consistent,.consistent]) == .noContradiction, "complete consistent evidence")
+    check(assess([.consistent,.consistent,.insufficient,.consistent]) == .insufficient, "missing kinematics")
+    check(assess([.insufficient,.insufficient,.insufficient,.insufficient], .insufficient) == .insufficient, "no evidence")
+    check(assess([.inconsistent,.consistent,.consistent,.consistent]) == .review, "single contradiction for review")
+    check(assess([.inconsistent,.inconsistent,.inconsistent,.inconsistent]) == .review, "correlated contradictions do not escalate")
+    check(assess([.consistent,.consistent,.consistent,.consistent], .transportLike) == .review, "ambiguous transport review")
+    check(assess([.insufficient,.insufficient,.insufficient,.insufficient], .insufficient, true) == .review, "ballistic review not verdict")
+    check(assess([.consistent,.consistent,.consistent,.consistent], .insufficient) == .insufficient, "missing transport evidence")
+}
