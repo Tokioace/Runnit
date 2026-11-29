@@ -41,7 +41,11 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
   .replace('plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localProjection'),/\.coordinate|URLSession|UserDefaults/);
  const payload=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
  assert.doesNotMatch(payload,/coordinate|latitude|longitude|fusion\.timeline|fusionPlane/);
- assert.match(payload,/result\["experimentalFusion"\] = \["accepted": fusion.accepted, "failed": fusion.failed\]/);
+ assert.match(payload,/result\["experimentalFusion"\] = fusionSummary\(fusion, failed: false\)/);
+ const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
+ assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
+ assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed\]/);
+ assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['gpsAgeSeconds','positionUncertaintyM','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
@@ -136,7 +140,7 @@ test('repeated background or stop events do not discard a pending stop confirmat
 
  test('precise location loss disables fusion for the remainder of the native probe',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*fusion = nil; fusionPlane = nil/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
  assert.match(swift,/if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
@@ -148,7 +152,7 @@ test('native fusion requires calibrated magnetic field quality',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/self\.magneticQualityReady = false/);
  assert.match(swift,/self\.magneticQualityReady = data\.magneticField\.accuracy == \.high \|\| data\.magneticField\.accuracy == \.medium/);
- assert.match(swift,/if !self\.magneticQualityReady \{ self\.fusion = nil; self\.fusionPlane = nil \}/);
+ assert.match(swift,/if !self\.magneticQualityReady \{ self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil \}/);
  assert.match(swift,/self\.motionAvailable, self\.magneticQualityReady,/);
 });
 
@@ -183,4 +187,13 @@ test('fusion watchdog checks freshness without sensor callbacks and stops on fin
  assert.match(swift,/gpsAge <= 3, motionAge >= 0, motionAge <= 0\.25/);
  assert.match(swift,/fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
  assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
+});
+
+test('native fusion retains aggregate diagnostics and clears them on next probe',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/self\.finalFusion = nil/);
+ assert.match(swift,/if fusion == nil, let finalFusion = finalFusion \{ result\["experimentalFusion"\] = finalFusion \}/);
+ assert.match(swift,/if let fusion = fusion \{ finalFusion = fusionSummary\(fusion, failed: reason != "completed"\) \}/);
+ assert.match(swift,/filter\.positionUncertaintyM/);
+ assert.match(swift,/filter\.velocityUncertaintyMps/);
 });
