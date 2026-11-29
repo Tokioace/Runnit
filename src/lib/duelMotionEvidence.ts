@@ -1,3 +1,4 @@
+import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 
@@ -10,7 +11,6 @@ export type DuelMotionEvidence = Readonly<{
 }>;
 
 const MAX_SAMPLES = 30000;
-const MAX_GAP_MS = 250;
 
 /** Explicit Ready gesture only; permission failure is not a race failure. */
 export async function requestDuelMotionPermission(): Promise<void> {
@@ -86,7 +86,7 @@ export class DuelMotionCapture {
     let gaps = 0;
     for (let i = 1; i < samples.length; i++) {
       const interval = samples[i].timestampMs - samples[i - 1].timestampMs;
-      if (interval > MAX_GAP_MS || this.discontinuities.has(i)) gaps++;
+      if (interval > MAX_MOTION_GAP_MS || this.discontinuities.has(i)) gaps++;
       else observed += interval;
     }
     const coverage = Number.isFinite(duration) && duration > 0 ? Math.min(1, observed / duration) : 0;
