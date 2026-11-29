@@ -1,3 +1,4 @@
+import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics } from './sprintGps.ts';
 
@@ -34,7 +35,7 @@ export function ghostFinishMotion<T extends { t_ms: number; steps: number }>(
   let previous: number | null = null;
   const retained = trace.filter(s => Number.isFinite(s.t_ms) && s.t_ms >= 0 && s.t_ms <= cutoff)
     .map(s => {
-      if (previous !== null && s.t_ms - previous > 250) gaps++;
+      if (previous !== null && s.t_ms - previous > MAX_MOTION_GAP_MS) gaps++;
       previous = s.t_ms;
       while (index < peaks.length && peaks[index] - startedAtMs <= s.t_ms) index++;
       return { ...s, steps: index };

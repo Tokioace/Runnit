@@ -1,3 +1,4 @@
+import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { sensorMedian } from './sensorMedian.ts';
 
@@ -30,7 +31,6 @@ export type SprintCadenceAnalysis = Readonly<{
   reason: string;
 }>;
 
-const MAX_SAMPLE_GAP_MS = 250;
 const MIN_PEAK_INTERVAL_MS = 190;
 const MAX_PEAK_WINDOW_MS = 110;
 const MIN_PEAK_MPS2 = 4;
@@ -63,7 +63,7 @@ export function analyzeSprintCadence(samples: readonly SprintMotionSample[]): Sp
       rejectedSamples++;
       continue;
     }
-    if (previous && sample.timestampMs - previous.timestampMs > MAX_SAMPLE_GAP_MS) {
+    if (previous && sample.timestampMs - previous.timestampMs > MAX_MOTION_GAP_MS) {
       sensorGapCount++;
       segment++;
     }

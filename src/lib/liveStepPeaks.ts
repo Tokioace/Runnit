@@ -1,3 +1,4 @@
+import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import type { MotionSample } from './fairPlay';
 
@@ -51,7 +52,7 @@ export class LiveStepPeakCounter {
     // A duplicate or late callback must not move the input clock backwards
     // or seed a peak from samples that have already been superseded.
     if (this.lastInputMs !== null && t <= this.lastInputMs) return null;
-    if (this.lastInputMs !== null && t - this.lastInputMs > 250) {
+    if (this.lastInputMs !== null && t - this.lastInputMs > MAX_MOTION_GAP_MS) {
       // Never infer steps across suspended sensor events.
       // Previously accepted steps remain visible.
       this.recent = [];
