@@ -12,6 +12,7 @@ export function createGhostNativePreparation(probe: Probe) {
  let generation = 0;
  let armIssued = false;
  let reading = false;
+ let arming = false;
  let pending: Promise<ProbeReport | null> | null = null;
  let active: ProbeReport | null = null;
  let cleanup: Promise<unknown> | null = null;
@@ -24,7 +25,7 @@ export function createGhostNativePreparation(probe: Probe) {
  return {
   current: () => active,
   prepare(): Promise<ProbeReport | null> {
-   if (pending || cleanup || reading) return Promise.resolve(null);
+   if (pending || cleanup || reading || arming) return Promise.resolve(null);
    if (active) return Promise.resolve(active);
    const token = generation;
    const task = Promise.resolve().then(() => token === generation ? probe.start() : null).then(async result => {
@@ -38,11 +39,12 @@ export function createGhostNativePreparation(probe: Probe) {
    return task;
   },
   async arm(target: 50|75|100): Promise<ProbeReport | null> {
-   if (armIssued) return null;
+   if (armIssued || arming) return null;
    armIssued = true;
    const started = active;
    if (!started || !probe.arm) { this.close(); return null; }
    const token = generation;
+   arming = true;
    try {
     const result = await probe.arm(started.runId, target);
     if (token !== generation) return null;
@@ -55,7 +57,7 @@ export function createGhostNativePreparation(probe: Probe) {
    } catch {
     if (token === generation) this.close();
     return null;
-   }
+   } finally { arming = false; }
   },
   async read(): Promise<ProbeReport | null> {
    const started = active;
