@@ -2,8 +2,8 @@
  * MapLibre may otherwise clamp offscreen HTML Markers to a screen boundary,
  * particularly with a pitched or rotated camera.
  */
-export type ViewportPoint = Readonly<{ x: number; y: number }>;
-export type ViewportArea = Readonly<{
+type ViewportPoint = Readonly<{ x: number; y: number }>;
+type ViewportArea = Readonly<{
   width: number;
   height: number;
   top: number;
