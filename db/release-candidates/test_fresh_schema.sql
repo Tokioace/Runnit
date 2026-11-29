@@ -148,7 +148,9 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime'
    AND schemaname='public' AND tablename='duels') THEN RAISE EXCEPTION 'Realtime table missing'; END IF;
  IF NOT public.runnit_test_erasure_gate() THEN RAISE EXCEPTION 'Erasure gate missing'; END IF;
- IF has_function_privilege('anon','public.join_duel(uuid)','EXECUTE')
+ IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_function_privilege('anon','public.join_duel(uuid)','EXECUTE')
  OR has_function_privilege('anon','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)','EXECUTE')
  OR has_function_privilege('authenticated','public.runnit_test_erasure_gate()','EXECUTE')
  OR has_column_privilege('authenticated','public.users','location','SELECT')
