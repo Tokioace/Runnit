@@ -927,10 +927,6 @@ html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-stage {
   overflow-y: auto;
   padding-bottom: 8px;
 }
-html[data-runnit-native="ios"] .runnit-stats-v2 > .runnit-game-dock {
-  position: relative;
-  flex: 0 0 var(--runnit-native-dock-height);
-}
 html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-brand { top: 0; }
 html[data-runnit-native="ios"] .runnit-stats-v2 .stats-v2-compare-values small {
   overflow-wrap: normal;
