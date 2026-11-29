@@ -614,3 +614,19 @@ enum RunnitFairPlayEvidence: String {
         return abs(g - f) > tolerance ? .inconsistent : .consistent
     }
 }
+
+
+extension RunnitFairPlayEvidence {
+    // Sustained change in scalar speed, not instantaneous phone acceleration.
+    // Endpoint error allowances are additive because errors may be correlated.
+    static func accelerationEvidence(startSpeed: Double, endSpeed: Double,
+                                     startRMS: Double, endRMS: Double,
+                                     interval: Double) -> Self {
+        guard [startSpeed, endSpeed, startRMS, endRMS, interval].allSatisfy({ $0.isFinite }),
+              startSpeed >= 0, endSpeed >= 0, startRMS >= 0, endRMS >= 0,
+              startRMS <= 2, endRMS <= 2, interval >= 0.5, interval <= 2 else { return .insufficient }
+        let lowerChange = max(0, abs(endSpeed - startSpeed) - 3 * (startRMS + endRMS))
+        // Provisional generous envelope, not a physiological hard limit.
+        return lowerChange / interval > 15 ? .inconsistent : .consistent
+    }
+}
