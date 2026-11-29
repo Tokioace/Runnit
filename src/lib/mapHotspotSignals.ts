@@ -7,7 +7,7 @@ import { ENERGY_ORB_PREFIX, installEnergyOrbSprites } from './mapEnergyOrb.ts';
  * Open races, visible runners and running matches are different signals;
  * matches/runners must not be inferred from the number of open lobbies.
  */
-export type HotspotKind = 'open-race' | 'visible-runner' | 'running-match';
+type HotspotKind = 'open-race' | 'visible-runner' | 'running-match';
 export type HotspotTestCity = 'all' | 'backnang' | 'stuttgart' | 'munich';
 type HotspotSeed = { city: string; cityId: Exclude<HotspotTestCity, 'all'>; lat: number; lng: number; count: number; kind: HotspotKind };
 export const HOTSPOT_TEST_SCENARIOS: readonly HotspotSeed[] = [
