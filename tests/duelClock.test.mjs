@@ -195,3 +195,9 @@ test('clock integrity latch prevents subsequent GPS finish processing', async ()
   assert.ok(guard >= 0 && guard < overlay.indexOf('const next = advanceDuelGpsMeasurement'));
   assert.ok(overlay.slice(guard, overlay.indexOf('const next = advanceDuelGpsMeasurement')).includes('clockInvalidRef.current = true'));
 });
+
+test('duel drift tolerance retains inclusive 250 ms boundary', () => {
+  for (const drift of [-250, 250]) assert.equal(duelClockDiscontinuous(100000, 101000 + drift, 1000), false);
+  for (const drift of [-251, 251]) assert.equal(duelClockDiscontinuous(100000, 101000 + drift, 1000), true);
+  assert.equal(duelClockDiscontinuous(Infinity, 101000, 1000), true);
+});
