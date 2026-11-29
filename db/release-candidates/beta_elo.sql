@@ -1,9 +1,11 @@
 -- Staged candidate only; do not apply to production without separate approval.
 -- Beta Elo replay: deterministic ordering, paired plausible results, private opt-in.
 -- Read-only replay is suitable for a small beta, not a high-volume production ladder.
-CREATE OR REPLACE FUNCTION public.list_beta_runnit_elo(p_limit integer DEFAULT 10)
-RETURNS TABLE(rank_position bigint,user_id uuid,username text,rating integer,races_count integer,wins_count integer,upset_wins integer)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = 'pg_catalog'
+CREATE SCHEMA IF NOT EXISTS runnit_private;
+REVOKE ALL ON SCHEMA runnit_private FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION runnit_private.replay_beta_elo()
+RETURNS TABLE(player_id uuid,points integer,played integer,won integer,upset integer)
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
 AS $fn$
 DECLARE
   game record;
@@ -14,9 +16,6 @@ DECLARE
   h text; g text;
   rh integer; rg integer; delta integer; actual double precision;
 BEGIN
-  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
-    RAISE EXCEPTION 'Invalid ranking limit' USING ERRCODE='22023';
-  END IF;
   FOR game IN
     SELECT d.host_user_id AS host_id,d.challenger_user_id AS guest_id,a.time_ms AS host_time,b.time_ms AS guest_time
     FROM public.duels d
@@ -43,11 +42,25 @@ BEGIN
     wins:=wins||jsonb_build_object(h,coalesce((wins->>h)::integer,0)+CASE WHEN actual=1 THEN 1 ELSE 0 END,g,coalesce((wins->>g)::integer,0)+CASE WHEN actual=0 THEN 1 ELSE 0 END);
     upsets:=upsets||jsonb_build_object(h,coalesce((upsets->>h)::integer,0)+CASE WHEN actual=1 AND rh<rg THEN 1 ELSE 0 END,g,coalesce((upsets->>g)::integer,0)+CASE WHEN actual=0 AND rg<rh THEN 1 ELSE 0 END);
   END LOOP;
+  RETURN QUERY SELECT r.key::uuid,r.value::integer,(counts->>r.key)::integer,(wins->>r.key)::integer,(upsets->>r.key)::integer
+  FROM jsonb_each_text(ratings) r;
+END
+$fn$;
+REVOKE ALL ON FUNCTION runnit_private.replay_beta_elo() FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.list_beta_runnit_elo(p_limit integer DEFAULT 10)
+RETURNS TABLE(rank_position bigint,user_id uuid,username text,rating integer,races_count integer,wins_count integer,upset_wins integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = 'pg_catalog'
+AS $fn$
+BEGIN
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Invalid ranking limit' USING ERRCODE='22023';
+  END IF;
   RETURN QUERY WITH ranked AS (
-    SELECT row_number() OVER (ORDER BY (r.value)::integer DESC,(counts->>r.key)::integer DESC,u.id) AS pos,
+    SELECT row_number() OVER (ORDER BY r.points DESC,r.played DESC,u.id) AS pos,
       u.id AS player_id,coalesce(nullif(btrim(u.username),''),'Runner') AS nickname,
-      r.value::integer AS points,(counts->>r.key)::integer AS played,(wins->>r.key)::integer AS won,(upsets->>r.key)::integer AS upset
-    FROM jsonb_each_text(ratings) r JOIN public.users u ON u.id=r.key::uuid
+      r.points,r.played,r.won,r.upset
+    FROM runnit_private.replay_beta_elo() r JOIN public.users u ON u.id=r.player_id
     WHERE u.leaderboard_opt_in IS TRUE
   )
   SELECT pos,player_id,nickname,points,played,won,upset FROM ranked
