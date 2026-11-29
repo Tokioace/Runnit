@@ -63,4 +63,45 @@ DO $t$ BEGIN
  IF EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'country','DE')) THEN RAISE EXCEPTION 'withdrawal ignored'; END IF;
 END $t$;
 RESET ROLE;
+-- Extend the isolated fixture with deterministic historical races.
+-- Administrative fixture inserts bypass lifecycle triggers, never production.
+SET LOCAL session_replication_role = replica;
+INSERT INTO public.duels(id,host_user_id,challenger_user_id,target_distance_m,start_at,status)
+SELECT id::uuid,'00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012',50,
+ statement_timestamp()+offset_seconds*interval '1 second','completed'
+FROM (VALUES ('90000000-0000-4000-8000-000000000001',10),('90000000-0000-4000-8000-000000000002',30),('90000000-0000-4000-8000-000000000003',50)) v(id,offset_seconds);
+INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
+SELECT d.id,u.id,CASE WHEN d.id='90000000-0000-4000-8000-000000000003' THEN 1
+ WHEN d.id='90000000-0000-4000-8000-000000000001' AND u.id=d.host_user_id THEN 7000 ELSE 6000 END,
+ d.start_at+interval '8 seconds'
+FROM public.duels d CROSS JOIN public.users u
+WHERE d.id IN ('90000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000002','90000000-0000-4000-8000-000000000003')
+AND u.id IN (d.host_user_id,d.challenger_user_id);
+SET LOCAL session_replication_role = origin;
+SET ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
+DO $multi$
+BEGIN
+ IF EXISTS (
+ (SELECT * FROM public.list_beta_runnit_elo(1) EXCEPT SELECT * FROM public.list_beta_runnit_regional_elo(1,'global'))
+ UNION ALL
+ (SELECT * FROM public.list_beta_runnit_regional_elo(1,'global') EXCEPT SELECT * FROM public.list_beta_runnit_elo(1))
+ ) THEN RAISE EXCEPTION 'multi-race own-rank mismatch'; END IF;
+ IF (SELECT rating FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) IS DISTINCT FROM 1002
+ OR (SELECT upset_wins FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) IS DISTINCT FROM 1
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_elo(100) WHERE races_count<>3) THEN
+ RAISE EXCEPTION 'unexpected upset, tie or invalid-race eligibility'; END IF;
+END
+$multi$;
+RESET ROLE;
+UPDATE public.users SET leaderboard_opt_in=false WHERE id='00000000-0000-4000-8000-000000000012';
+SET ROLE authenticated;
+DO $private$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(100,'global') WHERE user_id=auth.uid())
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) THEN
+ RAISE EXCEPTION 'opted-out Elo exposed'; END IF;
+END
+$private$;
+RESET ROLE;
 ROLLBACK;
