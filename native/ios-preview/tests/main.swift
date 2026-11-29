@@ -622,3 +622,10 @@ do {
     let next00 = expected00 + 2 * 0.1 * expected01 + 0.1 * 0.1 * expected11 + 9.0 * pow(0.1,4)/4
     check(abs(axis.p00-next00)<1e-12, "cross covariance preserved")
  }
+
+ // Each caller retains its own accuracy limit.
+ for limit in [5.0, 15.0] {
+    for value in [-Double.infinity, -1, 0, limit, limit + 0.01, Double.infinity, Double.nan] {
+        check(RunnitGPSAccuracy.isValid(value, maximum: limit) == (value.isFinite && value >= 0 && value <= limit), "GPS accuracy boundary")
+    }
+ }
