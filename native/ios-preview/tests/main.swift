@@ -262,3 +262,21 @@ do {
     check(plane.observeGPSVelocity(at: 0.2, speed: 1, speedAccuracy: 0.2, course: 90, courseAccuracy: 5), "observe velocity uncertainty")
     check(plane.velocityUncertaintyMps! < velocityBefore, "velocity observation reduces uncertainty")
 }
+
+
+do {
+    var fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    check(!fusion.isGPSFresh(at: 0), "anchor alone is not a fresh observation")
+    fusion.observe(time: 0.2, east: 0, north: 0, accuracy: 3)
+    for i in 1...10 {
+        fusion.push(.init(time: Double(i)*0.02, east: 0, north: 0))
+    }
+    check(fusion.isGPSFresh(at: 0.2), "accepted GPS is fresh")
+    check(!fusion.isGPSFresh(at: 0.1), "reject backwards freshness clock")
+    for i in 11...161 {
+        fusion.push(.init(time: Double(i)*0.02, east: 0, north: 0))
+    }
+    check(fusion.failed && !fusion.isGPSFresh(at: 3.22), "GPS outage fails closed")
+    fusion.observe(time: 3.22, east: 0, north: 0, accuracy: 3)
+    check(fusion.accepted == 1, "failed fusion cannot silently recover")
+}
