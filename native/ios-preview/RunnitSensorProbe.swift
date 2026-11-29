@@ -81,6 +81,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             summary["distanceM"] = state.distanceM
             summary["speedMps"] = state.speedMps
         }
+        let quality: RunnitCrossingQuality = failed || predicted == nil ? .invalid : fusion.crossingQuality(at: ProcessInfo.processInfo.systemUptime)
+        summary["crossingQuality"] = quality.rawValue
+        if quality == .lowUncertainty || quality == .elevatedUncertainty,
+           let crossing = fusion.timeline.correctedCrossing, let uncertainty = fusion.timeline.crossingUncertainty {
+            summary["crossingSeconds"] = crossing
+            summary["crossingUncertaintySeconds"] = uncertainty
+        }
         if let value = filter.positionUncertaintyM { summary["positionUncertaintyM"] = value }
         if let value = filter.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
         if let age = fusion.gpsAge(at: ProcessInfo.processInfo.systemUptime) { summary["gpsAgeSeconds"] = age }
@@ -278,7 +285,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                var filter = RunnitKalmanPlane(time: uptime, accuracyM: goAccuracy) {
                 _ = filter.observeStationary(at: uptime)
                 self.fusionPlane = plane
-                self.fusion = RunnitNativeFusion(filter: filter)
+                self.fusion = RunnitNativeFusion(filter: filter, targetM: target)
             }
             self.stationaryEvidence = RunnitStationaryEvidence()
             call.resolve(self.report())
