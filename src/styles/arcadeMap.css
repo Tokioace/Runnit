@@ -1,13 +1,6 @@
-/* RUNNIT neon street map over real Leaflet/OSM. Artwork is decorative only. */
+/* RUNNIT neon street map over real MapLibre/OSM. Artwork is decorative only. */
 .runnit-map-arcade{isolation:isolate;background:#080e2d}
-.runnit-map-arcade .leaflet-tile-pane{filter:invert(.9) hue-rotate(172deg) brightness(.63) contrast(1.36) saturate(.9)}
-.runnit-map-arcade .leaflet-container{background:#08132a}
 .runnit-map-arcade::after{content:"";pointer-events:none;position:absolute;inset:0;z-index:400;background:linear-gradient(180deg,rgba(9,10,38,.06),transparent 27%,transparent 58%,rgba(4,7,28,.10) 100%)}
-.runnit-map-arcade .leaflet-control-attribution{background:rgba(3,10,29,.93)!important;color:#d9f5ff!important;box-shadow:0 0 5px rgba(0,0,0,.5)}
-.runnit-map-arcade .leaflet-bottom.leaflet-right{bottom:calc(5.8rem + env(safe-area-inset-bottom,0px));z-index:650}
-.runnit-map-arcade .leaflet-popup-content-wrapper,.runnit-map-arcade .leaflet-popup-tip{background:#071331;border:1px solid #59ecff;box-shadow:0 0 21px rgba(40,235,255,.4);color:#f9ffff}
-.runnit-map-arcade .leaflet-marker-icon.openrun-badge > div > div:last-child{border-radius:11px 3px 11px 3px!important;box-shadow:inset 0 1px rgba(255,255,255,.75),0 0 0 2px #00e5ff,0 0 17px #f526d8!important;transform:rotate(-9deg);border:1px solid #bcfff9}
-.runnit-map-arcade .leaflet-marker-icon.user-badge > div > div:last-child{box-shadow:0 0 0 3px #d7ffff,0 0 0 8px rgba(43,232,255,.2),0 0 18px #27d7ff!important}
 .runnit-map-arcade .runnit-arcade-map-radar{filter:drop-shadow(0 0 8px rgba(12,225,255,.8))}
 .runnit-arcade-map-header{pointer-events:auto;position:absolute;z-index:970;left:10px;right:10px;top:calc(7px + env(safe-area-inset-top,0px));color:#fff}
 .runnit-arcade-map-heading{display:flex;align-items:center;gap:8px;min-height:54px;position:relative}
@@ -51,7 +44,6 @@
 .runnit-map-arcade .runnit-arcade-hosted{top:calc(155px + env(safe-area-inset-top,0px))}
 .runnit-map-arcade button:focus-visible,.runnit-arcade-map-header a:focus-visible,.runnit-arcade-map-race button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-width:360px){.runnit-arcade-map-heading-copy h1{font-size:14px}.runnit-arcade-map-heading-copy>span{font-size:7px}.runnit-arcade-map-title-mark{width:20px;font-size:22px}.runnit-arcade-map-race{gap:5px;padding:7px 6px}.runnit-arcade-map-race-thumb{width:42px;height:57px}.runnit-arcade-map-action{min-width:82px;font-size:9px;padding:5px 3px}.runnit-arcade-map-race-info p{font-size:9px}}
-@media(prefers-reduced-motion:reduce){.runnit-map-arcade .leaflet-marker-icon.openrun-badge span{animation:none!important}}
 
 .runnit-map-arcade .runnit-arcade-alert {top:calc(140px + env(safe-area-inset-top,0px))}
 .runnit-map-arcade .runnit-arcade-gps-prompt {bottom:auto;top:calc(178px + env(safe-area-inset-top,0px))}
@@ -104,47 +96,6 @@
 }
 
 
-/* An event-pin tap opens one anchored, short-lived Leaflet popup.
-   The full search-radius listing remains a different view behind LISTE.
-   Only popup surfaces receive these rules; no persistent lower map cards. */
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup {
-  max-width:calc(100vw - 28px);
-}
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup .leaflet-popup-content-wrapper {
-  max-width:calc(100vw - 28px);
-  padding:5px;
-  border:1px solid #5eefff;
-  border-radius:14px 4px 14px 4px;
-  background:linear-gradient(145deg,#101b46,#080e2f);
-  box-shadow:0 0 15px rgba(23,227,255,.55),0 10px 30px rgba(1,4,19,.75);
-}
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup .leaflet-popup-content {
-  width:min(270px,calc(100vw - 64px))!important;
-  max-width:100%;
-  margin:0;
-}
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup .leaflet-popup-tip {
-  border:1px solid #5eefff;
-  background:#111a47;
-}
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup .leaflet-popup-close-button {
-  top:8px;right:8px;z-index:5;
-  display:grid;place-items:center;
-  width:26px;height:26px;line-height:1;
-  border-radius:6px;color:#fff;
-  background:rgba(8,21,56,.88);
-  text-shadow:0 0 8px #59eaff;
-}
-.runnit-map-arcade .leaflet-popup.runnit-arcade-marker-popup .runnit-arcade-map-race.is-popup-card {
-  display:flex;
-  flex-wrap:wrap;
-  gap:6px;
-  padding:9px 8px 7px;
-  border:0;
-  border-radius:8px 3px 8px 3px;
-  box-shadow:none;
-  background:linear-gradient(140deg,rgba(41,86,159,.8),rgba(8,17,48,.92));
-}
 .runnit-map-arcade .is-popup-card .runnit-arcade-map-race-thumb {
   width:36px;height:40px;
 }

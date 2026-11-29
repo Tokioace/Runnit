@@ -1,6 +1,6 @@
 # Runnit
 
-Mobile-first sprint racing prototype built with React, TypeScript, Vite, Leaflet and Supabase.
+Mobile-first sprint racing prototype built with React, TypeScript, Vite, MapLibre GL and Supabase.
 
 ## Local development
 

@@ -5,8 +5,7 @@ import App from './App'
 import RouteScrollToTop from './components/ui/RouteScrollToTop'
 import AppErrorBoundary from './components/ui/AppErrorBoundary'
 import './index.css'
-import 'leaflet/dist/leaflet.css'
-// Reference-ratio dashboard styles intentionally load after shared Tailwind/Leaflet.
+// Reference-ratio dashboard styles intentionally load after shared Tailwind.
 import './styles/runnitMaster.css'
 import './styles/arcadeMap.css'
 import './styles/maplibreArcade.css'
