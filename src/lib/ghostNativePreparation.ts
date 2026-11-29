@@ -2,12 +2,14 @@ import type { ProbeReport } from './nativeSensorProbe';
 
 type Probe = {
  start(): Promise<ProbeReport | 'permission-requested' | 'permission-denied'>;
+ arm?(id: string, target: 50|75|100): Promise<ProbeReport>;
  stop(id: string): Promise<ProbeReport>;
 };
 
 /** Own one native preparation at a time. Never publish a retired start. */
 export function createGhostNativePreparation(probe: Probe) {
  let generation = 0;
+ let armIssued = false;
  let pending: Promise<ProbeReport | null> | null = null;
  let active: ProbeReport | null = null;
  let cleanup: Promise<unknown> | null = null;
@@ -33,7 +35,28 @@ export function createGhostNativePreparation(probe: Probe) {
    void task.then(() => { if (pending === task) pending = null; });
    return task;
   },
+  async arm(target: 50|75|100): Promise<ProbeReport | null> {
+   if (armIssued) return null;
+   armIssued = true;
+   const started = active;
+   if (!started || !probe.arm) { this.close(); return null; }
+   const token = generation;
+   try {
+    const result = await probe.arm(started.runId, target);
+    if (token !== generation) return null;
+    if (result.runId !== started.runId || result.status !== 'running' ||
+        result.sprint?.targetM !== target || result.sprint.invalid || result.sprint.finishMs !== null) {
+     this.close(); return null;
+    }
+    active = result;
+    return result;
+   } catch {
+    if (token === generation) this.close();
+    return null;
+   }
+  },
   close() {
+   armIssued = false;
    generation++;
    const old = active;
    active = null;
