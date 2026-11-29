@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -179,4 +179,19 @@ test('live duel timer advances monotonically while GPS notices retain GPS epoch'
  const overlay = source.slice(source.indexOf('function RaceOverlay('));
  assert.ok(overlay.includes('timerAnchor.elapsedMs + Math.max(0, performance.now() - timerAnchor.monoMs)'));
  assert.ok(overlay.includes('duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice)'));
+});
+
+test('clock discontinuity rejects forward and backward jumps but tolerates small jitter', () => {
+  assert.equal(duelClockDiscontinuous(100000, 101020, 1000), false);
+  assert.equal(duelClockDiscontinuous(100000, 102000, 1000), true);
+  assert.equal(duelClockDiscontinuous(100000, 100000, 1000), true);
+  assert.equal(duelClockDiscontinuous(100000, NaN, 1000), true);
+});
+test('clock integrity latch prevents subsequent GPS finish processing', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  const overlay = source.slice(source.indexOf('function RaceOverlay('));
+  const guard = overlay.indexOf('if (clockInvalidRef.current || duelClockDiscontinuous');
+  assert.ok(guard >= 0 && guard < overlay.indexOf('const next = advanceDuelGpsMeasurement'));
+  assert.ok(overlay.slice(guard, overlay.indexOf('const next = advanceDuelGpsMeasurement')).includes('clockInvalidRef.current = true'));
 });
