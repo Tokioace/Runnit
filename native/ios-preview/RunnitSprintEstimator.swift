@@ -340,6 +340,7 @@ struct RunnitFusionTimeline {
     private(set) var filter: RunnitKalmanPlane
     private var samples: [Sample] = []
     private(set) var correctedCrossing: Double?
+    private(set) var crossingUncertainty: Double?
     private let go: Double
     private let targetM: Int?
     init(filter: RunnitKalmanPlane, targetM: Int? = nil) { self.filter = filter; self.go = filter.time; self.targetM = targetM }
@@ -366,6 +367,7 @@ struct RunnitFusionTimeline {
               let last = samples.last, last.time >= time else { return false }
         var next = filter
         var candidate: Double?
+        var candidateUncertainty: Double?
         for sample in samples {
             let before = next
             let end = min(time, sample.time)
@@ -373,6 +375,10 @@ struct RunnitFusionTimeline {
                   next.predict(to: end, eastAcceleration: sample.east, northAcceleration: sample.north) else { return false }
             if let target = targetM, candidate == nil {
                 candidate = RunnitFusionCrossing.estimate(targetM: target, go: go, before: before, after: next)
+                if candidate != nil, let a = before.positionUncertaintyM, let b = next.positionUncertaintyM {
+                    let dt = next.time - before.time
+                    candidateUncertainty = RunnitFusionCrossing.timingUncertainty(positionRMS: max(a, b), radialSpeed: (next.distanceM - before.distanceM) / dt, interval: dt)
+                }
             }
             if end == time { break }
         }
@@ -384,8 +390,11 @@ struct RunnitFusionTimeline {
                 courseAccuracy: v.courseAccuracy * 2)
         }
         if let target = targetM {
-            if next.distanceM < Double(target) { correctedCrossing = nil }
-            else if correctedCrossing == nil { correctedCrossing = candidate }
+            if next.distanceM < Double(target) {
+                correctedCrossing = nil; crossingUncertainty = nil
+            } else if correctedCrossing == nil, let candidate = candidate, let uncertainty = candidateUncertainty {
+                correctedCrossing = candidate; crossingUncertainty = uncertainty
+            }
         }
         filter = next
         samples.removeAll { $0.time <= time }
