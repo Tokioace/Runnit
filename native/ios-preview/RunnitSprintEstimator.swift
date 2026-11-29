@@ -169,12 +169,9 @@ struct RunnitKalmanAxis {
         guard measurement.isFinite, abs(measurement) <= 15, r.isFinite, r >= 0.25,
               variance.isFinite, variance > 0, innovation*innovation <= 16*variance else { return false }
         let k0 = p01/variance, k1 = p11/variance
-        let old00 = p00, old01 = p01, old11 = p11
         position += k0*innovation
         velocity += k1*innovation
-        p00 = max(0, old00 - 2*k0*old01 + k0*k0*(old11+r))
-        p01 = (1-k1)*(old01-k0*old11) + k0*k1*r
-        p11 = pow(1-k1,2)*old11 + k1*k1*r
+        updateVelocityCovariance(k0: k0, k1: k1, variance: r)
         return true
     }
 
@@ -185,13 +182,17 @@ struct RunnitKalmanAxis {
         guard variance.isFinite, variance > 0, velocity.isFinite,
               velocity*velocity <= 9*variance, abs(velocity) <= 0.5 else { return false }
         let k0 = p01/variance, k1 = p11/variance
-        let old00 = p00, old01 = p01, old11 = p11
         position -= k0*velocity
         velocity *= 1-k1
+        updateVelocityCovariance(k0: k0, k1: k1, variance: r)
+        return true
+    }
+
+    private mutating func updateVelocityCovariance(k0: Double, k1: Double, variance r: Double) {
+        let old00 = p00, old01 = p01, old11 = p11
         p00 = max(0, old00 - 2*k0*old01 + k0*k0*(old11+r))
         p01 = (1-k1)*(old01-k0*old11) + k0*k1*r
         p11 = pow(1-k1,2)*old11 + k1*k1*r
-        return true
     }
 
     mutating func observe(position measurement: Double, accuracyM: Double) -> Bool {
