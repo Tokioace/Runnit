@@ -130,3 +130,12 @@ test('duel measurement epoch is separate from persisted server start', async () 
   assert.ok(source.includes('endedAt: serverEndedAt'));
   assert.ok(source.includes('timeMs: Math.round(timeMs), startedAt: race.startedAt'));
 });
+
+test('calibrated countdown and measurement share the same local start', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('calibration.duelId === row.id'));
+  assert.ok(source.includes('deadline === null ? serverStart : localNow + (deadline - monoNow)'));
+  assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
+  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt'));
+});

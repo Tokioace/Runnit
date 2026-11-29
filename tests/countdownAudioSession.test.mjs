@@ -58,7 +58,7 @@ test('GO handoff is explicitly acknowledged by the matching live duel',()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(source,/race.duelId === matchOverlay.duelId/);
  assert.match(source,/race.startsAt === matchOverlay.startsAt && !endedDuelIdsRef.current.has\(race.duelId\)/);
- assert.match(source,/startedAt: race.startsAt, targetDistanceM: race.targetDistanceM \}\);\s*return true;/);
+ assert.match(source,/startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt, targetDistanceM: race.targetDistanceM \}\);\s*return true;/);
 });
 
 test('Ghost Run acknowledges handoff only after a valid GPS start',()=>{

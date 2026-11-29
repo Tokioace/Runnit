@@ -10,7 +10,7 @@ import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { LocateFixed } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { fetchDuelClock } from '../lib/duelClock';
+import { fetchDuelClock, duelMonotonicDeadline } from '../lib/duelClock';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
@@ -597,7 +597,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishAccountRef.current = authUser?.id ?? null;
     return () => { finishAccountRef.current = null; };
   }, [authUser?.id]);
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; lobby?: MatchedDuelState } | null>(null);
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; lobby?: MatchedDuelState } | null>(null);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
@@ -778,12 +778,18 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           endedAt: pending.startedAt + pending.timeMs, targetDistanceM });
         return;
       }
-      if (isDuelStartRecoverable(serverStart, Date.now()) &&
+      const calibration = lobbyClockRef.current;
+      const monoNow = performance.now();
+      const localNow = Date.now();
+      const deadline = calibration?.accountId === authUser.id && calibration.duelId === row.id
+        ? duelMonotonicDeadline(calibration.sample, serverStart, monoNow) : null;
+      const measurementStartedAt = deadline === null ? serverStart : localNow + (deadline - monoNow);
+      if (isDuelStartRecoverable(measurementStartedAt, localNow) &&
           matchStartHandledRef.current !== key) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
-        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, lobby: {
+        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
         } });
@@ -2223,7 +2229,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         <RaceCountdown
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
-          startsAt={matchOverlay.startsAt}
+          startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
           targetDistanceM={matchOverlay.targetDistanceM}
           soundEnabled={raceSoundEnabled}
           onAbort={() => confirmAbortMatchedDuel(matchOverlay.duelId)}
@@ -2243,7 +2249,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 previous.startsAt === matchOverlay.startsAt ? null : previous);
               // A suspended browser can deliver GO long after the same
               // recovery window used to admit a server countdown has closed.
-              if (!isDuelStartRecoverable(race.startsAt, Date.now())) {
+              if (!isDuelStartRecoverable(matchOverlay.measurementStartedAt ?? race.startsAt, Date.now())) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
@@ -2255,7 +2261,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               // Use the exact server start timestamp rather than each phone's
               // callback timestamp for a synchronized, fair elapsed time.
               setRace({ status: 'running', duelId: race.duelId,
-                startedAt: race.startsAt, targetDistanceM: race.targetDistanceM });
+                startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt, targetDistanceM: race.targetDistanceM });
               return true;
             }
             return false;
