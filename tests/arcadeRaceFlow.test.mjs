@@ -61,7 +61,7 @@ test('original synthesized sound and finish UI do not claim a fake race win', ()
   assert.match(audio, /scheduleArcadeStartSfx\(startsAt: number\)/);
   assert.match(audio, /playArcadeFinishSfx\(\)/);
   assert.match(audio, /if \(ctx\.state !== 'running'\) await ctx.resume\(\)/);
-  assert.match(audio, /\[\[3, 620\], \[2, 720\], \[1, 820\]\]/);
+  assert.match(audio, /\[\[10, 460\], \[9, 480\], \[8, 500\], \[7, 520\], \[6, 540\], \[5, 560\], \[4, 580\], \[3, 620\], \[2, 720\], \[1, 820\]\]/);
   assert.match(audio, /createBufferSource\(\)/);
   const finish = read('src/components/race/DuelFinishScreen.tsx');
   assert.match(finish, /playArcadeFinishSfx\(\)/);

@@ -134,6 +134,8 @@ const hubSections = [
   { id: 'badges', label: 'BADGES', Icon: Trophy },
 ] as const;
 
+import AudioSettings from '../components/ui/AudioSettings';
+
 export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation } = auth;
   const history = useRunnerHistory(user?.id);
@@ -486,6 +488,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
             <button type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => setPane(null)}>✕</button>
           </div>
+          {pane === 'account' && <AudioSettings />}
           {pane === 'account' && (user ?
             <><AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
               changePassword={changePassword} signOut={signOut} />
