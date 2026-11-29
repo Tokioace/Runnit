@@ -92,36 +92,13 @@ GRANT EXECUTE ON FUNCTION public.list_beta_duel_leaderboard(integer,integer)
 -- Historical LEGENDS visual concept, now calculated exclusively from paired,
 -- completed real duels. Only explicitly opted-in players are visible.
 -- No invented ratings, reaction times, records or regional data.
-CREATE OR REPLACE FUNCTION public.list_beta_runnit_records(
-  p_metric text DEFAULT 'times',
-  p_distance_m integer DEFAULT 50,
-  p_limit integer DEFAULT 10
-)
-RETURNS TABLE (
-  rank_position bigint,
-  user_id uuid,
-  username text,
-  metric_value double precision,
-  races_count integer,
-  wins_count integer
-)
-LANGUAGE plpgsql
-STABLE SECURITY DEFINER
-SET search_path = 'pg_catalog'
-AS $func$
-BEGIN
-  IF p_metric IS NULL OR p_metric NOT IN
-       ('times', 'speed', 'acceleration', 'wins', 'streak', 'duels') THEN
-    RAISE EXCEPTION 'Invalid record metric' USING ERRCODE = '22023';
-  END IF;
-  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 75, 100) THEN
-    RAISE EXCEPTION 'Invalid distance' USING ERRCODE = '22023';
-  END IF;
-  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
-    RAISE EXCEPTION 'Invalid limit' USING ERRCODE = '22023';
-  END IF;
-
-  RETURN QUERY
+-- Shared private record aggregation; visibility and ranking remain in each RPC.
+CREATE SCHEMA IF NOT EXISTS runnit_private;
+REVOKE ALL ON SCHEMA runnit_private FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION runnit_private.beta_record_scores(p_distance_m integer)
+RETURNS TABLE(player_id uuid,races integer,wins integer,fastest double precision,speed double precision,acceleration double precision,best_streak integer)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
+AS $scores$
   WITH race_rows AS (
     SELECT d.id AS duel_id,
            d.created_at AS played_at,
@@ -186,22 +163,56 @@ BEGIN
            ) AS acceleration
     FROM race_rows r
     GROUP BY r.player_id
-  ),
-  visible AS (
+  )
+ SELECT s.player_id,s.races,s.wins,s.fastest,s.speed,s.acceleration,coalesce(st.best_streak,0)
+ FROM scores s LEFT JOIN streaks st ON st.player_id=s.player_id;
+$scores$;
+REVOKE ALL ON FUNCTION runnit_private.beta_record_scores(integer) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.list_beta_runnit_records(
+  p_metric text DEFAULT 'times',
+  p_distance_m integer DEFAULT 50,
+  p_limit integer DEFAULT 10
+)
+RETURNS TABLE (
+  rank_position bigint,
+  user_id uuid,
+  username text,
+  metric_value double precision,
+  races_count integer,
+  wins_count integer
+)
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path = 'pg_catalog'
+AS $func$
+BEGIN
+  IF p_metric IS NULL OR p_metric NOT IN
+       ('times', 'speed', 'acceleration', 'wins', 'streak', 'duels') THEN
+    RAISE EXCEPTION 'Invalid record metric' USING ERRCODE = '22023';
+  END IF;
+  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 75, 100) THEN
+    RAISE EXCEPTION 'Invalid distance' USING ERRCODE = '22023';
+  END IF;
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Invalid limit' USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  WITH visible AS (
     SELECT s.player_id, s.races, s.wins,
-           COALESCE(st.best_streak, 0) AS best_streak,
+           s.best_streak AS best_streak,
            COALESCE(NULLIF(BTRIM(u.username), ''), 'Runner')::text AS nickname,
            CASE p_metric
              WHEN 'times' THEN s.fastest
              WHEN 'speed' THEN s.speed
              WHEN 'acceleration' THEN s.acceleration
              WHEN 'wins' THEN s.wins::double precision
-             WHEN 'streak' THEN COALESCE(st.best_streak, 0)::double precision
+             WHEN 'streak' THEN s.best_streak::double precision
              WHEN 'duels' THEN s.races::double precision
            END AS score
-    FROM scores s
+    FROM runnit_private.beta_record_scores(p_distance_m) s
     JOIN public.users u ON u.id = s.player_id
-    LEFT JOIN streaks st ON st.player_id = s.player_id
     WHERE u.leaderboard_opt_in IS TRUE
   )
   SELECT ROW_NUMBER() OVER (
