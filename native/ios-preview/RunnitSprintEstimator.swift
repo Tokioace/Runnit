@@ -696,22 +696,32 @@ struct RunnitBallisticEvidence {
     private var freeEnd: Double?
     private var count = 0
     private(set) var detected = false
+    private(set) var rotationCorroborated = false
+    private var rotationAngle = 0.0
+    private var previousRotation: Double?
 
-    mutating func push(time: Double, specificForce: Double) {
+    mutating func push(time: Double, specificForce: Double, rotationRate: Double? = nil) {
         guard time.isFinite, specificForce.isFinite, specificForce >= 0,
               specificForce <= 200 else {
-            freeStart = nil; freeEnd = nil; count = 0; last = nil; return
+            freeStart = nil; freeEnd = nil; count = 0; last = nil; rotationAngle = 0; previousRotation = nil; return
         }
+        let dt = last.map { time - $0 }
         if let previous = last {
             guard time > previous else { return }
             if time - previous > 0.05 {
-                freeStart = nil; freeEnd = nil; count = 0
+                freeStart = nil; freeEnd = nil; count = 0; rotationAngle = 0; previousRotation = nil
             }
         }
         last = time
         if specificForce <= 2 {
             if freeEnd != nil { freeStart = nil; freeEnd = nil; count = 0 }
-            if freeStart == nil { freeStart = time }
+            if freeStart == nil { freeStart = time; rotationAngle = 0; previousRotation = nil }
+            if let rate = rotationRate, rate.isFinite, rate >= 0, rate <= 40 {
+                if let prior = previousRotation, let dt = dt, dt > 0, dt <= 0.05 {
+                    rotationAngle += min(prior, rate) * dt
+                }
+                previousRotation = rate
+            } else { previousRotation = nil; rotationAngle = 0 }
             count += 1
             return
         }
@@ -723,7 +733,7 @@ struct RunnitBallisticEvidence {
         }
         if let end = freeEnd {
             if time - end > 0.15 { freeEnd = nil }
-            else if specificForce >= 30 { detected = true; freeEnd = nil }
+            else if specificForce >= 30 { detected = true; rotationCorroborated = rotationCorroborated || rotationAngle >= 1.5; freeEnd = nil }
         }
     }
 }

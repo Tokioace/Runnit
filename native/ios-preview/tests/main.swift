@@ -495,3 +495,20 @@ do {
     delayed.push(time: 0.52, specificForce: 40)
     check(!delayed.detected, "late impact not associated")
 }
+
+do {
+    func rotated(_ rate: Double?, gap: Bool = false) -> RunnitBallisticEvidence {
+        var e = RunnitBallisticEvidence()
+        for i in 0..<16 {
+            e.push(time: Double(i)*0.02, specificForce: 0.5, rotationRate: gap && i == 10 ? nil : rate)
+        }
+        e.push(time: 0.32, specificForce: 40)
+        return e
+    }
+    check(rotated(8).rotationCorroborated, "rotation during free fall")
+    check(rotated(0).detected && !rotated(0).rotationCorroborated, "nonrotating ballistic event")
+    check(rotated(nil).detected && !rotated(nil).rotationCorroborated, "missing gyro does not suppress event")
+    check(!rotated(8, gap: true).rotationCorroborated, "missing gyro resets rotation accumulation")
+    check(!rotated(.nan).rotationCorroborated, "invalid gyro")
+    check(!rotated(100).rotationCorroborated, "out of range gyro")
+}
