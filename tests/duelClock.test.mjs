@@ -139,3 +139,13 @@ test('calibrated countdown and measurement share the same local start', async ()
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
   assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt'));
 });
+
+test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
+  assert.match(block, /if \(refreshing \|\| controller.signal.aborted/);
+  assert.match(block, /if \(sample\) lobbyClockRef.current/);
+  assert.match(block, /window.clearInterval\(timer\)/);
+  assert.match(block, /document.removeEventListener\('visibilitychange', onVisible\)/);
+});
