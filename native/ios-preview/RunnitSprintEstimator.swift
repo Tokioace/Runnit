@@ -597,3 +597,20 @@ enum RunnitCrossingQuality: String {
         return uncertainty <= 0.1 ? .lowUncertainty : .elevatedUncertainty
     }
 }
+
+
+// Diagnostic evidence, never a cheating verdict. Missing or uncertain
+// measurements cannot establish a physical contradiction.
+enum RunnitFairPlayEvidence: String {
+    case insufficient, consistent, inconsistent
+    static func speedAgreement(gpsSpeed: Double?, gpsAccuracy: Double?,
+                               fusionSpeed: Double?, fusionRMS: Double?) -> Self {
+        guard let g = gpsSpeed, let ga = gpsAccuracy, let f = fusionSpeed, let fa = fusionRMS,
+              g.isFinite, f.isFinite, ga.isFinite, fa.isFinite,
+              g >= 0, f >= 0, ga >= 0, fa >= 0,
+              ga <= 2, fa <= 2 else { return .insufficient }
+        // Provisional generous tolerance; these estimates may share GPS errors.
+        let tolerance = 2 + 3 * (ga + fa)
+        return abs(g - f) > tolerance ? .inconsistent : .consistent
+    }
+}
