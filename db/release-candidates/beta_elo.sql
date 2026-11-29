@@ -25,11 +25,8 @@ BEGIN
     JOIN public.users ug ON ug.id=d.challenger_user_id
     WHERE d.status='completed' AND d.host_user_id<>d.challenger_user_id
       AND d.target_distance_m IN (50,75,100) AND d.start_at IS NOT NULL
-      AND a.created_at>=d.start_at AND b.created_at>=d.start_at
-      AND a.time_ms>=ceil(d.target_distance_m*1000.0/15)
-      AND b.time_ms>=ceil(d.target_distance_m*1000.0/15)
-      AND a.time_ms<=extract(epoch from (a.created_at-d.start_at))*1000+2000
-      AND b.time_ms<=extract(epoch from (b.created_at-d.start_at))*1000+2000
+      AND runnit_private.beta_time_plausible(d.target_distance_m,a.time_ms,d.start_at,a.created_at)
+      AND runnit_private.beta_time_plausible(d.target_distance_m,b.time_ms,d.start_at,b.created_at)
       AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2
     ORDER BY greatest(a.created_at,b.created_at),d.id
   LOOP
