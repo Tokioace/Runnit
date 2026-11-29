@@ -1,11 +1,33 @@
 BEGIN;
+\ir beta_elo.sql
 \ir regional_elo.sql
 \ir regional_records.sql
 \ir beta_ranking_guard.sql
 INSERT INTO public.runner_ranking_regions VALUES
  ('00000000-0000-4000-8000-000000000011','DE','osm:R:1','Alpha city'),
  ('00000000-0000-4000-8000-000000000012','GR','osm:R:2','Beta city');
+DO $acl$
+BEGIN
+ IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_schema_privilege('anon','runnit_private','USAGE')
+ OR has_schema_privilege('authenticated','runnit_private','USAGE') THEN
+  RAISE EXCEPTION 'private Elo replay exposed';
+ END IF;
+END
+$acl$;
 SET ROLE anon;
+DO $parity$
+BEGIN
+ IF EXISTS (
+ (SELECT * FROM public.list_beta_runnit_elo(100) EXCEPT SELECT * FROM public.list_beta_runnit_regional_elo(100,'global'))
+ UNION ALL
+ (SELECT * FROM public.list_beta_runnit_regional_elo(100,'global') EXCEPT SELECT * FROM public.list_beta_runnit_elo(100))
+ ) THEN RAISE EXCEPTION 'global Elo mismatch'; END IF;
+ BEGIN PERFORM public.list_beta_runnit_regional_elo(10,'city','DE',NULL); RAISE EXCEPTION 'invalid region accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.list_beta_runnit_elo(0); RAISE EXCEPTION 'invalid limit accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END
+$parity$;
 DO $records$
 DECLARE metric text;
 BEGIN
