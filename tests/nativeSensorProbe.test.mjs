@@ -234,3 +234,13 @@ test('crossing diagnostics retain only consistent healthy pairs',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/RunnitNativeFusion\(filter: filter, targetM: target\)/);
 });
+
+test('native ballistic capture uses gravity-inclusive force only after GO',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/if let go = self.sprintUptime, data.timestamp > go \{\s*let g = data.gravity/);
+ assert.match(swift,/hypot\(hypot\(a.x \+ g.x, a.y \+ g.y\), a.z \+ g.z\) \* 9.80665/);
+ assert.match(swift,/self.ballistic.push\(time: data.timestamp, specificForce: force,\s*rotationRate: hypot\(hypot\(rate.x, rate.y\), rate.z\)\)/);
+ assert.match(swift,/self.sprintStart = now; self.sprintUptime = uptime\s*self.ballistic = RunnitBallisticEvidence\(\)/);
+ assert.match(swift,/finalBallistic = sprint == nil \? nil : \(ballistic.detected, ballistic.rotationCorroborated\)/);
+ assert.doesNotMatch(swift,/result\["(?:ballistic|finalBallistic)"\]/);
+});
