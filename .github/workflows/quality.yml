@@ -42,15 +42,6 @@ jobs:
           set -e
           cat "$RUNNER_TEMP/runnit-unused-code.log"
           echo "Unused-code diagnostic exit status: $status"
-      - name: Report legacy Leaflet references across tracked files
-        shell: bash
-        run: |
-          # Include source, tests, configuration, native projects and documentation.
-          # Exclude only dependency lockfiles and generated/minified assets.
-          git grep -nI -i -E 'leaflet|RunMarker|MapBadgeMarker|mapTileUrls|TileLayer|MapContainer' -- . ':!package-lock.json' ':!*.min.js' ':!*.svg' || {
-            status=$?
-            if [ "$status" -ne 1 ]; then exit "$status"; fi
-          }
       - name: Full automated regression suite
         env:
           NO_COLOR: '1'
