@@ -597,7 +597,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishAccountRef.current = authUser?.id ?? null;
     return () => { finishAccountRef.current = null; };
   }, [authUser?.id]);
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; lobby?: MatchedDuelState } | null>(null);
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline?: number; lobby?: MatchedDuelState } | null>(null);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
@@ -789,7 +789,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
-        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, lobby: {
+        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline ?? undefined, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
         } });
@@ -2244,6 +2244,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
+          monotonicDeadline={matchOverlay.monotonicDeadline}
           targetDistanceM={matchOverlay.targetDistanceM}
           soundEnabled={raceSoundEnabled}
           onAbort={() => confirmAbortMatchedDuel(matchOverlay.duelId)}
