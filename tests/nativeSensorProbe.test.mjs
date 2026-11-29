@@ -41,7 +41,11 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
   .replace('plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)', 'localProjection'),/\.coordinate|URLSession|UserDefaults/);
  const payload=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
  assert.doesNotMatch(payload,/coordinate|latitude|longitude|fusion\.timeline|fusionPlane/);
- assert.match(payload,/result\["experimentalFusion"\] = \["accepted": fusion.accepted, "failed": fusion.failed\]/);
+ assert.match(payload,/result\["experimentalFusion"\] = fusionSummary\(fusion, failed: false\)/);
+ const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
+ assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
+ assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed\]/);
+ assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['gpsAgeSeconds','positionUncertaintyM','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
