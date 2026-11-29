@@ -307,6 +307,13 @@ struct RunnitKalmanPlane {
 
 // Bounded in-memory acceleration timeline. GPS updates are evaluated at their
 // measurement time, not callback time. No extrapolation across missing IMU data.
+struct RunnitGPSVelocity {
+    let speed: Double
+    let speedAccuracy: Double
+    let course: Double
+    let courseAccuracy: Double
+}
+
 struct RunnitFusionTimeline {
     struct Sample {
         let time: Double
@@ -324,7 +331,7 @@ struct RunnitFusionTimeline {
         samples.append(sample)
         return true
     }
-    mutating func observe(time: Double, east: Double, north: Double, accuracyM: Double) -> Bool {
+    mutating func observe(time: Double, east: Double, north: Double, accuracyM: Double, velocity: RunnitGPSVelocity? = nil) -> Bool {
         guard time > filter.time, time - filter.time <= 3,
               let last = samples.last, last.time >= time else { return false }
         var next = filter
@@ -335,6 +342,12 @@ struct RunnitFusionTimeline {
             if end == time { break }
         }
         guard next.observe(at: time, east: east, north: north, accuracyM: accuracyM) else { return false }
+        // Inflate uncertainty because position and velocity may share GNSS errors.
+        if let v = velocity {
+            _ = next.observeGPSVelocity(at: time, speed: v.speed,
+                speedAccuracy: v.speedAccuracy * 2, course: v.course,
+                courseAccuracy: v.courseAccuracy * 2)
+        }
         filter = next
         samples.removeAll { $0.time <= time }
         return true
@@ -372,7 +385,7 @@ struct RunnitEarthAcceleration {
 // Diagnostic-only adapter. Wait for IMU coverage of each GPS timestamp.
 struct RunnitNativeFusion {
     private(set) var timeline: RunnitFusionTimeline
-    private var pending: [(time: Double, east: Double, north: Double, accuracy: Double)] = []
+    private var pending: [(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity?)] = []
     private(set) var accepted = 0
     private(set) var failed = false
     init(filter: RunnitKalmanPlane) { timeline = RunnitFusionTimeline(filter: filter) }
@@ -381,19 +394,19 @@ struct RunnitNativeFusion {
         guard timeline.push(sample) else { failed = true; pending.removeAll(); return }
         while let fix = pending.first, fix.time <= sample.time {
             pending.removeFirst()
-            if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy) { accepted += 1 }
+            if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy, velocity: fix.velocity) { accepted += 1 }
             else { failed = true; pending.removeAll(); return }
         }
     }
-    mutating func observe(time: Double, east: Double, north: Double, accuracy: Double) {
+    mutating func observe(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity? = nil) {
         guard !failed, time.isFinite, time > timeline.filter.time,
               time > (pending.last?.time ?? timeline.filter.time),
               accuracy.isFinite, accuracy >= 0, accuracy <= 15 else { return }
-        if pending.isEmpty && timeline.observe(time: time, east: east, north: north, accuracyM: accuracy) {
+        if pending.isEmpty && timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
             accepted += 1; return
         }
         guard pending.count < 16 else { failed = true; pending.removeAll(); return }
-        pending.append((time, east, north, accuracy))
+        pending.append((time, east, north, accuracy, velocity))
     }
 }
 

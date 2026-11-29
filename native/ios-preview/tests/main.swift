@@ -229,3 +229,21 @@ do {
     check(noisy.observeGPSVelocity(at: 0.2, speed: 4, speedAccuracy: 2, course: 90, courseAccuracy: 30), "accept noisy velocity")
     check(plane.east.velocity > noisy.east.velocity && abs(plane.north.velocity) < 0.000001, "accuracy weighting and course convention")
 }
+
+
+do {
+    let initial = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    var withVelocity = RunnitNativeFusion(filter: initial)
+    var baseline = RunnitNativeFusion(filter: initial)
+    let v = RunnitGPSVelocity(speed: 2, speedAccuracy: 0.2, course: 90, courseAccuracy: 5)
+    withVelocity.observe(time: 0.2, east: 0, north: 0, accuracy: 3, velocity: v)
+    baseline.observe(time: 0.2, east: 0, north: 0, accuracy: 3)
+    for i in 1...10 {
+        let sample = RunnitFusionTimeline.Sample(time: Double(i)*0.02, east: 0, north: 0)
+        withVelocity.push(sample); baseline.push(sample)
+    }
+    check(withVelocity.accepted == 1 && !withVelocity.failed, "queued velocity accepted at measurement time")
+    check(withVelocity.timeline.filter.speedMps > baseline.timeline.filter.speedMps, "queued velocity affects estimate")
+    withVelocity.observe(time: 0.2, east: 0, north: 0, accuracy: 3, velocity: v)
+    check(withVelocity.accepted == 1, "duplicate velocity not applied")
+}
