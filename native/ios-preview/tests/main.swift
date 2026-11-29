@@ -326,3 +326,23 @@ do {
         check(RunnitFusionCrossing.estimate(targetM: target, go: expected, before: before, after: plane) == nil, "reject pre-GO samples")
     }
 }
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    for i in 1...21 {
+        let time = Double(i)/4
+        check(plane.predict(to: time, eastAcceleration: i <= 4 ? 10 : 0, northAcceleration: 0), "crossing setup")
+        if i % 4 == 0 {
+            let distance = 5 + 10*(time-1)
+            check(plane.observe(at: time, east: distance, north: 0, accuracyM: 3), "crossing setup correction")
+        }
+    }
+    var timeline = RunnitFusionTimeline(filter: plane, targetM: 50)
+    check(timeline.push(.init(time: 5.5, east: 0, north: 0)), "crossing buffer")
+    check(timeline.correctedCrossing == nil, "prediction alone cannot commit crossing")
+    check(timeline.observe(time: 5.5, east: 50, north: 0, accuracyM: 3), "accept crossing correction")
+    check(timeline.correctedCrossing != nil, "GPS-supported candidate")
+    check(timeline.push(.init(time: 5.75, east: 0, north: 0)), "buffer next fix")
+    check(timeline.observe(time: 5.75, east: 45, north: 0, accuracyM: 1), "accept retreat correction")
+    check(timeline.correctedCrossing == nil, "retract crossing after correction below target")
+}
