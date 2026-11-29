@@ -129,7 +129,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   };
 
   return (
-    <main className="relative min-h-[100dvh] overflow-hidden bg-[#080d21] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] text-white sm:px-6">
+    <main className="runnit-native-auth-safe relative min-h-[100dvh] overflow-hidden bg-[#080d21] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] text-white sm:px-6">
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -right-40 -top-48 h-[28rem] w-[28rem] rounded-full bg-fuchsia-600/25 blur-[100px]" />
         <div className="absolute -left-36 top-[23rem] h-[24rem] w-[24rem] rounded-full bg-cyan-500/10 blur-[85px]" />
