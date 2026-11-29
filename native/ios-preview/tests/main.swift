@@ -445,3 +445,18 @@ do {
     check(E.displacementEvidence(distance: 50, startAccuracy: 1, endAccuracy: 1, interval: 3) == .insufficient, "long gap")
     check(E.displacementEvidence(distance: .infinity, startAccuracy: 1, endAccuracy: 1, interval: 1) == .insufficient, "invalid distance")
 }
+
+do {
+    typealias E = RunnitFairPlayEvidence
+    let motion = RunnitMotionSummary(candidates: 12, samples: 200, gaps: 0, coverage: 0.98, cadence: 180, state: "sprint-like")
+    check(E.strideEvidence(motion: motion, speed: 9, speedRMS: 0.2, duration: 4) == .consistent, "plausible step length")
+    check(E.strideEvidence(motion: motion, speed: 20, speedRMS: 0.2, duration: 4) == .inconsistent, "implausibly long inferred steps")
+    check(E.strideEvidence(motion: motion, speed: 16, speedRMS: 1, duration: 4) == .consistent, "allow speed uncertainty")
+    check(E.strideEvidence(motion: motion, speed: 20, speedRMS: 2, duration: 4) == .insufficient, "poor speed estimate")
+    check(E.strideEvidence(motion: motion, speed: 9, speedRMS: 0.2, duration: 1) == .insufficient, "short window")
+    check(E.strideEvidence(motion: motion, speed: 0, speedRMS: 0, duration: 4) == .insufficient, "stationary motion not running evidence")
+    let incomplete = RunnitMotionSummary(candidates: 12, samples: 200, gaps: 1, coverage: 0.98, cadence: 180, state: "incomplete")
+    check(E.strideEvidence(motion: incomplete, speed: 20, speedRMS: 0.2, duration: 4) == .insufficient, "motion gap not evidence")
+    let noCadence = RunnitMotionSummary(candidates: 0, samples: 200, gaps: 0, coverage: 0.98, cadence: nil, state: "insufficient")
+    check(E.strideEvidence(motion: noCadence, speed: 20, speedRMS: 0.2, duration: 4) == .insufficient, "missing peaks not evidence")
+}
