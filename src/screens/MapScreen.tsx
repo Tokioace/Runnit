@@ -1926,7 +1926,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     source: player.source,
   })), [players]);
 
-  const arcadeRuns: ArcadeMapEntry[] = openRuns.map((run) => ({
+  const arcadeRuns: ArcadeMapEntry[] = useMemo(() => openRuns.map((run) => ({
     id: run.id,
     hostUsername: run.hostUsername,
     distanceMeters: run.distanceMeters,
@@ -1934,7 +1934,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
     expiresAt: run.expiresAt,
-  }));
+  })), [openRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
+  const arcadeMapRuns = useMemo(() => openRuns.map((run, index) => ({
+    ...arcadeRuns[index],
+    location: run.location,
+  })), [openRuns, arcadeRuns]);
 
   return (
     <div className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
@@ -1954,10 +1958,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onCameraChange={setMapCamera}
         hostDialogOpen={hostOpen}
         hostLocation={hostLocation}
-        runs={openRuns.map((run, index) => ({
-          ...arcadeRuns[index],
-          location: run.location,
-        }))}
+        runs={arcadeMapRuns}
         onSelectRun={setSelectedRunId}
         onJoinRun={joinArcadeRun}
         onCancelRun={cancelArcadeRun}
