@@ -31,6 +31,11 @@ function toAuthUser(user: SessionUser | null | undefined): AuthUser | null {
   };
 }
 
+async function readAuthenticatedUserId(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getUser();
+  return error ? null : data.user?.id ?? null;
+}
+
 export function useSupabaseUser() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -138,10 +143,7 @@ export function useSupabaseUser() {
   const changePassword = useCallback(async (password: string) => {
     if (password.length < 8) throw new Error('Das Passwort muss mindestens 8 Zeichen lang sein.');
     const assertCurrent = beginAccountMutation();
-    await confirmMutationIdentity(user?.id ?? null, assertCurrent, async () => {
-      const { data, error } = await supabase.auth.getUser();
-      return error ? null : data.user?.id ?? null;
-    });
+    await confirmMutationIdentity(user?.id ?? null, assertCurrent, readAuthenticatedUserId);
     assertCurrent();
     const { data, error } = await supabase.auth.updateUser({ password });
     assertCurrent();
@@ -154,10 +156,7 @@ export function useSupabaseUser() {
     const validationError = getAccountDisplayNameError(nickname);
     if (validationError) throw new Error(validationError);
     const assertCurrent = beginAccountMutation();
-    await confirmMutationIdentity(user?.id ?? null, assertCurrent, async () => {
-      const { data, error } = await supabase.auth.getUser();
-      return error ? null : data.user?.id ?? null;
-    });
+    await confirmMutationIdentity(user?.id ?? null, assertCurrent, readAuthenticatedUserId);
     assertCurrent();
     const { data, error } = await supabase.auth.updateUser({ data: { display_name: nickname } });
     assertCurrent();
