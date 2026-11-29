@@ -685,3 +685,45 @@ enum RunnitTransportEvidence: String {
             ? .transportLike : .noPattern
     }
 }
+
+
+// Total specific force (gravity-inclusive accelerometer magnitude, m/s²),
+// not Core Motion userAcceleration. A drop and a throw are indistinguishable
+// here; the pattern is diagnostic only.
+struct RunnitBallisticEvidence {
+    private var last: Double?
+    private var freeStart: Double?
+    private var freeEnd: Double?
+    private var count = 0
+    private(set) var detected = false
+
+    mutating func push(time: Double, specificForce: Double) {
+        guard time.isFinite, specificForce.isFinite, specificForce >= 0,
+              specificForce <= 200 else {
+            freeStart = nil; freeEnd = nil; count = 0; last = nil; return
+        }
+        if let previous = last {
+            guard time > previous else { return }
+            if time - previous > 0.05 {
+                freeStart = nil; freeEnd = nil; count = 0
+            }
+        }
+        last = time
+        if specificForce <= 2 {
+            if freeEnd != nil { freeStart = nil; freeEnd = nil; count = 0 }
+            if freeStart == nil { freeStart = time }
+            count += 1
+            return
+        }
+        if let start = freeStart {
+            let span = time - start
+            if count >= 10, span >= 0.25, span <= 2 { freeEnd = time }
+            else { freeEnd = nil }
+            freeStart = nil; count = 0
+        }
+        if let end = freeEnd {
+            if time - end > 0.15 { freeEnd = nil }
+            else if specificForce >= 30 { detected = true; freeEnd = nil }
+        }
+    }
+}
