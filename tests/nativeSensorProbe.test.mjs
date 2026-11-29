@@ -168,3 +168,11 @@ test('stationary velocity update is one-shot at arm with independent live eviden
  assert.equal((swift.match(/filter\.observeStationary\(/g)||[]).length,1);
  assert.match(swift,/fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)/);
 });
+
+test('native GPS velocity uses same fix timestamp and rejects invalid metadata',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/fix\.speedAccuracy\.isFinite, fix\.speedAccuracy >= 0/);
+ assert.match(swift,/fix\.courseAccuracy\.isFinite, fix\.courseAccuracy >= 0/);
+ assert.match(swift,/return RunnitGPSVelocity\(speed: fix\.speed, speedAccuracy: fix\.speedAccuracy,\s*course: fix\.course, courseAccuracy: fix\.courseAccuracy\)/);
+ assert.match(swift,/fusion\?\.observe\(time: uptime \+ fix\.timestamp\.timeIntervalSince\(start\),\s*east: p\.east, north: p\.north, accuracy: fix\.horizontalAccuracy, velocity: velocity\)/);
+});
