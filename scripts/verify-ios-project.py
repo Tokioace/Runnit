@@ -143,6 +143,11 @@ def validate_app_icon():
     assert json.loads((ICON_SET / "Contents.json").read_text()) == icon_catalog(), "incorrect icon catalog"
     assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;" in PROJECT.read_text(), "app icon not selected"
 
+# Current beta classification: system HTTPS/WebKit and Apple Keychain.
+# Reassess whenever app or third-party encryption changes.
+def validate_export_compliance(manifest):
+    assert manifest.get("ITSAppUsesNonExemptEncryption") is False, "missing or incorrect export compliance declaration"
+
 def validate():
     validate_app_icon()
     scene = SCENE.read_text()
@@ -151,6 +156,7 @@ def validate():
     validate_native_config(ROOT / "capacitor.config.json", APP / "capacitor.config.json")
     validate_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
     manifest = plistlib.loads(PLIST.read_bytes())
+    validate_export_compliance(manifest)
     for key, value in PURPOSES.items():
         assert manifest.get(key) == value, "permission description missing"
     assert not any(key in manifest for key in (
@@ -172,6 +178,7 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     info = app / "Info.plist"
     assert info.is_file() and not info.is_symlink(), "compiled Info.plist missing or linked"
     manifest = plistlib.loads(info.read_bytes())
+    validate_export_compliance(manifest)
     assert manifest.get("CFBundleIdentifier") == "app.runnit.ios", "compiled bundle identifier mismatch"
     for key, value in PURPOSES.items():
         assert manifest.get(key) == value, "compiled permission description mismatch"
@@ -212,6 +219,7 @@ if __name__ == "__main__":
         assert not MANIFEST.exists(), "already prepared"
         manifest = plistlib.loads(PLIST.read_bytes())
         manifest.update(PURPOSES)
+        manifest['ITSAppUsesNonExemptEncryption'] = False
         PLIST.write_bytes(plistlib.dumps(manifest, sort_keys=False))
         install_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
         install_app_icon()
