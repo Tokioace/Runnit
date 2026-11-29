@@ -1,4 +1,4 @@
-import { canStartGhostCountdown } from '../lib/ghostCountdown';
+import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
 import { isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
 import { createLatestRead } from '../lib/latestRead';
@@ -358,6 +358,15 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const text = err.code === 1 ? 'Standort verweigert. Bitte Safari-Ortungsfreigabe prüfen.'
       : err.code === 2 ? 'GPS vorübergehend nicht verfügbar.'
         : 'GPS-Zeitüberschreitung. Bitte im Freien erneut versuchen.';
+    if (canRecoverGhostCountdownGpsError(phaseRef.current, err.code)) {
+      readyRef.current = null;
+      startFixesRef.current = [];
+      setFixIssue('missing');
+      setFixTimestampMs(null);
+      setAccuracyM(null);
+      setNotice(text + ' Warte auf einen neuen GPS-Fix vor GO.');
+      return;
+    }
     if (phaseRef.current === 'running') {
       interruptedRef.current = true;
       setInterrupted(true);
