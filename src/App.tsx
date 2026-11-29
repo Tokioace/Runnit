@@ -19,6 +19,7 @@ import { AUTH_CALLBACK_PATH, isNativeAuthRuntime } from './lib/authRedirect';
 import { hasPendingWebRegistration, forgetWebRegistration } from './lib/pendingRegistration';
 import NativeSensorScreen from './screens/NativeSensorScreen';
 import { maybeRunPreviewSmoke } from './lib/nativePreviewSmoke';
+import { useTabSwipe } from './hooks/useTabSwipe';
 import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
@@ -49,6 +50,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
+  useTabSwipe(location.pathname, isNativeAuthRuntime() && !auth.loading);
   const previousSignedInId = useRef<string | null>(null);
 
   // On navigation, do not retain the previous screen's scroll position.
