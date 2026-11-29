@@ -269,7 +269,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             // Only initialize diagnostic fusion with a recent anchor and independently confirmed rest.
             if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
-               var filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
+               let goAccuracy = RunnitKalmanPlane.goAnchorAccuracy(accuracyM: fix.horizontalAccuracy, age: age),
+               var filter = RunnitKalmanPlane(time: uptime, accuracyM: goAccuracy) {
                 _ = filter.observeStationary(at: uptime)
                 self.fusionPlane = plane
                 self.fusion = RunnitNativeFusion(filter: filter)

@@ -246,6 +246,12 @@ struct RunnitKalmanPlane {
         guard time.isFinite, let axis = RunnitKalmanAxis(accuracyM: accuracyM) else { return nil }
         east = axis; north = axis; self.time = time; lastObservation = time
     }
+    // Conservative start allowance for residual motion during anchor age.
+    static func goAnchorAccuracy(accuracyM: Double, age: Double) -> Double? {
+        guard accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15,
+              age.isFinite, age >= 0, age <= 1 else { return nil }
+        return accuracyM + 0.5 * age
+    }
     // Course is clockwise from geographic north. Use conservative isotropic
     // variance to cover both speed and direction uncertainty.
     mutating func observeGPSVelocity(at timestamp: Double, speed: Double, speedAccuracy: Double,
