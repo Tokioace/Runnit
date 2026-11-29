@@ -661,6 +661,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     audioPlayedRef.current = false;
     setMotionGaps(0); setStepCount(0); setSummary(null); setInterrupted(false); setSaveStatus('idle');
     setSavedMessage(''); setLive(first); setCurrentPhase('running');
+    void nativePreparation.current?.arm(target);
     setNotice('RUN! Distanz über GPS, Schritte über Bewegungssensoren. Display eingeschaltet lassen.');
     return true;
   };
