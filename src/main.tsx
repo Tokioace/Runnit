@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { isNativeAuthRuntime } from './lib/authRedirect'
 import RouteScrollToTop from './components/ui/RouteScrollToTop'
 import AppErrorBoundary from './components/ui/AppErrorBoundary'
 import './index.css'
@@ -9,6 +10,9 @@ import './index.css'
 import './styles/runnitMaster.css'
 import './styles/arcadeMap.css'
 import './styles/maplibreArcade.css'
+
+// Scope native layout corrections to the bundled iOS runtime only.
+if (isNativeAuthRuntime()) document.documentElement.dataset.runnitNative = 'ios'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

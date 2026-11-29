@@ -620,3 +620,23 @@ html, body, #root {
   .runnit-stats-overview .runnit-stats-heading { font-size: .83rem; }
   .runnit-stats-period { font-size: 8px; }
 }
+
+/* Native iOS: retain the entire approved artwork and its relative hit areas.
+   Ambient background fills the remaining safe-area space. Web/PWA unchanged. */
+html[data-runnit-native="ios"] .runnit-launch-screen > div.relative {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+html[data-runnit-native="ios"] .runnit-launch-art {
+  position: relative;
+  left: auto;
+  width: min(100%, 600px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 941 / 1672));
+  max-width: 100%;
+  height: auto;
+  transform: none;
+}
+html[data-runnit-native="ios"] .runnit-native-auth-safe {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+}
