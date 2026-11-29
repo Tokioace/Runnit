@@ -170,3 +170,10 @@ test('person and event markers preserve independent click semantics', () => {
   assert.match(renderer, /new Marker\(\{ element: markerShell\(el\), anchor: 'center' \}\)/);
   assert.match(renderer, /new Marker\(\{ element: markerShell\(el\), anchor: 'bottom' \}\)/);
 });
+
+test('legacy Leaflet packages and global stylesheet stay removed', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const deps = {...manifest.dependencies, ...manifest.devDependencies};
+  for (const name of ['leaflet', 'react-leaflet', '@types/leaflet']) assert.equal(deps[name], undefined);
+  assert.doesNotMatch(readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8'), /leaflet\/dist/);
+});
