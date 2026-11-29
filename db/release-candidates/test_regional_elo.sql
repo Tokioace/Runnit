@@ -1,14 +1,16 @@
 BEGIN;
 \ir beta_elo.sql
 \ir regional_elo.sql
-\ir regional_records.sql
 \ir beta_ranking_guard.sql
+\ir regional_records.sql
 INSERT INTO public.runner_ranking_regions VALUES
  ('00000000-0000-4000-8000-000000000011','DE','osm:R:1','Alpha city'),
  ('00000000-0000-4000-8000-000000000012','GR','osm:R:2','Beta city');
 DO $acl$
 BEGIN
- IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
+ IF has_function_privilege('anon','runnit_private.beta_record_scores(integer)','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.beta_record_scores(integer)','EXECUTE')
+ OR has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
  OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
  OR has_schema_privilege('anon','runnit_private','USAGE')
  OR has_schema_privilege('authenticated','runnit_private','USAGE') THEN
