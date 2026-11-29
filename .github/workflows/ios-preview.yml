@@ -22,6 +22,11 @@ on:
       - 'postcss.config.*'
   workflow_dispatch:
     inputs:
+      build_testflight:
+        description: 'Manually authorize signed archive/export (macOS minutes; no upload)'
+        required: true
+        type: boolean
+        default: false
       build_simulator:
         description: 'Run optional macOS simulator build (uses hosted runner minutes)'
         required: true
@@ -131,3 +136,60 @@ jobs:
           path: ${{ runner.temp }}/runnit-ios-preview/smoke/
           retention-days: 7
           if-no-files-found: ignore
+
+  testflight_archive:
+    name: Signed TestFlight archive rehearsal (no upload)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && inputs.test_backend && !inputs.build_simulator
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: runnit-ios-preview-input
+          path: ${{ runner.temp }}/runnit-ios-preview
+      - name: Extract checked project
+        working-directory: ${{ runner.temp }}/runnit-ios-preview
+        run: tar -xzf runnit-ios-project.tar.gz && rm runnit-ios-project.tar.gz
+      - name: Install pinned native dependencies and verify inputs
+        working-directory: ${{ runner.temp }}/runnit-ios-preview
+        run: |
+          npm ci --ignore-scripts
+          python3 verify-ios-project.py --verify
+      - name: Archive and export with Apple automatic signing
+        working-directory: ${{ runner.temp }}/runnit-ios-preview
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ASC_KEY_ID:?Missing API key ID}" "${ASC_ISSUER_ID:?Missing issuer ID}" "${ASC_PRIVATE_KEY:?Missing private key}" "${APPLE_TEAM_ID:?Missing team ID variable}"
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]+$ && "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          key="$keydir/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
+          unset ASC_PRIVATE_KEY
+          openssl pkey -in "$key" -noout
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runnit.xcarchive" "${auth[@]}" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          python3 - <<'PY'
+          import os, plistlib
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          app = root / "Runnit.xcarchive/Products/Applications/App.app"
+          with (app / "Info.plist").open("rb") as f:
+              assert plistlib.load(f)["CFBundleIdentifier"] == "app.runnit.ios"
+          with (root / "ExportOptions.plist").open("wb") as f:
+              plistlib.dump({"method": "app-store-connect", "destination": "export", "signingStyle": "automatic", "teamID": os.environ["APPLE_TEAM_ID"], "manageAppVersionAndBuildNumber": False}, f)
+          PY
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runnit.xcarchive" -exportPath "$RUNNER_TEMP/runnit-export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" "${auth[@]}"
+          find "$RUNNER_TEMP/runnit-export" -maxdepth 1 -name '*.ipa' -type f | grep -q .
+          echo "Signed export completed; no upload performed."
