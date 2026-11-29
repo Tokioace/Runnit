@@ -172,3 +172,11 @@ test('duel motion epoch is captured once at race mount', async () => {
  assert.ok(overlay.includes('useState(() => Date.now() - performance.now())'));
  assert.ok(overlay.includes('motionEventSample(event, motionEpoch, performance.now())'));
 });
+
+test('live duel timer advances monotonically while GPS notices retain GPS epoch', async () => {
+ const {readFileSync} = await import('node:fs');
+ const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+ const overlay = source.slice(source.indexOf('function RaceOverlay('));
+ assert.ok(overlay.includes('timerAnchor.elapsedMs + Math.max(0, performance.now() - timerAnchor.monoMs)'));
+ assert.ok(overlay.includes('duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice)'));
+});
