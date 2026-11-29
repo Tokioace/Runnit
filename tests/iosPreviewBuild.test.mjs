@@ -92,3 +92,16 @@ test('native layout preserves launch hit geometry and reserves dashboard dock sp
  assert.match(home,/html\[data-runnit-native="ios"\] \.runnit-showcase-stage\s*\{[^}]*overflow-y: auto;/s);
  assert.match(home,/html\[data-runnit-native="ios"\] \.runnit-showcase-home > \.runnit-game-dock\s*\{[^}]*position: relative;[^}]*flex: 0 0 auto;/s);
 });
+
+
+test('approved opaque native app icon is copied and integrity checked',()=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ const verifier=read('scripts/verify-ios-project.py');
+ const bytes=readFileSync(new URL('../native/ios-preview/Runnit-AppIcon.png',import.meta.url));
+ assert.equal(bytes.readUInt32BE(16),1024);
+ assert.equal(bytes.readUInt32BE(20),1024);
+ assert.equal(bytes[25],2);
+ assert.match(flow,/native\/ios-preview\/Runnit-AppIcon\.png/);
+ assert.match(verifier,/install_app_icon\(\)/);
+ assert.match(verifier,/validate_app_icon\(\)/);
+});
