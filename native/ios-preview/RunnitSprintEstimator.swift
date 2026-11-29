@@ -384,3 +384,44 @@ struct RunnitStationaryBias {
         return (e,n)
     }
 }
+
+
+// Independent, conservative evidence for a pre-start zero velocity update.
+// Low acceleration alone cannot distinguish rest from constant velocity.
+struct RunnitStationaryEvidence {
+    private var firstMotion: Double?
+    private var lastMotion: Double?
+    private var firstGPS: Double?
+    private var lastGPS: Double?
+    mutating func motion(time: Double, magnitude: Double, rotation: Double) {
+        guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude <= 0.5,
+              rotation.isFinite, rotation >= 0, rotation <= 0.1 else {
+            firstMotion = nil; lastMotion = nil; return
+        }
+        if let last = lastMotion, time <= last || time-last > 0.1 {
+            firstMotion = nil; lastMotion = nil
+        }
+        if firstMotion == nil { firstMotion = time }
+        lastMotion = time
+    }
+    mutating func gps(time: Double, speed: Double, accuracy: Double) {
+        guard time.isFinite, speed.isFinite, speed >= 0,
+              accuracy.isFinite, accuracy >= 0, speed+accuracy <= 0.5 else {
+            firstGPS = nil; lastGPS = nil; return
+        }
+        if let last = lastGPS {
+            guard time > last else { firstGPS = nil; lastGPS = nil; return }
+            if time-last > 1.5 { firstGPS = nil }
+        }
+        if firstGPS == nil { firstGPS = time }
+        lastGPS = time
+    }
+    func confirmed(at time: Double) -> Bool {
+        guard time.isFinite, let m0 = firstMotion, let m1 = lastMotion,
+              let g0 = firstGPS, let g1 = lastGPS,
+              time >= m1, time-m1 <= 0.1, time >= g1, time-g1 <= 1,
+              m1-m0 >= 1, g1-g0 >= 0.5,
+              min(m1,g1)-max(m0,g0) >= 0.5 else { return false }
+        return true
+    }
+}
