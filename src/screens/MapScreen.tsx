@@ -2432,6 +2432,8 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   finishCallbackRef.current = onFinish;
   const liveStepCounter = useRef(new LiveStepPeakCounter());
   const motionCapture = useRef(new DuelMotionCapture(startedAt));
+  // Align monotonic motion timestamps with the local GPS epoch at race mount.
+  const [motionEpoch] = useState(() => Date.now() - performance.now());
   const [liveStepCount, setLiveStepCount] = useState(0);
   const finishedRef = useRef(false);
   const measurementLifetime = useRef(createMeasurementLifetime());
@@ -2543,7 +2545,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
       if (finishedRef.current) return;
       if (!isLive()) return;
       if (document.visibilityState !== 'visible') return;
-      const sample = motionEventSample(event, performance.timeOrigin, performance.now());
+      const sample = motionEventSample(event, motionEpoch, performance.now());
       if (!sample || !motionCapture.current.push(sample)) return;
       const updated = liveStepCounter.current.push(sample);
       if (updated !== null) setLiveStepCount(updated);
