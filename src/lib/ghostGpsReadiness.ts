@@ -2,7 +2,7 @@ import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS, type GpsSample } from './sprintGps.ts';
 
 export type GhostGpsFixIssue = 'missing' | 'invalid' | 'poor-accuracy' | 'stale' | 'future-timestamp' | 'ready';
-export type GhostGpsFixInfo = Readonly<{
+type GhostGpsFixInfo = Readonly<{
   issue: GhostGpsFixIssue;
   ageMs: number | null;
   accuracyM: number | null;
