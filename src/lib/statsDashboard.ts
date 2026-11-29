@@ -1,7 +1,7 @@
 import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
-export type StatsDay = { key: string; label: string; sessions: number; measuredDistanceM: number };
-export type StatsOverview = {
+type StatsDay = { key: string; label: string; sessions: number; measuredDistanceM: number };
+type StatsOverview = {
   days: StatsDay[];
   completedDuels: number; wins: number; losses: number; ties: number;
   ghostTrainings: number; soloTrainings: number;
