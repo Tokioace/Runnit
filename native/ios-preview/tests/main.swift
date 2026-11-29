@@ -460,3 +460,18 @@ do {
     let noCadence = RunnitMotionSummary(candidates: 0, samples: 200, gaps: 0, coverage: 0.98, cadence: nil, state: "insufficient")
     check(E.strideEvidence(motion: noCadence, speed: 20, speedRMS: 0.2, duration: 4) == .insufficient, "missing peaks not evidence")
 }
+
+do {
+    typealias E = RunnitTransportEvidence
+    let quiet = RunnitMotionSummary(candidates: 0, samples: 250, gaps: 0, coverage: 0.98, cadence: nil, state: "insufficient")
+    let running = RunnitMotionSummary(candidates: 16, samples: 250, gaps: 0, coverage: 0.98, cadence: 192, state: "sprint-like")
+    check(E.evaluate(motion: quiet, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 5) == .transportLike, "sustained speed without peaks")
+    check(E.evaluate(motion: running, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 5) == .noPattern, "running rhythm")
+    check(E.evaluate(motion: quiet, minimumSpeed: 2, maximumSpeedRMS: 0.2, duration: 5) == .insufficient, "low speed")
+    check(E.evaluate(motion: quiet, minimumSpeed: 7, maximumSpeedRMS: 1, duration: 5) == .insufficient, "uncertain sustained speed")
+    check(E.evaluate(motion: quiet, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 2) == .insufficient, "short window")
+    let gap = RunnitMotionSummary(candidates: 0, samples: 250, gaps: 1, coverage: 0.98, cadence: nil, state: "incomplete")
+    check(E.evaluate(motion: gap, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 5) == .insufficient, "missing motion not transport evidence")
+    let sparse = RunnitMotionSummary(candidates: 0, samples: 30, gaps: 0, coverage: 0.98, cadence: nil, state: "insufficient")
+    check(E.evaluate(motion: sparse, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 5) == .insufficient, "sparse sampling")
+}

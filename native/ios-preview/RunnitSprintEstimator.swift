@@ -665,3 +665,23 @@ extension RunnitFairPlayEvidence {
         return lowerStepLength > 4 ? .inconsistent : .consistent
     }
 }
+
+
+// A transport-like pattern is ambiguous (e.g. a stabilized phone).
+// Keep it separate from physical contradictions and never infer vehicle type.
+enum RunnitTransportEvidence: String {
+    case insufficient, noPattern, transportLike
+    static func evaluate(motion: RunnitMotionSummary, minimumSpeed: Double,
+                         maximumSpeedRMS: Double, duration: Double) -> Self {
+        guard duration.isFinite, duration >= 4, duration <= 10,
+              minimumSpeed.isFinite, minimumSpeed >= 0,
+              maximumSpeedRMS.isFinite, maximumSpeedRMS >= 0, maximumSpeedRMS <= 1,
+              motion.coverage.isFinite, motion.coverage >= 0.95, motion.coverage <= 1,
+              motion.gaps == 0, Double(motion.samples) >= duration * 25,
+              motion.candidates >= 0, motion.candidates <= motion.samples,
+              motion.state != "incomplete" else { return .insufficient }
+        guard minimumSpeed - 3 * maximumSpeedRMS >= 5 else { return .insufficient }
+        return motion.candidates <= 1 && motion.state == "insufficient" && motion.cadence == nil
+            ? .transportLike : .noPattern
+    }
+}
