@@ -1566,6 +1566,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         throw new Error('Renn-Erstellung wurde nicht bestätigt.');
       }
 
+      if (data.host_user_id !== authUser.id || data.target_distance_m !== distanceMeters) {
+        throw new Error('Renn-Erstellung stimmt nicht mit dem angeforderten Event überein.');
+      }
+
       // Realtime may have already observed a match or terminal transition while
       // the create response was in flight. Never restore that event as open.
       if (knownNonOpenRunIdsRef.current.has(data.id)) {
