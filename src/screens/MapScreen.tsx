@@ -2417,7 +2417,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 }
 
 function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics) => void; onAbort: () => Promise<void> }) {
-  const [elapsedMs, setElapsedMs] = useState(Math.max(0, Date.now() - startedAt));
+  const [timerAnchor] = useState(() => ({
+    monoMs: performance.now(),
+    elapsedMs: Math.max(0, Date.now() - startedAt),
+  }));
+  const [elapsedMs, setElapsedMs] = useState(timerAnchor.elapsedMs);
   const [displayDistanceM, setDisplayDistanceM] = useState(0);
   const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(null);
   const [maxSpeed, setMaxSpeed] = useState(0);
@@ -2473,10 +2477,10 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
     const isLive = measurementLifetime.current.capture();
     const id = setInterval(() => {
       if (!isLive()) return;
-      setElapsedMs(Math.max(0, Date.now() - startedAt));
+      setElapsedMs(timerAnchor.elapsedMs + Math.max(0, performance.now() - timerAnchor.monoMs));
     }, 50);
     return () => clearInterval(id);
-  }, [startedAt]);
+  }, [timerAnchor]);
 
   // Use GPS fix timestamps, not callback arrival times. Keep measurement and
   // completion side effects outside React state updaters (which may be replayed).
@@ -2556,7 +2560,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
 
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
   const seconds = (elapsedMs / 1000).toFixed(2);
-  const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, startedAt + elapsedMs, gpsErrorNotice);
+  const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));
   return (
     <div className="race-arcade-screen race-arcade-live">

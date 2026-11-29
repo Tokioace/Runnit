@@ -32,7 +32,7 @@ test('live race displays GPS errors without aborting and only accepted fixes cle
  assert.match(overlay,/watchPosition\(handle, handleError,/);
  assert.match(overlay,/GPS wird auf diesem Gerät nicht unterstützt/);
  assert.match(overlay,/GPS konnte nicht gestartet werden/);
- assert.match(overlay,/duelGpsLiveNotice\(measurementRef.current.sprint, startedAt \+ elapsedMs, gpsErrorNotice\)/);
+ assert.match(overlay,/duelGpsLiveNotice\(measurementRef.current.sprint, Date.now\(\), gpsErrorNotice\)/);
  assert.match(overlay,/GPS-Bewertung experimentell · nicht verifiziert\{gpsNotice/);
  const c=overlay.indexOf('const handleError ='),d=overlay.indexOf('return () =>',c);
  assert.doesNotMatch(overlay.slice(c,d),/onAbort\(|finishCallbackRef.current\(|advanceDuelGpsMeasurement\(/);
