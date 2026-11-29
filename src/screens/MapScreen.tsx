@@ -1037,7 +1037,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
         let mapped: OpenRun[] = [];
         if (data && data.length > 0) {
-          const hostIds = Array.from(new Set(data.map((d: any) => d.host_user_id).filter(Boolean)));
+          const hostIds = Array.from(new Set(data
+            .filter((d: any) => d.status === 'open' &&
+              (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
+            .map((d: any) => d.host_user_id).filter(Boolean)));
           // Nicknames are optional enrichment, not a prerequisite for
           // showing a server-confirmed open challenge.
           let hostUsers: Array<{ id: string; username: string }> = [];
