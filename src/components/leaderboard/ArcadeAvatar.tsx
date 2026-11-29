@@ -1,7 +1,7 @@
 /** Original, deterministic vector portraits for the explicitly fictional
  * leaderboard DESIGN PREVIEW. No fetched identities, profile photos, or
  * claims about real users. Each is a tiny blue-visor Y2K arcade runner. */
-export type ArcadeAvatarVariant = 'speed' | 'night' | 'aero' | 'player' | 'hikari';
+type ArcadeAvatarVariant = 'speed' | 'night' | 'aero' | 'player' | 'hikari';
 
 const designs: Record<ArcadeAvatarVariant, {
   sky: string; shadow: string; glow: string; hair: string; skin: string; suit: string;
