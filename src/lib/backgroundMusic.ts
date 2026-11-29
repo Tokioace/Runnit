@@ -1,0 +1,133 @@
+import { sharedRaceAudioContext } from './arcadeRaceAudio';
+
+type RaceMusicPhase = 'menu' | 'countdown' | 'running';
+const owners = new Map<symbol, RaceMusicPhase>();
+const SOURCE = '/system-rock.mp3';
+const FADE_OUT_SECONDS = 2;
+const FADE_IN_SECONDS = 3;
+let enabled = true;
+let volume = 0.6;
+try {
+  enabled = localStorage.getItem('runnit:music-enabled') !== '0';
+  const stored = localStorage.getItem('runnit:music-volume');
+  if (stored !== null && Number.isFinite(Number(stored))) volume = Math.max(0, Math.min(1, Number(stored)));
+} catch { /* Optional preferences. */ }
+let player: HTMLAudioElement | null = null;
+let gain: GainNode | null = null;
+let context: AudioContext | null = null;
+let active = false;
+let unlocked = false;
+let pending = false;
+let pauseTimer: ReturnType<typeof setTimeout> | undefined;
+let ramp = { from: 0, to: 0, start: 0, end: 0 };
+
+function phase(): RaceMusicPhase {
+  if ([...owners.values()].includes('running')) return 'running';
+  return [...owners.values()].includes('countdown') ? 'countdown' : 'menu';
+}
+function mayPlay() {
+  return active && enabled && volume > 0 && document.visibilityState === 'visible' && phase() === 'menu';
+}
+function clearPause() {
+  if (pauseTimer !== undefined) clearTimeout(pauseTimer);
+  pauseTimer = undefined;
+}
+function setGain(to: number, duration: number) {
+  if (!gain || !context) return;
+  const now = context.currentTime;
+  const progress = ramp.end > ramp.start ? Math.max(0, Math.min(1, (now - ramp.start) / (ramp.end - ramp.start))) : 1;
+  const from = ramp.from + (ramp.to - ramp.from) * progress;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(duration ? from : to, now);
+  if (duration) gain.gain.linearRampToValueAtTime(to, now + duration);
+  ramp = { from: duration ? from : to, to, start: now, end: now + duration };
+}
+function stopNow() {
+  clearPause();
+  setGain(0, 0);
+  player?.pause();
+}
+function reconcile() {
+  if (!active || !enabled || volume === 0 || document.visibilityState !== 'visible' || phase() === 'running') {
+    stopNow();
+    return;
+  }
+  if (phase() === 'countdown') {
+    if (!player || player.paused || pauseTimer !== undefined) return;
+    setGain(0, FADE_OUT_SECONDS);
+    pauseTimer = setTimeout(() => { pauseTimer = undefined; if (!mayPlay()) stopNow(); }, FADE_OUT_SECONDS * 1000);
+    return;
+  }
+  clearPause();
+  if (!player || !unlocked) return;
+  if (!player.paused) {
+    setGain(volume, FADE_IN_SECONDS);
+    return;
+  }
+  if (pending) return;
+  pending = true;
+  void player.play().then(() => {
+    if (mayPlay()) setGain(volume, FADE_IN_SECONDS);
+    else stopNow();
+  }).catch(() => { unlocked = false; stopNow(); }).finally(() => { pending = false; });
+}
+function activate() {
+  if (!mayPlay() || pending) return;
+  try {
+    if (!player) {
+      const ctx = sharedRaceAudioContext();
+      if (!ctx) return;
+      const element = new Audio(SOURCE);
+      element.loop = true;
+      element.preload = 'auto';
+      const node = ctx.createGain();
+      node.gain.value = 0;
+      ctx.createMediaElementSource(element).connect(node).connect(ctx.destination);
+      context = ctx;
+      player = element;
+      gain = node;
+    }
+    if (!context) return;
+    // Both calls are made within a real user gesture, before any await.
+    if (context.state !== 'running') void context.resume().catch(() => {});
+    unlocked = true;
+    reconcile();
+  } catch { stopNow(); }
+}
+export function mountBackgroundMusic() {
+  active = true;
+  const visibility = () => { if (document.visibilityState !== 'visible') stopNow(); else reconcile(); };
+  document.addEventListener('visibilitychange', visibility);
+  document.addEventListener('click', activate, true);
+  document.addEventListener('touchend', activate, true);
+  window.addEventListener('pagehide', stopNow);
+  reconcile();
+  return () => {
+    active = false;
+    stopNow();
+    document.removeEventListener('visibilitychange', visibility);
+    document.removeEventListener('click', activate, true);
+    document.removeEventListener('touchend', activate, true);
+    window.removeEventListener('pagehide', stopNow);
+  };
+}
+export function setRaceMusicPhase(owner: symbol, next: RaceMusicPhase) {
+  if (owners.get(owner) === next) return;
+  owners.set(owner, next);
+  reconcile();
+}
+export function releaseRaceMusic(owner: symbol) {
+  owners.delete(owner);
+  reconcile();
+}
+export function getMusicPreferences() { return { enabled, volume }; }
+export function setMusicPreferences(next: { enabled: boolean; volume: number }) {
+  enabled = next.enabled;
+  if (Number.isFinite(next.volume)) volume = Math.max(0, Math.min(1, next.volume));
+  try {
+    localStorage.setItem('runnit:music-enabled', enabled ? '1' : '0');
+    localStorage.setItem('runnit:music-volume', String(volume));
+  } catch {}
+  if (enabled && !unlocked) activate();
+  else reconcile();
+}
