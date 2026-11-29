@@ -874,7 +874,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       ...summary,
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current),
-      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished'),
+      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms),
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };
