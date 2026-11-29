@@ -531,6 +531,15 @@ struct RunnitStationaryEvidence {
 // Experimental crossing candidate, not an official finish. Both samples must
 // bracket the target in the same prediction history.
 struct RunnitFusionCrossing {
+    // First-order timing uncertainty proxy, not a calibrated confidence interval.
+    // Use radial crossing speed rather than total speed (which may be tangential).
+    static func timingUncertainty(positionRMS: Double, radialSpeed: Double, interval: Double) -> Double? {
+        guard positionRMS.isFinite, positionRMS >= 0,
+              radialSpeed.isFinite, radialSpeed >= 0.5, radialSpeed <= 15,
+              interval.isFinite, interval > 0, interval <= 0.25 else { return nil }
+        let value = positionRMS / radialSpeed + interval / 2
+        return value.isFinite ? value : nil
+    }
     static func estimate(targetM: Int, go: Double, before: RunnitKalmanPlane,
                          after: RunnitKalmanPlane) -> Double? {
         let target = Double(targetM)
