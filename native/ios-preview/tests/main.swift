@@ -411,3 +411,13 @@ do {
     valid.observe(time: 0.1, east: 1000, north: 0, accuracy: 1)
     check(!valid.failed && valid.accepted == 1, "duplicate accepted timestamp ignored")
 }
+
+do {
+    typealias E = RunnitFairPlayEvidence
+    check(E.speedAgreement(gpsSpeed: 10, gpsAccuracy: 0.2, fusionSpeed: 9, fusionRMS: 0.3) == .consistent, "ordinary sprint agreement")
+    check(E.speedAgreement(gpsSpeed: 20, gpsAccuracy: 0.2, fusionSpeed: 5, fusionRMS: 0.3) == .inconsistent, "large speed contradiction")
+    check(E.speedAgreement(gpsSpeed: 20, gpsAccuracy: 3, fusionSpeed: 5, fusionRMS: 0.3) == .insufficient, "poor GPS not a contradiction")
+    check(E.speedAgreement(gpsSpeed: nil, gpsAccuracy: nil, fusionSpeed: 5, fusionRMS: 0.3) == .insufficient, "missing GPS")
+    check(E.speedAgreement(gpsSpeed: 10, gpsAccuracy: 0.2, fusionSpeed: 9, fusionRMS: .nan) == .insufficient, "invalid uncertainty")
+    check(E.speedAgreement(gpsSpeed: 10, gpsAccuracy: 0, fusionSpeed: 8, fusionRMS: 0) == .consistent, "inclusive tolerance")
+}
