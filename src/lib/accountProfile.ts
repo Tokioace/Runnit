@@ -3,8 +3,8 @@
  * It is stored in the currently authenticated user's Supabase Auth metadata;
  * no public username availability, uniqueness, or anti-impersonation is implied.
  */
-export const MIN_DISPLAY_NAME_LENGTH = 3;
-export const MAX_DISPLAY_NAME_LENGTH = 24;
+const MIN_DISPLAY_NAME_LENGTH = 3;
+const MAX_DISPLAY_NAME_LENGTH = 24;
 
 export function normalizeDisplayName(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
