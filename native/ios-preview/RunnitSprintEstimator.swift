@@ -1,5 +1,11 @@
 import Foundation
 
+enum RunnitGPSAccuracy {
+    static func isValid(_ accuracy: Double, maximum: Double) -> Bool {
+        accuracy.isFinite && accuracy >= 0 && accuracy <= maximum
+    }
+}
+
 // Pure estimator. No Core Location, I/O, network or persistence. All durations
 // are seconds relative to the manually armed start; distance is displacement.
 struct RunnitSprintEstimator {
@@ -25,7 +31,7 @@ struct RunnitSprintEstimator {
         guard !invalid, finishSeconds == nil else { return false }
         guard seconds.isFinite, seconds >= 0, seconds <= 30, displacementM.isFinite,
               displacementM >= 0, segmentM.isFinite, segmentM >= 0,
-              accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15 else {
+              RunnitGPSAccuracy.isValid(accuracyM, maximum: 15) else {
             rejected += 1; return false
         }
         let dt = seconds - previousSeconds
@@ -147,7 +153,7 @@ struct RunnitKalmanAxis {
     private var p01 = 0.0
 
     init?(accuracyM: Double) {
-        guard accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15 else { return nil }
+        guard RunnitGPSAccuracy.isValid(accuracyM, maximum: 15) else { return nil }
         p00 = max(1, accuracyM * accuracyM)
     }
 
@@ -196,8 +202,7 @@ struct RunnitKalmanAxis {
     }
 
     mutating func observe(position measurement: Double, accuracyM: Double) -> Bool {
-        guard measurement.isFinite, abs(measurement) <= 1000, accuracyM.isFinite,
-              accuracyM >= 0, accuracyM <= 15 else { return false }
+        guard measurement.isFinite, abs(measurement) <= 1000, RunnitGPSAccuracy.isValid(accuracyM, maximum: 15) else { return false }
         let r = max(1, accuracyM * accuracyM)
         let innovation = measurement - position
         let variance = p00 + r
@@ -249,7 +254,7 @@ struct RunnitKalmanPlane {
     }
     // Conservative start allowance for residual motion during anchor age.
     static func goAnchorAccuracy(accuracyM: Double, age: Double) -> Double? {
-        guard accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15,
+        guard RunnitGPSAccuracy.isValid(accuracyM, maximum: 15),
               age.isFinite, age >= 0, age <= 1 else { return nil }
         return accuracyM + 0.5 * age
     }
@@ -304,7 +309,7 @@ struct RunnitKalmanPlane {
     mutating func observe(at timestamp: Double, east eastM: Double, north northM: Double, accuracyM: Double) -> Bool {
         guard timestamp == time, timestamp > lastObservation,
               hypot(eastM, northM) <= 1000,
-              accuracyM.isFinite, accuracyM >= 0, accuracyM <= 15 else { return false }
+              RunnitGPSAccuracy.isValid(accuracyM, maximum: 15) else { return false }
         // Joint normalized innovation: diagonal outliers must not pass two
         // independent axis gates. Accuracy is a provisional noise proxy.
         let r = max(1, accuracyM * accuracyM)
@@ -494,7 +499,7 @@ struct RunnitNativeFusion {
     mutating func observe(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity? = nil) {
         guard !failed, time.isFinite, time > timeline.filter.time,
               time > (pending.last?.time ?? timeline.filter.time),
-              accuracy.isFinite, accuracy >= 0, accuracy <= 15 else { return }
+              RunnitGPSAccuracy.isValid(accuracy, maximum: 15) else { return }
         if pending.isEmpty && time <= timeline.coveredThrough {
             if timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
                 accepted += 1
