@@ -245,20 +245,3 @@ html[data-runnit-native="ios"] .runnit-showcase-home > .runnit-game-dock {
   html[data-runnit-native="ios"] .runnit-showcase-goal,
   html[data-runnit-native="ios"] .runnit-showcase-records { margin-top: 8px; }
 }
-
-
-/* Keep compact cards above the shared dock; retain scroll fallback for long content. */
-html[data-runnit-native="ios"] .runnit-showcase-stage {
-  width: min(100%, 480px);
-  box-sizing: border-box;
-}
-html[data-runnit-native="ios"] .runnit-showcase-home > .runnit-game-dock {
-  flex-basis: var(--runnit-native-dock-height);
-}
-@media (max-height: 850px) {
-  html[data-runnit-native="ios"] .runnit-showcase-hero { min-height: 220px; padding-bottom: 8px; }
-  html[data-runnit-native="ios"] .runnit-showcase-cta { min-height: 50px; }
-  html[data-runnit-native="ios"] .runnit-showcase-recent { min-height: 60px; }
-  html[data-runnit-native="ios"] .runnit-showcase-record { min-height: 46px; }
-}
-

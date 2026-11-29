@@ -302,7 +302,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const strideLabel = formatMetric(performance.stride, 'm', 2);
   const cadenceLabel = formatMetric(performance.cadence, 'spm', 0);
   return (
-    <main data-swipe-blocked={Boolean(pane)} className="rp-screen rp-hub">
+    <main className="rp-screen rp-hub">
       <div className="rp-background" aria-hidden="true" />
       <div className="rp-stage rp-hub-layout">
 

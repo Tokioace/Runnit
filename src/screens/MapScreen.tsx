@@ -1997,7 +1997,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   })), [openRuns, arcadeRuns]);
 
   return (
-    <div data-swipe-blocked={Boolean(matchOverlay || matchedDuel || race.status !== 'idle' || hostOpen || ghostOpen || authOpen || cancelConfirmation || selectedRunId || activeDuelIdRef.current || joiningRunRef.current || hostingRunPendingRef.current)} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
+    <div className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
         initialCenter={center}
         initialZoom={initialZoom}
