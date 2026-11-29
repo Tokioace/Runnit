@@ -74,8 +74,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         return motionCapture.summarize(from: start, through: end)
     }
     private func fusionSummary(_ fusion: RunnitNativeFusion, failed: Bool) -> [String: Any] {
-        let filter = fusion.timeline.filter
-        var summary: [String: Any] = ["accepted": fusion.accepted, "failed": failed || fusion.failed]
+        let predicted = fusion.timeline.predictedState()
+        let filter = predicted ?? fusion.timeline.filter
+        var summary: [String: Any] = ["accepted": fusion.accepted, "failed": failed || fusion.failed || predicted == nil]
+        if !failed, !fusion.failed, let state = predicted, fusion.accepted > 0 {
+            summary["distanceM"] = state.distanceM
+            summary["speedMps"] = state.speedMps
+        }
         if let value = filter.positionUncertaintyM { summary["positionUncertaintyM"] = value }
         if let value = filter.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
         if let age = fusion.gpsAge(at: ProcessInfo.processInfo.systemUptime) { summary["gpsAgeSeconds"] = age }
