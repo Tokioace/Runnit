@@ -268,6 +268,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]?.focus();
  };
  const rival=rivals[0],champ=rows[0];
+ const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
 
  return <main className="arena-screen runnit-competition runnit-legends" aria-label="RUNNIT Legends">
   <div className="arena-stage">
@@ -329,8 +330,8 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
       <aside className="arena-live-personal" aria-label="Deine Wettkampfbilanz">
        <UserRound size={18} aria-hidden="true"/><strong>{userId?currentName:'GAST'}</strong>
        <span>{userId?(countLabel(history.totals.wins,'SIEG','SIEGE')+' · '+countLabel(history.totals.completedDuels,'DUELL','DUELLE')):'ANMELDEN FÜR DEINE BILANZ'}</span>
-       {userId&&consent===true&&rows.some(r=>r.user_id===userId)&&<b>RANG #{rows.find(r=>r.user_id===userId)?.rank_position}</b>}
-       {eloEnabled&&userId&&consent===true&&rows.some(r=>r.user_id===userId)&&<span>{rows.find(r=>r.user_id===userId)?.value} ELO · {rows.find(r=>r.user_id===userId)?.upset_wins} SIEGE GEGEN STÄRKERE</span>}
+       {ownLadderRow&&<b>RANG #{ownLadderRow.rank_position}</b>}
+       {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} SIEGE GEGEN STÄRKERE</span>}
        {userId&&consent===false&&<Link to="/profile">RANGLISTE FREIGEBEN ›</Link>}
       </aside>
      </div>
