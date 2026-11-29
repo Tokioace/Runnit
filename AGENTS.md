@@ -52,5 +52,24 @@ Domain optional für TestFlight; öffentlich erreichbare Datenschutz-/Supportsei
 - Native Ergebnisse bleiben parallel diagnostisch, nicht offiziell. Export kann vor terminaler Antwort erfolgen; bei native_diagnostic_pending=true erneut exportieren. Hängende Bridge-Anfragen können native Vorbereitung blockieren; bisherige Web-Messung bleibt verfügbar. Keine automatische Disqualifikation.
 - Vor 1v1-Integration Ghost-Abnahme auf signiertem iPhone gemäß docs/ghost-native-acceptance.md; kein behaupteter Abschluss ohne Gerätebelege. Tracker #399 weiterhin 8/20 (40 %).
 
+## Neuester Übergabestand und Arbeitsauftrag (29.11.2026, nach #537)
+Dieser Abschnitt hat Vorrang vor älteren Reihenfolgen. Basis develop `c67380c9961c831f745a1b3da6a3e8db1426550c`, #537 gemergt, vier vorgesehene CI-Workflows am Head `dc65b6ac4473a77b5e44fcc202125cb3f674e554` erfolgreich. #465 weiterhin offen, nicht automatisch mergen. Tracker #399: 8/20 = 40 %.
+
+### Apple Developer / TestFlight
+- Nutzer hat am 29.11.2026 einen separaten RUNNIT Apple Account eingerichtet, die Jahresmitgliedschaft nach eigener Aussage bezahlt und Führerschein zur Identitätsprüfung eingereicht. Enrollment ID vorhanden, nicht mit Team ID verwechseln. Keine personenbezogenen Daten, IDs, Belege oder Zugangsdaten in GitHub speichern.
+- Screenshots zeigen noch Kaufabschluss-Hinweis im Developer-Portal, deaktiviertes Enroll Now in der Developer App und fehlenden iTunes-/App Store Connect-Zugang. Freischaltung wahrscheinlich ausstehend, nicht bestätigt. Keine erneute Zahlung oder neue Registrierung. Aktivierungs-E-Mail prüfen, nach 24 Stunden ohne Freischaltung Apple Support kontaktieren (https://developer.apple.com/contact/). Keine garantierte Bearbeitungszeit.
+- Nach Freischaltung: Team ID unter https://developer.apple.com/account/ prüfen, endgültige Bundle-ID abstimmen und registrieren, App in https://appstoreconnect.apple.com/ anlegen, Signing/Provisioning und sicheren GitHub-Workflow vorbereiten, signierten Beta-Build hochladen und intern über TestFlight installieren. Keine öffentliche Veröffentlichung, keine Geheimnisse im Chat oder Repository, keine kostenpflichtigen Runner/Uploads ohne ausdrückliche Freigabe.
+- Vor nativer 1v1-Integration physische Ghost-Abnahme gemäß docs/ghost-native-acceptance.md. Keine weiteren spekulativen GPS-Kalibrierungen ohne Referenzdaten; 30–50 unabhängige Referenzläufe und vorab vereinbarte Fehler-/Ausfallgrenzen. Bestehende Messung bleibt offiziell, native Fusion diagnostisch.
+
+### Vereinbarter Arbeitsplan während der Apple-Wartezeit
+1. Performance zuerst: Home, Karte, Legends, Stats und Profil auf unnötige Renderings, Berechnungen, Speicherlecks, Timer/Listener, Netzwerkabfragen, Ladezeiten, Animationen, RAM und Akkuverbrauch untersuchen. Besonders ältere iPhones berücksichtigen; GPS-/Sensorfrequenzen nicht ohne Messbeleg verändern.
+2. Multiplayer-Stabilität und Stresstests: parallele Aktionen, Lobby-/Ready-/GO-Synchronisation, Reconnect, Abbruch, eingefrorene Zustände, Ergebnisübermittlung und Wiederherstellung; Regressionstests für belegte Fehler.
+3. Sicherheit: manipulierte Clients, unberechtigte Siege/Rekorde/ELO, API/RPC, RLS, Auth, Kontoisolation und Datenbankzugriffe prüfen. Keine unvalidierten FairPlay-Ergebnisse als Sanktion nutzen.
+4. Skalierbarkeit: Karte/Events, Realtime-Abonnements, Ranglisten, DB-Abfragen und Indizes, Pagination und Lastgrenzen untersuchen. Lasttests nur isoliert und innerhalb genehmigter Kosten; keine Produktionsmigration.
+5. TestFlight-Vorbereitung parallel soweit ohne Apple-Freischaltung möglich: reproduzierbare Builds, Signing-Workflow, sichere Konfiguration, Berechtigungen und Abnahmedokumentation. Keine unnötige Wiederholung bereits bestandener Simulator-Checks.
+- Querschnitt: verständliche Fehler-/Recovery-Meldungen, Datenschutz, Accountlöschung, Support/Impressum und App-Store-Anforderungen prüfen; bestehendes Design, Navigation, Zak/Zoe, Animationen und Rennmechanik nicht eigenmächtig ändern.
+- Dies sind Prüfziele, keine bestätigten Fehler. Zuerst tatsächlichen Quellcode, Tests und CI prüfen, dann konkrete zusammenhängende Bugfix-PRs mit Regressionstests gegen develop erstellen. Keine künstlichen PRs, keine automatischen Merges. Autonome Fehleroptimierung weiterhin maximal drei offene PRs; Überschneidungen vor Arbeit prüfen.
+- Neuer Chat beginnt mit Lesen dieser AGENTS.md, aktuellem develop, offenen PRs, exakten CI-Checks und Tracker #399. Dann Phase 1 Performance-Audit starten und ersten belegten Befund beheben. Fortschritt nur anhand tatsächlicher Evidenz berichten.
+
 ## Dokumentation
 Aktuelle Details aus #399 und docs/ios-native-preview.md, docs/duel-two-device-recovery-matrix.md, docs/gps-field-validation.md, docs/hosted-auth-smoke.md, docs/account-deletion-release-gate.md, docs/legal-release-drafts.md beziehen. Keine Geheimnisse, Roh-GPS oder privaten Kontaktdaten in GitHub ablegen.
