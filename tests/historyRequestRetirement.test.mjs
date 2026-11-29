@@ -141,7 +141,7 @@ test('history uses one queue per account and retires its public refresh callback
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
  assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId \? prev : EMPTY\), ownerId: userId!, loading: true, error: null \}\)\);/);
  assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;\s*void queue.refresh\(\);/);
- assert.match(s,/active = false;\s*queue.close\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
+ assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
  assert.match(s,/\}, \[userId, refresh\]\);/);
  assert.doesNotMatch(s,/reload\(n => n \+ 1\)/);
 });
@@ -213,7 +213,9 @@ test('malformed paired response stops queued RPCs before publishing a snapshot',
  const end=s.indexOf('});',s.indexOf('return response;',start));
  assert.ok(start>=0&&end>start);
  const body=s.slice(s.indexOf('async duel => {',start)+'async duel => {'.length,end);
- const makeWorker=new Function('supabase','active','return async duel => {'+body+'}');
+ const buildWorker=new Function('supabase','active','controller','return async duel => {'+body+'}');
+ const controller=new AbortController();
+ const makeWorker=(supabase,active)=>buildWorker({rpc:(...args)=>({abortSignal:signal=>{assert.strictEqual(signal,controller.signal);return supabase.rpc(...args);}})},active,controller);
  const started=[];let release;
  const supabase={rpc:async (name,{p_duel_id:id})=>{
    started.push(id);
