@@ -603,3 +603,22 @@ do {
  for accuracy in [-1.0, 0, 30, 30.01, Double.nan] {
     check(RunnitGPSVelocity.isValid(speed: 4, speedAccuracy: 0, course: 0, courseAccuracy: accuracy) == (accuracy.isFinite && accuracy >= 0 && accuracy <= 30), "GPS course accuracy boundary")
  }
+
+ // Verify velocity and stationary covariance against the original equations.
+ for stationary in [false, true] {
+    var axis = RunnitKalmanAxis(accuracyM: 3)!
+    check(axis.predict(dt: 0.2, acceleration: 1), "predict before covariance update")
+    let old00 = axis.p00, old11 = axis.p11
+    let old01 = 0.2 * 25.0 + 9.0 * pow(0.2, 3) / 2
+    let r = stationary ? 0.04 : 0.5
+    let k0 = old01 / (old11+r), k1 = old11 / (old11+r)
+    let expected00 = max(0, old00 - 2*k0*old01 + k0*k0*(old11+r))
+    let expected01 = (1-k1)*(old01-k0*old11) + k0*k1*r
+    let expected11 = pow(1-k1,2)*old11 + k1*k1*r
+    let accepted = stationary ? axis.observeStationaryVelocity() : axis.observeVelocity(0.3, variance: r)
+    check(accepted, "velocity covariance update accepted")
+    check(abs(axis.p00-expected00)<1e-12 && abs(axis.p11-expected11)<1e-12, "original covariance equations")
+    check(axis.predict(dt: 0.1, acceleration: 0), "predict after covariance update")
+    let next00 = expected00 + 2 * 0.1 * expected01 + 0.1 * 0.1 * expected11 + 9.0 * pow(0.1,4)/4
+    check(abs(axis.p00-next00)<1e-12, "cross covariance preserved")
+ }
