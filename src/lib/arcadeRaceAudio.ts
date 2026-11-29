@@ -6,14 +6,30 @@
 let context: AudioContext | null = null;
 let isMuted = false;
 
-function audio(): AudioContext | null {
-  if (typeof window === 'undefined' || isMuted) return null;
+export function sharedRaceAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
   const AudioApi = window.AudioContext || (window as any).webkitAudioContext;
   if (!AudioApi) return null;
   try {
     if (!context || context.state === 'closed') context = new AudioApi();
     return context;
   } catch { return null; }
+}
+
+function audio(): AudioContext | null {
+  return isMuted || effectsVolume === 0 ? null : sharedRaceAudioContext();
+}
+
+let effectsVolume = 1;
+try {
+  const saved = localStorage.getItem('runnit:sfx-volume');
+  if (saved !== null && Number.isFinite(Number(saved))) effectsVolume = Math.max(0, Math.min(1, Number(saved)));
+} catch { /* Storage is optional. */ }
+export function getEffectsVolume() { return effectsVolume; }
+export function setEffectsVolume(value: number) {
+  if (!Number.isFinite(value)) return;
+  effectsVolume = Math.max(0, Math.min(1, value));
+  try { localStorage.setItem('runnit:sfx-volume', String(effectsVolume)); } catch {}
 }
 
 export function setRaceAudioMuted(muted: boolean) {
@@ -41,7 +57,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
   oscillator.frequency.setValueAtTime(startHz, at);
   oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endHz), at + duration);
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level), at + Math.min(0.018, duration / 3));
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * effectsVolume), at + Math.min(0.018, duration / 3));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
   oscillator.connect(gain).connect(ctx.destination);
   oscillator.start(at);
@@ -55,7 +71,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
   return () => { try { oscillator.stop(); } catch {} };
 }
 
-/** Three rising warning beeps, then one long green-light GO sound. */
+/** Ten warning beeps, then one long green-light GO sound. */
 export function scheduleArcadeStartSfx(startsAt: number): ((preserveGo?: boolean) => void) | null {
   if (!Number.isFinite(startsAt)) return null;
   const ctx = audio();
@@ -65,11 +81,11 @@ export function scheduleArcadeStartSfx(startsAt: number): ((preserveGo?: boolean
   let goAt: number | null = null;
   const secondsUntilStart = (startsAt - Date.now()) / 1000;
   try {
-    for (const [remaining, frequency] of [[3, 620], [2, 720], [1, 820]] as const) {
+    for (const [remaining, frequency] of [[10, 460], [9, 480], [8, 500], [7, 520], [6, 540], [5, 560], [4, 580], [3, 620], [2, 720], [1, 820]] as const) {
       const delay = secondsUntilStart - remaining;
       if (delay < -0.08) continue;
       const at = ctx.currentTime + Math.max(0, delay);
-      warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, 0.12, 'square'));
+      warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, remaining > 3 ? 0.12 : 0.16, 'square'));
     }
     if (secondsUntilStart >= -0.08) {
       const at = ctx.currentTime + Math.max(0, secondsUntilStart);
@@ -130,7 +146,7 @@ export function playArcadeFinishSfx(): void {
     filter.Q.value = 0.7;
     const volume = ctx.createGain();
     volume.gain.setValueAtTime(0.0001, now + 0.12);
-    volume.gain.linearRampToValueAtTime(0.20, now + 0.52);
+    volume.gain.linearRampToValueAtTime(0.20 * effectsVolume, now + 0.52);
     volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     noise.connect(filter).connect(volume).connect(ctx.destination);
     noise.start(now + 0.12);
