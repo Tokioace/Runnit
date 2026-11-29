@@ -67,7 +67,11 @@ test('stats UI uses real image, dynamic Supabase data, and on-entry animated bar
  assert.ok(art.length>20000);
  assert.match(css,/url\('\/runnit-stats-stadium\.webp'\)/);
  assert.match(css,/\.stats-v2-bar-fill[\s\S]*?transform:scaleY\(0\)/);
- assert.match(css,/\.stats-v2-stage\[data-active="true"\] \.stats-v2-bar-fill/);
+ assert.match(css,/\.stats-v2-stage\[data-active="true"\] \.stats-v2-bar-fill\s*\{transform:scaleY\(1\);\}/);
+ assert.ok(screen.includes('data-active={active?\'true\':\'false\'}'));
+ assert.ok(screen.includes('<ActivityChart days={stats.days}/>'));
+ assert.match(screen,/useEffect\(\(\)=>\{\s*setActive\(false\);\s*if\(!userId \|\| loading \|\| error\)return;\s*const frame=requestAnimationFrame\(\(\)=>setActive\(true\)\);\s*return\(\)=>cancelAnimationFrame\(frame\);\s*\},\[userId,loading,error\]\);/);
+ assert.ok(screen.includes("d.sessions?Math.max(9,Math.round(d.sessions/high*100))+'%':'0%'"));
  assert.match(css,/stats-v2-speed-needle[\s\S]*?transition:transform/);
  assert.match(screen,/requestAnimationFrame\(\(\)=>setActive\(true\)\)/);
  assert.match(screen,/strokeDashoffset/);
