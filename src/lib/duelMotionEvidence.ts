@@ -1,3 +1,4 @@
+import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 
 export type DuelMotionEvidence = Readonly<{
@@ -37,7 +38,7 @@ export function motionEventSample(
       ![a.x, a.y, a.z].every(Number.isFinite)) return null;
   const magnitude = Math.hypot(a.x, a.y, a.z);
   const timestampMs = timeOrigin + t;
-  if (!Number.isFinite(timestampMs) || magnitude >= 200) return null;
+  if (!Number.isFinite(timestampMs) || !isValidAccelerationMagnitude(magnitude)) return null;
   return { timestampMs, accelerationMagnitudeMps2: magnitude };
 }
 
@@ -65,8 +66,7 @@ export class DuelMotionCapture {
 
   push(sample: SprintMotionSample): boolean {
     if (!Number.isFinite(sample.timestampMs) || sample.timestampMs < this.startedAtMs ||
-        !Number.isFinite(sample.accelerationMagnitudeMps2) ||
-        sample.accelerationMagnitudeMps2 < 0 || sample.accelerationMagnitudeMps2 >= 200) return false;
+        !isValidAccelerationMagnitude(sample.accelerationMagnitudeMps2)) return false;
     if (this.resumeAfterMs !== null && sample.timestampMs <= this.resumeAfterMs) return false;
     const previous = this.samples[this.samples.length - 1];
     if (previous && sample.timestampMs <= previous.timestampMs) return false;

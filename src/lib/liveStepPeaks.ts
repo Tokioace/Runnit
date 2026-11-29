@@ -1,3 +1,4 @@
+import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import type { MotionSample } from './fairPlay';
 
 /**
@@ -46,7 +47,7 @@ export class LiveStepPeakCounter {
   push(sample: Pick<MotionSample, 'timestampMs' | 'accelerationMagnitudeMps2'>): number | null {
     const t = sample.timestampMs;
     const value = sample.accelerationMagnitudeMps2;
-    if (!Number.isFinite(t) || !Number.isFinite(value) || value < 0 || value >= 200) return null;
+    if (!Number.isFinite(t) || !isValidAccelerationMagnitude(value)) return null;
     // A duplicate or late callback must not move the input clock backwards
     // or seed a peak from samples that have already been superseded.
     if (this.lastInputMs !== null && t <= this.lastInputMs) return null;

@@ -1,3 +1,4 @@
+import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { sensorMedian } from './sensorMedian.ts';
 
 /**
@@ -53,8 +54,7 @@ export function analyzeSprintCadence(samples: readonly SprintMotionSample[]): Sp
 
   for (const sample of samples) {
     if (!Number.isFinite(sample.timestampMs) ||
-      !Number.isFinite(sample.accelerationMagnitudeMps2) ||
-      sample.accelerationMagnitudeMps2 < 0 || sample.accelerationMagnitudeMps2 >= 200) {
+      !isValidAccelerationMagnitude(sample.accelerationMagnitudeMps2)) {
       rejectedSamples++;
       continue;
     }
