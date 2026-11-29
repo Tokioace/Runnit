@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock } from '../src/lib/duelClock.ts';
+import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline } from '../src/lib/duelClock.ts';
 
 test('independent monotonic origins converge on the same server clock', () => {
   const epoch = 1800000000000;
@@ -95,4 +95,18 @@ test('clock RPC adapter uses the existing client and forwards abort signals', as
 test('missing staged clock RPC is handled without a fabricated time', async () => {
   const client = {rpc: () => ({abortSignal: async () => ({data: null, error: {code: 'PGRST202'}})})};
   assert.equal(await fetchDuelClock(client, undefined, () => 0), null);
+});
+
+test('two devices translate the same server start to their own monotonic deadlines', () => {
+  const epoch = 1800000000000;
+  const a = estimateDuelClock(100, 140, epoch);
+  const b = estimateDuelClock(9000, 9200, epoch);
+  assert.equal(duelMonotonicDeadline(a, epoch + 10000, 1120), 10120);
+  assert.equal(duelMonotonicDeadline(b, epoch + 10000, 10100), 19100);
+});
+test('deadline conversion rejects stale calibration and preserves missed starts', () => {
+  const sample = estimateDuelClock(0, 20, 100000);
+  assert.equal(duelMonotonicDeadline(sample, 101000, 60011), null);
+  assert.equal(duelMonotonicDeadline(sample, Infinity, 20), null);
+  assert.equal(duelMonotonicDeadline(sample, 101000, 2010), 1010);
 });
