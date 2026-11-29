@@ -1,4 +1,4 @@
-import { isFreshLiveGpsFix, type GpsSample, type GpsSprintState } from './sprintGps';
+import { isFreshLiveGpsFix, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 
 /**
  * Experimental reports are deliberately NEVER eligible for the leaderboard.
