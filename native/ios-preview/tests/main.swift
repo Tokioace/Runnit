@@ -475,3 +475,23 @@ do {
     let sparse = RunnitMotionSummary(candidates: 0, samples: 30, gaps: 0, coverage: 0.98, cadence: nil, state: "insufficient")
     check(E.evaluate(motion: sparse, minimumSpeed: 7, maximumSpeedRMS: 0.2, duration: 5) == .insufficient, "sparse sampling")
 }
+
+do {
+    func fixture(force: Double = 0.5, impact: Double = 40, gap: Double = 0, count: Int = 16) -> Bool {
+        var evidence = RunnitBallisticEvidence()
+        for i in 0..<count { evidence.push(time: Double(i) * 0.02, specificForce: force) }
+        evidence.push(time: Double(count) * 0.02 + gap, specificForce: impact)
+        return evidence.detected
+    }
+    check(fixture(), "free fall followed by impact")
+    check(!fixture(force: 9.81), "impact without free fall")
+    check(!fixture(impact: 12), "free fall without impact")
+    check(!fixture(gap: 0.2), "sampling gap invalidates free fall")
+    check(!fixture(count: 5), "brief low force not ballistic evidence")
+    check(!fixture(count: 120), "excessively long low force")
+    var delayed = RunnitBallisticEvidence()
+    for i in 0..<16 { delayed.push(time: Double(i) * 0.02, specificForce: 0.5) }
+    for i in 16..<26 { delayed.push(time: Double(i) * 0.02, specificForce: 9.81) }
+    delayed.push(time: 0.52, specificForce: 40)
+    check(!delayed.detected, "late impact not associated")
+}
