@@ -275,6 +275,17 @@ struct RunnitKalmanPlane {
         east = e; north = n
         return true
     }
+    // Model-derived radial RMS uncertainty, not a calibrated confidence bound.
+    var positionUncertaintyM: Double? {
+        guard east.p00.isFinite, north.p00.isFinite, east.p00 >= 0, north.p00 >= 0 else { return nil }
+        let value = hypot(sqrt(east.p00), sqrt(north.p00))
+        return value.isFinite ? value : nil
+    }
+    var velocityUncertaintyMps: Double? {
+        guard east.p11.isFinite, north.p11.isFinite, east.p11 >= 0, north.p11 >= 0 else { return nil }
+        let value = hypot(sqrt(east.p11), sqrt(north.p11))
+        return value.isFinite ? value : nil
+    }
     var distanceM: Double { hypot(east.position, north.position) }
     var speedMps: Double { hypot(east.velocity, north.velocity) }
     mutating func predict(to timestamp: Double, eastAcceleration: Double, northAcceleration: Double) -> Bool {
