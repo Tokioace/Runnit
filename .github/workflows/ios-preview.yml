@@ -23,7 +23,12 @@ on:
   workflow_dispatch:
     inputs:
       build_testflight:
-        description: 'Manually authorize signed archive/export (macOS minutes; no upload)'
+        description: 'Manually authorize signed archive/export (macOS minutes)'
+        required: true
+        type: boolean
+        default: false
+      upload_testflight:
+        description: 'Explicitly upload verified IPA to App Store Connect (no App Store submission)'
         required: true
         type: boolean
         default: false
@@ -138,7 +143,7 @@ jobs:
           if-no-files-found: ignore
 
   testflight_archive:
-    name: Signed TestFlight archive rehearsal (no upload)
+    name: Signed TestFlight archive and optional upload
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && inputs.test_backend && !inputs.build_simulator
     needs: prepare
     runs-on: macos-26
@@ -167,6 +172,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
         run: |
           set -euo pipefail
           umask 077
@@ -225,4 +231,13 @@ jobs:
           assert pe.get("get-task-allow", False) is False
           assert not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices")
           PY
-          echo "Signed App Store export verified; no upload performed."
+          echo "Signed App Store export verified."
+          if [[ "$UPLOAD_TESTFLIGHT" == true ]]; then
+            # altool locates the key in API_PRIVATE_KEYS_DIR; keep it in the existing
+            # temporary directory and never publish it as a workflow artifact.
+            export API_PRIVATE_KEYS_DIR="$keydir"
+            xcrun altool --upload-app --type ios --file "${ipas[0]}" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+            echo "Upload command succeeded; Apple processing and internal tester assignment are still required."
+          else
+            echo "Rehearsal only; no upload performed."
+          fi
