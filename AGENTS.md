@@ -73,3 +73,58 @@ Dieser Abschnitt hat Vorrang vor älteren Reihenfolgen. Basis develop `c67380c99
 
 ## Dokumentation
 Aktuelle Details aus #399 und docs/ios-native-preview.md, docs/duel-two-device-recovery-matrix.md, docs/gps-field-validation.md, docs/hosted-auth-smoke.md, docs/account-deletion-release-gate.md, docs/legal-release-drafts.md beziehen. Keine Geheimnisse, Roh-GPS oder privaten Kontaktdaten in GitHub ablegen.
+
+
+## Verbindlicher neuester Übergabestand — nach #566 (29.11.2026)
+Dieser Abschnitt überschreibt ältere Arbeitsreihenfolgen, nicht die Sicherheits- und Produktregeln. Basis develop `e6b399619091ac509e87d5ebbc8cbbb76da23a37`, #566 gemergt. Offener PR #465 (Ghost-Ergebnisüberlauf), nicht automatisch mergen. #566 Head 6453089b075380652a02459d709785653bb1afc8: Quality 46274636319, Audit 46274636350, SQL 46274636325, iOS 46274636326, CodeQL 46274636453 erfolgreich laut letzter Head-Prüfung. Auf dem aktuellen Merge-Commit liefert die Workflow-Abfrage keine Runs; nicht als separat grün ausgeben. Tracker #399 erneut gelesen: 8/20 = 40 %, technische historische Basis 8/8, Integration 0/12.
+
+### Arbeitsauftrag und Reihenfolge
+Bei „Weitergehts“ unmittelbar den nächsten belegten Befund bearbeiten, nicht nur einen Plan wiederholen. Bei „Fehlgeschlagen“ exakte CI-Logs des betroffenen PRs prüfen und denselben PR korrigieren. Vor JEDEM Update develop, offene PRs (auch autonome), vorhandene Implementierungen, gemeinsame Helfer, SQL/RPCs und Regressionstests auf Überschneidungen prüfen. Bereits implementierte Logik wiederverwenden; keine künstlichen PRs. Nutzer mergt selbst. Design, Navigation, Rennmechanik, Schwellen und Datenschutz unverändert lassen. Autonome Fehleroptimierung läuft nach bisherigem Stand separat weiter (nicht pausiert); höchstens drei offene autonome PRs. Reguläre Performance-/Multiplayer-Arbeit ist zugunsten der Redundanzprüfung unterbrochen. Nach deren Abschluss an genau der unten dokumentierten Stelle fortsetzen. Bei jeder Runde konkrete Änderungen, PR-Link, tatsächliche CI, Blocker, offene Punkte und getrennte Fortschrittszahlen berichten.
+
+### Redundanzprüfung: 9/14 (64,3 %)
+Abgehakt bedeutet zentrale Komponenten geprüft, nicht vollständiger automatisierter Repository-Scan oder Geräteabnahme.
+- [x] 1 Home und Navigation: keine belegte Redundanz; dekorative Bildschichten und Auth-/Routing-Grenzen bewusst erhalten.
+- [x] 2 Map und Event-Verwaltung: #552 doppelte regionale Filterung im Realtime-DELETE entfernt; Lifecycle-Grenzen erhalten.
+- [x] 3 Profil und Kontoverwaltung: #553 vorhandene confirmMutationIdentity wiederverwendet; AccountDeletionPanel/RankingRegionPanel noch vertieft prüfen.
+- [x] 4 Legends/Ranglisten (Client): #554 eigene Ladder-Zeile einmal ableiten statt fünf Suchen; Consent/Overflow getrennt lassen.
+- [x] 5 Statistik/Historie: #555 gemeinsame Aktivitätssummen und Wochenbeginn, vorhandenen Snapshot nutzen; Profil-/History-Abfragen haben unterschiedliche Felder/Limits.
+- [ ] 6 Multiplayer/Lobby: wiederholte Open-/Hosted-/Regional-Filter in clearAbortedDuel, showCompletedDuel, closeCompletedDuel, applyMatchedDuel; unterschiedliche Guards und Lifecycle-Reihenfolge erhalten. Testinventar vervollständigen, keine blinde Zusammenlegung. Ein offenes Bereinigungspaket.
+- [x] 7 Ghost Run: #556 gemeinsame History-Validierung; getrennte Readiness-, Save-, Lifecycle- und Account-Guards bewusst erhalten.
+- [x] 8 GPS/Sensorfusion: #557 gemeinsame Fix-Frische; #558 Start-Genauigkeit und Fix-Alter; #566 gemeinsame Koordinatenvalidierung.
+- [x] 9 Anti-Cheat/FairPlay: #559 Haversine, #560 Median, #561 Beschleunigungsvalidierung, #562 Motion-Gap-Konstante gemeinsam nutzen. Geh-/Sprint-/FairPlay-Algorithmen haben verschiedene Zwecke und Schwellen; nicht vereinheitlichen. Keine Sanktionen aus experimenteller Evidenz.
+- [ ] 10 Supabase/SQL/RPC: tatsächliche ELO-Duplikation bestätigt, siehe nächster Abschnitt.
+- [x] 11 Native iOS: #563 gemeinsame GPS-Velocity-Validierung, #564 Velocity-Kovarianz, #565 GPS-Genauigkeitsvalidierung. Swift/TS-Grenzvalidierung und unterschiedliche Diagnose-/FairPlay-Schwellen bewusst erhalten.
+- [ ] 12 Gemeinsame Hooks/Helfer: systematisch verbleibende Überschneidungen und Lifetime-/Account-Grenzen prüfen.
+- [ ] 13 Regressionstests/CI: Testinventar, doppelte Tests vs. unabhängige Sicherheits-/Integrationsgrenzen prüfen.
+- [ ] 14 Abhängigkeiten/ungenutzter Code: Imports, tatsächlich ungenutzte Exporte, Bundle und Abhängigkeiten prüfen; nichts allein aufgrund fehlender Suchtreffer entfernen.
+
+Bereinigungspakete: 15/17 = 88,2 %, #552–566 gemergt, zwei offene Pakete (Multiplayer und SQL/ELO). Neue belegte Pakete erhöhen den Nenner; kein künstlicher Fortschritt. #563/#558/#557 und weitere betroffene Tests wurden nach anfänglichen CI-Regressionsfehlern korrigiert; exakte finale Heads bestanden laut bisheriger Prüfung. Keine gemessene Performance-Steigerung behaupten. #556 ist Wartbarkeit, nicht nachgewiesene Beschleunigung.
+
+### Unmittelbar nächster Implementierungsschritt: SQL/ELO
+Dateien db/release-candidates/beta_elo.sql, regional_elo.sql, regional_records.sql gelesen. Globale und regionale ELO-RPC enthalten identische Rennselektion, Replay-Reihenfolge (greatest der Ergebniszeiten, Duel-ID), Startwert 1000, K=32, Delta, Siege, Rennen, Upsets. Regional records wiederholt wesentliche Eligibility- und Regionsparameterprüfungen; Records-Metriken und Streak-Reihenfolge sind eigenständig. Erst ELO-Paket kohärent lösen, weitere Kandidaten separat bewerten. Keine produktive Installation behaupten.
+- Gemeinsame interne Replay-Berechnung entwerfen und tatsächlich implementieren; bestehende RPC-Signaturen, Fehlercodes, Sortierung, Opt-in, eigene Platzierung außerhalb des Limits und Regionsfilter erhalten. Interne ungefilterte Ratings dürfen für anon/authenticated nicht ausführbar sein; explizite REVOKE und Berechtigungsregressionen. SECURITY DEFINER/search_path und qualifizierte Namen prüfen.
+- Installationsreihenfolge beachten: test_beta_elo.sql installiert beta_elo.sql isoliert; test_regional_elo.sql installiert regional_elo.sql und regional_records.sql sowie beta_ranking_guard.sql isoliert. Vor Änderungen scripts/build-release-rehearsal.py, scripts/test_release_rehearsal.py, test_fresh_schema.sql, Session-/Erasure-Guards und Release-Bundle-Reihenfolge lesen. Keine zweite Helper-Implementierung als vermeintliche Lösung. Historische Migrationen nicht blind umschreiben.
+- Regressionen: beide RPCs direkt vergleichen (global, mehrere Rennen, Gleichstand, Upset, ungültige Rennen, Limit/eigener Rang, Opt-in, Region, ungültige Parameter), interne Helper-Rechte prüfen. Bestehende Tests erwarten 1016/984 nach erstem Rennen. SQL-Workflow .github/workflows/duel-sql-validation.yml führt PostgreSQL 17 isoliert und vollständiges PostGIS 17 Fresh-Schema/Rehearsal aus; beide Jobs zuletzt erfolgreich. Diese unterschiedlichen Testebenen sind keine unnötige Redundanz.
+- Noch KEIN ELO-Fix, kein PR, keine Migration erstellt. Vorherige reine Planungsrunden nicht als Fortschritt zählen. Nur staged SQL und Tests per PR gegen develop; keine Beta-/Produktionsmigration ohne Freigabe. Danach restliche SQL-Guards, Multiplayer-Kandidat, Hooks, CI, Dependencies abschließen.
+
+### Unterbrochener Optimierungsplan (während Apple-Wartezeit)
+Phase 1 Performance: 11/12 = 91,7 % der vereinbarten Arbeitspunkte technisch bearbeitet, nicht gemessene Leistungssteigerung.
+- [x] #539 Profil: drei Abfragen abbrechbar.
+- [x] #540 Event-Ablauf: unnötige Array-Allokationen bei unverändertem Zustand vermeiden.
+- [x] #541 Lobby: Nickname-Abfrage abbrechbar.
+- [x] #542 Discovery: abgelaufene Events vor Nickname-Abfrage und nach await filtern; beide Prüfungen absichtlich.
+- [x] #543 Regionalabfragen abbrechbar.
+- [x] #544 Player-Marker-Projektion memoisiert.
+- [x] #545 Race-Marker-Projektion memoisiert.
+- [x] #546 Home: dekorative Bilder asynchron dekodieren; Gewinn nicht gemessen.
+- [x] #547 Legends: veraltete Verarbeitung durch Active-Guard verhindern.
+- [x] #548 Stats: abgeleitete Ausschnitte memoisiert.
+- [x] #549 Timer/Speicher/History: fünf Abfragepfade abbrechbar.
+- [ ] 12 Physische CPU-/RAM-/Akku-/Ladezeitmessung auf älteren iPhones; vorher/nachher unter vergleichbaren Bedingungen, keine GPS-/IMU-Frequenzänderung ohne Beleg.
+
+Phase 2 Multiplayer: technischer Arbeitsstand 3/12 = 25 % (D01/D02 #550/#551 Host-/Join-Antwortvalidierung gemergt; D03 Client-Ready-Guards geprüft, Server-/Testabdeckung noch offen). Dies ist keine Abnahme. Physische Zwei-Geräte-Matrix 0/12 dokumentiert. Nach Redundanzprüfung D03 verbleibende Server-/Testabdeckung und D04 Countdown-Synchronisation zuerst bearbeiten. Matrix docs/duel-two-device-recovery-matrix.md: D01 Event-Erstellung, D02 Join/Doppeljoin, D03 Ready, D04 Countdown, D05 Ergebnis/Sieger, D06 Kartenrückkehr, D07 Event-Abbruch, D08 Lobby-Abbruch, D09 Rennabbruch, D10 Verbindungsverlust/Recovery, D11 Hintergrund, D12 Session-/Ergebniskonsistenz. Beide Geräte auf exakt gleichem Kandidaten, keine Roh-GPS-/Token-Protokolle.
+
+Phase 3 Sicherheit: nach Multiplayer systematisch manipulierte Clients, Siege/Rekorde/ELO, RLS/RPC/Auth, Kontoisolation, Account-Erasure/Session-Entzug und offene Security-Findings prüfen. Bestehende Guards/SQL-CI sind Vorarbeit, keine vollständige Abnahme.
+Phase 4 Skalierbarkeit: Events/Karte, Realtime, Rankings, DB-Indizes/Abfragen, Pagination, Lastgrenzen; isolierte Lasttests ohne ungenehmigte Kosten. Beta-ELO-Replay ist nicht für hohe Last nachgewiesen.
+Phase 5 TestFlight parallel: Apple-Mitgliedschaft bezahlt/Identitätsnachweis laut Nutzer, Aktivierung nicht erneut bestätigt; keine zweite Zahlung. Nach Freischaltung Team ID, Bundle-ID, App Store Connect, Signing/Provisioning, signierter interner TestFlight-Build. Native Ghost-Diagnose zuerst physisch abnehmen, 30–50 unabhängige Referenzläufe mit vorab festgelegten Grenzen; erst dann native 1v1-Integration. Keine offizielle Fusion-Zeit oder FairPlay-Sanktion ohne Validierung. Datenschutz/Support/Impressum, Account-Löschung und finale Freigabe bleiben offen.
+Release-Fortschritt ausschließlich Tracker #399: 8/20 = 40 %. Alle anderen Prozentwerte sind getrennte Arbeitslisten, keine Release-Wahrscheinlichkeit.
