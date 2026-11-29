@@ -70,6 +70,7 @@ struct RunnitMotionCapture {
         let magnitude: Double
     }
     private var samples: [Sample] = []
+    var coveredThrough: Double { samples.last?.time ?? filter.time }
     private var truncated = false
     mutating func push(time: Double, magnitude: Double) {
         guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude < 200,
@@ -473,8 +474,13 @@ struct RunnitNativeFusion {
         guard !failed, time.isFinite, time > timeline.filter.time,
               time > (pending.last?.time ?? timeline.filter.time),
               accuracy.isFinite, accuracy >= 0, accuracy <= 15 else { return }
-        if pending.isEmpty && timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
-            accepted += 1; return
+        if pending.isEmpty && time <= timeline.coveredThrough {
+            if timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
+                accepted += 1
+            } else {
+                failed = true; pending.removeAll()
+            }
+            return
         }
         guard pending.count < 16 else { failed = true; pending.removeAll(); return }
         pending.append((time, east, north, accuracy, velocity))
