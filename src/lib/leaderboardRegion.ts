@@ -1,6 +1,6 @@
 export type RankingRegion = Readonly<{ countryCode:string; countryName:string; cityId:string|null; cityName:string|null }>;
 export type RankingScope = 'city'|'country'|'global';
-export type RegionSelection = Readonly<{ detected:RankingRegion|null; browsing:RankingRegion|null; membership:RankingRegion|null }>;
+type RegionSelection = Readonly<{ detected:RankingRegion|null; browsing:RankingRegion|null; membership:RankingRegion|null }>;
 export const emptyRegionSelection:RegionSelection = {detected:null,browsing:null,membership:null};
 export function normalizeRankingRegion(value:unknown):RankingRegion|null {
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
@@ -27,7 +27,7 @@ export function confirmRankingMembership(state:RegionSelection,value:unknown):Re
  const region=normalizeRankingRegion(value);
  return region?{...state,membership:region}:state;
 }
-export type RankingQuery = {scope:'global'}|{scope:'country';countryCode:string}|{scope:'city';countryCode:string;cityId:string};
+type RankingQuery = {scope:'global'}|{scope:'country';countryCode:string}|{scope:'city';countryCode:string;cityId:string};
 export function rankingQuery(state:RegionSelection,scope:RankingScope):RankingQuery|null {
  if(scope==='global')return {scope};
  const region=state.browsing??state.detected;
