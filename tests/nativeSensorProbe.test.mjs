@@ -140,7 +140,7 @@ test('repeated background or stop events do not discard a pending stop confirmat
 
  test('precise location loss disables fusion for the remainder of the native probe',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacement = \.insufficient\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
  assert.match(swift,/if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
