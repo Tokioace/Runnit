@@ -21,6 +21,7 @@ import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixI
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
 import { motionEventSample } from '../lib/duelMotionEvidence';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
+import { useRaceMusic } from '../hooks/useRaceMusic';
 import { screenWakeLockMessage } from '../lib/screenWakeLock';
 import { unlockRaceAudio, playArcadeFinishSfx, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
@@ -106,6 +107,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const unmountedRef = useRef(false);
   const audioPlayedRef = useRef(false);
   const wakeStatus = useScreenWakeLock(phase === 'running' || phase === 'countdown');
+  useRaceMusic(phase === 'running' || phase === 'countdown' ? phase : 'menu');
 
   const setCurrentPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
