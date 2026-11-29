@@ -359,3 +359,16 @@ do {
     check(RunnitFusionCrossing.timingUncertainty(positionRMS: .nan, radialSpeed: 10, interval: 0.02) == nil, "reject invalid covariance")
     check(RunnitFusionCrossing.timingUncertainty(positionRMS: 1, radialSpeed: 10, interval: 0.3) == nil, "reject sampling gap")
 }
+
+do {
+    typealias Q = RunnitCrossingQuality
+    check(Q.classify(failed: false, fresh: true, crossing: 6, uncertainty: 0.1) == .lowUncertainty, "inclusive provisional threshold")
+    check(Q.classify(failed: false, fresh: true, crossing: 6, uncertainty: 0.101) == .elevatedUncertainty, "above target")
+    check(Q.classify(failed: true, fresh: true, crossing: 6, uncertainty: 0.01) == .invalid, "failure overrides quality")
+    check(Q.classify(failed: false, fresh: false, crossing: 6, uncertainty: 0.01) == .invalid, "stale crossing invalid")
+    check(Q.classify(failed: false, fresh: true, crossing: nil, uncertainty: nil) == .unavailable, "no crossing yet")
+    check(Q.classify(failed: false, fresh: true, crossing: 6, uncertainty: nil) == .invalid, "incomplete pair")
+    check(Q.classify(failed: false, fresh: true, crossing: 6, uncertainty: .nan) == .invalid, "invalid uncertainty")
+    let fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!, targetM: 50)
+    check(fusion.crossingQuality(at: 0) == .unavailable, "adapter starts without crossing")
+}

@@ -445,7 +445,11 @@ struct RunnitNativeFusion {
         guard !failed, accepted > 0, let age = gpsAge(at: time) else { return false }
         return age <= 3
     }
-    init(filter: RunnitKalmanPlane) { timeline = RunnitFusionTimeline(filter: filter) }
+    init(filter: RunnitKalmanPlane, targetM: Int? = nil) { timeline = RunnitFusionTimeline(filter: filter, targetM: targetM) }
+    func crossingQuality(at time: Double) -> RunnitCrossingQuality {
+        RunnitCrossingQuality.classify(failed: failed, fresh: isGPSFresh(at: time),
+            crossing: timeline.correctedCrossing, uncertainty: timeline.crossingUncertainty)
+    }
     mutating func push(_ sample: RunnitFusionTimeline.Sample) {
         guard !failed else { return }
         guard timeline.push(sample) else { failed = true; pending.removeAll(); return }
@@ -563,5 +567,21 @@ struct RunnitFusionCrossing {
               (d1 - d0) / dt <= 15 else { return nil }
         let crossing = start + dt * (target - d0) / (d1 - d0)
         return crossing.isFinite && crossing > 0 ? crossing : nil
+    }
+}
+
+
+// Diagnostic categories only. Thresholds are provisional engineering targets,
+// not verified confidence levels or eligibility for official results.
+enum RunnitCrossingQuality: String {
+    case unavailable, invalid, lowUncertainty, elevatedUncertainty
+    static func classify(failed: Bool, fresh: Bool, crossing: Double?, uncertainty: Double?) -> Self {
+        if failed { return .invalid }
+        guard let crossing = crossing, let uncertainty = uncertainty else {
+            return crossing == nil && uncertainty == nil ? .unavailable : .invalid
+        }
+        guard crossing.isFinite, crossing > 0, crossing <= 30,
+              uncertainty.isFinite, uncertainty >= 0, fresh else { return .invalid }
+        return uncertainty <= 0.1 ? .lowUncertainty : .elevatedUncertainty
     }
 }
