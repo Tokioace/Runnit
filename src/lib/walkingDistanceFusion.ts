@@ -22,7 +22,7 @@ function distanceBetweenFixes(a: CalibrationFix, b: CalibrationFix): number {
  * does not automatically improve accuracy.
  */
 export type FusionMode = 'combined' | 'steps-only' | 'gps-only' | 'conflict' | 'paused' | 'unavailable';
-export type WalkingFusionInput = Readonly<{
+type WalkingFusionInput = Readonly<{
   walkingStrideM: number | null;
   stepCount: number | null;
   startGps: CalibrationFix | null;
@@ -31,7 +31,7 @@ export type WalkingFusionInput = Readonly<{
   sensorContinuous: boolean;
   straightRoute: boolean;
 }>;
-export type WalkingFusionResult = Readonly<{
+type WalkingFusionResult = Readonly<{
   mode: FusionMode;
   estimatedDistanceM: number | null;
   stepDistanceM: number | null;
