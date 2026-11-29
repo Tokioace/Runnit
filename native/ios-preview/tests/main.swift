@@ -346,3 +346,13 @@ do {
     check(timeline.observe(time: 5.75, east: 45, north: 0, accuracyM: 1), "accept retreat correction")
     check(timeline.correctedCrossing == nil, "retract crossing after correction below target")
 }
+
+do {
+    let estimate = RunnitFusionCrossing.timingUncertainty(positionRMS: 1, radialSpeed: 10, interval: 0.02)!
+    check(abs(estimate - 0.11) < 0.000001, "timing uncertainty includes sampling allowance")
+    check(RunnitFusionCrossing.timingUncertainty(positionRMS: 2, radialSpeed: 10, interval: 0.02)! > estimate, "worse position increases timing uncertainty")
+    check(RunnitFusionCrossing.timingUncertainty(positionRMS: 1, radialSpeed: 5, interval: 0.02)! > estimate, "slower radial crossing increases timing uncertainty")
+    check(RunnitFusionCrossing.timingUncertainty(positionRMS: 1, radialSpeed: 0, interval: 0.02) == nil, "reject stationary crossing")
+    check(RunnitFusionCrossing.timingUncertainty(positionRMS: .nan, radialSpeed: 10, interval: 0.02) == nil, "reject invalid covariance")
+    check(RunnitFusionCrossing.timingUncertainty(positionRMS: 1, radialSpeed: 10, interval: 0.3) == nil, "reject sampling gap")
+}
