@@ -1,3 +1,4 @@
+import { raceClockDriftExceeded } from './raceClockIntegrity.ts';
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_ACCURACY_M, isFreshLiveGpsFix, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 
@@ -118,5 +119,5 @@ export function gpsFieldClockChanged(
   if (![startedWallMs, startedMonotonicMs, nowWallMs, nowMonotonicMs].every(Number.isFinite)) return true;
   const wall = nowWallMs - startedWallMs;
   const monotonic = nowMonotonicMs - startedMonotonicMs;
-  return wall < 0 || monotonic < 0 || Math.abs(wall - monotonic) > 1000;
+  return wall < 0 || monotonic < 0 || raceClockDriftExceeded(wall - monotonic, 1000);
 }
