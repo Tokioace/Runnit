@@ -19,6 +19,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private lazy var gps = CLLocationManager()
     private let motion = CMMotionManager()
     private var timer: Timer?
+    private var fusionWatchdog: Timer?
     private var runID: String?
     private var started = 0.0
     private var startedWall = Date.distantPast
@@ -71,7 +72,18 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             ?? min(started + 30, started + elapsed)
         return motionCapture.summarize(from: start, through: end)
     }
+    private func checkFusionWatchdog() {
+        guard status == "running", let fusion = fusion, let go = sprintUptime else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let motionAge = now - max(go, lastMotion ?? go)
+        guard !fusion.failed, let gpsAge = fusion.gpsAge(at: now),
+              gpsAge <= 3, motionAge >= 0, motionAge <= 0.25 else {
+            self.fusion = nil; fusionPlane = nil
+            return
+        }
+    }
     private func report() -> [String: Any] {
+        checkFusionWatchdog()
         var result: [String: Any] = [
             "runId": runID ?? "", "status": status,
             "elapsedMs": min(30000, max(0, elapsed * 1000)),
@@ -110,6 +122,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         stationaryEvidence = RunnitStationaryEvidence()
         fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
+        fusionWatchdog?.invalidate(); fusionWatchdog = nil
         gps.stopUpdatingLocation()
         motion.stopDeviceMotionUpdates()
         latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
@@ -209,6 +222,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             self.timer = deadline
             RunLoop.main.add(deadline, forMode: .common)
+            let watchdog = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+                self?.checkFusionWatchdog()
+            }
+            self.fusionWatchdog = watchdog
+            RunLoop.main.add(watchdog, forMode: .common)
             call.resolve(self.report())
         }
     }
