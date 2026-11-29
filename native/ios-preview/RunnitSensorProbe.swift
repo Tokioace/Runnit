@@ -201,6 +201,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.gps.delegate = self
             switch self.gps.authorizationStatus {
             case .notDetermined:
+                if call.getString("permissionMode") == "passive" {
+                    call.resolve(["status": "permission-denied"]); return
+                }
                 self.gps.requestWhenInUseAuthorization()
                 call.resolve(["status": "permission-requested"]); return
             case .authorizedAlways, .authorizedWhenInUse: break

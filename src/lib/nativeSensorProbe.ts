@@ -92,8 +92,8 @@ export function createNativeProbe(bridge:Bridge){
   return parsed;
  };
  return {
-  async start():Promise<ProbeReport|'permission-requested'|'permission-denied'>{
-   const raw=await invoke('startProbe');
+  async start(permissionMode: 'interactive'|'passive' = 'interactive'):Promise<ProbeReport|'permission-requested'|'permission-denied'>{
+   const raw=await invoke('startProbe', permissionMode === 'passive' ? {permissionMode} : {});
    if(raw && typeof raw === 'object' && ('status' in raw)){
     if(raw.status==='permission-requested')return 'permission-requested';
     if(raw.status==='permission-denied')return 'permission-denied';
