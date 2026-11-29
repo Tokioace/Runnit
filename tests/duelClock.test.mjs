@@ -137,7 +137,7 @@ test('calibrated countdown and measurement share the same local start', async ()
   assert.ok(source.includes('calibration.duelId === row.id'));
   assert.ok(source.includes('deadline === null ? serverStart : localNow + (deadline - monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
-  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt'));
+  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : Date.now() + deadline - handoffNow'));
 });
 
 test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
@@ -156,4 +156,11 @@ test('calibrated countdown uses monotonic deadline and preserves legacy fallback
  assert.ok(source.includes('monotonicDeadline === undefined ? Date.now() : performance.now()'));
  const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
  assert.ok(map.includes('monotonicDeadline={matchOverlay.monotonicDeadline}'));
+});
+
+test('GO recovery uses monotonic time when calibrated', async () => {
+ const {readFileSync} = await import('node:fs');
+ const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+ assert.ok(source.includes('const handoffNow = deadline === undefined ? Date.now() : performance.now()'));
+ assert.ok(source.includes('isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)'));
 });
