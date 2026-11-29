@@ -690,3 +690,9 @@ html[data-runnit-native="ios"] .runnit-game-dock .runnit-dock-item {
   gap: 2px;
 }
 
+
+/* Stats uses the same in-flow native dock as Home. */
+html[data-runnit-native="ios"] .runnit-stats-v2 > .runnit-game-dock {
+  position: relative;
+  flex: 0 0 var(--runnit-native-dock-height);
+}
