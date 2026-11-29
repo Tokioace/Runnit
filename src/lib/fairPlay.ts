@@ -1,3 +1,5 @@
+import { haversineMeters } from './sprintGps.ts';
+
 /**
  * Experimental, client-side FairPlay evidence analysis.
  * This is NOT an anti-cheat guarantee, official timing system or proof of running.
@@ -34,14 +36,6 @@ export type FairPlayReport = Readonly<{
   motionCoverage: number;
 }>;
 
-const rad = Math.PI / 180;
-function meters(a: PositionSample, b: PositionSample): number {
-  const dLat = (b.latitude - a.latitude) * rad;
-  const dLon = (b.longitude - a.longitude) * rad;
-  const h = Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
-  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 function median(values: number[]): number | null {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -83,7 +77,7 @@ export function assessFairPlay(
     const current = reliableGps[i];
     const elapsed = (current.timestampMs - previous.timestampMs) / 1000;
     if (elapsed <= 0) continue;
-    const segment = meters(previous, current);
+    const segment = haversineMeters(previous, current);
     if (segment / elapsed > 12) {
       implausibleSegments++;
       // Re-anchor after a discontinuity: otherwise every subsequent valid fix
