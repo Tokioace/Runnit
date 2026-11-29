@@ -11,7 +11,7 @@ test('regional discovery serializes polls and prioritizes visible reconnect',()=
     assert.ok(regional.includes("addEventListener('"+event+"', whenRegionalVisible)"));
     assert.ok(regional.includes("removeEventListener('"+event+"', whenRegionalVisible)"));
   }
-  assert.match(regional,/active = false;\s*regionalQueue.close\(\);\s*window.clearInterval\(id\)/);
+  assert.match(regional,/active = false;\s*regionalQueue.close\(\);\s*regionalReadController.abort\(\);\s*window.clearInterval\(id\)/);
 });
 test('regional responses cannot restore expired events or publish to retired accounts',()=>{
   assert.match(regional,/if \(!active \|\| error\) return;\s*if \(finishAccountRef.current !== authUser.id\) return;/);
