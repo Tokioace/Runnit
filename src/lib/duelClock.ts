@@ -78,3 +78,19 @@ export function fetchDuelClock(
     monotonicNow, signal,
   );
 }
+
+/** Translate a server deadline to the device's monotonic timeline.
+ * Keep the original epoch separately for persistence and server validation.
+ */
+export function duelMonotonicDeadline(
+  sample: NonNullable<ReturnType<typeof estimateDuelClock>>,
+  serverDeadlineMs: number,
+  monoNowMs: number,
+): number | null {
+  const serverNow = duelServerNow(sample, monoNowMs);
+  if (serverNow === null || !Number.isFinite(serverDeadlineMs)) return null;
+  // Do not reuse a calibration from a previous long-lived lobby.
+  if (monoNowMs - sample.anchorMonoMs > 60000) return null;
+  const deadline = monoNowMs + (serverDeadlineMs - serverNow);
+  return Number.isFinite(deadline) ? deadline : null;
+}
