@@ -177,14 +177,15 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setProfileReadError(false);
     setConsentLoading(true);
     setPerformanceError(false);
+    const controller = new AbortController();
     void (async () => {
       const [identity, duels, ghosts, consent] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms')
-          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200),
+          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200),
-        supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).maybeSingle(),
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
+        supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -212,7 +213,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         cadence: largest(cadence),
       });
     })();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [user?.id]);
 
   useEffect(() => {
