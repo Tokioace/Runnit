@@ -24,11 +24,11 @@ export function createGhostNativePreparation(probe: Probe) {
  return {
   current: () => active,
   prepare(): Promise<ProbeReport | null> {
-   if (pending || cleanup) return Promise.resolve(null);
+   if (pending || cleanup || reading) return Promise.resolve(null);
    if (active) return Promise.resolve(active);
    const token = generation;
-   const task = Promise.resolve().then(() => probe.start()).then(async result => {
-    if (typeof result === 'string') return null;
+   const task = Promise.resolve().then(() => token === generation ? probe.start() : null).then(async result => {
+    if (result === null || typeof result === 'string') return null;
     if (token !== generation) { await stop(result.runId); return null; }
     active = result;
     return result;
