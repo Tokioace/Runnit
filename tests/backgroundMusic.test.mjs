@@ -52,3 +52,13 @@ test('profile gear opens sound settings and music slider is visible only when en
   assert.match(settings,/music.enabled && <label>Musiklautstärke/);
   assert.match(settings,/step="1" value=\{Math.round\(music.volume \* 100\)\}/);
 });
+
+test('native and WebKit game audio use ambient system mute policy',()=>{
+  const native=read('native/ios-preview/RunnitSessionVault.swift');
+  const audio=read('src/lib/arcadeRaceAudio.ts');
+  assert.match(native,/AVAudioSession\.sharedInstance\(\)\.setCategory\(\.ambient, mode: \.default\)/);
+  assert.match(audio,/session\.type = 'ambient'/);
+  assert.match(audio,/function sharedRaceAudioContext\(\)[\s\S]*?respectSystemSilentMode\(\);/);
+  assert.doesNotMatch(audio,/session\.type = 'playback'/);
+  assert.match(read('src/lib/backgroundMusic.ts'),/sharedRaceAudioContext\(\)/);
+});
