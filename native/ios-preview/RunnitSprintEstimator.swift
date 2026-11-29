@@ -342,6 +342,7 @@ struct RunnitFusionTimeline {
     var coveredThrough: Double { samples.last?.time ?? filter.time }
     private(set) var correctedCrossing: Double?
     private(set) var crossingUncertainty: Double?
+    private(set) var fairPlayMotionSpeeds: [(time: Double, speed: Double, rms: Double)] = []
     private(set) var fairPlaySamples: [(time: Double, speed: RunnitFairPlayEvidence, acceleration: RunnitFairPlayEvidence)] = []
     private let go: Double
     private let targetM: Int?
@@ -414,6 +415,9 @@ struct RunnitFusionTimeline {
         }
         if time - go <= 30, fairPlaySamples.count < 300 {
             fairPlaySamples.append((time, speedEvidence, accelerationEvidence))
+            if let rms = next.velocityUncertaintyMps {
+                fairPlayMotionSpeeds.append((time, next.speedMps, rms))
+            }
         }
         filter = next
         samples.removeAll { $0.time <= time }
@@ -802,5 +806,26 @@ struct RunnitBallisticCapture {
         }
         if detector.detected { return (true, detector.rotationCorroborated) }
         return (complete && end-previous <= 0.05 && Double(count) >= (end-start)*25 ? false : nil, false)
+    }
+}
+
+
+// Evaluate a shared, bounded motion and fusion window. Sparse speed samples
+// are not proof of sustained movement; this remains a diagnostic heuristic.
+struct RunnitMotionFairPlayWindow {
+    static func evaluate(from start: Double, through end: Double,
+                         speeds: [(time: Double, speed: Double, rms: Double)],
+                         motion: RunnitMotionSummary) -> (stride: RunnitFairPlayEvidence, transport: RunnitTransportEvidence) {
+        let duration = end - start
+        guard start.isFinite, end.isFinite, duration >= 4, duration <= 10 else { return (.insufficient, .insufficient) }
+        let points = speeds.filter { $0.time >= start && $0.time <= end }
+        guard points.count >= 4, let first = points.first, let last = points.last,
+              first.time-start <= 0.5, end-last.time <= 0.5,
+              points.allSatisfy({ $0.speed.isFinite && $0.speed >= 0 && $0.rms.isFinite && $0.rms >= 0 && $0.rms <= 1 }),
+              zip(points, points.dropFirst()).allSatisfy({ $0.1.time > $0.0.time && $0.1.time-$0.0.time <= 1.5 }),
+              let minimum = points.map({ $0.speed }).min(), let rms = points.map({ $0.rms }).max()
+        else { return (.insufficient, .insufficient) }
+        return (RunnitFairPlayEvidence.strideEvidence(motion: motion, speed: minimum, speedRMS: rms, duration: duration),
+                RunnitTransportEvidence.evaluate(motion: motion, minimumSpeed: minimum, maximumSpeedRMS: rms, duration: duration))
     }
 }
