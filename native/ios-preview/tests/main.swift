@@ -216,3 +216,16 @@ do {
     evidence.motion(time: 1.23, magnitude: 0.1, rotation: 1)
     check(!evidence.confirmed(at: 1.23), "rotation invalidates evidence")
 }
+
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    check(plane.predict(to: 0.2, eastAcceleration: 0, northAcceleration: 0), "predict GPS velocity")
+    check(plane.observe(at: 0.2, east: 0, north: 0, accuracyM: 3), "position before velocity")
+    var noisy = plane
+    check(!plane.observeGPSVelocity(at: 0.1, speed: 4, speedAccuracy: 0.2, course: 90, courseAccuracy: 5), "reject stale velocity")
+    check(!plane.observeGPSVelocity(at: 0.2, speed: 4, speedAccuracy: 0.2, course: 90, courseAccuracy: -1), "reject unknown course accuracy")
+    check(plane.observeGPSVelocity(at: 0.2, speed: 4, speedAccuracy: 0.2, course: 90, courseAccuracy: 5), "accept eastward velocity")
+    check(noisy.observeGPSVelocity(at: 0.2, speed: 4, speedAccuracy: 2, course: 90, courseAccuracy: 30), "accept noisy velocity")
+    check(plane.east.velocity > noisy.east.velocity && abs(plane.north.velocity) < 0.000001, "accuracy weighting and course convention")
+}
