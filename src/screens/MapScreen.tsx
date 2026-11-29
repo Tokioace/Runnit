@@ -799,12 +799,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   useEffect(() => {
     if (!matchedDuel || !authUser) return;
     let active = true;
+    const controller = new AbortController();
     const participantIds = [matchedDuel.hostUserId, matchedDuel.challengerUserId];
     setMatchedNames({});
     void (async () => {
       try {
         const { data, error } = await supabase.from('users').select('id, username')
-          .in('id', participantIds);
+          .in('id', participantIds).abortSignal(controller.signal);
         if (!active || error || !Array.isArray(data)) return;
         const resolved: Record<string, string> = {};
         const seen = new Set<string>();
@@ -820,7 +821,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         // Optional nicknames must never interrupt lobby readiness.
       }
     })();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [matchedDuel?.id, matchedDuel?.hostUserId, matchedDuel?.challengerUserId, authUser?.id]);
 
   // Derive current user display - Demo mode with generated user

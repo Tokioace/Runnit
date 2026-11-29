@@ -4,19 +4,20 @@ import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const start=source.indexOf('const participantIds = [matchedDuel.hostUserId, matchedDuel.challengerUserId];');
-const end=source.indexOf('    return () => { active = false; };',start);
+const end=source.indexOf('    return () => { active = false; controller.abort(); };',start);
 assert.ok(start>=0&&end>start);
 const body=source.slice(start,end).replace('void (async () => {','await (async () => {').replace('const resolved: Record<string, string>','const resolved').replace('new Set<string>()','new Set()');
-const run=new Function('supabase','matchedDuel','setMatchedNames','active','return (async()=>{'+body+'})();');
+const run=new Function('supabase','matchedDuel','setMatchedNames','active','controller','return (async()=>{'+body+'})();');
 const duel={hostUserId:'host',challengerUserId:'rival'};
 function setup(response){
  const published=[],queries=[];
- const supabase={from:table=>({select:columns=>({in:async(key,ids)=>{
+ const supabase={from:table=>({select:columns=>({in:(key,ids)=>({abortSignal:async(signal)=>{
+  assert.ok(signal instanceof AbortSignal);
   queries.push({table,columns,key,ids});
   if(response instanceof Error)throw response;
   return response;
- }})})};
- return {published,queries,read:active=>run(supabase,duel,value=>published.push(value),active)};
+ }})})})};
+ return {published,queries,read:active=>run(supabase,duel,value=>published.push(value),active,new AbortController())};
 }
 test('lobby resolves only the requested participants and preserves fallback for missing nicknames',async()=>{
  const h=setup({data:[{id:'host',username:'  Host  '},{id:'rival',username:'x'.repeat(40)}],error:null});
