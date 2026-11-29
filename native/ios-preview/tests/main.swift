@@ -247,3 +247,18 @@ do {
     withVelocity.observe(time: 0.2, east: 0, north: 0, accuracy: 3, velocity: v)
     check(withVelocity.accepted == 1, "duplicate velocity not applied")
 }
+
+
+do {
+    var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    let initial = plane.positionUncertaintyM!
+    check(initial > 0 && plane.velocityUncertaintyMps! > 0, "initial uncertainty is positive")
+    check(plane.predict(to: 0.2, eastAcceleration: 0, northAcceleration: 0), "predict uncertainty")
+    let predicted = plane.positionUncertaintyM!
+    check(predicted > initial, "position uncertainty grows without GPS")
+    check(plane.observe(at: 0.2, east: 0, north: 0, accuracyM: 3), "observe position uncertainty")
+    check(plane.positionUncertaintyM! < predicted, "position observation reduces uncertainty")
+    let velocityBefore = plane.velocityUncertaintyMps!
+    check(plane.observeGPSVelocity(at: 0.2, speed: 1, speedAccuracy: 0.2, course: 90, courseAccuracy: 5), "observe velocity uncertainty")
+    check(plane.velocityUncertaintyMps! < velocityBefore, "velocity observation reduces uncertainty")
+}
