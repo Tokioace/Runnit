@@ -1445,16 +1445,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       // Return the previous array when nothing expires: a 1Hz deadline
       // check must NOT rerender the entire MapLibre scene every second.
       setOpenRuns(previous => {
-        const next = previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
-        return next.length === previous.length ? previous : next;
+        if (!previous.some(run => run.expiresAt && !isOpenEventAvailable(run.expiresAt, now))) return previous;
+        return previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
       });
       setHostedOpenDuels(previous => {
-        const next = previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
-        return next.length === previous.length ? previous : next;
+        if (!previous.some(run => run.expiresAt && !isOpenEventAvailable(run.expiresAt, now))) return previous;
+        return previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
       });
       setRegionalRuns(previous => {
-        const next = previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
-        return next.length === previous.length ? previous : next;
+        if (!previous.some(run => run.expiresAt && !isOpenEventAvailable(run.expiresAt, now))) return previous;
+        return previous.filter(run => !run.expiresAt || isOpenEventAvailable(run.expiresAt, now));
       });
     };
     pruneExpired();
