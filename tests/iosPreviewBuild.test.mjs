@@ -105,3 +105,15 @@ test('approved opaque native app icon is copied and integrity checked',()=>{
  assert.match(verifier,/install_app_icon\(\)/);
  assert.match(verifier,/validate_app_icon\(\)/);
 });
+
+test('native portrait launch fills safe viewport with aligned image and controls',()=>{
+ const css=read('src/index.css');
+ const portrait=css.slice(css.lastIndexOf('@media (max-width: 640px) and (orientation: portrait)'));
+ assert.match(portrait,/\.runnit-launch-art\s*\{[^}]*width: 100%;[^}]*height: 100%;[^}]*aspect-ratio: auto;/s);
+ assert.match(portrait,/\.runnit-launch-art > img\s*\{[^}]*object-fit: fill;/s);
+ assert.match(portrait,/padding-top: env\(safe-area-inset-top, 0px\)/);
+ assert.match(portrait,/padding-bottom: env\(safe-area-inset-bottom, 0px\)/);
+ const launch=read('src/screens/HomeScreen.tsx');
+ assert.match(launch,/top-\[81\.9%\]/);
+ assert.equal((launch.match(/top-\[91\.6%\]/g)||[]).length,3);
+});
