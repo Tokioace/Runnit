@@ -1,3 +1,4 @@
+import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { sensorMedian } from './sensorMedian.ts';
 
 import { haversineMeters } from './sprintGps.ts';
@@ -56,8 +57,7 @@ export function assessFairPlay(
     Math.abs(p.longitude) <= 180 && Number.isFinite(p.accuracyM) && p.accuracyM >= 0
   ).sort((a, b) => a.timestampMs - b.timestampMs);
   const imu = [...motion].filter(m =>
-    Number.isFinite(m.timestampMs) && Number.isFinite(m.accelerationMagnitudeMps2) &&
-    m.accelerationMagnitudeMps2 >= 0 && m.accelerationMagnitudeMps2 < 200
+    Number.isFinite(m.timestampMs) && isValidAccelerationMagnitude(m.accelerationMagnitudeMps2)
   ).sort((a, b) => a.timestampMs - b.timestampMs);
   const accuracy = sensorMedian(gps.map(p => p.accuracyM));
   const reliableGps = gps.filter(p => p.accuracyM <= 15);
