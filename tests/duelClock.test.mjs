@@ -110,3 +110,14 @@ test('deadline conversion rejects stale calibration and preserves missed starts'
   assert.equal(duelMonotonicDeadline(sample, Infinity, 20), null);
   assert.equal(duelMonotonicDeadline(sample, 101000, 2010), 1010);
 });
+
+test('lobby calibration is scoped to account and duel and cancels on cleanup', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  const block = source.slice(source.indexOf('// Calibrate only while'), source.indexOf('// Display only profile nicknames'));
+  assert.match(block, /matchedDuel.startAt !== null/);
+  assert.match(block, /fetchDuelClock\(supabase, controller.signal\)/);
+  assert.match(block, /finishAccountRef.current !== accountId/);
+  assert.match(block, /activeDuelIdRef.current !== duelId/);
+  assert.match(block, /controller.abort\(\)/);
+});
