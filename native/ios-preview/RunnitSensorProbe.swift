@@ -45,6 +45,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var ballistic = RunnitBallisticCapture()
     private var fairPlayGPSPrevious: CLLocation?
     private var fairPlayDisplacement = RunnitFairPlayEvidence.insufficient
+    private var finalFairPlay: RunnitFairPlayAssessment?
     private var finalMotionFairPlay: (stride: RunnitFairPlayEvidence, transport: RunnitTransportEvidence)?
     private var finalBallistic: (detected: Bool?, rotation: Bool)?
     private var fusion: RunnitNativeFusion?
@@ -159,6 +160,14 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let go = sprintUptime, let crossing = sprint?.finishSeconds, reason == "completed" {
             finalBallistic = ballistic.summarize(from: go, through: go + crossing)
         } else { finalBallistic = nil }
+        if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds {
+            let samples = fusion.flatMap { $0.failed ? nil : $0.timeline.fairPlaySamples } ?? []
+            finalFairPlay = RunnitFairPlayRaceSummary.evaluate(from: go, through: go + crossing,
+                samples: samples, displacement: fairPlayDisplacement,
+                stride: finalMotionFairPlay?.stride ?? .insufficient,
+                transport: finalMotionFairPlay?.transport ?? .insufficient,
+                ballistic: finalBallistic?.detected)
+        } else { finalFairPlay = nil }
         ballistic = RunnitBallisticCapture()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
         stationaryEvidence = RunnitStationaryEvidence()
@@ -206,6 +215,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fairPlayGPSPrevious = nil; self.fairPlayDisplacement = .insufficient
+            self.finalFairPlay = nil
             self.finalMotionFairPlay = nil
             self.finalFusion = nil
             self.fusion = nil; self.fusionPlane = nil

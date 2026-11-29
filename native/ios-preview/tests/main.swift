@@ -575,3 +575,17 @@ do {
     check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: points.filter { $0.time != 2 }, motion: motion).transport == .insufficient, "missing interior coverage")
     check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 5, speeds: points + [(time: 6, speed: 0, rms: 9)], motion: motion).transport == .transportLike, "post-finish speed ignored")
 }
+
+do {
+    func assess(_ time: Double, _ evidence: RunnitFairPlayEvidence, _ ballistic: Bool? = false) -> RunnitFairPlayAssessment {
+        RunnitFairPlayRaceSummary.evaluate(from: 0, through: 5,
+            samples: [(time: time, speed: evidence, acceleration: .consistent)],
+            displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: ballistic)
+    }
+    check(assess(2, .inconsistent) == .review, "in-window contradiction")
+    check(assess(6, .inconsistent) == .insufficient, "post-finish contradiction ignored")
+    check(assess(0, .inconsistent) == .insufficient, "GO boundary excluded")
+    check(assess(2, .consistent) == .insufficient, "sparse consistency not clean")
+    check(assess(2, .consistent, true) == .review, "ballistic review")
+    check(assess(2, .consistent, nil) == .insufficient, "missing ballistic evidence")
+}
