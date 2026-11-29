@@ -117,3 +117,11 @@ test('native portrait launch fills safe viewport with aligned image and controls
  assert.match(launch,/top-\[81\.9%\]/);
  assert.equal((launch.match(/top-\[91\.6%\]/g)||[]).length,3);
 });
+
+test('native launch safe areas never repeat logo or baked-in account buttons',()=>{
+ const css=read('src/index.css');
+ const portrait=css.slice(css.lastIndexOf('@media (max-width: 640px) and (orientation: portrait)'));
+ assert.match(portrait,/\.runnit-launch-screen > div\.pointer-events-none > img\s*\{[^}]*display: none;/s);
+ assert.match(portrait,/\.runnit-launch-art > nav\[aria-label="Schnellzugriff für angemeldete Nutzer"\]::after\s*\{[^}]*height: env\(safe-area-inset-bottom, 0px\);[^}]*pointer-events: none;/s);
+ assert.match(portrait,/\.runnit-launch-art\s*\{[^}]*height: 100%;/s);
+});
