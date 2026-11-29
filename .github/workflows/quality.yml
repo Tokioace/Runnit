@@ -33,6 +33,15 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Report unused TypeScript locals and parameters
+        shell: bash
+        run: |
+          set +e
+          npx --no-install tsc --noEmit --noUnusedLocals --noUnusedParameters --pretty false > "$RUNNER_TEMP/runnit-unused-code.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/runnit-unused-code.log"
+          echo "Unused-code diagnostic exit status: $status"
       - name: Full automated regression suite
         env:
           NO_COLOR: '1'
