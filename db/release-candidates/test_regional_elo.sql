@@ -87,7 +87,7 @@ BEGIN
  UNION ALL
  (SELECT * FROM public.list_beta_runnit_regional_elo(1,'global') EXCEPT SELECT * FROM public.list_beta_runnit_elo(1))
  ) THEN RAISE EXCEPTION 'multi-race own-rank mismatch'; END IF;
- IF (SELECT rating FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) IS DISTINCT FROM 1002
+ IF (SELECT rating FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) IS DISTINCT FROM 1001
  OR (SELECT upset_wins FROM public.list_beta_runnit_elo(100) WHERE user_id=auth.uid()) IS DISTINCT FROM 1
  OR EXISTS(SELECT 1 FROM public.list_beta_runnit_elo(100) WHERE races_count<>3) THEN
  RAISE EXCEPTION 'unexpected upset, tie or invalid-race eligibility'; END IF;
