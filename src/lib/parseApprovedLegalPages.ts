@@ -1,4 +1,4 @@
-export type LegalPage = Readonly<{title:string; sections:readonly Readonly<{heading:string;body:string}>[]}>;
+type LegalPage = Readonly<{title:string; sections:readonly Readonly<{heading:string;body:string}>[]}>;
 export type LegalPages = Readonly<{version:string; privacy:LegalPage; terms:LegalPage; imprint:LegalPage}>;
 const placeholder = /\[\s*(?:TODO|OFFEN|PLATZHALTER|EINTRAGEN|BESTÄTIGEN)\b|\bexample\.(?:com|org|net)\b/i;
 function validText(value: unknown,max: number): value is string {
