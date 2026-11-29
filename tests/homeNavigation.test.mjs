@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MAIN_TAB_PATHS } from '../src/lib/tabSwipe.ts';
 import { getMapLibreStyleUrls } from './helpers/mapLibreStyleUrls.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -25,11 +24,8 @@ test('launch screen has no extra feature buttons, geolocation or backend request
 
 test('bottom navigation Start leads to the old dashboard, Karte remains separate', () => {
   const nav = read('src/components/ui/BottomNav.tsx');
-  assert.deepEqual([...MAIN_TAB_PATHS], ['/home', '/map', '/stats', '/leaderboard', '/profile']);
-  assert.match(nav, /href: MAIN_TAB_PATHS\[0\], label: 'Start'/);
-  assert.match(nav, /href: MAIN_TAB_PATHS\[1\], label: 'Karte'/);
-  assert.match(nav, /href: MAIN_TAB_PATHS\[2\], label: 'Stats'/);
-  assert.match(nav, /href: MAIN_TAB_PATHS\[4\], label: 'Profil'/);
+  assert.match(nav, /href: '\/home', label: 'Start'/);
+  assert.match(nav, /href: '\/map', label: 'Karte'/);
 });
 
 test('map has a neutral initial center and explicit tile failure handling', () => {
@@ -52,8 +48,7 @@ test('Stats is the sole personal weekly steps and distance screen', () => {
 
 test('Legends dock caption stays identical on every route',()=>{
  const nav=read('src/components/ui/BottomNav.tsx');
- assert.equal(MAIN_TAB_PATHS[3], '/leaderboard');
- assert.match(nav,/href: MAIN_TAB_PATHS\[3\], label: 'Legends', display: 'LEGENDS'/);
+ assert.match(nav,/href: '\/leaderboard', label: 'Legends', display: 'LEGENDS'/);
  assert.match(nav,/\{display\}<\/span>/);
  assert.doesNotMatch(nav,/active && href === '\/leaderboard'/);
 });

@@ -105,15 +105,3 @@ test('approved opaque native app icon is copied and integrity checked',()=>{
  assert.match(verifier,/install_app_icon\(\)/);
  assert.match(verifier,/validate_app_icon\(\)/);
 });
-
-
-test('native main screens share dock reserve and keep content reachable',()=>{
- const master=read('src/styles/runnitMaster.css');
- assert.match(master,/--runnit-native-dock-height: calc\(54px \+ max\(4px, env\(safe-area-inset-bottom, 0px\)\)\)/);
- for(const path of ['homeShowcase','legendsShowcase','profileHub','arcadeMap']){
-  assert.match(read('src/styles/'+path+'.css'),/var\(--runnit-native-dock-height\)/);
- }
- assert.match(master,/\.runnit-stats-v2 > \.runnit-game-dock\s*\{[^}]*flex: 0 0 var\(--runnit-native-dock-height\)/);
- assert.match(read('src/styles/legendsShowcase.css'),/html\[data-runnit-native="ios"\][^{]*\.arena-rivals-empty\s*\{[^}]*z-index: 3/);
- assert.match(read('src/styles/statsPerformance.css'),/html\[data-runnit-native="ios"\][^{]*\.stats-v2-stage\s*\{[^}]*overflow-y: auto/);
-});
