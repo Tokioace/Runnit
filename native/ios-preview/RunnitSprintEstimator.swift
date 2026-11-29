@@ -630,3 +630,18 @@ extension RunnitFairPlayEvidence {
         return lowerChange / interval > 15 ? .inconsistent : .consistent
     }
 }
+
+
+extension RunnitFairPlayEvidence {
+    // Compare displacement, not accumulated path length. Accuracy radii
+    // are heuristic allowances, not calibrated confidence bounds.
+    static func displacementEvidence(distance: Double, startAccuracy: Double,
+                                     endAccuracy: Double, interval: Double) -> Self {
+        guard [distance, startAccuracy, endAccuracy, interval].allSatisfy({ $0.isFinite }),
+              distance >= 0, startAccuracy >= 0, endAccuracy >= 0,
+              startAccuracy <= 5, endAccuracy <= 5,
+              interval >= 0.5, interval <= 2 else { return .insufficient }
+        let lowerDistance = max(0, distance - 3 * (startAccuracy + endAccuracy))
+        return lowerDistance / interval > 15 ? .inconsistent : .consistent
+    }
+}
