@@ -43,6 +43,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
     private var fusion: RunnitNativeFusion?
+    private var finalFusion: [String: Any]?
     private var fusionPlane: RunnitLocalPlane?
     private var trueNorthFrame = false
     private var magneticQualityReady = false
@@ -72,12 +73,24 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             ?? min(started + 30, started + elapsed)
         return motionCapture.summarize(from: start, through: end)
     }
+    private func fusionSummary(_ fusion: RunnitNativeFusion, failed: Bool) -> [String: Any] {
+        let filter = fusion.timeline.filter
+        var summary: [String: Any] = ["accepted": fusion.accepted, "failed": failed || fusion.failed]
+        if let value = filter.positionUncertaintyM { summary["positionUncertaintyM"] = value }
+        if let value = filter.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
+        if let age = fusion.gpsAge(at: ProcessInfo.processInfo.systemUptime) { summary["gpsAgeSeconds"] = age }
+        return summary
+    }
+    private func retainFusionFailure() {
+        if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: true) }
+    }
     private func checkFusionWatchdog() {
         guard status == "running", let fusion = fusion, let go = sprintUptime else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let motionAge = now - max(go, lastMotion ?? go)
         guard !fusion.failed, let gpsAge = fusion.gpsAge(at: now),
               gpsAge <= 3, motionAge >= 0, motionAge <= 0.25 else {
+            retainFusionFailure()
             self.fusion = nil; fusionPlane = nil
             return
         }
@@ -108,8 +121,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         else { motionMetrics["cadenceSpm"] = NSNull() }
         result["motionAnalysis"] = motionMetrics
         if let fusion = fusion {
-            result["experimentalFusion"] = ["accepted": fusion.accepted, "failed": fusion.failed]
+            result["experimentalFusion"] = fusionSummary(fusion, failed: false)
         }
+        if fusion == nil, let finalFusion = finalFusion { result["experimentalFusion"] = finalFusion }
         return result
     }
     private func finish(_ reason: String) {
@@ -120,6 +134,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         motionCapture = RunnitMotionCapture()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
         stationaryEvidence = RunnitStationaryEvidence()
+        if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: reason != "completed") }
         fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
         fusionWatchdog?.invalidate(); fusionWatchdog = nil
@@ -160,6 +175,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
+            self.finalFusion = nil
             self.fusion = nil; self.fusionPlane = nil
             self.fusionPermissionLost = false
             self.magneticQualityReady = false
@@ -193,7 +209,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
                     self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
-                    if !self.magneticQualityReady { self.fusion = nil; self.fusionPlane = nil }
+                    if !self.magneticQualityReady { self.retainFusionFailure(); self.fusion = nil; self.fusionPlane = nil }
                     if self.sprint == nil {
                         let rate = data.rotationRate
                         self.stationaryEvidence.motion(time: data.timestamp, magnitude: magnitude,
@@ -213,7 +229,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                         if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
                             matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
                             self.fusion?.push(.init(time: data.timestamp, east: p.east - (self.sprintBias?.east ?? 0), north: p.north - (self.sprintBias?.north ?? 0)))
-                        } else { self.fusion = nil; self.fusionPlane = nil }
+                        } else { self.retainFusionFailure(); self.fusion = nil; self.fusionPlane = nil }
                     }
                 }
             }
@@ -322,7 +338,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     }()
                     fusion?.observe(time: uptime + fix.timestamp.timeIntervalSince(start),
                         east: p.east, north: p.north, accuracy: fix.horizontalAccuracy, velocity: velocity)
-                } else { fusion = nil; fusionPlane = nil }
+                } else { retainFusionFailure(); fusion = nil; fusionPlane = nil }
                 let accepted = measurement.accept(seconds: fix.timestamp.timeIntervalSince(start),
                     displacementM: fix.distance(from: anchor), segmentM: fix.distance(from: previous),
                     accuracyM: fix.horizontalAccuracy)
@@ -340,6 +356,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private func disableFusionForPermissionLoss() {
         fusionPermissionLost = true
         stationaryEvidence = RunnitStationaryEvidence()
+        retainFusionFailure()
         fusion = nil; fusionPlane = nil
     }
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
