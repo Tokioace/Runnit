@@ -1,3 +1,4 @@
+import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_ACCURACY_M, isFreshLiveGpsFix, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 
 /**
@@ -22,8 +23,7 @@ export type ExperimentalRunReport = Readonly<{
 
 export function isFreshStartFix(sample: GpsSample | null, atMs: number): sample is GpsSample {
   return !!sample &&
-    Number.isFinite(sample.latitude) && sample.latitude >= -90 && sample.latitude <= 90 &&
-    Number.isFinite(sample.longitude) && sample.longitude >= -180 && sample.longitude <= 180 &&
+    hasValidGpsCoordinates(sample) &&
     Number.isFinite(sample.accuracyM) && sample.accuracyM >= 0 &&
     sample.accuracyM <= MAX_ACCURACY_M &&
     isFreshLiveGpsFix(sample, atMs);
