@@ -392,3 +392,22 @@ do {
     check(timeline.filter.distanceM >= 50, "correction above target")
     check(timeline.correctedCrossing == nil && timeline.crossingUncertainty == nil, "correction cannot resurrect abandoned crossing")
 }
+
+do {
+    let plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    var covered = RunnitNativeFusion(filter: plane)
+    covered.push(.init(time: 0.1, east: 0, north: 0))
+    covered.observe(time: 0.1, east: 1000, north: 0, accuracy: 1)
+    check(covered.failed && covered.accepted == 0, "covered rejected fix fails immediately")
+    check(!covered.isGPSFresh(at: 0.1), "rejected fix cannot refresh GPS")
+    var queued = RunnitNativeFusion(filter: plane)
+    queued.observe(time: 0.1, east: 1000, north: 0, accuracy: 1)
+    check(!queued.failed && queued.accepted == 0, "future fix waits for IMU coverage")
+    queued.push(.init(time: 0.1, east: 0, north: 0))
+    check(queued.failed && queued.accepted == 0, "queued rejection matches immediate rejection")
+    var valid = RunnitNativeFusion(filter: plane)
+    valid.push(.init(time: 0.1, east: 0, north: 0))
+    valid.observe(time: 0.1, east: 0, north: 0, accuracy: 1)
+    valid.observe(time: 0.1, east: 1000, north: 0, accuracy: 1)
+    check(!valid.failed && valid.accepted == 1, "duplicate accepted timestamp ignored")
+}
