@@ -1,7 +1,7 @@
 export type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null}>;
 export type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
-export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number}>;
+export type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number; crossingQuality?:'unavailable'|'invalid'|'lowUncertainty'|'elevatedUncertainty'; crossingSeconds?:number; crossingUncertaintySeconds?:number}>;
 export type ProbeReport = Readonly<{
  runId:string; status:'running'|'completed'|'stopped'|'interrupted'|'sensor-error';
  elapsedMs:number; gpsFixes:number; rejectedFixes:number; accuracyM:number|null;
@@ -69,7 +69,11 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
     ...(numberIn(f.positionUncertaintyM,100000)?{positionUncertaintyM:f.positionUncertaintyM}:{}),
     ...(numberIn(f.velocityUncertaintyMps,100000)?{velocityUncertaintyMps:f.velocityUncertaintyMps}:{}),
     ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{}),
-    ...(numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)?{distanceM:f.distanceM,speedMps:f.speedMps}:{})};
+    ...(numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)?{distanceM:f.distanceM,speedMps:f.speedMps}:{}),
+    ...((f.crossingQuality==='invalid'||f.crossingQuality==='unavailable')?{crossingQuality:f.crossingQuality}:{}),
+    ...(!f.failed&&f.accepted>0&&numberIn(f.crossingSeconds,30)&&f.crossingSeconds>0&&numberIn(f.crossingUncertaintySeconds,100000)&&
+      ((f.crossingQuality==='lowUncertainty'&&f.crossingUncertaintySeconds<=0.1)||(f.crossingQuality==='elevatedUncertainty'&&f.crossingUncertaintySeconds>0.1))
+      ?{crossingQuality:f.crossingQuality,crossingSeconds:f.crossingSeconds,crossingUncertaintySeconds:f.crossingUncertaintySeconds}:{})};
   }
  }
  return {runId:r.runId,status:r.status as ProbeReport['status'],elapsedMs:r.elapsedMs,gpsFixes:r.gpsFixes,

@@ -45,7 +45,7 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
  assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
  assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed \|\| predicted == nil\]/);
- assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
+ assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['crossingQuality','crossingSeconds','crossingUncertaintySeconds','distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
@@ -221,4 +221,16 @@ test('predicted fusion metrics require a healthy accepted fix and complete pair'
  for(const bad of [{...experimentalFusion,failed:true},{...experimentalFusion,accepted:0},{...experimentalFusion,speedMps:undefined},{...experimentalFusion,distanceM:-1}]){
   assert.deepEqual(parseProbeReport({...base,experimentalFusion:bad}),base);
  }
+});
+
+test('crossing diagnostics retain only consistent healthy pairs',()=>{
+ const base={...report,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
+ const fusion={accepted:1,failed:false};
+ const crossing={crossingQuality:'lowUncertainty',crossingSeconds:6,crossingUncertaintySeconds:0.1};
+ assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,...crossing}}),{...base,experimentalFusion:{...fusion,...crossing}});
+ for(const bad of [{...crossing,crossingUncertaintySeconds:0.2},{...crossing,crossingSeconds:0},{...crossing,crossingSeconds:31},{...crossing,crossingUncertaintySeconds:undefined}]){
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,...bad}}),{...base,experimentalFusion:fusion});
+ }
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/RunnitNativeFusion\(filter: filter, targetM: target\)/);
 });
