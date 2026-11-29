@@ -2264,7 +2264,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 previous.startsAt === matchOverlay.startsAt ? null : previous);
               // A suspended browser can deliver GO long after the same
               // recovery window used to admit a server countdown has closed.
-              if (!isDuelStartRecoverable(matchOverlay.measurementStartedAt ?? race.startsAt, Date.now())) {
+              const deadline = matchOverlay.monotonicDeadline;
+              const handoffNow = deadline === undefined ? Date.now() : performance.now();
+              if (!isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
@@ -2276,7 +2278,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               // Use the exact server start timestamp rather than each phone's
               // callback timestamp for a synchronized, fair elapsed time.
               setRace({ status: 'running', duelId: race.duelId,
-                startedAt: race.startsAt, measurementStartedAt: matchOverlay.measurementStartedAt, targetDistanceM: race.targetDistanceM });
+                startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : Date.now() + deadline - handoffNow, targetDistanceM: race.targetDistanceM });
               return true;
             }
             return false;
