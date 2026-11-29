@@ -24,8 +24,8 @@ export type PositionSample = Readonly<{
   longitude: number;
   accuracyM: number;
 }>;
-export type FairPlayVerdict = 'plausible' | 'uncertain' | 'suspicious';
-export type FairPlayReport = Readonly<{
+type FairPlayVerdict = 'plausible' | 'uncertain' | 'suspicious';
+type FairPlayReport = Readonly<{
   verdict: FairPlayVerdict;
   reasons: string[];
   detectedSteps: number;
