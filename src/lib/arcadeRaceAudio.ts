@@ -6,10 +6,20 @@
 let context: AudioContext | null = null;
 let isMuted = false;
 
+/** WebKit may choose playback for HTML media even when routed through Web Audio.
+ * Explicitly request ambient output so iOS applies its system mute policy. */
+function respectSystemSilentMode() {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== 'ambient') session.type = 'ambient';
+  } catch { /* Older WebKit and other browsers may not expose Audio Session. */ }
+}
+
 export function sharedRaceAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioApi = window.AudioContext || (window as any).webkitAudioContext;
   if (!AudioApi) return null;
+  respectSystemSilentMode();
   try {
     if (!context || context.state === 'closed') context = new AudioApi();
     return context;

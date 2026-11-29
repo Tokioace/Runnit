@@ -2,9 +2,14 @@
 import Foundation
 import Security
 import Capacitor
+import AVFoundation
 
 final class RunnitBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        // Game audio is optional and must obey the hardware Silent switch.
+        // Do not activate a recording or background playback audio session.
+        do { try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default) }
+        catch { /* Audio configuration must not block the bridge. */ }
         bridge?.registerPluginInstance(RunnitSessionVault())
         bridge?.registerPluginInstance(RunnitSensorProbe())
         #if DEBUG && targetEnvironment(simulator)
