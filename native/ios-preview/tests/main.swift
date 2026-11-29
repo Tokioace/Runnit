@@ -288,3 +288,18 @@ do {
     check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: 3, age: -1) == nil, "future anchor rejected")
     check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: .nan, age: 0) == nil, "invalid accuracy rejected")
 }
+
+do {
+    var timeline = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    for i in 1...10 {
+        check(timeline.push(.init(time: Double(i)*0.02, east: 2, north: 0)), "buffer acceleration")
+    }
+    let predicted = timeline.predictedState()!
+    check(abs(predicted.time - 0.2) < 0.000001 && predicted.distanceM > 0, "predict between fixes")
+    check(timeline.filter.time == 0 && timeline.filter.distanceM == 0, "prediction leaves committed state unchanged")
+    check(timeline.observe(time: 0.1, east: 0, north: 0, accuracyM: 3), "delayed correction remains possible")
+    check(timeline.predictedState()!.time == 0.2, "replay remaining samples")
+    var gap = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 0, accuracyM: 3)!)
+    check(gap.push(.init(time: 0.3, east: 0, north: 0)), "buffer gap")
+    check(gap.predictedState() == nil, "reject prediction across motion gap")
+}

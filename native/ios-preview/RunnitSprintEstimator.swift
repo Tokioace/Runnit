@@ -348,6 +348,16 @@ struct RunnitFusionTimeline {
         samples.append(sample)
         return true
     }
+    // Read-only prediction: never advance the committed GPS correction state.
+    func predictedState() -> RunnitKalmanPlane? {
+        var next = filter
+        for sample in samples {
+            guard sample.time - filter.time <= 3,
+                  sample.time - next.time <= 0.25,
+                  next.predict(to: sample.time, eastAcceleration: sample.east, northAcceleration: sample.north) else { return nil }
+        }
+        return next
+    }
     mutating func observe(time: Double, east: Double, north: Double, accuracyM: Double, velocity: RunnitGPSVelocity? = nil) -> Bool {
         guard time > filter.time, time - filter.time <= 3,
               let last = samples.last, last.time >= time else { return false }
