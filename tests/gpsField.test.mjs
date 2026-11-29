@@ -101,3 +101,9 @@ test('queued field GPS callback cannot confirm a finish after the page becomes h
  assert.match(source,/if \(phaseNow === 'running' && stopAtDurationLimit\(now\)\) return;/);
  assert.ok(source.indexOf('if (phaseNow === \'running\' && stopAtDurationLimit(now)) return;')<source.indexOf('const next = advanceLiveGpsSprint('));
 });
+
+test('field clock retains inclusive drift boundary and rejects backwards elapsed time', () => {
+  assert.equal(gpsFieldClockChanged(START, 100, START + 9000, 10100), false);
+  assert.equal(gpsFieldClockChanged(START, 100, START + 8999, 10100), true);
+  assert.equal(gpsFieldClockChanged(START, 100, START - 1, 99), true);
+});
