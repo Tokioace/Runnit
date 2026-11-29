@@ -142,6 +142,10 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             result["experimentalFusion"] = fusionSummary(fusion, failed: false)
         }
         if fusion == nil, let finalFusion = finalFusion { result["experimentalFusion"] = finalFusion }
+        if status == "completed", let sprint = sprint, !sprint.invalid, sprint.finishSeconds != nil,
+           let assessment = finalFairPlay {
+            result["experimentalFairPlay"] = assessment.rawValue
+        }
         return result
     }
     private func finish(_ reason: String) {
