@@ -1,4 +1,4 @@
-export type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
+type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
 export type StoredDuelResult = {
   duel_id: string; user_id: string; time_ms: number;
   steps_count: number | null; distance_m: number | null; created_at: string;
