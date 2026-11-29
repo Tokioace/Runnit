@@ -280,3 +280,11 @@ do {
     fusion.observe(time: 3.22, east: 0, north: 0, accuracy: 3)
     check(fusion.accepted == 1, "failed fusion cannot silently recover")
 }
+
+do {
+    check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: 3, age: 0) == 3, "fresh anchor unchanged")
+    check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: 3, age: 1) == 3.5, "older anchor inflated")
+    check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: 3, age: 1.01) == nil, "stale anchor rejected")
+    check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: 3, age: -1) == nil, "future anchor rejected")
+    check(RunnitKalmanPlane.goAnchorAccuracy(accuracyM: .nan, age: 0) == nil, "invalid accuracy rejected")
+}
