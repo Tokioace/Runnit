@@ -46,6 +46,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var trueNorthFrame = false
     private var magneticQualityReady = false
     private var fusionPermissionLost = false
+    private var stationaryEvidence = RunnitStationaryEvidence()
     private var stationaryBias = RunnitStationaryBias()
     private var sprintBias: (east: Double, north: Double)?
     private var finalMotion: RunnitMotionSummary?
@@ -106,6 +107,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         finalMotion = motionSummary()
         motionCapture = RunnitMotionCapture()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
+        stationaryEvidence = RunnitStationaryEvidence()
         fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
         gps.stopUpdatingLocation()
@@ -142,6 +144,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
             self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
+            self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
             self.fusion = nil; self.fusionPlane = nil
@@ -179,6 +182,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
                     if !self.magneticQualityReady { self.fusion = nil; self.fusionPlane = nil }
                     if self.sprint == nil {
+                        let rate = data.rotationRate
+                        self.stationaryEvidence.motion(time: data.timestamp, magnitude: magnitude,
+                            rotation: hypot(hypot(rate.x, rate.y), rate.z))
                         if self.trueNorthFrame, self.magneticQualityReady, !self.fusionPermissionLost {
                             let m = data.attitude.rotationMatrix
                             let rotation = data.rotationRate
@@ -228,10 +234,12 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             // Start diagnostic fusion at GO, not at the stale anchor timestamp.
             if self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
-               let filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
+               var filter = RunnitKalmanPlane(time: uptime, accuracyM: fix.horizontalAccuracy) {
+                if self.stationaryEvidence.confirmed(at: uptime) { _ = filter.observeStationary(at: uptime) }
                 self.fusionPlane = plane
                 self.fusion = RunnitNativeFusion(filter: filter)
             }
+            self.stationaryEvidence = RunnitStationaryEvidence()
             call.resolve(self.report())
         }
     }
@@ -266,6 +274,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                   fix.horizontalAccuracy.isFinite, fix.horizontalAccuracy >= 0 else {
                 rejected += 1; continue
             }
+            if sprint == nil {
+                if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,
+                   abs(Date().timeIntervalSince(startedWall) - (ProcessInfo.processInfo.systemUptime - started)) <= 1 {
+                    stationaryEvidence.gps(time: started + fix.timestamp.timeIntervalSince(startedWall),
+                        speed: fix.speed, accuracy: fix.speedAccuracy)
+                } else { stationaryEvidence = RunnitStationaryEvidence() }
+            }
             fixes += 1
             accuracy = fix.horizontalAccuracy
             if latestFixTimestamp.map({ fix.timestamp > $0 }) ?? true {
@@ -298,6 +313,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     }
     private func disableFusionForPermissionLoss() {
         fusionPermissionLost = true
+        stationaryEvidence = RunnitStationaryEvidence()
         fusion = nil; fusionPlane = nil
     }
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
