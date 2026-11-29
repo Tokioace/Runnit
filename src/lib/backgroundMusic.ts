@@ -6,7 +6,7 @@ const SOURCE = '/system-rock.mp3';
 const FADE_OUT_SECONDS = 2;
 const FADE_IN_SECONDS = 3;
 let enabled = true;
-let volume = 0.2;
+let volume = 0.05;
 try {
   enabled = localStorage.getItem('runnit:music-enabled') !== '0';
   const stored = localStorage.getItem('runnit:music-volume');
@@ -61,7 +61,7 @@ function reconcile() {
   clearPause();
   if (!player || !unlocked) return;
   if (!player.paused) {
-    setGain(volume, FADE_IN_SECONDS);
+    if (ramp.to !== volume) setGain(volume, FADE_IN_SECONDS);
     return;
   }
   if (pending) return;
@@ -88,7 +88,8 @@ function activate() {
       gain = node;
     }
     if (!context) return;
-    // Both calls are made within a real user gesture, before any await.
+    // Try autoplay in the native webview; a real tap retries when the
+    // browser requires user activation. Invoke resume and play before awaits.
     if (context.state !== 'running') void context.resume().catch(() => {});
     unlocked = true;
     reconcile();
@@ -101,7 +102,8 @@ export function mountBackgroundMusic() {
   document.addEventListener('click', activate, true);
   document.addEventListener('touchend', activate, true);
   window.addEventListener('pagehide', stopNow);
-  reconcile();
+  // Start at zero gain as soon as the app mounts; keep gesture fallback.
+  activate();
   return () => {
     active = false;
     stopNow();

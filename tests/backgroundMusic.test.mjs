@@ -25,8 +25,18 @@ test('countdown schedules all ten warning tones and preserves the GO scheduler',
   assert.match(s,/preserveGo/);
 });
 
-test('background soundtrack defaults to 20 percent without overriding saved preferences',()=>{
+test('background soundtrack defaults to 5 percent without overriding saved preferences',()=>{
   const music=read('src/lib/backgroundMusic.ts');
-  assert.match(music,/let volume = 0\.2;/);
+  assert.match(music,/let volume = 0\.05;/);
   assert.match(music,/localStorage\.getItem\('runnit:music-volume'\)/);
+});
+
+test('soundtrack attempts autoplay at mount and retains gesture fallback and fade-in',()=>{
+  const music=read('src/lib/backgroundMusic.ts');
+  const mount=music.slice(music.indexOf('export function mountBackgroundMusic'),music.indexOf('export function setRaceMusicPhase'));
+  assert.match(mount,/window\.addEventListener\('pagehide', stopNow\);[\s\S]*?activate\(\);/);
+  assert.match(mount,/document\.addEventListener\('click', activate, true\)/);
+  assert.match(music,/node\.gain\.value = 0/);
+  assert.match(music,/if \(mayPlay\(\)\) setGain\(volume, FADE_IN_SECONDS\)/);
+  assert.match(music,/if \(ramp\.to !== volume\) setGain\(volume, FADE_IN_SECONDS\)/);
 });
