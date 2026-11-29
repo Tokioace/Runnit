@@ -563,7 +563,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     // Optional native diagnostic preparation; never delay the existing GO clock.
     if (!nativePreparation.current) {
       const probe = nativeProbeForWindow();
-      if (probe) nativePreparation.current = createGhostNativePreparation(probe);
+      if (probe) nativePreparation.current = createGhostNativePreparation({...probe, start: () => probe.start('passive')});
     }
     void nativePreparation.current?.prepare();
     const wall = Date.now();
