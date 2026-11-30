@@ -1,0 +1,42 @@
+export type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
+export type SpeedRow = {
+  max_speed_mps?: number | null;
+  max_accel_mps2?: number | null;
+  step_length_m_avg?: number | null;
+  steps_count?: number | null;
+  time_ms?: number | null;
+  elapsed_ms?: number | null;
+  observed_distance_m?: number | null;
+  motion_permission?: string | null;
+};
+function positiveMetric(value: unknown, max: number, min = 0): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > min && value <= max ? value : null;
+}
+function largest(values: (number | null)[]): number | null {
+  const measured = values.filter((n): n is number => n !== null);
+  return measured.length ? Math.max(...measured) : null;
+}
+
+export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: readonly SpeedRow[]): Performance {
+  const cadence = (steps: unknown, duration: unknown) => {
+    const count = positiveMetric(steps, 100000);
+    const time = positiveMetric(duration, 3600000);
+    return count !== null && Number.isInteger(count) && time !== null
+      ? positiveMetric(count * 60000 / time, 300, 25) : null;
+  };
+  const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted');
+  const ghostStride = ghostMotion.map(row => {
+    const steps = positiveMetric(row.steps_count, 100000);
+    const distance = positiveMetric(row.observed_distance_m, 10000);
+    return steps !== null && Number.isInteger(steps) && distance !== null &&
+      positiveMetric(row.elapsed_ms, 3600000) !== null
+      ? positiveMetric(distance / steps, 3, .2) : null;
+  });
+  return {
+    speed: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_speed_mps, 12.5, .2))),
+    acceleration: largest(duelRows.map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
+    stride: largest([...duelRows.map(row => positiveMetric(row.step_length_m_avg, 3, .2)), ...ghostStride]),
+    cadence: largest([...duelRows.map(row => cadence(row.steps_count, row.time_ms)),
+      ...ghostMotion.map(row => cadence(row.steps_count, row.elapsed_ms))]),
+  };
+}

@@ -1,3 +1,4 @@
+import { profilePerformance, type Performance, type SpeedRow } from '../lib/profilePerformance';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -38,15 +39,6 @@ type RunnerProfile = {
   shoeType: string;
 };
 type Pane = 'account' | 'privacy' | 'editor' | 'dna' | 'equipment' | 'training' | 'goals' | 'badges' | 'bio' | null;
-type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
-type SpeedRow = {
-  max_speed_mps?: number | null;
-  max_accel_mps2?: number | null;
-  step_length_m_avg?: number | null;
-  steps_count?: number | null;
-  time_ms?: number | null;
-  elapsed_ms?: number | null;
-};
 const EMPTY_PROFILE: RunnerProfile = {
   birthYear: '', gender: '', heightCm: '', weightKg: '',
   avatar: 'original', bio: '', focus: '', focusDone: false,
@@ -94,13 +86,6 @@ function profileFromMetadata(metadata: unknown): RunnerProfile {
     runningStyle: str('runningStyle', 40),
     shoeType: str('shoeType', 40),
   };
-}
-function positiveMetric(value: unknown, max: number, min = 0): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value > min && value <= max ? value : null;
-}
-function largest(values: (number | null)[]): number | null {
-  const measured = values.filter((n): n is number => n !== null);
-  return measured.length ? Math.max(...measured) : null;
 }
 function formatMetric(value: number | null, unit: string, precision = 1): string {
   return value === null ? '—' : value.toFixed(precision).replace('.', ',') + ' ' + unit;
@@ -186,7 +171,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         supabase.auth.getUser(),
         supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms')
+        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
       ]);
@@ -203,18 +188,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       if (duels.error || ghosts.error) { setPerformanceError(true); return; }
       const duelRows = (duels.data ?? []) as SpeedRow[];
       const ghostRows = (ghosts.data ?? []) as SpeedRow[];
-      const validSpeed = (n: unknown) => positiveMetric(n, 12.5, .2);
-      const cadence = duelRows.map(row => {
-        const steps = positiveMetric(row.steps_count, 100000);
-        const time = positiveMetric(row.time_ms, 3600000);
-        return steps !== null && time !== null ? positiveMetric(steps * 60000 / time, 300, 25) : null;
-      });
-      setPerformance({
-        speed: largest([...duelRows, ...ghostRows].map(row => validSpeed(row.max_speed_mps))),
-        acceleration: largest(duelRows.map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
-        stride: largest(duelRows.map(row => positiveMetric(row.step_length_m_avg, 3, .2))),
-        cadence: largest(cadence),
-      });
+      setPerformance(profilePerformance(duelRows, ghostRows));
     })();
     return () => { active = false; controller.abort(); };
   }, [user?.id]);
