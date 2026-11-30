@@ -1,4 +1,5 @@
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
+import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
 import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
 import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
@@ -852,7 +853,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     };
   }, [saveStatus, user?.id, beginAccountMutation, refreshSaved]);
 
-  const exportJson = () => {
+  const exportJson = async () => {
     if (!summary) return;
     const terminal = terminalReportRef.current;
     if (!terminal || terminal.summary !== summary) return;
@@ -871,12 +872,11 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: 'application/json' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'runnit-ghost-run-' + summary.target_distance_m + 'm.json';
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+    try {
+      await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m);
+    } catch {
+      window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+    }
   };
 
   const reset = () => {
