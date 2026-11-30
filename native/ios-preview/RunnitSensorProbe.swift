@@ -14,7 +14,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         CAPPluginMethod(name: "readProbe", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "armSprint", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopProbe", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "previewPing", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "previewPing", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareDiagnostic", returnType: CAPPluginReturnPromise)
     ]
     private lazy var gps = CLLocationManager()
     private let motion = CMMotionManager()
@@ -185,6 +186,45 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
         sprintStart = nil; sprintUptime = nil
     }
+    // User-initiated local file sharing; no network or sensor state changes.
+    @objc public func shareDiagnostic(_ call: CAPPluginCall) {
+        guard let json = call.getString("json"), let filename = call.getString("filename"),
+              ["runnit-ghost-run-50m.json", "runnit-ghost-run-75m.json", "runnit-ghost-run-100m.json"].contains(filename),
+              let data = json.data(using: .utf8), !data.isEmpty, data.count <= 16 * 1024 * 1024 else {
+            call.reject("Invalid diagnostic file")
+            return
+        }
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController, presenter.viewIfLoaded?.window != nil,
+                  presenter.presentedViewController == nil else {
+                call.reject("Share sheet unavailable")
+                return
+            }
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let file = directory.appendingPathComponent(filename)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+                try data.write(to: file, options: [.atomic, .completeFileProtection])
+            } catch {
+                try? FileManager.default.removeItem(at: directory)
+                call.reject("Could not prepare diagnostic file")
+                return
+            }
+            let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            activity.completionWithItemsHandler = { _, _, _, error in
+                try? FileManager.default.removeItem(at: directory)
+                if error != nil { call.reject("Diagnostic sharing failed") }
+                else { call.resolve() }
+            }
+            presenter.present(activity, animated: true)
+        }
+    }
+
     @objc public func previewPing(_ call: CAPPluginCall) {
         RunnitPreviewSmoke.trace("sensor ping")
         guard RunnitPreviewSmoke.nonce() != nil else { call.reject("Preview smoke disabled"); return }
