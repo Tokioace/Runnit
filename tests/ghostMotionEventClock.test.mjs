@@ -26,8 +26,8 @@ test('batched callback arrival does not collapse distinct sensor sample times',(
 test('Ghost Run rejects pre-start and duplicate events before updating gaps, steps or export',()=>{
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const handler=source.slice(source.indexOf('const handler = (event: DeviceMotionEvent)'),source.indexOf("window.addEventListener('devicemotion'"));
- assert.match(handler,/motionEventSample\(event, performance.timeOrigin, performance.now\(\)\)/);
- assert.match(handler,/if \(!sample \|\| start === null \|\| sample.timestampMs < start\) return;/);
+ assert.match(handler,/if \(start === null \|\| monoStart === null\) return;[\s\S]*motionEventSample\(event, start - monoStart, performance.now\(\)\)/);
+ assert.match(handler,/if \(!sample \|\| sample.timestampMs < start\) return;/);
  assert.match(handler,/if \(last !== null && stamp <= last\) return;[\s\S]*lastMotionAt.current = stamp;/);
  assert.match(handler,/stepRef.current.push\(sample\)/);
  assert.match(handler,/t_ms: stamp - start/);
