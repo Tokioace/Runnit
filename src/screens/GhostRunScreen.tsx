@@ -689,9 +689,12 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       if (stopAtDurationLimit()) return;
       const a = event.acceleration;
       if (!a || a.x == null || a.y == null || a.z == null) return;
-      const sample = motionEventSample(event, performance.timeOrigin, performance.now());
       const start = startedRef.current;
-      if (!sample || start === null || sample.timestampMs < start) return;
+      const monoStart = monotonicStartRef.current;
+      if (start === null || monoStart === null) return;
+      // Use the same fixed epoch as the GPS race start, not page navigation.
+      const sample = motionEventSample(event, start - monoStart, performance.now());
+      if (!sample || sample.timestampMs < start) return;
       const stamp = sample.timestampMs;
       const last = lastMotionAt.current;
       if (last !== null && stamp <= last) return;
