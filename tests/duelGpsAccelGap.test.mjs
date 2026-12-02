@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics} from '../src/lib/duelGpsMeasurement.ts';
-import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint} from '../src/lib/sprintGps.ts';
+import {observedGpsAcceleration,syntheticPoint,createGpsSprint,advanceLiveGpsSprint} from '../src/lib/sprintGps.ts';
 import {primeGpsSprint} from '../src/lib/gpsField.ts';
 const start=1700000000000;
 const fix=(m,t)=>syntheticPoint(m,start+t);
@@ -82,5 +82,16 @@ test('Ghost and duel calculate the same speed and acceleration from one evaluato
   assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,ghost.maxAccelMps2);
   update(25,7000);
   assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,ghost.maxAccelMps2);
+ }
+});
+
+ test('shared acceleration validation preserves raw duel precision and rounded Ghost export', async()=>{
+ const {ghostTraceDiagnostics}=await import('../src/lib/ghostRunSummary.ts');
+ const duel=createDuelGpsMeasurement(50,start,fix(0,0));
+ for(const [observed,value,expected] of [[false,0,null],[true,NaN,null],[true,Infinity,null],[true,0,0],[true,4.123456,4.123456]]){
+  const sprint={...duel.sprint,hasAccelerationObservation:observed,maxAccelMps2:value};
+  assert.equal(observedGpsAcceleration(sprint),expected);
+  assert.equal(duelGpsMetrics({...duel,sprint},0).maxAccelMps2,expected??undefined);
+  assert.equal(ghostTraceDiagnostics(sprint,0,null).maxAccelMps2,expected===null?null:Number(expected.toFixed(2)));
  }
 });
