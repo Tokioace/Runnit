@@ -29,6 +29,8 @@ export type GpsSprintState = Readonly<{
   lastAccepted: GpsSample | null;
   distanceM: number;
   maxSpeedMps: number;
+  /** Local metadata for the exact interval contributing the peak, not an error bound. */
+  peakSpeedInterval?: Readonly<{ durationMs: number; startAccuracyM: number; endAccuracyM: number }>;
   /** Last eligible GPS interval speed, reset on observation interruptions. */
   previousSpeedMps: number | null;
   /** Experimental absolute speed-change rate, not verified runner acceleration. */
@@ -120,6 +122,9 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
     // The second beyond-target fix confirms a crossing that already happened.
     // Its interval is entirely after that crossing, not sprint performance.
     maxSpeedMps: beyondTargetCount >= 2 ? state.maxSpeedMps : Math.max(state.maxSpeedMps, speedMps),
+    ...(beyondTargetCount < 2 && speedMps > state.maxSpeedMps ? {
+      peakSpeedInterval: { durationMs: elapsedMs, startAccuracyM: prev.accuracyM, endAccuracyM: sample.accuracyM },
+    } : {}),
     previousSpeedMps: beyondTargetCount >= 2 ? state.previousSpeedMps : speedMps,
     maxAccelMps2: beyondTargetCount >= 2 || state.previousSpeedMps === null
       ? state.maxAccelMps2
@@ -154,7 +159,7 @@ export function separateGpsCrossingAfterGap(prior: GpsSprintState, next: GpsSpri
       observationGapCount: (prior.observationGapCount ?? 0) + 1,
       longestObservationGapMs: Math.max(prior.longestObservationGapMs ?? 0, gap),
     }),
-    maxSpeedMps: prior.maxSpeedMps, previousSpeedMps: null, maxAccelMps2: prior.maxAccelMps2,
+    maxSpeedMps: prior.maxSpeedMps, peakSpeedInterval: prior.peakSpeedInterval, previousSpeedMps: null, maxAccelMps2: prior.maxAccelMps2,
     hasAccelerationObservation: prior.hasAccelerationObservation,
     beyondTargetCount: beyond ? 1 : 0,
     crossingTimestampMs: beyond ? next.lastAccepted.timestampMs : null,

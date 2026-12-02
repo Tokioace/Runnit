@@ -333,6 +333,7 @@ export default function GpsFieldTestScreen() {
       // Only report the interpolation bracket of a confirmed finish.
       crossingIntervalMs: measurement?.finishTimestampMs != null ? measurement.crossingIntervalMs : null,
       ...(measurement ? gpsGapDiagnostics(measurement) : {}),
+      peakSpeedInterval: measurement?.peakSpeedInterval ?? null,
       referenceSeconds: comparison === null ? null : referenceValue,
       differenceSeconds: comparison,
       disclaimer: 'Experimental device GPS data. Not valid for leaderboards or verified races.',

@@ -12,13 +12,14 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  maxAccelMps2:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  peakSpeedInterval:null,maxAccelMps2:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));
  assert.equal(ghostTraceDiagnostics(s,0,null).crossingIntervalMs,null);
  s=advanceGpsSprint(s,syntheticPoint(55,start+8500));
  const result=ghostTraceDiagnostics(s,2,null);
+ assert.deepEqual(result.peakSpeedInterval,{durationMs:4500,startAccuracyM:3,endAccuracyM:3});
  assert.equal(result.observationMs,8500);
  assert.equal(result.crossingIntervalMs,4500);
  assert.equal(result.gpsTraceOmitted,2);
