@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  raceHistoryFromServer, calculateActivityTotals, currentLocalWeekStart, formatRaceTime
+  raceHistoryFromServer, calculateActivityTotals, currentLocalWeekStart, formatRaceTime, personalBest50
 } from '../src/lib/runnerHistory.ts';
 
 const owner = 'runner-A', rival = 'runner-B';
@@ -166,4 +166,19 @@ test('weekly boundary uses local calendar days across daylight-saving changes',(
  };
  const totals = calculateActivityTotals([], [run], monday);
  assert.equal(totals.weeklySessions,0);
+});
+
+test('personal 50m tile shares separate Ghost records without awarding duel results',()=>{
+ const h=raceHistoryFromServer(owner,[own],[d],pair);
+ const ghost={id:'g',created_at:'2026-11-16T23:10:00Z',target_distance_m:50,run_state:'finished',elapsed_ms:9400,observed_distance_m:58,steps_count:20};
+ const totals=(r,g)=>calculateActivityTotals(r,g,Date.parse('2026-11-16'),Date.parse('2026-11-17'));
+ assert.deepEqual(personalBest50(totals([], [ghost])),{timeMs:9400,mode:'ghost'});
+ assert.deepEqual(personalBest50(totals(h, [ghost])),{timeMs:9400,mode:'ghost'});
+ assert.deepEqual(personalBest50(totals(h, [{...ghost,elapsed_ms:50000}])),{timeMs:42396,mode:'duel'});
+ assert.deepEqual(personalBest50(totals(h, [{...ghost,elapsed_ms:42396}])),{timeMs:42396,mode:'duel'});
+ const invalid=[{...ghost,run_state:'stopped'},{...ghost,target_distance_m:75},{...ghost,created_at:'2099-01-01'}];
+ assert.deepEqual(personalBest50(totals([],invalid)),{timeMs:null,mode:null});
+ assert.equal(totals([], [ghost]).completedDuels,0);
+ assert.equal(totals([], [ghost]).best50Ms,null);
+ assert.equal(totals([], [ghost]).ghostBestTimes[50],9400);
 });
