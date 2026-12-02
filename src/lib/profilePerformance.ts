@@ -5,6 +5,7 @@ export type SpeedRow = {
   step_length_m_avg?: number | null;
   steps_count?: number | null;
   time_ms?: number | null;
+  metrics_json?: unknown;
   elapsed_ms?: number | null;
   observed_distance_m?: number | null;
   target_distance_m?: number | null;
@@ -31,6 +32,14 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   // Permission alone does not establish a complete measurement. Use the
   // persisted evidence already available in Ghost summaries; do not infer
   // continuous coverage or verified cadence from aggregate counts.
+  // New duel summaries explicitly report incomplete motion. Keep legacy rows
+  // without this field compatible, but never turn known partial counts into
+  // full-race stride or cadence records. Uncertain rhythm alone is not a gap.
+  const duelMotion = duelRows.filter(row => {
+    const evidence = row.metrics_json;
+    return !(evidence && typeof evidence === 'object' && 'motionEvidence' in evidence &&
+      evidence.motionEvidence === 'incomplete');
+  });
   const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted' &&
     typeof row.motion_samples === 'number' && Number.isInteger(row.motion_samples) &&
     row.motion_samples >= 10 && row.motion_gaps === 0 && row.interrupted === false);
@@ -49,8 +58,8 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   return {
     speed: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_speed_mps, 12.5, .2))),
     acceleration: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
-    stride: largest([...duelRows.map(row => positiveMetric(row.step_length_m_avg, 3, .2)), ...ghostStride]),
-    cadence: largest([...duelRows.map(row => cadence(row.steps_count, row.time_ms)),
+    stride: largest([...duelMotion.map(row => positiveMetric(row.step_length_m_avg, 3, .2)), ...ghostStride]),
+    cadence: largest([...duelMotion.map(row => cadence(row.steps_count, row.time_ms)),
       ...ghostMotion.map(row => cadence(row.steps_count, row.elapsed_ms))]),
   };
 }

@@ -65,3 +65,15 @@ test('incomplete Ghost motion cannot contribute stride or cadence but preserves 
  const duel={steps_count:30,time_ms:10000,step_length_m_avg:1.2};
  assert.equal(profilePerformance([duel],[{...ghost,motion_gaps:1}]).cadence,180);
 });
+
+test('explicitly incomplete duel motion cannot inflate profile stride or cadence', () => {
+ const row={max_speed_mps:8,max_accel_mps2:4,steps_count:30,time_ms:10000,step_length_m_avg:2.5};
+ const incomplete={...row,metrics_json:{motionEvidence:'incomplete',motionGapCount:1}};
+ assert.deepEqual(profilePerformance([incomplete],[]),{speed:8,acceleration:4,stride:null,cadence:null});
+ assert.equal(profilePerformance([incomplete],[ghost]).stride,50/60);
+ for (const metrics_json of [undefined,null,{}, {motionEvidence:'uncertain'}, {motionEvidence:'consistent'}]) {
+  const result=profilePerformance([{...row,metrics_json}],[]);
+  assert.equal(result.stride,2.5);
+  assert.equal(result.cadence,180);
+ }
+});

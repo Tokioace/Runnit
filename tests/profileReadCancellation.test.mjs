@@ -33,3 +33,10 @@ test('both Ghost profile reads request existing motion completeness evidence', (
  for (const query of queries) for (const field of ['motion_samples','motion_gaps','interrupted'])
   assert.ok(query.split(".eq('user_id'")[0].includes(field),field);
 });
+
+test('profile requests existing duel motion evidence in the same owner-scoped query', () => {
+ const query=source.split("supabase.from('duel_results')")[1].split(',\n')[0];
+ assert.match(query,/metrics_json/);
+ assert.match(query,/\.eq\('user_id', user.id\)/);
+ assert.match(query,/\.abortSignal\(controller.signal\)/);
+});
