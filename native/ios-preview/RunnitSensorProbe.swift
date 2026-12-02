@@ -45,7 +45,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var motionCapture = RunnitMotionCapture()
     private var ballistic = RunnitBallisticCapture()
     private var fairPlayGPSPrevious: CLLocation?
-    private var fairPlayDisplacement = RunnitFairPlayEvidence.insufficient
+    private var fairPlayDisplacementContradictionTime: Double?
     private var finalFairPlay: RunnitFairPlayAssessment?
     private var finalMotionFairPlay: (stride: RunnitFairPlayEvidence, transport: RunnitTransportEvidence)?
     private var finalBallistic: (detected: Bool?, rotation: Bool)?
@@ -183,7 +183,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds {
             let samples = usableFusion?.timeline.fairPlaySamples ?? []
             finalFairPlay = RunnitFairPlayRaceSummary.evaluate(from: go, through: go + crossing,
-                samples: samples, displacement: fairPlayDisplacement,
+                samples: samples, displacementContradictionTime: fairPlayDisplacementContradictionTime,
                 stride: finalMotionFairPlay?.stride ?? .insufficient,
                 transport: finalMotionFairPlay?.transport ?? .insufficient,
                 ballistic: finalBallistic?.detected)
@@ -283,7 +283,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
-            self.fairPlayGPSPrevious = nil; self.fairPlayDisplacement = .insufficient
+            self.fairPlayGPSPrevious = nil; self.fairPlayDisplacementContradictionTime = nil
             self.finalFairPlay = nil
             self.finalMotionFairPlay = nil
             self.finalFusion = nil
@@ -386,7 +386,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.sprintStart = now; self.sprintUptime = uptime
             self.ballistic = RunnitBallisticCapture()
             self.fairPlayGPSPrevious = nil
-            self.fairPlayDisplacement = .insufficient
+            self.fairPlayDisplacementContradictionTime = nil
             // Only initialize diagnostic fusion with a recent anchor and independently confirmed rest.
             if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy, self.motionAvailable, self.magneticQualityReady,
                let plane = RunnitLocalPlane(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
@@ -473,8 +473,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                         let evidence = RunnitFairPlayEvidence.displacementEvidence(
                             distance: fix.distance(from: prior), startAccuracy: prior.horizontalAccuracy,
                             endAccuracy: fix.horizontalAccuracy, interval: fix.timestamp.timeIntervalSince(prior.timestamp))
-                        if evidence == .inconsistent || (evidence == .consistent && fairPlayDisplacement == .insufficient) {
-                            fairPlayDisplacement = evidence
+                        if evidence == .inconsistent {
+                            // The finish may only become known on a later GPS fix.
+                            // Keep the earliest contradiction endpoint in race uptime.
+                            let time = uptime + seconds
+                            fairPlayDisplacementContradictionTime = min(fairPlayDisplacementContradictionTime ?? time, time)
                         }
                     }
                     if fairPlayGPSPrevious.map({ fix.timestamp > $0.timestamp }) ?? true { fairPlayGPSPrevious = fix }
@@ -490,7 +493,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         finish("sensor-error")
     }
     private func disableFusionForPermissionLoss() {
-        fairPlayGPSPrevious = nil; fairPlayDisplacement = .insufficient
+        fairPlayGPSPrevious = nil; fairPlayDisplacementContradictionTime = nil
         fusionPermissionLost = true
         stationaryEvidence = RunnitStationaryEvidence()
         retainFusionFailure()
