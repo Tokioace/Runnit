@@ -170,7 +170,7 @@ test('duel motion epoch is captured once at race mount', async () => {
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
  const overlay = source.slice(source.indexOf('function RaceOverlay('));
  assert.ok(overlay.includes('useState(() => Date.now() - performance.now())'));
- assert.ok(overlay.includes('motionEventSample(event, motionEpoch, performance.now())'));
+ assert.ok(overlay.includes('motionEventSample(event, motionEpoch, monoNow)'));
 });
 
 test('live duel timer advances monotonically while GPS notices retain GPS epoch', async () => {
@@ -191,9 +191,20 @@ test('clock integrity latch prevents subsequent GPS finish processing', async ()
   const {readFileSync} = await import('node:fs');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   const overlay = source.slice(source.indexOf('function RaceOverlay('));
-  const guard = overlay.indexOf('if (clockInvalidRef.current || duelClockDiscontinuous');
-  assert.ok(guard >= 0 && guard < overlay.indexOf('const next = advanceDuelGpsMeasurement'));
-  assert.ok(overlay.slice(guard, overlay.indexOf('const next = advanceDuelGpsMeasurement')).includes('clockInvalidRef.current = true'));
+  const guard = overlay.slice(overlay.indexOf('const measurementClockInvalid ='), overlay.indexOf('const [liveStepCount'));
+  assert.match(guard, /if \(clockInvalidRef\.current\) return true;/);
+  assert.match(guard, /if \(!duelClockDiscontinuous\(motionEpoch, wallMs, monoMs\)\) return false;/);
+  assert.ok(guard.includes('clockInvalidRef.current = true'));
+  const gps = overlay.indexOf('if (measurementClockInvalid(receivedAtMs, performance.now())) return;');
+  const motion = overlay.indexOf('if (measurementClockInvalid(Date.now(), monoNow)) return;');
+  assert.ok(gps >= 0 && gps < overlay.indexOf('const next = advanceDuelGpsMeasurement'));
+  assert.ok(motion >= 0 && motion < overlay.indexOf('const sample = motionEventSample'));
+  assert.ok(overlay.includes('}, receivedAtMs);'));
+  assert.ok(overlay.includes('finishedRef.current || clockInvalidRef.current) return;'));
+  const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
+  const ghostMotion = ghost.slice(ghost.indexOf('const handler = (event: DeviceMotionEvent)'));
+  assert.ok(ghostMotion.indexOf('if (stopAtDurationLimit()) return;') >= 0);
+  assert.ok(ghostMotion.indexOf('if (stopAtDurationLimit()) return;') < ghostMotion.indexOf('motionEventSample('));
 });
 
 test('duel drift tolerance retains inclusive 250 ms boundary', () => {
