@@ -69,6 +69,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [stepCount, setStepCount] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [summary, setSummary] = useState<DiagnosticSummary | null>(null);
+  const exportPendingRef = useRef(false);
+  const [exportPending, setExportPending] = useState(false);
   const terminalReportRef = useRef<{ summary: DiagnosticSummary; recordedAt: string } | null>(null);
   const [interrupted, setInterrupted] = useState(false);
   const [saveToAccount, setSaveToAccount] = useState(true);
@@ -870,7 +872,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   }, [saveStatus, user?.id, beginAccountMutation, refreshSaved]);
 
   const exportJson = async () => {
-    if (!summary) return;
+    if (!summary || exportPendingRef.current || !lifetime.current.isActive()) return;
     const terminal = terminalReportRef.current;
     if (!terminal || terminal.summary !== summary) return;
     const state = activeRef.current;
@@ -888,10 +890,18 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };
+    const isLive = lifetime.current.capture();
+    exportPendingRef.current = true;
+    setExportPending(true);
     try {
       await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m);
     } catch {
-      window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+      if (isLive() && terminalReportRef.current === terminal) {
+        window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+      }
+    } finally {
+      exportPendingRef.current = false;
+      if (isLive()) setExportPending(false);
     }
   };
 
@@ -1044,7 +1054,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : 'Messung abgeschlossen.')}</p>
                 {interrupted && <p className="runnit-ghost-alert">Safari-Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
-                <button type="button" className="race-arcade-primary" onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE EXPORTIEREN »</button>
+                <button type="button" className="race-arcade-primary" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE EXPORTIEREN »</button>
                 <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>NEUER GHOST RUN</button>
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
                   : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
