@@ -63,7 +63,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   useLayoutEffect(() => { setRaceAudioMuted(!soundEnabled); }, [soundEnabled]);
   const [countdownAt, setCountdownAt] = useState<number | null>(null);
   const countdownAtRef = useRef<number | null>(null);
-  const countdownClockRef = useRef<{wall:number; mono:number} | null>(null);
+  const countdownClockRef = useRef<{wall:number; mono:number; deadline:number} | null>(null);
   const [live, setLive] = useState<GpsSprintState | null>(null);
   const [stepCount, setStepCount] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -559,7 +559,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     }
     void nativePreparation.current?.prepare();
     const wall = Date.now();
-    countdownClockRef.current = {wall, mono:performance.now()};
+    const mono = performance.now();
+    countdownClockRef.current = {wall, mono, deadline: mono + ARCADE_COUNTDOWN_SECONDS * 1000};
     const start = wall + ARCADE_COUNTDOWN_SECONDS * 1000;
     manualGpsRequestRef.current = null;
     countdownAtRef.current = start;
@@ -608,7 +609,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       failGpsPreparation('Systemuhr während Countdown verändert. Bitte Sensoren erneut freigeben.');
       return false;
     }
-    if (!canStartGhostCountdown(countdownAt, startMs, document.visibilityState === 'visible')) {
+    if (!canStartGhostCountdown(clock.deadline, startMono, document.visibilityState === 'visible')) {
       nativePreparation.current?.close();
       readyRef.current = null;
       setFixIssue('missing');
@@ -1055,7 +1056,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         )}
       </div>
       {phase === 'countdown' && countdownAt !== null && (
-        <RaceCountdown key={countdownAt} startsAt={countdownAt} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost"
+        <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost"
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
             nativePreparation.current?.close();
