@@ -19,7 +19,8 @@ test('one secure ID is reused for the same run and readback remains account scop
  assert.ok(a>=0&&b>a);
  const save=source.slice(a,b);
  assert.match(save,/saveIdRef.current \?\?= crypto.randomUUID\(\);/);
- assert.match(save,/const payload = \{ id: saveIdRef.current, user_id: user.id, \.\.\.item, source: 'ios-web-beta' \};/);
+ assert.match(save,/const legacyPayload = \{ id: saveIdRef.current, user_id: user.id, \.\.\.item, source: 'ios-web-beta' \};/);
+ assert.match(save,/if \('max_accel_mps2' in payload && isGhostAccelerationColumnMissing\(response.status, response.error\)\) \{\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*payload = legacyPayload;/);
  assert.match(save,/\.from\('ghost_run_sessions'\)\.insert\(payload\)/);
  assert.match(save,/if \(uncertain && measurementAccountCurrent\(isLive, assertAccount\)\)/);
  assert.match(save,/\.eq\('user_id', user.id\)\.eq\('id', payload.id\)\.abortSignal\(signal\)\.maybeSingle\(\)\);/);
@@ -27,4 +28,11 @@ test('one secure ID is reused for the same run and readback remains account scop
  assert.match(save,/if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*savePendingRef.current = false;/);
  assert.match(source,/stepRef.current.reset\(\);\s*savedRef.current = false;\s*saveIdRef.current = null;/);
  assert.doesNotMatch(save,/\.upsert\(|\.update\(|localStorage/);
+});
+
+test('acceleration is confirmed exactly when included in the attempted write',()=>{
+ const payload={id:'run',user_id:'owner',max_accel_mps2:4.25};
+ assert.equal(matchesGhostSave(payload,{...payload}),true);
+ assert.equal(matchesGhostSave(payload,{id:'run',user_id:'owner'}),false);
+ assert.equal(matchesGhostSave(payload,{...payload,max_accel_mps2:null}),false);
 });

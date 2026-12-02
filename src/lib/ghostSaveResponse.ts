@@ -29,3 +29,12 @@ export function ownsGhostSaveReport<T extends object>(
 ): boolean {
   return (phase === 'finished' || phase === 'stopped') && terminal !== null && terminal.summary === item;
 }
+
+/** PostgREST rejected the insert before execution because the optional column
+ * is not in its schema cache. Do not treat other errors as permission to retry. */
+export function isGhostAccelerationColumnMissing(status: number, error: unknown): boolean {
+  if (status !== 400 || !error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; message?: unknown };
+  return e.code === 'PGRST204' && typeof e.message === 'string' &&
+    e.message.includes("'max_accel_mps2'") && e.message.includes("'ghost_run_sessions'");
+}

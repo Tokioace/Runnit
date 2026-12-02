@@ -5,7 +5,7 @@ import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
 import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
-import { isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
+import { isGhostAccelerationColumnMissing, isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
 import { createLatestRead } from '../lib/latestRead';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -15,7 +15,7 @@ import { supabase } from '../lib/supabaseClient';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
 import { createGpsSprint, advanceLiveGpsSprint, type GpsSprintState, type GpsSample } from '../lib/sprintGps';
-import { ghostSummary, ghostFinishMotion, ghostRelativeGpsFix, ghostTraceDiagnostics, safeNumber, type DiagnosticSummary, type MotionPermission } from '../lib/ghostRunSummary';
+import { ghostSummary, observedGpsAcceleration, ghostFinishMotion, ghostRelativeGpsFix, ghostTraceDiagnostics, safeNumber, type DiagnosticSummary, type MotionPermission } from '../lib/ghostRunSummary';
 import { estimateGhostStartAnchor } from '../lib/ghostStartAnchor';
 import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClockChanged } from '../lib/gpsField';
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
@@ -99,7 +99,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const motionPermissionRef = useRef<MotionPermission>('unavailable');
   const savedRef = useRef(false);
   const saveIdRef = useRef<string | null>(null);
-  const uncertainSaveRef = useRef<(DiagnosticSummary & { id: string; user_id: string; source: string }) | null>(null);
+  const uncertainSaveRef = useRef<(DiagnosticSummary & { id: string; user_id: string; source: string; max_accel_mps2?: number }) | null>(null);
   const savePendingRef = useRef(false);
   const lifetime = useRef(createMeasurementLifetime());
   const gpsLifetime = useRef(createMeasurementLifetime());
@@ -178,7 +178,11 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       setSavedMessage('Sichere Lauf-ID nicht verfügbar. Bitte JSON exportieren oder erneut versuchen.');
       return;
     }
-    const payload = { id: saveIdRef.current, user_id: user.id, ...item, source: 'ios-web-beta' };
+    const legacyPayload = { id: saveIdRef.current, user_id: user.id, ...item, source: 'ios-web-beta' };
+    const state = activeRef.current;
+    const acceleration = state ? observedGpsAcceleration(state) : null;
+    let payload: typeof legacyPayload & { max_accel_mps2?: number } = acceleration !== null && acceleration >= 0 && acceleration <= 60
+      ? { ...legacyPayload, max_accel_mps2: acceleration } : legacyPayload;
     savedRef.current = true; // suppress duplicate callbacks for this run
     savePendingRef.current = true;
     setSaveStatus('saving');
@@ -186,7 +190,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     let error: unknown = null;
     let uncertain = false;
     try {
-      const response = await withRequestDeadline(signal => supabase.from('ghost_run_sessions').insert(payload).abortSignal(signal));
+      let response = await withRequestDeadline(signal => supabase.from('ghost_run_sessions').insert(payload).abortSignal(signal));
+      // Only a definitive missing-column rejection permits a legacy insert.
+      // Keep the same run ID and never retry an ambiguous network response.
+      if ('max_accel_mps2' in payload && isGhostAccelerationColumnMissing(response.status, response.error)) {
+        if (!measurementAccountCurrent(isLive, assertAccount)) return;
+        payload = legacyPayload;
+        response = await withRequestDeadline(signal => supabase.from('ghost_run_sessions').insert(payload).abortSignal(signal));
+      }
       error = response.error;
       // A transport or gateway failure may arrive after the insert committed.
       uncertain = isUncertainGhostSave(response.status, response.error);
@@ -199,7 +210,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (uncertain && measurementAccountCurrent(isLive, assertAccount)) {
       try {
         const { data, error: readError } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-          .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source')
+          .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
           .eq('user_id', user.id).eq('id', payload.id).abortSignal(signal).maybeSingle());
         if (!readError && matchesGhostSave(payload, data)) {
           uncertain = false;
@@ -827,7 +838,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const refresh = createFinishRefresh(async () => {
       if (!current() || document.visibilityState !== 'visible') return;
       const { data, error } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-        .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source')
+        .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
         .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle());
       if (!current() || error || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
