@@ -69,8 +69,8 @@ test('local acceleration diagnostics distinguish missing evidence from measured 
 test('peak interval keeps race-relative acquisition times across rejected fixes, gaps and confirmation',()=>{
  const apply=(s,m,t)=>advanceLiveGpsSprint(s,syntheticPoint(m,start+t),start+t);
  let s=primeGpsSprint(createGpsSprint(50,start),syntheticPoint(0,start-400));
- s=apply(s,8,1000);
- const peak={durationMs:1000,startOffsetMs:0,endOffsetMs:1000,startAccuracyM:3,endAccuracyM:3};
+ s=apply(s,11,1000);
+ const peak={durationMs:1400,startOffsetMs:-400,endOffsetMs:1000,startAccuracyM:3,endAccuracyM:3};
  assert.deepEqual(s.peakSpeedInterval,peak);
  s=apply(s,40,1200); // implausible jump
  assert.deepEqual(s.peakSpeedInterval,peak);
