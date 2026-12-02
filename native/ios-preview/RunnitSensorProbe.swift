@@ -428,6 +428,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             if sprint == nil {
                 if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,
+                   CLLocationCoordinate2DIsValid(fix.coordinate),
                    abs(Date().timeIntervalSince(startedWall) - (ProcessInfo.processInfo.systemUptime - started)) <= 1 {
                     stationaryEvidence.gps(time: started + fix.timestamp.timeIntervalSince(startedWall),
                         speed: fix.speed, accuracy: fix.speedAccuracy)

@@ -280,3 +280,9 @@ test('native watchdog invalidates armed sprint on clock discontinuity even witho
  assert.match(watchdog,/abs\(Date\(\)\.timeIntervalSince\(start\) - \(now - go\)\) > 1 \{\s*sprint\?\.invalidate\(\)\s*finish\("sensor-error"\)\s*return/);
  assert.ok(watchdog.indexOf('finish("sensor-error")') < watchdog.indexOf('guard let fusion = fusion'));
 });
+
+test('native pre-start stationary evidence requires valid GPS coordinates',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
+ assert.match(gps,/if sprint == nil \{\s*if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,\s*CLLocationCoordinate2DIsValid\(fix.coordinate\),\s*abs\(Date\(\).timeIntervalSince\(startedWall\)[\s\S]*?stationaryEvidence\.gps\([\s\S]*?\} else \{ stationaryEvidence = RunnitStationaryEvidence\(\) \}/);
+});
