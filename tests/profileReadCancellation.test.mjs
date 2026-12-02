@@ -26,3 +26,10 @@ test('both Ghost profile queries include the target distance for finish-aligned 
  assert.equal(queries.length,2);
  for (const query of queries) assert.ok(query.split(".eq('user_id'")[0].includes('target_distance_m'));
 });
+
+test('both Ghost profile reads request existing motion completeness evidence', () => {
+ const queries=source.split("supabase.from('ghost_run_sessions')").slice(1);
+ assert.equal(queries.length,2);
+ for (const query of queries) for (const field of ['motion_samples','motion_gaps','interrupted'])
+  assert.ok(query.split(".eq('user_id'")[0].includes(field),field);
+});
