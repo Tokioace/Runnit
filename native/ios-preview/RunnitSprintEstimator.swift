@@ -88,7 +88,7 @@ struct RunnitMotionCapture {
         let i = sorted.count / 2
         return sorted.count % 2 == 1 ? sorted[i] : (sorted[i-1] + sorted[i]) / 2
     }
-    func summarize(from start: Double, through end: Double) -> RunnitMotionSummary {
+    func summarize(from start: Double, through end: Double, fullWindowCadence: Bool = false) -> RunnitMotionSummary {
         let valid = samples.filter { $0.t >= start && $0.t <= end }
         let duration = end - start
         var gaps = 0, segment = 0
@@ -133,7 +133,9 @@ struct RunnitMotionCapture {
                 coverage: coverage, cadence: cadence, state: state)
         }
         guard !truncated, duration >= 1, coverage >= 0.7, gaps == 0, valid.count >= 10 else { return result("incomplete") }
-        let latest = Array(peaks.suffix(10))
+        // FairPlay compares against speed over the full requested window.
+        // Keep the existing recent cadence for general motion diagnostics.
+        let latest = fullWindowCadence ? peaks : Array(peaks.suffix(10))
         guard latest.count >= 6 else { return result("insufficient") }
         let intervals = (1..<latest.count).map { latest[$0].t - latest[$0-1].t }
         let typical = median(intervals)

@@ -174,7 +174,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             let end = go + crossing
             let start = max(go, end - 6)
             finalMotionFairPlay = RunnitMotionFairPlayWindow.evaluate(from: start, through: end,
-                speeds: fusion.timeline.fairPlayMotionSpeeds, motion: motionCapture.summarize(from: start, through: end))
+                speeds: fusion.timeline.fairPlayMotionSpeeds, motion: motionCapture.summarize(from: start, through: end, fullWindowCadence: true))
         } else { finalMotionFairPlay = nil }
         motionCapture = RunnitMotionCapture()
         if let go = sprintUptime, let crossing = sprint?.finishSeconds, reason == "completed" {
