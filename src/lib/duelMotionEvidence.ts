@@ -45,7 +45,7 @@ export function motionEventSample(
 /** Bounded, local-only samples. No coordinates, audio, or raw sensor upload. */
 export class DuelMotionCapture {
   private samples: SprintMotionSample[] = [];
-  private truncated = false;
+  private firstOmittedMs: number | null = null;
   private resumeAfterMs: number | null = null;
   private firstResumeMs: number | null = null;
   private discontinuities = new Set<number>();
@@ -70,7 +70,10 @@ export class DuelMotionCapture {
     if (this.resumeAfterMs !== null && sample.timestampMs <= this.resumeAfterMs) return false;
     const previous = this.samples[this.samples.length - 1];
     if (previous && sample.timestampMs <= previous.timestampMs) return false;
-    if (this.samples.length >= MAX_SAMPLES) { this.truncated = true; return false; }
+    if (this.samples.length >= MAX_SAMPLES) {
+      this.firstOmittedMs = Math.min(this.firstOmittedMs ?? Infinity, sample.timestampMs);
+      return false;
+    }
     if (this.resumePending) {
       this.discontinuities.add(this.samples.length);
       this.resumePending = false;
@@ -91,7 +94,8 @@ export class DuelMotionCapture {
     }
     const coverage = Number.isFinite(duration) && duration > 0 ? Math.min(1, observed / duration) : 0;
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
-    const enough = !this.truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
+    const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
+    const enough = !truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
     const analysis = enough ? analyzeSprintCadence(samples) : null;
     const speed = duration > 0 ? distanceM / (duration / 1000) : 0;
     const consistent = analysis?.status === 'sprint-like-rhythm' &&
