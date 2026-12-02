@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profilePerformance, isMissingGhostAccelerationRead } from '../src/lib/profilePerformance.ts';
 
-const ghost = { max_speed_mps: 2.86, steps_count: 60, elapsed_ms: 30230, observed_distance_m: 50.8, motion_permission: 'granted' };
+const ghost = { max_speed_mps: 2.86, steps_count: 60, elapsed_ms: 30230, observed_distance_m: 50.8, target_distance_m: 50, motion_permission: 'granted' };
 test('persisted Ghost run supplies stride and cadence without fabricating acceleration', () => {
   const p = profilePerformance([], [ghost]);
   assert.equal(p.speed, 2.86);
   assert.equal(p.acceleration, null);
-  assert.equal(p.stride, 50.8 / 60);
+  assert.equal(p.stride, 50 / 60);
   assert.equal(p.cadence, 60 * 60000 / 30230);
 });
 test('mixed runs preserve duel measurements and select largest valid values', () => {
@@ -37,4 +37,18 @@ test('only the exact missing Ghost acceleration column authorizes a legacy read'
   for (const status of [0,401,403,404,500]) assert.equal(isMissingGhostAccelerationRead(status,missing),false);
   for (const error of [null,{...missing,code:'42501'},{...missing,message:'column ghost_run_sessions.max_speed_mps does not exist'},{...missing,message:'column duel_results.max_accel_mps2 does not exist'}])
     assert.equal(isMissingGhostAccelerationRead(400,error),false);
+});
+
+test('Ghost stride uses the same finish distance as duel, not confirmation overshoot', () => {
+ for (const target of [50,75,100]) {
+  const steps=Math.ceil(target/2);
+  const row={...ghost,target_distance_m:target,observed_distance_m:target+12,steps_count:steps,elapsed_ms:target*200};
+  assert.equal(profilePerformance([], [row]).stride,target/steps);
+  assert.equal(profilePerformance([{step_length_m_avg:target/steps}], []).stride,target/steps);
+ }
+ for (const row of [{...ghost,target_distance_m:undefined},{...ghost,target_distance_m:60},{...ghost,observed_distance_m:49},{...ghost,observed_distance_m:NaN}])
+  assert.equal(profilePerformance([], [row]).stride,null);
+ assert.equal(profilePerformance([], [{...ghost,steps_count:37.5}]).stride,null);
+ // Correcting stride does not change cadence or GPS speed.
+ assert.equal(profilePerformance([], [ghost]).cadence,60*60000/30230);
 });

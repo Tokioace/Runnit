@@ -171,7 +171,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         supabase.auth.getUser(),
         supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,max_accel_mps2')
+        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
       ]);
@@ -187,7 +187,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setConsentLoading(false);
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
-        ? await supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission')
+        ? await supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal)
         : initialGhosts;
       if (!active) return;
