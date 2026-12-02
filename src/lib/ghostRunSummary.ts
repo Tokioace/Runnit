@@ -1,5 +1,5 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
-import { MAX_MOTION_GAP_MS } from './motionGap.ts';
+import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
 import { raceStepTimestamps } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics, observedGpsAcceleration } from './sprintGps.ts';
@@ -42,6 +42,7 @@ export function ghostFinishMotion<T extends { t_ms: number; steps: number }>(
       while (index < peaks.length && peaks[index] - startedAtMs <= s.t_ms) index++;
       return { ...s, steps: index };
     });
+  gaps = motionWindowGapCount(0, cutoff, retained[0]?.t_ms, retained[retained.length - 1]?.t_ms, retained.length, gaps);
   return { trace: retained, steps: peaks.length, gaps };
 }
 

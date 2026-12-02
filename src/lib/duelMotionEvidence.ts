@@ -1,4 +1,4 @@
-import { MAX_MOTION_GAP_MS } from './motionGap.ts';
+import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 
@@ -92,6 +92,7 @@ export class DuelMotionCapture {
       if (interval > MAX_MOTION_GAP_MS || this.discontinuities.has(i)) gaps++;
       else observed += interval;
     }
+    gaps = motionWindowGapCount(this.startedAtMs, finishedAtMs, samples[0]?.timestampMs, samples[samples.length - 1]?.timestampMs, samples.length, gaps);
     const coverage = Number.isFinite(duration) && duration > 0 ? Math.min(1, observed / duration) : 0;
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
     const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
