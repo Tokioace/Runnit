@@ -33,6 +33,8 @@ export type GpsSprintState = Readonly<{
   previousSpeedMps: number | null;
   /** Experimental absolute speed-change rate, not verified runner acceleration. */
   maxAccelMps2: number;
+  /** Whether two contiguous eligible speed intervals have been compared. */
+  hasAccelerationObservation?: boolean;
   acceptedSamples: number;
   rejectedSamples: number;
   beyondTargetCount: number;
@@ -122,6 +124,7 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
     maxAccelMps2: beyondTargetCount >= 2 || state.previousSpeedMps === null
       ? state.maxAccelMps2
       : Math.max(state.maxAccelMps2, Math.abs(speedMps - state.previousSpeedMps) / elapsedSeconds),
+    ...(state.previousSpeedMps !== null && beyondTargetCount < 2 ? { hasAccelerationObservation: true } : {}),
     acceptedSamples: state.acceptedSamples + 1, beyondTargetCount, crossingTimestampMs, crossingIntervalMs,
     finishTimestampMs: beyondTargetCount >= 2 ? crossingTimestampMs : null,
     lastDecision: 'accepted',
@@ -152,6 +155,7 @@ export function separateGpsCrossingAfterGap(prior: GpsSprintState, next: GpsSpri
       longestObservationGapMs: Math.max(prior.longestObservationGapMs ?? 0, gap),
     }),
     maxSpeedMps: prior.maxSpeedMps, previousSpeedMps: null, maxAccelMps2: prior.maxAccelMps2,
+    hasAccelerationObservation: prior.hasAccelerationObservation,
     beyondTargetCount: beyond ? 1 : 0,
     crossingTimestampMs: beyond ? next.lastAccepted.timestampMs : null,
     crossingIntervalMs: null, finishTimestampMs: null };
