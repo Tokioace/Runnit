@@ -1,11 +1,18 @@
-type ExportBridge = { isNativePlatform?: () => boolean; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
+type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
 export async function exportGhostDiagnostic(win: Window, json: string, target: number): Promise<void> {
   if (![50, 75, 100].includes(target)) throw new Error('Invalid diagnostic distance');
   const filename = 'runnit-ghost-run-' + target + 'm.json';
   const cap = (win as Window & { Capacitor?: ExportBridge }).Capacitor;
-  if (cap?.isNativePlatform?.()) {
-    if (typeof cap.nativePromise !== 'function') throw new Error('Native export unavailable');
+  // Match native probe/auth bridge detection when the optional platform
+  // helper is absent. An explicit web platform must remain a web download.
+  const native = typeof cap?.isNativePlatform === 'function'
+    ? cap.isNativePlatform()
+    : typeof cap?.getPlatform === 'function'
+      ? cap.getPlatform() !== 'web'
+      : typeof cap?.nativePromise === 'function';
+  if (native) {
+    if (typeof cap?.nativePromise !== 'function') throw new Error('Native export unavailable');
     await cap.nativePromise('RunnitSensorProbe', 'shareDiagnostic', { json, filename });
     return;
   }

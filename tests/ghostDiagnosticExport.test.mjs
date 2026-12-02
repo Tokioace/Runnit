@@ -26,3 +26,25 @@ test('web retains file download and schedules URL cleanup', async () => {
   cleanup();
   await assert.rejects(exportGhostDiagnostic(win, '{}', 10), /Invalid diagnostic distance/);
 });
+
+test('native export recognizes the same bridge as native diagnostics when platform helper is absent', async () => {
+  for (const platform of [{}, {getPlatform: () => 'ios'}, {isNativePlatform: () => true}]) {
+    const calls = [];
+    const win = { Capacitor: {...platform, nativePromise: async (...args) => calls.push(args)} };
+    await exportGhostDiagnostic(win, '{"steps":20}', 75);
+    assert.deepEqual(calls, [['RunnitSensorProbe','shareDiagnostic',{json:'{"steps":20}',filename:'runnit-ghost-run-75m.json'}]]);
+  }
+  await assert.rejects(exportGhostDiagnostic({Capacitor:{getPlatform:()=> 'ios'}},'{}',50),/Native export unavailable/);
+});
+
+test('explicit web platform never invokes the native bridge', async () => {
+  for (const platform of [{isNativePlatform:()=>false},{getPlatform:()=> 'web'}]) {
+    const anchor={click(){this.clicked=true;}};
+    let cleanup;
+    const win={Capacitor:{...platform,nativePromise:async()=>assert.fail('native invocation on web')},
+      document:{createElement:()=>anchor},setTimeout:fn=>{cleanup=fn;}};
+    await exportGhostDiagnostic(win,'{}',50);
+    assert.equal(anchor.clicked,true);
+    cleanup();
+  }
+});
