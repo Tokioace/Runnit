@@ -53,8 +53,8 @@ test('solo run reuses real GPS evaluator and same live IMU peak detector as 1v1'
   assert.match(freshness,/sample\.timestampMs <= receivedAtMs && receivedAtMs - sample\.timestampMs <= MAX_LIVE_FIX_AGE_MS/);
   assert.equal(MAX_LIVE_FIX_AGE_MS, 3000);
   assert.match(live,/const next = advanceGpsSprint\(state, sample\);\s*return hasGpsObservationGap\(state.lastAccepted, sample\)\s*\? separateGpsCrossingAfterGap\(state, next\) : next;/);
-  assert.match(ghost,/new LiveStepPeakCounter\(\)/);
-  assert.match(map,/new LiveStepPeakCounter\(\)/);
+  assert.match(ghost,/new LiveStepPeakCounter\(0, 'sprint'\)/);
+  assert.match(map,/new LiveStepPeakCounter\(0, 'sprint'\)/);
   assert.match(ghost,/const startMs = Date\.now\(\);/);
   assert.match(ghost,/isFreshStartFix\(anchor, startMs\)/);
   assert.match(ghost,/primeGpsSprint\(createGpsSprint\(target, startMs\), anchor\)/);
