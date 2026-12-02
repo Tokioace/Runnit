@@ -298,3 +298,14 @@ test('native bridge strips future fusion crossings without losing the GPS report
   assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,crossingSeconds:8.101,crossingUncertaintySeconds:0.1,crossingQuality:'lowUncertainty'}}),{...base,experimentalFusion:fusion});
  }
 });
+
+test('native terminal fusion summary suppresses stale GPS estimates even between watchdog ticks',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const summary=swift.slice(swift.indexOf('private func fusionSummary'),swift.indexOf('private func retainFusionFailure'));
+ assert.match(summary,/let stale = fusion.accepted > 0 && !fusion.isGPSFresh\(at: now\)/);
+ assert.match(summary,/let unusable = failed \|\| fusion.failed \|\| predicted == nil \|\| stale/);
+ assert.match(summary,/"failed": unusable/);
+ assert.match(summary,/if !unusable, let state = predicted, fusion.accepted > 0/);
+ assert.match(summary,/unusable \? \.invalid : fusion.crossingQuality\(at: now\)/);
+ assert.match(summary,/fusion.gpsAge\(at: now\)/);
+});

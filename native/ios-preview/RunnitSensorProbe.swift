@@ -83,12 +83,15 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private func fusionSummary(_ fusion: RunnitNativeFusion, failed: Bool) -> [String: Any] {
         let predicted = fusion.timeline.predictedState()
         let filter = predicted ?? fusion.timeline.filter
-        var summary: [String: Any] = ["accepted": fusion.accepted, "failed": failed || fusion.failed || predicted == nil]
-        if !failed, !fusion.failed, let state = predicted, fusion.accepted > 0 {
+        let now = ProcessInfo.processInfo.systemUptime
+        let stale = fusion.accepted > 0 && !fusion.isGPSFresh(at: now)
+        let unusable = failed || fusion.failed || predicted == nil || stale
+        var summary: [String: Any] = ["accepted": fusion.accepted, "failed": unusable]
+        if !unusable, let state = predicted, fusion.accepted > 0 {
             summary["distanceM"] = state.distanceM
             summary["speedMps"] = state.speedMps
         }
-        let quality: RunnitCrossingQuality = failed || predicted == nil ? .invalid : fusion.crossingQuality(at: ProcessInfo.processInfo.systemUptime)
+        let quality: RunnitCrossingQuality = unusable ? .invalid : fusion.crossingQuality(at: now)
         summary["crossingQuality"] = quality.rawValue
         if quality == .lowUncertainty || quality == .elevatedUncertainty,
            let crossing = fusion.timeline.correctedCrossing, let uncertainty = fusion.timeline.crossingUncertainty {
@@ -97,7 +100,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         }
         if let value = filter.positionUncertaintyM { summary["positionUncertaintyM"] = value }
         if let value = filter.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
-        if let age = fusion.gpsAge(at: ProcessInfo.processInfo.systemUptime) { summary["gpsAgeSeconds"] = age }
+        if let age = fusion.gpsAge(at: now) { summary["gpsAgeSeconds"] = age }
         return summary
     }
     private func retainFusionFailure() {
