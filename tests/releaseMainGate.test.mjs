@@ -23,7 +23,7 @@ test('every core workflow checks pull requests targeting develop and main', () =
 
 test('main commits receive the strict dependency audit without an exception', () => {
   const workflow = read('.github/workflows/dependency-security.yml');
-  assert.match(workflow, /^  push:\n    branches: \[develop, main\]/m);
+  assert.match(workflow, /^  push:\n    branches: \[develop, main, /m);
   assert.match(workflow, /npm audit --omit=dev --audit-level=high/);
   assert.match(workflow, /node scripts\/dependency-audit\.mjs/);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
@@ -37,7 +37,7 @@ test('native simulator and connected test preview stay manual opt-ins', () => {
 
 test('native preview preparation covers shared build inputs and both release target branches', () => {
   const workflow = read('.github/workflows/ios-preview.yml');
-  const trigger = workflow.match(/^  pull_request:\n([\s\S]*?)(?=^  workflow_dispatch:)/m);
+  const trigger = workflow.match(/^  pull_request:\n([\s\S]*?)(?=^  push:)/m);
   assert.ok(trigger, 'missing native preview PR trigger');
   assert.match(trigger[1], /^    branches: \[develop, main\]$/m);
   const paths = [...trigger[1].matchAll(/^      - '([^']+)'$/gm)].map(match => match[1]);
@@ -96,4 +96,23 @@ test('all mandatory release checks also run on the actual integrated main commit
       assert.match(push[1], /^      - main$/m, name + ': main push missing');
     }
   }
+});
+
+test('branch pushes independently trigger all development validation checks', () => {
+  const expected = ['develop', 'main', 'development/**', 'feature/**', 'fix/**', 'ci/**'];
+  for (const name of [...coreWorkflows, 'ios-preview.yml']) {
+    const source = read('.github/workflows/' + name);
+    const trigger = source.match(/^  push:\n([\s\S]*?)(?=^  \w|^\S)/m);
+    assert.ok(trigger, name + ': missing push trigger');
+    const inline = trigger[1].match(/^    branches: \[([^\n]+)\]/m);
+    const block = trigger[1].match(/^    branches:\n((?:      - [^\n]+\n?)+)/m);
+    const branches = (inline ? inline[1].split(',') : (block?.[1] ?? '').trim().split('\n').map(line => line.trim().slice(2))).map(value => value.trim().replace(/^'|'$/g, ''));
+    assert.deepEqual(branches.sort(), [...expected].sort(), name);
+  }
+  const native = read('.github/workflows/ios-preview.yml');
+  const prPaths = native.match(/^  pull_request:\n[\s\S]*?^    paths:\n([\s\S]*?)(?=^  push:)/m);
+  const pushPaths = native.match(/^  push:\n[\s\S]*?^    paths:\n([\s\S]*?)(?=^  workflow_dispatch:)/m);
+  assert.ok(prPaths && pushPaths, 'native path filters required');
+  assert.equal(pushPaths[1], prPaths[1]);
+  assert.match(native, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && inputs.test_backend && !inputs.build_simulator/);
 });
