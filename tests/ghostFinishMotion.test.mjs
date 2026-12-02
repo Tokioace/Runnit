@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ghostFinishMotion} from '../src/lib/ghostRunSummary.ts';
+import {raceStepTimestamps} from '../src/lib/liveStepPeaks.ts';
 const start=1700000000000;
 const trace=(...times)=>times.map(t_ms=>({t_ms,steps:99,ax:1}));
 test('finish diagnostics exclude steps, samples and gaps after the interpolated crossing',()=>{
@@ -31,4 +32,16 @@ test('Ghost Run finalizes motion before saving or exporting its result',()=>{
  assert.match(finish,/if \(reason === 'finished' && state.finishTimestampMs !== null\)/);
  assert.match(finish,/ghostFinishMotion\(motionTraceRef.current, stepRef.current.timestampsMs,\s*state.startedAtMs, state.finishTimestampMs\)/);
  assert.match(finish,/motionTraceRef.current = motion.trace;[\s\S]*ghostSummary\(state, finalSteps,/);
+});
+
+test('Ghost and duel use identical inclusive GO and interpolated finish peak windows',()=>{
+ const peaks=[-Infinity,start-1,start,start+50,start+100,start+101,NaN,Infinity];
+ const expected=[start,start+50,start+100];
+ assert.deepEqual(raceStepTimestamps(peaks,start,start+100),expected);
+ const ghost=ghostFinishMotion(trace(0,50,100,101),peaks,start,start+100);
+ assert.equal(ghost.steps,expected.length);
+ assert.deepEqual(ghost.trace.map(s=>s.steps),[1,2,3]);
+ assert.deepEqual(raceStepTimestamps(peaks,start,start-1),[]);
+ const duel=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ assert.match(duel,/duelGpsMetrics\(next, raceStepTimestamps\(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs\).length,/);
 });

@@ -1,5 +1,6 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_MOTION_GAP_MS } from './motionGap.ts';
+import { raceStepTimestamps } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics, observedGpsAcceleration } from './sprintGps.ts';
 
@@ -30,7 +31,7 @@ export function ghostFinishMotion<T extends { t_ms: number; steps: number }>(
   trace: readonly T[], stepTimestampsMs: readonly number[], startedAtMs: number, finishedAtMs: number,
 ): { trace: T[]; steps: number; gaps: number } {
   const cutoff = finishedAtMs - startedAtMs;
-  const peaks = stepTimestampsMs.filter(t => Number.isFinite(t) && t >= startedAtMs && t <= finishedAtMs);
+  const peaks = raceStepTimestamps(stepTimestampsMs, startedAtMs, finishedAtMs);
   let index = 0;
   let gaps = 0;
   let previous: number | null = null;
