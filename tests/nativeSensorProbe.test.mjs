@@ -227,7 +227,7 @@ test('predicted fusion metrics require a healthy accepted fix and complete pair'
 });
 
 test('crossing diagnostics retain only consistent healthy pairs',()=>{
- const base={...report,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
+ const base={...report,elapsedMs:6000,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
  const fusion={accepted:1,failed:false};
  const crossing={crossingQuality:'lowUncertainty',crossingSeconds:6,crossingUncertaintySeconds:0.1};
  assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,...crossing}}),{...base,experimentalFusion:{...fusion,...crossing}});
@@ -285,4 +285,16 @@ test('native pre-start stationary evidence requires valid GPS coordinates',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
  assert.match(gps,/if sprint == nil \{\s*if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,\s*CLLocationCoordinate2DIsValid\(fix.coordinate\),\s*abs\(Date\(\).timeIntervalSince\(startedWall\)[\s\S]*?stationaryEvidence\.gps\([\s\S]*?\} else \{ stationaryEvidence = RunnitStationaryEvidence\(\) \}/);
+});
+
+test('native bridge strips future fusion crossings without losing the GPS report',()=>{
+ for(const targetM of [50,75,100]){
+  const base={...report,elapsedMs:8000,sprint:{targetM,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
+  const fusion={accepted:1,failed:false};
+  for(const crossingSeconds of [8,8.1]){
+   const crossing={crossingSeconds,crossingUncertaintySeconds:0.1,crossingQuality:'lowUncertainty'};
+   assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,...crossing}}),{...base,experimentalFusion:{...fusion,...crossing}});
+  }
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,crossingSeconds:8.101,crossingUncertaintySeconds:0.1,crossingQuality:'lowUncertainty'}}),{...base,experimentalFusion:fusion});
+ }
 });
