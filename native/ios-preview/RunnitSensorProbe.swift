@@ -195,7 +195,15 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             return
         }
         DispatchQueue.main.async {
-            guard let presenter = self.bridge?.viewController, presenter.viewIfLoaded?.window != nil,
+            // UIKit can decline presentation during a transition without
+            // invoking the activity completion handler. Reject before writing
+            // a temporary file so the caller can release its export lock.
+            guard UIApplication.shared.applicationState == .active,
+                  let presenter = self.bridge?.viewController,
+                  let window = presenter.viewIfLoaded?.window,
+                  window.windowScene?.activationState == .foregroundActive,
+                  !presenter.isBeingPresented, !presenter.isBeingDismissed,
+                  presenter.transitionCoordinator == nil,
                   presenter.presentedViewController == nil else {
                 call.reject("Share sheet unavailable")
                 return

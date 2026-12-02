@@ -59,3 +59,14 @@ test('terminal export ignores repeated taps and releases its lock after success 
  assert.match(action,/finally \{\s*exportPendingRef.current = false;\s*if \(isLive\(\)\) setExportPending\(false\);/);
  assert.match(source,/disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
 });
+
+test('native share rejects inactive or transitioning presentation before writing a file',()=>{
+ const source=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('func shareDiagnostic'),source.indexOf('func previewPing'));
+ const guard=action.slice(action.indexOf('DispatchQueue.main.async'),action.indexOf('let directory'));
+ for(const condition of ['UIApplication.shared.applicationState == .active','window.windowScene?.activationState == .foregroundActive','!presenter.isBeingPresented','!presenter.isBeingDismissed','presenter.transitionCoordinator == nil','presenter.presentedViewController == nil'])
+  assert.ok(guard.includes(condition),condition);
+ assert.match(guard,/call.reject\("Share sheet unavailable"\)\s*return/);
+ assert.match(action,/data.write\(to: file, options: \[.atomic, .completeFileProtection\]\)/);
+ assert.match(action,/activity.completionWithItemsHandler = \{[\s\S]*?removeItem\(at: directory\)[\s\S]*?call.resolve\(\)/);
+});
