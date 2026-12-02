@@ -431,6 +431,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                   fix.horizontalAccuracy.isFinite, fix.horizontalAccuracy >= 0 else {
                 rejected += 1; continue
             }
+            // Once armed, a duplicate or older fix must not invalidate newer
+            // fusion or FairPlay state, even if its coordinates are malformed.
+            if sprint != nil, let latest = latestFixTimestamp, fix.timestamp <= latest {
+                rejected += 1; continue
+            }
             if sprint == nil {
                 if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,
                    CLLocationCoordinate2DIsValid(fix.coordinate),
