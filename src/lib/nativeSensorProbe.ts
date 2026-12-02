@@ -73,7 +73,7 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
     ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{}),
     ...(numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)?{distanceM:f.distanceM,speedMps:f.speedMps}:{}),
     ...((f.crossingQuality==='invalid'||f.crossingQuality==='unavailable')?{crossingQuality:f.crossingQuality}:{}),
-    ...(!f.failed&&f.accepted>0&&numberIn(f.crossingSeconds,30)&&f.crossingSeconds>0&&numberIn(f.crossingUncertaintySeconds,100000)&&
+    ...(!f.failed&&f.accepted>0&&numberIn(f.crossingSeconds,30)&&f.crossingSeconds>0&&f.crossingSeconds*1000<=r.elapsedMs+100&&numberIn(f.crossingUncertaintySeconds,100000)&&
       ((f.crossingQuality==='lowUncertainty'&&f.crossingUncertaintySeconds<=0.1)||(f.crossingQuality==='elevatedUncertainty'&&f.crossingUncertaintySeconds>0.1))
       ?{crossingQuality:f.crossingQuality,crossingSeconds:f.crossingSeconds,crossingUncertaintySeconds:f.crossingUncertaintySeconds}:{})};
   }
