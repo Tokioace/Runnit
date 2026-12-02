@@ -140,7 +140,7 @@ test('repeated background or stop events do not discard a pending stop confirmat
 
  test('precise location loss disables fusion for the remainder of the native probe',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacement = \.insufficient\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacementContradictionTime = nil\s*fusionPermissionLost = true\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*retainFusionFailure\(\)\s*fusion = nil; fusionPlane = nil/);
  assert.match(swift,/if age <= 1, stationaryAtGO, self.trueNorthFrame, !self.fusionPermissionLost, self.gps.accuracyAuthorization == .fullAccuracy/);
  assert.match(swift,/if self.gps.accuracyAuthorization != .fullAccuracy \{ self.disableFusionForPermissionLoss\(\) \}/);
  assert.match(swift,/else if status == "running", manager.accuracyAuthorization != .fullAccuracy/);
@@ -252,9 +252,9 @@ test('native FairPlay GPS displacement uses precise in-window segments',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/if !fusionPermissionLost, manager.accuracyAuthorization == .fullAccuracy, seconds > 0,\s*seconds <= \(measurement.finishSeconds \?\? .infinity\)/);
  assert.match(swift,/distance: fix.distance\(from: prior\), startAccuracy: prior.horizontalAccuracy,\s*endAccuracy: fix.horizontalAccuracy, interval: fix.timestamp.timeIntervalSince\(prior.timestamp\)/);
- assert.match(swift,/if evidence == .inconsistent \|\| \(evidence == .consistent && fairPlayDisplacement == .insufficient\)/);
- assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacement = .insufficient/);
- assert.doesNotMatch(swift,/result\["fairPlayDisplacement"\]/);
+ assert.match(swift,/if evidence == \.inconsistent \{[\s\S]*?let time = uptime \+ seconds\s*fairPlayDisplacementContradictionTime = min\(fairPlayDisplacementContradictionTime \?\? time, time\)/);
+ assert.match(swift,/private func disableFusionForPermissionLoss\(\) \{\s*fairPlayGPSPrevious = nil; fairPlayDisplacementContradictionTime = nil/);
+ assert.doesNotMatch(swift,/result\["fairPlayDisplacement(?:ContradictionTime)?"\]/);
 });
 
 test('FairPlay bridge accepts only final bounded diagnostic states',()=>{
@@ -319,5 +319,5 @@ test('native FairPlay uses the same frozen fusion validity as terminal diagnosti
  assert.match(finish,/let fusion = usableFusion \{\s*let end = go \+ crossing/);
  assert.match(finish,/let samples = usableFusion\?\.timeline\.fairPlaySamples \?\? \[\]/);
  assert.match(finish,/finalBallistic = ballistic\.summarize\(from: go, through: go \+ crossing\)/);
- assert.match(finish,/samples: samples, displacement: fairPlayDisplacement,/);
+ assert.match(finish,/samples: samples, displacementContradictionTime: fairPlayDisplacementContradictionTime,/);
 });
