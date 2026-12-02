@@ -12,3 +12,11 @@ test('profile effect cancels all three obsolete database reads', () => {
   assert.match(effect, /return \(\) => \{ active = false; controller\.abort\(\); \}/);
   assert.match(effect, /if \(!active\) return;/);
 });
+
+test('optional Ghost acceleration fallback remains owner-scoped and abortable', () => {
+  const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
+  const queries = effect.split("supabase.from('ghost_run_sessions')").slice(1);
+  assert.equal(queries.length,2);
+  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(controller.signal\)/);
+  assert.match(effect,/if \(!active\) return;[\s\S]*const ghosts = isMissingGhostAccelerationRead\(initialGhosts.status, initialGhosts.error\)[\s\S]*: initialGhosts;\s*if \(!active\) return;/);
+});

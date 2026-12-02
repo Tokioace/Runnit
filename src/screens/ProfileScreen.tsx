@@ -1,4 +1,4 @@
-import { profilePerformance, type Performance, type SpeedRow } from '../lib/profilePerformance';
+import { profilePerformance, isMissingGhostAccelerationRead, type Performance, type SpeedRow } from '../lib/profilePerformance';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -167,11 +167,11 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setPerformanceError(false);
     const controller = new AbortController();
     void (async () => {
-      const [identity, duels, ghosts, consent] = await Promise.all([
+      const [identity, duels, initialGhosts, consent] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission')
+        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
       ]);
@@ -185,6 +185,12 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       if (consent.error) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
       else { setConsentError(''); setOptedIn(consent.data?.leaderboard_opt_in === true); }
       setConsentLoading(false);
+      // Older backends may not have the optional staged column yet.
+      const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
+        ? await supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission')
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal)
+        : initialGhosts;
+      if (!active) return;
       if (duels.error || ghosts.error) { setPerformanceError(true); return; }
       const duelRows = (duels.data ?? []) as SpeedRow[];
       const ghostRows = (ghosts.data ?? []) as SpeedRow[];
