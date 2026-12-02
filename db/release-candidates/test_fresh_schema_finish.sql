@@ -33,6 +33,44 @@ INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',
 INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
  VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted');
+-- Exercise additive migration against an existing legacy row.
+RESET ROLE;
+\ir ghost_acceleration_storage.sql
+\ir ghost_acceleration_storage.sql
+SET ROLE authenticated;
+DO $ghost_acceleration$
+DECLARE v double precision;
+BEGIN
+ IF (SELECT count(*) FROM public.ghost_run_sessions) <> 1
+ OR EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE max_accel_mps2 IS NOT NULL) THEN
+   RAISE EXCEPTION 'Legacy Ghost measurement changed';
+ END IF;
+ INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+   gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+ VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted');
+ FOREACH v IN ARRAY ARRAY[0,4.25,60]::double precision[] LOOP
+   INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+     gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,max_accel_mps2)
+   VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted',v);
+   IF NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE max_accel_mps2=v) THEN
+     RAISE EXCEPTION 'Ghost acceleration not preserved';
+   END IF;
+ END LOOP;
+ FOREACH v IN ARRAY ARRAY[-1,61,'NaN'::double precision,'Infinity'::double precision,'-Infinity'::double precision] LOOP
+   BEGIN
+     INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+       gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,max_accel_mps2)
+     VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted',v);
+     RAISE EXCEPTION 'Invalid Ghost acceleration accepted';
+   EXCEPTION WHEN check_violation THEN NULL;
+   END;
+ END LOOP;
+ IF (SELECT count(*) FROM public.ghost_run_sessions WHERE max_accel_mps2 IS NULL) <> 2 THEN
+   RAISE EXCEPTION 'Legacy insert after migration failed';
+ END IF;
+END
+$ghost_acceleration$;
+-- Existing outsider and erasure checks below also cover the added rows.
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
  VALUES(auth.uid(),ST_GeogFromText('SRID=4326;POINT(0 0)'),1,50,'open') RETURNING id AS race \gset
 SELECT set_config('test.race',:'race',false);
