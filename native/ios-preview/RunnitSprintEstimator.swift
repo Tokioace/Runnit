@@ -500,6 +500,9 @@ struct RunnitNativeFusion {
         guard !failed, time.isFinite, time > timeline.filter.time,
               time > (pending.last?.time ?? timeline.filter.time),
               RunnitGPSAccuracy.isValid(accuracy, maximum: 15) else { return }
+        // Non-finite coordinates are malformed input, not a physical outlier.
+        // Do not reserve a timestamp or queue slot for an unusable fix.
+        guard east.isFinite, north.isFinite else { return }
         if pending.isEmpty && time <= timeline.coveredThrough {
             if timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
                 accepted += 1
