@@ -93,6 +93,18 @@ do {
     let regular = steady.summarize(from: 0, through: 6, fullWindowCadence: true)
     check(abs((regular.cadence ?? 0) - 200) < 1 && regular.state == "sprint-like", "steady cadence unchanged")
 }
+// A sparse capture must still satisfy the native report count contract.
+do {
+    var capture = RunnitMotionCapture()
+    capture.push(time: 2, magnitude: 0.1)
+    let summary = capture.summarize(from: 0, through: 4)
+    check(summary.samples == 1 && summary.gaps == 1 && summary.state == "incomplete", "single sample with two missing edges stays bridge-compatible")
+    let empty = capture.summarize(from: 3, through: 4)
+    check(empty.samples == 0 && empty.gaps == 0 && empty.state == "incomplete", "empty window stays bridge-compatible")
+    capture.push(time: 3, magnitude: 0.1)
+    let sparse = capture.summarize(from: 0, through: 4)
+    check(sparse.samples == 2 && sparse.gaps == 2 && sparse.state == "incomplete", "multiple missing intervals stay bridge-compatible")
+}
 print("Swift motion candidate synthetic tests passed")
 
 
