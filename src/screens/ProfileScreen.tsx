@@ -169,7 +169,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     void (async () => {
       const [identity, duels, initialGhosts, consent] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms')
+        supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
