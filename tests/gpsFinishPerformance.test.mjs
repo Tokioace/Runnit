@@ -50,7 +50,7 @@ test('peak GPS interval metadata follows the actual peak and stays local',()=>{
  };
  assert.equal(ghostTraceDiagnostics(ghost,0,null).peakSpeedInterval,null);
  apply(0,0,3);apply(2,1000,4);apply(4,1200,8);
- const peak={durationMs:200,startAccuracyM:4,endAccuracyM:8};
+ const peak={durationMs:200,startOffsetMs:1000,endOffsetMs:1200,startAccuracyM:4,endAccuracyM:8};
  assert.deepEqual(ghost.peakSpeedInterval,peak);
  assert.ok(Math.abs(ghost.maxSpeedMps-10)<.001);
  apply(30,1400,3); // rejected jump

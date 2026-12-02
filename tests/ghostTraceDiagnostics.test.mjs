@@ -19,7 +19,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.equal(ghostTraceDiagnostics(s,0,null).crossingIntervalMs,null);
  s=advanceGpsSprint(s,syntheticPoint(55,start+8500));
  const result=ghostTraceDiagnostics(s,2,null);
- assert.deepEqual(result.peakSpeedInterval,{durationMs:4500,startAccuracyM:3,endAccuracyM:3});
+ assert.deepEqual(result.peakSpeedInterval,{durationMs:4500,startOffsetMs:3000,endOffsetMs:7500,startAccuracyM:3,endAccuracyM:3});
  assert.equal(result.observationMs,8500);
  assert.equal(result.crossingIntervalMs,4500);
  assert.equal(result.gpsTraceOmitted,2);
@@ -64,4 +64,20 @@ test('local acceleration diagnostics distinguish missing evidence from measured 
  missing=apply(missing,5,1000);
  missing=apply(missing,25,5000);
  assert.equal(ghostTraceDiagnostics(missing,0,null).maxAccelMps2,null);
+});
+
+test('peak interval keeps race-relative acquisition times across rejected fixes, gaps and confirmation',()=>{
+ const apply=(s,m,t)=>advanceLiveGpsSprint(s,syntheticPoint(m,start+t),start+t);
+ let s=primeGpsSprint(createGpsSprint(50,start),syntheticPoint(0,start-400));
+ s=apply(s,11,1000);
+ const peak={durationMs:1400,startOffsetMs:-400,endOffsetMs:1000,startAccuracyM:3,endAccuracyM:3};
+ assert.deepEqual(s.peakSpeedInterval,peak);
+ s=apply(s,40,1200); // implausible jump
+ assert.deepEqual(s.peakSpeedInterval,peak);
+ s=apply(s,20,5000); // observation gap, no new peak
+ assert.deepEqual(s.peakSpeedInterval,peak);
+ for(const [m,t] of [[27,6000],[34,7000],[41,8000],[48,9000],[52,10000],[60,11000]])s=apply(s,m,t);
+ assert.notEqual(s.finishTimestampMs,null);
+ assert.deepEqual(ghostTraceDiagnostics(s,0,null).peakSpeedInterval,peak);
+ assert.equal(peak.endOffsetMs-peak.startOffsetMs,peak.durationMs);
 });
