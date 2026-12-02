@@ -68,7 +68,8 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
     stepsCount: steps,
     stepLengthAvgM: steps > 0 ? stepDistanceM / steps : undefined,
     maxSpeedMps: sprint.maxSpeedMps,
-    maxAccelMps2: sprint.maxAccelMps2,
+    // Missing interval evidence is not a measured zero. Preserve existing precision.
+    maxAccelMps2: sprint.hasAccelerationObservation && Number.isFinite(sprint.maxAccelMps2) ? sprint.maxAccelMps2 : undefined,
     distanceM: sprint.distanceM,
     metricsJson: {
       avgAccuracyM: sprint.acceptedSamples ? state.accuracySum / sprint.acceptedSamples : null,

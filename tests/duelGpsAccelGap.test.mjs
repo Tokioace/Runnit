@@ -62,3 +62,25 @@ test('Ghost and duel calculate the same speed and acceleration from one evaluato
   assert.equal(duelGpsMetrics(duel,10).maxAccelMps2,ghost.maxAccelMps2);
  }
 });
+
+ test('Ghost and duel distinguish missing acceleration evidence from measured zero',()=>{
+ for(const target of [50,75,100]){
+  const anchor=fix(0,0);
+  let duel=createDuelGpsMeasurement(target,start,anchor);
+  let ghost=primeGpsSprint(createGpsSprint(target,start),anchor);
+  const update=(m,t)=>{
+   duel=advance(duel,m,t);
+   ghost=advanceLiveGpsSprint(ghost,fix(m,t),start+t);
+   assert.deepEqual(duel.sprint,ghost);
+  };
+  update(0,1000);
+  assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,undefined);
+  assert.equal(ghost.hasAccelerationObservation,undefined);
+  update(0,2000);
+  assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,0);
+  update(5,3000);
+  assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,ghost.maxAccelMps2);
+  update(25,7000);
+  assert.equal(duelGpsMetrics(duel,0).maxAccelMps2,ghost.maxAccelMps2);
+ }
+});
