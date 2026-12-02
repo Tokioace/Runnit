@@ -52,7 +52,7 @@ test('live error callback installs a GPS boundary but does not abort or discard 
  const b=source.indexOf('    try {',a);
  assert.ok(a>=0&&b>a);
  const error=source.slice(a,b);
- assert.match(error,/if \(!active \|\| !isLive\(\) \|\| finishedRef.current\) return;/);
+ assert.match(error,/if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;/);
  assert.match(error,/measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, Date.now\(\)\);/);
  assert.doesNotMatch(error,/onAbort\(|finishCallbackRef.current\(|motionCapture.current.resumeAfter|liveStepCounter.current.resumeAfter/);
 });
