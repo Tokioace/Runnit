@@ -198,7 +198,9 @@ test('Profile hub reads real results and does not invent badges, XP or editable 
   const screen = read('src/screens/ProfileScreen.tsx');
   assert.match(screen, /useRunnerHistory\(user\?\.id\)/);
   assert.match(screen, /historyAvailable \? String\(history\.totals\.completedDuels\) : '—'/);
-  assert.match(screen, /historyAvailable \? formatRaceTime\(history\.totals\.best50Ms\) : '—'/);
+  assert.match(screen, /historyAvailable \? personalBest50\(history\.totals\)/);
+  assert.match(screen, /formatRaceTime\(personalBest\.timeMs\)/);
+  assert.match(screen, /personalBest\.mode === 'ghost' \? 'GHOST 50 M'/);
   assert.match(screen, /formatMetric\(performance\.acceleration/);
   assert.match(screen, /formatMetric\(performance\.stride/);
   assert.match(screen, /formatMetric\(performance\.cadence/);

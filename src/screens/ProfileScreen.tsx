@@ -14,7 +14,7 @@ import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { formatRaceTime } from '../lib/runnerHistory';
+import { formatRaceTime, personalBest50 } from '../lib/runnerHistory';
 import { runnerMedals } from '../lib/runnerMedals';
 import '../styles/profileY2k.css';
 import '../styles/profileHub.css';
@@ -278,7 +278,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   };
   const historyAvailable = Boolean(user) && !history.loading && !history.error;
   const completedDuels = historyAvailable ? String(history.totals.completedDuels) : '—';
-  const best50 = historyAvailable ? formatRaceTime(history.totals.best50Ms) : '—';
+  const personalBest = historyAvailable ? personalBest50(history.totals) : {timeMs:null,mode:null};
+  const best50 = formatRaceTime(personalBest.timeMs);
   const speedLabel = formatMetric(performance.speed === null ? null : performance.speed * 3.6, 'km/h');
   const accelerationLabel = formatMetric(performance.acceleration, 'm/s²', 2);
   const strideLabel = formatMetric(performance.stride, 'm', 2);
@@ -323,7 +324,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
           <div className="rp-hub-callouts rp-hub-callouts-left" aria-label="Leistung links">
             <div className="rp-hub-callout"><Gauge aria-hidden="true" /><span>TOP-SPEED</span><strong>{speedLabel}</strong></div>
             <div className="rp-hub-callout"><Footprints aria-hidden="true" /><span>SCHRITTLÄNGE</span><strong>{strideLabel}</strong></div>
-            <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>BESTZEIT 50 M</span><strong>{best50}</strong></div>
+            <div className="rp-hub-callout"><Trophy aria-hidden="true" /><span>{personalBest.mode === 'ghost' ? 'GHOST 50 M' : personalBest.mode === 'duel' ? '1V1 50 M' : 'BESTZEIT 50 M'}</span><strong>{best50}</strong></div>
           </div>
           <div className="rp-hologram-wrap rp-hub-runner rp-art-mode rp-hub-runner-static">
             <div className="rp-hub-ring" aria-hidden="true" />

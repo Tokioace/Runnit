@@ -27,6 +27,7 @@ export type ActivityTotals = {
   recordedSessions: number; weeklySessions: number;
   weeklySteps: number | null; weeklyDistanceM: number | null;
   best50Ms: number | null; best75Ms: number | null; best100Ms: number | null;
+  ghostBestTimes: Record<50 | 75 | 100, number | null>;
 };
 
 const nonnegative = (value: number | null | undefined): number | null =>
@@ -192,6 +193,10 @@ export function calculateActivityTotals(
     weeklySteps: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0)) : null,
     weeklyDistanceM: distances.length ? distances.reduce((a, b) => a + b, 0) : null,
     best50Ms: best(50), best75Ms: best(75), best100Ms: best(100),
+    ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
+      const times = finishedGhosts.filter(g => g.target_distance_m === distance).map(g => g.elapsed_ms as number);
+      return [distance, times.length ? Math.min(...times) : null];
+    })) as ActivityTotals['ghostBestTimes'],
   };
 }
 
@@ -206,3 +211,12 @@ export function formatRaceTime(timeMs: number | null | undefined): string {
     : '—';
 }
 
+
+/** The generic personal profile tile shows the fastest loaded private time.
+ * It carries its source; a Ghost time never becomes a scored duel. */
+export function personalBest50(totals: ActivityTotals): {timeMs: number | null; mode: 'duel' | 'ghost' | null} {
+  const duel = totals.best50Ms;
+  const ghost = totals.ghostBestTimes[50];
+  if (ghost !== null && (duel === null || ghost < duel)) return {timeMs:ghost,mode:'ghost'};
+  return {timeMs:duel,mode:duel === null ? null : 'duel'};
+}

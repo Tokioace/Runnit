@@ -101,10 +101,7 @@ export function calculateStatsOverview(
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
     bestTimes:{50:totals.best50Ms,75:totals.best75Ms,100:totals.best100Ms},
-    ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
-      const times=finishedGhosts.filter(g=>g.target_distance_m===distance).map(g=>g.elapsed_ms as number);
-      return [distance,times.length?Math.min(...times):null];
-    })) as StatsOverview['ghostBestTimes'],
+    ghostBestTimes: totals.ghostBestTimes,
   };
 }
 
