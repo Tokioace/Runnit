@@ -31,7 +31,7 @@ import { reconcileOpenRaces } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
-import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
+import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
 import { readPendingFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement } from '../lib/duelGpsMeasurement';
@@ -2525,7 +2525,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
         finishedRef.current = true;
         setDisplayDistanceM(distance);
         finishCallbackRef.current(next.sprint.finishTimestampMs,
-          duelGpsMetrics(next, liveStepCounter.current.timestampsMs.filter(t => t <= next.sprint.finishTimestampMs!).length,
+          duelGpsMetrics(next, raceStepTimestamps(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs).length,
             motionCapture.current.summarize(next.sprint.finishTimestampMs, next.sprint.targetMeters)));
       }
     };

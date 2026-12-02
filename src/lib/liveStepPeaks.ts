@@ -2,6 +2,11 @@ import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import type { MotionSample } from './fairPlay';
 
+/** Keep only confirmed peaks belonging to the same inclusive GO/finish window. */
+export function raceStepTimestamps(timestampsMs: readonly number[], startedAtMs: number, finishedAtMs: number): number[] {
+  return timestampsMs.filter(t => Number.isFinite(t) && t >= startedAtMs && t <= finishedAtMs);
+}
+
 /**
  * Experimental, causal peak counter for foreground DeviceMotion samples.
  * Detects acceleration crests backed by a local 250 ms rise and
