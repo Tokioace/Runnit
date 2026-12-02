@@ -104,8 +104,17 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: true) }
     }
     private func checkFusionWatchdog() {
-        guard status == "running", let fusion = fusion, let go = sprintUptime else { return }
+        guard status == "running" else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        // Check the existing wall/uptime contract even when GPS is silent
+        // or no experimental fusion could be initialized.
+        if let start = sprintStart, let go = sprintUptime,
+           abs(Date().timeIntervalSince(start) - (now - go)) > 1 {
+            sprint?.invalidate()
+            finish("sensor-error")
+            return
+        }
+        guard let fusion = fusion, let go = sprintUptime else { return }
         let motionAge = now - max(go, lastMotion ?? go)
         guard !fusion.failed, let gpsAge = fusion.gpsAge(at: now),
               gpsAge <= 3, motionAge >= 0, motionAge <= 0.25 else {
