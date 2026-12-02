@@ -73,6 +73,26 @@ do {
     let complete = syntheticMotion(0.3).summarize(from: 0.01, through: 6.01)
     check(complete.gaps == 0 && complete.state == "sprint-like", "normal sample alignment at window edges")
 }
+// Full-window FairPlay cadence must not silently use only the last ten peaks.
+do {
+    var capture = RunnitMotionCapture()
+    for i in 0...300 {
+        let t = Double(i) * 0.02
+        // Regular 0.2s peaks for the first four seconds, then 0.4s peaks.
+        let period = t < 4 ? 0.2 : 0.4
+        let phase = t.truncatingRemainder(dividingBy: period)
+        let nearest = min(phase, period-phase)
+        capture.push(time: t, magnitude: 0.5 + 8 * exp(-pow(nearest/0.035,2)))
+    }
+    let recent = capture.summarize(from: 0, through: 6)
+    let full = capture.summarize(from: 0, through: 6, fullWindowCadence: true)
+    check(recent.candidates == full.candidates && recent.samples == full.samples, "same captured window and peaks")
+    check(abs((full.cadence ?? 0) - 300) < 1, "full window cadence uses early intervals")
+    check(recent.cadence != full.cadence, "recent cadence remains distinct")
+    let steady = syntheticMotion(0.3)
+    let regular = steady.summarize(from: 0, through: 6, fullWindowCadence: true)
+    check(abs((regular.cadence ?? 0) - 200) < 1 && regular.state == "sprint-like", "steady cadence unchanged")
+}
 print("Swift motion candidate synthetic tests passed")
 
 
