@@ -1,4 +1,4 @@
-import { advanceLiveGpsSprint, createGpsSprint, haversineMeters, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
+import { advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 import { isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
@@ -7,8 +7,6 @@ import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
 type DuelGpsMeasurement = Readonly<{
   sprint: GpsSprintState;
   accuracySum: number;
-  previousSpeedMps: number | null;
-  maxAccelMps2: number;
   usedPrestartFix: boolean;
   staleFixes: number;
   resumeAfterMs?: number;
@@ -18,10 +16,9 @@ export function createDuelGpsMeasurement(targetM: number, startedAtMs: number, s
   const initial = createGpsSprint(targetM, startedAtMs);
   if (isFreshStartFix(startFix, startedAtMs)) {
     return { sprint: primeGpsSprint(initial, startFix), accuracySum: startFix.accuracyM,
-      previousSpeedMps: null, maxAccelMps2: 0, usedPrestartFix: true, staleFixes: 0 };
+      usedPrestartFix: true, staleFixes: 0 };
   }
-  return { sprint: initial, accuracySum: 0, previousSpeedMps: null,
-    maxAccelMps2: 0, usedPrestartFix: false, staleFixes: 0 };
+  return { sprint: initial, accuracySum: 0, usedPrestartFix: false, staleFixes: 0 };
 }
 
 /** A rejected abort or reported GPS outage interrupts crossing and speed
@@ -29,7 +26,7 @@ export function createDuelGpsMeasurement(targetM: number, startedAtMs: number, s
 export function resumeDuelGpsMeasurement(state: DuelGpsMeasurement, resumedAtMs: number): DuelGpsMeasurement {
   if (state.sprint.finishTimestampMs !== null || !Number.isFinite(resumedAtMs)) return state;
   return { ...state, resumeAfterMs: Math.max(resumedAtMs, state.resumeAfterMs ?? -Infinity),
-    previousSpeedMps: null, sprint: { ...state.sprint, beyondTargetCount: 0,
+    sprint: { ...state.sprint, previousSpeedMps: null, beyondTargetCount: 0,
       crossingTimestampMs: null, crossingIntervalMs: null } };
 }
 
@@ -41,7 +38,6 @@ export function advanceDuelGpsMeasurement(state: DuelGpsMeasurement, sample: Gps
     return { ...state, staleFixes: state.staleFixes + 1,
       sprint: { ...state.sprint, rejectedSamples: state.sprint.rejectedSamples + 1, lastDecision: 'invalid-sample' } };
   }
-  const previous = state.sprint.lastAccepted;
   // Same live GPS freshness, displacement, gap and crossing rules as Ghost.
   const sprint = advanceLiveGpsSprint(state.sprint, sample, receivedAtMs);
   if (sprint.lastDecision !== 'accepted') {
@@ -54,23 +50,11 @@ export function advanceDuelGpsMeasurement(state: DuelGpsMeasurement, sample: Gps
   if (state.resumeAfterMs !== undefined || observationGap) {
     // The shared evaluator already separated silent observation gaps.
     // Only an explicit interruption without such a gap needs this adjustment.
-    return { ...state, resumeAfterMs: undefined, previousSpeedMps: null,
+    return { ...state, resumeAfterMs: undefined,
       accuracySum: state.accuracySum + sample.accuracyM,
       sprint: observationGap ? sprint : separateGpsCrossingAfterGap(state.sprint, sprint) };
   }
-  let speed = state.previousSpeedMps;
-  let maxAccel = state.maxAccelMps2;
-  // Keep confirmation diagnostics, but exclude the post-crossing interval from peak acceleration.
-  if (previous && sprint.finishTimestampMs === null) {
-    const dt = (sample.timestampMs - previous.timestampMs) / 1000;
-    // Observation gaps were handled above, before using interval averages.
-    speed = haversineMeters(previous, sample) / dt;
-    if (state.previousSpeedMps !== null) {
-      maxAccel = Math.max(maxAccel, Math.abs(speed - state.previousSpeedMps) / dt);
-    }
-  }
-  return { ...state, sprint, accuracySum: state.accuracySum + sample.accuracyM,
-    previousSpeedMps: speed, maxAccelMps2: maxAccel };
+  return { ...state, sprint, accuracySum: state.accuracySum + sample.accuracyM };
 }
 
 /** Only aggregate diagnostic values cross the submission boundary. No coordinates. */
@@ -84,7 +68,7 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
     stepsCount: steps,
     stepLengthAvgM: steps > 0 ? stepDistanceM / steps : undefined,
     maxSpeedMps: sprint.maxSpeedMps,
-    maxAccelMps2: state.maxAccelMps2,
+    maxAccelMps2: sprint.maxAccelMps2,
     distanceM: sprint.distanceM,
     metricsJson: {
       avgAccuracyM: sprint.acceptedSamples ? state.accuracySum / sprint.acceptedSamples : null,

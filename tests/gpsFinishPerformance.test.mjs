@@ -17,9 +17,9 @@ test('the final confirmation interval cannot inflate Ghost Run and duel peak spe
  assert.ok(finished.sprint.finishTimestampMs!==null);
  assert.equal(finished.sprint.finishTimestampMs,before.sprint.crossingTimestampMs);
  assert.equal(finished.sprint.maxSpeedMps,before.sprint.maxSpeedMps);
- assert.equal(finished.maxAccelMps2,before.maxAccelMps2);
+ assert.equal(finished.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  assert.ok(Math.abs(finished.sprint.maxSpeedMps-6)<.001);
- assert.ok(Math.abs(finished.maxAccelMps2-1)<.001);
+ assert.ok(Math.abs(finished.sprint.maxAccelMps2-1)<.001);
  assert.equal(ghostSummary(finished.sprint,20,0,0,'unavailable',false,true).max_speed_mps,6);
  assert.equal(duelGpsMetrics(finished,20).maxSpeedMps,before.sprint.maxSpeedMps);
  assert.equal(finished.sprint.acceptedSamples,before.sprint.acceptedSamples+1);
@@ -31,10 +31,10 @@ test('an unconfirmed crossing followed by a return below target remains part of 
  assert.equal(returned.sprint.finishTimestampMs,null);
  assert.equal(returned.sprint.crossingTimestampMs,null);
  assert.ok(Math.abs(returned.sprint.maxSpeedMps-11)<.001);
- assert.ok(returned.maxAccelMps2>before.maxAccelMps2);
+ assert.ok(returned.sprint.maxAccelMps2>before.sprint.maxAccelMps2);
  const crossingAgain=advance(returned,51,12000);
  const finished=advance(crossingAgain,60,13000);
  assert.ok(finished.sprint.finishTimestampMs!==null);
  assert.equal(finished.sprint.maxSpeedMps,crossingAgain.sprint.maxSpeedMps);
- assert.equal(finished.maxAccelMps2,crossingAgain.maxAccelMps2);
+ assert.equal(finished.sprint.maxAccelMps2,crossingAgain.sprint.maxAccelMps2);
 });

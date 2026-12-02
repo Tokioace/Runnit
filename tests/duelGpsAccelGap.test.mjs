@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics} from '../src/lib/duelGpsMeasurement.ts';
-import {syntheticPoint} from '../src/lib/sprintGps.ts';
+import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint} from '../src/lib/sprintGps.ts';
+import {primeGpsSprint} from '../src/lib/gpsField.ts';
 const start=1700000000000;
 const fix=(m,t)=>syntheticPoint(m,start+t);
 const advance=(s,m,t)=>advanceDuelGpsMeasurement(s,fix(m,t),start+t);
@@ -15,31 +16,49 @@ test('a gap resets the acceleration baseline but preserves distance and prior pe
  const gap=advance(before,14,6000);
  assert.equal(gap.sprint.lastDecision,'accepted');
  assert.ok(Math.abs(gap.sprint.distanceM-14)<.001);
- assert.equal(gap.previousSpeedMps,null);
- assert.equal(gap.maxAccelMps2,before.maxAccelMps2);
+ assert.equal(gap.sprint.previousSpeedMps,null);
+ assert.equal(gap.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  const first=advance(gap,16,6200);
- assert.ok(Math.abs(first.previousSpeedMps-10)<.001);
- assert.equal(first.maxAccelMps2,before.maxAccelMps2);
+ assert.ok(Math.abs(first.sprint.previousSpeedMps-10)<.001);
+ assert.equal(first.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  const second=advance(first,18.2,6400);
- assert.ok(Math.abs(second.maxAccelMps2-5)<.001);
- assert.equal(duelGpsMetrics(second,10).maxAccelMps2,second.maxAccelMps2);
+ assert.ok(Math.abs(second.sprint.maxAccelMps2-5)<.001);
+ assert.equal(duelGpsMetrics(second,10).maxAccelMps2,second.sprint.maxAccelMps2);
 });
 test('the three second boundary remains eligible for acceleration comparison',()=>{
  const before=initial();
  const exact=advance(before,10,5000);
- assert.equal(exact.previousSpeedMps,0);
- assert.ok(exact.maxAccelMps2>=before.maxAccelMps2);
+ assert.equal(exact.sprint.previousSpeedMps,0);
+ assert.ok(exact.sprint.maxAccelMps2>=before.sprint.maxAccelMps2);
  const longer=advance(before,10,5001);
- assert.equal(longer.previousSpeedMps,null);
- assert.equal(longer.maxAccelMps2,before.maxAccelMps2);
+ assert.equal(longer.sprint.previousSpeedMps,null);
+ assert.equal(longer.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
 });
 test('a rejected GPS fix does not reset the last accepted baseline',()=>{
  const before=initial();
  const rejected=advanceDuelGpsMeasurement(before,fix(15,3000),start+7000);
  assert.equal(rejected.sprint.lastDecision,'invalid-sample');
- assert.equal(rejected.previousSpeedMps,before.previousSpeedMps);
- assert.equal(rejected.maxAccelMps2,before.maxAccelMps2);
+ assert.equal(rejected.sprint.previousSpeedMps,before.sprint.previousSpeedMps);
+ assert.equal(rejected.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  const next=advance(rejected,18,3000);
- assert.ok(Math.abs(next.previousSpeedMps-8)<.001);
- assert.ok(Math.abs(next.maxAccelMps2-2)<.001);
+ assert.ok(Math.abs(next.sprint.previousSpeedMps-8)<.001);
+ assert.ok(Math.abs(next.sprint.maxAccelMps2-2)<.001);
+});
+
+test('Ghost and duel calculate the same speed and acceleration from one evaluator',()=>{
+ for(const target of [50,75,100]){
+  const anchor=fix(0,0);
+  let ghost=primeGpsSprint(createGpsSprint(target,start),anchor);
+  let duel=createDuelGpsMeasurement(target,start,anchor);
+  const points=[[4,1000],[10,2000],[14,6000],[16,6200],[18.2,6400]];
+  for(const [m,t] of points){
+   const sample=fix(m,t);
+   ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+   duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+   assert.deepEqual(duel.sprint,ghost);
+  }
+  assert.ok(Math.abs(ghost.previousSpeedMps-11)<.001);
+  assert.ok(Math.abs(ghost.maxAccelMps2-5)<.001);
+  assert.equal(duelGpsMetrics(duel,10).maxAccelMps2,ghost.maxAccelMps2);
+ }
 });

@@ -104,7 +104,7 @@ test('explicit duel interruption keeps its own boundary and resets acceleration 
     duel=apply(duel,51,6000);
     assert.equal(duel.sprint.beyondTargetCount,1);
     const maxSpeed = duel.sprint.maxSpeedMps;
-    const maxAccel = duel.maxAccelMps2;
+    const maxAccel = duel.sprint.maxAccelMps2;
     duel=resumeDuelGpsMeasurement(duel,start+6500);
     duel=apply(duel,52,6500);
     assert.equal(duel.staleFixes,1);
@@ -115,11 +115,11 @@ test('explicit duel interruption keeps its own boundary and resets acceleration 
     assert.equal(duel.sprint.crossingIntervalMs,null);
     assert.equal(duel.sprint.observationGapCount ?? 0,nextMs===10000 ? 1 : 0);
     assert.equal(duel.sprint.maxSpeedMps,maxSpeed);
-    assert.equal(duel.maxAccelMps2,maxAccel);
-    assert.equal(duel.previousSpeedMps,null);
+    assert.equal(duel.sprint.maxAccelMps2,maxAccel);
+    assert.equal(duel.sprint.previousSpeedMps,null);
     assert.equal(duel.resumeAfterMs,undefined);
     duel=apply(duel,60,nextMs+1000);
     assert.equal(duel.sprint.finishTimestampMs,start+nextMs);
-    assert.equal(duel.maxAccelMps2,maxAccel);
+    assert.equal(duel.sprint.maxAccelMps2,maxAccel);
   }
 });

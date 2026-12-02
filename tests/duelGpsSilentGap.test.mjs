@@ -18,8 +18,8 @@ test('silent gap before first crossing uses a new observed timestamp instead of 
  assert.equal(gap.sprint.crossingTimestampMs,start+9000);
  assert.equal(gap.sprint.crossingIntervalMs,null);
  assert.equal(gap.sprint.maxSpeedMps,before.sprint.maxSpeedMps);
- assert.equal(gap.maxAccelMps2,before.maxAccelMps2);
- assert.equal(gap.previousSpeedMps,null);
+ assert.equal(gap.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
+ assert.equal(gap.sprint.previousSpeedMps,null);
  assert.ok(Math.abs(gap.sprint.distanceM-54)<0.001);
  assert.equal(apply(gap,60,10000).sprint.finishTimestampMs,start+9000);
 });
@@ -46,7 +46,7 @@ test('rejected fixes cannot close a silent observation gap and a below-target re
  s=apply(rejected,45,8001);
  assert.equal(s.sprint.lastDecision,'accepted');
  assert.equal(s.sprint.crossingTimestampMs,null);
- assert.equal(s.previousSpeedMps,null);
+ assert.equal(s.sprint.previousSpeedMps,null);
  s=apply(s,55,9001);
  assert.ok(Math.abs(s.sprint.crossingTimestampMs-(start+8501))<=1);
  assert.equal(s.sprint.crossingIntervalMs,1000);
