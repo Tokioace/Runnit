@@ -44,7 +44,7 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(payload,/result\["experimentalFusion"\] = fusionSummary\(fusion, failed: false\)/);
  const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
  assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
- assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed \|\| predicted == nil\]/);
+ assert.match(summary,/\["accepted": fusion.accepted, "failed": unusable\]/);
  assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['crossingQuality','crossingSeconds','crossingUncertaintySeconds','distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
