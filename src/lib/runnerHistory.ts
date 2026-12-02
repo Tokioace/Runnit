@@ -12,7 +12,7 @@ export type PairedResult = { user_id: string; time_ms: number; username?: string
 export type StoredGhostSession = {
   id: string; created_at: string; target_distance_m: number;
   run_state: string; elapsed_ms: number | null;
-  observed_distance_m: number; steps_count: number; motion_permission?: string; max_speed_mps?: number | null;
+  observed_distance_m: number; steps_count: number; motion_permission?: string; max_speed_mps?: number | null; max_accel_mps2?: number | null;
 };
 export type RaceHistoryItem = {
   id: string; occurredAt: string; distanceM: number; timeMs: number;

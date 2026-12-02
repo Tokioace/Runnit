@@ -249,7 +249,7 @@ export default function StatsScreen({userId}:Props) {
          <button type="button" className="stats-v2-link" onClick={()=>setPerformanceMode(m=>m==='duel'?'ghost':'duel')}>MODUS: {performanceMode==='duel'?'1V1':'GHOST'} ↻</button>
          {performanceRows.length===0?<p className="stats-v2-caption">Noch keine gültigen Leistungsmessungen gespeichert.</p>:
           <ol>{performanceRows.map(r=><li key={r.id}><span><strong>{r.distance} M · {new Date(r.at).toLocaleDateString('de-DE')}</strong><small>MAX. BESCHLEUNIGUNG: {r.acceleration===null?'—':r.acceleration.toFixed(2).replace('.',',')+' m/s²'}</small></span><b>{r.speed===null?'—':r.speed.toFixed(1).replace('.',',')+' km/h'}</b></li>)}</ol>}
-         <p className="stats-v2-caption">Letzte 12 Läufe mit Messwerten je Modus. Beta-Spitzenwerte, keine verifizierten Rekorde. Ghost-Beschleunigung wird bisher nicht gespeichert.</p>
+         <p className="stats-v2-caption">Letzte 12 Läufe mit Messwerten je Modus. Beta-Spitzenwerte, keine verifizierten Rekorde. Fehlende Messwerte bleiben leer.</p>
        </details>
        <p className="stats-v2-safety"><ShieldCheck aria-hidden="true" size={18}/>
          Die Anzeige basiert auf gespeicherten Beta-Renndaten. GPS-/IMU-Messungen sind noch nicht unabhängig manipulationssicher.

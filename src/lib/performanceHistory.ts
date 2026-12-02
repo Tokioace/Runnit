@@ -10,8 +10,8 @@ export function performanceHistory(races:readonly RaceHistoryItem[],ghosts:reado
  }
  for(const g of ghosts){
   if(g.run_state!=='finished'||typeof g.elapsed_ms!=='number'||!Number.isFinite(g.elapsed_ms)||g.elapsed_ms<=0||![50,75,100].includes(g.target_distance_m)||!isRecordedBy(g.created_at,asOfMs))continue;
-  const speed=positive(g.max_speed_mps,15);
-  if(speed!==null)points.push({id:'g-'+g.id,at:g.created_at,distance:g.target_distance_m,mode:'ghost',speed:speed*3.6,acceleration:null});
+  const speed=positive(g.max_speed_mps,15), acceleration=positive(g.max_accel_mps2,60);
+  if(speed!==null||acceleration!==null)points.push({id:'g-'+g.id,at:g.created_at,distance:g.target_distance_m,mode:'ghost',speed:speed===null?null:speed*3.6,acceleration});
  }
  return points.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id));
 }
