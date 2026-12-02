@@ -616,7 +616,7 @@ do {
     func assess(_ time: Double, _ evidence: RunnitFairPlayEvidence, _ ballistic: Bool? = false) -> RunnitFairPlayAssessment {
         RunnitFairPlayRaceSummary.evaluate(from: 0, through: 5,
             samples: [(time: time, speed: evidence, acceleration: .consistent)],
-            displacement: .consistent, stride: .consistent, transport: .noPattern, ballistic: ballistic)
+            displacementContradictionTime: nil, stride: .consistent, transport: .noPattern, ballistic: ballistic)
     }
     check(assess(2, .inconsistent) == .review, "in-window contradiction")
     check(assess(6, .inconsistent) == .insufficient, "post-finish contradiction ignored")
@@ -624,6 +624,12 @@ do {
     check(assess(2, .consistent) == .insufficient, "sparse consistency not clean")
     check(assess(2, .consistent, true) == .review, "ballistic review")
     check(assess(2, .consistent, nil) == .insufficient, "missing ballistic evidence")
+    // GPS may confirm a crossing only after the actual interpolated finish.
+    for (time, expected) in [(104.0, RunnitFairPlayAssessment.review), (105.0, .review), (105.1, .insufficient), (100.0, .insufficient), (Double.nan, .insufficient)] {
+        let result = RunnitFairPlayRaceSummary.evaluate(from: 100, through: 105, samples: [],
+            displacementContradictionTime: time, stride: .insufficient, transport: .insufficient, ballistic: nil)
+        check(result == expected, "displacement contradiction belongs to final race window")
+    }
 }
 
  // Shared GPS velocity validation retains every original boundary.
