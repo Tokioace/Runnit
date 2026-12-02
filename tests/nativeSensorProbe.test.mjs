@@ -274,6 +274,7 @@ test('FairPlay bridge accepts only final bounded diagnostic states',()=>{
 });
 
 test('native watchdog invalidates armed sprint on clock discontinuity even without GPS or fusion',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const watchdog=swift.slice(swift.indexOf('private func checkFusionWatchdog()'),swift.indexOf('private func report()'));
  assert.match(watchdog,/guard status == "running" else \{ return \}/);
  assert.match(watchdog,/abs\(Date\(\)\.timeIntervalSince\(start\) - \(now - go\)\) > 1 \{\s*sprint\?\.invalidate\(\)\s*finish\("sensor-error"\)\s*return/);
