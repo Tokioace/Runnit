@@ -2441,6 +2441,14 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   // Align monotonic motion timestamps with the local GPS epoch at race mount.
   const [motionEpoch] = useState(() => Date.now() - performance.now());
   const clockInvalidRef = useRef(false);
+  // Both GPS and motion must stop permanently after the same clock violation.
+  const measurementClockInvalid = (wallMs: number, monoMs: number): boolean => {
+    if (clockInvalidRef.current) return true;
+    if (!duelClockDiscontinuous(motionEpoch, wallMs, monoMs)) return false;
+    clockInvalidRef.current = true;
+    setGpsErrorNotice('Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.');
+    return true;
+  };
   const [liveStepCount, setLiveStepCount] = useState(0);
   const finishedRef = useRef(false);
   const measurementLifetime = useRef(createMeasurementLifetime());
@@ -2498,17 +2506,14 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
     const handle = (pos: GeolocationPosition) => {
       if (!active || finishedRef.current) return;
       if (!isLive()) return;
-      if (clockInvalidRef.current || duelClockDiscontinuous(motionEpoch, Date.now(), performance.now())) {
-        clockInvalidRef.current = true;
-        setGpsErrorNotice('Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.');
-        return;
-      }
+      const receivedAtMs = Date.now();
+      if (measurementClockInvalid(receivedAtMs, performance.now())) return;
       const next = advanceDuelGpsMeasurement(measurementRef.current, {
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
         accuracyM: pos.coords.accuracy,
         timestampMs: pos.timestamp,
-      }, Date.now());
+      }, receivedAtMs);
       measurementRef.current = next;
       if (next.sprint.lastDecision !== 'accepted') return;
       setGpsErrorNotice(null);
@@ -2524,7 +2529,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
       }
     };
     const handleError = (error: GeolocationPositionError) => {
-      if (!active || !isLive() || finishedRef.current) return;
+      if (!active || !isLive() || finishedRef.current || clockInvalidRef.current) return;
       setGpsErrorNotice(duelGpsErrorNotice(error.code));
       // A reported GPS outage invalidates any unconfirmed crossing. The
       // next accepted observation must be newer than the error boundary.
@@ -2557,7 +2562,9 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
       if (finishedRef.current) return;
       if (!isLive()) return;
       if (document.visibilityState !== 'visible') return;
-      const sample = motionEventSample(event, motionEpoch, performance.now());
+      const monoNow = performance.now();
+      if (measurementClockInvalid(Date.now(), monoNow)) return;
+      const sample = motionEventSample(event, motionEpoch, monoNow);
       if (!sample || !motionCapture.current.push(sample)) return;
       const updated = liveStepCounter.current.push(sample);
       if (updated !== null) setLiveStepCount(updated);
