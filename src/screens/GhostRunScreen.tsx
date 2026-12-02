@@ -1,3 +1,4 @@
+import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
@@ -1011,7 +1012,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
             {phase === 'running' && (
               <section className="runnit-ghost-card runnit-ghost-running">
                 <p className="runnit-ghost-kicker">LIVE // TRAINING</p>
-                <div className="runnit-ghost-timer">{(Math.max(0,elapsedMs ?? 0)/1000).toFixed(2)}<small>s</small></div>
+                <div className="runnit-ghost-timer">{formatRaceSeconds(Math.max(0,elapsedMs ?? 0))}<small>s</small></div>
                 <div className="runnit-ghost-distance">{distance.toFixed(1)} <span>/ {target} M</span></div>
                 <div className="runnit-ghost-progress" role="progressbar" aria-label="Distanz" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target,Math.round(distance))}>
                   <span style={{width: progress + '%'}} />
@@ -1032,7 +1033,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
             {showSummary && (
               <section className="runnit-ghost-card runnit-ghost-finish">
                 <p className="runnit-ghost-kicker">{showSummary.run_state === 'finished' ? 'RUN COMPLETED' : 'INCOMPLETE TEST'}</p>
-                <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : (showSummary.elapsed_ms/1000).toFixed(2)}<small>s</small></div>
+                <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : formatRaceSeconds(showSummary.elapsed_ms)}<small>s</small></div>
                 <div className="runnit-ghost-distance">{showSummary.observed_distance_m.toFixed(1)} <span>/ {target} M</span></div>
                 <div className="runnit-ghost-grid">
                   <div><Footprints size={19}/><strong>{showSummary.steps_count}</strong><small>SCHRITTE</small></div>
@@ -1056,7 +1057,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 {savedRuns.map(run => (
                   <div key={run.id} className="runnit-ghost-metric">
                     <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
-                    <strong>{run.elapsed_ms ? (run.elapsed_ms/1000).toFixed(2)+'s' : '—'}</strong>
+                    <strong>{run.elapsed_ms ? formatRaceSeconds(run.elapsed_ms)+'s' : '—'}</strong>
                   </div>
                 ))}
               </section>

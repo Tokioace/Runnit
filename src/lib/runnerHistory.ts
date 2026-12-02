@@ -1,3 +1,5 @@
+import { formatRaceSeconds } from './raceTimeDisplay.ts';
+
 type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
 export type StoredDuelResult = {
   duel_id: string; user_id: string; time_ms: number;
@@ -207,7 +209,7 @@ export function currentLocalWeekStart(now = new Date()): number {
 }
 export function formatRaceTime(timeMs: number | null | undefined): string {
   return typeof timeMs === 'number' && Number.isFinite(timeMs) && timeMs > 0
-    ? (timeMs / 1000).toFixed(2).replace('.', ',') + ' s'
+    ? formatRaceSeconds(timeMs).replace('.', ',') + ' s'
     : '—';
 }
 
