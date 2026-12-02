@@ -45,3 +45,17 @@ test('capture is bounded and untrusted signals do not gate the race',()=>{
   assert.match(source,/void requestDuelMotionPermission\(\);\s*void confirmMatchReady\(\);/);
   assert.match(source,/motionCapture.current.summarize\(next.sprint.finishTimestampMs/);
 });
+
+test('motion omitted after crossing does not invalidate the earlier duel evidence window',()=>{
+  const c=new DuelMotionCapture(start);
+  for(let i=0;i<30000;i++) assert.equal(c.push({timestampMs:start+i*10,accelerationMagnitudeMps2:1}),true);
+  const finish=start+299990;
+  const before=c.summarize(finish,50);
+  assert.notEqual(before.motionEvidence,'incomplete');
+  assert.equal(c.push({timestampMs:finish+10,accelerationMagnitudeMps2:1}),false);
+  assert.deepEqual(c.summarize(finish,50),before);
+  assert.equal(c.summarize(finish+10,50).motionEvidence,'incomplete');
+  // Omitted fixes can arrive out of order beyond the last retained sample.
+  assert.equal(c.push({timestampMs:finish+5,accelerationMagnitudeMps2:1}),false);
+  assert.equal(c.summarize(finish+5,50).motionEvidence,'incomplete');
+});
