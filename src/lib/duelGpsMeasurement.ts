@@ -1,4 +1,4 @@
-import { advanceGpsSprint, createGpsSprint, haversineMeters, isFreshLiveGpsFix, hasGpsObservationGap, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
+import { advanceLiveGpsSprint, createGpsSprint, haversineMeters, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 import { isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
@@ -34,31 +34,29 @@ export function resumeDuelGpsMeasurement(state: DuelGpsMeasurement, resumedAtMs:
 }
 
 export function advanceDuelGpsMeasurement(state: DuelGpsMeasurement, sample: GpsSample, receivedAtMs: number): DuelGpsMeasurement {
-  if (state.sprint.finishTimestampMs !== null) {
-    return { ...state, sprint: { ...state.sprint, lastDecision: 'already-finished' } };
-  }
-  // A fresh callback can still contain an old fix. Never compare monotonic
-  // performance.now() with epoch-based GeolocationPosition.timestamp.
-  if (!isFreshLiveGpsFix(sample, receivedAtMs)) {
-    return { ...state, staleFixes: state.staleFixes + 1,
-      sprint: { ...state.sprint, rejectedSamples: state.sprint.rejectedSamples + 1, lastDecision: 'invalid-sample' } };
-  }
-  if (state.resumeAfterMs !== undefined && sample.timestampMs <= state.resumeAfterMs) {
+  // A reported interruption has its own acceptance boundary. Preserve
+  // completed measurements even when a late callback predates that boundary.
+  if (state.sprint.finishTimestampMs === null && state.resumeAfterMs !== undefined &&
+      sample.timestampMs <= state.resumeAfterMs) {
     return { ...state, staleFixes: state.staleFixes + 1,
       sprint: { ...state.sprint, rejectedSamples: state.sprint.rejectedSamples + 1, lastDecision: 'invalid-sample' } };
   }
   const previous = state.sprint.lastAccepted;
-  const sprint = advanceGpsSprint(state.sprint, sample);
-  if (sprint.lastDecision !== 'accepted') return { ...state, sprint };
-  const observationGap = hasGpsObservationGap(previous, sample);
+  // Same live GPS freshness, displacement, gap and crossing rules as Ghost.
+  const sprint = advanceLiveGpsSprint(state.sprint, sample, receivedAtMs);
+  if (sprint.lastDecision !== 'accepted') {
+    // Distinguish stale callbacks from other invalid samples for existing
+    // duel diagnostics; do not repeat freshness checks on accepted fixes.
+    const stale = sprint.lastDecision === 'invalid-sample' && !isFreshLiveGpsFix(sample, receivedAtMs);
+    return { ...state, sprint, staleFixes: state.staleFixes + (stale ? 1 : 0) };
+  }
+  const observationGap = sprint.observationGapCount !== state.sprint.observationGapCount;
   if (state.resumeAfterMs !== undefined || observationGap) {
-    // Do not interpolate a crossing or calculate performance over a reported
-    // interruption or a silent gap between accepted observations. A new
-    // beyond-target fix is only a candidate, using its observed timestamp
-    // as a conservative estimate.
+    // The shared evaluator already separated silent observation gaps.
+    // Only an explicit interruption without such a gap needs this adjustment.
     return { ...state, resumeAfterMs: undefined, previousSpeedMps: null,
       accuracySum: state.accuracySum + sample.accuracyM,
-      sprint: separateGpsCrossingAfterGap(state.sprint, sprint) };
+      sprint: observationGap ? sprint : separateGpsCrossingAfterGap(state.sprint, sprint) };
   }
   let speed = state.previousSpeedMps;
   let maxAccel = state.maxAccelMps2;
