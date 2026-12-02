@@ -34,12 +34,16 @@ test('invalid deadline does not invoke transport',async()=>{
 });
 test('every Ghost network boundary is bounded and timeout cannot authorize another insert',()=>{
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
- assert.equal((source.match(/await withRequestDeadline\(/g)||[]).length,5);
- assert.equal((source.match(/\.abortSignal\(signal\)/g)||[]).length,5);
+ assert.equal((source.match(/await withRequestDeadline\(/g)||[]).length,6);
+ assert.equal((source.match(/\.abortSignal\(signal\)/g)||[]).length,6);
  const save=source.slice(source.indexOf('const saveSummary ='),source.indexOf('const stopRun ='));
  assert.match(save,/catch \{\s*uncertain = true;/);
  assert.match(save,/if \(uncertain\) \{\s*uncertainSaveRef.current = payload;\s*setSaveStatus\('unknown'\);/);
- assert.equal((save.match(/\.insert\(/g)||[]).length,1);
+ assert.equal((save.match(/\.insert\(/g)||[]).length,2);
+ // The sole second insert requires a definitive optional-column rejection,
+ // an active account lifetime and the original run ID; both calls are bounded.
+ assert.match(save,/if \('max_accel_mps2' in payload && isGhostAccelerationColumnMissing\(response.status, response.error\)\) \{\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*payload = legacyPayload;\s*response = await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\).insert\(payload\).abortSignal\(signal\)\);\s*\}/);
+ assert.equal((save.match(/withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\).insert\(payload\).abortSignal\(signal\)\)/g)||[]).length,2);
  const recovery=source.slice(source.indexOf('// A lost response can also prevent the initial readback.'),source.indexOf('const exportJson ='));
  assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);
 });
