@@ -1,3 +1,4 @@
+import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
@@ -2574,7 +2575,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   }, []);
 
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
-  const seconds = (elapsedMs / 1000).toFixed(2);
+  const seconds = formatRaceSeconds(elapsedMs);
   const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));
   return (

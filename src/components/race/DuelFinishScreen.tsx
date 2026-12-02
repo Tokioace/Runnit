@@ -1,3 +1,4 @@
+import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDuelResults } from '../../db/getDuelResults';
@@ -29,7 +30,7 @@ type Props = {
 };
 
 function displayTime(ms: number | null | undefined) {
-  return Number.isFinite(ms) && (ms ?? 0) > 0 ? ((ms as number) / 1000).toFixed(2) + 's' : '—';
+  return Number.isFinite(ms) && (ms ?? 0) > 0 ? formatRaceSeconds(ms as number) + 's' : '—';
 }
 
 function displayRunnerName(value: unknown): string {

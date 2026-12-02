@@ -1,3 +1,4 @@
+import { raceCentiseconds } from './raceTimeDisplay.ts';
 import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
 type StatsDay = { key: string; label: string; sessions: number; measuredDistanceM: number };
@@ -110,7 +111,7 @@ export function formatStatsDistance(distanceM: number|null|undefined): string {
 }
 export function formatStatsTime(timeMs: number|null|undefined): string {
   if (!finiteNonnegative(timeMs) || timeMs===0) return '—';
-  const cs=Math.round(timeMs/10);
+  const cs=raceCentiseconds(timeMs);
   const min=Math.floor(cs/6000);
   const sec=Math.floor(cs/100)%60;
   return String(min).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(cs%100).padStart(2,'0');
