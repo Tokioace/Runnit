@@ -99,7 +99,8 @@ for (const target of [50, 75, 100]) {
 test('explicit duel interruption keeps its own boundary and resets acceleration without double-counting gaps', () => {
   for (const nextMs of [7000,10000]) {
     let duel = createDuelGpsMeasurement(50,start,fix(0,0));
-    for (let i=1;i<=5;i++) duel=apply(duel,i*10,i*1000);
+    for (let i=1;i<=4;i++) duel=apply(duel,i*10,i*1000);
+    duel=apply(duel,49,5000);
     duel=apply(duel,51,6000);
     assert.equal(duel.sprint.beyondTargetCount,1);
     const maxSpeed = duel.sprint.maxSpeedMps;
