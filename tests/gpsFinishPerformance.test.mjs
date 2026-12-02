@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics} from '../src/lib/duelGpsMeasurement.ts';
-import {ghostSummary} from '../src/lib/ghostRunSummary.ts';
-import {syntheticPoint} from '../src/lib/sprintGps.ts';
+import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
+import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint} from '../src/lib/sprintGps.ts';
 const start=1700000000000;
 const fix=(m,t)=>syntheticPoint(m,start+t);
 const advance=(state,m,t)=>advanceDuelGpsMeasurement(state,fix(m,t),start+t);
@@ -37,4 +37,29 @@ test('an unconfirmed crossing followed by a return below target remains part of 
  assert.ok(finished.sprint.finishTimestampMs!==null);
  assert.equal(finished.sprint.maxSpeedMps,crossingAgain.sprint.maxSpeedMps);
  assert.equal(finished.sprint.maxAccelMps2,crossingAgain.sprint.maxAccelMps2);
+});
+
+test('peak GPS interval metadata follows the actual peak and stays local',()=>{
+ let ghost=createGpsSprint(50,start);
+ let duel=createDuelGpsMeasurement(50,start,null);
+ const apply=(m,t,a)=>{
+  const sample=syntheticPoint(m,start+t,a);
+  ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+  duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+  assert.deepEqual(duel.sprint,ghost);
+ };
+ assert.equal(ghostTraceDiagnostics(ghost,0,null).peakSpeedInterval,null);
+ apply(0,0,3);apply(2,1000,4);apply(4,1200,8);
+ const peak={durationMs:200,startAccuracyM:4,endAccuracyM:8};
+ assert.deepEqual(ghost.peakSpeedInterval,peak);
+ assert.ok(Math.abs(ghost.maxSpeedMps-10)<.001);
+ apply(30,1400,3); // rejected jump
+ assert.deepEqual(ghost.peakSpeedInterval,peak);
+ apply(42,4400,3); // accepted gap, higher interval speed must not replace peak
+ assert.deepEqual(ghost.peakSpeedInterval,peak);
+ apply(51,5400,2);apply(62,6400,1); // confirmation excluded
+ assert.ok(ghost.finishTimestampMs!==null);
+ assert.deepEqual(ghostTraceDiagnostics(ghost,0,null).peakSpeedInterval,peak);
+ assert.equal('peakSpeedInterval' in ghostSummary(ghost,0,0,0,'unavailable',false,true),false);
+ assert.equal('peakSpeedInterval' in duelGpsMetrics(duel,0).metricsJson,false);
 });
