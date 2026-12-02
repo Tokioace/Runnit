@@ -201,3 +201,26 @@ test('duel drift tolerance retains inclusive 250 ms boundary', () => {
   for (const drift of [-251, 251]) assert.equal(duelClockDiscontinuous(100000, 101000 + drift, 1000), true);
   assert.equal(duelClockDiscontinuous(Infinity, 101000, 1000), true);
 });
+
+test('Ghost uses the existing monotonic countdown and checks GO against the same deadline', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {canStartGhostCountdown} = await import('../src/lib/ghostCountdown.ts');
+  const {gpsFieldClockChanged} = await import('../src/lib/gpsField.ts');
+  const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(ghost.includes('deadline: mono + ARCADE_COUNTDOWN_SECONDS * 1000'));
+  assert.ok(ghost.includes('monotonicDeadline={countdownClockRef.current?.deadline}'));
+  assert.ok(ghost.includes('canStartGhostCountdown(clock.deadline, startMono, document.visibilityState'));
+  assert.ok(ghost.includes('gpsFieldClockChanged(clock.wall, clock.mono, startMs, startMono)'));
+  assert.ok(ghost.includes('isFreshStartFix(anchor, startMs)'));
+  const wall = 1800000000000, mono = 5000, deadline = mono + 10000;
+  assert.equal(canStartGhostCountdown(deadline, deadline-1, true), false);
+  assert.equal(canStartGhostCountdown(deadline, deadline, true), true);
+  assert.equal(canStartGhostCountdown(deadline, deadline+700, true), true);
+  assert.equal(canStartGhostCountdown(deadline, deadline+701, true), false);
+  assert.equal(canStartGhostCountdown(deadline, deadline, false), false);
+  for (const drift of [-500,500]) {
+    assert.equal(gpsFieldClockChanged(wall,mono,wall+10000+drift,deadline),false);
+    assert.equal(canStartGhostCountdown(deadline,deadline,true),true);
+  }
+  assert.equal(gpsFieldClockChanged(wall,mono,wall+12000,deadline),true);
+});
