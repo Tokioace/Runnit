@@ -106,6 +106,9 @@ struct RunnitMotionCapture {
         // Otherwise a missing edge can pass the aggregate coverage threshold.
         if let first = valid.first, first.t - start > 0.25 { gaps += 1 }
         if let last = valid.last, end - last.t > 0.25 { gaps += 1 }
+        // A single sample can have two missing edges, but the bridge's
+        // existing summary contract bounds gap counts by sample counts.
+        gaps = min(gaps, valid.count)
         let coverage = duration.isFinite && duration > 0 ? min(1, observed / duration) : 0
         var peaks: [(t: Double, segment: Int)] = []
         if valid.count >= 3 {
