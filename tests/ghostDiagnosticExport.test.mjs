@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { exportGhostDiagnostic } from '../src/lib/ghostDiagnosticExport.ts';
 
 test('native diagnostic export passes exact JSON and filename to share bridge', async () => {
@@ -47,4 +48,14 @@ test('explicit web platform never invokes the native bridge', async () => {
     assert.equal(anchor.clicked,true);
     cleanup();
   }
+});
+
+test('terminal export ignores repeated taps and releases its lock after success or failure',()=>{
+ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
+ assert.match(action,/if \(!summary \|\| exportPendingRef.current \|\| !lifetime.current.isActive\(\)\) return;/);
+ assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*await exportGhostDiagnostic/);
+ assert.match(action,/catch \{\s*if \(isLive\(\) && terminalReportRef.current === terminal\)/);
+ assert.match(action,/finally \{\s*exportPendingRef.current = false;\s*if \(isLive\(\)\) setExportPending\(false\);/);
+ assert.match(source,/disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
 });
