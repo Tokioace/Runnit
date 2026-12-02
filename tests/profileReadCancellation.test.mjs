@@ -20,3 +20,9 @@ test('optional Ghost acceleration fallback remains owner-scoped and abortable', 
   for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(controller.signal\)/);
   assert.match(effect,/if \(!active\) return;[\s\S]*const ghosts = isMissingGhostAccelerationRead\(initialGhosts.status, initialGhosts.error\)[\s\S]*: initialGhosts;\s*if \(!active\) return;/);
 });
+
+test('both Ghost profile queries include the target distance for finish-aligned stride', () => {
+ const queries=source.split("supabase.from('ghost_run_sessions')").slice(1);
+ assert.equal(queries.length,2);
+ for (const query of queries) assert.ok(query.split(".eq('user_id'")[0].includes('target_distance_m'));
+});

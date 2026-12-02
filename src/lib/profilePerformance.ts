@@ -7,6 +7,7 @@ export type SpeedRow = {
   time_ms?: number | null;
   elapsed_ms?: number | null;
   observed_distance_m?: number | null;
+  target_distance_m?: number | null;
   motion_permission?: string | null;
 };
 function positiveMetric(value: unknown, max: number, min = 0): number | null {
@@ -27,7 +28,12 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted');
   const ghostStride = ghostMotion.map(row => {
     const steps = positiveMetric(row.steps_count, 100000);
-    const distance = positiveMetric(row.observed_distance_m, 10000);
+    // Finished rows count steps up to the estimated finish, not the later
+    // confirmation fix. Require a supported target and observed crossing.
+    const target = row.target_distance_m;
+    const observed = positiveMetric(row.observed_distance_m, 10000);
+    const distance = typeof target === 'number' && [50, 75, 100].includes(target) &&
+      observed !== null && observed >= target ? target : null;
     return steps !== null && Number.isInteger(steps) && distance !== null &&
       positiveMetric(row.elapsed_ms, 3600000) !== null
       ? positiveMetric(distance / steps, 3, .2) : null;
