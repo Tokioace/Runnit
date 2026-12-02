@@ -309,3 +309,15 @@ test('native terminal fusion summary suppresses stale GPS estimates even between
  assert.match(summary,/unusable \? \.invalid : fusion.crossingQuality\(at: now\)/);
  assert.match(summary,/fusion.gpsAge\(at: now\)/);
 });
+
+test('native FairPlay uses the same frozen fusion validity as terminal diagnostics',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const finish=swift.slice(swift.indexOf('private func finish('),swift.indexOf('// User-initiated'));
+ assert.equal((finish.match(/finalFusion = fusionSummary\(/g)||[]).length,1);
+ assert.match(finish,/let usableFusion = finalFusion\?\["failed"\] as\? Bool == false \? fusion : nil/);
+ assert.ok(finish.indexOf('finalFusion = fusionSummary(')<finish.indexOf('let usableFusion'));
+ assert.match(finish,/let fusion = usableFusion \{\s*let end = go \+ crossing/);
+ assert.match(finish,/let samples = usableFusion\?\.timeline\.fairPlaySamples \?\? \[\]/);
+ assert.match(finish,/finalBallistic = ballistic\.summarize\(from: go, through: go \+ crossing\)/);
+ assert.match(finish,/samples: samples, displacement: fairPlayDisplacement,/);
+});

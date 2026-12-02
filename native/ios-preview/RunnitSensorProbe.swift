@@ -166,8 +166,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         elapsed = ProcessInfo.processInfo.systemUptime - started
         status = reason
         finalMotion = motionSummary()
+        // Freeze the same diagnostic validity decision before evaluating FairPlay.
+        if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: reason != "completed") }
+        let usableFusion = finalFusion?["failed"] as? Bool == false ? fusion : nil
         if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds,
-           let fusion = fusion, !fusion.failed {
+           let fusion = usableFusion {
             let end = go + crossing
             let start = max(go, end - 6)
             finalMotionFairPlay = RunnitMotionFairPlayWindow.evaluate(from: start, through: end,
@@ -178,7 +181,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             finalBallistic = ballistic.summarize(from: go, through: go + crossing)
         } else { finalBallistic = nil }
         if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds {
-            let samples = fusion.flatMap { $0.failed ? nil : $0.timeline.fairPlaySamples } ?? []
+            let samples = usableFusion?.timeline.fairPlaySamples ?? []
             finalFairPlay = RunnitFairPlayRaceSummary.evaluate(from: go, through: go + crossing,
                 samples: samples, displacement: fairPlayDisplacement,
                 stride: finalMotionFairPlay?.stride ?? .insufficient,
@@ -188,7 +191,6 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         ballistic = RunnitBallisticCapture()
         stationaryBias = RunnitStationaryBias(); sprintBias = nil
         stationaryEvidence = RunnitStationaryEvidence()
-        if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: reason != "completed") }
         fusion = nil; fusionPlane = nil
         timer?.invalidate(); timer = nil
         fusionWatchdog?.invalidate(); fusionWatchdog = nil
