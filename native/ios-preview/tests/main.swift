@@ -629,3 +629,23 @@ do {
         check(RunnitGPSAccuracy.isValid(value, maximum: limit) == (value.isFinite && value >= 0 && value <= limit), "GPS accuracy boundary")
     }
  }
+
+do {
+    let plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    for target in [50, 75, 100] {
+        var queued = RunnitNativeFusion(filter: plane, targetM: target)
+        for i in 1...17 {
+            queued.observe(time: Double(i) * 0.1, east: .nan, north: 0, accuracy: 3)
+            queued.observe(time: Double(i) * 0.1, east: 0, north: .infinity, accuracy: 3)
+        }
+        check(!queued.failed && queued.accepted == 0, "malformed coordinates cannot fill queue")
+        queued.observe(time: 0.1, east: 0, north: 0, accuracy: 3)
+        queued.push(.init(time: 0.1, east: 0, north: 0))
+        check(!queued.failed && queued.accepted == 1, "valid replacement timestamp accepted")
+        queued.push(.init(time: 0.2, east: 0, north: 0))
+        queued.observe(time: 0.2, east: -.infinity, north: 0, accuracy: 3)
+        check(!queued.failed && queued.accepted == 1, "covered malformed fix ignored")
+        queued.observe(time: 0.2, east: 0, north: 0, accuracy: 3)
+        check(!queued.failed && queued.accepted == 2, "covered valid replacement accepted")
+    }
+}
