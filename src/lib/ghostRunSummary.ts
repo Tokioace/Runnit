@@ -1,7 +1,7 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
-import { gpsGapDiagnostics } from './sprintGps.ts';
+import { gpsGapDiagnostics, observedGpsAcceleration } from './sprintGps.ts';
 
 export type MotionPermission = 'granted' | 'denied' | 'unavailable';
 export type DiagnosticSummary = {
@@ -81,12 +81,6 @@ export function ghostRelativeGpsFix(sample: GpsSample, origin: GpsSample | null,
   };
 }
 
-/** Shared observed GPS acceleration, not verified runner acceleration. */
-export function observedGpsAcceleration(state: GpsSprintState): number | null {
-  return state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
-    ? safeNumber(state.maxAccelMps2) : null;
-}
-
 /** Local export metadata only. The primed anchor is not in the live GPS trace,
  * which may also include the confirmation fix after the estimated crossing.
  * Motion omitted after the crossing does not truncate the exported sprint. */
@@ -99,6 +93,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
   const cutoff = state.finishTimestampMs === null ? Infinity : state.finishTimestampMs - state.startedAtMs;
   const motionTruncated = firstMotionOmittedMs !== null &&
     Number.isFinite(firstMotionOmittedMs) && firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= cutoff;
+  const acceleration = observedGpsAcceleration(state);
   return {
     startFixAgeMs: Number.isFinite(age) && age >= 0 ? age : null,
     startFixAccuracyM: origin !== null && Number.isFinite(origin.accuracyM) && origin.accuracyM >= 0
@@ -107,7 +102,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     crossingIntervalMs: state.finishTimestampMs !== null ? state.crossingIntervalMs : null,
     ...gpsGapDiagnostics(state),
     peakSpeedInterval: state.peakSpeedInterval ?? null,
-    maxAccelMps2: observedGpsAcceleration(state),
+    maxAccelMps2: acceleration === null ? null : safeNumber(acceleration),
     gpsTraceOmitted: gpsOmitted,
     motionTraceTruncated: motionTruncated,
     motionTraceFirstOmittedMs: motionTruncated ? firstMotionOmittedMs : null,

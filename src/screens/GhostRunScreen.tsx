@@ -15,8 +15,8 @@ import { ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle
 import { supabase } from '../lib/supabaseClient';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
-import { createGpsSprint, advanceLiveGpsSprint, type GpsSprintState, type GpsSample } from '../lib/sprintGps';
-import { ghostSummary, observedGpsAcceleration, ghostFinishMotion, ghostRelativeGpsFix, ghostTraceDiagnostics, safeNumber, type DiagnosticSummary, type MotionPermission } from '../lib/ghostRunSummary';
+import { observedGpsAcceleration, createGpsSprint, advanceLiveGpsSprint, type GpsSprintState, type GpsSample } from '../lib/sprintGps';
+import { ghostSummary, ghostFinishMotion, ghostRelativeGpsFix, ghostTraceDiagnostics, safeNumber, type DiagnosticSummary, type MotionPermission } from '../lib/ghostRunSummary';
 import { estimateGhostStartAnchor } from '../lib/ghostStartAnchor';
 import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClockChanged } from '../lib/gpsField';
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
@@ -183,7 +183,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     }
     const legacyPayload = { id: saveIdRef.current, user_id: user.id, ...item, source: 'ios-web-beta' };
     const state = activeRef.current;
-    const acceleration = state ? observedGpsAcceleration(state) : null;
+    const observedAcceleration = state ? observedGpsAcceleration(state) : null;
+    const acceleration = observedAcceleration === null ? null : safeNumber(observedAcceleration);
     let payload: typeof legacyPayload & { max_accel_mps2?: number } = acceleration !== null && acceleration >= 0 && acceleration <= 60
       ? { ...legacyPayload, max_accel_mps2: acceleration } : legacyPayload;
     savedRef.current = true; // suppress duplicate callbacks for this run

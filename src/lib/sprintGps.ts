@@ -136,6 +136,12 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
   };
 }
 
+/** Observed GPS acceleration, not verified runner acceleration. Missing evidence is not zero. */
+export function observedGpsAcceleration(state: GpsSprintState): number | null {
+  return state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
+    ? state.maxAccelMps2 : null;
+}
+
 /** All live GPS consumers share this epoch-clock freshness check. */
 export function isFreshLiveGpsFix(sample: GpsSample, receivedAtMs: number): boolean {
   return Number.isFinite(receivedAtMs) && Number.isFinite(sample.timestampMs) &&
