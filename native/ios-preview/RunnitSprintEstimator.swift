@@ -485,7 +485,10 @@ struct RunnitNativeFusion {
     }
     mutating func push(_ sample: RunnitFusionTimeline.Sample) {
         guard !failed else { return }
-        guard timeline.push(sample) else { failed = true; pending.removeAll(); return }
+        // The timeline cannot interpolate across an IMU gap. Fail immediately
+        // rather than waiting for the next GPS correction or report prediction.
+        guard sample.time - timeline.coveredThrough <= 0.25,
+              timeline.push(sample) else { failed = true; pending.removeAll(); return }
         while let fix = pending.first, fix.time <= sample.time {
             pending.removeFirst()
             if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy, velocity: fix.velocity) { accepted += 1 }

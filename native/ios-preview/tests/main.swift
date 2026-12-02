@@ -649,3 +649,19 @@ do {
         check(!queued.failed && queued.accepted == 2, "covered valid replacement accepted")
     }
 }
+
+do {
+    let plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
+    for target in [50, 75, 100] {
+        var fusion = RunnitNativeFusion(filter: plane, targetM: target)
+        fusion.push(.init(time: 0.25, east: 0, north: 0))
+        fusion.observe(time: 0.25, east: 0, north: 0, accuracy: 3)
+        check(!fusion.failed && fusion.accepted == 1, "inclusive motion gap boundary")
+        fusion.observe(time: 0.6, east: 0, north: 0, accuracy: 3)
+        fusion.push(.init(time: 0.501, east: 0, north: 0))
+        check(fusion.failed && fusion.accepted == 1, "motion gap fails before queued GPS is covered")
+        check(!fusion.isGPSFresh(at: 0.501), "failed fusion cannot advertise fresh GPS")
+        fusion.push(.init(time: 0.6, east: 0, north: 0))
+        check(fusion.accepted == 1, "late coverage cannot recover invalid fusion")
+    }
+}
