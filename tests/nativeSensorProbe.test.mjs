@@ -44,7 +44,7 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  assert.match(payload,/result\["experimentalFusion"\] = fusionSummary\(fusion, failed: false\)/);
  const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
  assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
- assert.match(summary,/\["accepted": fusion.accepted, "failed": failed \|\| fusion.failed \|\| predicted == nil\]/);
+ assert.match(summary,/\["accepted": fusion.accepted, "failed": unusable\]/);
  assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['crossingQuality','crossingSeconds','crossingUncertaintySeconds','distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
@@ -297,4 +297,15 @@ test('native bridge strips future fusion crossings without losing the GPS report
   }
   assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...fusion,crossingSeconds:8.101,crossingUncertaintySeconds:0.1,crossingQuality:'lowUncertainty'}}),{...base,experimentalFusion:fusion});
  }
+});
+
+test('native terminal fusion summary suppresses stale GPS estimates even between watchdog ticks',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const summary=swift.slice(swift.indexOf('private func fusionSummary'),swift.indexOf('private func retainFusionFailure'));
+ assert.match(summary,/let stale = fusion.accepted > 0 && !fusion.isGPSFresh\(at: now\)/);
+ assert.match(summary,/let unusable = failed \|\| fusion.failed \|\| predicted == nil \|\| stale/);
+ assert.match(summary,/"failed": unusable/);
+ assert.match(summary,/if !unusable, let state = predicted, fusion.accepted > 0/);
+ assert.match(summary,/unusable \? \.invalid : fusion.crossingQuality\(at: now\)/);
+ assert.match(summary,/fusion.gpsAge\(at: now\)/);
 });
