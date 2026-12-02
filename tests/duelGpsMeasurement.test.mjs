@@ -50,6 +50,7 @@ test('confirmed finish uses interpolated fix timestamps, not arrival or confirma
   assert.ok(Math.abs(s.sprint.finishTimestampMs-(start+5500))<=1);
   const metrics=duelGpsMetrics(s,25);
   assert.equal(metrics.metricsJson.verification,'unverified');
+  assert.equal(metrics.metricsJson.stepCounterVersion,'live-peak-sprint-v1');
   assert.equal(metrics.metricsJson.samplesUsed,8);
   assert.equal(metrics.metricsJson.avgAccuracyM,3);
   assert.ok(metrics.maxSpeedMps>=9.9);

@@ -117,6 +117,8 @@ BEGIN
       e.key = 'usedPrestartFix' AND jsonb_typeof(e.value) = 'boolean'
     ) OR (
       e.key = 'measurement' AND e.value = '"gps-displacement-v1"'::jsonb
+    ) OR (
+      e.key = 'stepCounterVersion' AND e.value = '"live-peak-sprint-v1"'::jsonb
     );
   END IF;
   v_diagnostics := v_diagnostics || '{"verification":"unverified"}'::jsonb;

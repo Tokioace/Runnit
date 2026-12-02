@@ -1,6 +1,6 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
-import { raceStepTimestamps } from './liveStepPeaks.ts';
+import { raceStepTimestamps, SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics, observedGpsAcceleration } from './sprintGps.ts';
 
@@ -97,6 +97,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     Number.isFinite(firstMotionOmittedMs) && firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= cutoff;
   const acceleration = observedGpsAcceleration(state);
   return {
+    stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
     startFixAgeMs: Number.isFinite(age) && age >= 0 ? age : null,
     startFixAccuracyM: origin !== null && Number.isFinite(origin.accuracyM) && origin.accuracyM >= 0
       ? origin.accuracyM : null,
