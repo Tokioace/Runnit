@@ -450,6 +450,14 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 if abs(Date().timeIntervalSince(start) - (ProcessInfo.processInfo.systemUptime - uptime)) > 1 {
                     measurement.invalidate(); sprint = measurement; finish("sensor-error"); return
                 }
+                // Core Location distances require valid coordinates. Preserve
+                // the existing fusion failure and break the FairPlay segment.
+                guard CLLocationCoordinate2DIsValid(fix.coordinate) else {
+                    rejected += 1
+                    fairPlayGPSPrevious = nil
+                    retainFusionFailure(); fusion = nil; fusionPlane = nil
+                    continue
+                }
                 if let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
                    let p = plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) {
                     let velocity: RunnitGPSVelocity? = {

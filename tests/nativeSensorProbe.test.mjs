@@ -281,6 +281,14 @@ test('native watchdog invalidates armed sprint on clock discontinuity even witho
  assert.ok(watchdog.indexOf('finish("sensor-error")') < watchdog.indexOf('guard let fusion = fusion'));
 });
 
+test('invalid active GPS coordinates cannot reach native sprint distance calculations',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const active=swift.slice(swift.indexOf('if var measurement = sprint, let anchor'),swift.indexOf('if accepted { sprintPrevious = fix }'));
+ const guard=active.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else');
+ assert.ok(guard>=0 && guard<active.indexOf('fix.distance(from: anchor)') && guard<active.indexOf('fix.distance(from: previous)'));
+ assert.match(active,/guard CLLocationCoordinate2DIsValid\(fix\.coordinate\) else \{\s*rejected \+= 1\s*fairPlayGPSPrevious = nil\s*retainFusionFailure\(\); fusion = nil; fusionPlane = nil\s*continue\s*\}/);
+});
+
 test('native pre-start stationary evidence requires valid GPS coordinates',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
