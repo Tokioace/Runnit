@@ -29,6 +29,10 @@ export type GpsSprintState = Readonly<{
   lastAccepted: GpsSample | null;
   distanceM: number;
   maxSpeedMps: number;
+  /** Last eligible GPS interval speed, reset on observation interruptions. */
+  previousSpeedMps: number | null;
+  /** Experimental absolute speed-change rate, not verified runner acceleration. */
+  maxAccelMps2: number;
   acceptedSamples: number;
   rejectedSamples: number;
   beyondTargetCount: number;
@@ -62,7 +66,7 @@ export function createGpsSprint(targetMeters: number, startedAtMs: number): GpsS
   }
   return {
     targetMeters, startedAtMs, origin: null, lastAccepted: null, distanceM: 0,
-    maxSpeedMps: 0, acceptedSamples: 0, rejectedSamples: 0, beyondTargetCount: 0,
+    maxSpeedMps: 0, previousSpeedMps: null, maxAccelMps2: 0, acceptedSamples: 0, rejectedSamples: 0, beyondTargetCount: 0,
     crossingTimestampMs: null, crossingIntervalMs: null, finishTimestampMs: null, lastDecision: null,
   };
 }
@@ -89,7 +93,8 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
   if (elapsedMs <= 0) return reject(state, 'out-of-order');
   if (elapsedMs < MIN_SAMPLE_INTERVAL_MS) return reject(state, 'too-frequent');
 
-  const speedMps = haversineMeters(prev, sample) / (elapsedMs / 1000);
+  const elapsedSeconds = elapsedMs / 1000;
+  const speedMps = haversineMeters(prev, sample) / elapsedSeconds;
   if (speedMps > MAX_SPEED_MPS) {
     // Never replace lastAccepted with a rejected GPS jump.
     return reject(state, 'implausible-speed');
@@ -113,6 +118,10 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
     // The second beyond-target fix confirms a crossing that already happened.
     // Its interval is entirely after that crossing, not sprint performance.
     maxSpeedMps: beyondTargetCount >= 2 ? state.maxSpeedMps : Math.max(state.maxSpeedMps, speedMps),
+    previousSpeedMps: beyondTargetCount >= 2 ? state.previousSpeedMps : speedMps,
+    maxAccelMps2: beyondTargetCount >= 2 || state.previousSpeedMps === null
+      ? state.maxAccelMps2
+      : Math.max(state.maxAccelMps2, Math.abs(speedMps - state.previousSpeedMps) / elapsedSeconds),
     acceptedSamples: state.acceptedSamples + 1, beyondTargetCount, crossingTimestampMs, crossingIntervalMs,
     finishTimestampMs: beyondTargetCount >= 2 ? crossingTimestampMs : null,
     lastDecision: 'accepted',
@@ -142,7 +151,7 @@ export function separateGpsCrossingAfterGap(prior: GpsSprintState, next: GpsSpri
       observationGapCount: (prior.observationGapCount ?? 0) + 1,
       longestObservationGapMs: Math.max(prior.longestObservationGapMs ?? 0, gap),
     }),
-    maxSpeedMps: prior.maxSpeedMps,
+    maxSpeedMps: prior.maxSpeedMps, previousSpeedMps: null, maxAccelMps2: prior.maxAccelMps2,
     beyondTargetCount: beyond ? 1 : 0,
     crossingTimestampMs: beyond ? next.lastAccepted.timestampMs : null,
     crossingIntervalMs: null, finishTimestampMs: null };

@@ -20,7 +20,7 @@ test('reported GPS outage discards an unconfirmed crossing, not existing distanc
  assert.equal(s.sprint.beyondTargetCount,0);
  assert.equal(s.sprint.distanceM,before.sprint.distanceM);
  assert.equal(s.sprint.maxSpeedMps,before.sprint.maxSpeedMps);
- assert.equal(s.maxAccelMps2,before.maxAccelMps2);
+ assert.equal(s.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  assert.equal(s.sprint.startedAtMs,start);
  s=apply(s,52,6100,6500);
  assert.equal(s.sprint.lastDecision,'invalid-sample');

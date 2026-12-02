@@ -14,7 +14,7 @@ function beforeCrossing(){
 test('an interrupted crossing requires two new fixes and never reuses the old crossing time',()=>{
  let s=apply(beforeCrossing(),51,6000);
  assert.equal(s.sprint.beyondTargetCount,1);
- const priorPeak=s.sprint.maxSpeedMps,priorAccel=s.maxAccelMps2;
+ const priorPeak=s.sprint.maxSpeedMps,priorAccel=s.sprint.maxAccelMps2;
  s=resumeDuelGpsMeasurement(s,start+7000);
  assert.equal(s.sprint.crossingTimestampMs,null);
  assert.equal(s.sprint.beyondTargetCount,0);
@@ -29,7 +29,7 @@ test('an interrupted crossing requires two new fixes and never reuses the old cr
  assert.equal(s.sprint.crossingTimestampMs,start+8000);
  assert.equal(s.sprint.crossingIntervalMs,null);
  assert.equal(s.sprint.maxSpeedMps,priorPeak);
- assert.equal(s.maxAccelMps2,priorAccel);
+ assert.equal(s.sprint.maxAccelMps2,priorAccel);
  s=apply(s,65,9000);
  assert.equal(s.sprint.finishTimestampMs,start+8000);
 });
@@ -38,7 +38,7 @@ test('a resumed fix below target preserves displacement and restores ordinary cr
  s=apply(s,48,6500);
  assert.equal(s.resumeAfterMs,undefined);
  assert.ok(Math.abs(s.sprint.distanceM-48)<0.01);
- assert.equal(s.previousSpeedMps,null);
+ assert.equal(s.sprint.previousSpeedMps,null);
  s=apply(s,52,7500);
  assert.equal(s.sprint.finishTimestampMs,null);
  s=apply(s,60,8500);
