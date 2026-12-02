@@ -34,9 +34,19 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   });
   return {
     speed: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_speed_mps, 12.5, .2))),
-    acceleration: largest(duelRows.map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
+    acceleration: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
     stride: largest([...duelRows.map(row => positiveMetric(row.step_length_m_avg, 3, .2)), ...ghostStride]),
     cadence: largest([...duelRows.map(row => cadence(row.steps_count, row.time_ms)),
       ...ghostMotion.map(row => cadence(row.steps_count, row.elapsed_ms))]),
   };
+}
+
+/** A SELECT against an older schema can fail with PostgreSQL undefined_column.
+ * Only the exact optional field permits a legacy read; other errors stay visible.
+ * Unlike a write, this retry cannot duplicate a saved measurement. */
+export function isMissingGhostAccelerationRead(status: number, error: unknown): boolean {
+  if (status !== 400 || !error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; message?: unknown };
+  return e.code === '42703' && typeof e.message === 'string' &&
+    /\bghost_run_sessions\.max_accel_mps2\b/.test(e.message);
 }
