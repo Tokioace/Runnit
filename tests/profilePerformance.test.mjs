@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profilePerformance, isMissingGhostAccelerationRead } from '../src/lib/profilePerformance.ts';
 
-const ghost = { max_speed_mps: 2.86, steps_count: 60, elapsed_ms: 30230, observed_distance_m: 50.8, target_distance_m: 50, motion_permission: 'granted' };
+const ghost = { max_speed_mps: 2.86, steps_count: 60, elapsed_ms: 30230, observed_distance_m: 50.8, target_distance_m: 50, motion_permission: 'granted', motion_samples: 900, motion_gaps: 0, interrupted: false };
 test('persisted Ghost run supplies stride and cadence without fabricating acceleration', () => {
   const p = profilePerformance([], [ghost]);
   assert.equal(p.speed, 2.86);
@@ -51,4 +51,17 @@ test('Ghost stride uses the same finish distance as duel, not confirmation overs
  assert.equal(profilePerformance([], [{...ghost,steps_count:37.5}]).stride,null);
  // Correcting stride does not change cadence or GPS speed.
  assert.equal(profilePerformance([], [ghost]).cadence,60*60000/30230);
+});
+
+test('incomplete Ghost motion cannot contribute stride or cadence but preserves GPS metrics', () => {
+ for (const patch of [{motion_samples:0},{motion_samples:9},{motion_samples:undefined},{motion_samples:10.5},{motion_samples:Infinity},{motion_gaps:1},{motion_gaps:undefined},{interrupted:true},{interrupted:undefined}]) {
+  const p=profilePerformance([], [{...ghost,max_accel_mps2:4,...patch}]);
+  assert.equal(p.stride,null);
+  assert.equal(p.cadence,null);
+  assert.equal(p.speed,ghost.max_speed_mps);
+  assert.equal(p.acceleration,4);
+ }
+ assert.equal(profilePerformance([], [{...ghost,motion_samples:10}]).cadence,ghost.steps_count*60000/ghost.elapsed_ms);
+ const duel={steps_count:30,time_ms:10000,step_length_m_avg:1.2};
+ assert.equal(profilePerformance([duel],[{...ghost,motion_gaps:1}]).cadence,180);
 });

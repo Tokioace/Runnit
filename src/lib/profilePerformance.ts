@@ -9,6 +9,9 @@ export type SpeedRow = {
   observed_distance_m?: number | null;
   target_distance_m?: number | null;
   motion_permission?: string | null;
+  motion_samples?: number | null;
+  motion_gaps?: number | null;
+  interrupted?: boolean | null;
 };
 function positiveMetric(value: unknown, max: number, min = 0): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > min && value <= max ? value : null;
@@ -25,7 +28,12 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
     return count !== null && Number.isInteger(count) && time !== null
       ? positiveMetric(count * 60000 / time, 300, 25) : null;
   };
-  const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted');
+  // Permission alone does not establish a complete measurement. Use the
+  // persisted evidence already available in Ghost summaries; do not infer
+  // continuous coverage or verified cadence from aggregate counts.
+  const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted' &&
+    typeof row.motion_samples === 'number' && Number.isInteger(row.motion_samples) &&
+    row.motion_samples >= 10 && row.motion_gaps === 0 && row.interrupted === false);
   const ghostStride = ghostMotion.map(row => {
     const steps = positiveMetric(row.steps_count, 100000);
     // Finished rows count steps up to the estimated finish, not the later
