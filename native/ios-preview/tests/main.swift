@@ -57,6 +57,22 @@ stationary.push(time:4.1,magnitude:Double.nan)
 stationary.push(time:3,magnitude:10)
 let still = stationary.summarize(from:0,through:4)
 check(still.candidates == 0 && still.cadence == nil && still.samples == 201, "invalid and stationary samples")
+// Missing boundary coverage must not be hidden by high aggregate coverage.
+do {
+    for (first, last) in [(0.28, 6.0), (0.0, 5.72)] {
+        var capture = RunnitMotionCapture()
+        for i in 0...300 {
+            let time = Double(i) * 0.02
+            if time >= first && time <= last { capture.push(time: time, magnitude: 0.1) }
+        }
+        let summary = capture.summarize(from: 0, through: 6)
+        check(summary.coverage >= 0.95 && summary.gaps == 1 && summary.state == "incomplete", "motion boundary gap despite high coverage")
+        let speeds = (0...6).map { (time: Double($0), speed: 8.0, rms: 0.5) }
+        check(RunnitMotionFairPlayWindow.evaluate(from: 0, through: 6, speeds: speeds, motion: summary).transport == .insufficient, "missing motion edge cannot establish transport pattern")
+    }
+    let complete = syntheticMotion(0.3).summarize(from: 0.01, through: 6.01)
+    check(complete.gaps == 0 && complete.state == "sprint-like", "normal sample alignment at window edges")
+}
 print("Swift motion candidate synthetic tests passed")
 
 
