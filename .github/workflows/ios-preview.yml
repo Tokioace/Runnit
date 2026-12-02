@@ -20,6 +20,26 @@ on:
       - 'tsconfig*.json'
       - 'tailwind.config.*'
       - 'postcss.config.*'
+  push:
+    branches: [develop, main, 'development/**', 'feature/**', 'fix/**', 'ci/**']
+    # The native shell bundles the entire web application, not just native-specific files.
+    paths:
+      - 'native/ios-preview/**'
+      - '.github/workflows/ios-preview.yml'
+      - 'scripts/build-ios-preview.sh'
+      - 'scripts/build-native-preview-web.mjs'
+      - 'scripts/verify-ios-project.py'
+      - 'scripts/smoke-ios-preview.sh'
+      - 'scripts/install-ios-vault.py'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - 'tailwind.config.*'
+      - 'postcss.config.*'
   workflow_dispatch:
     inputs:
       build_testflight:

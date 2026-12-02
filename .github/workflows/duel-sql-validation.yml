@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: [develop, main, 'fix/duel-release-integration-20261125']
+    branches: [develop, main, 'development/**', 'feature/**', 'fix/**', 'ci/**']
   workflow_dispatch:
 permissions:
   contents: read
