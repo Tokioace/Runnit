@@ -46,7 +46,7 @@ function median(values: readonly number[]): number {
  * in event arrival order; invalid/out-of-order samples are skipped, never
  * reordered into a misleading cadence.
  */
-export function analyzeSprintCadence(samples: readonly SprintMotionSample[]): SprintCadenceAnalysis {
+export function analyzeSprintCadence(samples: readonly SprintMotionSample[], fullWindowCadence = false): SprintCadenceAnalysis {
   const valid: (SprintMotionSample & { segment: number })[] = [];
   let rejectedSamples = 0;
   let sensorGapCount = 0;
@@ -108,10 +108,11 @@ export function analyzeSprintCadence(samples: readonly SprintMotionSample[]): Sp
   if (sensorGapCount > 0)
     return report('sensor-gap', null, null, 'IMU-Aufzeichnung unterbrochen. Keine Kadenz über Sensorlücken schätzen.');
 
-  const latest = peaks.slice(-10);
-  if (latest.length < MIN_RHYTHMIC_PEAKS)
+  // Terminal race evidence covers the whole retained window, not merely its tail.
+  const selected = fullWindowCadence ? peaks : peaks.slice(-10);
+  if (selected.length < MIN_RHYTHMIC_PEAKS)
     return report('insufficient-evidence', null, null, 'Zu wenige markante Beschleunigungsspitzen für einen Rhythmus.');
-  const intervals = latest.slice(1).map((p, i) => p.timestampMs - latest[i].timestampMs);
+  const intervals = selected.slice(1).map((p, i) => p.timestampMs - selected[i].timestampMs);
   const typicalMs = median(intervals);
   const variation = median(intervals.map(ms => Math.abs(ms - typicalMs))) / typicalMs;
   if (!Number.isFinite(typicalMs) || typicalMs <= 0 || variation > 0.2)

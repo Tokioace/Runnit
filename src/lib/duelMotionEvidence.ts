@@ -97,7 +97,7 @@ export class DuelMotionCapture {
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
     const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
     const enough = !truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
-    const analysis = enough ? analyzeSprintCadence(samples) : null;
+    const analysis = enough ? analyzeSprintCadence(samples, true) : null;
     const speed = duration > 0 ? distanceM / (duration / 1000) : 0;
     const consistent = analysis?.status === 'sprint-like-rhythm' &&
       Number.isFinite(speed) && speed >= 3 && speed <= 15;
