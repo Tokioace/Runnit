@@ -15,10 +15,10 @@ test('old countdown cannot start a replacement and late GO cannot initialize mea
  assert.ok(a>=0&&b>a);
  const begin=source.slice(a,b);
  assert.match(begin,/if \(countdownAt === null \|\| countdownAtRef.current !== countdownAt\) return false;/);
- assert.match(begin,/countdownAtRef.current = null;[\s\S]*?if \(!canStartGhostCountdown\(countdownAt, startMs, document.visibilityState === 'visible'\)\) \{[\s\S]*?return false;/);
+ assert.match(begin,/countdownAtRef.current = null;[\s\S]*?if \(!canStartGhostCountdown\(clock\.deadline, startMono, document.visibilityState === 'visible'\)\) \{[\s\S]*?return false;/);
  assert.ok(begin.indexOf('canStartGhostCountdown(')<begin.indexOf('primeGpsSprint('));
  assert.match(source,/countdownAtRef.current = start;\s*setCountdownAt\(start\);\s*setCurrentPhase\('countdown'\);/);
- assert.match(source,/<RaceCountdown key=\{countdownAt\} startsAt=\{countdownAt\}/);
+ assert.match(source,/<RaceCountdown key=\{countdownAt\} startsAt=\{countdownAt\} monotonicDeadline=\{countdownClockRef\.current\?\.deadline\}/);
 });
 test('background, pagehide and explicit abort retire the countdown synchronously',()=>{
  for(const name of ['hidden','pageHide']){
@@ -31,7 +31,7 @@ test('background, pagehide and explicit abort retire the countdown synchronously
 
 test('failed GO clears invalid GPS readiness and uses the same observed start clock',()=>{
  const begin=source.slice(source.indexOf('const beginRun ='),source.indexOf('useEffect(() =>',source.indexOf('const beginRun =')));
- assert.match(begin,/if \(!canStartGhostCountdown\(countdownAt, startMs, document.visibilityState === 'visible'\)\) \{\s*nativePreparation.current\?\.close\(\);\s*readyRef.current = null;\s*setFixIssue\('missing'\);\s*setFixTimestampMs\(null\);\s*setAccuracyM\(null\);\s*setNow\(startMs\);/);
+ assert.match(begin,/if \(!canStartGhostCountdown\(clock\.deadline, startMono, document.visibilityState === 'visible'\)\) \{\s*nativePreparation.current\?\.close\(\);\s*readyRef.current = null;\s*setFixIssue\('missing'\);\s*setFixTimestampMs\(null\);\s*setAccuracyM\(null\);\s*setNow\(startMs\);/);
  assert.match(begin,/if \(!isFreshStartFix\(anchor, startMs\)\) \{\s*nativePreparation.current\?\.close\(\);\s*readyRef.current = null;\s*setFixIssue\(inspectGhostGpsFix\(anchor, startMs\).issue\);\s*setNow\(startMs\);\s*setCountdownAt\(null\);\s*setCurrentPhase\('acquiring'\);[\s\S]*?return false;/);
  assert.match(begin,/first = primeGpsSprint\(createGpsSprint\(target, startMs\), anchor\);\s*\} catch \{\s*nativePreparation.current\?\.close\(\);\s*readyRef.current = null;\s*setFixIssue\('missing'\);\s*setFixTimestampMs\(null\);\s*setAccuracyM\(null\);\s*setNow\(startMs\);/);
  assert.ok(begin.indexOf('if (!isFreshStartFix(anchor, startMs))')<begin.indexOf('activeRef.current = first'));
@@ -41,7 +41,7 @@ test('failed GO clears invalid GPS readiness and uses the same observed start cl
 test('Ghost countdown clock is checked before GO and while waiting',()=>{
  const a=source.indexOf('const beginRun ='),b=source.indexOf('useEffect(() =>',a);
  const begin=source.slice(a,b);
- assert.match(source,/countdownClockRef.current = \{wall, mono:performance.now\(\)\};/);
+ assert.match(source,/const mono = performance\.now\(\);\s*countdownClockRef\.current = \{wall, mono, deadline: mono \+ ARCADE_COUNTDOWN_SECONDS \* 1000\};/);
  assert.match(source,/gpsFieldClockChanged\(clock.wall, clock.mono, atMs, performance.now\(\)\)/);
  assert.match(begin,/gpsFieldClockChanged\(clock.wall, clock.mono, startMs, startMono\)/);
  assert.ok(begin.indexOf('gpsFieldClockChanged(')<begin.indexOf('primeGpsSprint('));
