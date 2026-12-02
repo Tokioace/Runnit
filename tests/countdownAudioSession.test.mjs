@@ -69,7 +69,7 @@ test('Ghost Run acknowledges handoff only after a valid GPS start',()=>{
  const guards=[
   /if \(!lifetime.current.isActive\(\) \|\| phaseRef.current !== 'countdown'\) return false;/,
   /if \(countdownAt === null \|\| countdownAtRef.current !== countdownAt\) return false;/,
-  /if \(!canStartGhostCountdown\(countdownAt, startMs, document.visibilityState === 'visible'\)\) \{[^}]*return false;/,
+  /if \(!canStartGhostCountdown\(clock\.deadline, startMono, document.visibilityState === 'visible'\)\) \{[^}]*return false;/,
   /if \(!isFreshStartFix\(anchor, startMs\)\) \{[^}]*return false;/,
   /catch \{[^}]*return false;/
  ];
