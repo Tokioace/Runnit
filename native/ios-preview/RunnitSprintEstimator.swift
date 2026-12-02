@@ -102,6 +102,10 @@ struct RunnitMotionCapture {
             }
             segments.append(segment)
         }
+        // Apply the same gap limit at the requested window boundaries.
+        // Otherwise a missing edge can pass the aggregate coverage threshold.
+        if let first = valid.first, first.t - start > 0.25 { gaps += 1 }
+        if let last = valid.last, end - last.t > 0.25 { gaps += 1 }
         let coverage = duration.isFinite && duration > 0 ? min(1, observed / duration) : 0
         var peaks: [(t: Double, segment: Int)] = []
         if valid.count >= 3 {
