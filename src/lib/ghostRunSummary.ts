@@ -100,6 +100,8 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     observationMs: Number.isFinite(observed) ? Math.max(0, observed) : null,
     crossingIntervalMs: state.finishTimestampMs !== null ? state.crossingIntervalMs : null,
     ...gpsGapDiagnostics(state),
+    maxAccelMps2: state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
+      ? safeNumber(state.maxAccelMps2) : null,
     gpsTraceOmitted: gpsOmitted,
     motionTraceTruncated: motionTruncated,
     motionTraceFirstOmittedMs: motionTruncated ? firstMotionOmittedMs : null,

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
-import {createGpsSprint,advanceGpsSprint,syntheticPoint} from '../src/lib/sprintGps.ts';
+import {ghostTraceDiagnostics,ghostSummary} from '../src/lib/ghostRunSummary.ts';
+import {createGpsSprint,advanceGpsSprint,advanceLiveGpsSprint,syntheticPoint} from '../src/lib/sprintGps.ts';
 import {primeGpsSprint} from '../src/lib/gpsField.ts';
 const start=1700000000000;
 const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
@@ -12,7 +12,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  maxAccelMps2:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));
@@ -45,4 +45,22 @@ test('coverage is reset per run, counted at the caps, and exported only locally'
  assert.doesNotMatch(exported,/latitude:|longitude:|user_id:|startedAtMs:/);
  const save=source.slice(source.indexOf('const saveSummary ='),source.indexOf('const stopRun ='));
  assert.doesNotMatch(save,/ghostTraceDiagnostics|gpsTraceOmittedRef|firstMotionOmittedMsRef/);
+});
+
+test('local acceleration diagnostics distinguish missing evidence from measured zero and preserve peaks across gaps',()=>{
+ const apply=(s,m,t)=>advanceLiveGpsSprint(s,syntheticPoint(m,start+t),start+t);
+ let s=apply(createGpsSprint(50,start),0,0);
+ s=apply(s,0,1000);
+ assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,null);
+ s=apply(s,0,2000);
+ assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,0);
+ s=apply(s,5,3000);
+ assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,5);
+ s=apply(s,25,7000);
+ assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,5);
+ assert.equal('maxAccelMps2' in ghostSummary(s,0,0,0,'unavailable',false,false),false);
+ let missing=apply(createGpsSprint(50,start),0,0);
+ missing=apply(missing,5,1000);
+ missing=apply(missing,25,5000);
+ assert.equal(ghostTraceDiagnostics(missing,0,null).maxAccelMps2,null);
 });
