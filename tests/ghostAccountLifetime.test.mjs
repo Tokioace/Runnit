@@ -49,7 +49,8 @@ test('ghost retirement stops sensors and drops in-memory measurements, not saved
  assert.doesNotMatch(block,/supabase|localStorage/);
  const save=ghost.slice(ghost.indexOf('const saveSummary'),ghost.indexOf('const stopRun'));
  assert.match(save,/beginAccountMutation\(\)/);
- assert.equal((save.match(/if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/g)||[]).length,2);
+ assert.equal((save.match(/if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/g)||[]).length,3);
+ assert.match(save,/if \('max_accel_mps2' in payload && isGhostAccelerationColumnMissing\(response.status, response.error\)\) \{\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*payload = legacyPayload;\s*response = await withRequestDeadline/);
 });
 
 test('Ghost Run only proceeds after a successful empty active-duel list',()=>{

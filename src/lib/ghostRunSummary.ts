@@ -81,6 +81,12 @@ export function ghostRelativeGpsFix(sample: GpsSample, origin: GpsSample | null,
   };
 }
 
+/** Shared observed GPS acceleration, not verified runner acceleration. */
+export function observedGpsAcceleration(state: GpsSprintState): number | null {
+  return state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
+    ? safeNumber(state.maxAccelMps2) : null;
+}
+
 /** Local export metadata only. The primed anchor is not in the live GPS trace,
  * which may also include the confirmation fix after the estimated crossing.
  * Motion omitted after the crossing does not truncate the exported sprint. */
@@ -100,8 +106,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     observationMs: Number.isFinite(observed) ? Math.max(0, observed) : null,
     crossingIntervalMs: state.finishTimestampMs !== null ? state.crossingIntervalMs : null,
     ...gpsGapDiagnostics(state),
-    maxAccelMps2: state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
-      ? safeNumber(state.maxAccelMps2) : null,
+    maxAccelMps2: observedGpsAcceleration(state),
     gpsTraceOmitted: gpsOmitted,
     motionTraceTruncated: motionTruncated,
     motionTraceFirstOmittedMs: motionTruncated ? firstMotionOmittedMs : null,
