@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DuelMotionCapture, motionEventSample } from '../src/lib/duelMotionEvidence.ts';
-import { syntheticSprintTrace } from '../src/lib/sprintCadence.ts';
+import { analyzeSprintCadence, syntheticSprintTrace } from '../src/lib/sprintCadence.ts';
 import { createDuelGpsMeasurement, duelGpsMetrics } from '../src/lib/duelGpsMeasurement.ts';
 const start=1700000000000;
 const capture=(mode)=>{const c=new DuelMotionCapture(start); for(const s of syntheticSprintTrace(mode)) c.push({...s,timestampMs:start+s.timestampMs}); return c;};
@@ -58,4 +58,25 @@ test('motion omitted after crossing does not invalidate the earlier duel evidenc
   // Omitted fixes can arrive out of order beyond the last retained sample.
   assert.equal(c.push({timestampMs:finish+5,accelerationMagnitudeMps2:1}),false);
   assert.equal(c.summarize(finish+5,50).motionEvidence,'incomplete');
+});
+
+test('terminal duel evidence uses full-window cadence instead of the last ten peaks',()=>{
+  const centers=[...Array.from({length:18},(_,i)=>500+i*550),...Array.from({length:10},(_,i)=>10500+i*270)];
+  const samples=Array.from({length:1351},(_,i)=>{
+    const timestampMs=i*10;
+    const nearest=Math.min(...centers.map(t=>Math.abs(t-timestampMs)));
+    return {timestampMs,accelerationMagnitudeMps2:0.5+7.5*Math.exp(-Math.pow(nearest/23,2))};
+  });
+  assert.equal(analyzeSprintCadence(samples).status,'sprint-like-rhythm');
+  assert.equal(analyzeSprintCadence(samples,true).status,'slow-rhythm');
+  const c=new DuelMotionCapture(start);
+  samples.forEach(s=>c.push({...s,timestampMs:start+s.timestampMs}));
+  const report=c.summarize(start+13500,75);
+  assert.equal(report.motionEvidence,'uncertain');
+  assert.equal(report.sprintCadenceSpm,null);
+  assert.equal(report.motionGapCount,0);
+  assert.ok(report.motionCoverage>.99);
+  const steady=syntheticSprintTrace('running-225');
+  assert.equal(analyzeSprintCadence(steady,true).status,'sprint-like-rhythm');
+  assert.ok(Math.abs(analyzeSprintCadence(steady,true).cadenceSpm-225)<=4);
 });
