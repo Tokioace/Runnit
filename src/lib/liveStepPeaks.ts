@@ -1,5 +1,6 @@
 import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
+import { MIN_SPRINT_PEAK_INTERVAL_MS } from './sprintCadence.ts';
 import type { MotionSample } from './fairPlay';
 
 /** Keep only confirmed peaks belonging to the same inclusive GO/finish window. */
@@ -10,7 +11,8 @@ export function raceStepTimestamps(timestampsMs: readonly number[], startedAtMs:
 /**
  * Experimental, causal peak counter for foreground DeviceMotion samples.
  * Detects acceleration crests backed by a local 250 ms rise and
- * debounces subsequent crests for 450 ms. The optional causal 67 ms
+ * debounces subsequent crests for 450 ms when walking, or the existing
+ * sprint cadence interval when explicitly configured for a race. The optional causal 67 ms
  * smoothing reduces brief pocket-motion crests during walking; it is
  * opt-in so that sprint cadence is not accidentally filtered.
  *
@@ -26,8 +28,11 @@ export class LiveStepPeakCounter {
 
   private readonly smoothingWindowMs: number;
 
-  constructor(smoothingWindowMs = 0) {
+  private readonly minPeakIntervalMs: number;
+
+  constructor(smoothingWindowMs = 0, mode: 'walking' | 'sprint' = 'walking') {
     this.smoothingWindowMs = smoothingWindowMs;
+    this.minPeakIntervalMs = mode === 'sprint' ? MIN_SPRINT_PEAK_INTERVAL_MS : 450;
   }
 
   get count(): number { return this.accepted.length; }
@@ -81,7 +86,7 @@ export class LiveStepPeakCounter {
     const peak = this.recent[length - 2];
     const following = this.recent[length - 1];
     if (peak.value < 3.5 || peak.value <= preceding.value || peak.value < following.value ||
-        peak.t - this.lastStepMs < 450) return null;
+        peak.t - this.lastStepMs < this.minPeakIntervalMs) return null;
 
     let baseline = Infinity;
     let baselineSamples = 0;

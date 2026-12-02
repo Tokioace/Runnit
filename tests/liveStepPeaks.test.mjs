@@ -91,3 +91,36 @@ test('walking smoothing resets its buffer after suspended samples and on reset',
     walking.push({ timestampMs: t, accelerationMagnitudeMps2: pulse(t, 900) });
   assert.equal(walking.count, 1);
 });
+
+test('sprint mode can resolve fast distinct crests without changing walking defaults', () => {
+  for (const interval of [200, 210, 270, 350]) {
+    const sprint = new LiveStepPeakCounter(0, 'sprint');
+    const walking = new LiveStepPeakCounter();
+    const centers = Array.from({length: 20}, (_, i) => 500 + i * interval);
+    for (let t = 0; t <= centers.at(-1) + 200; t += 10) {
+      const value = 0.35 + centers.reduce((sum, center) =>
+        sum + 12 * Math.exp(-0.5 * ((t - center) / 22) ** 2), 0);
+      const sample = {timestampMs: t, accelerationMagnitudeMps2: value};
+      sprint.push(sample); walking.push(sample);
+    }
+    assert.equal(sprint.count, centers.length, String(interval));
+    assert.ok(walking.count < centers.length);
+    assert.deepEqual(sprint.timestampsMs, centers);
+  }
+});
+test('sprint mode rejects closely spaced secondary crests, duplicates and gaps', () => {
+  const sprint = new LiveStepPeakCounter(0, 'sprint');
+  for (let t = 0; t <= 1600; t += 10) {
+    const value = 0.35 + [400, 800, 1200].reduce((sum, center) =>
+      sum + 10 * Math.exp(-0.5 * ((t - center) / 16) ** 2)
+          + 7 * Math.exp(-0.5 * ((t - center - 90) / 16) ** 2), 0);
+    sprint.push({timestampMs: t, accelerationMagnitudeMps2: value});
+  }
+  assert.deepEqual(sprint.timestampsMs, [400,800,1200]);
+  assert.equal(sprint.push({timestampMs: 1200, accelerationMagnitudeMps2: 90}), null);
+  sprint.push({timestampMs: 3000, accelerationMagnitudeMps2: 90});
+  sprint.push({timestampMs: 3010, accelerationMagnitudeMps2: 0});
+  assert.equal(sprint.count, 3);
+  sprint.reset();
+  assert.equal(sprint.count, 0);
+});

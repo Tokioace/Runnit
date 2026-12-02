@@ -2437,7 +2437,7 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   const measurementRef = useRef(initialMeasurement);
   const finishCallbackRef = useRef(onFinish);
   finishCallbackRef.current = onFinish;
-  const liveStepCounter = useRef(new LiveStepPeakCounter());
+  const liveStepCounter = useRef(new LiveStepPeakCounter(0, 'sprint'));
   const motionCapture = useRef(new DuelMotionCapture(startedAt));
   // Align monotonic motion timestamps with the local GPS epoch at race mount.
   const [motionEpoch] = useState(() => Date.now() - performance.now());

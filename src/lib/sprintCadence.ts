@@ -31,7 +31,7 @@ type SprintCadenceAnalysis = Readonly<{
   reason: string;
 }>;
 
-const MIN_PEAK_INTERVAL_MS = 190;
+export const MIN_SPRINT_PEAK_INTERVAL_MS = 190;
 const MAX_PEAK_WINDOW_MS = 110;
 const MIN_PEAK_MPS2 = 4;
 const MIN_PROMINENCE_MPS2 = 1.8;
@@ -91,7 +91,7 @@ export function analyzeSprintCadence(samples: readonly SprintMotionSample[], ful
     if (peak.accelerationMagnitudeMps2 - Math.max(leftMin, rightMin) < MIN_PROMINENCE_MPS2) continue;
 
     const last = peaks[peaks.length - 1];
-    if (last && last.segment === peak.segment && peak.timestampMs - last.timestampMs < MIN_PEAK_INTERVAL_MS)
+    if (last && last.segment === peak.segment && peak.timestampMs - last.timestampMs < MIN_SPRINT_PEAK_INTERVAL_MS)
       continue;
     peaks.push({ timestampMs: peak.timestampMs, segment: peak.segment });
   }

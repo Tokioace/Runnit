@@ -91,7 +91,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const manualGpsRequestRef = useRef<symbol | null>(null);
   const startedRef = useRef<number | null>(null);
   const monotonicStartRef = useRef<number | null>(null);
-  const stepRef = useRef(new LiveStepPeakCounter());
+  const stepRef = useRef(new LiveStepPeakCounter(0, 'sprint'));
   const gpsTraceRef = useRef<GpsTrace[]>([]);
   const motionTraceRef = useRef<MotionTrace[]>([]);
   const gpsTraceOmittedRef = useRef(0);
