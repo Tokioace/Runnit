@@ -1,4 +1,4 @@
-type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null}>;
+type SprintProbeReport = Readonly<{targetM:50|75|100; distanceM:number; accepted:number; rejected:number; invalid:boolean; finishMs:number|null; startOffsetMs?:number}>;
 type MotionProbeAnalysis = Readonly<{candidates:number; samples:number; gaps:number; coverage:number;
  cadenceSpm:number|null; state:'incomplete'|'insufficient'|'irregular'|'sprint-like'|'other-rhythm'; window:'probe'|'sprint'}>;
 type FusionProbeAnalysis = Readonly<{accepted:number; failed:boolean; positionUncertaintyM?:number; velocityUncertaintyMps?:number; gpsAgeSeconds?:number; distanceM?:number; speedMps?:number; stateOffsetMs?:number; crossingQuality?:'unavailable'|'invalid'|'lowUncertainty'|'elevatedUncertainty'; crossingSeconds?:number; crossingUncertaintySeconds?:number}>;
@@ -16,6 +16,13 @@ type Bridge={nativePromise(plugin:string,method:string,options:Record<string,str
 const states=['running','completed','stopped','interrupted','sensor-error'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const numberIn=(v:unknown,max:number):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
+/** Probe elapsed includes countdown; sprint/fusion time starts at native arm.
+ * Legacy native builds lack an offset, so retain their previous upper bound. */
+export function nativeSprintObservationMs(elapsedMs: number, startOffsetMs?: number): number | null {
+ if (!numberIn(elapsedMs,30000)) return null;
+ const offset = startOffsetMs === undefined ? 0 : startOffsetMs;
+ return numberIn(offset,elapsedMs) ? elapsedMs-offset : null;
+}
 export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
  if(!raw||typeof raw!=='object')return null;
  const r=raw as Record<string,unknown>;
@@ -28,17 +35,21 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
  const accuracy=r.accuracyM===null?null:numberIn(r.accuracyM,100000)?r.accuracyM:undefined;
  if(accuracy===undefined)return null;
  let sprint:SprintProbeReport|undefined;
+ let sprintObservationMs = r.elapsedMs;
  if(r.sprint!==undefined){
   if(!r.sprint||typeof r.sprint!=='object')return null;
   const s=r.sprint as Record<string,unknown>;
   const target=s.targetM;
   if((target!==50&&target!==75&&target!==100)||!numberIn(s.distanceM,1000)||!count(s.accepted)||!count(s.rejected)||typeof s.invalid!=='boolean')return null;
+  if(s.startOffsetMs!==undefined && !numberIn(s.startOffsetMs,r.elapsedMs))return null;
+  const startOffsetMs=numberIn(s.startOffsetMs,r.elapsedMs)?s.startOffsetMs:undefined;
+  sprintObservationMs=nativeSprintObservationMs(r.elapsedMs,startOffsetMs)!;
   let finishMs:number|null=null;
   if(s.finishMs!==null){
-   if(!numberIn(s.finishMs,30000)||s.finishMs<=0||s.finishMs>r.elapsedMs+100||s.invalid||s.accepted<2||s.distanceM<target||r.status!=='completed')return null;
+   if(!numberIn(s.finishMs,30000)||s.finishMs<=0||s.finishMs>sprintObservationMs+100||s.invalid||s.accepted<2||s.distanceM<target||r.status!=='completed')return null;
    finishMs=s.finishMs;
   }
-  sprint={targetM:target,distanceM:s.distanceM,accepted:s.accepted,rejected:s.rejected,invalid:s.invalid,finishMs};
+  sprint={targetM:target,distanceM:s.distanceM,accepted:s.accepted,rejected:s.rejected,invalid:s.invalid,finishMs,...(startOffsetMs!==undefined?{startOffsetMs}:{})};
  }
  let motionAnalysis:MotionProbeAnalysis|undefined;
  if(r.motionAnalysis!==undefined){
@@ -72,9 +83,9 @@ export function parseProbeReport(raw:unknown,expected?:string):ProbeReport|null{
     ...(numberIn(f.velocityUncertaintyMps,100000)?{velocityUncertaintyMps:f.velocityUncertaintyMps}:{}),
     ...(numberIn(f.gpsAgeSeconds,30)?{gpsAgeSeconds:f.gpsAgeSeconds}:{}),
     ...(numberIn(f.distanceM,1000)&&numberIn(f.speedMps,100)?{distanceM:f.distanceM,speedMps:f.speedMps,
-      ...(numberIn(f.stateOffsetMs,Math.min(30000,r.elapsedMs+100))?{stateOffsetMs:f.stateOffsetMs}:{})}:{}),
+      ...(numberIn(f.stateOffsetMs,Math.min(30000,sprintObservationMs+100))?{stateOffsetMs:f.stateOffsetMs}:{})}:{}),
     ...((f.crossingQuality==='invalid'||f.crossingQuality==='unavailable')?{crossingQuality:f.crossingQuality}:{}),
-    ...(!f.failed&&f.accepted>0&&numberIn(f.crossingSeconds,30)&&f.crossingSeconds>0&&f.crossingSeconds*1000<=r.elapsedMs+100&&numberIn(f.crossingUncertaintySeconds,100000)&&
+    ...(!f.failed&&f.accepted>0&&numberIn(f.crossingSeconds,30)&&f.crossingSeconds>0&&f.crossingSeconds*1000<=sprintObservationMs+100&&numberIn(f.crossingUncertaintySeconds,100000)&&
       ((f.crossingQuality==='lowUncertainty'&&f.crossingUncertaintySeconds<=0.1)||(f.crossingQuality==='elevatedUncertainty'&&f.crossingUncertaintySeconds>0.1))
       ?{crossingQuality:f.crossingQuality,crossingSeconds:f.crossingSeconds,crossingUncertaintySeconds:f.crossingUncertaintySeconds}:{})};
   }

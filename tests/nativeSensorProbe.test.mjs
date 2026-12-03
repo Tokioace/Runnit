@@ -361,3 +361,27 @@ test('native GPS candidate is supplied before the same fix advances fusion',()=>
  const correction=gps.indexOf('fusion?.observe(');
  assert.ok(accepted>=0 && candidate>accepted && correction>candidate);
 });
+
+test('native sprint time bounds exclude probe preparation for every distance',()=>{
+ for(const targetM of [50,75,100]){
+  const sprint={targetM,distanceM:targetM,accepted:2,rejected:0,invalid:false,finishMs:6000,startOffsetMs:3000};
+  const base={...report,status:'completed',elapsedMs:9000,sprint};
+  assert.deepEqual(parseProbeReport(base),base);
+  assert.ok(parseProbeReport({...base,sprint:{...sprint,finishMs:6100}}));
+  assert.equal(parseProbeReport({...base,sprint:{...sprint,finishMs:6101}}),null);
+  for(const startOffsetMs of [-1,NaN,Infinity,9001,null]){
+   assert.equal(parseProbeReport({...base,sprint:{...sprint,startOffsetMs}}),null);
+  }
+  const fusion={accepted:1,failed:false,crossingQuality:'lowUncertainty',crossingSeconds:6,crossingUncertaintySeconds:0.1,distanceM:targetM,speedMps:7,stateOffsetMs:6000};
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:fusion}),{...base,experimentalFusion:fusion});
+  const bad={...fusion,crossingSeconds:6.101,stateOffsetMs:6101};
+  const {crossingQuality,crossingSeconds,crossingUncertaintySeconds,stateOffsetMs,...remaining}=bad;
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:bad}),{...base,experimentalFusion:remaining});
+ }
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/self.elapsed = uptime - self.started\s*self.sprintStartOffsetMs = self.elapsed \* 1000/);
+ assert.match(swift,/metrics\["startOffsetMs"\] = offset/);
+ assert.match(swift,/self.sprintStartOffsetMs = nil/);
+ const finish=swift.slice(swift.indexOf('private func finish('),swift.indexOf('// User-initiated'));
+ assert.doesNotMatch(finish,/sprintStartOffsetMs = nil/);
+});
