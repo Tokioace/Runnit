@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics} from '../src/lib/duelGpsMeasurement.ts';
 import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
-import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint} from '../src/lib/sprintGps.ts';
+import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
 const start=1700000000000;
 const fix=(m,t)=>syntheticPoint(m,start+t);
 const advance=(state,m,t)=>advanceDuelGpsMeasurement(state,fix(m,t),start+t);
@@ -71,4 +71,30 @@ test('peak GPS interval metadata follows the actual peak and stays local',()=>{
  assert.equal('peakAccelerationInterval' in duelGpsMetrics(duel,0).metricsJson,false);
  assert.equal('peakSpeedInterval' in ghostSummary(ghost,0,0,0,'unavailable',false,true),false);
  assert.equal('peakSpeedInterval' in duelGpsMetrics(duel,0).metricsJson,false);
+});
+
+test('peak speed context distinguishes overlapping position radii without suppressing a real sprint',()=>{
+ const run=(accuracy)=>{
+  let state=createGpsSprint(50,start);
+  for(const [m,t] of [[0,0],[9,1000],[15,2000]]){
+   state=advanceLiveGpsSprint(state,syntheticPoint(m,start+t,accuracy),start+t);
+  }
+  return state;
+ };
+ const ambiguous=run(4.75), clearer=run(1);
+ const context=peakSpeedPositionContext(ambiguous);
+ assert.ok(Math.abs(context.segmentDistanceM-9)<1e-8);
+ assert.equal(context.combinedReportedAccuracyM,9.5);
+ assert.equal(context.reportedAccuracyRateMps,9.5);
+ assert.equal(context.nominalAccuracyRegionsOverlap,true);
+ assert.equal(peakSpeedPositionContext(clearer).nominalAccuracyRegionsOverlap,false);
+ assert.equal(ambiguous.maxSpeedMps,clearer.maxSpeedMps);
+ assert.deepEqual(ghostTraceDiagnostics(ambiguous,0,null).peakSpeedPositionContext,context);
+ assert.equal('peakSpeedPositionContext' in ghostSummary(ambiguous,0,0,0,'unavailable',false,false),false);
+ const duel=createDuelGpsMeasurement(50,start,null);
+ assert.equal('peakSpeedPositionContext' in duelGpsMetrics({...duel,sprint:ambiguous},0).metricsJson,false);
+ assert.equal(peakSpeedPositionContext(createGpsSprint(50,start)),null);
+ for(const patch of [{durationMs:0},{startAccuracyM:NaN},{endAccuracyM:-1}]){
+  assert.equal(peakSpeedPositionContext({...ambiguous,peakSpeedInterval:{...ambiguous.peakSpeedInterval,...patch}}),null);
+ }
 });

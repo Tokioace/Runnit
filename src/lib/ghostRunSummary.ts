@@ -2,7 +2,7 @@ import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
 import { raceStepTimestamps, SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
-import { gpsGapDiagnostics, observedGpsAcceleration } from './sprintGps.ts';
+import { gpsGapDiagnostics, observedGpsAcceleration, peakSpeedPositionContext } from './sprintGps.ts';
 
 export type MotionPermission = 'granted' | 'denied' | 'unavailable';
 export type DiagnosticSummary = {
@@ -105,6 +105,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     crossingIntervalMs: state.finishTimestampMs !== null ? state.crossingIntervalMs : null,
     ...gpsGapDiagnostics(state),
     peakSpeedInterval: state.peakSpeedInterval ?? null,
+    peakSpeedPositionContext: peakSpeedPositionContext(state),
     maxAccelMps2: acceleration === null ? null : safeNumber(acceleration),
     peakAccelerationInterval: acceleration === null ? null : state.peakAccelerationInterval ?? null,
     gpsTraceOmitted: gpsOmitted,
