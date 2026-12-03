@@ -12,7 +12,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   stepCounterVersion:'live-peak-sprint-v1',startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  peakSpeedInterval:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  peakSpeedInterval:null,peakSpeedPositionContext:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));

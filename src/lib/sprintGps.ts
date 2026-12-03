@@ -158,6 +158,24 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
   };
 }
 
+/** Geometric context for the selected GPS peak, not a calibrated speed error
+ * bound. Reported horizontal accuracy radii can overlap even when both fixes
+ * passed the position acceptance gate. Never infer stationary motion from overlap. */
+export function peakSpeedPositionContext(state: GpsSprintState) {
+  const peak = state.peakSpeedInterval;
+  if (!peak || !Number.isFinite(peak.durationMs) || peak.durationMs <= 0 ||
+    !Number.isFinite(state.maxSpeedMps) || state.maxSpeedMps <= 0 ||
+    !Number.isFinite(peak.startAccuracyM) || peak.startAccuracyM < 0 ||
+    !Number.isFinite(peak.endAccuracyM) || peak.endAccuracyM < 0) return null;
+  const seconds = peak.durationMs / 1000;
+  const segmentDistanceM = state.maxSpeedMps * seconds;
+  const combinedReportedAccuracyM = peak.startAccuracyM + peak.endAccuracyM;
+  const reportedAccuracyRateMps = combinedReportedAccuracyM / seconds;
+  if (![segmentDistanceM, combinedReportedAccuracyM, reportedAccuracyRateMps].every(Number.isFinite)) return null;
+  return { segmentDistanceM, combinedReportedAccuracyM, reportedAccuracyRateMps,
+    nominalAccuracyRegionsOverlap: segmentDistanceM <= combinedReportedAccuracyM };
+}
+
 /** Observed GPS acceleration, not verified runner acceleration. Missing evidence is not zero. */
 export function observedGpsAcceleration(state: GpsSprintState): number | null {
   return state.hasAccelerationObservation && Number.isFinite(state.maxAccelMps2)
