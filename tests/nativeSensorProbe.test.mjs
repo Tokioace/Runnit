@@ -349,6 +349,15 @@ test('native finish snapshot has an explicit relative time and never invalidates
   assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...snapshot,stateOffsetMs:offset}}),{...base,experimentalFusion:withoutOffset});
  }
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/let snapshot = finishTime == nil \? predicted : fusion.timeline.predictedState\(through: finishTime\)/);
+ assert.match(swift,/let snapshot = finishTime == nil \? predicted : fusion.finishState\(at: finishTime!\)/);
  assert.match(swift,/summary\["stateOffsetMs"\] = \(state.time - go\) \* 1000/);
+});
+
+test('native GPS candidate is supplied before the same fix advances fusion',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'));
+ const accepted=gps.indexOf('measurement.accept(');
+ const candidate=gps.indexOf('fusion?.setFinishCandidate(measurement.crossing.map { uptime + $0 })');
+ const correction=gps.indexOf('fusion?.observe(');
+ assert.ok(accepted>=0 && candidate>accepted && correction>candidate);
 });
