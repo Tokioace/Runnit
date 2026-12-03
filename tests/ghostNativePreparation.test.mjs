@@ -122,3 +122,29 @@ test('retired GO request blocks new preparation until settled',async()=>{
  assert.equal(await pending,null);
  assert.equal((await owner.prepare()).runId,'2');
 });
+
+test('native arm delay is bounded by monotonic dispatch and response, and retired with ownership',async()=>{
+ let now=1050;
+ let resolve;
+ const armed={runId:'a',status:'running',elapsedMs:3000,sprint:{targetM:75,invalid:false,finishMs:null}};
+ const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:()=>new Promise(r=>{resolve=r}),stop:async()=>({...armed,status:'stopped'})},()=>now);
+ await owner.prepare();
+ const pending=owner.arm(75,1000);
+ assert.equal(owner.armTiming(),null);
+ now=1085;resolve(armed);await pending;
+ const timing=owner.armTiming();
+ assert.deepEqual(timing,{earliest_offset_ms:50,latest_offset_ms:85});
+ await owner.finish();
+ assert.equal(owner.armTiming(),null);
+ assert.deepEqual(timing,{earliest_offset_ms:50,latest_offset_ms:85});
+});
+test('retired or backwards clock arm cannot publish timing',async()=>{
+ for(const retire of [false,true]){
+  let now=1050,resolve;
+  const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:()=>new Promise(r=>{resolve=r}),stop:async()=>{}},()=>now);
+  await owner.prepare();const pending=owner.arm(50,1000);
+  if(retire)owner.close();else now=1049;
+  resolve({runId:'a',status:'running',sprint:{targetM:50,invalid:false,finishMs:null}});
+  await pending;assert.equal(owner.armTiming(),null);
+ }
+});
