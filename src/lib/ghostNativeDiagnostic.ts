@@ -1,7 +1,9 @@
 import { nativeSprintObservationMs, type ProbeReport } from './nativeSensorProbe.ts';
 
+import type { NativeArmTiming } from './ghostNativePreparation';
+
 /** Local shadow report only. Never promote a diagnostic crossing to a race result. */
-export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number) {
+export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number, armTiming?: NativeArmTiming | null) {
  if (![50, 75, 100].includes(target) || !report?.sprint || report.sprint.targetM !== target) return null;
  const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
  const sprint = report.sprint;
@@ -32,5 +34,8 @@ export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, ta
    experimentalFusion: safeFusion,
    experimentalFairPlay: completed ? experimentalFairPlay : undefined,
    diagnostic_only: true, native_finish_available: completed,
+   ...(armTiming && Number.isFinite(armTiming.earliest_offset_ms) && Number.isFinite(armTiming.latest_offset_ms) &&
+      armTiming.earliest_offset_ms >= 0 && armTiming.latest_offset_ms >= armTiming.earliest_offset_ms ?
+      {native_arm_timing: {earliest_offset_ms: armTiming.earliest_offset_ms, latest_offset_ms: armTiming.latest_offset_ms}} : {}),
    timing_comparison: {status: comparison, absolute_delta_ms: deltaMs, tolerance_ms: 1000, calibrated: false}};
 }

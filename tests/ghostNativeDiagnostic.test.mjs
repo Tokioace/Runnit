@@ -66,3 +66,14 @@ test('ghost export distinguishes native probe preparation from actual sprint dur
  assert.equal(impossible.native_finish_available,false);
  assert.equal(impossible.timing_comparison.status,'insufficient');
 });
+
+test('native arm interval is local uncalibrated evidence and does not change finish comparison',()=>{
+ const timing={earliest_offset_ms:12,latest_offset_ms:48};
+ const baseline=ghostNativeDiagnostic(report,50,true,9000);
+ const result=ghostNativeDiagnostic(report,50,true,9000,timing);
+ assert.deepEqual(result.native_arm_timing,timing);
+ assert.deepEqual(result.timing_comparison,baseline.timing_comparison);
+ for(const invalid of [{earliest_offset_ms:-1,latest_offset_ms:48},{earliest_offset_ms:50,latest_offset_ms:48},{earliest_offset_ms:0,latest_offset_ms:Infinity}]){
+  assert.deepEqual(ghostNativeDiagnostic(report,50,true,9000,invalid),baseline);
+ }
+});

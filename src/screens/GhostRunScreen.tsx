@@ -2,7 +2,7 @@ import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
-import { createGhostNativePreparation } from '../lib/ghostNativePreparation';
+import { createGhostNativePreparation, type NativeArmTiming } from '../lib/ghostNativePreparation';
 import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
@@ -81,7 +81,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
-  const nativeTerminal = useRef<{ report: ProbeReport | null; pending: boolean } | null>(null);
+  const nativeTerminal = useRef<{ report: ProbeReport | null; pending: boolean; armTiming: NativeArmTiming | null } | null>(null);
   const nativePreparation = useRef<ReturnType<typeof createGhostNativePreparation> | null>(null);
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
@@ -246,9 +246,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!state) return;
     setCurrentPhase(reason);
     const isNativeResultLive = lifetime.current.capture();
-    const nativeResult = { report: null as ProbeReport | null, pending: false };
-    nativeTerminal.current = nativeResult;
     const owner = nativePreparation.current;
+    const nativeResult = { report: null as ProbeReport | null, pending: false, armTiming: owner?.armTiming() ?? null };
+    nativeTerminal.current = nativeResult;
     if (owner) {
       nativeResult.report = owner.current()?.sprint ? owner.current() : null;
       nativeResult.pending = true;
@@ -681,7 +681,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     audioPlayedRef.current = false;
     setMotionGaps(0); setStepCount(0); setSummary(null); setInterrupted(false); setSaveStatus('idle');
     setSavedMessage(''); setLive(first); setCurrentPhase('running');
-    void nativePreparation.current?.arm(target);
+    void nativePreparation.current?.arm(target, startMono);
     setNotice('RUN! Distanz über GPS, Schritte über Bewegungssensoren. Display eingeschaltet lassen.');
     return true;
   };
@@ -887,7 +887,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
       native_diagnostic_pending: nativeTerminal.current?.pending === true,
-      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms),
+      native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
     };

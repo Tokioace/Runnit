@@ -7,10 +7,13 @@ type Probe = {
  stop(id: string): Promise<ProbeReport>;
 };
 
+/** Bounds relative to Web GO, not a calibrated cross-clock offset. */
+export type NativeArmTiming = Readonly<{ earliest_offset_ms: number; latest_offset_ms: number }>;
 /** Own one native preparation at a time. Never publish a retired start. */
-export function createGhostNativePreparation(probe: Probe) {
+export function createGhostNativePreparation(probe: Probe, monotonicNow = () => performance.now()) {
  let generation = 0;
  let armIssued = false;
+ let armTiming: NativeArmTiming | null = null;
  let reading = false;
  let arming = false;
  let pending: Promise<ProbeReport | null> | null = null;
@@ -24,6 +27,7 @@ export function createGhostNativePreparation(probe: Probe) {
  };
  return {
   current: () => active,
+  armTiming: () => armTiming,
   prepare(): Promise<ProbeReport | null> {
    if (pending || cleanup || reading || arming) return Promise.resolve(null);
    if (active) return Promise.resolve(active);
@@ -38,7 +42,7 @@ export function createGhostNativePreparation(probe: Probe) {
    void task.then(() => { if (pending === task) pending = null; });
    return task;
   },
-  async arm(target: 50|75|100): Promise<ProbeReport | null> {
+  async arm(target: 50|75|100, webGoMonoMs?: number): Promise<ProbeReport | null> {
    if (armIssued || arming) return null;
    armIssued = true;
    const started = active;
@@ -46,11 +50,17 @@ export function createGhostNativePreparation(probe: Probe) {
    const token = generation;
    arming = true;
    try {
+    const sent = monotonicNow();
     const result = await probe.arm(started.runId, target);
+    const received = monotonicNow();
     if (token !== generation) return null;
     if (result.runId !== started.runId || result.status !== 'running' ||
         result.sprint?.targetM !== target || result.sprint.invalid || result.sprint.finishMs !== null) {
      this.close(); return null;
+    }
+    if (webGoMonoMs !== undefined && [webGoMonoMs, sent, received].every(Number.isFinite) &&
+        webGoMonoMs >= 0 && sent >= webGoMonoMs && received >= sent) {
+     armTiming = { earliest_offset_ms: sent - webGoMonoMs, latest_offset_ms: received - webGoMonoMs };
     }
     active = result;
     return result;
@@ -91,6 +101,7 @@ export function createGhostNativePreparation(probe: Probe) {
   },
   close() {
    armIssued = false;
+   armTiming = null;
    generation++;
    const old = active;
    active = null;
