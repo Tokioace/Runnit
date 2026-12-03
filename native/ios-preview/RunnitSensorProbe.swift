@@ -80,16 +80,20 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             ?? min(started + 30, started + elapsed)
         return motionCapture.summarize(from: start, through: end)
     }
-    private func fusionSummary(_ fusion: RunnitNativeFusion, failed: Bool) -> [String: Any] {
+    private func fusionSummary(_ fusion: RunnitNativeFusion, failed: Bool, finishTime: Double? = nil) -> [String: Any] {
         let predicted = fusion.timeline.predictedState()
-        let filter = predicted ?? fusion.timeline.filter
+        // A post-finish committed correction cannot be reversed. Preserve the
+        // independent crossing diagnostic, but omit an unavailable finish snapshot.
+        let snapshot = finishTime == nil ? predicted : fusion.timeline.predictedState(through: finishTime)
+        let filter = snapshot ?? (finishTime == nil ? fusion.timeline.filter : nil)
         let now = ProcessInfo.processInfo.systemUptime
         let stale = fusion.accepted > 0 && !fusion.isGPSFresh(at: now)
         let unusable = failed || fusion.failed || predicted == nil || stale || !fusion.isMotionFresh(at: now)
         var summary: [String: Any] = ["accepted": fusion.accepted, "failed": unusable]
-        if !unusable, let state = predicted, fusion.accepted > 0 {
+        if !unusable, let state = snapshot, fusion.accepted > 0, let go = sprintUptime {
             summary["distanceM"] = state.distanceM
             summary["speedMps"] = state.speedMps
+            summary["stateOffsetMs"] = (state.time - go) * 1000
         }
         let quality: RunnitCrossingQuality = unusable ? .invalid : fusion.crossingQuality(at: now)
         summary["crossingQuality"] = quality.rawValue
@@ -98,8 +102,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             summary["crossingSeconds"] = crossing
             summary["crossingUncertaintySeconds"] = uncertainty
         }
-        if let value = filter.positionUncertaintyM { summary["positionUncertaintyM"] = value }
-        if let value = filter.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
+        if let value = filter?.positionUncertaintyM { summary["positionUncertaintyM"] = value }
+        if let value = filter?.velocityUncertaintyMps { summary["velocityUncertaintyMps"] = value }
         if let age = fusion.gpsAge(at: now) { summary["gpsAgeSeconds"] = age }
         return summary
     }
@@ -169,7 +173,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let fusion = fusion {
             let finishTime = sprintUptime.flatMap { go in sprint?.finishSeconds.map { go + $0 } }
             let incomplete = finishTime.map { !fusion.hasCoverage(through: $0) } ?? false
-            finalFusion = fusionSummary(fusion, failed: reason != "completed" || incomplete)
+            finalFusion = fusionSummary(fusion, failed: reason != "completed" || incomplete, finishTime: finishTime)
         }
         let usableFusion = finalFusion?["failed"] as? Bool == false ? fusion : nil
         if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds,

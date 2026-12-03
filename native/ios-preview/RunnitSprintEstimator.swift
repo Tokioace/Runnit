@@ -374,15 +374,21 @@ struct RunnitFusionTimeline {
         samples.append(sample)
         return true
     }
-    // Read-only prediction: never advance the committed GPS correction state.
-    func predictedState() -> RunnitKalmanPlane? {
+    // Read-only prediction: never advance or rewind committed GPS corrections.
+    // A terminal snapshot is possible only inside the retained IMU interval.
+    func predictedState(through time: Double? = nil) -> RunnitKalmanPlane? {
+        let end = time ?? coveredThrough
+        guard end.isFinite, end >= filter.time, end <= coveredThrough else { return nil }
         var next = filter
+        if end == next.time { return next }
         for sample in samples {
-            guard sample.time - filter.time <= 3,
+            let timestamp = min(end, sample.time)
+            guard timestamp - filter.time <= 3,
                   sample.time - next.time <= 0.25,
-                  next.predict(to: sample.time, eastAcceleration: sample.east, northAcceleration: sample.north) else { return nil }
+                  next.predict(to: timestamp, eastAcceleration: sample.east, northAcceleration: sample.north) else { return nil }
+            if timestamp == end { return next }
         }
-        return next
+        return nil
     }
     mutating func observe(time: Double, east: Double, north: Double, accuracyM: Double, velocity: RunnitGPSVelocity? = nil) -> Bool {
         guard time > filter.time, time - filter.time <= 3,

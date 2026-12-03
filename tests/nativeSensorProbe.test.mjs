@@ -45,7 +45,7 @@ test('native hard stop, foreground lifecycle and no upload in diagnostic',()=>{
  const summary=swift.slice(swift.indexOf('private func fusionSummary('),swift.indexOf('private func retainFusionFailure('));
  assert.doesNotMatch(summary,/coordinate|latitude|longitude|fusionPlane|\.position\b|\.velocity\b/);
  assert.match(summary,/\["accepted": fusion.accepted, "failed": unusable\]/);
- assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['crossingQuality','crossingSeconds','crossingUncertaintySeconds','distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','velocityUncertaintyMps']);
+ assert.deepEqual([...summary.matchAll(/summary\["([^"]+)"\]/g)].map(m=>m[1]).sort(),['crossingQuality','crossingSeconds','crossingUncertaintySeconds','distanceM','gpsAgeSeconds','positionUncertaintyM','speedMps','stateOffsetMs','velocityUncertaintyMps']);
  assert.deepEqual(parseProbeReport({...report,experimentalFusion:{accepted:1,failed:false,latitude:42}}),report);
  assert.match(swift,/latestFixTimestamp\.map\(\{ fix.timestamp > \$0 \}\) \?\? true/);
  assert.match(swift,/latestGoodFix = fix.horizontalAccuracy <= 15 && CLLocationCoordinate2DIsValid\(fix.coordinate\) \? fix : nil/);
@@ -196,9 +196,9 @@ test('native fusion retains aggregate diagnostics and clears them on next probe'
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/self\.finalFusion = nil/);
  assert.match(swift,/if fusion == nil, let finalFusion = finalFusion \{ result\["experimentalFusion"\] = finalFusion \}/);
- assert.match(swift,/if let fusion = fusion \{\s*let finishTime = sprintUptime\.flatMap \{ go in sprint\?\.finishSeconds\.map \{ go \+ \$0 \} \}\s*let incomplete = finishTime\.map \{ !fusion\.hasCoverage\(through: \$0\) \} \?\? false\s*finalFusion = fusionSummary\(fusion, failed: reason != "completed" \|\| incomplete\)/);
- assert.match(swift,/filter\.positionUncertaintyM/);
- assert.match(swift,/filter\.velocityUncertaintyMps/);
+ assert.match(swift,/if let fusion = fusion \{\s*let finishTime = sprintUptime\.flatMap \{ go in sprint\?\.finishSeconds\.map \{ go \+ \$0 \} \}\s*let incomplete = finishTime\.map \{ !fusion\.hasCoverage\(through: \$0\) \} \?\? false\s*finalFusion = fusionSummary\(fusion, failed: reason != "completed" \|\| incomplete, finishTime: finishTime\)/);
+ assert.match(swift,/filter\?\.positionUncertaintyM/);
+ assert.match(swift,/filter\?\.velocityUncertaintyMps/);
 });
 
 test('fusion bridge retains only bounded sprint aggregates and ignores malformed diagnostics',()=>{
@@ -321,7 +321,7 @@ test('native terminal fusion summary suppresses stale GPS estimates even between
  assert.match(summary,/let stale = fusion.accepted > 0 && !fusion.isGPSFresh\(at: now\)/);
  assert.match(summary,/let unusable = failed \|\| fusion.failed \|\| predicted == nil \|\| stale \|\| !fusion.isMotionFresh\(at: now\)/);
  assert.match(summary,/"failed": unusable/);
- assert.match(summary,/if !unusable, let state = predicted, fusion.accepted > 0/);
+ assert.match(summary,/if !unusable, let state = snapshot, fusion.accepted > 0, let go = sprintUptime/);
  assert.match(summary,/unusable \? \.invalid : fusion.crossingQuality\(at: now\)/);
  assert.match(summary,/fusion.gpsAge\(at: now\)/);
 });
@@ -336,4 +336,19 @@ test('native FairPlay uses the same frozen fusion validity as terminal diagnosti
  assert.match(finish,/let samples = usableFusion\?\.timeline\.fairPlaySamples \?\? \[\]/);
  assert.match(finish,/finalBallistic = ballistic\.summarize\(from: go, through: go \+ crossing\)/);
  assert.match(finish,/samples: samples, displacementContradictionTime: fairPlayDisplacementContradictionTime,/);
+});
+
+test('native finish snapshot has an explicit relative time and never invalidates independent crossing evidence',()=>{
+ const base={...report,status:'completed',elapsedMs:8000,sprint:{targetM:50,distanceM:51,accepted:2,rejected:0,invalid:false,finishMs:6000}};
+ const fusion={accepted:1,failed:false,crossingQuality:'lowUncertainty',crossingSeconds:5.9,crossingUncertaintySeconds:0.1};
+ assert.deepEqual(parseProbeReport({...base,experimentalFusion:fusion}),{...base,experimentalFusion:fusion});
+ const snapshot={...fusion,distanceM:49,speedMps:7,stateOffsetMs:6000};
+ assert.deepEqual(parseProbeReport({...base,experimentalFusion:snapshot}),{...base,experimentalFusion:snapshot});
+ for(const offset of [-1,NaN,Infinity,8101]){
+  const {stateOffsetMs,...withoutOffset}=snapshot;
+  assert.deepEqual(parseProbeReport({...base,experimentalFusion:{...snapshot,stateOffsetMs:offset}}),{...base,experimentalFusion:withoutOffset});
+ }
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ assert.match(swift,/let snapshot = finishTime == nil \? predicted : fusion.timeline.predictedState\(through: finishTime\)/);
+ assert.match(swift,/summary\["stateOffsetMs"\] = \(state.time - go\) \* 1000/);
 });
