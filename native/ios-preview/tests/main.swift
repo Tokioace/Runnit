@@ -763,3 +763,26 @@ do {
         check(fusion.failed && !fusion.hasCoverage(through: 100.25), "failed fusion cannot advertise coverage")
     }
 }
+
+do {
+    for target in [50, 75, 100] {
+        var timeline = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 100, accuracyM: 3)!, targetM: target)
+        check(timeline.push(.init(time: 100.125, east: 2, north: 0)), "first motion")
+        check(timeline.observe(time: 100.125, east: 0, north: 0, accuracyM: 3), "committed fix")
+        check(timeline.push(.init(time: 100.25, east: 2, north: 0)), "motion through finish")
+        check(timeline.push(.init(time: 100.375, east: 30, north: 0)), "post-finish movement")
+        let finish = timeline.predictedState(through: 100.25)!
+        let partial = timeline.predictedState(through: 100.1875)!
+        let live = timeline.predictedState()!
+        check(finish.time == 100.25 && partial.time == 100.1875, "exact bounded prediction")
+        check(abs(finish.speedMps - partial.speedMps - 0.125) < 1e-8, "partial step integrates only through cutoff")
+        check(live.speedMps > finish.speedMps, "later acceleration excluded")
+        check(timeline.filter.time == 100.125, "read-only snapshot preserves committed state")
+        check(timeline.predictedState(through: 100.125)?.time == 100.125, "exact committed boundary")
+        check(timeline.predictedState(through: 100.376) == nil, "no extrapolation beyond coverage")
+        check(timeline.predictedState(through: .nan) == nil, "invalid cutoff")
+        check(timeline.observe(time: 100.375, east: live.distanceM, north: 0, accuracyM: 3), "post-finish correction")
+        check(timeline.predictedState(through: 100.25) == nil, "no rewind through committed GPS correction")
+        check(timeline.predictedState()?.time == 100.375, "live snapshot remains available")
+    }
+}
