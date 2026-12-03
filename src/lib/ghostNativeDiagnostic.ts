@@ -1,18 +1,19 @@
-import type { ProbeReport } from './nativeSensorProbe';
+import { nativeSprintObservationMs, type ProbeReport } from './nativeSensorProbe.ts';
 
 /** Local shadow report only. Never promote a diagnostic crossing to a race result. */
 export function ghostNativeDiagnostic(report: ProbeReport | null | undefined, target: number, finished: boolean, webElapsedMs?: number) {
  if (![50, 75, 100].includes(target) || !report?.sprint || report.sprint.targetM !== target) return null;
  const {runId: _runId, experimentalFusion, experimentalFairPlay, ...base} = report;
  const sprint = report.sprint;
+ const observationMs = nativeSprintObservationMs(report.elapsedMs, sprint.startOffsetMs);
  const completed = finished && report.status === 'completed' && !sprint.invalid &&
    sprint.finishMs !== null && Number.isFinite(sprint.finishMs) && sprint.finishMs > 0 && sprint.finishMs <= 30000 &&
-   Number.isFinite(report.elapsedMs) && sprint.finishMs <= report.elapsedMs + 100 &&
+   observationMs !== null && sprint.finishMs <= observationMs + 100 &&
    Number.isFinite(sprint.distanceM) && sprint.distanceM >= target && Number.isInteger(sprint.accepted) && sprint.accepted >= 2;
  const fusion = experimentalFusion;
  const crossing = completed && fusion && !fusion.failed && fusion.accepted > 0 &&
    fusion.crossingSeconds !== undefined && Number.isFinite(fusion.crossingSeconds) &&
-   fusion.crossingSeconds > 0 && fusion.crossingSeconds * 1000 <= report.elapsedMs + 100 &&
+   fusion.crossingSeconds > 0 && observationMs !== null && fusion.crossingSeconds * 1000 <= observationMs + 100 &&
    fusion.crossingUncertaintySeconds !== undefined && Number.isFinite(fusion.crossingUncertaintySeconds) &&
    fusion.crossingUncertaintySeconds >= 0 &&
    (fusion.crossingQuality === 'lowUncertainty' || fusion.crossingQuality === 'elevatedUncertainty');

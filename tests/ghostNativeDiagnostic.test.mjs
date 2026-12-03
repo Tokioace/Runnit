@@ -53,3 +53,16 @@ for(const target of [50,75,100]){
 test('unsupported distance cannot export native diagnostic',()=>{
  assert.equal(ghostNativeDiagnostic({...report,sprint:{...report.sprint,targetM:60,distanceM:60}},60,true),null);
 });
+
+test('ghost export distinguishes native probe preparation from actual sprint duration',()=>{
+ const valid={...report,sprint:{...report.sprint,finishMs:6000,startOffsetMs:4000}};
+ const fusion={...valid.experimentalFusion,crossingSeconds:6};
+ const result=ghostNativeDiagnostic({...valid,experimentalFusion:fusion},50,true,6000);
+ assert.equal(result.native_finish_available,true);
+ assert.equal(result.timing_comparison.absolute_delta_ms,0);
+ assert.equal(result.experimentalFusion.crossingSeconds,6);
+ assert.equal(ghostNativeDiagnostic({...valid,experimentalFusion:{...fusion,crossingSeconds:6.101}},50,true,6000).experimentalFusion.crossingSeconds,undefined);
+ const impossible=ghostNativeDiagnostic({...valid,sprint:{...valid.sprint,finishMs:6101}},50,true,6000);
+ assert.equal(impossible.native_finish_available,false);
+ assert.equal(impossible.timing_comparison.status,'insufficient');
+});

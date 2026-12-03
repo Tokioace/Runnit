@@ -41,6 +41,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprintPrevious: CLLocation?
     private var sprintStart: Date?
     private var sprintUptime: Double?
+    // Relative to probe start; survives terminal cleanup of the active GO clock.
+    private var sprintStartOffsetMs: Double?
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
     private var ballistic = RunnitBallisticCapture()
@@ -143,6 +145,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let sprint = sprint {
             var metrics: [String: Any] = ["targetM": sprint.targetM, "distanceM": sprint.distanceM,
                 "accepted": sprint.accepted, "rejected": sprint.rejected, "invalid": sprint.invalid]
+            if let offset = sprintStartOffsetMs { metrics["startOffsetMs"] = offset }
             if let time = sprint.finishSeconds { metrics["finishMs"] = time * 1000 }
             else { metrics["finishMs"] = NSNull() }
             result["sprint"] = metrics
@@ -290,6 +293,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.stationaryEvidence = RunnitStationaryEvidence()
             self.latestGoodFix = nil; self.latestFixTimestamp = nil; self.sprintAnchor = nil; self.sprintPrevious = nil
             self.sprintStart = nil; self.sprintUptime = nil; self.sprint = nil
+            self.sprintStartOffsetMs = nil
             self.fairPlayGPSPrevious = nil; self.fairPlayDisplacementContradictionTime = nil
             self.finalFairPlay = nil
             self.finalMotionFairPlay = nil
@@ -390,6 +394,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.stationaryBias = RunnitStationaryBias()
             self.sprint = estimator
             self.sprintAnchor = fix; self.sprintPrevious = fix
+            self.elapsed = uptime - self.started
+            self.sprintStartOffsetMs = self.elapsed * 1000
             self.sprintStart = now; self.sprintUptime = uptime
             self.ballistic = RunnitBallisticCapture()
             self.fairPlayGPSPrevious = nil
