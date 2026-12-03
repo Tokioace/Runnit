@@ -1,5 +1,6 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
-import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
+import { MAX_MOTION_GAP_MS, motionWindowGapCount, summarizeMotionWindow } from './motionGap.ts';
+import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { raceStepTimestamps, SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
 import { gpsGapDiagnostics, observedGpsAcceleration, peakSpeedPositionContext } from './sprintGps.ts';
@@ -87,7 +88,7 @@ export function ghostRelativeGpsFix(sample: GpsSample, origin: GpsSample | null,
  * which may also include the confirmation fix after the estimated crossing.
  * Motion omitted after the crossing does not truncate the exported sprint. */
 export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
-  firstMotionOmittedMs: number | null) {
+  firstMotionOmittedMs: number | null, motionTrace?: readonly { t_ms: number; magnitude: number }[]) {
   const origin = state.origin;
   const age = origin === null ? NaN : state.startedAtMs - origin.timestampMs;
   const last = state.lastAccepted;
@@ -96,6 +97,24 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
   const motionTruncated = firstMotionOmittedMs !== null &&
     Number.isFinite(firstMotionOmittedMs) && firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= cutoff;
   const acceleration = observedGpsAcceleration(state);
+  const peak = state.peakSpeedInterval;
+  const windowStart = peak ? Math.max(0, peak.startOffsetMs) : NaN;
+  const windowEnd = peak ? Math.min(cutoff, peak.endOffsetMs) : NaN;
+  let peakSpeedMotionContext = null;
+  if (peak && motionTrace && Number.isFinite(windowStart) && Number.isFinite(windowEnd) && windowEnd > windowStart) {
+    const samples = motionTrace.filter(s => Number.isFinite(s.t_ms) && s.t_ms >= windowStart && s.t_ms <= windowEnd &&
+      isValidAccelerationMagnitude(s.magnitude));
+    const { coverage, gaps } = summarizeMotionWindow(samples, s => s.t_ms, windowStart, windowEnd);
+    let maxMagnitude: number | null = null;
+    for (const sample of samples) maxMagnitude = Math.max(maxMagnitude ?? 0, sample.magnitude);
+    // Phone acceleration magnitude is not runner acceleration or speed validation.
+    peakSpeedMotionContext = { windowStartOffsetMs: windowStart, windowEndOffsetMs: windowEnd,
+      fullGpsIntervalInRace: windowStart === peak.startOffsetMs && windowEnd === peak.endOffsetMs,
+      motionSamples: samples.length, motionCoverage: coverage, motionGapCount: gaps,
+      traceTruncated: firstMotionOmittedMs !== null && Number.isFinite(firstMotionOmittedMs) &&
+        firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= windowEnd,
+      maxPhoneAccelerationMagnitudeMps2: maxMagnitude };
+  }
   return {
     stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
     startFixAgeMs: Number.isFinite(age) && age >= 0 ? age : null,
@@ -106,6 +125,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     ...gpsGapDiagnostics(state),
     peakSpeedInterval: state.peakSpeedInterval ?? null,
     peakSpeedPositionContext: peakSpeedPositionContext(state),
+    peakSpeedMotionContext,
     maxAccelMps2: acceleration === null ? null : safeNumber(acceleration),
     peakAccelerationInterval: acceleration === null ? null : state.peakAccelerationInterval ?? null,
     gpsTraceOmitted: gpsOmitted,

@@ -1,4 +1,4 @@
-import { MAX_MOTION_GAP_MS, motionWindowGapCount } from './motionGap.ts';
+import { summarizeMotionWindow } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 
@@ -85,15 +85,8 @@ export class DuelMotionCapture {
   summarize(finishedAtMs: number, distanceM: number): DuelMotionEvidence {
     const duration = finishedAtMs - this.startedAtMs;
     const samples = this.samples.filter(s => s.timestampMs <= finishedAtMs);
-    let observed = 0;
-    let gaps = 0;
-    for (let i = 1; i < samples.length; i++) {
-      const interval = samples[i].timestampMs - samples[i - 1].timestampMs;
-      if (interval > MAX_MOTION_GAP_MS || this.discontinuities.has(i)) gaps++;
-      else observed += interval;
-    }
-    gaps = motionWindowGapCount(this.startedAtMs, finishedAtMs, samples[0]?.timestampMs, samples[samples.length - 1]?.timestampMs, samples.length, gaps);
-    const coverage = Number.isFinite(duration) && duration > 0 ? Math.min(1, observed / duration) : 0;
+    const { coverage, gaps } = summarizeMotionWindow(samples, s => s.timestampMs,
+      this.startedAtMs, finishedAtMs, this.discontinuities);
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
     const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
     const enough = !truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
