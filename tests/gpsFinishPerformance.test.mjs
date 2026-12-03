@@ -98,3 +98,48 @@ test('peak speed context distinguishes overlapping position radii without suppre
   assert.equal(peakSpeedPositionContext({...ambiguous,peakSpeedInterval:{...ambiguous.peakSpeedInterval,...patch}}),null);
  }
 });
+
+test('peak neighbor context tracks only directly adjacent eligible intervals',()=>{
+ let ghost=createGpsSprint(50,start),duel=createDuelGpsMeasurement(50,start,null);
+ const apply=(m,t,a=3)=>{
+  const sample=syntheticPoint(m,start+t,a);
+  ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+  duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+  assert.deepEqual(duel.sprint,ghost);
+ };
+ apply(0,0);apply(2,1000);apply(11,2000);
+ let neighbors=peakSpeedPositionContext(ghost).neighboringIntervals;
+ assert.ok(Math.abs(neighbors.before.speedMps-2)<1e-8);
+ assert.equal(neighbors.before.durationMs,1000);
+ assert.equal(neighbors.after,null);
+ apply(40,2100); // too frequent
+ apply(17,3000,25); // poor accuracy
+ assert.deepEqual(peakSpeedPositionContext(ghost).neighboringIntervals,neighbors);
+ apply(17,3000);
+ neighbors=peakSpeedPositionContext(ghost).neighboringIntervals;
+ assert.ok(Math.abs(neighbors.after.speedMps-6)<1e-8);
+ assert.equal(neighbors.after.durationMs,1000);
+ apply(27,4000); // replacement peak
+ neighbors=peakSpeedPositionContext(ghost).neighboringIntervals;
+ assert.ok(Math.abs(neighbors.before.speedMps-6)<1e-8);
+ assert.equal(neighbors.after,null);
+ apply(35,8000); // long gap cannot become a neighbor
+ apply(40,9000); // no adjacency to the peak
+ assert.deepEqual(peakSpeedPositionContext(ghost).neighboringIntervals,neighbors);
+ assert.deepEqual(ghostTraceDiagnostics(ghost,0,null).peakSpeedPositionContext.neighboringIntervals,neighbors);
+ assert.equal('peakSpeedNeighbors' in duelGpsMetrics(duel,0).metricsJson,false);
+});
+test('a peak at the finish crossing cannot use the confirmation interval as its neighbor',()=>{
+ const before=crossing();
+ const finished=advance(before,62,11000);
+ assert.equal(before.sprint.peakSpeedNeighbors.after,null);
+ assert.deepEqual(finished.sprint.peakSpeedNeighbors,before.sprint.peakSpeedNeighbors);
+});
+test('stationary adjacent speed is measured zero, not missing evidence',()=>{
+ let state=createGpsSprint(50,start);
+ for(const [m,t] of [[0,0],[0,1000],[8,2000],[8,3000]])
+  state=advanceLiveGpsSprint(state,fix(m,t),start+t);
+ assert.deepEqual(peakSpeedPositionContext(state).neighboringIntervals,{
+  before:{durationMs:1000,speedMps:0},after:{durationMs:1000,speedMps:0}
+ });
+});

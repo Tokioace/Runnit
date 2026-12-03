@@ -59,3 +59,14 @@ test('a finished measurement cannot be reopened and a live abort failure install
  const abort=source.slice(abortStart,abortEnd);
  assert.match(abort,/if \(!isLive\(\)\) return;\s*finishedRef.current = false;\s*const resumedAtMs = Date.now\(\);\s*measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, resumedAtMs\);/);
 });
+
+test('explicit recovery does not attach a noncontiguous speed to a prior peak',()=>{
+ let s=createDuelGpsMeasurement(50,start,fix(0,0));
+ s=apply(s,8,1000);
+ const neighbors=s.sprint.peakSpeedNeighbors;
+ assert.deepEqual(neighbors,{before:null,after:null});
+ s=resumeDuelGpsMeasurement(s,start+1200);
+ s=apply(s,12,2000);
+ s=apply(s,17,3000);
+ assert.deepEqual(s.sprint.peakSpeedNeighbors,neighbors);
+});

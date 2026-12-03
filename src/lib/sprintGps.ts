@@ -22,6 +22,8 @@ type GpsDecision =
   | 'implausible-speed'
   | 'already-finished';
 
+type GpsNeighborSpeed = Readonly<{ durationMs: number; speedMps: number }>;
+
 export type GpsSprintState = Readonly<{
   targetMeters: number;
   startedAtMs: number;
@@ -31,6 +33,8 @@ export type GpsSprintState = Readonly<{
   maxSpeedMps: number;
   /** Local metadata for the exact interval contributing the peak, not an error bound. */
   peakSpeedInterval?: Readonly<{ durationMs: number; startOffsetMs: number; endOffsetMs: number; startAccuracyM: number; endAccuracyM: number }>;
+  /** Adjacent eligible intervals around the selected peak; missing is not zero. */
+  peakSpeedNeighbors?: Readonly<{ before: GpsNeighborSpeed | null; after: GpsNeighborSpeed | null }>;
   /** Last eligible GPS interval speed, reset on observation interruptions. */
   previousSpeedMps: number | null;
   previousSpeedStartOffsetMs?: number;
@@ -131,15 +135,26 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
   const acceleration = beyondTargetCount >= 2 || state.previousSpeedMps === null ||
     !Number.isFinite(midpointSeconds) || midpointSeconds <= 0
     ? null : Math.abs(speedMps - state.previousSpeedMps) / midpointSeconds;
+  const newPeak = beyondTargetCount < 2 && speedMps > state.maxSpeedMps;
   return {
     ...state, lastAccepted: sample, distanceM,
     // The second beyond-target fix confirms a crossing that already happened.
     // Its interval is entirely after that crossing, not sprint performance.
     maxSpeedMps: beyondTargetCount >= 2 ? state.maxSpeedMps : Math.max(state.maxSpeedMps, speedMps),
-    ...(beyondTargetCount < 2 && speedMps > state.maxSpeedMps ? {
+    ...(newPeak ? {
       peakSpeedInterval: { durationMs: elapsedMs,
         startOffsetMs: prev.timestampMs - state.startedAtMs, endOffsetMs: sample.timestampMs - state.startedAtMs,
         startAccuracyM: prev.accuracyM, endAccuracyM: sample.accuracyM },
+      peakSpeedNeighbors: {
+        before: state.previousSpeedMps !== null && previousIntervalStart !== undefined &&
+          Number.isFinite(previousIntervalStart) && previousIntervalStart < prev.timestampMs - state.startedAtMs
+          ? { durationMs: prev.timestampMs - state.startedAtMs - previousIntervalStart, speedMps: state.previousSpeedMps }
+          : null,
+        after: null,
+      },
+    } : beyondTargetCount < 2 && state.peakSpeedInterval?.endOffsetMs === prev.timestampMs - state.startedAtMs &&
+      state.peakSpeedNeighbors && state.peakSpeedNeighbors.after === null && state.previousSpeedMps !== null ? {
+      peakSpeedNeighbors: { ...state.peakSpeedNeighbors, after: { durationMs: elapsedMs, speedMps } },
     } : {}),
     previousSpeedMps: beyondTargetCount >= 2 ? state.previousSpeedMps : speedMps,
     previousSpeedStartOffsetMs: beyondTargetCount >= 2 ? state.previousSpeedStartOffsetMs : prev.timestampMs - state.startedAtMs,
@@ -173,7 +188,8 @@ export function peakSpeedPositionContext(state: GpsSprintState) {
   const reportedAccuracyRateMps = combinedReportedAccuracyM / seconds;
   if (![segmentDistanceM, combinedReportedAccuracyM, reportedAccuracyRateMps].every(Number.isFinite)) return null;
   return { segmentDistanceM, combinedReportedAccuracyM, reportedAccuracyRateMps,
-    nominalAccuracyRegionsOverlap: segmentDistanceM <= combinedReportedAccuracyM };
+    nominalAccuracyRegionsOverlap: segmentDistanceM <= combinedReportedAccuracyM,
+    neighboringIntervals: state.peakSpeedNeighbors ?? { before: null, after: null } };
 }
 
 /** Observed GPS acceleration, not verified runner acceleration. Missing evidence is not zero. */
@@ -206,6 +222,7 @@ export function separateGpsCrossingAfterGap(prior: GpsSprintState, next: GpsSpri
       longestObservationGapMs: Math.max(prior.longestObservationGapMs ?? 0, gap),
     }),
     maxSpeedMps: prior.maxSpeedMps, peakSpeedInterval: prior.peakSpeedInterval, previousSpeedMps: null, maxAccelMps2: prior.maxAccelMps2,
+    peakSpeedNeighbors: prior.peakSpeedNeighbors,
     previousSpeedStartOffsetMs: undefined, peakAccelerationInterval: prior.peakAccelerationInterval,
     hasAccelerationObservation: prior.hasAccelerationObservation,
     beyondTargetCount: beyond ? 1 : 0,
