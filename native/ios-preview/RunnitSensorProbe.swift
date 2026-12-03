@@ -166,7 +166,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         status = reason
         finalMotion = motionSummary()
         // Freeze the same diagnostic validity decision before evaluating FairPlay.
-        if let fusion = fusion { finalFusion = fusionSummary(fusion, failed: reason != "completed") }
+        if let fusion = fusion {
+            let finishTime = sprintUptime.flatMap { go in sprint?.finishSeconds.map { go + $0 } }
+            let incomplete = finishTime.map { !fusion.hasCoverage(through: $0) } ?? false
+            finalFusion = fusionSummary(fusion, failed: reason != "completed" || incomplete)
+        }
         let usableFusion = finalFusion?["failed"] as? Bool == false ? fusion : nil
         if reason == "completed", let go = sprintUptime, let crossing = sprint?.finishSeconds,
            let fusion = usableFusion {

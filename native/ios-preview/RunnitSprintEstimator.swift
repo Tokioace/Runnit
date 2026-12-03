@@ -493,6 +493,12 @@ struct RunnitNativeFusion {
         let age = time - timeline.coveredThrough
         return !failed && age.isFinite && age >= 0 && age <= 0.25
     }
+    // push drains every queued GPS fix through coveredThrough before returning.
+    // Consequently a covered finish has no unprocessed in-race GPS fix.
+    // A queued confirmation after the finish is not required for this gate.
+    func hasCoverage(through time: Double) -> Bool {
+        !failed && time.isFinite && timeline.coveredThrough >= time
+    }
     init(filter: RunnitKalmanPlane, targetM: Int? = nil) { timeline = RunnitFusionTimeline(filter: filter, targetM: targetM) }
     func crossingQuality(at time: Double) -> RunnitCrossingQuality {
         RunnitCrossingQuality.classify(failed: failed, fresh: isGPSFresh(at: time),

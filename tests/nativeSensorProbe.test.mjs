@@ -196,7 +196,7 @@ test('native fusion retains aggregate diagnostics and clears them on next probe'
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/self\.finalFusion = nil/);
  assert.match(swift,/if fusion == nil, let finalFusion = finalFusion \{ result\["experimentalFusion"\] = finalFusion \}/);
- assert.match(swift,/if let fusion = fusion \{ finalFusion = fusionSummary\(fusion, failed: reason != "completed"\) \}/);
+ assert.match(swift,/if let fusion = fusion \{\s*let finishTime = sprintUptime\.flatMap \{ go in sprint\?\.finishSeconds\.map \{ go \+ \$0 \} \}\s*let incomplete = finishTime\.map \{ !fusion\.hasCoverage\(through: \$0\) \} \?\? false\s*finalFusion = fusionSummary\(fusion, failed: reason != "completed" \|\| incomplete\)/);
  assert.match(swift,/filter\.positionUncertaintyM/);
  assert.match(swift,/filter\.velocityUncertaintyMps/);
 });

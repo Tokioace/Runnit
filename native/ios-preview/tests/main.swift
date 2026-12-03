@@ -740,3 +740,26 @@ do {
         check(fusion.failed && !fusion.isMotionFresh(at: 100.751), "failed fusion never advertises fresh motion")
     }
 }
+
+do {
+    for target in [50, 75, 100] {
+        let plane = RunnitKalmanPlane(time: 100, accuracyM: 3)!
+        var fusion = RunnitNativeFusion(filter: plane, targetM: target)
+        fusion.push(.init(time: 100.125, east: 0, north: 0))
+        fusion.observe(time: 100.125, east: 0, north: 0, accuracy: 3)
+        fusion.observe(time: 100.25, east: 0, north: 0, accuracy: 3)
+        check(fusion.accepted == 1, "in-race GPS fix queued until IMU coverage")
+        check(fusion.isGPSFresh(at: 100.25) && fusion.isMotionFresh(at: 100.25), "both sensors fresh despite pending fix")
+        check(!fusion.hasCoverage(through: 100.25), "freshness cannot establish finish coverage")
+        fusion.observe(time: 100.375, east: 0, north: 0, accuracy: 3)
+        fusion.push(.init(time: 100.25, east: 0, north: 0))
+        check(fusion.accepted == 2, "covered in-race GPS fix drained")
+        check(fusion.hasCoverage(through: 100.25), "exact finish boundary covered even with later confirmation queued")
+        check(!fusion.hasCoverage(through: 100.251), "unobserved tail remains uncovered")
+        check(!fusion.hasCoverage(through: .nan) && !fusion.hasCoverage(through: .infinity), "invalid finish rejected")
+        fusion.push(.init(time: 100.375, east: 0, north: 0))
+        check(fusion.accepted == 3 && fusion.hasCoverage(through: 100.375), "later coverage drains confirmation")
+        fusion.push(.init(time: 100.75, east: 0, north: 0))
+        check(fusion.failed && !fusion.hasCoverage(through: 100.25), "failed fusion cannot advertise coverage")
+    }
+}
