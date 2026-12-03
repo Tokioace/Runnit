@@ -95,3 +95,36 @@ test('Ghost and duel calculate the same speed and acceleration from one evaluato
   assert.equal(ghostTraceDiagnostics(sprint,0,null).maxAccelMps2,expected===null?null:Number(expected.toFixed(2)));
  }
 });
+
+test('unequal GPS intervals recover constant acceleration using interval midpoint separation',()=>{
+ for(const target of [50,75,100]){
+  for(const [firstMs,secondMs] of [[1000,200],[200,1000],[600,600],[700,1300]]){
+   for(const signedAccel of [2,-2]){
+    // Exact straight-line quadratic displacement: v0=5 m/s, constant a.
+    const distance=t=>5*t+0.5*signedAccel*t*t;
+    const anchor=fix(0,0);
+    let ghost=primeGpsSprint(createGpsSprint(target,start),anchor);
+    let duel=createDuelGpsMeasurement(target,start,anchor);
+    for(const t of [firstMs,firstMs+secondMs]){
+     const sample=fix(distance(t/1000),t);
+     ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+     duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+     assert.deepEqual(duel.sprint,ghost);
+    }
+    assert.ok(Math.abs(ghost.maxAccelMps2-2)<1e-8);
+    assert.ok(Math.abs(duelGpsMetrics(duel,0).maxAccelMps2-2)<1e-8);
+    assert.deepEqual([ghost.peakAccelerationInterval.startOffsetMs,ghost.peakAccelerationInterval.middleOffsetMs,ghost.peakAccelerationInterval.endOffsetMs],[0,firstMs,firstMs+secondMs]);
+   }
+  }
+ }
+});
+test('a speed baseline without its acquisition interval cannot fabricate acceleration',()=>{
+ const state=advanceLiveGpsSprint(primeGpsSprint(createGpsSprint(50,start),fix(0,0)),fix(4,1000),start+1000);
+ for(const offset of [undefined,NaN,Infinity,1000,2000]){
+  const missing={...state,previousSpeedStartOffsetMs:offset};
+  const next=advanceLiveGpsSprint(missing,fix(10,2000),start+2000);
+  assert.equal(observedGpsAcceleration(next),null);
+  assert.equal(next.peakAccelerationInterval,undefined);
+  assert.equal(next.previousSpeedStartOffsetMs,1000);
+ }
+});

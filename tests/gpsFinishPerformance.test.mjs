@@ -58,7 +58,7 @@ test('peak GPS interval metadata follows the actual peak and stays local',()=>{
  assert.deepEqual([acceleration.startOffsetMs,acceleration.middleOffsetMs,acceleration.endOffsetMs],[0,1000,1200]);
  assert.ok(Math.abs(acceleration.previousSpeedMps-2)<.001);
  assert.ok(Math.abs(acceleration.currentSpeedMps-10)<.001);
- assert.ok(Math.abs(ghost.maxAccelMps2-40)<.001);
+ assert.ok(Math.abs(ghost.maxAccelMps2-8/.6)<.001);
  apply(30,1400,3); // rejected jump
  assert.deepEqual(ghost.peakSpeedInterval,peak);
  apply(42,4400,3); // accepted gap, higher interval speed must not replace peak
