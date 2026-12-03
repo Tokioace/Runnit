@@ -487,6 +487,12 @@ struct RunnitNativeFusion {
         guard !failed, accepted > 0, let age = gpsAge(at: time) else { return false }
         return age <= 3
     }
+    // The last covered IMU timestamp (or GO before the first sample) is
+    // authoritative even if a callback or watchdog tick has not arrived yet.
+    func isMotionFresh(at time: Double) -> Bool {
+        let age = time - timeline.coveredThrough
+        return !failed && age.isFinite && age >= 0 && age <= 0.25
+    }
     init(filter: RunnitKalmanPlane, targetM: Int? = nil) { timeline = RunnitFusionTimeline(filter: filter, targetM: targetM) }
     func crossingQuality(at time: Double) -> RunnitCrossingQuality {
         RunnitCrossingQuality.classify(failed: failed, fresh: isGPSFresh(at: time),

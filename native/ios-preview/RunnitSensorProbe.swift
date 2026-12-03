@@ -85,7 +85,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         let filter = predicted ?? fusion.timeline.filter
         let now = ProcessInfo.processInfo.systemUptime
         let stale = fusion.accepted > 0 && !fusion.isGPSFresh(at: now)
-        let unusable = failed || fusion.failed || predicted == nil || stale
+        let unusable = failed || fusion.failed || predicted == nil || stale || !fusion.isMotionFresh(at: now)
         var summary: [String: Any] = ["accepted": fusion.accepted, "failed": unusable]
         if !unusable, let state = predicted, fusion.accepted > 0 {
             summary["distanceM"] = state.distanceM
@@ -117,10 +117,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             finish("sensor-error")
             return
         }
-        guard let fusion = fusion, let go = sprintUptime else { return }
-        let motionAge = now - max(go, lastMotion ?? go)
+        guard let fusion = fusion, sprintUptime != nil else { return }
         guard !fusion.failed, let gpsAge = fusion.gpsAge(at: now),
-              gpsAge <= 3, motionAge >= 0, motionAge <= 0.25 else {
+              gpsAge <= 3, fusion.isMotionFresh(at: now) else {
             retainFusionFailure()
             self.fusion = nil; fusionPlane = nil
             return
