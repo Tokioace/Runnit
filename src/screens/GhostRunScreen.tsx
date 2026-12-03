@@ -885,7 +885,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       raw_location_included: false,
       ...summary,
       recorded_at: terminal.recordedAt,
-      diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current),
+      diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
       native_diagnostic_pending: nativeTerminal.current?.pending === true,
       native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms),
       gps: gpsTraceRef.current,

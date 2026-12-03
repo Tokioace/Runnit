@@ -12,7 +12,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   stepCounterVersion:'live-peak-sprint-v1',startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  peakSpeedInterval:null,peakSpeedPositionContext:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  peakSpeedInterval:null,peakSpeedPositionContext:null,peakSpeedMotionContext:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));
@@ -42,7 +42,7 @@ test('coverage is reset per run, counted at the caps, and exported only locally'
  const a=source.indexOf('const exportJson ='),b=source.indexOf('const reset =',a);
  assert.ok(a>=0&&b>a);
  const exported=source.slice(a,b);
- assert.match(exported,/diagnostics: ghostTraceDiagnostics\(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current\)/);
+ assert.match(exported,/diagnostics: ghostTraceDiagnostics\(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current\)/);
  assert.doesNotMatch(exported,/latitude:|longitude:|user_id:|startedAtMs:/);
  const save=source.slice(source.indexOf('const saveSummary ='),source.indexOf('const stopRun ='));
  assert.doesNotMatch(save,/ghostTraceDiagnostics|gpsTraceOmittedRef|firstMotionOmittedMsRef/);
@@ -81,4 +81,33 @@ test('peak interval keeps race-relative acquisition times across rejected fixes,
  assert.notEqual(s.finishTimestampMs,null);
  assert.deepEqual(ghostTraceDiagnostics(s,0,null).peakSpeedInterval,peak);
  assert.equal(peak.endOffsetMs-peak.startOffsetMs,peak.durationMs);
+});
+
+test('peak GPS motion context clips to GO and finish without crediting unrelated samples',()=>{
+ const state={...createGpsSprint(50,start),finishTimestampMs:start+1000,
+  peakSpeedInterval:{durationMs:1600,startOffsetMs:-300,endOffsetMs:1300,startAccuracyM:3,endAccuracyM:3}};
+ const trace=[{t_ms:-100,magnitude:90},...Array.from({length:11},(_,i)=>({t_ms:i*100,magnitude:4})),{t_ms:1100,magnitude:90}];
+ const context=ghostTraceDiagnostics(state,0,1100,trace).peakSpeedMotionContext;
+ assert.deepEqual(context,{windowStartOffsetMs:0,windowEndOffsetMs:1000,fullGpsIntervalInRace:false,
+  motionSamples:11,motionCoverage:1,motionGapCount:0,traceTruncated:false,maxPhoneAccelerationMagnitudeMps2:4});
+ assert.equal(ghostTraceDiagnostics(state,0,1000,trace).peakSpeedMotionContext.traceTruncated,true);
+ assert.equal(ghostTraceDiagnostics(state,0,null,[]).peakSpeedMotionContext.motionCoverage,0);
+ assert.equal(ghostTraceDiagnostics(state,0,null,[]).peakSpeedMotionContext.maxPhoneAccelerationMagnitudeMps2,null);
+ assert.equal(ghostTraceDiagnostics(state,0,null).peakSpeedMotionContext,null);
+});
+test('peak motion coverage uses the same gap accounting as duel evidence',async()=>{
+ const {DuelMotionCapture}=await import('../src/lib/duelMotionEvidence.ts');
+ const state={...createGpsSprint(50,start),peakSpeedInterval:{durationMs:1000,startOffsetMs:1000,endOffsetMs:2000,startAccuracyM:3,endAccuracyM:3}};
+ const trace=[0,500,1000,1100,1200,1600,1700,1800,1900,2000,2500].map(t_ms=>({t_ms,magnitude:t_ms<1000||t_ms>2000?90:2}));
+ const context=ghostTraceDiagnostics(state,0,null,trace).peakSpeedMotionContext;
+ const duel=new DuelMotionCapture(start+1000);
+ for(const sample of trace)duel.push({timestampMs:start+sample.t_ms,accelerationMagnitudeMps2:sample.magnitude});
+ const evidence=duel.summarize(start+2000,50);
+ assert.equal(context.fullGpsIntervalInRace,true);
+ assert.equal(context.motionSamples,evidence.motionSamples);
+ assert.equal(context.motionCoverage,evidence.motionCoverage);
+ assert.equal(context.motionGapCount,1);
+ assert.equal(context.motionGapCount,evidence.motionGapCount);
+ assert.equal(context.maxPhoneAccelerationMagnitudeMps2,2);
+ assert.equal('peakSpeedMotionContext' in ghostSummary(state,0,0,0,'unavailable',false,false),false);
 });
