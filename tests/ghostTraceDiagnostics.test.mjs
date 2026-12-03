@@ -10,7 +10,7 @@ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.met
 test('local coverage metadata separates primed start age, observed time and crossing bracket',()=>{
  let s=primeGpsSprint(createGpsSprint(50,start),syntheticPoint(0,start-400,4.9));
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
-  startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
+  stepCounterVersion:'live-peak-sprint-v1',startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
   peakSpeedInterval:null,maxAccelMps2:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });

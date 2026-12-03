@@ -2,6 +2,7 @@ import { observedGpsAcceleration, advanceLiveGpsSprint, createGpsSprint, isFresh
 import { isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
+import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 
 /** Unverified client measurement only. Not server-side anti-cheat or proof of a sprint. */
 type DuelGpsMeasurement = Readonly<{
@@ -78,6 +79,7 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
       staleFixes: state.staleFixes,
       usedPrestartFix: state.usedPrestartFix,
       measurement: 'gps-displacement-v1',
+      stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
       verification: 'unverified',
       ...(motion ? { motionEvidence: motion.motionEvidence, motionCoverage: motion.motionCoverage,
         motionSamples: motion.motionSamples, motionGapCount: motion.motionGapCount,

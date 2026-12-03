@@ -3,6 +3,9 @@ import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { MIN_SPRINT_PEAK_INTERVAL_MS } from './sprintCadence.ts';
 import type { MotionSample } from './fairPlay';
 
+/** Diagnostic algorithm identity, not a measurement-quality or verification flag. */
+export const SPRINT_STEP_COUNTER_VERSION = 'live-peak-sprint-v1';
+
 /** Keep only confirmed peaks belonging to the same inclusive GO/finish window. */
 export function raceStepTimestamps(timestampsMs: readonly number[], startedAtMs: number, finishedAtMs: number): number[] {
   return timestampsMs.filter(t => Number.isFinite(t) && t >= startedAtMs && t <= finishedAtMs);
