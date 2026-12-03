@@ -187,7 +187,7 @@ test('native GPS velocity uses same fix timestamp and rejects invalid metadata',
 test('fusion watchdog checks freshness without sensor callbacks and stops on finish',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/Timer\(timeInterval: 0\.1, repeats: true\) \{ \[weak self\] _ in\s*self\?\.checkFusionWatchdog\(\)/);
- assert.match(swift,/gpsAge <= 3, motionAge >= 0, motionAge <= 0\.25/);
+ assert.match(swift,/gpsAge <= 3, fusion.isMotionFresh\(at: now\)/);
  assert.match(swift,/fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
  assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
 });
@@ -319,7 +319,7 @@ test('native terminal fusion summary suppresses stale GPS estimates even between
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const summary=swift.slice(swift.indexOf('private func fusionSummary'),swift.indexOf('private func retainFusionFailure'));
  assert.match(summary,/let stale = fusion.accepted > 0 && !fusion.isGPSFresh\(at: now\)/);
- assert.match(summary,/let unusable = failed \|\| fusion.failed \|\| predicted == nil \|\| stale/);
+ assert.match(summary,/let unusable = failed \|\| fusion.failed \|\| predicted == nil \|\| stale \|\| !fusion.isMotionFresh\(at: now\)/);
  assert.match(summary,/"failed": unusable/);
  assert.match(summary,/if !unusable, let state = predicted, fusion.accepted > 0/);
  assert.match(summary,/unusable \? \.invalid : fusion.crossingQuality\(at: now\)/);

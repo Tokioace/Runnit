@@ -719,3 +719,24 @@ do {
         check(fusion.accepted == 1, "late coverage cannot recover invalid fusion")
     }
 }
+
+do {
+    for target in [50, 75, 100] {
+        let plane = RunnitKalmanPlane(time: 100, accuracyM: 3)!
+        var fusion = RunnitNativeFusion(filter: plane, targetM: target)
+        check(fusion.isMotionFresh(at: 100.25), "initial GO grace includes exact boundary")
+        check(!fusion.isMotionFresh(at: 100.251), "missing initial motion is stale")
+        fusion.push(.init(time: 100.25, east: 0, north: 0))
+        fusion.observe(time: 100.25, east: 0, north: 0, accuracy: 3)
+        check(fusion.isMotionFresh(at: 100.5), "exact motion freshness boundary")
+        check(fusion.isGPSFresh(at: 100.501), "GPS still fresh between watchdog ticks")
+        check(fusion.timeline.predictedState() != nil, "prediction alone cannot prove current IMU coverage")
+        check(!fusion.isMotionFresh(at: 100.501), "terminal summary must reject stale motion")
+        check(!fusion.isMotionFresh(at: 100.249), "backwards motion freshness clock")
+        check(!fusion.isMotionFresh(at: .nan), "nonfinite clock rejected")
+        fusion.push(.init(time: 100.5, east: 0, north: 0))
+        check(fusion.isMotionFresh(at: 100.5), "new valid motion restores freshness before watchdog failure")
+        fusion.push(.init(time: 100.751, east: 0, north: 0))
+        check(fusion.failed && !fusion.isMotionFresh(at: 100.751), "failed fusion never advertises fresh motion")
+    }
+}
