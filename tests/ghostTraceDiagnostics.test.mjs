@@ -12,7 +12,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   stepCounterVersion:'live-peak-sprint-v1',startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  peakSpeedInterval:null,maxAccelMps2:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  peakSpeedInterval:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));
@@ -55,6 +55,7 @@ test('local acceleration diagnostics distinguish missing evidence from measured 
  assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,null);
  s=apply(s,0,2000);
  assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,0);
+ assert.deepEqual(ghostTraceDiagnostics(s,0,null).peakAccelerationInterval,{startOffsetMs:0,middleOffsetMs:1000,endOffsetMs:2000,previousSpeedMps:0,currentSpeedMps:0});
  s=apply(s,5,3000);
  assert.equal(ghostTraceDiagnostics(s,0,null).maxAccelMps2,5);
  s=apply(s,25,7000);

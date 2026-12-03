@@ -27,7 +27,7 @@ export function createDuelGpsMeasurement(targetM: number, startedAtMs: number, s
 export function resumeDuelGpsMeasurement(state: DuelGpsMeasurement, resumedAtMs: number): DuelGpsMeasurement {
   if (state.sprint.finishTimestampMs !== null || !Number.isFinite(resumedAtMs)) return state;
   return { ...state, resumeAfterMs: Math.max(resumedAtMs, state.resumeAfterMs ?? -Infinity),
-    sprint: { ...state.sprint, previousSpeedMps: null, beyondTargetCount: 0,
+    sprint: { ...state.sprint, previousSpeedMps: null, previousSpeedStartOffsetMs: undefined, beyondTargetCount: 0,
       crossingTimestampMs: null, crossingIntervalMs: null } };
 }
 

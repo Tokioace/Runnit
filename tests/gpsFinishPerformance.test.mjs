@@ -53,6 +53,12 @@ test('peak GPS interval metadata follows the actual peak and stays local',()=>{
  const peak={durationMs:200,startOffsetMs:1000,endOffsetMs:1200,startAccuracyM:4,endAccuracyM:8};
  assert.deepEqual(ghost.peakSpeedInterval,peak);
  assert.ok(Math.abs(ghost.maxSpeedMps-10)<.001);
+ const acceleration=ghost.peakAccelerationInterval;
+ assert.ok(acceleration);
+ assert.deepEqual([acceleration.startOffsetMs,acceleration.middleOffsetMs,acceleration.endOffsetMs],[0,1000,1200]);
+ assert.ok(Math.abs(acceleration.previousSpeedMps-2)<.001);
+ assert.ok(Math.abs(acceleration.currentSpeedMps-10)<.001);
+ assert.ok(Math.abs(ghost.maxAccelMps2-40)<.001);
  apply(30,1400,3); // rejected jump
  assert.deepEqual(ghost.peakSpeedInterval,peak);
  apply(42,4400,3); // accepted gap, higher interval speed must not replace peak
@@ -60,6 +66,9 @@ test('peak GPS interval metadata follows the actual peak and stays local',()=>{
  apply(51,5400,2);apply(62,6400,1); // confirmation excluded
  assert.ok(ghost.finishTimestampMs!==null);
  assert.deepEqual(ghostTraceDiagnostics(ghost,0,null).peakSpeedInterval,peak);
+ assert.deepEqual(ghostTraceDiagnostics(ghost,0,null).peakAccelerationInterval,acceleration);
+ assert.equal('peakAccelerationInterval' in ghostSummary(ghost,0,0,0,'unavailable',false,true),false);
+ assert.equal('peakAccelerationInterval' in duelGpsMetrics(duel,0).metricsJson,false);
  assert.equal('peakSpeedInterval' in ghostSummary(ghost,0,0,0,'unavailable',false,true),false);
  assert.equal('peakSpeedInterval' in duelGpsMetrics(duel,0).metricsJson,false);
 });
