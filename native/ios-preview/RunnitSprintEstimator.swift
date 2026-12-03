@@ -16,7 +16,7 @@ struct RunnitSprintEstimator {
     private(set) var finishSeconds: Double?
     private(set) var invalid = false
     private var previousSeconds: Double
-    private var crossing: Double?
+    private(set) var crossing: Double?
     private var beyond = 0
 
     init?(targetM: Int, anchorSeconds: Double) {
@@ -484,6 +484,8 @@ struct RunnitNativeFusion {
     private var pending: [(time: Double, east: Double, north: Double, accuracy: Double, velocity: RunnitGPSVelocity?)] = []
     private(set) var accepted = 0
     private(set) var failed = false
+    private var finishCandidateTime: Double?
+    private var finishSnapshot: RunnitKalmanPlane?
     // Freshness is measured from the last accepted GPS measurement, not callback arrival.
     func gpsAge(at time: Double) -> Double? {
         let age = time - timeline.filter.lastObservation
@@ -506,6 +508,23 @@ struct RunnitNativeFusion {
         !failed && time.isFinite && timeline.coveredThrough >= time
     }
     init(filter: RunnitKalmanPlane, targetM: Int? = nil) { timeline = RunnitFusionTimeline(filter: filter, targetM: targetM) }
+    // The GPS estimator owns the candidate; a retreat or replacement clears
+    // the snapshot. No second crossing detector or persistent trace.
+    mutating func setFinishCandidate(_ time: Double?) {
+        guard finishCandidateTime != time else { return }
+        finishCandidateTime = time
+        finishSnapshot = nil
+    }
+    private mutating func captureFinishSnapshot() {
+        guard !failed, accepted > 0, finishSnapshot == nil, let time = finishCandidateTime,
+              pending.first.map({ $0.time > time }) ?? true else { return }
+        finishSnapshot = timeline.predictedState(through: time)
+    }
+    func finishState(at time: Double) -> RunnitKalmanPlane? {
+        guard !failed else { return nil }
+        if let snapshot = finishSnapshot, snapshot.time == time { return snapshot }
+        return timeline.predictedState(through: time)
+    }
     func crossingQuality(at time: Double) -> RunnitCrossingQuality {
         RunnitCrossingQuality.classify(failed: failed, fresh: isGPSFresh(at: time),
             crossing: timeline.correctedCrossing, uncertainty: timeline.crossingUncertainty)
@@ -517,10 +536,12 @@ struct RunnitNativeFusion {
         guard sample.time - timeline.coveredThrough <= 0.25,
               timeline.push(sample) else { failed = true; pending.removeAll(); return }
         while let fix = pending.first, fix.time <= sample.time {
+            captureFinishSnapshot()
             pending.removeFirst()
             if timeline.observe(time: fix.time, east: fix.east, north: fix.north, accuracyM: fix.accuracy, velocity: fix.velocity) { accepted += 1 }
             else { failed = true; pending.removeAll(); return }
         }
+        captureFinishSnapshot()
         // Process covered queued fixes first; they may restore freshness.
         if let age = gpsAge(at: sample.time), age > 3 {
             failed = true; pending.removeAll()
@@ -534,8 +555,10 @@ struct RunnitNativeFusion {
         // Do not reserve a timestamp or queue slot for an unusable fix.
         guard east.isFinite, north.isFinite else { return }
         if pending.isEmpty && time <= timeline.coveredThrough {
+            if let candidate = finishCandidateTime, candidate < time { captureFinishSnapshot() }
             if timeline.observe(time: time, east: east, north: north, accuracyM: accuracy, velocity: velocity) {
                 accepted += 1
+                captureFinishSnapshot()
             } else {
                 failed = true; pending.removeAll()
             }
@@ -543,6 +566,7 @@ struct RunnitNativeFusion {
         }
         guard pending.count < 16 else { failed = true; pending.removeAll(); return }
         pending.append((time, east, north, accuracy, velocity))
+        captureFinishSnapshot()
     }
 }
 

@@ -786,3 +786,57 @@ do {
         check(timeline.predictedState()?.time == 100.375, "live snapshot remains available")
     }
 }
+
+do {
+    for target in [50, 75, 100] {
+        var estimator = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
+        let approach = Double(target) - 2
+        for i in 1...10 {
+            check(estimator.accept(seconds: Double(i), displacementM: approach * Double(i)/10,
+                segmentM: approach/10, accuracyM: 3), "candidate approach")
+        }
+        check(estimator.accept(seconds: 11, displacementM: Double(target)+2, segmentM: 4, accuracyM: 3), "first crossing")
+        check(estimator.crossing == 10.5 && estimator.finishSeconds == nil, "candidate available before confirmation")
+        check(estimator.accept(seconds: 12, displacementM: Double(target)-1, segmentM: 3, accuracyM: 3), "retreat")
+        check(estimator.crossing == nil, "retreat clears candidate")
+        check(estimator.accept(seconds: 13, displacementM: Double(target)+1, segmentM: 2, accuracyM: 3), "replacement crossing")
+        check(estimator.crossing == 12.5, "new candidate")
+        check(estimator.accept(seconds: 14, displacementM: Double(target)+3, segmentM: 2, accuracyM: 3), "confirm")
+        check(estimator.finishSeconds == estimator.crossing, "same candidate confirmed")
+
+        for queued in [false, true] {
+            var fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 100, accuracyM: 3)!, targetM: target)
+            fusion.push(.init(time: 100.125, east: 0, north: 0))
+            fusion.observe(time: 100.125, east: 0, north: 0, accuracy: 3)
+            fusion.setFinishCandidate(100.25)
+            if queued {
+                fusion.observe(time: 100.1875, east: 0, north: 0, accuracy: 3)
+                fusion.observe(time: 100.375, east: 0, north: 0, accuracy: 3)
+                fusion.push(.init(time: 100.25, east: 0, north: 0))
+                check(fusion.accepted == 2, "earlier queued correction applied first")
+            } else {
+                fusion.push(.init(time: 100.25, east: 0, north: 0))
+            }
+            let expected = fusion.timeline.predictedState(through: 100.25)!
+            fusion.push(.init(time: 100.375, east: 8, north: 0))
+            if !queued { fusion.observe(time: 100.375, east: 0, north: 0, accuracy: 3) }
+            check(!fusion.failed, "healthy delayed confirmation")
+            check(fusion.timeline.predictedState(through: 100.25) == nil, "old state no longer in live timeline")
+            let saved = fusion.finishState(at: 100.25)
+            check(saved?.time == expected.time && saved?.speedMps == expected.speedMps &&
+                saved?.positionUncertaintyM == expected.positionUncertaintyM, "retain causal snapshot")
+            fusion.setFinishCandidate(100.25)
+            check(fusion.finishState(at: 100.25) != nil, "confirmation preserves same candidate")
+            fusion.setFinishCandidate(nil)
+            check(fusion.finishState(at: 100.25) == nil, "retreat removes stale snapshot")
+            fusion.setFinishCandidate(100.5)
+            fusion.push(.init(time: 100.5, east: 0, north: 0))
+            fusion.observe(time: 100.625, east: 0, north: 0, accuracy: 3)
+            fusion.push(.init(time: 100.625, east: 0, north: 0))
+            check(fusion.finishState(at: 100.5)?.time == 100.5, "replacement snapshot retained")
+            check(fusion.finishState(at: 100.25) == nil, "old candidate never reused")
+            fusion.push(.init(time: 101, east: 0, north: 0))
+            check(fusion.failed && fusion.finishState(at: 100.5) == nil, "failure suppresses snapshot")
+        }
+    }
+}
