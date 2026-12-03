@@ -121,8 +121,16 @@ export function advanceGpsSprint(state: GpsSprintState, sample: GpsSample): GpsS
     // Diagnostic bracket, not a calibrated error bound for the finish time.
     crossingIntervalMs = elapsedMs;
   }
-  const acceleration = beyondTargetCount >= 2 || state.previousSpeedMps === null
-    ? null : Math.abs(speedMps - state.previousSpeedMps) / elapsedSeconds;
+  // Segment speeds are interval averages, located at their midpoints.
+  // For adjacent intervals the midpoint separation is half their total duration.
+  // Dividing by only the newest interval biases acceleration when cadence varies.
+  const previousIntervalStart = state.previousSpeedStartOffsetMs;
+  const midpointSeconds = previousIntervalStart !== undefined &&
+    previousIntervalStart < prev.timestampMs - state.startedAtMs
+    ? (sample.timestampMs - state.startedAtMs - previousIntervalStart) / 2000 : NaN;
+  const acceleration = beyondTargetCount >= 2 || state.previousSpeedMps === null ||
+    !Number.isFinite(midpointSeconds) || midpointSeconds <= 0
+    ? null : Math.abs(speedMps - state.previousSpeedMps) / midpointSeconds;
   return {
     ...state, lastAccepted: sample, distanceM,
     // The second beyond-target fix confirms a crossing that already happened.
