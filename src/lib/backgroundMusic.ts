@@ -19,7 +19,7 @@ let gain: GainNode | null = null;
 let context: AudioContext | null = null;
 let active = false;
 let unlocked = false;
-let pending = false;
+let pending: object | null = null;
 let pauseTimer: ReturnType<typeof setTimeout> | undefined;
 let ramp = { from: 0, to: 0, start: 0, end: 0 };
 
@@ -45,6 +45,9 @@ function setGain(to: number, duration: number) {
   ramp = { from: duration ? from : to, to, start: now, end: now + duration };
 }
 function stopNow() {
+  // pause() can reject an outstanding play promise later. Retire that
+  // attempt before stopping so it cannot change a subsequent playback.
+  pending = null;
   clearPause();
   setGain(0, 0);
   player?.pause();
@@ -76,14 +79,23 @@ function reconcile() {
     return;
   }
   if (pending) return;
-  pending = true;
-  void player.play().then(() => {
-    if (mayPlay()) setGain(volume, FADE_IN_SECONDS);
-    else stopNow();
-  }).catch(() => { unlocked = false; stopNow(); }).finally(() => { pending = false; });
+  const attempt = {};
+  pending = attempt;
+  const failed = () => {
+    if (pending !== attempt) return;
+    unlocked = false;
+    stopNow();
+  };
+  try {
+    void player.play().then(() => {
+      if (pending !== attempt) return;
+      if (mayPlay()) setGain(volume, FADE_IN_SECONDS);
+      else stopNow();
+    }).catch(failed).finally(() => { if (pending === attempt) pending = null; });
+  } catch { failed(); }
 }
 function activate() {
-  if (!mayPlay() || pending) return;
+  if (!mayPlay()) return;
   try {
     const ctx = sharedRaceAudioContext();
     if (!ctx) return;
