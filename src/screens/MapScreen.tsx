@@ -1118,11 +1118,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
       try {
         const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 });
-        if (!isActive || error) return; // never replace real races with demo on a network failure
+        if (!isActive || error || !Array.isArray(data)) return; // only a confirmed list may replace the feed
         if (finishAccountRef.current !== authUser.id) return;
 
         let mapped: OpenRun[] = [];
-        if (data && data.length > 0) {
+        if (data.length > 0) {
           const hostIds = Array.from(new Set(data
             .filter((d: any) => d.status === 'open' &&
               (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
@@ -1136,7 +1136,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 .from('users')
                 .select('id, username')
                 .in('id', hostIds).abortSignal(signal));
-              if (!namesError && names) hostUsers = names;
+              if (!namesError && Array.isArray(names)) hostUsers = names.filter(row =>
+                row && typeof row.id === 'string' && typeof row.username === 'string');
             } catch {
               // A rejected nickname request must not discard valid races.
             }
@@ -1194,9 +1195,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         .eq('status', 'open')
         .gt('expires_at', new Date().toISOString())
         .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
-      if (!active || error) return;
+      if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
-      setRegionalRuns((data ?? []).flatMap(row => {
+      setRegionalRuns(data.flatMap(row => {
         if (knownNonOpenRunIdsRef.current.has(row.id)) return [];
         if (!isOpenEventAvailable(row.expires_at)) return [];
         const location = parseGeographyPoint(row.location);

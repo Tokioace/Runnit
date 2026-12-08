@@ -14,7 +14,7 @@ test('regional discovery serializes polls and prioritizes visible reconnect',()=
   assert.match(regional,/active = false;\s*regionalQueue.close\(\);\s*regionalReadController.abort\(\);\s*window.clearInterval\(id\)/);
 });
 test('regional responses cannot restore expired events or publish to retired accounts',()=>{
-  assert.match(regional,/if \(!active \|\| error\) return;\s*if \(finishAccountRef.current !== authUser.id\) return;/);
+  assert.match(regional,/if \(!active \|\| error \|\| !Array\.isArray\(data\)\) return;\s*if \(finishAccountRef.current !== authUser.id\) return;/);
   assert.match(regional,/if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) return \[\];\s*if \(!isOpenEventAvailable\(row.expires_at\)\) return \[\];/);
 });
 
