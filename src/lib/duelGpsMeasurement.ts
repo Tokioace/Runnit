@@ -1,5 +1,5 @@
-import { observedGpsAcceleration, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
-import { isFreshStartFix, primeGpsSprint } from './gpsField.ts';
+import { gpsGapDiagnostics, observedGpsAcceleration, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
+import { createExperimentalRunReport, gpsFieldObservationMs, isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
@@ -11,6 +11,8 @@ type DuelGpsMeasurement = Readonly<{
   usedPrestartFix: boolean;
   staleFixes: number;
   resumeAfterMs?: number;
+  /** Explicit recovery episodes, separate from silent >3 s observation gaps. */
+  recoveryEpisodes?: number;
 }>;
 
 export function createDuelGpsMeasurement(targetM: number, startedAtMs: number, startFix: GpsSample | null): DuelGpsMeasurement {
@@ -27,6 +29,7 @@ export function createDuelGpsMeasurement(targetM: number, startedAtMs: number, s
 export function resumeDuelGpsMeasurement(state: DuelGpsMeasurement, resumedAtMs: number): DuelGpsMeasurement {
   if (state.sprint.finishTimestampMs !== null || !Number.isFinite(resumedAtMs)) return state;
   return { ...state, resumeAfterMs: Math.max(resumedAtMs, state.resumeAfterMs ?? -Infinity),
+    recoveryEpisodes: (state.recoveryEpisodes ?? 0) + Number(state.resumeAfterMs === undefined),
     sprint: { ...state.sprint, previousSpeedMps: null, previousSpeedStartOffsetMs: undefined, beyondTargetCount: 0,
       crossingTimestampMs: null, crossingIntervalMs: null } };
 }
@@ -87,3 +90,22 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
     },
   };
 }
+
+/** Local reference evidence only; a recovered server result cannot reconstruct this.
+ * No IDs, timestamps, coordinates, native samples or ranking fields. */
+export function duelReferenceReport(state: DuelGpsMeasurement) {
+  const sprint = state.sprint;
+  if (sprint.finishTimestampMs === null) return null;
+  const report = createExperimentalRunReport('device-gps', sprint);
+  return {
+    schema: 'runnit-duel-diagnostic-v1' as const,
+    raw_location_included: false as const,
+    ...report,
+    durationSeconds: Math.round(Math.max(1, sprint.finishTimestampMs - sprint.startedAtMs)) / 1000,
+    observationMs: gpsFieldObservationMs(sprint),
+    crossingIntervalMs: sprint.crossingIntervalMs,
+    ...gpsGapDiagnostics(sprint),
+    recoveryEpisodes: state.recoveryEpisodes ?? 0,
+  };
+}
+export type DuelReferenceReport = NonNullable<ReturnType<typeof duelReferenceReport>>;

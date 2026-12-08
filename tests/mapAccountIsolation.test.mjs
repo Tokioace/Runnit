@@ -31,7 +31,7 @@ test('late host preflight, join, ready and abort cannot transition an old instan
  const ready=map.slice(start,end);
  assert.match(ready,/const stillCurrent = \(\) => finishAccountRef.current === authUser.id &&\s*activeDuelIdRef.current === matchedDuel.id &&\s*!endedDuelIdsRef.current.has\(matchedDuel.id\) &&\s*!completedDuelIdsRef.current.has\(matchedDuel.id\);/);
  assert.match(ready,/await readyForDuel\(supabase, matchedDuel.id\);\s*if \(!stillCurrent\(\)\) return;/);
- assert.match(map,/onFinish=\{\(endedAt, metrics\) => \{\s*if \(finishAccountRef.current !== authUser.id \|\| endedDuelIdsRef.current.has\(race.duelId\)\) return;/);
+ assert.match(map,/onFinish=\{\(endedAt, metrics, referenceReport\) => \{\s*if \(finishAccountRef.current !== authUser.id \|\| endedDuelIdsRef.current.has\(race.duelId\)\) return;/);
 });
 test('retiring the map does not delete saved account-scoped finish or active race keys',()=>{
  const map=read('src/screens/MapScreen.tsx');
