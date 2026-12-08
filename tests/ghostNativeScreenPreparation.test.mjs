@@ -9,7 +9,8 @@ test('native preparation is optional and starts before countdown clock',()=>{
  assert.doesNotMatch(block,/await /);
 });
 test('native preparation retires on GPS shutdown, rejected GO and countdown abort',()=>{
- assert.match(source,/const stopGps = useCallback\(\(\) => \{\s*nativePreparation.current\?\.close\(\)/);
+ const stop=source.slice(source.indexOf('const stopGps ='),source.indexOf('const refreshSaved ='));
+ assert.match(stop,/const request = preparationRequestRef\.current;\s*preparationRequestRef\.current = null;\s*request\?\.abort\(\);\s*nativePreparation\.current\?\.close\(\);\s*gpsLifetime\.current\.close\(\)/);
  assert.match(source,/if \(!isFreshStartFix\(anchor, startMs\)\) \{\s*nativePreparation.current\?\.close\(\)/);
  assert.match(source,/onAbort=\{async \(\) => \{[\s\S]*?nativePreparation.current\?\.close\(\)/);
 });
