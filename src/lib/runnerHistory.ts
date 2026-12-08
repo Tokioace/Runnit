@@ -4,6 +4,7 @@ type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
 export type StoredDuelResult = {
   duel_id: string; user_id: string; time_ms: number;
   steps_count: number | null; distance_m: number | null; created_at: string;
+  metrics_json?: unknown;
   max_speed_mps?: number | null; max_accel_mps2?: number | null;
 };
 export type StoredDuel = {
@@ -14,7 +15,7 @@ export type PairedResult = { user_id: string; time_ms: number; username?: string
 export type StoredGhostSession = {
   id: string; created_at: string; target_distance_m: number;
   run_state: string; elapsed_ms: number | null;
-  observed_distance_m: number; steps_count: number; motion_permission?: string; max_speed_mps?: number | null; max_accel_mps2?: number | null;
+  observed_distance_m: number; steps_count: number; motion_permission?: string; motion_samples?: number; max_speed_mps?: number | null; max_accel_mps2?: number | null;
 };
 export type RaceHistoryItem = {
   id: string; occurredAt: string; distanceM: number; timeMs: number;
@@ -34,6 +35,13 @@ export type ActivityTotals = {
 
 const nonnegative = (value: number | null | undefined): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+
+/** Recorded steps are not evidence of full-race coverage. An explicitly
+ * empty motion recording cannot establish even a measured zero. Preserve
+ * legacy counts when sample metadata was not persisted. */
+function recordedStepCount(steps: number | null | undefined, samples: unknown): number | null {
+  return samples === 0 ? null : nonnegative(steps);
+}
 
 /** Personal history must not double-count a run or publish another owner's row. */
 export function hasUniqueOwnedHistoryRows(
@@ -116,10 +124,13 @@ export function raceHistoryFromServer(
         : result.time_ms > rival.time_ms ? 'lost' : 'tie';
     // A race target is not a sensor reading. Missing GPS distance remains unknown.
     const measuredDistanceM = nonnegative(result.distance_m);
+    const evidence = result.metrics_json;
+    const motionSamples = evidence && typeof evidence === 'object' && 'motionSamples' in evidence
+      ? evidence.motionSamples : undefined;
     return [{
       id: result.duel_id, occurredAt: result.created_at || duel.created_at,
       distanceM: nonnegative(duel.target_distance_m) ?? 0,
-      timeMs: result.time_ms, stepsCount: nonnegative(result.steps_count),
+      timeMs: result.time_ms, stepsCount: recordedStepCount(result.steps_count, motionSamples),
       measuredDistanceM, completed, outcome,
       maxSpeedMps: nonnegative(result.max_speed_mps), maxAccelMps2: nonnegative(result.max_accel_mps2),
       opponentTimeMs: rival?.time_ms ?? null,
@@ -176,7 +187,7 @@ export function calculateActivityTotals(
   const weekGhosts = finishedGhosts.filter(g => isInWeek(g.created_at));
   const steps = [
     ...weekRaces.map(r => nonnegative(r.stepsCount)),
-    ...weekGhosts.map(g => g.motion_permission === 'granted' ? nonnegative(g.steps_count) : null),
+    ...weekGhosts.map(g => g.motion_permission === 'granted' ? recordedStepCount(g.steps_count, g.motion_samples) : null),
   ].filter((value): value is number => value !== null);
   const distances = [
     ...weekRaces.map(r => nonnegative(r.measuredDistanceM)),
