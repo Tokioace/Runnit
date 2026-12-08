@@ -30,7 +30,7 @@ test('Ghost Run finalizes motion before saving or exporting its result',()=>{
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const finish=source.slice(source.indexOf('const stopRun ='),source.indexOf('const onGps ='));
  assert.match(finish,/if \(reason === 'finished' && state.finishTimestampMs !== null\)/);
- assert.match(finish,/ghostFinishMotion\(motionTraceRef.current, stepRef.current.timestampsMs,\s*state.startedAtMs, state.finishTimestampMs\)/);
+ assert.match(finish,/ghostFinishMotion\(motionTraceRef.current, stepRef.current.timestampsMs,\s*state.startedAtMs, state.finishTimestampMs, firstMotionOmittedMsRef.current\)/);
  assert.match(finish,/motionTraceRef.current = motion.trace;[\s\S]*ghostSummary\(state, finalSteps,/);
 });
 

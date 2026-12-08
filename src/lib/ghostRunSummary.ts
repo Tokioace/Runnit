@@ -1,5 +1,5 @@
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
-import { MAX_MOTION_GAP_MS, motionWindowGapCount, summarizeMotionWindow } from './motionGap.ts';
+import { MAX_MOTION_GAP_MS, motionCaptureTruncatedAt, motionWindowGapCount, summarizeMotionWindow } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { raceStepTimestamps, SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import type { GpsSample, GpsSprintState } from './sprintGps';
@@ -30,6 +30,7 @@ export function safeNumber(value: number, digits = 2): number {
  * Do not invent missing samples or steps. */
 export function ghostFinishMotion<T extends { t_ms: number; steps: number }>(
   trace: readonly T[], stepTimestampsMs: readonly number[], startedAtMs: number, finishedAtMs: number,
+  firstMotionOmittedMs: number | null = null,
 ): { trace: T[]; steps: number; gaps: number } {
   const cutoff = finishedAtMs - startedAtMs;
   const peaks = raceStepTimestamps(stepTimestampsMs, startedAtMs, finishedAtMs);
@@ -43,7 +44,8 @@ export function ghostFinishMotion<T extends { t_ms: number; steps: number }>(
       while (index < peaks.length && peaks[index] - startedAtMs <= s.t_ms) index++;
       return { ...s, steps: index };
     });
-  gaps = motionWindowGapCount(0, cutoff, retained[0]?.t_ms, retained[retained.length - 1]?.t_ms, retained.length, gaps);
+  gaps = motionWindowGapCount(0, cutoff, retained[0]?.t_ms, retained[retained.length - 1]?.t_ms, retained.length, gaps,
+    { trailing: motionCaptureTruncatedAt(firstMotionOmittedMs, cutoff) });
   return { trace: retained, steps: peaks.length, gaps };
 }
 
@@ -98,14 +100,15 @@ function peakMotionContext(
   if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd <= windowStart) return null;
   const samples = motionTrace.filter(s => Number.isFinite(s.t_ms) && s.t_ms >= windowStart && s.t_ms <= windowEnd &&
     isValidAccelerationMagnitude(s.magnitude));
-  const { coverage, gaps } = summarizeMotionWindow(samples, s => s.t_ms, windowStart, windowEnd);
+  const traceTruncated = motionCaptureTruncatedAt(firstMotionOmittedMs, windowEnd);
+  const { coverage, gaps } = summarizeMotionWindow(samples, s => s.t_ms, windowStart, windowEnd,
+    undefined, { trailing: traceTruncated });
   let maxMagnitude: number | null = null;
   for (const sample of samples) maxMagnitude = Math.max(maxMagnitude ?? 0, sample.magnitude);
   return { windowStartOffsetMs: windowStart, windowEndOffsetMs: windowEnd,
     fullGpsIntervalInRace: windowStart === peak.startOffsetMs && windowEnd === peak.endOffsetMs,
     motionSamples: samples.length, motionCoverage: coverage, motionGapCount: gaps,
-    traceTruncated: firstMotionOmittedMs !== null && Number.isFinite(firstMotionOmittedMs) &&
-      firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= windowEnd,
+    traceTruncated,
     maxPhoneAccelerationMagnitudeMps2: maxMagnitude };
 }
 
@@ -119,8 +122,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
   const last = state.lastAccepted;
   const observed = last === null ? NaN : last.timestampMs - state.startedAtMs;
   const cutoff = state.finishTimestampMs === null ? Infinity : state.finishTimestampMs - state.startedAtMs;
-  const motionTruncated = firstMotionOmittedMs !== null &&
-    Number.isFinite(firstMotionOmittedMs) && firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= cutoff;
+  const motionTruncated = motionCaptureTruncatedAt(firstMotionOmittedMs, cutoff);
   const acceleration = observedGpsAcceleration(state);
   const peakAcceleration = acceleration === null ? null : state.peakAccelerationInterval ?? null;
   return {
