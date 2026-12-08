@@ -695,10 +695,16 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (phase !== 'running') return;
     const owner = nativePreparation.current;
     if (!owner) return;
+    const isGpsLive = gpsLifetime.current.capture();
+    let active = true;
     const timer = window.setInterval(() => {
+      if (!active || !isGpsLive() || nativePreparation.current !== owner) return;
       if (phaseRef.current === 'running' && document.visibilityState === 'visible') void owner.read();
     }, 200);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [phase]);
 
   useEffect(() => {
