@@ -295,6 +295,21 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     return true;
   }, [stopRun]);
 
+  const failGpsPreparation = useCallback((message: string) => {
+    preparationLifetime.current.close();
+    preparingRef.current = false;
+    stopGps();
+    countdownAtRef.current = null;
+    countdownClockRef.current = null;
+    readyRef.current = null;
+    setCountdownAt(null);
+    setFixTimestampMs(null);
+    setFixIssue('missing');
+    setAccuracyM(null);
+    setCurrentPhase('error');
+    setNotice(message);
+  }, [stopGps, setCurrentPhase]);
+
   const onGps = useCallback((pos: GeolocationPosition) => {
     if (unmountedRef.current) return;
     const sample: GpsSample = {
@@ -303,6 +318,15 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     };
     const current = phaseRef.current;
     const observedNow = Date.now();
+    // Validate successful countdown fixes as well as errors and timer ticks.
+    // A transient wall-clock correction must not become a new start anchor.
+    if (current === 'countdown') {
+      const clock = countdownClockRef.current;
+      if (!clock || gpsFieldClockChanged(clock.wall, clock.mono, observedNow, performance.now())) {
+        failGpsPreparation('Systemuhr während Countdown verändert. Bitte Sensoren erneut freigeben.');
+        return;
+      }
+    }
     if (current === 'acquiring' || current === 'ready' || current === 'countdown') {
       // An older callback cannot restore readiness after a newer poor fix.
       const order = ghostFixOrder(latestPreparationFixMs.current, sample, observedNow);
@@ -354,22 +378,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (next.finishTimestampMs !== null) {
       stopRun('finished', 'ZIEL ERREICHT! Ghost Run abgeschlossen.');
     }
-  }, [setCurrentPhase, stopRun, stopAtDurationLimit]);
-
-  const failGpsPreparation = useCallback((message: string) => {
-    preparationLifetime.current.close();
-    preparingRef.current = false;
-    stopGps();
-    countdownAtRef.current = null;
-    countdownClockRef.current = null;
-    readyRef.current = null;
-    setCountdownAt(null);
-    setFixTimestampMs(null);
-    setFixIssue('missing');
-    setAccuracyM(null);
-    setCurrentPhase('error');
-    setNotice(message);
-  }, [stopGps, setCurrentPhase]);
+  }, [setCurrentPhase, stopRun, stopAtDurationLimit, failGpsPreparation]);
 
   const onGpsError = useCallback((err: GeolocationPositionError) => {
     if (unmountedRef.current) return;
