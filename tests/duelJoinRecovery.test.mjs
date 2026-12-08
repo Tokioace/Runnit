@@ -11,7 +11,7 @@ test('join accepts only the confirmed matched RPC row', async () => {
   const joined = { id: duelId, status: 'matched', challenger_user_id: challenger, start_at: null };
   const client = { rpc(name, args) {
     calls.push([name, args]);
-    return Promise.resolve({ data: joined, error: null });
+    return { abortSignal: signal => { assert.ok(signal instanceof AbortSignal); return Promise.resolve({ data: joined, error: null }); } };
   } };
   assert.deepEqual(await joinDuel(client, duelId), joined);
   assert.deepEqual(calls, [['join_duel', { duel_id: duelId }]]);
@@ -19,14 +19,14 @@ test('join accepts only the confirmed matched RPC row', async () => {
 
 test('Supabase RPC errors must reject, not silently appear successful', async () => {
   const error = { code: '23514', message: 'Challenge expired or unavailable' };
-  const client = { rpc() { return Promise.resolve({ data: null, error }); } };
+  const client = { rpc() { return { abortSignal: () => Promise.resolve({ data: null, error }) }; } };
   await assert.rejects(joinDuel(client, duelId), received => received === error);
 });
 
 test('missing or unconfirmed RPC data cannot start a race', async () => {
   for (const data of [null, { id: duelId, status: 'open' }, { id: 'other', status: 'matched' }]) {
     await assert.rejects(
-      joinDuel({ rpc: async () => ({ data, error: null }) }, duelId),
+      joinDuel({ rpc: () => ({ abortSignal: async () => ({ data, error: null }) }) }, duelId),
       /not confirmed by the database/,
     );
   }
