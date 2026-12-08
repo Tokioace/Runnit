@@ -9,6 +9,7 @@ const reportKeys = new Set([
   'observationMs','crossingIntervalMs','gpsObservationGapCount','gpsLongestObservationGapMs',
   'finishTimingMethod','referenceSeconds','differenceSeconds','disclaimer'
 ]);
+const optionalBrowserKeys = ['peakSpeedInterval','peakSpeedPositionContext','maxAccelMps2','peakAccelerationInterval'];
 const nonnegative = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const positive = n => nonnegative(n) && n > 0;
 const count = n => Number.isSafeInteger(n) && n >= 0;
@@ -30,6 +31,9 @@ function validateMeasurement(report, distance, explicitRecovery = false) {
   }
   requireThat(positive(report.durationSeconds) && report.durationSeconds <= 300 &&
     report.observedDistanceMeters >= distance && report.acceptedSamples >= 3, 'Invalid finish time');
+  // Ghost and duel publish millisecond-rounded durations. Compare at that
+  // precision, without inventing a missing confirmation observation.
+  requireThat(nonnegative(report.observationMs) && Math.round(report.observationMs) >= Math.round(report.durationSeconds*1000), 'Finish exceeds observed GPS time');
   requireThat(report.finishTimingMethod === 'interpolated' ? positive(report.crossingIntervalMs) && report.crossingIntervalMs <= 3000 :
     report.finishTimingMethod === 'observed-after-gap' && report.crossingIntervalMs === null && (gap || explicitRecovery), 'Inconsistent finish timing');
   return { finished: true, gap, method: report.finishTimingMethod };
@@ -41,7 +45,8 @@ function validateReference(referenceSeconds) {
 
 function validateReport(report, distance) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
-    Object.keys(report).length === reportKeys.size && Object.keys(report).every(k => reportKeys.has(k)), 'Missing or unexpected report fields');
+    [...reportKeys].every(k=>Object.hasOwn(report,k)) && Object.keys(report).every(k => reportKeys.has(k) || optionalBrowserKeys.includes(k)), 'Missing or unexpected report fields');
+  validateBrowserPeakFields(report);
   requireThat(report.schema === 'runnit-gps-field-v1' && report.source === 'device-gps' &&
     report.eligibility === 'not-eligible' && report.targetMeters === distance, 'Incompatible field report');
   requireThat(typeof report.finished === 'boolean' && stopReasons.has(report.stopReason), 'Invalid finish status');
@@ -135,6 +140,25 @@ const nullableNonnegative = v => v===null || nonnegative(v);
 function validOffsets(value,keys) {
   return value && typeof value==='object' && keys.every(k=>Number.isFinite(value[k])) &&
     keys.slice(1).every((k,i)=>value[k]>value[keys[i]]);
+}
+function validateBrowserPeakFields(report) {
+  // The field screen exports these diagnostic additions. Keep the old
+  // minimal schema valid; unknown keys, including nested coordinates, fail.
+  const optional = (key, valid) => !Object.hasOwn(report,key) || report[key]===null || valid(report[key]);
+  const neighbor = value => value===null || (exactKeys(value,['durationMs','speedMps']) &&
+    positive(value.durationMs) && nonnegative(value.speedMps));
+  requireThat(
+    optional('peakSpeedInterval',v=>exactKeys(v,[...speedOffsets,'durationMs','startAccuracyM','endAccuracyM']) &&
+      validOffsets(v,speedOffsets) && positive(v.durationMs) && nonnegative(v.startAccuracyM) && nonnegative(v.endAccuracyM)) &&
+    optional('peakSpeedPositionContext',v=>exactKeys(v,['segmentDistanceM','combinedReportedAccuracyM','reportedAccuracyRateMps',
+      'nominalAccuracyRegionsOverlap','neighboringIntervals']) &&
+      [v.segmentDistanceM,v.combinedReportedAccuracyM,v.reportedAccuracyRateMps].every(nonnegative) &&
+      typeof v.nominalAccuracyRegionsOverlap==='boolean' && exactKeys(v.neighboringIntervals,['before','after']) &&
+      neighbor(v.neighboringIntervals.before) && neighbor(v.neighboringIntervals.after)) &&
+    optional('maxAccelMps2',nonnegative) &&
+    optional('peakAccelerationInterval',v=>exactKeys(v,[...accelerationOffsets,'previousSpeedMps','currentSpeedMps']) &&
+      validOffsets(v,accelerationOffsets) && nonnegative(v.previousSpeedMps) && nonnegative(v.currentSpeedMps)),
+    'Invalid browser peak diagnostics');
 }
 function validateDuelPerformance(p) {
   requireThat(exactKeys(p,['stepsCount','stepCounterVersion','motionSamples','motionGapCount','motionEvidence',
