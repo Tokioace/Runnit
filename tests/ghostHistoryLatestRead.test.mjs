@@ -47,7 +47,7 @@ test('a retired account lifetime cannot apply rows even if reopened',async()=>{
 test('Ghost Run history uses scoped reads, rejects database errors and keeps both refresh paths',()=>{
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const read=source.slice(source.indexOf('const refreshSaved ='),source.indexOf('const saveSummary ='));
- assert.match(read,/const isScreenLive = lifetime.current.capture\(\);[\s\S]*?const isLive = \(\) => measurementAccountCurrent\(isScreenLive, assertAccount\);/);
+ assert.match(read,/const isScreenLive = lifetime.current.capture\(\);[\s\S]*?const isLive = \(\) => !controller\.signal\.aborted && measurementAccountCurrent\(isScreenLive, assertAccount\);/);
  assert.match(read,/savedRunsRead.current.run\(isLive, async \(\) =>/);
  assert.match(read,/\.eq\('user_id', user.id\)/);
  assert.match(read,/if \(error \|\| !Array.isArray\(data\)\) return null;/);
@@ -89,4 +89,36 @@ test('malformed, duplicate or other-account Ghost Run history rows cannot replac
  assert.deepEqual(check(null,[valid],user),[valid]);
  const stopped={...valid,id:'run-b',run_state:'stopped',elapsed_ms:null};
  assert.deepEqual(check(null,[valid,stopped],user),[valid,stopped]);
+});
+
+test('Ghost history retirement aborts initial and direct post-save reads, without retiring a replacement', async () => {
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {measurementAccountCurrent}=await import('../src/lib/measurementLifetime.ts');
+ const {createFinishRefresh}=await import('../src/lib/finishRefresh.ts');
+ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const block=source.slice(source.indexOf('const refreshSaved ='),source.indexOf('const changeSavePreference ='))
+  .replace('let assertAccount: () => void;', 'let assertAccount;').replace('return data as SavedRun[];', 'return data;');
+ assert.match(block,/controller\.abort\(\)/);
+ const setup=new Function('useCallback','useEffect','user','lifetime','beginAccountMutation','measurementAccountCurrent','savedRunsRead','savedRunsControllerRef','withRequestDeadline','supabase','hasUniqueOwnedHistoryRows','hasValidGhostHistoryMeasurements','setSavedRuns','createFinishRefresh','window','document',block+'return refreshSaved;');
+ const life=createMeasurementLifetime();life.open();
+ const reader={current:createLatestRead()},scope={current:null},signals=[],releases=[],applied=[],cleanups=[];
+ const events={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
+ const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signals.push(s);return new Promise(r=>releases.push(r));}};
+ const mount=()=>setup(fn=>fn,fn=>cleanups.push(fn()),{id:'runner'},{current:life},()=>()=>{},measurementAccountCurrent,reader,scope,withRequestDeadline,{from:()=>q},hasUniqueOwnedHistoryRows,hasValidGhostHistoryMeasurements,v=>applied.push(v),createFinishRefresh,events,events);
+ const direct=mount();
+ const oldDirect=direct();
+ assert.equal(signals.length,2);
+ cleanups[0]();
+ assert.equal(signals[0].aborted,true);assert.equal(signals[1].aborted,true);
+ await oldDirect;
+ await direct();assert.equal(signals.length,2);
+ const current=mount();assert.equal(signals.length,3);
+ assert.equal(signals[2].aborted,false);
+ releases[0]({data:[],error:null});releases[1]({data:[],error:null});
+ await new Promise(r=>setImmediate(r));assert.deepEqual(applied,[]);
+ const newRead=current();assert.equal(signals.length,4);
+ releases[3]({data:[],error:null});await newRead;
+ releases[2]({data:[],error:null});await new Promise(r=>setImmediate(r));
+ assert.deepEqual(applied,[[]]);
+ cleanups[1]();assert.equal(scope.current,null);
 });
