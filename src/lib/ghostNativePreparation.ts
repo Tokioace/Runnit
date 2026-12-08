@@ -1,4 +1,5 @@
 import type { ProbeReport } from './nativeSensorProbe';
+import { withRequestDeadline } from './requestDeadline.ts';
 
 type Probe = {
  start(): Promise<ProbeReport | 'permission-requested' | 'permission-denied'>;
@@ -94,7 +95,9 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    const token = generation;
    reading = true;
    try {
-    const result = await probe.read(started.runId);
+    // Native read is ID-scoped. Bound the caller, not the bridge operation;
+    // a hung read must not permanently prevent the next diagnostic run.
+    const result = await withRequestDeadline<ProbeReport>(() => probe.read!(started.runId));
     if (token !== generation) return null;
     if (!continuesArmedSprint(started, result)) { this.close(); return null; }
     active = result;

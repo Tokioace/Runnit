@@ -302,3 +302,46 @@ test('failed cleanup and missing permission settle without fabricating a termina
  assert.equal(await empty.settled,null);
  assert.equal(empty.pending,false);
 });
+
+test('native read timeout releases retired read ownership but never bypasses stop confirmation',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const target of [50,75,100])for(const retire of [false,true]){
+  const started={runId:'old',status:'running',elapsedMs:100};
+  const armed={...started,elapsedMs:500,sprint:{targetM:target,invalid:false,finishMs:null,startOffsetMs:500}};
+  const stopped={...armed,status:'stopped',elapsedMs:1000};
+  const replacement={...started,runId:'next'};
+  let starts=0,resolveRead,resolveStop,notifyStop;
+  const stoppedIds=[],readIds=[];
+  const stopStarted=new Promise(r=>{notifyStop=r;});
+  const owner=createGhostNativePreparation({
+   start:async()=>++starts===1?started:replacement,
+   arm:async()=>armed,
+   read:id=>{readIds.push(id);return new Promise(r=>{resolveRead=r;});},
+   stop:id=>{stoppedIds.push(id);notifyStop();return new Promise(r=>{resolveStop=r;});},
+  },()=>1000);
+  assert.deepEqual(await owner.prepare(),started);
+  assert.deepEqual(await owner.arm(target,950),armed);
+  const pending=owner.read();
+  assert.equal(await owner.read(),null);
+  const terminal=retire?owner.finish():null;
+  assert.equal(await owner.prepare(),null);
+  assert.deepEqual(readIds,['old']);
+  t.mock.timers.tick(15000);
+  assert.equal(await pending,null);
+  await stopStarted;
+  assert.deepEqual(stoppedIds,['old']);
+  assert.equal(owner.current(),null);
+  assert.equal(await owner.prepare(),null);assert.equal(starts,1);
+  if(terminal){assert.equal(terminal.pending,true);assert.deepEqual(terminal.report,armed);}
+  resolveStop(stopped);
+  if(terminal){assert.deepEqual(await terminal.settled,stopped);assert.equal(terminal.pending,false);}
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(await owner.prepare(),replacement);
+  resolveRead({...armed,elapsedMs:800});
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(owner.current(),replacement);
+  assert.equal(starts,2);
+  assert.deepEqual(stoppedIds,['old']);
+  assert.deepEqual(readIds,['old']);
+ }
+});
