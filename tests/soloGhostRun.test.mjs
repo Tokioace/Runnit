@@ -139,7 +139,8 @@ test('existing compact Ghost result keeps intrinsic widths and all terminal cont
  assert.match(compact,/\.runnit-ghost-status,\.runnit-ghost-small\{[^}]*overflow-wrap:anywhere/);
  assert.match(compact,/\.runnit-ghost-result\{[^}]*safe-area-inset-top[^}]*safe-area-inset-bottom/);
  assert.match(screen,/showSummary \? ' runnit-ghost-result' : ''/);
- const finish=screen.slice(screen.indexOf('{showSummary && ('),screen.indexOf('{!isActive && !showSummary'));
+ const finishStart=screen.indexOf('{showSummary && (');
+ const finish=screen.slice(finishStart,screen.indexOf('{!isActive && !showSummary',finishStart));
  assert.match(finish,/onClick=\{exportJson\}/);
  assert.match(finish,/onClick=\{reset\}/);
  assert.match(finish,/onClick=\{guardFinishExit\}/);
