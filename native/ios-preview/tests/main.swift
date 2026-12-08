@@ -918,3 +918,21 @@ do {
     check(motion.summarize(from: go, through: finish).state == before.state, "earlier complete window preserved")
     check(ballistic.summarize(from: go, through: finish).detected == false, "earlier complete ballistic window preserved")
 }
+
+// Delayed preparation IMU observations must use exactly the same rest
+// predicate as the evidence used to initialize the GO anchor.
+do {
+    for (magnitude, rotation, expected) in [(0.0, 0.0, true), (0.5, 0.1, true),
+        (0.50001, 0.1, false), (0.5, 0.10001, false), (-0.01, 0.0, false),
+        (0.0, -0.01, false), (Double.nan, 0.0, false), (0.0, Double.infinity, false)] {
+        check(RunnitStationaryEvidence.supportsRest(magnitude: magnitude, rotation: rotation) == expected,
+            "shared rest predicate at boundary")
+        var evidence = RunnitStationaryEvidence()
+        for i in 0...60 { evidence.motion(time: Double(i)*0.02, magnitude: 0.1, rotation: 0.01) }
+        evidence.gps(time: 0.2, speed: 0.1, accuracy: 0.2)
+        evidence.gps(time: 1.2, speed: 0.1, accuracy: 0.2)
+        check(evidence.confirmed(at: 1.25), "initial rest evidence")
+        evidence.motion(time: 1.24, magnitude: magnitude, rotation: rotation)
+        check(evidence.confirmed(at: 1.25) == expected, "late preparation rest evidence shares predicate")
+    }
+}

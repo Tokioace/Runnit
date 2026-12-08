@@ -610,9 +610,12 @@ struct RunnitStationaryEvidence {
     private var lastMotion: Double?
     private var firstGPS: Double?
     private var lastGPS: Double?
+    static func supportsRest(magnitude: Double, rotation: Double) -> Bool {
+        magnitude.isFinite && magnitude >= 0 && magnitude <= 0.5 &&
+        rotation.isFinite && rotation >= 0 && rotation <= 0.1
+    }
     mutating func motion(time: Double, magnitude: Double, rotation: Double) {
-        guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude <= 0.5,
-              rotation.isFinite, rotation >= 0, rotation <= 0.1 else {
+        guard time.isFinite, Self.supportsRest(magnitude: magnitude, rotation: rotation) else {
             firstMotion = nil; lastMotion = nil; return
         }
         if let last = lastMotion, time <= last || time-last > 0.1 {
