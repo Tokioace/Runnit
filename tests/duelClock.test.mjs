@@ -414,3 +414,38 @@ test('retired lobby calibration cannot dispatch an RPC queued before cancellatio
  assert.equal(await pending,null);
  assert.equal(calls,0);
 });
+
+test('clock deadline rejects pre-aborted lobbies without dispatch', async () => {
+ const controller = new AbortController();
+ controller.abort();
+ let calls = 0;
+ assert.equal(await requestDuelClock(async () => { calls++; return {data:123,error:null}; },controller.signal),null);
+ assert.equal(calls,0);
+});
+
+test('late clock responses cannot survive timeout or lobby retirement', async () => {
+ for (const outcome of ['timeout','retired']) {
+  const controller = new AbortController();
+  let child, release;
+  const pending = requestDuelClock(signal => {
+   child = signal;
+   return new Promise(resolve => { release = resolve; });
+  },controller.signal,outcome === 'timeout' ? 5 : 1000);
+  await Promise.resolve();
+  assert.ok(child);
+  if (outcome === 'retired') controller.abort();
+  assert.equal(await pending,null);
+  assert.equal(child.aborted,true);
+  release({data:1800000000000,error:null});
+  await new Promise(resolve => setImmediate(resolve));
+ }
+});
+
+test('retirement after RPC resolution still discards the sample', async () => {
+ const controller = new AbortController();
+ const result = await requestDuelClock(async () => {
+  queueMicrotask(() => controller.abort());
+  return {data:123,error:null};
+ },controller.signal);
+ assert.equal(result,null);
+});
