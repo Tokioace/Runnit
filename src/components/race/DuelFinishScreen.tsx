@@ -1,5 +1,8 @@
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createMeasurementLifetime } from '../../lib/measurementLifetime';
+import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
+import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDuelResults } from '../../db/getDuelResults';
 import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
@@ -24,6 +27,7 @@ type Props = {
   targetDistanceM: number;
   isDemo: boolean;
   submissionError: string | null;
+  referenceReport?: DuelReferenceReport;
   onRetrySubmit: () => Promise<void>;
   onAbort: () => Promise<void>;
   onClose: () => void;
@@ -38,7 +42,7 @@ function displayRunnerName(value: unknown): string {
 }
 
 export default function DuelFinishScreen({
-  supabase, duelId, userId, targetDistanceM, isDemo, submissionError,
+  supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport,
   onRetrySubmit, onAbort, onClose,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
@@ -50,6 +54,16 @@ export default function DuelFinishScreen({
   const [abortBusy, setAbortBusy] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [abortError, setAbortError] = useState<string | null>(null);
+  const [exportPending, setExportPending] = useState(false);
+  const exportPendingRef = useRef(false);
+  const exportLifetime = useRef(createMeasurementLifetime());
+  useLayoutEffect(() => {
+    const lifetime = exportLifetime.current;
+    lifetime.open();
+    exportPendingRef.current = false;
+    setExportPending(false);
+    return () => lifetime.close();
+  }, [duelId, userId, referenceReport]);
   const playedRef = useRef(false);
   const pendingActionRef = useRef<'retry' | 'abort' | null>(null);
 
@@ -172,6 +186,23 @@ export default function DuelFinishScreen({
     : outcome === 'lost' ? 'DU VERLIERST!' : outcome === 'tie' ? 'UNENTSCHIEDEN!'
       : status === 'abandoned' ? 'DUELL ABGEBROCHEN!'
         : status === 'unavailable' ? 'RENNEN NICHT VERFÜGBAR' : 'ZIEL ERREICHT!';
+  const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
+  const exportJson = async () => {
+    if (!canExportDiagnostic || !referenceReport || exportPendingRef.current || !exportLifetime.current.isActive()) return;
+    const isLive = exportLifetime.current.capture();
+    exportPendingRef.current = true;
+    setExportPending(true);
+    try {
+      await exportRaceDiagnostic(window, JSON.stringify(referenceReport), targetDistanceM, 'duel');
+    } catch {
+      if (isLive()) window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+    } finally {
+      if (isLive()) {
+        exportPendingRef.current = false;
+        setExportPending(false);
+      }
+    }
+  };
   const retrySubmission = async () => {
     if (retryBusy || completed || terminalWithoutResult || ownTimeConfirmed) return;
     if (pendingActionRef.current !== null) return;
@@ -267,6 +298,11 @@ export default function DuelFinishScreen({
           GPS- und Zeitmessung sind experimentell. Sieger und Verlierer werden
           anhand der gespeicherten Zeiten angezeigt, nicht als verifizierte Ranglistenwertung.
         </p>
+        {canExportDiagnostic && (
+          <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
+            {exportPending ? 'DIAGNOSE WIRD EXPORTIERT …' : 'DIAGNOSE EXPORTIEREN »'}
+          </button>
+        )}
         {completed ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             ERGEBNIS SCHLIESSEN · ZUR KARTE »
