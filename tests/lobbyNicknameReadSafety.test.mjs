@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 
 const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const start=source.indexOf('const participantIds = [matchedDuel.hostUserId, matchedDuel.challengerUserId];');
 const end=source.indexOf('    return () => { active = false; controller.abort(); };',start);
 assert.ok(start>=0&&end>start);
 const body=source.slice(start,end).replace('void (async () => {','await (async () => {').replace('const resolved: Record<string, string>','const resolved').replace('new Set<string>()','new Set()');
-const run=new Function('supabase','matchedDuel','setMatchedNames','active','controller','return (async()=>{'+body+'})();');
+const run=new Function('supabase','matchedDuel','setMatchedNames','active','controller','withRequestDeadline','return (async()=>{'+body+'})();');
 const duel={hostUserId:'host',challengerUserId:'rival'};
 function setup(response){
  const published=[],queries=[];
@@ -15,9 +16,9 @@ function setup(response){
   assert.ok(signal instanceof AbortSignal);
   queries.push({table,columns,key,ids});
   if(response instanceof Error)throw response;
-  return response;
+  return typeof response === 'function' ? response(signal) : response;
  }})})})};
- return {published,queries,read:active=>run(supabase,duel,value=>published.push(value),active,new AbortController())};
+ return {published,queries,read:(active,controller=new AbortController(),deadline=withRequestDeadline)=>run(supabase,duel,value=>published.push(value),active,controller,deadline)};
 }
 test('lobby resolves only the requested participants and preserves fallback for missing nicknames',async()=>{
  const h=setup({data:[{id:'host',username:'  Host  '},{id:'rival',username:'x'.repeat(40)}],error:null});
@@ -37,4 +38,25 @@ test('optional lobby nickname errors, malformed rows and retired requests cannot
  assert.ok(source.includes('}, [matchedDuel?.id, matchedDuel?.hostUserId, matchedDuel?.challengerUserId, authUser?.id]);'));
  assert.ok(source.includes("matchedNames[matchedDuel.hostUserId] || 'HOST'"));
  assert.ok(source.includes("matchedNames[matchedDuel.challengerUserId] || 'CHALLENGER'"));
+});
+
+test('stalled lobby nickname reads settle on timeout or retirement without publishing late names',async()=>{
+ for(const outcome of ['timeout','retired']){
+  const controller=new AbortController();
+  let child,release;
+  const h=setup(signal=>{child=signal;return new Promise(resolve=>{release=resolve;});});
+  const pending=h.read(true,controller,(request,ms,parent)=>{
+   assert.equal(ms,15000);
+   assert.equal(parent,controller.signal);
+   return withRequestDeadline(request,outcome==='timeout'?5:1000,parent);
+  });
+  assert.equal(h.queries.length,1);
+  if(outcome==='retired')controller.abort();
+  await pending;
+  assert.equal(child.aborted,true);
+  assert.deepEqual(h.published,[{}]);
+  release({data:[{id:'host',username:'Late'}],error:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(h.published,[{}]);
+ }
 });
