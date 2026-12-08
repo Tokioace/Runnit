@@ -2554,10 +2554,12 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     };
     const handleError = (error: GeolocationPositionError) => {
       if (!active || !isLive() || finishedRef.current || clockInvalidRef.current) return;
+      const errorAtMs = Date.now();
+      if (measurementClockInvalid(errorAtMs, performance.now())) return;
       setGpsErrorNotice(duelGpsErrorNotice(error.code));
       // A reported GPS outage invalidates any unconfirmed crossing. The
-      // next accepted observation must be newer than the error boundary.
-      measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, Date.now());
+      // next accepted observation must be newer than the validated boundary.
+      measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, errorAtMs);
     };
     try {
       watchIdRef.current = navigator.geolocation.watchPosition(handle, handleError, {
