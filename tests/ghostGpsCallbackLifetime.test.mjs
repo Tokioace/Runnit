@@ -48,21 +48,19 @@ test('hidden pre-GO GPS callbacks cannot update readiness or retire preparation 
  assert.ok(successEnd>=0&&errorEnd>=0);
  const checkFix=new Function('unmountedRef','phaseRef','document','pos',success.slice(success.indexOf('if (unmountedRef.current)'),successEnd).replace('const sample: GpsSample','const sample')+'return true;');
  const checkError=new Function('unmountedRef','phaseRef','document',error.slice(error.indexOf('if (unmountedRef.current)'),errorEnd)+'return true;');
- for(const target of [50,75,100]){
-  const pos={timestamp:1700000000000,coords:{latitude:48,longitude:9,accuracy:3}};
-  for(const phase of ['acquiring','ready','countdown']){
-   const state={current:phase};
-   assert.equal(checkFix({current:false},state,{visibilityState:'hidden'},pos),undefined);
-   assert.equal(checkError({current:false},state,{visibilityState:'hidden'}),undefined);
-   assert.equal(checkFix({current:false},state,{visibilityState:'visible'},pos),true);
-   assert.equal(checkError({current:false},state,{visibilityState:'visible'}),true);
-  }
-  // Existing running path must still finalize an interrupted partial report.
-  assert.equal(checkFix({current:false},{current:'running'},{visibilityState:'hidden'},pos),true);
-  assert.equal(checkError({current:false},{current:'running'},{visibilityState:'hidden'}),true);
-  assert.equal(checkFix({current:true},{current:'ready'},{visibilityState:'visible'},pos),undefined);
-  assert.equal(checkError({current:true},{current:'ready'},{visibilityState:'visible'}),undefined);
+ const pos={timestamp:1700000000000,coords:{latitude:48,longitude:9,accuracy:3}};
+ for(const phase of ['acquiring','ready','countdown']){
+  const state={current:phase};
+  assert.equal(checkFix({current:false},state,{visibilityState:'hidden'},pos),undefined);
+  assert.equal(checkError({current:false},state,{visibilityState:'hidden'}),undefined);
+  assert.equal(checkFix({current:false},state,{visibilityState:'visible'},pos),true);
+  assert.equal(checkError({current:false},state,{visibilityState:'visible'}),true);
  }
+ // Existing running path must still finalize an interrupted partial report.
+ assert.equal(checkFix({current:false},{current:'running'},{visibilityState:'hidden'},pos),true);
+ assert.equal(checkError({current:false},{current:'running'},{visibilityState:'hidden'}),true);
+ assert.equal(checkFix({current:true},{current:'ready'},{visibilityState:'visible'},pos),undefined);
+ assert.equal(checkError({current:true},{current:'ready'},{visibilityState:'visible'}),undefined);
  assert.match(success,/if \(stopAtDurationLimit\(observedNow\)\) return;\s*const prior = activeRef.current;/);
  assert.match(error,/if \(phaseRef.current === 'running'\) \{\s*interruptedRef.current = true;\s*setInterrupted\(true\);\s*stopRun\('stopped',/);
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
