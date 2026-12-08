@@ -352,7 +352,9 @@ test('both race modes use the same permission helper without moving their readin
  assert.ok(start>=0&&end>start);
  const prepare=ghost.slice(start,end);
  assert.match(prepare,/const motion = await requestRaceMotionPermission\(\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*motionPermissionRef.current = motion;/);
- assert.equal(prepare.indexOf('await '),prepare.indexOf('await requestRaceMotionPermission()'));
+ // Exclude the explanatory comment; compare executable await tokens.
+ const code=prepare.replace(/^\s*\/\/[^\n]*$/gm,'');
+ assert.equal(code.indexOf('await '),code.indexOf('await requestRaceMotionPermission()'));
  assert.doesNotMatch(prepare,/\.requestPermission\(/);
  const duel=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(duel,/void requestDuelMotionPermission\(\);\s*void confirmMatchReady\(\);/);

@@ -34,7 +34,7 @@ test('ghost preparation checks both asynchronous boundaries before starting GPS'
  const ghost=read('src/screens/GhostRunScreen.tsx');
  const prepare=ghost.slice(ghost.indexOf('const prepare ='),ghost.indexOf('// iOS may keep'));
  assert.match(prepare,/preparingRef.current \|\| !lifetime.current.isActive\(\)/);
- assert.match(prepare,/catch \{ motion = 'denied'; \}\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/);
+ assert.match(prepare,/const motion = await requestRaceMotionPermission\(\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/);
  assert.match(prepare,/\.limit\(1\)\.abortSignal\(signal\)\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/);
  assert.match(prepare,/finally \{ if \(isLive\(\)\) preparingRef.current = false; \}/);
 });
