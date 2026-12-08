@@ -773,6 +773,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   }, [phase, stopAtDurationLimit]);
 
   useLayoutEffect(() => {
+    let active = true;
     const retirePreparation = (message: string) => {
       preparationLifetime.current.close();
       preparingRef.current = false;
@@ -785,7 +786,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       setNotice(message);
     };
     const hidden = () => {
-      if (document.visibilityState === 'visible') return;
+      if (!active || !lifetime.current.isActive() || document.visibilityState === 'visible') return;
       if (phaseRef.current === 'running') {
         interruptedRef.current = true;
         setInterrupted(true);
@@ -801,6 +802,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       }
     };
     const pageHide = () => {
+      if (!active || !lifetime.current.isActive()) return;
       if (phaseRef.current === 'running') {
         interruptedRef.current = true;
         setInterrupted(true);
@@ -818,6 +820,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', pageHide);
     return () => {
+      active = false;
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', pageHide);
     };
