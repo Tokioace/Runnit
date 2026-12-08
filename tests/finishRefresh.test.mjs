@@ -138,7 +138,7 @@ test('contradictory participant snapshots cannot replace confirmed finish rows',
 
 test('confirmed terminal finish states cannot regress to waiting or enable another write',async()=>{
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
- const start=source.indexOf('let terminalConfirmed = false;');
+ const start=source.indexOf("let terminalConfirmed = '';");
  const end=source.indexOf('}, () => {',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
@@ -153,7 +153,7 @@ test('confirmed terminal finish states cannot regress to waiting or enable anoth
   next={...next,status:terminal};await read();
   assert.equal(status,terminal);assert.deepEqual(shown,terminal==='completed'?rows:[]);
   const before=reads;
-  for(const stale of ['matched','open','unknown',null]){
+  for(const stale of ['matched','open','unknown',null,terminal==='completed'?'abandoned':'completed']){
    next={...next,status:stale};await read();
    assert.equal(status,terminal);
    assert.equal(reads,before);
@@ -172,7 +172,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
  const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);assert.ok(parent instanceof AbortSignal);return withRequestDeadline(fn,25,parent);};
  const makeRpc=new Function('withRequestDeadline',db.slice(db.indexOf('export async function')).replace('export async function getDuelResults(supabase: SupabaseClient, duelId: string, parentSignal?: AbortSignal)','async function getDuelResults(supabase, duelId, parentSignal)')+'return getDuelResults;');
  const getDuelResults=makeRpc(bounded);
- const start=source.indexOf('let terminalConfirmed = false;');
+ const start=source.indexOf("let terminalConfirmed = '';");
  const end=source.indexOf('const refresh = request.refresh;',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');

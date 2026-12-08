@@ -95,3 +95,23 @@ test('terminal event clears running screen, lobby and old reopen pill on both ph
   assert.match(map, /const activeId = activeDuelIdRef.current/);
   assert.match(map, /if \(latest\?\.status === 'abandoned'\)/);
 });
+
+test('a late contradictory abandonment cannot retire an already completed duel',()=>{
+ const map=read('src/screens/MapScreen.tsx');
+ const start=map.indexOf('const clearAbortedDuel ='),end=map.indexOf('    recoveryRevisionRef.current += 1;',start);
+ assert.ok(start>=0&&end>start);
+ const block=map.slice(start,end).replace('const clearAbortedDuel = React.useCallback((duelId: string, remote: boolean) => {','return (duelId, remote) => {');
+ const check=new Function('authUser','finishAccountRef','activeDuelIdRef','completedDuelIdsRef',block+'return true;};');
+ for(const remote of [false,true]){
+  const completed={current:new Set(['done'])};
+  assert.equal(check({id:'runner'},{current:'runner'},{current:'done'},completed)('done',remote),undefined);
+  assert.equal(check({id:'runner'},{current:'runner'},{current:'active'},completed)('active',remote),true);
+  assert.equal(check({id:'runner'},{current:'runner'},{current:'active'},completed)('other',remote),undefined);
+  assert.equal(check({id:'runner'},{current:'other'},{current:'active'},completed)('active',remote),undefined);
+ }
+ const show=map.slice(map.indexOf('const showCompletedDuel ='),map.indexOf('const closeCompletedDuel ='));
+ assert.match(show,/endedDuelIdsRef.current.has\(row.id\)/);
+ const ghost=read('src/screens/GhostRunScreen.tsx');
+ assert.match(ghost,/const stopRun = useCallback\([\s\S]*?if \(!lifetime.current.isActive\(\) \|\| phaseRef.current !== 'running'\) return;/);
+ assert.ok(ghost.indexOf('setCurrentPhase(reason);')<ghost.indexOf('void saveSummary(summaryRow);'));
+});
