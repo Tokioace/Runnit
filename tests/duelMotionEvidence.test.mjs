@@ -80,3 +80,52 @@ test('terminal duel evidence uses full-window cadence instead of the last ten pe
   assert.equal(analyzeSprintCadence(steady,true).status,'sprint-like-rhythm');
   assert.ok(Math.abs(analyzeSprintCadence(steady,true).cadenceSpm-225)<=4);
 });
+
+test('short background intervals retire queued IMU samples and preserve pre-interruption steps', async () => {
+  const { LiveStepPeakCounter } = await import('../src/lib/liveStepPeaks.ts');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+  const overlay = source.slice(source.indexOf('function RaceOverlay('));
+  const effect = overlay.slice(overlay.indexOf('// Shared foreground peak detector'),overlay.indexOf('// GPS remains authoritative'));
+  const from = effect.indexOf('const onVisibilityChange = () => {') + 'const onVisibilityChange = () => {'.length;
+  const to = effect.indexOf('\n    };',from);
+  assert.ok(from > 0 && to > from);
+  const c = new DuelMotionCapture(start);
+  const steps = new LiveStepPeakCounter(0,'sprint');
+  const push = (t, value) => {
+    const sample = {timestampMs:start+t,accelerationMagnitudeMps2:value};
+    if (!c.push(sample)) return false;
+    steps.push(sample);
+    return true;
+  };
+  for (let t=0;t<=1000;t+=10) push(t,0.35+12*Math.exp(-0.5*((t-500)/22)**2));
+  assert.deepEqual(steps.timestampsMs,[start+500]);
+  const before = c.summarize(start+1000,50);
+  let mono = 1050, live = true;
+  const finishedRef = {current:false}, abortBusyRef = {current:false};
+  const doc = {visibilityState:'hidden'};
+  const visibility = new Function('document','performance','Date','isLive','finishedRef','abortBusyRef',
+    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture',
+    'let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
+      doc,{now:()=>mono},{now:()=>start+mono},()=>live,finishedRef,abortBusyRef,
+      start,()=>false,{current:steps},{current:c});
+  visibility();
+  mono=1100; doc.visibilityState='visible'; visibility();
+  assert.equal(push(1090,12),false);
+  assert.equal(push(1100,12),false);
+  assert.equal(push(1110,0.35),true);
+  assert.deepEqual(steps.timestampsMs,[start+500]);
+  assert.deepEqual(c.summarize(start+1000,50),before);
+  const report=c.summarize(start+1110,50);
+  assert.equal(report.motionEvidence,'incomplete');
+  assert.equal(report.motionGapCount,1);
+  // Duplicate visibility notifications do not shift the cutoff.
+  mono=1130; visibility(); assert.equal(push(1120,0.35),true);
+  // Retired session cannot change capture boundaries.
+  live=false; mono=1140; doc.visibilityState='hidden'; visibility();
+  assert.equal(push(1130,0.35),true);
+  assert.match(effect,/document.addEventListener\('visibilitychange', onVisibilityChange\);\s*onVisibilityChange\(\);/);
+  assert.match(effect,/document.removeEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(effect,/if \(document.visibilityState !== 'visible'\) return;/);
+  const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+  assert.ok(ghost.includes("document.visibilityState !== 'visible' || monoStart === null"));
+});
