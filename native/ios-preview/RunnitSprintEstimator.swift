@@ -76,11 +76,15 @@ struct RunnitMotionCapture {
         let magnitude: Double
     }
     private var samples: [Sample] = []
-    private var truncated = false
+    // Retain the earliest omitted timestamp, not a global overflow flag.
+    private var firstOmittedTime: Double?
     mutating func push(time: Double, magnitude: Double) {
         guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude < 200,
               samples.last.map({ time > $0.t }) ?? true else { return }
-        guard samples.count < 3000 else { truncated = true; return }
+        guard samples.count < 3000 else {
+            firstOmittedTime = min(firstOmittedTime ?? time, time)
+            return
+        }
         samples.append(Sample(t: time, magnitude: magnitude))
     }
     private func median(_ values: [Double]) -> Double {
@@ -135,6 +139,7 @@ struct RunnitMotionCapture {
             RunnitMotionSummary(candidates: peaks.count, samples: valid.count, gaps: gaps,
                 coverage: coverage, cadence: cadence, state: state)
         }
+        let truncated = firstOmittedTime.map { $0 <= end } ?? false
         guard !truncated, duration >= 1, coverage >= 0.7, gaps == 0, valid.count >= 10 else { return result("incomplete") }
         // FairPlay compares against speed over the full requested window.
         // Keep the existing recent cadence for general motion diagnostics.
@@ -853,17 +858,21 @@ struct RunnitBallisticCapture {
         let rotation: Double?
     }
     private var samples: [Sample] = []
-    private var truncated = false
+    // Retain the earliest omitted timestamp, not a global overflow flag.
+    private var firstOmittedTime: Double?
     mutating func push(time: Double, specificForce: Double, rotationRate: Double?) {
         guard time.isFinite, samples.last.map({ time > $0.time }) ?? true else { return }
-        guard samples.count < 3000 else { truncated = true; return }
+        guard samples.count < 3000 else {
+            firstOmittedTime = min(firstOmittedTime ?? time, time)
+            return
+        }
         samples.append(Sample(time: time, force: specificForce, rotation: rotationRate))
     }
     func summarize(from start: Double, through end: Double) -> (detected: Bool?, rotation: Bool) {
         guard start.isFinite, end.isFinite, end-start >= 0.5, end-start <= 30 else { return (nil, false) }
         var detector = RunnitBallisticEvidence()
         var previous = start
-        var complete = !truncated
+        var complete = firstOmittedTime.map { $0 > end } ?? true
         var count = 0
         for s in samples where s.time >= start && s.time <= end {
             if s.time-previous > 0.05 || !s.force.isFinite || s.force < 0 || s.force > 200 { complete = false }
