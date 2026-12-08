@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const distances = [50, 75, 100];
+const trialModes = ['browser','ghost','duel'];
 const reportKeys = new Set([
   'schema','source','eligibility','targetMeters','observedDistanceMeters','durationSeconds',
   'acceptedSamples','rejectedSamples','maxSpeedMps','finished','staleFixesIgnored','stopReason',
@@ -210,8 +211,24 @@ function performanceErrors(report,mode,ref,result) {
   return values;
 }
 
+/** Prepare empty slots only. Never infer a trial outcome from an export. */
+export function createFieldTrialPlan(mode = 'browser', counts = [10,10,10]) {
+  requireThat(trialModes.includes(mode), 'Unsupported trial mode');
+  requireThat(Array.isArray(counts) && counts.length===distances.length &&
+    distances.every((_,i)=>count(counts[i]) && counts[i]>=10 && counts[i]<=50) &&
+    counts.reduce((sum,n)=>sum+n,0)<=50, 'Plan 30–50 slots with at least ten per distance');
+  const trials=[];
+  for(const [index,distanceMeters] of distances.entries()){
+    for(let i=0;i<counts[index];i++){
+      trials.push({id:'T'+String(trials.length+1).padStart(2,'0'),distanceMeters,outcome:'not-run',report:null,
+        ...(mode==='browser'?{}:{referenceSeconds:null,referencePerformance:null})});
+    }
+  }
+  return trials;
+}
+
 export function summarizeFieldTrials(trials, mode = 'browser') {
-  requireThat(['browser','ghost','duel'].includes(mode), 'Unsupported trial mode');
+  requireThat(trialModes.includes(mode), 'Unsupported trial mode');
   const ghost = mode === 'ghost';
   const duel = mode === 'duel';
   const slotKeys = (ghost || duel) ? ['id','distanceMeters','outcome','report','referenceSeconds'] : ['id','distanceMeters','outcome','report'];
@@ -220,7 +237,7 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
   const groups = distances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
-    noExport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
+    noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
     explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],
     performance:Object.fromEntries(performanceKeys.map(k=>[k,{provided:0,errors:[]}]))}));
@@ -234,13 +251,20 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
     group.planned++;
     const referencePerformance=Object.hasOwn(trial,'referencePerformance')?trial.referencePerformance:null;
     if(referencePerformance!==null)validatePerformanceReference(referencePerformance);
-    if (trial.outcome === 'not-run' || trial.outcome === 'failed-no-export') {
-      requireThat(trial.report === null && (!(ghost || duel) || trial.referenceSeconds === null), 'Unexpected report for missing trial');
+    if (['not-run','failed-no-export','failed-invalid-export'].includes(trial.outcome)) {
+      // Invalid originals stay outside the manifest; explicitly account for
+      // the attempt rather than silently accepting or repairing its report.
+      requireThat(trial.report === null, 'Unexpected report for missing trial');
+      if (ghost || duel) validateReference(trial.referenceSeconds);
       if (trial.outcome === 'not-run') {
+        requireThat(!(ghost || duel) || trial.referenceSeconds===null,'Unexpected reference for unrun trial');
         requireThat(referencePerformance===null || performanceKeys.every(k=>referencePerformance[k]===null),'Unexpected performance reference for unrun trial');
         group.notRun++;
       } else {
-        group.attempted++; group.noExport++;
+        group.attempted++;
+        if(trial.outcome==='failed-no-export')group.noExport++;
+        else group.invalidExport++;
+        if((ghost || duel) && trial.referenceSeconds!==null)group.referencesWithoutReport++;
         if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
       }
       continue;
@@ -298,7 +322,7 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
         providedReferences:performance[k].provided,...errorSummary(performance[k].errors,performanceUnits[k]),
         unevaluableRate:g.attempted?(g.attempted-performance[k].errors.length)/g.attempted:null
       }]))} : {}),
-      unconfirmedFinishRate:g.attempted ? (g.noExport+g.unfinished)/g.attempted : null,
+      unconfirmedFinishRate:g.attempted ? (g.noExport+g.invalidExport+g.unfinished)/g.attempted : null,
       unevaluableRate:g.attempted ? (g.attempted-errors.length)/g.attempted : null
     }))
   };
@@ -306,10 +330,16 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const mode = process.argv[2] === '--ghost' ? 'ghost' : process.argv[2] === '--duel' ? 'duel' : 'browser';
-    const explicit = mode !== 'browser';
-    requireThat(process.argv.length === (explicit ? 4 : 3), 'Provide one local trial manifest');
-    console.log(JSON.stringify(summarizeFieldTrials(JSON.parse(readFileSync(process.argv[explicit ? 3 : 2],'utf8')),mode),null,2));
+    if(process.argv[2]==='--plan'){
+      requireThat(process.argv.length===4 || process.argv.length===7,'Provide a mode and optionally three slot counts');
+      const counts=process.argv.length===7?process.argv.slice(4).map(Number):undefined;
+      console.log(JSON.stringify(createFieldTrialPlan(process.argv[3],counts),null,2));
+    }else{
+      const mode = process.argv[2] === '--ghost' ? 'ghost' : process.argv[2] === '--duel' ? 'duel' : 'browser';
+      const explicit = mode !== 'browser';
+      requireThat(process.argv.length === (explicit ? 4 : 3), 'Provide one local trial manifest');
+      console.log(JSON.stringify(summarizeFieldTrials(JSON.parse(readFileSync(process.argv[explicit ? 3 : 2],'utf8')),mode),null,2));
+    }
   } catch {
     console.error('Field trial manifest invalid or unreadable; review the documented input contract.');
     process.exitCode = 1;
