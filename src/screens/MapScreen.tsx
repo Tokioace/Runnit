@@ -1,5 +1,6 @@
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
+import { ghostFixOrder } from '../lib/ghostGpsReadiness';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
 import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
@@ -137,19 +138,30 @@ function useUserLocation() {
   const [insecureContext, setInsecureContext] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const watchIdRef = useRef<number | null>(null);
+  const locationLifetime = useRef(createMeasurementLifetime());
+  const latestFixMs = useRef<number | null>(null);
 
   const onSuccess = React.useCallback((pos: GeolocationPosition) => {
+    const receivedAtMs = Date.now();
+    const order = ghostFixOrder(latestFixMs.current, {timestampMs: pos.timestamp}, receivedAtMs);
+    if (order.ignore) return;
+    latestFixMs.current = order.timestampMs;
     setCoords({
       lat: pos.coords.latitude,
       lng: pos.coords.longitude,
       accuracyMeters: pos.coords.accuracy,
-      sampledAtMs: pos.timestamp,
+      // Keep the map position, but never let an invalid/future acquisition
+      // timestamp become a usable start anchor simply by waiting until GO.
+      sampledAtMs: Number.isFinite(pos.timestamp) && Number.isFinite(receivedAtMs) &&
+        pos.timestamp <= receivedAtMs ? pos.timestamp : undefined,
     });
     setLocationError(null);
     setLocating(false);
   }, []);
 
   const onError = React.useCallback((err: GeolocationPositionError) => {
+    const errorAtMs = Date.now();
+    if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
     // Use numeric error codes documented by the Geolocation API; relying on
     // instance constants like err.PERMISSION_DENIED is not cross-browser safe.
     switch (err.code) {
@@ -170,9 +182,12 @@ function useUserLocation() {
   }, []);
 
   const stopWatch = React.useCallback(() => {
-    if (watchIdRef.current === null || !navigator.geolocation) return;
-    navigator.geolocation.clearWatch(watchIdRef.current);
+    locationLifetime.current.close();
+    const id = watchIdRef.current;
     watchIdRef.current = null;
+    if (id !== null && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(id); } catch { /* Retired callbacks remain guarded. */ }
+    }
   }, []);
 
   const requestOnce = React.useCallback(() => {
@@ -191,20 +206,30 @@ function useUserLocation() {
     // One active watch at a time. A manual retry is a fresh request, which
     // allows Safari to reevaluate permissions changed in iOS Settings.
     stopWatch();
+    // An explicit retry after a backwards wall correction may start a new
+    // ordering epoch. Otherwise keep the watermark across watch replacements.
+    const nowMs = Date.now();
+    if (latestFixMs.current !== null && latestFixMs.current > nowMs) latestFixMs.current = null;
+    locationLifetime.current.open();
+    const isLive = locationLifetime.current.capture();
     setLocationError(null);
     setLocating(true);
     try {
-      watchIdRef.current = navigator.geolocation.watchPosition(onSuccess, onError, {
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        pos => { if (isLive()) onSuccess(pos); },
+        err => { if (isLive()) onError(err); }, {
         enableHighAccuracy: true,
         maximumAge: 3000,
         timeout: 20000,
       });
     } catch {
+      locationLifetime.current.close();
       setLocationError('unavailable');
       setLocating(false);
     }
   }, [onSuccess, onError, stopWatch]);
 
+  React.useLayoutEffect(() => () => locationLifetime.current.close(), []);
   useEffect(() => {
     requestOnce();
     return stopWatch;
@@ -2300,7 +2325,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {race.status === 'running' && authUser && (
         <RaceOverlay
           key={race.duelId}
-          startFix={userCoords}
+          startFix={locationError || locating ? null : userCoords}
           wakeStatus={wakeStatus}
           startedAt={race.measurementStartedAt ?? race.startedAt}
           clockEpochOffsetMs={race.clockEpochOffsetMs}
