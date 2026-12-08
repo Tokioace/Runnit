@@ -5,12 +5,12 @@ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'
 const nearby=map.slice(map.indexOf('// Guests have an empty real challenge feed'),map.indexOf('// A regional view'));
 test('optional nickname lookup cannot discard confirmed open races',()=>{
   assert.match(nearby,/let hostUsers: Array<\{ id: string; username: string \}> = \[\];/);
-  assert.match(nearby,/if \(hostIds.length > 0\) \{\s*try \{[\s\S]*?if \(!namesError && names\) hostUsers = names;\s*\} catch \{[\s\S]*?\}\s*\}/);
+  assert.match(nearby,/if \(hostIds.length > 0\) \{\s*try \{[\s\S]*?if \(!namesError && Array\.isArray\(names\)\) hostUsers = names\.filter\([\s\S]*?\);\s*\} catch \{[\s\S]*?\}\s*\}/);
   assert.match(nearby,/hostUsername: hostById.get\(d.host_user_id\)\?\.username \|\| 'host'/);
   assert.ok(nearby.indexOf('mapped = data')>nearby.indexOf('A rejected nickname request'));
 });
 test('nearby transport rejection preserves the last feed and retired accounts cannot publish results',()=>{
-  assert.match(nearby,/if \(!isActive \|\| error\) return;[^\n]*\n\s*if \(finishAccountRef.current !== authUser.id\) return;/);
+  assert.match(nearby,/if \(!isActive \|\| error \|\| !Array\.isArray\(data\)\) return;[^\n]*\n\s*if \(finishAccountRef.current !== authUser.id\) return;/);
   assert.match(nearby,/if \(!isActive \|\| finishAccountRef.current !== authUser.id\) return;/);
   assert.match(nearby,/if \(isActive && finishAccountRef.current === authUser.id\) setOpenRuns/);
   assert.match(nearby,/\} catch \{\s*\/\/ Preserve the last confirmed event feed on transport rejection.\s*\} finally \{/);
@@ -66,5 +66,38 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
   await Promise.resolve();await Promise.resolve();
   assert.equal(publications.length,scenario==='names'?1:0);
   assert.deepEqual(prior,[{id:'confirmed',hostUserId:'other'}]);
+ }
+});
+
+test('only confirmed nearby lists replace markers; malformed optional nicknames fall back without losing races',async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {parseGeographyPoint}=await import('../src/lib/duelLocation.ts');
+ const {reconcileOpenRaces}=await import('../src/lib/reconcileOpenRaces.ts');
+ const start=nearby.indexOf('(async () => {'),end=nearby.indexOf('    })();',start);
+ assert.ok(start>=0&&end>start);
+ const body=nearby.slice(start,end).replace('(async () => {','async function load() {')
+  .replace('let mapped: OpenRun[]','let mapped')
+  .replace('let hostUsers: Array<{ id: string; username: string }>','let hostUsers')
+  .replaceAll('(d: any)','(d)').replace('new Map<string, any>','new Map')
+  .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
+ const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true;'+body);
+ const prior=[{id:'confirmed',hostUserId:'other'}];
+ for(const target of [50,75,100]){
+  const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:target,location:'SRID=4326;POINT(9 48)'};
+  let data,names,reads=0;
+  const published=[];
+  const q={select:()=>q,in:()=>q,abortSignal:()=>Promise.resolve({data:names,error:null})};
+  const load=setup({id:'runner'},{lat:48,lng:9},{current:true},()=>{},async()=>({data,error:null}),{from:()=>{reads++;return q;}},{current:'runner'},withRequestDeadline,parseGeographyPoint,()=>true,reconcileOpenRaces,{current:new Set()},fn=>published.push(fn(prior)));
+  for(const invalid of [null,undefined,{},false,0,'']){
+   data=invalid;await load();assert.equal(published.length,0);assert.equal(reads,0);
+  }
+  data=[];await load();assert.deepEqual(published.pop(),[]);
+  data=[row];
+  for(const invalid of [null,{},'bad',[null,{id:'rival',username:7}]]){
+   names=invalid;await load();const rows=published.pop();
+   assert.equal(rows[0].id,'race');assert.equal(rows[0].hostUsername,'host');assert.equal(rows[0].targetDistanceM,target);
+  }
+  names=[null,{id:'rival',username:'Rival'}];await load();
+  assert.equal(published.pop()[0].hostUsername,'Rival');
  }
 });
