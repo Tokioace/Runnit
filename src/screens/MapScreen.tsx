@@ -1802,7 +1802,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishSubmittingRef.current = payload;
     let writeAttempted = false;
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const { data: sessionData, error: sessionError } = await withRequestDeadline(() => supabase.auth.getSession());
       if (!stillCurrent()) return;
       if (sessionError || sessionData.session?.user.id !== payload.userId) {
         setFinishSubmissionError('Bitte erneut anmelden, bevor du deine Zielzeit speicherst.');

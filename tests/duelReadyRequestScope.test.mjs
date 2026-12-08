@@ -29,3 +29,34 @@ test('MapScreen scopes Ready UI updates and keeps the server write gate',()=>{
  assert.ok(ready.indexOf('tryAcquire(matchedDuel.id)')<ready.indexOf('setReadyBusy(matchedDuel.id)'));
  assert.match(map,/readyBusy=\{readyBusy\}\s*readyError=\{readyError\}/);
 });
+
+test('timed-out Ready releases its duel gate without a local start or stale UI update',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ const db=readFileSync(new URL('../src/db/readyForDuel.ts',import.meta.url),'utf8');
+ const js=db.slice(db.indexOf('export async function')).replace('export async function readyForDuel(supabase: SupabaseClient, duelId: string)','async function readyForDuel(supabase, duelId)');
+ const readyForDuel=new Function('withRequestDeadline',js+'return readyForDuel;')(fn=>withRequestDeadline(fn,25));
+ const block=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'));
+ const setup=new Function('matchedDuel','authUser','readyBusy','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','setReadyBusy','setReadyError','supabase','readyForDuel','applyMatchedDuel','requestMatchRecoveryRef','clearReadyRequest',block+'return confirmMatchReady;');
+ for(const target of [50,75,100])for(const retire of [false,true]){
+  const lobby={id:'race',hostUserId:'runner',challengerUserId:'rival',hostReady:false,challengerReady:false,startAt:null,targetDistanceM:target};
+  const active={current:'race'},ended={current:new Set()},completed={current:new Set()},gate=createDuelWriteGate(),errors=[],reads=[],transitions=[],calls=[];
+  let busy=null,release,signal;
+  const row={id:'race',status:'matched',host_user_id:'runner',challenger_user_id:'rival',host_ready:true,challenger_ready:true,start_at:'2026-12-08T21:15:00Z'};
+  const supabase={rpc:(name,args)=>({abortSignal:s=>{signal=s;calls.push({name,args});return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});}})};
+  const confirm=setup(lobby,{id:'runner'},false,{current:'runner'},active,ended,completed,{current:gate},v=>{busy=typeof v==='function'?v(busy):v;},v=>errors.push(v),supabase,readyForDuel,v=>transitions.push(v),{current:()=>reads.push(active.current)},clearReadyRequest);
+  const first=confirm();assert.equal(busy,'race');assert.ok(signal instanceof AbortSignal);
+  assert.equal(gate.tryAcquire('race'),null);await confirm();assert.equal(calls.length,1);
+  if(retire){completed.current.add('race');active.current='next';busy='next';}
+  await first;
+  assert.equal(signal.aborted,true);assert.equal(busy,retire?'next':null);
+  assert.deepEqual(transitions,[]);assert.deepEqual(reads,retire?[]:['race']);
+  assert.deepEqual(errors,retire?[null]:[null,{duelId:'race',message:'Bereitschaft konnte nicht gespeichert werden. Bitte erneut versuchen.'}]);
+  assert.deepEqual(calls,[{name:'ready_for_duel',args:{p_duel_id:'race'}}]);
+  const unlock=gate.tryAcquire('race');assert.ok(unlock);unlock();
+  release({data:row,error:null});await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(transitions,[]);
+  if(!retire){await confirm();assert.deepEqual(transitions,[row]);assert.equal(calls.length,2);}
+  else {await confirm();assert.equal(calls.length,1);}
+ }
+});
