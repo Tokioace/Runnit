@@ -33,6 +33,8 @@ test('optional history column fallback retains owner, cancellation and response 
  const source=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  const queries=source.split("supabase.from('ghost_run_sessions')").slice(1);
  assert.equal(queries.length,2);
+ for(const query of queries) assert.ok(query.split('.eq(')[0].includes('motion_samples'));
+ assert.match(source,/\.select\('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json'\)\s*\.eq\('user_id', userId\)/);
  assert.ok(queries[0].split('.eq(')[0].includes('max_accel_mps2'));
  assert.ok(!queries[1].split('.eq(')[0].includes('max_accel_mps2'));
  for(const query of queries) assert.match(query,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(controller.signal\)/);

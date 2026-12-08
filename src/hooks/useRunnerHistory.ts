@@ -42,10 +42,10 @@ export function useRunnerHistory(userId: string | null | undefined) {
       try {
         const [ownResultResponse, initialGhostResponse] = await Promise.all([
           supabase.from('duel_results')
-            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2')
+            .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
             .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
           supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,max_speed_mps,max_accel_mps2')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,max_accel_mps2')
             .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
         ]);
         if (!active) return;
@@ -53,7 +53,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
         // Keep history usable on backends without the staged optional column.
         const ghostResponse = isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
           ? await supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,max_speed_mps')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps')
             .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal)
           : initialGhostResponse;
         if (!active) return;
