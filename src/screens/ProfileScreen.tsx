@@ -14,7 +14,7 @@ import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { formatRaceTime, personalBest50 } from '../lib/runnerHistory';
+import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
 import { runnerMedals } from '../lib/runnerMedals';
 import '../styles/profileY2k.css';
 import '../styles/profileHub.css';
@@ -169,9 +169,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     void (async () => {
       const [identity, duels, initialGhosts, consent] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from('duel_results').select('max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
+        supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
+        supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
         supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
       ]);
@@ -187,13 +187,20 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setConsentLoading(false);
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
-        ? await supabase.from('ghost_run_sessions').select('max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
+        ? await supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal)
         : initialGhosts;
       if (!active) return;
-      if (duels.error || ghosts.error) { setPerformanceError(true); return; }
-      const duelRows = (duels.data ?? []) as SpeedRow[];
-      const ghostRows = (ghosts.data ?? []) as SpeedRow[];
+      // Use the same ownership and uniqueness contract as private runner history.
+      // A malformed list is not a confirmed empty measurement history.
+      if (duels.error || ghosts.error || !Array.isArray(duels.data) || !Array.isArray(ghosts.data) ||
+          !hasUniqueOwnedHistoryRows(duels.data, 'duel_id', user.id) ||
+          !hasUniqueOwnedHistoryRows(ghosts.data, 'id', user.id)) {
+        setPerformanceError(true);
+        return;
+      }
+      const duelRows = duels.data as SpeedRow[];
+      const ghostRows = ghosts.data as SpeedRow[];
       setPerformance(profilePerformance(duelRows, ghostRows));
     })();
     return () => { active = false; controller.abort(); };
