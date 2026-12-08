@@ -489,3 +489,14 @@ test('native preparation clock violations retire readiness before GPS or watchdo
  assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
  assert.match(swift,/let watchdog = Timer\(timeInterval: 0.1, repeats: true\)/);
 });
+
+test('native truncation evidence crosses the bridge without mislabeling probe callback gaps',()=>{
+ const motionAnalysis={candidates:20,samples:3000,gaps:1,coverage:.99,cadenceSpm:null,state:'incomplete',window:'probe'};
+ const packet={...report,elapsedMs:24000,motionSamples:3002,motionGaps:0,motionAnalysis};
+ assert.deepEqual(parseProbeReport(packet),packet);
+ // Aggregate callback gaps and retained-window gaps are distinct quantities.
+ const empty={...motionAnalysis,candidates:0,samples:0,gaps:0,coverage:0};
+ assert.deepEqual(parseProbeReport({...packet,motionAnalysis:empty}).motionAnalysis,empty);
+ assert.equal(parseProbeReport({...packet,motionAnalysis:{...empty,gaps:1}}),null);
+ assert.equal(parseProbeReport({...packet,motionAnalysis:{...motionAnalysis,state:'sprint-like',cadenceSpm:200}}),null);
+});

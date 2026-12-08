@@ -893,18 +893,26 @@ do {
         after.gaps == before.gaps && after.coverage == before.coverage, "post-finish omission cannot change motion summary")
     check(afterFull.state == beforeFull.state && afterFull.cadence == beforeFull.cadence, "post-finish omission cannot change FairPlay cadence")
     check(ballistic.summarize(from: go, through: finish).detected == false, "post-finish omission cannot change negative ballistic evidence")
-    for end in [24.0,24.01] {
+    for end in [24.0,24.01,24.5] {
         let incomplete = motion.summarize(from: go, through: end)
-        check(incomplete.gaps == 0 && incomplete.coverage >= 0.95 && incomplete.state == "incomplete" &&
-            incomplete.cadence == nil, "omission at or before finish invalidates cadence even with high coverage")
-        check(motion.summarize(from: go, through: end, fullWindowCadence: true).state == "incomplete", "full-window cadence must remain incomplete")
+        check(incomplete.gaps == 1 && incomplete.coverage >= 0.95 && incomplete.state == "incomplete" &&
+            incomplete.cadence == nil, "omission at or before finish counts one trailing gap even with high coverage")
+        let full = motion.summarize(from: go, through: end, fullWindowCadence: true)
+        check(full.state == "incomplete" && full.gaps == 1 && full.cadence == nil, "full-window cadence shares trailing gap")
         check(ballistic.summarize(from: go, through: end).detected == nil, "missing samples at finish cannot establish negative ballistic evidence")
     }
     // A delayed omitted sample earlier than the first omitted callback must
     // also invalidate the window. It cannot change the retained sample count.
     motion.push(time: 23.995, magnitude: 0)
     ballistic.push(time: 23.995, specificForce: 9.80665, rotationRate: 0)
-    check(motion.summarize(from: go, through: 23.995).state == "incomplete", "earliest omitted motion timestamp wins")
+    let late = motion.summarize(from: go, through: 23.995)
+    check(late.state == "incomplete" && late.gaps == 1, "earliest omitted motion timestamp wins")
+    let beforeLate = motion.summarize(from: go, through: 23.994)
+    check(beforeLate.gaps == 0 && beforeLate.state == before.state, "omission after window is not a gap")
+    let empty = motion.summarize(from: 24.0, through: 25.0)
+    check(empty.samples == 0 && empty.gaps == 0 && empty.state == "incomplete", "truncated empty window respects bridge bounds")
+    let single = motion.summarize(from: 23.991, through: 24.0)
+    check(single.samples == 1 && single.gaps == 1 && single.state == "incomplete", "truncated single-sample window respects bridge bounds")
     check(ballistic.summarize(from: go, through: 23.995).detected == nil, "earliest omitted ballistic timestamp wins")
     check(motion.summarize(from: 0, through: 24.01).samples == 3000, "native capture cap unchanged")
     check(motion.summarize(from: go, through: finish).state == before.state, "earlier complete window preserved")
