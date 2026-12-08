@@ -963,3 +963,59 @@ do {
         check(fusion.accepted == 1 && !fusion.failed, "post-GO correction still accepted")
     }
 }
+
+ // The original raw velocity bounds and the correlation inflation have
+ // different jobs. A valid observation must not be re-gated as inflated data.
+do {
+    for target in [50, 75, 100] {
+        let go = 100.0, t = 100.125
+        let initial = RunnitKalmanPlane(time: go, accuracyM: 3)!
+        var positionOnly = initial
+        check(positionOnly.predict(to: t, eastAcceleration: 0, northAcceleration: 0), "velocity fixture prediction")
+        check(positionOnly.observe(at: t, east: 0, north: 0, accuracyM: 3), "velocity fixture position")
+        for (speedAccuracy, courseAccuracy) in [(0.2, 5.0), (1.0, 15.0), (1.5, 20.0), (2.0, 30.0)] {
+            let v = RunnitGPSVelocity(speed: 4, speedAccuracy: speedAccuracy, course: 90, courseAccuracy: courseAccuracy)
+            var weighted = positionOnly
+            var unweighted = positionOnly
+            check(weighted.observeGPSVelocity(at: t, speed: v.speed, speedAccuracy: v.speedAccuracy,
+                course: v.course, courseAccuracy: v.courseAccuracy, correlatedWithPosition: true), "valid raw velocity accepted with correlation inflation")
+            check(unweighted.observeGPSVelocity(at: t, speed: v.speed, speedAccuracy: v.speedAccuracy,
+                course: v.course, courseAccuracy: v.courseAccuracy), "valid unweighted velocity")
+            check(weighted.speedMps > positionOnly.speedMps && weighted.speedMps < unweighted.speedMps,
+                "correlation downweights rather than rejects velocity")
+            if speedAccuracy <= 1 && courseAccuracy <= 15 {
+                var old = positionOnly
+                check(old.observeGPSVelocity(at: t, speed: v.speed, speedAccuracy: v.speedAccuracy * 2,
+                    course: v.course, courseAccuracy: v.courseAccuracy * 2), "previously eligible velocity")
+                check(old.east.velocity == weighted.east.velocity && old.north.velocity == weighted.north.velocity &&
+                    old.positionUncertaintyM == weighted.positionUncertaintyM &&
+                    old.velocityUncertaintyMps == weighted.velocityUncertaintyMps, "previously admitted observations keep identical weighting")
+            }
+            for queued in [false, true] {
+                var fusion = RunnitNativeFusion(filter: initial, targetM: target)
+                if !queued { fusion.push(.init(time: t, east: 0, north: 0)) }
+                fusion.observe(time: t, east: 0, north: 0, accuracy: 3, velocity: v)
+                if queued { fusion.push(.init(time: t, east: 0, north: 0)) }
+                check(fusion.accepted == 1 && !fusion.failed &&
+                    fusion.timeline.filter.speedMps == weighted.speedMps &&
+                    fusion.timeline.filter.velocityUncertaintyMps == weighted.velocityUncertaintyMps,
+                    "immediate and queued correction use identical correlation weighting")
+            }
+        }
+        for (speedAccuracy, courseAccuracy) in [(2.001, 30.0), (2.0, 30.001), (-1.0, 0.0), (0.0, Double.nan)] {
+            var weighted = positionOnly
+            check(!weighted.observeGPSVelocity(at: t, speed: 4, speedAccuracy: speedAccuracy,
+                course: 90, courseAccuracy: courseAccuracy, correlatedWithPosition: true),
+                "invalid raw accuracy remains rejected")
+            check(weighted.speedMps == positionOnly.speedMps &&
+                weighted.velocityUncertaintyMps == positionOnly.velocityUncertaintyMps,
+                "invalid optional velocity cannot mutate the filter")
+            var fusion = RunnitNativeFusion(filter: initial, targetM: target)
+            fusion.observe(time: t, east: 0, north: 0, accuracy: 3,
+                velocity: RunnitGPSVelocity(speed: 4, speedAccuracy: speedAccuracy, course: 90, courseAccuracy: courseAccuracy))
+            fusion.push(.init(time: t, east: 0, north: 0))
+            check(fusion.accepted == 1 && !fusion.failed && fusion.timeline.filter.speedMps == positionOnly.speedMps,
+                "invalid optional velocity retains valid position correction")
+        }
+    }
+}

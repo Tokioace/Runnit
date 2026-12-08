@@ -278,11 +278,14 @@ struct RunnitKalmanPlane {
     // Course is clockwise from geographic north. Use conservative isotropic
     // variance to cover both speed and direction uncertainty.
     mutating func observeGPSVelocity(at timestamp: Double, speed: Double, speedAccuracy: Double,
-                                     course: Double, courseAccuracy: Double) -> Bool {
+                                     course: Double, courseAccuracy: Double, correlatedWithPosition: Bool = false) -> Bool {
         guard timestamp == time, timestamp == lastObservation,
               RunnitGPSVelocity.isValid(speed: speed, speedAccuracy: speedAccuracy, course: course, courseAccuracy: courseAccuracy) else { return false }
         let angle = course * Double.pi / 180
-        let r = max(0.25, pow(speedAccuracy + speed*courseAccuracy*Double.pi/180, 2))
+        // Validate reported GNSS accuracy before inflating its model noise.
+        // Inflated values are not new sensor observations or quality limits.
+        let scale = correlatedWithPosition ? 2.0 : 1.0
+        let r = max(0.25, pow(speedAccuracy * scale + speed*(courseAccuracy * scale)*Double.pi/180, 2))
         let ve = speed*sin(angle), vn = speed*cos(angle)
         let de = ve-east.velocity, dn = vn-north.velocity
         let score = de*de/(east.p11+r) + dn*dn/(north.p11+r)
@@ -435,8 +438,8 @@ struct RunnitFusionTimeline {
         // Inflate uncertainty because position and velocity may share GNSS errors.
         if let v = velocity {
             _ = next.observeGPSVelocity(at: time, speed: v.speed,
-                speedAccuracy: v.speedAccuracy * 2, course: v.course,
-                courseAccuracy: v.courseAccuracy * 2)
+                speedAccuracy: v.speedAccuracy, course: v.course,
+                courseAccuracy: v.courseAccuracy, correlatedWithPosition: true)
         }
         if let target = targetM {
             if retreated { correctedCrossing = nil; crossingUncertainty = nil }

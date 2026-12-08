@@ -530,3 +530,13 @@ test('native late GPS preparation fixes use the existing rest gate without enter
  assert.match(gps,/if accepted \{ sprintPrevious = fix \}/);
  assert.match(gps,/if measurement.finishSeconds != nil \{ finish\("completed"\); return \}/);
 });
+
+test('native GPS velocity validates raw sensor quality before correlation noise weighting',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSprintEstimator.swift',import.meta.url),'utf8');
+ const start=swift.indexOf('mutating func observeGPSVelocity('),end=swift.indexOf('mutating func observeStationary(',start);
+ const method=swift.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(method.indexOf('RunnitGPSVelocity.isValid(')<method.indexOf('let scale = correlatedWithPosition'));
+ assert.match(method,/let scale = correlatedWithPosition \? 2\.0 : 1\.0/);
+ assert.match(swift,/next\.observeGPSVelocity\(at: time, speed: v\.speed,\s*speedAccuracy: v\.speedAccuracy, course: v\.course,\s*courseAccuracy: v\.courseAccuracy, correlatedWithPosition: true\)/);
+});
