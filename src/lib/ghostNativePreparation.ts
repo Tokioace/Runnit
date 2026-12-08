@@ -9,6 +9,15 @@ type Probe = {
 
 /** Bounds relative to Web GO, not a calibrated cross-clock offset. */
 export type NativeArmTiming = Readonly<{ earliest_offset_ms: number; latest_offset_ms: number }>;
+/** Later snapshots must belong to the same armed sprint and time origin.
+ * Legacy native builds consistently omit startOffsetMs. */
+function continuesArmedSprint(previous: ProbeReport, next: ProbeReport): boolean {
+ return !!previous.sprint && !!next.sprint && next.runId === previous.runId &&
+   next.sprint.targetM === previous.sprint.targetM &&
+   next.sprint.startOffsetMs === previous.sprint.startOffsetMs &&
+   next.elapsedMs >= previous.elapsedMs;
+}
+
 /** Own one native preparation at a time. Never publish a retired start. */
 export function createGhostNativePreparation(probe: Probe, monotonicNow = () => performance.now()) {
  let generation = 0;
@@ -55,6 +64,8 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
     const received = monotonicNow();
     if (token !== generation) return null;
     if (result.runId !== started.runId || result.status !== 'running' ||
+        result.elapsedMs < started.elapsedMs ||
+        (result.sprint?.startOffsetMs !== undefined && result.sprint.startOffsetMs < started.elapsedMs) ||
         result.sprint?.targetM !== target || result.sprint.invalid || result.sprint.finishMs !== null) {
      this.close(); return null;
     }
@@ -77,8 +88,7 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    try {
     const result = await probe.read(started.runId);
     if (token !== generation) return null;
-    if (result.runId !== started.runId || result.sprint?.targetM !== started.sprint.targetM ||
-        result.elapsedMs < started.elapsedMs) { this.close(); return null; }
+    if (!continuesArmedSprint(started, result)) { this.close(); return null; }
     active = result;
     return result;
    } catch {
@@ -94,9 +104,7 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    if (old.status !== 'running') return Promise.resolve(old);
    return Promise.resolve(final).then(raw => {
     const result = raw as ProbeReport | null;
-    return result && result.runId === old.runId &&
-      result.sprint?.targetM === old.sprint?.targetM &&
-      result.elapsedMs >= old.elapsedMs && result.status !== 'running' ? result : old;
+    return result && continuesArmedSprint(old, result) && result.status !== 'running' ? result : old;
    });
   },
   close() {
