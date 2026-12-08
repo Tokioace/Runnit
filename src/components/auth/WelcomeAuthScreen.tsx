@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight, CheckCircle2, ChevronLeft, Footprints,
   LockKeyhole, Mail, ShieldCheck,
@@ -9,6 +9,7 @@ import { isNativeAuthRuntime, type SocialProvider } from '../../lib/authRedirect
 import AccountAuthPanel from '../profile/AccountAuthPanel';
 import { Link } from 'react-router-dom';
 import { forgetWebRegistration } from '../../lib/pendingRegistration';
+import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn,
   'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError'
@@ -63,6 +64,13 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [emailResendCooldown, setEmailResendCooldown] = useState(0);
+  const lifetime = useRef(createMeasurementLifetime());
+  const submitting = useRef(false);
+  useLayoutEffect(() => {
+    lifetime.current.open();
+    submitting.current = false;
+    return () => lifetime.current.close();
+  }, []);
 
   useEffect(() => {
     if (emailResendCooldown <= 0) return;
@@ -72,61 +80,64 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
     return () => window.clearInterval(interval);
   }, [emailResendCooldown > 0]);
 
-  const startProvider = async (provider: SocialProvider) => {
-    if (pending) return;
-    setPending(provider);
+  // All non-password auth actions share one synchronous dispatch gate.
+  // An SDK request already dispatched may still emit an authoritative Auth
+  // event, but its retired form must not publish stale feedback.
+  const runAuthRequest = async (kind: string, action: (isLive: () => boolean) => Promise<void>) => {
+    if (!lifetime.current.isActive() || submitting.current) return;
+    const isLive = lifetime.current.capture();
+    submitting.current = true;
+    setPending(kind);
     setError(null);
     setNotice(null);
     try {
+      await action(isLive);
+    } catch (e) {
+      if (isLive()) setError(authErrorMessage(e));
+    } finally {
+      if (isLive()) {
+        submitting.current = false;
+        setPending(null);
+      }
+    }
+  };
+
+  const startProvider = async (provider: SocialProvider) => {
+    await runAuthRequest(provider, async () => {
       await signInWithProvider(provider);
       // Supabase will redirect to the provider; a completed session unlocks the app.
-    } catch (e) {
-      setError(authErrorMessage(e));
-    } finally {
-      setPending(null);
-    }
+    });
   };
 
   const submitEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || emailResendCooldown > 0) return;
-    setPending('email');
-    setError(null);
-    setNotice(null);
-    try {
+    if (emailResendCooldown > 0) return;
+    await runAuthRequest('email', async isLive => {
       await sendMagicLink(email);
+      if (!isLive()) return;
       setEmailResendCooldown(60);
       setVerificationEmail(email.trim());
       setOtpCode('');
       setNotice(nativeAuth ? 'Falls die E-Mail zugestellt wird, gib den sechsstelligen Code hier ein. Ein Link allein meldet dich nicht in dieser App an. Prüfe auch den Spamordner.' : 'Falls die E-Mail zugestellt wird, enthält sie deinen Anmeldelink. Wenn zusätzlich ein sechsstelliger Code enthalten ist, kannst du ihn direkt hier eingeben. Prüfe auch den Spamordner.');
-    } catch (e) {
-      setError(authErrorMessage(e));
-    } finally {
-      setPending(null);
-    }
+    });
   };
 
   const submitOtpCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || !verificationEmail) return;
-    setPending('otp');
-    setError(null);
-    setNotice(null);
-    try {
+    if (!verificationEmail) return;
+    await runAuthRequest('otp', async () => {
       await verifyEmailOtp(verificationEmail, otpCode);
       // Supabase emits SIGNED_IN; the global session gate opens the app.
-    } catch (e) {
-      setError(authErrorMessage(e));
-    } finally {
-      setPending(null);
-    }
+    });
   };
 
-  const openEmail = () => {
-    setEmailMode('magic-link');
+  const switchEmailMode = (next: EmailMode) => {
+    if (!lifetime.current.isActive() || submitting.current) return;
+    setEmailMode(next);
     setError(null);
     setNotice(null);
   };
+  const openEmail = () => switchEmailMode('magic-link');
 
   return (
     <main className="runnit-native-auth-safe relative min-h-[100dvh] overflow-hidden bg-[#080d21] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] text-white sm:px-6">
@@ -174,11 +185,11 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
             <div className="space-y-3">
               <AccountAuthPanel signIn={signIn} signUp={signUp} initialMode={initialMode} hideModeSwitch />
               {initialMode === 'signin' && (
-                <button type="button" onClick={openEmail} className="min-h-11 w-full rounded-xl text-center text-xs font-bold text-cyan-200 hover:text-white">
+                <button type="button" disabled={Boolean(pending)} onClick={openEmail} className="min-h-11 w-full rounded-xl text-center text-xs font-bold text-cyan-200 hover:text-white">
                   {nativeAuth ? 'Passwort vergessen? E-Mail-Code verwenden' : 'Lieber ohne Passwort? Anmeldelink oder Code verwenden'}
                 </button>
               )}
-              {!nativeAuth && <button type="button" onClick={() => { setEmailMode('hidden'); setError(null); setNotice(null); }}
+              {!nativeAuth && <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('hidden')}
                 className="min-h-11 w-full rounded-xl border border-white/15 bg-white/5 px-4 text-center text-xs font-bold text-white/80 hover:bg-white/10">
                 Weitere Anmeldearten (Apple, Google, Facebook)
               </button>}
@@ -196,19 +207,19 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
                   <ArrowRight className="h-4 w-4 opacity-55" aria-hidden="true" />
                 </button>
               ))}
-              <button type="button" onClick={() => { setEmailMode('password'); setError(null); setNotice(null); }}
+              <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('password')}
                 className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-4 text-sm font-bold text-cyan-100">
                 <Mail className="h-5 w-5" aria-hidden="true" /> Mit E-Mail fortfahren
               </button>
               {initialMode === 'signin' && (
-                <button type="button" onClick={openEmail} className="min-h-11 w-full text-center text-xs font-bold text-cyan-200">
+                <button type="button" disabled={Boolean(pending)} onClick={openEmail} className="min-h-11 w-full text-center text-xs font-bold text-cyan-200">
                   Anmeldelink oder E-Mail-Code nutzen
                 </button>
               )}
             </div>
           ) : (
             <section aria-label="Anmeldelink und E-Mail-Code" className="space-y-4 rounded-[26px] border border-cyan-300/20 bg-[#11172b]/95 p-5">
-              <button type="button" onClick={() => { setEmailMode('password'); setError(null); setNotice(null); }}
+              <button type="button" disabled={Boolean(pending)} onClick={() => switchEmailMode('password')}
                 className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-cyan-200 hover:text-white">
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Zur Anmeldung mit Passwort
               </button>
