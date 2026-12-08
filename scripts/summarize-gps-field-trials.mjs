@@ -142,28 +142,34 @@ function validOffsets(value,keys) {
   return value && typeof value==='object' && keys.every(k=>Number.isFinite(value[k])) &&
     keys.slice(1).every((k,i)=>value[k]>value[keys[i]]);
 }
+function validPeakSpeedPositionContext(v) {
+  const neighbor = value => value===null || (exactKeys(value,['durationMs','speedMps']) &&
+    positive(value.durationMs) && nonnegative(value.speedMps));
+  return exactKeys(v,['segmentDistanceM','combinedReportedAccuracyM','reportedAccuracyRateMps',
+      'nominalAccuracyRegionsOverlap','neighboringIntervals']) &&
+      [v.segmentDistanceM,v.combinedReportedAccuracyM,v.reportedAccuracyRateMps].every(nonnegative) &&
+      typeof v.nominalAccuracyRegionsOverlap==='boolean' && exactKeys(v.neighboringIntervals,['before','after']) &&
+      neighbor(v.neighboringIntervals.before) && neighbor(v.neighboringIntervals.after);
+}
 function validateBrowserPeakFields(report) {
   // The field screen exports these diagnostic additions. Keep the old
   // minimal schema valid; unknown keys, including nested coordinates, fail.
   const optional = (key, valid) => !Object.hasOwn(report,key) || report[key]===null || valid(report[key]);
-  const neighbor = value => value===null || (exactKeys(value,['durationMs','speedMps']) &&
-    positive(value.durationMs) && nonnegative(value.speedMps));
   requireThat(
     optional('peakSpeedInterval',v=>exactKeys(v,[...speedOffsets,'durationMs','startAccuracyM','endAccuracyM']) &&
       validOffsets(v,speedOffsets) && positive(v.durationMs) && nonnegative(v.startAccuracyM) && nonnegative(v.endAccuracyM)) &&
-    optional('peakSpeedPositionContext',v=>exactKeys(v,['segmentDistanceM','combinedReportedAccuracyM','reportedAccuracyRateMps',
-      'nominalAccuracyRegionsOverlap','neighboringIntervals']) &&
-      [v.segmentDistanceM,v.combinedReportedAccuracyM,v.reportedAccuracyRateMps].every(nonnegative) &&
-      typeof v.nominalAccuracyRegionsOverlap==='boolean' && exactKeys(v.neighboringIntervals,['before','after']) &&
-      neighbor(v.neighboringIntervals.before) && neighbor(v.neighboringIntervals.after)) &&
+    optional('peakSpeedPositionContext',validPeakSpeedPositionContext) &&
     optional('maxAccelMps2',nonnegative) &&
     optional('peakAccelerationInterval',v=>exactKeys(v,[...accelerationOffsets,'previousSpeedMps','currentSpeedMps']) &&
       validOffsets(v,accelerationOffsets) && nonnegative(v.previousSpeedMps) && nonnegative(v.currentSpeedMps)),
     'Invalid browser peak diagnostics');
 }
 function validateDuelPerformance(p) {
-  requireThat(exactKeys(p,['stepsCount','stepCounterVersion','motionSamples','motionGapCount','motionEvidence',
-    'peakSpeedInterval','maxAccelMps2','peakAccelerationInterval']) &&
+  const keys=['stepsCount','stepCounterVersion','motionSamples','motionGapCount','motionEvidence',
+    'peakSpeedInterval','maxAccelMps2','peakAccelerationInterval'];
+  const hasContext=p && Object.hasOwn(p,'peakSpeedPositionContext');
+  requireThat(exactKeys(p,hasContext?[...keys,'peakSpeedPositionContext']:keys) &&
+    (!hasContext || p.peakSpeedPositionContext===null || validPeakSpeedPositionContext(p.peakSpeedPositionContext)) &&
     nullableCount(p.stepsCount) && typeof p.stepCounterVersion==='string' &&
     nullableCount(p.motionSamples) && nullableCount(p.motionGapCount) &&
     [null,'incomplete','consistent','uncertain'].includes(p.motionEvidence) &&

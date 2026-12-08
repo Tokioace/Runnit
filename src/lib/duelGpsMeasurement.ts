@@ -1,4 +1,4 @@
-import { gpsGapDiagnostics, observedGpsAcceleration, gpsAccelerationForStorage, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
+import { gpsGapDiagnostics, peakSpeedPositionContext, observedGpsAcceleration, gpsAccelerationForStorage, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 import { createExperimentalRunReport, gpsFieldObservationMs, isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { duelObservedStepMetrics, type DuelMotionEvidence } from './duelMotionEvidence.ts';
@@ -112,6 +112,7 @@ export function duelReferenceReport(state: DuelGpsMeasurement, steps?: number, m
       motionGapCount: motion?.motionGapCount ?? null,
       motionEvidence: motion?.motionEvidence ?? null,
       peakSpeedInterval: sprint.peakSpeedInterval ?? null,
+      peakSpeedPositionContext: peakSpeedPositionContext(sprint),
       maxAccelMps2: observedGpsAcceleration(sprint),
       peakAccelerationInterval: sprint.peakAccelerationInterval ?? null,
     },
