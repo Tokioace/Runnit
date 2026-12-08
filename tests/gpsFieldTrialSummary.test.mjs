@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarizeFieldTrials } from '../scripts/summarize-gps-field-trials.mjs';
+import {readFileSync} from 'node:fs';
+import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservationMs} from '../src/lib/gpsField.ts';
+import {syntheticPoint,gpsGapDiagnostics,observedGpsAcceleration,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
+import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelReferenceReport} from '../src/lib/duelGpsMeasurement.ts';
+import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
+import {ghostNativeDiagnostic} from '../src/lib/ghostNativeDiagnostic.ts';
+
 
 function plan() {
  return Array.from({length:30},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:[50,75,100][Math.floor(i/10)],outcome:'not-run',report:null}));
@@ -337,5 +344,77 @@ test('all modes reject missing or earlier GPS observation at a claimed finish',(
   if(mode==='ghost')report.diagnostics.observationMs=10000;else report.observationMs=10000;
   attach(trials[0],report);
   assert.equal(summarizeFieldTrials(trials,mode).distances[0].finished,1);
+ }
+});
+
+function exportedObject(path,anchor,marker,bindings) {
+ const source=readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const start=source.indexOf(anchor);
+ const from=source.indexOf(marker,start);
+ const end=source.indexOf('\n    };',from);
+ assert.ok(start>=0&&from>start&&end>from);
+ const expression=source.slice(from+marker.length-1,end)+'\n}';
+ // Evaluate the actual screen's data projection, not a copied fixture or UI.
+ return JSON.parse(JSON.stringify(new Function(...Object.keys(bindings),'return ('+expression+');')(...Object.values(bindings))));
+}
+function browserExport(state,referenceValue){
+ const report=createExperimentalRunReport('device-gps',state);
+ return exportedObject('src/screens/GpsFieldTestScreen.tsx','const downloadReport =','const exported = {',{
+  report,skippedStale:0,stopReasonRef:{current:report.finished?'finish':'manual'},measurement:state,
+  gpsFieldObservationMs,gpsGapDiagnostics,peakSpeedPositionContext,observedGpsAcceleration,
+  comparison:compareWithReferenceSeconds(report,referenceValue),referenceValue,
+ });
+}
+function ghostExport(state){
+ const finished=state.finishTimestampMs!==null;
+ const summary=ghostSummary(state,0,0,0,'unavailable',false,finished);
+ return exportedObject('src/screens/GhostRunScreen.tsx','const exportJson =','const report = {',{
+  summary,state,terminal:{recordedAt:'local-test'},ghostTraceDiagnostics,ghostNativeDiagnostic,
+  gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:null},motionTraceRef:{current:[]},
+  nativeTerminal:{current:null},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
+ });
+}
+test('real screen export projections and duel helper are accepted for all distances, including silent GPS gaps',()=>{
+ const start=1700000000000;
+ const manifests={browser:plan(),ghost:ghostPlan(),duel:ghostPlan()};
+ for(const [index,target] of [50,75,100].entries()){
+  for(const [offset,gap] of [false,true].entries()){
+   let duel=createDuelGpsMeasurement(target,start,syntheticPoint(0,start));
+   let time=0;
+   const add=(m,dt=1000)=>{
+    time+=dt;
+    duel=advanceDuelGpsMeasurement(duel,syntheticPoint(m,start+time),start+time);
+   };
+   add(5);add(14);add(20);
+   for(let m=25;m<target-1;m+=5)add(m);
+   add(target-1);add(target+1,gap?4000:1000);add(target+5);
+   const state=duel.sprint;
+   assert.notEqual(state.finishTimestampMs,null);
+   const reference=(state.finishTimestampMs-start)/1000+1;
+   const slot=index*10+offset;
+   attach(manifests.browser[slot],browserExport(state,reference));
+   attach(manifests.ghost[slot],ghostExport(state));
+   attach(manifests.duel[slot],JSON.parse(JSON.stringify(duelReferenceReport(duel))));
+   for(const mode of ['ghost','duel'])manifests[mode][slot].referenceSeconds=reference;
+  }
+ }
+ for(const mode of ['browser','ghost','duel']){
+  const result=summarizeFieldTrials(manifests[mode],mode);
+  for(const group of result.distances){
+   assert.equal(group.compared,2);assert.equal(group.finished,2);
+   assert.equal(group.interpolated,1);assert.equal(group.observedAfterGap,1);
+   assert.equal(group.withObservationGap,1);assert.equal(group.meanAbsoluteErrorSeconds,1);
+  }
+  assert.equal(result.acceptance,'not-assessed');
+ }
+});
+test('real stopped browser and Ghost export projections retain missing observations without a false finish',()=>{
+ const state=createDuelGpsMeasurement(50,1700000000000,null).sprint;
+ for(const mode of ['browser','ghost']){
+  const trials=mode==='browser'?plan():ghostPlan();
+  attach(trials[0],mode==='browser'?browserExport(state,null):ghostExport(state));
+  const result=summarizeFieldTrials(trials,mode).distances[0];
+  assert.equal(result.attempted,1);assert.equal(result.unfinished,1);
+  assert.equal(result.compared,0);assert.equal(result.unconfirmedFinishRate,1);
  }
 });
