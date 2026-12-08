@@ -209,3 +209,23 @@ U07/U08 – Finish-Write-Isolation: 1v1s bestehender in-flight Finish-Guard unte
 U07/U08 – Sichtbarkeitsgrenze vor GO: Ghost/Solo ignoriert GPS-Fix und GPS-Fehler während unsichtbarer Seite vor GO auch dann, wenn der Visibility-Handler noch nicht ausgeführt wurde. Bestehende Background-/Pagehide-Retirement-Logik bleibt unverändert. Running-GPS-/Fehlerpfad weiterhin über die vorhandene Unterbrechungslogik mit unvollständiger Zusammenfassung; keine veränderte Zielzeit oder Messschwelle. 1v1 prüft die Sichtbarkeit bereits im GPS-Erfolgs-/Fehlerpfad. Gerätebeleg ausstehend.
 
 U07/U08 – Ghost-Hintergrund-Lifetime: die vorhandenen visibilitychange-/pagehide-Handler prüfen vor jeder Zustandsänderung ihre Effect-Gültigkeit und Screen-Lifetime, wie 1v1 bereits seine MeasurementLifetime prüft. Ein bereits bereinigter Handler darf keine neu eröffnete Vorbereitung oder Messung abbrechen. Die aktuelle Vorbereitung, Countdown, laufende und terminale Phase behalten ihre bisherige Hintergrundpolitik. Keine neue Subscription, kein geänderter Sensorwert, kein zusätzliches Polling. Geräteabnahme bleibt offen.
+
+
+### U07/U08 Code-Regressionsabschluss
+
+Geprüfter Code-Stand: develop `77dfbfac9b371508af38c6c8be2407c929c17a64` (Merge #759), PR-Head `f013fe258756c62b8644f470c6195f8081078f6d`. Beide Modi gemeinsam auf Code-/Regressionsebene abgeschlossen. Die folgenden vorhandenen Tests wurden anhand der aktuellen Testdateien und der vollständigen Quality-Logs abgeglichen; keine erneute oder parallele Implementierung der Messarchitektur.
+
+| Integrationskriterium | Ghost/Solo | 1v1 |
+|---|---|---|
+| Gemeinsame GPS-Regeln, 50/75/100 m, GO und Zeitbasis | `duelGpsMeasurement` (parallele GPS-Entscheidungen), `ghostCountdownWindow`, `ghostRaceClock` | `duelGpsMeasurement`, `duelDelayedCountdown`, `duelClock`, `duelReadiness` |
+| Abbruch, Berechtigungen, Hintergrund und alte Callbacks | `ghostAccountLifetime`, `ghostGpsCallbackLifetime`, `ghostCountdownWindow`, `ghostBackgroundPreparation` | `duelAbortRecovery`, `duelTerminalCallbacks`, `countdownAbortLifetime`, `duelMotionEvidence` |
+| Finish, lokale/Server-Verträge und terminale Antwort | `ghostFinishMotion`, `gpsFinishPerformance`, `ghostTraceDiagnostics`, `ghostSaveReconnect` | `duelGpsMeasurement`, `duelFinishTwoPlayer`, `finishRefresh`, `duelFinishActionScope` |
+| Exakte Speicheridentität, Konto-/Race-Isolation und Recovery | `ghostAccountLifetime`, `ghostSaveResponse`, `ghostSaveReconnect`, `ghostHistoryLatestRead` | `pendingDuelFinish`, `duelFinishActionScope`, `duelReadyRequestScope`, `duelRecoveryQueue` |
+| Stats/History, Schritt-Evidenz, Geschwindigkeit und Beschleunigung | `profilePerformance`, `profileReadCancellation`, `runnerHistory`, `performanceHistory`, `ghostHistoryLatestRead` | dieselben gemeinsamen Profil-/History-Tests, `duelGpsAccelGap`, `duelStepLengthCutoff` |
+| Lokaler JSON-Export, Native-Bridge und verspätete Antwort | `ghostDiagnosticExport`, `ghostTraceDiagnostics`, `gpsFieldTrialSummary` | gemeinsamer `ghostDiagnosticExport`, `duelGpsMeasurement`, `gpsFieldTrialSummary` |
+
+#754–759 sichern zusätzlich bestätigte Listen bei Discovery/History/Profil, optionale Namensantworten, beidseitige terminale Statuskonsistenz und die bereits vorhandenen Schritt-Evidenzregeln. Keine Änderungen an dokumentierten Anzeigefiltern oder Ghost-Export-Rundung.
+
+Exakte CI-Evidenz: [PR Quality](https://github.com/Tokioace/Runnit/actions/runs/48183723460) und [Merge Quality](https://github.com/Tokioace/Runnit/actions/runs/48184012092) jeweils **1386/1386**, 0 Fehler, 0 abgebrochen, 0 übersprungen; TypeScript, Produktionsbuild und synthetische Beta-Artefakte erfolgreich. Fünf PR- und fünf Merge-Workflows grün, einschließlich isolierter SQL-Validierung und iOS-Vorbereitung. Das ist keine echte Ausführung auf zwei Geräten, kein signierter iOS-Export-Test und keine Produktions-SQL-Freigabe.
+
+Offen: U09 (signierter Ghost-TestFlight-Gerätebuild, GO/Bridge/Export und modusspezifische native 1v1-Abnahme), U10 (30–50 Referenzsprints, Fehler-/Ausfallgrenzen, CPU/RAM/Akku), D01–D12, R03/R04/R05/R06/R11. Native 1v1 bleibt diagnostisch nicht aktiviert; offizielle native Fusion bleibt gesperrt. U08s realer TestFlight-Export ist ausdrücklich ein verbleibender Abnahmepunkt, nicht als bestanden zu werten. Bei neuen reproduzierbaren Integrationsfehlern U07/U08 wieder öffnen. 8/10 technische Phase-2-Kriterien; Release 8/20, praktische Multiplayer-Abnahme 0/12 unverändert. Wegen Geräteblocker unabhängige Phase-3-Arbeit nach AGENTS fortsetzen.
