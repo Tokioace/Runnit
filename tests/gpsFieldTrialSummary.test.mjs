@@ -290,3 +290,12 @@ test('performance reference input is opt-in, rejects malformed intervals and doe
   assert.throws(()=>summarizeFieldTrials(trials,mode));
  }
 });
+
+test('duel reference support ending at the reported millisecond finish is not lost to binary rounding',()=>{
+ const trials=ghostPlan(),ms=4004;
+ const report=performanceReport('duel',{peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:ms}});
+ report.durationSeconds=ms/1000;
+ attach(trials[0],report);
+ trials[0].referencePerformance={steps:null,speedInterval:{startOffsetMs:1000,endOffsetMs:ms,valueMps:7},accelerationInterval:null};
+ assert.equal(summarizeFieldTrials(trials,'duel').distances[0].performance.speedInterval.compared,1);
+});
