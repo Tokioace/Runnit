@@ -65,13 +65,14 @@ test('native and WebKit game audio use ambient system mute policy',()=>{
 
 /** Execute the actual music lifecycle with simulated Web Audio and media.
  * No audible output or physical mute-switch assertion is made here. */
-function musicHarness() {
+function musicHarness(deferred=false) {
  const source=read('src/lib/backgroundMusic.ts');
  const js=source.replace(/^import[^\n]+\n/m,'')
   .replace(/^type RaceMusicPhase[^\n]+\n/m,'')
   .replace('new Map<symbol, RaceMusicPhase>()','new Map()')
   .replace(/: (HTMLAudioElement|GainNode|AudioContext) \| null/g,'')
   .replace(': ReturnType<typeof setTimeout> | undefined','')
+  .replace(': object | null','')
   .replace('owner: symbol, next: RaceMusicPhase','owner, next')
   .replace(': RaceMusicPhase','').replace(': number, duration: number',', duration')
   .replace('owner: symbol','owner').replace('next: { enabled: boolean; volume: number }','next')
@@ -88,8 +89,8 @@ function musicHarness() {
  };
  const shared=()=>{ambientCalls++;if(!current||current.state==='closed')current=makeContext();return current;};
  class Media {
-  constructor(src){this.src=src;this.paused=true;this.plays=0;players.push(this);}
-  play(){this.plays++;this.paused=false;return Promise.resolve();}
+  constructor(src){this.src=src;this.paused=true;this.plays=0;this.attempts=[];players.push(this);}
+  play(){this.plays++;this.paused=false;if(!deferred)return Promise.resolve();return new Promise((resolve,reject)=>this.attempts.push({resolve,reject}));}
   pause(){this.paused=true;}
  }
  const api=new Function('sharedRaceAudioContext','document','window','Audio','localStorage','setTimeout','clearTimeout',js+'return {mountBackgroundMusic,setRaceMusicPhase,releaseRaceMusic,setMusicPreferences};')(shared,doc,win,Media,{getItem:()=>null,setItem(){}},()=>1,()=>{});
@@ -149,4 +150,45 @@ test('native media services reset restores the original ambient policy without a
  assert.doesNotMatch(controller,/\.setActive\(|\.play\(|\.playback\b|\.playAndRecord\b/);
  assert.match(load,/registerPluginInstance\(RunnitSessionVault\(\)\)/);
  assert.match(load,/registerPluginInstance\(RunnitSensorProbe\(\)\)/);
+});
+
+
+test('retired playback promise cannot block or stop a newer menu attempt',async()=>{
+ for(const boundary of ['preference','race','visibility','remount','closed']){
+  const h=musicHarness(true);let unmount=h.api.mountBackgroundMusic();
+  const old=h.players[0],owner=Symbol(),previous=old.attempts[0];
+  assert.equal(old.plays,1);
+  if(boundary==='preference'){
+   h.api.setMusicPreferences({enabled:false,volume:.02});
+   h.api.setMusicPreferences({enabled:true,volume:.02});
+  }else if(boundary==='race'){
+   h.api.setRaceMusicPhase(owner,'running');h.api.releaseRaceMusic(owner);
+  }else if(boundary==='visibility'){
+   h.doc.visibilityState='hidden';h.doc.fire('visibilitychange');
+   h.doc.visibilityState='visible';h.doc.fire('visibilitychange');
+  }else if(boundary==='remount'){
+   unmount();unmount=h.api.mountBackgroundMusic();
+  }else{
+   h.contexts[0].state='closed';h.win.fire('pageshow');
+  }
+  const current=h.players.at(-1),attempt=current.attempts.at(-1);
+  assert.notEqual(attempt,previous);assert.equal(current.paused,false);
+  previous.reject(Error('retired play aborted'));await settleMusic();
+  assert.equal(current.paused,false);
+  const plays=current.plays;h.doc.fire('click');assert.equal(current.plays,plays);
+  attempt.resolve();await settleMusic();assert.equal(current.paused,false);
+  unmount();assert.equal(current.paused,true);
+ }
+});
+
+test('late success cannot release a newer pending attempt; a current failure still allows gesture retry',async()=>{
+ const h=musicHarness(true),unmount=h.api.mountBackgroundMusic(),player=h.players[0];
+ const first=player.attempts[0];h.api.setMusicPreferences({enabled:false,volume:.02});
+ h.api.setMusicPreferences({enabled:true,volume:.02});const second=player.attempts[1];
+ first.resolve();await settleMusic();
+ // The player can report paused before its current promise settles.
+ player.paused=true;h.doc.fire('click');assert.equal(player.plays,2);
+ second.reject(Error('actual playback failure'));await settleMusic();assert.equal(player.paused,true);
+ h.doc.fire('click');assert.equal(player.plays,3);player.attempts[2].resolve();await settleMusic();
+ assert.equal(player.paused,false);unmount();
 });
