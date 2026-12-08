@@ -29,6 +29,7 @@ import ArcadeMapChrome, { type ArcadeMapEntry, type ArcadeMapView } from '../com
 import { parseGeographyPoint } from '../lib/duelLocation';
 import { duelRealtimeRow, createDuelRealtimeLifetime } from '../lib/duelRealtime';
 import { createDuelRecoveryQueue, isCurrentRecovery } from '../lib/duelRecovery';
+import { withRequestDeadline } from '../lib/requestDeadline';
 import { reconcileOpenRaces } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
@@ -1303,13 +1304,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      const { data, error } = await supabase.from('duels')
+      const { data, error } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
         .eq('status', 'matched')
         .or(`host_user_id.eq.${authUser.id},challenger_user_id.eq.${authUser.id}`)
         .order('created_at', { ascending: false })
         .limit(1)
-        .maybeSingle();
+        .abortSignal(signal).maybeSingle());
       if (!current() || error) return;
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1329,9 +1330,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         setMatchedDuel(null);
         return;
       }
-      const { data: latest, error: statusError } = await supabase.from('duels')
+      const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
-        .eq('id', activeId).maybeSingle();
+        .abortSignal(signal).eq('id', activeId).maybeSingle());
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;

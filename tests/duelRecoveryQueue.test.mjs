@@ -99,3 +99,53 @@ test('a rejected candidate does not suppress the exact active-duel status read',
  const transition=screen.slice(screen.indexOf('const applyMatchedDuel ='),screen.indexOf('// Display only profile nicknames'));
  assert.ok(transition.indexOf('duelStartLatch.current.accept')<transition.indexOf('recoveryRevisionRef.current += 1'));
 });
+
+test('match recovery releases a timed-out candidate or exact status read without applying its late terminal row',async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const screen=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const start=screen.indexOf('const queue = createDuelRecoveryQueue(async () => {');
+ const end=screen.indexOf('requestMatchRecoveryRef.current = queue.request;',start);
+ assert.ok(start>=0&&end>start);
+ const block=screen.slice(start,end);
+ assert.equal((block.match(/await withRequestDeadline\(/g)||[]).length,2);
+ assert.equal((block.match(/\.abortSignal\(signal\)/g)||[]).length,2);
+ const setup=new Function('createDuelRecoveryQueue','isCurrentRecovery','withRequestDeadline','supabase','active','finishAccountRef','authUser','recoveryRevisionRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','applyMatchedDuel','readActiveDuelId','setMatchedDuel','canReleaseUnconfirmedDuelHint','unconfirmedRecoveryHintRef','clearAbortedDuel','showCompletedDuel',block+'return queue;');
+ for(const target of [50,75,100]) for(const stalled of ['candidate','status']){
+  const calls=[],transitions=[],signals=[];
+  const row={id:'race',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
+  let release,stalledOnce=false,markStarted;
+  const started=new Promise(r=>{markStarted=r;});
+  const supabase={from:table=>{
+   assert.equal(table,'duels');
+   let kind,signal;
+   const q={select:()=>q,eq:(key)=>{kind=key==='status'?'candidate':'status';return q;},or:()=>q,order:()=>q,limit:()=>q,
+    abortSignal:s=>{signal=s;return q;},maybeSingle:()=>{
+     calls.push(kind);signals.push(signal);assert.ok(signal instanceof AbortSignal);
+     if(kind===stalled&&!stalledOnce){stalledOnce=true;return new Promise(r=>{release=r;markStarted();});}
+     return Promise.resolve({data:kind==='candidate'?null:row,error:null});
+    }};
+   return q;
+  }};
+  let finished;
+  const confirmed=new Promise(r=>{finished=r;});
+  const queue=setup(createDuelRecoveryQueue,isCurrentRecovery,request=>withRequestDeadline(request,20),supabase,true,{current:'runner'},{id:'runner'},{current:0},{current:'race'},{current:new Set()},{current:new Set()},
+   ()=>assert.fail('unexpected match'),()=>null,()=>assert.fail('cleared lobby'),()=>false,{current:null},()=>assert.fail('inferred abort'),v=>{transitions.push(v);finished();});
+  queue.request();
+  await started;
+  assert.ok(release);
+  queue.request();queue.request();queue.poll();
+  await confirmed;
+  assert.deepEqual(calls,stalled==='candidate'?['candidate','candidate','status']:['candidate','status','candidate','status']);
+  assert.equal(signals[stalled==='candidate'?0:1].aborted,true);
+  assert.deepEqual(transitions,[row]);
+  release({data:{...row,status:'abandoned'},error:null});
+  await turn();
+  assert.deepEqual(transitions,[row]);
+  queue.close();
+ }
+ const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const recovery=ghost.slice(ghost.indexOf('// A lost response can also prevent the initial readback.'),ghost.indexOf('const exportJson ='));
+ assert.match(recovery,/await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\)/);
+ assert.match(recovery,/if \(!current\(\) \|\| error \|\| !matchesGhostSave\(payload, data\)\) return;/);
+ assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);
+});
