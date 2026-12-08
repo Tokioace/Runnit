@@ -2549,10 +2549,10 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (next.sprint.finishTimestampMs !== null) {
         finishedRef.current = true;
         setDisplayDistanceM(distance);
+        const steps = raceStepTimestamps(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs).length;
+        const motion = motionCapture.current.summarize(next.sprint.finishTimestampMs, next.sprint.targetMeters);
         finishCallbackRef.current(next.sprint.finishTimestampMs,
-          duelGpsMetrics(next, raceStepTimestamps(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs).length,
-            motionCapture.current.summarize(next.sprint.finishTimestampMs, next.sprint.targetMeters)),
-          duelReferenceReport(next));
+          duelGpsMetrics(next, steps, motion), duelReferenceReport(next, steps, motion));
       }
     };
     const handleError = (error: GeolocationPositionError) => {
