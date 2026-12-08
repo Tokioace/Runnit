@@ -376,12 +376,14 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 }
             }
             let deadline = Timer(timeInterval: 30, repeats: false) { [weak self] _ in
-                self?.finish("completed")
+                guard let self = self, self.status == "running", self.runID == currentID else { return }
+                self.finish("completed")
             }
             self.timer = deadline
             RunLoop.main.add(deadline, forMode: .common)
             let watchdog = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-                self?.checkFusionWatchdog()
+                guard let self = self, self.status == "running", self.runID == currentID else { return }
+                self.checkFusionWatchdog()
             }
             self.fusionWatchdog = watchdog
             RunLoop.main.add(watchdog, forMode: .common)
