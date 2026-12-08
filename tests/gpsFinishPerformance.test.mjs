@@ -20,7 +20,7 @@ test('the final confirmation interval cannot inflate Ghost Run and duel peak spe
  assert.equal(finished.sprint.maxAccelMps2,before.sprint.maxAccelMps2);
  assert.ok(Math.abs(finished.sprint.maxSpeedMps-6)<.001);
  assert.ok(Math.abs(finished.sprint.maxAccelMps2-1)<.001);
- assert.equal(ghostSummary(finished.sprint,20,0,0,'unavailable',false,true).max_speed_mps,6);
+ assert.equal(ghostSummary(finished.sprint,20,0,0,'unavailable',false,true).max_speed_mps,finished.sprint.maxSpeedMps);
  assert.equal(duelGpsMetrics(finished,20).maxSpeedMps,before.sprint.maxSpeedMps);
  assert.equal(finished.sprint.acceptedSamples,before.sprint.acceptedSamples+1);
  assert.ok(Math.abs(finished.sprint.distanceM-62)<.001);
@@ -194,5 +194,41 @@ test('Ghost and duel export identical local peak uncertainty and neighbors for a
    assert.doesNotMatch(JSON.stringify(duelGpsMetrics(duel,0)),/peakSpeedPositionContext|neighboringIntervals/);
    assert.doesNotMatch(JSON.stringify(report),/latitude|longitude|timestamp|user_id|duel_id|runId|startedAt/);
   }
+ }
+});
+
+test('Ghost terminal summary preserves the shared peak speed without double rounding',async()=>{
+ const {profilePerformance}=await import('../src/lib/profilePerformance.ts');
+ const {performanceHistory}=await import('../src/lib/performanceHistory.ts');
+ const {matchesGhostSave}=await import('../src/lib/ghostSaveResponse.ts');
+ const at='2026-11-20T10:00:00Z', now=Date.parse('2026-11-28T00:00:00Z');
+ for(const target of [50,75,100]){
+  let ghost=createGpsSprint(target,start), duel=createDuelGpsMeasurement(target,start,null);
+  const apply=(m,t)=>{
+   const sample=fix(m,t);
+   ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+   duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+  };
+  apply(0,0);apply(9.249,1000);
+  for(let m=15.249,t=2000;!ghost.finishTimestampMs;m+=6,t+=1000)apply(m,t);
+  const saved=ghostSummary(ghost,0,0,0,'unavailable',false,true);
+  const measured=ghost.maxSpeedMps;
+  assert.ok(Math.abs(measured-9.249)<1e-8);
+  assert.equal(saved.max_speed_mps,measured);
+  assert.equal(saved.max_speed_mps,duelGpsMetrics(duel,0).maxSpeedMps);
+  assert.equal(saved.max_speed_mps,duelReferenceReport(duel).maxSpeedMps);
+  assert.equal(saved.max_speed_mps.toFixed(1),'9.2');
+  assert.equal(Number(measured.toFixed(2)).toFixed(1),'9.3');
+  assert.ok(matchesGhostSave(saved,JSON.parse(JSON.stringify(saved))));
+  assert.ok(!matchesGhostSave(saved,{...saved,max_speed_mps:Number(measured.toFixed(2))}));
+  const row={...saved,id:'g',created_at:at};
+  const d={id:'d',occurredAt:at,distanceM:target,timeMs:saved.elapsed_ms,completed:true,maxSpeedMps:duelGpsMetrics(duel,0).maxSpeedMps};
+  assert.equal(profilePerformance([],[row]).speed,profilePerformance([{max_speed_mps:d.maxSpeedMps}],[]).speed);
+  const points=performanceHistory([d],[row],now);
+  assert.equal(points.find(p=>p.mode==='ghost').speed,points.find(p=>p.mode==='duel').speed);
+ }
+ for(const v of [0,NaN,Infinity]){
+  const state={...createGpsSprint(50,start),maxSpeedMps:v};
+  assert.equal(ghostSummary(state,0,0,0,'unavailable',false,false).max_speed_mps,0);
  }
 });

@@ -65,7 +65,9 @@ export function ghostSummary(state: GpsSprintState, steps: number, imu: number, 
     gps_rejected: state.rejectedSamples,
     motion_samples: Math.max(0, Math.floor(imu)),
     motion_gaps: Math.max(0, Math.floor(gaps)),
-    max_speed_mps: safeNumber(state.maxSpeedMps),
+    // Preserve the shared evaluator's precision through the saved summary
+    // and reference export, as duel does. Round only in the UI.
+    max_speed_mps: Number.isFinite(state.maxSpeedMps) ? state.maxSpeedMps : 0,
     motion_permission: permission,
     interrupted,
   };
