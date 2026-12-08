@@ -340,8 +340,18 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                             rotationRate: hypot(hypot(rate.x, rate.y), rate.z))
                     }
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
-                    self.magneticQualityReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
-                    if !self.magneticQualityReady { self.retainFusionFailure(); self.fusion = nil; self.fusionPlane = nil }
+                    let magneticReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
+                    let latePreparation = self.sprintUptime.map { data.timestamp <= $0 } ?? false
+                    // A queued pre-GO observation cannot become active fusion input.
+                    // It may, however, disprove the rest/frame assumption at GO.
+                    let rate = data.rotationRate
+                    let contradictsRest = latePreparation && !RunnitStationaryEvidence.supportsRest(
+                        magnitude: magnitude, rotation: hypot(hypot(rate.x, rate.y), rate.z))
+                    if !magneticReady || contradictsRest {
+                        self.retainFusionFailure(); self.fusion = nil; self.fusionPlane = nil
+                    }
+                    if latePreparation { return }
+                    self.magneticQualityReady = magneticReady
                     if self.sprint == nil {
                         let rate = data.rotationRate
                         self.stationaryEvidence.motion(time: data.timestamp, magnitude: magnitude,

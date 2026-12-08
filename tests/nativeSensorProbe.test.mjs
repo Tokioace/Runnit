@@ -151,8 +151,8 @@ test('repeated background or stop events do not discard a pending stop confirmat
 test('native fusion requires calibrated magnetic field quality',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  assert.match(swift,/self\.magneticQualityReady = false/);
- assert.match(swift,/self\.magneticQualityReady = data\.magneticField\.accuracy == \.high \|\| data\.magneticField\.accuracy == \.medium/);
- assert.match(swift,/if !self\.magneticQualityReady \{ self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil \}/);
+ assert.match(swift,/let magneticReady = data\.magneticField\.accuracy == \.high \|\| data\.magneticField\.accuracy == \.medium/);
+ assert.match(swift,/if !magneticReady \|\| contradictsRest \{\s*self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil\s*\}/);
  assert.match(swift,/self\.motionAvailable, self\.magneticQualityReady,/);
 });
 
@@ -499,4 +499,18 @@ test('native truncation evidence crosses the bridge without mislabeling probe ca
  assert.deepEqual(parseProbeReport({...packet,motionAnalysis:empty}).motionAnalysis,empty);
  assert.equal(parseProbeReport({...packet,motionAnalysis:{...empty,gaps:1}}),null);
  assert.equal(parseProbeReport({...packet,motionAnalysis:{...motionAnalysis,state:'sprint-like',cadenceSpm:200}}),null);
+});
+
+test('delayed pre-GO motion may disprove rest but never updates active fusion quality or prediction',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const a=swift.indexOf('self.motion.startDeviceMotionUpdates('), b=swift.indexOf('@objc public func armSprint',a);
+ const motion=swift.slice(a,b);
+ const capture=motion.indexOf('self.motionCapture.push('),permission=motion.indexOf('self.disableFusionForPermissionLoss()');
+ const late=motion.indexOf('let latePreparation ='),fail=motion.indexOf('if !magneticReady || contradictsRest'),retire=motion.indexOf('if latePreparation { return }');
+ const quality=motion.indexOf('self.magneticQualityReady = magneticReady'),prediction=motion.indexOf('self.fusion?.push(');
+ assert.ok(a>=0&&b>a&&capture>=0&&capture<permission&&permission<late&&late<fail&&fail<retire&&retire<quality&&quality<prediction);
+ assert.match(motion,/let latePreparation = self\.sprintUptime\.map \{ data\.timestamp <= \$0 \} \?\? false/);
+ assert.match(motion,/let contradictsRest = latePreparation && !RunnitStationaryEvidence\.supportsRest\(/);
+ assert.match(motion,/if !magneticReady \|\| contradictsRest \{\s*self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil\s*\}\s*if latePreparation \{ return \}/);
+ assert.match(motion,/self\.trueNorthFrame, self\.fusion != nil, data\.timestamp > \(self\.sprintUptime \?\? \.infinity\)/);
 });
