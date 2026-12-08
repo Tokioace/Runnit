@@ -47,3 +47,35 @@ test('every Ghost network boundary is bounded and timeout cannot authorize anoth
  const recovery=source.slice(source.indexOf('// A lost response can also prevent the initial readback.'),source.indexOf('const exportJson ='));
  assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);
 });
+
+test('parent abort cancels the caller and transport even if transport never settles',async()=>{
+ const parent=new AbortController();
+ let child,release;
+ const pending=withRequestDeadline(signal=>{child=signal;return new Promise(r=>{release=r;});},1000,parent.signal);
+ parent.abort();
+ await assert.rejects(pending,/Request aborted/);
+ assert.equal(child.aborted,true);
+ release('late result');await Promise.resolve();
+ let calls=0;
+ await assert.rejects(withRequestDeadline(()=>{calls++;return Promise.resolve();},1000,parent.signal),/Request aborted/);
+ assert.equal(calls,0);
+});
+
+test('parent cancellation is detached after success, timeout and request rejection',async()=>{
+ for(const outcome of ['success','timeout','error']){
+  const parent=new AbortController();
+  let child;
+  const pending=withRequestDeadline(signal=>{
+   child=signal;
+   if(outcome==='success')return Promise.resolve('ok');
+   if(outcome==='error')return Promise.reject(Error('transport error'));
+   return new Promise(()=>{});
+  },25,parent.signal);
+  if(outcome==='success')assert.equal(await pending,'ok');
+  else await assert.rejects(pending,outcome==='timeout'?/deadline exceeded/:/transport error/);
+  assert.equal(child.aborted,outcome==='timeout');
+  // A retired parent must not cancel an already settled successful or rejected request.
+  parent.abort();
+  assert.equal(child.aborted,outcome==='timeout');
+ }
+});

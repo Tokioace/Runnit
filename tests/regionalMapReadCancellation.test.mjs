@@ -4,8 +4,47 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
 test('regional map closes its queue and aborts retired reads', () => {
  const block = source.split('const regionalReadController = new AbortController();')[1].split('}, [authUser?.id, wideMapView]);')[0];
- assert.match(block, /\.limit\(500\)\.abortSignal\(regionalReadController.signal\)/);
+ assert.match(block, /await withRequestDeadline\(signal => supabase[\s\S]*?\.limit\(500\)\.abortSignal\(signal\), undefined, regionalReadController.signal\);/);
  assert.match(block, /if \(!active \|\| error\) return/);
  assert.match(block, /active = false;\s*regionalQueue.close\(\);\s*regionalReadController.abort\(\);/);
  assert.match(block, /window.clearInterval\(id\)/);
+});
+
+test('regional recovery survives a hung read and cleanup aborts the new read without publishing retired markers',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {createDuelRecoveryQueue}=await import('../src/lib/duelRecovery.ts');
+ const {parseGeographyPoint}=await import('../src/lib/duelLocation.ts');
+ const {isOpenEventAvailable}=await import('../src/lib/duelExpiry.ts');
+ const start=source.indexOf('const regionalReadController = new AbortController();');
+ const end=source.indexOf('const whenRegionalVisible =',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end).replaceAll(' as string','');
+ const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
+ const signals=[],releases=[],published=[];
+ let started,markStarted;
+ const nextRead=()=>{started=new Promise(r=>{markStarted=r;});return started;};
+ const row={id:'race',location:'SRID=4326;POINT(9 48)',expires_at:'2099-01-01T00:00:00Z'};
+ const supabase={from:table=>{
+  assert.equal(table,'duels');
+  const q={select:()=>q,eq:()=>q,gt:()=>q,limit:()=>q,abortSignal:signal=>{
+   signals.push(signal);
+   const p=new Promise(r=>releases.push(r));
+   markStarted();return p;
+  }};return q;
+ }};
+ const owner=make(createDuelRecoveryQueue,(fn,_ms,parent)=>withRequestDeadline(fn,25,parent),supabase,{current:'runner'},{id:'runner'},{current:new Set()},isOpenEventAvailable,parseGeographyPoint,v=>published.push(v),AbortController);
+ const first=nextRead();owner.queue.request();await first;
+ const second=nextRead();owner.queue.request();owner.queue.request();owner.queue.poll();await second;
+ assert.equal(signals.length,2);assert.equal(signals[0].aborted,true);assert.equal(signals[1].aborted,false);
+ assert.deepEqual(published,[]);
+ releases[0]({data:[row],error:null});await Promise.resolve();await Promise.resolve();
+ assert.deepEqual(published,[]);
+ releases[1]({data:[row],error:null});await new Promise(r=>setImmediate(r));
+ assert.deepEqual(published,[[{id:'race',location:{lat:48,lng:9},expiresAt:row.expires_at}]]);
+ const third=nextRead();owner.queue.request();await third;
+ owner.queue.request();owner.close();
+ assert.equal(signals[2].aborted,true);
+ releases[2]({data:[],error:null});await new Promise(r=>setImmediate(r));
+ assert.equal(published.length,1);assert.equal(signals.length,3);
+ owner.queue.request();assert.equal(signals.length,3);
 });
