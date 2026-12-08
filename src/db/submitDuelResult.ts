@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import { duelObservedStepMetrics } from '../lib/duelMotionEvidence.ts';
 import { gpsAccelerationForStorage } from '../lib/sprintGps.ts';
 
@@ -19,7 +20,7 @@ export async function submitDuelResult(
 ) {
   // Apply the same rule to recovered legacy pending finishes at submission.
   const step = duelObservedStepMetrics(metrics?.stepsCount, metrics?.stepLengthAvgM, metrics?.metricsJson);
-  return await supabase.rpc('submit_duel_result', {
+  return await withRequestDeadline(signal => supabase.rpc('submit_duel_result', {
     p_duel_id: duelId,
     p_time_ms: Math.round(timeMs),
     p_steps_count: step.stepsCount ?? null,
@@ -28,5 +29,5 @@ export async function submitDuelResult(
     p_max_accel_mps2: gpsAccelerationForStorage(metrics?.maxAccelMps2),
     p_distance_m: metrics?.distanceM ?? null,
     p_metrics_json: metrics?.metricsJson ?? null,
-  });
+  }).abortSignal(signal));
 }

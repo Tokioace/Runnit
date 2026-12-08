@@ -69,3 +69,54 @@ test('retired duel write cannot suppress a new finish or release its gate',async
  assert.match(ghost,/const reset = \(\) => \{\s*if \(savePendingRef.current \|\| phaseRef.current === 'running' \|\| phaseRef.current === 'countdown'\) return;/);
  assert.match(ghost,/if \(!ownsGhostSaveReport\(terminalReportRef.current, item, phaseRef.current\)\) return;/);
 });
+
+test('timed-out finish preserves the exact payload, requests recovery and permits only explicit retry',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ const {duelObservedStepMetrics}=await import('../src/lib/duelMotionEvidence.ts');
+ const {gpsAccelerationForStorage}=await import('../src/lib/sprintGps.ts');
+ const db=readFileSync(new URL('../src/db/submitDuelResult.ts',import.meta.url),'utf8');
+ const js=db.slice(db.indexOf('export async function')).replace(/export async function submitDuelResult\([\s\S]*?\n\) \{/,'async function submitDuelResult(supabase, duelId, timeMs, metrics) {');
+ const submit=new Function('withRequestDeadline','duelObservedStepMetrics','gpsAccelerationForStorage',js+'return submitDuelResult;')(fn=>withRequestDeadline(fn,25),duelObservedStepMetrics,gpsAccelerationForStorage);
+ const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
+ const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef',block+'return sendFinishedTime;');
+ for(const target of [50,75,100])for(const retire of [false,true]){
+  const metrics={stepsCount:25,stepLengthAvgM:target/25,maxSpeedMps:9.125,maxAccelMps2:4.125,distanceM:target+1,metricsJson:{motionSamples:100,motionEvidence:'uncertain'}};
+  const payload={userId:'runner',duelId:'race',timeMs:8000,startedAt:1700000000000,targetDistanceM:target,metrics};
+  const latest={current:payload},active={current:'race'},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
+  const gate=createDuelWriteGate(),errors=[],recoveries=[],calls=[];
+  let release,signal;
+  const supabase={auth:{getSession:async()=>({data:{session:{user:{id:'runner'}}},error:null})},
+   rpc:(name,args)=>({abortSignal:s=>{
+    calls.push({name,args});signal=s;
+    return calls.length===1?new Promise(resolve=>{release=resolve;}):Promise.resolve({data:null,error:null});
+   }})};
+  const send=setup({current:'runner'},latest,active,ended,completed,submitting,{current:gate},v=>errors.push(v),supabase,submit,{current:()=>recoveries.push(active.current)});
+  const first=send(payload);await Promise.resolve();
+  assert.equal(calls.length,1);assert.ok(signal instanceof AbortSignal);
+  const originalSignal=signal;
+  assert.equal(gate.tryAcquire('race'),null);
+  await send(payload);assert.equal(calls.length,1);
+  if(retire){completed.current.add('race');active.current='next';latest.current=null;}
+  await first;
+  assert.equal(originalSignal.aborted,true);
+  assert.equal(submitting.current,null);
+  assert.equal(calls.length,1);
+  assert.deepEqual(recoveries,retire?[]:['race']);
+  assert.deepEqual(errors,retire?[]:['Netzwerkfehler. Bitte Zielzeit erneut speichern.']);
+  assert.equal(latest.current,retire?null:payload);
+  const unlock=gate.tryAcquire('race');assert.ok(unlock);unlock();
+  release({data:{id:'late'},error:null});
+  await Promise.resolve();
+  assert.equal(calls.length,1);
+  assert.deepEqual(recoveries,retire?[]:['race']);
+  if(!retire){
+   await send(payload);
+   assert.equal(calls.length,2);
+   assert.deepEqual(calls[0],calls[1]);
+   assert.deepEqual(calls[0],{name:'submit_duel_result',args:{p_duel_id:'race',p_time_ms:8000,p_steps_count:25,p_step_length_m_avg:target/25,p_max_speed_mps:9.125,p_max_accel_mps2:4.125,p_distance_m:target+1,p_metrics_json:metrics.metricsJson}});
+   assert.equal(errors.at(-1),null);
+   assert.deepEqual(recoveries,['race','race']);
+  }else{await send(payload);assert.equal(calls.length,1);}
+ }
+});
