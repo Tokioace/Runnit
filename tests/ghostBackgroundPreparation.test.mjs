@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
 
 test('a pending permission continuation cannot start GPS or clear a replacement preparation',async()=>{
@@ -28,7 +29,7 @@ test('preparation checks its own foreground lifetime before starting the watch',
  const body=source.slice(a,b);
  assert.match(body,/preparationLifetime.current.open\(\);\s*const isPreparing = preparationLifetime.current.capture\(\);/);
  assert.match(body,/const isLive = \(\) => isScreenLive\(\) && isPreparing\(\) && document.visibilityState === 'visible';/);
- assert.match(body,/\.limit\(1\)\.abortSignal\(signal\)\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/);
+ assert.match(body,/\.limit\(1\)\.abortSignal\(signal\), 15000, request\.signal\)\.finally\(\(\) => \{\s*if \(preparationRequestRef\.current === request\) preparationRequestRef\.current = null;\s*\}\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;/);
  assert.match(body,/finally \{ if \(isLive\(\)\) preparingRef.current = false; \}/);
  assert.match(source,/if \(!gpsLifetime.current.isActive\(\) \|\| document.visibilityState !== 'visible'\) return;/);
 });
@@ -111,3 +112,41 @@ test('retired Ghost background handlers cannot interrupt replacement preparation
   }
  }
 });
+
+test('retiring preparation cancels only its own read, including ignored transport abort',async()=>{
+ const h=preparationRequestFixture();
+ const first=h.read();const retired=assert.rejects(first,/Request aborted/);
+ const owner=h.ref.current;assert.ok(owner instanceof AbortController);
+ h.stop();assert.equal(h.ref.current,null);assert.equal(owner.signal.aborted,true);
+ assert.equal(h.requests[0].signal.aborted,true);assert.deepEqual(h.cleared,[7]);
+ const second=h.read();const next=h.ref.current;assert.notEqual(next,owner);
+ await retired;
+ h.requests[0].resolve({data:[{id:'old'}],error:null});await Promise.resolve();
+ assert.equal(h.ref.current,next);assert.equal(h.requests[1].signal.aborted,false);
+ h.requests[1].resolve({data:[],error:null});
+ assert.deepEqual(await second,{activeDuels:[],duelsError:null});
+ assert.equal(h.ref.current,null);
+});
+
+test('successful preparation releases its read controller before GPS cleanup',async()=>{
+ const h=preparationRequestFixture();const pending=h.read();const owner=h.ref.current;
+ h.requests[0].resolve({data:[{id:'confirmed'}],error:null});
+ assert.deepEqual(await pending,{activeDuels:[{id:'confirmed'}],duelsError:null});
+ assert.equal(h.ref.current,null);h.stop();assert.equal(owner.signal.aborted,false);
+ assert.equal(h.requests[0].signal.aborted,false);
+});
+
+function preparationRequestFixture(){
+ const readStart=source.indexOf('const request = new AbortController();',source.indexOf('const prepare ='));
+ const readEnd=source.indexOf('if (!measurementAccountCurrent(isLive, assertAccount)) return;',readStart);
+ const stopStart=source.indexOf('const stopGps = useCallback(() => {');
+ const stopEnd=source.indexOf('}, []);',stopStart);
+ assert.ok(readStart>=0&&readEnd>readStart&&stopStart>=0&&stopEnd>stopStart);
+ const read=new Function('preparationRequestRef','supabase','user','withRequestDeadline',
+  'return (async()=>{'+source.slice(readStart,readEnd)+'return {activeDuels,duelsError};})();');
+ const stop=new Function('preparationRequestRef','nativePreparation','gpsLifetime','latestPreparationFixMs','startFixesRef','watchRef','manualGpsRequestRef','navigator',
+  source.slice(stopStart+'const stopGps = useCallback(() => {'.length,stopEnd));
+ const ref={current:null},requests=[],cleared=[];
+ const supabase={from:()=>({select:()=>({or:()=>({in:()=>({limit:()=>({abortSignal:signal=>new Promise(resolve=>requests.push({signal,resolve}))})})})})})};
+ return {ref,requests,cleared,read:()=>read(ref,supabase,{id:'runner'},withRequestDeadline),stop:()=>stop(ref,{current:null},{current:{close(){}}},{current:123},{current:[1]},{current:7},{current:Symbol()},{geolocation:{clearWatch:id=>cleared.push(id)}})};
+}
