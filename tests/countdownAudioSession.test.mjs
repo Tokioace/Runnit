@@ -84,3 +84,17 @@ test('Ghost Run acknowledges handoff only after a valid GPS start',()=>{
  assert.match(body,/setCurrentPhase\('running'\);[\s\S]*return true;/);
  assert.match(source,/onDone=\{beginRun\}/);
 });
+
+
+test('an interrupted schedule can be replaced only while its original session is live',async()=>{
+ let current=true, schedules=0, stops=0;
+ const session=createCountdownAudioSession(()=>{
+  schedules++;current=true;
+  return Object.assign(()=>{stops++;current=false;},{isCurrent:()=>current});
+ },async()=>true);
+ session.start();await session.activate();assert.equal(schedules,1);
+ current=false;await session.activate();assert.equal(schedules,2);
+ await session.activate();assert.equal(schedules,2);
+ session.close();assert.equal(stops,1);
+ await session.activate();assert.equal(schedules,2);
+});
