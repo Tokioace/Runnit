@@ -27,6 +27,27 @@ check(crossing.accept(seconds: 9, displacementM: 53, segmentM: 4, accuracyM: 3),
 check(crossing.finishSeconds == nil, "crossing reset")
 check(crossing.accept(seconds: 10, displacementM: 56, segmentM: 3, accuracyM: 3), "confirm")
 check(abs((crossing.finishSeconds ?? -1)-8.25)<0.001, "interpolation")
+// An explicit active acquisition outage invalidates even a short gap.
+for target in [50, 75, 100] {
+    var interrupted = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
+    for i in 1...(target/5) {
+        check(interrupted.accept(seconds: Double(i), displacementM: Double(i*5), segmentM: 5, accuracyM: 3), "outage approach")
+    }
+    check(interrupted.crossing != nil && interrupted.finishSeconds == nil, "unconfirmed candidate before outage")
+    let distance = interrupted.distanceM
+    let accepted = interrupted.accepted
+    interrupted.invalidate()
+    check(interrupted.invalid, "explicit outage invalidates native diagnostic")
+    check(!interrupted.accept(seconds: Double(target/5)+1, displacementM: Double(target)+5, segmentM: 5, accuracyM: 3), "post-outage fix cannot confirm")
+    check(interrupted.finishSeconds == nil && interrupted.distanceM == distance && interrupted.accepted == accepted, "preserve observed evidence without finish")
+    var completed = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
+    for i in 1...(target/5+1) {
+        check(completed.accept(seconds: Double(i), displacementM: Double(i*5), segmentM: 5, accuracyM: 3), "completed sprint")
+    }
+    let finish = completed.finishSeconds
+    completed.invalidate()
+    check(finish != nil && completed.finishSeconds == finish && !completed.invalid, "terminal finish immutable")
+}
 print("Swift sprint estimator synthetic tests passed")
 
 func syntheticMotion(_ period: Double, gap: Bool = false) -> RunnitMotionCapture {

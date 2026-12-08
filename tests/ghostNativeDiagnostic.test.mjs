@@ -121,3 +121,13 @@ test('missing or invalid evidence cannot produce a start-adjusted finish compari
  assert.deepEqual(result.start_adjusted_comparison.native_gps,{min_delta_ms:50,max_delta_ms:150,status:'within_provisional_tolerance'});
  assert.equal(ghostNativeDiagnostic({...report,experimentalFusion:undefined},50,true,9000,timing).start_adjusted_comparison.native_fusion,null);
 });
+
+test('native GPS outage leaves an independently finished Web run without native finish evidence',()=>{
+ const interrupted={...report,status:'sensor-error',sprint:{...report.sprint,invalid:true,finishMs:null},
+   experimentalFusion:{accepted:4,failed:true,crossingQuality:'invalid'}};
+ const result=ghostNativeDiagnostic(interrupted,50,true,9000);
+ assert.equal(result.native_finish_available,false);
+ assert.equal(result.sprint.finishMs,null);
+ assert.equal(result.experimentalFairPlay,undefined);
+ assert.equal(result.timing_comparison.status,'insufficient');
+});

@@ -532,6 +532,13 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 latestGoodFix = nil
                 accuracy = nil
                 stationaryEvidence = RunnitStationaryEvidence()
+            } else {
+                // An explicit interruption cannot confirm a native crossing
+                // across missing evidence, even within the silent-gap limit.
+                // Keep the official Web race independent of this diagnostic.
+                sprint?.invalidate()
+                accuracy = nil
+                finish("sensor-error")
             }
             return
         }
