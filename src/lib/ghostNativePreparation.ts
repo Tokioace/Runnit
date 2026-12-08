@@ -91,14 +91,13 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
   },
   async read(): Promise<ProbeReport | null> {
    const started = active;
-   const read = probe.read;
-   if (reading || !started?.sprint || started.status !== 'running' || !read) return null;
+   if (reading || !started?.sprint || started.status !== 'running' || !probe.read) return null;
    const token = generation;
    reading = true;
    try {
     // Native read is ID-scoped. Bound the caller, not the bridge operation;
     // a hung read must not permanently prevent the next diagnostic run.
-    const result = await withRequestDeadline(() => read.call(probe, started.runId));
+    const result = await withRequestDeadline<ProbeReport>(() => probe.read!(started.runId));
     if (token !== generation) return null;
     if (!continuesArmedSprint(started, result)) { this.close(); return null; }
     active = result;
