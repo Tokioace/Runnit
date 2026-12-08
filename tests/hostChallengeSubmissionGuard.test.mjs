@@ -18,7 +18,7 @@ test('host creation checks the account before preflight and after each network b
 test('latest GPS radius is rechecked after successful preflight before inserting the event',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  assert.match(host,/const latestCoords = liveUserCoordsRef.current;\s*if \(!latestCoords \|\| !canHostAt\(latestCoords, hostLocation\)\) \{[\s\S]*?throw new Error\([^)]*\);\s*\}\s*const \{ data, error \} = await createDuel/);
- assert.ok(host.indexOf('if (activeHosted?.length)')<host.indexOf('const latestCoords'));
+ assert.ok(host.indexOf('if (activeHosted.length)')<host.indexOf('const latestCoords'));
  assert.match(map,/liveUserCoordsRef.current = userCoords;/);
 });
 
@@ -110,5 +110,37 @@ test('host preflight and creation timeouts release the lock without publishing o
   assert.equal(published[0][0].targetDistanceM,target);
   assert.deepEqual(writes.at(-1),{host_user_id:'runner',location:'SRID=4326;POINT(9 48)',max_distance_km:1,target_distance_m:target,status:'open'});
   if(stalled==='insert')assert.deepEqual(writes[0],writes[1]);
+ }
+});
+
+test('host preflight, like Ghost preparation, requires a confirmed empty list before dispatching an insert', async () => {
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun =')).replace('(distanceMeters: number)','(distanceMeters)').replace('const created: OpenRun','const created');
+ const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ assert.match(ghost,/if \(duelsError \|\| !Array\.isArray\(activeDuels\)\)/);
+ assert.match(host,/if \(!Array\.isArray\(activeHosted\)\) throw new Error/);
+ assert.ok(host.indexOf('if (!Array.isArray(activeHosted))')<host.indexOf('await createDuel'));
+ const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
+ for(const target of [50,75,100]){
+  const lock={current:false},point={lat:48,lng:9},writes=[],published=[],recoveries=[];
+  let data;
+  const q={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};
+  const run=setup(()=>true,{id:'runner'},{current:'runner'},{status:'idle'},()=>false,point,point,{username:'runner'},()=>true,lock,{from:()=>q},withRequestDeadline,{current:point},async(_,args)=>{writes.push(args);return {data:{id:'race',status:'open',host_user_id:'runner',target_distance_m:target,expires_at:'2027-01-01T00:00:00Z'},error:null};},{current:new Set()},()=>{},()=>{},()=>true,{current:0},fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{},{current:()=>recoveries.push('read')});
+  for(const invalid of [null,undefined,{},false,0,'']){
+   data=invalid;
+   await assert.rejects(run(target),/Aktive Rennen konnten nicht geprüft werden/);
+   assert.equal(lock.current,false);
+   assert.equal(writes.length,0);
+   assert.deepEqual(published,[]);
+  }
+  data=[{id:'existing'}];
+  await assert.rejects(run(target),/bereits ein aktives Event/);
+  assert.equal(writes.length,0);
+  assert.equal(recoveries.length,7);
+  data=[];
+  await run(target);
+  assert.equal(writes.length,1);
+  assert.equal(published.length,2);
+  assert.equal(lock.current,false);
  }
 });
