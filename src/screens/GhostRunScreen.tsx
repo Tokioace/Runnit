@@ -22,7 +22,7 @@ import { estimateGhostStartAnchor } from '../lib/ghostStartAnchor';
 import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClockChanged } from '../lib/gpsField';
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
-import { motionEventSample } from '../lib/duelMotionEvidence';
+import { motionEventSample, requestRaceMotionPermission } from '../lib/duelMotionEvidence';
 import { MAX_RACE_MOTION_SAMPLES } from '../lib/motionGap';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useRaceMusic } from '../hooks/useRaceMusic';
@@ -427,16 +427,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     preparingRef.current = true;
     try {
     // iOS gesture: request motion permission before any await or timers.
-    let motion: MotionPermission = 'unavailable';
-    try {
-      const motionEvent = typeof DeviceMotionEvent !== 'undefined'
-        ? DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted'|'denied'> }
-        : null;
-      if (motionEvent) {
-        motion = typeof motionEvent.requestPermission === 'function'
-          ? await motionEvent.requestPermission() : 'granted';
-      }
-    } catch { motion = 'denied'; }
+    const motion = await requestRaceMotionPermission();
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     motionPermissionRef.current = motion;
     setMotionPermission(motion);

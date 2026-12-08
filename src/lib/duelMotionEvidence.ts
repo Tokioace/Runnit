@@ -25,15 +25,23 @@ export function duelObservedStepMetrics(
 }
 
 
-/** Explicit Ready gesture only; permission failure is not a race failure. */
-export async function requestDuelMotionPermission(): Promise<void> {
+/** Invoke directly in the user gesture, before any network await or timer.
+ * Permission is optional for GPS racing; preserve the outcome for diagnostics.
+ * 'granted' without a prompt does not establish that samples will arrive. */
+export async function requestRaceMotionPermission(): Promise<'granted' | 'denied' | 'unavailable'> {
   try {
-    if (typeof DeviceMotionEvent === 'undefined') return;
+    if (typeof DeviceMotionEvent === 'undefined') return 'unavailable';
     const motion = DeviceMotionEvent as typeof DeviceMotionEvent & {
       requestPermission?: () => Promise<'granted' | 'denied'>;
     };
-    if (typeof motion.requestPermission === 'function') await motion.requestPermission();
-  } catch { /* unavailable, denied or browser gesture restriction */ }
+    return typeof motion.requestPermission === 'function'
+      ? await motion.requestPermission() : 'granted';
+  } catch { return 'denied'; }
+}
+
+/** Server readiness must not wait for or depend on the optional IMU prompt. */
+export async function requestDuelMotionPermission(): Promise<void> {
+  await requestRaceMotionPermission();
 }
 
 /** Convert modern DOM monotonic event timestamps to the GPS epoch clock.

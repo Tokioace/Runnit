@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DuelMotionCapture, motionEventSample } from '../src/lib/duelMotionEvidence.ts';
+import { DuelMotionCapture, motionEventSample, requestRaceMotionPermission, requestDuelMotionPermission } from '../src/lib/duelMotionEvidence.ts';
 import { analyzeSprintCadence, syntheticSprintTrace } from '../src/lib/sprintCadence.ts';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, resumeDuelGpsMeasurement, duelGpsMetrics, duelReferenceReport } from '../src/lib/duelGpsMeasurement.ts';
 const start=1700000000000;
@@ -305,4 +305,57 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   assert.equal(doc.listeners.size,0);
   assert.equal(win.listeners.size,0);
   observe(63,7700);assert.equal(finishes,1);
+});
+
+test('shared race motion permission preserves gesture timing and all permission outcomes',async()=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'DeviceMotionEvent');
+ const install=value=>Object.defineProperty(globalThis,'DeviceMotionEvent',{value,writable:true,configurable:true});
+ try {
+  install(undefined);
+  assert.equal(await requestRaceMotionPermission(),'unavailable');
+  assert.equal(await requestDuelMotionPermission(),undefined);
+  install(class {});
+  assert.equal(await requestRaceMotionPermission(),'granted');
+  for(const outcome of ['granted','denied']){
+   let calls=0;
+   let resolve;
+   const pending=new Promise(r=>{resolve=r;});
+   class Motion {
+    static requestPermission(){
+     assert.equal(this,Motion);
+     calls++;
+     return pending;
+    }
+   }
+   install(Motion);
+   const ghost=requestRaceMotionPermission();
+   assert.equal(calls,1,'Ghost invokes the prompt synchronously in the gesture');
+   const duel=requestDuelMotionPermission();
+   assert.equal(calls,2,'Duel also invokes the prompt synchronously');
+   resolve(outcome);
+   assert.equal(await ghost,outcome);
+   assert.equal(await duel,undefined);
+  }
+  for(const requestPermission of [()=>{throw new Error('restricted');},()=>Promise.reject(new Error('denied'))]){
+   install({requestPermission});
+   assert.equal(await requestRaceMotionPermission(),'denied');
+   assert.equal(await requestDuelMotionPermission(),undefined);
+  }
+ }finally{
+  if(original)Object.defineProperty(globalThis,'DeviceMotionEvent',original);
+  else delete globalThis.DeviceMotionEvent;
+ }
+});
+test('both race modes use the same permission helper without moving their readiness boundary',()=>{
+ const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const start=ghost.indexOf('const prepare = async () =>'),end=ghost.indexOf('setMotionPermission(motion)',start);
+ assert.ok(start>=0&&end>start);
+ const prepare=ghost.slice(start,end);
+ assert.match(prepare,/const motion = await requestRaceMotionPermission\(\);\s*if \(!measurementAccountCurrent\(isLive, assertAccount\)\) return;\s*motionPermissionRef.current = motion;/);
+ // Exclude the explanatory comment; compare executable await tokens.
+ const code=prepare.replace(/^\s*\/\/[^\n]*$/gm,'');
+ assert.equal(code.indexOf('await '),code.indexOf('await requestRaceMotionPermission()'));
+ assert.doesNotMatch(prepare,/\.requestPermission\(/);
+ const duel=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ assert.match(duel,/void requestDuelMotionPermission\(\);\s*void confirmMatchReady\(\);/);
 });
