@@ -71,7 +71,7 @@ test('GPS error callback validates the exact recovery timestamp and latches tran
  const guard=overlay.slice(guardStart,guardEnd).replace('(wallMs: number, monoMs: number): boolean','(wallMs, monoMs)');
  const error=overlay.slice(errorStart,errorEnd).replace('error: GeolocationPositionError','error');
  const setup=new Function('active','isLive','finishedRef','clockInvalidRef','motionEpoch','duelClockDiscontinuous',
-  'clockInvalidNotice','setGpsErrorNotice','Date','performance','duelGpsErrorNotice','measurementRef','resumeDuelGpsMeasurement',
+  'clockInvalidNotice','setGpsErrorNotice','Date','performance','duelGpsErrorNotice','measurementRef','resumeDuelGpsMeasurement','pageHiddenRef','document',
   guard+error+'return {handleError,measurementClockInvalid};');
  for(const drift of [-2000,-251,-250,0,250,251,2000]){
   const before=apply(approaching(),51,6000);
@@ -79,7 +79,7 @@ test('GPS error callback validates the exact recovery timestamp and latches tran
   const notices=[];let wall=start+6200+drift,mono=6200,reads=0,live=true;
   const handlers=setup(true,()=>live,{current:false},clockInvalidRef,start,duelClockDiscontinuous,
    'clock-invalid',n=>notices.push(n),{now:()=>{reads++;return wall;}},{now:()=>mono},
-   code=>'GPS-'+code,measurementRef,resumeDuelGpsMeasurement);
+   code=>'GPS-'+code,measurementRef,resumeDuelGpsMeasurement,{current:false},{visibilityState:'visible'});
   handlers.handleError({code:2});
   assert.equal(reads,1);
   const invalid=Math.abs(drift)>250;
