@@ -48,7 +48,7 @@ test('rainbow countdown has ten separate colors and uses authoritative timestamp
   assert.equal([...palette[1].matchAll(/#[0-9a-fA-F]{6}/g)].length, 10);
   assert.match(screen, /Math.ceil\(\(startsAt - now\) \/ 1000\)/);
   assert.match(screen, /\}, \[startsAt\]\)/);
-  assert.match(screen, /scheduleArcadeStartSfx\(monotonicDeadline === undefined \? startsAt : Date.now\(\) \+ monotonicDeadline - performance.now\(\)\)/);
+  assert.match(screen, /scheduleArcadeStartSfx\(startsAt, monotonicDeadline\)/);
   assert.match(map, /startsAt=\{matchOverlay.measurementStartedAt \?\? matchOverlay.startsAt\}/);
   assert.match(map, /ARCADE_COUNTDOWN_SECONDS \* 1000/);
   assert.doesNotMatch(map, /function MatchCountdownOverlay/);
@@ -58,7 +58,7 @@ test('original synthesized sound and finish UI do not claim a fake race win', ()
   const audio = read('src/lib/arcadeRaceAudio.ts');
   const map = read('src/screens/MapScreen.tsx');
   const css = read('src/styles/raceArcade.css');
-  assert.match(audio, /scheduleArcadeStartSfx\(startsAt: number\)/);
+  assert.match(audio, /scheduleArcadeStartSfx\(startsAt: number, monotonicDeadline\?: number\)/);
   assert.match(audio, /playArcadeFinishSfx\(\)/);
   assert.match(audio, /if \(ctx\.state !== 'running'\) await ctx.resume\(\)/);
   assert.match(audio, /\[\[10, 460\], \[9, 480\], \[8, 500\], \[7, 520\], \[6, 540\], \[5, 560\], \[4, 580\], \[3, 620\], \[2, 720\], \[1, 820\]\]/);
