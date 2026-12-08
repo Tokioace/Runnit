@@ -2489,7 +2489,13 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
     const isLive = measurementLifetime.current.capture();
     const id = setInterval(() => {
       if (!isLive()) return;
-      setElapsedMs(timerAnchor.elapsedMs + Math.max(0, performance.now() - timerAnchor.monoMs));
+      const monoNow = performance.now();
+      // Keep the existing clock latch active even during sensor silence or
+      // a pending abort that may be rejected. No extra timer or subscription.
+      if (!clockInvalidRef.current && (!finishedRef.current || abortBusyRef.current)) {
+        measurementClockInvalid(Date.now(), monoNow);
+      }
+      setElapsedMs(timerAnchor.elapsedMs + Math.max(0, monoNow - timerAnchor.monoMs));
     }, 50);
     return () => clearInterval(id);
   }, [timerAnchor]);

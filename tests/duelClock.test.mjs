@@ -177,7 +177,7 @@ test('live duel timer advances monotonically while GPS notices retain GPS epoch'
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
  const overlay = source.slice(source.indexOf('function RaceOverlay('));
- assert.ok(overlay.includes('timerAnchor.elapsedMs + Math.max(0, performance.now() - timerAnchor.monoMs)'));
+ assert.ok(overlay.includes('timerAnchor.elapsedMs + Math.max(0, monoNow - timerAnchor.monoMs)'));
  assert.ok(overlay.includes('duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice)'));
 });
 
@@ -234,4 +234,25 @@ test('Ghost uses the existing monotonic countdown and checks GO against the same
     assert.equal(canStartGhostCountdown(deadline,deadline,true),true);
   }
   assert.equal(gpsFieldClockChanged(wall,mono,wall+12000,deadline),true);
+});
+
+test('both race modes check clock integrity during sensor silence using existing timers', async () => {
+  const {readFileSync} = await import('node:fs');
+  const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  const overlay = map.slice(map.indexOf('function RaceOverlay('));
+  const timer = overlay.slice(overlay.indexOf('const watchIdRef'), overlay.indexOf('// Use GPS fix timestamps'));
+  assert.match(timer, /if \(!isLive\(\)\) return;/);
+  assert.match(timer, /if \(!clockInvalidRef\.current && \(!finishedRef\.current \|\| abortBusyRef\.current\)\)/);
+  assert.match(timer, /measurementClockInvalid\(Date\.now\(\), monoNow\)/);
+  assert.ok(timer.indexOf('measurementClockInvalid(') < timer.indexOf('setElapsedMs('));
+  assert.equal((timer.match(/setInterval\(/g) || []).length, 1);
+  assert.match(timer, /clearInterval\(id\)/);
+  // A transient clock jump followed by recovery still crosses the existing
+  // integrity threshold while the watchdog runs; the existing latch persists.
+  const epoch = 100000;
+  assert.equal(duelClockDiscontinuous(epoch, 101000, 1000), false);
+  assert.equal(duelClockDiscontinuous(epoch, 102001, 1500), true);
+  assert.equal(duelClockDiscontinuous(epoch, 102000, 2000), false);
+  const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
+  assert.match(ghost, /if \(!stopAtDurationLimit\(moment\)\) setNow\(moment\);/);
 });

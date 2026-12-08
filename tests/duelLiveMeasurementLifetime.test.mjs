@@ -18,7 +18,13 @@ test('retiring a measurement session rejects queued callbacks even if a new sess
 });
 test('live duel retires its session synchronously and guards GPS, motion and timer callbacks',()=>{
  assert.match(overlay,/const measurementLifetime = useRef\(createMeasurementLifetime\(\)\);\s*React.useLayoutEffect\(\(\) => \{\s*const lifetime = measurementLifetime.current;\s*lifetime.open\(\);\s*return \(\) => lifetime.close\(\);\s*\}, \[\]\);/);
- assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const id = setInterval\(\(\) => \{\s*if \(!isLive\(\)\) return;\s*setElapsedMs/);
+ const timer=overlay.slice(overlay.indexOf('const watchIdRef ='),overlay.indexOf('// Use GPS fix timestamps'));
+ assert.match(timer,/const isLive = measurementLifetime.current.capture\(\);\s*const id = setInterval\(\(\) => \{\s*if \(!isLive\(\)\) return;\s*const monoNow = performance.now\(\);/);
+ const liveGuard=timer.indexOf('if (!isLive()) return;');
+ for (const effect of ['measurementClockInvalid(Date.now(), monoNow)', 'setElapsedMs(timerAnchor.elapsedMs']) {
+  assert.ok(liveGuard >= 0 && timer.indexOf(effect) > liveGuard, effect);
+ }
+ assert.match(timer,/return \(\) => clearInterval\(id\);/);
  assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handle = \(pos: GeolocationPosition\) => \{\s*if \(!active \|\| finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*const receivedAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(receivedAtMs, performance\.now\(\)\)\) return;\s*const next = advanceDuelGpsMeasurement/);
  assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handler = \(event: DeviceMotionEvent\) => \{\s*if \(finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*if \(document\.visibilityState !== 'visible'\) return;\s*const monoNow = performance\.now\(\);\s*if \(measurementClockInvalid\(Date\.now\(\), monoNow\)\) return;/);
  assert.match(overlay,/active = false;[\s\S]*?navigator.geolocation.clearWatch/);
