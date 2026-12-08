@@ -45,7 +45,7 @@ test('integration saves before RPC, restores only matched server context and gua
  assert.match(s,/rememberPendingFinish\(payload\);\s*void sendFinishedTime\(payload\)/);
  assert.match(s,/serverStart === pending.startedAt/);
  assert.match(s,/sessionData.session\?\.user.id !== payload.userId/);
- assert.match(s,/if \(finishSubmittingRef.current \|\|/);
+ assert.match(s,/if \(finishSubmittingRef.current\?\.duelId === payload.duelId \|\| !stillCurrent\(\)\) return;\s*const releaseWrite = duelWriteGate.current.tryAcquire\(payload.duelId\);/);
  assert.match(s,/forgetPendingFinish\(authUser.id, row.id\)/);
 });
 
