@@ -5,16 +5,35 @@ import Capacitor
 import AVFoundation
 
 final class RunnitBridgeViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() {
+    private func configureAmbientAudio() {
         // Game audio is optional and must obey the hardware Silent switch.
         // Do not activate a recording or background playback audio session.
         do { try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default) }
         catch { /* Audio configuration must not block the bridge. */ }
+    }
+
+    @objc private func mediaServicesWereReset(_ notification: Notification) {
+        // The system posts this notification on the main thread. Restore
+        // configuration only; never restart playback or activate the session.
+        configureAmbientAudio()
+    }
+
+    override func capacitorDidLoad() {
+        let center = NotificationCenter.default
+        // A repeated bridge load must not register the same observer twice.
+        center.removeObserver(self, name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        center.addObserver(self, selector: #selector(mediaServicesWereReset(_:)),
+                           name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        configureAmbientAudio()
         bridge?.registerPluginInstance(RunnitSessionVault())
         bridge?.registerPluginInstance(RunnitSensorProbe())
         #if DEBUG && targetEnvironment(simulator)
         NSLog("RUNNIT_SMOKE bridge registered; nonce %@", RunnitPreviewSmoke.nonce() == nil ? "missing" : "present")
         #endif
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     }
 }
 
