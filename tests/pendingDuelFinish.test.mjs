@@ -2,16 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish } from '../src/lib/pendingDuelFinish.ts';
+import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
 const duelId='00000000-0000-4000-8000-000000000001';
 const newer='00000000-0000-4000-8000-000000000002';
 const startedAt=Date.now()-10000;
-const payload={userId,duelId,startedAt,timeMs:6000,targetDistanceM:50,metrics:{stepsCount:25,raw:[1],metricsJson:{verification:'verified',latitude:30,motionRaw:[1],motionEvidence:'consistent',motionCoverage:.8}}};
+const payload={userId,duelId,startedAt,timeMs:6000,targetDistanceM:50,metrics:{stepsCount:25,raw:[1],metricsJson:{verification:'verified',latitude:30,motionRaw:[1],motionEvidence:'consistent',motionCoverage:.8,stepCounterVersion:SPRINT_STEP_COUNTER_VERSION}}};
 test('only bounded identity/time and allowlisted aggregates survive reload',()=>{
  const p=parsePendingFinish(payload,userId,duelId);
  assert.equal(p.timeMs,6000); assert.equal(p.metrics.stepsCount,25);
- assert.deepEqual(p.metrics.metricsJson,{motionCoverage:.8,motionEvidence:'consistent',verification:'unverified'});
+ assert.deepEqual(p.metrics.metricsJson,{motionCoverage:.8,stepCounterVersion:SPRINT_STEP_COUNTER_VERSION,motionEvidence:'consistent',verification:'unverified'});
  assert.doesNotMatch(JSON.stringify(p),/latitude|motionRaw|"raw"/);
  for(const bad of [{...payload,timeMs:NaN},{...payload,timeMs:-1},{...payload,targetDistanceM:500},{...payload,startedAt:Date.now()-15000000},{...payload,startedAt:Date.now()+10000}])
    assert.equal(parsePendingFinish(bad,userId,duelId),null);
@@ -23,7 +24,10 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
  globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
  try {
   assert.equal(rememberPendingFinish(payload),true);
-  assert.equal(readPendingFinish(userId,duelId).timeMs,6000);
+  const restored = readPendingFinish(userId,duelId);
+  assert.equal(restored.timeMs,6000);
+  assert.equal(restored.metrics.metricsJson.stepCounterVersion,SPRINT_STEP_COUNTER_VERSION);
+  assert.equal(restored.metrics.metricsJson.verification,'unverified');
   assert.equal(readPendingFinish(other,duelId),null);
   assert.equal(rememberPendingFinish({...payload,duelId:newer}),true);
   forgetPendingFinish(userId,duelId);
@@ -43,4 +47,15 @@ test('integration saves before RPC, restores only matched server context and gua
  assert.match(s,/sessionData.session\?\.user.id !== payload.userId/);
  assert.match(s,/if \(finishSubmittingRef.current \|\|/);
  assert.match(s,/forgetPendingFinish\(authUser.id, row.id\)/);
+});
+
+test('pending recovery preserves only an explicitly recorded supported step counter version',()=>{
+ for(const version of [SPRINT_STEP_COUNTER_VERSION,undefined,null,'legacy-walking','future-counter',42,{version:SPRINT_STEP_COUNTER_VERSION}]){
+  const input={...payload,metrics:{...payload.metrics,stepsCount:0,metricsJson:{...payload.metrics.metricsJson,stepCounterVersion:version}}};
+  const restored=parsePendingFinish(input,userId,duelId);
+  assert.equal(restored.metrics.stepsCount,0);
+  assert.equal(restored.metrics.metricsJson.verification,'unverified');
+  assert.equal(Object.hasOwn(restored.metrics.metricsJson,'stepCounterVersion'),version===SPRINT_STEP_COUNTER_VERSION);
+  if(version===SPRINT_STEP_COUNTER_VERSION)assert.equal(restored.metrics.metricsJson.stepCounterVersion,version);
+ }
 });
