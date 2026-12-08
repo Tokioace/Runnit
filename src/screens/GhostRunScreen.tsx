@@ -381,6 +381,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       : err.code === 2 ? 'GPS vorübergehend nicht verfügbar.'
         : 'GPS-Zeitüberschreitung. Bitte im Freien erneut versuchen.';
     if (canRecoverGhostCountdownGpsError(phaseRef.current, err.code)) {
+      const errorAtMs = Date.now();
+      const clock = countdownClockRef.current;
+      if (!clock || gpsFieldClockChanged(clock.wall, clock.mono, errorAtMs, performance.now())) {
+        failGpsPreparation('Systemuhr während Countdown verändert. Bitte Sensoren erneut freigeben.');
+        return;
+      }
+      // Require acquisition after the outage, not just a later callback.
+      latestPreparationFixMs.current = Math.max(latestPreparationFixMs.current ?? -Infinity, errorAtMs);
       readyRef.current = null;
       startFixesRef.current = [];
       setFixIssue('missing');
