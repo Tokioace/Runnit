@@ -78,10 +78,11 @@ export default function DuelFinishScreen({
     if (isDemo) return;
     let active = true;
     let terminalConfirmed = false;
+    const recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id')
-        .abortSignal(signal).eq('id', duelId).maybeSingle());
+        .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
       if (!active) return;
       if (duelResponse.error) {
         setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
@@ -127,7 +128,7 @@ export default function DuelFinishScreen({
         setChallengerId(duel.challenger_user_id);
         setStatus('completed');
       }
-      const resultsResponse = await getDuelResults(supabase, duelId);
+      const resultsResponse = await getDuelResults(supabase, duelId, recoveryController.signal);
       if (!active) return;
       if (resultsResponse.error) {
         setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
@@ -163,6 +164,7 @@ export default function DuelFinishScreen({
     return () => {
       active = false;
       request.close();
+      recoveryController.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
