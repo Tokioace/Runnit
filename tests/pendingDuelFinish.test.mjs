@@ -59,3 +59,55 @@ test('pending recovery preserves only an explicitly recorded supported step coun
   if(version===SPRINT_STEP_COUNTER_VERSION)assert.equal(restored.metrics.metricsJson.stepCounterVersion,version);
  }
 });
+
+test('calibrated pending finish uses local measurement age, not server clock offset',()=>{
+ const now=1800000000000;
+ const localStart=now-10000;
+ for(const offset of [-5*3600000,-30000,-3000,0,3000,30000,5*3600000]){
+  const candidate={...payload,startedAt:localStart+offset,measurementStartedAt:localStart};
+  const restored=parsePendingFinish(candidate,userId,duelId,now);
+  assert.equal(restored.startedAt,localStart+offset);
+  assert.equal(restored.measurementStartedAt,localStart);
+  assert.equal(restored.timeMs,payload.timeMs);
+  assert.equal(restored.metrics.metricsJson.verification,'unverified');
+  assert.equal(parsePendingFinish(restored,userId,duelId,now+1000).timeMs,payload.timeMs);
+ }
+});
+test('local measurement age retains existing bounds and rejects malformed explicit epochs',()=>{
+ const now=1800000000000, maxAge=4*3600000;
+ const candidate={...payload,startedAt:now-10000};
+ for(const localStart of [NaN,Infinity,-Infinity,null,'1800000000000',now-maxAge-1,now+2001-payload.timeMs]){
+  assert.equal(parsePendingFinish({...candidate,measurementStartedAt:localStart},userId,duelId,now),null);
+ }
+ for(const localStart of [now-maxAge,now+2000-payload.timeMs]){
+  assert.equal(parsePendingFinish({...candidate,measurementStartedAt:localStart},userId,duelId,now).measurementStartedAt,localStart);
+ }
+ const legacy=parsePendingFinish(candidate,userId,duelId,now);
+ assert.equal(legacy.startedAt,candidate.startedAt);
+ assert.equal(Object.hasOwn(legacy,'measurementStartedAt'),false);
+ assert.equal(parsePendingFinish({...candidate,startedAt:now-maxAge-1},userId,duelId,now),null);
+ assert.equal(parsePendingFinish({...candidate,startedAt:now+2001-payload.timeMs},userId,duelId,now),null);
+});
+test('local epoch survives storage roundtrip without changing persisted server identity',()=>{
+ const store=new Map();
+ globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ try{
+  const localStart=Date.now()-10000;
+  for(const offset of [-5*3600000,30000]){
+   const candidate={...payload,startedAt:localStart+offset,measurementStartedAt:localStart};
+   assert.equal(rememberPendingFinish(candidate),true);
+   const restored=readPendingFinish(userId,duelId);
+   assert.equal(restored.startedAt,candidate.startedAt);
+   assert.equal(restored.measurementStartedAt,localStart);
+   assert.equal(restored.timeMs,candidate.timeMs);
+   assert.equal(readPendingFinish(other,duelId),null);
+  }
+ }finally{delete globalThis.window;}
+});
+test('live handoff records the actual GPS epoch while retry keeps canonical server identity and unchanged RPC',()=>{
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ assert.match(source,/const timeMs = Math.max\(1, endedAt - \(race.measurementStartedAt \?\? race.startedAt\)\);/);
+ assert.match(source,/timeMs: Math.round\(timeMs\), startedAt: race.startedAt,\s*measurementStartedAt: race.measurementStartedAt \?\? race.startedAt,/);
+ assert.match(source,/serverStart === pending.startedAt &&\s*pending.targetDistanceM === targetDistanceM/);
+ assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics\)/);
+});
