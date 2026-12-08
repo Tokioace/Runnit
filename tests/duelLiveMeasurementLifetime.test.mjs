@@ -114,3 +114,28 @@ test('duel start anchor requires a compatible observed receipt epoch without rew
   assert.equal(init(fn=>[fn()],createDuelGpsMeasurement,duelClockDiscontinuous,target,start,future,epoch).usedPrestartFix,false);
  }
 });
+
+test('retired or terminal duel page events cannot change the active GPS/IMU visibility boundary',()=>{
+ const a=overlay.indexOf('const onPageHide ='),b=overlay.indexOf("window.addEventListener('pagehide'",a);
+ assert.ok(a>=0&&b>a);
+ const setup=new Function('isLive','finishedRef','abortBusyRef','pageHiddenRef','onVisibilityChange',overlay.slice(a,b)+'return {onPageHide,onPageShow};');
+ for(const target of [50,75,100]){
+  const life=createMeasurementLifetime();life.open();
+  const finished={current:false},busy={current:false},hidden={current:false},boundaries=[];
+  const old=setup(life.capture(),finished,busy,hidden,()=>boundaries.push([target,hidden.current]));
+  old.onPageHide();assert.equal(hidden.current,true);
+  old.onPageShow();assert.equal(hidden.current,false);
+  life.close();life.open();
+  const next=setup(life.capture(),finished,busy,hidden,()=>boundaries.push([target,hidden.current]));
+  old.onPageHide();assert.equal(hidden.current,false);
+  next.onPageHide();assert.equal(hidden.current,true);
+  old.onPageShow();assert.equal(hidden.current,true);
+  next.onPageShow();assert.equal(hidden.current,false);
+  finished.current=true;
+  next.onPageHide();assert.equal(hidden.current,false);
+  busy.current=true; // a rejected abort may still need interruption recovery
+  next.onPageHide();assert.equal(hidden.current,true);
+  next.onPageShow();assert.equal(hidden.current,false);
+  assert.deepEqual(boundaries.map(x=>x[1]),[true,false,true,false,true,false]);
+ }
+});

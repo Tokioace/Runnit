@@ -2659,10 +2659,12 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     // A cached page may be suspended without a corresponding visibility
     // notification. Treat pagehide/pageshow as the same observation boundary.
     const onPageHide = () => {
+      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
       pageHiddenRef.current = true;
       onVisibilityChange();
     };
     const onPageShow = () => {
+      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
       pageHiddenRef.current = false;
       onVisibilityChange();
     };
