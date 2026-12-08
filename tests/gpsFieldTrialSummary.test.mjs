@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeFieldTrials } from '../scripts/summarize-gps-field-trials.mjs';
+import { summarizeFieldTrials, createFieldTrialPlan } from '../scripts/summarize-gps-field-trials.mjs';
 import {readFileSync} from 'node:fs';
 import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservationMs} from '../src/lib/gpsField.ts';
 import {syntheticPoint,gpsGapDiagnostics,observedGpsAcceleration,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
@@ -416,5 +416,78 @@ test('real stopped browser and Ghost export projections retain missing observati
   const result=summarizeFieldTrials(trials,mode).distances[0];
   assert.equal(result.attempted,1);assert.equal(result.unfinished,1);
   assert.equal(result.compared,0);assert.equal(result.unconfirmedFinishRate,1);
+ }
+});
+
+test('plan generator produces empty valid independent slots for every mode and supported series size',()=>{
+ for(const mode of ['browser','ghost','duel']){
+  for(const counts of [[10,10,10],[11,12,13],[10,10,30]]){
+   const trials=createFieldTrialPlan(mode,counts);
+   assert.equal(trials.length,counts.reduce((a,b)=>a+b,0));
+   assert.deepEqual(trials.map(t=>t.id),Array.from({length:trials.length},(_,i)=>'T'+String(i+1).padStart(2,'0')));
+   assert.ok(trials.every(t=>t.outcome==='not-run'&&t.report===null));
+   const summary=summarizeFieldTrials(trials,mode);
+   assert.deepEqual(summary.distances.map(g=>g.planned),counts);
+   assert.ok(summary.distances.every(g=>g.attempted===0&&g.notRun===g.planned&&g.unevaluableRate===null));
+   assert.equal(summary.acceptance,'not-assessed');
+   if(mode!=='browser'){
+    assert.ok(trials.every(t=>t.referenceSeconds===null&&t.referencePerformance===null));
+    trials[0].referencePerformance={steps:1};
+    assert.equal(trials[1].referencePerformance,null);
+   }
+  }
+ }
+ assert.equal(createFieldTrialPlan().length,30);
+ for(const counts of [[9,11,10],[10,10,31],[10,10],[10,10,10.5],[10,10,'10'],[10,10,,],null]){
+  assert.throws(()=>createFieldTrialPlan('ghost',counts));
+ }
+ assert.throws(()=>createFieldTrialPlan('native'));
+});
+test('invalid exports and missing exports remain distinct unsuccessful comparisons in every mode',()=>{
+ for(const mode of ['browser','ghost','duel']){
+  const trials=createFieldTrialPlan(mode);
+  const report=mode==='browser'?finished(50):mode==='ghost'?ghostReport(50):duelReport(50);
+  attach(trials[0],report);
+  trials[1].outcome='failed-invalid-export';
+  trials[2].outcome='failed-no-export';
+  if(mode!=='browser'){
+   trials[0].referenceSeconds=9;
+   trials[1].referenceSeconds=8;
+   trials[2].referenceSeconds=9;
+   trials[1].referencePerformance=referencePerformance(40);
+  }
+  const g=summarizeFieldTrials(trials,mode).distances[0];
+  assert.equal(g.planned,10);assert.equal(g.attempted,3);assert.equal(g.notRun,7);
+  assert.equal(g.finished,1);assert.equal(g.noExport,1);assert.equal(g.invalidExport,1);
+  assert.equal(g.referencesWithoutReport,mode==='browser'?0:2);
+  assert.equal(g.compared,1);assert.equal(g.unconfirmedFinishRate,2/3);
+  assert.equal(g.unevaluableRate,2/3);assert.deepEqual(g.stopReasons,{finish:1});
+  if(mode!=='browser'){
+   assert.equal(g.performance.steps.providedReferences,1);
+   assert.equal(g.performance.steps.compared,0);
+  }
+  for(const outcome of ['failed-invalid-export','failed-no-export']){
+   trials[1].outcome=outcome;trials[1].report={...report,latitude:42};
+   assert.throws(()=>summarizeFieldTrials(trials,mode));
+  }
+ }
+});
+test('invalid exports are never auto-downgraded and unrun slots cannot carry external observations',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=createFieldTrialPlan(mode);
+  trials[0].referenceSeconds=9;
+  assert.throws(()=>summarizeFieldTrials(trials,mode),/reference for unrun trial/);
+  trials[0].referenceSeconds=null;
+  trials[0].referencePerformance=referencePerformance();
+  assert.throws(()=>summarizeFieldTrials(trials,mode),/performance reference for unrun trial/);
+  trials[0].referencePerformance=null;
+  trials[0].outcome='failed-invalid-export';
+  for(const ref of [0,-1,'9',181,undefined]){
+   trials[0].referenceSeconds=ref;
+   assert.throws(()=>summarizeFieldTrials(trials,mode));
+  }
+  trials[0].referenceSeconds=null;
+  attach(trials[0],{schema:'wrong'});
+  assert.throws(()=>summarizeFieldTrials(trials,mode));
  }
 });
