@@ -213,7 +213,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     // User-initiated local file sharing; no network or sensor state changes.
     @objc public func shareDiagnostic(_ call: CAPPluginCall) {
         guard let json = call.getString("json"), let filename = call.getString("filename"),
-              ["runnit-ghost-run-50m.json", "runnit-ghost-run-75m.json", "runnit-ghost-run-100m.json"].contains(filename),
+              ["runnit-ghost-run-50m.json", "runnit-ghost-run-75m.json", "runnit-ghost-run-100m.json",
+               "runnit-duel-run-50m.json", "runnit-duel-run-75m.json", "runnit-duel-run-100m.json"].contains(filename),
               let data = json.data(using: .utf8), !data.isEmpty, data.count <= 16 * 1024 * 1024 else {
             call.reject("Invalid diagnostic file")
             return
