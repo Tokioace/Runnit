@@ -514,3 +514,19 @@ test('delayed pre-GO motion may disprove rest but never updates active fusion qu
  assert.match(motion,/if !magneticReady \|\| contradictsRest \{\s*self\.retainFusionFailure\(\); self\.fusion = nil; self\.fusionPlane = nil\s*\}\s*if latePreparation \{ return \}/);
  assert.match(motion,/self\.trueNorthFrame, self\.fusion != nil, data\.timestamp > \(self\.sprintUptime \?\? \.infinity\)/);
 });
+
+test('native late GPS preparation fixes use the existing rest gate without entering active fusion',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
+ const order=gps.indexOf('if let latest = latestFixTimestamp, fix.timestamp <= latest');
+ const clock=gps.indexOf('if abs(Date().timeIntervalSince(start)');
+ const valid=gps.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else');
+ const late=gps.indexOf('if seconds <= 0, fusion != nil,');
+ const accept=gps.indexOf('measurement.accept(seconds: seconds,');
+ const correction=gps.indexOf('if seconds > 0, let plane = fusionPlane');
+ assert.ok(order>=0&&order<clock&&clock<valid&&valid<late&&late<accept&&accept<correction);
+ assert.match(gps,/if seconds <= 0, fusion != nil,\s*\(fix.horizontalAccuracy > 15 \|\| !RunnitStationaryEvidence\.supportsGPSRest\(speed: fix.speed, accuracy: fix.speedAccuracy\)\) \{\s*retainFusionFailure\(\); fusion = nil; fusionPlane = nil\s*\}/);
+ assert.match(gps,/fusion\?\.observe\(time: uptime \+ seconds,[\s\S]*?\} else if seconds > 0 \{ retainFusionFailure\(\); fusion = nil; fusionPlane = nil \}/);
+ assert.match(gps,/if accepted \{ sprintPrevious = fix \}/);
+ assert.match(gps,/if measurement.finishSeconds != nil \{ finish\("completed"\); return \}/);
+});

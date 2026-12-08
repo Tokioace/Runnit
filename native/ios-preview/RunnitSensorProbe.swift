@@ -492,24 +492,30 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     retainFusionFailure(); fusion = nil; fusionPlane = nil
                     continue
                 }
-                let accepted = measurement.accept(seconds: fix.timestamp.timeIntervalSince(start),
+                let seconds = fix.timestamp.timeIntervalSince(start)
+                // A late preparation fix cannot correct the post-GO filter,
+                // but it can contradict the rest assumption used at arm.
+                if seconds <= 0, fusion != nil,
+                   (fix.horizontalAccuracy > 15 || !RunnitStationaryEvidence.supportsGPSRest(speed: fix.speed, accuracy: fix.speedAccuracy)) {
+                    retainFusionFailure(); fusion = nil; fusionPlane = nil
+                }
+                let accepted = measurement.accept(seconds: seconds,
                     displacementM: fix.distance(from: anchor), segmentM: fix.distance(from: previous),
                     accuracyM: fix.horizontalAccuracy)
                 // Publish the candidate before this fix can advance the fusion.
                 fusion?.setFinishCandidate(measurement.crossing.map { uptime + $0 })
-                if let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
+                if seconds > 0, let plane = fusionPlane, gps.accuracyAuthorization == .fullAccuracy,
                    let p = plane.project(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude) {
                     let velocity: RunnitGPSVelocity? = {
                         guard RunnitGPSVelocity.isValid(speed: fix.speed, speedAccuracy: fix.speedAccuracy, course: fix.course, courseAccuracy: fix.courseAccuracy) else { return nil }
                         return RunnitGPSVelocity(speed: fix.speed, speedAccuracy: fix.speedAccuracy,
                             course: fix.course, courseAccuracy: fix.courseAccuracy)
                     }()
-                    fusion?.observe(time: uptime + fix.timestamp.timeIntervalSince(start),
+                    fusion?.observe(time: uptime + seconds,
                         east: p.east, north: p.north, accuracy: fix.horizontalAccuracy, velocity: velocity)
-                } else { retainFusionFailure(); fusion = nil; fusionPlane = nil }
+                } else if seconds > 0 { retainFusionFailure(); fusion = nil; fusionPlane = nil }
                 sprint = measurement
                 // Only compare complete post-GO segments before the interpolated finish.
-                let seconds = fix.timestamp.timeIntervalSince(start)
                 if !fusionPermissionLost, manager.accuracyAuthorization == .fullAccuracy, seconds > 0,
                    seconds <= (measurement.finishSeconds ?? .infinity),
                    CLLocationCoordinate2DIsValid(fix.coordinate), fix.horizontalAccuracy <= 5 {
