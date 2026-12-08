@@ -42,3 +42,25 @@ Ein Szenario gilt nur als **bestanden**, wenn beide Geräte beobachtet wurden. N
 ## Nächste technische Aufgabe nach der Feldabnahme
 
 Nur anhand reproduzierbarer Fehler aus der Matrix einen eng begrenzten Fix vom dann aktuellen `origin/develop` ableiten. TypeScript, komplette Testsuite, Build, unabhängiges CodeQL und Security-Audit für den **exakten PR-Head** prüfen; bei fehlenden oder roten Checks kein automatischer Merge. `main` unverändert lassen, keine Feature-Branch-Deployments auslösen.
+
+
+## Technischer Nachweisabgleich (2026-12-09)
+
+Stand: develop `c63f1fcba4d519ab3d819ac875ed9f8547b54491`, gemergter #766. Die nachstehende Zuordnung ist eine Bestandsaufnahme vorhandener Regressionen und isolierter SQL-Checks, **keine bestandene Feldabnahme**. D01–D12 bleiben in der manuellen Matrix oben offen. Das Quality-Log von [#766](https://github.com/Tokioace/Runnit/actions/runs/48189926421) meldet 1393/1393 Tests, 0 Fehler, Abbrüche oder übersprungene Tests; [isolierte SQL-Validierung](https://github.com/Tokioace/Runnit/actions/runs/48189926391) erfolgreich in beiden Jobs. Die vier ausgelösten PR-Workflows waren grün.
+
+| ID | Vorhandene technische Evidenz (Auswahl) | Verbleibender Nachweis |
+| --- | --- | --- |
+| D01 | #755/#756: hostChallengeSubmissionGuard, hostedDuelCancellation, knownNonOpenRaceDiscovery; isoliertes Create-/Duplicate-Guard-SQL | reale Erstellung, Radius, Sichtbarkeit beider Geräte |
+| D02 | #353/#232: Join-Guards, isoliertes Join-/Duplicate-/Outsider-SQL, bestehende Recovery-Identitätsguards | tatsächlicher konkurrierender Join und Realtime |
+| D03 | #356/#587: twoClientReadyReordering, Ready-/Abort-Lock-Reihenfolge im isolierten PostgreSQL | Ready-Anzeige und Serverzustand beider Geräte |
+| D04 | #596/#598/#684/#685/#711: duelClock, duelDelayedCountdown, twoClientReadyReordering, arcadeGoHandoff; U02/U03 Codeabschluss dokumentiert | echte gemeinsame GO-Zeit, Uhrabweichung und installierter RPC |
+| D05 | #298/#752/#757: duelResultSnapshotValidation, duelFinishTwoPlayer, finishRefresh; isolierte parallele Ergebnis-Submissions | komplementäre Ergebnisse, tatsächliche Zielzeiten, Gleichstand |
+| D06 | #299/#336/#752: completedDuelResultExit, duelFinishReconnect, duelFinishTwoPlayer; lokale Beendigung ohne erneuten Write | unabhängige Rückkehr und erneutes Rennen auf A/B |
+| D07 | #348/#755/#756: hostedCancellationLifetime, hostedDuelCancellation, knownNonOpenRaceDiscovery | reale Event-Entfernung und Join-Abweisung |
+| D08 | #341/#345/#587/#734: readyLobbyAbortLifetime, abortMatchedDuel, Ready-/Abort-SQL | reale Lobby-Beendigung für beide Teilnehmer |
+| D09 | #689/#734/#757: duelAbortRecovery, duelGpsAbortResume, duelMotionAbortResume; Server-Teilnehmer-/Terminalguards und isoliertes Abort-SQL | realer Abbruch während Lauf, kein falscher Sieg/Bestzeit |
+| D10 | #305/#750/#751/#752: duelOnlineRecovery, duelRecoveryQueue, duelFinishReconnect, finishRefresh | reale Offline-/Reconnect-Sequenz, keine doppelte Session |
+| D11 | #686/#689/#718: duelMotionEvidence, GPS-/Motion-Abort-Recovery, GO-/Clock-Guards | iOS Hintergrund, Lock, Sensorunterbrechung und sichtbare Rückmeldung |
+| D12 | #303/#386/#397/#398/#750/#757: duelPersistedRecoveryPriority, duelRecoveryHint, duelRecoveryQueue, runner-history-paired-identity, duelAbortRecovery | App-Neustart, Konto-/Ergebniswiederherstellung auf A/B |
+
+SQL-Evidenz stammt aus synthetischem PostgreSQL mit Release-Kandidaten (siehe [Release-Integration](duel-release-integration.md)); sie ist kein Beleg für die Installation oder die exakte Supabase-API-/Realtime-Konfiguration. Der Abgleich verknüpft bestehende Tests, nicht einen neuen End-to-End-Test. Insbesondere D04 ist auf Code-/Regressionsebene bereits durch U02/U03 bearbeitet; keine erneute Zeitarchitektur. D05–D12 besitzen vorhandene Schutzpfade; ohne reproduzierbaren weiteren Fehler keine spekulativen Doppelimplementierungen. Ein vollständiger manueller Durchlauf und die Freigabe bleiben offen (**0/12 praktische Szenarien**). Nächster unabhängiger Arbeitsblock: Auth/Kernfunktionen nach AGENTS.md; Rückkehr bei verfügbarer Geräte-/Backend-Evidenz oder konkretem neuen Befund.
