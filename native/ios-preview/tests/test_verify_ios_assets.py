@@ -290,5 +290,23 @@ class PreparedInputTest(unittest.TestCase):
                 verifier.verify_prepared_build_inputs(recorded, {**recorded, path: "b"})
 
 
+class NativeDependencyTest(unittest.TestCase):
+    def test_native_build_tools_use_patched_locked_versions(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "package.json").read_text())
+        packages = json.loads((root / "package-lock.json").read_text())["packages"]
+        for name, minimum in (("cross-spawn", (7, 1, 2)), ("minimatch", (11, 0, 10))):
+            entries = [entry for path, entry in packages.items()
+                       if path.endswith("node_modules/" + name)]
+            self.assertTrue(entries, name)
+            for entry in entries:
+                self.assertGreaterEqual(tuple(map(int, entry["version"].split("."))), minimum)
+                self.assertEqual(entry["resolved"],
+                                 f"https://registry.npmjs.org/{name}/-/{name}-{entry['version']}.tgz")
+                self.assertRegex(entry["integrity"], r"^sha512-[A-Za-z0-9+/]{86}==$")
+        self.assertEqual(manifest["overrides"]["cross-spawn"],
+                         packages["node_modules/cross-spawn"]["version"])
+
+
 if __name__ == "__main__":
     unittest.main()
