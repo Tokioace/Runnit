@@ -129,8 +129,8 @@ test('local duel reference snapshot reuses actual GPS finish and never contains 
  for(const target of [50,75,100]){
   let s=createDuelGpsMeasurement(target,start,fix(0,0));
   assert.equal(duelReferenceReport(s),null);
-  for(let i=1;i<=Math.floor(target/10)-1;i++)s=apply(s,i*10,i*1000);
-  const t=(Math.floor(target/10))*1000;
+  const t=Math.ceil(target/10)*1000;
+  for(let i=1;i<t/1000;i++)s=apply(s,i*10,i*1000);
   s=apply(s,target-1,t);
   s=apply(s,target+1,t+1000,500);
   assert.equal(duelReferenceReport(s),null);
