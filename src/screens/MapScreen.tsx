@@ -1628,7 +1628,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         .limit(1).abortSignal(signal));
       if (finishAccountRef.current !== authUser.id) return;
       if (activeCheckError) throw activeCheckError;
-      if (activeHosted?.length) {
+      // Like Ghost/Solo preparation, only a successful empty list permits a new race.
+      if (!Array.isArray(activeHosted)) throw new Error('Aktive Rennen konnten nicht geprüft werden. Bitte erneut versuchen.');
+      if (activeHosted.length) {
         throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein vorheriges Rennen ab oder storniere es.');
       }
 
