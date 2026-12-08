@@ -77,3 +77,47 @@ test('native arm interval is local uncalibrated evidence and does not change fin
   assert.deepEqual(ghostNativeDiagnostic(report,50,true,9000,invalid),baseline);
  }
 });
+
+test('start-adjusted GPS and fusion comparisons use signed intervals, not a midpoint',()=>{
+ for(const target of [50,75,100]){
+  const valid={...report,sprint:{...report.sprint,targetM:target,distanceM:target}};
+  const result=ghostNativeDiagnostic(valid,target,true,9100,{earliest_offset_ms:50,latest_offset_ms:150});
+  assert.deepEqual(result.start_adjusted_comparison,{
+   native_gps:{min_delta_ms:-50,max_delta_ms:50,status:'within_provisional_tolerance'},
+   native_fusion:{min_delta_ms:-150,max_delta_ms:-50,status:'within_provisional_tolerance'},
+   tolerance_ms:1000,calibrated:false
+  });
+  assert.equal(result.timing_comparison.absolute_delta_ms,100);
+  assert.equal(result.sprint.finishMs,9000);
+  assert.equal(result.experimentalFusion.crossingSeconds,8.9);
+ }
+});
+test('start-adjusted comparison distinguishes certain review from ambiguous threshold overlap',()=>{
+ const timing={earliest_offset_ms:50,latest_offset_ms:150};
+ for(const [webMs,min,max,status] of [
+  [8150,900,1000,'within_provisional_tolerance'],
+  [8100,950,1050,'indeterminate'],
+  [8049,1001,1101,'review'],
+  [10050,-1000,-900,'within_provisional_tolerance'],
+  [10100,-1050,-950,'indeterminate'],
+  [10151,-1101,-1001,'review'],
+  [9050,0,100,'within_provisional_tolerance']
+ ]){
+  assert.deepEqual(ghostNativeDiagnostic(report,50,true,webMs,timing).start_adjusted_comparison.native_gps,
+   {min_delta_ms:min,max_delta_ms:max,status});
+ }
+});
+test('missing or invalid evidence cannot produce a start-adjusted finish comparison',()=>{
+ const timing={earliest_offset_ms:50,latest_offset_ms:150};
+ for(const invalid of [null,undefined,{earliest_offset_ms:150,latest_offset_ms:50},{earliest_offset_ms:NaN,latest_offset_ms:150}]){
+  assert.equal(ghostNativeDiagnostic(report,50,true,9000,invalid).start_adjusted_comparison,undefined);
+ }
+ for(const invalid of [undefined,0,NaN,Infinity,30001]){
+  assert.equal(ghostNativeDiagnostic(report,50,true,invalid,timing).start_adjusted_comparison,undefined);
+ }
+ assert.equal(ghostNativeDiagnostic(report,50,false,9000,timing).start_adjusted_comparison,undefined);
+ const result=ghostNativeDiagnostic({...report,experimentalFusion:{...report.experimentalFusion,failed:true}},50,true,9000,timing);
+ assert.equal(result.start_adjusted_comparison.native_fusion,null);
+ assert.deepEqual(result.start_adjusted_comparison.native_gps,{min_delta_ms:50,max_delta_ms:150,status:'within_provisional_tolerance'});
+ assert.equal(ghostNativeDiagnostic({...report,experimentalFusion:undefined},50,true,9000,timing).start_adjusted_comparison.native_fusion,null);
+});
