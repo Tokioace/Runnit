@@ -108,8 +108,12 @@ struct RunnitMotionCapture {
         }
         // Apply the same gap limit at the requested window boundaries.
         // Otherwise a missing edge can pass the aggregate coverage threshold.
+        let truncated = firstOmittedTime.map { $0 <= end } ?? false
         if let first = valid.first, first.t - start > 0.25 { gaps += 1 }
-        if let last = valid.last, end - last.t > 0.25 { gaps += 1 }
+        // Like Web race summaries, count lost capture evidence as one
+        // trailing gap even when the last retained sample is recent.
+        // An omission beyond this inclusive window does not affect it.
+        if let last = valid.last, truncated || end - last.t > 0.25 { gaps += 1 }
         // A single sample can have two missing edges, but the bridge's
         // existing summary contract bounds gap counts by sample counts.
         gaps = min(gaps, valid.count)
@@ -139,7 +143,6 @@ struct RunnitMotionCapture {
             RunnitMotionSummary(candidates: peaks.count, samples: valid.count, gaps: gaps,
                 coverage: coverage, cadence: cadence, state: state)
         }
-        let truncated = firstOmittedTime.map { $0 <= end } ?? false
         guard !truncated, duration >= 1, coverage >= 0.7, gaps == 0, valid.count >= 10 else { return result("incomplete") }
         // FairPlay compares against speed over the full requested window.
         // Keep the existing recent cadence for general motion diagnostics.
