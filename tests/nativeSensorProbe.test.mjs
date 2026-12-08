@@ -181,7 +181,7 @@ test('native GPS velocity uses same fix timestamp and rejects invalid metadata',
  assert.match(estimator,/speedAccuracy\.isFinite && speedAccuracy >= 0 && speedAccuracy <= 2/);
  assert.match(estimator,/courseAccuracy\.isFinite && courseAccuracy >= 0 && courseAccuracy <= 30/);
  assert.match(swift,/return RunnitGPSVelocity\(speed: fix\.speed, speedAccuracy: fix\.speedAccuracy,\s*course: fix\.course, courseAccuracy: fix\.courseAccuracy\)/);
- assert.match(swift,/fusion\?\.observe\(time: uptime \+ fix\.timestamp\.timeIntervalSince\(start\),\s*east: p\.east, north: p\.north, accuracy: fix\.horizontalAccuracy, velocity: velocity\)/);
+ assert.match(swift,/fusion\?\.observe\(time: uptime \+ seconds,\s*east: p\.east, north: p\.north, accuracy: fix\.horizontalAccuracy, velocity: velocity\)/);
 });
 
 test('fusion watchdog checks freshness without sensor callbacks and stops on finish',()=>{
