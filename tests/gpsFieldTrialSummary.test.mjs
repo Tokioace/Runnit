@@ -9,7 +9,7 @@ function finished(distance,duration=10,reference=9) {
  return {schema:'runnit-gps-field-v1',source:'device-gps',eligibility:'not-eligible',
  targetMeters:distance,finished:true,stopReason:'finish',durationSeconds:duration,
  observedDistanceMeters:distance+3,maxSpeedMps:8,acceptedSamples:12,rejectedSamples:0,staleFixesIgnored:0,
- observationMs:12000,crossingIntervalMs:1000,gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated',
+ observationMs:duration*1000+1000,crossingIntervalMs:1000,gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated',
  disclaimer:'Experimental device GPS data. Not valid for leaderboards or verified races.',
  referenceSeconds:reference,differenceSeconds:reference===null?null:duration-reference};
 }
@@ -49,7 +49,7 @@ test('rejects simulated, mismatched, contradictory or coordinate-containing repo
 
 test('requires complete consistent aggregate evidence from real export shape',()=>{
  for(const changes of [{observedDistanceMeters:49},{acceptedSamples:2},{rejectedSamples:-1},
-  {observationMs:undefined},{crossingIntervalMs:4000},{gpsObservationGapCount:1},
+  {observationMs:undefined},{observationMs:null},{observationMs:9999},{crossingIntervalMs:4000},{gpsObservationGapCount:1},
   {finishTimingMethod:'observed-after-gap',crossingIntervalMs:null},{disclaimer:'verified'}]){
   const trials=plan();attach(trials[0],{...finished(50),...changes});
   assert.throws(()=>summarizeFieldTrials(trials));
@@ -298,4 +298,44 @@ test('duel reference support ending at the reported millisecond finish is not lo
  attach(trials[0],report);
  trials[0].referencePerformance={steps:null,speedInterval:{startOffsetMs:1000,endOffsetMs:ms,valueMps:7},accelerationInterval:null};
  assert.equal(summarizeFieldTrials(trials,'duel').distances[0].performance.speedInterval.compared,1);
+});
+
+test('current browser peak diagnostic additions remain compatible with historical minimal reports',()=>{
+ const trials=plan();
+ const basic=finished(50);
+ const current={...basic,
+  peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000,durationMs:1000,startAccuracyM:3,endAccuracyM:4},
+  peakSpeedPositionContext:{segmentDistanceM:8,combinedReportedAccuracyM:7,reportedAccuracyRateMps:7,
+    nominalAccuracyRegionsOverlap:false,neighboringIntervals:{before:null,after:{durationMs:1000,speedMps:5}}},
+  maxAccelMps2:0,
+  peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,previousSpeedMps:8,currentSpeedMps:8}};
+ attach(trials[0],basic);attach(trials[1],current);
+ assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+ for(const patch of [
+  {peakSpeedInterval:{...current.peakSpeedInterval,latitude:0}},
+  {peakSpeedPositionContext:{...current.peakSpeedPositionContext,neighboringIntervals:{before:{durationMs:1000,speedMps:5,longitude:0},after:null}}},
+  {maxAccelMps2:-1},{peakAccelerationInterval:{...current.peakAccelerationInterval,middleOffsetMs:3000}},
+  {unknownDiagnostic:0}
+ ]){
+  attach(trials[1],{...current,...patch});
+  assert.throws(()=>summarizeFieldTrials(trials));
+ }
+ attach(trials[1],{...basic,peakSpeedInterval:null,peakSpeedPositionContext:null,maxAccelMps2:null,peakAccelerationInterval:null});
+ assert.equal(summarizeFieldTrials(trials).distances[0].compared,2);
+});
+test('all modes reject missing or earlier GPS observation at a claimed finish',()=>{
+ for(const mode of ['browser','ghost','duel']){
+  for(const observationMs of [null,9999]){
+   const trials=mode==='browser'?plan():ghostPlan();
+   const report=mode==='browser'?finished(50):mode==='ghost'?ghostReport(50):duelReport(50);
+   if(mode==='ghost')report.diagnostics.observationMs=observationMs;else report.observationMs=observationMs;
+   attach(trials[0],report);
+   assert.throws(()=>summarizeFieldTrials(trials,mode),/Finish exceeds observed GPS time/);
+  }
+  const trials=mode==='browser'?plan():ghostPlan();
+  const report=mode==='browser'?finished(50):mode==='ghost'?ghostReport(50):duelReport(50);
+  if(mode==='ghost')report.diagnostics.observationMs=10000;else report.observationMs=10000;
+  attach(trials[0],report);
+  assert.equal(summarizeFieldTrials(trials,mode).distances[0].finished,1);
+ }
 });
