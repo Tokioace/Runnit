@@ -101,7 +101,7 @@ test('map offers visible hosted cancellation, explicit confirmation and accessib
   assert.doesNotMatch(map, /aria-label="Meine offenen Rennen"/);
   assert.match(map, /setOpenRuns\(previous => \{/);
   assert.match(map, /location: run\.location!/);
-  assert.match(map, /listHostedOpenDuels\(supabase, authUser\.id\)/);
+  assert.match(map, /listHostedOpenDuels\(supabase, authUser\.id, hostedDiscoveryController\.signal\)/);
   assert.match(map, /cancelHostedOpenDuel\(supabase, run\.id, authUser\.id\)/);
   assert.match(map, /result\.status === 'cancelled'/);
   assert.match(map, /aria-modal="true"/);
@@ -113,4 +113,20 @@ test('map offers visible hosted cancellation, explicit confirmation and accessib
   assert.match(map, /navigate\('\/sprint-lab'\)/);
   assert.match(arena, /DEMO · KEINE ECHTEN LÄUFER/);
   assert.match(map, /onDemo=\{\(\) =>/);
+});
+
+test('retired owned discovery aborts a stalled read and never dispatches when already retired', async () => {
+  const parent = new AbortController();
+  let signal, release, calls = 0;
+  const q = { select:()=>q, eq:()=>q, is:()=>q, order:()=>q, limit:()=>q,
+    abortSignal(s) { signal=s; return new Promise(r=>{release=r;}); } };
+  const client = { from() { calls++; return q; } };
+  const pending = listHostedOpenDuels(client, host, parent.signal);
+  assert.equal(calls, 1);
+  parent.abort();
+  assert.equal(signal.aborted, true);
+  await assert.rejects(pending, /Request aborted/);
+  release({data:[],error:null});
+  await assert.rejects(listHostedOpenDuels(client, host, parent.signal), /Request aborted/);
+  assert.equal(calls, 1);
 });

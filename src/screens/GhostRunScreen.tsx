@@ -80,6 +80,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'unknown'>('idle');
   const [savedRuns, setSavedRuns] = useState<SavedRun[]>([]);
   const savedRunsRead = useRef(createLatestRead<SavedRun[]>());
+  const savedRunsControllerRef = useRef<AbortController | null>(null);
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
@@ -137,15 +138,16 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   }, []);
 
   const refreshSaved = useCallback(async () => {
-    if (!user?.id || !lifetime.current.isActive()) return;
+    const controller = savedRunsControllerRef.current;
+    if (!user?.id || !lifetime.current.isActive() || !controller || controller.signal.aborted) return;
     const isScreenLive = lifetime.current.capture();
     let assertAccount: () => void;
     try { assertAccount = beginAccountMutation(); } catch { return; }
-    const isLive = () => measurementAccountCurrent(isScreenLive, assertAccount);
+    const isLive = () => !controller.signal.aborted && measurementAccountCurrent(isScreenLive, assertAccount);
     await savedRunsRead.current.run(isLive, async () => {
       const { data, error } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
         .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m')
-        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(6).abortSignal(signal));
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(6).abortSignal(signal), 15000, controller.signal);
       if (error || !Array.isArray(data)) return null;
       // Do not replace the last valid history with a contradictory snapshot.
       if (!hasUniqueOwnedHistoryRows(data, 'id', user.id) || !hasValidGhostHistoryMeasurements(data)) return null;
@@ -154,6 +156,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   }, [user?.id, beginAccountMutation]);
   useEffect(() => {
     if (!user?.id) return;
+    const controller = new AbortController();
+    savedRunsControllerRef.current = controller;
     const request = createFinishRefresh(refreshSaved, () => {});
     void request.refresh();
     const whenHistoryVisible = () => {
@@ -163,6 +167,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     document.addEventListener('visibilitychange', whenHistoryVisible);
     return () => {
       request.close();
+      if (savedRunsControllerRef.current === controller) savedRunsControllerRef.current = null;
+      controller.abort();
       window.removeEventListener('online', whenHistoryVisible);
       document.removeEventListener('visibilitychange', whenHistoryVisible);
     };

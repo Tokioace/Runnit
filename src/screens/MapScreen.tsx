@@ -1236,11 +1236,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
     let active = true;
+    const hostedDiscoveryController = new AbortController();
     const hostedDiscoveryQueue = createDuelRecoveryQueue(async () => {
       const hostedRevision = hostedCreationRevisionRef.current;
       const hostedReadCurrent = () => active && finishAccountRef.current === authUser.id &&
         hostedCreationRevisionRef.current === hostedRevision;
-      await listHostedOpenDuels(supabase, authUser.id)
+      await listHostedOpenDuels(supabase, authUser.id, hostedDiscoveryController.signal)
         .then(runs => {
           if (!hostedReadCurrent()) return;
           // A delayed response can arrive after the event expired locally.
@@ -1281,6 +1282,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     return () => {
       active = false;
       hostedDiscoveryQueue.close();
+      hostedDiscoveryController.abort();
       document.removeEventListener('visibilitychange', whenHostedVisible);
       window.removeEventListener('online', whenHostedVisible);
       if (requestHostedDiscoveryRef.current === hostedDiscoveryQueue.request) {

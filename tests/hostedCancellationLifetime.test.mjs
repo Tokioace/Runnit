@@ -51,11 +51,11 @@ test('older hosted snapshots cannot overwrite confirmed local creations',()=>{
 test('owned event discovery retries after visible reconnect without overlapping queued reads',()=>{
   const initial=map.slice(map.indexOf('// Fetch only this authenticated host'),map.indexOf('// Mobile Safari may suspend Realtime'));
   assert.match(initial,/const hostedDiscoveryQueue = createDuelRecoveryQueue\(async \(\) => \{\s*const hostedRevision = hostedCreationRevisionRef.current;/);
-  assert.match(initial,/await listHostedOpenDuels\(supabase, authUser.id\)/);
+  assert.match(initial,/await listHostedOpenDuels\(supabase, authUser.id, hostedDiscoveryController\.signal\)/);
   assert.match(initial,/const whenHostedVisible = \(\) => \{\s*if \(document.visibilityState === 'visible'\) hostedDiscoveryQueue.request\(\);\s*\};\s*hostedDiscoveryQueue.request\(\);/);
   assert.match(initial,/document.addEventListener\('visibilitychange', whenHostedVisible\);/);
   assert.match(initial,/window.addEventListener\('online', whenHostedVisible\);/);
-  assert.match(initial,/active = false;\s*hostedDiscoveryQueue.close\(\);\s*document.removeEventListener\('visibilitychange', whenHostedVisible\);\s*window.removeEventListener\('online', whenHostedVisible\);/);
+  assert.match(initial,/active = false;\s*hostedDiscoveryQueue.close\(\);\s*hostedDiscoveryController\.abort\(\);\s*document.removeEventListener\('visibilitychange', whenHostedVisible\);\s*window.removeEventListener\('online', whenHostedVisible\);/);
 });
 
 test('cancellation and reconnect use the same hosted discovery queue with lifetime cleanup',()=>{
@@ -70,7 +70,7 @@ test('hosted cancellation and its readback release the lock on timeout without o
  const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
  const db=readFileSync(new URL('../src/db/cancelHostedDuel.ts',import.meta.url),'utf8');
  const js=db.slice(db.indexOf('function isUuid')).replace('value: string): boolean','value)')
-  .replace('export async function listHostedOpenDuels(client: DuelClient, hostUserId: string): Promise<HostedOpenDuel[]>','async function listHostedOpenDuels(client, hostUserId)')
+  .replace('export async function listHostedOpenDuels(client: DuelClient, hostUserId: string, parentSignal?: AbortSignal): Promise<HostedOpenDuel[]>','async function listHostedOpenDuels(client, hostUserId, parentSignal)')
   .replace('export async function cancelHostedOpenDuel(','async function cancelHostedOpenDuel(')
   .replace('client: DuelClient, duelId: string, hostUserId: string,','client, duelId, hostUserId,')
   .replace('): Promise<CancelHostedDuelResult> {',') {')
@@ -132,13 +132,13 @@ test('stalled owned discovery releases the serialized queue and discards its lat
  const {parseGeographyPoint}=await import('../src/lib/duelLocation.ts');
  const {isOpenEventAvailable}=await import('../src/lib/duelExpiry.ts');
  const db=readFileSync(new URL('../src/db/cancelHostedDuel.ts',import.meta.url),'utf8');
- const js=db.slice(db.indexOf('function isUuid'),db.indexOf('/**\n * A confirmed cancellation')).replace('value: string): boolean','value)').replace('export async function listHostedOpenDuels(client: DuelClient, hostUserId: string): Promise<HostedOpenDuel[]>','async function listHostedOpenDuels(client, hostUserId)');
- const listHostedOpenDuels=new Function('withRequestDeadline','parseGeographyPoint','isOpenEventAvailable',js+'return listHostedOpenDuels;')(fn=>withRequestDeadline(fn,25),parseGeographyPoint,isOpenEventAvailable);
+ const js=db.slice(db.indexOf('function isUuid'),db.indexOf('/**\n * A confirmed cancellation')).replace('value: string): boolean','value)').replace('export async function listHostedOpenDuels(client: DuelClient, hostUserId: string, parentSignal?: AbortSignal): Promise<HostedOpenDuel[]>','async function listHostedOpenDuels(client, hostUserId, parentSignal)');
+ const listHostedOpenDuels=new Function('withRequestDeadline','parseGeographyPoint','isOpenEventAvailable',js+'return listHostedOpenDuels;')((fn,_timeout,parent)=>withRequestDeadline(fn,25,parent),parseGeographyPoint,isOpenEventAvailable);
  const start=map.indexOf('const hostedDiscoveryQueue = createDuelRecoveryQueue');
  const end=map.indexOf('requestHostedDiscoveryRef.current = hostedDiscoveryQueue.request;',start);
  assert.ok(start>=0&&end>start);
  const body=map.slice(start,end).replace('const restored: OpenRun[]','const restored').replace('run.location!','run.location');
- const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError',body+'return hostedDiscoveryQueue;');
+ const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError','hostedDiscoveryController',body+'return hostedDiscoveryQueue;');
  const host='d7c19625-40ac-4c53-a52f-b0657a412b8e',id='1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
  const row={id,host_user_id:host,target_distance_m:75,location:null};
  const signals=[],snapshots=[],errors=[];
@@ -152,7 +152,7 @@ test('stalled owned discovery releases the serialized queue and discards its lat
   }};
   return q;
  }};
- const queue=setup(createDuelRecoveryQueue,{current:0},true,{current:host},{id:host},listHostedOpenDuels,supabase,{current:new Set()},isOpenEventAvailable,v=>snapshots.push(v),()=>{},v=>{errors.push(v);if(v===false)markFinished();});
+ const queue=setup(createDuelRecoveryQueue,{current:0},true,{current:host},{id:host},listHostedOpenDuels,supabase,{current:new Set()},isOpenEventAvailable,v=>snapshots.push(v),()=>{},v=>{errors.push(v);if(v===false)markFinished();},new AbortController());
  queue.request();await started;queue.request();queue.request();queue.poll();await finished;
  assert.equal(signals.length,2);assert.equal(signals[0].aborted,true);
  assert.deepEqual(errors,[true,false]);assert.equal(snapshots.length,1);assert.equal(snapshots[0][0].distanceMeters,75);
