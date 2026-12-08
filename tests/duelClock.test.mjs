@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { raceMonotonicElapsedMs } from '../src/lib/raceClockIntegrity.ts';
 import assert from 'node:assert/strict';
 import { estimateDuelClock, duelServerNow, sampleDuelClock, requestDuelClock, fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../src/lib/duelClock.ts';
 
@@ -180,7 +181,7 @@ test('live duel timer advances monotonically while GPS notices retain GPS epoch'
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
  const overlay = source.slice(source.indexOf('function RaceOverlay('));
- assert.ok(overlay.includes('timerAnchor.elapsedMs + Math.max(0, monoNow - timerAnchor.monoMs)'));
+ assert.ok(overlay.includes('timerAnchor.elapsedMs + raceMonotonicElapsedMs(timerAnchor.monoMs, monoNow)'));
  assert.ok(overlay.includes('duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice)'));
 });
 
@@ -257,7 +258,7 @@ test('both race modes check clock integrity during sensor silence using existing
   assert.equal(duelClockDiscontinuous(epoch, 102001, 1500), true);
   assert.equal(duelClockDiscontinuous(epoch, 102000, 2000), false);
   const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
-  assert.match(ghost, /if \(!stopAtDurationLimit\(moment\)\) setNow\(moment\);/);
+  assert.match(ghost, /if \(!stopAtDurationLimit\(moment, monoNow\) && monoStart !== null\) \{\s*setLiveElapsedMs\(raceMonotonicElapsedMs\(monoStart, monoNow\)\);/);
 });
 
 test('duel GO rejects countdown clock jumps before either calibrated or fallback handoff', async () => {
@@ -291,17 +292,17 @@ test('delayed duel mount preserves GO-relative timer and latches clock discontin
   const end = overlay.indexOf('  });', start);
   assert.ok(start >= 0 && end > start);
   const body = overlay.slice(start + 'const [timerAnchor] = useState(() => {'.length, end);
-  const mount = new Function('startedAt', 'clockEpochOffsetMs', 'performance', 'Date', 'duelClockDiscontinuous', body);
+  const mount = new Function('startedAt', 'clockEpochOffsetMs', 'performance', 'Date', 'duelClockDiscontinuous', 'raceMonotonicElapsedMs', body);
   const wall = 1800000000000, goMono = 5000, epoch = wall - goMono;
   for (const delay of [0, 40, 750]) {
     const mono = goMono + delay;
     for (const drift of [-2000, -251, -250, 0, 250, 251, 2000]) {
-      const actual = mount(wall, epoch, {now: () => mono}, {now: () => wall + delay + drift}, duelClockDiscontinuous);
+      const actual = mount(wall, epoch, {now: () => mono}, {now: () => wall + delay + drift}, duelClockDiscontinuous, raceMonotonicElapsedMs);
       assert.equal(actual.elapsedMs, delay);
       assert.equal(actual.monoMs, mono);
       assert.equal(actual.clockInvalid, Math.abs(drift) > 250);
     }
-    const lateGo = mount(wall - 300, epoch, {now: () => mono}, {now: () => wall + delay}, duelClockDiscontinuous);
+    const lateGo = mount(wall - 300, epoch, {now: () => mono}, {now: () => wall + delay}, duelClockDiscontinuous, raceMonotonicElapsedMs);
     assert.equal(lateGo.elapsedMs, delay + 300);
   }
   assert.ok(overlay.includes('useRef(timerAnchor.clockInvalid)'));
@@ -310,4 +311,49 @@ test('delayed duel mount preserves GO-relative timer and latches clock discontin
   assert.ok(ghost.includes('startedRef.current = startMs'));
   assert.ok(ghost.includes('monotonicStartRef.current = startMono'));
   assert.ok(ghost.includes('motionEventSample(event, start - monoStart, performance.now())'));
+});
+
+test('Ghost existing timer uses one monotonic observation for guard and live display; retired and stopped callbacks cannot update', async () => {
+  const {readFileSync}=await import('node:fs');
+  const {gpsFieldClockChanged}=await import('../src/lib/gpsField.ts');
+  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+  const anchor=source.indexOf('const isGpsLive = gpsLifetime.current.capture();',source.indexOf('const handler = (event: DeviceMotionEvent)'));
+  const timerStart=source.indexOf('const timer = window.setInterval(() => {',anchor);
+  const marker='const timer = window.setInterval(() => {';
+  const timerEnd=source.indexOf('    }, 75);',timerStart);
+  assert.ok(anchor>=0 && timerStart>anchor && timerEnd>timerStart);
+  const body=source.slice(timerStart+marker.length,timerEnd);
+  const tick=new Function('isGpsLive','phaseRef','Date','performance','monotonicStartRef','stopAtDurationLimit','setLiveElapsedMs','raceMonotonicElapsedMs',body);
+  const wall=1800000000000, start=5000;
+  for(const distance of [50,75,100]){
+    let live=true, phase='running', updates=[], stopped=0;
+    const startRef={current:start};
+    for(const [delta,drift] of [[100,0],[175,1000],[250,-100],[325,250],[400,1001]]){
+      const mono=start+delta, now=wall+delta+drift;
+      const guard=(w,m)=>{
+        assert.equal(w,now);assert.equal(m,mono);
+        const invalid=gpsFieldClockChanged(wall,start,w,m);
+        if(invalid)stopped++;
+        return invalid;
+      };
+      tick(()=>live,{current:phase},{now:()=>now},{now:()=>mono},startRef,guard,v=>updates.push(v),raceMonotonicElapsedMs);
+    }
+    assert.deepEqual(updates,[100,175,250,325],String(distance));
+    assert.equal(stopped,1);
+    const reject=()=>{throw Error('retired or stopped timer touched measurement')};
+    live=false;
+    tick(()=>live,{current:phase},{now:reject},{now:reject},startRef,reject,reject,raceMonotonicElapsedMs);
+    live=true;phase='finished';
+    tick(()=>live,{current:phase},{now:reject},{now:reject},startRef,reject,reject,raceMonotonicElapsedMs);
+    phase='running';startRef.current=null;
+    tick(()=>live,{current:phase},{now:()=>wall},{now:()=>start},startRef,()=>true,reject,raceMonotonicElapsedMs);
+  }
+  assert.equal(raceMonotonicElapsedMs(5000,4999),0);
+  assert.match(source,/monotonicStartRef.current = startMono;\s*setLiveElapsedMs\(0\);/);
+  const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const elapsedMs ='));
+  assert.match(reset,/monotonicStartRef.current = null;\s*setLiveElapsedMs\(0\);/);
+  assert.ok(source.includes("summary?.elapsed_ms ?? (phase === 'running' ? liveElapsedMs : null)"));
+  assert.ok(source.includes('now - fixTimestampMs'));
+  assert.ok(source.includes('advanceLiveGpsSprint(prior, sample, observedNow)'));
+  assert.ok(source.includes('ghostSummary(state, finalSteps,'));
 });
