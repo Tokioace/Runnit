@@ -148,3 +148,46 @@ test('retired or backwards clock arm cannot publish timing',async()=>{
   await pending;assert.equal(owner.armTiming(),null);
  }
 });
+
+test('native arm cannot precede the already observed preparation duration',async()=>{
+ for(const patch of [{elapsedMs:399},{elapsedMs:500,sprint:{startOffsetMs:399}}]){
+  const started={runId:'a',status:'running',elapsedMs:400};
+  const armed={runId:'a',status:'running',elapsedMs:500,sprint:{targetM:50,invalid:false,finishMs:null,startOffsetMs:500}};
+  const result={...armed,...patch,sprint:{...armed.sprint,...patch.sprint}};
+  const stopped=[];
+  const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>result,stop:async id=>{stopped.push(id);}});
+  await owner.prepare();
+  assert.equal(await owner.arm(50),null);
+  assert.equal(owner.current(),null);
+  assert.deepEqual(stopped,['a']);
+ }
+});
+test('native read and finish preserve the armed time origin for every distance and legacy builds',async()=>{
+ for(const target of [50,75,100]){
+  for(const offset of [undefined,500]){
+   const started={runId:'a',status:'running',elapsedMs:400};
+   const armed={runId:'a',status:'running',elapsedMs:500,sprint:{targetM:target,invalid:false,finishMs:null,
+    ...(offset===undefined?{}:{startOffsetMs:offset})}};
+   const valid={...armed,elapsedMs:800};
+   const terminal={...valid,status:'stopped',elapsedMs:900};
+   for(const changed of [false,true]){
+    const changedOffset=offset===undefined?500:undefined;
+    const candidate={...valid,sprint:{...valid.sprint,...(changed?{startOffsetMs:changedOffset}:{})}};
+    const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,
+     read:async()=>candidate,stop:async()=>terminal});
+    await owner.prepare();assert.deepEqual(await owner.arm(target),armed);
+    assert.deepEqual(await owner.read(),changed?null:valid);
+    assert.deepEqual(owner.current(),changed?null:valid);
+   }
+   for(const wrongOffset of [offset===undefined?500:undefined,offset===undefined?600:501]){
+    const inconsistent={...terminal,sprint:{...terminal.sprint,startOffsetMs:wrongOffset}};
+    const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,read:async()=>valid,stop:async()=>inconsistent});
+    await owner.prepare();await owner.arm(target);await owner.read();
+    assert.deepEqual(await owner.finish(),valid);
+   }
+   const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,read:async()=>valid,stop:async()=>terminal});
+   await owner.prepare();await owner.arm(target);await owner.read();
+   assert.deepEqual(await owner.finish(),terminal);
+  }
+ }
+});
