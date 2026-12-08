@@ -2576,6 +2576,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
 
   // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
   useEffect(() => {
+    let wasVisible = true;
     const isLive = measurementLifetime.current.capture();
     const handler = (event: DeviceMotionEvent) => {
       if (finishedRef.current) return;
@@ -2588,8 +2589,26 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       const updated = liveStepCounter.current.push(sample);
       if (updated !== null) setLiveStepCount(updated);
     };
+    const onVisibilityChange = () => {
+      if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
+      const visible = document.visibilityState === 'visible';
+      if (visible === wasVisible) return;
+      wasVisible = visible;
+      const monoNow = performance.now();
+      if (measurementClockInvalid(Date.now(), monoNow)) return;
+      // Use the fixed GO epoch, exactly as for IMU event timestamps.
+      // Cut both edges of a background interval, even if it is brief.
+      const boundary = motionEpoch + monoNow;
+      liveStepCounter.current.resumeAfter(boundary);
+      motionCapture.current.resumeAfter(boundary);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    onVisibilityChange();
     window.addEventListener('devicemotion', handler, { passive: true });
-    return () => window.removeEventListener('devicemotion', handler);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('devicemotion', handler);
+    };
   }, []);
 
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
