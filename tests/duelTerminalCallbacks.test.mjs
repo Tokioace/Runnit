@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const countdown=map.slice(map.indexOf('<RaceCountdown'),map.indexOf('<RaceOverlay'));
-const finish=map.slice(map.indexOf('onFinish={(endedAt, metrics) => {'),map.indexOf('<DuelFinishScreen'));
+const finish=map.slice(map.indexOf('onFinish={(endedAt, metrics, referenceReport) => {'),map.indexOf('<DuelFinishScreen'));
 
 test('late GO cannot reopen a completed duel or replace another active duel',()=>{
  assert.match(countdown,/if \(finishAccountRef.current !== authUser.id \|\|\s*completedDuelIdsRef.current.has\(matchOverlay.duelId\) \|\|\s*\(!matchOverlay.duelId.startsWith\('demo-run-'\) && activeDuelIdRef.current !== matchOverlay.duelId\)\) return false;/);
@@ -17,4 +17,6 @@ test('late GPS finish cannot repopulate pending data after completion or change 
  assert.match(finish,/if \(completedDuelIdsRef.current.has\(race.duelId\) \|\|\s*\(!race.duelId.startsWith\('demo-run-'\) && activeDuelIdRef.current !== race.duelId\)\) return;/);
  assert.ok(finish.indexOf('completedDuelIdsRef.current.has')<finish.indexOf('setRace('));
  assert.ok(finish.indexOf('completedDuelIdsRef.current.has')<finish.indexOf('rememberPendingFinish(payload)'));
+ assert.match(finish,/referenceReport: referenceReport \?\? undefined/);
+ assert.ok(finish.indexOf('completedDuelIdsRef.current.has')<finish.indexOf('referenceReport: referenceReport'));
 });
