@@ -157,3 +157,23 @@ test('match recovery releases a timed-out candidate or exact status read without
  assert.match(recovery,/if \(!current\(\) \|\| error \|\| !matchesGhostSave\(payload, data\)\) return;/);
  assert.doesNotMatch(recovery,/\.insert\(|\.upsert\(|\.update\(/);
 });
+
+test('shared duel recovery retains synchronous fire-and-forget dispatch and retirement',async()=>{
+ let calls=0,release;
+ const queue=createDuelRecoveryQueue(()=>{
+  calls++;
+  if(calls===1)throw Error('synchronous read failure');
+  return new Promise(resolve=>{release=resolve;});
+ });
+ assert.equal(queue.request(),undefined);
+ assert.equal(calls,1);
+ await turn();
+ assert.equal(queue.poll(),undefined);
+ assert.equal(calls,2);
+ assert.equal(queue.request(),undefined);
+ queue.close();queue.close();
+ release();await turn();
+ assert.equal(queue.request(),undefined);
+ assert.equal(queue.poll(),undefined);
+ assert.equal(calls,2);
+});
