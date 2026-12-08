@@ -103,6 +103,12 @@ export function createNativeProbe(bridge:Bridge){
   if(!parsed)throw new Error('Invalid sensor response');
   return parsed;
  };
+ const stop = async (id:string) => {
+  if(!uuid.test(id))throw new Error('Invalid probe ID');
+  const stopped=report(await invoke('stopProbe',{runId:id}),id);
+  if(stopped.status==='running')throw new Error('Invalid sensor stop confirmation');
+  return stopped;
+ };
  return {
   async start(permissionMode: 'interactive'|'passive' = 'interactive'):Promise<ProbeReport|'permission-requested'|'permission-denied'>{
    const raw=await invoke('startProbe', permissionMode === 'passive' ? {permissionMode} : {});
@@ -110,9 +116,19 @@ export function createNativeProbe(bridge:Bridge){
     if(raw.status==='permission-requested')return 'permission-requested';
     if(raw.status==='permission-denied')return 'permission-denied';
    }
-   const started=report(raw);
-   if(started.status!=='running'||started.sprint!==undefined)throw new Error('Invalid sensor start confirmation');
-   return started;
+   try {
+    const started=report(raw);
+    if(started.status!=='running'||started.sprint!==undefined)throw new Error('Invalid sensor start confirmation');
+    return started;
+   } catch (error) {
+    // A successful bridge invocation may have started capture even if its
+    // acknowledgement is malformed. Retire only the explicitly returned ID.
+    if(raw && typeof raw==='object' && 'runId' in raw && typeof raw.runId==='string' && uuid.test(raw.runId) &&
+       (!('status' in raw) || typeof raw.status!=='string' || !states.includes(raw.status) || raw.status==='running')) {
+     try { await stop(raw.runId); } catch { /* preserve original rejection; native hard stop remains */ }
+    }
+    throw error;
+   }
   },
   async arm(id:string,target:50|75|100){
    if(!uuid.test(id)||![50,75,100].includes(target))throw new Error('Invalid sprint request');
@@ -121,12 +137,7 @@ export function createNativeProbe(bridge:Bridge){
    return armed;
   },
   async read(id:string){if(!uuid.test(id))throw new Error('Invalid probe ID');return report(await invoke('readProbe',{runId:id}),id);},
-  async stop(id:string){
-   if(!uuid.test(id))throw new Error('Invalid probe ID');
-   const stopped=report(await invoke('stopProbe',{runId:id}),id);
-   if(stopped.status==='running')throw new Error('Invalid sensor stop confirmation');
-   return stopped;
-  },
+  stop,
  };
 }
 export function nativeProbeForWindow(){
