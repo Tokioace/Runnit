@@ -36,12 +36,15 @@ test('explicit reset drops discarded measurement data immediately without deleti
 
 test('native terminal response is scoped to captured lifetime and cleared on cleanup',()=>{
  assert.match(source,/const isNativeResultLive = lifetime\.current\.capture\(\);/);
- assert.match(source,/nativeTerminal\.current === nativeResult && isNativeResultLive\(\) && report/);
+ assert.match(source,/owner\?\.finish\(\s*\(\) => nativeTerminal\.current === nativeResult && isNativeResultLive\(\)/);
+ const owner=readFileSync(new URL('../src/lib/ghostNativePreparation.ts',import.meta.url),'utf8');
+ assert.match(owner,/if \(next && isCurrent\(\)\) result\.report = next;/);
  assert.match(source,/lifetime\.current\.close\(\);[\s\S]*?nativeTerminal\.current = null;/);
 });
 
 test('early diagnostic export explicitly marks outstanding native finish',()=>{
- assert.match(source,/nativeResult\.pending = true;\s*void owner\.finish\(\)/);
- assert.match(source,/\.finally\(\(\) => \{ nativeResult\.pending = false; \}\)/);
+ const owner=readFileSync(new URL('../src/lib/ghostNativePreparation.ts',import.meta.url),'utf8');
+ assert.match(owner,/report: old, pending: true, armTiming: timing/);
+ assert.match(owner,/\.finally\(\(\) => \{ result\.pending = false; \}\)/);
  assert.match(source,/native_diagnostic_pending: nativeTerminal\.current\?\.pending === true,/);
 });
