@@ -56,7 +56,7 @@ test('terminal export ignores repeated taps and releases its lock after success 
  assert.match(action,/if \(!summary \|\| exportPendingRef.current \|\| !lifetime.current.isActive\(\)\) return;/);
  assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*await exportGhostDiagnostic/);
  assert.match(action,/catch \{\s*if \(isLive\(\) && terminalReportRef.current === terminal\)/);
- assert.match(action,/finally \{\s*exportPendingRef.current = false;\s*if \(isLive\(\)\) setExportPending\(false\);/);
+ assert.match(action,/finally \{[\s\S]*?if \(isLive\(\) && terminalReportRef.current === terminal\) \{\s*exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(source,/disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
 });
 
@@ -130,5 +130,49 @@ test('duel export action locks synchronously and ignores late completion after o
   assert.deepEqual(states,retire?[true]:[true,false]);
   assert.equal(alerts.length,retire?0:1);
   assert.equal(lock.current,retire);
+ }
+});
+
+test('Ghost export lock belongs to the terminal run, not a delayed share from a discarded result', async () => {
+ const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
+ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
+ const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const guardFinishExit ='));
+ const layout=source.slice(source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),source.indexOf('}, [stopGps]);'));
+ assert.match(reset,/terminalReportRef.current = null;/);
+ assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
+ assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);
+ const factory=new Function('summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window',action+'return exportJson;');
+ for(const target of [50,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
+  const life=createMeasurementLifetime(); life.open();
+  const lock={current:false}, terminal={current:null}, states=[], alerts=[], pending=[];
+  const setBusy=v=>states.push(v);
+  const win={alert:m=>alerts.push(m)};
+  const share=(...args)=>new Promise((resolve,reject)=>pending.push({args,resolve,reject}));
+  const makeRun=()=>{
+   const summary={target_distance_m:target,elapsed_ms:10000};
+   terminal.current={summary,recordedAt:'2026-12-08T20:00:00Z'};
+   return factory(summary,lock,{current:life},terminal,{current:{}},{current:'finished'},()=>({}),{current:0},{current:null},{current:[]},{current:null},()=>null,{current:[]},setBusy,share,win);
+  };
+  const old=makeRun(), oldPromise=old();
+  await old();
+  assert.equal(pending.length,1);
+  // Execute the actual reset/setup lock statements; the terminal snapshot is retired.
+  terminal.current=null;
+  if(reopen){life.close();life.open();}
+  const ownerReset=(reopen?layout:reset).match(/exportPendingRef.current = false;\s*setExportPending\(false\);/)[0];
+  new Function('exportPendingRef','setExportPending',ownerReset)(lock,setBusy);
+  const next=makeRun(), nextPromise=next();
+  assert.equal(pending.length,2);
+  if(fail) pending[0].reject(Error('old share')); else pending[0].resolve();
+  await oldPromise;
+  assert.equal(lock.current,true);
+  assert.deepEqual(states,[true,false,true]);
+  assert.equal(alerts.length,0);
+  await next();
+  assert.equal(pending.length,2);
+  pending[1].resolve(); await nextPromise;
+  assert.equal(lock.current,false);
+  assert.deepEqual(states,[true,false,true,false]);
  }
 });
