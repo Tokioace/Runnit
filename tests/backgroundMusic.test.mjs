@@ -62,3 +62,72 @@ test('native and WebKit game audio use ambient system mute policy',()=>{
   assert.doesNotMatch(audio,/session\.type = 'playback'/);
   assert.match(read('src/lib/backgroundMusic.ts'),/sharedRaceAudioContext\(\)/);
 });
+
+/** Execute the actual music lifecycle with simulated Web Audio and media.
+ * No audible output or physical mute-switch assertion is made here. */
+function musicHarness() {
+ const source=read('src/lib/backgroundMusic.ts');
+ const js=source.replace(/^import[^\n]+\n/m,'')
+  .replace(/^type RaceMusicPhase[^\n]+\n/m,'')
+  .replace('new Map<symbol, RaceMusicPhase>()','new Map()')
+  .replace(/: (HTMLAudioElement|GainNode|AudioContext) \| null/g,'')
+  .replace(': ReturnType<typeof setTimeout> | undefined','')
+  .replace('owner: symbol, next: RaceMusicPhase','owner, next')
+  .replace(': RaceMusicPhase','').replace(': number, duration: number',', duration')
+  .replace('owner: symbol','owner').replace('next: { enabled: boolean; volume: number }','next')
+  .replaceAll('export function','function');
+ const events=()=>{const handlers=new Map();return {handlers,addEventListener:(n,f)=>handlers.set(n,f),removeEventListener:n=>handlers.delete(n),fire:n=>handlers.get(n)?.()};};
+ const doc={...events(),visibilityState:'visible'},win=events(),players=[],contexts=[];
+ let current,ambientCalls=0;
+ const makeContext=()=>{
+  const ctx={state:'running',currentTime:0,resumes:0,rejectResume:false,destination:{},
+   resume(){this.resumes++;if(this.rejectResume)return Promise.reject(Error('gesture required'));this.state='running';return Promise.resolve();},
+   createGain(){return {gain:{value:0,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}},connect(){return this;}};},
+   createMediaElementSource(){return {connect(n){return n;}};}};
+  contexts.push(ctx);return ctx;
+ };
+ const shared=()=>{ambientCalls++;if(!current||current.state==='closed')current=makeContext();return current;};
+ class Media {
+  constructor(src){this.src=src;this.paused=true;this.plays=0;players.push(this);}
+  play(){this.plays++;this.paused=false;return Promise.resolve();}
+  pause(){this.paused=true;}
+ }
+ const api=new Function('sharedRaceAudioContext','document','window','Audio','localStorage','setTimeout','clearTimeout',js+'return {mountBackgroundMusic,setRaceMusicPhase,releaseRaceMusic,setMusicPreferences};')(shared,doc,win,Media,{getItem:()=>null,setItem(){}},()=>1,()=>{});
+ return {api,doc,win,players,contexts,get ambientCalls(){return ambientCalls;}};
+}
+const settleMusic=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+
+test('menu return, foreground and preference enable resume suspended audio without another tap',async()=>{
+ const h=musicHarness(),unmount=h.api.mountBackgroundMusic();await settleMusic();
+ const c=h.contexts[0],player=h.players[0],owner=Symbol();
+ h.api.setRaceMusicPhase(owner,'running');c.state='suspended';
+ h.doc.visibilityState='hidden';h.doc.fire('visibilitychange');
+ h.api.releaseRaceMusic(owner);
+ assert.equal(c.resumes,0);assert.equal(player.paused,true);
+ h.doc.visibilityState='visible';h.doc.fire('visibilitychange');await settleMusic();
+ assert.equal(c.resumes,1);assert.equal(player.paused,false);
+ h.api.setRaceMusicPhase(owner,'running');c.state='suspended';
+ h.api.releaseRaceMusic(owner);await settleMusic();
+ assert.equal(c.resumes,2);assert.equal(player.paused,false);
+ c.state='interrupted';h.win.fire('pageshow');await settleMusic();
+ assert.equal(c.resumes,3);assert.equal(h.players.length,1);
+ h.api.setMusicPreferences({enabled:false,volume:.02});c.state='suspended';
+ h.win.fire('pageshow');assert.equal(c.resumes,3);
+ h.api.setMusicPreferences({enabled:true,volume:.02});await settleMusic();
+ assert.equal(c.resumes,4);assert.equal(h.players.length,1);
+ unmount();assert.equal(player.paused,true);assert.equal(h.win.handlers.has('pageshow'),false);
+});
+
+test('gesture retries failed audio resume and a closed context rebuilds only the retired graph',async()=>{
+ const h=musicHarness(),unmount=h.api.mountBackgroundMusic();await settleMusic();
+ const c=h.contexts[0],old=h.players[0];
+ c.state='suspended';c.rejectResume=true;h.win.fire('pageshow');await settleMusic();
+ assert.equal(c.resumes,1);assert.equal(c.state,'suspended');assert.equal(old.paused,false);
+ c.rejectResume=false;h.doc.fire('click');await settleMusic();
+ assert.equal(c.resumes,2);assert.equal(c.state,'running');
+ c.state='closed';h.win.fire('pageshow');await settleMusic();
+ assert.equal(h.contexts.length,2);assert.equal(h.players.length,2);
+ assert.equal(old.paused,true);assert.equal(h.players[1].paused,false);
+ h.win.fire('pageshow');await settleMusic();assert.equal(h.players.length,2);
+ unmount();
+});

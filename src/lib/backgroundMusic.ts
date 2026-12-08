@@ -35,7 +35,7 @@ function clearPause() {
   pauseTimer = undefined;
 }
 function setGain(to: number, duration: number) {
-  if (!gain || !context) return;
+  if (!gain || !context || context.state === 'closed') return;
   const now = context.currentTime;
   const progress = ramp.end > ramp.start ? Math.max(0, Math.min(1, (now - ramp.start) / (ramp.end - ramp.start))) : 1;
   const from = ramp.from + (ramp.to - ramp.from) * progress;
@@ -62,6 +62,15 @@ function reconcile() {
   }
   clearPause();
   if (!player || !unlocked) return;
+  // An HTML element may still be playing while iOS has suspended its audio
+  // graph. Recover in the menu transition itself, not only on another tap.
+  if (context?.state === 'closed') { activate(); return; }
+  if (context && context.state !== 'running') {
+    try {
+      sharedRaceAudioContext(); // reassert the existing ambient mute policy
+      void context.resume().catch(() => {});
+    } catch { /* Optional audio; the next gesture can retry. */ }
+  }
   if (!player.paused) {
     if (ramp.to !== volume) setGain(volume, FADE_IN_SECONDS);
     return;
@@ -76,9 +85,12 @@ function reconcile() {
 function activate() {
   if (!mayPlay() || pending) return;
   try {
-    if (!player) {
-      const ctx = sharedRaceAudioContext();
-      if (!ctx) return;
+    const ctx = sharedRaceAudioContext();
+    if (!ctx) return;
+    if (!player || context !== ctx) {
+      // A closed shared context cannot be resumed. Rebuild only its retired
+      // media graph, leaving exactly one current looping element.
+      stopNow();
       const element = new Audio(SOURCE);
       element.loop = true;
       element.preload = 'auto';
@@ -88,11 +100,10 @@ function activate() {
       context = ctx;
       player = element;
       gain = node;
+      ramp = { from: 0, to: 0, start: 0, end: 0 };
     }
-    if (!context) return;
-    // Try autoplay in the native webview; a real tap retries when the
-    // browser requires user activation. Invoke resume and play before awaits.
-    if (context.state !== 'running') void context.resume().catch(() => {});
+    // Reconcile invokes resume and play synchronously in the gesture when
+    // required by the browser; it also handles non-gesture menu recovery.
     unlocked = true;
     reconcile();
   } catch { stopNow(); }
@@ -104,6 +115,7 @@ export function mountBackgroundMusic() {
   document.addEventListener('click', activate, true);
   document.addEventListener('touchend', activate, true);
   window.addEventListener('pagehide', stopNow);
+  window.addEventListener('pageshow', visibility);
   // Start at zero gain as soon as the app mounts; keep gesture fallback.
   activate();
   return () => {
@@ -113,6 +125,7 @@ export function mountBackgroundMusic() {
     document.removeEventListener('click', activate, true);
     document.removeEventListener('touchend', activate, true);
     window.removeEventListener('pagehide', stopNow);
+    window.removeEventListener('pageshow', visibility);
   };
 }
 export function setRaceMusicPhase(owner: symbol, next: RaceMusicPhase) {
