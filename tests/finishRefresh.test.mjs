@@ -30,7 +30,7 @@ test('closing a result screen ignores late failure and refuses further reads',as
 test('finish screen owns its polling lifetime and guards successful responses',()=>{
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  assert.match(source,/const request = createFinishRefresh\(async \(\) =>/);
- assert.match(source,/\.eq\('id', duelId\)\.maybeSingle\(\);\s*if \(!active\) return;/);
+ assert.match(source,/await withRequestDeadline\(signal => supabase.from\('duels'\)[\s\S]*?\.abortSignal\(signal\)\.eq\('id', duelId\)\.maybeSingle\(\)\);\s*if \(!active\) return;/);
  assert.match(source,/const resultsResponse = await getDuelResults\(supabase, duelId\);\s*if \(!active\) return;/);
  assert.match(source,/const refresh = request.refresh;/);
  assert.match(source,/active = false;\s*request.close\(\);/);
@@ -142,13 +142,13 @@ test('confirmed terminal finish states cannot regress to waiting or enable anoth
  const end=source.indexOf('}, () => {',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
- const createRead=new Function('supabase','duelId','userId','getDuelResults','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','let active = true;'+block);
+ const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','let active = true;'+block);
  const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];
  for(const terminal of ['completed','abandoned']){
   let next={id:'duel',host_user_id:'host',challenger_user_id:'rival',status:'matched'};
   let status='loading',error=null,shown=[],reads=0;
-  const supabase={from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:next,error:null})})})})};
-  const read=createRead(supabase,'duel','host',async()=>{reads++;return {data:rows,error:null};},validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>{error=x;});
+  const supabase={from:()=>({select:()=>({abortSignal:()=>({eq:()=>({maybeSingle:async()=>({data:next,error:null})})})})})};
+  const read=createRead(supabase,'duel','host',async()=>{reads++;return {data:rows,error:null};},fn=>fn(new AbortController().signal),validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>{error=x;});
   await read();assert.equal(status,'matched');
   next={...next,status:terminal};await read();
   assert.equal(status,terminal);assert.deepEqual(shown,terminal==='completed'?rows:[]);
@@ -163,4 +163,61 @@ test('confirmed terminal finish states cannot regress to waiting or enable anoth
   next={...next,status:terminal};await read();assert.equal(error,null);
   next=null;await read();assert.equal(status,'unavailable');assert.deepEqual(shown,[]);
  }
+});
+
+test('finish reads time out independently, retain confirmed state and recover without accepting late responses',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ const db=readFileSync(new URL('../src/db/getDuelResults.ts',import.meta.url),'utf8');
+ const bounded=fn=>withRequestDeadline(fn,25);
+ const makeRpc=new Function('withRequestDeadline',db.slice(db.indexOf('export async function')).replace('export async function getDuelResults(supabase: SupabaseClient, duelId: string)','async function getDuelResults(supabase, duelId)')+'return getDuelResults;');
+ const getDuelResults=makeRpc(bounded);
+ const start=source.indexOf('let terminalConfirmed = false;');
+ const end=source.indexOf('const refresh = request.refresh;',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
+ const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','let active = true;'+block+'return request;');
+ for(const target of [50,75,100])for(const stalled of ['status','results']){
+  const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
+  const rows=[{user_id:'runner',time_ms:8000},{user_id:'rival',time_ms:9000}];
+  const calls=[],signals=[],errors=[];
+  let status='loading',shown=[],release,markStarted,stalledOnce=false;
+  const started=new Promise(resolve=>{markStarted=resolve;});
+  const read=(kind,signal)=>{
+   calls.push(kind);signals.push(signal);
+   assert.ok(signal instanceof AbortSignal);
+   if(kind===stalled&&!stalledOnce){
+    stalledOnce=true;
+    return new Promise(resolve=>{release=resolve;markStarted();});
+   }
+   return Promise.resolve({data:kind==='status'?duel:rows,error:null});
+  };
+  const supabase={from:table=>{
+   assert.equal(table,'duels');
+   let signal;
+   const q={select:()=>q,abortSignal:s=>{signal=s;return q;},eq:(key,id)=>{assert.equal(key,'id');assert.equal(id,'duel');return q;},maybeSingle:()=>read('status',signal)};
+   return q;
+  },rpc:(name,args)=>{
+   assert.equal(name,'get_duel_results');assert.deepEqual(args,{p_duel_id:'duel'});
+   return {abortSignal:signal=>read('results',signal)};
+  }};
+  const request=setup(supabase,'duel','runner',bounded,getDuelResults,createFinishRefresh,validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>errors.push(x));
+  const first=request.refresh();
+  await started;
+  assert.equal(status,stalled==='results'?'completed':'loading');
+  await request.refresh(true);await request.refresh(true);await request.refresh();
+  await first;
+  assert.deepEqual(calls,stalled==='status'?['status','status','results']:['status','results','status','results']);
+  assert.equal(signals[stalled==='status'?0:1].aborted,true);
+  assert.equal(status,'completed');
+  assert.deepEqual(shown,rows);
+  assert.match(errors[0],/Rennstatus konnte nicht geladen werden/);
+  assert.equal(errors.at(-1),null);
+  release({data:stalled==='status'?{...duel,status:'abandoned'}:[{user_id:'runner',time_ms:1}],error:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(status,'completed');assert.deepEqual(shown,rows);
+  request.close();
+ }
+ const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ assert.match(ghost,/await withRequestDeadline\(signal => supabase.from\('ghost_run_sessions'\)/);
 });
