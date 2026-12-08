@@ -633,7 +633,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [race, setRace] = useState<
     | { status: 'idle' }
     | { status: 'countdown'; duelId: string; startsAt: number; targetDistanceM: number }
-    | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; targetDistanceM: number }
+    | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; clockEpochOffsetMs: number; targetDistanceM: number }
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number }
   >({ status: 'idle' });
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
@@ -2285,7 +2285,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               }
               // Use the exact server start timestamp rather than each phone's
               // callback timestamp for a synchronized, fair elapsed time.
-              setRace({ status: 'running', duelId: race.duelId,
+              setRace({ status: 'running', duelId: race.duelId, clockEpochOffsetMs: handoffWall - handoffMono,
                 startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : handoffWall + deadline - handoffNow, targetDistanceM: race.targetDistanceM });
               return true;
             }
@@ -2300,6 +2300,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           startFix={userCoords}
           wakeStatus={wakeStatus}
           startedAt={race.measurementStartedAt ?? race.startedAt}
+          clockEpochOffsetMs={race.clockEpochOffsetMs}
           targetDistanceM={race.targetDistanceM}
           onAbort={() => confirmAbortMatchedDuel(race.duelId)}
           onFinish={(endedAt, metrics) => {
@@ -2424,14 +2425,20 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   );
 }
 
-function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics) => void; onAbort: () => Promise<void> }) {
-  const [timerAnchor] = useState(() => ({
-    monoMs: performance.now(),
-    elapsedMs: Math.max(0, Date.now() - startedAt),
-  }));
+function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics) => void; onAbort: () => Promise<void> }) {
+  const clockInvalidNotice = 'Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.';
+  // Carry the validated GO epoch through mount; do not silently recalibrate.
+  const [timerAnchor] = useState(() => {
+    const monoMs = performance.now();
+    return {
+      monoMs,
+      elapsedMs: Math.max(0, monoMs - (startedAt - clockEpochOffsetMs)),
+      clockInvalid: duelClockDiscontinuous(clockEpochOffsetMs, Date.now(), monoMs),
+    };
+  });
   const [elapsedMs, setElapsedMs] = useState(timerAnchor.elapsedMs);
   const [displayDistanceM, setDisplayDistanceM] = useState(0);
-  const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(null);
+  const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(timerAnchor.clockInvalid ? clockInvalidNotice : null);
   const [maxSpeed, setMaxSpeed] = useState(0);
   const [initialMeasurement] = useState(() => createDuelGpsMeasurement(targetDistanceM, startedAt, startFix ? {
     latitude: startFix.lat,
@@ -2444,15 +2451,15 @@ function RaceOverlay({ startedAt, targetDistanceM, startFix, wakeStatus, onFinis
   finishCallbackRef.current = onFinish;
   const liveStepCounter = useRef(new LiveStepPeakCounter(0, 'sprint'));
   const motionCapture = useRef(new DuelMotionCapture(startedAt));
-  // Align monotonic motion timestamps with the local GPS epoch at race mount.
-  const [motionEpoch] = useState(() => Date.now() - performance.now());
-  const clockInvalidRef = useRef(false);
+  // GPS and IMU share the fixed GO epoch, including a delayed render.
+  const motionEpoch = clockEpochOffsetMs;
+  const clockInvalidRef = useRef(timerAnchor.clockInvalid);
   // Both GPS and motion must stop permanently after the same clock violation.
   const measurementClockInvalid = (wallMs: number, monoMs: number): boolean => {
     if (clockInvalidRef.current) return true;
     if (!duelClockDiscontinuous(motionEpoch, wallMs, monoMs)) return false;
     clockInvalidRef.current = true;
-    setGpsErrorNotice('Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.');
+    setGpsErrorNotice(clockInvalidNotice);
     return true;
   };
   const [liveStepCount, setLiveStepCount] = useState(0);
