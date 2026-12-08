@@ -3,6 +3,8 @@
  * Audio is unlocked by a real user tap on READY / TON AN.
  * Countdown timing uses the caller's monotonic GO deadline when available.
  */
+import type { CountdownAudioStop } from './countdownAudioSession';
+
 let context: AudioContext | null = null;
 let isMuted = false;
 
@@ -82,7 +84,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
 }
 
 /** Ten warning beeps, then one long green-light GO sound. */
-export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number): ((preserveGo?: boolean) => void) | null {
+export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number): CountdownAudioStop | null {
   const deadline = monotonicDeadline ?? startsAt;
   // Scheduling and cleanup must agree on the same clock domain. Retain the
   // wall-clock fallback for legacy callers without a monotonic deadline.
@@ -112,7 +114,16 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     [...warnings, ...go].forEach(stop => stop());
     return null;
   }
-  return (preserveGo = false) => {
+  let current = true;
+  const onStateChange = () => {
+    // The Web Audio clock may pause independently of the race clock.
+    // Retire old tones before a resumed graph can replay the old countdown.
+    if (ctx.state !== 'running') retire();
+  };
+  const retire: CountdownAudioStop = (preserveGo = false) => {
+    if (!current) return;
+    current = false;
+    ctx.removeEventListener?.('statechange', onStateChange);
     warnings.forEach(stop => stop());
     const elapsed = now() - deadline;
     // Only an explicit successful handoff may let the bounded GO sound finish.
@@ -124,6 +135,9 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
       go.forEach(stop => stop());
     }
   };
+  retire.isCurrent = () => current;
+  ctx.addEventListener?.('statechange', onStateChange);
+  return retire;
 }
 
 /** Sharp finish chime plus a short synthetic crowd-shaped noise swell. */
