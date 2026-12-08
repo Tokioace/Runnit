@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, LockKeyhole, ShieldCheck, UserPlus } from 'lucide-react';
 import type { UseSupabaseUserReturn } from '../../hooks/useSupabaseUser';
 import { isNativeAuthRuntime } from '../../lib/authRedirect';
 import { hasPendingWebRegistration, rememberWebRegistration, forgetWebRegistration } from '../../lib/pendingRegistration';
 import { getAccountDisplayNameError } from '../../lib/accountProfile';
+import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn, 'signIn' | 'signUp'> & { initialMode?: Mode; hideModeSwitch?: boolean };
 type Mode = 'signin' | 'signup';
@@ -39,8 +40,16 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
   const [registrationSubmitted, setRegistrationSubmitted] = useState(() =>
     hideModeSwitch && initialMode === 'signup' && !isNativeAuthRuntime() && hasPendingWebRegistration());
 
+  const lifetime = useRef(createMeasurementLifetime());
+  const submitting = useRef(false);
+  useLayoutEffect(() => {
+    lifetime.current.open();
+    submitting.current = false;
+    return () => lifetime.current.close();
+  }, []);
+
   const switchMode = (next: Mode) => {
-    if (pending) return;
+    if (submitting.current) return;
     setMode(next);
     setPassword('');
     setError(null);
@@ -49,7 +58,7 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending) return;
+    if (!lifetime.current.isActive() || submitting.current) return;
     setError(null);
     setInfo(null);
     if (mode === 'signup') {
@@ -59,14 +68,20 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
         return;
       }
     }
+    const isLive = lifetime.current.capture();
+    submitting.current = true;
     setPending(true);
     try {
       if (mode === 'signin') {
         await signIn(email, password);
         // Auth state change switches to the authenticated profile view.
       } else {
-        await signUp(email, password, displayName);
+        const result = await signUp(email, password, displayName);
+        if (!isLive()) return;
         setPassword('');
+        // A signup that already established a session needs no confirmation
+        // marker. The authoritative Auth event owns navigation.
+        if (result.session) return;
         if (hideModeSwitch) {
           // Keep registration and login distinct: never switch the form to login
           // underneath a /register URL after a successful account request.
@@ -78,9 +93,12 @@ export default function AccountAuthPanel({ signIn, signUp, initialMode = 'signin
         setInfo('Falls die Registrierung möglich ist, erhältst du eine E-Mail zur Bestätigung. Prüfe auch den Spamordner und melde dich danach an.');
       }
     } catch (e) {
-      setError(publicAuthError(e));
+      if (isLive()) setError(publicAuthError(e));
     } finally {
-      setPending(false);
+      if (isLive()) {
+        submitting.current = false;
+        setPending(false);
+      }
     }
   };
 
