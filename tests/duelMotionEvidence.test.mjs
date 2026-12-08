@@ -129,3 +129,39 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
   assert.ok(ghost.includes("document.visibilityState !== 'visible' || monoStart === null"));
 });
+
+test('explicit IMU interruptions at the race edges are counted once at the GPS finish cutoff', async () => {
+  const { summarizeMotionWindow } = await import('../src/lib/motionGap.ts');
+  const c = new DuelMotionCapture(start);
+  for (let t=0;t<=1000;t+=10) c.push({timestampMs:start+t,accelerationMagnitudeMps2:1});
+  const before = c.summarize(start+1000,50);
+  c.resumeAfter(start+1050);
+  c.resumeAfter(start+1100);
+  assert.deepEqual(c.summarize(start+1000,50),before);
+  for (const end of [1050,1100,1500]) {
+    const report=c.summarize(start+end,50);
+    assert.equal(report.motionEvidence,'incomplete');
+    assert.equal(report.motionGapCount,1, String(end));
+  }
+  c.push({timestampMs:start+1110,accelerationMagnitudeMps2:1});
+  assert.equal(c.summarize(start+1100,50).motionGapCount,1);
+  assert.equal(c.summarize(start+1110,50).motionGapCount,1);
+  c.resumeAfter(start+1150);
+  assert.equal(c.summarize(start+1149,50).motionGapCount,1);
+  assert.equal(c.summarize(start+1150,50).motionGapCount,2);
+  const initial = new DuelMotionCapture(start);
+  initial.resumeAfter(start+50);
+  assert.equal(initial.summarize(start+60,50).motionGapCount,0);
+  initial.push({timestampMs:start+70,accelerationMagnitudeMps2:1});
+  initial.push({timestampMs:start+80,accelerationMagnitudeMps2:1});
+  assert.equal(initial.summarize(start+80,50).motionGapCount,1);
+  const late = new DuelMotionCapture(start);
+  late.resumeAfter(start+50);
+  late.push({timestampMs:start+400,accelerationMagnitudeMps2:1});
+  late.push({timestampMs:start+410,accelerationMagnitudeMps2:1});
+  assert.equal(late.summarize(start+410,50).motionGapCount,1);
+  // Ghost uses the same edge counter, with no explicit interruption metadata.
+  const offsets=[0,10,20];
+  assert.deepEqual(summarizeMotionWindow(offsets,t=>t,0,50),{coverage:0.4,gaps:0});
+  assert.deepEqual(summarizeMotionWindow(offsets,t=>t,0,500,undefined,{trailing:true}),{coverage:0.04,gaps:1});
+});

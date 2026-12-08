@@ -48,8 +48,9 @@ export class DuelMotionCapture {
   private firstOmittedMs: number | null = null;
   private resumeAfterMs: number | null = null;
   private firstResumeMs: number | null = null;
-  private discontinuities = new Set<number>();
-  private resumePending = false;
+  // Index of the first observation after each interruption, including
+  // a trailing interruption that has not yet received another observation.
+  private discontinuities = new Map<number, number>();
   private readonly startedAtMs: number;
 
   constructor(startedAtMs: number) {
@@ -61,7 +62,8 @@ export class DuelMotionCapture {
     if (!Number.isFinite(timestampMs)) return;
     this.resumeAfterMs = Math.max(this.resumeAfterMs ?? -Infinity, timestampMs);
     this.firstResumeMs = Math.min(this.firstResumeMs ?? Infinity, timestampMs);
-    this.resumePending = true;
+    const index = this.samples.length;
+    this.discontinuities.set(index, Math.min(this.discontinuities.get(index) ?? Infinity, timestampMs));
   }
 
   push(sample: SprintMotionSample): boolean {
@@ -74,10 +76,6 @@ export class DuelMotionCapture {
       this.firstOmittedMs = Math.min(this.firstOmittedMs ?? Infinity, sample.timestampMs);
       return false;
     }
-    if (this.resumePending) {
-      this.discontinuities.add(this.samples.length);
-      this.resumePending = false;
-    }
     this.samples.push({ ...sample });
     return true;
   }
@@ -85,8 +83,14 @@ export class DuelMotionCapture {
   summarize(finishedAtMs: number, distanceM: number): DuelMotionEvidence {
     const duration = finishedAtMs - this.startedAtMs;
     const samples = this.samples.filter(s => s.timestampMs <= finishedAtMs);
+    // A finish can precede the next retained observation even when
+    // recovery has already occurred by the time GPS confirms the finish.
+    const edgeInterrupted = (index: number) =>
+      (this.discontinuities.get(index) ?? Infinity) <= finishedAtMs;
     const { coverage, gaps } = summarizeMotionWindow(samples, s => s.timestampMs,
-      this.startedAtMs, finishedAtMs, this.discontinuities);
+      this.startedAtMs, finishedAtMs, this.discontinuities, {
+        leading: edgeInterrupted(0), trailing: edgeInterrupted(samples.length),
+      });
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
     const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
     const enough = !truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
