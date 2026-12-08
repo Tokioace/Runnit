@@ -105,7 +105,7 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   const doc = {visibilityState:'hidden'};
   const visibility = new Function('document','performance','Date','isLive','finishedRef','abortBusyRef',
     'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture',
-    'let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
+    'let wasVisible = true; let pageHidden = false; return () => {'+effect.slice(from,to)+'};')(
       doc,{now:()=>mono},{now:()=>start+mono},()=>live,finishedRef,abortBusyRef,
       start,()=>false,{current:steps},{current:c});
   visibility();
@@ -164,4 +164,69 @@ test('explicit IMU interruptions at the race edges are counted once at the GPS f
   const offsets=[0,10,20];
   assert.deepEqual(summarizeMotionWindow(offsets,t=>t,0,50),{coverage:0.4,gaps:0});
   assert.deepEqual(summarizeMotionWindow(offsets,t=>t,0,500,undefined,{trailing:true}),{coverage:0.04,gaps:1});
+});
+
+test('duel page suspension shares the visibility boundary without accepting cached IMU events', async () => {
+  const { LiveStepPeakCounter } = await import('../src/lib/liveStepPeaks.ts');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+  const overlay = source.slice(source.indexOf('function RaceOverlay('));
+  const effect = overlay.slice(overlay.indexOf('// Shared foreground peak detector'),overlay.indexOf('// GPS remains authoritative'));
+  const from = effect.indexOf('let wasVisible = true;');
+  const to = effect.lastIndexOf('}, []);');
+  assert.ok(from >= 0 && to > from);
+  const target = () => {
+    const listeners = new Map();
+    return {
+      listeners,
+      addEventListener(name,fn){listeners.set(name,fn);},
+      removeEventListener(name,fn){assert.equal(listeners.get(name),fn);listeners.delete(name);},
+      emit(name,event){listeners.get(name)?.(event);}
+    };
+  };
+  const doc = {...target(),visibilityState:'visible'}, win = target();
+  const c = new DuelMotionCapture(start), steps = new LiveStepPeakCounter(0,'sprint');
+  const boundaries=[];
+  let mono=0, live=true;
+  const setup=new Function('document','window','performance','Date','measurementLifetime','finishedRef','abortBusyRef',
+    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount',
+    effect.slice(from,to).replace('event: DeviceMotionEvent','event'));
+  const cleanup=setup(doc,win,{now:()=>mono},{now:()=>start+mono},{current:{capture:()=>()=>live}},
+    {current:false},{current:false},start,()=>false,motionEventSample,{current:c},
+    {current:{push:s=>steps.push(s),resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},()=>{});
+  const motion=t=>win.emit('devicemotion',{timeStamp:t,acceleration:{x:1,y:0,z:0}});
+  // Establish continuous coverage from GO before testing page suspension.
+  for (let t=0;t<=1000;t+=100) { mono=t; motion(t); }
+  const baseline=c.summarize(start+1000,50);
+  assert.equal(baseline.motionSamples,11);
+  assert.equal(baseline.motionGapCount,0);
+  assert.equal(baseline.motionCoverage,1);
+  mono=1050; win.emit('pagehide');
+  mono=1060; motion(1060); // visible status alone must not admit a hidden-page sample
+  assert.equal(c.summarize(start+1060,50).motionSamples,11);
+  mono=1070; doc.visibilityState='hidden'; doc.emit('visibilitychange');
+  mono=1100; win.emit('pageshow'); // still hidden: do not reopen
+  assert.deepEqual(boundaries,[start+1050]);
+  mono=1120; doc.visibilityState='visible'; doc.emit('visibilitychange');
+  assert.deepEqual(boundaries,[start+1050,start+1120]);
+  mono=1130; motion(1119); motion(1120); motion(1130);
+  const result=c.summarize(start+1130,50);
+  assert.equal(result.motionSamples,12);
+  assert.equal(result.motionGapCount,1);
+  assert.equal(result.motionEvidence,'incomplete');
+  // Page suspension without either visibility notification is also covered.
+  mono=1150; win.emit('pagehide');
+  mono=1160; win.emit('pageshow'); motion(1159); motion(1160);
+  mono=1170; motion(1170);
+  const second=c.summarize(start+1170,50);
+  assert.equal(second.motionSamples,13);
+  assert.equal(second.motionGapCount,2);
+  assert.equal(second.motionEvidence,'incomplete');
+  assert.deepEqual(boundaries,[start+1050,start+1120,start+1150,start+1160]);
+  live=false; mono=1180; win.emit('pagehide');
+  assert.equal(boundaries.length,4);
+  cleanup();
+  assert.equal(doc.listeners.size,0);
+  assert.equal(win.listeners.size,0);
+  const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+  assert.match(ghost,/window.addEventListener\('pagehide', pageHide\)/);
 });

@@ -2582,6 +2582,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
   // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
   useEffect(() => {
     let wasVisible = true;
+    let pageHidden = false;
     const isLive = measurementLifetime.current.capture();
     const handler = (event: DeviceMotionEvent) => {
       if (finishedRef.current) return;
@@ -2589,6 +2590,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (document.visibilityState !== 'visible') return;
       const monoNow = performance.now();
       if (measurementClockInvalid(Date.now(), monoNow)) return;
+      if (pageHidden) return;
       const sample = motionEventSample(event, motionEpoch, monoNow);
       if (!sample || !motionCapture.current.push(sample)) return;
       const updated = liveStepCounter.current.push(sample);
@@ -2596,7 +2598,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     };
     const onVisibilityChange = () => {
       if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      const visible = document.visibilityState === 'visible';
+      const visible = !pageHidden && document.visibilityState === 'visible';
       if (visible === wasVisible) return;
       wasVisible = visible;
       const monoNow = performance.now();
@@ -2607,11 +2609,25 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       liveStepCounter.current.resumeAfter(boundary);
       motionCapture.current.resumeAfter(boundary);
     };
+    // A cached page may be suspended without a corresponding visibility
+    // notification. Treat pagehide/pageshow as the same observation boundary.
+    const onPageHide = () => {
+      pageHidden = true;
+      onVisibilityChange();
+    };
+    const onPageShow = () => {
+      pageHidden = false;
+      onVisibilityChange();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisibilityChange);
     onVisibilityChange();
     window.addEventListener('devicemotion', handler, { passive: true });
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('devicemotion', handler);
     };
   }, []);
