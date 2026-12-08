@@ -34,7 +34,7 @@ import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../l
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
 import { readPendingFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
-import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement } from '../lib/duelGpsMeasurement';
+import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
 import { duelGpsLiveNotice, duelGpsErrorNotice } from '../lib/duelGpsStatus';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useRaceMusic } from '../hooks/useRaceMusic';
@@ -634,7 +634,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     | { status: 'idle' }
     | { status: 'countdown'; duelId: string; startsAt: number; targetDistanceM: number }
     | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; clockEpochOffsetMs: number; targetDistanceM: number }
-    | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number }
+    | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number; referenceReport?: DuelReferenceReport }
   >({ status: 'idle' });
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
@@ -2303,14 +2303,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           clockEpochOffsetMs={race.clockEpochOffsetMs}
           targetDistanceM={race.targetDistanceM}
           onAbort={() => confirmAbortMatchedDuel(race.duelId)}
-          onFinish={(endedAt, metrics) => {
+          onFinish={(endedAt, metrics, referenceReport) => {
             if (finishAccountRef.current !== authUser.id || endedDuelIdsRef.current.has(race.duelId)) return;
             if (completedDuelIdsRef.current.has(race.duelId) ||
                 (!race.duelId.startsWith('demo-run-') && activeDuelIdRef.current !== race.duelId)) return;
             const timeMs = Math.max(1, endedAt - (race.measurementStartedAt ?? race.startedAt));
             const serverEndedAt = race.startedAt + timeMs;
             setRace({ status: 'finished', duelId: race.duelId,
-              startedAt: race.startedAt, endedAt: serverEndedAt, targetDistanceM: race.targetDistanceM });
+              startedAt: race.startedAt, endedAt: serverEndedAt, targetDistanceM: race.targetDistanceM,
+              referenceReport: referenceReport ?? undefined });
             setFinishSubmissionError(null);
             if (!race.duelId.startsWith('demo-run-')) {
               const payload: PendingFinish = { userId: authUser.id, duelId: race.duelId,
@@ -2425,7 +2426,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   );
 }
 
-function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics) => void; onAbort: () => Promise<void> }) {
+function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null) => void; onAbort: () => Promise<void> }) {
   const clockInvalidNotice = 'Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.';
   // Carry the validated GO epoch through mount; do not silently recalibrate.
   const [timerAnchor] = useState(() => {
@@ -2549,7 +2550,8 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
         setDisplayDistanceM(distance);
         finishCallbackRef.current(next.sprint.finishTimestampMs,
           duelGpsMetrics(next, raceStepTimestamps(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs).length,
-            motionCapture.current.summarize(next.sprint.finishTimestampMs, next.sprint.targetMeters)));
+            motionCapture.current.summarize(next.sprint.finishTimestampMs, next.sprint.targetMeters)),
+          duelReferenceReport(next));
       }
     };
     const handleError = (error: GeolocationPositionError) => {
