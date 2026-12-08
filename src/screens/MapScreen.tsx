@@ -890,8 +890,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setMatchedNames({});
     void (async () => {
       try {
-        const { data, error } = await supabase.from('users').select('id, username')
-          .in('id', participantIds).abortSignal(controller.signal);
+        const { data, error } = await withRequestDeadline(signal => supabase.from('users').select('id, username')
+          .in('id', participantIds).abortSignal(signal), 15000, controller.signal);
         if (!active || error || !Array.isArray(data)) return;
         const resolved: Record<string, string> = {};
         const seen = new Set<string>();
