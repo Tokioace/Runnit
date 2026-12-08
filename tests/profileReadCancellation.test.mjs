@@ -40,3 +40,31 @@ test('profile requests existing duel motion evidence in the same owner-scoped qu
  assert.match(query,/\.eq\('user_id', user.id\)/);
  assert.match(query,/\.abortSignal\(controller.signal\)/);
 });
+
+test('profile performance uses the same ownership and uniqueness checks as private history for both race modes',async()=>{
+ const {hasUniqueOwnedHistoryRows}=await import('../src/lib/runnerHistory.ts');
+ const {profilePerformance}=await import('../src/lib/profilePerformance.ts');
+ const effect=source.slice(source.indexOf('    let active = true;'),source.indexOf('  }, [user?.id]);'));
+ const duelQuery=effect.split("supabase.from('duel_results')")[1].split(".eq('user_id'")[0];
+ assert.match(duelQuery,/select\('duel_id,user_id,/);
+ for(const query of effect.split("supabase.from('ghost_run_sessions')").slice(1))
+  assert.match(query.split(".eq('user_id'")[0],/select\('id,user_id,/);
+ const start=effect.indexOf('if (duels.error || ghosts.error'),end=effect.indexOf('setPerformance(profilePerformance(duelRows, ghostRows));',start);
+ assert.ok(start>=0&&end>start);
+ const body=effect.slice(start,end+'setPerformance(profilePerformance(duelRows, ghostRows));'.length).replaceAll(' as SpeedRow[]','');
+ const apply=new Function('duels','ghosts','user','hasUniqueOwnedHistoryRows','profilePerformance','setPerformanceError','setPerformance',body);
+ const duel={duel_id:'d',user_id:'runner',max_speed_mps:8,max_accel_mps2:4};
+ const ghost={id:'g',user_id:'runner',max_speed_mps:7,max_accel_mps2:5};
+ const response=data=>({data,error:null});
+ const run=(d,g)=>{const changes=[];apply(d,g,{id:'runner'},hasUniqueOwnedHistoryRows,profilePerformance,e=>changes.push(['error',e]),v=>changes.push(['performance',v]));return changes;};
+ for(const [row,key] of [[duel,'duel_id'],[ghost,'id']]){
+  for(const invalid of [null,undefined,{},false,'bad',[null],[{...row,user_id:'other'}],[{...row,[key]:''}],[row,row]]){
+   const d=key==='duel_id'?invalid:[duel],g=key==='id'?invalid:[ghost];
+   assert.deepEqual(run(response(d),response(g)),[['error',true]]);
+  }
+ }
+ assert.deepEqual(run({data:[],error:{code:'42501'}},response([])),[['error',true]]);
+ assert.deepEqual(run(response([]),{data:[],error:{code:'42501'}}),[['error',true]]);
+ assert.deepEqual(run(response([]),response([])),[['performance',{speed:null,acceleration:null,stride:null,cadence:null}]]);
+ assert.deepEqual(run(response([duel]),response([ghost])),[['performance',{speed:8,acceleration:5,stride:null,cadence:null}]]);
+});
