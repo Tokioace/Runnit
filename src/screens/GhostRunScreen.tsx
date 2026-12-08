@@ -316,6 +316,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       accuracyM: pos.coords.accuracy, timestampMs: pos.timestamp,
     };
     const current = phaseRef.current;
+    // A queued pre-GO callback can arrive before the background handler.
+    // Running callbacks retain the interruption check in stopAtDurationLimit.
+    if (current !== 'running' && document.visibilityState !== 'visible') return;
     const observedNow = Date.now();
     // Validate successful countdown fixes as well as errors and timer ticks.
     // A transient wall-clock correction must not become a new start anchor.
@@ -381,6 +384,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
 
   const onGpsError = useCallback((err: GeolocationPositionError) => {
     if (unmountedRef.current) return;
+    // Do not change preparation state from an already hidden page.
+    if (phaseRef.current !== 'running' && document.visibilityState !== 'visible') return;
     const text = err.code === 1 ? 'Standort verweigert. Bitte Safari-Ortungsfreigabe prüfen.'
       : err.code === 2 ? 'GPS vorübergehend nicht verfügbar.'
         : 'GPS-Zeitüberschreitung. Bitte im Freien erneut versuchen.';
