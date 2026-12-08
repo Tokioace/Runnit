@@ -82,13 +82,13 @@ test('finish retains matching terminal native report and retires ownership',asyn
  const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,stop:async()=>terminal});
  await owner.prepare();await owner.arm(50);
  const result=owner.finish();owner.close();
- assert.equal(owner.current(),null);assert.deepEqual(await result,terminal);
+ assert.equal(owner.current(),null);assert.deepEqual(await result.settled,terminal);
 });
 test('finish falls back to last snapshot if native stop fails',async()=>{
  const armed={runId:'a',status:'running',elapsedMs:100,sprint:{targetM:100,invalid:false,finishMs:null}};
  const owner=createGhostNativePreparation({start:async()=>({runId:'a'}),arm:async()=>armed,stop:async()=>{throw Error('stop');}});
  await owner.prepare();await owner.arm(100);
- assert.deepEqual(await owner.finish(),armed);assert.equal(owner.current(),null);
+ assert.deepEqual(await owner.finish().settled,armed);assert.equal(owner.current(),null);
 });
 
 test('closing before deferred preparation dispatch never starts native sensors',async()=>{
@@ -134,7 +134,7 @@ test('native arm delay is bounded by monotonic dispatch and response, and retire
  now=1085;resolve(armed);await pending;
  const timing=owner.armTiming();
  assert.deepEqual(timing,{earliest_offset_ms:50,latest_offset_ms:85});
- await owner.finish();
+ await owner.finish().settled;
  assert.equal(owner.armTiming(),null);
  assert.deepEqual(timing,{earliest_offset_ms:50,latest_offset_ms:85});
 });
@@ -183,11 +183,55 @@ test('native read and finish preserve the armed time origin for every distance a
     const inconsistent={...terminal,sprint:{...terminal.sprint,startOffsetMs:wrongOffset}};
     const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,read:async()=>valid,stop:async()=>inconsistent});
     await owner.prepare();await owner.arm(target);await owner.read();
-    assert.deepEqual(await owner.finish(),valid);
+    assert.deepEqual(await owner.finish().settled,valid);
    }
    const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,read:async()=>valid,stop:async()=>terminal});
    await owner.prepare();await owner.arm(target);await owner.read();
-   assert.deepEqual(await owner.finish(),terminal);
+   assert.deepEqual(await owner.finish().settled,terminal);
   }
  }
+});
+
+test('shared terminal result freezes GO timing and preserves last valid snapshot until stop settles',async()=>{
+ for(const target of [50,75,100]){
+  const started={runId:'a',status:'running',elapsedMs:100};
+  const armed={runId:'a',status:'running',elapsedMs:500,sprint:{targetM:target,startOffsetMs:500,invalid:false,finishMs:null}};
+  const terminal={...armed,status:'stopped',elapsedMs:900};
+  let resolveStop,now=1000,stops=0;
+  const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,
+   stop:()=>{stops++;return new Promise(resolve=>{resolveStop=resolve;});}},()=>now);
+  await owner.prepare();await owner.arm(target,950);
+  const result=owner.finish();
+  assert.equal(result.pending,true);
+  assert.deepEqual(result.report,armed);
+  assert.deepEqual(result.armTiming,{earliest_offset_ms:50,latest_offset_ms:50});
+  assert.equal(owner.current(),null);
+  assert.equal(owner.armTiming(),null);
+  owner.close();
+  await Promise.resolve();
+  resolveStop(terminal);
+  assert.deepEqual(await result.settled,terminal);
+  assert.equal(result.pending,false);
+  assert.deepEqual(result.report,terminal);
+  assert.equal(stops,1);
+ }
+});
+test('retired terminal consumer never publishes a late result, but settles its pending flag',async()=>{
+ const started={runId:'a',status:'running',elapsedMs:100};
+ const armed={runId:'a',status:'running',elapsedMs:500,sprint:{targetM:75,startOffsetMs:500,invalid:false,finishMs:null}};
+ const terminal={...armed,status:'stopped',elapsedMs:900};
+ let live=true,resolveStop;
+ const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,
+  stop:()=>new Promise(resolve=>{resolveStop=resolve;})});
+ await owner.prepare();await owner.arm(75);
+ const result=owner.finish(()=>live);
+ live=false;
+ await Promise.resolve();resolveStop(terminal);
+ assert.deepEqual(await result.settled,terminal);
+ assert.equal(result.pending,false);
+ assert.deepEqual(result.report,armed);
+ const empty=owner.finish();
+ assert.equal(empty.report,null);
+ assert.equal(await empty.settled,null);
+ assert.equal(empty.pending,false);
 });
