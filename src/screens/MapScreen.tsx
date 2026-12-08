@@ -56,6 +56,8 @@ type Coordinates = {
   // Browser-reported GPS accuracy & freshness; never sourced from IP position.
   accuracyMeters?: number;
   sampledAtMs?: number;
+  // Local receipt clock evidence, never a replacement for GPS acquisition time.
+  receiptClockOffsetMs?: number;
 };
 
 type Player = {
@@ -154,6 +156,7 @@ function useUserLocation() {
       // timestamp become a usable start anchor simply by waiting until GO.
       sampledAtMs: Number.isFinite(pos.timestamp) && Number.isFinite(receivedAtMs) &&
         pos.timestamp <= receivedAtMs ? pos.timestamp : undefined,
+      receiptClockOffsetMs: receivedAtMs - performance.now(),
     });
     setLocationError(null);
     setLocating(false);
@@ -2471,7 +2474,10 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
   const [displayDistanceM, setDisplayDistanceM] = useState(0);
   const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(timerAnchor.clockInvalid ? clockInvalidNotice : null);
   const [maxSpeed, setMaxSpeed] = useState(0);
-  const [initialMeasurement] = useState(() => createDuelGpsMeasurement(targetDistanceM, startedAt, startFix ? {
+  // Compare the observed receipt epoch with GO; an inconsistent or missing
+  // receipt clock cannot qualify the cached fix. The live watch still works.
+  const [initialMeasurement] = useState(() => createDuelGpsMeasurement(targetDistanceM, startedAt,
+    startFix && !duelClockDiscontinuous(clockEpochOffsetMs, startFix.receiptClockOffsetMs ?? NaN, 0) ? {
     latitude: startFix.lat,
     longitude: startFix.lng,
     accuracyM: startFix.accuracyMeters ?? NaN,

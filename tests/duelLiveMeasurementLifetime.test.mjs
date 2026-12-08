@@ -48,8 +48,8 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  const React={useCallback:fn=>fn,useLayoutEffect:fn=>{if(cleanup.length===0)cleanup.push(fn());}};
  const useEffect=()=>{}; // Explicitly drive request/cleanup; no real browser.
  const navigator={geolocation:{watchPosition(success,error,options){watches.push({success,error,options});return ++watchId;},clearWatch(id){cleared.push(id);}}};
- const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator',js+'return useUserLocation;')(
-  useRef,useState,React,useEffect,createMeasurementLifetime,ghostFixOrder,{now:()=>now},{isSecureContext:true},navigator);
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance',js+'return useUserLocation;')(
+  useRef,useState,React,useEffect,createMeasurementLifetime,ghostFixOrder,{now:()=>now},{isSecureContext:true},navigator,{now:()=>now-5000});
  const render=()=>{cursor=0;return hook();};
  const pos=(timestamp,accuracy=4)=>({timestamp,coords:{latitude:48,longitude:9,accuracy}});
  render().requestOnce();
@@ -59,6 +59,7 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  a.success(pos(9400));a.success(pos(9500));
  assert.equal(render().coords.accuracyMeters,25);
  a.success(pos(9600));assert.equal(render().coords.sampledAtMs,9600);
+ assert.equal(render().coords.receiptClockOffsetMs,5000);
  a.error({code:2});a.success(pos(9900));
  assert.equal(render().locationError,'unavailable');
  assert.equal(render().coords.sampledAtMs,9600);
@@ -88,4 +89,28 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  assert.equal(render().coords.sampledAtMs,12150);
  assert.equal(render().locationError,null);
  assert.match(map,/startFix=\{locationError \|\| locating \? null : userCoords\}/);
+});
+
+test('duel start anchor requires a compatible observed receipt epoch without rewriting acquisition time',async()=>{
+ const {duelClockDiscontinuous}=await import('../src/lib/duelClock.ts');
+ const {createDuelGpsMeasurement}=await import('../src/lib/duelGpsMeasurement.ts');
+ const {syntheticPoint}=await import('../src/lib/sprintGps.ts');
+ const a=overlay.indexOf('const [initialMeasurement] ='),b=overlay.indexOf('const measurementRef',a);
+ assert.ok(a>=0&&b>a);
+ const init=new Function('useState','createDuelGpsMeasurement','duelClockDiscontinuous','targetDistanceM','startedAt','startFix','clockEpochOffsetMs',overlay.slice(a,b)+'return initialMeasurement;');
+ const start=1700000000000,epoch=start-10000;
+ const fix=syntheticPoint(0,start-500,3);
+ for(const target of [50,75,100]){
+  for(const drift of [-251,-250,0,250,251,NaN,undefined]){
+   const anchor={lat:fix.latitude,lng:fix.longitude,accuracyMeters:fix.accuracyM,sampledAtMs:fix.timestampMs,
+    receiptClockOffsetMs:drift===undefined?undefined:epoch+drift};
+   const result=init(fn=>[fn()],createDuelGpsMeasurement,duelClockDiscontinuous,target,start,anchor,epoch);
+   const usable=Number.isFinite(drift)&&Math.abs(drift)<=250;
+   assert.equal(result.usedPrestartFix,usable);
+   assert.equal(result.sprint.startedAtMs,start);
+   assert.equal(result.sprint.lastAccepted?.timestampMs,usable?fix.timestampMs:undefined);
+  }
+  const future={lat:fix.latitude,lng:fix.longitude,accuracyMeters:3,sampledAtMs:start+1,receiptClockOffsetMs:epoch};
+  assert.equal(init(fn=>[fn()],createDuelGpsMeasurement,duelClockDiscontinuous,target,start,future,epoch).usedPrestartFix,false);
+ }
 });
