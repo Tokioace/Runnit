@@ -2316,6 +2316,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             if (!race.duelId.startsWith('demo-run-')) {
               const payload: PendingFinish = { userId: authUser.id, duelId: race.duelId,
                 timeMs: Math.round(timeMs), startedAt: race.startedAt,
+                measurementStartedAt: race.measurementStartedAt ?? race.startedAt,
                 targetDistanceM: race.targetDistanceM, metrics };
               latestFinishPayloadRef.current = payload;
               rememberPendingFinish(payload);

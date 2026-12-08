@@ -5,6 +5,8 @@ import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
  * untrusted and does not confer ranking eligibility or prove a sprint. */
 export type PendingFinish = Readonly<{
   userId: string; duelId: string; timeMs: number; startedAt: number;
+  // Local GPS epoch; startedAt remains the canonical server start identity.
+  measurementStartedAt?: number;
   targetDistanceM: number; metrics?: DuelMetrics;
 }>;
 const PREFIX = 'runnit:pending-finish:v1:';
@@ -41,10 +43,17 @@ export function parsePendingFinish(value: unknown, userId: string, duelId: strin
   if (raw.userId !== userId || raw.duelId !== duelId ||
       typeof raw.startedAt !== 'number' || !Number.isFinite(raw.startedAt) ||
       typeof raw.timeMs !== 'number' || !Number.isSafeInteger(raw.timeMs) || raw.timeMs <= 0 ||
-      raw.timeMs > MAX_AGE_MS || !Number.isFinite(now) || raw.startedAt + raw.timeMs > now + 2000 ||
-      now - raw.startedAt > MAX_AGE_MS ||
+      raw.timeMs > MAX_AGE_MS || !Number.isFinite(now) ||
       typeof raw.targetDistanceM !== 'number' || ![50,75,100].includes(raw.targetDistanceM)) return null;
+  // Legacy records contain only the server epoch. New records carry the
+  // same local start that was used for GPS elapsed time. Never compare a
+  // calibrated server timestamp directly with the device's wall clock.
+  const measurementStart = raw.measurementStartedAt === undefined ? raw.startedAt : raw.measurementStartedAt;
+  if (typeof measurementStart !== 'number' || !Number.isFinite(measurementStart) ||
+      measurementStart + raw.timeMs > now + 2000 ||
+      now - measurementStart > MAX_AGE_MS) return null;
   return { userId, duelId, startedAt: raw.startedAt, timeMs: raw.timeMs,
+    ...(raw.measurementStartedAt === undefined ? {} : {measurementStartedAt: measurementStart}),
     targetDistanceM: raw.targetDistanceM, metrics: aggregateMetrics(raw.metrics) };
 }
 export function rememberPendingFinish(payload: PendingFinish): boolean {
