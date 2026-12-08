@@ -235,3 +235,70 @@ test('retired terminal consumer never publishes a late result, but settles its p
  assert.equal(await empty.settled,null);
  assert.equal(empty.pending,false);
 });
+
+test('unarmed terminal result remains pending until its native stop settles',async()=>{
+ for(const duringArm of [false,true]){
+  let resolveStop,resolveArm,stopCalls=0,notifyStop;
+  const stopStarted=new Promise(r=>{notifyStop=r;});
+  const started={runId:'a',status:'running',elapsedMs:100};
+  const armed={...started,elapsedMs:500,sprint:{targetM:50,startOffsetMs:500,invalid:false,finishMs:null}};
+  const owner=createGhostNativePreparation({start:async()=>started,arm:()=>new Promise(r=>{resolveArm=r;}),
+   stop:()=>{stopCalls++;notifyStop();return new Promise(r=>{resolveStop=r;});}},()=>1000);
+  await owner.prepare();
+  const arm=duringArm?owner.arm(50):null;
+  const result=owner.finish();
+  assert.equal(result.report,null);
+  assert.equal(result.armTiming,null);
+  assert.equal(result.pending,true);
+  await stopStarted;
+  await Promise.resolve();await Promise.resolve();await Promise.resolve();
+  assert.equal(stopCalls,1);
+  assert.equal(result.pending,true);
+  assert.equal(await owner.prepare(),null);
+  if(arm){resolveArm(armed);assert.equal(await arm,null);}
+  resolveStop({...armed,status:'stopped'});
+  assert.equal(await result.settled,null);
+  assert.equal(result.pending,false);
+  assert.equal(result.report,null);
+  assert.equal(owner.current(),null);
+  assert.equal((await owner.prepare()).runId,'a');
+ }
+});
+test('terminal result waits for retired preparation and its cleanup, without publishing an unarmed report',async()=>{
+ let resolveStart,resolveStop,stopCalls=0,notifyStop;
+ const stopStarted=new Promise(r=>{notifyStop=r;});
+ const started={runId:'late',status:'running',elapsedMs:100};
+ const owner=createGhostNativePreparation({start:()=>new Promise(r=>{resolveStart=r;}),
+  stop:()=>{stopCalls++;notifyStop();return new Promise(r=>{resolveStop=r;});}});
+ const prep=owner.prepare();
+ await Promise.resolve();
+ const result=owner.finish();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(result.pending,true);
+ assert.equal(result.report,null);
+ resolveStart(started);
+ await stopStarted;
+ assert.equal(stopCalls,1);
+ assert.equal(result.pending,true);
+ resolveStop({...started,status:'stopped'});
+ assert.equal(await prep,null);
+ assert.equal(await result.settled,null);
+ assert.equal(result.pending,false);
+ assert.equal(result.report,null);
+ assert.equal(owner.current(),null);
+});
+test('failed cleanup and missing permission settle without fabricating a terminal sprint',async()=>{
+ const started={runId:'a',status:'running',elapsedMs:100};
+ const owner=createGhostNativePreparation({start:async()=>started,stop:async()=>{throw Error('stop');}});
+ await owner.prepare();
+ const result=owner.finish();
+ assert.equal(await result.settled,null);
+ assert.equal(result.pending,false);
+ const denied=createGhostNativePreparation({start:async()=> 'permission-denied',stop:async()=>{throw Error('unexpected');}});
+ const prep=denied.prepare();
+ await Promise.resolve();
+ const empty=denied.finish();
+ assert.equal(await prep,null);
+ assert.equal(await empty.settled,null);
+ assert.equal(empty.pending,false);
+});
