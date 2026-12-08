@@ -1,16 +1,18 @@
-type Stop = (preserveGo?: boolean) => void;
+export type CountdownAudioStop = ((preserveGo?: boolean) => void) & { isCurrent?: () => boolean };
 
 /** Own a single scheduled countdown. Permission and audio resume may finish
  * after the countdown has been removed, so retire the continuation on close. */
 export function createCountdownAudioSession(
-  schedule: () => Stop | null,
+  schedule: () => CountdownAudioStop | null,
   unlock: () => Promise<boolean>,
 ) {
   let closed = false;
   let pending = false;
-  let stop: Stop | null = null;
+  let stop: CountdownAudioStop | null = null;
   const start = () => {
-    if (!closed && !stop) stop = schedule();
+    if (closed) return;
+    if (stop?.isCurrent?.() === false) stop = null;
+    if (!stop) stop = schedule();
   };
   return {
     start,
