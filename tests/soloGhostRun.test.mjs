@@ -119,3 +119,33 @@ test('private Ghost Run summaries normalize fractional GPS finish timestamps to 
   }
   assert.equal(ghostSummary(initial,0,0,0,'unavailable',false,true).elapsed_ms,null);
 });
+
+
+test('existing compact Ghost result keeps intrinsic widths and all terminal controls constrained',()=>{
+ const css=source('src/styles/ghostRun.css');
+ const screen=source('src/screens/GhostRunScreen.tsx');
+ // Inspect the effective declarations from the existing compact-layout rules
+ // rather than matching the older superseded nowrap heading.
+ const compact=css.slice(css.indexOf('/* Keep intrinsic grid widths'));
+ assert.match(compact,/\.runnit-ghost-page\{[^}]*width:100%;max-width:100%/);
+ assert.match(compact,/\.runnit-ghost-wrap\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(compact,/\.runnit-ghost-card\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(compact,/\.runnit-ghost-wrap>\*\s*,\.runnit-ghost-card>\*\{min-width:0;max-width:100%\}/);
+ assert.match(compact,/\.runnit-ghost-hero h1\{[^}]*white-space:normal;overflow-wrap:anywhere/);
+ assert.match(compact,/\.runnit-ghost-page \.race-arcade-primary,\.runnit-ghost-page \.race-arcade-danger-link\{[^}]*min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere/);
+ assert.match(compact,/\.runnit-ghost-grid>div\{min-width:0;/);
+ assert.match(compact,/\.runnit-ghost-grid small\{[^}]*overflow-wrap:anywhere/);
+ assert.match(compact,/\.runnit-ghost-secondary\{[^}]*min-height:44px;[^}]*white-space:normal/);
+ assert.match(compact,/\.runnit-ghost-status,\.runnit-ghost-small\{[^}]*overflow-wrap:anywhere/);
+ assert.match(compact,/\.runnit-ghost-result\{[^}]*safe-area-inset-top[^}]*safe-area-inset-bottom/);
+ assert.match(screen,/showSummary \? ' runnit-ghost-result' : ''/);
+ const finishStart=screen.indexOf('{showSummary && (');
+ const finish=screen.slice(finishStart,screen.indexOf('{!isActive && !showSummary',finishStart));
+ assert.match(finish,/onClick=\{exportJson\}/);
+ assert.match(finish,/onClick=\{reset\}/);
+ assert.match(finish,/onClick=\{guardFinishExit\}/);
+ assert.match(finish,/saveStatus === 'error'[\s\S]*?saveSummary\(showSummary\)/);
+ assert.match(screen,/<details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise<\/summary>/);
+ // Keep the existing vertical accessibility fallback; no forced clipping.
+ assert.doesNotMatch(css,/overflow-y\s*:\s*(hidden|clip)/);
+});
