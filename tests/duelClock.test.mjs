@@ -136,9 +136,9 @@ test('calibrated countdown and measurement share the same local start', async ()
   const {readFileSync} = await import('node:fs');
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('calibration.duelId === row.id'));
-  assert.ok(source.includes('deadline === null ? serverStart : localNow + (deadline - monoNow)'));
+  assert.ok(source.includes('calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
-  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : handoffWall + deadline - handoffNow'));
+  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: handoffWall + (deadline - handoffMono)'));
 });
 
 test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
@@ -159,11 +159,11 @@ test('calibrated countdown uses monotonic deadline and preserves legacy fallback
  assert.ok(map.includes('monotonicDeadline={matchOverlay.monotonicDeadline}'));
 });
 
-test('GO recovery uses monotonic time when calibrated', async () => {
+test('GO recovery uses monotonic time for calibrated and fallback deadlines', async () => {
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
- assert.ok(source.includes('const handoffNow = deadline === undefined ? handoffWall : handoffMono'));
- assert.ok(source.includes('isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)'));
+ assert.ok(source.includes('const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow))'));
+ assert.ok(source.includes('isDuelStartRecoverable(deadline, handoffMono)'));
 });
 
 test('duel motion epoch is carried from validated GO through race mount', async () => {
@@ -271,7 +271,7 @@ test('duel GO rejects countdown clock jumps before either calibrated or fallback
   assert.ok(handoff.includes('if (clockChanged || !isDuelStartRecoverable('));
   assert.ok(handoff.indexOf('return false;') < handoff.indexOf("setRace({ status: 'running'"));
   assert.ok(handoff.includes('setMatchedDuel(matchOverlay.lobby ?? null)'));
-  assert.ok(handoff.includes('handoffWall + deadline - handoffNow'));
+  assert.ok(handoff.includes('handoffWall + (deadline - handoffMono)'));
   const {gpsFieldClockChanged} = await import('../src/lib/gpsField.ts');
   const wall = 1800000000000, mono = 5000, end = mono + 10000;
   for (const drift of [-2000, -1001, 1001, 2000]) {
@@ -356,4 +356,52 @@ test('Ghost existing timer uses one monotonic observation for guard and live dis
   assert.ok(source.includes('now - fixTimestampMs'));
   assert.ok(source.includes('advanceLiveGpsSprint(prior, sample, observedNow)'));
   assert.ok(source.includes('ghostSummary(state, finalSteps,'));
+});
+
+test('calibrated, missing and stale server calibration keep a fixed GO across small wall corrections', async () => {
+ const {readFileSync}=await import('node:fs');
+ const {isDuelStartRecoverable}=await import('../src/lib/duelStartLatch.ts');
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const start=source.indexOf('const calibratedDeadline =');
+ const end=source.indexOf('if (isDuelStartRecoverable(deadline, monoNow)',start);
+ assert.ok(start>=0&&end>start);
+ const admit=new Function('calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {deadline,measurementStartedAt};');
+ const goStart=source.indexOf('const deadline = matchOverlay.monotonicDeadline;');
+ const goEnd=source.indexOf('return true;',goStart);
+ assert.ok(goStart>=0&&goEnd>goStart);
+ const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race',source.slice(goStart,goEnd)+'return true;');
+ const server=1800000000000, mono=1000, wall=server-30000;
+ const serverStart=server+10000;
+ const matching={accountId:'u',duelId:'d',sample:estimateDuelClock(mono,mono,server)};
+ const stale={...matching,sample:estimateDuelClock(0,0,server-60001)};
+ for(const distance of [50,75,100]){
+  for(const [sample,expected] of [[matching,11000],[null,41000],[{...matching,duelId:'other'},41000],[stale,41000]]){
+   const initialMono=sample===stale?60001:mono;
+   const projected=admit(sample,{id:'u'},{id:'d'},serverStart,initialMono,wall,duelMonotonicDeadline);
+   const deadline=sample===stale?100001:expected;
+   assert.equal(projected.deadline,deadline);
+   assert.equal(projected.measurementStartedAt,wall+(deadline-initialMono));
+   const overlay={monotonicDeadline:deadline,clockEpochOffsetMs:wall-initialMono,lobby:{id:'d'}};
+   for(const delay of [0,250,9999,10000]){
+    for(const drift of [-251,-250,0,250,251]){
+     let result=null,restored=null;
+     const handoffMono=deadline+delay, handoffWall=wall+(handoffMono-initialMono)+drift;
+     const ok=go(overlay,{now:()=>handoffWall},{now:()=>handoffMono},duelClockDiscontinuous,isDuelStartRecoverable,v=>{result=v},v=>{restored=v},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:distance});
+     const accepted=delay<10000&&Math.abs(drift)<=250;
+     assert.equal(ok,accepted);
+     if(accepted){
+      assert.equal(result.startedAt,serverStart);
+      assert.equal(result.targetDistanceM,distance);
+      assert.equal(result.measurementStartedAt-result.clockEpochOffsetMs,deadline);
+      assert.equal(handoffWall-result.measurementStartedAt,delay);
+     }else{
+      assert.equal(result.status,'idle');
+      assert.deepEqual(restored,{id:'d'});
+     }
+    }
+   }
+  }
+ }
+ assert.match(source,/monotonicDeadline: monoNow \+ ARCADE_COUNTDOWN_SECONDS \* 1000, clockEpochOffsetMs: wallNow - monoNow/);
+ assert.ok(source.includes('monotonicDeadline={matchOverlay.monotonicDeadline}'));
 });
