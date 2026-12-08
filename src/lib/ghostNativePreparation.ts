@@ -107,9 +107,13 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
   finish(isCurrent: () => boolean = () => true): NativeTerminalResult {
    const old = active?.sprint ? active : null;
    const timing = armTiming;
+   const preparation = pending;
    this.close();
    const final = cleanup;
-   const report = !old || old.status !== 'running' ? Promise.resolve(old) :
+   // An unconfirmed arm is not evidence. Still wait for the scoped stop
+   // (or a retired pending start's cleanup) before declaring it settled.
+   const report = !old ? Promise.all([preparation, final]).then(() => null) :
+    old.status !== 'running' ? Promise.resolve(old) :
     Promise.resolve(final).then(raw => {
      const next = raw as ProbeReport | null;
      return next && continuesArmedSprint(old, next) && next.status !== 'running' ? next : old;
