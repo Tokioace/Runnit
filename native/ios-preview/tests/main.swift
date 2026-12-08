@@ -840,3 +840,52 @@ do {
         }
     }
 }
+
+
+// A late GPS confirmation can arrive after a capture buffer fills. Only
+// omissions through the selected (inclusive) finish affect its evidence.
+// Deliberately exceed the requested sampling rate to exercise the hard cap.
+do {
+    var motion = RunnitMotionCapture()
+    var ballistic = RunnitBallisticCapture()
+    for i in 0..<3000 {
+        let t = Double(i) / 125
+        let phase = t.truncatingRemainder(dividingBy: 0.3)
+        let nearest = min(phase, 0.3-phase)
+        motion.push(time: t, magnitude: 0.5 + 8 * exp(-pow(nearest/0.035,2)))
+        ballistic.push(time: t, specificForce: 9.80665, rotationRate: 0)
+    }
+    let go = 14.0, finish = 23.99
+    let before = motion.summarize(from: go, through: finish)
+    let beforeFull = motion.summarize(from: go, through: finish, fullWindowCadence: true)
+    check(before.state == "sprint-like" && before.cadence != nil, "complete sprint before motion cap")
+    check(beforeFull.state == "sprint-like" && beforeFull.cadence != nil, "complete full-window cadence before cap")
+    check(ballistic.summarize(from: go, through: finish).detected == false, "complete negative ballistic evidence")
+    motion.push(time: 24, magnitude: 0)
+    ballistic.push(time: 24, specificForce: 9.80665, rotationRate: 0)
+    motion.push(time: 24.01, magnitude: 0)
+    ballistic.push(time: 24.01, specificForce: 9.80665, rotationRate: 0)
+    let after = motion.summarize(from: go, through: finish)
+    let afterFull = motion.summarize(from: go, through: finish, fullWindowCadence: true)
+    check(after.state == before.state && after.cadence == before.cadence &&
+        after.samples == before.samples && after.candidates == before.candidates &&
+        after.gaps == before.gaps && after.coverage == before.coverage, "post-finish omission cannot change motion summary")
+    check(afterFull.state == beforeFull.state && afterFull.cadence == beforeFull.cadence, "post-finish omission cannot change FairPlay cadence")
+    check(ballistic.summarize(from: go, through: finish).detected == false, "post-finish omission cannot change negative ballistic evidence")
+    for end in [24.0,24.01] {
+        let incomplete = motion.summarize(from: go, through: end)
+        check(incomplete.gaps == 0 && incomplete.coverage >= 0.95 && incomplete.state == "incomplete" &&
+            incomplete.cadence == nil, "omission at or before finish invalidates cadence even with high coverage")
+        check(motion.summarize(from: go, through: end, fullWindowCadence: true).state == "incomplete", "full-window cadence must remain incomplete")
+        check(ballistic.summarize(from: go, through: end).detected == nil, "missing samples at finish cannot establish negative ballistic evidence")
+    }
+    // A delayed omitted sample earlier than the first omitted callback must
+    // also invalidate the window. It cannot change the retained sample count.
+    motion.push(time: 23.995, magnitude: 0)
+    ballistic.push(time: 23.995, specificForce: 9.80665, rotationRate: 0)
+    check(motion.summarize(from: go, through: 23.995).state == "incomplete", "earliest omitted motion timestamp wins")
+    check(ballistic.summarize(from: go, through: 23.995).detected == nil, "earliest omitted ballistic timestamp wins")
+    check(motion.summarize(from: 0, through: 24.01).samples == 3000, "native capture cap unchanged")
+    check(motion.summarize(from: go, through: finish).state == before.state, "earlier complete window preserved")
+    check(ballistic.summarize(from: go, through: finish).detected == false, "earlier complete ballistic window preserved")
+}
