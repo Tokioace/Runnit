@@ -7,7 +7,10 @@ test('finish hardware failures do not escape and partially started sounds are st
  let ctx;
  class FakeAudio {
   state='running';currentTime=0;destination={};sampleRate=100;
-  nodes=[];failCreateAt=0;failStopAt=0;noiseFails=false;noiseStops=[];
+  nodes=[];failCreateAt=0;failStopAt=0;noiseFails=false;noiseStops=[];listeners=new Set();noise=null;
+  addEventListener(name,fn){assert.equal(name,'statechange');this.listeners.add(fn);}
+  removeEventListener(name,fn){assert.equal(name,'statechange');this.listeners.delete(fn);}
+  changeState(state){this.state=state;for(const fn of [...this.listeners])fn();}
   constructor(){ctx=this;}
   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}},connect(){return this;}};}
   createOscillator(){
@@ -18,13 +21,15 @@ test('finish hardware failures do not escape and partially started sounds are st
    this.nodes.push(node);return node;
   }
   createBuffer(){return {getChannelData(){return new Float32Array(180);}};}
-  createBufferSource(){return {connect(filter){return filter;},start(){},stop(at){ctx.noiseStops.push(at);if(ctx.noiseFails&&at!==undefined)throw Error('noise stop failed');}};}
+  createBufferSource(){return this.noise={connect(filter){return filter;},start(){},stop(at){ctx.noiseStops.push(at);if(ctx.noiseFails&&at!==undefined)throw Error('noise stop failed');}};}
   createBiquadFilter(){return {frequency:{setValueAtTime(){},linearRampToValueAtTime(){}},Q:{},connect(gain){return gain;}};}
  }
  try{
   globalThis.window={AudioContext:FakeAudio};
   // Initialize the fake context without scheduling any sounds.
   scheduleArcadeStartSfx(Date.now()-10000);
+  // Retire the initialization-only empty countdown (no live tones).
+  ctx.changeState('suspended');ctx.changeState('running');
   ctx.failCreateAt=1;
   assert.doesNotThrow(()=>playArcadeFinishSfx());
   assert.equal(ctx.nodes.length,0);
@@ -40,10 +45,29 @@ test('finish hardware failures do not escape and partially started sounds are st
   assert.equal(ctx.nodes.length,2);
   assert.equal(ctx.noiseStops.length,2);
   assert.equal(ctx.noiseStops.at(-1),undefined);
+  assert.equal(ctx.listeners.size,1);
+  ctx.nodes.forEach(n=>n.onended());assert.equal(ctx.listeners.size,0);
   ctx.nodes=[];ctx.noiseFails=false;ctx.noiseStops=[];
   assert.doesNotThrow(()=>playArcadeFinishSfx());
   assert.equal(ctx.nodes.length,2);
   assert.equal(ctx.noiseStops.length,1);
+  assert.equal(ctx.listeners.size,1);
+  ctx.nodes[0].onended();ctx.nodes[1].onended();assert.equal(ctx.listeners.size,1);
+  ctx.noise.onended();assert.equal(ctx.listeners.size,0);
+  for(const state of ['suspended','interrupted','closed']){
+   ctx.nodes=[];ctx.noiseStops=[];
+   playArcadeFinishSfx();const old=ctx;
+   assert.equal(old.listeners.size,1);
+   old.changeState(state);
+   assert.equal(old.listeners.size,0);
+   assert.deepEqual(old.nodes.map(n=>n.stops.length),[2,2]);
+   assert.deepEqual(old.noiseStops.slice(-1),[undefined]);
+   // Late end events cannot reattach the listener or stop a new sound.
+   old.nodes.forEach(n=>n.onended());old.noise.onended();
+   if(state!=='closed')old.changeState('running');
+   else {scheduleArcadeStartSfx(Date.now()-10000)?.();assert.notEqual(ctx,old);}
+   assert.equal(old.listeners.size,0);
+  }
   ctx.nodes=[];ctx.failStopAt=1;
   assert.equal(scheduleArcadeStartSfx(Date.now()+3000),null);
   assert.equal(ctx.nodes[0].stops.at(-1),undefined);

@@ -61,8 +61,15 @@ export async function unlockRaceAudio(): Promise<boolean> {
 
 type Stop = () => void;
 
+/** A paused audio clock must not replay old race sounds after recovery. */
+function watchAudioInterruption(ctx: AudioContext, retire: Stop): Stop {
+  const onStateChange = () => { if (ctx.state !== 'running') retire(); };
+  ctx.addEventListener?.('statechange', onStateChange);
+  return () => ctx.removeEventListener?.('statechange', onStateChange);
+}
+
 function tone(ctx: AudioContext, at: number, duration: number, startHz: number, endHz: number,
-  level = 0.14, wave: OscillatorType = 'sawtooth'): Stop {
+  level = 0.14, wave: OscillatorType = 'sawtooth', onEnded?: Stop): Stop {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = wave;
@@ -80,6 +87,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
     try { oscillator.stop(); } catch {}
     throw error;
   }
+  if (onEnded) oscillator.onended = onEnded;
   return () => { try { oscillator.stop(); } catch {} };
 }
 
@@ -115,15 +123,10 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     return null;
   }
   let current = true;
-  const onStateChange = () => {
-    // The Web Audio clock may pause independently of the race clock.
-    // Retire old tones before a resumed graph can replay the old countdown.
-    if (ctx.state !== 'running') retire();
-  };
   const retire: CountdownAudioStop = (preserveGo = false) => {
     if (!current) return;
     current = false;
-    ctx.removeEventListener?.('statechange', onStateChange);
+    removeInterruption();
     warnings.forEach(stop => stop());
     const elapsed = now() - deadline;
     // Only an explicit successful handoff may let the bounded GO sound finish.
@@ -136,7 +139,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     }
   };
   retire.isCurrent = () => current;
-  ctx.addEventListener?.('statechange', onStateChange);
+  const removeInterruption = watchAudioInterruption(ctx, retire);
   return retire;
 }
 
@@ -146,13 +149,19 @@ export function playArcadeFinishSfx(): void {
   if (!ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime + 0.01;
   const chimes: Stop[] = [];
+  let remaining = 0;
+  let removeInterruption: Stop = () => {};
+  const ended = () => { if (--remaining === 0) removeInterruption(); };
   try {
-    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square'));
-    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle'));
+    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square', ended));
+    remaining++;
+    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle', ended));
+    remaining++;
   } catch {
     chimes.forEach(stop => stop());
     return; // Optional audio must never interrupt the result or its persistence.
   }
+  let stopNoise: Stop | undefined;
   try {
     const duration = 1.8;
     const samples = Math.round(ctx.sampleRate * duration);
@@ -185,5 +194,15 @@ export function playArcadeFinishSfx(): void {
       try { noise.stop(); } catch {}
       throw error;
     }
+    noise.onended = ended;
+    remaining++;
+    stopNoise = () => { try { noise.stop(); } catch {} };
   } catch { /* Silent fallback on unavailable audio hardware. */ }
+  // Even if optional crowd noise failed, the chimes still have a lifetime.
+  // Do not resume or replay a finish sound after an interruption.
+  removeInterruption = watchAudioInterruption(ctx, () => {
+    removeInterruption();
+    chimes.forEach(stop => stop());
+    stopNoise?.();
+  });
 }
