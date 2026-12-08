@@ -694,6 +694,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   const clearAbortedDuel = React.useCallback((duelId: string, remote: boolean) => {
     if (!authUser || finishAccountRef.current !== authUser.id || activeDuelIdRef.current !== duelId) return;
+    // Completion and abandonment cannot both be valid terminal transitions.
+    if (completedDuelIdsRef.current.has(duelId)) return;
     recoveryRevisionRef.current += 1;
     endedDuelIdsRef.current.add(duelId);
     knownNonOpenRunIdsRef.current.add(duelId);
