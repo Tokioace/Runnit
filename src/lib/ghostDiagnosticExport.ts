@@ -1,8 +1,9 @@
 type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
-export async function exportGhostDiagnostic(win: Window, json: string, target: number): Promise<void> {
+export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost'): Promise<void> {
   if (![50, 75, 100].includes(target)) throw new Error('Invalid diagnostic distance');
-  const filename = 'runnit-ghost-run-' + target + 'm.json';
+  if (mode !== 'ghost' && mode !== 'duel') throw new Error('Invalid diagnostic mode');
+  const filename = 'runnit-' + mode + '-run-' + target + 'm.json';
   const cap = (win as Window & { Capacitor?: ExportBridge }).Capacitor;
   // Match native probe/auth bridge detection when the optional platform
   // helper is absent. An explicit web platform must remain a web download.
@@ -26,3 +27,6 @@ export async function exportGhostDiagnostic(win: Window, json: string, target: n
     win.setTimeout(() => URL.revokeObjectURL(url), 2500);
   }
 }
+
+// Preserve the existing Ghost caller and filename contract without a second implementation.
+export { exportRaceDiagnostic as exportGhostDiagnostic };
