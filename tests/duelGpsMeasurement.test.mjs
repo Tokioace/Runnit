@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { syntheticPoint, createGpsSprint, advanceLiveGpsSprint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement } from '../src/lib/duelGpsMeasurement.ts';
+import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport } from '../src/lib/duelGpsMeasurement.ts';
 
 const start = 1700000000000;
 const fix = (m, ms, accuracy = 3) => syntheticPoint(m, start + ms, accuracy);
@@ -123,4 +123,57 @@ test('explicit duel interruption keeps its own boundary and resets acceleration 
     assert.equal(duel.sprint.finishTimestampMs,start+nextMs);
     assert.equal(duel.sprint.maxAccelMps2,maxAccel);
   }
+});
+
+test('local duel reference snapshot reuses actual GPS finish and never contains coordinates or identities',()=>{
+ for(const target of [50,75,100]){
+  let s=createDuelGpsMeasurement(target,start,fix(0,0));
+  assert.equal(duelReferenceReport(s),null);
+  for(let i=1;i<=Math.floor(target/10)-1;i++)s=apply(s,i*10,i*1000);
+  const t=(Math.floor(target/10))*1000;
+  s=apply(s,target-1,t);
+  s=apply(s,target+1,t+1000,500);
+  assert.equal(duelReferenceReport(s),null);
+  s=apply(s,target+5,t+2000,900);
+  const report=duelReferenceReport(s);
+  assert.equal(report.schema,'runnit-duel-diagnostic-v1');
+  assert.equal(report.durationSeconds,(t+500)/1000);
+  assert.equal(report.observationMs,t+2000);
+  assert.equal(report.crossingIntervalMs,1000);
+  assert.equal(report.finishTimingMethod,'interpolated');
+  assert.equal(report.recoveryEpisodes,0);
+  assert.equal(report.eligibility,'not-eligible');
+  assert.equal(report.targetMeters,target);
+  assert.equal(report.maxSpeedMps,duelGpsMetrics(s,20).maxSpeedMps);
+  assert.doesNotMatch(JSON.stringify(report),/latitude|longitude|timestamp|user_id|duel_id|runId|startedAt|1700000000000/);
+  assert.doesNotMatch(JSON.stringify(duelGpsMetrics(s,20)),/recoveryEpisodes|runnit-duel-diagnostic/);
+ }
+});
+test('explicit GPS recovery episodes are retained without manufacturing silent gaps',()=>{
+ let s=createDuelGpsMeasurement(50,start,fix(0,0));
+ for(let i=1;i<=4;i++)s=apply(s,i*10,i*1000);
+ s=apply(s,49,5000);s=apply(s,51,6000);
+ s=resumeDuelGpsMeasurement(s,start+6100);
+ s=resumeDuelGpsMeasurement(s,start+6200);
+ s=apply(s,55,7000);
+ s=apply(s,60,8000);
+ const report=duelReferenceReport(s);
+ assert.equal(report.recoveryEpisodes,1);
+ assert.equal(report.gpsObservationGapCount,0);
+ assert.equal(report.finishTimingMethod,'observed-after-gap');
+ assert.equal(report.crossingIntervalMs,null);
+ assert.equal(report.durationSeconds,7);
+ assert.deepEqual(duelReferenceReport(resumeDuelGpsMeasurement(s,start+9000)),report);
+});
+test('local reference evidence reaches only the live finished state, not the persisted finish payload',()=>{
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const start=source.indexOf('onFinish={(endedAt, metrics, referenceReport) => {');
+ const end=source.indexOf('        />',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end);
+ assert.match(block,/if \(finishAccountRef.current !== authUser.id/);
+ assert.match(block,/referenceReport: referenceReport \?\? undefined/);
+ const payload=block.slice(block.indexOf('const payload: PendingFinish'));
+ assert.doesNotMatch(payload,/referenceReport/);
+ assert.match(source,/motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\)\),\s*duelReferenceReport\(next\)\);/);
 });
