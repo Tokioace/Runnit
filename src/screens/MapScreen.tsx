@@ -1616,12 +1616,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       // Friendly preflight for the UI. The UNIQUE PARTIAL INDEX in Postgres
       // is still the real atomic protection against racing double-clicks,
       // extra tabs, malicious HTTP requests and concurrent devices.
-      const { data: activeHosted, error: activeCheckError } = await supabase
+      const { data: activeHosted, error: activeCheckError } = await withRequestDeadline(signal => supabase
         .from('duels')
         .select('id, status')
         .eq('host_user_id', authUser.id)
         .in('status', ['open', 'matched'])
-        .limit(1);
+        .limit(1).abortSignal(signal));
       if (finishAccountRef.current !== authUser.id) return;
       if (activeCheckError) throw activeCheckError;
       if (activeHosted?.length) {

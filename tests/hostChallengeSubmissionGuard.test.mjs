@@ -12,7 +12,7 @@ test('host dialog acquires a synchronous submission guard before rendering the b
 test('host creation checks the account before preflight and after each network boundary',()=>{
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun ='));
  assert.match(host,/if \(!authUser \|\| finishAccountRef.current !== authUser.id\) \{/);
- assert.match(host,/\.limit\(1\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(activeCheckError\)/);
+ assert.match(host,/await withRequestDeadline\(signal => supabase[\s\S]*?\.limit\(1\)\.abortSignal\(signal\)\);\s*if \(finishAccountRef.current !== authUser.id\) return;\s*if \(activeCheckError\)/);
  assert.match(host,/targetDistanceM: distanceMeters,\s*\}\);\s*if \(finishAccountRef.current !== authUser.id\) return;/);
 });
 test('latest GPS radius is rechecked after successful preflight before inserting the event',()=>{
@@ -39,7 +39,7 @@ test('host creation owns a synchronous lock until all requests settle and joinin
  const join=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks'));
  assert.match(map,/const hostingRunPendingRef = useRef\(false\)/);
  assert.match(host,/if \(hostingRunPendingRef.current\) throw new Error\([^\n]+\);\s*hostingRunPendingRef.current = true;\s*try \{/);
- assert.ok(host.indexOf('hostingRunPendingRef.current = true;')<host.indexOf('await supabase'));
+ assert.ok(host.indexOf('hostingRunPendingRef.current = true;')<host.indexOf('await withRequestDeadline'));
  assert.match(host,/finally \{\s*hostingRunPendingRef.current = false;\s*\}/);
  assert.match(map,/const openHostRunAt = \(point: Coordinates\) => \{\s*if \(!requireRaceAccount\(\)\) return;\s*if \(hostingRunPendingRef.current\) return;/);
  assert.match(join,/if \(hostingRunPendingRef.current\) \{\s*setRaceNotice\([^\n]+\);\s*return;\s*\}/);
@@ -52,4 +52,63 @@ test('failed creation reconciles owned events without retrying or claiming succe
  assert.match(recovery,/if \(finishAccountRef.current === authUser.id\) \{\s*hostedCreationRevisionRef.current \+= 1;\s*requestHostedDiscoveryRef.current\?\.\(\);\s*\}\s*throw error;\s*\} finally \{\s*hostingRunPendingRef.current = false;/);
  assert.doesNotMatch(recovery,/createDuel\(|setOpenRuns\(|setHostedOpenDuels\(|setRaceNotice\(/);
  assert.equal((host.match(/await createDuel\(/g)??[]).length,1);
+});
+
+test('host preflight and creation timeouts release the lock without publishing or automatically retrying an event',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {toGeographyPoint}=await import('../src/lib/duelLocation.ts');
+ const {canHostAt}=await import('../src/lib/mapHostPlacement.ts');
+ const db=readFileSync(new URL('../src/db/createDuel.ts',import.meta.url),'utf8');
+ const js=db.slice(db.indexOf('export async function')).replace('export async function createDuel(','async function createDuel(').replace('supabase: SupabaseClient','supabase').replace('}: CreateDuelParams','}');
+ const bounded=fn=>withRequestDeadline(fn,25);
+ const createDuel=new Function('withRequestDeadline','toGeographyPoint',js+'return createDuel;')(bounded,toGeographyPoint);
+ const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun =')).replace('(distanceMeters: number)','(distanceMeters)').replace('const created: OpenRun','const created');
+ const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
+ for(const target of [50,75,100])for(const stalled of ['preflight','insert'])for(const retired of [false,true]){
+  const account={current:'runner'},lock={current:false},revision={current:0},calls=[],writes=[],published=[],recoveries=[],notices=[];
+  const point={lat:48,lng:9};
+  const row={id:'race',host_user_id:'runner',status:'open',target_distance_m:target,created_at:'2026-12-08T21:30:00Z',expires_at:'2026-12-08T22:30:00Z'};
+  let release,signal,markStarted;
+  const started=new Promise(resolve=>{markStarted=resolve;});
+  let stalledOnce=false;
+  const query=(kind,s)=>{
+   calls.push(kind);
+   if(kind===stalled&&!stalledOnce){
+    stalledOnce=true;signal=s;
+    return new Promise(resolve=>{release=resolve;markStarted();});
+   }
+   return Promise.resolve({data:kind==='preflight'?[]:row,error:null});
+  };
+  const supabase={from:table=>{
+   assert.equal(table,'duels');
+   let kind='preflight',s;
+   const q={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,insert:args=>{kind='insert';writes.push(args);return q;},abortSignal:value=>{s=value;return q;},single:()=>query(kind,s),then:(resolve,reject)=>query(kind,s).then(resolve,reject)};
+   return q;
+  }};
+  const hostRun=setup(()=>true,{id:'runner'},account,{status:'idle'},()=>false,point,point,{username:'runner'},canHostAt,lock,supabase,bounded,{current:point},createDuel,{current:new Set()},()=>{},v=>notices.push(v),()=>true,revision,fn=>published.push(fn([])),fn=>published.push(fn([])),()=>{}, {current:()=>recoveries.push('read')});
+  const first=hostRun(target);
+  await started;
+  assert.equal(lock.current,true);assert.ok(signal instanceof AbortSignal);
+  await assert.rejects(hostRun(target),/bereits gespeichert/);
+  if(retired)account.current=null;
+  await assert.rejects(first,/Request deadline exceeded/);
+  assert.equal(signal.aborted,true);assert.equal(lock.current,false);
+  assert.deepEqual(calls,stalled==='preflight'?['preflight']:['preflight','insert']);
+  assert.equal(writes.length,stalled==='preflight'?0:1);
+  assert.deepEqual(published,[]);assert.deepEqual(notices,[]);
+  assert.deepEqual(recoveries,retired?[]:['read']);
+  assert.equal(revision.current,retired?0:1);
+  release({data:stalled==='preflight'?[]:row,error:null});
+  await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(published,[]);assert.equal(writes.length,stalled==='preflight'?0:1);
+  if(retired){await assert.rejects(hostRun(target),/Anmeldung erforderlich/);continue;}
+  // Explicit retry still performs the existing server preflight; a successful
+  // response may only publish the confirmed matching owner and distance.
+  await hostRun(target);
+  assert.equal(lock.current,false);assert.equal(published.length,2);
+  assert.equal(published[0][0].id,'race');
+  assert.equal(published[0][0].targetDistanceM,target);
+  assert.deepEqual(writes.at(-1),{host_user_id:'runner',location:'SRID=4326;POINT(9 48)',max_distance_km:1,target_distance_m:target,status:'open'});
+  if(stalled==='insert')assert.deepEqual(writes[0],writes[1]);
+ }
 });
