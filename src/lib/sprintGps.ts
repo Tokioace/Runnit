@@ -198,6 +198,14 @@ export function observedGpsAcceleration(state: GpsSprintState): number | null {
     ? state.maxAccelMps2 : null;
 }
 
+/** Existing shared Ghost/duel database range, not a sensor-quality limit.
+ * Validate the unrounded observation; preserve measured zero and precision.
+ * A missing or out-of-range value must not be coerced into that range. */
+export function gpsAccelerationForStorage(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 60
+    ? value : null;
+}
+
 /** All live GPS consumers share this epoch-clock freshness check. */
 export function isFreshLiveGpsFix(sample: GpsSample, receivedAtMs: number): boolean {
   return Number.isFinite(receivedAtMs) && Number.isFinite(sample.timestampMs) &&

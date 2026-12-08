@@ -128,3 +128,47 @@ test('a speed baseline without its acquisition interval cannot fabricate acceler
   assert.equal(next.previousSpeedStartOffsetMs,1000);
  }
 });
+
+test('Ghost save and duel RPC use the same unrounded acceleration storage boundary',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {gpsAccelerationForStorage}=await import('../src/lib/sprintGps.ts');
+ const {submitDuelResult}=await import('../src/db/submitDuelResult.ts');
+ const {ghostTraceDiagnostics}=await import('../src/lib/ghostRunSummary.ts');
+ const {profilePerformance}=await import('../src/lib/profilePerformance.ts');
+ const {performanceHistory}=await import('../src/lib/performanceHistory.ts');
+ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const a=source.indexOf('const acceleration = gpsAccelerationForStorage(');
+ const b=source.indexOf('savedRef.current = true;',a);
+ assert.ok(a>=0&&b>a);
+ const save=new Function('state','observedGpsAcceleration','gpsAccelerationForStorage','legacyPayload',
+  source.slice(a,b).replace('let payload: typeof legacyPayload & { max_accel_mps2?: number } =','let payload =')+'return payload;');
+ const duel=createDuelGpsMeasurement(50,start,fix(0,0));
+ const cases=[[false,0,null],[true,NaN,null],[true,Infinity,null],[true,-.001,null],
+  [true,0,0],[true,.0001,.0001],[true,4.123456,4.123456],[true,59.999,59.999],[true,60,60],[true,60.001,null]];
+ const at='2026-11-20T10:00:00Z',now=Date.parse('2026-11-28T00:00:00Z');
+ for(const [observed,value,expected] of cases){
+  const sprint={...duel.sprint,hasAccelerationObservation:observed,maxAccelMps2:value};
+  const ghost=save(sprint,observedGpsAcceleration,gpsAccelerationForStorage,{id:'g'});
+  const metrics=duelGpsMetrics({...duel,sprint},0);
+  assert.equal(ghost.max_accel_mps2,expected??undefined);
+  assert.equal(metrics.maxAccelMps2,expected??undefined);
+  // A legacy recovered pending result may still carry an out-of-range value.
+  let sent;
+  const client={rpc:async(name,args)=>{sent=args;return {data:null,error:null};}};
+  await submitDuelResult(client,'d',6000,{...metrics,maxAccelMps2:observedGpsAcceleration(sprint)??undefined});
+  assert.equal(sent.p_max_accel_mps2,expected);
+  assert.equal(sent.p_time_ms,6000);
+  const g={...ghost,created_at:at,target_distance_m:50,run_state:'finished',elapsed_ms:6000,max_speed_mps:8};
+  const d={id:'d',occurredAt:at,distanceM:50,timeMs:6000,completed:true,maxSpeedMps:8,maxAccelMps2:sent.p_max_accel_mps2};
+  const rows=performanceHistory([d],[g],now);
+  const positive=expected!==null&&expected>0?expected:null;
+  assert.equal(rows.find(r=>r.mode==='duel').acceleration,positive);
+  assert.equal(rows.find(r=>r.mode==='ghost').acceleration,positive);
+  const profileExpected=expected!==null&&expected>.1&&expected<=15?expected:null;
+  assert.equal(profilePerformance([{max_accel_mps2:sent.p_max_accel_mps2}],[]).acceleration,profileExpected);
+  assert.equal(profilePerformance([],[g]).acceleration,profileExpected);
+  const raw=observedGpsAcceleration(sprint);
+  assert.equal(ghostTraceDiagnostics(sprint,0,null).maxAccelMps2,raw===null?null:Number(raw.toFixed(2)));
+ }
+ assert.deepEqual(save(null,observedGpsAcceleration,gpsAccelerationForStorage,{id:'g'}),{id:'g'});
+});

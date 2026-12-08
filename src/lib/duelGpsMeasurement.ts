@@ -1,4 +1,4 @@
-import { gpsGapDiagnostics, observedGpsAcceleration, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
+import { gpsGapDiagnostics, observedGpsAcceleration, gpsAccelerationForStorage, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 import { createExperimentalRunReport, gpsFieldObservationMs, isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { duelObservedStepMetrics, type DuelMotionEvidence } from './duelMotionEvidence.ts';
@@ -72,7 +72,7 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
     ...duelObservedStepMetrics(steps, steps > 0 ? stepDistanceM / steps : undefined, motion),
     maxSpeedMps: sprint.maxSpeedMps,
     // Missing interval evidence is not a measured zero. Preserve existing precision.
-    maxAccelMps2: observedGpsAcceleration(sprint) ?? undefined,
+    maxAccelMps2: gpsAccelerationForStorage(observedGpsAcceleration(sprint)) ?? undefined,
     distanceM: sprint.distanceM,
     metricsJson: {
       avgAccuracyM: sprint.acceptedSamples ? state.accuracySum / sprint.acceptedSamples : null,
