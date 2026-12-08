@@ -130,3 +130,15 @@ test('retired owned discovery aborts a stalled read and never dispatches when al
   await assert.rejects(listHostedOpenDuels(client, host, parent.signal), /Request aborted/);
   assert.equal(calls, 1);
 });
+
+test('owned discovery distinguishes a confirmed empty list from a malformed or missing response', async () => {
+  let data;
+  const q={select:()=>q,eq:()=>q,is:()=>q,order:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};
+  const client={from:()=>q};
+  for(const invalid of [null,undefined,{},false,0,'']){
+    data=invalid;
+    await assert.rejects(listHostedOpenDuels(client,host), /Owned duel list could not be confirmed/);
+  }
+  data=[];
+  assert.deepEqual(await listHostedOpenDuels(client,host),[]);
+});
