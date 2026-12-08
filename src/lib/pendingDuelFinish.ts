@@ -1,4 +1,5 @@
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
+import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 
 /** Recover only the last measured finish for this account. Browser data is
  * untrusted and does not confer ranking eligibility or prove a sprint. */
@@ -27,6 +28,7 @@ function aggregateMetrics(value: unknown): DuelMetrics | undefined {
     const fields: Record<string, unknown> = finiteFields(diagnostic, ['avgAccuracyM','samplesUsed','rejectedSamples','staleFixes','motionCoverage','motionSamples','motionGapCount','sprintCadenceSpm']);
     if (typeof diagnostic.usedPrestartFix === 'boolean') fields.usedPrestartFix = diagnostic.usedPrestartFix;
     if (diagnostic.measurement === 'gps-displacement-v1') fields.measurement = diagnostic.measurement;
+    if (diagnostic.stepCounterVersion === SPRINT_STEP_COUNTER_VERSION) fields.stepCounterVersion = diagnostic.stepCounterVersion;
     if (typeof diagnostic.motionEvidence === 'string' && ['consistent','uncertain','incomplete'].includes(diagnostic.motionEvidence)) fields.motionEvidence = diagnostic.motionEvidence;
     fields.verification = 'unverified';
     result.metricsJson = fields;
