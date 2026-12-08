@@ -39,7 +39,7 @@ test('late timer or motion callback cannot continue a replacement run',()=>{
  gps.close();gps.open();const current=gps.capture();
  assert.equal(old(),false);assert.equal(current(),true);
  assert.match(source,/const isGpsLive = gpsLifetime.current.capture\(\);\s*const handler = \(event: DeviceMotionEvent\) => \{\s*if \(!lifetime.current.isActive\(\) \|\| phaseRef.current !== 'running' \|\| !isGpsLive\(\)\) return;/);
- assert.match(source,/const isGpsLive = gpsLifetime.current.capture\(\);\s*const timer = window.setInterval\(\(\) => \{\s*if \(!isGpsLive\(\) \|\| phaseRef.current !== 'running'\) return;\s*const moment = Date.now\(\);\s*if \(!stopAtDurationLimit\(moment\)\) setNow\(moment\);/);
+ assert.match(source,/const isGpsLive = gpsLifetime.current.capture\(\);\s*const timer = window.setInterval\(\(\) => \{\s*if \(!isGpsLive\(\) \|\| phaseRef.current !== 'running'\) return;\s*const moment = Date.now\(\);\s*const monoNow = performance.now\(\);\s*const monoStart = monotonicStartRef.current;\s*if \(!stopAtDurationLimit\(moment, monoNow\) && monoStart !== null\) \{\s*setLiveElapsedMs\(raceMonotonicElapsedMs\(monoStart, monoNow\)\);\s*\}\s*\}, 75\);/);
 });
 
 

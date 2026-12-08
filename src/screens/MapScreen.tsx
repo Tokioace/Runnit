@@ -12,6 +12,7 @@ import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
 import { LocateFixed } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
+import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createDuel } from '../db/createDuel';
 import { getNearbyDuels } from '../db/getNearbyDuels';
@@ -2435,7 +2436,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     const monoMs = performance.now();
     return {
       monoMs,
-      elapsedMs: Math.max(0, monoMs - (startedAt - clockEpochOffsetMs)),
+      elapsedMs: raceMonotonicElapsedMs(startedAt - clockEpochOffsetMs, monoMs),
       clockInvalid: duelClockDiscontinuous(clockEpochOffsetMs, Date.now(), monoMs),
     };
   });
@@ -2515,7 +2516,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (!clockInvalidRef.current && (!finishedRef.current || abortBusyRef.current)) {
         measurementClockInvalid(Date.now(), monoNow);
       }
-      setElapsedMs(timerAnchor.elapsedMs + Math.max(0, monoNow - timerAnchor.monoMs));
+      setElapsedMs(timerAnchor.elapsedMs + raceMonotonicElapsedMs(timerAnchor.monoMs, monoNow));
     }, 50);
     return () => clearInterval(id);
   }, [timerAnchor]);
