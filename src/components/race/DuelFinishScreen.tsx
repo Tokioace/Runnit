@@ -9,6 +9,7 @@ import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
 import { createFinishRefresh } from '../../lib/finishRefresh';
+import { withRequestDeadline } from '../../lib/requestDeadline';
 
 export type DuelResultRow = {
   user_id: string;
@@ -78,9 +79,9 @@ export default function DuelFinishScreen({
     let active = true;
     let terminalConfirmed = false;
     const request = createFinishRefresh(async () => {
-      const duelResponse = await supabase.from('duels')
+      const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id')
-        .eq('id', duelId).maybeSingle();
+        .abortSignal(signal).eq('id', duelId).maybeSingle());
       if (!active) return;
       if (duelResponse.error) {
         setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');

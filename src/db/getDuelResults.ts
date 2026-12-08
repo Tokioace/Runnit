@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export async function getDuelResults(supabase: SupabaseClient, duelId: string) {
-  return await supabase.rpc('get_duel_results', { p_duel_id: duelId });
+  return await withRequestDeadline(signal => supabase.rpc('get_duel_results', { p_duel_id: duelId }).abortSignal(signal));
 }
