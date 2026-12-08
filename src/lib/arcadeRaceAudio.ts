@@ -1,7 +1,7 @@
 /**
  * Short original arcade SFX, generated with Web Audio (no borrowed recordings).
  * Audio is unlocked by a real user tap on READY / TON AN.
- * Visual timing always uses the server's absolute start_at timestamp.
+ * Countdown timing uses the caller's monotonic GO deadline when available.
  */
 let context: AudioContext | null = null;
 let isMuted = false;
@@ -82,14 +82,19 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
 }
 
 /** Ten warning beeps, then one long green-light GO sound. */
-export function scheduleArcadeStartSfx(startsAt: number): ((preserveGo?: boolean) => void) | null {
-  if (!Number.isFinite(startsAt)) return null;
+export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number): ((preserveGo?: boolean) => void) | null {
+  const deadline = monotonicDeadline ?? startsAt;
+  // Scheduling and cleanup must agree on the same clock domain. Retain the
+  // wall-clock fallback for legacy callers without a monotonic deadline.
+  const now = monotonicDeadline === undefined ? () => Date.now() : () => performance.now();
+  if (!Number.isFinite(deadline)) return null;
   const ctx = audio();
   if (!ctx || ctx.state !== 'running') return null;
   const warnings: Stop[] = [];
   const go: Stop[] = [];
   let goAt: number | null = null;
-  const secondsUntilStart = (startsAt - Date.now()) / 1000;
+  const secondsUntilStart = (deadline - now()) / 1000;
+  if (!Number.isFinite(secondsUntilStart)) return null;
   try {
     for (const [remaining, frequency] of [[10, 460], [9, 480], [8, 500], [7, 520], [6, 540], [5, 560], [4, 580], [3, 620], [2, 720], [1, 820]] as const) {
       const delay = secondsUntilStart - remaining;
@@ -109,7 +114,7 @@ export function scheduleArcadeStartSfx(startsAt: number): ((preserveGo?: boolean
   }
   return (preserveGo = false) => {
     warnings.forEach(stop => stop());
-    const elapsed = Date.now() - startsAt;
+    const elapsed = now() - deadline;
     // Only an explicit successful handoff may let the bounded GO sound finish.
     // Do not leave a suspended or substantially delayed audio clock armed.
     const audioElapsed = goAt === null ? NaN : (ctx.currentTime - goAt) * 1000;
