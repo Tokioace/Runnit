@@ -1132,10 +1132,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           let hostUsers: Array<{ id: string; username: string }> = [];
           if (hostIds.length > 0) {
             try {
-              const { data: names, error: namesError } = await supabase
+              const { data: names, error: namesError } = await withRequestDeadline(signal => supabase
                 .from('users')
                 .select('id, username')
-                .in('id', hostIds);
+                .in('id', hostIds).abortSignal(signal));
               if (!namesError && names) hostUsers = names;
             } catch {
               // A rejected nickname request must not discard valid races.
