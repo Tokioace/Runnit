@@ -11,7 +11,7 @@ test('the account-keyed map reserves its saved duel before realtime and recovery
 });
 test('direct recovery of the reserved duel includes readiness and handles all confirmed race statuses',()=>{
  const recover=map.slice(map.indexOf('const queue = createDuelRecoveryQueue'),map.indexOf('const whenVisible ='));
- assert.match(recover,/const \{ data: latest, error: statusError \} = await withRequestDeadline\(signal => supabase.from\('duels'\)\s*\.select\('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready'\)\s*\.abortSignal\(signal\)\.eq\('id', activeId\).maybeSingle\(\)\)/);
+ assert.match(recover,/const \{ data: latest, error: statusError \} = await withRequestDeadline\(signal => supabase.from\('duels'\)\s*\.select\('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready'\)\s*\.abortSignal\(signal\)\.eq\('id', activeId\)\.maybeSingle\(\), 15000, recoveryController\.signal\)/);
  assert.match(recover,/if \(!current\(\) \|\| statusError \|\| activeDuelIdRef.current !== activeId\) return;/);
  assert.match(recover,/if \(latest && \(latest.host_user_id !== authUser.id && latest.challenger_user_id !== authUser.id\)\) return;/);
  assert.match(recover,/else if \(latest\?\.status === 'completed'\) \{\s*showCompletedDuel\(latest\);\s*\} else if \(latest\?\.status === 'matched'\) \{\s*applyMatchedDuel\(latest\);/);
