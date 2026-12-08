@@ -875,13 +875,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     let assertAccount: () => void;
     try { assertAccount = beginAccountMutation(); } catch { return; }
     let active = true;
+    const recoveryController = new AbortController();
     const current = () => active && uncertainSaveRef.current === payload &&
       measurementAccountCurrent(isLive, assertAccount);
     const refresh = createFinishRefresh(async () => {
       if (!current() || document.visibilityState !== 'visible') return;
       const { data, error } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
         .select('id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source' + ('max_accel_mps2' in payload ? ',max_accel_mps2' : ''))
-        .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle());
+        .eq('user_id', payload.user_id).eq('id', payload.id).abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
       if (!current() || error || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
       setSaveStatus('saved');
@@ -904,6 +905,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       active = false;
       refresh.close();
       window.clearInterval(timer);
+      recoveryController.abort();
       window.removeEventListener('online', whenVisible);
       window.removeEventListener('focus', whenVisible);
       document.removeEventListener('visibilitychange', whenVisible);
