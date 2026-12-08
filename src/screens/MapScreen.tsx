@@ -2533,6 +2533,8 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     }
   };
   const watchIdRef = useRef<number | null>(null);
+  // Shared by the existing GPS and IMU callbacks, including cached-page suspension.
+  const pageHiddenRef = useRef(false);
   useEffect(() => {
     const isLive = measurementLifetime.current.capture();
     const id = setInterval(() => {
@@ -2561,6 +2563,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     const handle = (pos: GeolocationPosition) => {
       if (!active || finishedRef.current) return;
       if (!isLive()) return;
+      if (pageHiddenRef.current || document.visibilityState !== 'visible') return;
       const receivedAtMs = Date.now();
       if (measurementClockInvalid(receivedAtMs, performance.now())) return;
       const next = advanceDuelGpsMeasurement(measurementRef.current, {
@@ -2586,6 +2589,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     };
     const handleError = (error: GeolocationPositionError) => {
       if (!active || !isLive() || finishedRef.current || clockInvalidRef.current) return;
+      if (pageHiddenRef.current || document.visibilityState !== 'visible') return;
       const errorAtMs = Date.now();
       if (measurementClockInvalid(errorAtMs, performance.now())) return;
       setGpsErrorNotice(duelGpsErrorNotice(error.code));
@@ -2616,7 +2620,6 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
   // Shared foreground peak detector; no extrapolation across iOS sensor suspensions.
   useEffect(() => {
     let wasVisible = true;
-    let pageHidden = false;
     const isLive = measurementLifetime.current.capture();
     const handler = (event: DeviceMotionEvent) => {
       if (finishedRef.current) return;
@@ -2624,7 +2627,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (document.visibilityState !== 'visible') return;
       const monoNow = performance.now();
       if (measurementClockInvalid(Date.now(), monoNow)) return;
-      if (pageHidden) return;
+      if (pageHiddenRef.current) return;
       const sample = motionEventSample(event, motionEpoch, monoNow);
       if (!sample || !motionCapture.current.push(sample)) return;
       const updated = liveStepCounter.current.push(sample);
@@ -2632,11 +2635,15 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     };
     const onVisibilityChange = () => {
       if (!isLive() || (finishedRef.current && !abortBusyRef.current)) return;
-      const visible = !pageHidden && document.visibilityState === 'visible';
+      const visible = !pageHiddenRef.current && document.visibilityState === 'visible';
       if (visible === wasVisible) return;
       wasVisible = visible;
       const monoNow = performance.now();
-      if (measurementClockInvalid(Date.now(), monoNow)) return;
+      const wallNow = Date.now();
+      if (measurementClockInvalid(wallNow, monoNow)) return;
+      // GPS acquisition uses wall time; do not interpolate or confirm across
+      // either edge of a suspension. Reuse the existing outage recovery.
+      measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, wallNow);
       // Use the fixed GO epoch, exactly as for IMU event timestamps.
       // Cut both edges of a background interval, even if it is brief.
       const boundary = motionEpoch + monoNow;
@@ -2646,11 +2653,11 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     // A cached page may be suspended without a corresponding visibility
     // notification. Treat pagehide/pageshow as the same observation boundary.
     const onPageHide = () => {
-      pageHidden = true;
+      pageHiddenRef.current = true;
       onVisibilityChange();
     };
     const onPageShow = () => {
-      pageHidden = false;
+      pageHiddenRef.current = false;
       onVisibilityChange();
     };
     window.addEventListener('pagehide', onPageHide);

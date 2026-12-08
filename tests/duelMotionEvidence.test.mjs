@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DuelMotionCapture, motionEventSample } from '../src/lib/duelMotionEvidence.ts';
 import { analyzeSprintCadence, syntheticSprintTrace } from '../src/lib/sprintCadence.ts';
-import { createDuelGpsMeasurement, duelGpsMetrics } from '../src/lib/duelGpsMeasurement.ts';
+import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, resumeDuelGpsMeasurement, duelGpsMetrics, duelReferenceReport } from '../src/lib/duelGpsMeasurement.ts';
 const start=1700000000000;
 const capture=(mode)=>{const c=new DuelMotionCapture(start); for(const s of syntheticSprintTrace(mode)) c.push({...s,timestampMs:start+s.timestampMs}); return c;};
 test('synthetic sprint rhythm agrees with plausible GPS pace, but remains diagnostic',()=>{
@@ -104,10 +104,10 @@ test('short background intervals retire queued IMU samples and preserve pre-inte
   const finishedRef = {current:false}, abortBusyRef = {current:false};
   const doc = {visibilityState:'hidden'};
   const visibility = new Function('document','performance','Date','isLive','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture',
-    'let wasVisible = true; let pageHidden = false; return () => {'+effect.slice(from,to)+'};')(
+    'motionEpoch','measurementClockInvalid','liveStepCounter','motionCapture','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
+    'let wasVisible = true; return () => {'+effect.slice(from,to)+'};')(
       doc,{now:()=>mono},{now:()=>start+mono},()=>live,finishedRef,abortBusyRef,
-      start,()=>false,{current:steps},{current:c});
+      start,()=>false,{current:steps},{current:c},{current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement);
   visibility();
   mono=1100; doc.visibilityState='visible'; visibility();
   assert.equal(push(1090,12),false);
@@ -188,11 +188,12 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const boundaries=[];
   let mono=0, live=true;
   const setup=new Function('document','window','performance','Date','measurementLifetime','finishedRef','abortBusyRef',
-    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount',
+    'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount','pageHiddenRef','measurementRef','resumeDuelGpsMeasurement',
     effect.slice(from,to).replace('event: DeviceMotionEvent','event'));
   const cleanup=setup(doc,win,{now:()=>mono},{now:()=>start+mono},{current:{capture:()=>()=>live}},
     {current:false},{current:false},start,()=>false,motionEventSample,{current:c},
-    {current:{push:s=>steps.push(s),resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},()=>{});
+    {current:{push:s=>steps.push(s),resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},()=>{},
+    {current:false},{current:createDuelGpsMeasurement(50,start,null)},resumeDuelGpsMeasurement);
   const motion=t=>win.emit('devicemotion',{timeStamp:t,acceleration:{x:1,y:0,z:0}});
   // Establish continuous coverage from GO before testing page suspension.
   for (let t=0;t<=1000;t+=100) { mono=t; motion(t); }
@@ -229,4 +230,79 @@ test('duel page suspension shares the visibility boundary without accepting cach
   assert.equal(win.listeners.size,0);
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
   assert.match(ghost,/window.addEventListener\('pagehide', pageHide\)/);
+});
+
+test('actual duel GPS watch shares both foreground edges with IMU and cannot finish from cached fixes', async () => {
+  const { syntheticPoint } = await import('../src/lib/sprintGps.ts');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+  const overlay = source.slice(source.indexOf('function RaceOverlay('));
+  const gps = overlay.slice(overlay.indexOf('// Use GPS fix timestamps'),overlay.indexOf('// Shared foreground peak detector'));
+  const motion = overlay.slice(overlay.indexOf('// Shared foreground peak detector'),overlay.indexOf('// GPS remains authoritative'));
+  const target = () => {
+    const listeners = new Map();
+    return {addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n),
+      emit:n=>listeners.get(n)?.(),listeners};
+  };
+  const doc = {...target(),visibilityState:'visible'}, win = target();
+  const fix=(m,t)=>syntheticPoint(m,start+t,3);
+  let state=createDuelGpsMeasurement(50,start,fix(0,0));
+  for(let i=1;i<=4;i++)state=advanceDuelGpsMeasurement(state,fix(i*10,i*1000),start+i*1000);
+  state=advanceDuelGpsMeasurement(state,fix(49,5000),start+5000);
+  state=advanceDuelGpsMeasurement(state,fix(51,6000),start+6000);
+  assert.equal(state.sprint.beyondTargetCount,1);
+  let mono=6100,live=true,watch,cleared=0,finishes=0;
+  const measurementRef={current:state},pageHiddenRef={current:false},finishedRef={current:false};
+  const ctx={
+    document:doc,window:win,Date:{now:()=>start+mono},performance:{now:()=>mono},
+    measurementLifetime:{current:{capture:()=>()=>live}},finishedRef,pageHiddenRef,
+    abortBusyRef:{current:false},clockInvalidRef:{current:false},measurementClockInvalid:()=>false,
+    measurementRef,advanceDuelGpsMeasurement,resumeDuelGpsMeasurement,watchIdRef:{current:null},
+    navigator:{geolocation:{watchPosition(success,error){watch={success,error};return 1;},clearWatch(){cleared++;}}},
+    motionEpoch:start,motionEventSample,motionCapture:{current:new DuelMotionCapture(start)},
+    liveStepCounter:{current:{resumeAfter(){},timestampsMs:[]}},setLiveStepCount(){},
+    setGpsErrorNotice(){},setMaxSpeed(){},setDisplayDistanceM(){},duelGpsErrorNotice:()=> 'gps',
+    raceStepTimestamps:()=>[],duelGpsMetrics,duelReferenceReport,
+    finishCallbackRef:{current(){finishes++;}}
+  };
+  const run=body=>new Function(...Object.keys(ctx),body)(...Object.values(ctx));
+  const stopGps=run(gps.slice(gps.indexOf('let active = true;'),gps.lastIndexOf('}, []);'))
+    .replace('pos: GeolocationPosition','pos').replace('error: GeolocationPositionError','error'));
+  const stopMotion=run(motion.slice(motion.indexOf('let wasVisible = true;'),motion.lastIndexOf('}, []);'))
+    .replace('event: DeviceMotionEvent','event'));
+  const observe=(m,t)=>{const p=fix(m,t);watch.success({timestamp:p.timestampMs,coords:{
+    latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracyM}});};
+  win.emit('pagehide'); // No visibilitychange yet.
+  assert.equal(pageHiddenRef.current,true);
+  assert.equal(measurementRef.current.resumeAfterMs,start+6100);
+  assert.equal(measurementRef.current.sprint.crossingTimestampMs,null);
+  assert.equal(measurementRef.current.recoveryEpisodes,1);
+  const hidden=measurementRef.current;
+  mono=6200;observe(54,6200);watch.error({code:2});
+  assert.equal(measurementRef.current,hidden);
+  assert.equal(finishes,0);
+  doc.visibilityState='hidden';doc.emit('visibilitychange');
+  mono=6300;win.emit('pageshow'); // Still hidden.
+  observe(54,6300);assert.equal(measurementRef.current,hidden);
+  mono=6400;doc.visibilityState='visible';doc.emit('visibilitychange');
+  assert.equal(measurementRef.current.resumeAfterMs,start+6400);
+  assert.equal(measurementRef.current.recoveryEpisodes,1);
+  mono=6500;doc.emit('visibilitychange'); // Duplicate does not extend cutoff.
+  assert.equal(measurementRef.current.resumeAfterMs,start+6400);
+  observe(55,6399);observe(55,6400);
+  assert.equal(measurementRef.current.sprint.lastDecision,'invalid-sample');
+  observe(55,6500);
+  assert.equal(measurementRef.current.sprint.crossingTimestampMs,start+6500);
+  assert.equal(measurementRef.current.sprint.crossingIntervalMs,null);
+  assert.equal(measurementRef.current.sprint.maxSpeedMps,state.sprint.maxSpeedMps);
+  assert.equal(finishes,0);
+  mono=7500;observe(60,7500);
+  assert.equal(finishes,1);
+  const completed=measurementRef.current;
+  mono=7600;win.emit('pagehide');observe(62,7600);
+  assert.equal(measurementRef.current,completed);
+  live=false;stopGps();stopMotion();
+  assert.equal(cleared,1);
+  assert.equal(doc.listeners.size,0);
+  assert.equal(win.listeners.size,0);
+  observe(63,7700);assert.equal(finishes,1);
 });

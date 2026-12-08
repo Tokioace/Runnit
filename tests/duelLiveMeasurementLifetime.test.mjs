@@ -26,7 +26,7 @@ test('live duel retires its session synchronously and guards GPS, motion and tim
   assert.ok(liveGuard >= 0 && timer.indexOf(effect) > liveGuard, effect);
  }
  assert.match(timer,/return \(\) => clearInterval\(id\);/);
- assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handle = \(pos: GeolocationPosition\) => \{\s*if \(!active \|\| finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*const receivedAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(receivedAtMs, performance\.now\(\)\)\) return;\s*const next = advanceDuelGpsMeasurement/);
+ assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handle = \(pos: GeolocationPosition\) => \{\s*if \(!active \|\| finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*if \(pageHiddenRef.current \|\| document.visibilityState !== 'visible'\) return;\s*const receivedAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(receivedAtMs, performance\.now\(\)\)\) return;\s*const next = advanceDuelGpsMeasurement/);
  assert.match(overlay,/const isLive = measurementLifetime.current.capture\(\);\s*const handler = \(event: DeviceMotionEvent\) => \{\s*if \(finishedRef.current\) return;\s*if \(!isLive\(\)\) return;\s*if \(document\.visibilityState !== 'visible'\) return;\s*const monoNow = performance\.now\(\);\s*if \(measurementClockInvalid\(Date\.now\(\), monoNow\)\) return;/);
  assert.match(overlay,/active = false;[\s\S]*?navigator.geolocation.clearWatch/);
  assert.match(overlay,/window.removeEventListener\('devicemotion', handler\)/);
