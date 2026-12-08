@@ -234,3 +234,68 @@ test('duel reference mode rejects absent recovery evidence, wrong mode, unfinish
   assert.throws(()=>summarizeFieldTrials(trials,'duel'));
  }
 });
+
+const referencePerformance=(steps=30)=>({steps,
+ speedInterval:{startOffsetMs:1000,endOffsetMs:2000,valueMps:7},
+ accelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,valueMps2:2}});
+function performanceReport(mode,patch={}){
+ const evidence={stepCounterVersion:'live-peak-sprint-v1',peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000},
+  peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000},maxAccelMps2:0};
+ if(mode==='ghost'){
+  const r=ghostReport(50);
+  Object.assign(r.diagnostics,evidence,{motionTraceTruncated:false},patch);
+  return r;
+ }
+ return {...duelReport(50),performance:{...evidence,stepsCount:30,motionSamples:100,motionGapCount:0,motionEvidence:'uncertain',...patch}};
+}
+test('both race modes compare independent step counts and exactly matched GPS support windows, including observed zero',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  attach(trials[0],performanceReport(mode));trials[0].referencePerformance=referencePerformance(32);
+  const zero=performanceReport(mode);
+  if(mode==='ghost')zero.steps_count=0;else zero.performance.stepsCount=0;
+  attach(trials[1],zero);trials[1].referencePerformance=referencePerformance(0);
+  trials[2].outcome='failed-no-export';trials[2].referencePerformance=referencePerformance();
+  const p=summarizeFieldTrials(trials,mode).distances[0].performance;
+  assert.equal(p.steps.providedReferences,3);assert.equal(p.steps.compared,2);
+  assert.equal(p.steps.meanSignedErrorSteps,-1);assert.equal(p.steps.medianAbsoluteErrorSteps,1);
+  assert.equal(p.steps.unevaluableRate,1/3);
+  assert.equal(p.speedInterval.meanAbsoluteErrorMps,1);
+  assert.equal(p.accelerationInterval.meanSignedErrorMps2,-2);
+ }
+});
+test('legacy, missing motion, absent acceleration and unmatched or out-of-race support windows are not zero errors',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan(),r=performanceReport(mode,{maxAccelMps2:null});
+  if(mode==='ghost')r.motion_samples=0;else {r.performance.motionSamples=0;r.performance.motionEvidence='incomplete';}
+  attach(trials[0],r);trials[0].referencePerformance=referencePerformance();
+  const outside=performanceReport(mode,{peakSpeedInterval:{startOffsetMs:9000,endOffsetMs:11000}});
+  attach(trials[1],outside);trials[1].referencePerformance={...referencePerformance(),speedInterval:{startOffsetMs:9000,endOffsetMs:11000,valueMps:8}};
+  attach(trials[2],mode==='ghost'?ghostReport(50):duelReport(50));trials[2].referencePerformance=referencePerformance();
+  const g=summarizeFieldTrials(trials,mode).distances[0].performance;
+  assert.equal(g.steps.compared,1);assert.equal(g.speedInterval.compared,1);assert.equal(g.accelerationInterval.compared,1);
+  const mismatch=ghostPlan();attach(mismatch[0],performanceReport(mode));
+  mismatch[0].referencePerformance={...referencePerformance(),speedInterval:{startOffsetMs:1000,endOffsetMs:2100,valueMps:8}};
+  assert.equal(summarizeFieldTrials(mismatch,mode).distances[0].performance.speedInterval.compared,0);
+ }
+});
+test('performance reference input is opt-in, rejects malformed intervals and does not change legacy statistics',()=>{
+ for(const mode of ['ghost','duel']){
+  assert.equal('performance' in summarizeFieldTrials(ghostPlan(),mode).distances[0],false);
+  for(const patch of [{steps:-1},{steps:2.5},{speedInterval:{startOffsetMs:1000,endOffsetMs:1000,valueMps:7}},{accelerationInterval:{startOffsetMs:1,middleOffsetMs:2,endOffsetMs:3,valueMps2:-1}},{steps:null,private:'x'}]){
+   const trials=ghostPlan();attach(trials[0],performanceReport(mode));trials[0].referencePerformance={...referencePerformance(),...patch};
+   assert.throws(()=>summarizeFieldTrials(trials,mode));
+  }
+  const trials=ghostPlan();trials[0].referencePerformance=referencePerformance();
+  assert.throws(()=>summarizeFieldTrials(trials,mode));
+ }
+});
+
+test('duel reference support ending at the reported millisecond finish is not lost to binary rounding',()=>{
+ const trials=ghostPlan(),ms=4004;
+ const report=performanceReport('duel',{peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:ms}});
+ report.durationSeconds=ms/1000;
+ attach(trials[0],report);
+ trials[0].referencePerformance={steps:null,speedInterval:{startOffsetMs:1000,endOffsetMs:ms,valueMps:7},accelerationInterval:null};
+ assert.equal(summarizeFieldTrials(trials,'duel').distances[0].performance.speedInterval.compared,1);
+});

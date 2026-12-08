@@ -43,5 +43,5 @@ test('Ghost and duel use identical inclusive GO and interpolated finish peak win
  assert.deepEqual(ghost.trace.map(s=>s.steps),[1,2,3]);
  assert.deepEqual(raceStepTimestamps(peaks,start,start-1),[]);
  const duel=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- assert.match(duel,/duelGpsMetrics\(next, raceStepTimestamps\(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs\).length,/);
+ assert.match(duel,/const steps = raceStepTimestamps\(liveStepCounter.current.timestampsMs, next.sprint.startedAtMs, next.sprint.finishTimestampMs\).length;\s*const motion = motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\);\s*finishCallbackRef.current\(next.sprint.finishTimestampMs,\s*duelGpsMetrics\(next, steps, motion\), duelReferenceReport\(next, steps, motion\)\);/);
 });

@@ -175,5 +175,24 @@ test('local reference evidence reaches only the live finished state, not the per
  assert.match(block,/referenceReport: referenceReport \?\? undefined/);
  const payload=block.slice(block.indexOf('const payload: PendingFinish'));
  assert.doesNotMatch(payload,/referenceReport/);
- assert.match(source,/motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\)\),\s*duelReferenceReport\(next\)\);/);
+ assert.match(source,/const steps = raceStepTimestamps\([\s\S]*?\)\.length;\s*const motion = motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\);\s*finishCallbackRef.current\(next.sprint.finishTimestampMs,\s*duelGpsMetrics\(next, steps, motion\), duelReferenceReport\(next, steps, motion\)\);/);
+});
+
+test('local duel performance retains the same finish-limited measurements and missing evidence',()=>{
+ let s=createDuelGpsMeasurement(50,start,fix(0,0));
+ for(let i=1;i<=5;i++)s=apply(s,i*9,i*1000);
+ s=apply(s,54,6000);s=apply(s,60,7000);
+ const motion={motionEvidence:'uncertain',motionCoverage:.9,motionSamples:100,motionGapCount:0,sprintCadenceSpm:null};
+ const p=duelReferenceReport(s,0,motion).performance;
+ assert.equal(p.stepsCount,0);
+ assert.equal(p.stepCounterVersion,'live-peak-sprint-v1');
+ assert.equal(p.motionSamples,100);
+ assert.equal(p.motionGapCount,0);
+ assert.equal(p.motionEvidence,'uncertain');
+ assert.equal(p.maxAccelMps2,duelGpsMetrics(s,0,motion).maxAccelMps2);
+ assert.deepEqual(p.peakSpeedInterval,s.sprint.peakSpeedInterval);
+ assert.deepEqual(p.peakAccelerationInterval,s.sprint.peakAccelerationInterval);
+ const missing=duelReferenceReport(s).performance;
+ assert.equal(missing.stepsCount,null);assert.equal(missing.motionSamples,null);assert.equal(missing.motionEvidence,null);
+ assert.doesNotMatch(JSON.stringify(duelGpsMetrics(s,0,motion)),/peakSpeedInterval|peakAccelerationInterval/);
 });

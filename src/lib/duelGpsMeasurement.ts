@@ -93,7 +93,7 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
 
 /** Local reference evidence only; a recovered server result cannot reconstruct this.
  * No IDs, timestamps, coordinates, native samples or ranking fields. */
-export function duelReferenceReport(state: DuelGpsMeasurement) {
+export function duelReferenceReport(state: DuelGpsMeasurement, steps?: number, motion?: DuelMotionEvidence) {
   const sprint = state.sprint;
   if (sprint.finishTimestampMs === null) return null;
   const report = createExperimentalRunReport('device-gps', sprint);
@@ -106,6 +106,16 @@ export function duelReferenceReport(state: DuelGpsMeasurement) {
     crossingIntervalMs: sprint.crossingIntervalMs,
     ...gpsGapDiagnostics(sprint),
     recoveryEpisodes: state.recoveryEpisodes ?? 0,
+    performance: {
+      stepsCount: steps ?? null,
+      stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
+      motionSamples: motion?.motionSamples ?? null,
+      motionGapCount: motion?.motionGapCount ?? null,
+      motionEvidence: motion?.motionEvidence ?? null,
+      peakSpeedInterval: sprint.peakSpeedInterval ?? null,
+      maxAccelMps2: observedGpsAcceleration(sprint),
+      peakAccelerationInterval: sprint.peakAccelerationInterval ?? null,
+    },
   };
 }
 export type DuelReferenceReport = NonNullable<ReturnType<typeof duelReferenceReport>>;
