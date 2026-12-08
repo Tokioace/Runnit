@@ -1,4 +1,4 @@
-import { summarizeMotionWindow } from './motionGap.ts';
+import { MAX_RACE_MOTION_SAMPLES, motionCaptureTruncatedAt, summarizeMotionWindow } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
 
@@ -24,7 +24,6 @@ export function duelObservedStepMetrics(
   };
 }
 
-const MAX_SAMPLES = 30000;
 
 /** Explicit Ready gesture only; permission failure is not a race failure. */
 export async function requestDuelMotionPermission(): Promise<void> {
@@ -86,7 +85,7 @@ export class DuelMotionCapture {
     if (this.resumeAfterMs !== null && sample.timestampMs <= this.resumeAfterMs) return false;
     const previous = this.samples[this.samples.length - 1];
     if (previous && sample.timestampMs <= previous.timestampMs) return false;
-    if (this.samples.length >= MAX_SAMPLES) {
+    if (this.samples.length >= MAX_RACE_MOTION_SAMPLES) {
       this.firstOmittedMs = Math.min(this.firstOmittedMs ?? Infinity, sample.timestampMs);
       return false;
     }
@@ -101,12 +100,12 @@ export class DuelMotionCapture {
     // recovery has already occurred by the time GPS confirms the finish.
     const edgeInterrupted = (index: number) =>
       (this.discontinuities.get(index) ?? Infinity) <= finishedAtMs;
+    const truncated = motionCaptureTruncatedAt(this.firstOmittedMs, finishedAtMs);
     const { coverage, gaps } = summarizeMotionWindow(samples, s => s.timestampMs,
       this.startedAtMs, finishedAtMs, this.discontinuities, {
-        leading: edgeInterrupted(0), trailing: edgeInterrupted(samples.length),
+        leading: edgeInterrupted(0), trailing: truncated || edgeInterrupted(samples.length),
       });
     const interrupted = this.firstResumeMs !== null && this.firstResumeMs <= finishedAtMs;
-    const truncated = this.firstOmittedMs !== null && this.firstOmittedMs <= finishedAtMs;
     const enough = !truncated && !interrupted && samples.length >= 10 && coverage >= 0.7 && gaps === 0;
     const analysis = enough ? analyzeSprintCadence(samples, true) : null;
     const speed = duration > 0 ? distanceM / (duration / 1000) : 0;

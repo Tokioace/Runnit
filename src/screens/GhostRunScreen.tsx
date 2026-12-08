@@ -23,6 +23,7 @@ import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClock
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
 import { motionEventSample } from '../lib/duelMotionEvidence';
+import { MAX_RACE_MOTION_SAMPLES } from '../lib/motionGap';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { screenWakeLockMessage } from '../lib/screenWakeLock';
@@ -40,7 +41,6 @@ type SavedRun = {
   elapsed_ms: number | null; steps_count: number; observed_distance_m: number;
 };
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
-const MAX_MOTION_SAMPLES = 30000;
 const MAX_GPS_SAMPLES = 3000;
 
 export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }) {
@@ -257,7 +257,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     let finalSteps = stepRef.current.count;
     if (reason === 'finished' && state.finishTimestampMs !== null) {
       const motion = ghostFinishMotion(motionTraceRef.current, stepRef.current.timestampsMs,
-        state.startedAtMs, state.finishTimestampMs);
+        state.startedAtMs, state.finishTimestampMs, firstMotionOmittedMsRef.current);
       motionTraceRef.current = motion.trace;
       finalSteps = motion.steps;
       gapCountRef.current = motion.gaps;
@@ -728,6 +728,16 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       const stamp = sample.timestampMs;
       const last = lastMotionAt.current;
       if (last !== null && stamp <= last) return;
+      // Match the duel capture: only retained observations feed the counter.
+      // Keep the earliest omitted acquisition time, including late arrivals.
+      if (motionTraceRef.current.length >= MAX_RACE_MOTION_SAMPLES) {
+        if (firstMotionOmittedMsRef.current === null) {
+          gapCountRef.current += 1;
+          setMotionGaps(gapCountRef.current);
+        }
+        firstMotionOmittedMsRef.current = Math.min(firstMotionOmittedMsRef.current ?? Infinity, stamp - start);
+        return;
+      }
       if (last !== null && stamp - last > 250) {
         gapCountRef.current += 1;
         setMotionGaps(gapCountRef.current);
@@ -736,15 +746,11 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       const magnitude = sample.accelerationMagnitudeMps2;
       const updated = stepRef.current.push(sample);
       if (updated !== null) setStepCount(updated);
-      if (motionTraceRef.current.length < MAX_MOTION_SAMPLES) {
-        motionTraceRef.current.push({
-          t_ms: stamp - start,
-          ax: safeNumber(a.x), ay: safeNumber(a.y), az: safeNumber(a.z),
-          magnitude: safeNumber(magnitude), steps: stepRef.current.count,
-        });
-      } else if (firstMotionOmittedMsRef.current === null) {
-        firstMotionOmittedMsRef.current = stamp - start;
-      }
+      motionTraceRef.current.push({
+        t_ms: stamp - start,
+        ax: safeNumber(a.x), ay: safeNumber(a.y), az: safeNumber(a.z),
+        magnitude: safeNumber(magnitude), steps: stepRef.current.count,
+      });
     };
     window.addEventListener('devicemotion', handler, { passive: true });
     return () => window.removeEventListener('devicemotion', handler);

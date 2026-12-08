@@ -38,7 +38,7 @@ test('motion omission after the finish does not truncate the sprint trace',()=>{
 test('coverage is reset per run, counted at the caps, and exported only locally',()=>{
  assert.match(source,/gpsTraceRef.current = \[\];\s*motionTraceRef.current = \[\];\s*gpsTraceOmittedRef.current = 0;\s*firstMotionOmittedMsRef.current = null;/);
  assert.match(source,/\} else \{\s*gpsTraceOmittedRef.current \+= 1;\s*\}/);
- assert.match(source,/\} else if \(firstMotionOmittedMsRef.current === null\) \{\s*firstMotionOmittedMsRef.current = stamp - start;/);
+ assert.match(source,/if \(motionTraceRef.current.length >= MAX_RACE_MOTION_SAMPLES\) \{[\s\S]*?firstMotionOmittedMsRef.current = Math.min\(firstMotionOmittedMsRef.current \?\? Infinity, stamp - start\);\s*return;/);
  const a=source.indexOf('const exportJson ='),b=source.indexOf('const reset =',a);
  assert.ok(a>=0&&b>a);
  const exported=source.slice(a,b);

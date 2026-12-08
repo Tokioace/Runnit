@@ -1,6 +1,16 @@
 /** Maximum interval between consecutive motion observations before a gap. */
 export const MAX_MOTION_GAP_MS = 250;
 
+/** Existing bounded Web race capture; shared by Ghost/Solo and duel. */
+export const MAX_RACE_MOTION_SAMPLES = 30000;
+
+/** The first omitted observation matters only if it belongs to the prefix
+ * ending at the inclusive finish (or other diagnostic window end). */
+export function motionCaptureTruncatedAt(firstOmittedMs: number | null, cutoffMs: number): boolean {
+  return firstOmittedMs !== null && Number.isFinite(firstOmittedMs) &&
+    firstOmittedMs >= 0 && firstOmittedMs <= cutoffMs;
+}
+
 type ExplicitMotionEdges = Readonly<{ leading?: boolean; trailing?: boolean }>;
 
 /** Missing observations at either edge of a known race window are gaps too.
