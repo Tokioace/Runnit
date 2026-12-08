@@ -936,3 +936,30 @@ do {
         check(evidence.confirmed(at: 1.25) == expected, "late preparation rest evidence shares predicate")
     }
 }
+
+// The same GPS-rest predicate is used before arm and for a late preparation fix.
+do {
+    for (speed, accuracy, expected) in [(0.0, 0.0, true), (0.25, 0.25, true),
+        (0.25001, 0.25, false), (0.5, 0.0, true), (0.51, 0.0, false),
+        (0.0, -1.0, false), (-0.01, 0.0, false), (Double.nan, 0.0, false),
+        (0.0, Double.infinity, false)] {
+        check(RunnitStationaryEvidence.supportsGPSRest(speed: speed, accuracy: accuracy) == expected,
+            "shared GPS rest predicate")
+        var evidence = RunnitStationaryEvidence()
+        for i in 0...60 { evidence.motion(time: Double(i)*0.02, magnitude: 0.1, rotation: 0.01) }
+        evidence.gps(time: 0.2, speed: 0.1, accuracy: 0.2)
+        evidence.gps(time: 1.2, speed: 0.1, accuracy: 0.2)
+        check(evidence.confirmed(at: 1.25), "initial rest evidence")
+        evidence.gps(time: 1.24, speed: speed, accuracy: accuracy)
+        check(evidence.confirmed(at: 1.25) == expected, "late GPS rest evidence shares predicate")
+    }
+    // A preparation fix cannot update the post-GO filter even at GO exactly.
+    for target in [50, 75, 100] {
+        var fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 100, accuracyM: 3)!, targetM: target)
+        for t in [99.99, 100.0] { fusion.observe(time: t, east: 0, north: 0, accuracy: 3) }
+        check(fusion.accepted == 0 && !fusion.failed, "pre-GO correction excluded")
+        fusion.observe(time: 100.125, east: 0, north: 0, accuracy: 3)
+        fusion.push(.init(time: 100.125, east: 0, north: 0))
+        check(fusion.accepted == 1 && !fusion.failed, "post-GO correction still accepted")
+    }
+}

@@ -624,9 +624,11 @@ struct RunnitStationaryEvidence {
         if firstMotion == nil { firstMotion = time }
         lastMotion = time
     }
+    static func supportsGPSRest(speed: Double, accuracy: Double) -> Bool {
+        speed.isFinite && speed >= 0 && accuracy.isFinite && accuracy >= 0 && speed+accuracy <= 0.5
+    }
     mutating func gps(time: Double, speed: Double, accuracy: Double) {
-        guard time.isFinite, speed.isFinite, speed >= 0,
-              accuracy.isFinite, accuracy >= 0, speed+accuracy <= 0.5 else {
+        guard time.isFinite, Self.supportsGPSRest(speed: speed, accuracy: accuracy) else {
             firstGPS = nil; lastGPS = nil; return
         }
         if let last = lastGPS {
