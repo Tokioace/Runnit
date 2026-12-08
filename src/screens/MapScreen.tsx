@@ -2334,6 +2334,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}
           submissionError={finishSubmissionError}
+          referenceReport={race.referenceReport}
           onRetrySubmit={() => retryFinishedTime(race.duelId)}
           onAbort={() => confirmAbortMatchedDuel(race.duelId)}
           onClose={() => closeCompletedDuel(race.duelId)}
