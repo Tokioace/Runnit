@@ -9,6 +9,14 @@ type Probe = {
 
 /** Bounds relative to Web GO, not a calibrated cross-clock offset. */
 export type NativeArmTiming = Readonly<{ earliest_offset_ms: number; latest_offset_ms: number }>;
+/** Detached terminal snapshot; never a source of official race results. */
+export type NativeTerminalResult = {
+ report: ProbeReport | null;
+ pending: boolean;
+ armTiming: NativeArmTiming | null;
+ settled: Promise<ProbeReport | null>;
+};
+
 /** Later snapshots must belong to the same armed sprint and time origin.
  * Legacy native builds consistently omit startOffsetMs. */
 function continuesArmedSprint(previous: ProbeReport, next: ProbeReport): boolean {
@@ -96,16 +104,24 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
     return null;
    } finally { reading = false; }
   },
-  finish(): Promise<ProbeReport | null> {
-   const old = active;
+  finish(isCurrent: () => boolean = () => true): NativeTerminalResult {
+   const old = active?.sprint ? active : null;
+   const timing = armTiming;
    this.close();
-   if (!old?.sprint) return Promise.resolve(null);
    const final = cleanup;
-   if (old.status !== 'running') return Promise.resolve(old);
-   return Promise.resolve(final).then(raw => {
-    const result = raw as ProbeReport | null;
-    return result && continuesArmedSprint(old, result) && result.status !== 'running' ? result : old;
-   });
+   const report = !old || old.status !== 'running' ? Promise.resolve(old) :
+    Promise.resolve(final).then(raw => {
+     const next = raw as ProbeReport | null;
+     return next && continuesArmedSprint(old, next) && next.status !== 'running' ? next : old;
+    });
+   const result: NativeTerminalResult = {
+    report: old, pending: true, armTiming: timing,
+    settled: report.then(next => {
+     if (next && isCurrent()) result.report = next;
+     return next;
+    }).finally(() => { result.pending = false; }),
+   };
+   return result;
   },
   close() {
    armIssued = false;
