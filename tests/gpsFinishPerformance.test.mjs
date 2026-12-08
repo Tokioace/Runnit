@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics} from '../src/lib/duelGpsMeasurement.ts';
+import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelGpsMetrics,duelReferenceReport} from '../src/lib/duelGpsMeasurement.ts';
 import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
 import {syntheticPoint,createGpsSprint,advanceLiveGpsSprint,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
 const start=1700000000000;
@@ -169,5 +169,30 @@ test('both race modes share the GPS acceleration support window; IMU context sta
   assert.equal(context.motionGapCount,evidence.motionGapCount);
   assert.equal(context.maxPhoneAccelerationMagnitudeMps2,4);
   assert.equal('peakAccelerationMotionContext' in duelGpsMetrics(duel,0).metricsJson,false);
+ }
+});
+
+test('Ghost and duel export identical local peak uncertainty and neighbors for all distances',()=>{
+ for(const target of [50,75,100]){
+  for(const accuracy of [1,6]){
+   let ghost=createGpsSprint(target,start), duel=createDuelGpsMeasurement(target,start,null);
+   const apply=(m,t)=>{
+    const sample=syntheticPoint(m,start+t,accuracy);
+    ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+    duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+   };
+   apply(0,0);apply(2,1000);apply(12,2000);apply(18,3000);
+   for(let m=24,t=4000;!ghost.finishTimestampMs;m+=6,t+=1000)apply(m,t);
+   assert.deepEqual(duel.sprint,ghost);
+   const report=duelReferenceReport(duel);
+   const context=report.performance.peakSpeedPositionContext;
+   assert.deepEqual(context,ghostTraceDiagnostics(ghost,0,null).peakSpeedPositionContext);
+   assert.equal(context.nominalAccuracyRegionsOverlap,accuracy===6);
+   assert.ok(Math.abs(context.neighboringIntervals.before.speedMps-2)<1e-8);
+   assert.ok(Math.abs(context.neighboringIntervals.after.speedMps-6)<1e-8);
+   assert.ok(Math.abs(report.maxSpeedMps-10)<1e-8);
+   assert.doesNotMatch(JSON.stringify(duelGpsMetrics(duel,0)),/peakSpeedPositionContext|neighboringIntervals/);
+   assert.doesNotMatch(JSON.stringify(report),/latitude|longitude|timestamp|user_id|duel_id|runId|startedAt/);
+  }
  }
 });

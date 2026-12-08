@@ -491,3 +491,22 @@ test('invalid exports are never auto-downgraded and unrun slots cannot carry ext
   assert.throws(()=>summarizeFieldTrials(trials,mode));
  }
 });
+
+test('duel field reader accepts optional peak context and retains old exports',()=>{
+ const context={segmentDistanceM:8,combinedReportedAccuracyM:7,reportedAccuracyRateMps:7,
+  nominalAccuracyRegionsOverlap:false,neighboringIntervals:{before:null,after:{durationMs:1000,speedMps:5}}};
+ for(const value of [undefined,null,context]){
+  const trials=ghostPlan();
+  const report=performanceReport('duel');
+  if(value!==undefined)report.performance.peakSpeedPositionContext=value;
+  attach(trials[0],report);
+  assert.equal(summarizeFieldTrials(trials,'duel').distances[0].finished,1);
+ }
+ for(const value of [{...context,latitude:0},{...context,reportedAccuracyRateMps:-1},
+  {...context,neighboringIntervals:{before:null,after:{durationMs:1000,speedMps:5,longitude:0}}},
+  {...context,neighboringIntervals:{before:null,after:{durationMs:0,speedMps:5}}}]){
+  const trials=ghostPlan();
+  attach(trials[0],performanceReport('duel',{peakSpeedPositionContext:value}));
+  assert.throws(()=>summarizeFieldTrials(trials,'duel'),/Invalid duel performance evidence/);
+ }
+});
