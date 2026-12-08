@@ -112,15 +112,78 @@ const duelKeys = new Set([
 ]);
 function validateDuelReport(report, distance, referenceSeconds) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
-    Object.keys(report).length === duelKeys.size && Object.keys(report).every(k => duelKeys.has(k)) &&
+    Object.keys(report).every(k => duelKeys.has(k) || k === 'performance') && [...duelKeys].every(k => Object.hasOwn(report,k)) &&
     report.schema === 'runnit-duel-diagnostic-v1' && report.raw_location_included === false &&
     report.source === 'device-gps' && report.eligibility === 'not-eligible' &&
     report.targetMeters === distance && report.finished === true && count(report.recoveryEpisodes),
     'Incompatible duel reference report');
+  if (Object.hasOwn(report,'performance')) validateDuelPerformance(report.performance);
   const recovered = report.recoveryEpisodes > 0;
   const result = validateMeasurement(report, distance, recovered);
   validateReference(referenceSeconds);
   return {...result, recovered, error: referenceSeconds === null ? null : report.durationSeconds-referenceSeconds, stopReason:'finish'};
+}
+
+const performanceKeys = ['steps','speedInterval','accelerationInterval'];
+const performanceUnits = {steps:'Steps',speedInterval:'Mps',accelerationInterval:'Mps2'};
+const speedOffsets = ['startOffsetMs','endOffsetMs'];
+const accelerationOffsets = ['startOffsetMs','middleOffsetMs','endOffsetMs'];
+const exactKeys = (value,keys) => value && typeof value==='object' && !Array.isArray(value) &&
+  Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
+const nullableCount = v => v===null || count(v);
+const nullableNonnegative = v => v===null || nonnegative(v);
+function validOffsets(value,keys) {
+  return value && typeof value==='object' && keys.every(k=>Number.isFinite(value[k])) &&
+    keys.slice(1).every((k,i)=>value[k]>value[keys[i]]);
+}
+function validateDuelPerformance(p) {
+  requireThat(exactKeys(p,['stepsCount','stepCounterVersion','motionSamples','motionGapCount','motionEvidence',
+    'peakSpeedInterval','maxAccelMps2','peakAccelerationInterval']) &&
+    nullableCount(p.stepsCount) && typeof p.stepCounterVersion==='string' &&
+    nullableCount(p.motionSamples) && nullableCount(p.motionGapCount) &&
+    [null,'incomplete','consistent','uncertain'].includes(p.motionEvidence) &&
+    nullableNonnegative(p.maxAccelMps2) &&
+    (p.peakSpeedInterval===null || validOffsets(p.peakSpeedInterval,speedOffsets)) &&
+    (p.peakAccelerationInterval===null || validOffsets(p.peakAccelerationInterval,accelerationOffsets)),
+    'Invalid duel performance evidence');
+}
+function validatePerformanceReference(ref) {
+  requireThat(exactKeys(ref,performanceKeys) && nullableCount(ref.steps),'Invalid performance reference');
+  for(const [key,offsets,unit] of [['speedInterval',speedOffsets,'valueMps'],['accelerationInterval',accelerationOffsets,'valueMps2']]) {
+    const value=ref[key];
+    requireThat(value===null || (exactKeys(value,[...offsets,unit]) && validOffsets(value,offsets) &&
+      value.startOffsetMs>=0 && nonnegative(value[unit])), 'Invalid reference interval');
+  }
+}
+function performanceErrors(report,mode,ref,result) {
+  const values={steps:null,speedInterval:null,accelerationInterval:null};
+  if(!result.finished)return values;
+  const ghost=mode==='ghost';
+  const p=ghost?report.diagnostics:report.performance;
+  if(!p)return values;
+  // A step count of zero can be observed. Missing/insufficient motion
+  // evidence is not a measured zero. These are descriptive evidence gates,
+  // not a calibrated step-accuracy criterion.
+  const steps=ghost?report.steps_count:p.stepsCount;
+  const stepEvidence=p.stepCounterVersion==='live-peak-sprint-v1' && (ghost?
+    report.motion_permission==='granted' && count(report.motion_samples) && report.motion_samples>0 &&
+      report.motion_gaps===0 && p.motionTraceTruncated===false && report.interrupted===false:
+    count(p.motionSamples) && p.motionSamples>0 && p.motionGapCount===0 &&
+      (p.motionEvidence==='consistent'||p.motionEvidence==='uncertain'));
+  if(ref.steps!==null && count(steps) && stepEvidence)values.steps=steps-ref.steps;
+  const finishMs=ghost?report.elapsed_ms:report.durationSeconds*1000;
+  for(const [key,offsets,unit,interval,measured] of [
+    ['speedInterval',speedOffsets,'valueMps',p.peakSpeedInterval,ghost?report.max_speed_mps:report.maxSpeedMps],
+    ['accelerationInterval',accelerationOffsets,'valueMps2',p.peakAccelerationInterval,p.maxAccelMps2],
+  ]) {
+    const reference=ref[key];
+    // Match the exact relative GPS support window, not a point radar
+    // maximum or an interval overlapping the start/finish.
+    if(reference && validOffsets(interval,offsets) && interval.startOffsetMs>=0 &&
+       interval.endOffsetMs<=finishMs && offsets.every(k=>interval[k]===reference[k]) &&
+       nonnegative(measured))values[key]=measured-reference[unit];
+  }
+  return values;
 }
 
 export function summarizeFieldTrials(trials, mode = 'browser') {
@@ -130,29 +193,45 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
   const slotKeys = (ghost || duel) ? ['id','distanceMeters','outcome','report','referenceSeconds'] : ['id','distanceMeters','outcome','report'];
   requireThat(Array.isArray(trials) && trials.length >= 30 && trials.length <= 50,
     'Record 30–50 preplanned trial slots');
+  const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
   const groups = distances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
     noExport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
-    explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[]}));
+    explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],
+    performance:Object.fromEntries(performanceKeys.map(k=>[k,{provided:0,errors:[]}]))}));
   for (const trial of trials) {
     requireThat(trial && typeof trial === 'object' &&
-      Object.keys(trial).length === slotKeys.length && Object.keys(trial).every(k => slotKeys.includes(k)) &&
+      slotKeys.every(k=>Object.hasOwn(trial,k)) && Object.keys(trial).every(k => slotKeys.includes(k) || (withPerformance && k==='referencePerformance')) &&
       typeof trial.id === 'string' && /^T(?:0[1-9]|[1-4][0-9]|50)$/.test(trial.id) && !seen.has(trial.id), 'Invalid or repeated trial slot');
     seen.add(trial.id);
     const group = groups.find(g => g.distance === trial.distanceMeters);
     requireThat(group, 'Invalid trial distance');
     group.planned++;
+    const referencePerformance=Object.hasOwn(trial,'referencePerformance')?trial.referencePerformance:null;
+    if(referencePerformance!==null)validatePerformanceReference(referencePerformance);
     if (trial.outcome === 'not-run' || trial.outcome === 'failed-no-export') {
       requireThat(trial.report === null && (!(ghost || duel) || trial.referenceSeconds === null), 'Unexpected report for missing trial');
-      if (trial.outcome === 'not-run') group.notRun++;
-      else { group.attempted++; group.noExport++; }
+      if (trial.outcome === 'not-run') {
+        requireThat(referencePerformance===null || performanceKeys.every(k=>referencePerformance[k]===null),'Unexpected performance reference for unrun trial');
+        group.notRun++;
+      } else {
+        group.attempted++; group.noExport++;
+        if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
+      }
       continue;
     }
     requireThat(trial.outcome === 'report', 'Invalid trial outcome');
     const result = ghost ? validateGhostReport(trial.report, group.distance, trial.referenceSeconds) :
       duel ? validateDuelReport(trial.report, group.distance, trial.referenceSeconds) : validateReport(trial.report, group.distance);
     group.attempted++;
+    if(referencePerformance){
+      const errors=performanceErrors(trial.report,mode,referencePerformance,result);
+      for(const k of performanceKeys){
+        if(referencePerformance[k]!==null)group.performance[k].provided++;
+        if(errors[k]!==null)group.performance[k].errors.push(errors[k]);
+      }
+    }
     group.stopReasons[result.stopReason]=(group.stopReasons[result.stopReason]??0)+1;
     if(result.gap) group.withObservationGap++;
     if(result.recovered) group.explicitRecoveries++;
@@ -170,27 +249,31 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
     }
   }
   requireThat(groups.every(g => g.planned >= 10), 'Plan at least ten slots per distance');
-  const errorSummary = errors => {
+  const errorSummary = (errors,unit='Seconds') => {
     const absolute = errors.map(Math.abs).sort((a,b)=>a-b);
     const n = absolute.length;
     const middle = Math.floor(n/2);
     return {compared:n,
-      meanSignedErrorSeconds:n ? errors.reduce((a,b)=>a+b,0)/n : null,
-      meanAbsoluteErrorSeconds:n ? absolute.reduce((a,b)=>a+b,0)/n : null,
-      medianAbsoluteErrorSeconds:n ? (n%2 ? absolute[middle] : (absolute[middle-1]+absolute[middle])/2) : null,
+      [ 'meanSignedError'+unit ]:n ? errors.reduce((a,b)=>a+b,0)/n : null,
+      [ 'meanAbsoluteError'+unit ]:n ? absolute.reduce((a,b)=>a+b,0)/n : null,
+      [ 'medianAbsoluteError'+unit ]:n ? (n%2 ? absolute[middle] : (absolute[middle-1]+absolute[middle])/2) : null,
       // Nearest rank: conservative for small samples, not a population bound.
-      p95AbsoluteErrorSeconds:n ? absolute[Math.ceil(.95*n)-1] : null,
-      maxAbsoluteErrorSeconds:n ? absolute[n-1] : null};
+      [ 'p95AbsoluteError'+unit ]:n ? absolute[Math.ceil(.95*n)-1] : null,
+      [ 'maxAbsoluteError'+unit ]:n ? absolute[n-1] : null};
   };
   return {
     scope:ghost ? 'experimental-ghost-web-gps-only' : duel ? 'experimental-duel-web-gps-only' : 'experimental-browser-gps-only',
     acceptance:'not-assessed',
-    distances:groups.map(({errors,gapErrors,continuousErrors,explicitRecoveries,recoveryErrors,noRecoveryErrors,...g}) => ({
+    distances:groups.map(({errors,gapErrors,continuousErrors,explicitRecoveries,recoveryErrors,noRecoveryErrors,performance,...g}) => ({
       ...g, ...errorSummary(errors),
       withObservationGapErrors:errorSummary(gapErrors),
       withoutObservationGapErrors:errorSummary(continuousErrors),
       ...(duel ? {withExplicitRecovery:explicitRecoveries,withExplicitRecoveryErrors:errorSummary(recoveryErrors),
         withoutExplicitRecoveryErrors:errorSummary(noRecoveryErrors)} : {}),
+      ...(withPerformance ? {performance:Object.fromEntries(performanceKeys.map(k=>[k,{
+        providedReferences:performance[k].provided,...errorSummary(performance[k].errors,performanceUnits[k]),
+        unevaluableRate:g.attempted?(g.attempted-performance[k].errors.length)/g.attempted:null
+      }]))} : {}),
       unconfirmedFinishRate:g.attempted ? (g.noExport+g.unfinished)/g.attempted : null,
       unevaluableRate:g.attempted ? (g.attempted-errors.length)/g.attempted : null
     }))
