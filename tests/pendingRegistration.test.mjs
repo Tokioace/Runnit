@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registrationPending, markRegistrationPending, clearRegistrationPending } from '../src/lib/pendingRegistration.ts';
 import { readFileSync } from 'node:fs';
+import { createMeasurementLifetime } from '../src/lib/measurementLifetime.ts';
 function fixture() {
  const data=new Map();
  return {data,storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}};
@@ -45,4 +46,41 @@ test('pending web registration restores only the register screen and can be expl
  assert.match(panel,/hideModeSwitch && initialMode === 'signup' && !isNativeAuthRuntime\(\) && hasPendingWebRegistration\(\)/);
  assert.match(welcome,/onClick=\{forgetWebRegistration\}/);
  assert.match(welcome,/initialMode === 'signup' \? forgetWebRegistration : undefined/);
+});
+
+
+test('retired registration responses cannot resurrect a marker and same-tick submissions are serialized',async()=>{
+ const src=readFileSync(new URL('../src/components/profile/AccountAuthPanel.tsx',import.meta.url),'utf8');
+ const start=src.indexOf('const submit = async');
+ const end=src.indexOf('\n  return (',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end).replace('event: FormEvent<HTMLFormElement>','event');
+ for(const scenario of ['pending','session','retired','rejected','retired-rejection','reopened','signin','native']){
+  const lifetime={current:createMeasurementLifetime()},submitting={current:false};
+  lifetime.current.open();
+  let resolve,reject,calls=0,markers=0,submitted=0,errors=0,info=0,passwordClears=0;
+  const deferred=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  const mode=scenario==='signin'?'signin':'signup';
+  const sign=()=>{calls++;return deferred;};
+  const submit=new Function('lifetime','submitting','mode','email','password','displayName','hideModeSwitch',
+   'getAccountDisplayNameError','setError','setInfo','setPending','signIn','signUp','setPassword',
+   'isNativeAuthRuntime','rememberWebRegistration','setRegistrationSubmitted','setMode','publicAuthError',
+   body+'\nreturn submit;')(lifetime,submitting,mode,'test@example.invalid','synthetic-password','Runner',true,
+   ()=>null,e=>{if(e)errors++;},i=>{if(i)info++;},()=>{},sign,sign,()=>passwordClears++,
+   ()=>scenario==='native',()=>markers++,()=>submitted++,()=>{},()=> 'error');
+  const event={preventDefault(){}};
+  const first=submit(event);await submit(event);assert.equal(calls,1);
+  if(scenario.startsWith('retired')||scenario==='reopened')lifetime.current.close();
+  if(scenario==='reopened'){lifetime.current.open();submitting.current=true;}
+  if(scenario.includes('rejection')||scenario==='rejected')reject(Error('synthetic failure'));
+  else resolve({session:scenario==='session'?{}:null});
+  await first;
+  assert.equal(markers,scenario==='pending'?1:0);
+  assert.equal(submitted,scenario==='pending'||scenario==='native'?1:0);
+  assert.equal(info,submitted);
+  assert.equal(errors,scenario==='rejected'?1:0);
+  assert.equal(passwordClears,['pending','session','native'].includes(scenario)?1:0);
+  assert.equal(submitting.current,scenario.startsWith('retired')||scenario==='reopened');
+ }
+ assert.match(src,/useLayoutEffect\(\(\) => \{\s*lifetime.current.open\(\);[\s\S]*?return \(\) => lifetime.current.close\(\)/);
 });
