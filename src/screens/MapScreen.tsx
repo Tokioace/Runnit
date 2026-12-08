@@ -1188,12 +1188,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     let active = true;
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
-      const { data, error } = await supabase
+      const { data, error } = await withRequestDeadline(signal => supabase
         .from('duels')
         .select('id, location, expires_at')
         .eq('status', 'open')
         .gt('expires_at', new Date().toISOString())
-        .limit(500).abortSignal(regionalReadController.signal);
+        .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
       if (!active || error) return;
       if (finishAccountRef.current !== authUser.id) return;
       setRegionalRuns((data ?? []).flatMap(row => {
