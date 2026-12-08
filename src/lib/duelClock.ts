@@ -1,4 +1,5 @@
 import { raceClockDriftExceeded } from './raceClockIntegrity.ts';
+import { withRequestDeadline } from './requestDeadline.ts';
 
 /** Estimate server epoch time using a monotonic request interval.
  * The midpoint assumes symmetric transit; half RTT bounds the error
@@ -49,23 +50,13 @@ export async function requestDuelClock(
   signal?: AbortSignal,
   timeoutMs = 2000,
 ): Promise<unknown> {
-  if (signal?.aborted) return null;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let cancel: () => void = () => {};
   try {
-    const stopped = new Promise<null>(resolve => {
-      cancel = () => { controller.abort(); resolve(null); };
-      signal?.addEventListener('abort', cancel, { once: true });
-      timer = setTimeout(cancel, timeoutMs);
-    });
-    const response = await Promise.race([Promise.resolve().then(() => controller.signal.aborted ? null : rpc(controller.signal)), stopped]);
-    return controller.signal.aborted || !response || response.error ? null : response.data;
+    // Preserve deferred dispatch: a retired lobby must not send a queued RPC.
+    const response = await withRequestDeadline(inner =>
+      Promise.resolve().then(() => inner.aborted ? null : rpc(inner)), timeoutMs, signal);
+    return signal?.aborted || !response || response.error ? null : response.data;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', cancel);
   }
 }
 
