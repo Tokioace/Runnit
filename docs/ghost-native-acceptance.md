@@ -15,7 +15,7 @@ Status: offen. CI ist kein Gerätebeleg. Keine Produktionsänderungen.
 | Standort verweigert oder reduziert | Kein unerwarteter nativer Dialog im Countdown; keine verifizierte Fusion |
 | Abbruch während Countdown/GO/Lauf | Kein alter nativer Lauf im Folgelauf |
 | Hintergrund, Sperre, Seitenwechsel | Messung beendet oder als unterbrochen behandelt |
-| Wiederholter Lauf und Kontowechsel | Keine fremde oder alte terminale Antwort |
+| Wiederholter Lauf und Kontowechsel | Keine fremde oder alte terminale Antwort; alte native Deadline-/Watchdog-Callbacks dürfen Ersatz-Probe nicht beeinflussen |
 | Früher Export | pending im JSON sichtbar; erneuter Export nach Antwort möglich |
 | Ausbleibende native Read-Antwort | Caller-Deadline 15 s; Diagnose-Owner wird bei aktuellem Read geschlossen, ID-gebundener Stop bleibt erforderlich. Späte Read-Antwort verändert keinen Folgelauf; Start/Arm/Stop werden nicht durch bloßen Timeout freigegeben. Web-Messung unabhängig. |
 | Späte Zielbestätigung | Native Motion-/Ballistic-Zusammenfassung auf interpoliertes Ziel begrenzt; ausgelassene Samples nach Ziel verändern frühere vollständige Evidenz nicht, am oder vor Ziel bleibt die Evidenz unvollständig |

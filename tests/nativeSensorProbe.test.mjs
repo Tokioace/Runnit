@@ -186,7 +186,7 @@ test('native GPS velocity uses same fix timestamp and rejects invalid metadata',
 
 test('fusion watchdog checks freshness without sensor callbacks and stops on finish',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
- assert.match(swift,/Timer\(timeInterval: 0\.1, repeats: true\) \{ \[weak self\] _ in\s*self\?\.checkFusionWatchdog\(\)/);
+ assert.match(swift,/Timer\(timeInterval: 0\.1, repeats: true\) \{ \[weak self\] _ in\s*guard let self = self, self.status == "running", self.runID == currentID else \{ return \}\s*self\.checkFusionWatchdog\(\)/);
  assert.match(swift,/gpsAge <= 3, fusion.isMotionFresh\(at: now\)/);
  assert.match(swift,/fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
  assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
@@ -539,4 +539,19 @@ test('native GPS velocity validates raw sensor quality before correlation noise 
  assert.ok(method.indexOf('RunnitGPSVelocity.isValid(')<method.indexOf('let scale = correlatedWithPosition'));
  assert.match(method,/let scale = correlatedWithPosition \? 2\.0 : 1\.0/);
  assert.match(swift,/next\.observeGPSVelocity\(at: time, speed: v\.speed,\s*speedAccuracy: v\.speedAccuracy, course: v\.course,\s*courseAccuracy: v\.courseAccuracy, correlatedWithPosition: true\)/);
+});
+
+test('native deadline and watchdog retire with their original run ID',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const start=swift.slice(swift.indexOf('@objc public func startProbe'),swift.indexOf('@objc public func armSprint'));
+ assert.match(start,/self.runID = UUID\(\).uuidString.lowercased\(\)\s*let currentID = self.runID/);
+ for(const [name,action] of [['deadline','finish("completed")'],['watchdog','checkFusionWatchdog()']]){
+  const block=start.slice(start.indexOf('let '+name+' = Timer('),start.indexOf('\n            }',start.indexOf('let '+name+' = Timer(')));
+  const guard=block.match(/guard let self = self, self.status == "running", self.runID == currentID else \{ return \}/);
+  assert.ok(guard,name+' missing owner guard');
+  assert.ok(block.indexOf(guard[0])<block.indexOf('self.'+action));
+  assert.equal((block.match(/self\.runID == currentID/g)||[]).length,1);
+ }
+ const finish=swift.slice(swift.indexOf('private func finish(_ reason:'),swift.indexOf('// User-initiated local file sharing'));
+ assert.match(finish,/timer\?\.invalidate\(\); timer = nil\s*fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
 });
