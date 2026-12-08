@@ -137,7 +137,7 @@ test('calibrated countdown and measurement share the same local start', async ()
   assert.ok(source.includes('calibration.duelId === row.id'));
   assert.ok(source.includes('deadline === null ? serverStart : localNow + (deadline - monoNow)'));
   assert.ok(source.includes('startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}'));
-  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : Date.now() + deadline - handoffNow'));
+  assert.ok(source.includes('startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : handoffWall + deadline - handoffNow'));
 });
 
 test('lobby refresh avoids overlapping requests and cleans up timer and visibility listener', async () => {
@@ -161,7 +161,7 @@ test('calibrated countdown uses monotonic deadline and preserves legacy fallback
 test('GO recovery uses monotonic time when calibrated', async () => {
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
- assert.ok(source.includes('const handoffNow = deadline === undefined ? Date.now() : performance.now()'));
+ assert.ok(source.includes('const handoffNow = deadline === undefined ? handoffWall : handoffMono'));
  assert.ok(source.includes('isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)'));
 });
 
@@ -255,4 +255,27 @@ test('both race modes check clock integrity during sensor silence using existing
   assert.equal(duelClockDiscontinuous(epoch, 102000, 2000), false);
   const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
   assert.match(ghost, /if \(!stopAtDurationLimit\(moment\)\) setNow\(moment\);/);
+});
+
+test('duel GO rejects countdown clock jumps before either calibrated or fallback handoff', async () => {
+  const {readFileSync} = await import('node:fs');
+  const map = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(map.includes('clockEpochOffsetMs: localNow - monoNow'));
+  assert.ok(map.includes('clockEpochOffsetMs: wallNow - monoNow'));
+  const handoff = map.slice(map.indexOf('const handoffWall = Date.now()'), map.indexOf('{race.status === \'running\' && authUser'));
+  assert.ok(handoff.includes('const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono)'));
+  assert.ok(handoff.includes('if (clockChanged || !isDuelStartRecoverable('));
+  assert.ok(handoff.indexOf('return false;') < handoff.indexOf("setRace({ status: 'running'"));
+  assert.ok(handoff.includes('setMatchedDuel(matchOverlay.lobby ?? null)'));
+  assert.ok(handoff.includes('handoffWall + deadline - handoffNow'));
+  const {gpsFieldClockChanged} = await import('../src/lib/gpsField.ts');
+  const wall = 1800000000000, mono = 5000, end = mono + 10000;
+  for (const drift of [-2000, -1001, 1001, 2000]) {
+    assert.equal(duelClockDiscontinuous(wall - mono, wall + 10000 + drift, end), true);
+    assert.equal(gpsFieldClockChanged(wall, mono, wall + 10000 + drift, end), true);
+  }
+  for (const drift of [-250, 0, 250]) {
+    assert.equal(duelClockDiscontinuous(wall - mono, wall + 10000 + drift, end), false);
+    assert.equal(gpsFieldClockChanged(wall, mono, wall + 10000 + drift, end), false);
+  }
 });
