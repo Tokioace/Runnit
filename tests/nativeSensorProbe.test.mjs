@@ -445,10 +445,33 @@ test('native pre-GO location outage retires readiness and requires acquisition a
  assert.match(handler,/guard abs\(errorAt\.timeIntervalSince\(startedWall\) - \(uptime - started\)\) <= 1 else \{\s*finish\("sensor-error"\); return\s*\}/);
  const boundary=handler.indexOf('latestFixTimestamp = max(latestFixTimestamp ?? errorAt, errorAt)');
  assert.ok(boundary>handler.indexOf('guard abs('));
- assert.match(handler,/latestFixTimestamp = max\(latestFixTimestamp \?\? errorAt, errorAt\)\s*latestGoodFix = nil\s*accuracy = nil\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*\}\s*return\s*\}\s*finish\("sensor-error"\)/);
+ assert.match(handler,/latestFixTimestamp = max\(latestFixTimestamp \?\? errorAt, errorAt\)\s*latestGoodFix = nil\s*accuracy = nil\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*\} else \{[\s\S]*?sprint\?\.invalidate\(\)\s*accuracy = nil\s*finish\("sensor-error"\)\s*\}\s*return\s*\}\s*finish\("sensor-error"\)/);
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),start);
  assert.match(gps,/if let latest = latestFixTimestamp, fix.timestamp <= latest \{\s*rejected \+= 1; continue\s*\}/);
  assert.ok(gps.indexOf('fix.timestamp <= latest')<gps.indexOf('latestGoodFix = fix.horizontalAccuracy'));
  const arm=swift.slice(swift.indexOf('public func armSprint('),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'));
  assert.match(arm,/let fix = self.latestGoodFix else \{ call.reject\("Sprint not ready"\); return \}/);
+});
+
+test('native active location outage retires only the diagnostic and cannot publish a crossing or FairPlay',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const start=swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError');
+ const handler=swift.slice(start,swift.indexOf('private func disableFusionForPermissionLoss',start));
+ const active=handler.slice(handler.indexOf('stationaryEvidence = RunnitStationaryEvidence()'));
+ assert.match(active,/sprint\?\.invalidate\(\)\s*accuracy = nil\s*finish\("sensor-error"\)/);
+ const finish=swift.slice(swift.indexOf('private func finish(_ reason:'),swift.indexOf('// User-initiated local file sharing'));
+ assert.match(finish,/guard status == "running" else \{ return \}/);
+ assert.match(finish,/finalFusion = fusionSummary\(fusion, failed: reason != "completed" \|\| incomplete/);
+ assert.match(finish,/else \{ finalFairPlay = nil \}/);
+ assert.match(finish,/gps.stopUpdatingLocation\(\)\s*motion.stopDeviceMotionUpdates\(\)/);
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),start);
+ assert.match(gps,/guard status == "running" else \{ return \}/);
+ const interrupted={...report,status:'sensor-error',accuracyM:null,
+   sprint:{targetM:50,distanceM:51,accepted:4,rejected:0,invalid:true,finishMs:null},
+   experimentalFairPlay:'review'};
+ const parsed=parseProbeReport(interrupted);
+ assert.equal(parsed.sprint.invalid,true);
+ assert.equal(parsed.sprint.finishMs,null);
+ assert.equal(parsed.experimentalFairPlay,undefined);
+ assert.equal(parseProbeReport({...interrupted,sprint:{...interrupted.sprint,finishMs:500}}),null);
 });
