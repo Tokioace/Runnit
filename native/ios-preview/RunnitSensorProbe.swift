@@ -518,7 +518,23 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         }
     }
     public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if (error as? CLError)?.code == .locationUnknown { return }
+        guard status == "running" else { return }
+        if (error as? CLError)?.code == .locationUnknown {
+            if sprint == nil {
+                let errorAt = Date()
+                let uptime = ProcessInfo.processInfo.systemUptime
+                // Keep the existing preparation clock contract. An invalid
+                // epoch must not become a new GPS ordering boundary.
+                guard abs(errorAt.timeIntervalSince(startedWall) - (uptime - started)) <= 1 else {
+                    finish("sensor-error"); return
+                }
+                latestFixTimestamp = max(latestFixTimestamp ?? errorAt, errorAt)
+                latestGoodFix = nil
+                accuracy = nil
+                stationaryEvidence = RunnitStationaryEvidence()
+            }
+            return
+        }
         finish("sensor-error")
     }
     private func disableFusionForPermissionLoss() {
