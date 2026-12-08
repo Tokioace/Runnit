@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
+import {ghostFixOrder} from '../src/lib/ghostGpsReadiness.ts';
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const overlay=map.slice(map.indexOf('function RaceOverlay('),map.indexOf('// Haversine distance in meters'));
 
@@ -34,4 +35,57 @@ test('a rejected abort only resumes measurement in its own live session',()=>{
  const abort=overlay.slice(overlay.indexOf('const doAbort ='),overlay.indexOf('const watchIdRef ='));
  assert.match(abort,/const isLive = measurementLifetime.current.capture\(\);\s*if \(!isLive\(\)\) return;\s*abortBusyRef.current = true;/);
  assert.match(abort,/await onAbort\(\);[^\n]*\n\s*\} catch \{\s*if \(!isLive\(\)\) return;\s*finishedRef.current = false;/);
+});
+
+test('map start-fix watch ignores older fixes, outage callbacks and retired watch generations',()=>{
+ const source=map.slice(map.indexOf('function useUserLocation()'),map.indexOf('// Utility: format seconds'));
+ const js=source.replaceAll(/useState<[^>]+>/g,'useState').replaceAll(/useRef<[^>]+>/g,'useRef')
+  .replaceAll('(pos: GeolocationPosition)','(pos)').replaceAll('(err: GeolocationPositionError)','(err)');
+ let cursor=0,now=10000,watchId=0;
+ const slots=[],watches=[],cleared=[],cleanup=[];
+ const useRef=value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});};
+ const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=v;}];};
+ const React={useCallback:fn=>fn,useLayoutEffect:fn=>{if(cleanup.length===0)cleanup.push(fn());}};
+ const useEffect=()=>{}; // Explicitly drive request/cleanup; no real browser.
+ const navigator={geolocation:{watchPosition(success,error,options){watches.push({success,error,options});return ++watchId;},clearWatch(id){cleared.push(id);}}};
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator',js+'return useUserLocation;')(
+  useRef,useState,React,useEffect,createMeasurementLifetime,ghostFixOrder,{now:()=>now},{isSecureContext:true},navigator);
+ const render=()=>{cursor=0;return hook();};
+ const pos=(timestamp,accuracy=4)=>({timestamp,coords:{latitude:48,longitude:9,accuracy}});
+ render().requestOnce();
+ const a=watches[0];
+ assert.deepEqual(a.options,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+ a.success(pos(9500,25));
+ a.success(pos(9400));a.success(pos(9500));
+ assert.equal(render().coords.accuracyMeters,25);
+ a.success(pos(9600));assert.equal(render().coords.sampledAtMs,9600);
+ a.error({code:2});a.success(pos(9900));
+ assert.equal(render().locationError,'unavailable');
+ assert.equal(render().coords.sampledAtMs,9600);
+ now=10100;
+ a.success(pos(10050));assert.equal(render().locationError,null);
+ assert.equal(render().coords.sampledAtMs,10050);
+ render().requestOnce();
+ const b=watches[1];
+ assert.deepEqual(cleared,[1]);
+ assert.equal(render().locating,true);
+ a.success(pos(10100));a.error({code:1});
+ assert.equal(render().coords.sampledAtMs,10050);
+ assert.equal(render().locating,true);
+ b.success(pos(10040));assert.equal(render().locating,true);
+ b.success(pos(10100));assert.equal(render().locating,false);
+ b.success(pos(12000));assert.equal(render().coords.sampledAtMs,undefined);
+ now=12100;
+ // Future fix did not advance watermark, but was never promoted to an anchor.
+ b.success(pos(11900));assert.equal(render().coords.sampledAtMs,11900);
+ b.error({code:1});b.success(pos(12000));
+ assert.equal(render().coords,null);assert.equal(render().locationError,'denied');
+ now=12200;render().requestOnce();
+ const c=watches[2];c.success(pos(12100));assert.equal(render().locating,true);
+ c.success(pos(12150));assert.equal(render().coords.sampledAtMs,12150);
+ cleanup[0]();
+ c.success(pos(12200));c.error({code:1});
+ assert.equal(render().coords.sampledAtMs,12150);
+ assert.equal(render().locationError,null);
+ assert.match(map,/startFix=\{locationError \|\| locating \? null : userCoords\}/);
 });
