@@ -41,7 +41,7 @@ test('failed unlock is retryable without scheduling sound',async()=>{
 });
 test('countdown owns manual activation and closes its session on effect cleanup',()=>{
  const source=readFileSync(new URL('../src/components/race/RaceCountdown.tsx',import.meta.url),'utf8');
- assert.match(source,/createCountdownAudioSession\(\(\) => scheduleArcadeStartSfx\(monotonicDeadline === undefined \? startsAt : Date.now\(\) \+ monotonicDeadline - performance.now\(\)\), unlockRaceAudio\)/);
+ assert.match(source,/createCountdownAudioSession\(\(\) => scheduleArcadeStartSfx\(startsAt, monotonicDeadline\), unlockRaceAudio\)/);
  assert.match(source,/void audioSession.current\?\.activate\(\)/);
  assert.match(source,/session.close\(handedOffStart.current === startsAt\)/);
  assert.doesNotMatch(source,/unlockRaceAudio\(\); scheduleArcadeStartSfx/);

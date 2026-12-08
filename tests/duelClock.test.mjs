@@ -405,3 +405,12 @@ test('calibrated, missing and stale server calibration keep a fixed GO across sm
  assert.match(source,/monotonicDeadline: monoNow \+ ARCADE_COUNTDOWN_SECONDS \* 1000, clockEpochOffsetMs: wallNow - monoNow/);
  assert.ok(source.includes('monotonicDeadline={matchOverlay.monotonicDeadline}'));
 });
+
+test('retired lobby calibration cannot dispatch an RPC queued before cancellation', async () => {
+ const controller = new AbortController();
+ let calls = 0;
+ const pending = requestDuelClock(async () => { calls++; return {data:123,error:null}; },controller.signal);
+ controller.abort();
+ assert.equal(await pending,null);
+ assert.equal(calls,0);
+});

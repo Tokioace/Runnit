@@ -59,7 +59,7 @@ export async function requestDuelClock(
       signal?.addEventListener('abort', cancel, { once: true });
       timer = setTimeout(cancel, timeoutMs);
     });
-    const response = await Promise.race([Promise.resolve().then(() => rpc(controller.signal)), stopped]);
+    const response = await Promise.race([Promise.resolve().then(() => controller.signal.aborted ? null : rpc(controller.signal)), stopped]);
     return controller.signal.aborted || !response || response.error ? null : response.data;
   } catch {
     return null;
