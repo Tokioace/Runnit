@@ -26,7 +26,7 @@ test('background, pagehide and explicit abort retire the countdown synchronously
   assert.ok(a>=0&&b>a);
   assert.match(source.slice(a,b),/else if \(phaseRef.current === 'countdown'\) \{\s*countdownAtRef.current = null;\s*countdownClockRef.current = null;\s*readyRef.current = null;/);
  }
- assert.match(source,/onAbort=\{async \(\) => \{\s*if \(phaseRef.current !== 'countdown' \|\| countdownAtRef.current !== countdownAt\) return;\s*nativePreparation.current\?\.close\(\);\s*countdownAtRef.current = null;/);
+ assert.match(source,/onAbort=\{async \(\) => \{\s*if \(phaseRef.current !== 'countdown' \|\| countdownAtRef.current !== countdownAt\) return;[\s\S]*?nativePreparation.current\?\.close\(\);\s*countdownAtRef.current = null;/);
 });
 
 test('failed GO clears invalid GPS readiness and uses the same observed start clock',()=>{

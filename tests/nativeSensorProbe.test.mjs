@@ -277,7 +277,7 @@ test('native watchdog invalidates armed sprint on clock discontinuity even witho
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const watchdog=swift.slice(swift.indexOf('private func checkFusionWatchdog()'),swift.indexOf('private func report()'));
  assert.match(watchdog,/guard status == "running" else \{ return \}/);
- assert.match(watchdog,/abs\(Date\(\)\.timeIntervalSince\(start\) - \(now - go\)\) > 1 \{\s*sprint\?\.invalidate\(\)\s*finish\("sensor-error"\)\s*return/);
+ assert.match(watchdog,/abs\(Date\(\)\.timeIntervalSince\(start\) - \(now - go\)\) > 1 \{\s*sprint\?\.invalidate\(\)\s*accuracy = nil\s*finish\("sensor-error"\)\s*return/);
  assert.ok(watchdog.indexOf('finish("sensor-error")') < watchdog.indexOf('guard let fusion = fusion'));
 });
 
@@ -285,7 +285,7 @@ test('out-of-order GPS fixes cannot mutate newer native preparation or active ev
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'));
  const order=gps.indexOf('if let latest = latestFixTimestamp, fix.timestamp <= latest');
- assert.ok(order>=0 && order<gps.indexOf('if sprint == nil {') && order<gps.indexOf('stationaryEvidence.gps(') && order<gps.indexOf('stationaryEvidence = RunnitStationaryEvidence()') && order<gps.indexOf('fixes += 1') && order<gps.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else') && order<gps.indexOf('fusion?.observe(') && order<gps.indexOf('measurement.accept('));
+ assert.ok(order>=0 && order<gps.indexOf('if sprint == nil {',order) && order<gps.indexOf('stationaryEvidence.gps(') && order<gps.indexOf('stationaryEvidence = RunnitStationaryEvidence()') && order<gps.indexOf('fixes += 1') && order<gps.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else') && order<gps.indexOf('fusion?.observe(') && order<gps.indexOf('measurement.accept('));
  assert.ok(gps.indexOf('age >= 0, age <= 3')<order);
  assert.ok(order<gps.indexOf('latestGoodFix = fix.horizontalAccuracy'));
  assert.doesNotMatch(gps,/if sprint != nil, let latest = latestFixTimestamp/);
@@ -303,7 +303,7 @@ test('invalid active GPS coordinates cannot reach native sprint distance calcula
 test('native pre-start stationary evidence requires valid GPS coordinates',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
- assert.match(gps,/if sprint == nil \{\s*if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,\s*CLLocationCoordinate2DIsValid\(fix.coordinate\),\s*abs\(Date\(\).timeIntervalSince\(startedWall\)[\s\S]*?stationaryEvidence\.gps\([\s\S]*?\} else \{ stationaryEvidence = RunnitStationaryEvidence\(\) \}/);
+ assert.match(gps,/if sprint == nil \{\s*if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,\s*CLLocationCoordinate2DIsValid\(fix.coordinate\) \{\s*stationaryEvidence\.gps\([\s\S]*?\} else \{ stationaryEvidence = RunnitStationaryEvidence\(\) \}/);
 });
 
 test('native bridge strips future fusion crossings without losing the GPS report',()=>{
@@ -474,4 +474,18 @@ test('native active location outage retires only the diagnostic and cannot publi
  assert.equal(parsed.sprint.finishMs,null);
  assert.equal(parsed.experimentalFairPlay,undefined);
  assert.equal(parseProbeReport({...interrupted,sprint:{...interrupted.sprint,finishMs:500}}),null);
+});
+
+test('native preparation clock violations retire readiness before GPS or watchdog reports',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const watchdog=swift.slice(swift.indexOf('private func checkFusionWatchdog()'),swift.indexOf('private func report()'));
+ assert.match(watchdog,/let start = sprintStart \?\? startedWall\s*let go = sprintUptime \?\? started\s*if abs\(Date\(\)\.timeIntervalSince\(start\) - \(now - go\)\) > 1/);
+ assert.ok(watchdog.indexOf('finish("sensor-error")')<watchdog.indexOf('guard let fusion = fusion'));
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError'));
+ assert.match(gps,/if sprint == nil \{ checkFusionWatchdog\(\) \}\s*guard status == "running" else \{ return \}\s*for fix in locations/);
+ assert.ok(gps.indexOf('checkFusionWatchdog()')<gps.indexOf('latestGoodFix = fix.horizontalAccuracy'));
+ const finish=swift.slice(swift.indexOf('private func finish(_ reason:'),swift.indexOf('// User-initiated local file sharing'));
+ assert.match(finish,/latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil/);
+ assert.match(swift,/private func report\(\) -> \[String: Any\] \{\s*checkFusionWatchdog\(\)/);
+ assert.match(swift,/let watchdog = Timer\(timeInterval: 0.1, repeats: true\)/);
 });
