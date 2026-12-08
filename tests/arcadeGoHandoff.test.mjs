@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {scheduleArcadeStartSfx} from '../src/lib/arcadeRaceAudio.ts';
-test('GO handoff preserves only the bounded tones in the chosen clock domain; abort and audio drift stop all',()=>{
+import {createCountdownAudioSession} from '../src/lib/countdownAudioSession.ts';
+test('GO handoff preserves only the bounded tones in the chosen clock domain; abort and audio drift stop all',async()=>{
  const originalWindow=globalThis.window, originalNow=Date.now;
  const originalPerformance=Object.getOwnPropertyDescriptor(globalThis,'performance');
  let now=10000,mono=0,ctx;
  class FakeAudio {
-  state='running';currentTime=0;destination={};nodes=[];
+  state='running';currentTime=0;destination={};nodes=[];listeners=new Set();
+  addEventListener(name,fn){assert.equal(name,'statechange');this.listeners.add(fn);}
+  removeEventListener(name,fn){assert.equal(name,'statechange');this.listeners.delete(fn);}
+  changeState(state){this.state=state;for(const fn of [...this.listeners])fn();}
   constructor(){ctx=this;}
   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){return this;}};}
   createOscillator(){
@@ -51,6 +55,25 @@ test('GO handoff preserves only the bounded tones in the chosen clock domain; ab
   ctx.nodes=[];ctx.state='running';mono=NaN;
   assert.equal(scheduleArcadeStartSfx(103000,13000),null);
   assert.equal(ctx.nodes.length,0);
+  // Both modes use this same scheduler/session; interrupt a live countdown,
+  // then unlock again with the original deadline, not the frozen audio clock.
+  for(const interrupted of ['suspended','interrupted','closed']){
+   ctx.nodes=[];ctx.state='running';ctx.currentTime=70;mono=10000;
+   const session=createCountdownAudioSession(()=>scheduleArcadeStartSfx(103000,13000),async()=>true);
+   session.start();const old=ctx.nodes.slice();assert.equal(old.length,5);
+   assert.equal(ctx.listeners.size,1);
+   mono=11500;ctx.currentTime=70.5;ctx.changeState(interrupted);
+   assert.equal(ctx.listeners.size,0);
+   assert.ok(old.every(n=>n.stops.length===2));
+   ctx.changeState('running');await session.activate();
+   const fresh=ctx.nodes.slice(old.length);assert.equal(fresh.length,3);
+   assert.equal(fresh[0].at,71);assert.equal(fresh[1].at,72);
+   assert.equal(ctx.listeners.size,1);
+   await session.activate();assert.equal(ctx.nodes.length,8);
+   session.close();assert.equal(ctx.listeners.size,0);
+   assert.ok(fresh.every(n=>n.stops.length===2));
+   assert.ok(old.every(n=>n.stops.length===2));
+  }
  }finally{
   Date.now=originalNow;
   if(originalPerformance)Object.defineProperty(globalThis,'performance',originalPerformance);
