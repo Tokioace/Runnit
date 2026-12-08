@@ -1,3 +1,5 @@
+import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
+
 export type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
 export type SpeedRow = {
   max_speed_mps?: number | null;
@@ -39,7 +41,12 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
     const evidence = row.metrics_json;
     return !(evidence && typeof evidence === 'object' && 'motionEvidence' in evidence &&
       evidence.motionEvidence === 'incomplete');
-  });
+  }).map(row => ({
+    // Reuse the submission boundary: a known empty recording cannot
+    // establish steps or stride, including older stored summaries.
+    ...duelObservedStepMetrics(row.steps_count ?? undefined, row.step_length_m_avg ?? undefined, row.metrics_json),
+    timeMs: row.time_ms,
+  }));
   const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted' &&
     typeof row.motion_samples === 'number' && Number.isInteger(row.motion_samples) &&
     row.motion_samples >= 10 && row.motion_gaps === 0 && row.interrupted === false);
@@ -58,8 +65,8 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   return {
     speed: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_speed_mps, 12.5, .2))),
     acceleration: largest([...duelRows, ...ghostRows].map(row => positiveMetric(row.max_accel_mps2, 15, .1))),
-    stride: largest([...duelMotion.map(row => positiveMetric(row.step_length_m_avg, 3, .2)), ...ghostStride]),
-    cadence: largest([...duelMotion.map(row => cadence(row.steps_count, row.time_ms)),
+    stride: largest([...duelMotion.map(row => positiveMetric(row.stepLengthAvgM, 3, .2)), ...ghostStride]),
+    cadence: largest([...duelMotion.map(row => cadence(row.stepsCount, row.timeMs)),
       ...ghostMotion.map(row => cadence(row.steps_count, row.elapsed_ms))]),
   };
 }

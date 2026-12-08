@@ -77,3 +77,20 @@ test('explicitly incomplete duel motion cannot inflate profile stride or cadence
   assert.equal(result.cadence,180);
  }
 });
+
+test('explicitly empty duel motion cannot contribute profile stride or cadence, even in legacy inconsistent rows', () => {
+ for (const target of [50,75,100]) {
+  const count=target/2, duration=target*200;
+  const row={max_speed_mps:8,max_accel_mps2:4,steps_count:Math.ceil(count),time_ms:duration,step_length_m_avg:target/Math.ceil(count)};
+  for(const evidence of [undefined,'consistent','uncertain','incomplete']){
+   const absent={...row,metrics_json:{motionSamples:0,motionEvidence:evidence}};
+   assert.deepEqual(profilePerformance([absent],[]),{speed:8,acceleration:4,stride:null,cadence:null});
+   assert.deepEqual(profilePerformance([absent],[ghost]),{speed:8,acceleration:4,stride:50/60,cadence:60*60000/30230});
+  }
+  for(const metrics_json of [undefined,null,{}, {motionSamples:120,motionEvidence:'consistent'},{motionSamples:120,motionEvidence:'uncertain'}]){
+   assert.deepEqual(profilePerformance([{...row,metrics_json}],[]),{speed:8,acceleration:4,stride:row.step_length_m_avg,cadence:row.steps_count*60000/duration});
+  }
+  const emptyGhost={...ghost,motion_samples:0};
+  assert.deepEqual(profilePerformance([{...row,metrics_json:{motionSamples:0}}],[emptyGhost]),{speed:8,acceleration:4,stride:null,cadence:null});
+ }
+});
