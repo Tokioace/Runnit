@@ -34,7 +34,9 @@ export async function listHostedOpenDuels(client: DuelClient, hostUserId: string
     .order('created_at', { ascending: false })
     .limit(20).abortSignal(signal), 15000, parentSignal);
   if (error) throw error;
-  return (data ?? [])
+  // Missing data is not a confirmed empty list of owned events.
+  if (!Array.isArray(data)) throw new Error('Owned duel list could not be confirmed');
+  return data
     .filter(row => typeof row.id === 'string' && isUuid(row.id) && row.host_user_id === hostUserId &&
       (typeof row.expires_at !== 'string' || isOpenEventAvailable(row.expires_at)))
     .map(row => ({
