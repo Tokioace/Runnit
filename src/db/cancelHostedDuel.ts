@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseGeographyPoint, type GeoCoordinates } from '../lib/duelLocation.ts';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
+import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 /** Only the authenticated owner's still-open, unjoined duels can be cancelled. */
 export type HostedOpenDuel = Readonly<{
@@ -25,13 +26,13 @@ function isUuid(value: string): boolean {
 
 export async function listHostedOpenDuels(client: DuelClient, hostUserId: string): Promise<HostedOpenDuel[]> {
   if (!isUuid(hostUserId)) return [];
-  const { data, error } = await client.from('duels')
+  const { data, error } = await withRequestDeadline(signal => client.from('duels')
     .select('id, host_user_id, target_distance_m, created_at, expires_at, location')
     .eq('host_user_id', hostUserId)
     .eq('status', 'open')
     .is('challenger_user_id', null)
     .order('created_at', { ascending: false })
-    .limit(20);
+    .limit(20).abortSignal(signal));
   if (error) throw error;
   return (data ?? [])
     .filter(row => typeof row.id === 'string' && isUuid(row.id) && row.host_user_id === hostUserId &&
@@ -57,13 +58,13 @@ export async function cancelHostedOpenDuel(
 ): Promise<CancelHostedDuelResult> {
   if (!isUuid(duelId) || !isUuid(hostUserId)) return { status: 'not-cancelled', reason: 'not-open-or-forbidden' };
   try {
-    const { data, error } = await client.from('duels')
+    const { data, error } = await withRequestDeadline(signal => client.from('duels')
       .update({ status: 'cancelled' })
       .eq('id', duelId)
       .eq('host_user_id', hostUserId)
       .eq('status', 'open')
       .is('challenger_user_id', null)
-      .select('id, status');
+      .select('id, status').abortSignal(signal));
     if (error) {
       const code = typeof error.code === 'string' ? error.code : '';
       return { status: 'not-cancelled', reason: code === '42501' || code === 'PGRST301'
@@ -85,7 +86,7 @@ export function cancelHostedDuelMessage(result: CancelHostedDuelResult): string 
     case 'permission':
       return 'Rennen nicht abgesagt: Die Sitzung oder Datenbankberechtigung muss überprüft werden. Bitte erneut anmelden.';
     case 'network':
-      return 'Rennen nicht abgesagt: Keine Verbindung zur Datenbank. Bitte Internet prüfen und wiederholen.';
+      return 'Absage nicht bestätigt: Bitte Internetverbindung und Rennstatus prüfen, bevor du es erneut versuchst.';
     default:
       return 'Rennen nicht abgesagt: Der Server hat die Änderung abgelehnt. Bitte später erneut versuchen.';
   }
