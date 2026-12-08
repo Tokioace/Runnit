@@ -26,7 +26,9 @@ export async function withRequestDeadline<T>(
     });
     return await Promise.race([
       deadline,
-      Promise.resolve(request(controller.signal)),
+      // Capture a synchronous transport throw without skipping registration of
+      // the deadline promise, which may already have rejected during dispatch.
+      new Promise<T>(resolve => resolve(request(controller.signal))),
     ]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
