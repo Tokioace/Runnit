@@ -28,7 +28,7 @@ test('MapScreen merges both lobby transitions against the latest React state',()
  const merges=[...block.matchAll(/setMatchedDuel\(previous => mergeDuelReadiness\(previous, \{([\s\S]*?)\}\)\);/g)];
  assert.equal(merges.length,2);
  for(const merge of merges) assert.match(merge[1],/hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true/);
- const savedLobby=block.match(/setMatchOverlay\(\{ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline \?\? undefined, clockEpochOffsetMs: localNow - monoNow, lobby: \{([\s\S]*?)\} \}\);/);
+ const savedLobby=block.match(/setMatchOverlay\(\{ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline, clockEpochOffsetMs: localNow - monoNow, lobby: \{([\s\S]*?)\} \}\);/);
  assert.ok(savedLobby,'countdown must retain its confirmed lobby');
  assert.match(savedLobby[1],/id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id/);
  assert.match(savedLobby[1],/hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt/);
