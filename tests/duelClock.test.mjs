@@ -165,11 +165,14 @@ test('GO recovery uses monotonic time when calibrated', async () => {
  assert.ok(source.includes('isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)'));
 });
 
-test('duel motion epoch is captured once at race mount', async () => {
+test('duel motion epoch is carried from validated GO through race mount', async () => {
  const {readFileSync} = await import('node:fs');
  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
  const overlay = source.slice(source.indexOf('function RaceOverlay('));
- assert.ok(overlay.includes('useState(() => Date.now() - performance.now())'));
+ assert.ok(source.includes('clockEpochOffsetMs: handoffWall - handoffMono'));
+ assert.ok(source.includes('clockEpochOffsetMs={race.clockEpochOffsetMs}'));
+ assert.ok(overlay.includes('const motionEpoch = clockEpochOffsetMs;'));
+ assert.ok(!overlay.includes('useState(() => Date.now() - performance.now())'));
  assert.ok(overlay.includes('motionEventSample(event, motionEpoch, monoNow)'));
 });
 
@@ -278,4 +281,33 @@ test('duel GO rejects countdown clock jumps before either calibrated or fallback
     assert.equal(duelClockDiscontinuous(wall - mono, wall + 10000 + drift, end), false);
     assert.equal(gpsFieldClockChanged(wall, mono, wall + 10000 + drift, end), false);
   }
+});
+
+test('delayed duel mount preserves GO-relative timer and latches clock discontinuity before callbacks', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
+  const overlay = source.slice(source.indexOf('function RaceOverlay('));
+  const start = overlay.indexOf('const [timerAnchor] = useState(() => {');
+  const end = overlay.indexOf('  });', start);
+  assert.ok(start >= 0 && end > start);
+  const body = overlay.slice(start + 'const [timerAnchor] = useState(() => {'.length, end);
+  const mount = new Function('startedAt', 'clockEpochOffsetMs', 'performance', 'Date', 'duelClockDiscontinuous', body);
+  const wall = 1800000000000, goMono = 5000, epoch = wall - goMono;
+  for (const delay of [0, 40, 750]) {
+    const mono = goMono + delay;
+    for (const drift of [-2000, -251, -250, 0, 250, 251, 2000]) {
+      const actual = mount(wall, epoch, {now: () => mono}, {now: () => wall + delay + drift}, duelClockDiscontinuous);
+      assert.equal(actual.elapsedMs, delay);
+      assert.equal(actual.monoMs, mono);
+      assert.equal(actual.clockInvalid, Math.abs(drift) > 250);
+    }
+    const lateGo = mount(wall - 300, epoch, {now: () => mono}, {now: () => wall + delay}, duelClockDiscontinuous);
+    assert.equal(lateGo.elapsedMs, delay + 300);
+  }
+  assert.ok(overlay.includes('useRef(timerAnchor.clockInvalid)'));
+  assert.ok(overlay.includes('timerAnchor.clockInvalid ? clockInvalidNotice : null'));
+  const ghost = readFileSync(new URL('../src/screens/GhostRunScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(ghost.includes('startedRef.current = startMs'));
+  assert.ok(ghost.includes('monotonicStartRef.current = startMono'));
+  assert.ok(ghost.includes('motionEventSample(event, start - monoStart, performance.now())'));
 });
