@@ -599,7 +599,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishAccountRef.current = authUser?.id ?? null;
     return () => { finishAccountRef.current = null; };
   }, [authUser?.id]);
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline?: number; lobby?: MatchedDuelState } | null>(null);
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline?: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
@@ -792,7 +792,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
-        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline ?? undefined, lobby: {
+        setMatchOverlay({ duelId: row.id, startsAt, targetDistanceM, measurementStartedAt, monotonicDeadline: deadline ?? undefined, clockEpochOffsetMs: localNow - monoNow, lobby: {
           id: row.id, hostUserId: row.host_user_id, challengerUserId: row.challenger_user_id,
           targetDistanceM, hostReady: row.host_ready === true, challengerReady: row.challenger_ready === true, startAt,
         } });
@@ -1906,8 +1906,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
     // Signed-in runners may try explicitly labeled, non-scored sample races.
     if (run.id.startsWith('demo-run-')) {
-      const startsAt = Date.now() + ARCADE_COUNTDOWN_SECONDS * 1000; // local demo only; real time is stored by server
-      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters });
+      const wallNow = Date.now();
+      const monoNow = performance.now();
+      const startsAt = wallNow + ARCADE_COUNTDOWN_SECONDS * 1000; // local demo only; real time is stored by server
+      setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters, clockEpochOffsetMs: wallNow - monoNow });
       setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters });
       // Remove the run from open runs
       setOpenRuns(prev => prev.filter(r => r.id !== run.id));
@@ -2268,12 +2270,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               // A suspended browser can deliver GO long after the same
               // recovery window used to admit a server countdown has closed.
               const deadline = matchOverlay.monotonicDeadline;
-              const handoffNow = deadline === undefined ? Date.now() : performance.now();
-              if (!isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)) {
+              const handoffWall = Date.now();
+              const handoffMono = performance.now();
+              const handoffNow = deadline === undefined ? handoffWall : handoffMono;
+              const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono);
+              if (clockChanged || !isDuelStartRecoverable(deadline ?? matchOverlay.measurementStartedAt ?? race.startsAt, handoffNow)) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
-                setRaceNotice('Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
+                setRaceNotice(clockChanged ? 'Gerätezeit während Countdown verändert. Bitte das Duell abbrechen und neu starten.' : 'Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
                 // Keep the confirmed match and handled-start key: no local
                 // abort, no automatic restart and no fabricated finish.
                 return false;
@@ -2281,7 +2286,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               // Use the exact server start timestamp rather than each phone's
               // callback timestamp for a synchronized, fair elapsed time.
               setRace({ status: 'running', duelId: race.duelId,
-                startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : Date.now() + deadline - handoffNow, targetDistanceM: race.targetDistanceM });
+                startedAt: race.startsAt, measurementStartedAt: deadline === undefined ? matchOverlay.measurementStartedAt : handoffWall + deadline - handoffNow, targetDistanceM: race.targetDistanceM });
               return true;
             }
             return false;
