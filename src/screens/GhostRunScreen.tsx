@@ -2,8 +2,8 @@ import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
-import { createGhostNativePreparation, type NativeArmTiming } from '../lib/ghostNativePreparation';
-import { nativeProbeForWindow, type ProbeReport } from '../lib/nativeSensorProbe';
+import { createGhostNativePreparation, type NativeTerminalResult } from '../lib/ghostNativePreparation';
+import { nativeProbeForWindow } from '../lib/nativeSensorProbe';
 import { canStartGhostCountdown, canRecoverGhostCountdownGpsError } from '../lib/ghostCountdown';
 import { createFinishRefresh } from '../lib/finishRefresh';
 import { isGhostAccelerationColumnMissing, isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
@@ -81,7 +81,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [savedMessage, setSavedMessage] = useState('');
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
-  const nativeTerminal = useRef<{ report: ProbeReport | null; pending: boolean; armTiming: NativeArmTiming | null } | null>(null);
+  const nativeTerminal = useRef<NativeTerminalResult | null>(null);
   const nativePreparation = useRef<ReturnType<typeof createGhostNativePreparation> | null>(null);
   const watchRef = useRef<number | null>(null);
   const activeRef = useRef<GpsSprintState | null>(null);
@@ -247,15 +247,10 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     setCurrentPhase(reason);
     const isNativeResultLive = lifetime.current.capture();
     const owner = nativePreparation.current;
-    const nativeResult = { report: null as ProbeReport | null, pending: false, armTiming: owner?.armTiming() ?? null };
+    const nativeResult: NativeTerminalResult | null = owner?.finish(
+      () => nativeTerminal.current === nativeResult && isNativeResultLive(),
+    ) ?? null;
     nativeTerminal.current = nativeResult;
-    if (owner) {
-      nativeResult.report = owner.current()?.sprint ? owner.current() : null;
-      nativeResult.pending = true;
-      void owner.finish().then(report => {
-        if (nativeTerminal.current === nativeResult && isNativeResultLive() && report) nativeResult.report = report;
-      }).finally(() => { nativeResult.pending = false; });
-    }
     stopGps();
     let finalSteps = stepRef.current.count;
     if (reason === 'finished' && state.finishTimestampMs !== null) {
