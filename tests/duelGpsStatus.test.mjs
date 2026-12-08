@@ -28,7 +28,7 @@ test('live race displays GPS errors without aborting and only accepted fixes cle
  assert.ok(a>=0&&b>a);
  const overlay=source.slice(a,b);
  assert.match(overlay,/if \(next.sprint.lastDecision !== 'accepted'\) return;\s*setGpsErrorNotice\(null\);/);
- assert.match(overlay,/const handleError = \(error: GeolocationPositionError\) => \{\s*if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;\s*setGpsErrorNotice\(duelGpsErrorNotice\(error.code\)\);/);
+ assert.match(overlay,/const handleError = \(error: GeolocationPositionError\) => \{\s*if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;\s*const errorAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(errorAtMs, performance\.now\(\)\)\) return;\s*setGpsErrorNotice\(duelGpsErrorNotice\(error.code\)\);/);
  assert.match(overlay,/watchPosition\(handle, handleError,/);
  assert.match(overlay,/GPS wird auf diesem Gerät nicht unterstützt/);
  assert.match(overlay,/GPS konnte nicht gestartet werden/);

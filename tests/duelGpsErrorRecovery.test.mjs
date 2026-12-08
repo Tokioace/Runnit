@@ -53,6 +53,55 @@ test('live error callback installs a GPS boundary but does not abort or discard 
  assert.ok(a>=0&&b>a);
  const error=source.slice(a,b);
  assert.match(error,/if \(!active \|\| !isLive\(\) \|\| finishedRef.current \|\| clockInvalidRef.current\) return;/);
- assert.match(error,/measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, Date.now\(\)\);/);
+ assert.match(error,/const errorAtMs = Date\.now\(\);\s*if \(measurementClockInvalid\(errorAtMs, performance\.now\(\)\)\) return;/);
+ assert.match(error,/measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, errorAtMs\);/);
+ assert.ok(error.indexOf('measurementClockInvalid(errorAtMs') < error.indexOf('setGpsErrorNotice('));
  assert.doesNotMatch(error,/onAbort\(|finishCallbackRef.current\(|motionCapture.current.resumeAfter|liveStepCounter.current.resumeAfter/);
+});
+
+test('GPS error callback validates the exact recovery timestamp and latches transient clock changes', async()=>{
+ const {duelClockDiscontinuous}=await import('../src/lib/duelClock.ts');
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const overlay=source.slice(source.indexOf('function RaceOverlay('));
+ const guardStart=overlay.indexOf('const measurementClockInvalid =');
+ const guardEnd=overlay.indexOf('const [liveStepCount',guardStart);
+ const errorStart=overlay.indexOf('const handleError = (error: GeolocationPositionError)');
+ const errorEnd=overlay.indexOf('    try {',errorStart);
+ assert.ok(guardStart>=0&&guardEnd>guardStart&&errorStart>=0&&errorEnd>errorStart);
+ const guard=overlay.slice(guardStart,guardEnd).replace('(wallMs: number, monoMs: number): boolean','(wallMs, monoMs)');
+ const error=overlay.slice(errorStart,errorEnd).replace('error: GeolocationPositionError','error');
+ const setup=new Function('active','isLive','finishedRef','clockInvalidRef','motionEpoch','duelClockDiscontinuous',
+  'clockInvalidNotice','setGpsErrorNotice','Date','performance','duelGpsErrorNotice','measurementRef','resumeDuelGpsMeasurement',
+  guard+error+'return {handleError,measurementClockInvalid};');
+ for(const drift of [-2000,-251,-250,0,250,251,2000]){
+  const before=apply(approaching(),51,6000);
+  const measurementRef={current:before},clockInvalidRef={current:false};
+  const notices=[];let wall=start+6200+drift,mono=6200,reads=0,live=true;
+  const handlers=setup(true,()=>live,{current:false},clockInvalidRef,start,duelClockDiscontinuous,
+   'clock-invalid',n=>notices.push(n),{now:()=>{reads++;return wall;}},{now:()=>mono},
+   code=>'GPS-'+code,measurementRef,resumeDuelGpsMeasurement);
+  handlers.handleError({code:2});
+  assert.equal(reads,1);
+  const invalid=Math.abs(drift)>250;
+  assert.equal(clockInvalidRef.current,invalid);
+  assert.deepEqual(notices,[invalid?'clock-invalid':'GPS-2']);
+  if(invalid){
+   assert.equal(measurementRef.current,before);
+   wall=start+6300;mono=6300;
+   assert.equal(handlers.measurementClockInvalid(wall,mono),true);
+   handlers.handleError({code:3});
+   assert.equal(reads,1);
+   assert.deepEqual(notices,['clock-invalid']);
+  }else{
+   assert.equal(measurementRef.current.resumeAfterMs,start+6200+drift);
+   assert.equal(measurementRef.current.sprint.crossingTimestampMs,null);
+   assert.equal(measurementRef.current.sprint.maxSpeedMps,before.sprint.maxSpeedMps);
+   live=false;
+   handlers.handleError({code:3});
+   assert.equal(reads,1);
+  }
+ }
+ const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const ghostError=ghost.slice(ghost.indexOf('const onGpsError ='),ghost.indexOf('const onGpsError =')+2000);
+ assert.match(ghostError,/if \(phaseRef.current === 'running'\) \{[\s\S]*?stopRun\('stopped'/);
 });
