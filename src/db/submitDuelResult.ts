@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { duelObservedStepMetrics } from '../lib/duelMotionEvidence.ts';
 
 export type DuelMetrics = {
   stepsCount?: number;
@@ -15,11 +16,13 @@ export async function submitDuelResult(
   timeMs: number,
   metrics?: DuelMetrics
 ) {
+  // Apply the same rule to recovered legacy pending finishes at submission.
+  const step = duelObservedStepMetrics(metrics?.stepsCount, metrics?.stepLengthAvgM, metrics?.metricsJson);
   return await supabase.rpc('submit_duel_result', {
     p_duel_id: duelId,
     p_time_ms: Math.round(timeMs),
-    p_steps_count: metrics?.stepsCount ?? null,
-    p_step_length_m_avg: metrics?.stepLengthAvgM ?? null,
+    p_steps_count: step.stepsCount ?? null,
+    p_step_length_m_avg: step.stepLengthAvgM ?? null,
     p_max_speed_mps: metrics?.maxSpeedMps ?? null,
     p_max_accel_mps2: metrics?.maxAccelMps2 ?? null,
     p_distance_m: metrics?.distanceM ?? null,

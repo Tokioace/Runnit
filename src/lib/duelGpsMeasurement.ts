@@ -1,7 +1,7 @@
 import { gpsGapDiagnostics, observedGpsAcceleration, advanceLiveGpsSprint, createGpsSprint, isFreshLiveGpsFix, separateGpsCrossingAfterGap, type GpsSample, type GpsSprintState } from './sprintGps.ts';
 import { createExperimentalRunReport, gpsFieldObservationMs, isFreshStartFix, primeGpsSprint } from './gpsField.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
-import type { DuelMotionEvidence } from './duelMotionEvidence.ts';
+import { duelObservedStepMetrics, type DuelMotionEvidence } from './duelMotionEvidence.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 
 /** Unverified client measurement only. Not server-side anti-cheat or proof of a sprint. */
@@ -69,8 +69,7 @@ export function duelGpsMetrics(state: DuelGpsMeasurement, steps: number, motion?
   // estimated step length; retain the observed fix distance for diagnostics.
   const stepDistanceM = sprint.finishTimestampMs !== null ? sprint.targetMeters : sprint.distanceM;
   return {
-    stepsCount: steps,
-    stepLengthAvgM: steps > 0 ? stepDistanceM / steps : undefined,
+    ...duelObservedStepMetrics(steps, steps > 0 ? stepDistanceM / steps : undefined, motion),
     maxSpeedMps: sprint.maxSpeedMps,
     // Missing interval evidence is not a measured zero. Preserve existing precision.
     maxAccelMps2: observedGpsAcceleration(sprint) ?? undefined,
@@ -107,7 +106,7 @@ export function duelReferenceReport(state: DuelGpsMeasurement, steps?: number, m
     ...gpsGapDiagnostics(sprint),
     recoveryEpisodes: state.recoveryEpisodes ?? 0,
     performance: {
-      stepsCount: steps ?? null,
+      stepsCount: duelObservedStepMetrics(steps, undefined, motion).stepsCount ?? null,
       stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
       motionSamples: motion?.motionSamples ?? null,
       motionGapCount: motion?.motionGapCount ?? null,
