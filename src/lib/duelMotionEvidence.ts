@@ -10,6 +10,20 @@ export type DuelMotionEvidence = Readonly<{
   sprintCadenceSpm: number | null;
 }>;
 
+/** A partial count remains diagnostic, but cannot establish full-race
+ * step length. Explicitly absent samples are not a measured zero.
+ * Preserve legacy callers without persisted motion evidence. */
+export function duelObservedStepMetrics(
+  stepsCount: number | undefined, stepLengthAvgM: number | undefined, evidence: unknown,
+): { stepsCount?: number; stepLengthAvgM?: number } {
+  const motion = evidence && typeof evidence === 'object' ? evidence as Partial<DuelMotionEvidence> : null;
+  const absent = motion?.motionSamples === 0;
+  return {
+    stepsCount: absent ? undefined : stepsCount,
+    stepLengthAvgM: absent || motion?.motionEvidence === 'incomplete' ? undefined : stepLengthAvgM,
+  };
+}
+
 const MAX_SAMPLES = 30000;
 
 /** Explicit Ready gesture only; permission failure is not a race failure. */
