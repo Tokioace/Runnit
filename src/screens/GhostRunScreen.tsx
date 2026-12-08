@@ -815,6 +815,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     lifetime.current.open();
     unmountedRef.current = false;
     preparingRef.current = false;
+    exportPendingRef.current = false;
+    setExportPending(false);
     return () => {
       lifetime.current.close();
       unmountedRef.current = true;
@@ -915,8 +917,11 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
       }
     } finally {
-      exportPendingRef.current = false;
-      if (isLive()) setExportPending(false);
+      // Like the duel export lifetime, only the owning result may release its lock.
+      if (isLive() && terminalReportRef.current === terminal) {
+        exportPendingRef.current = false;
+        setExportPending(false);
+      }
     }
   };
 
@@ -942,6 +947,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     setCountdownAt(null); setLive(null); setSummary(null); setStepCount(0);
     setFixTimestampMs(null); setFixIssue('missing');
     setAccuracyM(null); setSavedMessage(''); setSaveStatus('idle'); setMotionGaps(0);
+    exportPendingRef.current = false;
+    setExportPending(false);
     setCurrentPhase('idle'); setNotice('Bereit für deinen nächsten Ghost Run.');
   };
   // Keep the terminal screen alive until the pending write has settled.
