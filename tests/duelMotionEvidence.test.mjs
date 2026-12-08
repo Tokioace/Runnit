@@ -186,7 +186,7 @@ test('duel page suspension shares the visibility boundary without accepting cach
   const doc = {...target(),visibilityState:'visible'}, win = target();
   const c = new DuelMotionCapture(start), steps = new LiveStepPeakCounter(0,'sprint');
   const boundaries=[];
-  let mono=1000, live=true;
+  let mono=0, live=true;
   const setup=new Function('document','window','performance','Date','measurementLifetime','finishedRef','abortBusyRef',
     'motionEpoch','measurementClockInvalid','motionEventSample','motionCapture','liveStepCounter','setLiveStepCount',
     effect.slice(from,to).replace('event: DeviceMotionEvent','event'));
@@ -194,10 +194,15 @@ test('duel page suspension shares the visibility boundary without accepting cach
     {current:false},{current:false},start,()=>false,motionEventSample,{current:c},
     {current:{push:s=>steps.push(s),resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},()=>{});
   const motion=t=>win.emit('devicemotion',{timeStamp:t,acceleration:{x:1,y:0,z:0}});
-  motion(1000);
+  // Establish continuous coverage from GO before testing page suspension.
+  for (let t=0;t<=1000;t+=100) { mono=t; motion(t); }
+  const baseline=c.summarize(start+1000,50);
+  assert.equal(baseline.motionSamples,11);
+  assert.equal(baseline.motionGapCount,0);
+  assert.equal(baseline.motionCoverage,1);
   mono=1050; win.emit('pagehide');
   mono=1060; motion(1060); // visible status alone must not admit a hidden-page sample
-  assert.equal(c.summarize(start+1060,50).motionSamples,1);
+  assert.equal(c.summarize(start+1060,50).motionSamples,11);
   mono=1070; doc.visibilityState='hidden'; doc.emit('visibilitychange');
   mono=1100; win.emit('pageshow'); // still hidden: do not reopen
   assert.deepEqual(boundaries,[start+1050]);
@@ -205,14 +210,17 @@ test('duel page suspension shares the visibility boundary without accepting cach
   assert.deepEqual(boundaries,[start+1050,start+1120]);
   mono=1130; motion(1119); motion(1120); motion(1130);
   const result=c.summarize(start+1130,50);
-  assert.equal(result.motionSamples,2);
+  assert.equal(result.motionSamples,12);
   assert.equal(result.motionGapCount,1);
   assert.equal(result.motionEvidence,'incomplete');
   // Page suspension without either visibility notification is also covered.
   mono=1150; win.emit('pagehide');
   mono=1160; win.emit('pageshow'); motion(1159); motion(1160);
   mono=1170; motion(1170);
-  assert.equal(c.summarize(start+1170,50).motionSamples,3);
+  const second=c.summarize(start+1170,50);
+  assert.equal(second.motionSamples,13);
+  assert.equal(second.motionGapCount,2);
+  assert.equal(second.motionEvidence,'incomplete');
   assert.deepEqual(boundaries,[start+1050,start+1120,start+1150,start+1160]);
   live=false; mono=1180; win.emit('pagehide');
   assert.equal(boundaries.length,4);
