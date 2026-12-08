@@ -432,3 +432,23 @@ test('failed cleanup preserves original start error; no unknown ID is stopped',a
  await assert.rejects(failure.start(),/Probe already running/);
  assert.deepEqual(rejected,['startProbe']);
 });
+
+test('native pre-GO location outage retires readiness and requires acquisition after the error',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const start=swift.indexOf('public func locationManager(_ manager: CLLocationManager, didFailWithError');
+ const end=swift.indexOf('private func disableFusionForPermissionLoss',start);
+ assert.ok(start>=0&&end>start);
+ const handler=swift.slice(start,end);
+ assert.match(handler,/guard status == "running" else \{ return \}/);
+ assert.match(handler,/if \(error as\? CLError\)\?\.code == \.locationUnknown \{\s*if sprint == nil \{/);
+ assert.match(handler,/let errorAt = Date\(\)\s*let uptime = ProcessInfo\.processInfo\.systemUptime/);
+ assert.match(handler,/guard abs\(errorAt\.timeIntervalSince\(startedWall\) - \(uptime - started\)\) <= 1 else \{\s*finish\("sensor-error"\); return\s*\}/);
+ const boundary=handler.indexOf('latestFixTimestamp = max(latestFixTimestamp ?? errorAt, errorAt)');
+ assert.ok(boundary>handler.indexOf('guard abs('));
+ assert.match(handler,/latestFixTimestamp = max\(latestFixTimestamp \?\? errorAt, errorAt\)\s*latestGoodFix = nil\s*accuracy = nil\s*stationaryEvidence = RunnitStationaryEvidence\(\)\s*\}\s*return\s*\}\s*finish\("sensor-error"\)/);
+ const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'),start);
+ assert.match(gps,/if let latest = latestFixTimestamp, fix.timestamp <= latest \{\s*rejected \+= 1; continue\s*\}/);
+ assert.ok(gps.indexOf('fix.timestamp <= latest')<gps.indexOf('latestGoodFix = fix.horizontalAccuracy'));
+ const arm=swift.slice(swift.indexOf('public func armSprint('),swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'));
+ assert.match(arm,/let fix = self.latestGoodFix else \{ call.reject\("Sprint not ready"\); return \}/);
+});
