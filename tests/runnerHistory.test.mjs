@@ -182,3 +182,38 @@ test('personal 50m tile shares separate Ghost records without awarding duel resu
  assert.equal(totals([], [ghost]).best50Ms,null);
  assert.equal(totals([], [ghost]).ghostBestTimes[50],9400);
 });
+
+test('explicitly empty duel and Ghost motion recordings remain unknown, not measured zero',()=>{
+ const week=Date.parse('2026-11-16');
+ const ghost={id:'g',created_at:'2026-11-16T23:10:00Z',target_distance_m:50,
+  run_state:'finished',elapsed_ms:9400,observed_distance_m:53,steps_count:0,motion_permission:'granted',motion_samples:0};
+ for(const steps_count of [0,20]){
+  const h=raceHistoryFromServer(owner,[{...own,steps_count,metrics_json:{motionSamples:0,motionEvidence:'incomplete'}}],[d],pair);
+  assert.equal(h[0].stepsCount,null);
+  assert.equal(h[0].completed,true);
+  assert.equal(h[0].outcome,'won');
+  const stats=calculateActivityTotals(h,[{...ghost,steps_count}],week);
+  assert.equal(stats.weeklySteps,null);
+  assert.equal(stats.weeklyDistanceM,103.8);
+  assert.equal(stats.weeklySessions,2);
+  assert.equal(stats.wins,1);
+ }
+});
+test('positive sample counts preserve measured zero and partial observations; legacy rows stay compatible',()=>{
+ const week=Date.parse('2026-11-16');
+ const ghost={id:'g',created_at:'2026-11-16T23:10:00Z',target_distance_m:50,
+  run_state:'finished',elapsed_ms:9400,observed_distance_m:53,steps_count:0,motion_permission:'granted'};
+ for(const steps_count of [0,17]){
+  for(const metrics_json of [undefined,null,{}, {motionEvidence:'incomplete'}, {motionSamples:5,motionEvidence:'incomplete'}]){
+   const h=raceHistoryFromServer(owner,[{...own,steps_count,metrics_json}],[d],pair);
+   assert.equal(h[0].stepsCount,steps_count);
+   for(const motion_samples of [undefined,5]){
+    const stats=calculateActivityTotals(h,[{...ghost,steps_count,motion_samples}],week);
+    assert.equal(stats.weeklySteps,2*steps_count);
+   }
+  }
+ }
+ const missing=raceHistoryFromServer(owner,[{...own,steps_count:0,metrics_json:{motionSamples:0}}],[d],pair);
+ assert.equal(calculateActivityTotals(missing,[{...ghost,steps_count:17,motion_samples:5}],week).weeklySteps,17);
+ assert.equal(calculateActivityTotals(missing,[{...ghost,motion_permission:'denied',motion_samples:5}],week).weeklySteps,null);
+});
