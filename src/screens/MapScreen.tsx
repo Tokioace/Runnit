@@ -1790,7 +1790,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       activeDuelIdRef.current === payload.duelId &&
       !endedDuelIdsRef.current.has(payload.duelId) &&
       !completedDuelIdsRef.current.has(payload.duelId);
-    if (finishSubmittingRef.current || !stillCurrent()) return;
+    // A retired duel's outstanding acknowledgement must not block a new duel.
+    // Same-duel retries remain silent; the existing per-duel gate owns writes.
+    if (finishSubmittingRef.current?.duelId === payload.duelId || !stillCurrent()) return;
     const releaseWrite = duelWriteGate.current.tryAcquire(payload.duelId);
     if (!releaseWrite) {
       setFinishSubmissionError('Für dieses Duell läuft bereits eine Änderung. Bitte Zielzeit erneut speichern.');
