@@ -171,7 +171,7 @@ function performanceErrors(report,mode,ref,result) {
     count(p.motionSamples) && p.motionSamples>0 && p.motionGapCount===0 &&
       (p.motionEvidence==='consistent'||p.motionEvidence==='uncertain'));
   if(ref.steps!==null && count(steps) && stepEvidence)values.steps=steps-ref.steps;
-  const finishMs=ghost?report.elapsed_ms:report.durationSeconds*1000;
+  const finishMs=ghost?report.elapsed_ms:Math.round(report.durationSeconds*1000);
   for(const [key,offsets,unit,interval,measured] of [
     ['speedInterval',speedOffsets,'valueMps',p.peakSpeedInterval,ghost?report.max_speed_mps:report.maxSpeedMps],
     ['accelerationInterval',accelerationOffsets,'valueMps2',p.peakAccelerationInterval,p.maxAccelMps2],
