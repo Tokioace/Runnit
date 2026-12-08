@@ -11,7 +11,7 @@ test('structured PostgREST rejection messages are classified without instanceof 
  assert.equal(classifyDuelJoinError({code:'42501',message:'permission denied'}),'permission');
 });
 test('ambiguous transport failures do not imply an unavailable challenge',()=>{
- for(const error of [null,{},'Duel not found',new Error('Network unavailable'),{message:'Service unavailable',code:'503'},{code:'23514',message:'Unknown constraint'}]){
+ for(const error of [null,{},'Duel not found',new Error('Network unavailable'),new Error('Request deadline exceeded'),{message:'Service unavailable',code:'503'},{code:'23514',message:'Unknown constraint'}]){
   assert.equal(classifyDuelJoinError(error),'unknown');
  }
 });
@@ -63,4 +63,41 @@ test('ambiguous or unavailable join rejection requests immediate serialized matc
  assert.match(recovery,/if \(requestMatchRecoveryRef.current === queue.request\) \{\s*requestMatchRecoveryRef.current = null;/);
  assert.match(join,/if \(kind !== 'permission'\) requestMatchRecoveryRef.current\?\.\(\);\s*\} finally \{\s*joiningRunRef.current = null;/);
  assert.equal((join.match(/await joinDuel\(/g)??[]).length,1);
+});
+
+test('timed-out join releases its lock without retiring the marker or starting a race',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const db=readFileSync(new URL('../src/db/joinDuel.ts',import.meta.url),'utf8');
+ const js=db.slice(db.indexOf('export async function')).replace('export async function joinDuel(supabase: SupabaseClient, duelId: string)','async function joinDuel(supabase, duelId)');
+ const joinDuel=new Function('withRequestDeadline',js+'return joinDuel;')(fn=>withRequestDeadline(fn,25));
+ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks')).replace('(run: OpenRun)','(run)');
+ const setup=new Function('requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef',block+'return handleJoinRun;');
+ for(const target of [50,75,100])for(const retire of ['none','account','matched']){
+  const run={id:'race',hostUserId:'host',targetDistanceM:target,distanceMeters:target};
+  const account={current:'runner'},joining={current:null},active={current:null},known={current:new Set()},notices=[],calls=[],transitions=[],reads=[],markers=[];
+  let release,signal;
+  const row={id:'race',status:'matched',host_user_id:'host',challenger_user_id:'runner',target_distance_m:target,start_at:null};
+  const supabase={rpc:(name,args)=>({abortSignal:s=>{
+   signal=s;calls.push({name,args});
+   return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});
+  }})};
+  const mutate=()=>markers.push('retired');
+  const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')});
+  const first=join(run);assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
+  await join(run);assert.equal(calls.length,1);
+  if(retire==='account')account.current=null;
+  if(retire==='matched')active.current='race';
+  await first;
+  assert.equal(signal.aborted,true);assert.equal(joining.current,null);
+  assert.deepEqual(markers,[]);assert.equal(known.current.size,0);
+  assert.deepEqual(transitions,[]);assert.deepEqual(reads,retire==='none'?['recovery']:[]);
+  assert.deepEqual(calls,[{name:'join_duel',args:{duel_id:'race'}}]);
+  if(retire==='none')assert.match(notices.at(-1),/Beitritt nicht bestätigt/);
+  else assert.deepEqual(notices,['Beitritt wird geprüft …']);
+  release({data:row,error:null});await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(transitions,[]);
+  if(retire==='none'){await join(run);assert.deepEqual(transitions,[row]);assert.equal(calls.length,2);}
+  else {await join(run);assert.equal(calls.length,1);}
+ }
 });
