@@ -1742,9 +1742,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         setRaceNotice(message);
         // A zero-row update can mean the opponent already joined. Query the
         // authoritative row, close the stale cancel dialog and recover its match.
-        const { data: latest, error: readbackError } = await supabase.from('duels')
+        const { data: latest, error: readbackError } = await withRequestDeadline(signal => supabase.from('duels')
           .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
-          .eq('id', run.id).eq('host_user_id', authUser.id).maybeSingle();
+          .eq('id', run.id).eq('host_user_id', authUser.id).abortSignal(signal).maybeSingle());
         if (finishAccountRef.current !== authUser.id) return;
         if (readbackError) throw readbackError;
         if (latest && (latest.id !== run.id || latest.host_user_id !== authUser.id)) {
@@ -1779,6 +1779,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const message = 'Rennstatus konnte nicht geprüft werden. Bitte Verbindung prüfen und erneut versuchen.';
       setCancelError(message);
       setRaceNotice(message);
+      requestHostedDiscoveryRef.current?.();
     } finally {
       cancelHostedPendingRef.current = false;
       if (finishAccountRef.current === authUser.id) setCancellingRunId(null);

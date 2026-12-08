@@ -14,7 +14,8 @@ function updateClient(result) {
   const query = {
     eq(key, value) { calls.push(['eq', key, value]); return this; },
     is(key, value) { calls.push(['is', key, value]); return this; },
-    select(columns) { calls.push(['select', columns]); return Promise.resolve(result); },
+    select(columns) { calls.push(['select', columns]); return this; },
+    abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return Promise.resolve(result); },
   };
   return {
     calls,
@@ -60,6 +61,7 @@ test('server permissions and network failures must keep duel visible to user', a
     from() { throw new Error('Failed to fetch'); },
   }, duel, host);
   assert.equal(failure.reason, 'network');
+  assert.match(cancelHostedDuelMessage(failure), /Absage nicht bestätigt/);
 });
 
 test('rejects invalid ids before a database call', async () => {
@@ -79,7 +81,8 @@ test('own open-lobby query requires host ownership and no challenger', async () 
     eq(key, value) { calls.push(['eq', key, value]); return this; },
     is(key, value) { calls.push(['is', key, value]); return this; },
     order(key, value) { calls.push(['order', key, value]); return this; },
-    limit(value) { calls.push(['limit', value]); return Promise.resolve({ data: rows, error: null }); },
+    limit(value) { calls.push(['limit', value]); return this; },
+    abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return Promise.resolve({ data: rows, error: null }); },
   };
   const client = { from(table) { calls.push(['from', table]); return q; } };
   const result = await listHostedOpenDuels(client, host);
