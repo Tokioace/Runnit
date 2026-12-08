@@ -41,7 +41,7 @@ export function ghostGpsFixNotice(info: GhostGpsFixInfo): string {
 
 /** Track the latest chronologically plausible fix, even if its accuracy is poor.
  * An invalid or future clock cannot move the watermark into the future. */
-export function ghostFixOrder(lastTimestampMs: number | null, sample: GpsSample, nowMs: number):
+export function ghostFixOrder(lastTimestampMs: number | null, sample: Pick<GpsSample, 'timestampMs'>, nowMs: number):
   { ignore: boolean; timestampMs: number | null } {
   const timestamp = sample.timestampMs;
   if (!Number.isFinite(timestamp) || !Number.isFinite(nowMs) || timestamp > nowMs)
