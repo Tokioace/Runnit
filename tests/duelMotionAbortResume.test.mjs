@@ -40,10 +40,13 @@ test('a resume without later samples still reports incomplete motion evidence',(
  assert.equal(capture.summarize(2000,5).motionEvidence,'incomplete');
  assert.equal(capture.summarize(2000,5).motionSamples,20);
 });
-test('live abort failure applies one timestamp to GPS and both motion observers',()=>{
+test('live abort failure preserves separate GPS and shared IMU clock boundaries',()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const a=source.indexOf('function RaceOverlay(');
  const b=source.indexOf('const doAbort =',a),c=source.indexOf('const watchIdRef =',b);
  assert.ok(a>=0&&b>a&&c>b);
- assert.match(source.slice(b,c),/if \(!isLive\(\)\) return;\s*finishedRef.current = false;\s*const resumedAtMs = Date.now\(\);\s*measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, resumedAtMs\);\s*liveStepCounter.current.resumeAfter\(resumedAtMs\);\s*motionCapture.current.resumeAfter\(resumedAtMs\);/);
+ const abort=source.slice(b,c);
+ assert.match(abort,/if \(!isLive\(\)\) return;\s*finishedRef.current = false;\s*const resumedAtMs = Date\.now\(\);\s*const resumedMonoMs = performance\.now\(\);\s*if \(!measurementClockInvalid\(resumedAtMs, resumedMonoMs\)\) \{/);
+ assert.match(abort,/if \(!measurementClockInvalid\(resumedAtMs, resumedMonoMs\)\) \{\s*\/\/[^\n]*\n\s*const resumedMotionMs = motionEpoch \+ resumedMonoMs;\s*measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, resumedAtMs\);\s*liveStepCounter.current.resumeAfter\(resumedMotionMs\);\s*motionCapture.current.resumeAfter\(resumedMotionMs\);\s*\}/);
+ assert.doesNotMatch(abort,/(?:liveStepCounter|motionCapture)\.current\.resumeAfter\(resumedAtMs\)/);
 });

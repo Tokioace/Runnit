@@ -2488,9 +2488,14 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (!isLive()) return;
       finishedRef.current = false;
       const resumedAtMs = Date.now();
-      measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, resumedAtMs);
-      liveStepCounter.current.resumeAfter(resumedAtMs);
-      motionCapture.current.resumeAfter(resumedAtMs);
+      const resumedMonoMs = performance.now();
+      if (!measurementClockInvalid(resumedAtMs, resumedMonoMs)) {
+        // GPS fixes use device wall time; motion samples use the fixed GO epoch.
+        const resumedMotionMs = motionEpoch + resumedMonoMs;
+        measurementRef.current = resumeDuelGpsMeasurement(measurementRef.current, resumedAtMs);
+        liveStepCounter.current.resumeAfter(resumedMotionMs);
+        motionCapture.current.resumeAfter(resumedMotionMs);
+      }
       abortBusyRef.current = false;
       setAbortBusy(false);
       setAbortError('Rennabbruch nicht bestätigt. Bitte Verbindung prüfen und erneut versuchen.');

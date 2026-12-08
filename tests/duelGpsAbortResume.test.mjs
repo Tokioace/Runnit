@@ -57,7 +57,7 @@ test('a finished measurement cannot be reopened and a live abort failure install
  const abortEnd=source.indexOf('const watchIdRef =',abortStart);
  assert.ok(overlayStart>=0 && abortStart>overlayStart && abortEnd>abortStart);
  const abort=source.slice(abortStart,abortEnd);
- assert.match(abort,/if \(!isLive\(\)\) return;\s*finishedRef.current = false;\s*const resumedAtMs = Date.now\(\);\s*measurementRef.current = resumeDuelGpsMeasurement\(measurementRef.current, resumedAtMs\);/);
+ assert.match(abort,/if \(!isLive\(\)\) return;\s*finishedRef.current = false;\s*const resumedAtMs = Date.now\(\);\s*const resumedMonoMs = performance.now\(\);\s*if \(!measurementClockInvalid\(resumedAtMs, resumedMonoMs\)\) \{/);
 });
 
 test('explicit recovery does not attach a noncontiguous speed to a prior peak',()=>{
@@ -69,4 +69,48 @@ test('explicit recovery does not attach a noncontiguous speed to a prior peak',(
  s=apply(s,12,2000);
  s=apply(s,17,3000);
  assert.deepEqual(s.sprint.peakSpeedNeighbors,neighbors);
+});
+
+test('failed abort recovery uses acquisition clock domains and keeps retry available when invalid', async()=>{
+ const {duelClockDiscontinuous}=await import('../src/lib/duelClock.ts');
+ const {DuelMotionCapture}=await import('../src/lib/duelMotionEvidence.ts');
+ const {LiveStepPeakCounter}=await import('../src/lib/liveStepPeaks.ts');
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ const overlay=source.slice(source.indexOf('function RaceOverlay('));
+ const abort=overlay.slice(overlay.indexOf('const doAbort ='),overlay.indexOf('const watchIdRef ='));
+ const from=abort.indexOf('} catch {')+'} catch {'.length;
+ const to=abort.lastIndexOf('\n    }');
+ assert.ok(from>0&&to>from);
+ const recover=new Function('isLive','finishedRef','Date','performance','measurementClockInvalid','motionEpoch',
+  'measurementRef','resumeDuelGpsMeasurement','liveStepCounter','motionCapture','abortBusyRef','setAbortBusy','setAbortError',abort.slice(from,to));
+ for(const drift of [-251,-250,-100,0,100,250,251]){
+  const mono=7000, wall=start+mono+drift;
+  const measurementRef={current:beforeCrossing()};
+  const capture=new DuelMotionCapture(start), steps=new LiveStepPeakCounter(0,'sprint');
+  const sample=(t)=>({timestampMs:start+t,accelerationMagnitudeMps2:1});
+  assert.equal(capture.push(sample(6000)),true);
+  const boundaries=[];
+  const busy={current:true}, finished={current:true};
+  let invalid=false, busyUI=true, error=null;
+  recover(()=>true,finished,{now:()=>wall},{now:()=>mono},
+   (w,m)=>{invalid=duelClockDiscontinuous(start,w,m);return invalid;},start,
+   measurementRef,resumeDuelGpsMeasurement,
+   {current:{resumeAfter:t=>{boundaries.push(t);steps.resumeAfter(t);}}},
+   {current:capture},busy,value=>{busyUI=value;},value=>{error=value;});
+  assert.equal(invalid,Math.abs(drift)>250);
+  assert.equal(finished.current,false);
+  assert.equal(busy.current,false);
+  assert.equal(busyUI,false);
+  assert.match(error,/Rennabbruch nicht bestätigt/);
+  if(invalid){
+   assert.equal(measurementRef.current.resumeAfterMs,undefined);
+   assert.deepEqual(boundaries,[]);
+  }else{
+   assert.equal(measurementRef.current.resumeAfterMs,wall);
+   assert.deepEqual(boundaries,[start+mono]);
+   assert.equal(capture.push(sample(mono-1)),false);
+   assert.equal(capture.push(sample(mono)),false);
+   assert.equal(capture.push(sample(mono+1)),true);
+  }
+ }
 });
