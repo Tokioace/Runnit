@@ -117,9 +117,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         let now = ProcessInfo.processInfo.systemUptime
         // Check the existing wall/uptime contract even when GPS is silent
         // or no experimental fusion could be initialized.
-        if let start = sprintStart, let go = sprintUptime,
-           abs(Date().timeIntervalSince(start) - (now - go)) > 1 {
+        let start = sprintStart ?? startedWall
+        let go = sprintUptime ?? started
+        if abs(Date().timeIntervalSince(start) - (now - go)) > 1 {
             sprint?.invalidate()
+            accuracy = nil
             finish("sensor-error")
             return
         }
@@ -439,6 +441,10 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         guard status == "running" else { return }
         if manager.accuracyAuthorization != .fullAccuracy { disableFusionForPermissionLoss() }
         if ProcessInfo.processInfo.systemUptime - started >= 30 { finish("completed"); return }
+        // Validate the preparation clock before any fix can change readiness.
+        // Active capture retains its existing GO clock and fusion policy.
+        if sprint == nil { checkFusionWatchdog() }
+        guard status == "running" else { return }
         for fix in locations {
             let age = Date().timeIntervalSince(fix.timestamp)
             guard fix.timestamp >= startedWall, age >= 0, age <= 3,
@@ -452,8 +458,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             if sprint == nil {
                 if manager.accuracyAuthorization == .fullAccuracy, fix.horizontalAccuracy <= 15,
-                   CLLocationCoordinate2DIsValid(fix.coordinate),
-                   abs(Date().timeIntervalSince(startedWall) - (ProcessInfo.processInfo.systemUptime - started)) <= 1 {
+                   CLLocationCoordinate2DIsValid(fix.coordinate) {
                     stationaryEvidence.gps(time: started + fix.timestamp.timeIntervalSince(startedWall),
                         speed: fix.speed, accuracy: fix.speedAccuracy)
                 } else { stationaryEvidence = RunnitStationaryEvidence() }

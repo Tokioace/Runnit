@@ -1100,11 +1100,16 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost"
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
+            const atMs = Date.now();
+            const clock = countdownClockRef.current;
+            if (!clock || gpsFieldClockChanged(clock.wall, clock.mono, atMs, performance.now())) {
+              failGpsPreparation('Systemuhr während Countdown verändert. Bitte Sensoren erneut freigeben.');
+              return;
+            }
             nativePreparation.current?.close();
             countdownAtRef.current = null;
             countdownClockRef.current = null;
             setCountdownAt(null);
-            const atMs = Date.now();
             const anchor = readyRef.current;
             const fresh = isFreshStartFix(anchor, atMs);
             setNow(atMs);
