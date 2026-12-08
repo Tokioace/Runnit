@@ -24,7 +24,7 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-export async function listHostedOpenDuels(client: DuelClient, hostUserId: string): Promise<HostedOpenDuel[]> {
+export async function listHostedOpenDuels(client: DuelClient, hostUserId: string, parentSignal?: AbortSignal): Promise<HostedOpenDuel[]> {
   if (!isUuid(hostUserId)) return [];
   const { data, error } = await withRequestDeadline(signal => client.from('duels')
     .select('id, host_user_id, target_distance_m, created_at, expires_at, location')
@@ -32,7 +32,7 @@ export async function listHostedOpenDuels(client: DuelClient, hostUserId: string
     .eq('status', 'open')
     .is('challenger_user_id', null)
     .order('created_at', { ascending: false })
-    .limit(20).abortSignal(signal));
+    .limit(20).abortSignal(signal), 15000, parentSignal);
   if (error) throw error;
   return (data ?? [])
     .filter(row => typeof row.id === 'string' && isUuid(row.id) && row.host_user_id === hostUserId &&
