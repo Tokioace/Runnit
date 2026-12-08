@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { duelObservedStepMetrics } from '../lib/duelMotionEvidence.ts';
+import { gpsAccelerationForStorage } from '../lib/sprintGps.ts';
 
 export type DuelMetrics = {
   stepsCount?: number;
@@ -24,7 +25,7 @@ export async function submitDuelResult(
     p_steps_count: step.stepsCount ?? null,
     p_step_length_m_avg: step.stepLengthAvgM ?? null,
     p_max_speed_mps: metrics?.maxSpeedMps ?? null,
-    p_max_accel_mps2: metrics?.maxAccelMps2 ?? null,
+    p_max_accel_mps2: gpsAccelerationForStorage(metrics?.maxAccelMps2),
     p_distance_m: metrics?.distanceM ?? null,
     p_metrics_json: metrics?.metricsJson ?? null,
   });
