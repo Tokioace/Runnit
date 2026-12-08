@@ -66,7 +66,7 @@ test('RPC applies the same evidence rule to recovered older pending results',asy
  const userId='00000000-0000-4000-8000-000000000001',duelId='00000000-0000-4000-8000-000000000002';
  const now=1700000010000;
  const calls=[];
- const client={rpc:async(name,args)=>{calls.push({name,args});return {data:null,error:null};}};
+ const client={rpc:(name,args)=>({abortSignal:async signal=>{assert.ok(signal instanceof AbortSignal);calls.push({name,args});return {data:null,error:null};}})};
  for(const [evidence,samples,expectedCount,expectedStride] of [
   ['incomplete',100,25,null],['incomplete',0,null,null],['uncertain',100,25,2],[undefined,undefined,25,2]
  ]){
