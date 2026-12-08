@@ -1299,6 +1299,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
     let active = true;
+    const recoveryController = new AbortController();
     const queue = createDuelRecoveryQueue(async () => {
       const revision = recoveryRevisionRef.current;
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
@@ -1310,7 +1311,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         .or(`host_user_id.eq.${authUser.id},challenger_user_id.eq.${authUser.id}`)
         .order('created_at', { ascending: false })
         .limit(1)
-        .abortSignal(signal).maybeSingle());
+        .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
       if (!current() || error) return;
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1332,7 +1333,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       }
       const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
-        .abortSignal(signal).eq('id', activeId).maybeSingle());
+        .abortSignal(signal).eq('id', activeId).maybeSingle(), 15000, recoveryController.signal);
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;
@@ -1377,6 +1378,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     return () => {
       active = false;
       queue.close();
+      recoveryController.abort();
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', whenVisible);
       window.removeEventListener('focus', whenVisible);
