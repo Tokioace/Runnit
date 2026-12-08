@@ -117,7 +117,7 @@ test('close street view keeps GPS and flag separate; only remote orb gets a blue
   const view = read('src/components/map/ArcadeMapLibreView.tsx');
   const css = read('src/styles/maplibreArcade.css');
   assert.match(screen, /accuracyMeters: pos\.coords\.accuracy/);
-  assert.match(screen, /sampledAtMs: pos\.timestamp/);
+  assert.match(screen, /sampledAtMs: Number\.isFinite\(pos\.timestamp\) && Number\.isFinite\(receivedAtMs\) &&\s*pos\.timestamp <= receivedAtMs \? pos\.timestamp : undefined/);
   assert.match(view, /userCoords\?\.accuracyMeters, userCoords\?\.sampledAtMs/);
   assert.match(view, /if \(gpsMarkerRef.current && gps && validMapPoint\(gps\)\)/);
   assert.match(view, /updateMarker\(gpsMarkerRef.current, gps\)/);
