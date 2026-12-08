@@ -77,7 +77,7 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
   const audioSession = useRef<ReturnType<typeof createCountdownAudioSession> | null>(null);
   useEffect(() => {
     if (!soundEnabled) return;
-    const session = createCountdownAudioSession(() => scheduleArcadeStartSfx(monotonicDeadline === undefined ? startsAt : Date.now() + monotonicDeadline - performance.now()), unlockRaceAudio);
+    const session = createCountdownAudioSession(() => scheduleArcadeStartSfx(startsAt, monotonicDeadline), unlockRaceAudio);
     audioSession.current = session;
     session.start();
     return () => {
