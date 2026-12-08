@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { exportGhostDiagnostic } from '../src/lib/ghostDiagnosticExport.ts';
+import { exportGhostDiagnostic, exportRaceDiagnostic } from '../src/lib/ghostDiagnosticExport.ts';
 
 test('native diagnostic export passes exact JSON and filename to share bridge', async () => {
   const calls = [];
@@ -69,4 +69,66 @@ test('native share rejects inactive or transitioning presentation before writing
  assert.match(guard,/call.reject\("Share sheet unavailable"\)\s*return/);
  assert.match(action,/data.write\(to: file, options: \[.atomic, .completeFileProtection\]\)/);
  assert.match(action,/activity.completionWithItemsHandler = \{[\s\S]*?removeItem\(at: directory\)[\s\S]*?call.resolve\(\)/);
+});
+
+test('shared diagnostic exporter preserves Ghost alias and uses allowlisted duel filenames on web and native', async () => {
+ assert.equal(exportGhostDiagnostic,exportRaceDiagnostic);
+ const nativeSource=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const share=nativeSource.slice(nativeSource.indexOf('func shareDiagnostic'),nativeSource.indexOf('func previewPing'));
+ const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
+ assert.equal(allowed.length,6);
+ for(const target of [50,75,100]){
+  const json=JSON.stringify({schema:'runnit-duel-diagnostic-v1',targetMeters:target});
+  const filename='runnit-duel-run-'+target+'m.json';
+  assert.ok(allowed.includes(filename));
+  assert.ok(allowed.includes('runnit-ghost-run-'+target+'m.json'));
+  const calls=[];
+  await exportRaceDiagnostic({Capacitor:{nativePromise:async(...args)=>calls.push(args)}},json,target,'duel');
+  assert.deepEqual(calls,[['RunnitSensorProbe','shareDiagnostic',{json,filename}]]);
+  const anchor={click(){this.clicked=true;}};
+  let cleanup;
+  await exportRaceDiagnostic({document:{createElement:()=>anchor},setTimeout:fn=>{cleanup=fn;}},json,target,'duel');
+  assert.equal(anchor.download,filename);
+  assert.equal(anchor.clicked,true);
+  cleanup();
+ }
+ await assert.rejects(exportRaceDiagnostic({},'{}',50,'other'),/Invalid diagnostic mode/);
+ await assert.rejects(exportRaceDiagnostic({},'{}',25,'duel'),/Invalid diagnostic distance/);
+});
+test('duel export is confined to the live local report and has its own lifecycle and tap guard',()=>{
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
+ assert.match(map,/referenceReport=\{race.referenceReport\}/);
+ assert.match(source,/const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
+ assert.match(source,/return \(\) => lifetime.close\(\);\s*\}, \[duelId, userId, referenceReport\]\);/);
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
+ assert.match(action,/if \(!canExportDiagnostic \|\| !referenceReport \|\| exportPendingRef.current \|\| !exportLifetime.current.isActive\(\)\) return;/);
+ assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*await exportRaceDiagnostic\(window, JSON.stringify\(referenceReport\), targetDistanceM, 'duel'\);/);
+ assert.match(action,/catch \{\s*if \(isLive\(\)\) window.alert/);
+ assert.match(action,/finally \{\s*if \(isLive\(\)\) \{\s*exportPendingRef.current = false;\s*setExportPending\(false\);/);
+ assert.match(source,/\{canExportDiagnostic && \(\s*<button[^>]+disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
+ assert.doesNotMatch(action,/supabase|localStorage|onRetrySubmit|onAbort/);
+});
+test('duel export action locks synchronously and ignores late completion after owner retirement',async()=>{
+ const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
+ const factory=new Function('canExportDiagnostic','referenceReport','exportPendingRef','exportLifetime','setExportPending','exportRaceDiagnostic','window','targetDistanceM',action+'return exportJson;');
+ for(const retire of [false,true]){
+  const lifetime=createMeasurementLifetime();lifetime.open();
+  const lock={current:false},states=[],calls=[],alerts=[];
+  let rejectExport;
+  const report={targetMeters:50,schema:'runnit-duel-diagnostic-v1'};
+  const win={alert:m=>alerts.push(m)};
+  const run=factory(true,report,lock,{current:lifetime},v=>states.push(v),(...args)=>{calls.push(args);return new Promise((_,reject)=>{rejectExport=reject;});},win,50);
+  const pending=run();
+  await run();
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0],[win,JSON.stringify(report),50,'duel']);
+  if(retire){lifetime.close();lifetime.open();}
+  rejectExport(Error('share'));await pending;
+  assert.deepEqual(states,retire?[true]:[true,false]);
+  assert.equal(alerts.length,retire?0:1);
+  assert.equal(lock.current,retire);
+ }
 });
