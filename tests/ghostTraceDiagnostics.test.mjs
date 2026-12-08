@@ -12,7 +12,7 @@ test('local coverage metadata separates primed start age, observed time and cros
  assert.deepEqual(ghostTraceDiagnostics(s,0,null),{
   stepCounterVersion:'live-peak-sprint-v1',startFixAgeMs:400,startFixAccuracyM:4.9,observationMs:0,crossingIntervalMs:null,
   gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:null,
-  peakSpeedInterval:null,peakSpeedPositionContext:null,peakSpeedMotionContext:null,maxAccelMps2:null,peakAccelerationInterval:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
+  peakSpeedInterval:null,peakSpeedPositionContext:null,peakSpeedMotionContext:null,maxAccelMps2:null,peakAccelerationInterval:null,peakAccelerationMotionContext:null,gpsTraceOmitted:0,motionTraceTruncated:false,motionTraceFirstOmittedMs:null
  });
  s=advanceGpsSprint(s,syntheticPoint(20,start+3000));
  s=advanceGpsSprint(s,syntheticPoint(51,start+7500));
@@ -110,4 +110,18 @@ test('peak motion coverage uses the same gap accounting as duel evidence',async(
  assert.equal(context.motionGapCount,evidence.motionGapCount);
  assert.equal(context.maxPhoneAccelerationMagnitudeMps2,2);
  assert.equal('peakSpeedMotionContext' in ghostSummary(state,0,0,0,'unavailable',false,false),false);
+});
+
+test('peak acceleration IMU context spans both GPS support intervals, clipped to GO and finish',()=>{
+ const state={...createGpsSprint(50,start),finishTimestampMs:start+1000,hasAccelerationObservation:true,maxAccelMps2:5,
+  peakAccelerationInterval:{startOffsetMs:-300,middleOffsetMs:400,endOffsetMs:1300,previousSpeedMps:2,currentSpeedMps:7}};
+ const trace=[{t_ms:-100,magnitude:90},...Array.from({length:11},(_,i)=>({t_ms:i*100,magnitude:i<4?3:5})),{t_ms:1100,magnitude:90}];
+ const expected={windowStartOffsetMs:0,windowEndOffsetMs:1000,fullGpsIntervalInRace:false,
+  motionSamples:11,motionCoverage:1,motionGapCount:0,traceTruncated:false,maxPhoneAccelerationMagnitudeMps2:5};
+ assert.deepEqual(ghostTraceDiagnostics(state,0,1100,trace).peakAccelerationMotionContext,expected);
+ assert.equal(ghostTraceDiagnostics(state,0,1000,trace).peakAccelerationMotionContext.traceTruncated,true);
+ assert.equal(ghostTraceDiagnostics(state,0,null,[]).peakAccelerationMotionContext.maxPhoneAccelerationMagnitudeMps2,null);
+ assert.equal(ghostTraceDiagnostics(state,0,null).peakAccelerationMotionContext,null);
+ assert.equal(ghostTraceDiagnostics({...state,hasAccelerationObservation:false},0,null,trace).peakAccelerationMotionContext,null);
+ assert.equal('peakAccelerationMotionContext' in ghostSummary(state,0,0,0,'unavailable',false,true),false);
 });

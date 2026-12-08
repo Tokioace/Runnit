@@ -84,6 +84,31 @@ export function ghostRelativeGpsFix(sample: GpsSample, origin: GpsSample | null,
   };
 }
 
+/** Local IMU context over the acquisition interval(s) supporting a GPS peak.
+ * Phone acceleration magnitude is not runner acceleration or validation of speed.
+ * Keep the original GPS support window visible via fullGpsIntervalInRace. */
+function peakMotionContext(
+  peak: { startOffsetMs: number; endOffsetMs: number } | null | undefined,
+  cutoff: number, firstMotionOmittedMs: number | null,
+  motionTrace?: readonly { t_ms: number; magnitude: number }[],
+) {
+  if (!peak || !motionTrace) return null;
+  const windowStart = Math.max(0, peak.startOffsetMs);
+  const windowEnd = Math.min(cutoff, peak.endOffsetMs);
+  if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd <= windowStart) return null;
+  const samples = motionTrace.filter(s => Number.isFinite(s.t_ms) && s.t_ms >= windowStart && s.t_ms <= windowEnd &&
+    isValidAccelerationMagnitude(s.magnitude));
+  const { coverage, gaps } = summarizeMotionWindow(samples, s => s.t_ms, windowStart, windowEnd);
+  let maxMagnitude: number | null = null;
+  for (const sample of samples) maxMagnitude = Math.max(maxMagnitude ?? 0, sample.magnitude);
+  return { windowStartOffsetMs: windowStart, windowEndOffsetMs: windowEnd,
+    fullGpsIntervalInRace: windowStart === peak.startOffsetMs && windowEnd === peak.endOffsetMs,
+    motionSamples: samples.length, motionCoverage: coverage, motionGapCount: gaps,
+    traceTruncated: firstMotionOmittedMs !== null && Number.isFinite(firstMotionOmittedMs) &&
+      firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= windowEnd,
+    maxPhoneAccelerationMagnitudeMps2: maxMagnitude };
+}
+
 /** Local export metadata only. The primed anchor is not in the live GPS trace,
  * which may also include the confirmation fix after the estimated crossing.
  * Motion omitted after the crossing does not truncate the exported sprint. */
@@ -97,24 +122,7 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
   const motionTruncated = firstMotionOmittedMs !== null &&
     Number.isFinite(firstMotionOmittedMs) && firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= cutoff;
   const acceleration = observedGpsAcceleration(state);
-  const peak = state.peakSpeedInterval;
-  const windowStart = peak ? Math.max(0, peak.startOffsetMs) : NaN;
-  const windowEnd = peak ? Math.min(cutoff, peak.endOffsetMs) : NaN;
-  let peakSpeedMotionContext = null;
-  if (peak && motionTrace && Number.isFinite(windowStart) && Number.isFinite(windowEnd) && windowEnd > windowStart) {
-    const samples = motionTrace.filter(s => Number.isFinite(s.t_ms) && s.t_ms >= windowStart && s.t_ms <= windowEnd &&
-      isValidAccelerationMagnitude(s.magnitude));
-    const { coverage, gaps } = summarizeMotionWindow(samples, s => s.t_ms, windowStart, windowEnd);
-    let maxMagnitude: number | null = null;
-    for (const sample of samples) maxMagnitude = Math.max(maxMagnitude ?? 0, sample.magnitude);
-    // Phone acceleration magnitude is not runner acceleration or speed validation.
-    peakSpeedMotionContext = { windowStartOffsetMs: windowStart, windowEndOffsetMs: windowEnd,
-      fullGpsIntervalInRace: windowStart === peak.startOffsetMs && windowEnd === peak.endOffsetMs,
-      motionSamples: samples.length, motionCoverage: coverage, motionGapCount: gaps,
-      traceTruncated: firstMotionOmittedMs !== null && Number.isFinite(firstMotionOmittedMs) &&
-        firstMotionOmittedMs >= 0 && firstMotionOmittedMs <= windowEnd,
-      maxPhoneAccelerationMagnitudeMps2: maxMagnitude };
-  }
+  const peakAcceleration = acceleration === null ? null : state.peakAccelerationInterval ?? null;
   return {
     stepCounterVersion: SPRINT_STEP_COUNTER_VERSION,
     startFixAgeMs: Number.isFinite(age) && age >= 0 ? age : null,
@@ -125,9 +133,10 @@ export function ghostTraceDiagnostics(state: GpsSprintState, gpsOmitted: number,
     ...gpsGapDiagnostics(state),
     peakSpeedInterval: state.peakSpeedInterval ?? null,
     peakSpeedPositionContext: peakSpeedPositionContext(state),
-    peakSpeedMotionContext,
+    peakSpeedMotionContext: peakMotionContext(state.peakSpeedInterval, cutoff, firstMotionOmittedMs, motionTrace),
     maxAccelMps2: acceleration === null ? null : safeNumber(acceleration),
-    peakAccelerationInterval: acceleration === null ? null : state.peakAccelerationInterval ?? null,
+    peakAccelerationInterval: peakAcceleration,
+    peakAccelerationMotionContext: peakMotionContext(peakAcceleration, cutoff, firstMotionOmittedMs, motionTrace),
     gpsTraceOmitted: gpsOmitted,
     motionTraceTruncated: motionTruncated,
     motionTraceFirstOmittedMs: motionTruncated ? firstMotionOmittedMs : null,

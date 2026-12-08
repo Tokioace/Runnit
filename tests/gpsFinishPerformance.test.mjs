@@ -143,3 +143,31 @@ test('stationary adjacent speed is measured zero, not missing evidence',()=>{
   before:{durationMs:1000,speedMps:0},after:{durationMs:1000,speedMps:0}
  });
 });
+
+test('both race modes share the GPS acceleration support window; IMU context stays local', async()=>{
+ const {DuelMotionCapture}=await import('../src/lib/duelMotionEvidence.ts');
+ for(const target of [50,75,100]){
+  let ghost=createGpsSprint(target,start),duel=createDuelGpsMeasurement(target,start,null);
+  for(const [m,t] of [[0,0],[2,1000],[11,2000],[20,3000]]){
+   const sample=fix(m,t);
+   ghost=advanceLiveGpsSprint(ghost,sample,start+t);
+   duel=advanceDuelGpsMeasurement(duel,sample,start+t);
+   assert.deepEqual(duel.sprint,ghost);
+  }
+  const peak=duel.sprint.peakAccelerationInterval;
+  assert.deepEqual([peak.startOffsetMs,peak.middleOffsetMs,peak.endOffsetMs],[0,1000,2000]);
+  const trace=[0,100,200,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000,2100]
+   .map(t_ms=>({t_ms,magnitude:t_ms>2000?90:4}));
+  const context=ghostTraceDiagnostics(ghost,0,null,trace).peakAccelerationMotionContext;
+  const capture=new DuelMotionCapture(start);
+  for(const s of trace) capture.push({timestampMs:start+s.t_ms,accelerationMagnitudeMps2:s.magnitude});
+  const evidence=capture.summarize(start+peak.endOffsetMs,target);
+  assert.equal(context.fullGpsIntervalInRace,true);
+  assert.equal(context.motionSamples,evidence.motionSamples);
+  assert.equal(context.motionCoverage,evidence.motionCoverage);
+  assert.equal(context.motionGapCount,1);
+  assert.equal(context.motionGapCount,evidence.motionGapCount);
+  assert.equal(context.maxPhoneAccelerationMagnitudeMps2,4);
+  assert.equal('peakAccelerationMotionContext' in duelGpsMetrics(duel,0).metricsJson,false);
+ }
+});
