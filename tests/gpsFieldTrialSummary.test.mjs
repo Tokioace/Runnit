@@ -133,3 +133,65 @@ test('p95 nearest rank differs from maximum for a twenty-sample group; median ha
  assert.equal(c.medianAbsoluteErrorSeconds,null);
  assert.equal(c.p95AbsoluteErrorSeconds,null);
 });
+
+function ghostPlan() { return plan().map(t=>({...t,referenceSeconds:null})); }
+function ghostReport(distance,elapsed=10000) {
+ return {
+  schema:'runnit-ghost-diagnostic-v1',note:'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.',
+  raw_location_included:false,target_distance_m:distance,run_state:'finished',elapsed_ms:elapsed,
+  observed_distance_m:distance+3,steps_count:30,gps_accepted:12,gps_rejected:0,motion_samples:100,motion_gaps:0,
+  max_speed_mps:8,motion_permission:'granted',interrupted:false,recorded_at:'local-only',
+  diagnostics:{observationMs:elapsed+1000,crossingIntervalMs:1000,gpsObservationGapCount:0,gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated'},
+  native_diagnostic_pending:false,native_diagnostic:{sprint:{finishMs:1}},gps:[],motion:[]
+ };
+}
+test('Ghost uses the same error distribution in seconds without mixing native measurements or browser trials',()=>{
+ const trials=ghostPlan(),browser=plan();
+ for(const [i,t] of trials.entries()){
+  if(i%10>=3)continue;
+  const error=[-1,0,3][i%10];
+  attach(t,ghostReport(t.distanceMeters,(10+error)*1000));t.referenceSeconds=10;
+  attach(browser[i],finished(t.distanceMeters,10+error,10));
+ }
+ const result=summarizeFieldTrials(trials,'ghost');
+ assert.equal(result.scope,'experimental-ghost-web-gps-only');
+ assert.equal(result.acceptance,'not-assessed');
+ assert.deepEqual(result.distances,summarizeFieldTrials(browser).distances);
+ assert.ok(!JSON.stringify(result).includes('local-only'));
+ assert.throws(()=>summarizeFieldTrials(trials));
+ assert.throws(()=>summarizeFieldTrials(browser,'ghost'));
+});
+test('Ghost stopped, missing reference, missing export and GPS gaps retain the attempted denominator',()=>{
+ const trials=ghostPlan();
+ attach(trials[0],ghostReport(50));trials[0].referenceSeconds=9;
+ const gap=ghostReport(50,12000);
+ Object.assign(gap.diagnostics,{gpsObservationGapCount:1,gpsLongestObservationGapMs:4000,finishTimingMethod:'observed-after-gap',crossingIntervalMs:null});
+ attach(trials[1],gap);trials[1].referenceSeconds=9;
+ attach(trials[2],ghostReport(50));
+ const stopped={...ghostReport(50),run_state:'stopped',elapsed_ms:null,interrupted:true};
+ Object.assign(stopped.diagnostics,{crossingIntervalMs:null,finishTimingMethod:null});
+ attach(trials[3],stopped);trials[3].referenceSeconds=9;
+ trials[4].outcome='failed-no-export';
+ const g=summarizeFieldTrials(trials,'ghost').distances[0];
+ assert.equal(g.attempted,5);assert.equal(g.compared,2);assert.equal(g.unfinished,1);
+ assert.equal(g.withoutReference,1);assert.equal(g.unconfirmedFinishRate,.4);assert.equal(g.unevaluableRate,.6);
+ assert.deepEqual(g.stopReasons,{finish:3,'stopped-unspecified':1});
+ assert.equal(g.withObservationGapErrors.meanAbsoluteErrorSeconds,3);
+ assert.equal(g.withoutObservationGapErrors.meanAbsoluteErrorSeconds,1);
+});
+test('Ghost rejects mismatched or insufficient timing evidence rather than treating missing diagnostics as zero',()=>{
+ for(const patch of [
+  {raw_location_included:true},{target_distance_m:75},{elapsed_ms:0},{elapsed_ms:10000.5},
+  {gps_accepted:2},{run_state:'stopped'},{observed_distance_m:49},{diagnostics:null},
+  {diagnostics:{observationMs:11000,crossingIntervalMs:1000,finishTimingMethod:'interpolated'}},
+  {schema:'runnit-gps-field-v1'},{user_id:'private'}
+ ]){
+  const trials=ghostPlan();attach(trials[0],{...ghostReport(50),...patch});
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost'));
+ }
+ for(const ref of [undefined,0,-1,181,'10']){
+  const trials=ghostPlan();attach(trials[0],ghostReport(50));trials[0].referenceSeconds=ref;
+  assert.throws(()=>summarizeFieldTrials(trials,'ghost'));
+ }
+ assert.throws(()=>summarizeFieldTrials(ghostPlan(),'duel'));
+});
