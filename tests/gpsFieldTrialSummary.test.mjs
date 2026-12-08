@@ -193,5 +193,44 @@ test('Ghost rejects mismatched or insufficient timing evidence rather than treat
   const trials=ghostPlan();attach(trials[0],ghostReport(50));trials[0].referenceSeconds=ref;
   assert.throws(()=>summarizeFieldTrials(trials,'ghost'));
  }
- assert.throws(()=>summarizeFieldTrials(ghostPlan(),'duel'));
+ assert.equal(summarizeFieldTrials(ghostPlan(),'duel').scope,'experimental-duel-web-gps-only');
+ const mixed=ghostPlan();attach(mixed[0],ghostReport(50));assert.throws(()=>summarizeFieldTrials(mixed,'duel'));
+});
+
+function duelReport(distance,duration=10) {
+ return {schema:'runnit-duel-diagnostic-v1',raw_location_included:false,source:'device-gps',eligibility:'not-eligible',
+  targetMeters:distance,observedDistanceMeters:distance+3,durationSeconds:duration,acceptedSamples:12,rejectedSamples:0,
+  maxSpeedMps:8,finished:true,observationMs:duration*1000+1000,crossingIntervalMs:1000,gpsObservationGapCount:0,
+  gpsLongestObservationGapMs:null,finishTimingMethod:'interpolated',recoveryEpisodes:0};
+}
+test('duel reference mode keeps explicit recovery separate from silent GPS gaps and shares all attempt accounting',()=>{
+ const trials=ghostPlan();
+ attach(trials[0],duelReport(50,9));trials[0].referenceSeconds=10;
+ attach(trials[1],{...duelReport(50,13),recoveryEpisodes:1,finishTimingMethod:'observed-after-gap',crossingIntervalMs:null});trials[1].referenceSeconds=10;
+ attach(trials[2],{...duelReport(50,12),gpsObservationGapCount:1,gpsLongestObservationGapMs:4000,finishTimingMethod:'observed-after-gap',crossingIntervalMs:null});trials[2].referenceSeconds=10;
+ attach(trials[3],duelReport(50));
+ trials[4].outcome='failed-no-export';
+ const result=summarizeFieldTrials(trials,'duel');
+ const g=result.distances[0];
+ assert.equal(result.scope,'experimental-duel-web-gps-only');
+ assert.equal(result.acceptance,'not-assessed');
+ assert.equal(g.attempted,5);assert.equal(g.compared,3);assert.equal(g.withoutReference,1);
+ assert.equal(g.withObservationGap,1);assert.equal(g.withExplicitRecovery,1);
+ assert.equal(g.observedAfterGap,2);assert.equal(g.medianAbsoluteErrorSeconds,2);
+ assert.equal(g.withExplicitRecoveryErrors.meanAbsoluteErrorSeconds,3);
+ assert.equal(g.withoutExplicitRecoveryErrors.meanAbsoluteErrorSeconds,1.5);
+ assert.equal(g.withoutObservationGapErrors.compared,2);
+ assert.equal(g.unconfirmedFinishRate,.2);assert.equal(g.unevaluableRate,.4);
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'));
+});
+test('duel reference mode rejects absent recovery evidence, wrong mode, unfinished or private fields',()=>{
+ for(const patch of [
+  {finishTimingMethod:'observed-after-gap',crossingIntervalMs:null},{recoveryEpisodes:-1},
+  {recoveryEpisodes:undefined},{finished:false},{durationSeconds:null},{targetMeters:75},
+  {user_id:'private'},{raw_location_included:true},{schema:'runnit-ghost-diagnostic-v1'},
+  {eligibility:'verified'}
+ ]){
+  const trials=ghostPlan();attach(trials[0],{...duelReport(50),...patch});
+  assert.throws(()=>summarizeFieldTrials(trials,'duel'));
+ }
 });
