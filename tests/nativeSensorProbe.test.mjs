@@ -385,3 +385,47 @@ test('native sprint time bounds exclude probe preparation for every distance',()
  const finish=swift.slice(swift.indexOf('private func finish('),swift.indexOf('// User-initiated'));
  assert.doesNotMatch(finish,/sprintStartOffsetMs = nil/);
 });
+
+test('invalid native start acknowledgement retires only the returned running probe',async()=>{
+ const badStarts=[
+  {...report,elapsedMs:31000},
+  {...report,motionGaps:51},
+  {...report,sprint:{targetM:50,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}},
+  {...report,status:'unknown'},
+  Object.fromEntries(Object.entries(report).filter(([key])=>key!=='status')),
+ ];
+ for(const raw of badStarts){
+  const calls=[];let running=false;
+  const api=createNativeProbe({nativePromise:async(plugin,method,options)=>{
+   assert.equal(plugin,'RunnitSensorProbe');calls.push([method,options]);
+   if(method==='stopProbe'){assert.equal(options.runId,id);assert.equal(running,true);running=false;return {...report,status:'stopped'};}
+   assert.equal(method,'startProbe');assert.equal(running,false);running=true;
+   return calls.length===1?raw:report;
+  }});
+  await assert.rejects(api.start('passive'),/Invalid sensor (response|start confirmation)/);
+  assert.deepEqual(calls,[['startProbe',{permissionMode:'passive'}],['stopProbe',{runId:id}]]);
+  assert.equal(running,false);
+  assert.deepEqual(await api.start('passive'),report);
+ }
+});
+test('failed cleanup preserves original start error; no unknown ID is stopped',async()=>{
+ const calls=[];
+ const api=createNativeProbe({nativePromise:async(_plugin,method,options)=>{
+  calls.push([method,options]);
+  if(method==='stopProbe')throw Error('cleanup failed');
+  return {...report,elapsedMs:31000};
+ }});
+ await assert.rejects(api.start(),/Invalid sensor response/);
+ assert.deepEqual(calls,[['startProbe',{}],['stopProbe',{runId:id}]]);
+ for(const raw of [null,{...report,runId:'bad'},{...report,runId:undefined},{...report,status:'completed'},{status:'permission-denied',runId:id}]){
+  const calls=[];
+  const api=createNativeProbe({nativePromise:async(_plugin,method)=>{calls.push(method);return raw;}});
+  if(raw?.status==='permission-denied')assert.equal(await api.start(), 'permission-denied');
+  else await assert.rejects(api.start());
+  assert.deepEqual(calls,['startProbe']);
+ }
+ const rejected=[];
+ const failure=createNativeProbe({nativePromise:async(_plugin,method)=>{rejected.push(method);throw Error('Probe already running');}});
+ await assert.rejects(failure.start(),/Probe already running/);
+ assert.deepEqual(rejected,['startProbe']);
+});
