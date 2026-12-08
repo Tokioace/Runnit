@@ -100,3 +100,36 @@ test('clock-interrupted trials remain unsuccessful attempted runs',()=>{
  assert.equal(group.unconfirmedFinishRate,1);
  assert.equal(group.compared,0);
 });
+
+test('absolute time error median and nearest-rank p95 preserve signs only in the signed mean',()=>{
+ const trials=plan();
+ for(const [i,error] of [3,-1,0,-2].entries())attach(trials[i],finished(50,10+error,10));
+ attach(trials[4],finished(50,10,null));
+ trials[5].outcome='failed-no-export';
+ const g=summarizeFieldTrials(trials).distances[0];
+ assert.equal(g.compared,4);
+ assert.equal(g.meanSignedErrorSeconds,0);
+ assert.equal(g.medianAbsoluteErrorSeconds,1.5);
+ assert.equal(g.p95AbsoluteErrorSeconds,3);
+ assert.equal(g.unevaluableRate,2/6);
+ assert.equal(g.withoutObservationGapErrors.medianAbsoluteErrorSeconds,1.5);
+ assert.equal(g.withObservationGapErrors.medianAbsoluteErrorSeconds,null);
+ assert.equal(g.withObservationGapErrors.p95AbsoluteErrorSeconds,null);
+});
+test('p95 nearest rank differs from maximum for a twenty-sample group; median handles odd and singleton groups',()=>{
+ const trials=Array.from({length:40},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:i<20?50:i<30?75:100,outcome:'not-run',report:null}));
+ for(let i=0;i<20;i++)attach(trials[i],finished(50,10+19-i,10));
+ attach(trials[20],finished(75,12,10));
+ attach(trials[21],finished(75,6,10));
+ attach(trials[22],{...finished(75,10,10),gpsObservationGapCount:1,gpsLongestObservationGapMs:3500});
+ const [a,b,c]=summarizeFieldTrials(trials).distances;
+ assert.equal(a.medianAbsoluteErrorSeconds,9.5);
+ assert.equal(a.p95AbsoluteErrorSeconds,18);
+ assert.equal(a.maxAbsoluteErrorSeconds,19);
+ assert.equal(b.medianAbsoluteErrorSeconds,2);
+ assert.equal(b.p95AbsoluteErrorSeconds,4);
+ assert.equal(b.withObservationGapErrors.medianAbsoluteErrorSeconds,0);
+ assert.equal(b.withObservationGapErrors.p95AbsoluteErrorSeconds,0);
+ assert.equal(c.medianAbsoluteErrorSeconds,null);
+ assert.equal(c.p95AbsoluteErrorSeconds,null);
+});

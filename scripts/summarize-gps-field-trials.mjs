@@ -86,10 +86,18 @@ export function summarizeFieldTrials(trials) {
     }
   }
   requireThat(groups.every(g => g.planned >= 10), 'Plan at least ten slots per distance');
-  const errorSummary = errors => ({compared:errors.length,
-    meanSignedErrorSeconds:errors.length ? errors.reduce((a,b)=>a+b,0)/errors.length : null,
-    meanAbsoluteErrorSeconds:errors.length ? errors.reduce((a,b)=>a+Math.abs(b),0)/errors.length : null,
-    maxAbsoluteErrorSeconds:errors.length ? Math.max(...errors.map(Math.abs)) : null});
+  const errorSummary = errors => {
+    const absolute = errors.map(Math.abs).sort((a,b)=>a-b);
+    const n = absolute.length;
+    const middle = Math.floor(n/2);
+    return {compared:n,
+      meanSignedErrorSeconds:n ? errors.reduce((a,b)=>a+b,0)/n : null,
+      meanAbsoluteErrorSeconds:n ? absolute.reduce((a,b)=>a+b,0)/n : null,
+      medianAbsoluteErrorSeconds:n ? (n%2 ? absolute[middle] : (absolute[middle-1]+absolute[middle])/2) : null,
+      // Nearest rank: conservative for small samples, not a population bound.
+      p95AbsoluteErrorSeconds:n ? absolute[Math.ceil(.95*n)-1] : null,
+      maxAbsoluteErrorSeconds:n ? absolute[n-1] : null};
+  };
   return {
     scope:'experimental-browser-gps-only',
     acceptance:'not-assessed',
