@@ -109,6 +109,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const lifetime = useRef(createMeasurementLifetime());
   const gpsLifetime = useRef(createMeasurementLifetime());
   const preparingRef = useRef(false);
+  const preparationRequestRef = useRef<AbortController | null>(null);
   const preparationLifetime = useRef(createMeasurementLifetime());
   const unmountedRef = useRef(false);
   const audioPlayedRef = useRef(false);
@@ -120,6 +121,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!unmountedRef.current) setPhase(p);
   }, []);
   const stopGps = useCallback(() => {
+    const request = preparationRequestRef.current;
+    preparationRequestRef.current = null;
+    request?.abort();
     nativePreparation.current?.close();
     gpsLifetime.current.close(); // retire queued watch and one-shot callbacks first
     latestPreparationFixMs.current = null;
@@ -436,9 +440,13 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     motionPermissionRef.current = motion;
     setMotionPermission(motion);
+    const request = new AbortController();
+    preparationRequestRef.current = request;
     const { data: activeDuels, error: duelsError } = await withRequestDeadline(signal => supabase.from('duels')
       .select('id').or(`host_user_id.eq.${user.id},challenger_user_id.eq.${user.id}`)
-      .in('status', ['open', 'matched']).limit(1).abortSignal(signal));
+      .in('status', ['open', 'matched']).limit(1).abortSignal(signal), 15000, request.signal).finally(() => {
+      if (preparationRequestRef.current === request) preparationRequestRef.current = null;
+    });
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     // Only a successful list response can confirm that no duel is active.
     if (duelsError || !Array.isArray(activeDuels)) {
