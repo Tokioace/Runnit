@@ -281,12 +281,15 @@ test('native watchdog invalidates armed sprint on clock discontinuity even witho
  assert.ok(watchdog.indexOf('finish("sensor-error")') < watchdog.indexOf('guard let fusion = fusion'));
 });
 
-test('out-of-order active GPS fixes cannot mutate newer native evidence',()=>{
+test('out-of-order GPS fixes cannot mutate newer native preparation or active evidence',()=>{
  const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const gps=swift.slice(swift.indexOf('public func locationManager(_ manager: CLLocationManager, didUpdateLocations'));
- const order=gps.indexOf('if sprint != nil, let latest = latestFixTimestamp, fix.timestamp <= latest');
- assert.ok(order>=0 && order<gps.indexOf('fixes += 1') && order<gps.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else') && order<gps.indexOf('fusion?.observe(') && order<gps.indexOf('measurement.accept('));
- assert.match(gps,/if sprint != nil, let latest = latestFixTimestamp, fix.timestamp <= latest \{\s*rejected \+= 1; continue\s*\}/);
+ const order=gps.indexOf('if let latest = latestFixTimestamp, fix.timestamp <= latest');
+ assert.ok(order>=0 && order<gps.indexOf('if sprint == nil {') && order<gps.indexOf('stationaryEvidence.gps(') && order<gps.indexOf('stationaryEvidence = RunnitStationaryEvidence()') && order<gps.indexOf('fixes += 1') && order<gps.indexOf('guard CLLocationCoordinate2DIsValid(fix.coordinate) else') && order<gps.indexOf('fusion?.observe(') && order<gps.indexOf('measurement.accept('));
+ assert.ok(gps.indexOf('age >= 0, age <= 3')<order);
+ assert.ok(order<gps.indexOf('latestGoodFix = fix.horizontalAccuracy'));
+ assert.doesNotMatch(gps,/if sprint != nil, let latest = latestFixTimestamp/);
+ assert.match(gps,/if let latest = latestFixTimestamp, fix.timestamp <= latest \{\s*rejected \+= 1; continue\s*\}/);
 });
 
 test('invalid active GPS coordinates cannot reach native sprint distance calculations',()=>{
