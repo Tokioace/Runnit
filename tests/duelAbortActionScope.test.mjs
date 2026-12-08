@@ -27,3 +27,38 @@ test('ambiguous abort and Ready responses request immediate read-only recovery f
  assert.doesNotMatch(abortCatch,/clearAbortedDuel\(|abortMatchedDuel\(/);
  assert.doesNotMatch(readyCatch,/applyMatchedDuel\(|readyForDuel\(/);
 });
+
+test('timed-out abort releases its local gate and requests read-only recovery, never a second automatic write',{timeout:3000},async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
+ const db=readFileSync(new URL('../src/db/abortMatchedDuel.ts',import.meta.url),'utf8');
+ const js=db.slice(db.indexOf('export async function')).replace("export async function abortMatchedDuel(supabase: SupabaseClient, duelId: string): Promise<{ id: string; status: 'abandoned' }>","async function abortMatchedDuel(supabase, duelId)");
+ const makeAbort=new Function('withRequestDeadline',js+'return abortMatchedDuel;');
+ const abortMatchedDuel=makeAbort(fn=>withRequestDeadline(fn,25));
+ const makeConfirm=new Function('authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
+ const duelId='12345678-1234-4234-8234-123456789abc';
+ for(const target of [50,75,100])for(const retire of [false,true]){
+  const gate=createDuelWriteGate(),active={current:duelId},ended={current:new Set()},completed={current:new Set()};
+  const transitions=[],reads=[],calls=[];
+  let release,signal;
+  const supabase={rpc:(name,args)=>({abortSignal:s=>{
+   signal=s;calls.push({name,args});
+   return new Promise(resolve=>{release=resolve;});
+  }})};
+  const confirm=makeConfirm({id:'runner'},{current:'runner'},active,ended,completed,{current:gate},supabase,abortMatchedDuel,(...args)=>transitions.push(args),{current:()=>reads.push(active.current)});
+  const first=confirm(duelId);
+  assert.deepEqual(calls,[{name:'abort_duel',args:{p_duel_id:duelId}}]);
+  assert.ok(signal instanceof AbortSignal);
+  assert.equal(gate.tryAcquire(duelId),null);
+  if(retire){completed.current.add(duelId);active.current='next-'+target;await first;}
+  else await assert.rejects(first,/Request deadline exceeded/);
+  assert.equal(signal.aborted,true);
+  assert.deepEqual(transitions,[]);
+  assert.deepEqual(reads,retire?[]:[duelId]);
+  assert.equal(calls.length,1);
+  const unlock=gate.tryAcquire(duelId);assert.ok(unlock);unlock();
+  release({data:{id:duelId,status:'abandoned'},error:null});
+  await Promise.resolve();
+  assert.deepEqual(transitions,[]);assert.equal(calls.length,1);
+ }
+});

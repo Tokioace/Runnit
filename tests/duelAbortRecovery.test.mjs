@@ -8,10 +8,11 @@ const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf
 
 test('aborting a duel requires confirmed matching server result', async () => {
   const seen = [];
-  const client = { rpc: async (name, params) => {
+  const client = { rpc: (name, params) => ({ abortSignal: async signal => {
+    assert.ok(signal instanceof AbortSignal);
     seen.push({ name, params });
     return { data: { id: duel, status: 'abandoned' }, error: null };
-  }};
+  }})};
   assert.deepEqual(await abortMatchedDuel(client, duel), { id: duel, status: 'abandoned' });
   assert.deepEqual(seen, [{ name: 'abort_duel', params: { p_duel_id: duel } }]);
 });
@@ -23,7 +24,7 @@ test('no optimistic local success from RPC errors or mismatched rows', async () 
     { data: { id: 'another', status: 'abandoned' }, error: null },
     { data: null, error: null },
   ]) {
-    await assert.rejects(abortMatchedDuel({ rpc: async () => result }, duel));
+    await assert.rejects(abortMatchedDuel({ rpc: () => ({ abortSignal: async () => result }) }, duel));
   }
 });
 
