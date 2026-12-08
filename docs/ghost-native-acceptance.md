@@ -17,6 +17,7 @@ Status: offen. CI ist kein Gerätebeleg. Keine Produktionsänderungen.
 | Hintergrund, Sperre, Seitenwechsel | Messung beendet oder als unterbrochen behandelt |
 | Wiederholter Lauf und Kontowechsel | Keine fremde oder alte terminale Antwort |
 | Früher Export | pending sichtbar; erneuter Export nach Antwort möglich |
+| Späte Zielbestätigung | Native Motion-/Ballistic-Zusammenfassung auf interpoliertes Ziel begrenzt; ausgelassene Samples nach Ziel verändern frühere vollständige Evidenz nicht, am oder vor Ziel bleibt die Evidenz unvollständig |
 | Web/PWA ohne Bridge | Bestehender Ablauf bleibt funktionsfähig |
 
 ## Referenzmessung
