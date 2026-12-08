@@ -79,3 +79,23 @@ test('parent cancellation is detached after success, timeout and request rejecti
   assert.equal(child.aborted,outcome==='timeout');
  }
 });
+
+test('synchronous cancellation and transport throw both settle without an unhandled rejection',async()=>{
+ const parent=new AbortController();
+ let child;
+ const pending=withRequestDeadline(signal=>{
+  child=signal;
+  parent.abort();
+  throw Error('sync failure after abort');
+ },1000,parent.signal);
+ assert.equal(child.aborted,true);
+ await assert.rejects(pending,/Request aborted/);
+ await new Promise(resolve=>setImmediate(resolve));
+});
+
+test('dispatch remains synchronous and successful values resolve',async()=>{
+ let calls=0;
+ const pending=withRequestDeadline(()=>{calls++;return Promise.resolve('ok');},1000);
+ assert.equal(calls,1);
+ assert.equal(await pending,'ok');
+});
