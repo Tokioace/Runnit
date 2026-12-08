@@ -1,4 +1,5 @@
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
+import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
 import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
@@ -68,6 +69,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const [live, setLive] = useState<GpsSprintState | null>(null);
   const [stepCount, setStepCount] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [liveElapsedMs, setLiveElapsedMs] = useState(0);
   const [summary, setSummary] = useState<DiagnosticSummary | null>(null);
   const exportPendingRef = useRef(false);
   const [exportPending, setExportPending] = useState(false);
@@ -277,10 +279,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     void saveSummary(summaryRow);
   }, [setCurrentPhase, stopGps, saveSummary]);
 
-  const stopAtDurationLimit = useCallback((nowMs = Date.now()): boolean => {
+  const stopAtDurationLimit = useCallback((nowMs = Date.now(), monoNow = performance.now()): boolean => {
     const state = activeRef.current;
     if (phaseRef.current !== 'running' || !state) return false;
-    const monoNow = performance.now();
     const monoStart = monotonicStartRef.current;
     if (document.visibilityState !== 'visible' || monoStart === null ||
         gpsFieldClockChanged(state.startedAtMs, monoStart, nowMs, monoNow)) {
@@ -670,6 +671,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     terminalReportRef.current = null;
     startedRef.current = startMs;
     monotonicStartRef.current = startMono;
+    setLiveElapsedMs(0);
     gpsTraceRef.current = [];
     motionTraceRef.current = [];
     gpsTraceOmittedRef.current = 0;
@@ -745,7 +747,11 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const timer = window.setInterval(() => {
       if (!isGpsLive() || phaseRef.current !== 'running') return;
       const moment = Date.now();
-      if (!stopAtDurationLimit(moment)) setNow(moment);
+      const monoNow = performance.now();
+      const monoStart = monotonicStartRef.current;
+      if (!stopAtDurationLimit(moment, monoNow) && monoStart !== null) {
+        setLiveElapsedMs(raceMonotonicElapsedMs(monoStart, monoNow));
+      }
     }, 75);
     return () => window.clearInterval(timer);
   }, [phase, stopAtDurationLimit]);
@@ -918,6 +924,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     terminalReportRef.current = null;
     startedRef.current = null;
     monotonicStartRef.current = null;
+    setLiveElapsedMs(0);
     saveIdRef.current = null;
     savedRef.current = false;
     gpsTraceRef.current = [];
@@ -943,8 +950,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       if (!window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du die Messung wirklich verlassen? Exportiere bei Bedarf zuerst die Diagnose.')) event.preventDefault();
     }
   };
-  const elapsedMs = summary?.elapsed_ms ?? (phase === 'running'
-    ? Math.max(0, now - (startedRef.current ?? now)) : null);
+  const elapsedMs = summary?.elapsed_ms ?? (phase === 'running' ? liveElapsedMs : null);
   const phaseLabel = phase === 'finished' ? 'ZIEL ERREICHT!' : phase === 'stopped'
     ? 'LAUF ABGEBROCHEN' : phase === 'running' ? 'FULL SPEED!' : 'GHOST RUN';
   const isActive = phase === 'running' || phase === 'countdown';
