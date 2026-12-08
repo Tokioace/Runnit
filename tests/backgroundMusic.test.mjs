@@ -131,3 +131,22 @@ test('gesture retries failed audio resume and a closed context rebuilds only the
  h.win.fire('pageshow');await settleMusic();assert.equal(h.players.length,2);
  unmount();
 });
+
+
+test('native media services reset restores the original ambient policy without activating playback',()=>{
+ const native=read('native/ios-preview/RunnitSessionVault.swift');
+ const controller=native.slice(native.indexOf('final class RunnitBridgeViewController'),native.indexOf('@objc(RunnitSessionVault)'));
+ const configure=controller.slice(controller.indexOf('private func configureAmbientAudio()'),controller.indexOf('@objc private func mediaServicesWereReset'));
+ const reset=controller.slice(controller.indexOf('@objc private func mediaServicesWereReset'),controller.indexOf('override func capacitorDidLoad()'));
+ const load=controller.slice(controller.indexOf('override func capacitorDidLoad()'),controller.indexOf('deinit {'));
+ const cleanup=controller.slice(controller.indexOf('deinit {'));
+ assert.match(configure,/setCategory\(\.ambient, mode: \.default\)/);
+ assert.equal((controller.match(/\.setCategory\(/g)||[]).length,1);
+ assert.match(configure,/catch \{/);
+ assert.match(reset,/configureAmbientAudio\(\)/);
+ assert.match(load,/center\.removeObserver\(self, name: AVAudioSession\.mediaServicesWereResetNotification, object: nil\)[\s\S]*?center\.addObserver\(self, selector: #selector\(mediaServicesWereReset\(_:\)\),\s*name: AVAudioSession\.mediaServicesWereResetNotification, object: nil\)[\s\S]*?configureAmbientAudio\(\)/);
+ assert.match(cleanup,/NotificationCenter\.default\.removeObserver\(self, name: AVAudioSession\.mediaServicesWereResetNotification, object: nil\)/);
+ assert.doesNotMatch(controller,/\.setActive\(|\.play\(|\.playback\b|\.playAndRecord\b/);
+ assert.match(load,/registerPluginInstance\(RunnitSessionVault\(\)\)/);
+ assert.match(load,/registerPluginInstance\(RunnitSensorProbe\(\)\)/);
+});
