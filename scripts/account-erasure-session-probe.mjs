@@ -1,8 +1,8 @@
 // Disposable test project only. No credentials or returned rows are logged.
-import {validateTestTarget} from './account-erasure-core.mjs';
+import {createTestProjectFetch} from './account-erasure-core.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,publishableKey,accessToken},fetcher=fetch,now=Date.now){
-  validateTestTarget(url,ref,userId);
+  const projectFetch=createTestProjectFetch(url,ref,userId,fetcher);
   if (!UUID.test(controlDuelId || '') || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey || '') ||
       typeof accessToken!=='string' || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken))
     throw new Error('Separate synthetic control duel, publishable key and user token required');
@@ -13,7 +13,7 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
     throw new Error('Expected authenticated synthetic session');
   const fresh=()=>{if(claims.exp*1000-now()<30000) throw new Error('Test token expires too soon; session denial not verified');};
   const request=async path=>{
-    try { return await fetcher(url+path,{headers:{apikey:publishableKey,Authorization:'Bearer '+accessToken},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)}); }
+    try { return await projectFetch(url+path,{headers:{apikey:publishableKey,Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(10000)}); }
     catch {throw new Error('Test session request failed');}
   };
   const json=async response=>{try{return await response.json();}catch{throw new Error('Invalid test session response');}};

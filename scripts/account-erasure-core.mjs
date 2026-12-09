@@ -10,6 +10,19 @@ export function validateTestTarget(url, ref, userId) {
     throw new Error('Explicit non-production project and synthetic user required');
   if (url !== 'https://' + ref + '.supabase.co') throw new Error('Project URL mismatch');
 }
+/** Bound credential-bearing rehearsal requests to the validated test origin.
+ * Never forward an admin key or a user JWT through an HTTP redirect. */
+export function createTestProjectFetch(url,ref,userId,fetcher=fetch) {
+  validateTestTarget(url,ref,userId);
+  return async (input,init) => {
+    let target;
+    try {
+      target = new URL(typeof input==='string' || input instanceof URL ? input : input.url);
+    } catch { throw new Error('Invalid test request target'); }
+    if (target.origin!==url || target.username || target.password) throw new Error('Test request target mismatch');
+    return fetcher(input,{...init,redirect:'error',cache:'no-store'});
+  };
+}
 function assertResult(result, message) {
   if (!result || result.error) throw new Error(message);
   return result.data;
