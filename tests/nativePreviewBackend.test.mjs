@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {previewEnvironment,checkTestBackend,verifyPreviewBundle} from '../scripts/build-native-preview-web.mjs';
+import {previewEnvironment,checkTestBackend,verifyPreviewBundle,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
  const out=previewEnvironment({...testEnv,RUNNIT_NATIVE_BACKEND_MODE:'offline'});
@@ -133,4 +133,32 @@ test('native bundle refuses mixed beta even with matching config; explicit exter
  const fixture=bundleFixture(t,synthetic);
  writeFileSync(join(fixture.dir,'assets','extra.bin'),Buffer.from('jyimbfnrqszduomisvfj'));
  assert.throws(()=>verifyPreviewBundle(fixture.dir,synthetic),/Mixed-data beta project reference/);
+});
+
+const dispatchSha='a'.repeat(40);
+const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,
+ RUNNIT_BUILD_TESTFLIGHT:'true',RUNNIT_UPLOAD_TESTFLIGHT:'false',RUNNIT_BUILD_SIMULATOR:'false',
+ RUNNIT_TEST_BACKEND:'true',RUNNIT_EXPECTED_COMMIT:dispatchSha};
+test('manual signed archive and optional upload require exact selected and checked out source',()=>{
+ for(const upload of ['true','false'])assert.doesNotThrow(()=>validateNativeDispatch({...dispatchEnv,RUNNIT_UPLOAD_TESTFLIGHT:upload},dispatchSha));
+ for(const patch of [{RUNNIT_EXPECTED_COMMIT:''},{RUNNIT_EXPECTED_COMMIT:undefined},{RUNNIT_EXPECTED_COMMIT:'a'.repeat(39)},
+  {RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},{GITHUB_SHA:'b'.repeat(40)},{GITHUB_SHA:'unknown'}])
+  assert.throws(()=>validateNativeDispatch({...dispatchEnv,...patch},dispatchSha));
+ assert.throws(()=>validateNativeDispatch(dispatchEnv,'b'.repeat(40)),/Checked-out commit differs/);
+});
+test('incompatible manual inputs fail instead of silently skipping the requested archive or upload',()=>{
+ for(const patch of [{RUNNIT_TEST_BACKEND:'false'},{RUNNIT_BUILD_SIMULATOR:'true'},
+  {RUNNIT_BUILD_TESTFLIGHT:'false',RUNNIT_UPLOAD_TESTFLIGHT:'true'},
+  {GITHUB_REF:'refs/heads/main'},{GITHUB_EVENT_NAME:'push'},{RUNNIT_BUILD_TESTFLIGHT:'yes'},
+  {RUNNIT_UPLOAD_TESTFLIGHT:undefined}])
+  assert.throws(()=>validateNativeDispatch({...dispatchEnv,...patch},dispatchSha));
+});
+test('manual offline preparation and simulator retain their optional commit selection',()=>{
+ for(const simulator of ['true','false']){
+  const offline={...dispatchEnv,RUNNIT_BUILD_TESTFLIGHT:'false',RUNNIT_TEST_BACKEND:'false',
+   RUNNIT_BUILD_SIMULATOR:simulator,RUNNIT_EXPECTED_COMMIT:''};
+  assert.doesNotThrow(()=>validateNativeDispatch(offline,dispatchSha));
+  assert.doesNotThrow(()=>validateNativeDispatch({...offline,RUNNIT_EXPECTED_COMMIT:dispatchSha},dispatchSha));
+  assert.throws(()=>validateNativeDispatch({...offline,RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},dispatchSha));
+ }
 });
