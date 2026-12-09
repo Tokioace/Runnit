@@ -42,7 +42,7 @@ import { duelGpsLiveNotice, duelGpsErrorNotice } from '../lib/duelGpsStatus';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { screenWakeLockMessage, type ScreenWakeLockStatus } from '../lib/screenWakeLock';
-import { canHostAt, HOST_PLACEMENT_RADIUS_METERS, mapDistanceMeters } from '../lib/mapHostPlacement';
+import { canHostAt, HOST_PLACEMENT_RADIUS_METERS, mapDistanceMeters, validMapPoint } from '../lib/mapHostPlacement';
 import type { HotspotTestCity } from '../lib/mapHotspotSignals';
 import ReadyLobby from '../components/race/ReadyLobby';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
@@ -988,111 +988,76 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     };
   }, [cityName, authUser?.id]);
 
-  // Fetch approximate IP-based location when precise location is unavailable
+  // Approximate IP fallback is display-only, never GPS evidence.
   useEffect(() => {
-    let cancelled = false;
     if (userCoords || ipCoords || typeof window === 'undefined') return;
-    (async () => {
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
       try {
-        const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' } });
-        if (!res.ok) return;
-        const json = await res.json();
-        const lat = typeof json?.latitude === 'number' ? json.latitude : Number(json?.latitude);
-        const lng = typeof json?.longitude === 'number' ? json.longitude : Number(json?.longitude);
-        if (!cancelled && Number.isFinite(lat) && Number.isFinite(lng)) {
-          setIpCoords({ lat, lng });
-        }
-      } catch (_e) {
-        // ignore network failures
+        const json = await withRequestDeadline(async signal => {
+          const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' }, signal });
+          if (!res.ok) throw new Error('IP lookup failed');
+          return await res.json();
+        }, 15000, controller.signal);
+        if (cancelled) return;
+        // Do not turn null, booleans or blank strings into zero coordinates.
+        const lat = typeof json?.latitude === 'number' || (typeof json?.latitude === 'string' && json.latitude.trim()) ? Number(json.latitude) : NaN;
+        const lng = typeof json?.longitude === 'number' || (typeof json?.longitude === 'string' && json.longitude.trim()) ? Number(json.longitude) : NaN;
+        if (validMapPoint({ lat, lng })) setIpCoords({ lat, lng });
+      } catch {
+        // Approximate location is optional.
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userCoords, ipCoords]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [Boolean(userCoords), Boolean(ipCoords)]);
 
-  // Reverse geocode city from user location with simple throttle
-  const lastGeocodeRef = useRef<{ lat: number; lng: number; city: string | null; at: number } | null>(null);
+  // One city lookup for either location source. Keep the existing GPS throttle.
+  const lastGeocodeRef = useRef<{ lat: number; lng: number; source: 'gps' | 'ip'; at: number } | null>(null);
+  const cityCoords = userCoords ?? ipCoords;
+  const citySource = userCoords ? 'gps' : 'ip';
   useEffect(() => {
-    if (!userCoords) {
+    if (!cityCoords) {
+      lastGeocodeRef.current = null;
       setCityName(null);
       return;
     }
-    const now = Date.now();
+    const { lat, lng } = cityCoords;
     const previous = lastGeocodeRef.current;
-    const distanceMoved = previous
-      ? Math.hypot(userCoords.lat - previous.lat, userCoords.lng - previous.lng)
-      : Infinity;
-    const timeElapsedMs = previous ? now - previous.at : Infinity;
-
-    // Throttle: only geocode if > 500m approx or > 2 minutes passed
-    // Rough degree-to-km: ~111km per degree. 0.0045 deg ~ 500m.
-    const DEG_THRESHOLD = 0.0045;
-    const TIME_THRESHOLD = 2 * 60 * 1000;
-    const shouldGeocode = distanceMoved > DEG_THRESHOLD || timeElapsedMs > TIME_THRESHOLD;
-    if (!shouldGeocode) return;
-
+    const sameSource = previous?.source === citySource;
+    if (!sameSource) {
+      // A label from the other source must not survive a failed/retired lookup.
+      lastGeocodeRef.current = null;
+      setCityName(null);
+    }
+    if (previous && sameSource && citySource === 'gps') {
+      const distanceMoved = Math.hypot(lat - previous.lat, lng - previous.lng);
+      const timeElapsedMs = Date.now() - previous.at;
+      if (!(distanceMoved > 0.0045 || timeElapsedMs > 2 * 60 * 1000)) return;
+    }
     let cancelled = false;
-    const { lat, lng } = userCoords;
-    (async () => {
-      try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
-          lat
-        )}&lon=${encodeURIComponent(lng)}&zoom=10&addressdetails=1`;
-        const res = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!res.ok) throw new Error('Reverse geocoding failed');
-        const json = await res.json();
-        const addr = json?.address || {};
-        const detected =
-          addr.city ||
-          addr.town ||
-          addr.village ||
-          addr.municipality ||
-          addr.county ||
-          addr.state ||
-          null;
-        if (!cancelled) {
-          setCityName(detected);
-          lastGeocodeRef.current = { lat, lng, city: detected, at: Date.now() };
-        }
-      } catch (_e) {
-        if (!cancelled) {
-          setCityName(null);
-          lastGeocodeRef.current = { lat, lng, city: null, at: Date.now() };
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userCoords?.lat, userCoords?.lng]);
-
-  // Reverse geocode city from IP-based location if we do not have precise user location
-  useEffect(() => {
-    if (userCoords || !ipCoords) return;
-    let cancelled = false;
-    const { lat, lng } = ipCoords;
-    (async () => {
+    const controller = new AbortController();
+    void (async () => {
       try {
         const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=10&addressdetails=1`;
-        const res = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!res.ok) throw new Error('Reverse geocoding failed');
-        const json = await res.json();
-        const addr = json?.address || {};
-        const detected = addr.city || addr.town || addr.village || addr.municipality || addr.county || addr.state || null;
-        if (!cancelled) {
-          setCityName(detected);
-        }
-      } catch (_e) {
-        if (!cancelled) {
-          // keep current cityName
-        }
+        const json = await withRequestDeadline(async signal => {
+          const res = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+          if (!res.ok) throw new Error('Reverse geocoding failed');
+          return await res.json();
+        }, 15000, controller.signal);
+        if (cancelled) return;
+        const addr = json?.address;
+        const detected = [addr?.city, addr?.town, addr?.village, addr?.municipality, addr?.county, addr?.state]
+          .find(value => typeof value === 'string' && value.trim().length > 0);
+        setCityName(typeof detected === 'string' ? detected : null);
+      } catch {
+        if (!cancelled) setCityName(null);
+      } finally {
+        if (!cancelled) lastGeocodeRef.current = { lat, lng, source: citySource, at: Date.now() };
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userCoords, ipCoords]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [citySource, cityCoords?.lat, cityCoords?.lng]);
 
   // GPS can update every second. Nearby discovery should not flicker or
   // reload for ordinary sensor drift; Realtime handles urgent race changes.
