@@ -169,6 +169,7 @@ SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_
 \ir test_history_owner_index.sql
 SELECT 'public.duels_active_challenger_idx'::regclass::oid AS challenger_index_oid_before \gset
 \ir test_discovery_recovery_indexes.sql
+\ir test_ranking_scale.sql
 ROLLBACK;
 SELECT ('public.duels_active_challenger_idx'::regclass::oid = :challenger_index_oid_before::oid) AS original_challenger_index_restored \gset
 \if :original_challenger_index_restored
@@ -180,7 +181,8 @@ DO $discovery_rollback$
 BEGIN
  IF to_regclass('public.runnit_test_duels_open_location_gix') IS NOT NULL
  OR to_regclass('public.runnit_test_duels_active_challenger_idx') IS NOT NULL
- OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.duels) THEN
+ OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.duels)
+ OR EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN
   RAISE EXCEPTION 'Discovery experiment rollback failed';
  END IF;
 END
