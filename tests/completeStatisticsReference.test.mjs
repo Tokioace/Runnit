@@ -4,6 +4,7 @@ import {archivedPersonalTimes, calculateActivityTotals, currentLocalWeekStart, p
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts';
 import {runnerMedals} from '../src/lib/runnerMedals.ts';
 import {profilePerformance} from '../src/lib/profilePerformance.ts';
+import {performanceHistory} from '../src/lib/performanceHistory.ts';
 
 // Reference oracle for future complete statistics, independent of bounded UI reads.
 // Use local calendar days so the weekly/streak contract is timezone-independent.
@@ -106,4 +107,45 @@ test('large aggregate input is not constrained by function argument spread limit
   assert.equal(totals.ghostBestTimes[50],9000);
   assert.equal(totals.recordedSessions,150000);
   assert.equal(profilePerformance([],many).speed,5);
+});
+
+
+// Model the test-only SQL projection; the production reducers remain the oracle.
+const motionKeys=['motionEvidence','motionSamples','motionCoverage','motionGapCount'];
+const compactEvidence=e=>e&&typeof e==='object'&&!Array.isArray(e)?Object.fromEntries(Object.entries(e).filter(([k])=>motionKeys.includes(k))):null;
+const displayOrder=(a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)||a.id.localeCompare(b.id);
+test('minimal motion evidence retains every canonical consumer decision, including malformed and legacy evidence',()=>{
+ const evidence=[undefined,null,42,'legacy',[],{}, {verification:'unverified',sprintCadenceSpm:200},
+  {motionEvidence:'incomplete',motionSamples:100}, {motionEvidence:'uncertain',motionSamples:100,motionCoverage:.8,motionGapCount:0},
+  {motionSamples:0}, {motionSamples:9}, {motionCoverage:.69}, {motionGapCount:1},
+  {motionSamples:'0',motionCoverage:null,motionGapCount:{bad:1}}, {motionSamples:10,motionCoverage:.7,motionGapCount:0},
+  {motionSamples:-1,motionGapCount:30001}, {motionEvidence:{bad:1},motionSamples:1.5}];
+ for(const [i,metrics_json] of evidence.entries()){
+  const id='evidence-'+i;
+  const own={duel_id:id,user_id:owner,created_at:stamp(0),time_ms:8000,steps_count:20,distance_m:50,max_speed_mps:7,max_accel_mps2:4,step_length_m_avg:2,metrics_json};
+  const duels=[{id,status:'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:stamp(0)}];
+  const pairs=new Map([[id,[{user_id:owner,time_ms:8000},{user_id:rival,time_ms:9000}]]]);
+  const reduced={...own,metrics_json:compactEvidence(metrics_json)};
+  const full=raceHistoryFromServer(owner,[own],duels,pairs), compact=raceHistoryFromServer(owner,[reduced],duels,pairs);
+  assert.deepEqual(compact,full);
+  assert.deepEqual(profilePerformance([reduced],[]),profilePerformance([own],[]));
+  assert.deepEqual(calculateActivityTotals(compact,[],week,now.getTime()),calculateActivityTotals(full,[],week,now.getTime()));
+  assert.deepEqual(calculateStatsOverview(compact,[],now),calculateStatsOverview(full,[],now));
+  assert.deepEqual(runnerMedals(compact,[],now.getTime()),runnerMedals(full,[],now.getTime()));
+  assert.deepEqual(performanceHistory(compact,[],now.getTime()),performanceHistory(full,[],now.getTime()));
+ }
+});
+test('top 150 archives by millisecond and ascending UUID preserve combined visible history and full statistics',()=>{
+ const {races,ghosts}=referenceHistory();
+ const archive=archivedPersonalTimes(Array.from({length:1000},(_,i)=>({id:'00000000-0000-4000-8000-'+String(1000-i).padStart(12,'0'),
+  occurred_at:stamp(0).replace('.000Z','.'+String(1000+i%250).padStart(6,'0')+'Z'),target_distance_m:50,time_ms:6000,steps_count:25,distance_m:50})));
+ const live=races.filter(r=>!r.archivedPersonal);
+ const all=[...live,...archive].sort(displayOrder);
+ const reduced=[...live,...[...archive].sort(displayOrder).slice(0,150)].sort(displayOrder);
+ assert.deepEqual(reduced.slice(0,150),all.slice(0,150));
+ assert.ok(all.slice(0,150).every(r=>r.archivedPersonal));
+ assert.deepEqual(calculateActivityTotals(reduced,ghosts,week,now.getTime()),calculateActivityTotals(all,ghosts,week,now.getTime()));
+ assert.deepEqual(calculateStatsOverview(reduced,ghosts,now),calculateStatsOverview(all,ghosts,now));
+ assert.deepEqual(runnerMedals(reduced,ghosts,now.getTime()),runnerMedals(all,ghosts,now.getTime()));
+ assert.deepEqual(performanceHistory(reduced.slice(0,150),ghosts.slice(0,150),now.getTime()),performanceHistory(all.slice(0,150),ghosts.slice(0,150),now.getTime()));
 });
