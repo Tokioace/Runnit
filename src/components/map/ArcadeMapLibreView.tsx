@@ -83,6 +83,14 @@ function radarPolygon(center: MapCoordinate, radiusMeters = 500) {
   };
 }
 
+// The style owns its GeoJSON sources: restore current GPS after each style load.
+function syncRadar(map: GLMap, userCoords: MapCoordinate | null) {
+  const source = map.getSource(RADAR_ID) as GeoJSONSource | undefined;
+  if (!source) return;
+  source.setData(userCoords && finiteCoords(userCoords) ?
+    radarPolygon(userCoords) : { type: 'FeatureCollection', features: [] });
+}
+
 /** Make bright blue-gray streets and visible extruded blocks, not a black raster. */
 function styleArcadeMap(map: GLMap) {
   for (const layer of map.getStyle().layers ?? []) {
@@ -464,8 +472,10 @@ export default function ArcadeMapLibreView({
     });
     mapRef.current = map;
     const onStyle = () => {
+      if (mapRef.current !== map) return;
       try {
         styleArcadeMap(map);
+        syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);
         callbacks.current.onTilesLoaded();
@@ -479,7 +489,7 @@ export default function ArcadeMapLibreView({
     };
     const onFailure = () => {
       // A tile or style load failure is not an invented GPS fix.
-      callbacks.current.onTilesError();
+      if (mapRef.current === map) callbacks.current.onTilesError();
     };
     const onZoomEnd = () => callbacks.current.onWideViewChange(map.getZoom() <= 11.2);
     const onCameraIdle = () => {
@@ -535,6 +545,7 @@ export default function ArcadeMapLibreView({
     };
     map.on('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
     return () => {
+      mapRef.current = null;
       map.off('style.load', onStyle);
       map.off('error', onFailure);
       map.off('zoomend', onZoomEnd);
@@ -553,7 +564,6 @@ export default function ArcadeMapLibreView({
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
       map.remove();
-      mapRef.current = null;
     };
     // Map object intentionally survives sensor polling and result updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -577,11 +587,8 @@ export default function ArcadeMapLibreView({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    const source = map.getSource(RADAR_ID) as GeoJSONSource | undefined;
-    if (!source) return;
-    source.setData(userCoords && finiteCoords(userCoords) ?
-      radarPolygon(userCoords) : { type: 'FeatureCollection', features: [] });
-  }, [ready, userCoords?.lat, userCoords?.lng, retryTick]);
+    syncRadar(map, userCoords);
+  }, [ready, userCoords?.lat, userCoords?.lng]);
 
   // GPS location moves independently; keep the same map and the same race popup.
   useEffect(() => {
@@ -1123,7 +1130,13 @@ export default function ArcadeMapLibreView({
   useEffect(() => {
     // A retry reinitializes the vector style, then style.load rebuilds 3D + radar.
     const map = mapRef.current;
-    if (map && retryTick > 0) map.setStyle(STYLE_URL);
+    if (!map || retryTick <= 0) return;
+    try {
+      // An explicit retry must reload even when the style URL is unchanged.
+      map.setStyle(STYLE_URL, { diff: false });
+    } catch {
+      if (mapRef.current === map) callbacks.current.onTilesError();
+    }
   }, [retryTick]);
 
   return (

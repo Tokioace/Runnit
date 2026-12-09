@@ -43,7 +43,7 @@ test('new MapLibre vector renderer has usable iPhone worker, 3D buildings and br
   assert.match(ml, /'#779bb9'/);
   assert.match(ml, /'#3d5c77'/);
   assert.match(ml, /aria-pressed=\{tilted\}/);
-  assert.match(ml, /map\.setStyle\(STYLE_URL\)/);
+  assert.match(ml, /map\.setStyle\(STYLE_URL, \{ diff: false \}\)/);
   assert.match(main, /import '\.\/styles\/maplibreArcade\.css'/);
   assert.match(css, /\.maplibregl-ctrl-attrib/);
   assert.match(css, /safe-area-inset-bottom/);

@@ -34,7 +34,7 @@ test('map has a neutral initial center and explicit tile failure handling', () =
   assert.match(map, /onTilesError/);
   const vector = read('src/components/map/ArcadeMapLibreView.tsx');
   assert.equal(getMapLibreStyleUrls(vector).STYLE_URL, 'https://tiles.openfreemap.org/styles/liberty');
-  assert.match(vector, /map\.setStyle\(STYLE_URL\)/);
+  assert.match(vector, /map\.setStyle\(STYLE_URL, \{ diff: false \}\)/);
   assert.doesNotMatch(map, /setTileProvider|tileProvider/);
   assert.match(map, /setTileRetryCount/);
   assert.match(map, /mapTilesUnavailable/);
