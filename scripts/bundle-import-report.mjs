@@ -34,8 +34,27 @@ export function summarizeBundle(bundle) {
       imports: chunk.imports.filter(name => chunks.has(name)),
       dynamicImports: chunk.dynamicImports.filter(name => chunks.has(name)),
       screens: [...new Set(screens)].sort(),
-      mapLibre: modules.some(id => id.includes('/node_modules/maplibre-gl/')),
+      // Vite includes extracted CSS modules in chunk.modules even though
+      // their stylesheet is not the MapLibre executable runtime. Keep that
+      // distinction explicit; a JS module in the same chunk still fails the guard.
+      mapLibre: modules.some(id => id.includes('/node_modules/maplibre-gl/') && !/\.css(?:\?|$)/i.test(id)),
+      mapLibreCss: modules.some(id => id.includes('/node_modules/maplibre-gl/') && /\.css(?:\?|$)/i.test(id)),
     };
   });
   return { initialJsBytes, nonInitialJsBytes, chunks: rows };
+}
+
+// Enforce the measured separation on every production-style build, using the
+// existing report (no second traversal). Shared non-screen modules may be eager.
+export function assertDeferredRaceScreens(report) {
+  for (const screen of ['MapScreen.tsx', 'GhostRunScreen.tsx']) {
+    const owners = report.chunks.filter(chunk => chunk.screens.includes(screen));
+    if (owners.length !== 1 || owners[0].initial) {
+      throw new Error('Race screen must belong to exactly one deferred chunk: ' + screen);
+    }
+  }
+  const mapLibreChunks = report.chunks.filter(chunk => chunk.mapLibre);
+  if (!mapLibreChunks.length || mapLibreChunks.some(chunk => chunk.initial)) {
+    throw new Error('MapLibre JavaScript must be present only in deferred chunks');
+  }
 }
