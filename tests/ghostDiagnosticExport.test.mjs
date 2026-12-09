@@ -71,6 +71,20 @@ test('native share rejects inactive or transitioning presentation before writing
  assert.match(action,/activity.completionWithItemsHandler = \{[\s\S]*?removeItem\(at: directory\)[\s\S]*?call.resolve\(\)/);
 });
 
+test('native diagnostic files are scoped to one process-cleaned export namespace',()=>{
+ const source=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const root=source.slice(source.indexOf('private static let diagnosticExportRoot:'),source.indexOf('public override func load()'));
+ assert.match(root,/private static let diagnosticExportRoot: URL\? = \{/);
+ assert.match(root,/manager\.temporaryDirectory\.appendingPathComponent\("runnit-diagnostic-exports-v1", isDirectory: true\)/);
+ assert.match(root,/if manager\.fileExists\(atPath: root\.path\) \{\s*try manager\.removeItem\(at: root\)\s*\}\s*return root/);
+ assert.match(root,/catch \{[\s\S]*?return nil/);
+ assert.match(source,/public override func load\(\) \{[\s\S]*?_ = Self\.diagnosticExportRoot\s*observer =/);
+ const share=source.slice(source.indexOf('func shareDiagnostic'),source.indexOf('func previewPing'));
+ assert.match(share,/guard let root = Self\.diagnosticExportRoot else \{\s*call\.reject\("Could not prepare diagnostic file"\)\s*return\s*\}\s*let directory = root\.appendingPathComponent\(UUID\(\)\.uuidString, isDirectory: true\)/);
+ assert.doesNotMatch(share,/temporaryDirectory/);
+ assert.equal((share.match(/removeItem\(at: directory\)/g)||[]).length,2);
+ assert.match(share,/data\.write\(to: file, options: \[.atomic, .completeFileProtection\]\)/);
+});
 test('shared diagnostic exporter preserves Ghost alias and uses allowlisted duel filenames on web and native', async () => {
  assert.equal(exportGhostDiagnostic,exportRaceDiagnostic);
  const nativeSource=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
