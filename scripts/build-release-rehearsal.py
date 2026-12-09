@@ -11,6 +11,7 @@ ORDER = (
     "duel_result_guard.sql", "beta_ranking_guard.sql",
     "account_deletion_requests.sql", "account_erasure_guard.sql",
     "shared_duel_erasure.sql", "session_access_guard.sql", "history_pair_batch.sql",
+    "history_owner_recent_index.sql",
     "beta_elo.sql", "regional_elo.sql", "regional_records.sql", "regional_session_guard.sql",
 )
 

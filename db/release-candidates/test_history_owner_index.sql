@@ -1,5 +1,5 @@
--- CI experiment only, included inside the existing history fixture transaction.
--- No release manifest or production migration. Rollback removes every row and index.
+-- CI benchmark of the installed release candidate, inside the existing fixture transaction.
+-- Rollback restores the original committed index and removes all synthetic rows.
 \set ON_ERROR_STOP on
 DO $guard$
 BEGIN
@@ -7,23 +7,25 @@ BEGIN
  OR NOT public.runnit_test_erasure_gate()
  OR (SELECT count(*) FROM public.duels) <> 150
  OR (SELECT count(*) FROM public.duel_results) <> 300
- OR to_regclass('public.duel_results_owner_recent_experiment_idx') IS NOT NULL THEN
+ OR to_regclass('public.duel_results_owner_recent_idx') IS NULL THEN
   RAISE EXCEPTION 'Expected disposable 150-pair fixture';
  END IF;
- -- Do not duplicate an existing valid nonpartial btree with the same leading keys.
- IF EXISTS (
-  SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
-  JOIN pg_am am ON am.oid=c.relam
-  JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attname='user_id'
-  JOIN pg_attribute d ON d.attrelid=i.indrelid AND d.attname='created_at'
-  WHERE i.indrelid='public.duel_results'::regclass
-   AND i.indisvalid AND i.indpred IS NULL AND am.amname='btree'
-   AND i.indkey[0]=a.attnum AND i.indkey[1]=d.attnum
+ -- Only drop the exact non-constraint index installed by the rehearsal, never an unknown index.
+ IF NOT EXISTS (
+  SELECT 1 FROM pg_index i
+  WHERE i.indexrelid='public.duel_results_owner_recent_idx'::regclass
+    AND i.indrelid='public.duel_results'::regclass AND i.indisvalid
+    AND NOT i.indisunique AND i.indpred IS NULL
+    AND pg_get_indexdef(i.indexrelid) =
+      'CREATE INDEX duel_results_owner_recent_idx ON public.duel_results USING btree (user_id, created_at DESC)'
+    AND NOT EXISTS(SELECT 1 FROM pg_constraint c WHERE c.conindid=i.indexrelid)
  ) THEN
-  RAISE EXCEPTION 'Equivalent owner/date index already present; review rather than duplicate';
+  RAISE EXCEPTION 'Unexpected owner history index definition';
  END IF;
 END
 $guard$;
+-- Recreate the no-index baseline in this transaction only, then reinstall the same candidate.
+DROP INDEX public.duel_results_owner_recent_idx;
 -- Extend the same synthetic population: 100 more owner races + 5000
 -- races between the other two fixture participants. No new accounts.
 -- Existing historical fixture technique: only the lifecycle insert trigger
@@ -93,10 +95,9 @@ EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  FROM public.duel_results WHERE user_id='00000000-0000-4000-8000-000000000051'
  ORDER BY created_at DESC LIMIT 150;
 RESET ROLE;
--- Experimental index only. Production would require reviewed DDL/locking and
--- capacity planning. No duplicate leading owner/date keys in this fixture.
-CREATE INDEX duel_results_owner_recent_experiment_idx ON public.duel_results (user_id,created_at DESC);
-SELECT pg_relation_size('public.duel_results_owner_recent_experiment_idx'::regclass) AS experiment_index_bytes;
+-- Reuse the exact reviewed candidate rather than duplicating index DDL.
+\ir history_owner_recent_index.sql
+SELECT pg_relation_size('public.duel_results_owner_recent_idx'::regclass) AS experiment_index_bytes;
 SET LOCAL ROLE authenticated;
 \echo [owner-index-candidate] natural planner under authenticated
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
@@ -139,5 +140,5 @@ BEGIN
 END
 $session$;
 RESET ROLE;
--- Parent transaction rolls back DDL and all synthetic rows.
+-- Parent transaction restores the originally installed index and removes all synthetic rows.
 \echo [owner-index-summary] 5250 duels, 10500 results, 250 owner results, limit 150, exact equality and RLS passed
