@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { withRequestDeadline } from '../src/lib/requestDeadline.ts';
 const source = readFileSync(new URL('../src/screens/ProfileScreen.tsx', import.meta.url), 'utf8');
-test('profile effect cancels all three obsolete database reads', () => {
+test('profile effect bounds identity and all database reads with shared retirement', () => {
   const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
   assert.match(effect, /const controller = new AbortController\(\)/);
   for (const table of ['duel_results', 'ghost_run_sessions', 'users']) {
     const query = effect.split("supabase.from('" + table + "')")[1]?.split(',\n')[0];
-    assert.ok(query?.includes('.abortSignal(controller.signal)'), table);
+    assert.ok(query?.includes('.abortSignal(signal)'), table);
+    assert.ok(query?.includes('15000, controller.signal)'), table);
   }
   assert.match(effect, /return \(\) => \{ active = false; controller\.abort\(\); \}/);
+  assert.equal(effect.split('withRequestDeadline(').length-1,5);
+  assert.match(effect,/withRequestDeadline\(\(\) => supabase\.auth\.getUser\(\), 15000, controller\.signal\)/);
   assert.match(effect, /if \(!active\) return;/);
 });
 
@@ -17,7 +21,7 @@ test('optional Ghost acceleration fallback remains owner-scoped and abortable', 
   const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
   const queries = effect.split("supabase.from('ghost_run_sessions')").slice(1);
   assert.equal(queries.length,2);
-  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(controller.signal\)/);
+  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
   assert.match(effect,/if \(!active\) return;[\s\S]*const ghosts = isMissingGhostAccelerationRead\(initialGhosts.status, initialGhosts.error\)[\s\S]*: initialGhosts;\s*if \(!active\) return;/);
 });
 
@@ -38,7 +42,7 @@ test('profile requests existing duel motion evidence in the same owner-scoped qu
  const query=source.split("supabase.from('duel_results')")[1].split(',\n')[0];
  assert.match(query,/metrics_json/);
  assert.match(query,/\.eq\('user_id', user.id\)/);
- assert.match(query,/\.abortSignal\(controller.signal\)/);
+ assert.match(query,/\.abortSignal\(signal\), 15000, controller\.signal\)/);
 });
 
 test('profile performance uses the same ownership and uniqueness checks as private history for both race modes',async()=>{
@@ -67,4 +71,54 @@ test('profile performance uses the same ownership and uniqueness checks as priva
  assert.deepEqual(run(response([]),{data:[],error:{code:'42501'}}),[['error',true]]);
  assert.deepEqual(run(response([]),response([])),[['performance',{speed:null,acceleration:null,stride:null,cadence:null}]]);
  assert.deepEqual(run(response([duel]),response([ghost])),[['performance',{speed:8,acceleration:5,stride:null,cadence:null}]]);
+});
+
+
+test('profile initial and fallback reads settle on timeout or rejection without publishing retired results',async()=>{
+ const start=source.indexOf('  useEffect(() => {\n    let active = true;');
+ const end=source.indexOf('  }, [user?.id]);',start)+'  }, [user?.id]);'.length;
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replaceAll(' as SpeedRow[]','');
+ for(const stage of ['identity','duel_results','ghost_run_sessions','users','fallback','rejection','retired','success']){
+  const updates=[],calls=[],pending=[];
+  let cleanup;
+  const row={error:null,data:[]};
+  const transport=(kind,signal)=>{
+   calls.push({kind,signal});
+   if(stage==='retired'||kind===stage&&stage!=='success')return new Promise(resolve=>pending.push({resolve,kind,signal}));
+   if(stage==='rejection'&&kind==='users')return Promise.reject(Error('transport'));
+   if(stage==='fallback'&&kind==='ghost_run_sessions')return Promise.resolve({error:{code:'missing'},status:400,data:null});
+   if(kind==='identity')return Promise.resolve({error:null,data:{user:{id:'A',user_metadata:{}}}});
+   if(kind==='users')return Promise.resolve({error:null,data:{leaderboard_opt_in:true}});
+   return Promise.resolve(row);
+  };
+  const query=(table,columns)=>{let signal;const kind=table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table;
+   const q={eq:()=>q,order:()=>q,limit:()=>q,abortSignal:s=>{signal=s;return q;},maybeSingle:()=>transport(kind,signal),then:(yes,no)=>transport(kind,signal).then(yes,no)};return q;};
+  const supabase={auth:{getUser:()=>transport('identity',undefined)},from:table=>({select:columns=>query(table,columns)})};
+  const set=name=>value=>updates.push([name,value]);
+  const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
+  new Function('useEffect','user','EMPTY_PROFILE','EMPTY_PERFORMANCE','setProfile','setDraft','setPerformance','setPerformanceError','setOptedIn','setProfileLoading','setProfileReadError','setConsentLoading','setConsentError','supabase','withRequestDeadline','profileFromMetadata','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','profilePerformance',body)(
+   fn=>{cleanup=fn();},{id:'A'},{},{},set('profile'),set('draft'),set('performance'),set('performanceError'),set('optedIn'),set('profileLoading'),set('profileReadError'),set('consentLoading'),set('consentError'),supabase,bounded,()=>({loaded:true}),(_,e)=>e?.code==='missing',()=>true,()=>({valid:true}));
+  for(let i=0;i<30;i++)await Promise.resolve();
+  if(stage==='retired')cleanup();
+  const before=updates.slice();
+  await new Promise(resolve=>setTimeout(resolve,25));
+  if(stage==='retired')assert.deepEqual(updates,before);
+  else if(stage==='success'){
+   assert.deepEqual(updates.at(-1),['performance',{valid:true}]);
+   assert.ok(updates.some(v=>v[0]==='profileLoading'&&v[1]===false));
+  }else{
+   assert.ok(updates.some(v=>v[0]==='performanceError'&&v[1]===true));
+   assert.ok(updates.some(v=>v[0]==='profileLoading'&&v[1]===false));
+   assert.ok(updates.some(v=>v[0]==='consentLoading'&&v[1]===false));
+   assert.equal(updates.some(v=>v[0]==='profileReadError'&&v[1]===true),stage!=='fallback');
+   assert.equal(updates.some(v=>v[0]==='consentError'&&Boolean(v[1])),stage!=='fallback');
+  }
+  assert.ok(pending.every(p=>!p.signal||p.signal.aborted));
+  const count=updates.length;
+  for(const p of pending)p.resolve(p.kind==='identity'?{error:null,data:{user:{id:'A',user_metadata:{}}}}:row);
+  for(let i=0;i<30;i++)await Promise.resolve();
+  assert.equal(updates.length,count);
+  if(stage!=='retired')cleanup();
+ }
 });
