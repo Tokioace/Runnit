@@ -9,7 +9,7 @@ const env={RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_DATA
  RUNNIT_API_TEST_ID_A:idA,RUNNIT_API_TEST_ID_B:idB};
 test('hosted smoke refuses production and missing explicit synthetic identity',()=>{
  const config=readConfig(env);assert.equal(config.url,'https://abcdefghijklmnopqrst.supabase.co');
- for(const change of [{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_never'},{RUNNIT_API_TEST_EMAIL_A:'real@example.invalid'},{RUNNIT_API_TEST_ID_B:idA},{RUNNIT_API_TEST_PASSWORD_A:''}])assert.throws(()=>readConfig({...env,...change}));
+ for(const change of [{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj'},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_never'},{RUNNIT_API_TEST_EMAIL_A:'real@example.invalid'},{RUNNIT_API_TEST_ID_B:idA},{RUNNIT_API_TEST_PASSWORD_A:''}])assert.throws(()=>readConfig({...env,...change}));
 });
 function fixture({leak=false,stale=false,error=false,revokedRefresh=false,badRotation=false,badRejection=false,profileLeak=false,emptyProfile=false,badColumnDenial=false,badNickname=false,guestProfileLeak=false,invalidExpiry=false,nearExpiry=false,expireOnLogout=false,invalidateOnRotation=false,badRole=false}={}){
  const sessions=new Map(),tokens=new Map(),refreshes=new Map();let sequence=0,logoutCount=0,refreshCount=0,clock=1000000;
@@ -117,4 +117,13 @@ test('unexpected JWT role fails and cleans up the correlated test session',async
  const f=fixture({badRole:true});
  await assert.rejects(runAuthSmoke(readConfig(env),f.request,f.now),/Unexpected access token role/);
  assert.ok([...f.sessions.values()].every(s=>s.revoked));
+});
+
+test('direct smoke rejects both known real-data targets before any request',async()=>{
+ const config=readConfig(env);
+ for(const ref of ['fcbffqcmvgdojsdfwgyt','jyimbfnrqszduomisvfj']){
+  let calls=0;
+  await assert.rejects(runAuthSmoke({...config,url:'https://'+ref+'.supabase.co'},async()=>{calls++;throw Error('unexpected');}),/Synthetic-only URL required/);
+  assert.equal(calls,0);
+ }
 });
