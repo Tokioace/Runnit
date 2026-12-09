@@ -76,6 +76,8 @@ test('public ladder and records distinguish confirmed empty lists from missing o
 
 test('Legends ranking and consent effects bound reads and abort retired transports',async()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
+ assert.match(src,/\.eq\('id',userId!\)\.abortSignal\(signal\)\.maybeSingle\(\)/);
+ assert.doesNotMatch(src,/\.maybeSingle\(\)\.abortSignal\(/);
  const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals')");
  const end=src.indexOf(" useEffect(()=>{\n  const focus=",start);
  assert.ok(start>=0&&end>start);
@@ -93,7 +95,9 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
     requests.push({kind,resolve});
     return promise;
    }});
-   const supabase={rpc:name=>transport(name),from:()=>({select:()=>({eq:()=>({maybeSingle:()=>transport('consent')})})})};
+   // Match the SDK builder contract: maybeSingle is terminal and does not
+   // expose abortSignal. The query must receive the signal first.
+   const supabase={rpc:name=>transport(name),from:()=>({select:()=>({eq:()=>({abortSignal:signal=>({maybeSingle:()=>transport('consent').abortSignal(signal)})})})})};
    const bounded=(fn,ms,parent)=>{
     assert.equal(ms,15000);
     return withRequestDeadline(fn,5,parent);
