@@ -206,15 +206,13 @@ $challenger_index$;
 -- Start a separate transaction AFTER migration replay so SET LOCAL and
 -- transaction-local synthetic JWT claims remain active until ROLLBACK.
 BEGIN;
+\ir verify_installed_session_policies.sql
 DO $catalog$
 DECLARE tab text;
 BEGIN
  FOREACH tab IN ARRAY ARRAY['users','duels','duel_results','ghost_runs','ghost_run_sessions',
   'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions'] LOOP
-  IF NOT EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.'||tab) AND c.relrowsecurity)
-     OR NOT EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=to_regclass('public.'||tab)
-       AND p.polname='runnit_live_session' AND NOT p.polpermissive)
-     OR has_table_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+  IF has_table_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
      OR has_any_column_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,REFERENCES') THEN
     RAISE EXCEPTION 'Protected table or grants mismatch: %',tab;
   END IF;
