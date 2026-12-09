@@ -222,7 +222,9 @@ test('consent-only recovery retires superseded reads and never touches profile d
 
 test('visible privacy recovery reuses guarded refresh and removes event listeners',()=>{
  const start=source.indexOf("  useEffect(() => {\n    if (!user?.id || pane !== 'privacy') return;");
- const end=source.indexOf('  useEffect(() => {',start+1);
+ const terminator='  }, [user?.id, pane, refreshConsent]);';
+ const end=source.indexOf(terminator,start)+terminator.length;
+ assert.ok(source.slice(start,end).endsWith(terminator),'privacy recovery effect boundary');
  assert.ok(start>=0&&end>start);
  const refreshStart=source.indexOf('  const refreshConsent = useCallback');
  const refreshEnd=source.indexOf('  useEffect(',refreshStart);
