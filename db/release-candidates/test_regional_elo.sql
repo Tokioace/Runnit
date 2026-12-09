@@ -139,4 +139,47 @@ BEGIN
 END
 $private$;
 RESET ROLE;
+-- Opt-out must hide identity across every public ranking, including own-rank exceptions.
+DO $privacy_matrix$
+DECLARE actor_role text; metric text; distance integer;
+ hidden uuid := '00000000-0000-4000-8000-000000000012';
+ visible uuid := '00000000-0000-4000-8000-000000000011';
+BEGIN
+ FOREACH actor_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+  EXECUTE format('SET LOCAL ROLE %I',actor_role);
+  FOREACH distance IN ARRAY ARRAY[50,75,100] LOOP
+   IF EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(distance,100) WHERE user_id=hidden) THEN
+    RAISE EXCEPTION 'opted-out distance leaderboard exposed';
+   END IF;
+   FOREACH metric IN ARRAY ARRAY['times','speed','acceleration','wins','streak','duels'] LOOP
+    IF EXISTS(SELECT 1 FROM public.list_beta_runnit_records(metric,distance,100) WHERE user_id=hidden)
+    OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records(metric,distance,1,'global') WHERE user_id=hidden)
+    OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records(metric,distance,1,'country','GR') WHERE user_id=hidden)
+    OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records(metric,distance,1,'city','GR','osm:R:2') WHERE user_id=hidden) THEN
+     RAISE EXCEPTION 'opted-out record exposed: %',metric;
+    END IF;
+   END LOOP;
+  END LOOP;
+  IF EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(NULL,100) WHERE user_id=hidden)
+  OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(1,'country','GR') WHERE user_id=hidden)
+  OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(1,'city','GR','osm:R:2') WHERE user_id=hidden)
+  OR NOT EXISTS(SELECT 1 FROM public.list_beta_runnit_elo(100) WHERE user_id=visible AND races_count=3)
+  OR NOT EXISTS(SELECT 1 FROM public.list_beta_runnit_records('duels',50,100) WHERE user_id=visible AND races_count=3) THEN
+   RAISE EXCEPTION 'opt-out visibility or opponent history changed';
+  END IF;
+  RESET ROLE;
+ END LOOP;
+END
+$privacy_matrix$;
+UPDATE public.users SET leaderboard_opt_in=true WHERE id='00000000-0000-4000-8000-000000000012';
+SET ROLE anon;
+DO $restored$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'city','GR','osm:R:2') WHERE rating=1001 AND races_count=3)
+ OR NOT EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records('duels',50,10,'city','GR','osm:R:2') WHERE races_count=3) THEN
+  RAISE EXCEPTION 'opt-in restoration changed history';
+ END IF;
+END
+$restored$;
+RESET ROLE;
 ROLLBACK;
