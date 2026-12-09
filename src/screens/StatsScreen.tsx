@@ -11,7 +11,6 @@ import {
   calculateStatsOverview, clampProgress, formatStatsDistance, formatStatsTime
 } from '../lib/statsDashboard';
 import { performanceHistory } from '../lib/performanceHistory';
-import '../styles/statsPerformance.css';
 
 type Props = { userId?: string | null };
 const goals = [1000,3000,5000,10000] as const;

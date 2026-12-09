@@ -50,18 +50,19 @@ test('a chunk reached by both static and dynamic edges remains initial', () => {
   assert.equal(report.nonInitialJsBytes, 0);
 });
 
-// Independent fixture list: keep all six diagnostic routes present when
+// Independent fixture list: keep diagnostic and secondary routes present when
 // exercising the same guard that also protects the two race screens.
-const diagnosticChunks = Object.fromEntries([
+const optionalChunks = Object.fromEntries([
   'GpsLabScreen', 'GpsFieldTestScreen', 'StrideCalibrationScreen',
   'FusionLabScreen', 'SprintArenaLabScreen', 'NativeSensorScreen',
+  'StatsScreen', 'LeaderboardScreen', 'ProfileScreen',
 ].map(screen => [screen, chunk(screen + '.js', {
   modules: {['/build/src/screens/' + screen + '.tsx']: {}},
 })]));
 
 test('build guard requires both race screens and MapLibre outside the static entry closure', () => {
   const fixtures = {
-    ...diagnosticChunks,
+    ...optionalChunks,
     entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'] }),
     map: chunk('map.js', { imports: ['maplibre.js'], modules: {'/build/src/screens/MapScreen.tsx': {}} }),
     ghost: chunk('ghost.js', { modules: {'/build/src/screens/GhostRunScreen.tsx': {}} }),
@@ -80,7 +81,7 @@ test('build guard requires both race screens and MapLibre outside the static ent
 
 test('static MapLibre CSS is not executable MapLibre, but real eager JS still fails', () => {
   const fixtures = {
-    ...diagnosticChunks,
+    ...optionalChunks,
     entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'], modules: {
       '/build/node_modules/maplibre-gl/dist/maplibre-gl.css': {},
       'C:\\work\\node_modules\\maplibre-gl\\dist\\maplibre-gl.css?direct': {},
@@ -107,11 +108,11 @@ test('static MapLibre CSS is not executable MapLibre, but real eager JS still fa
   assert.throws(() => assertDeferredScreens(summarizeBundle(cssOnly)), /MapLibre/);
 });
 
-test('all diagnostic screens must remain deferred, present and unique', () => {
+test('all optional diagnostic and secondary screens must remain deferred, present and unique', () => {
   const fixtures = {
-    ...diagnosticChunks,
+    ...optionalChunks,
     entry: chunk('index.js', {isEntry: true, dynamicImports: [
-      'map.js', 'ghost.js', ...Object.values(diagnosticChunks).map(c => c.fileName),
+      'map.js', 'ghost.js', ...Object.values(optionalChunks).map(c => c.fileName),
     ]}),
     map: chunk('map.js', {modules: {
       '/build/src/screens/MapScreen.tsx': {},
@@ -120,7 +121,7 @@ test('all diagnostic screens must remain deferred, present and unique', () => {
     ghost: chunk('ghost.js', {modules: {'/build/src/screens/GhostRunScreen.tsx': {}}}),
   };
   assert.doesNotThrow(() => assertDeferredScreens(summarizeBundle(fixtures)));
-  for (const [screen, diagnostic] of Object.entries(diagnosticChunks)) {
+  for (const [screen, diagnostic] of Object.entries(optionalChunks)) {
     const eager = {...fixtures, entry: {...fixtures.entry, imports: [diagnostic.fileName]}};
     assert.throws(() => assertDeferredScreens(summarizeBundle(eager)), new RegExp(screen));
     const missing = {...fixtures};

@@ -9,9 +9,11 @@ import './styles/raceArcade.css';
 import './styles/ghostRun.css';
 import HomeScreen from './screens/HomeScreen';
 import DashboardScreen from './screens/DashboardScreen';
-import StatsScreen from './screens/StatsScreen';
-import LeaderboardScreen from './screens/LeaderboardScreen';
-import ProfileScreen from './screens/ProfileScreen';
+import './styles/statsPerformance.css';
+import './styles/runnitCompetition.css';
+import './styles/legendsShowcase.css';
+import './styles/profileY2k.css';
+import './styles/profileHub.css';
 import WelcomeAuthScreen from './components/auth/WelcomeAuthScreen';
 import AuthCallbackScreen from './components/auth/AuthCallbackScreen';
 import { AUTH_CALLBACK_PATH, isNativeAuthRuntime } from './lib/authRedirect';
@@ -29,6 +31,9 @@ const StrideCalibrationScreen = lazy(() => import('./screens/StrideCalibrationSc
 const FusionLabScreen = lazy(() => import('./screens/FusionLabScreen'));
 const SprintArenaLabScreen = lazy(() => import('./screens/SprintArenaLabScreen'));
 const NativeSensorScreen = lazy(() => import('./screens/NativeSensorScreen'));
+const StatsScreen = lazy(() => import('./screens/StatsScreen'));
+const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
+const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
 const GUEST_SESSION_KEY = 'runnit:guest-mode';
 const APP_PATHS = new Set(['/', '/home', '/stats', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
