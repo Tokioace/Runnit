@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {readCompleteRunnerStatistics,decodeCompleteStatisticsSnapshot} from '../src/db/readCompleteRunnerStatistics.ts';
 import {calculateActivityTotals,currentLocalWeekStart} from '../src/lib/runnerHistory.ts';
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts';
@@ -17,6 +19,8 @@ function mock(options={}){
  const calls=[], pageCount={};let authCount=0,payloadBytes=0,probes=0;
  const ownRows=options.ownRows??rows, ghostRows=options.ghostRows??ghosts;
  const byId=new Map(ownRows.map(row=>[row.duel_id,row]));
+ const metadataById=new Map((options.metadataRows??[]).map(row=>[row.id,row]));
+ const pairsById=new Map((options.pairRows??[]).map(row=>[row.duel_id,row]));
  const reply=data=>{payloadBytes+=Buffer.byteLength(JSON.stringify(data));return page(data);};
  const db={calls,get payloadBytes(){return payloadBytes;},auth:{getUser:async()=>{calls.push({kind:'auth'});authCount++;
   return {data:{user:{id:options.switchOwner&&authCount===2?rival:owner}},error:null};}},
@@ -25,7 +29,7 @@ function mock(options={}){
    const q={select(v){c.columns=v;return q;},eq(k,v){c.filters.push([k,v]);return q;},or(v){c.or=v;return q;},order(){return q;},limit(n){c.limit=n;return q;},in(k,ids){c.ids=ids;return q;},
     abortSignal(signal){
       c.signal=signal;
-      if(table==='duels')return Promise.resolve(reply(c.ids.slice(0,options.truncated?1:c.ids.length).map(x=>({id:x,status:options.pending?'matched':'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:at}))));
+      if(table==='duels')return Promise.resolve(reply(c.ids.slice(0,options.truncated?1:c.ids.length).map(x=>options.metadataRows?metadataById.get(x):({id:x,status:options.pending?'matched':'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:at}))));
       if(table==='ghost_run_sessions'&&c.columns.includes('max_accel_mps2')){
        if(options.legacy)return Promise.resolve(missing);
        if(options.denied)return Promise.resolve({status:403,error:{code:'42501',message:'denied'},data:null});
@@ -44,6 +48,7 @@ function mock(options={}){
      return Promise.resolve(reply([]));
     }
     return Promise.resolve(reply(args.p_duel_ids.map(duel_id=>{
+     if(options.pairRows)return pairsById.get(duel_id);
      const pair=[{user_id:owner,time_ms:byId.get(duel_id).time_ms},{user_id:rival,time_ms:7000}];
      return {duel_id,results:options.badPair&&duel_id===ownRows[0].duel_id?options.badPair(pair):pair};
     })));
@@ -201,3 +206,43 @@ test('full SQL snapshot rejects malformed owner, rows, archive, metadata and pai
  pending.metadata=pending.metadata.map(d=>({...d,status:'matched'}));pending.pairs=[];
  assert.ok(decode(pending).races.filter(r=>!r.archivedPersonal).every(r=>!r.completed));
 });
+
+ // Run only with actual files exported by the isolated PostgreSQL CI job.
+ // The existing paginated transport mock replays those very same rows;
+ // independent field-level SQL projection checks run before export.
+if(process.env.RUNNIT_SQL_SNAPSHOT_DIR){
+ test('actual PostgreSQL JSON snapshots match canonical paginated statistics',async()=>{
+  for(const [name,duelCount,ghostCount,archiveCount,includeArchive,legacy] of [
+   ['installed',150,151,1,true,false],
+   ['legacy',150,151,1,true,true],
+   ['opt-out',150,151,0,false,false],
+   ['scale',3000,3000,1000,true,false],
+   ['erased',0,151,151,true,false]
+  ]){
+   const raw=readFileSync(join(process.env.RUNNIT_SQL_SNAPSHOT_DIR,name+'.json'),'utf8');
+   assert.ok(Buffer.byteLength(raw.trim())<=8388608);
+   const payload=JSON.parse(raw);
+   assert.equal(payload.ownerId,owner);
+   assert.equal(payload.duels.length,duelCount);
+   assert.equal(payload.ghosts.length,ghostCount);
+   assert.equal(payload.archive.length,archiveCount);
+   assert.equal(payload.metadata.length,duelCount);
+   assert.equal(payload.pairs.length,duelCount);
+   assert.ok(payload.ghosts.every(g=>Object.hasOwn(g,'max_accel_mps2')!==legacy));
+   // Choose the observation time after the actual fixture timestamps,
+   // so historical runs are eligible irrespective of the CI wall clock.
+   const observedAt=new Date(Math.max(...payload.ghosts.map(g=>Date.parse(g.created_at)))+1000);
+   const db=mock({ownRows:payload.duels,ghostRows:payload.ghosts,archiveRows:payload.archive,
+    metadataRows:payload.metadata,pairRows:payload.pairs,legacy});
+   const {requests,...paged}=await read(db,{now:observedAt,includeArchive});
+   const snapshot=decodeCompleteStatisticsSnapshot(payload,owner,includeArchive,observedAt);
+   assert.deepEqual(snapshot,paged);
+   assert.equal(requests,db.calls.length);
+   assert.equal(snapshot.races.length,duelCount+archiveCount);
+   const totals=calculateActivityTotals(snapshot.races,snapshot.ghostSessions,currentLocalWeekStart(observedAt),observedAt.getTime());
+   assert.equal(totals.completedDuels,duelCount);
+   assert.equal(totals.recordedSessions,duelCount+ghostCount-1);
+   console.log('[complete-snapshot-sql-decoder]',name,duelCount+' duels',ghostCount+' Ghosts',archiveCount+' archive',requests+' simulated paged requests',Buffer.byteLength(raw.trim())+' SQL JSON bytes');
+  }
+ });
+}
