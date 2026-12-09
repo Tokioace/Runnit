@@ -1,3 +1,5 @@
+import { withRequestDeadline } from './requestDeadline.ts';
+
 // UI-side identity/lifetime guard, not an authorization or SDK-lock boundary.
 export function createAccountMutationGuard() {
   let account: string | null = null;
@@ -24,7 +26,9 @@ export async function confirmMutationIdentity(
   readIdentity: () => Promise<string | null>,
 ): Promise<void> {
   assertCurrent();
-  const actual = await readIdentity();
+  // Bound only the identity read, never the subsequent account mutation.
+  // The SDK may finish this read later; its result cannot authorize a write.
+  const actual = await withRequestDeadline(() => readIdentity());
   assertCurrent();
   if (!expected || actual !== expected) throw new Error('Bitte melde dich erneut an.');
 }
