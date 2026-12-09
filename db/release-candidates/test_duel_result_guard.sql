@@ -135,10 +135,10 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   r := public.submit_duel_result(d,6000,0,100,'NaN'::double precision,'Infinity'::double precision,51,
-    '{"samplesUsed":7,"latitude":12.34,"verification":"verified","measurement":"gps-displacement-v1","stepCounterVersion":"live-peak-sprint-v1","avgAccuracyM":3,"motionEvidence":"consistent","motionCoverage":0.9,"motionSamples":400,"motionGapCount":1,"sprintCadenceSpm":220,"motionRaw":[1,2,3]}'::jsonb);
+    '{"samplesUsed":7,"latitude":12.34,"verification":"verified","measurement":"gps-displacement-v1","stepCounterVersion":"live-peak-sprint-v1","avgAccuracyM":3,"motionEvidence":"consistent","motionCoverage":0.9,"motionSamples":400,"motionGapCount":0,"sprintCadenceSpm":220,"motionRaw":[1,2,3]}'::jsonb);
   IF r.time_ms IS DISTINCT FROM 6000 OR r.steps_count IS DISTINCT FROM 0
      OR r.step_length_m_avg IS NOT NULL OR r.max_speed_mps IS NOT NULL OR r.max_accel_mps2 IS NOT NULL
-     OR r.metrics_json IS DISTINCT FROM '{"samplesUsed":7,"verification":"unverified","measurement":"gps-displacement-v1","stepCounterVersion":"live-peak-sprint-v1","avgAccuracyM":3,"motionEvidence":"consistent","motionCoverage":0.9,"motionSamples":400,"motionGapCount":1,"sprintCadenceSpm":220}'::jsonb THEN
+     OR r.metrics_json IS DISTINCT FROM '{"samplesUsed":7,"verification":"unverified","measurement":"gps-displacement-v1","stepCounterVersion":"live-peak-sprint-v1","avgAccuracyM":3,"motionEvidence":"consistent","motionCoverage":0.9,"motionSamples":400,"motionGapCount":0,"sprintCadenceSpm":220}'::jsonb THEN
     RAISE EXCEPTION 'optional diagnostic sanitization failed';
   END IF;
   IF (SELECT status FROM public.duels WHERE id=d) IS DISTINCT FROM 'matched' THEN
@@ -170,6 +170,49 @@ BEGIN
 END
 $role_test$;
 RESET ROLE;
+
+-- Direct authenticated RPC calls must not bypass diagnostic consistency.
+DO $motion_consistency$
+DECLARE
+  host uuid := '00000000-0000-4000-8000-000000000011';
+  guest uuid := '00000000-0000-4000-8000-000000000012';
+  d uuid; r public.duel_results; evidence jsonb; expected_steps integer;
+BEGIN
+ FOR evidence IN SELECT value FROM jsonb_array_elements('[
+  {"motionSamples":0,"motionCoverage":1,"motionGapCount":0,"motionEvidence":"consistent","sprintCadenceSpm":220},
+  {"motionSamples":9,"motionCoverage":1,"motionGapCount":0,"motionEvidence":"consistent","sprintCadenceSpm":220},
+  {"motionSamples":100,"motionCoverage":0.69,"motionGapCount":0,"motionEvidence":"uncertain","sprintCadenceSpm":220},
+  {"motionSamples":100,"motionCoverage":0.9,"motionGapCount":1,"motionEvidence":"consistent","sprintCadenceSpm":220},
+  {"motionSamples":100,"motionCoverage":0.9,"motionGapCount":0,"motionEvidence":"incomplete","sprintCadenceSpm":220}
+ ]'::jsonb) LOOP
+  INSERT INTO public.duels(host_user_id,challenger_user_id,target_distance_m,start_at,status)
+  VALUES(host,guest,50,statement_timestamp()-interval '30 seconds','matched') RETURNING id INTO d;
+  PERFORM set_config('test.actor',host::text,true);
+  r := public.submit_duel_result(d,6000,25,2,8,4,51,evidence);
+  expected_steps := CASE WHEN evidence->'motionSamples' = '0'::jsonb THEN NULL ELSE 25 END;
+  IF r.time_ms IS DISTINCT FROM 6000 OR r.steps_count IS DISTINCT FROM expected_steps
+     OR r.step_length_m_avg IS NOT NULL OR r.metrics_json->>'motionEvidence' IS DISTINCT FROM 'incomplete'
+     OR r.metrics_json ? 'sprintCadenceSpm' OR r.metrics_json->>'verification' IS DISTINCT FROM 'unverified'
+     OR r.max_speed_mps IS DISTINCT FROM 8::double precision OR r.distance_m IS DISTINCT FROM 51::double precision
+  THEN RAISE EXCEPTION 'Contradictory motion summary survived: %',evidence; END IF;
+ END LOOP;
+ INSERT INTO public.duels(host_user_id,challenger_user_id,target_distance_m,start_at,status)
+ VALUES(host,guest,50,statement_timestamp()-interval '30 seconds','matched') RETURNING id INTO d;
+ r := public.submit_duel_result(d,6000,25,2,8,4,51,
+   '{"samplesUsed":7.5,"rejectedSamples":"2","staleFixes":1,"motionSamples":3.5,"motionGapCount":{},"motionCoverage":0.9}'::jsonb);
+ IF r.time_ms IS DISTINCT FROM 6000 OR r.steps_count IS DISTINCT FROM 25
+ OR r.step_length_m_avg IS DISTINCT FROM 2::double precision
+ OR r.metrics_json IS DISTINCT FROM '{"staleFixes":1,"motionCoverage":0.9,"verification":"unverified"}'::jsonb
+ THEN RAISE EXCEPTION 'Malformed optional counts not safely discarded'; END IF;
+ -- Legacy records without motion metadata are not newly disqualified.
+ INSERT INTO public.duels(host_user_id,challenger_user_id,target_distance_m,start_at,status)
+ VALUES(host,guest,50,statement_timestamp()-interval '30 seconds','matched') RETURNING id INTO d;
+ r := public.submit_duel_result(d,6000,25,2);
+ IF r.steps_count IS DISTINCT FROM 25 OR r.step_length_m_avg IS DISTINCT FROM 2::double precision
+ OR r.metrics_json IS DISTINCT FROM '{"verification":"unverified"}'::jsonb
+ THEN RAISE EXCEPTION 'Legacy measurement compatibility broken'; END IF;
+END
+$motion_consistency$;
 
 -- Simulate delayed cleanup with matched rows on both sides of the existing
 -- four-hour boundary. Seed inside the same statement for exact cutoff tests.

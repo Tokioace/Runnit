@@ -86,3 +86,23 @@ test('RPC applies the same evidence rule to recovered older pending results',asy
   assert.equal(args.p_distance_m,51);
  }
 });
+
+
+test('malformed optional steps cannot poison live or recovered integer RPC arguments',async()=>{
+ const {submitDuelResult}=await import('../src/db/submitDuelResult.ts');
+ const {duelObservedStepMetrics}=await import('../src/lib/duelMotionEvidence.ts');
+ const calls=[];
+ const supabase={rpc:(name,args)=>({abortSignal:async()=>{calls.push(args);return {data:null,error:null};}})};
+ for(const count of [NaN,Infinity,-1,1.5,10001,2147483648,'25',null,undefined]){
+  assert.deepEqual(duelObservedStepMetrics(count,2,{}),{stepsCount:undefined,stepLengthAvgM:undefined});
+  await submitDuelResult(supabase,'duel',6000,{stepsCount:count,stepLengthAvgM:2,maxSpeedMps:8});
+  assert.equal(calls.at(-1).p_time_ms,6000);
+  assert.equal(calls.at(-1).p_steps_count,null);
+  assert.equal(calls.at(-1).p_step_length_m_avg,null);
+  assert.equal(calls.at(-1).p_max_speed_mps,8);
+ }
+ for(const stride of [NaN,Infinity,-1,11,'2',null,undefined])
+  assert.deepEqual(duelObservedStepMetrics(25,stride,{}),{stepsCount:25,stepLengthAvgM:undefined});
+ assert.deepEqual(duelObservedStepMetrics(0,2,{}),{stepsCount:0,stepLengthAvgM:undefined});
+ assert.deepEqual(duelObservedStepMetrics(10000,10,{}),{stepsCount:10000,stepLengthAvgM:10});
+});

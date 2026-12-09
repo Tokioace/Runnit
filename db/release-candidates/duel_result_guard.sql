@@ -113,12 +113,14 @@ BEGIN
       e.key IN ('samplesUsed','rejectedSamples','staleFixes')
       AND jsonb_typeof(e.value) = 'number'
       AND e.value BETWEEN '0'::jsonb AND '100000'::jsonb
+      AND CASE WHEN jsonb_typeof(e.value) = 'number' THEN (e.value::numeric = trunc(e.value::numeric)) ELSE false END
     ) OR (
       e.key = 'motionCoverage' AND jsonb_typeof(e.value) = 'number'
       AND e.value BETWEEN '0'::jsonb AND '1'::jsonb
     ) OR (
       e.key IN ('motionSamples','motionGapCount') AND jsonb_typeof(e.value) = 'number'
       AND e.value BETWEEN '0'::jsonb AND '30000'::jsonb
+      AND CASE WHEN jsonb_typeof(e.value) = 'number' THEN (e.value::numeric = trunc(e.value::numeric)) ELSE false END
     ) OR (
       e.key = 'sprintCadenceSpm' AND jsonb_typeof(e.value) = 'number'
       AND e.value BETWEEN '140'::jsonb AND '300'::jsonb
@@ -131,6 +133,20 @@ BEGIN
     ) OR (
       e.key = 'stepCounterVersion' AND e.value = '"live-peak-sprint-v1"'::jsonb
     );
+  END IF;
+  -- Apply the existing motion-window completeness rules to sanitized
+  -- client aggregates too. Absence of legacy metadata alone is not proof
+  -- of missing motion; only explicit incomplete/contradictory claims.
+  IF v_diagnostics->'motionSamples' = '0'::jsonb THEN
+    p_steps_count := NULL;
+  END IF;
+  IF v_diagnostics->>'motionEvidence' = 'incomplete'
+     OR (v_diagnostics->'motionSamples') < '10'::jsonb
+     OR (v_diagnostics->'motionCoverage') < '0.7'::jsonb
+     OR (v_diagnostics->'motionGapCount') > '0'::jsonb THEN
+    p_step_length_m_avg := NULL;
+    v_diagnostics := jsonb_set(v_diagnostics, '{motionEvidence}', '"incomplete"'::jsonb)
+      - 'sprintCadenceSpm';
   END IF;
   v_diagnostics := v_diagnostics || '{"verification":"unverified"}'::jsonb;
 

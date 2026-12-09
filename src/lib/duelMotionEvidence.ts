@@ -18,9 +18,18 @@ export function duelObservedStepMetrics(
 ): { stepsCount?: number; stepLengthAvgM?: number } {
   const motion = evidence && typeof evidence === 'object' ? evidence as Partial<DuelMotionEvidence> : null;
   const absent = motion?.motionSamples === 0;
+  // The RPC has an integer step-count argument. Never let a malformed
+  // optional count (including recovered local data) reject a valid finish.
+  // Match the existing staged SQL bounds; do not round or invent counts.
+  const count = !absent && typeof stepsCount === 'number' &&
+    Number.isInteger(stepsCount) && stepsCount >= 0 && stepsCount <= 10000
+    ? stepsCount : undefined;
+  const stride = typeof stepLengthAvgM === 'number' && Number.isFinite(stepLengthAvgM) &&
+    stepLengthAvgM >= 0 && stepLengthAvgM <= 10 ? stepLengthAvgM : undefined;
   return {
-    stepsCount: absent ? undefined : stepsCount,
-    stepLengthAvgM: absent || motion?.motionEvidence === 'incomplete' ? undefined : stepLengthAvgM,
+    stepsCount: count,
+    stepLengthAvgM: count === undefined || count === 0 || motion?.motionEvidence === 'incomplete'
+      ? undefined : stride,
   };
 }
 
