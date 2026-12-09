@@ -164,8 +164,8 @@ test('weekly goal save requires a matching owner and value and ignores retired c
   const supabase={from:table=>({upsert:(payload,options)=>({select:columns=>({single:()=>{
    calls.push({table,payload,options,columns});return response;
   }})})})};
-  const save=new Function('useCallback','userId','requests','setSaving','setError','setGoalM','supabase','ALLOWED_GOALS_M',body+'\nreturn save;')(
-   fn=>fn,outcome==='guest'?null:'A',{current:gate},v=>updates.push(['saving',v]),v=>updates.push(['error',v]),v=>updates.push(['goal',v]),supabase,[1000,3000,5000,10000]);
+  const save=new Function('useCallback','userId','requests','setSaving','setError','setGoalM','supabase','ALLOWED_GOALS_M','withRequestDeadline',body+'\nreturn save;')(
+   fn=>fn,outcome==='guest'?null:'A',{current:gate},v=>updates.push(['saving',v]),v=>updates.push(['error',v]),v=>updates.push(['goal',v]),supabase,[1000,3000,5000,10000],withRequestDeadline);
   const pending=save(outcome==='invalid'?2000:3000);
   if(outcome==='guest'||outcome==='invalid'){
    assert.equal(await pending,false);assert.deepEqual(calls,[]);assert.deepEqual(updates,[]);continue;
@@ -183,9 +183,75 @@ test('weekly goal save requires a matching owner and value and ignores retired c
   assert.equal(await pending,outcome==='success');
   const expected=[['saving',true],['error',null]];
   if(!successor){
-   expected.push(outcome==='success'?['goal',3000]:['error','Wochenziel konnte nicht gespeichert werden. Bitte erneut versuchen.'],['saving',false]);
+   if(outcome==='success')expected.push(['goal',3000],['error',null]);
+   else expected.push(['error','Speichern des Wochenziels konnte nicht bestätigt werden. Bitte lade die Daten erneut.']);
+   expected.push(['saving',false]);
    assert.equal(gate.canRefresh(),true);
   }else{assert.ok(successor.current());assert.equal(gate.canRefresh(),false);successor.finish();}
   assert.deepEqual(updates,expected);
+ }
+});
+
+
+test('a slow goal save warns without releasing the write gate or dispatching a second thenable',async()=>{
+ const src=readFileSync(new URL('../src/hooks/useStatsGoal.ts',import.meta.url),'utf8');
+ const start=src.indexOf('  const save=useCallback');
+ const end=src.indexOf('  useEffect(',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end)
+  .replace('async(next:number):Promise<boolean>','async(next)')
+  .replace('next as typeof ALLOWED_GOALS_M[number]','next');
+ for(const outcome of ['late-success','late-error','retired-before-warning','retired-after-warning','fast-success','fast-error']){
+  const gate=createStatsGoalRequests();gate.open();
+  const updates=[],calls=[];
+  let resolve,reject,dispatches=0;
+  const response=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  // PostgREST builders execute on then(), not at construction.
+  const supabase={from:table=>({upsert:(payload,options)=>({select:columns=>({single:()=>{
+   calls.push({table,payload,options,columns});
+   return {then(yes,no){dispatches++;return response.then(yes,no);}};
+  }})})})};
+  const bounded=(fn,ms)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5);};
+  const save=new Function('useCallback','userId','requests','setSaving','setError','setGoalM','supabase','ALLOWED_GOALS_M','withRequestDeadline',body+'\nreturn save;')(
+   fn=>fn,'A',{current:gate},v=>updates.push(['saving',v]),v=>updates.push(['error',v]),v=>updates.push(['goal',v]),supabase,[1000,3000,5000,10000],bounded);
+  const pending=save(3000);
+  assert.equal(await save(5000),false);
+  assert.equal(dispatches,1);assert.equal(calls.length,1);
+  assert.equal(gate.canRefresh(),false);assert.equal(gate.beginRead(),null);
+  const initial=[['saving',true],['error',null]];
+  assert.deepEqual(updates,initial);
+  let successor;
+  if(outcome==='retired-before-warning'){gate.close();gate.open();successor=gate.beginSave();}
+  const fast=outcome.startsWith('fast');
+  if(fast){
+   if(outcome==='fast-error')reject(Error('transport'));
+   else resolve({data:{user_id:'A',weekly_distance_goal_m:3000},error:null});
+  }
+  await new Promise(yes=>setTimeout(yes,20));
+  const warning=['error','Speicherbestätigung steht noch aus. Weitere Änderungen sind gesperrt.'];
+  if(!fast){
+   assert.deepEqual(updates,outcome==='retired-before-warning'?initial:[...initial,warning]);
+   assert.equal(gate.canRefresh(),false);
+   assert.equal(await save(5000),false);
+   assert.equal(dispatches,1);assert.equal(calls.length,1);
+  }
+  if(outcome==='retired-after-warning'){gate.close();gate.open();successor=gate.beginSave();}
+  const before=updates.slice();
+  if(!fast){
+   if(outcome==='late-error')reject(Error('transport'));
+   else resolve({data:{user_id:'A',weekly_distance_goal_m:3000},error:null});
+  }
+  const success=outcome==='late-success'||outcome==='fast-success';
+  assert.equal(await pending,success);
+  if(successor){
+   assert.deepEqual(updates,before);assert.ok(successor.current());successor.finish();
+  }else{
+   const expected=fast?initial:[...initial,warning];
+   if(success)expected.push(['goal',3000],['error',null]);
+   else expected.push(['error','Speichern des Wochenziels konnte nicht bestätigt werden. Bitte lade die Daten erneut.']);
+   expected.push(['saving',false]);
+   assert.deepEqual(updates,expected);
+  }
+  assert.equal(gate.canRefresh(),true);assert.equal(dispatches,1);assert.equal(calls.length,1);
  }
 });
