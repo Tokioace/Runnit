@@ -21,6 +21,9 @@ test('location lookup rounds coordinates and omits credentials; duplicate reques
  assert.equal(u.searchParams.get('lat'),'48.123');
  assert.equal(u.searchParams.get('lon'),'9.123');
  assert.equal(calls[0].options.credentials,'omit');
+ assert.equal(calls[0].options.referrerPolicy,'no-referrer');
+ assert.equal(calls[0].options.cache,'no-store');
+ assert.equal(calls[0].options.redirect,'error');
  await assert.rejects(api.locate(91,0),/Invalid/);
 });
 test('country search is scoped and short query does not call provider',async()=>{
@@ -87,6 +90,30 @@ test('Photon deadline bounds both fetch and JSON and retires late transports wit
  }
 });
 
+test('Photon search and reverse lookup prohibit redirects and retry without caching a rejected request',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout'],now:100000});
+ for(const mode of ['search','locate']){
+  let calls=0;
+  const api=createPhotonGeocoder(async(url,options)=>{
+   calls++;
+   assert.equal(new URL(url).origin,'https://photon.komoot.io');
+   assert.equal(options.redirect,'error');
+   assert.equal(options.credentials,'omit');
+   assert.equal(options.referrerPolicy,'no-referrer');
+   assert.equal(options.cache,'no-store');
+   if(calls===1)throw new TypeError('Redirect blocked');
+   return {ok:true,json:async()=>payload(city)};
+  });
+  const lookup=()=>mode==='search'?api.search('Stuttgart'):api.locate(48.123456,9.123456);
+  await assert.rejects(lookup(),/Redirect blocked/);
+  assert.equal(calls,1);
+  t.mock.timers.tick(1000);
+  assert.ok(await lookup());
+  assert.equal(calls,2);
+  assert.ok(await lookup());
+  assert.equal(calls,2);
+ }
+});
 test('Photon pre-abort and transport errors cannot create a cache entry',async t=>{
  t.mock.timers.enable({apis:['Date','setTimeout'],now:100000});
  let calls=0;
