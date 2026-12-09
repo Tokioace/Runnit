@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import BottomNav from '../components/ui/BottomNav';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { useStatsGoal } from '../hooks/useStatsGoal';
 import {
   calculateStatsOverview, clampProgress, formatStatsDistance, formatStatsTime
@@ -86,7 +87,8 @@ function SpeedGauge({fraction,active,measured,goalReady}:{
 }
 
 export default function StatsScreen({userId}:Props) {
- const {races,ghostSessions,totals,loading,error,refresh,now}=useRunnerHistory(userId);
+ const completeMode=completeStatisticsEnabled(import.meta.env.VITE_COMPLETE_STATISTICS_ENABLED, import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED);
+ const {races,ghostSessions,totals,loading,error,refresh,now,statisticsRaces,statisticsGhostSessions}=useRunnerHistory(userId,completeMode);
  const goal=useStatsGoal(userId);
  const {search}=useLocation();
  const historyRequested=new URLSearchParams(search).get('history')==='1';
@@ -106,7 +108,7 @@ export default function StatsScreen({userId}:Props) {
  const performance=useMemo(()=>performanceHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
  const [performanceMode,setPerformanceMode]=useState<'duel'|'ghost'>('duel');
  const performanceRows=useMemo(()=>performance.filter(r=>r.mode===performanceMode).slice(0,12),[performance,performanceMode]);
- const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now,totals),[races,ghostSessions,now,totals]);
+ const stats=useMemo(()=>calculateStatsOverview(statisticsRaces,statisticsGhostSessions,now,totals),[statisticsRaces,statisticsGhostSessions,now,totals]);
  useEffect(()=>setGoalDraft(goal.goalM),[goal.goalM]);
  useEffect(()=>{
    if(goal.loading||goal.error||savedGoal!==goal.goalM)setSavedGoal(null);

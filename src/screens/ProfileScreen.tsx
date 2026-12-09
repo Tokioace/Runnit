@@ -17,6 +17,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
 import { runnerMedals } from '../lib/runnerMedals';
 
@@ -124,7 +125,8 @@ import AudioSettings from '../components/ui/AudioSettings';
 
 export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation } = auth;
-  const history = useRunnerHistory(user?.id);
+  const completeMode = completeStatisticsEnabled(import.meta.env.VITE_COMPLETE_STATISTICS_ENABLED, import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED);
+  const history = useRunnerHistory(user?.id, completeMode);
   const [profile, setProfile] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
   const [draft, setDraft] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
   const [profileLoading, setProfileLoading] = useState(Boolean(user?.id));
@@ -175,9 +177,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     void (async () => {
       const [identity, duels, initialGhosts] = await Promise.all([
         withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
-        withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
+        completeMode ? null : withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
           .eq('user_id', user.id).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
-        withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
+        completeMode ? null : withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
       ]);
       if (!active) return;
@@ -188,6 +190,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       } else { setProfileReadError(true); }
       setProfileLoading(false);
       initialComplete = true;
+      // Complete mode owns performance in the history hook; keep only the independent identity read here.
+      if (completeMode) return;
+      if (!duels || !initialGhosts) throw new Error('Missing bounded performance response');
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
         ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
@@ -349,14 +354,15 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setNotice('Kopieren nicht möglich. Bitte nutze die Kontoeinstellungen.');
     }
   };
-  const historyAvailable = Boolean(user) && !history.loading && !history.error;
+  const historyAvailable = Boolean(user) && !history.loading && !history.error && (!completeMode || history.statisticsComplete);
   const completedDuels = historyAvailable ? String(history.totals.completedDuels) : '—';
   const personalBest = historyAvailable ? personalBest50(history.totals) : {timeMs:null,mode:null};
   const best50 = formatRaceTime(personalBest.timeMs);
-  const speedLabel = formatMetric(performance.speed === null ? null : performance.speed * 3.6, 'km/h');
-  const accelerationLabel = formatMetric(performance.acceleration, 'm/s²', 2);
-  const strideLabel = formatMetric(performance.stride, 'm', 2);
-  const cadenceLabel = formatMetric(performance.cadence, 'spm', 0);
+  const displayedPerformance = completeMode ? (historyAvailable ? history.completePerformance ?? EMPTY_PERFORMANCE : EMPTY_PERFORMANCE) : performance;
+  const speedLabel = formatMetric(displayedPerformance.speed === null ? null : displayedPerformance.speed * 3.6, 'km/h');
+  const accelerationLabel = formatMetric(displayedPerformance.acceleration, 'm/s²', 2);
+  const strideLabel = formatMetric(displayedPerformance.stride, 'm', 2);
+  const cadenceLabel = formatMetric(displayedPerformance.cadence, 'spm', 0);
   return (
     <main className="rp-screen rp-hub">
       <div className="rp-background" aria-hidden="true" />
@@ -522,7 +528,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <div className="rp-hub-detail-head"><h2>BADGES</h2><span>ECHTE AUSZEICHNUNGEN</span></div>
             {!historyAvailable ? <p className="rp-hub-mininote" role="status">{!user ? 'Melde dich für deine Medaillen an.' : history.loading ? 'Laufdaten werden geladen …' : 'Medaillen derzeit nicht verfügbar.'}</p> : <>
               <div className="rp-hub-medals">
-                {runnerMedals(history.races, history.ghostSessions, history.now.getTime()).map(medal =>
+                {runnerMedals(history.statisticsRaces, history.statisticsGhostSessions, history.now.getTime()).map(medal =>
                   <div className={'rp-hub-medal' + (medal.earned ? ' is-earned' : '')} key={medal.id}>
                     <Trophy aria-hidden="true" /><div><strong>{medal.name}</strong><small>{medal.description} · {medal.earned ? 'ERREICHT' : 'GESPERRT'}</small></div>
                   </div>)}
