@@ -4,6 +4,7 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
+import { getHistoryPairBatch } from '../db/getHistoryPairBatch';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
 import {
   calculateActivityTotals, currentLocalWeekStart, raceHistoryFromServer, archivedPersonalTimes, hasUniqueOwnedHistoryRows, hasRequestedDuelMetadata, hasValidGhostHistoryMeasurements,
@@ -84,21 +85,27 @@ export function useRunnerHistory(userId: string | null | undefined) {
           if (!hasRequestedDuelMetadata(response.data, ids, userId!)) throw new Error('Contradictory duel history response');
           duels = response.data as StoredDuel[];
         }
-        const pairedResults = new Map<string, readonly PairedResult[]>();
         const completed = duels.filter(duel => duel.status === 'completed');
-        // Cap simultaneous RPCs to avoid a burst of up to 150 requests on focus/reload.
-        const pairResponses = await mapWithConcurrency(completed, 4, async duel => {
-          if (!active) throw new Error('Retired history request');
-          const response = await withRequestDeadline(signal => supabase.rpc('get_duel_results', { p_duel_id: duel.id }).abortSignal(signal), 15000, batch.signal);
-          if (response.error) throw response.error;
-          // Fail inside the worker so malformed responses stop queued RPCs.
-          if (!Array.isArray(response.data)) throw new Error('Invalid paired history response');
-          return response;
-        });
+        const batched = import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'
+          ? await getHistoryPairBatch(supabase, completed.map(duel => duel.id), batch.signal)
+          : null;
         if (!active) return;
-        for (let i = 0; i < completed.length; i++) {
-          const response = pairResponses[i];
-          pairedResults.set(completed[i].id, response.data as PairedResult[]);
+        const pairedResults = batched ?? new Map<string, readonly PairedResult[]>();
+        if (batched === null) {
+          // Cap simultaneous RPCs to avoid a burst of up to 150 requests on focus/reload.
+          const pairResponses = await mapWithConcurrency(completed, 4, async duel => {
+            if (!active) throw new Error('Retired history request');
+            const response = await withRequestDeadline(signal => supabase.rpc('get_duel_results', { p_duel_id: duel.id }).abortSignal(signal), 15000, batch.signal);
+            if (response.error) throw response.error;
+            // Fail inside the worker so malformed responses stop queued RPCs.
+            if (!Array.isArray(response.data)) throw new Error('Invalid paired history response');
+            return response;
+          });
+          if (!active) return;
+          for (let i = 0; i < completed.length; i++) {
+            const response = pairResponses[i];
+            pairedResults.set(completed[i].id, response.data as PairedResult[]);
+          }
         }
         let archive: RaceHistoryItem[] = [];
         if (import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true') {

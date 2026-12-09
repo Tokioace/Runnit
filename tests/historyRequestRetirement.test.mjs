@@ -42,7 +42,7 @@ test('history initializes signed-in accounts as loading and guards staged reads'
  assert.ok(s.includes("if (!active) throw new Error('Retired history request')"));
  assert.ok(s.includes("if (response.error) throw response.error;"));
  assert.ok(s.includes('if (!active) return;\n        if (ownResultResponse.error)'));
- assert.ok(s.includes('if (!active) return;\n        for (let i'));
+ assert.ok(s.includes('if (!active) return;\n          for (let i'));
  assert.ok(s.includes('active = false;'));
 });
 
