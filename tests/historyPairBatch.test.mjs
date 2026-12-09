@@ -57,3 +57,17 @@ test('history gates batch transport and keeps legacy requests only on null',()=>
  assert.match(s,/if \(!active\) return;\s*const pairedResults = batched \?\? new Map[\s\S]*?if \(batched === null\) \{[\s\S]*?mapWithConcurrency\(completed, 4,/);
  assert.match(s,/raceHistoryFromServer\(userId!, own, duels, pairedResults\)/);
 });
+
+
+test('explicit empty session check dispatches the existing guarded RPC without changing default empty behavior',async()=>{
+ const signal=new AbortController().signal;
+ const c=client({status:200,error:null,data:[]});
+ assert.equal((await getHistoryPairBatch(c,[],signal)).size,0);
+ assert.equal(c.calls.length,0);
+ assert.equal((await getHistoryPairBatch(c,[],signal,true)).size,0);
+ assert.deepEqual(c.calls,[['get_duel_history_pairs',{p_duel_ids:[]}]]);
+ const denied={code:'42501',message:'Login required'};
+ await assert.rejects(getHistoryPairBatch(client({status:403,error:denied,data:null}),[],signal,true),e=>e===denied);
+ assert.equal(await getHistoryPairBatch(client({status:404,error:missing,data:null}),[],signal,true),null);
+ await assert.rejects(getHistoryPairBatch(client({status:200,error:null,data:[{duel_id:'a',results:[]}]}),[],signal,true),/Invalid paired history batch/);
+});

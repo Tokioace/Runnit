@@ -27,7 +27,9 @@ type Options = {
  * Existing reducers own all metric/outcome rules; activity totals, overview
  * and medals are calculated by their actual consumers, not twice here. Complete means every
  * requested source scan reached its end, not a transactional snapshot.
- * Missing metadata or unavailable batch RPC fails closed. No per-duel
+ * Missing metadata, inconsistent completed pairs or unavailable batch RPC
+ * fails closed. Live database session checks bracket the scan, including
+ * a genuinely empty history. No per-duel
  * RPC fallback, no feature activation and no unbounded retry loop.
  * Caller must retire signal on account/session change.
  */
@@ -50,8 +52,17 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
       if (response.error || response.data.user?.id !== owner)
         throw new Error('Statistics account not confirmed');
     };
+    const checkLiveSession = async () => {
+      beforeRequest();
+      // The existing session-protected RPC checks authorization before
+      // inspecting IDs. An empty successful response proves this check ran,
+      // without querying a real duel or duplicating the SQL session policy.
+      const verified = await getHistoryPairBatch(client, [], signal, true);
+      if (verified === null) throw new Error('Complete statistics require the paired history batch RPC');
+    };
     const readOptions = { pageSize: PAGE_SIZE, maxRequests, signal, beforeRequest };
     await checkOwner();
+    await checkLiveSession();
     const own = await readCompleteOwnedRows(client, 'duels', owner, DUEL_COLUMNS, readOptions) as unknown as (StoredDuelResult & {step_length_m_avg?: number | null})[];
     let ghosts: StoredGhostSession[];
     try {
@@ -95,7 +106,17 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
     // Both checks bracket the bounded scan; caller owns session retirement.
     await checkOwner();
     if (signal.aborted) throw new Error('Retired statistics request');
-    const races = [...raceHistoryFromServer(owner, own, duels, pairs), ...archive]
+    await checkLiveSession();
+    if (signal.aborted) throw new Error('Retired statistics request');
+    const mapped = raceHistoryFromServer(owner, own, duels, pairs);
+    // Use the canonical mapper's completed/outcome decision, not a second
+    // participant or time validator. Legacy bounded history can display a
+    // pending result; a complete snapshot must not silently lose a known
+    // completed duel due to a truncated or contradictory pair response.
+    const completedIds = new Set(duels.filter(d => d.status === 'completed').map(d => d.id));
+    if (mapped.length !== own.length || mapped.some(r => r.completed !== completedIds.has(r.id)))
+      throw new Error('Incomplete or contradictory duel results for statistics');
+    const races = [...mapped, ...archive]
       .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
     return {
       ownerId: owner, races, ghostSessions: ghosts,

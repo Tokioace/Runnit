@@ -28,12 +28,15 @@ export function decodeHistoryPairBatch(ids: readonly string[], data: unknown): M
 }
 
 /** Null denotes only a missing batch RPC, never a partial or failed result.
- * No global capability cache; no probes when disabled or without completed duels. */
+ * No global capability cache. Empty input is local-only unless an explicit
+ * complete-statistics session check is requested. The existing SQL batch
+ * guard runs even for an empty list; it does not enumerate private rows. */
 export async function getHistoryPairBatch(
   supabase: SupabaseClient, ids: readonly string[], parentSignal: AbortSignal,
+  verifyEmptySession = false,
 ): Promise<Map<string, readonly PairedResult[]> | null> {
   if (parentSignal.aborted) throw new Error('Retired history request');
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0 && !verifyEmptySession) return new Map();
   if (ids.length > 150 || new Set(ids).size !== ids.length ||
       ids.some(id => typeof id !== 'string' || !id.trim()))
     throw new Error('Invalid paired history batch IDs');

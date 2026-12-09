@@ -14,7 +14,7 @@ const archive=[{id:id(900),user_id:owner,occurred_at:at,target_distance_m:50,tim
 const page=data=>({data,error:null,status:200});
 const missing={data:null,error:{code:'42703',message:'column ghost_run_sessions.max_accel_mps2 does not exist'},status:400};
 function mock(options={}){
- const calls=[], pageCount={};let authCount=0,payloadBytes=0;
+ const calls=[], pageCount={};let authCount=0,payloadBytes=0,probes=0;
  const ownRows=options.ownRows??rows, ghostRows=options.ghostRows??ghosts;
  const byId=new Map(ownRows.map(row=>[row.duel_id,row]));
  const reply=data=>{payloadBytes+=Buffer.byteLength(JSON.stringify(data));return page(data);};
@@ -25,12 +25,12 @@ function mock(options={}){
    const q={select(v){c.columns=v;return q;},eq(k,v){c.filters.push([k,v]);return q;},or(v){c.or=v;return q;},order(){return q;},limit(n){c.limit=n;return q;},in(k,ids){c.ids=ids;return q;},
     abortSignal(signal){
       c.signal=signal;
-      if(table==='duels')return Promise.resolve(reply(c.ids.slice(0,options.truncated?1:c.ids.length).map(x=>({id:x,status:'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:at}))));
+      if(table==='duels')return Promise.resolve(reply(c.ids.slice(0,options.truncated?1:c.ids.length).map(x=>({id:x,status:options.pending?'matched':'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:at}))));
       if(table==='ghost_run_sessions'&&c.columns.includes('max_accel_mps2')){
        if(options.legacy)return Promise.resolve(missing);
        if(options.denied)return Promise.resolve({status:403,error:{code:'42501',message:'denied'},data:null});
       }
-      const all=table==='duel_results'?ownRows:table==='ghost_run_sessions'?ghostRows:archive;
+      const all=table==='duel_results'?ownRows:table==='ghost_run_sessions'?ghostRows:(options.archiveRows??archive);
       const n=pageCount[table]??0;pageCount[table]=n+1;
       const result=all.slice(n*c.limit,(n+1)*c.limit);
       return Promise.resolve(reply(table==='ghost_run_sessions'&&options.legacy?result.map(({max_accel_mps2,...g})=>g):result));
@@ -38,7 +38,15 @@ function mock(options={}){
    return q;
   },rpc(name,args){calls.push({kind:'rpc',name,ids:args.p_duel_ids});return {abortSignal:()=>{
     if(options.missingBatch)return Promise.resolve({status:404,error:{code:'PGRST202',message:'Could not find the function public.get_duel_history_pairs(p_duel_ids) in the schema cache'},data:null});
-    return Promise.resolve(reply(args.p_duel_ids.map(duel_id=>({duel_id,results:[{user_id:owner,time_ms:byId.get(duel_id).time_ms},{user_id:rival,time_ms:7000}]}))));
+    if(args.p_duel_ids.length===0){
+     probes++;
+     if(options.deniedProbe===probes)return Promise.resolve({status:403,error:new Error('Login required'),data:null});
+     return Promise.resolve(reply([]));
+    }
+    return Promise.resolve(reply(args.p_duel_ids.map(duel_id=>{
+     const pair=[{user_id:owner,time_ms:byId.get(duel_id).time_ms},{user_id:rival,time_ms:7000}];
+     return {duel_id,results:options.badPair&&duel_id===ownRows[0].duel_id?options.badPair(pair):pair};
+    })));
    }};}};
  return db;
 }
@@ -56,7 +64,7 @@ test('complete source crosses 150 rows, reuses batch RPC and canonical statistic
  assert.equal(totals.best50Ms,5000);assert.equal(totals.weeklyDistanceM,15100);
  assert.equal(overview.ghostTrainings,151);assert.equal(s.performance.speed,10);assert.equal(s.performance.acceleration,3);
  assert.equal(medals.find(m=>m.id==='first-win').earned,true);
- assert.deepEqual(db.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[150,1]);
+ assert.deepEqual(db.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[0,150,1,0]);
  assert.ok(db.calls.filter(c=>c.kind==='rpc').every(c=>c.name==='get_duel_history_pairs'));
  assert.equal(s.requests,db.calls.length);
  assert.equal(s.asOf,now.getTime());
@@ -72,7 +80,7 @@ test('optional Ghost fallback uses shared budget and retains legacy null acceler
 });
 test('truncated metadata, missing batch, changed account and exhausted budget cannot return complete totals',async()=>{
  const db=mock({truncated:true});await assert.rejects(read(db),/Incomplete duel metadata/);
- assert.ok(!db.calls.some(c=>c.kind==='rpc'));
+ assert.deepEqual(db.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[0]);
  const batch=mock({missingBatch:true});await assert.rejects(read(batch),/require the paired/);
  assert.equal(batch.calls.filter(c=>c.kind==='rpc').length,1);
  await assert.rejects(read(mock({switchOwner:true})),/account not confirmed/);
@@ -98,13 +106,14 @@ test('synthetic complete statistics scale to 3000+3000 rows within the shared 10
  assert.equal(db.calls.filter(c=>c.kind==='duel_results').length,21);
  assert.equal(db.calls.filter(c=>c.kind==='ghost_run_sessions').length,21);
  assert.equal(db.calls.filter(c=>c.kind==='duels').length,20);
- assert.equal(db.calls.filter(c=>c.kind==='rpc').length,20);
+ assert.equal(db.calls.filter(c=>c.kind==='rpc'&&c.ids.length>0).length,20);
+ assert.equal(db.calls.filter(c=>c.kind==='rpc'&&c.ids.length===0).length,2);
  assert.equal(db.calls.filter(c=>c.kind==='archived_personal_duel_times').length,2);
  assert.equal(db.calls.filter(c=>c.kind==='auth').length,2);
- assert.equal(s.requests,86);assert.equal(s.requests,db.calls.length);
- assert.ok(db.calls.filter(c=>c.kind==='rpc').every(c=>c.ids.length===150&&c.name==='get_duel_history_pairs'));
+ assert.equal(s.requests,88);assert.equal(s.requests,db.calls.length);
+ assert.ok(db.calls.filter(c=>c.kind==='rpc').every(c=>(c.ids.length===150||c.ids.length===0)&&c.name==='get_duel_history_pairs'));
  assert.ok(db.payloadBytes>0);
- console.log('[complete-statistics-load] 3000 duels + 3000 Ghost, 86 requests, '+db.payloadBytes+' synthetic JSON response bytes (data only; no HTTP/auth/compression)');
+ console.log('[complete-statistics-load] 3000 duels + 3000 Ghost, 88 requests (2 live-session checks), '+db.payloadBytes+' synthetic JSON response bytes (data only; no HTTP/auth/compression)');
 });
 test('over-budget histories never return a misleading complete snapshot',async()=>{
  const db=mock(loadFixture(3750));
@@ -113,4 +122,31 @@ test('over-budget histories never return a misleading complete snapshot',async()
  assert.ok(db.calls.filter(c=>c.kind==='rpc').every(c=>c.ids.length<=150&&c.name==='get_duel_history_pairs'));
  assert.equal(db.calls.filter(c=>c.kind==='auth').length,1);
  console.log('[complete-statistics-load] 3750 duels + 3750 Ghost exceeds budget; 100 requests then explicit failure');
+});
+
+
+test('empty histories are complete only when both live-session checks succeed',async()=>{
+ const empty={ownRows:[],ghostRows:[],archiveRows:[]};
+ const good=mock(empty);const s=await read(good);
+ assert.deepEqual(s.races,[]);assert.deepEqual(s.ghostSessions,[]);
+ assert.deepEqual(good.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[0,0]);
+ assert.equal(s.requests,7);
+ for(const deniedProbe of [1,2]){
+  const db=mock({...empty,deniedProbe});
+  await assert.rejects(read(db),/Login required/);
+  assert.equal(db.calls.filter(c=>c.kind==='rpc').length,deniedProbe);
+  if(deniedProbe===1)assert.equal(db.calls.length,2);
+ }
+ const missing=mock({...empty,missingBatch:true});
+ await assert.rejects(read(missing),/require the paired/);
+ assert.equal(missing.calls.length,2);
+});
+test('completed duels with empty, truncated, wrong-owner or inconsistent pairs cannot silently become pending',async()=>{
+ for(const badPair of [()=>[],p=>p.slice(0,1),p=>[p[0],p[0]],p=>[p[0],{...p[1],user_id:id(999)}],p=>[{...p[0],time_ms:1},p[1]],p=>[p[0],{...p[1],time_ms:0}]]){
+  const db=mock({badPair});await assert.rejects(read(db),/Incomplete or contradictory duel results/);
+ }
+ const pending=mock({pending:true});const s=await read(pending);
+ assert.equal(s.races.filter(r=>!r.archivedPersonal&&r.outcome==='pending').length,151);
+ assert.equal(calculateActivityTotals(s.races,s.ghostSessions,currentLocalWeekStart(now),now.getTime()).completedDuels,0);
+ assert.deepEqual(pending.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[0,0]);
 });
