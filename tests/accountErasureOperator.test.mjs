@@ -24,7 +24,10 @@ test('production and mismatched URL always blocked',()=>{
  assert.throws(()=>validateTestTarget('https://other.example',ref,userId));
 });
 test('dry run checks prerequisites without deleting',async()=>{
- const m=mock();assert.equal((await processTestErasure(m.client,opts)).status,'dry-run');assert.equal(m.calls(),0);
+ const m=mock();let before=0,after=0;
+ const sessionProbe={before:async()=>{before++;assert.equal(m.calls(),0)},after:async()=>{after++}};
+ assert.equal((await processTestErasure(m.client,{...opts,sessionProbe})).status,'dry-run');
+ assert.equal(before,1);assert.equal(after,0);assert.equal(m.calls(),0);
 });
 test('missing request, active duel, missing schema and OAuth block deletion',async()=>{
  for(const options of [{request:false},{active:1},{gate:false},{provider:'apple'}]){
@@ -53,9 +56,14 @@ test('erasure requires explicit synthetic project confirmation and matching synt
  const m=mock({email:expectedEmail.toUpperCase()});assert.equal((await processTestErasure(m.client,opts)).status,'dry-run');assert.equal(m.calls(),0);
 });
 
-test('execution fails closed without session probe or failed preflight',async()=>{
- for(const sessionProbe of [undefined,{before:async()=>{throw Error('preflight denied')},after:async()=>{}}]){
-  const m=mock();await assert.rejects(processTestErasure(m.client,{...opts,sessionProbe,execute:true,confirmation:'DELETE SYNTHETIC '+userId}));assert.equal(m.calls(),0);
+test('dry run and execution fail closed without a complete session probe or successful preflight',async()=>{
+ for(const execute of [false,true])for(const sessionProbe of [
+  undefined,null,{}, {before:async()=>{}}, {after:async()=>{}},
+  {before:async()=>{throw Error('preflight denied')},after:async()=>{}}
+ ]){
+  const m=mock();
+  await assert.rejects(processTestErasure(m.client,{...opts,sessionProbe,execute,confirmation:execute?'DELETE SYNTHETIC '+userId:''}),/Stale-session probe required|preflight denied/);
+  assert.equal(m.calls(),0);
  }
 });
 test('failed session denial after deletion cannot report verified erasure',async()=>{

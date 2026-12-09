@@ -56,8 +56,8 @@ export async function processTestErasure(client, {url,ref,userId,syntheticOnly,e
   // request and archive schema before even a synthetic deletion is allowed.
   const gate = assertResult(await client.rpc('runnit_test_erasure_gate'),'Erasure schema not verified');
   if (gate !== true) throw new Error('Erasure schema not ready');
-  if (execute && (!sessionProbe || typeof sessionProbe.before!=='function' || typeof sessionProbe.after!=='function')) throw new Error('Stale-session probe required before deletion');
-  if (sessionProbe) await sessionProbe.before();
+  if (!sessionProbe || typeof sessionProbe.before!=='function' || typeof sessionProbe.after!=='function') throw new Error('Stale-session probe required for erasure rehearsal');
+  await sessionProbe.before();
   if (!execute) return {status:'dry-run',counts:before};
   const deleted = await client.auth.admin.deleteUser(userId,false);
   if (deleted.error) throw new Error('Auth deletion not confirmed; inspect request before retrying');
