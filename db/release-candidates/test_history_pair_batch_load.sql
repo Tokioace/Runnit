@@ -167,8 +167,15 @@ $outsider$;
 RESET ROLE;
 SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
+SELECT 'public.duels_active_challenger_idx'::regclass::oid AS challenger_index_oid_before \gset
 \ir test_discovery_recovery_indexes.sql
 ROLLBACK;
+SELECT ('public.duels_active_challenger_idx'::regclass::oid = :challenger_index_oid_before::oid) AS original_challenger_index_restored \gset
+\if :original_challenger_index_restored
+\else
+  \echo Challenger index benchmark rollback failed
+  SELECT 1/0;
+\endif
 DO $discovery_rollback$
 BEGIN
  IF to_regclass('public.runnit_test_duels_open_location_gix') IS NOT NULL

@@ -1,5 +1,5 @@
 -- CI experiment only. Reuse the scaled History fixture and its rollback.
--- No release-bundle candidate, production migration or client query change.
+-- Rehearse the selected challenger candidate; spatial experiment #851 is not installed.
 \set ON_ERROR_STOP on
 DO $guard$
 BEGIN
@@ -10,11 +10,18 @@ BEGIN
  OR (SELECT count(*) FROM public.duel_results)<>10500
  OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.duels'::regclass
     AND tgname='runnit_duel_lifecycle_guard' AND tgenabled='O')
- OR EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid='public.duels'::regclass
-    AND pg_get_indexdef(i.indexrelid,1,true) IN ('location','challenger_user_id'))
+ OR NOT EXISTS (SELECT 1 FROM pg_index i
+  WHERE i.indexrelid=to_regclass('public.duels_active_challenger_idx')
+   AND i.indrelid='public.duels'::regclass AND i.indisvalid
+   AND NOT i.indisunique AND i.indpred IS NOT NULL
+   AND pg_get_indexdef(i.indexrelid) =
+    'CREATE INDEX duels_active_challenger_idx ON public.duels USING btree (challenger_user_id) WHERE ((challenger_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))'
+   AND NOT EXISTS(SELECT 1 FROM pg_constraint c WHERE c.conindid=i.indexrelid))
  THEN RAISE EXCEPTION 'Unexpected disposable discovery benchmark baseline'; END IF;
 END
 $guard$;
+-- Drop only the exact reviewed, nonconstraint index inside the rollbackable fixture.
+DROP INDEX public.duels_active_challenger_idx;
 -- Unique hosts preserve the real one-inflight-host constraint. No real accounts.
 INSERT INTO auth.users(id,email,raw_user_meta_data)
  SELECT md5('discovery-host-'||n)::uuid,'discovery-host-'||n||'@example.invalid',
@@ -102,12 +109,10 @@ EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  AND (host_user_id='00000000-0000-4000-8000-000000000051' OR challenger_user_id='00000000-0000-4000-8000-000000000051')
  LIMIT 1;
 RESET ROLE;
--- Experimental, nonunique indexes. The outer fixture transaction removes both.
+-- Reinstall exactly the selected release candidate; no duplicate DDL.
 -- Existing expiry/host/PK and regional membership indexes remain untouched.
-CREATE INDEX runnit_test_duels_open_location_gix ON public.duels USING gist(location) WHERE status='open';
-CREATE INDEX runnit_test_duels_active_challenger_idx ON public.duels(challenger_user_id) WHERE challenger_user_id IS NOT NULL AND status IN ('open','matched');
-SELECT pg_relation_size('public.runnit_test_duels_open_location_gix') AS nearby_index_bytes,
- pg_relation_size('public.runnit_test_duels_active_challenger_idx') AS recovery_index_bytes;
+\ir duels_active_challenger_index.sql
+SELECT pg_relation_size('public.duels_active_challenger_idx') AS recovery_index_bytes;
 SET LOCAL ROLE authenticated;
 \echo [discovery-candidate] actual Nearby RPC
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)

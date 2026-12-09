@@ -150,6 +150,9 @@ CREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_
 \endif
 DO $rollback$
 BEGIN
+ IF to_regclass('public.duels_active_challenger_idx') IS NOT NULL THEN
+  RAISE EXCEPTION 'Active challenger index survived release rollback';
+ END IF;
  IF to_regclass('public.duel_results_owner_recent_idx') IS NOT NULL THEN
   RAISE EXCEPTION 'Owner history index survived release rollback';
  END IF;
@@ -182,6 +185,22 @@ BEGIN
  END IF;
 END
 $owner_index$;
+DO $challenger_index$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_index i
+  WHERE i.indexrelid=to_regclass('public.duels_active_challenger_idx')
+   AND i.indrelid='public.duels'::regclass AND i.indisvalid
+   AND NOT i.indisunique AND i.indpred IS NOT NULL
+   AND pg_get_indexdef(i.indexrelid) =
+    'CREATE INDEX duels_active_challenger_idx ON public.duels USING btree (challenger_user_id) WHERE ((challenger_user_id IS NOT NULL) AND (status = ANY (ARRAY[''open''::text, ''matched''::text])))'
+   AND NOT EXISTS(SELECT 1 FROM pg_constraint c WHERE c.conindid=i.indexrelid)) THEN
+  RAISE EXCEPTION 'Active challenger index not installed as reviewed';
+ END IF;
+ IF to_regclass('public.runnit_test_duels_open_location_gix') IS NOT NULL THEN
+  RAISE EXCEPTION 'Unselected spatial experiment installed';
+ END IF;
+END
+$challenger_index$;
 -- The test-only admin helper is deliberately outside the six-candidate bundle.
 \ir test_only_erasure_gate.sql
 -- Start a separate transaction AFTER migration replay so SET LOCAL and
