@@ -1,0 +1,193 @@
+-- Disposable experiment, not an installed release candidate or client RPC.
+-- Reuse the initial 150-pair fixture; rollback all changes before later benchmarks.
+\set ON_ERROR_STOP on
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR NOT public.runnit_test_erasure_gate()
+ OR (SELECT count(*) FROM public.duels)<>150
+ OR (SELECT count(*) FROM public.duel_results)<>300
+ OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
+ OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times)
+ THEN RAISE EXCEPTION 'Expected disposable snapshot fixture'; END IF;
+END
+$guard$;
+SAVEPOINT complete_statistics_snapshot;
+\ir ghost_acceleration_storage.sql
+INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,
+ elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,
+ motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,created_at,max_accel_mps2)
+ SELECT md5('snapshot-ghost-'||n)::uuid,
+ CASE WHEN n<=151 THEN '00000000-0000-4000-8000-000000000051'::uuid
+ ELSE '00000000-0000-4000-8000-000000000053'::uuid END,
+ 50,CASE WHEN n=151 THEN 'stopped' ELSE 'finished' END,
+ CASE WHEN n=151 THEN NULL::integer ELSE 6000 END,
+ CASE WHEN n=151 THEN 25 ELSE 50 END,25,15,0,300,0,9,'granted',
+ false,now()-(n/13)*interval '1 minute',4
+ FROM generate_series(1,152) g(n);
+INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m)
+ VALUES (md5('snapshot-archive-own')::uuid,'00000000-0000-4000-8000-000000000051',now()-interval '2 days',50,6000,25,50),
+ (md5('snapshot-archive-foreign')::uuid,'00000000-0000-4000-8000-000000000053',now()-interval '2 days',50,7000,30,50);
+-- Deliberately non-exposed schema, exists only during this savepoint.
+CREATE SCHEMA runnit_test_statistics_snapshot;
+REVOKE ALL ON SCHEMA runnit_test_statistics_snapshot FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA runnit_test_statistics_snapshot TO authenticated;
+CREATE FUNCTION runnit_test_statistics_snapshot.read_snapshot(include_archive boolean, row_cap integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $snapshot$
+DECLARE
+ actor uuid:=auth.uid();
+ own_rows jsonb;
+ ghost_rows jsonb;
+ archive_rows jsonb:='[]'::jsonb;
+ metadata_rows jsonb;
+ pair_rows jsonb;
+BEGIN
+ IF NOT runnit_session_private.has_live_session() THEN
+  RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+ END IF;
+ IF include_archive IS NULL OR row_cap IS NULL OR row_cap<1 OR row_cap>3000 THEN
+  RAISE EXCEPTION 'Invalid snapshot cap' USING ERRCODE='22023';
+ END IF;
+ -- Stable function uses the calling statement snapshot for all these reads.
+ -- Keep exact existing client projection, no copied metric or outcome rules.
+ SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC,r.duel_id DESC),'[]'::jsonb)
+ INTO own_rows FROM (
+  SELECT duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,step_length_m_avg
+  FROM public.duel_results WHERE user_id=actor
+  ORDER BY created_at DESC,duel_id DESC LIMIT row_cap+1
+ ) r;
+ SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.created_at DESC,g.id DESC),'[]'::jsonb)
+ INTO ghost_rows FROM (
+  SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2
+  FROM public.ghost_run_sessions WHERE user_id=actor
+  ORDER BY created_at DESC,id DESC LIMIT row_cap+1
+ ) g;
+ IF include_archive THEN
+  SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.occurred_at DESC,a.id DESC),'[]'::jsonb)
+  INTO archive_rows FROM (
+   SELECT id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m
+   FROM public.archived_personal_duel_times WHERE user_id=actor
+   ORDER BY occurred_at DESC,id DESC LIMIT row_cap+1
+  ) a;
+ END IF;
+ IF jsonb_array_length(own_rows)>row_cap OR jsonb_array_length(ghost_rows)>row_cap
+ OR jsonb_array_length(archive_rows)>row_cap THEN
+  RAISE EXCEPTION 'Snapshot row budget exceeded' USING ERRCODE='54000';
+ END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.id),'[]'::jsonb) INTO metadata_rows
+ FROM (
+  SELECT d.id,d.status,d.target_distance_m,d.host_user_id,d.challenger_user_id,d.created_at
+  FROM public.duels d JOIN jsonb_to_recordset(own_rows) AS r(duel_id uuid) ON r.duel_id=d.id
+  WHERE actor IN (d.host_user_id,d.challenger_user_id)
+ ) d;
+ IF jsonb_array_length(metadata_rows)<>jsonb_array_length(own_rows) THEN
+  RAISE EXCEPTION 'Incomplete snapshot metadata' USING ERRCODE='23514';
+ END IF;
+ -- Reuse the existing authorized 150-ID batch transport inside the same
+ -- statement snapshot; no second participant/pair policy or formulas.
+ WITH numbered AS (
+  SELECT id,row_number() OVER (ORDER BY id) AS n
+  FROM jsonb_to_recordset(metadata_rows) AS d(id uuid,status text)
+  WHERE status='completed'
+ ), chunks AS (
+  SELECT array_agg(id ORDER BY id) AS ids FROM numbered GROUP BY (n-1)/150
+ )
+ SELECT coalesce(jsonb_agg(to_jsonb(b) ORDER BY b.duel_id),'[]'::jsonb) INTO pair_rows
+ FROM chunks CROSS JOIN LATERAL public.get_duel_history_pairs(chunks.ids) b;
+ RETURN jsonb_build_object('ownerId',actor,'duels',own_rows,'ghosts',ghost_rows,
+  'archive',archive_rows,'metadata',metadata_rows,'pairs',pair_rows);
+END
+$snapshot$;
+REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer) TO authenticated;
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $before$
+DECLARE
+ snap jsonb;
+ expected jsonb;
+ started timestamptz;
+ elapsed double precision;
+BEGIN
+ started:=clock_timestamp();
+ snap:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+ elapsed:=1000*extract(epoch FROM clock_timestamp()-started);
+ SELECT jsonb_agg(to_jsonb(b) ORDER BY b.duel_id) INTO expected
+ FROM public.get_duel_history_pairs(current_setting('test.history_ids')::uuid[]) b;
+ IF snap->'pairs' IS DISTINCT FROM expected
+ OR jsonb_array_length(snap->'duels')<>150 OR jsonb_array_length(snap->'metadata')<>150
+ OR jsonb_array_length(snap->'ghosts')<>151 OR jsonb_array_length(snap->'archive')<>1
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(snap->'duels'||snap->'ghosts'||snap->'archive') e(v)
+  WHERE e.v->>'user_id' IS DISTINCT FROM auth.uid()::text)
+ OR jsonb_array_length(runnit_test_statistics_snapshot.read_snapshot(false,3000)->'archive')<>0
+ THEN RAISE EXCEPTION 'Snapshot projection mismatch'; END IF;
+ PERFORM set_config('test.snapshot_before',snap::text,true);
+ RAISE NOTICE '[complete-snapshot-experiment] %',jsonb_build_object('duels',150,'ghosts',151,
+  'archive',1,'pairs',150,'json_text_bytes',octet_length(snap::text),'sql_ms',elapsed);
+ BEGIN
+  PERFORM runnit_test_statistics_snapshot.read_snapshot(true,150);
+  RAISE EXCEPTION 'Over-cap snapshot returned partial data';
+ EXCEPTION WHEN program_limit_exceeded THEN NULL;
+ END;
+END
+$before$;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000053',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
+DO $outsider$
+DECLARE snap jsonb:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+BEGIN
+ IF jsonb_array_length(snap->'duels')<>0 OR jsonb_array_length(snap->'pairs')<>0
+ OR jsonb_array_length(snap->'metadata')<>0 OR jsonb_array_length(snap->'ghosts')<>1
+ OR jsonb_array_length(snap->'archive')<>1
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(snap->'ghosts'||snap->'archive') e(v)
+ WHERE e.v->>'user_id' IS DISTINCT FROM auth.uid()::text)
+ THEN RAISE EXCEPTION 'Snapshot owner scope leaked'; END IF;
+END
+$outsider$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $denied$
+BEGIN
+ PERFORM runnit_test_statistics_snapshot.read_snapshot(true,3000);
+ RAISE EXCEPTION 'Mismatched snapshot session accepted';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END
+$denied$;
+RESET ROLE;
+-- Sequential mutation rehearsal: saved response before a real fixture
+-- erasure and response after it. Not a concurrent two-connection test.
+DELETE FROM auth.users WHERE id='00000000-0000-4000-8000-000000000052';
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $after$
+DECLARE
+ prior jsonb:=current_setting('test.snapshot_before')::jsonb;
+ snap jsonb:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+BEGIN
+ IF jsonb_array_length(prior->'duels')<>150 OR jsonb_array_length(prior->'archive')<>1
+ OR jsonb_array_length(snap->'duels')<>0 OR jsonb_array_length(snap->'metadata')<>0
+ OR jsonb_array_length(snap->'pairs')<>0 OR jsonb_array_length(snap->'archive')<>151
+ OR snap->'ghosts' IS DISTINCT FROM prior->'ghosts'
+ THEN RAISE EXCEPTION 'Post-erasure snapshot mismatch'; END IF;
+ -- A paged scan that mixed the earlier duel response with the later
+ -- archive response would show 301 race entries instead of 151.
+ RAISE NOTICE '[complete-snapshot-erasure] before=151 after=151 mixed=301; sequential mutation rehearsal';
+END
+$after$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT complete_statistics_snapshot;
+RELEASE SAVEPOINT complete_statistics_snapshot;
+DO $restored$
+BEGIN
+ IF to_regnamespace('runnit_test_statistics_snapshot') IS NOT NULL
+ OR (SELECT count(*) FROM public.duels)<>150
+ OR (SELECT count(*) FROM public.duel_results)<>300
+ OR (SELECT count(*) FROM auth.users)<>3
+ OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
+ OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times)
+ THEN RAISE EXCEPTION 'Snapshot experiment rollback failed'; END IF;
+END
+$restored$;
+\echo [complete-snapshot-experiment] owner scope, cap, pair parity, erasure and rollback verified
