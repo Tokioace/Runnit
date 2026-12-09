@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { createAuthSnapshotGuard } from '../lib/authSnapshotGuard';
+import { withRequestDeadline } from '../lib/requestDeadline';
 import { createAccountMutationGuard, confirmMutationIdentity } from '../lib/accountMutationGuard';
 import {
   getAccountDisplayName, getAccountDisplayNameError, normalizeDisplayName,
@@ -45,9 +46,11 @@ export function useSupabaseUser() {
   useEffect(() => {
     const guard = createAuthSnapshotGuard();
     const initialRevision = guard.capture();
+    const initialController = new AbortController();
     const init = async () => {
       try {
-        const { data, error } = await supabase.auth.getSession();
+        // Bound the caller only: the SDK may continue recovering its session.
+        const { data, error } = await withRequestDeadline(() => supabase.auth.getSession(), 15000, initialController.signal);
         if (!guard.isCurrent(initialRevision)) return;
         if (error) throw error;
         mutationGuard.current.setAccount(data.session?.user.id ?? null);
@@ -66,6 +69,7 @@ export function useSupabaseUser() {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!guard.acceptEvent()) return;
+      initialController.abort();
       mutationGuard.current.setAccount(session?.user.id ?? null);
       setUser(toAuthUser(session?.user));
       setLoading(false);
@@ -75,6 +79,7 @@ export function useSupabaseUser() {
     return () => {
       guard.close();
       mutationGuard.current.setAccount(null);
+      initialController.abort();
       sub.subscription.unsubscribe();
     };
   }, []);
