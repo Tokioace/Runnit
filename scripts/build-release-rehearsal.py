@@ -173,6 +173,13 @@ $partial_guard$;
 \ir partial_beta_fixture.sql
 \ir verify_installed_session_policies.sql
 """ + partial_preflight_assertion(source) + r"""
+-- Negative control: an active synthetic lobby must block the upgrade.
+SAVEPOINT partial_preflight_negative;
+INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES('90000000-0000-4000-8000-000000000081',ST_GeogFromText('SRID=4326;POINT(0 0)'),1,50,'open');
+""" + partial_preflight_assertion(source, expected=False) + r"""
+ROLLBACK TO SAVEPOINT partial_preflight_negative;
+RELEASE SAVEPOINT partial_preflight_negative;
 CREATE TEMP TABLE partial_catalog_before AS SELECT catalog FROM release_catalog_snapshot;
 CREATE TEMP TABLE partial_rows_before AS SELECT evidence FROM partial_beta_rows;
 """ + setup_end + r"""
@@ -250,16 +257,17 @@ FROM partial_checks;
 """
 
 
-def partial_preflight_assertion(source):
+def partial_preflight_assertion(source, *, expected=True):
     query = partial_preflight_query(source).strip()
+    expected_sql = "true" if expected else "false"
     return """DO $partial_preflight$
 DECLARE passed boolean;
 BEGIN
  SELECT partial_preflight_pass INTO STRICT passed FROM (
 """ + query[:-1] + """
  ) AS checks;
- IF passed IS DISTINCT FROM true THEN
-  RAISE EXCEPTION 'Partial upgrade data preflight failed';
+ IF passed IS DISTINCT FROM """ + expected_sql + """ THEN
+  RAISE EXCEPTION 'Partial upgrade data preflight unexpected result';
  END IF;
 END
 $partial_preflight$;
