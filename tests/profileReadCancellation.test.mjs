@@ -31,7 +31,7 @@ test('optional Ghost acceleration fallback remains owner-scoped and abortable', 
   const effect = profileReadEffect();
   const queries = effect.split("supabase.from('ghost_run_sessions')").slice(1);
   assert.equal(queries.length,2);
-  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
+  for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
   assert.match(effect,/if \(!active\) return;[\s\S]*const ghosts = isMissingGhostAccelerationRead\(initialGhosts.status, initialGhosts.error\)[\s\S]*: initialGhosts;\s*if \(!active\) return;/);
 });
 
@@ -251,4 +251,10 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
    for(const fn of late)fn();assert.equal(revision,4);
  }
  assert.match(source,/onClick=\{refreshConsent\}>ERNEUT LADEN/);
+});
+
+
+test('bounded private duel performance read has a stable unique tie-breaker',()=>{
+ const query=profileReadEffect().split("supabase.from('duel_results')")[1].split('.abortSignal')[0];
+ assert.ok(query.includes(".order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200)"));
 });

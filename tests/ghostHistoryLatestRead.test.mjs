@@ -50,6 +50,7 @@ test('Ghost Run history uses scoped reads, rejects database errors and keeps bot
  assert.match(read,/const isScreenLive = lifetime.current.capture\(\);[\s\S]*?const isLive = \(\) => !controller\.signal\.aborted && measurementAccountCurrent\(isScreenLive, assertAccount\);/);
  assert.match(read,/savedRunsRead.current.run\(isLive, async \(\) =>/);
  assert.match(read,/\.eq\('user_id', user.id\)/);
+ assert.ok(read.includes(".order('created_at', { ascending: false }).order('id', { ascending: false }).limit(6)"));
  assert.match(read,/if \(error \|\| !Array.isArray\(data\)\) return null;/);
  assert.match(read,/\}, setSavedRuns\);/);
  assert.match(read,/void request.refresh\(\)/);

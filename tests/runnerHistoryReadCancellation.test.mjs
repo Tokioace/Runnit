@@ -15,7 +15,7 @@ test('all six history query paths including legacy Ghost fallback share the effe
  assert.match(source,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);/);
  assert.match(source,/finally \{\s*controller.signal.removeEventListener\('abort', retireBatch\);/);
  const fallback=source.slice(source.indexOf('const ghostResponse = isMissingGhostAccelerationRead'),source.indexOf('if (ghostResponse.error)'));
- assert.match(fallback,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch.signal\)/);
+ assert.match(fallback,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch.signal\)/);
  assert.match(fallback,/: initialGhostResponse;\s*if \(!active\) return;/);
  assert.match(source,/active = false;\s*queue.close\(\);\s*controller.abort\(\);/);
  assert.ok(source.includes("if (!active) throw new Error('Retired history request')"));
@@ -87,4 +87,15 @@ test('actual history effect releases stalled stages and cancels only the failed 
   assert.equal(updates.length,count);
   if(stage!=='retire')cleanup();
  }
+});
+
+
+test('all bounded history sources have stable server ordering before their existing limit',()=>{
+ const duel=source.split("supabase.from('duel_results')")[1].split('.abortSignal')[0];
+ assert.ok(duel.includes(".order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150)"));
+ const ghosts=source.split("supabase.from('ghost_run_sessions')").slice(1);
+ assert.equal(ghosts.length,2);
+ for(const q of ghosts) assert.ok(q.split('.abortSignal')[0].includes(".order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150)"));
+ const archive=source.split("supabase.from('archived_personal_duel_times')")[1].split('.abortSignal')[0];
+ assert.ok(archive.includes(".order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150)"));
 });

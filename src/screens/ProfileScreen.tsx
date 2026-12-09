@@ -176,9 +176,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       const [identity, duels, initialGhosts] = await Promise.all([
         withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
         withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
-          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+          .eq('user_id', user.id).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
         withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -191,7 +191,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
         ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
         : initialGhosts;
       if (!active) return;
       // Use the same ownership and uniqueness contract as private runner history.

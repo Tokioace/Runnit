@@ -145,7 +145,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     await savedRunsRead.current.run(isLive, async () => {
       const { data, error } = await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
         .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m')
-        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(6).abortSignal(signal), 15000, controller.signal);
+        .eq('user_id', user.id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(6).abortSignal(signal), 15000, controller.signal);
       if (error || !Array.isArray(data)) return null;
       // Do not replace the last valid history with a contradictory snapshot.
       if (!hasUniqueOwnedHistoryRows(data, 'id', user.id) || !hasValidGhostHistoryMeasurements(data)) return null;
