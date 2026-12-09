@@ -430,6 +430,8 @@ export default function ArcadeMapLibreView({
   const visibleRunsRef = useRef<Array<{ id: string; marker: Marker; point: MapCoordinate; isDemo: boolean; isOwn: boolean }>>([]);
   const latestGpsRef = useRef(userCoords);
   latestGpsRef.current = userCoords;
+  const latestViewRef = useRef(view);
+  latestViewRef.current = view;
   const liveRunsRef = useRef(runs);
   liveRunsRef.current = runs;
   const livePlayersRef = useRef(players);
@@ -607,6 +609,9 @@ export default function ArcadeMapLibreView({
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
     }
+    // A selected host point is only actionable while it remains inside real GPS range.
+    const hostPoint = hostSelectionMarkerRef.current?.getLngLat();
+    if (hostPoint && !canHostAt(userCoords, hostPoint)) hostPopupRef.current?.remove();
     syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, userCoords, liveRegionalRef.current);
     refreshVisiblePins();
   }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.accuracyMeters, userCoords?.sampledAtMs]);
@@ -758,7 +763,9 @@ export default function ArcadeMapLibreView({
   // A drag or pinch cancels it; desktop right-click is an equivalent gesture.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !ready) return;
+    if (!map || !ready || view !== 'map') return;
+    let active = true;
+    const current = () => active && mapRef.current === map && latestViewRef.current === 'map';
     const canvas = map.getCanvas();
     let pressTimer: ReturnType<typeof setTimeout> | null = null;
     let origin: { id: number; x: number; y: number } | null = null;
@@ -781,7 +788,7 @@ export default function ArcadeMapLibreView({
       clearHostSelection();
     };
     const openAt = (position: MapCoordinate) => {
-      if (Date.now() - lastOpened < 900) return;
+      if (!current() || Date.now() - lastOpened < 900) return;
       lastOpened = Date.now();
       ignoreMapClickUntilRef.current = Date.now() + 900;
       closeHostPopup();
@@ -817,6 +824,11 @@ export default function ArcadeMapLibreView({
       create.textContent = 'WEITER ›';
       create.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (!current() || hostPopupRef.current !== popup) return;
+        if (!canHostAt(latestGpsRef.current, position)) {
+          closeHostPopup();
+          return;
+        }
         // Leaving the point-picker removes its marker IMMEDIATELY;
         // a confirmed duel replaces it with the normal event flag.
         closeHostPopup();
@@ -833,8 +845,9 @@ export default function ArcadeMapLibreView({
       }).setLngLat([position.lng, position.lat]).setDOMContent(root);
       popup.setPadding({ top: 175, right: 15, bottom: 145, left: 15 });
       popup.on('close', () => {
-        if (hostPopupRef.current === popup) hostPopupRef.current = null;
-        setPopupVisible(Boolean(activeRunPopupRef.current));
+        if (hostPopupRef.current !== popup) return;
+        hostPopupRef.current = null;
+        if (mapRef.current === map) setPopupVisible(Boolean(activeRunPopupRef.current));
         clearHostSelection();
       });
       popup.addTo(map);
@@ -850,7 +863,7 @@ export default function ArcadeMapLibreView({
       return { lat: lngLat.lat, lng: lngLat.lng };
     };
     const onPointerDown = (ev: PointerEvent) => {
-      if (!ev.isPrimary || ev.button !== 0 || ev.pointerType === 'mouse' && ev.buttons !== 1) return;
+      if (!current() || !ev.isPrimary || ev.button !== 0 || ev.pointerType === 'mouse' && ev.buttons !== 1) return;
       discard();
       origin = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
       const location = pointFromPointer(ev);
@@ -884,6 +897,7 @@ export default function ArcadeMapLibreView({
     map.on('zoomstart', discard);
     map.on('contextmenu', onRightClick);
     return () => {
+      active = false;
       discard();
       closeHostPopup();
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -894,7 +908,7 @@ export default function ArcadeMapLibreView({
       map.off('zoomstart', discard);
       map.off('contextmenu', onRightClick);
     };
-  }, [ready]);
+  }, [ready, view]);
 
   // Purely local, explicitly opted-in load simulation. It never writes a
   // database record or contributes to the real community source.
