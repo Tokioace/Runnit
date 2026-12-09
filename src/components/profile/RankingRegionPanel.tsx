@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { withRequestDeadline } from '../../lib/requestDeadline';
+import { confirmMutationIdentity } from '../../lib/accountMutationGuard';
 import { supabase } from '../../lib/supabaseClient';
 import { createPhotonGeocoder, type RegionHit } from '../../lib/rankingGeocoder';
 import { parseRankingMembership, type RankingMembership, type RankingRegion } from '../../lib/leaderboardRegion';
@@ -20,7 +21,7 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
  const pending=useRef<AbortController|null>(null);
  const [geocoder]=useState(()=>createPhotonGeocoder());
  useEffect(()=>{
-  lifetime.open();
+  lifetime.open();lock.current=false;setBusy(false);
   let cancelled=false;
   const controller=new AbortController();
   setLoading(true);setReady(false);setError('');
@@ -35,11 +36,11 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
   return ()=>{cancelled=true;lifetime.close();pending.current?.abort();controller.abort();};
  },[userId,lifetime,readRevision]);
  async function run(action:()=>Promise<void>){
-  if(lock.current||!ready)return;
+  if(lock.current||!ready||!lifetime.isActive())return;
   const current=lifetime.capture();
   lock.current=true;setBusy(true);setError('');setMessage('');
   try{await action();}catch{if(current())setError('Vorgang fehlgeschlagen. Bitte erneut versuchen.');}
-  finally{lock.current=false;if(lifetime.isActive())setBusy(false);}
+  finally{if(current()){lock.current=false;setBusy(false);}}
  }
  async function search(){
   const current=lifetime.capture();
@@ -56,7 +57,7 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
   if(!navigator.geolocation)throw new Error('Location unavailable');
   const controller=new AbortController();pending.current=controller;
   try{
-   const position=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}));
+   const position=await withRequestDeadline(()=>new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000})),15000,controller.signal);
    if(!current()||controller.signal.aborted)return;
    const hit=await geocoder.locate(position.coords.latitude,position.coords.longitude,controller.signal);
    if(current()&&!controller.signal.aborted){setHits(hit?[hit]:[]);if(!hit)setMessage('Kein Ort erkannt. Bitte manuell suchen.');}
@@ -64,25 +65,45 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
  }
  async function save(region:RankingRegion|null){
   const current=lifetime.capture();
-  const {data:identity,error:authError}=await supabase.auth.getUser();
-  if(authError||identity.user?.id!==userId||!current())throw new Error('Session changed');
-  if(region){
-   const {data,error}=await supabase.from('runner_ranking_regions').upsert({user_id:userId,country_code:region.countryCode,city_id:region.cityId,city_name:region.cityName},{onConflict:'user_id'}).select('country_code,city_id,city_name').single();
-   if(error||!data)throw new Error('Save failed');
-   if(current()){setMembership(data);setMessage('Region gespeichert.');}
-  }else{
-   const {error}=await supabase.from('runner_ranking_regions').delete().eq('user_id',userId);
+  await confirmMutationIdentity(userId,()=>{if(!current())throw new Error('Session changed');},async()=>{
+   const {data,error}=await supabase.auth.getUser();
+   return error?null:data.user?.id??null;
+  });
+  if(!current())return;
+  try{
+   // Observe exactly one dispatched mutation; timeout must never release the lock.
+   const write=Promise.resolve(region
+    ?supabase.from('runner_ranking_regions').upsert({user_id:userId,country_code:region.countryCode,city_id:region.cityId,city_name:region.cityName},{onConflict:'user_id'}).select('user_id,country_code,city_id,city_name').single()
+    :supabase.from('runner_ranking_regions').delete().eq('user_id',userId).select('user_id').maybeSingle());
+   void withRequestDeadline(()=>write.then(()=>undefined,()=>undefined),15000).catch(()=>{
+    if(current())setError('Speicherbestätigung steht noch aus. Weitere Änderungen sind gesperrt.');
+   });
+   const {data,error}=await write;
+   if(!current())return;
    if(error)throw error;
-   if(current()){setMembership(null);setMessage('Regionale Teilnahme entfernt.');}
+   if(region){
+    const confirmed=parseRankingMembership(data,userId);
+    if(!confirmed||confirmed.country_code!==region.countryCode||confirmed.city_id!==region.cityId||confirmed.city_name!==region.cityName)throw new Error('Unexpected saved region');
+    setMembership(confirmed);setMessage('Region gespeichert.');
+   }else{
+    // An empty DELETE representation is not confirmation (e.g. RLS or concurrent removal).
+    if(data?.user_id!==userId)throw new Error('Unconfirmed withdrawal');
+    setMembership(null);setMessage('Regionale Teilnahme entfernt.');
+   }
+   setError('');setSelected(null);setHits([]);
+  }catch{
+   if(current()){
+    setReady(false);
+    setError('Änderung konnte nicht bestätigt werden. Bitte erneut laden.');
+   }
   }
-  if(current()){setSelected(null);setHits([]);}
  }
  const button='min-h-10 rounded-xl border border-violet-300/25 bg-violet-500/15 px-3 text-xs font-bold text-violet-100 disabled:opacity-50';
  return <section className="mt-5 space-y-3 border-t border-white/10 pt-5" aria-label="Ranglistenregion">
   <h3 className="text-sm font-bold text-white">Ranglistenregion</h3>
   <p className="text-xs text-white/70">{loading?'Lädt …':!ready?'Nicht verfügbar':membership?(membership.city_name?membership.city_name+' · ':'')+membership.country_code:'Keine regionale Teilnahme'}</p>
   <p className="text-xs text-white/60">Freiwillig. Deine Region ist bei öffentlicher Ranglistenteilnahme sichtbar. Global bleibt deine Wertung gleich.</p>
-  {!loading&&!ready&&error&&<button type="button" className={button+' w-full'} onClick={()=>setReadRevision(revision=>revision+1)}>Erneut laden</button>}
+  {!loading&&!ready&&!busy&&error&&<button type="button" className={button+' w-full'} onClick={()=>setReadRevision(revision=>revision+1)}>Erneut laden</button>}
   {ready&&<>
    <label htmlFor="ranking-region-query" className="block text-xs font-semibold">Stadt oder Land suchen</label>
    <div className="flex gap-2">
