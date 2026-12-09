@@ -3,6 +3,7 @@
 import hashlib
 import json
 import plistlib
+import re
 import stat
 from pathlib import Path
 import sys
@@ -198,6 +199,15 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     validate_compiled_config(source_config, generated_config, app / "capacitor.config.json")
     validate_preview_privacy(source_config.parent / PRIVACY_NAME, app / PRIVACY_NAME)
 
+def signed_build_identity(app: Path, expected_build: str):
+    """The exported build number must match the exact authorized workflow run."""
+    assert re.fullmatch(r"[1-9][0-9]*", expected_build), "invalid expected build number"
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    version = info.get("CFBundleShortVersionString")
+    assert isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version), "invalid signed marketing version"
+    assert info.get("CFBundleVersion") == expected_build, "signed build number differs from workflow"
+    return {"bundleIdentifier": info["CFBundleIdentifier"], "version": version, "build": expected_build}
+
 def hashes():
     files = [ROOT / "package.json", ROOT / "package-lock.json", ROOT / "capacitor.config.json",
              ROOT / "build-ios-preview.sh", ROOT / "verify-ios-project.py", ROOT / "smoke-ios-preview.sh", ROOT / PRIVACY_NAME, ROOT / ICON_NAME]
@@ -228,11 +238,14 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["--verify"]:
         validate()
         assert json.loads(MANIFEST.read_text()) == hashes(), "prepared project input changed"
-    elif sys.argv[1:] == ["--verify-built-app"]:
+    elif sys.argv[1:] == ["--verify-built-app"] or (len(sys.argv) == 4 and sys.argv[1] == "--verify-signed-app"):
+        signed = sys.argv[1] == "--verify-signed-app"
+        product = Path(sys.argv[2]) if signed else ROOT / "derived/Build/Products/Debug-iphonesimulator/App.app"
         validate()
         verify_prepared_build_inputs(json.loads(MANIFEST.read_text()), hashes())
-        validate_compiled_app(ROOT / "www", ROOT / "derived/Build/Products/Debug-iphonesimulator/App.app",
-                              ROOT / "capacitor.config.json", APP / "capacitor.config.json")
+        validate_compiled_app(ROOT / "www", product, ROOT / "capacitor.config.json", APP / "capacitor.config.json")
+        if signed:
+            print("Signed candidate identity: " + json.dumps(signed_build_identity(product, sys.argv[3]), sort_keys=True))
     else:
-        raise SystemExit("Use --prepare, --verify or --verify-built-app")
+        raise SystemExit("Use --prepare, --verify, --verify-built-app or --verify-signed-app APP BUILD_NUMBER")
     print("Preview project structure and input integrity verified")
