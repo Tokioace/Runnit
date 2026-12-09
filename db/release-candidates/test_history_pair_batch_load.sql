@@ -170,6 +170,7 @@ SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_
 SELECT 'public.duels_active_challenger_idx'::regclass::oid AS challenger_index_oid_before \gset
 \ir test_discovery_recovery_indexes.sql
 \ir test_ranking_scale.sql
+\ir test_ranking_eligibility_plan.sql
 ROLLBACK;
 SELECT ('public.duels_active_challenger_idx'::regclass::oid = :challenger_index_oid_before::oid) AS original_challenger_index_restored \gset
 \if :original_challenger_index_restored
