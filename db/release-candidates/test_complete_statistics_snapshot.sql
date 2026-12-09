@@ -32,7 +32,7 @@ INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,target_di
 CREATE SCHEMA runnit_test_statistics_snapshot;
 REVOKE ALL ON SCHEMA runnit_test_statistics_snapshot FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA runnit_test_statistics_snapshot TO authenticated;
-CREATE FUNCTION runnit_test_statistics_snapshot.read_snapshot(include_archive boolean, row_cap integer)
+CREATE FUNCTION runnit_test_statistics_snapshot.read_snapshot(include_archive boolean, row_cap integer, byte_cap integer DEFAULT 8388608)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='pg_catalog'
 AS $snapshot$
 DECLARE
@@ -42,11 +42,13 @@ DECLARE
  archive_rows jsonb:='[]'::jsonb;
  metadata_rows jsonb;
  pair_rows jsonb;
+ result_json jsonb;
 BEGIN
  IF NOT runnit_session_private.has_live_session() THEN
   RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
  END IF;
- IF include_archive IS NULL OR row_cap IS NULL OR row_cap<1 OR row_cap>3000 THEN
+ IF include_archive IS NULL OR row_cap IS NULL OR row_cap<1 OR row_cap>3000
+ OR byte_cap IS NULL OR byte_cap<1 OR byte_cap>8388608 THEN
   RAISE EXCEPTION 'Invalid snapshot cap' USING ERRCODE='22023';
  END IF;
  -- Stable function uses the calling statement snapshot for all these reads.
@@ -95,12 +97,18 @@ BEGIN
  )
  SELECT coalesce(jsonb_agg(to_jsonb(b) ORDER BY b.duel_id),'[]'::jsonb) INTO pair_rows
  FROM chunks CROSS JOIN LATERAL public.get_duel_history_pairs(chunks.ids) b;
- RETURN jsonb_build_object('ownerId',actor,'duels',own_rows,'ghosts',ghost_rows,
+ result_json:=jsonb_build_object('ownerId',actor,'duels',own_rows,'ghosts',ghost_rows,
   'archive',archive_rows,'metadata',metadata_rows,'pairs',pair_rows);
+ -- Limit serialized JSON text bytes, not compressed wire bytes or peak
+ -- memory: the row cap bounds cardinality; this check happens after assembly.
+ IF octet_length(result_json::text)>byte_cap THEN
+  RAISE EXCEPTION 'Snapshot response byte budget exceeded' USING ERRCODE='54000';
+ END IF;
+ RETURN result_json;
 END
 $snapshot$;
-REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer) TO authenticated;
+REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer) TO authenticated;
 SET LOCAL ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
@@ -133,6 +141,9 @@ BEGIN
  END;
 END
 $before$;
+RESET ROLE;
+\ir test_complete_statistics_snapshot_scale.sql
+SET LOCAL ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000053',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
 DO $outsider$
