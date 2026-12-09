@@ -51,6 +51,7 @@ export function assertDeferredScreens(report) {
     'MapScreen.tsx', 'GhostRunScreen.tsx',
     'GpsLabScreen.tsx', 'GpsFieldTestScreen.tsx', 'StrideCalibrationScreen.tsx',
     'FusionLabScreen.tsx', 'SprintArenaLabScreen.tsx', 'NativeSensorScreen.tsx',
+    'StatsScreen.tsx', 'LeaderboardScreen.tsx', 'ProfileScreen.tsx',
   ]) {
     const owners = report.chunks.filter(chunk => chunk.screens.includes(screen));
     if (owners.length !== 1 || owners[0].initial) {

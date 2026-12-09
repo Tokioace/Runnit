@@ -11,8 +11,6 @@ import { assertLeaderboardRows, currentLeaderboardSnapshot } from '../lib/leader
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
-import '../styles/runnitCompetition.css';
-import '../styles/legendsShowcase.css';
 
 type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';

@@ -18,8 +18,6 @@ import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
 import { runnerMedals } from '../lib/runnerMedals';
-import '../styles/profileY2k.css';
-import '../styles/profileHub.css';
 
 /**
  * Runner profile: all customizations are private Supabase Auth user metadata.

@@ -94,7 +94,42 @@ test('diagnostic and calibration routes load on demand without changing their ro
     assert.equal(route.get('element'), "{<" + screen + props + " />}");
   }
   assert.match(source, /isNativeAuthRuntime\(\) && <Route path="\/native-sensors"/);
-  for (const screen of ['HomeScreen', 'DashboardScreen', 'StatsScreen', 'ProfileScreen', 'LeaderboardScreen', 'LegalScreen']) {
+  for (const screen of ['HomeScreen', 'DashboardScreen', 'LegalScreen']) {
     assert.ok(source.includes("import " + screen + " from"), screen);
+  }
+});
+
+test('secondary account views load on demand with their original account props and static CSS ordering', () => {
+  const expected = [
+    ['/stats', 'StatsScreen', "userId={auth.user?.id}"],
+    ['/leaderboard', 'LeaderboardScreen', "userId={auth.user?.id} displayName={auth.user?.displayName}"],
+    ['/profile', 'ProfileScreen', "auth={auth}"],
+  ];
+  const routes = collectRoutes();
+  for (const [path, screen, props] of expected) {
+    assert.ok(source.includes("const " + screen + " = lazy(() => import('./screens/" + screen + "'));"));
+    assert.ok(!source.includes("import " + screen + " from"));
+    const route = routes.find(r => r.get('path') === path);
+    assert.ok(route, path);
+    assert.equal(route.get('element'), "{<" + screen + " key={auth.user?.id ?? 'guest'} " + props + " />}");
+  }
+  const styles = [
+    "import DashboardScreen from './screens/DashboardScreen';",
+    "import './styles/statsPerformance.css';",
+    "import './styles/runnitCompetition.css';",
+    "import './styles/legendsShowcase.css';",
+    "import './styles/profileY2k.css';",
+    "import './styles/profileHub.css';",
+    "import WelcomeAuthScreen from './components/auth/WelcomeAuthScreen';",
+  ];
+  const offsets = styles.map(style => source.indexOf(style));
+  assert.ok(offsets.every((offset, i) => offset >= 0 && (i === 0 || offset > offsets[i - 1])));
+  for (const [path, styleNames] of [
+    ['StatsScreen', ['statsPerformance.css']],
+    ['LeaderboardScreen', ['runnitCompetition.css', 'legendsShowcase.css']],
+    ['ProfileScreen', ['profileY2k.css', 'profileHub.css']],
+  ]) {
+    const screenSource = readFileSync(new URL('../src/screens/' + path + '.tsx', import.meta.url), 'utf8');
+    for (const style of styleNames) assert.ok(!screenSource.includes("import '../styles/" + style + "';"));
   }
 });
