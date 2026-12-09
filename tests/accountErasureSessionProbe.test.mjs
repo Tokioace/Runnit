@@ -62,3 +62,8 @@ test('operator CLI never prints raw exception messages',()=>{
  assert.doesNotMatch(cli,/console\.(?:error|log)\([^\n]*(?:error\.message|error instanceof|\berror\b)/);
  assert.match(cli,/console\.error\('Synthetic erasure verification failed\./);
 });
+
+test('session erasure probe rejects mixed-data beta before transport',()=>{
+ const ref='jyimbfnrqszduomisvfj';
+ assert.throws(()=>createErasureSessionProbe(null,{...opts,ref,url:'https://'+ref+'.supabase.co'}));
+});
