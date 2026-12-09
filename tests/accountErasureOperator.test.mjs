@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {processTestErasure,validateTestTarget} from '../scripts/account-erasure-core.mjs';
+import {readFileSync} from 'node:fs';
+import {processTestErasure,validateTestTarget,createTestProjectFetch} from '../scripts/account-erasure-core.mjs';
 const userId='00000000-0000-4000-8000-000000000011';
 const ref='aaaaaaaaaaaaaaaaaaaa',url='https://'+ref+'.supabase.co';
 const expectedEmail='runnit-test-erasure@example.invalid';
@@ -22,6 +23,28 @@ function mock({request=true,active=0,gate=true,provider='email',residual=false,m
 test('production and mismatched URL always blocked',()=>{
  assert.throws(()=>validateTestTarget('https://fcbffqcmvgdojsdfwgyt.supabase.co','fcbffqcmvgdojsdfwgyt',userId));
  assert.throws(()=>validateTestTarget('https://other.example',ref,userId));
+});
+test('test-project transport forbids redirects and foreign credential targets before dispatch',async()=>{
+ const calls=[],headers={apikey:'synthetic-fixture-key'},signal=new AbortController().signal;
+ const request=createTestProjectFetch(url,ref,userId,async(input,init)=>{calls.push({input,init});return {ok:true};});
+ for(const input of [url+'/auth/v1/admin/users/'+userId,new URL(url+'/rest/v1/duels'),new Request(url+'/rest/v1/rpc/runnit_test_erasure_gate')]){
+  await request(input,{method:'POST',headers,signal,redirect:'follow',cache:'force-cache'});
+ }
+ assert.equal(calls.length,3);
+ for(const call of calls){
+  assert.equal(call.init.redirect,'error');assert.equal(call.init.cache,'no-store');
+  assert.equal(call.init.method,'POST');assert.equal(call.init.headers,headers);assert.equal(call.init.signal,signal);
+ }
+ for(const input of ['https://other.invalid/',url+'.evil.invalid/',url.replace('https://','http://'),url.replace('https://','https://user@'),url.replace('https://','https://user:pass@'),'/rest/v1/duels','invalid',null,new Request('https://other.invalid/')]){
+  await assert.rejects(request(input,{headers}),/Invalid test request target|Test request target mismatch/);
+ }
+ assert.equal(calls.length,3);
+ assert.throws(()=>createTestProjectFetch('https://fcbffqcmvgdojsdfwgyt.supabase.co','fcbffqcmvgdojsdfwgyt',userId));
+ const blocked=createTestProjectFetch(url,ref,userId,async()=>{throw new TypeError('redirect rejected');});
+ await assert.rejects(blocked(url+'/auth/v1/user'),/redirect rejected/);
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ assert.match(read('scripts/account-erasure-test.mjs'),/global:\{fetch:createTestProjectFetch\(url,ref,userId\)\}/);
+ assert.match(read('scripts/account-erasure-session-probe.mjs'),/const projectFetch=createTestProjectFetch\(url,ref,userId,fetcher\)/);
 });
 test('dry run checks prerequisites without deleting',async()=>{
  const m=mock();let before=0,after=0;

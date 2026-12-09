@@ -1,6 +1,6 @@
 // Run only on a trusted operator machine against a disposable Supabase project.
 import { createClient } from '@supabase/supabase-js';
-import { processTestErasure, validateTestTarget } from './account-erasure-core.mjs';
+import { processTestErasure, validateTestTarget, createTestProjectFetch } from './account-erasure-core.mjs';
 import { createErasureSessionProbe } from './account-erasure-session-probe.mjs';
 const [userId,mode,...extra] = process.argv.slice(2);
 const url=process.env.RUNNIT_TEST_SUPABASE_URL;
@@ -10,7 +10,7 @@ try {
   validateTestTarget(url,ref,userId);
   const key=process.env.RUNNIT_TEST_SUPABASE_SERVICE_KEY;
   if (!key) throw new Error('Missing server-only test credential');
-  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:createTestProjectFetch(url,ref,userId)}});
   const sessionProbe=createErasureSessionProbe(client,{url,ref,userId,
     controlDuelId:process.env.RUNNIT_TEST_ERASURE_CONTROL_DUEL_ID,
     publishableKey:process.env.RUNNIT_TEST_SUPABASE_PUBLISHABLE_KEY,
