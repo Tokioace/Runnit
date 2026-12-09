@@ -33,7 +33,7 @@ export function useStatsGoal(userId:string|null|undefined) {
     setError(null);
     (async()=>{
       const response=await withRequestDeadline(signal=>supabase.from('runner_stats_preferences')
-        .select('weekly_distance_goal_m')
+        .select('user_id,weekly_distance_goal_m')
         .eq('user_id',userId).abortSignal(signal).maybeSingle(),15000,controller.signal);
       if(!current())return;
       if(response.error){
@@ -43,7 +43,7 @@ export function useStatsGoal(userId:string|null|undefined) {
         setGoalM(DEFAULT_GOAL_M);
       }else {
         const saved=response.data?.weekly_distance_goal_m;
-        if(typeof saved!=='number'||!ALLOWED_GOALS_M.includes(saved as typeof ALLOWED_GOALS_M[number]))throw new Error('Invalid weekly goal response');
+        if(response.data?.user_id!==userId||typeof saved!=='number'||!ALLOWED_GOALS_M.includes(saved as typeof ALLOWED_GOALS_M[number]))throw new Error('Invalid weekly goal response');
         setGoalM(saved);
       }
     })().catch(()=>{
@@ -61,9 +61,9 @@ export function useStatsGoal(userId:string|null|undefined) {
     try {
       const result=await supabase.from('runner_stats_preferences')
         .upsert({user_id:userId,weekly_distance_goal_m:next},{onConflict:'user_id'})
-        .select('weekly_distance_goal_m').single();
+        .select('user_id,weekly_distance_goal_m').single();
       if(!write.current())return false;
-      if(result.error || result.data?.weekly_distance_goal_m!==next)throw result.error||new Error('Unexpected saved goal');
+      if(result.error || result.data?.user_id!==userId || result.data?.weekly_distance_goal_m!==next)throw result.error||new Error('Unexpected saved goal');
       setGoalM(next);
       return true;
     } catch {
