@@ -16,7 +16,7 @@ test('only manual develop build with explicit test project and public key connec
  const out=previewEnvironment(testEnv);
  assert.equal(out.VITE_SUPABASE_URL,'https://abcdefghijklmnopqrst.supabase.co');
  assert.equal(out.VITE_SUPABASE_ANON_KEY,testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY);
- for(const change of [{GITHUB_EVENT_NAME:'pull_request'},{GITHUB_REF:'refs/heads/main'},{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'https://example.org'},{RUNNIT_NATIVE_TEST_REF:''},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_synthetic_not_a_public_key'},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'eyJ.legacy.token'},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_bad\nkey'},{RUNNIT_NATIVE_BACKEND_MODE:'production'}])
+ for(const change of [{GITHUB_EVENT_NAME:'pull_request'},{GITHUB_REF:'refs/heads/main'},{RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj'},{RUNNIT_NATIVE_TEST_REF:'https://example.org'},{RUNNIT_NATIVE_TEST_REF:''},{RUNNIT_NATIVE_TEST_DATA_CONFIRMED:''},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_synthetic_not_a_public_key'},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'eyJ.legacy.token'},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_bad\nkey'},{RUNNIT_NATIVE_BACKEND_MODE:'production'}])
    assert.throws(()=>previewEnvironment({...testEnv,...change}));
 });
 test('backend preflight is a bounded read-only Auth settings request without redirects',async()=>{
@@ -75,6 +75,7 @@ test('direct preflight rejects unapproved targets and credentials before network
  const config=previewEnvironment(testEnv);
  for(const patch of [
   {VITE_SUPABASE_URL:'https://fcbffqcmvgdojsdfwgyt.supabase.co'},
+  {VITE_SUPABASE_URL:'https://jyimbfnrqszduomisvfj.supabase.co'},
   {VITE_SUPABASE_URL:'https://example.invalid'},
   {VITE_SUPABASE_URL:config.VITE_SUPABASE_URL+'/extra'},
   {VITE_SUPABASE_ANON_KEY:'sb_secret_never'},
@@ -108,16 +109,28 @@ test('mixed preview output with additional project URL or private key fails clos
  verifyPreviewBundle(dir,config);
 });
 
-test('native ranking flags are enabled only for connected RUNNIT-BETA, never inherited by offline or other projects',()=>{
+test('synthetic native builds never inherit ranking flags or use the mixed-data beta',()=>{
  const ref='jyimbfnrqszduomisvfj';
  const inherited={VITE_BETA_ELO_ENABLED:'true',VITE_BETA_REGIONS_ENABLED:'true'};
  for(const env of [{...testEnv,...inherited,RUNNIT_NATIVE_BACKEND_MODE:'offline',RUNNIT_NATIVE_TEST_REF:ref},{...testEnv,...inherited}]){
   const result=previewEnvironment(env);
   assert.equal(result.VITE_BETA_ELO_ENABLED,'false');
   assert.equal(result.VITE_BETA_REGIONS_ENABLED,'false');
+  assert.equal(result.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'false');
  }
- const result=previewEnvironment({...testEnv,RUNNIT_NATIVE_TEST_REF:ref});
- assert.equal(result.VITE_BETA_ELO_ENABLED,'true');
- assert.equal(result.VITE_BETA_REGIONS_ENABLED,'true');
- assert.equal(result.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED,'false');
+ assert.throws(()=>previewEnvironment({...testEnv,RUNNIT_NATIVE_TEST_REF:ref}),/approved test project/);
+});
+
+test('native bundle refuses mixed beta even with matching config; explicit external beta retains its separate boundary',t=>{
+ const config={...previewEnvironment(testEnv),VITE_SUPABASE_URL:'https://jyimbfnrqszduomisvfj.supabase.co'};
+ const {dir}=bundleFixture(t,config);
+ assert.throws(()=>verifyPreviewBundle(dir,config),/Invalid preview backend configuration/);
+ verifyPreviewBundle(dir,config,{externalBeta:true});
+ const prod={...config,VITE_SUPABASE_URL:'https://fcbffqcmvgdojsdfwgyt.supabase.co'};
+ const production=bundleFixture(t,prod);
+ assert.throws(()=>verifyPreviewBundle(production.dir,prod,{externalBeta:true}),/Invalid preview backend configuration/);
+ const synthetic=previewEnvironment(testEnv);
+ const fixture=bundleFixture(t,synthetic);
+ writeFileSync(join(fixture.dir,'assets','extra.bin'),Buffer.from('jyimbfnrqszduomisvfj'));
+ assert.throws(()=>verifyPreviewBundle(fixture.dir,synthetic),/Mixed-data beta project reference/);
 });

@@ -104,3 +104,15 @@ test('ranking membership is included in erasure preflight and residual verificat
  await assert.rejects(processTestErasure(residual.client,{...opts,execute:true,confirmation:'DELETE SYNTHETIC '+userId}),/Residual data detected/);
  assert.equal(residual.calls(),1);
 });
+
+test('mixed-data beta erasure and credential transport are blocked before any admin call',async()=>{
+ const ref='jyimbfnrqszduomisvfj',url='https://'+ref+'.supabase.co';
+ assert.throws(()=>validateTestTarget(url,ref,userId));
+ assert.throws(()=>createTestProjectFetch(url,ref,userId));
+ for(const execute of [false,true]){
+  let calls=0;
+  const client={auth:{admin:{getUserById:async()=>{calls++;throw Error('unexpected');},deleteUser:async()=>{calls++;throw Error('unexpected');}}}};
+  await assert.rejects(processTestErasure(client,{...opts,url,ref,execute,confirmation:'DELETE SYNTHETIC '+userId}),/Explicit non-production project and synthetic user required/);
+  assert.equal(calls,0);
+ }
+});

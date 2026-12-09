@@ -43,7 +43,7 @@ test('native preview preparation covers shared build inputs and both release tar
   const paths = [...trigger[1].matchAll(/^      - '([^']+)'$/gm)].map(match => match[1]);
   for (const path of [
     'native/ios-preview/**', '.github/workflows/ios-preview.yml',
-    'scripts/build-ios-preview.sh', 'scripts/build-native-preview-web.mjs',
+    'scripts/build-ios-preview.sh', 'scripts/build-native-preview-web.mjs', 'scripts/synthetic-test-target.mjs',
     'scripts/verify-ios-project.py', 'scripts/smoke-ios-preview.sh', 'scripts/install-ios-vault.py',
     'src/**', 'public/**', 'index.html', 'package.json', 'package-lock.json',
     'vite.config.*', 'tsconfig*.json', 'tailwind.config.*', 'postcss.config.*'

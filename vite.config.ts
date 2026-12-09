@@ -28,7 +28,8 @@ export default defineConfig(({ command, mode }) => {
       writeBundle(output) {
         if (process.env.RUNNIT_EXTERNAL_BETA !== 'true') return
         if (!env || !identity || !output.dir) throw Error('External beta output not identifiable')
-        verifyPreviewBundle(output.dir, env)
+        // External beta has its own explicit legal and isolation gate above.
+        verifyPreviewBundle(output.dir, env, { externalBeta: true })
         const marker = JSON.parse(readFileSync(path.join(output.dir, 'runnit-build.json'), 'utf8'))
         if (!matchesPreviewBuildIdentity(marker, identity.commit)) throw Error('External beta build identity mismatch')
       }
