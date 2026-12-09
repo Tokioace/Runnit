@@ -5,6 +5,7 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
 import { getHistoryPairBatch } from '../db/getHistoryPairBatch';
+import type { readCompleteRunnerStatistics } from '../db/readCompleteRunnerStatistics';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
 import {
   calculateActivityTotals, currentLocalWeekStart, raceHistoryFromServer, archivedPersonalTimes, hasUniqueOwnedHistoryRows, hasRequestedDuelMetadata, hasValidGhostHistoryMeasurements,
@@ -13,7 +14,10 @@ import {
   type StoredDuelResult, type StoredGhostSession,
 } from '../lib/runnerHistory';
 
+type CompleteStatistics = Pick<Awaited<ReturnType<typeof readCompleteRunnerStatistics>>, 'races' | 'ghostSessions' | 'performance'>;
 type HistoryState = {
+  completeMode?: boolean;
+  completeStatistics?: CompleteStatistics;
   ownerId: string | null;
   races: RaceHistoryItem[];
   ghostSessions: StoredGhostSession[];
@@ -25,8 +29,9 @@ const LOADING: HistoryState = { ...EMPTY, loading: true };
 /** Loads only the authenticated player's persisted data. No demo data.
  * Opponent outcomes come from the authorized get_duel_results RPC.
  * A failed request stays visible as an error instead of becoming false zeroes. */
-export function useRunnerHistory(userId: string | null | undefined) {
-  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId } : EMPTY);
+// Explicit opt-in only. Current screens still use the bounded default.
+export function useRunnerHistory(userId: string | null | undefined, completeMode = false) {
+  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode } : EMPTY);
   const requestRefresh = useRef<(() => void) | null>(null);
   const [clockRevision, tickClock] = useState(0);
 
@@ -41,11 +46,29 @@ export function useRunnerHistory(userId: string | null | undefined) {
     const controller = new AbortController();
     async function read() {
       if (!active) return;
-      setState(prev => ({ ...(prev.ownerId === userId ? prev : EMPTY), ownerId: userId!, loading: true, error: null }));
+      setState(prev => ({ ...(prev.ownerId === userId && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, loading: true, error: null }));
       const batch = new AbortController();
       const retireBatch = () => batch.abort();
       controller.signal.addEventListener('abort', retireBatch, { once: true });
       try {
+        if (completeMode) {
+          // Reuse the same lifetime and queue. Never run both read modes.
+          const { readCompleteRunnerStatistics } = await import('../db/readCompleteRunnerStatistics');
+          if (!active || batch.signal.aborted) return;
+          const result = await readCompleteRunnerStatistics(supabase, userId!, {
+            signal: batch.signal, now: new Date(),
+            includeArchive: import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true',
+          });
+          if (!active || batch.signal.aborted) return;
+          if (result.ownerId !== userId) throw new Error('Contradictory complete statistics owner');
+          setState({
+            ownerId: userId!, completeMode,
+            races: result.races.slice(0, 150), ghostSessions: result.ghostSessions.slice(0, 150),
+            completeStatistics: { races: result.races, ghostSessions: result.ghostSessions, performance: result.performance },
+            loading: false, error: null,
+          });
+          return;
+        }
         const [ownResultResponse, initialGhostResponse] = await Promise.all([
           withRequestDeadline(signal => supabase.from('duel_results')
             .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
@@ -119,7 +142,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
           archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]);
         }
         if (active) setState({
-          ownerId: userId!,
+          ownerId: userId!, completeMode,
           races: [...raceHistoryFromServer(userId!, own, duels, pairedResults), ...archive]
             .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).slice(0,150),
           ghostSessions: ghostResponse.data as StoredGhostSession[],
@@ -129,9 +152,10 @@ export function useRunnerHistory(userId: string | null | undefined) {
         // Stop remaining reads in this failed batch without retiring its successor.
         batch.abort();
         if (active) setState({
-          ownerId: userId!,
+          ownerId: userId!, completeMode,
           races: [], ghostSessions: [], loading: false,
-          error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden. Bitte erneut versuchen.',
+          error: completeMode ? 'Vollständige Statistik konnte nicht geladen werden. Bitte erneut versuchen.'
+            : 'Deine gespeicherten Ergebnisse konnten nicht geladen werden. Bitte erneut versuchen.',
         });
       } finally {
         controller.signal.removeEventListener('abort', retireBatch);
@@ -149,7 +173,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
       if (requestRefresh.current === request) requestRefresh.current = null;
       stopVisibleRefresh();
     };
-  }, [userId, refresh]);
+  }, [userId, refresh, completeMode]);
 
   // Calendar boundaries and clock corrections must update existing records
   // even when the screen stays open. This clock does not trigger network reads.
@@ -170,13 +194,18 @@ export function useRunnerHistory(userId: string | null | undefined) {
 
   // Effects run after render. Never expose a previous account's history even
   // for the first render after a switch or while the new account is loading.
-  const visibleState = state.ownerId === (userId || null) ? state : userId ? LOADING : EMPTY;
-  const now = useMemo(() => new Date(), [visibleState.races, visibleState.ghostSessions, clockRevision]);
+  const visibleState = state.ownerId === (userId || null) && Boolean(state.completeMode) === completeMode ? state : userId ? LOADING : EMPTY;
+  const completeStatistics = visibleState.loading || visibleState.error ? undefined : visibleState.completeStatistics;
+  const statisticsRaces = completeStatistics?.races ?? visibleState.races;
+  const statisticsGhostSessions = completeStatistics?.ghostSessions ?? visibleState.ghostSessions;
+  const now = useMemo(() => new Date(), [statisticsRaces, statisticsGhostSessions, clockRevision]);
   const totals = useMemo(() => {
-    return calculateActivityTotals(visibleState.races, visibleState.ghostSessions, currentLocalWeekStart(now), now.getTime());
-  }, [visibleState.races, visibleState.ghostSessions, now]);
+    return calculateActivityTotals(statisticsRaces, statisticsGhostSessions, currentLocalWeekStart(now), now.getTime());
+  }, [statisticsRaces, statisticsGhostSessions, now]);
 
   return { races: visibleState.races, ghostSessions: visibleState.ghostSessions,
-    loading: visibleState.loading, error: visibleState.error, totals, refresh, now };
+    loading: visibleState.loading, error: visibleState.error, totals, refresh, now,
+    statisticsRaces, statisticsGhostSessions, completePerformance: completeStatistics?.performance ?? null,
+    statisticsComplete: Boolean(completeStatistics) };
 }
 

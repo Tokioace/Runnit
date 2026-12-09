@@ -31,7 +31,8 @@ test('actual history effect releases stalled stages and cancels only the failed 
   .replace(' as StoredDuelResult[]','').replace('let duels: StoredDuel[]','let duels')
   .replace(' as StoredDuel[]','').replace('new Map<string, readonly PairedResult[]>()','new Map()')
   .replace(' as PairedResult[]','').replace('let archive: RaceHistoryItem[]','let archive')
-  .replace("import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'","true")
+  .replaceAll("import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'","true")
+  .replace("await import('../db/readCompleteRunnerStatistics')","({readCompleteRunnerStatistics: readCompleteRunnerStatisticsMock})")
   .replace("import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'","batchEnabled")
   .replace(' as StoredArchivedPersonalTime[]','').replace(' as StoredGhostSession[]','');
  for(const stage of ['duel_results','ghost_run_sessions','fallback','duels','paired','archive','retire','batch']){
@@ -60,8 +61,8 @@ test('actual history effect releases stalled stages and cancels only the failed 
    ? transport('batch',signal).then(response=>({...response,data:args.p_duel_ids.map(duel_id=>({duel_id,results:[]}))}))
    : transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
-   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
+  new Function('useEffect','userId','EMPTY','setState','completeMode','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
    (client,ids,signal)=>getHistoryPairBatch({rpc:(name,args)=>({abortSignal:()=>bounded(child=>client.rpc(name,args).abortSignal(child),15000,signal)})},ids,signal),batchEnabled,
    (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
@@ -98,4 +99,47 @@ test('all bounded history sources have stable server ordering before their exist
  for(const q of ghosts) assert.ok(q.split('.abortSignal')[0].includes(".order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150)"));
  const archive=source.split("supabase.from('archived_personal_duel_times')")[1].split('.abortSignal')[0];
  assert.ok(archive.includes(".order('occurred_at', { ascending:false }).order('id', { ascending: false }).limit(150)"));
+});
+
+
+test('complete history mode reuses the actual queue, keeps bounded lists and fails closed on retirement or error',async()=>{
+ const start=source.indexOf('  useEffect(() => {\n    if (!userId) {');
+ const end=source.indexOf('  // Calendar boundaries',start);
+ const body=source.slice(start,end)
+  .replaceAll('userId!','userId')
+  .replace(' as StoredDuelResult[]','').replace('let duels: StoredDuel[]','let duels')
+  .replace(' as StoredDuel[]','').replace('new Map<string, readonly PairedResult[]>()','new Map()')
+  .replace(' as PairedResult[]','').replace('let archive: RaceHistoryItem[]','let archive')
+  .replaceAll("import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'","true")
+  .replace("import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'","false")
+  .replace("await import('../db/readCompleteRunnerStatistics')","({readCompleteRunnerStatistics: readCompleteRunnerStatisticsMock})")
+  .replace(' as StoredArchivedPersonalTime[]','').replace(' as StoredGhostSession[]','');
+ const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
+ const rows=Array.from({length:151},(_,i)=>({id:String(i)}));
+ for(const stage of ['success','error','foreign','retire']){
+  let state=EMPTY,cleanup,release,signal,reads=0;const updates=[];
+  const requestRefresh={current:null};
+  const target={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
+  const readCompleteRunnerStatisticsMock=(_client,owner,options)=>{
+   assert.equal(owner,'A');assert.equal(options.includeArchive,true);signal=options.signal;reads++;
+   return new Promise(resolve=>{release=resolve;});
+  };
+  const launch=new Function('useEffect','userId','EMPTY','setState','completeMode','readCompleteRunnerStatisticsMock','supabase','createFinishRefresh','subscribeVisibleRefresh','requestRefresh','refresh','window','document',body);
+  launch(fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;updates.push(state);},true,readCompleteRunnerStatisticsMock,{from(){assert.fail('legacy reads must not run');}},createFinishRefresh,subscribeVisibleRefresh,requestRefresh,()=>requestRefresh.current?.(),target,target);
+  for(let i=0;i<20&&!release;i++)await Promise.resolve();
+  assert.equal(reads,1);assert.equal(state.loading,true);assert.equal(state.completeStatistics,undefined);
+  if(stage==='retire'){cleanup();assert.equal(signal.aborted,true);}
+  if(stage==='error')release(Promise.reject(Error('offline')));
+  else release({ownerId:stage==='foreign'?'B':'A',races:rows,ghostSessions:rows,performance:{speed:10}});
+  await new Promise(resolve=>setImmediate(resolve));
+  if(stage==='success'){
+   assert.equal(state.races.length,150);assert.equal(state.ghostSessions.length,150);
+   assert.strictEqual(state.completeStatistics.races,rows);assert.strictEqual(state.completeStatistics.ghostSessions,rows);
+   assert.equal(state.completeStatistics.performance.speed,10);assert.equal(state.loading,false);assert.equal(state.error,null);
+  }else if(stage==='retire')assert.equal(updates.length,1);
+  else {assert.equal(state.loading,false);assert.match(state.error,/Vollständige Statistik/);assert.equal(state.completeStatistics,undefined);assert.deepEqual(state.races,[]);}
+  if(stage!=='retire')cleanup();
+ }
+ assert.match(source,/statisticsComplete: Boolean\(completeStatistics\)/);
+ assert.match(source,/const statisticsRaces = completeStatistics\?\.races \?\? visibleState.races/);
 });
