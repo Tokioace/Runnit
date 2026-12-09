@@ -112,6 +112,10 @@ SELECT public.submit_duel_result(:'race',6000,28,1.8,9,4,50,'{"motionCoverage":0
 DO $opponent$
 DECLARE race uuid:=current_setting('test.race')::uuid;
 BEGIN
+ BEGIN
+  DELETE FROM public.duels WHERE id=race;
+  RAISE EXCEPTION 'Participant may directly delete race';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF (SELECT count(*) FROM public.get_duel_results(race))<>2
  OR EXISTS(SELECT 1 FROM public.get_duel_results(race) WHERE user_id<>auth.uid() AND metrics_json IS NOT NULL)
  OR (SELECT metrics_json->>'verification' FROM public.get_duel_results(race) WHERE user_id=auth.uid()) IS DISTINCT FROM 'unverified'
@@ -165,6 +169,7 @@ BEGIN
   RAISE EXCEPTION 'Outsider inserted private Ghost run';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF EXISTS(SELECT 1 FROM public.ghost_runs)
+ OR EXISTS(SELECT 1 FROM public.duels WHERE id=current_setting('test.race')::uuid)
  OR EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.race')::uuid))
  OR EXISTS(SELECT 1 FROM public.duel_results)
  OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)

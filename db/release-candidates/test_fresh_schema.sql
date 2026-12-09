@@ -42,7 +42,20 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.users,public.ghost_runs,public.du
 \ir ../../supabase/migrations/20261116_005_complete_duel_for_both_players.sql
 \ir ../../supabase/migrations/20261117_001_private_ghost_run_sessions.sql
 \ir ../../supabase/migrations/20261118080546_runnit_revoke_unnecessary_truncate_grants_20261118.sql
+-- Synthetic per-schema defaults, reversed by the existing historical migration.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+ GRANT TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES TO authenticated, anon;
 \ir ../../supabase/migrations/20261118081519_runnit_revoke_app_dangerous_grants_and_postgres_defaults_20261118.sql
+BEGIN;
+CREATE TABLE public.runnit_default_acl_probe(id integer);
+DO $default_acl$
+BEGIN
+ IF has_table_privilege('anon','public.runnit_default_acl_probe','TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+ OR has_table_privilege('authenticated','public.runnit_default_acl_probe','TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+ THEN RAISE EXCEPTION 'Historical per-schema default ACL revocation failed'; END IF;
+END
+$default_acl$;
+ROLLBACK;
 \ir ../../supabase/migrations/20261118091810_real_beta_duel_leaderboards_20261118.sql
 \ir ../../supabase/migrations/20261118092355_real_beta_duel_leaderboards_20261118.sql
 \ir ../../supabase/migrations/20261118092642_runnit_public_opt_in_beta_ranking_20261118.sql
@@ -66,6 +79,10 @@ GRANT SELECT(city) ON public.users TO PUBLIC;
 GRANT DELETE, TRUNCATE ON public.runner_stats_preferences TO authenticated;
 GRANT UPDATE ON public.ghost_run_sessions TO authenticated;
 GRANT SELECT ON public.ghost_runs TO PUBLIC;
+-- Extra historical grants on the remaining race tables.
+GRANT SELECT ON public.duels, public.duel_results TO PUBLIC;
+GRANT DELETE, TRUNCATE, MAINTAIN ON public.duels TO authenticated;
+GRANT REFERENCES, TRIGGER, MAINTAIN ON public.duel_results TO authenticated;
 -- Execute the identical read-only operator preflight before candidate DDL.
 \ir release_preflight_ci.sql
 \if :preflight_preflight_pass
@@ -158,13 +175,18 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.'||tab) AND c.relrowsecurity)
      OR NOT EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=to_regclass('public.'||tab)
        AND p.polname='runnit_live_session' AND NOT p.polpermissive)
-     OR has_table_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,DELETE')
-     OR has_any_column_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE') THEN
+     OR has_table_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+     OR has_any_column_privilege('anon','public.'||tab,'SELECT,INSERT,UPDATE,REFERENCES') THEN
     RAISE EXCEPTION 'Protected table or grants mismatch: %',tab;
   END IF;
  END LOOP;
  IF NOT EXISTS(SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime'
    AND schemaname='public' AND tablename='duels') THEN RAISE EXCEPTION 'Realtime table missing'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime'
+   AND schemaname='public' AND tablename IN ('users','duel_results','ghost_runs',
+   'ghost_run_sessions','runner_stats_preferences','account_deletion_requests',
+   'archived_personal_duel_times','runner_ranking_regions'))
+ THEN RAISE EXCEPTION 'Private application table in Realtime publication'; END IF;
  IF NOT public.runnit_test_erasure_gate() THEN RAISE EXCEPTION 'Erasure gate missing'; END IF;
  IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
  OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
@@ -242,35 +264,42 @@ END
 $rpc_acl$;
 -- Effective client permissions, including inherited PUBLIC and column grants.
 DO $private_acl$
-DECLARE col record; expected record; privilege text;
+DECLARE col record; expected record;
 BEGIN
- FOR col IN SELECT attname,attnum FROM pg_attribute
-    WHERE attrelid='public.users'::regclass AND attnum>0 AND NOT attisdropped LOOP
-  IF has_column_privilege('authenticated','public.users',col.attnum,'SELECT')
-       IS DISTINCT FROM (col.attname IN ('id','username','leaderboard_opt_in'))
-     OR has_column_privilege('authenticated','public.users',col.attnum,'UPDATE')
-       IS DISTINCT FROM (col.attname IN ('username','leaderboard_opt_in'))
-     OR has_column_privilege('authenticated','public.users',col.attnum,'INSERT')
-     OR has_column_privilege('authenticated','public.users',col.attnum,'REFERENCES')
-  THEN RAISE EXCEPTION 'Profile column ACL mismatch: %',col.attname; END IF;
- END LOOP;
  FOR expected IN SELECT * FROM (VALUES
    ('users',false,false,false,false),
+   ('duels',true,false,false,false),
+   ('duel_results',true,false,false,false),
    ('ghost_runs',true,true,false,false),
    ('ghost_run_sessions',true,true,false,true),
-   ('runner_stats_preferences',true,true,true,false)
+   ('runner_stats_preferences',true,true,true,false),
+   ('account_deletion_requests',false,false,false,false),
+   ('archived_personal_duel_times',true,false,false,false),
+   ('runner_ranking_regions',true,true,true,true)
  ) AS v(tab,can_select,can_insert,can_update,can_delete) LOOP
    IF has_table_privilege('authenticated','public.'||expected.tab,'SELECT') IS DISTINCT FROM expected.can_select
    OR has_table_privilege('authenticated','public.'||expected.tab,'INSERT') IS DISTINCT FROM expected.can_insert
    OR has_table_privilege('authenticated','public.'||expected.tab,'UPDATE') IS DISTINCT FROM expected.can_update
    OR has_table_privilege('authenticated','public.'||expected.tab,'DELETE') IS DISTINCT FROM expected.can_delete
-   THEN RAISE EXCEPTION 'Private table ACL mismatch: %',expected.tab; END IF;
-   IF has_table_privilege('authenticated','public.'||expected.tab,'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
-     OR has_any_column_privilege('authenticated','public.'||expected.tab,'REFERENCES')
-   THEN RAISE EXCEPTION 'Dangerous table grant: %',expected.tab; END IF;
-   IF expected.tab <> 'users' AND NOT expected.can_update
-     AND has_any_column_privilege('authenticated','public.'||expected.tab,'UPDATE')
-   THEN RAISE EXCEPTION 'Unexpected column UPDATE: %',expected.tab; END IF;
+   OR has_table_privilege('authenticated','public.'||expected.tab,'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   THEN RAISE EXCEPTION 'Application table ACL mismatch: %',expected.tab; END IF;
+   FOR col IN SELECT attname,attnum FROM pg_attribute
+    WHERE attrelid=to_regclass('public.'||expected.tab) AND attnum>0 AND NOT attisdropped LOOP
+     IF has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'SELECT')
+       IS DISTINCT FROM (expected.can_select
+         OR (expected.tab='users' AND col.attname IN ('id','username','leaderboard_opt_in'))
+         OR (expected.tab='account_deletion_requests' AND col.attname IN ('user_id','requested_at')))
+     OR has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'INSERT')
+       IS DISTINCT FROM (expected.can_insert
+         OR (expected.tab='duels' AND col.attname IN ('host_user_id','location','max_distance_km','target_distance_m','status'))
+         OR (expected.tab='account_deletion_requests' AND col.attname='user_id'))
+     OR has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'UPDATE')
+       IS DISTINCT FROM (expected.can_update
+         OR (expected.tab='users' AND col.attname IN ('username','leaderboard_opt_in'))
+         OR (expected.tab='duels' AND col.attname='status'))
+     OR has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'REFERENCES')
+     THEN RAISE EXCEPTION 'Application column ACL mismatch: %.%',expected.tab,col.attname; END IF;
+   END LOOP;
  END LOOP;
 END
 $private_acl$;
@@ -403,10 +432,19 @@ DELETE FROM auth.sessions WHERE id='10000000-0000-4000-8000-000000000011';
 SET LOCAL ROLE authenticated;
 DO $stale$
 BEGIN
- IF EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM public.duels)
+ IF EXISTS(SELECT 1 FROM public.get_duels_nearby(0,0,1))
+ OR EXISTS(SELECT 1 FROM public.duel_results)
+ OR EXISTS(SELECT 1 FROM public.ghost_runs)
+ OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
+ OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times)
+ OR EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM public.duels)
    OR EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) OR EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN
   RAISE EXCEPTION 'Revoked session still has access';
  END IF;
+ BEGIN
+  INSERT INTO public.runner_ranking_regions(user_id,country_code) VALUES(auth.uid(),'DE');
+  RAISE EXCEPTION 'Revoked session wrote ranking membership';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END
 $stale$;
 RESET ROLE;

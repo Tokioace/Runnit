@@ -158,6 +158,12 @@ TO authenticated;
 -- Players must use the checked RPC, never edit/inject individual result rows.
 -- SELECT remains available under existing participant-only result RLS and RPC.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.duel_results FROM PUBLIC, anon, authenticated;
+-- Keep only the authenticated read path under the existing RLS; remove
+-- unused maintenance privileges and possible inherited PUBLIC reads.
+REVOKE SELECT, REFERENCES, TRIGGER, MAINTAIN ON TABLE public.duels, public.duel_results
+  FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.duels, public.duel_results TO authenticated;
+REVOKE DELETE, TRUNCATE ON TABLE public.duels FROM PUBLIC, anon, authenticated;
 -- PostgreSQL 17 table-level REVOKE also removes corresponding column
 -- grants to these same grantees; do not duplicate it with a column list.
 
