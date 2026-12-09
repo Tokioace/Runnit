@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readCompleteOwnedRows, OwnedHistoryResponseError } from './readCompleteOwnedRows.ts';
-import { getHistoryPairBatch } from './getHistoryPairBatch.ts';
+import { readCompleteOwnedRows, OwnedHistoryResponseError, validateCompleteOwnedRows } from './readCompleteOwnedRows.ts';
+import { getHistoryPairBatch, decodeHistoryPairBatch } from './getHistoryPairBatch.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import {
   archivedPersonalTimes,
@@ -22,6 +22,58 @@ type Options = {
   maxRequests?: number;
   timeoutMs?: number;
 };
+
+/** One mapping and aggregation path for both complete-statistics transports. */
+function assembleCompleteStatistics(
+  owner: string, own: readonly (StoredDuelResult & {step_length_m_avg?: number | null})[],
+  ghosts: StoredGhostSession[], duels: readonly StoredDuel[],
+  pairs: ReadonlyMap<string, readonly PairedResult[]>, archive: readonly RaceHistoryItem[], asOf: number,
+) {
+  const mapped = raceHistoryFromServer(owner, own, duels, pairs);
+  // A complete response must not silently lose a known completed duel due
+  // to a truncated or contradictory pair. The canonical mapper owns outcomes.
+  const completedIds = new Set(duels.filter(d => d.status === 'completed').map(d => d.id));
+  if (mapped.length !== own.length || mapped.some(r => r.completed !== completedIds.has(r.id)))
+    throw new Error('Incomplete or contradictory duel results for statistics');
+  const races = [...mapped, ...archive]
+    .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
+  return {
+    ownerId: owner, races, ghostSessions: ghosts,
+    performance: profilePerformance(own, ghosts.filter(g => g.run_state === 'finished')),
+    asOf,
+  };
+}
+
+/** Staged decoder for the full single-statement SQL experiment, not an RPC
+ * invocation or a feature flag. Authentication, request retirement, server
+ * byte budget and transport error handling are obligations of a future caller.
+ * The compact archive ordering is deliberately not accepted as a full scan.
+ */
+export function decodeCompleteStatisticsSnapshot(
+  data: unknown, owner: string, includeArchive: boolean, now: Date,
+  rowCap = 3000,
+) {
+  const asOf = now.getTime();
+  if (!Number.isFinite(asOf) || typeof includeArchive !== 'boolean' ||
+      !Number.isInteger(rowCap) || rowCap < 1 || rowCap > 3000 ||
+      !data || typeof data !== 'object' || Array.isArray(data))
+    throw new Error('Invalid complete statistics snapshot');
+  const snapshot = data as Record<string, unknown>;
+  if (snapshot.ownerId !== owner) throw new Error('Statistics account not confirmed');
+  const own = validateCompleteOwnedRows(snapshot.duels, 'duels', owner, rowCap).rows as unknown as (StoredDuelResult & {step_length_m_avg?: number | null})[];
+  const ghosts = validateCompleteOwnedRows(snapshot.ghosts, 'ghosts', owner, rowCap).rows as unknown as StoredGhostSession[];
+  if (!hasValidGhostHistoryMeasurements(ghosts)) throw new Error('Invalid Ghost measurement history');
+  const archiveRows = validateCompleteOwnedRows(snapshot.archive, 'archive', owner, includeArchive ? rowCap : 0).rows;
+  const archive = archivedPersonalTimes(archiveRows as unknown as StoredArchivedPersonalTime[]);
+  if (archive.length !== archiveRows.length) throw new Error('Invalid archive snapshot');
+  const ids = own.map(r => r.duel_id);
+  if (!Array.isArray(snapshot.metadata) || snapshot.metadata.length !== ids.length ||
+      !hasRequestedDuelMetadata(snapshot.metadata, ids, owner))
+    throw new Error('Incomplete duel metadata for statistics');
+  const duels = snapshot.metadata as StoredDuel[];
+  const pairs = decodeHistoryPairBatch(duels.filter(d => d.status === 'completed').map(d => d.id), snapshot.pairs);
+  return assembleCompleteStatistics(owner, own, ghosts, duels, pairs, archive, asOf);
+}
 
 /** Complete statistics source, used only by the explicit opt-in mode.
  * Existing reducers own all metric/outcome rules; activity totals, overview
@@ -108,20 +160,6 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
     if (signal.aborted) throw new Error('Retired statistics request');
     await checkLiveSession();
     if (signal.aborted) throw new Error('Retired statistics request');
-    const mapped = raceHistoryFromServer(owner, own, duels, pairs);
-    // Use the canonical mapper's completed/outcome decision, not a second
-    // participant or time validator. Legacy bounded history can display a
-    // pending result; a complete snapshot must not silently lose a known
-    // completed duel due to a truncated or contradictory pair response.
-    const completedIds = new Set(duels.filter(d => d.status === 'completed').map(d => d.id));
-    if (mapped.length !== own.length || mapped.some(r => r.completed !== completedIds.has(r.id)))
-      throw new Error('Incomplete or contradictory duel results for statistics');
-    const races = [...mapped, ...archive]
-      .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
-    return {
-      ownerId: owner, races, ghostSessions: ghosts,
-      performance: profilePerformance(own, ghosts.filter(g => g.run_state === 'finished')),
-      asOf, requests,
-    };
+    return { ...assembleCompleteStatistics(owner, own, ghosts, duels, pairs, archive, asOf), requests };
   }, options.timeoutMs ?? 60000, options.signal);
 }
