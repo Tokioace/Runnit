@@ -49,6 +49,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.users,public.ghost_runs,public.du
 \ir ../../supabase/migrations/20261118094751_sync_public_display_names_20261118.sql
 \ir ../../supabase/migrations/20261118101752_beta_record_categories_20261118.sql
 \ir ../../supabase/migrations/20261119_001_runner_stats_preferences.sql
+-- Model separately granted historical column ACLs; table REVOKE alone
+-- cannot clear them. This is synthetic, not a claim about hosted grants.
+GRANT INSERT (time_ms), UPDATE (time_ms) ON public.duel_results TO authenticated;
+GRANT INSERT (user_id) ON public.duel_results TO PUBLIC;
+GRANT UPDATE (metrics_json) ON public.duel_results TO anon;
+GRANT UPDATE (start_at) ON public.duels TO authenticated;
+GRANT UPDATE (host_ready) ON public.duels TO PUBLIC;
+GRANT UPDATE (challenger_ready) ON public.duels TO anon;
 -- Execute the identical read-only operator preflight before candidate DDL.
 \ir release_preflight_ci.sql
 \if :preflight_preflight_pass
@@ -155,7 +163,16 @@ BEGIN
  OR has_function_privilege('authenticated','public.runnit_test_erasure_gate()','EXECUTE')
  OR has_column_privilege('authenticated','public.users','location','SELECT')
  OR has_column_privilege('authenticated','public.duels','start_at','INSERT')
- OR has_table_privilege('authenticated','public.duel_results','INSERT,UPDATE,DELETE') THEN
+ OR has_table_privilege('authenticated','public.duel_results','INSERT,UPDATE,DELETE')
+ OR has_any_column_privilege('authenticated','public.duel_results','INSERT,UPDATE')
+ OR has_any_column_privilege('anon','public.duel_results','INSERT,UPDATE')
+ OR has_any_column_privilege('anon','public.duels','UPDATE')
+ OR has_table_privilege('authenticated','public.duels','UPDATE')
+ OR NOT has_column_privilege('authenticated','public.duels','status','UPDATE')
+ OR EXISTS (SELECT 1 FROM pg_attribute c
+   WHERE c.attrelid='public.duels'::regclass AND c.attnum>0 AND NOT c.attisdropped
+     AND c.attname<>'status'
+     AND has_column_privilege('authenticated',c.attrelid,c.attnum,'UPDATE')) THEN
    RAISE EXCEPTION 'Unexpected application privilege';
  END IF;
 END
@@ -183,6 +200,22 @@ SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',true);
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
  VALUES(auth.uid(),ST_GeogFromText('SRID=4326;POINT(0 0)'),1,50,'open') RETURNING id AS duel_id \gset
 SELECT set_config('test.duel',:'duel_id',true);
+DO $column_writes$
+BEGIN
+ BEGIN
+  UPDATE public.duels SET start_at=statement_timestamp() WHERE id=current_setting('test.duel')::uuid;
+  RAISE EXCEPTION 'Client start clock update accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  UPDATE public.duels SET host_ready=true WHERE id=current_setting('test.duel')::uuid;
+  RAISE EXCEPTION 'Client ready update accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  INSERT INTO public.duel_results(duel_id,user_id,time_ms) VALUES(current_setting('test.duel')::uuid,auth.uid(),6000);
+  RAISE EXCEPTION 'Direct result insert accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$column_writes$;
 DO $nearby$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.get_duels_nearby(0,0,1) WHERE id=current_setting('test.duel')::uuid) THEN
@@ -220,6 +253,18 @@ BEGIN
 END
 $ready$;
 SELECT public.abort_duel(:'duel_id');
+-- Positive control: normal host cancellation still uses status-only UPDATE.
+INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES(auth.uid(),ST_GeogFromText('SRID=4326;POINT(0 0)'),1,50,'open') RETURNING id AS cancel_id \gset
+UPDATE public.duels SET status='cancelled' WHERE id=:'cancel_id';
+SELECT set_config('test.cancel',:'cancel_id',true);
+DO $cancel$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.duels WHERE id=current_setting('test.cancel')::uuid AND status='cancelled') THEN
+  RAISE EXCEPTION 'Host cancellation no longer works';
+ END IF;
+END
+$cancel$;
 RESET ROLE;
 DELETE FROM auth.sessions WHERE id='10000000-0000-4000-8000-000000000011';
 SET LOCAL ROLE authenticated;
