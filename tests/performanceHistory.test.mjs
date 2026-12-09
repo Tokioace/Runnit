@@ -37,7 +37,13 @@ test('optional history column fallback retains owner, cancellation and response 
  assert.match(source,/\.select\('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json'\)\s*\.eq\('user_id', userId\)/);
  assert.ok(queries[0].split('.eq(')[0].includes('max_accel_mps2'));
  assert.ok(!queries[1].split('.eq(')[0].includes('max_accel_mps2'));
- for(const query of queries) assert.match(query,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(controller.signal\)/);
+ for(const query of queries) {
+  const request=query.slice(0,query.indexOf('15000, batch.signal)')+'15000, batch.signal)'.length);
+  assert.match(request,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch\.signal\)/);
+ }
+ assert.equal(source.split("withRequestDeadline(signal => supabase.from('ghost_run_sessions')").length-1,2);
+ assert.match(source,/controller\.signal\.addEventListener\('abort', retireBatch, \{ once: true \}\)/);
+ assert.match(source,/const retireBatch = \(\) => batch\.abort\(\);/);
  assert.match(source,/isMissingGhostAccelerationRead\(initialGhostResponse.status, initialGhostResponse.error\)[\s\S]*: initialGhostResponse;\s*if \(!active\) return;/);
  assert.match(source,/hasUniqueOwnedHistoryRows\(ghostResponse.data, 'id', userId!\)/);
  assert.match(source,/hasValidGhostHistoryMeasurements\(ghostResponse.data\)/);
