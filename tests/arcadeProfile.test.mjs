@@ -296,7 +296,8 @@ test('Guest identity panel is usable and never shows a fake runner ID', () => {
  assert.ok(s.includes('else { setProfileReadError(true); }'));
  assert.ok(s.includes('if (saving || profileLoading || profileReadError) return false;'));
  assert.ok(s.includes('disabled={saving || profileLoading || profileReadError}'));
- assert.ok(s.includes("open('editor'); setDraft({ ...profile, avatar: item });"));
+ assert.ok(s.includes("open('editor', { ...profile, avatar: item })"));
+ assert.match(s,/const open = \(next: Exclude<Pane, null>, initialDraft = profile\) => \{\s*if \(!changePane\(next\)\) return;\s*setDraft\(\{ \.\.\.initialDraft \}\);/);
  });
 
 test('official Zak and Zoe portraits are selectable and survive metadata decoding',()=>{

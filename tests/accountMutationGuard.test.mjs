@@ -204,3 +204,52 @@ test('profile metadata save excludes synchronous duplicates and retires prefligh
   if(!scenario.startsWith('retire'))assert.ok(gate.canRefresh());
  }
 });
+
+
+test('profile dialog transitions share the existing write gate and close only before releasing a successful submit',async()=>{
+ const src=read('src/screens/ProfileScreen.tsx');
+ const start=src.indexOf('  const changePane = useCallback');
+ const end=src.indexOf('  useEffect(',start);
+ const openStart=src.indexOf('  const open = (next:');
+ const saveStart=src.indexOf('  const saveProfile = useCallback',openStart);
+ const submitEnd=src.indexOf('  async function saveConsent',saveStart);
+ assert.ok(start>=0&&end>start&&openStart>end&&saveStart>openStart&&submitEnd>saveStart);
+ const transitions=src.slice(start,end).replace('next: Pane','next')+src.slice(openStart,saveStart).replace('next: Exclude<Pane, null>','next').replace('next: RunnerProfile','next');
+ const gate=createStatsGoalRequests();gate.open();
+ const profile={avatar:'zak'},updates=[];
+ const set=name=>value=>updates.push([name,value]);
+ const api=new Function('useCallback','profileRequests','setPane','setDraft','setError','setNotice','profile',transitions+'\nreturn {changePane,open,editDraft};')(
+  fn=>fn,{current:gate},set('pane'),set('draft'),set('error'),set('notice'),profile);
+ api.open('editor',{avatar:'zoe'});
+ assert.deepEqual(updates,[['pane','editor'],['draft',{avatar:'zoe'}],['error',null],['notice','']]);
+ const write=gate.beginSave(),before=updates.slice();
+ api.open('dna');api.open('editor',{avatar:'arcade'});api.editDraft({avatar:'classic'});
+ assert.equal(api.changePane('privacy'),false);
+ assert.deepEqual(updates,before);
+ assert.equal(api.changePane(null),true);
+ assert.deepEqual(updates,[...before,['pane',null]]);
+ write.finish();api.open('dna');api.editDraft({heightCm:'173'});
+ assert.deepEqual(updates.slice(-5),[['pane','dna'],['draft',profile],['error',null],['notice',''],['draft',{heightCm:'173'}]]);
+ const saveBody=src.slice(saveStart,submitEnd).replace('next: RunnerProfile','next').replace('event: FormEvent<HTMLFormElement>','event');
+ for(const mode of ['submit-success','submit-failure','toggle-success','retired']){
+  const request=createStatsGoalRequests();request.open();
+  const states=[],calls=[];let resolve;
+  const response=new Promise(yes=>{resolve=yes;});
+  const setter=name=>value=>states.push([name,value,request.canRefresh()]);
+  const api=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','supabase','setProfile','setDraft','setNotice','setPane','draft',saveBody+'\nreturn {saveProfile,submitProfile};')(
+   fn=>fn,{id:'A'},()=>null,false,false,false,{current:request},setter('saving'),setter('error'),()=>()=>{},async()=>{}, {auth:{updateUser:payload=>{calls.push(payload);return response;}}},setter('profile'),setter('draft'),setter('notice'),setter('pane'),profile);
+  const pending=mode==='toggle-success'?api.saveProfile(profile):api.submitProfile({preventDefault(){}});
+  for(let i=0;i<10;i++)await Promise.resolve();
+  assert.equal(calls.length,1);assert.equal(request.canRefresh(),false);
+  if(mode==='retired')request.close();
+  resolve({data:{user:{id:'A'}},error:mode==='submit-failure'?Error('network'):null});await pending;
+  assert.deepEqual(states.filter(v=>v[0]==='pane'),mode==='submit-success'?[['pane',null,false]]:[]);
+  if(mode!=='retired')assert.equal(request.canRefresh(),true);
+ }
+ assert.match(src,/if \(event.key === 'Escape'\) changePane\(null\)/);
+ assert.match(src,/if \(event.target === event.currentTarget\) changePane\(null\)/);
+ assert.match(src,/aria-label="Dialog schließen" onClick=\{\(\) => changePane\(null\)\}/);
+ assert.match(src,/onClick=\{\(\) => open\('editor', \{ \.\.\.profile, avatar: item \}\)\}/);
+ assert.match(src,/disabled=\{saving\} onClick=\{\(\) => changePane\('privacy'\)\}/);
+ assert.doesNotMatch(src,/on(?:Change|Click)=\{(?:event|\(\)) => setDraft\(/);
+});
