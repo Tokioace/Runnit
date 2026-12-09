@@ -59,6 +59,12 @@ BEGIN
  END IF;
 END
 $seed$;
+-- Setup-only mode is used by the independent-connection CI rehearsal.
+-- The same guarded seed and snapshot definition are reused, not copied.
+\if :{?snapshot_mvcc_setup}
+\ir test_complete_statistics_snapshot.sql
+COMMIT;
+\else
 ANALYZE public.duels;
 ANALYZE public.duel_results;
 ANALYZE public.users;
@@ -225,3 +231,4 @@ SELECT ('public.duel_results_owner_recent_idx'::regclass::oid = :owner_index_oid
   SELECT 1/0;
 \endif
 \echo History batch synthetic 150-duel benchmark passed
+\endif
