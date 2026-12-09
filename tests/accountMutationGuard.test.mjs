@@ -30,7 +30,7 @@ test('profile account switch remounts draft, history and password form state',()
  assert.doesNotMatch(screen,/useSupabaseUser\(\)/);
  assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
  assert.match(screen,/assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
- assert.match(screen,/assertCurrent\(\);\s*if \(updateError \|\| data\?\.leaderboard_opt_in !== next\)/);
+ assert.match(screen,/assertCurrent\(\);\s*if \(updateError \|\| data\?\.id !== user\.id \|\| data\?\.leaderboard_opt_in !== next\)/);
 });
 test('password and name mutations verify identity before write and returned identity afterward',()=>{
  const hook=read('src/hooks/useSupabaseUser.ts');

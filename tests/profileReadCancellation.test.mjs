@@ -89,7 +89,7 @@ test('profile initial and fallback reads settle on timeout or rejection without 
    if(stage==='rejection'&&kind==='users')return Promise.reject(Error('transport'));
    if(stage==='fallback'&&kind==='ghost_run_sessions')return Promise.resolve({error:{code:'missing'},status:400,data:null});
    if(kind==='identity')return Promise.resolve({error:null,data:{user:{id:'A',user_metadata:{}}}});
-   if(kind==='users')return Promise.resolve({error:null,data:{leaderboard_opt_in:true}});
+   if(kind==='users')return Promise.resolve({error:null,data:{id:'A',leaderboard_opt_in:true}});
    return Promise.resolve(row);
   };
   const query=(table,columns)=>{let signal;const kind=table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table;
@@ -120,5 +120,58 @@ test('profile initial and fallback reads settle on timeout or rejection without 
   for(let i=0;i<30;i++)await Promise.resolve();
   assert.equal(updates.length,count);
   if(stage!=='retired')cleanup();
+ }
+});
+
+
+test('profile consent accepts only a confirmed account Boolean and cannot turn unknown into a false opt-out',()=>{
+ const start=source.indexOf('      if (consent.error || consent.data?.id');
+ const end=source.indexOf('      setConsentLoading(false);',start);
+ assert.ok(start>=0&&end>start);
+ const apply=new Function('consent','user','setConsentError','setOptedIn',source.slice(start,end));
+ for(const [data,error,expected] of [
+  [{id:'A',leaderboard_opt_in:true},null,true],
+  [{id:'A',leaderboard_opt_in:false},null,false],
+  ...[undefined,null,{}, {id:'B',leaderboard_opt_in:true},{leaderboard_opt_in:false},{id:'A',leaderboard_opt_in:null},{id:'A',leaderboard_opt_in:'false'},{id:'A',leaderboard_opt_in:0}].map(v=>[v,null,null]),
+  [{id:'A',leaderboard_opt_in:true},Error('network'),null]
+ ]){
+  let value=null,message='';
+  apply({data,error},{id:'A'},v=>{message=v;},v=>{value=v;});
+  assert.equal(value,expected);
+  assert.equal(Boolean(message),expected===null);
+ }
+ assert.match(source,/select\('id,leaderboard_opt_in'\)\.eq\('id', user.id\)/);
+ assert.match(source,/checked=\{optedIn === true\} disabled=\{consentLoading \|\| consentSaving \|\| optedIn === null\}/);
+ assert.match(source,/Nicht bestätigt/);
+});
+
+test('profile consent save confirms both owner and value and leaves uncertain responses unknown',async()=>{
+ const start=source.indexOf('  async function saveConsent(');
+ const end=source.indexOf('  async function toggleGoal',start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end).replace('next: boolean','next');
+ for(const [prior,data,error,expected] of [
+  [false,{id:'A',leaderboard_opt_in:true},null,true],
+  [true,{id:'A',leaderboard_opt_in:false},null,false],
+  [false,{id:'B',leaderboard_opt_in:true},null,null],
+  [false,{leaderboard_opt_in:true},null,null],
+  [false,{id:'A',leaderboard_opt_in:false},null,null],
+  [false,null,null,null],
+  [false,{id:'A',leaderboard_opt_in:true},Error('network'),null],
+  [null,{id:'A',leaderboard_opt_in:true},null,null]
+ ]){
+  let value=prior,message='',saving=false;const calls=[];
+  const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({single:async()=>{
+   calls.push({table,payload,key,id,columns});return {data,error};
+  }})})})})};
+  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase',body+'\nreturn saveConsent;')(
+   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase);
+  await save(!prior);
+  assert.equal(value,expected);assert.equal(saving,false);
+  assert.equal(calls.length,prior===null?0:1);
+  if(prior!==null){
+   assert.deepEqual(calls[0],{table:'users',payload:{leaderboard_opt_in:!prior},key:'id',id:'A',columns:'id,leaderboard_opt_in'});
+   assert.equal(Boolean(message),expected===null);
+  }
  }
 });
