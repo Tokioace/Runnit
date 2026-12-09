@@ -3,7 +3,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const REF = /^[a-z0-9]{20}$/;
 const LIVE_REF = 'fcbffqcmvgdojsdfwgyt';
 const TABLES = ['users','ghost_runs','ghost_run_sessions','duel_results',
-  'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times'];
+  'runner_stats_preferences','account_deletion_requests','archived_personal_duel_times','runner_ranking_regions'];
 
 export function validateTestTarget(url, ref, userId) {
   if (!REF.test(ref || '') || ref === LIVE_REF || !UUID.test(userId || ''))
