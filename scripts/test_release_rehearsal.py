@@ -64,5 +64,35 @@ class RehearsalVerificationTest(unittest.TestCase):
             self.verify()
 
 
+class PartialBetaRehearsalTest(unittest.TestCase):
+    def setUp(self):
+        self.source = Path(__file__).resolve().parents[1] / "db/release-candidates"
+
+    def test_existing_creation_is_not_repeated_and_guards_remain(self):
+        sql = rehearsal.partial_rehearsal(self.source)
+        self.assertEqual(sql, rehearsal.partial_rehearsal(self.source))
+        setup, delta = sql.split("SAVEPOINT partial_delta;", 1)
+        for name in ("account_deletion_requests", "archived_personal_duel_times",
+                     "runner_ranking_regions"):
+            self.assertIn("CREATE TABLE public." + name, setup)
+            self.assertNotIn("CREATE TABLE public." + name, delta)
+        self.assertEqual(sql.count("CREATE POLICY runnit_live_session ON public."), 9)
+        self.assertNotIn("CREATE POLICY runnit_live_session", delta)
+        self.assertIn("Disposable session-guarded CI fixture required", delta)
+        self.assertEqual(delta.count("Disposable CI fixture required"), 2)
+        self.assertIn("ROLLBACK TO SAVEPOINT partial_delta;", delta)
+        self.assertIn("\nROLLBACK;\n", delta)
+        self.assertNotIn("\nCOMMIT;\n", sql)
+        self.assertIn(r"\ir verify_installed_acl.sql", delta)
+
+    def test_boundary_drift_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "source boundary changed"):
+            rehearsal.split_candidate("SELECT 1;", "-- boundary")
+        with self.assertRaisesRegex(ValueError, "source boundary changed"):
+            rehearsal.split_candidate("SELECT 1;-- boundary\nSELECT 2;-- boundary", "-- boundary")
+        with self.assertRaisesRegex(ValueError, "must follow a statement"):
+            rehearsal.split_candidate("SELECT -- boundary\n1;", "-- boundary")
+
+
 if __name__ == "__main__":
     unittest.main()
