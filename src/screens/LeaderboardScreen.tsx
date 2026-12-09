@@ -9,6 +9,7 @@ import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
 import { assertLeaderboardRows, currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
 import { withRequestDeadline } from '../lib/requestDeadline';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 
@@ -268,10 +269,8 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   return()=>{active=false;controller.abort();};
  },[userId,consentKey]);
  useEffect(()=>{
-  const focus=()=>{if(document.visibilityState==='visible')refresh();};
-  window.addEventListener('focus',focus);window.addEventListener('online',focus);document.addEventListener('visibilitychange',focus);
-  return()=>{window.removeEventListener('focus',focus);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
- },[refresh]);
+  return subscribeVisibleRefresh(refresh, window, document);
+ },[userId,refresh]);
 
  const selectTab=(next:PageTab)=>{setTab(next);resetScroll();};
  const onKey=(e:KeyboardEvent<HTMLButtonElement>,i:number)=>{

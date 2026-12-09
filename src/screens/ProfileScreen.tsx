@@ -13,6 +13,7 @@ import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { withRequestDeadline } from '../lib/requestDeadline';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
@@ -247,15 +248,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   }, [user?.id, consentRevision]);
   useEffect(() => {
     if (!user?.id || pane !== 'privacy') return;
-    const onFocus = () => { if (document.visibilityState === 'visible') refreshConsent(); };
-    window.addEventListener('focus', onFocus);
-    window.addEventListener('online', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener('online', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
+    return subscribeVisibleRefresh(refreshConsent, window, document);
   }, [user?.id, pane, refreshConsent]);
 
   const changePane = useCallback((next: Pane) => {

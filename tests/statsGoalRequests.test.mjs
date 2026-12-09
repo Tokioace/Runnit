@@ -1,3 +1,4 @@
+import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -117,7 +118,7 @@ test('only an explicitly missing preference gets the default; malformed data pre
 
 test('goal recovery reuses guarded refresh on visible focus, reconnect and visibility changes',()=>{
  const src=readFileSync(new URL('../src/hooks/useStatsGoal.ts',import.meta.url),'utf8');
- const start=src.indexOf('  useEffect(()=>{\n    if(!userId)return;\n    const onFocus=');
+ const start=src.indexOf('  useEffect(()=>{\n    if(!userId)return;\n    return subscribeVisibleRefresh(');
  const end=src.indexOf('  return {goalM,loading,saving,error,refresh,save};',start);
  assert.ok(start>=0&&end>start);
  const refreshStart=src.indexOf('  const refresh=useCallback(');
@@ -130,20 +131,18 @@ test('goal recovery reuses guarded refresh on visible focus, reconnect and visib
   const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   let cleanup;
-  new Function('useEffect','userId','window','document','refresh',src.slice(start,end))(fn=>{cleanup=fn();},userId,window,document,refresh);
+  new Function('useEffect','userId','window','document','refresh','subscribeVisibleRefresh',src.slice(start,end))(fn=>{cleanup=fn();},userId,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
   if(!userId){assert.equal(listeners.size,0);assert.equal(cleanup,undefined);continue;}
   assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
-  for(const fn of listeners.values())fn();
-  assert.equal(revision,3);
-  document.visibilityState='hidden';
-  for(const fn of listeners.values())fn();
-  assert.equal(revision,3);
-  document.visibilityState='visible';
-  const write=gate.beginSave();assert.ok(write);
-  for(const fn of listeners.values())fn();
-  assert.equal(revision,3);
-  write.finish();listeners.get('w:online')();assert.equal(revision,4);
-  cleanup();assert.equal(listeners.size,0);
+  listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(revision,1);
+   listeners.get('w:online')();assert.equal(revision,2);
+   document.visibilityState='hidden';for(const fn of listeners.values())fn();assert.equal(revision,2);
+   document.visibilityState='visible';const write=gate.beginSave();assert.ok(write);
+   for(const fn of listeners.values())fn();assert.equal(revision,2);
+   write.finish();listeners.get('w:online')();assert.equal(revision,3);
+   refresh();assert.equal(revision,4);
+   const late=[...listeners.values()];cleanup();assert.equal(listeners.size,0);
+   for(const fn of late)fn();assert.equal(revision,4);
  }
 });
 

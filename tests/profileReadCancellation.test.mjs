@@ -1,3 +1,4 @@
+import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -236,15 +237,18 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
   const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
   const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
   let cleanup;
-  new Function('useEffect','user','pane','window','document','refreshConsent',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh);
+  new Function('useEffect','user','pane','window','document','refreshConsent','subscribeVisibleRefresh',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh,(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
   if(!user||pane!=='privacy'){assert.equal(listeners.size,0);continue;}
   assert.equal(listeners.size,3);
-  for(const fn of listeners.values())fn();assert.equal(revision,3);
-  document.visibilityState='hidden';for(const fn of listeners.values())fn();assert.equal(revision,3);
-  document.visibilityState='visible';const write=gate.beginSave();
-  for(const fn of listeners.values())fn();assert.equal(revision,3);
-  write.finish();listeners.get('w:online')();assert.equal(revision,4);
-  cleanup();assert.equal(listeners.size,0);
+  listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(revision,1);
+   listeners.get('w:online')();assert.equal(revision,2);
+   document.visibilityState='hidden';for(const fn of listeners.values())fn();assert.equal(revision,2);
+   document.visibilityState='visible';const write=gate.beginSave();assert.ok(write);
+   for(const fn of listeners.values())fn();assert.equal(revision,2);
+   write.finish();listeners.get('w:online')();assert.equal(revision,3);
+   refresh();assert.equal(revision,4);
+   const late=[...listeners.values()];cleanup();assert.equal(listeners.size,0);
+   for(const fn of late)fn();assert.equal(revision,4);
  }
  assert.match(source,/onClick=\{refreshConsent\}>ERNEUT LADEN/);
 });

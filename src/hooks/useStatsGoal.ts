@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { supabase } from '../lib/supabaseClient';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
 import { withRequestDeadline } from '../lib/requestDeadline';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 
 const DEFAULT_GOAL_M = 1000;
 const ALLOWED_GOALS_M = [1000,3000,5000,10000] as const;
@@ -82,15 +83,7 @@ export function useStatsGoal(userId:string|null|undefined) {
   },[userId]);
   useEffect(()=>{
     if(!userId)return;
-    const onFocus=()=>{if(document.visibilityState==='visible')refresh();};
-    window.addEventListener('focus',onFocus);
-    window.addEventListener('online',onFocus);
-    document.addEventListener('visibilitychange',onFocus);
-    return()=>{
-      window.removeEventListener('focus',onFocus);
-      window.removeEventListener('online',onFocus);
-      document.removeEventListener('visibilitychange',onFocus);
-    };
+    return subscribeVisibleRefresh(refresh, window, document);
   },[userId,refresh]);
   return {goalM,loading,saving,error,refresh,save};
 }

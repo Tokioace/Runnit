@@ -1,3 +1,4 @@
+import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -80,7 +81,7 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
  assert.match(src,/\.eq\('id',userId!\)\.abortSignal\(signal\)\.maybeSingle\(\)/);
  assert.doesNotMatch(src,/\.maybeSingle\(\)\.abortSignal\(/);
  const start=src.indexOf(" useEffect(()=>{\n  if(tab==='rivals')");
- const end=src.indexOf(" useEffect(()=>{\n  const focus=",start);
+ const end=src.indexOf(" useEffect(()=>{\n  return subscribeVisibleRefresh(",start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
   .replaceAll('const normalized:BoardRow[]','const normalized')
@@ -182,7 +183,7 @@ test('record response uses the SQL value contract without changing measurement e
 test('ranking consent distinguishes explicit false from unknown and never applies a retired response',async()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
  const start=src.indexOf(" useEffect(()=>{\n  if(!userId){setConsentResult(null);return;}");
- const end=src.indexOf(" useEffect(()=>{\n  const focus=",start);
+ const end=src.indexOf(" useEffect(()=>{\n  return subscribeVisibleRefresh(",start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end).replace("eq('id',userId!)","eq('id',userId)");
  for(const [data,error,expected] of [
@@ -211,7 +212,7 @@ test('ranking consent distinguishes explicit false from unknown and never applie
 
 test('visible reconnect reuses the existing ranking refresh and detaches all listeners',()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
- const start=src.indexOf(" useEffect(()=>{\n  const focus=");
+ const start=src.indexOf(" useEffect(()=>{\n  return subscribeVisibleRefresh(");
  const end=src.indexOf('\n const selectTab=',start);
  assert.ok(start>=0&&end>start);
  const listeners=new Map();
@@ -219,13 +220,14 @@ test('visible reconnect reuses the existing ranking refresh and detaches all lis
   removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
  let cleanup,refreshes=0;
- new Function('useEffect','window','document','refresh',src.slice(start,end))(
-  fn=>{cleanup=fn();},window,document,()=>refreshes++);
+ new Function('useEffect','window','document','refresh','userId','subscribeVisibleRefresh',src.slice(start,end))(
+  fn=>{cleanup=fn();},window,document,()=>refreshes++,'A',(fn,w,d)=>subscribeVisibleRefresh(fn,w,d,()=>100));
  assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
- for(const fn of listeners.values())fn();
- assert.equal(refreshes,3);
- document.visibilityState='hidden';
- for(const fn of listeners.values())fn();
- assert.equal(refreshes,3);
- cleanup();assert.equal(listeners.size,0);
+ listeners.get('d:visibilitychange')();listeners.get('w:focus')();assert.equal(refreshes,1);
+  listeners.get('w:online')();assert.equal(refreshes,2);
+  document.visibilityState='hidden';for(const fn of listeners.values())fn();assert.equal(refreshes,2);
+  document.visibilityState='visible';listeners.get('w:focus')();listeners.get('d:visibilitychange')();assert.equal(refreshes,3);
+  const late=[...listeners.values()];cleanup();assert.equal(listeners.size,0);
+  for(const fn of late)fn();assert.equal(refreshes,3);
+  assert.match(src,/\},\[userId,refresh\]\);/);
 });
