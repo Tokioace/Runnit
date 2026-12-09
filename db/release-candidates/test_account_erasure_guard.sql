@@ -152,6 +152,46 @@ BEGIN
 END
 $test$;
 ROLLBACK TO SAVEPOINT host_erasure;
+DO $restored$
+BEGIN
+ IF (SELECT count(*) FROM public.duel_results)<>2
+ OR NOT EXISTS(SELECT 1 FROM public.duels WHERE id='00000000-0000-4000-8000-000000000021' AND status='completed')
+ OR NOT EXISTS(SELECT 1 FROM auth.users WHERE id='00000000-0000-4000-8000-000000000011')
+ OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times) THEN
+  RAISE EXCEPTION 'rollback failed to restore shared race or removed account';
+ END IF;
+END
+$restored$;
+-- A failure after the archive insert must roll back both archive and original.
+-- Force a synthetic late failure on profile deletion without modifying the guard.
+CREATE FUNCTION public.fixture_reject_profile_erasure() RETURNS trigger LANGUAGE plpgsql AS $fail$
+BEGIN
+ RAISE EXCEPTION 'synthetic late profile deletion failure' USING ERRCODE='23514';
+END
+$fail$;
+CREATE TRIGGER z_fixture_reject_profile_erasure BEFORE DELETE ON public.users
+ FOR EACH ROW EXECUTE FUNCTION public.fixture_reject_profile_erasure();
+DO $late_failure$
+BEGIN
+ BEGIN
+  DELETE FROM auth.users WHERE id='00000000-0000-4000-8000-000000000011';
+  RAISE EXCEPTION 'expected late deletion failure';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM<>'synthetic late profile deletion failure' THEN RAISE; END IF;
+ END;
+ IF (SELECT count(*) FROM public.duel_results)<>2
+ OR NOT EXISTS(SELECT 1 FROM public.duels WHERE id='00000000-0000-4000-8000-000000000021' AND status='completed')
+ OR NOT EXISTS(SELECT 1 FROM auth.users WHERE id='00000000-0000-4000-8000-000000000011')
+ OR NOT EXISTS(SELECT 1 FROM public.users WHERE id='00000000-0000-4000-8000-000000000011')
+ OR NOT EXISTS(SELECT 1 FROM public.account_deletion_requests WHERE user_id='00000000-0000-4000-8000-000000000011')
+ OR NOT EXISTS(SELECT 1 FROM auth.sessions WHERE user_id='00000000-0000-4000-8000-000000000011')
+ OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times) THEN
+  RAISE EXCEPTION 'late failure left partial erasure or archive';
+ END IF;
+END
+$late_failure$;
+DROP TRIGGER z_fixture_reject_profile_erasure ON public.users;
+DROP FUNCTION public.fixture_reject_profile_erasure();
 
 DELETE FROM auth.users WHERE id='00000000-0000-4000-8000-000000000012';
 DO $test$
