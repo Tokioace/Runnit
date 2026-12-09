@@ -38,7 +38,7 @@ test('retired history workers cannot start new reads',async()=>{
 });
 test('history initializes signed-in accounts as loading and guards staged reads',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId } : EMPTY)'));
+ assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode } : EMPTY)'));
  assert.ok(s.includes("if (!active) throw new Error('Retired history request')"));
  assert.ok(s.includes("if (response.error) throw response.error;"));
  assert.ok(s.includes('if (!active) return;\n        if (ownResultResponse.error)'));
@@ -64,7 +64,7 @@ test('history distinguishes valid empty server lists from absent or malformed re
   for(const invalid of [null,undefined,{},'bad',42]) assert.throws(()=>check({data:invalid}),/Invalid .* history response/);
  }
  assert.doesNotMatch(s,/Response\.data \?\? \[\]|response\.data \?\? \[\]/);
- assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
+ assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: completeMode \? 'Vollständige Statistik konnte nicht geladen werden\. Bitte erneut versuchen\.'\s*:\s*'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
 });
 
 test('personal history rejects duplicate, foreign and invalid row identities',()=>{
@@ -127,10 +127,10 @@ test('history uses one queue per account and retires its public refresh callback
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  assert.match(s,/const requestRefresh = useRef<\(\(\) => void\) \| null>\(null\);/);
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
- assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId \? prev : EMPTY\), ownerId: userId!, loading: true, error: null \}\)\);/);
+ assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, loading: true, error: null \}\)\);/);
  assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;\s*void queue.refresh\(\);/);
  assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
- assert.match(s,/\}, \[userId, refresh\]\);/);
+ assert.match(s,/\}, \[userId, refresh, completeMode\]\);/);
  assert.doesNotMatch(s,/reload\(n => n \+ 1\)/);
 });
 
