@@ -45,3 +45,15 @@ test('session-gated finish delegates to the single private canonical implementat
   assert.match(candidate,/RETURN runnit_private\.submit_duel_result_core\(/);
   assert.match(candidate,/e\.key = 'stepCounterVersion' AND e\.value = '"live-peak-sprint-v1"'/);
 });
+
+
+test('new finishes respect the existing cleanup deadline without losing idempotent retries', () => {
+  const cleanup = read('db/one_active_event_60min_cron.sql');
+  assert.match(cleanup,/start_at <= now\(\) - interval '4 hours'/);
+  const boundary = "v_duel.start_at <= statement_timestamp() - interval '4 hours'";
+  const retry = candidate.indexOf('IF FOUND THEN RETURN v_result; END IF');
+  const deadline = candidate.indexOf(boundary);
+  const insert = candidate.indexOf('INSERT INTO public.duel_results');
+  assert.ok(retry >= 0 && retry < deadline && deadline < insert);
+  assert.match(candidate,/Duel finish recovery window expired' USING ERRCODE='23514'/);
+});
