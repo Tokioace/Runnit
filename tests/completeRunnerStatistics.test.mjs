@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {readCompleteRunnerStatistics,decodeCompleteStatisticsSnapshot} from '../src/db/readCompleteRunnerStatistics.ts';
+import {readCompleteRunnerStatistics,decodeCompleteStatisticsSnapshot,readCompleteStatisticsSnapshot} from '../src/db/readCompleteRunnerStatistics.ts';
 import {calculateActivityTotals,currentLocalWeekStart} from '../src/lib/runnerHistory.ts';
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts';
 import {runnerMedals} from '../src/lib/runnerMedals.ts';
@@ -246,3 +246,64 @@ if(process.env.RUNNIT_SQL_SNAPSHOT_DIR){
   }
  });
 }
+
+function stagedRead(db,options={},fetch){
+ const transport=fetch??((limits,signal)=>{
+  db.calls.push({kind:'snapshot',limits,signal});
+  return Promise.resolve(page(sqlSnapshot({archiveRows:limits.includeArchive?archive:[]})));
+ });
+ return readCompleteStatisticsSnapshot(db,owner,{now,signal:new AbortController().signal,includeArchive:true,...options},transport);
+}
+test('staged snapshot transport uses shared budget, full projection and live-session checks without paged reads',async()=>{
+ for(const includeArchive of [true,false]){
+  const db=mock();
+  const {requests,...snapshot}=await stagedRead(db,{includeArchive,maxRequests:4});
+  assert.equal(requests,4);
+  assert.deepEqual(db.calls.map(c=>c.kind),['auth','snapshot','auth','rpc']);
+  assert.deepEqual(db.calls[1].limits,{includeArchive,rowCap:3000,byteCap:8388608,compact:false});
+  assert.deepEqual(db.calls[3].ids,[]);
+  assert.deepEqual(snapshot,decode(sqlSnapshot({archiveRows:includeArchive?archive:[]}),includeArchive));
+ }
+ const db=mock();
+ await assert.rejects(stagedRead(db,{maxRequests:3}),/budget exhausted/);
+ assert.equal(db.calls.length,3);
+});
+test('staged snapshot transport fails closed on server limits, unavailable endpoint, invalid response or revoked identity',async()=>{
+ for(const code of ['54000','42501','PGRST202','57014']){
+  const db=mock();const error={code,message:'snapshot refused'};
+  await assert.rejects(stagedRead(db,{},()=>Promise.resolve({data:null,error})),e=>e===error);
+  assert.deepEqual(db.calls.map(c=>c.kind),['auth']);
+ }
+ const malformed=mock();
+ await assert.rejects(stagedRead(malformed,{},()=>Promise.resolve(page({ownerId:rival}))),/account not confirmed/);
+ const switched=mock({switchOwner:true});
+ await assert.rejects(stagedRead(switched),/account not confirmed/);
+ assert.deepEqual(switched.calls.map(c=>c.kind),['auth','snapshot','auth']);
+ const revoked=mock({deniedProbe:1});
+ await assert.rejects(stagedRead(revoked),/Login required/);
+ assert.deepEqual(revoked.calls.map(c=>c.kind),['auth','snapshot','auth','rpc']);
+});
+test('staged snapshot transport cannot publish after retirement or deadline even when transport ignores abort',async()=>{
+ const stopped=new AbortController();const before=mock();stopped.abort();
+ await assert.rejects(stagedRead(before,{signal:stopped.signal}),/aborted/);
+ assert.equal(before.calls.length,0);
+ const controller=new AbortController();const db=mock();
+ let lateResolve,childSignal,entered;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const pending=stagedRead(db,{signal:controller.signal},(_limits,signal)=>{
+  childSignal=signal;entered();
+  return new Promise(resolve=>{lateResolve=resolve;});
+ });
+ await started;controller.abort();
+ await assert.rejects(pending,/aborted/);
+ assert.equal(childSignal.aborted,true);
+ lateResolve(page(sqlSnapshot()));
+ await Promise.resolve();
+ assert.deepEqual(db.calls.map(c=>c.kind),['auth']);
+ const stalled=mock();let stalledSignal;
+ await assert.rejects(stagedRead(stalled,{timeoutMs:20},(_limits,signal)=>{
+  stalledSignal=signal;return new Promise(()=>{});
+ }),/deadline/);
+ assert.equal(stalledSignal.aborted,true);
+ assert.deepEqual(stalled.calls.map(c=>c.kind),['auth']);
+});
