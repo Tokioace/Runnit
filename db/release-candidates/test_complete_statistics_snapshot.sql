@@ -169,6 +169,20 @@ BEGIN
  END;
 END
 $before$;
+\if :{?snapshot_decoder_export}
+\pset format unaligned
+\pset tuples_only on
+SELECT current_setting('test.snapshot_before')::jsonb \g /tmp/runnit-snapshot-decoder/installed.json
+\pset tuples_only off
+\pset format aligned
+\endif
+\if :{?snapshot_decoder_export}
+\pset format unaligned
+\pset tuples_only on
+SELECT runnit_test_statistics_snapshot.read_snapshot(false,3000) \g /tmp/runnit-snapshot-decoder/opt-out.json
+\pset tuples_only off
+\pset format aligned
+\endif
 RESET ROLE;
 -- Exercise the exact same function on an actual absent optional column.
 -- The surrounding fixture remains isolated and its installed schema restored.
@@ -195,6 +209,13 @@ BEGIN
  RAISE NOTICE '[complete-snapshot-ghost-schema] absent acceleration key, 151 exact legacy rows';
 END
 $legacy_ghost$;
+\if :{?snapshot_decoder_export}
+\pset format unaligned
+\pset tuples_only on
+SELECT runnit_test_statistics_snapshot.read_snapshot(true,3000) \g /tmp/runnit-snapshot-decoder/legacy.json
+\pset tuples_only off
+\pset format aligned
+\endif
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
 DO $legacy_denied$
 BEGIN
@@ -276,6 +297,13 @@ BEGIN
  RAISE NOTICE '[complete-snapshot-erasure] before=151 after=151 mixed=301; sequential mutation rehearsal';
 END
 $after$;
+\if :{?snapshot_decoder_export}
+\pset format unaligned
+\pset tuples_only on
+SELECT runnit_test_statistics_snapshot.read_snapshot(true,3000) \g /tmp/runnit-snapshot-decoder/erased.json
+\pset tuples_only off
+\pset format aligned
+\endif
 RESET ROLE;
 ROLLBACK TO SAVEPOINT complete_statistics_snapshot;
 RELEASE SAVEPOINT complete_statistics_snapshot;
