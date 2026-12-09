@@ -52,6 +52,31 @@ function precedes(next: Cursor, previous: Cursor): boolean {
   return next.id < previous.id;
 }
 
+/** Shared validation for a keyset page or a full ordered SQL snapshot.
+ * Preserve the original microsecond cursor and owner/identity checks.
+ * The caller may carry seen IDs and the last cursor between pages.
+ */
+export function validateCompleteOwnedRows(
+  data: unknown, source: Source, owner: string, maxRows: number,
+  seen = new Set<string>(), cursor?: Cursor,
+): { rows: Record<string, unknown>[]; cursor: Cursor | undefined } {
+  const spec = sources[source];
+  if (!spec || !uuid.test(owner) || !Array.isArray(data) || data.length > maxRows ||
+      !hasUniqueOwnedHistoryRows(data, spec.id, owner))
+    throw new Error('Invalid owned history page');
+  const rows = data as Record<string, unknown>[];
+  for (const row of rows) {
+    if (source === 'finishedGhosts' && row.run_state !== 'finished')
+      throw new Error('Invalid finished Ghost page');
+    const next = cursorOf(row, spec);
+    if (seen.has(next.id) || (cursor && !precedes(next, cursor)))
+      throw new Error('Non-progressing history cursor');
+    seen.add(next.id);
+    cursor = next;
+  }
+  return { rows, cursor };
+}
+
 /**
  * Staged complete-statistics reader, not yet wired to UI.
  * Return rows only after a confirmed empty terminal page. A short page
@@ -88,22 +113,10 @@ export async function readCompleteOwnedRows(
       }, 15000, totalSignal);
       if (totalSignal.aborted) throw new Error('Retired history request');
       if (response.error) throw new OwnedHistoryResponseError(response.status, response.error);
-      const data: unknown = response.data;
-      if (!Array.isArray(data) || data.length > pageSize ||
-          !hasUniqueOwnedHistoryRows(data, spec.id, owner))
-        throw new Error('Invalid owned history page');
-      if (data.length === 0) return rows;
-      for (const item of data) {
-        const row = item as Record<string, unknown>;
-        if (source === 'finishedGhosts' && row.run_state !== 'finished')
-          throw new Error('Invalid finished Ghost page');
-        const next = cursorOf(row, spec);
-        if (seen.has(next.id) || (cursor && !precedes(next, cursor)))
-          throw new Error('Non-progressing history cursor');
-        seen.add(next.id);
-        rows.push(row);
-        cursor = next;
-      }
+      const page = validateCompleteOwnedRows(response.data, source, owner, pageSize, seen, cursor);
+      if (page.rows.length === 0) return rows;
+      for (const row of page.rows) rows.push(row);
+      cursor = page.cursor;
     }
     throw new Error('Complete history request budget exhausted');
   }, options.timeoutMs ?? 60000, signal);
