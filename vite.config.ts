@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import { verifyPreviewBundle } from './scripts/build-native-preview-web.mjs'
 import { readFileSync } from 'node:fs'
-import { summarizeBundle, assertDeferredRaceScreens } from './scripts/bundle-import-report.mjs'
+import { summarizeBundle, assertDeferredScreens } from './scripts/bundle-import-report.mjs'
 import { assertExternalBetaBuild } from './src/lib/externalBetaBuild'
 import { previewBuildIdentity, matchesPreviewBuildIdentity } from './src/lib/previewBuildIdentity'
 import { assertLegalBuildConfiguration } from './src/lib/parseApprovedLegalPages'
@@ -39,7 +39,7 @@ export default defineConfig(({ command, mode }) => {
       generateBundle(_options, bundle) {
         const report = summarizeBundle(bundle)
         console.info('[runnit-bundle] ' + JSON.stringify(report))
-        assertDeferredRaceScreens(report)
+        assertDeferredScreens(report)
       }
     }],
     resolve: {

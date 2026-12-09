@@ -46,11 +46,15 @@ export function summarizeBundle(bundle) {
 
 // Enforce the measured separation on every production-style build, using the
 // existing report (no second traversal). Shared non-screen modules may be eager.
-export function assertDeferredRaceScreens(report) {
-  for (const screen of ['MapScreen.tsx', 'GhostRunScreen.tsx']) {
+export function assertDeferredScreens(report) {
+  for (const screen of [
+    'MapScreen.tsx', 'GhostRunScreen.tsx',
+    'GpsLabScreen.tsx', 'GpsFieldTestScreen.tsx', 'StrideCalibrationScreen.tsx',
+    'FusionLabScreen.tsx', 'SprintArenaLabScreen.tsx', 'NativeSensorScreen.tsx',
+  ]) {
     const owners = report.chunks.filter(chunk => chunk.screens.includes(screen));
     if (owners.length !== 1 || owners[0].initial) {
-      throw new Error('Race screen must belong to exactly one deferred chunk: ' + screen);
+      throw new Error('Screen must belong to exactly one deferred chunk: ' + screen);
     }
   }
   const mapLibreChunks = report.chunks.filter(chunk => chunk.mapLibre);
