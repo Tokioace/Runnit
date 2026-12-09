@@ -11,25 +11,27 @@ BEGIN
  THEN RAISE EXCEPTION 'Expected disposable discovery and owner history fixture'; END IF;
 END
 $guard$;
+SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.ghost_run_sessions'::regclass
+ AND attname='max_accel_mps2' AND NOT attisdropped) AS ghost_accel_before \gset
 SAVEPOINT private_regional_cursor;
 -- Reuse existing authenticated actors. The timestamp groups deliberately cross
 -- the 150 and 200 boundaries; 10 of the 250 owner Ghost runs are stopped.
 INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,
  elapsed_ms,observed_distance_m,steps_count,gps_accepted,gps_rejected,
- motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,created_at,max_accel_mps2)
+ motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,created_at)
  SELECT md5('ghost-cursor-'||n)::uuid,
  CASE WHEN n<=250 THEN '00000000-0000-4000-8000-000000000051'::uuid
  ELSE '00000000-0000-4000-8000-000000000053'::uuid END,
  50,CASE WHEN n%25=0 THEN 'stopped' ELSE 'finished' END,
  6000,CASE WHEN n%25=0 THEN 25 ELSE 50 END,25,15,0,300,0,9,'granted',
- false,now()-(n/11)*interval '1 minute',4
+ false,now()-(n/13)*interval '1 minute'
  FROM generate_series(1,270) g(n);
 INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,
  target_distance_m,time_ms,steps_count,distance_m)
  SELECT md5('archive-cursor-'||n)::uuid,
  CASE WHEN n<=250 THEN '00000000-0000-4000-8000-000000000051'::uuid
  ELSE '00000000-0000-4000-8000-000000000053'::uuid END,
- now()-(n/11)*interval '1 minute',50,6000,25,50
+ now()-(n/13)*interval '1 minute',50,6000,25,50
  FROM generate_series(1,270) g(n);
 ANALYZE public.ghost_run_sessions;
 ANALYZE public.archived_personal_duel_times;
@@ -79,7 +81,30 @@ BEGIN
  END LOOP;
 END
 $pages$;
-\echo [ghost-cursor] actual history projection, second page
+\echo [ghost-cursor] legacy history projection, second page
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+ steps_count,motion_permission,motion_samples,max_speed_mps
+ FROM public.ghost_run_sessions WHERE user_id=auth.uid()
+ AND (created_at<current_setting('test.ghost_cursor_at')::timestamptz OR
+ (created_at=current_setting('test.ghost_cursor_at')::timestamptz AND id<current_setting('test.ghost_cursor_id')::uuid))
+ ORDER BY created_at DESC,id DESC LIMIT 150;
+-- The optional staged column is deliberately not in the combined bundle.
+-- Reuse its reviewed candidate only inside this disposable savepoint.
+RESET ROLE;
+\if :ghost_accel_before
+\else
+\ir ghost_acceleration_storage.sql
+\endif
+UPDATE public.ghost_run_sessions SET max_accel_mps2=4;
+SET LOCAL ROLE authenticated;
+DO $optional$
+BEGIN
+ IF (SELECT count(*) FROM public.ghost_run_sessions WHERE user_id=auth.uid() AND max_accel_mps2=4)<>250
+ THEN RAISE EXCEPTION 'Optional Ghost acceleration visibility changed'; END IF;
+END
+$optional$;
+\echo [ghost-cursor] optional acceleration projection, second page
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,
  steps_count,motion_permission,motion_samples,max_speed_mps,max_accel_mps2
@@ -146,6 +171,13 @@ $session$;
 RESET ROLE;
 ROLLBACK TO SAVEPOINT private_regional_cursor;
 RELEASE SAVEPOINT private_regional_cursor;
+SELECT (EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.ghost_run_sessions'::regclass
+ AND attname='max_accel_mps2' AND NOT attisdropped) = :'ghost_accel_before'::boolean) AS ghost_schema_restored \gset
+\if :ghost_schema_restored
+\else
+ \echo Ghost optional column rollback failed
+ SELECT 1/0;
+\endif
 DO $restored$
 BEGIN
  IF EXISTS(SELECT 1 FROM public.ghost_run_sessions)
@@ -154,4 +186,4 @@ BEGIN
  THEN RAISE EXCEPTION 'Private/regional cursor rollback failed'; END IF;
 END
 $restored$;
-\echo [private-regional-cursor-summary] Ghost 150+100, finished 200+40, archive 150+100, regional 500+495, RLS and rollback verified
+\echo [private-regional-cursor-summary] Ghost 150+100, finished 200+40, archive 150+100, regional 500+495, legacy/optional schema, RLS and rollback verified
