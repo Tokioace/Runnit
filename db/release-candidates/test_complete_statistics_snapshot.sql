@@ -32,7 +32,7 @@ INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,target_di
 CREATE SCHEMA runnit_test_statistics_snapshot;
 REVOKE ALL ON SCHEMA runnit_test_statistics_snapshot FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA runnit_test_statistics_snapshot TO authenticated;
-CREATE FUNCTION runnit_test_statistics_snapshot.read_snapshot(include_archive boolean, row_cap integer, byte_cap integer DEFAULT 8388608)
+CREATE FUNCTION runnit_test_statistics_snapshot.read_snapshot(include_archive boolean, row_cap integer, byte_cap integer DEFAULT 8388608, compact boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='pg_catalog'
 AS $snapshot$
 DECLARE
@@ -48,14 +48,19 @@ BEGIN
   RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
  END IF;
  IF include_archive IS NULL OR row_cap IS NULL OR row_cap<1 OR row_cap>3000
- OR byte_cap IS NULL OR byte_cap<1 OR byte_cap>8388608 THEN
+ OR byte_cap IS NULL OR byte_cap<1 OR byte_cap>8388608 OR compact IS NULL THEN
   RAISE EXCEPTION 'Invalid snapshot cap' USING ERRCODE='22023';
  END IF;
  -- Stable function uses the calling statement snapshot for all these reads.
  -- Keep exact existing client projection, no copied metric or outcome rules.
  SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC,r.duel_id DESC),'[]'::jsonb)
  INTO own_rows FROM (
-  SELECT duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,step_length_m_avg
+  SELECT duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,
+   CASE WHEN NOT compact THEN metrics_json
+    WHEN jsonb_typeof(metrics_json)='object' THEN (
+     SELECT coalesce(jsonb_object_agg(e.key,e.value),'{}'::jsonb) FROM jsonb_each(metrics_json) e
+     WHERE e.key IN ('motionEvidence','motionSamples','motionCoverage','motionGapCount')
+    ) ELSE NULL::jsonb END AS metrics_json,step_length_m_avg
   FROM public.duel_results WHERE user_id=actor
   ORDER BY created_at DESC,duel_id DESC LIMIT row_cap+1
  ) r;
@@ -65,7 +70,17 @@ BEGIN
   FROM public.ghost_run_sessions WHERE user_id=actor
   ORDER BY created_at DESC,id DESC LIMIT row_cap+1
  ) g;
- IF include_archive THEN
+ IF include_archive AND compact THEN
+  -- Complete-mode UI sorts by Date.parse (millisecond precision), then
+  -- ascending canonical UUID. A raw microsecond/descending-ID LIMIT would
+  -- discard the wrong entries at tied millisecond boundaries.
+  SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY date_trunc('milliseconds',a.occurred_at) DESC,a.id),'[]'::jsonb)
+  INTO archive_rows FROM (
+   SELECT id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m
+   FROM public.archived_personal_duel_times WHERE user_id=actor
+   ORDER BY date_trunc('milliseconds',occurred_at) DESC,id LIMIT 150
+  ) a;
+ ELSIF include_archive THEN
   SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.occurred_at DESC,a.id DESC),'[]'::jsonb)
   INTO archive_rows FROM (
    SELECT id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m
@@ -107,8 +122,8 @@ BEGIN
  RETURN result_json;
 END
 $snapshot$;
-REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer) TO authenticated;
+REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer,boolean) TO authenticated;
 SET LOCAL ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);

@@ -5,7 +5,7 @@ DO $guard$
 BEGIN
  IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
  OR NOT public.runnit_test_erasure_gate()
- OR to_regprocedure('runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer)') IS NULL
+ OR to_regprocedure('runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer,boolean)') IS NULL
  OR (SELECT count(*) FROM public.duels)<>150
  OR (SELECT count(*) FROM public.duel_results)<>300
  OR (SELECT count(*) FROM public.ghost_run_sessions)<>152
@@ -44,8 +44,8 @@ INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,
  FROM generate_series(1,2849) g(n);
 INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m)
  SELECT md5('snapshot-scale-archive-'||n)::uuid,'00000000-0000-4000-8000-000000000051',
- now()-(n/13)*interval '1 day',50,6000,25,50
- FROM generate_series(1,150) g(n);
+ date_trunc('milliseconds',now())-(n/250)*interval '1 day'-(n%250)*interval '1 microsecond',50,6000,25,50
+ FROM generate_series(1,999) g(n);
 ANALYZE public.duels;
 ANALYZE public.duel_results;
 ANALYZE public.ghost_run_sessions;
@@ -56,6 +56,7 @@ SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
 DO $scale$
 DECLARE snap jsonb; expected jsonb; started timestamptz;
  elapsed double precision; bytes integer; rep integer;
+ compact_snap jsonb; compact_bytes integer; compact_ms double precision;
 BEGIN
  FOR rep IN 1..3 LOOP
   started:=clock_timestamp();
@@ -64,10 +65,10 @@ BEGIN
   bytes:=octet_length(snap::text);
   IF jsonb_array_length(snap->'duels')<>3000 OR jsonb_array_length(snap->'ghosts')<>3000
    OR jsonb_array_length(snap->'metadata')<>3000 OR jsonb_array_length(snap->'pairs')<>3000
-   OR jsonb_array_length(snap->'archive')<>151 OR bytes>8388608
+   OR jsonb_array_length(snap->'archive')<>1000 OR bytes>8388608
   THEN RAISE EXCEPTION 'Scaled snapshot incomplete'; END IF;
   RAISE NOTICE '[complete-snapshot-scale] %',jsonb_build_object('sample',rep,'duels',3000,
-   'ghosts',3000,'archive',151,'json_text_bytes',bytes,'sql_ms',elapsed);
+   'ghosts',3000,'archive',1000,'json_text_bytes',bytes,'sql_ms',elapsed);
  END LOOP;
  -- Independent direct projections, with the same exact ordering/fields as
  -- the existing paged source. Compare every field including nulls, not just counts.
@@ -120,6 +121,50 @@ BEGIN
  END;
  IF runnit_test_statistics_snapshot.read_snapshot(true,3000,bytes) IS DISTINCT FROM snap
  THEN RAISE EXCEPTION 'Exact byte-cap response changed'; END IF;
+ -- A/B on the identical population; no duplicated snapshot function.
+ FOR rep IN 1..3 LOOP
+  IF rep%2=0 THEN
+   started:=clock_timestamp(); compact_snap:=runnit_test_statistics_snapshot.read_snapshot(true,3000,8388608,true);
+   compact_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  END IF;
+  started:=clock_timestamp(); snap:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+  elapsed:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF rep%2=1 THEN
+   started:=clock_timestamp(); compact_snap:=runnit_test_statistics_snapshot.read_snapshot(true,3000,8388608,true);
+   compact_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  END IF;
+  bytes:=octet_length(snap::text); compact_bytes:=octet_length(compact_snap::text);
+  IF compact_bytes>=bytes OR jsonb_array_length(compact_snap->'archive')<>150
+   OR (compact_snap-'duels'-'archive') IS DISTINCT FROM (snap-'duels'-'archive')
+   OR jsonb_array_length(compact_snap->'duels')<>3000
+  THEN RAISE EXCEPTION 'Compact snapshot changed unrelated data or did not reduce bytes'; END IF;
+  RAISE NOTICE '[complete-snapshot-compact] %',jsonb_build_object('sample',rep,'full_bytes',bytes,
+    'compact_bytes',compact_bytes,'full_ms',elapsed,'compact_ms',compact_ms);
+ END LOOP;
+ -- Full vs compact own rows: preserve every field and all four evidence
+ -- keys with their original JSON types and presence; only unused keys may go.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(snap->'duels') WITH ORDINALITY f(v,n)
+  JOIN jsonb_array_elements(compact_snap->'duels') WITH ORDINALITY c(v,n) ON f.n=c.n
+  WHERE (f.v-'metrics_json') IS DISTINCT FROM (c.v-'metrics_json')
+   OR EXISTS(SELECT 1 FROM unnest(ARRAY['motionEvidence','motionSamples','motionCoverage','motionGapCount']) k(key)
+     WHERE f.v->'metrics_json'->k.key IS DISTINCT FROM c.v->'metrics_json'->k.key)
+   OR EXISTS(SELECT 1 FROM jsonb_object_keys(c.v->'metrics_json') k(key)
+     WHERE k.key NOT IN ('motionEvidence','motionSamples','motionCoverage','motionGapCount')))
+ THEN RAISE EXCEPTION 'Compact evidence projection changed consumed fields'; END IF;
+ -- Derive the archive subset from the full response using the client sort,
+ -- rather than relying on the candidate's LIMIT or original SQL ordering.
+ SELECT jsonb_agg(v ORDER BY date_trunc('milliseconds',(v->>'occurred_at')::timestamptz) DESC,(v->>'id')::uuid)
+ INTO expected FROM (
+  SELECT v FROM jsonb_array_elements(snap->'archive') e(v)
+  ORDER BY date_trunc('milliseconds',(v->>'occurred_at')::timestamptz) DESC,(v->>'id')::uuid LIMIT 150
+ ) selected;
+ IF compact_snap->'archive' IS DISTINCT FROM expected
+  OR jsonb_array_length(runnit_test_statistics_snapshot.read_snapshot(false,3000,8388608,true)->'archive')<>0
+ THEN RAISE EXCEPTION 'Compact archive boundary or opt-out changed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(snap->'archive') e(v)
+  WHERE date_trunc('milliseconds',(v->>'occurred_at')::timestamptz)=date_trunc('milliseconds',((expected->149)->>'occurred_at')::timestamptz)
+   AND (v->>'id')::uuid>((expected->149)->>'id')::uuid)
+ THEN RAISE EXCEPTION 'Archive fixture did not cross a millisecond tie'; END IF;
 END
 $scale$;
 RESET ROLE;
