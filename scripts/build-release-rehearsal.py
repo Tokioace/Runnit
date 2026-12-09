@@ -154,7 +154,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Committed partial baseline differs before delta'; END IF;
 END
 $partial_baseline$;
-""" if commit else ""
+""" + partial_preflight_assertion(source) if commit else ""
     payload = r"""-- DISPOSABLE CI ONLY. NOT A HOSTED MIGRATION.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -172,6 +172,7 @@ $partial_guard$;
 """ + ordered_sections(setup) + r"""
 \ir partial_beta_fixture.sql
 \ir verify_installed_session_policies.sql
+""" + partial_preflight_assertion(source) + r"""
 CREATE TEMP TABLE partial_catalog_before AS SELECT catalog FROM release_catalog_snapshot;
 CREATE TEMP TABLE partial_rows_before AS SELECT evidence FROM partial_beta_rows;
 """ + setup_end + r"""
@@ -221,6 +222,50 @@ $pristine_restored$;
 """
 
 
+def partial_preflight_query(source):
+    """Reuse the existing aggregate data checks, but expect installed prerequisites."""
+    _, sql = read_candidate(source, "release_preflight.sql")
+    if not sql.startswith("-- Read-only preflight") or not sql.endswith(";"):
+        raise ValueError("Unexpected release preflight shape")
+    # Keep the original SELECT and its invariant checks as the single source.
+    # This gate supplements, never replaces, exact catalog/ACL/backup checks.
+    return """WITH existing_checks AS (
+""" + sql[:-1] + """
+), partial_checks AS (
+ SELECT c.*, (SELECT count(*) FROM public.duels
+   WHERE status='open' AND expires_at>statement_timestamp()) AS active_open_events
+ FROM existing_checks c
+)
+SELECT orphan_profiles,active_matches,active_open_events,duplicate_result_groups,
+ incomplete_result_links,nonparticipant_results,orphan_results,protected_tables,
+ expected_rpcs,auth_session_columns,lifecycle_triggers,existing_candidate_fk,
+ existing_candidate_policies,candidate_tables_absent,
+ (orphan_profiles=0 AND active_matches=0 AND active_open_events=0
+ AND duplicate_result_groups=0 AND incomplete_result_links=0
+ AND nonparticipant_results=0 AND orphan_results=0 AND protected_tables=6
+ AND expected_rpcs=9 AND auth_session_columns=3 AND lifecycle_triggers=2
+ AND existing_candidate_fk=1 AND existing_candidate_policies=6
+ AND NOT candidate_tables_absent) AS partial_preflight_pass
+FROM partial_checks;
+"""
+
+
+def partial_preflight_assertion(source):
+    query = partial_preflight_query(source).strip()
+    return """DO $partial_preflight$
+DECLARE passed boolean;
+BEGIN
+ SELECT partial_preflight_pass INTO STRICT passed FROM (
+""" + query[:-1] + """
+ ) AS checks;
+ IF passed IS DISTINCT FROM true THEN
+  RAISE EXCEPTION 'Partial upgrade data preflight failed';
+ END IF;
+END
+$partial_preflight$;
+"""
+
+
 def catalog_fingerprint_query(source):
     """Reuse the CI catalog projection as a read-only, target-local fingerprint."""
     sql = (source / "test_fresh_schema.sql").read_text(encoding="utf-8")
@@ -252,8 +297,11 @@ if __name__ == "__main__":
     operation.add_argument("--partial-output", type=Path)
     operation.add_argument("--partial-commit-output", type=Path)
     operation.add_argument("--catalog-fingerprint-output", type=Path)
+    operation.add_argument("--partial-preflight-output", type=Path)
     args = parser.parse_args()
-    if args.catalog_fingerprint_output is not None:
+    if args.partial_preflight_output is not None:
+        args.partial_preflight_output.write_text(partial_preflight_query(args.source), encoding="utf-8")
+    elif args.catalog_fingerprint_output is not None:
         args.catalog_fingerprint_output.write_text(catalog_fingerprint_query(args.source), encoding="utf-8")
     elif args.partial_output is not None:
         args.partial_output.write_text(partial_rehearsal(args.source), encoding="utf-8")
