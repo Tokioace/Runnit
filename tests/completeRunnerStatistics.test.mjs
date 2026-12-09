@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readCompleteRunnerStatistics} from '../src/db/readCompleteRunnerStatistics.ts';
+import {readCompleteRunnerStatistics,decodeCompleteStatisticsSnapshot} from '../src/db/readCompleteRunnerStatistics.ts';
 import {calculateActivityTotals,currentLocalWeekStart} from '../src/lib/runnerHistory.ts';
 import {calculateStatsOverview} from '../src/lib/statsDashboard.ts';
 import {runnerMedals} from '../src/lib/runnerMedals.ts';
@@ -149,4 +149,55 @@ test('completed duels with empty, truncated, wrong-owner or inconsistent pairs c
  assert.equal(s.races.filter(r=>!r.archivedPersonal&&r.outcome==='pending').length,151);
  assert.equal(calculateActivityTotals(s.races,s.ghostSessions,currentLocalWeekStart(now),now.getTime()).completedDuels,0);
  assert.deepEqual(pending.calls.filter(c=>c.kind==='rpc').map(c=>c.ids.length),[0,0]);
+});
+
+function sqlSnapshot(options={}){
+ const own=options.ownRows??rows, ghost=options.ghostRows??ghosts;
+ return {ownerId:owner,duels:own,ghosts:ghost,archive:options.archiveRows??archive,
+  metadata:own.map(r=>({id:r.duel_id,status:'completed',target_distance_m:50,host_user_id:owner,challenger_user_id:rival,created_at:at})),
+  pairs:own.map(r=>({duel_id:r.duel_id,results:[{user_id:owner,time_ms:r.time_ms},{user_id:rival,time_ms:7000}]}))};
+}
+const decode=(snapshot,includeArchive=true,cap=3000)=>decodeCompleteStatisticsSnapshot(snapshot,owner,includeArchive,now,cap);
+test('full SQL snapshot decoder and paginated source share exact canonical consumer output',async()=>{
+ for(const fixture of [{},loadFixture(3000)]){
+  const db=mock(fixture);
+  const {requests,...paged}=await read(db);
+  assert.deepEqual(decode(sqlSnapshot(fixture)),paged);
+  assert.equal(requests,db.calls.length);
+ }
+ const legacy=sqlSnapshot({ghostRows:ghosts.map(({max_accel_mps2,...g})=>g),archiveRows:[]});
+ const {requests,...paged}=await read(mock({legacy:true}),{includeArchive:false});
+ assert.deepEqual(decode(legacy,false),paged);
+ const empty=sqlSnapshot({ownRows:[],ghostRows:[],archiveRows:[]});
+ assert.deepEqual(decode(empty).races,[]);
+ assert.deepEqual(decode(empty).ghostSessions,[]);
+});
+test('full SQL snapshot rejects malformed owner, rows, archive, metadata and pair envelopes',()=>{
+ const bad=[
+  s=>{s.ownerId=rival;},
+  s=>{s.duels=[{...s.duels[0],user_id:rival}];},
+  s=>{s.duels=[s.duels[0],s.duels[0]];},
+  s=>{s.duels=[...s.duels].reverse();},
+  s=>{s.duels=[{...s.duels[0],created_at:'invalid'}];},
+  s=>{s.ghosts=[{...s.ghosts[0],elapsed_ms:0}];},
+  s=>{s.ghosts=[{...s.ghosts[0],user_id:rival}];},
+  s=>{s.archive=[{...s.archive[0],time_ms:0}];},
+  s=>{s.archive=[{...s.archive[0],user_id:rival}];},
+  s=>{s.metadata=s.metadata.slice(1);},
+  s=>{s.metadata=[{...s.metadata[0],id:id(999)},...s.metadata.slice(1)];},
+  s=>{s.pairs=s.pairs.slice(1);},
+  s=>{s.pairs=[s.pairs[0],...s.pairs];},
+  s=>{s.pairs=[{...s.pairs[0],results:[]},...s.pairs.slice(1)];},
+  s=>{s.pairs=[{...s.pairs[0],results:[{user_id:owner,time_ms:1},{user_id:rival,time_ms:7000}]},...s.pairs.slice(1)];}
+ ];
+ for(const mutate of bad){
+  const snapshot=structuredClone(sqlSnapshot());mutate(snapshot);
+  assert.throws(()=>decode(snapshot));
+ }
+ assert.throws(()=>decode(sqlSnapshot(),false),/owned history/);
+ assert.throws(()=>decode(sqlSnapshot(),true,150),/owned history/);
+ assert.throws(()=>decode(sqlSnapshot(),true,3001),/Invalid complete/);
+ const pending=sqlSnapshot();
+ pending.metadata=pending.metadata.map(d=>({...d,status:'matched'}));pending.pairs=[];
+ assert.ok(decode(pending).races.filter(r=>!r.archivedPersonal).every(r=>!r.completed));
 });
