@@ -456,7 +456,7 @@ export default function ArcadeMapLibreView({
   const regionalMarkerKey = useMemo(() => JSON.stringify(regionalRuns.map(run => [run.id, run.location.lat, run.location.lng])), [regionalRuns]);
   const runMarkerKey = useMemo(() => JSON.stringify(runs.map(run => [
     run.id, run.location.lat, run.location.lng, run.isOwn, run.isDemo,
-    run.hostUsername, run.distanceMeters,
+    run.hostUsername, run.distanceMeters, Boolean(run.expiresAt),
   ])), [runs]);
 
   useEffect(() => {
@@ -996,6 +996,8 @@ export default function ArcadeMapLibreView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    let active = true;
+    const current = () => active && mapRef.current === map && latestViewRef.current === 'map';
     const markers: Marker[] = [];
     const visibleMarkers: Array<{ id: string; marker: Marker; point: MapCoordinate; isDemo: boolean; isOwn: boolean }> = [];
     const closePopup = () => {
@@ -1003,7 +1005,7 @@ export default function ArcadeMapLibreView({
       activeRunPopupRef.current = null;
     };
     const onMapBackgroundClick = () => {
-      if (Date.now() < ignoreMapClickUntilRef.current) return;
+      if (!current() || Date.now() < ignoreMapClickUntilRef.current) return;
       closePopup();
       hostPopupRef.current?.remove();
       hostPopupRef.current = null;
@@ -1024,6 +1026,7 @@ export default function ArcadeMapLibreView({
         // Prevent MapLibre's background-click handler from instantly closing it.
         event.preventDefault();
         event.stopPropagation();
+        if (!current()) return;
 
         const groupCount = Number(el.dataset.groupCount || '0');
         if (groupCount > 1) {
@@ -1053,9 +1056,32 @@ export default function ArcadeMapLibreView({
         closePopup();
         hostPopupRef.current?.remove();
         hostPopupRef.current = null;
+        const popupCurrent = () => current() && activeRunPopupRef.current === popup;
+        const livePopupRun = () => {
+          if (!popupCurrent()) return null;
+          const live = liveRunsRef.current.find(run => run.id === selectedRun.id);
+          // A pending render may not have cleaned up this popup yet.
+          if (!live || live.isOwn !== selectedRun.isOwn || live.isDemo !== selectedRun.isDemo ||
+              live.location.lat !== selectedRun.location.lat || live.location.lng !== selectedRun.location.lng ||
+              live.hostUsername !== selectedRun.hostUsername || live.distanceMeters !== selectedRun.distanceMeters ||
+              Boolean(live.expiresAt) !== Boolean(selectedRun.expiresAt)) {
+            popup.remove();
+            return null;
+          }
+          return live;
+        };
+        const allowAction = () => {
+          const live = livePopupRun();
+          if (!live) return false;
+          if (!live.isDemo && live.expiresAt && openEventMsLeft(live.expiresAt) === 0) {
+            updatePopupClock();
+            return false;
+          }
+          return true;
+        };
         const detail = detailElement(selectedRun,
-          () => callbacks.current.onJoinRun(selectedRun.id),
-          () => callbacks.current.onCancelRun(selectedRun.id));
+          () => { if (allowAction()) callbacks.current.onJoinRun(selectedRun.id); },
+          () => { if (allowAction()) callbacks.current.onCancelRun(selectedRun.id); });
         const clock = detail.querySelector<HTMLTimeElement>('.runnit-gl-run-expiry time');
         const expiryBox = detail.querySelector<HTMLElement>('.runnit-gl-run-expiry');
         const action = detail.querySelector<HTMLButtonElement>('.runnit-gl-run-cta');
@@ -1071,9 +1097,13 @@ export default function ArcadeMapLibreView({
           .setDOMContent(detail);
         let expiryInterval: number | null = null;
         const updatePopupClock = () => {
-          if (!selectedRun.expiresAt) return;
-          const msLeft = openEventMsLeft(selectedRun.expiresAt);
-          if (clock) clock.textContent = openEventClockLabel(selectedRun.expiresAt);
+          const live = livePopupRun();
+          if (!live || live.isDemo || !live.expiresAt) return;
+          const msLeft = openEventMsLeft(live.expiresAt);
+          if (clock) {
+            clock.dateTime = live.expiresAt;
+            clock.textContent = openEventClockLabel(live.expiresAt);
+          }
           expiryBox?.classList.toggle('is-urgent', msLeft > 0 && msLeft <= 300_000);
           if (msLeft === 0) {
             if (action) action.disabled = true;
@@ -1089,9 +1119,11 @@ export default function ArcadeMapLibreView({
         popup.setPadding({ top: 190, right: 18, bottom: 155, left: 18 });
         popup.on('close', () => {
           if (expiryInterval !== null) window.clearInterval(expiryInterval);
+          expiryInterval = null;
           document.removeEventListener('visibilitychange', onPageVisible);
-          if (activeRunPopupRef.current === popup) activeRunPopupRef.current = null;
-          setPopupVisible(Boolean(activeRunPopupRef.current));
+          if (activeRunPopupRef.current !== popup) return;
+          activeRunPopupRef.current = null;
+          if (mapRef.current === map) setPopupVisible(false);
         });
         popup.addTo(map);
         activeRunPopupRef.current = popup;
@@ -1103,6 +1135,7 @@ export default function ArcadeMapLibreView({
           document.addEventListener('visibilitychange', onPageVisible);
           updatePopupClock();
         }
+        if (!popupCurrent()) return;
 
         // Leave room ABOVE the event for the entire detail card and BELOW it
         // for the bottom dock. Never pan towards the runner's GPS position.
@@ -1123,6 +1156,7 @@ export default function ArcadeMapLibreView({
     visibleRunsRef.current = visibleMarkers;
     refreshVisiblePins();
     return () => {
+      active = false;
       visibleRunsRef.current = [];
       map.off('click', onMapBackgroundClick);
       closePopup();
