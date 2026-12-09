@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAuthSnapshotGuard} from '../src/lib/authSnapshotGuard.ts';
+import {createAuthSessionLifetime} from '../src/lib/authSessionLifetime.ts';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 
 function deferred(){
@@ -57,7 +58,7 @@ test('hook guards all initial result paths and does not restore identities after
  assert.equal((init.match(/if \(!guard\.isCurrent\(initialRevision\)\) return;/g)||[]).length,2);
  assert.match(init,/if \(guard\.isCurrent\(initialRevision\)\) setLoading\(false\)/);
  assert.match(hook,/onAuthStateChange\(\(_event, session\) => \{\s*if \(!guard.acceptEvent\(\)\) return;/);
- assert.match(hook,/guard.close\(\);\s*mutationGuard.current.setAccount\(null\);\s*initialController.abort\(\);\s*sub.subscription.unsubscribe\(\)/);
+ assert.match(hook,/guard.close\(\);\s*sessionLifetime.close\(\);\s*mutationGuard.current.setAccount\(null\);\s*initialController.abort\(\);\s*sub.subscription.unsubscribe\(\)/);
  const mutations=hook.slice(hook.indexOf('const updateDisplayName = useCallback'));
  assert.doesNotMatch(mutations,/setUser\(/);
 });
@@ -87,9 +88,9 @@ test('initial session deadline releases the app without inventing an account; la
    settled=withRequestDeadline(fn,5,parent);
    return settled;
   };
-  new Function('useEffect','createAuthSnapshotGuard','withRequestDeadline','supabase',
+  new Function('useEffect','createAuthSnapshotGuard','createAuthSessionLifetime','withRequestDeadline','supabase',
    'mutationGuard','setUser','toAuthUser','setLoadError','setLoading',effect)(
-    fn=>{cleanup=fn();},createAuthSnapshotGuard,bounded,supabase,
+    fn=>{cleanup=fn();},createAuthSnapshotGuard,createAuthSessionLifetime,bounded,supabase,
     {current:{setAccount:id=>{state.account=id;}}},
     u=>{state.user=u;},u=>u?.id??null,e=>{state.error=e;},v=>{state.loading=v;});
   assert.equal(dispatches,1);

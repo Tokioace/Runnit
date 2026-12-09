@@ -126,7 +126,7 @@ import AudioSettings from '../components/ui/AudioSettings';
 export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, loading, signOut, updateDisplayName, changePassword, beginAccountMutation } = auth;
   const completeMode = completeStatisticsEnabled(import.meta.env.VITE_COMPLETE_STATISTICS_ENABLED, import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED);
-  const history = useRunnerHistory(user?.id, completeMode);
+  const history = useRunnerHistory(user?.id, completeMode, user?.sessionSignal);
   const [profile, setProfile] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
   const [draft, setDraft] = useState<RunnerProfile>({ ...EMPTY_PROFILE });
   const [profileLoading, setProfileLoading] = useState(Boolean(user?.id));

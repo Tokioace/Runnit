@@ -196,7 +196,7 @@ test('Profile hub keeps the real runner centered and all five accessible section
 
 test('Profile hub reads real results and does not invent badges, XP or editable 3D wardrobe', () => {
   const screen = read('src/screens/ProfileScreen.tsx');
-  assert.match(screen, /useRunnerHistory\(user\?\.id, completeMode\)/);
+  assert.match(screen, /useRunnerHistory\(user\?\.id, completeMode, user\?\.sessionSignal\)/);
   assert.match(screen, /historyAvailable \? String\(history\.totals\.completedDuels\) : '—'/);
   assert.match(screen, /historyAvailable \? personalBest50\(history\.totals\)/);
   assert.match(screen, /formatRaceTime\(personalBest\.timeMs\)/);
