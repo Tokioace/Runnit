@@ -150,6 +150,9 @@ CREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_
 \endif
 DO $rollback$
 BEGIN
+ IF to_regclass('public.duel_results_owner_recent_idx') IS NOT NULL THEN
+  RAISE EXCEPTION 'Owner history index survived release rollback';
+ END IF;
  IF to_regprocedure('public.get_duel_history_pairs(uuid[])') IS NOT NULL THEN
   RAISE EXCEPTION 'History batch RPC survived rollback';
  END IF;
@@ -167,6 +170,18 @@ DROP TABLE release_catalog_before;
 DROP VIEW release_catalog_snapshot;
 -- Install exactly the same payload with COMMIT, then run existing tests.
 \ir release_bundle/rehearse-install.sql
+DO $owner_index$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_index i
+  WHERE i.indexrelid=to_regclass('public.duel_results_owner_recent_idx')
+   AND i.indrelid='public.duel_results'::regclass AND i.indisvalid
+   AND NOT i.indisunique AND i.indpred IS NULL
+   AND pg_get_indexdef(i.indexrelid) =
+    'CREATE INDEX duel_results_owner_recent_idx ON public.duel_results USING btree (user_id, created_at DESC)') THEN
+  RAISE EXCEPTION 'Owner history index not installed as reviewed';
+ END IF;
+END
+$owner_index$;
 -- The test-only admin helper is deliberately outside the six-candidate bundle.
 \ir test_only_erasure_gate.sql
 -- Start a separate transaction AFTER migration replay so SET LOCAL and

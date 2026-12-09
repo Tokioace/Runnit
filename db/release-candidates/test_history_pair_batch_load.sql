@@ -165,6 +165,13 @@ BEGIN
 END
 $outsider$;
 RESET ROLE;
+SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
 ROLLBACK;
+SELECT ('public.duel_results_owner_recent_idx'::regclass::oid = :owner_index_oid_before::oid) AS original_owner_index_restored \gset
+\if :original_owner_index_restored
+\else
+  \echo Owner index benchmark rollback failed
+  SELECT 1/0;
+\endif
 \echo History batch synthetic 150-duel benchmark passed
