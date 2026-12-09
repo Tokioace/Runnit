@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createFinishRefresh } from '../lib/finishRefresh';
+import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
 import { isMissingGhostAccelerationRead } from '../lib/profilePerformance';
@@ -39,22 +40,25 @@ export function useRunnerHistory(userId: string | null | undefined) {
     async function read() {
       if (!active) return;
       setState(prev => ({ ...(prev.ownerId === userId ? prev : EMPTY), ownerId: userId!, loading: true, error: null }));
+      const batch = new AbortController();
+      const retireBatch = () => batch.abort();
+      controller.signal.addEventListener('abort', retireBatch, { once: true });
       try {
         const [ownResultResponse, initialGhostResponse] = await Promise.all([
-          supabase.from('duel_results')
+          withRequestDeadline(signal => supabase.from('duel_results')
             .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
-            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
-          supabase.from('ghost_run_sessions')
+            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
+          withRequestDeadline(signal => supabase.from('ghost_run_sessions')
             .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,max_accel_mps2')
-            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal),
+            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
         ]);
         if (!active) return;
         if (ownResultResponse.error) throw ownResultResponse.error;
         // Keep history usable on backends without the staged optional column.
         const ghostResponse = isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
-          ? await supabase.from('ghost_run_sessions')
+          ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
             .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps')
-            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(controller.signal)
+            .eq('user_id', userId).order('created_at', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal)
           : initialGhostResponse;
         if (!active) return;
         if (ghostResponse.error) throw ghostResponse.error;
@@ -70,9 +74,9 @@ export function useRunnerHistory(userId: string | null | undefined) {
         const ids = Array.from(new Set(own.map(row => row.duel_id).filter(Boolean)));
         let duels: StoredDuel[] = [];
         if (ids.length) {
-          const response = await supabase.from('duels')
+          const response = await withRequestDeadline(signal => supabase.from('duels')
             .select('id,status,target_distance_m,host_user_id,challenger_user_id,created_at')
-            .in('id', ids).abortSignal(controller.signal);
+            .in('id', ids).abortSignal(signal), 15000, batch.signal);
           if (!active) return;
           if (response.error) throw response.error;
           if (!Array.isArray(response.data)) throw new Error('Invalid duel history response');
@@ -84,7 +88,7 @@ export function useRunnerHistory(userId: string | null | undefined) {
         // Cap simultaneous RPCs to avoid a burst of up to 150 requests on focus/reload.
         const pairResponses = await mapWithConcurrency(completed, 4, async duel => {
           if (!active) throw new Error('Retired history request');
-          const response = await supabase.rpc('get_duel_results', { p_duel_id: duel.id }).abortSignal(controller.signal);
+          const response = await withRequestDeadline(signal => supabase.rpc('get_duel_results', { p_duel_id: duel.id }).abortSignal(signal), 15000, batch.signal);
           if (response.error) throw response.error;
           // Fail inside the worker so malformed responses stop queued RPCs.
           if (!Array.isArray(response.data)) throw new Error('Invalid paired history response');
@@ -97,9 +101,9 @@ export function useRunnerHistory(userId: string | null | undefined) {
         }
         let archive: RaceHistoryItem[] = [];
         if (import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true') {
-          const response = await supabase.from('archived_personal_duel_times')
+          const response = await withRequestDeadline(signal => supabase.from('archived_personal_duel_times')
             .select('id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m')
-            .eq('user_id', userId).order('occurred_at', { ascending:false }).limit(150).abortSignal(controller.signal);
+            .eq('user_id', userId).order('occurred_at', { ascending:false }).limit(150).abortSignal(signal), 15000, batch.signal);
           if (response.error) throw response.error;
           if (!active) return;
           if (!Array.isArray(response.data)) throw new Error('Invalid archived history response');
@@ -114,11 +118,15 @@ export function useRunnerHistory(userId: string | null | undefined) {
           loading: false, error: null,
         });
       } catch {
+        // Stop remaining reads in this failed batch without retiring its successor.
+        batch.abort();
         if (active) setState({
           ownerId: userId!,
           races: [], ghostSessions: [], loading: false,
           error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden. Bitte erneut versuchen.',
         });
+      } finally {
+        controller.signal.removeEventListener('abort', retireBatch);
       }
     }
     const queue = createFinishRefresh(read, () => {});
