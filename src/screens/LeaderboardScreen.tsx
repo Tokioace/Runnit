@@ -121,7 +121,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     // Never trigger a browser permission prompt from an automatic lookup.
     // Safari may not expose Permissions API; provide an explicit fallback.
     try {
-     const permission=await navigator.permissions?.query({name:'geolocation'});
+     const permission=await withRequestDeadline(()=>Promise.resolve(navigator.permissions?.query({name:'geolocation'})),15000,controller.signal);
      if(!permission||permission.state!=='granted'){
       if(!controller.signal.aborted&&regionActive.current)setAutoNeedsPermission(true);
       return;
@@ -132,7 +132,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     }
    }
    if(controller.signal.aborted)return;
-   const pos=await new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}));
+   const pos=await withRequestDeadline(()=>new Promise<GeolocationPosition>((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:10000,maximumAge:60000})),15000,controller.signal);
    if(controller.signal.aborted)return;
    const hit=await geocoder.locate(pos.coords.latitude,pos.coords.longitude,controller.signal);
    if(!controller.signal.aborted&&regionActive.current){
