@@ -13,7 +13,7 @@ test('confirmed non-open events cannot be restored by delayed nearby, regional o
 });
 
 test('non-open realtime transitions remove regional markers and suppress delayed open events',()=>{
-  assert.match(map,/if \(payload.eventType === 'DELETE' \|\| row.status !== 'open'\) \{\s*knownNonOpenRunIdsRef.current.add\(row.id\);\s*setRegionalRuns\(previous => previous.filter\(run => run.id !== row.id\)\);\s*\} else if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) \{\s*return;/);
+  assert.match(map,/if \(payload.eventType === 'DELETE' \|\| row.status !== 'open'\) \{\s*knownNonOpenRunIdsRef.current.add\(row.id\);\s*setRegionalRuns\(previous => removeRaceById\(previous, row.id\)\);\s*\} else if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) \{\s*return;/);
 });
 
 test('confirmed local match and cancellation retire their markers without waiting for realtime',()=>{

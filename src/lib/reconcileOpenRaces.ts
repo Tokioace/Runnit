@@ -19,3 +19,37 @@ export function reconcileOpenRaces<T extends IdentifiedRace>(
   });
   return [...kept, ...incoming.values()];
 }
+
+/** Keep the state reference on an irrelevant/repeated retirement event.
+ * Remove all matching IDs, including legacy duplicate markers. */
+export function removeRaceById<T extends IdentifiedRace>(previous: T[], id: string): T[] {
+  return previous.some(run => run.id === id) ? previous.filter(run => run.id !== id) : previous;
+}
+
+type OpenRaceSnapshot = IdentifiedRace & {
+  hostUsername: string;
+  distanceMeters: number;
+  location: { lat: number; lng: number };
+  createdAt?: string;
+  expiresAt?: string;
+  targetDistanceM?: number;
+};
+
+/** Preserve display order and state identity for an identical notification.
+ * The caller still owns expiry, authorization, GPS and retirement guards. */
+export function upsertRealtimeOpenRace<T extends OpenRaceSnapshot>(previous: T[], updated: T): T[] {
+  const index = previous.findIndex(run => run.id === updated.id);
+  if (index < 0) return [...previous, updated];
+  const old = previous[index];
+  if (old.hostUserId === updated.hostUserId &&
+      old.hostUsername === updated.hostUsername &&
+      Object.is(old.distanceMeters, updated.distanceMeters) &&
+      Object.is(old.location.lat, updated.location.lat) &&
+      Object.is(old.location.lng, updated.location.lng) &&
+      old.createdAt === updated.createdAt &&
+      old.expiresAt === updated.expiresAt &&
+      Object.is(old.targetDistanceM, updated.targetDistanceM)) return previous;
+  const next = [...previous];
+  next[index] = updated;
+  return next;
+}
