@@ -132,6 +132,7 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_history_pair_batch_load.sql
+          docker exec "$DB_CONTAINER" bash /tmp/db/release-candidates/test_complete_statistics_mvcc.sh
       - name: Complete actual-schema race and rehearse account erasure
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}

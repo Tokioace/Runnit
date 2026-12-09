@@ -134,6 +134,9 @@ END
 $snapshot$;
 REVOKE ALL ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer,boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION runnit_test_statistics_snapshot.read_snapshot(boolean,integer,integer,boolean) TO authenticated;
+-- The concurrent test commits only the setup; normal tests retain savepoint rollback.
+\if :{?snapshot_mvcc_setup}
+\else
 SET LOCAL ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
@@ -288,3 +291,4 @@ BEGIN
 END
 $restored$;
 \echo [complete-snapshot-experiment] owner scope, cap, pair parity, erasure and rollback verified
+\endif
