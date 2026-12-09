@@ -14,7 +14,6 @@ BEGIN
  END IF;
 END
 $guard$;
-\ir experiments/history_pair_batch.sql
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('00000000-0000-4000-8000-000000000011','alpha@example.invalid','{"display_name":"Alpha"}'),
  ('00000000-0000-4000-8000-000000000012','beta@example.invalid','{"display_name":"Beta"}'),
@@ -430,5 +429,4 @@ BEGIN
 END
 $no_rank$;
 RESET ROLE;
-DROP FUNCTION public.get_duel_history_pairs(uuid[]);
 \echo Combined completed race, privacy and erasure passed

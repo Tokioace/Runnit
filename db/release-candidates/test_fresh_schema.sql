@@ -119,7 +119,7 @@ CREATE TEMP VIEW release_catalog_snapshot AS
    WHERE p.prokind IN ('f','p') AND (
      n.nspname IN ('runnit_private','runnit_session_private')
      OR (n.nspname='public' AND p.proname IN ('join_duel','ready_for_duel','abort_duel',
-       'submit_duel_result','get_duel_results','get_top_ghost_runs',
+       'submit_duel_result','get_duel_results','get_duel_history_pairs','get_top_ghost_runs',
        'guard_duel_cancellation','runnit_duel_lifecycle_guard','handle_new_auth_user','get_duels_nearby',
        'list_beta_duel_leaderboard','list_beta_runnit_records','list_beta_runnit_elo','list_beta_runnit_regional_elo','list_beta_runnit_regional_records')))
  )
@@ -150,6 +150,9 @@ CREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_
 \endif
 DO $rollback$
 BEGIN
+ IF to_regprocedure('public.get_duel_history_pairs(uuid[])') IS NOT NULL THEN
+  RAISE EXCEPTION 'History batch RPC survived rollback';
+ END IF;
  IF (SELECT catalog FROM release_catalog_snapshot)
     IS DISTINCT FROM (SELECT catalog FROM release_catalog_before) THEN
    RAISE EXCEPTION 'Rollback changed baseline catalog: %',
@@ -224,6 +227,7 @@ BEGIN
    ('public.abort_duel(uuid)',false,true),
    ('public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,true),
    ('public.get_duel_results(uuid)',false,true),
+   ('public.get_duel_history_pairs(uuid[])',false,true),
    ('public.get_top_ghost_runs(text,integer)',false,true),
    ('public.get_duels_nearby(double precision,double precision,double precision)',false,true),
    ('public.list_beta_duel_leaderboard(integer,integer)',true,true),

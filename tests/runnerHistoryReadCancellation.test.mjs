@@ -5,6 +5,7 @@ import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import {mapWithConcurrency} from '../src/lib/mapWithConcurrency.ts';
+import {getHistoryPairBatch} from '../src/db/getHistoryPairBatch.ts';
 const source=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
 test('all six history query paths including legacy Ghost fallback share the effect cancellation signal',()=>{
  assert.equal(source.split('.abortSignal(signal)').length-1,6);
@@ -31,8 +32,10 @@ test('actual history effect releases stalled stages and cancels only the failed 
   .replace(' as StoredDuel[]','').replace('new Map<string, readonly PairedResult[]>()','new Map()')
   .replace(' as PairedResult[]','').replace('let archive: RaceHistoryItem[]','let archive')
   .replace("import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'","true")
+  .replace("import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED === 'true'","batchEnabled")
   .replace(' as StoredArchivedPersonalTime[]','').replace(' as StoredGhostSession[]','');
- for(const stage of ['duel_results','ghost_run_sessions','fallback','duels','paired','archive','retire']){
+ for(const stage of ['duel_results','ghost_run_sessions','fallback','duels','paired','archive','retire','batch']){
+  const batchEnabled=stage==='batch';
   const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
   let state=EMPTY,cleanup,reads=0,stalled=false;
   const calls=[],updates=[],pending=[],listeners=new Map();
@@ -53,10 +56,13 @@ test('actual history effect releases stalled stages and cancels only the failed 
   };
   const query=(table,columns)=>{const q={eq:()=>q,order:()=>q,limit:()=>q,in:()=>q,
    abortSignal:signal=>transport(table==='archived_personal_duel_times'?'archive':table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table,signal)};return q;};
-  const supabase={from:table=>({select:columns=>query(table,columns)}),rpc:()=>({abortSignal:signal=>transport('paired',signal)})};
+  const supabase={from:table=>({select:columns=>query(table,columns)}),rpc:(name,args)=>({abortSignal:signal=>name==='get_duel_history_pairs'
+   ? transport('batch',signal).then(response=>({...response,data:args.p_duel_ids.map(duel_id=>({duel_id,results:[]}))}))
+   : transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
    fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
+   (client,ids,signal)=>getHistoryPairBatch({rpc:(name,args)=>({abortSignal:()=>bounded(child=>client.rpc(name,args).abortSignal(child),15000,signal)})},ids,signal),batchEnabled,
    (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
   assert.ok(stalled,stage);assert.equal(reads,1);
@@ -74,6 +80,7 @@ test('actual history effect releases stalled stages and cancels only the failed 
   }
   assert.ok(pending.every(p=>p.signal.aborted));
   if(stage==='paired')assert.equal(calls.filter(c=>c.batch===1&&c.kind==='paired').length,4);
+  if(stage==='batch'){assert.equal(calls.filter(c=>c.kind==='batch').length,2);assert.equal(calls.filter(c=>c.kind==='paired').length,0);}
   const count=updates.length;
   for(const p of pending)p.resolve({data:[],error:null});
   for(let i=0;i<20;i++)await Promise.resolve();

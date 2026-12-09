@@ -1,4 +1,4 @@
--- EXPERIMENT: disposable CI only; not in the release rehearsal manifest.
+-- RELEASE CANDIDATE: disposable CI only; install after session_access_guard.sql.
 -- Install only after the canonical session-protected get_duel_results(uuid).
 -- No new definer, table access, role bypass, or replicated participant policy.
 DO $guard$

@@ -32,7 +32,7 @@ INSERT INTO auth.users SELECT id FROM public.users;
 GRANT EXECUTE ON FUNCTION public.guard_duel_cancellation() TO PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.runnit_duel_lifecycle_guard() TO anon, authenticated;
 \ir session_access_guard.sql
-\ir experiments/history_pair_batch.sql
+\ir history_pair_batch.sql
 DO $trigger_acl$
 BEGIN
  IF NOT has_column_privilege('authenticated','public.ghost_run_sessions','max_accel_mps2','INSERT')
