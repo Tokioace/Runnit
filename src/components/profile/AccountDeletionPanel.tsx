@@ -13,26 +13,30 @@ export default function AccountDeletionPanel({ userId }: { userId: string }) {
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const pendingRef = useRef(false);
+  const requestController = useRef<AbortController | null>(null);
   const [lifetime] = useState(() => createMeasurementLifetime());
   useEffect(() => {
     lifetime.open();
+    const controller = new AbortController();
+    requestController.current = controller;
     const current = lifetime.capture();
     setLoading(true); setLoadFailed(false);
-    void readAccountDeletionRequest(userId).then(value => {
+    void readAccountDeletionRequest(userId, controller.signal).then(value => {
       if (current()) setRequest(value);
     }).catch(() => { if (current()) setLoadFailed(true); })
       .finally(() => { if (current()) setLoading(false); });
-    return () => { lifetime.close(); };
+    return () => { lifetime.close(); controller.abort(); if (requestController.current === controller) requestController.current = null; };
   }, [userId, revision, lifetime]);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingRef.current || !isDeletionConfirmation(confirmation)) return;
     const current = lifetime.capture();
-    if (!current()) return;
+    const controller = requestController.current;
+    if (!current() || !controller || controller.signal.aborted) return;
     pendingRef.current = true;
     setBusy(true); setError(false);
     try {
-      const value = await requestAccountDeletion(userId, confirmation);
+      const value = await requestAccountDeletion(userId, confirmation, controller.signal);
       if (current()) { setRequest(value); setOpen(false); setConfirmation(''); }
     } catch { if (current()) setError(true); }
     finally { pendingRef.current = false; if (lifetime.isActive()) setBusy(false); }
