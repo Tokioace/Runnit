@@ -16,10 +16,15 @@ $time$;
 REVOKE ALL ON FUNCTION runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated;
 
 -- Canonical paired-race eligibility for all Beta ranking consumers.
-CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_duels()
-RETURNS TABLE(duel_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
+CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_pairs()
+RETURNS TABLE(duel_id uuid,host_id uuid,guest_id uuid,played_at timestamptz,race_distance integer,
+ host_time integer,guest_time integer,host_created timestamptz,guest_created timestamptz,
+ host_speed double precision,guest_speed double precision,host_accel double precision,guest_accel double precision)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
 AS $eligible$
- SELECT d.id FROM public.duels d
+ SELECT d.id,d.host_user_id,d.challenger_user_id,d.created_at,d.target_distance_m,
+ a.time_ms,b.time_ms,a.created_at,b.created_at,a.max_speed_mps,b.max_speed_mps,
+ a.max_accel_mps2,b.max_accel_mps2 FROM public.duels d
  JOIN public.duel_results a ON a.duel_id=d.id AND a.user_id=d.host_user_id
  JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
  WHERE d.status='completed' AND d.host_user_id<>d.challenger_user_id
@@ -28,6 +33,27 @@ AS $eligible$
  AND runnit_private.beta_time_plausible(d.target_distance_m,b.time_ms,d.start_at,b.created_at)
  AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2;
 $eligible$;
+REVOKE ALL ON FUNCTION runnit_private.beta_eligible_pairs() FROM PUBLIC,anon,authenticated;
+
+-- Retain the existing ID-only contract, now projected from the same pair source.
+CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_duels()
+RETURNS TABLE(duel_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $ids$ SELECT p.duel_id FROM runnit_private.beta_eligible_pairs() p; $ids$;
+-- Both record consumers reuse the same per-participant projection and win rule.
+CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_performances()
+RETURNS TABLE(duel_id uuid,played_at timestamptz,race_distance integer,player_id uuid,
+ time_ms integer,max_speed_mps double precision,max_accel_mps2 double precision,win integer)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $rows$
+ SELECT p.duel_id,p.played_at,p.race_distance,r.player_id,r.time_ms,r.speed,r.accel,
+ CASE WHEN r.time_ms<r.other_time THEN 1 ELSE 0 END
+ FROM runnit_private.beta_eligible_pairs() p
+ CROSS JOIN LATERAL (VALUES
+ (p.host_id,p.host_time,p.guest_time,p.host_speed,p.host_accel),
+ (p.guest_id,p.guest_time,p.host_time,p.guest_speed,p.guest_accel)
+ ) r(player_id,time_ms,other_time,speed,accel);
+$rows$;
+REVOKE ALL ON FUNCTION runnit_private.beta_eligible_performances() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION runnit_private.beta_eligible_duels() FROM PUBLIC,anon,authenticated;
 
 -- Make the voluntary public Beta ranking browseable in guest mode.
@@ -58,17 +84,10 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  WITH paired AS (
-    SELECT d.id FROM runnit_private.beta_eligible_duels() eligible
-    JOIN public.duels d ON d.id=eligible.duel_id
-    WHERE p_target_distance_m IS NULL OR d.target_distance_m=p_target_distance_m
-  ),
-  performances AS (
-    SELECT own.user_id,own.duel_id,own.time_ms,
-           CASE WHEN own.time_ms<other.time_ms THEN 1 ELSE 0 END AS win
-    FROM paired p
-    JOIN public.duel_results own ON own.duel_id=p.id
-    JOIN public.duel_results other ON other.duel_id=p.id AND other.user_id<>own.user_id
+  WITH performances AS (
+    SELECT p.player_id AS user_id,p.duel_id,p.time_ms,p.win
+    FROM runnit_private.beta_eligible_performances() p
+    WHERE p_target_distance_m IS NULL OR p.race_distance=p_target_distance_m
   ),
   scores AS (
     SELECT u.id AS player_id, COALESCE(NULLIF(BTRIM(u.username),''),'Runner')::text AS name,
@@ -110,22 +129,7 @@ RETURNS TABLE(player_id uuid,races integer,wins integer,fastest double precision
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
 AS $scores$
   WITH race_rows AS (
-    SELECT d.id AS duel_id,
-           d.created_at AS played_at,
-           d.target_distance_m AS race_distance,
-           own.user_id AS player_id,
-           own.time_ms,
-           own.max_speed_mps,
-           own.max_accel_mps2,
-           CASE WHEN own.time_ms < rival.time_ms THEN 1 ELSE 0 END AS win
-    FROM public.duels d
-    JOIN public.duel_results own
-      ON own.duel_id = d.id
-      AND own.user_id IN (d.host_user_id, d.challenger_user_id)
-    JOIN public.duel_results rival
-      ON rival.duel_id = d.id AND rival.user_id <> own.user_id
-      AND rival.user_id IN (d.host_user_id, d.challenger_user_id)
-    JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
+    SELECT * FROM runnit_private.beta_eligible_performances()
   ),
   grouped AS (
     SELECT r.player_id, r.win,
