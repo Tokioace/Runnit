@@ -29,8 +29,6 @@ import { useRaceMusic } from '../hooks/useRaceMusic';
 import { screenWakeLockMessage } from '../lib/screenWakeLock';
 import { unlockRaceAudio, playArcadeFinishSfx, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
-import '../styles/raceArcade.css';
-import '../styles/ghostRun.css';
 
 type Phase = 'idle' | 'acquiring' | 'ready' | 'countdown' | 'running' | 'finished' | 'stopped' | 'error';
 type Target = 50 | 75 | 100;

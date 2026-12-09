@@ -48,7 +48,6 @@ import ReadyLobby from '../components/race/ReadyLobby';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
 import DuelFinishScreen from '../components/race/DuelFinishScreen';
 import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
-import '../styles/raceArcade.css';
 
 // Types
 type Coordinates = {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeBundle } from '../scripts/bundle-import-report.mjs';
+import { summarizeBundle, assertDeferredRaceScreens } from '../scripts/bundle-import-report.mjs';
 
 const chunk = (fileName, options = {}) => ({
   type: 'chunk', fileName, code: 'abc', isEntry: false,
@@ -48,4 +48,22 @@ test('a chunk reached by both static and dynamic edges remains initial', () => {
   });
   assert.equal(report.initialJsBytes, 6);
   assert.equal(report.nonInitialJsBytes, 0);
+});
+
+test('build guard requires both race screens and MapLibre outside the static entry closure', () => {
+  const fixtures = {
+    entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'] }),
+    map: chunk('map.js', { imports: ['maplibre.js'], modules: {'/build/src/screens/MapScreen.tsx': {}} }),
+    ghost: chunk('ghost.js', { modules: {'/build/src/screens/GhostRunScreen.tsx': {}} }),
+    library: chunk('maplibre.js', { modules: {'/build/node_modules/maplibre-gl/index.js': {}} }),
+  };
+  assert.doesNotThrow(() => assertDeferredRaceScreens(summarizeBundle(fixtures)));
+  for (const eager of ['map.js', 'ghost.js', 'maplibre.js']) {
+    const changed = {...fixtures, entry: {...fixtures.entry, imports: [eager]}};
+    assert.throws(() => assertDeferredRaceScreens(summarizeBundle(changed)), /deferred/);
+  }
+  const { ghost, ...missingGhost } = fixtures;
+  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(missingGhost)), /GhostRunScreen/);
+  const { library, ...missingLibrary } = fixtures;
+  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(missingLibrary)), /MapLibre/);
 });

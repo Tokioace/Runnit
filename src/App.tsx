@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { mountBackgroundMusic } from './lib/backgroundMusic';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Footprints, LoaderCircle } from 'lucide-react';
-import MapScreen from './screens/MapScreen';
-import GhostRunScreen from './screens/GhostRunScreen';
+// Keep the original stylesheet order independent of the order in which
+// race routes are visited. Only their JavaScript is deferred in this step.
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './styles/raceArcade.css';
+import './styles/ghostRun.css';
 import HomeScreen from './screens/HomeScreen';
 import DashboardScreen from './screens/DashboardScreen';
 import StatsScreen from './screens/StatsScreen';
@@ -24,6 +27,9 @@ import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
 
+const MapScreen = lazy(() => import('./screens/MapScreen'));
+const GhostRunScreen = lazy(() => import('./screens/GhostRunScreen'));
+
 const GUEST_SESSION_KEY = 'runnit:guest-mode';
 const APP_PATHS = new Set(['/', '/home', '/stats', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
 
@@ -43,6 +49,18 @@ function wasGuestModeChosen(): boolean {
 function safeLoginReturnPath(search: string): string {
   const next = new URLSearchParams(search).get('next');
   return next && APP_PATHS.has(next) ? next : '/home';
+}
+
+function AppLoadingScreen({ message }: { message: string }) {
+  return (
+    <main role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-[#090b13] px-6 text-white">
+      <div className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-violet-300/30 bg-violet-500/20">
+        <Footprints className="h-8 w-8 text-violet-200" aria-hidden="true" />
+      </div>
+      <LoaderCircle className="h-6 w-6 animate-spin text-emerald-300" aria-hidden="true" />
+      <p className="text-sm font-semibold text-white/60">{message}</p>
+    </main>
+  );
 }
 
 export default function App() {
@@ -98,15 +116,7 @@ export default function App() {
   }
 
   if (auth.loading) {
-    return (
-      <main role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-[#090b13] px-6 text-white">
-        <div className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-violet-300/30 bg-violet-500/20">
-          <Footprints className="h-8 w-8 text-violet-200" aria-hidden="true" />
-        </div>
-        <LoaderCircle className="h-6 w-6 animate-spin text-emerald-300" aria-hidden="true" />
-        <p className="text-sm font-semibold text-white/60">Deine Anmeldung wird geprüft …</p>
-      </main>
-    );
+    return <AppLoadingScreen message="Deine Anmeldung wird geprüft …" />;
   }
 
   if (location.pathname === AUTH_CALLBACK_PATH) {
@@ -148,22 +158,24 @@ export default function App() {
 
   return (
     <div className="dark">
-      <Routes>
-        <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
-        <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />
-        <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} />} />
-        <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
-        <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
-        <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />
-        <Route path="/profile" element={<ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
-        <Route path="/gps-lab" element={<GpsLabScreen />} />
-        <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
-        {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}
-        <Route path="/calibration" element={<StrideCalibrationScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
-        <Route path="/fusion-lab" element={<FusionLabScreen />} />
-        <Route path="/sprint-lab" element={<SprintArenaLabScreen />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense key={location.pathname} fallback={<AppLoadingScreen message="Ansicht wird geladen …" />}>
+        <Routes>
+          <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
+          <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />
+          <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} />} />
+          <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />
+          <Route path="/profile" element={<ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/gps-lab" element={<GpsLabScreen />} />
+          <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
+          {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}
+          <Route path="/calibration" element={<StrideCalibrationScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/fusion-lab" element={<FusionLabScreen />} />
+          <Route path="/sprint-lab" element={<SprintArenaLabScreen />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </div>
   );
 }

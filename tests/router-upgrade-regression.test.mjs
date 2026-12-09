@@ -58,3 +58,19 @@ test('unknown routes fall back to welcome rather than an external destination', 
   assert.ok(fallback);
   assert.match(fallback.get('element'), /<Navigate to="\/" replace/);
 });
+
+test('both race routes defer their modules, preserve account keys and share the existing loading UI', () => {
+  for (const screen of ['MapScreen', 'GhostRunScreen']) {
+    assert.ok(source.includes("const " + screen + " = lazy(() => import('./screens/" + screen + "'));"));
+    assert.ok(!source.includes("import " + screen + " from"));
+    const route = collectRoutes().find(r => r.get('path') === (screen === 'MapScreen' ? '/map' : '/ghost-run'));
+    assert.equal(route.get('element'), "{<" + screen + " key={auth.user?.id ?? 'guest'} auth={auth} />}");
+  }
+  // A new route boundary may show its fallback rather than retaining the
+  // previous revealed race screen while React Router loads a different route.
+  assert.match(source, /<Suspense key=\{location\.pathname\} fallback=\{<AppLoadingScreen message=/);
+  assert.match(source, /if \(auth\.loading\) \{\s*return <AppLoadingScreen/);
+  const orderedStyles = ["import 'maplibre-gl/dist/maplibre-gl.css';", "import './styles/raceArcade.css';", "import './styles/ghostRun.css';"];
+  const offsets = orderedStyles.map(style => source.indexOf(style));
+  assert.ok(offsets[0] >= 0 && offsets[0] < offsets[1] && offsets[1] < offsets[2]);
+});
