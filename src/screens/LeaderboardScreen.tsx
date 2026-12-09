@@ -8,6 +8,7 @@ import { formatRaceTime } from '../lib/runnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
 import { currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
+import { withRequestDeadline } from '../lib/requestDeadline';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 import '../styles/runnitCompetition.css';
@@ -216,10 +217,11 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   if(tab==='rivals'){setBoard(null);return;}
   let active=true;setBoard(null);
   if(regional&&!regionArgs){setBoard({key:boardKey,rows:[],error:'Bitte eine Stadt oder ein Land auswählen.'});return;}
+  const controller=new AbortController();
   async function load(){
    try {
     if(tab==='ladder'&&eloEnabled){
-     const response=regional?await supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_elo',{p_limit:10});
+     const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
      if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid ELO response');
      const normalized:BoardRow[]=(response.data as EloRow[]).map(r=>{
@@ -230,9 +232,9 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
-    const response=tab==='ladder'
-     ?await supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
-     :regional?await supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
+    const response=await withRequestDeadline(signal=>(tab==='ladder'
+     ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
+     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100})).abortSignal(signal),15000,controller.signal);
     if(!active)return;
     // Only a confirmed list can establish an empty public ranking.
     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
@@ -242,19 +244,20 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     if(active)setBoard({key:boardKey,rows:normalized,error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
-  void load();return()=>{active=false;};
+  void load();return()=>{active=false;controller.abort();};
  },[tab,metric,distance,boardKey]);
  useEffect(()=>{
   if(!userId){setConsentResult(null);return;}
   let active=true;setConsentResult(null);
+  const controller=new AbortController();
   async function loadConsent(){
    try{
-    const {data,error}=await supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).maybeSingle();
+    const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(active)setConsentResult({key:consentKey,value:error||!data?null:data.leaderboard_opt_in===true});
    }catch{if(active)setConsentResult({key:consentKey,value:null});}
   }
   void loadConsent();
-  return()=>{active=false;};
+  return()=>{active=false;controller.abort();};
  },[userId,consentKey]);
  useEffect(()=>{
   const focus=()=>{if(document.visibilityState==='visible')refresh();};
