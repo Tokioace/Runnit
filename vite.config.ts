@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import { verifyPreviewBundle } from './scripts/build-native-preview-web.mjs'
 import { readFileSync } from 'node:fs'
+import { summarizeBundle } from './scripts/bundle-import-report.mjs'
 import { assertExternalBetaBuild } from './src/lib/externalBetaBuild'
 import { previewBuildIdentity, matchesPreviewBuildIdentity } from './src/lib/previewBuildIdentity'
 import { assertLegalBuildConfiguration } from './src/lib/parseApprovedLegalPages'
@@ -30,6 +31,13 @@ export default defineConfig(({ command, mode }) => {
         verifyPreviewBundle(output.dir, env)
         const marker = JSON.parse(readFileSync(path.join(output.dir, 'runnit-build.json'), 'utf8'))
         if (!matchesPreviewBuildIdentity(marker, identity.commit)) throw Error('External beta build identity mismatch')
+      }
+    }, {
+      name: 'runnit-bundle-import-report',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_options, bundle) {
+        console.info('[runnit-bundle] ' + JSON.stringify(summarizeBundle(bundle)))
       }
     }],
     resolve: {
