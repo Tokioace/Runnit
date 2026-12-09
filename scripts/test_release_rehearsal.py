@@ -112,6 +112,36 @@ class PartialBetaRehearsalTest(unittest.TestCase):
             rehearsal.split_candidate("SELECT -- boundary\n1;", "-- boundary")
 
 
+class PartialPreflightTest(unittest.TestCase):
+    def test_existing_query_reused_and_gate_in_both_paths(self):
+        source = Path(__file__).resolve().parents[1] / "db/release-candidates"
+        original = (source / "release_preflight.sql").read_text().strip()
+        query = rehearsal.partial_preflight_query(source)
+        self.assertIn(original[:-1], query)
+        self.assertEqual(query.count(";"), 1)
+        self.assertIn("active_open_events=0", query)
+        self.assertIn("existing_candidate_fk=1", query)
+        self.assertIn("existing_candidate_policies=6", query)
+        for commit in (False, True):
+            script = rehearsal.partial_rehearsal(source, commit=commit)
+            setup, _ = script.split("SAVEPOINT partial_delta;", 1)
+            self.assertIn(query.strip()[:-1], setup)
+            self.assertIn("SAVEPOINT partial_preflight_negative;", setup)
+            self.assertIn("IF passed IS DISTINCT FROM false THEN", setup)
+            self.assertIn("ROLLBACK TO SAVEPOINT partial_preflight_negative;", setup)
+        committed = rehearsal.partial_rehearsal(source, commit=True)
+        locked = committed.split("IN ACCESS EXCLUSIVE MODE;", 1)[1].split(
+            "SAVEPOINT partial_delta;", 1)[0]
+        self.assertIn(query.strip()[:-1], locked)
+
+    def test_unreviewed_preflight_shape_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            (source / "release_preflight.sql").write_text("SELECT true;")
+            with self.assertRaisesRegex(ValueError, "Unexpected release preflight shape"):
+                rehearsal.partial_preflight_query(source)
+
+
 class CatalogFingerprintTest(unittest.TestCase):
     def test_exact_existing_projection_and_read_only_shape(self):
         source = Path(__file__).resolve().parents[1] / "db/release-candidates"
