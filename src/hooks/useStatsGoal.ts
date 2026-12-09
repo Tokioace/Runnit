@@ -59,15 +59,22 @@ export function useStatsGoal(userId:string|null|undefined) {
     if(!write)return false;
     setSaving(true);setError(null);
     try {
-      const result=await supabase.from('runner_stats_preferences')
+      // Assimilate the PostgREST thenable once: observing it twice could dispatch two writes.
+      const pending=Promise.resolve(supabase.from('runner_stats_preferences')
         .upsert({user_id:userId,weekly_distance_goal_m:next},{onConflict:'user_id'})
-        .select('user_id,weekly_distance_goal_m').single();
+        .select('user_id,weekly_distance_goal_m').single());
+      // Deadline observes settlement only. Do not abort or unlock an uncertain write.
+      void withRequestDeadline(()=>pending.then(()=>undefined,()=>undefined),15000).catch(()=>{
+        if(write.current())setError('Speicherbestätigung steht noch aus. Weitere Änderungen sind gesperrt.');
+      });
+      const result=await pending;
       if(!write.current())return false;
       if(result.error || result.data?.user_id!==userId || result.data?.weekly_distance_goal_m!==next)throw result.error||new Error('Unexpected saved goal');
       setGoalM(next);
+      setError(null);
       return true;
     } catch {
-      if(write.current())setError('Wochenziel konnte nicht gespeichert werden. Bitte erneut versuchen.');
+      if(write.current())setError('Speichern des Wochenziels konnte nicht bestätigt werden. Bitte lade die Daten erneut.');
       return false;
     } finally {
       if(write.current()){write.finish();setSaving(false);}
