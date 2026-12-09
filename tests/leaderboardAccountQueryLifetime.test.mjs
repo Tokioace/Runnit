@@ -171,3 +171,55 @@ test('record response uses the SQL value contract without changing measurement e
   }
  }
 });
+
+
+test('ranking consent distinguishes explicit false from unknown and never applies a retired response',async()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const start=src.indexOf(" useEffect(()=>{\n  if(!userId){setConsentResult(null);return;}");
+ const end=src.indexOf(" useEffect(()=>{\n  const focus=",start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end).replace("eq('id',userId!)","eq('id',userId)");
+ for(const [data,error,expected] of [
+  [{leaderboard_opt_in:true},null,true],[{leaderboard_opt_in:false},null,false],
+  [{leaderboard_opt_in:null},null,null],[{leaderboard_opt_in:undefined},null,null],
+  [{leaderboard_opt_in:'false'},null,null],[{leaderboard_opt_in:'true'},null,null],
+  [{leaderboard_opt_in:0},null,null],[{},null,null],[null,null,null],
+  [undefined,null,null],[{leaderboard_opt_in:true},Error('network'),null]
+ ]){
+  for(const retired of [false,true]){
+   let resolve,cleanup;const updates=[],reads=[];
+   const promise=new Promise(yes=>{resolve=yes;});
+   const supabase={from:table=>({select:column=>({eq:(key,id)=>({abortSignal:signal=>({maybeSingle:()=>{
+    reads.push({table,column,key,id,signal});return promise;
+   }})})})})};
+   new Function('useEffect','userId','setConsentResult','supabase','withRequestDeadline','consentKey',body)(
+    fn=>{cleanup=fn();},'A',v=>updates.push(v),supabase,fn=>fn({}),'A:1');
+   assert.equal(reads.length,1);assert.equal(reads[0].id,'A');
+   if(retired)cleanup();
+   resolve({data,error});for(let i=0;i<8;i++)await Promise.resolve();
+   assert.deepEqual(updates,retired?[null]:[null,{key:'A:1',value:expected}]);
+   if(!retired)cleanup();
+  }
+ }
+});
+
+test('visible reconnect reuses the existing ranking refresh and detaches all listeners',()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const start=src.indexOf(" useEffect(()=>{\n  const focus=");
+ const end=src.indexOf('\n const selectTab=',start);
+ assert.ok(start>=0&&end>start);
+ const listeners=new Map();
+ const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),
+  removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
+ const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
+ let cleanup,refreshes=0;
+ new Function('useEffect','window','document','refresh',src.slice(start,end))(
+  fn=>{cleanup=fn();},window,document,()=>refreshes++);
+ assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
+ for(const fn of listeners.values())fn();
+ assert.equal(refreshes,3);
+ document.visibilityState='hidden';
+ for(const fn of listeners.values())fn();
+ assert.equal(refreshes,3);
+ cleanup();assert.equal(listeners.size,0);
+});
