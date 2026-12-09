@@ -148,6 +148,101 @@ EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now()
  AND id>current_setting('test.region_cursor_id')::uuid ORDER BY id LIMIT 500;
+-- Compare an explicitly bounded single-statement projection to the current
+-- unordered LIMIT 500 and the already rehearsed UUID cursor order.
+-- Only this disposable schema exists within the surrounding savepoint.
+RESET ROLE;
+CREATE SCHEMA runnit_test_regional_snapshot;
+REVOKE ALL ON SCHEMA runnit_test_regional_snapshot FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA runnit_test_regional_snapshot TO authenticated;
+CREATE FUNCTION runnit_test_regional_snapshot.read_snapshot(cutoff timestamptz)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $snapshot$
+DECLARE result_json jsonb;
+BEGIN
+ IF NOT runnit_session_private.has_live_session() THEN
+  RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+ END IF;
+ IF cutoff IS NULL THEN RAISE EXCEPTION 'Missing regional cutoff' USING ERRCODE='22023'; END IF;
+ -- One extra row is an overflow sentinel, never a displayed marker.
+ -- No COUNT over the full population and no second page or private fields.
+ WITH bounded AS MATERIALIZED (
+  SELECT id,location,expires_at FROM public.duels
+  WHERE status='open' AND expires_at>cutoff ORDER BY id LIMIT 501
+ ), numbered AS (
+  SELECT b.*,row_number() OVER (ORDER BY id) AS n FROM bounded b
+ )
+ SELECT jsonb_build_object('rows',coalesce(jsonb_agg(to_jsonb(n)-'n' ORDER BY n.id)
+  FILTER (WHERE n.n<=500),'[]'::jsonb),'truncated',count(*)>500)
+ INTO result_json FROM numbered n;
+ RETURN result_json;
+END
+$snapshot$;
+REVOKE ALL ON FUNCTION runnit_test_regional_snapshot.read_snapshot(timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_test_regional_snapshot.read_snapshot(timestamptz) TO authenticated;
+DO $acl$
+BEGIN
+ IF has_schema_privilege('anon','runnit_test_regional_snapshot','USAGE')
+ OR has_function_privilege('anon','runnit_test_regional_snapshot.read_snapshot(timestamptz)','EXECUTE')
+ THEN RAISE EXCEPTION 'Regional snapshot anonymously accessible'; END IF;
+END
+$acl$;
+SET LOCAL ROLE authenticated;
+DO $bounded$
+DECLARE snap jsonb; expected jsonb; baseline jsonb; cutoff_at timestamptz;
+ expected_count integer; started timestamptz; unordered_ms double precision;
+ ordered_ms double precision; bounded_ms double precision; rep integer;
+BEGIN
+ -- Unique expiry times in this existing fixture create exact 499/500/501
+ -- boundary populations without modifying lifecycle status or adding rows.
+ FOR expected_count IN SELECT unnest(ARRAY[0,499,500,501,995]) LOOP
+  IF expected_count=995 THEN cutoff_at:=now();
+  ELSE
+   SELECT expires_at INTO STRICT cutoff_at FROM public.duels
+   WHERE status='open' AND expires_at>now() ORDER BY expires_at DESC
+   OFFSET expected_count LIMIT 1;
+  END IF;
+  IF (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>cutoff_at)<>expected_count
+  THEN RAISE EXCEPTION 'Regional boundary fixture mismatch'; END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id),'[]'::jsonb) INTO expected
+  FROM (SELECT id,location,expires_at FROM public.duels
+   WHERE status='open' AND expires_at>cutoff_at ORDER BY id LIMIT 500) p;
+  snap:=runnit_test_regional_snapshot.read_snapshot(cutoff_at);
+  IF snap->'rows' IS DISTINCT FROM expected OR (snap->>'truncated')::boolean IS DISTINCT FROM (expected_count>500)
+   OR jsonb_array_length(snap->'rows')<>least(expected_count,500)
+   OR snap IS DISTINCT FROM runnit_test_regional_snapshot.read_snapshot(cutoff_at)
+  THEN RAISE EXCEPTION 'Regional bounded snapshot mismatch at %',expected_count; END IF;
+  RAISE NOTICE '[regional-bounded-boundary] available=% returned=% truncated=%',expected_count,least(expected_count,500),snap->>'truncated';
+ END LOOP;
+ -- All measurements include JSON assembly. These are isolated SQL samples,
+ -- not network, map render or device latency measurements.
+ FOR rep IN 1..3 LOOP
+  started:=clock_timestamp();
+  SELECT jsonb_agg(to_jsonb(p)) INTO baseline FROM (
+   SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() LIMIT 500
+  ) p;
+  unordered_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  started:=clock_timestamp();
+  SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) INTO expected FROM (
+   SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 500
+  ) p;
+  ordered_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  started:=clock_timestamp();
+  snap:=runnit_test_regional_snapshot.read_snapshot(now());
+  bounded_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF jsonb_array_length(baseline)<>500 OR snap->'rows' IS DISTINCT FROM expected
+   OR snap->'truncated' IS DISTINCT FROM 'true'::jsonb
+  THEN RAISE EXCEPTION 'Regional timed projection mismatch'; END IF;
+  RAISE NOTICE '[regional-bounded-load] %',jsonb_build_object('sample',rep,'unordered_ms',unordered_ms,
+   'ordered_ms',ordered_ms,'bounded_ms',bounded_ms,'unordered_bytes',octet_length(baseline::text),
+   'ordered_bytes',octet_length(expected::text),'bounded_bytes',octet_length(snap::text));
+ END LOOP;
+ PERFORM set_config('test.regional_bounded_expected',snap::text,true);
+END
+$bounded$;
+\echo [regional-bounded-plan] deterministic projection with one overflow sentinel
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 501;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000053',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
 DO $foreign$
@@ -158,6 +253,8 @@ BEGIN
  OR (SELECT count(*) FROM public.archived_personal_duel_times)<>20
  OR (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>now())<>995
  THEN RAISE EXCEPTION 'Private or regional cursor ownership contract changed'; END IF;
+ IF runnit_test_regional_snapshot.read_snapshot(now()) IS DISTINCT FROM current_setting('test.regional_bounded_expected')::jsonb
+ THEN RAISE EXCEPTION 'Regional snapshot differs between live accounts'; END IF;
 END
 $foreign$;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
@@ -167,6 +264,11 @@ BEGIN
  OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times)
  OR EXISTS(SELECT 1 FROM public.duels WHERE status='open' AND expires_at>now())
  THEN RAISE EXCEPTION 'Mismatched session exposed cursor data'; END IF;
+ BEGIN
+  PERFORM runnit_test_regional_snapshot.read_snapshot(now());
+  RAISE EXCEPTION 'Mismatched session accepted regional snapshot';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
 END
 $session$;
 RESET ROLE;
@@ -181,7 +283,8 @@ SELECT (EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.ghost_run_sessi
 \endif
 DO $restored$
 BEGIN
- IF EXISTS(SELECT 1 FROM public.ghost_run_sessions)
+ IF to_regnamespace('runnit_test_regional_snapshot') IS NOT NULL
+ OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
  OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times)
  OR (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>now())<>995
  THEN RAISE EXCEPTION 'Private/regional cursor rollback failed'; END IF;
