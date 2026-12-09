@@ -64,7 +64,7 @@ test('history distinguishes valid empty server lists from absent or malformed re
   for(const invalid of [null,undefined,{},'bad',42]) assert.throws(()=>check({data:invalid}),/Invalid .* history response/);
  }
  assert.doesNotMatch(s,/Response\.data \?\? \[\]|response\.data \?\? \[\]/);
- assert.match(s,/catch \{\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
+ assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
 });
 
 test('personal history rejects duplicate, foreign and invalid row identities',()=>{
@@ -213,9 +213,9 @@ test('malformed paired response stops queued RPCs before publishing a snapshot',
  const end=s.indexOf('});',s.indexOf('return response;',start));
  assert.ok(start>=0&&end>start);
  const body=s.slice(s.indexOf('async duel => {',start)+'async duel => {'.length,end);
- const buildWorker=new Function('supabase','active','controller','return async duel => {'+body+'}');
- const controller=new AbortController();
- const makeWorker=(supabase,active)=>buildWorker({rpc:(...args)=>({abortSignal:signal=>{assert.strictEqual(signal,controller.signal);return supabase.rpc(...args);}})},active,controller);
+ const buildWorker=new Function('supabase','active','batch','withRequestDeadline','return async duel => {'+body+'}');
+ const batch=new AbortController();
+ const makeWorker=(supabase,active)=>buildWorker({rpc:(...args)=>({abortSignal:signal=>{assert.ok(signal);return supabase.rpc(...args);}})},active,batch,(request,ms,parent)=>{assert.equal(ms,15000);assert.strictEqual(parent,batch.signal);return request(parent);});
  const started=[];let release;
  const supabase={rpc:async (name,{p_duel_id:id})=>{
    started.push(id);

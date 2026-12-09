@@ -1,12 +1,82 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
+import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
+import {mapWithConcurrency} from '../src/lib/mapWithConcurrency.ts';
 const source=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
 test('all six history query paths including legacy Ghost fallback share the effect cancellation signal',()=>{
- assert.equal(source.split('.abortSignal(controller.signal)').length-1,6);
+ assert.equal(source.split('.abortSignal(signal)').length-1,6);
+ assert.equal(source.split('withRequestDeadline(signal =>').length-1,6);
+ assert.equal(source.split('15000, batch.signal)').length-1,6);
+ assert.match(source,/controller.signal.addEventListener\('abort', retireBatch, \{ once: true \}\)/);
+ assert.match(source,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);/);
+ assert.match(source,/finally \{\s*controller.signal.removeEventListener\('abort', retireBatch\);/);
  const fallback=source.slice(source.indexOf('const ghostResponse = isMissingGhostAccelerationRead'),source.indexOf('if (ghostResponse.error)'));
- assert.match(fallback,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(controller.signal\)/);
+ assert.match(fallback,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch.signal\)/);
  assert.match(fallback,/: initialGhostResponse;\s*if \(!active\) return;/);
  assert.match(source,/active = false;\s*queue.close\(\);\s*controller.abort\(\);/);
  assert.ok(source.includes("if (!active) throw new Error('Retired history request')"));
+});
+
+
+test('actual history effect releases stalled stages and cancels only the failed or retired batch',async()=>{
+ const start=source.indexOf('  useEffect(() => {\n    if (!userId) {');
+ const end=source.indexOf('  // Calendar boundaries',start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end)
+  .replaceAll('userId!','userId')
+  .replace(' as StoredDuelResult[]','').replace('let duels: StoredDuel[]','let duels')
+  .replace(' as StoredDuel[]','').replace('new Map<string, readonly PairedResult[]>()','new Map()')
+  .replace(' as PairedResult[]','').replace('let archive: RaceHistoryItem[]','let archive')
+  .replace("import.meta.env.VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'","true")
+  .replace(' as StoredArchivedPersonalTime[]','').replace(' as StoredGhostSession[]','');
+ for(const stage of ['duel_results','ghost_run_sessions','fallback','duels','paired','archive','retire']){
+  const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
+  let state=EMPTY,cleanup,reads=0,stalled=false;
+  const calls=[],updates=[],pending=[],listeners=new Map();
+  const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
+  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
+  const requestRefresh={current:null};
+  const own=Array.from({length:6},(_,i)=>({duel_id:String(i),user_id:'A'}));
+  const duels=own.map(row=>({id:row.duel_id,status:'completed'}));
+  const transport=(kind,signal)=>{
+   const batch=reads;
+   calls.push({kind,signal,batch});
+   if(batch===1&&(kind===stage||stage==='retire'||(stage==='duel_results'&&kind==='ghost_run_sessions'))){
+    stalled=true;
+    return new Promise(resolve=>pending.push({resolve,kind,signal}));
+   }
+   if(kind==='ghost_run_sessions'&&stage==='fallback'&&batch===1)return Promise.resolve({error:{code:'missing'},status:400,data:null});
+   return Promise.resolve({error:null,data:kind==='duel_results'?own:kind==='duels'?duels:[]});
+  };
+  const query=(table,columns)=>{const q={eq:()=>q,order:()=>q,limit:()=>q,in:()=>q,
+   abortSignal:signal=>transport(table==='archived_personal_duel_times'?'archive':table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table,signal)};return q;};
+  const supabase={from:table=>({select:columns=>query(table,columns)}),rpc:()=>({abortSignal:signal=>transport('paired',signal)})};
+  const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
+  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','mapWithConcurrency','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},supabase,bounded,createFinishRefresh,mapWithConcurrency,
+   (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
+  for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
+  assert.ok(stalled,stage);assert.equal(reads,1);
+  requestRefresh.current();requestRefresh.current();
+  if(stage==='retire')cleanup();
+  await new Promise(resolve=>setTimeout(resolve,30));
+  if(stage==='retire'){
+   assert.equal(reads,1);assert.equal(requestRefresh.current,null);assert.equal(listeners.size,0);
+   assert.equal(updates.length,1);
+  }else{
+   assert.equal(reads,2,stage);
+   assert.ok(updates.some(v=>!v.loading&&v.error));
+   assert.equal(state.loading,false);assert.equal(state.error,null);
+   assert.ok(calls.filter(c=>c.batch===2).every(c=>!c.signal.aborted));
+  }
+  assert.ok(pending.every(p=>p.signal.aborted));
+  if(stage==='paired')assert.equal(calls.filter(c=>c.batch===1&&c.kind==='paired').length,4);
+  const count=updates.length;
+  for(const p of pending)p.resolve({data:[],error:null});
+  for(let i=0;i<20;i++)await Promise.resolve();
+  assert.equal(updates.length,count);
+  if(stage!=='retire')cleanup();
+ }
 });
