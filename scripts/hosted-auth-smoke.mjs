@@ -1,6 +1,6 @@
 // Operator-only test. No admin credential, sign-up or application data mutation.
 import {pathToFileURL} from 'node:url';
-const PROD='fcbffqcmvgdojsdfwgyt';
+import {isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function requireThat(condition,message){if(!condition)throw Error(message);}
 function validateAccounts(accounts){
@@ -14,7 +14,7 @@ function validateAccounts(accounts){
 export function readConfig(env){
  const ref=env.RUNNIT_NATIVE_TEST_REF,key=env.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY;
  requireThat(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED==='synthetic-only','Synthetic test project confirmation required');
- requireThat(typeof ref==='string'&&/^[a-z]{20}$/.test(ref)&&ref!==PROD,'Distinct test project required');
+ requireThat(typeof ref==='string'&&/^[a-z]{20}$/.test(ref)&&isSyntheticTestProjectRef(ref),'Distinct test project required');
  requireThat(typeof key==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(key),'Publishable key required');
  const accounts=['A','B'].map(label=>{
   const email=env['RUNNIT_API_TEST_EMAIL_'+label],password=env['RUNNIT_API_TEST_PASSWORD_'+label];
@@ -28,7 +28,7 @@ export function readConfig(env){
 }
 export async function runAuthSmoke(config,request=fetch,now=Date.now){
  const {url,key,accounts}=config;
- requireThat(/^https:\/\/[a-z]{20}\.supabase\.co$/.test(url)&&!url.includes(PROD),'Non-production URL required');
+ requireThat(/^https:\/\/[a-z]{20}\.supabase\.co$/.test(url)&&isSyntheticTestProjectRef(url.slice(8,-12)),'Synthetic-only URL required');
  requireThat(/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(key),'Publishable key required');
  validateAccounts(accounts);
  const live=new Map();
