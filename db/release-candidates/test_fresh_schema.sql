@@ -171,10 +171,19 @@ END
 $rollback$;
 -- Rehearse a partially installed beta before the pristine install.
 \ir partial_beta_rehearsal.sql
+-- CI exercises the committed partial route with the full existing suite.
+-- The original pristine commit path remains available for targeted replay.
+\if :{?partial_commit}
+  \if :partial_commit
+    \ir partial_beta_commit.sql
+  \else
+    \ir release_bundle/rehearse-install.sql
+  \endif
+\else
+  \ir release_bundle/rehearse-install.sql
+\endif
 DROP TABLE release_catalog_before;
 DROP VIEW release_catalog_snapshot;
--- Install exactly the same payload with COMMIT, then run existing tests.
-\ir release_bundle/rehearse-install.sql
 DO $owner_index$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_index i
