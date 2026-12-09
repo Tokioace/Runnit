@@ -158,27 +158,17 @@ TO authenticated;
 -- Players must use the checked RPC, never edit/inject individual result rows.
 -- SELECT remains available under existing participant-only result RLS and RPC.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.duel_results FROM PUBLIC, anon, authenticated;
--- Table-level REVOKE does not remove independent column grants.
-REVOKE INSERT (id, duel_id, user_id, time_ms, steps_count, step_length_m_avg,
-  max_speed_mps, max_accel_mps2, distance_m, metrics_json, created_at),
-  UPDATE (id, duel_id, user_id, time_ms, steps_count, step_length_m_avg,
-  max_speed_mps, max_accel_mps2, distance_m, metrics_json, created_at)
-  ON TABLE public.duel_results FROM PUBLIC, anon, authenticated;
+-- PostgreSQL 17 table-level REVOKE also removes corresponding column
+-- grants to these same grantees; do not duplicate it with a column list.
 
 -- The current UI creates an open event using exactly these five columns.
 -- Prevent a client from seeding the start clock, ready flags, challenger,
 -- ID or lifecycle timestamps on INSERT. Existing join/ready RPCs own those.
 REVOKE INSERT ON TABLE public.duels FROM PUBLIC, anon, authenticated;
-REVOKE INSERT (id, host_user_id, location, max_distance_km, status, created_at,
-  challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at,
-  expires_at, matched_at) ON TABLE public.duels FROM PUBLIC, anon, authenticated;
 GRANT INSERT (host_user_id, location, max_distance_km, target_distance_m, status)
   ON TABLE public.duels TO authenticated;
 
 -- Preserve the existing status-only cancellation contract from the ready
--- migration, including when historical column ACLs survived a table REVOKE.
+-- migration. Explicitly include PUBLIC and anon, not just authenticated.
 REVOKE UPDATE ON TABLE public.duels FROM PUBLIC, anon, authenticated;
-REVOKE UPDATE (id, host_user_id, location, max_distance_km, status, created_at,
-  challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at,
-  expires_at, matched_at) ON TABLE public.duels FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (status) ON TABLE public.duels TO authenticated;

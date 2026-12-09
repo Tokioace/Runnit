@@ -30,8 +30,8 @@ GRANT USAGE ON SCHEMA public, auth TO authenticated, anon;
 GRANT INSERT ON public.duels TO authenticated;
 CREATE POLICY host_insert ON public.duels FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = host_user_id AND status = 'open');
--- Model separately granted historical column ACLs; table REVOKE alone
--- cannot clear them. This is synthetic, not a claim about hosted grants.
+-- Model historical column ACLs to verify that table-level REVOKE clears
+-- the corresponding grants for all named roles. Synthetic, not hosted ACLs.
 GRANT INSERT (time_ms), UPDATE (time_ms) ON public.duel_results TO authenticated;
 GRANT INSERT (user_id) ON public.duel_results TO PUBLIC;
 GRANT UPDATE (metrics_json) ON public.duel_results TO anon;

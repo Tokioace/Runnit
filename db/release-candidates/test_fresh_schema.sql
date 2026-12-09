@@ -49,8 +49,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.users,public.ghost_runs,public.du
 \ir ../../supabase/migrations/20261118094751_sync_public_display_names_20261118.sql
 \ir ../../supabase/migrations/20261118101752_beta_record_categories_20261118.sql
 \ir ../../supabase/migrations/20261119_001_runner_stats_preferences.sql
--- Model separately granted historical column ACLs; table REVOKE alone
--- cannot clear them. This is synthetic, not a claim about hosted grants.
+-- Model historical column ACLs to verify that table-level REVOKE clears
+-- the corresponding grants for all named roles. Synthetic, not hosted ACLs.
 GRANT INSERT (time_ms), UPDATE (time_ms) ON public.duel_results TO authenticated;
 GRANT INSERT (user_id) ON public.duel_results TO PUBLIC;
 GRANT UPDATE (metrics_json) ON public.duel_results TO anon;
@@ -60,6 +60,12 @@ GRANT UPDATE (challenger_ready) ON public.duels TO anon;
 -- Model explicit historical function grants as well as default PUBLIC access.
 GRANT EXECUTE ON FUNCTION public.guard_duel_cancellation() TO PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.runnit_duel_lifecycle_guard() TO anon, authenticated;
+-- Model extra grants from historical defaults, not actual hosted ACLs.
+GRANT SELECT(location), UPDATE(joined_at) ON public.users TO authenticated;
+GRANT SELECT(city) ON public.users TO PUBLIC;
+GRANT DELETE, TRUNCATE ON public.runner_stats_preferences TO authenticated;
+GRANT UPDATE ON public.ghost_run_sessions TO authenticated;
+GRANT SELECT ON public.ghost_runs TO PUBLIC;
 -- Execute the identical read-only operator preflight before candidate DDL.
 \ir release_preflight_ci.sql
 \if :preflight_preflight_pass
@@ -234,6 +240,40 @@ BEGIN
  THEN RAISE EXCEPTION 'Unexpected private schema grant'; END IF;
 END
 $rpc_acl$;
+-- Effective client permissions, including inherited PUBLIC and column grants.
+DO $private_acl$
+DECLARE col record; expected record; privilege text;
+BEGIN
+ FOR col IN SELECT attname,attnum FROM pg_attribute
+    WHERE attrelid='public.users'::regclass AND attnum>0 AND NOT attisdropped LOOP
+  IF has_column_privilege('authenticated','public.users',col.attnum,'SELECT')
+       IS DISTINCT FROM (col.attname IN ('id','username','leaderboard_opt_in'))
+     OR has_column_privilege('authenticated','public.users',col.attnum,'UPDATE')
+       IS DISTINCT FROM (col.attname IN ('username','leaderboard_opt_in'))
+     OR has_column_privilege('authenticated','public.users',col.attnum,'INSERT')
+     OR has_column_privilege('authenticated','public.users',col.attnum,'REFERENCES')
+  THEN RAISE EXCEPTION 'Profile column ACL mismatch: %',col.attname; END IF;
+ END LOOP;
+ FOR expected IN SELECT * FROM (VALUES
+   ('users',false,false,false,false),
+   ('ghost_runs',true,true,false,false),
+   ('ghost_run_sessions',true,true,false,true),
+   ('runner_stats_preferences',true,true,true,false)
+ ) AS v(tab,can_select,can_insert,can_update,can_delete) LOOP
+   IF has_table_privilege('authenticated','public.'||expected.tab,'SELECT') IS DISTINCT FROM expected.can_select
+   OR has_table_privilege('authenticated','public.'||expected.tab,'INSERT') IS DISTINCT FROM expected.can_insert
+   OR has_table_privilege('authenticated','public.'||expected.tab,'UPDATE') IS DISTINCT FROM expected.can_update
+   OR has_table_privilege('authenticated','public.'||expected.tab,'DELETE') IS DISTINCT FROM expected.can_delete
+   THEN RAISE EXCEPTION 'Private table ACL mismatch: %',expected.tab; END IF;
+   IF has_table_privilege('authenticated','public.'||expected.tab,'TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+     OR has_any_column_privilege('authenticated','public.'||expected.tab,'REFERENCES')
+   THEN RAISE EXCEPTION 'Dangerous table grant: %',expected.tab; END IF;
+   IF expected.tab <> 'users' AND NOT expected.can_update
+     AND has_any_column_privilege('authenticated','public.'||expected.tab,'UPDATE')
+   THEN RAISE EXCEPTION 'Unexpected column UPDATE: %',expected.tab; END IF;
+ END LOOP;
+END
+$private_acl$;
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('00000000-0000-4000-8000-000000000011','alpha@example.invalid','{"display_name":"Alpha"}'),
  ('00000000-0000-4000-8000-000000000012','beta@example.invalid','{"display_name":"Beta"}'),
@@ -280,13 +320,49 @@ BEGIN
  END IF;
 END
 $nearby$;
+-- Positive control for the current nickname/consent update and goal upsert.
+UPDATE public.users SET username='Alpha fixture',leaderboard_opt_in=true WHERE id=auth.uid();
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
+INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),5000)
+ ON CONFLICT(user_id) DO UPDATE SET weekly_distance_goal_m=excluded.weekly_distance_goal_m;
+DO $profile_owner$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.users WHERE id=auth.uid() AND username='Alpha fixture' AND leaderboard_opt_in)
+ OR NOT EXISTS(SELECT 1 FROM public.runner_stats_preferences WHERE user_id=auth.uid() AND weekly_distance_goal_m=5000)
+ THEN RAISE EXCEPTION 'Legitimate profile or Stats write denied'; END IF;
+ BEGIN
+  PERFORM location FROM public.users WHERE id=auth.uid();
+  RAISE EXCEPTION 'Private location read allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  UPDATE public.users SET joined_at=now() WHERE id=auth.uid();
+  RAISE EXCEPTION 'Server profile timestamp write allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  INSERT INTO public.users(id,username) VALUES(auth.uid(),'Forbidden');
+  RAISE EXCEPTION 'Direct profile creation allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$profile_owner$;
 INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
 INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name) VALUES(auth.uid(),'DE','osm:R:1','Fixture city');
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000012',true);
 DO $privacy$
+DECLARE affected integer;
 BEGIN
+ UPDATE public.users SET username='Forbidden' WHERE id='00000000-0000-4000-8000-000000000011';
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Outsider updated profile'; END IF;
+ UPDATE public.runner_stats_preferences SET weekly_distance_goal_m=1000
+   WHERE user_id='00000000-0000-4000-8000-000000000011';
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Outsider updated Stats goal'; END IF;
+ BEGIN
+  INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m)
+    VALUES('00000000-0000-4000-8000-000000000011',1000);
+  RAISE EXCEPTION 'Outsider inserted Stats goal';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF EXISTS(SELECT 1 FROM public.runner_stats_preferences) OR EXISTS(SELECT 1 FROM public.account_deletion_requests) OR EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN
   RAISE EXCEPTION 'Cross-account private data exposed';
  END IF;
