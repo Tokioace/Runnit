@@ -48,7 +48,7 @@ test('public ladder and records distinguish confirmed empty lists from missing o
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
   .replace('const normalized:BoardRow[]','const normalized')
-  .replace(' as PublicRow[]','').replace(' as RecordRow[]','').replace('r.metric_value!','r.metric_value');
+  .replace(' as PublicRow[]','').replace(' as RecordRow[]','').replace('value:r.metric_value!','value:r.metric_value');
  const row={rank_position:1,user_id:'runner',username:'Runner',wins_count:2,races_count:3,metric_value:6000};
  for(const userId of [undefined,'account']){
   for(const [tab,regional,rpc] of [['ladder',false,'list_beta_duel_leaderboard'],['records',false,'list_beta_runnit_records'],['records',true,'list_beta_runnit_regional_records']]){
