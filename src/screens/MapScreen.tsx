@@ -163,6 +163,15 @@ function useUserLocation() {
     setLocating(false);
   }, []);
 
+  const stopWatch = React.useCallback(() => {
+    locationLifetime.current.close();
+    const id = watchIdRef.current;
+    watchIdRef.current = null;
+    if (id !== null && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(id); } catch { /* Retired callbacks remain guarded. */ }
+    }
+  }, []);
+
   const onError = React.useCallback((err: GeolocationPositionError) => {
     const errorAtMs = Date.now();
     if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
@@ -170,6 +179,8 @@ function useUserLocation() {
     // instance constants like err.PERMISSION_DENIED is not cross-browser safe.
     switch (err.code) {
       case 1:
+        // Permission denial is terminal for this watch. Queued fixes cannot restore access.
+        stopWatch();
         setCoords(null);
         setLocationError('denied');
         break;
@@ -183,33 +194,23 @@ function useUserLocation() {
         setLocationError('unavailable');
     }
     setLocating(false);
-  }, []);
-
-  const stopWatch = React.useCallback(() => {
-    locationLifetime.current.close();
-    const id = watchIdRef.current;
-    watchIdRef.current = null;
-    if (id !== null && navigator.geolocation) {
-      try { navigator.geolocation.clearWatch(id); } catch { /* Retired callbacks remain guarded. */ }
-    }
-  }, []);
+  }, [stopWatch]);
 
   const requestOnce = React.useCallback(() => {
     if (typeof window === 'undefined') return;
-    if (!navigator.geolocation) {
-      setUnsupported(true);
-      setLocating(false);
-      return;
-    }
-    if (!window.isSecureContext) {
-      setInsecureContext(true);
+    // Retire the old watch even when the new request cannot access geolocation.
+    stopWatch();
+    setUnsupported(!navigator.geolocation);
+    setInsecureContext(!window.isSecureContext);
+    if (!navigator.geolocation || !window.isSecureContext) {
+      setCoords(null);
+      setLocationError(null);
       setLocating(false);
       return;
     }
 
     // One active watch at a time. A manual retry is a fresh request, which
     // allows Safari to reevaluate permissions changed in iOS Settings.
-    stopWatch();
     // An explicit retry after a backwards wall correction may start a new
     // ordering epoch. Otherwise keep the watermark across watch replacements.
     const nowMs = Date.now();
@@ -219,14 +220,20 @@ function useUserLocation() {
     setLocationError(null);
     setLocating(true);
     try {
-      watchIdRef.current = navigator.geolocation.watchPosition(
+      const id = navigator.geolocation.watchPosition(
         pos => { if (isLive()) onSuccess(pos); },
         err => { if (isLive()) onError(err); }, {
         enableHighAccuracy: true,
         maximumAge: 3000,
         timeout: 20000,
       });
+      if (isLive()) watchIdRef.current = id;
+      else {
+        // Defensive handling if a platform reports terminal denial before returning the ID.
+        try { navigator.geolocation.clearWatch(id); } catch { /* Already retired. */ }
+      }
     } catch {
+      if (!isLive()) return;
       locationLifetime.current.close();
       setLocationError('unavailable');
       setLocating(false);

@@ -81,7 +81,11 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  b.success(pos(11900));assert.equal(render().coords.sampledAtMs,11900);
  b.error({code:1});b.success(pos(12000));
  assert.equal(render().coords,null);assert.equal(render().locationError,'denied');
- now=12200;render().requestOnce();
+ assert.deepEqual(cleared,[1,2]);
+ now=12200;
+ b.success(pos(12150));b.error({code:2});
+ assert.equal(render().coords,null);assert.equal(render().locationError,'denied');
+ render().requestOnce();
  const c=watches[2];c.success(pos(12100));assert.equal(render().locating,true);
  c.success(pos(12150));assert.equal(render().coords.sampledAtMs,12150);
  cleanup[0]();
@@ -138,4 +142,36 @@ test('retired or terminal duel page events cannot change the active GPS/IMU visi
   next.onPageShow();assert.equal(hidden.current,false);
   assert.deepEqual(boundaries.map(x=>x[1]),[true,false,true,false,true,false]);
  }
+});
+
+
+test('map location permission denial retires even a synchronously returned watch and retry clears environment flags',()=>{
+ const source=map.slice(map.indexOf('function useUserLocation()'),map.indexOf('// Utility: format seconds'));
+ const js=source.replaceAll(/useState<[^>]+>/g,'useState').replaceAll(/useRef<[^>]+>/g,'useRef')
+  .replaceAll('(pos: GeolocationPosition)','(pos)').replaceAll('(err: GeolocationPositionError)','(err)');
+ let cursor=0,now=10000,watchId=0,denyImmediately=true;
+ const slots=[],watches=[],cleared=[];
+ const useRef=value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});};
+ const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=v;}];};
+ const React={useCallback:fn=>fn,useLayoutEffect:()=>{}};
+ const geo={watchPosition(success,error,options){const id=++watchId;watches.push({success,error,options});if(denyImmediately)error({code:1});return id;},clearWatch(id){cleared.push(id);}};
+ const navigator={geolocation:geo},window={isSecureContext:true};
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance',js+'return useUserLocation;')(
+  useRef,useState,React,()=>{},createMeasurementLifetime,ghostFixOrder,{now:()=>now},window,navigator,{now:()=>now-5000});
+ const render=()=>{cursor=0;return hook();};
+ const pos=timestamp=>({timestamp,coords:{latitude:48,longitude:9,accuracy:4}});
+ render().requestOnce();
+ assert.deepEqual(cleared,[1]);assert.equal(render().locationError,'denied');assert.equal(render().locating,false);
+ now=10100;watches[0].success(pos(10050));assert.equal(render().coords,null);
+ denyImmediately=false;render().requestOnce();
+ watches[1].success(pos(10050));assert.equal(render().coords.sampledAtMs,10050);
+ window.isSecureContext=false;render().requestOnce();
+ assert.deepEqual(cleared,[1,2]);assert.equal(render().insecureContext,true);assert.equal(render().coords,null);
+ now=10200;watches[1].success(pos(10150));assert.equal(render().coords,null);
+ window.isSecureContext=true;navigator.geolocation=undefined;render().requestOnce();
+ assert.equal(render().unsupported,true);assert.equal(render().insecureContext,false);assert.equal(watches.length,2);
+ navigator.geolocation=geo;render().requestOnce();
+ assert.equal(render().unsupported,false);assert.equal(render().insecureContext,false);assert.equal(render().locating,true);
+ watches[2].success(pos(10150));assert.equal(render().coords.sampledAtMs,10150);assert.equal(render().locationError,null);
+ assert.deepEqual(watches[2].options,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 });
