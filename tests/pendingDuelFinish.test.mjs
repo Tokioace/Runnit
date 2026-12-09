@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish } from '../src/lib/pendingDuelFinish.ts';
+import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, prunePendingFinishes } from '../src/lib/pendingDuelFinish.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
@@ -35,9 +35,54 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
   forgetPendingFinish(userId,newer); assert.equal(readPendingFinish(userId,newer),null);
  } finally { delete globalThis.window; }
 });
+test('startup and reads remove expired or malformed pending finishes without erasing valid accounts',()=>{
+ const prefix='runnit:pending-finish:v1:';
+ const third='00000000-0000-4000-8000-000000000013';
+ const fourth='00000000-0000-4000-8000-000000000014';
+ const now=Date.now(), fresh={...payload,startedAt:now-10000};
+ const stale={...fresh,startedAt:now-4*3600000-1};
+ const store=new Map([
+  [prefix+userId,JSON.stringify(stale)],
+  [prefix+other,JSON.stringify({...fresh,userId:other,duelId:newer})],
+  [prefix+third,'{broken'],
+  [prefix+fourth,JSON.stringify({...fresh,userId:third})],
+  ['runnit:active-duel:v1:'+userId,duelId],
+  ['sb-test-auth-token','opaque'],
+ ]);
+ const storage={get length(){return store.size},key:i=>[...store.keys()][i]??null,getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ globalThis.window={localStorage:storage};
+ try{
+  prunePendingFinishes(now);
+  assert.deepEqual([...store.keys()],[prefix+other,'runnit:active-duel:v1:'+userId,'sb-test-auth-token']);
+  assert.equal(readPendingFinish(other,duelId),null);
+  assert.equal(readPendingFinish(other,newer).timeMs,fresh.timeMs);
+  store.set(prefix+userId,JSON.stringify(stale));
+  assert.equal(readPendingFinish(userId,newer),null);
+  assert.equal(store.has(prefix+userId),false);
+  store.set(prefix+userId,'{broken');
+  assert.equal(readPendingFinish(userId,duelId),null);
+  assert.equal(store.has(prefix+userId),false);
+  const localStart=now-10000;
+  store.set(prefix+userId,JSON.stringify({...fresh,startedAt:localStart-5*3600000,measurementStartedAt:localStart}));
+  prunePendingFinishes(now);
+  assert.equal(readPendingFinish(userId,duelId).measurementStartedAt,localStart);
+  // A concurrent replacement observed before removal is not discarded.
+  store.set(prefix+userId,JSON.stringify(stale));
+  let reads=0;
+  storage.getItem=k=>{
+   if(k===prefix+userId && ++reads===2)store.set(k,JSON.stringify(fresh));
+   return store.get(k)??null;
+  };
+  assert.equal(readPendingFinish(userId,duelId),null);
+  assert.equal(JSON.parse(store.get(prefix+userId)).startedAt,fresh.startedAt);
+ }finally{delete globalThis.window;}
+ const main=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
+ assert.equal((main.match(/prunePendingFinishes\(\)/g)||[]).length,1);
+ assert.ok(main.indexOf('prunePendingFinishes()')<main.indexOf('ReactDOM.createRoot('));
+});
 test('private browsing / unavailable storage falls back safely',()=>{
  globalThis.window={get localStorage(){throw Error('denied')}};
- try {assert.equal(rememberPendingFinish(payload),false);assert.equal(readPendingFinish(userId,duelId),null);assert.doesNotThrow(()=>forgetPendingFinish(userId,duelId));}
+ try {assert.equal(rememberPendingFinish(payload),false);assert.equal(readPendingFinish(userId,duelId),null);assert.doesNotThrow(()=>forgetPendingFinish(userId,duelId));assert.doesNotThrow(()=>prunePendingFinishes());}
  finally { delete globalThis.window; }
 });
 test('integration saves before RPC, restores only matched server context and guards duplicate submissions',()=>{

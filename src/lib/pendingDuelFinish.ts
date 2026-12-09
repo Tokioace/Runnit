@@ -65,16 +65,45 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
   try { window.localStorage.setItem(PREFIX + payload.userId, JSON.stringify(clean)); return true; }
   catch { return false; }
 }
+// Validate the stored identity before matching the requested duel. Expired
+// or malformed records must not survive merely because another duel is read.
+function readStoredPendingFinish(storage: Storage, userId: string, now: number): PendingFinish | null {
+  const key = PREFIX + userId;
+  const raw = storage.getItem(key);
+  if (raw === null) return null;
+  let clean: PendingFinish | null = null;
+  try {
+    const value = JSON.parse(raw);
+    if (typeof value?.duelId === 'string') clean = parsePendingFinish(value, userId, value.duelId, now);
+  } catch { /* Invalid persisted JSON. */ }
+  // Best effort: do not intentionally remove a replacement from another tab.
+  if (!clean && storage.getItem(key) === raw) storage.removeItem(key);
+  return clean;
+}
+
+/** One startup sweep, restricted to our account-keyed finish records.
+ * Keep valid results for every account; never clear unrelated storage. */
+export function prunePendingFinishes(now = Date.now()): void {
+  if (typeof window === 'undefined' || !Number.isFinite(now)) return;
+  try {
+    const storage = window.localStorage;
+    const users: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(PREFIX)) {
+        const userId = key.slice(PREFIX.length);
+        if (UUID.test(userId)) users.push(userId);
+      }
+    }
+    for (const userId of users) readStoredPendingFinish(storage, userId, now);
+  } catch { /* Restricted storage must not prevent startup. */ }
+}
+
 export function readPendingFinish(userId: string, duelId: string): PendingFinish | null {
   if (!UUID.test(userId) || !UUID.test(duelId) || typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(PREFIX + userId);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Record<string, unknown>;
-    if (value?.duelId !== duelId) return null;
-    const clean = parsePendingFinish(value, userId, duelId);
-    if (!clean) window.localStorage.removeItem(PREFIX + userId);
-    return clean;
+    const clean = readStoredPendingFinish(window.localStorage, userId, Date.now());
+    return clean?.duelId === duelId ? clean : null;
   } catch { return null; }
 }
 export function forgetPendingFinish(userId: string, duelId: string): void {
