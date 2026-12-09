@@ -255,3 +255,42 @@ test('run archive expands on demand without silently claiming complete lifetime 
  assert.equal(calculateStatsOverview([{...owner,measuredDistanceM:0}],[],when).weeklyMeasuredDistanceM,0);
  assert.match(read('src/screens/StatsScreen.tsx'),/calculateStatsOverview\(races,ghostSessions,now,totals\)/);
  });
+
+
+test('Stats goal display does not present an unconfirmed default or stale save confirmation',async()=>{
+ const screen=read('src/screens/StatsScreen.tsx');
+ const start=screen.indexOf(' const goalReady=');
+ const end=screen.indexOf(' const allEntries=',start);
+ assert.ok(start>=0&&end>start);
+ const derive=new Function('goal','stats','savedGoal','goalDraft',screen.slice(start,end)+'\nreturn {goalReady,goalMeasured,progress,saved};');
+ for(const loading of [false,true]){
+  for(const error of [null,'network']){
+   for(const saving of [false,true]){
+    for(const distance of [null,0,500,6000]){
+     for(const [savedGoal,draft] of [[null,1000],[1000,1000],[1000,3000],[5000,1000]]){
+      const ready=!loading&&!error;
+      const measured=ready&&distance!==null;
+      assert.deepEqual(derive({goalM:1000,loading,error,saving},{weeklyMeasuredDistanceM:distance},savedGoal,draft),
+       {goalReady:ready,goalMeasured:measured,progress:measured?distance/1000:0,saved:ready&&!saving&&savedGoal===1000&&draft===1000});
+     }
+    }
+   }
+  }
+ }
+ assert.match(screen,/<SpeedGauge fraction=\{progress\} active=\{active&&goalReady\} measured=\{goalMeasured\} goalReady=\{goalReady\}\/>/);
+ assert.match(screen,/formatStatsDistance\(goalReady\?goal.goalM:null\)/);
+ assert.match(screen,/aria-valuenow=\{goalMeasured\?Math.min\(goal.goalM,stats.weeklyMeasuredDistanceM\?\?0\):undefined\}/);
+ assert.match(screen,/aria-label=\{!goalReady\?'Wochenziel noch nicht bestätigt'/);
+ assert.match(screen,/if\(goal.loading\|\|goal.error\|\|savedGoal!==goal.goalM\)setSavedGoal\(null\)/);
+ const saveStart=screen.indexOf(' const saveGoal=async()=>');
+ const saveEnd=screen.indexOf('\n return <main',saveStart);
+ assert.ok(saveStart>=0&&saveEnd>saveStart);
+ for(const confirmed of [false,true]){
+  const values=[],calls=[];
+  const save=new Function('goal','goalDraft','setSavedGoal',screen.slice(saveStart,saveEnd)+'\nreturn saveGoal;')(
+   {save:async value=>{calls.push(value);return confirmed;}},5000,value=>values.push(value));
+  await save();
+  assert.deepEqual(calls,[5000]);
+  assert.deepEqual(values,confirmed?[null,5000]:[null]);
+ }
+});
