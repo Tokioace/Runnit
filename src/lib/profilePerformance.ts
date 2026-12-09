@@ -20,8 +20,8 @@ function positiveMetric(value: unknown, max: number, min = 0): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > min && value <= max ? value : null;
 }
 function largest(values: (number | null)[]): number | null {
-  const measured = values.filter((n): n is number => n !== null);
-  return measured.length ? Math.max(...measured) : null;
+  return values.reduce<number | null>((max, value) =>
+    value === null ? max : max === null ? value : Math.max(max, value), null);
 }
 
 export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: readonly SpeedRow[]): Performance {

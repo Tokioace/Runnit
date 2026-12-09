@@ -207,8 +207,12 @@ export function calculateActivityTotals(
     weeklyDistanceM: distances.length ? distances.reduce((a, b) => a + b, 0) : null,
     best50Ms: best(50), best75Ms: best(75), best100Ms: best(100),
     ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
-      const times = finishedGhosts.filter(g => g.target_distance_m === distance).map(g => g.elapsed_ms as number);
-      return [distance, times.length ? Math.min(...times) : null];
+      const fastest = finishedGhosts.reduce<number | null>((min, g) => {
+        if (g.target_distance_m !== distance) return min;
+        const time = g.elapsed_ms as number;
+        return min === null ? time : Math.min(min, time);
+      }, null);
+      return [distance, fastest];
     })) as ActivityTotals['ghostBestTimes'],
   };
 }
