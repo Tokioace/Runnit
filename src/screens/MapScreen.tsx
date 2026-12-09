@@ -1116,10 +1116,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
     let isActive = true;
+    const controller = new AbortController();
     (async () => {
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
       try {
-        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 });
+        const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal);
         if (!isActive || error || !Array.isArray(data)) return; // only a confirmed list may replace the feed
         if (finishAccountRef.current !== authUser.id) return;
 
@@ -1137,7 +1138,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               const { data: names, error: namesError } = await withRequestDeadline(signal => supabase
                 .from('users')
                 .select('id, username')
-                .in('id', hostIds).abortSignal(signal));
+                .in('id', hostIds).abortSignal(signal), undefined, controller.signal);
               if (!namesError && Array.isArray(names)) hostUsers = names.filter(row =>
                 row && typeof row.id === 'string' && typeof row.username === 'string');
             } catch {
@@ -1177,7 +1178,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         }
       }
     })();
-    return () => { isActive = false; };
+    return () => { isActive = false; controller.abort(); };
   }, [discoveryCoords?.lat, discoveryCoords?.lng, authUser?.id, discoveryRefreshTick]);
 
   // A regional view must reflect real open challenges, not invented demo
