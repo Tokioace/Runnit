@@ -8,8 +8,8 @@ test('duel recovery requests a visible reconnect refresh and removes its listene
   const end = source.indexOf('// No Realtime subscription', start);
   assert.ok(start >= 0 && end > start);
   const recovery = source.slice(start, end);
-  assert.match(recovery, /window\.addEventListener\('online', whenVisible\)/);
-  assert.match(recovery, /window\.removeEventListener\('online', whenVisible\)/);
+  assert.match(recovery, /const stopVisibleRefresh = subscribeVisibleRefresh\(whenVisible, window, document\)/);
+  assert.match(recovery, /active = false;\s*queue\.close\(\);[\s\S]*?stopVisibleRefresh\(\);/);
   assert.match(recovery, /const whenVisible = \(\) => \{\s*if \(document\.visibilityState === 'visible'\) \{\s*queue\.request\(\)/);
   assert.match(recovery, /active = false;\s*queue\.close\(\)/);
 });

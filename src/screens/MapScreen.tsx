@@ -29,6 +29,7 @@ import ArcadeMapChrome, { type ArcadeMapEntry, type ArcadeMapView } from '../com
 import { parseGeographyPoint } from '../lib/duelLocation';
 import { duelRealtimeRow, createDuelRealtimeLifetime } from '../lib/duelRealtime';
 import { createDuelRecoveryQueue, isCurrentRecovery } from '../lib/duelRecovery';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { reconcileOpenRaces } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
@@ -1077,7 +1078,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   useEffect(() => {
     if (!authUser) return;
-    const id = window.setInterval(() => setDiscoveryRefreshTick(value => value + 1), 90_000);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setDiscoveryRefreshTick(value => value + 1);
+    }, 90_000);
     return () => window.clearInterval(id);
   }, [authUser?.id]);
 
@@ -1357,17 +1360,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     };
     queue.request();
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') queue.poll(); }, 4_000);
-    document.addEventListener('visibilitychange', whenVisible);
-    window.addEventListener('focus', whenVisible);
-    window.addEventListener('online', whenVisible);
+    const stopVisibleRefresh = subscribeVisibleRefresh(whenVisible, window, document);
     return () => {
       active = false;
       queue.close();
       recoveryController.abort();
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', whenVisible);
-      window.removeEventListener('focus', whenVisible);
-      window.removeEventListener('online', whenVisible);
+      stopVisibleRefresh();
       if (requestMatchRecoveryRef.current === queue.request) {
         requestMatchRecoveryRef.current = null;
       }

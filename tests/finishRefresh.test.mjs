@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
+import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import {validateDuelResultRows} from '../src/lib/duelOutcome.ts';
 
 test('poll, focus and visibility triggers cannot overlap a pending result read',async()=>{
@@ -231,7 +232,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
  const end=source.indexOf('  const validatedResults =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window',block);
+ const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh',block);
  for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival'};
   const calls=[],changes=[],listeners=new Map();
@@ -247,7 +248,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
   const supabase={from:()=>q,rpc:()=>({abortSignal:s=>read('results',s)})};
   const events={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
   const setter=key=>value=>changes.push([key,value]);
-  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}});
+  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh);
   await started;
   const queued=listeners.get('online');queued();
   const before=changes.slice();

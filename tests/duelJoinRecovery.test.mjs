@@ -38,7 +38,13 @@ test('map handles confirmed join directly and recovers missed realtime events', 
   assert.match(map, /confirmed\.challenger_user_id !== authUser\.id/);
   assert.match(map, /applyMatchedDuel\(confirmed\)/);
   assert.match(map, /applyMatchedDuel\(row\)/);
-  assert.match(map, /document\.addEventListener\('visibilitychange', whenVisible\)/);
+  const recovery = map.slice(map.indexOf('// Mobile Safari may suspend Realtime'), map.indexOf('// No Realtime subscription'));
+  assert.match(recovery, /const whenVisible = \(\) => \{\s*if \(document.visibilityState === 'visible'\) \{\s*queue.request\(\);\s*setDiscoveryRefreshTick\(tick => tick \+ 1\);/);
+  assert.match(recovery, /const stopVisibleRefresh = subscribeVisibleRefresh\(whenVisible, window, document\)/);
+  assert.match(recovery, /active = false;\s*queue.close\(\);\s*recoveryController.abort\(\);\s*window.clearInterval\(id\);\s*stopVisibleRefresh\(\);/);
+  const visible = readFileSync(new URL('../src/lib/visibleRefresh.ts', import.meta.url), 'utf8');
+  assert.match(visible, /documentTarget.addEventListener\('visibilitychange', onVisibility\)/);
+  assert.match(visible, /documentTarget.removeEventListener\('visibilitychange', onVisibility\)/);
   assert.match(map, /\.eq\('status', 'matched'\)/);
   assert.match(map, /setOpenRuns\(previous => previous\.filter\(run => run\.id !== row\.id\)\)/);
   assert.match(map, /latest\?\.status === 'matched'/);
