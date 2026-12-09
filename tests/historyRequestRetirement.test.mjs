@@ -64,7 +64,7 @@ test('history distinguishes valid empty server lists from absent or malformed re
   for(const invalid of [null,undefined,{},'bad',42]) assert.throws(()=>check({data:invalid}),/Invalid .* history response/);
  }
  assert.doesNotMatch(s,/Response\.data \?\? \[\]|response\.data \?\? \[\]/);
- assert.match(s,/catch \{\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
+ assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
 });
 
 test('personal history rejects duplicate, foreign and invalid row identities',()=>{
