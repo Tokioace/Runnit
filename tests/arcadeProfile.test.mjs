@@ -26,7 +26,7 @@ test('User information is private, optional and free of invented athlete achieve
   assert.match(s, /supabase.auth.updateUser/);
   assert.match(s, /RANGLISTEN-DATENSCHUTZ/);
   assert.match(s, /leaderboard_opt_in/);
-  assert.match(s, /select\('leaderboard_opt_in'\)\.single\(\)/);
+  assert.match(s, /select\('id,leaderboard_opt_in'\)\.single\(\)/);
 });
 test('Profile retains editable account, privacy, calibration, diagnostics and guest links', () => {
   const s = read('src/screens/ProfileScreen.tsx');
