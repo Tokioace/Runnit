@@ -946,19 +946,21 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
     let isActive = true;
+    const controller = new AbortController();
     const city = cityName || 'Berlin';
-    (async () => {
+    setPlayers([]);
+    void (async () => {
       if (!isActive) return;
       setLoadingGhosts(true);
       try {
         // Try to load from database first
-        const { data: ghostRows, error } = await getTopGhostRuns(supabase, city);
+        const { data: ghostRows, error } = await getTopGhostRuns(supabase, city, 100, controller.signal);
         if (!isActive) return;
         
         let newPlayers: Player[] = [];
         
         // If database has data, use it
-        if (!error && ghostRows && ghostRows.length > 0) {
+        if (!error && Array.isArray(ghostRows) && ghostRows.length > 0) {
           newPlayers = ghostRows.map((r: any, idx: number) => {
             const username: string = r.username || `runner${String(idx + 1).padStart(2, '0')}`;
             const lat = typeof r.user_lat === 'number' ? r.user_lat : center.lat;
@@ -979,12 +981,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         
         if (!isActive) return;
         setPlayers(newPlayers);
+      } catch {
+        // Optional leaderboard data must never interrupt the map.
+        if (isActive) setPlayers([]);
       } finally {
         if (isActive) setLoadingGhosts(false);
       }
     })();
     return () => {
       isActive = false;
+      controller.abort();
     };
   }, [cityName, authUser?.id]);
 
