@@ -12,9 +12,11 @@ export type DuelMotionEvidence = Readonly<{
 
 /** A partial count remains diagnostic, but cannot establish full-race
  * step length. Explicitly absent samples are not a measured zero.
- * Preserve legacy callers without persisted motion evidence. */
+ * Preserve legacy callers without persisted motion evidence. Only a read
+ * of historical profile data may retain a standalone stored stride. */
 export function duelObservedStepMetrics(
   stepsCount: number | undefined, stepLengthAvgM: number | undefined, evidence: unknown,
+  allowLegacyStoredStride = false,
 ): { stepsCount?: number; stepLengthAvgM?: number } {
   const motion = evidence && typeof evidence === 'object' ? evidence as Partial<DuelMotionEvidence> : null;
   const absent = motion?.motionSamples === 0;
@@ -26,9 +28,10 @@ export function duelObservedStepMetrics(
     ? stepsCount : undefined;
   const stride = typeof stepLengthAvgM === 'number' && Number.isFinite(stepLengthAvgM) &&
     stepLengthAvgM >= 0 && stepLengthAvgM <= 10 ? stepLengthAvgM : undefined;
+  const legacyStride = allowLegacyStoredStride && stepsCount === undefined && !absent;
   return {
     stepsCount: count,
-    stepLengthAvgM: count === undefined || count === 0 || motion?.motionEvidence === 'incomplete'
+    stepLengthAvgM: (count === undefined && !legacyStride) || count === 0 || motion?.motionEvidence === 'incomplete'
       ? undefined : stride,
   };
 }

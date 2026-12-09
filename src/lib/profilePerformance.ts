@@ -42,9 +42,9 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
     return !(evidence && typeof evidence === 'object' && 'motionEvidence' in evidence &&
       evidence.motionEvidence === 'incomplete');
   }).map(row => ({
-    // Reuse the submission boundary: a known empty recording cannot
-    // establish steps or stride, including older stored summaries.
-    ...duelObservedStepMetrics(row.steps_count ?? undefined, row.step_length_m_avg ?? undefined, row.metrics_json),
+    // Retain standalone stride values from historical rows without a count.
+    // This read-only exception is never used for new or recovered writes.
+    ...duelObservedStepMetrics(row.steps_count ?? undefined, row.step_length_m_avg ?? undefined, row.metrics_json, true),
     timeMs: row.time_ms,
   }));
   const ghostMotion = ghostRows.filter(row => row.motion_permission === 'granted' &&
