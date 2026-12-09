@@ -3,14 +3,12 @@ import { readCompleteOwnedRows, OwnedHistoryResponseError } from './readComplete
 import { getHistoryPairBatch } from './getHistoryPairBatch.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import {
-  archivedPersonalTimes, calculateActivityTotals, currentLocalWeekStart,
+  archivedPersonalTimes,
   hasRequestedDuelMetadata, hasValidGhostHistoryMeasurements, raceHistoryFromServer,
   type StoredArchivedPersonalTime, type StoredDuelResult, type StoredDuel, type StoredGhostSession,
   type PairedResult, type RaceHistoryItem,
 } from '../lib/runnerHistory.ts';
 import { isMissingGhostAccelerationRead, profilePerformance } from '../lib/profilePerformance.ts';
-import { calculateStatsOverview } from '../lib/statsDashboard.ts';
-import { runnerMedals } from '../lib/runnerMedals.ts';
 
 const DUEL_COLUMNS = 'duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json,step_length_m_avg';
 const GHOST_COLUMNS = 'id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted';
@@ -25,8 +23,9 @@ type Options = {
   timeoutMs?: number;
 };
 
-/** Prepared statistics source; not called by current screens.
- * Existing reducers own all metric/outcome rules. Complete means every
+/** Complete statistics source, used only by the explicit opt-in mode.
+ * Existing reducers own all metric/outcome rules; activity totals, overview
+ * and medals are calculated by their actual consumers, not twice here. Complete means every
  * requested source scan reached its end, not a transactional snapshot.
  * Missing metadata or unavailable batch RPC fails closed. No per-duel
  * RPC fallback, no feature activation and no unbounded retry loop.
@@ -38,7 +37,6 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
   if (!Number.isInteger(maxRequests) || maxRequests < 1 || maxRequests > MAX_REQUESTS ||
       !Number.isFinite(asOf) || typeof options.includeArchive !== 'boolean')
     throw new Error('Invalid statistics read options');
-  const now = new Date(asOf);
   return withRequestDeadline(async signal => {
     let requests = 0;
     const beforeRequest = () => {
@@ -99,11 +97,8 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
     if (signal.aborted) throw new Error('Retired statistics request');
     const races = [...raceHistoryFromServer(owner, own, duels, pairs), ...archive]
       .sort((a,b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
-    const totals = calculateActivityTotals(races, ghosts, currentLocalWeekStart(now), asOf);
     return {
-      ownerId: owner, races, ghostSessions: ghosts, totals,
-      overview: calculateStatsOverview(races, ghosts, now, totals),
-      medals: runnerMedals(races, ghosts, asOf),
+      ownerId: owner, races, ghostSessions: ghosts,
       performance: profilePerformance(own, ghosts.filter(g => g.run_state === 'finished')),
       asOf, requests,
     };
