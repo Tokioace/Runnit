@@ -108,8 +108,8 @@ def split_candidate(sql, anchor):
     return before.rstrip(), anchor + after
 
 
-def partial_rehearsal(source):
-    """Build a rollback-only model of already installed beta objects, not a hosted installer."""
+def partial_rehearsal(source, *, commit=False):
+    """Build a disposable model of already installed beta objects, not a hosted installer."""
     reviewed = {name: read_candidate(source, name)[1] for name in ORDER}
     session_setup, session_delta = split_candidate(reviewed["session_access_guard.sql"],
         "-- Explicit client ACL allowlists;")
@@ -132,9 +132,30 @@ def partial_rehearsal(source):
     def ordered_sections(sections):
         return "\n\n".join("-- Reviewed source: " + name + "\n" + sections[name]
                            for name in ORDER if name in sections)
-    # The fixture and delta run inside one outer transaction in the existing
-    # fresh-schema test. The outer rollback restores the original baseline.
-    return r"""-- DISPOSABLE CI ONLY. NOT A HOSTED MIGRATION.
+    # The rollback and committed paths use identical setup, delta and assertions.
+    # Only the committed path persists the fixture before the delta transaction.
+    setup_end = r"""
+COMMIT;
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+LOCK TABLE auth.users, auth.sessions, public.users, public.duels,
+ public.duel_results, public.ghost_runs, public.ghost_run_sessions,
+ public.runner_stats_preferences, public.account_deletion_requests,
+ public.archived_personal_duel_times, public.runner_ranking_regions IN ACCESS EXCLUSIVE MODE;
+DO $partial_baseline$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+ OR (SELECT catalog FROM release_catalog_snapshot)
+    IS DISTINCT FROM (SELECT catalog FROM partial_catalog_before)
+ OR (SELECT evidence FROM partial_beta_rows)
+    IS DISTINCT FROM (SELECT evidence FROM partial_rows_before)
+ THEN RAISE EXCEPTION 'Committed partial baseline differs before delta'; END IF;
+END
+$partial_baseline$;
+""" if commit else ""
+    payload = r"""-- DISPOSABLE CI ONLY. NOT A HOSTED MIGRATION.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
@@ -153,11 +174,30 @@ $partial_guard$;
 \ir verify_installed_session_policies.sql
 CREATE TEMP TABLE partial_catalog_before AS SELECT catalog FROM release_catalog_snapshot;
 CREATE TEMP TABLE partial_rows_before AS SELECT evidence FROM partial_beta_rows;
+""" + setup_end + r"""
 SAVEPOINT partial_delta;
 """ + ordered_sections(delta) + r"""
 \ir verify_installed_session_policies.sql
 \ir verify_installed_acl.sql
 \ir partial_beta_assertions.sql
+"""
+    if commit:
+        return payload + r"""
+COMMIT;
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+\ir verify_installed_session_policies.sql
+\ir verify_installed_acl.sql
+\ir partial_beta_assertions.sql
+\ir partial_beta_cleanup.sql
+COMMIT;
+DROP TABLE partial_catalog_before;
+DROP TABLE partial_rows_before;
+DROP VIEW partial_beta_rows;
+\echo [partial-beta-commit] committed delta reverified and synthetic fixture removed; full suite follows
+"""
+    return payload + r"""
 ROLLBACK TO SAVEPOINT partial_delta;
 DO $partial_restored$
 BEGIN
@@ -188,9 +228,12 @@ if __name__ == "__main__":
     operation.add_argument("--output", type=Path)
     operation.add_argument("--verify", type=Path)
     operation.add_argument("--partial-output", type=Path)
+    operation.add_argument("--partial-commit-output", type=Path)
     args = parser.parse_args()
     if args.partial_output is not None:
         args.partial_output.write_text(partial_rehearsal(args.source), encoding="utf-8")
+    elif args.partial_commit_output is not None:
+        args.partial_commit_output.write_text(partial_rehearsal(args.source, commit=True), encoding="utf-8")
     elif args.verify is not None:
         verify(args.source, args.verify)
         print("Disposable rehearsal bundle matches reviewed source")

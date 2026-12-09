@@ -85,6 +85,24 @@ class PartialBetaRehearsalTest(unittest.TestCase):
         self.assertNotIn("\nCOMMIT;\n", sql)
         self.assertIn(r"\ir verify_installed_acl.sql", delta)
 
+    def test_committed_delta_is_identical_to_rollback_delta(self):
+        rolled_back = rehearsal.partial_rehearsal(self.source)
+        committed = rehearsal.partial_rehearsal(self.source, commit=True)
+        self.assertEqual(committed, rehearsal.partial_rehearsal(self.source, commit=True))
+        def delta(sql):
+            return sql.split("SAVEPOINT partial_delta;", 1)[1].split(
+                r"\ir partial_beta_assertions.sql", 1)[0]
+        self.assertEqual(delta(rolled_back), delta(committed))
+        setup, remainder = committed.split("SAVEPOINT partial_delta;", 1)
+        self.assertIn("\nCOMMIT;\nBEGIN;\n", setup)
+        self.assertIn("Committed partial baseline differs before delta", setup)
+        self.assertIn("ACCESS EXCLUSIVE MODE", setup)
+        self.assertIn("\nCOMMIT;\nBEGIN;\n", remainder)
+        self.assertEqual(remainder.count(r"\ir partial_beta_assertions.sql"), 2)
+        self.assertIn(r"\ir partial_beta_cleanup.sql", remainder)
+        self.assertIn("[partial-beta-commit]", remainder)
+        self.assertNotIn("ROLLBACK TO SAVEPOINT partial_delta", remainder)
+
     def test_boundary_drift_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "source boundary changed"):
             rehearsal.split_candidate("SELECT 1;", "-- boundary")
