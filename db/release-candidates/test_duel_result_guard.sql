@@ -171,6 +171,74 @@ END
 $role_test$;
 RESET ROLE;
 
+-- Simulate delayed cleanup with matched rows on both sides of the existing
+-- four-hour boundary. Seed inside the same statement for exact cutoff tests.
+DO $recovery_deadline$
+DECLARE
+  boundary timestamptz := statement_timestamp()-interval '4 hours';
+  host uuid := '00000000-0000-4000-8000-000000000011';
+  guest uuid := '00000000-0000-4000-8000-000000000012';
+  before_id uuid := '00000000-0000-4000-8000-000000000031';
+  exact_id uuid := '00000000-0000-4000-8000-000000000032';
+  late_id uuid := '00000000-0000-4000-8000-000000000033';
+  prior_id uuid := '00000000-0000-4000-8000-000000000034';
+  d uuid; r public.duel_results; original_id uuid;
+BEGIN
+ INSERT INTO public.duels(id,host_user_id,challenger_user_id,target_distance_m,start_at,status) VALUES
+  (before_id,host,guest,50,boundary+interval '1 millisecond','matched'),
+  (exact_id,host,guest,50,boundary,'matched'),
+  (late_id,host,guest,50,boundary-interval '1 millisecond','matched'),
+  (prior_id,host,guest,50,boundary-interval '1 minute','matched');
+ -- Historical first finish predates expiry. Do not lose it if its response
+ -- was lost and the athlete repeats the RPC after the deadline.
+ INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
+ VALUES(prior_id,host,6500,boundary+interval '1 minute') RETURNING id INTO original_id;
+ PERFORM set_config('test.actor',host::text,true);
+ r := public.submit_duel_result(before_id,6000);
+ IF r.time_ms IS DISTINCT FROM 6000 THEN RAISE EXCEPTION 'Pre-cutoff finish denied'; END IF;
+ FOREACH d IN ARRAY ARRAY[exact_id,late_id] LOOP
+  BEGIN
+   PERFORM public.submit_duel_result(d,6000);
+   RAISE EXCEPTION 'Expired first finish accepted: %',d;
+  EXCEPTION WHEN check_violation THEN
+   IF SQLERRM <> 'Duel finish recovery window expired' THEN RAISE; END IF;
+  END;
+ END LOOP;
+ r := public.submit_duel_result(prior_id,7000);
+ IF r.id IS DISTINCT FROM original_id OR r.time_ms IS DISTINCT FROM 6500 THEN
+  RAISE EXCEPTION 'Expired retry did not preserve original finish';
+ END IF;
+ PERFORM set_config('test.actor',guest::text,true);
+ BEGIN
+  PERFORM public.submit_duel_result(prior_id,6000);
+  RAISE EXCEPTION 'Expired opponent first finish accepted';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM <> 'Duel finish recovery window expired' THEN RAISE; END IF;
+ END;
+ IF EXISTS(SELECT 1 FROM public.duel_results WHERE duel_id IN (exact_id,late_id))
+ OR (SELECT count(*) FROM public.duel_results WHERE duel_id=prior_id)<>1
+ OR EXISTS(SELECT 1 FROM public.duels WHERE id IN (before_id,exact_id,late_id,prior_id) AND status<>'matched')
+ THEN RAISE EXCEPTION 'Expired request mutated result or lifecycle'; END IF;
+END
+$recovery_deadline$;
+-- Exercise the same expiry denial through actual client role privileges.
+SET LOCAL ROLE authenticated;
+DO $recovery_role$
+BEGIN
+ PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000011',true);
+ BEGIN
+  PERFORM public.submit_duel_result('00000000-0000-4000-8000-000000000033',6000);
+  RAISE EXCEPTION 'Authenticated expired submission accepted';
+ EXCEPTION WHEN check_violation THEN
+  IF SQLERRM <> 'Duel finish recovery window expired' THEN RAISE; END IF;
+ END;
+ IF (public.submit_duel_result('00000000-0000-4000-8000-000000000034',7000)).time_ms IS DISTINCT FROM 6500 THEN
+  RAISE EXCEPTION 'Authenticated expired retry failed';
+ END IF;
+END
+$recovery_role$;
+RESET ROLE;
+
 -- Synthetic historical rows deliberately bypass the submission guard as the
 -- fixture owner. They represent legacy / imported untrusted records.
 INSERT INTO public.users(id,username,leaderboard_opt_in) VALUES

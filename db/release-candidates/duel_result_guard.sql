@@ -60,6 +60,12 @@ BEGIN
     RAISE EXCEPTION 'Duel has not started or is no longer active'
       USING ERRCODE='23514';
   END IF;
+  -- Same inclusive four-hour retirement boundary as the existing stale-duel
+  -- cleanup. Admission cannot depend on the scheduler running on time.
+  -- Existing results were returned above: this only denies a new finish.
+  IF v_duel.start_at <= statement_timestamp() - interval '4 hours' THEN
+    RAISE EXCEPTION 'Duel finish recovery window expired' USING ERRCODE='23514';
+  END IF;
   -- Server-owned target and clock. These intentionally generous bounds reject
   -- impossible claims; they do not verify athletic authenticity.
   IF v_duel.target_distance_m IS NULL
