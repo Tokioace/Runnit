@@ -30,6 +30,14 @@ GRANT USAGE ON SCHEMA public, auth TO authenticated, anon;
 GRANT INSERT ON public.duels TO authenticated;
 CREATE POLICY host_insert ON public.duels FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = host_user_id AND status = 'open');
+-- Model separately granted historical column ACLs; table REVOKE alone
+-- cannot clear them. This is synthetic, not a claim about hosted grants.
+GRANT INSERT (time_ms), UPDATE (time_ms) ON public.duel_results TO authenticated;
+GRANT INSERT (user_id) ON public.duel_results TO PUBLIC;
+GRANT UPDATE (metrics_json) ON public.duel_results TO anon;
+GRANT UPDATE (start_at) ON public.duels TO authenticated;
+GRANT UPDATE (host_ready) ON public.duels TO PUBLIC;
+GRANT UPDATE (challenger_ready) ON public.duels TO anon;
 \ir duel_result_guard.sql
 \ir beta_ranking_guard.sql
 
@@ -88,7 +96,16 @@ BEGIN
   IF has_function_privilege('anon','public.submit_duel_result(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'anonymous execute is permitted';
   END IF;
-  IF has_table_privilege('authenticated','public.duel_results','INSERT') THEN
+  IF has_table_privilege('authenticated','public.duel_results','INSERT,UPDATE,DELETE')
+ OR has_any_column_privilege('authenticated','public.duel_results','INSERT,UPDATE')
+ OR has_any_column_privilege('anon','public.duel_results','INSERT,UPDATE')
+ OR has_any_column_privilege('anon','public.duels','UPDATE')
+ OR has_table_privilege('authenticated','public.duels','UPDATE')
+ OR NOT has_column_privilege('authenticated','public.duels','status','UPDATE')
+ OR EXISTS (SELECT 1 FROM pg_attribute c
+   WHERE c.attrelid='public.duels'::regclass AND c.attnum>0 AND NOT c.attisdropped
+     AND c.attname<>'status'
+     AND has_column_privilege('authenticated',c.attrelid,c.attnum,'UPDATE')) THEN
     RAISE EXCEPTION 'direct result insert is permitted';
   END IF;
   PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000013',true);
