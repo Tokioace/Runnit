@@ -8,6 +8,20 @@ BEGIN
  IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>1 THEN RAISE EXCEPTION 'unexpected eligible duel count'; END IF;
 END
 $eligibility$;
+-- Replay must be read-only, deterministic and inaccessible as a private RPC.
+DO $replay_contract$
+BEGIN
+ IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
+ OR has_function_privilege('anon','runnit_private.beta_record_scores(integer)','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.beta_record_scores(integer)','EXECUTE')
+ OR has_schema_privilege('anon','runnit_private','USAGE')
+ OR has_schema_privilege('authenticated','runnit_private','USAGE') THEN
+  RAISE EXCEPTION 'private ranking internals exposed';
+ END IF;
+END
+$replay_contract$;
+CREATE TEMP TABLE replay_before AS SELECT * FROM runnit_private.replay_beta_elo();
 SET ROLE anon;
 DO $test$
 BEGIN
@@ -35,4 +49,16 @@ BEGIN
 END
 $test$;
 RESET ROLE;
+DO $replay_after$
+BEGIN
+ IF EXISTS (
+ (SELECT * FROM replay_before EXCEPT ALL SELECT * FROM runnit_private.replay_beta_elo())
+ UNION ALL
+ (SELECT * FROM runnit_private.replay_beta_elo() EXCEPT ALL SELECT * FROM replay_before)
+ ) THEN RAISE EXCEPTION 'ranking reads or consent changed replay'; END IF;
+ IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>1 THEN
+  RAISE EXCEPTION 'ranking reads changed eligibility';
+ END IF;
+END
+$replay_after$;
 ROLLBACK;
