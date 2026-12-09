@@ -1002,7 +1002,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     void (async () => {
       try {
         const json = await withRequestDeadline(async signal => {
-          const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' }, signal });
+          const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
           if (!res.ok) throw new Error('IP lookup failed');
           return await res.json();
         }, 15000, controller.signal);
@@ -1045,9 +1045,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const controller = new AbortController();
     void (async () => {
       try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=10&addressdetails=1`;
+        // City display only: match the existing Photon lookup's three-decimal precision.
+        // Keep the original GPS coordinates for discovery, throttling and race measurement.
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat.toFixed(3))}&lon=${encodeURIComponent(lng.toFixed(3))}&zoom=10&addressdetails=1`;
         const json = await withRequestDeadline(async signal => {
-          const res = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+          const res = await fetch(url, { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
           if (!res.ok) throw new Error('Reverse geocoding failed');
           return await res.json();
         }, 15000, controller.signal);
