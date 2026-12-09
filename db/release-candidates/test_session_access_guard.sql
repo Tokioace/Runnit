@@ -19,7 +19,20 @@ INSERT INTO auth.users SELECT id FROM public.users;
 \ir account_deletion_requests.sql
 \ir account_erasure_guard.sql
 \ir shared_duel_erasure.sql
+-- Model explicit historical function grants as well as default PUBLIC access.
+GRANT EXECUTE ON FUNCTION public.guard_duel_cancellation() TO PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.runnit_duel_lifecycle_guard() TO anon, authenticated;
 \ir session_access_guard.sql
+DO $trigger_acl$
+BEGIN
+ IF has_function_privilege('anon','public.guard_duel_cancellation()','EXECUTE')
+ OR has_function_privilege('authenticated','public.guard_duel_cancellation()','EXECUTE')
+ OR has_function_privilege('anon','public.runnit_duel_lifecycle_guard()','EXECUTE')
+ OR has_function_privilege('authenticated','public.runnit_duel_lifecycle_guard()','EXECUTE') THEN
+  RAISE EXCEPTION 'Internal trigger function exposed';
+ END IF;
+END
+$trigger_acl$;
 INSERT INTO auth.sessions VALUES
  ('10000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000011',NULL),
  ('10000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000012',NULL),
