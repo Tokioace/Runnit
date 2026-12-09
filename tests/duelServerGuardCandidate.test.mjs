@@ -32,3 +32,16 @@ test('staged duel creation grants exclude client-controlled clock and ready stat
   assert.match(candidate,/REVOKE UPDATE ON TABLE public.duels FROM PUBLIC, anon, authenticated/);
   assert.match(candidate,/GRANT UPDATE \(status\) ON TABLE public.duels TO authenticated/);
 });
+
+const sessionCandidate = read('db/release-candidates/session_access_guard.sql');
+test('session-gated finish delegates to the single private canonical implementation', () => {
+  const wrapper = sessionCandidate.slice(sessionCandidate.indexOf('CREATE OR REPLACE FUNCTION public.submit_duel_result('));
+  assert.match(candidate,/CREATE OR REPLACE FUNCTION runnit_private\.submit_duel_result_core\(/);
+  assert.match(candidate,/REVOKE ALL ON FUNCTION runnit_private\.submit_duel_result_core\([^\n]+\)\s+FROM PUBLIC, anon, authenticated/);
+  assert.match(wrapper,/IF NOT runnit_session_private\.has_live_session\(\) THEN/);
+  assert.ok(wrapper.indexOf('has_live_session()') < wrapper.indexOf('RETURN runnit_private.submit_duel_result_core('));
+  assert.doesNotMatch(wrapper,/INSERT INTO public\.duel_results|jsonb_each\(p_metrics_json\)|FOR UPDATE/);
+  assert.equal((candidate.match(/INSERT INTO public\.duel_results/g)||[]).length,1);
+  assert.match(candidate,/RETURN runnit_private\.submit_duel_result_core\(/);
+  assert.match(candidate,/e\.key = 'stepCounterVersion' AND e\.value = '"live-peak-sprint-v1"'/);
+});
