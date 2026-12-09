@@ -10,6 +10,17 @@ export type DuelMotionEvidence = Readonly<{
   sprintCadenceSpm: number | null;
 }>;
 
+/** Match the staged server's completeness rule for allowlisted aggregates.
+ * Missing legacy fields alone do not establish an incomplete capture. */
+export function hasIncompleteDuelMotionEvidence(evidence: unknown): boolean {
+  if (!evidence || typeof evidence !== 'object') return false;
+  const { motionEvidence, motionSamples, motionCoverage, motionGapCount } = evidence as Partial<DuelMotionEvidence>;
+  return motionEvidence === 'incomplete' ||
+    (typeof motionSamples === 'number' && Number.isInteger(motionSamples) && motionSamples >= 0 && motionSamples < 10) ||
+    (typeof motionCoverage === 'number' && motionCoverage >= 0 && motionCoverage < 0.7) ||
+    (typeof motionGapCount === 'number' && Number.isInteger(motionGapCount) && motionGapCount > 0 && motionGapCount <= 30000);
+}
+
 /** A partial count remains diagnostic, but cannot establish full-race
  * step length. Explicitly absent samples are not a measured zero.
  * Preserve legacy callers without persisted motion evidence. Only a read
@@ -31,7 +42,7 @@ export function duelObservedStepMetrics(
   const legacyStride = allowLegacyStoredStride && stepsCount === undefined && !absent;
   return {
     stepsCount: count,
-    stepLengthAvgM: (count === undefined && !legacyStride) || count === 0 || motion?.motionEvidence === 'incomplete'
+    stepLengthAvgM: (count === undefined && !legacyStride) || count === 0 || hasIncompleteDuelMotionEvidence(evidence)
       ? undefined : stride,
   };
 }

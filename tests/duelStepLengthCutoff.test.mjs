@@ -106,3 +106,32 @@ test('malformed optional steps cannot poison live or recovered integer RPC argum
  assert.deepEqual(duelObservedStepMetrics(0,2,{}),{stepsCount:0,stepLengthAvgM:undefined});
  assert.deepEqual(duelObservedStepMetrics(10000,10,{}),{stepsCount:10000,stepLengthAvgM:10});
 });
+
+test('contradictory allowlisted motion aggregates retain partial counts but never full-race stride', async () => {
+ const {submitDuelResult}=await import('../src/db/submitDuelResult.ts');
+ const {parsePendingFinish}=await import('../src/lib/pendingDuelFinish.ts');
+ const {duelObservedStepMetrics}=await import('../src/lib/duelMotionEvidence.ts');
+ const userId='00000000-0000-4000-8000-000000000001',duelId='00000000-0000-4000-8000-000000000002';
+ const now=1700000010000;
+ const calls=[];
+ const client={rpc:(name,args)=>({abortSignal:async()=>{calls.push(args);return {data:null,error:null};}})};
+ for(const target of [50,75,100]){
+  const finished=advance(crossing(target),target+2,(target/5+1)*1000);
+  for(const patch of [{motionSamples:9},{motionCoverage:.699},{motionGapCount:1}]){
+   const evidence={motionEvidence:'consistent',motionSamples:10,motionCoverage:.7,motionGapCount:0,sprintCadenceSpm:null,...patch};
+   assert.equal(duelGpsMetrics(finished,25,evidence).stepLengthAvgM,undefined);
+   assert.deepEqual(duelObservedStepMetrics(25,2,evidence),{stepsCount:25,stepLengthAvgM:undefined});
+   const pending=parsePendingFinish({userId,duelId,startedAt:now-10000,timeMs:9000,targetDistanceM:target,metrics:{stepsCount:25,stepLengthAvgM:2,maxSpeedMps:8,metricsJson:evidence}},userId,duelId,now);
+   assert.equal(pending.metrics.stepLengthAvgM,undefined);
+   assert.equal(pending.metrics.stepsCount,25);
+   await submitDuelResult(client,duelId,9000,{stepsCount:25,stepLengthAvgM:2,maxSpeedMps:8,metricsJson:evidence});
+   assert.equal(calls.at(-1).p_step_length_m_avg,null);
+   assert.equal(calls.at(-1).p_steps_count,25);
+   assert.equal(calls.at(-1).p_time_ms,9000);
+   assert.equal(calls.at(-1).p_max_speed_mps,8);
+  }
+ }
+ for(const evidence of [{},{motionSamples:10,motionCoverage:.7,motionGapCount:0},{motionSamples:9.5,motionCoverage:-1,motionGapCount:30001}]){
+  assert.deepEqual(duelObservedStepMetrics(25,2,evidence),{stepsCount:25,stepLengthAvgM:2});
+ }
+});
