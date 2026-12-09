@@ -1,4 +1,5 @@
 import { normalizeRankingRegion, type RankingRegion } from './leaderboardRegion.ts';
+import { withRequestDeadline } from './requestDeadline.ts';
 
 export type RegionHit = { region:RankingRegion; context:string };
 interface RankingGeocoder {
@@ -44,19 +45,21 @@ export function createPhotonGeocoder(fetcher:typeof fetch=fetch):RankingGeocoder
   if(cached&&cached.expires>Date.now())return cached.hits;
   if(busy||Date.now()-lastRequest<1000)throw new Error('Bitte kurz warten und erneut suchen.');
   busy=true;lastRequest=Date.now();
-  const controller=new AbortController();
-  const abort=()=>controller.abort();
-  signal?.addEventListener('abort',abort,{once:true});
-  const timer=setTimeout(abort,8000);
   try{
-   const response=await fetcher('https://photon.komoot.io/'+key,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
-   if(!response.ok)throw new Error('Ortssuche momentan nicht verfügbar');
-   const hits=parsePhotonRegions(await response.json());
-   if(controller.signal.aborted)throw new Error('Location request cancelled');
+   const hits=await withRequestDeadline(async requestSignal=>{
+    const response=await fetcher('https://photon.komoot.io/'+key,{signal:requestSignal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    if(requestSignal.aborted)throw new Error('Location request cancelled');
+    if(!response.ok)throw new Error('Ortssuche momentan nicht verfügbar');
+    const payload=await response.json();
+    if(requestSignal.aborted)throw new Error('Location request cancelled');
+    return parsePhotonRegions(payload);
+   },8000,signal);
+   // A retired transport cannot publish into the shared cache.
+   if(signal?.aborted)throw new Error('Location request cancelled');
    if(cache.size>=64)cache.delete(cache.keys().next().value!);
    cache.set(key,{expires:Date.now()+300000,hits});
    return hits;
-  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);busy=false;}
+  }finally{busy=false;}
  }
  return {
   async search(query,countryCode,signal,scope){

@@ -39,3 +39,70 @@ test('administrative associations are not selectable and country scope excludes 
  const hits=await api.search('Japan',undefined,undefined,'country');
  assert.equal(hits.length,1);assert.equal(hits[0].region.countryCode,'JP');assert.equal(hits[0].region.cityId,null);
 });
+
+
+test('Photon deadline bounds both fetch and JSON and retires late transports without caching or unlocking a successor',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout'],now:100000});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ for(const scenario of ['fetch-timeout','body-timeout','fetch-abort','body-abort']){
+  const parent=new AbortController(),calls=[];
+  let release,releaseNext,bodyReads=0;
+  const api=createPhotonGeocoder((url,options)=>{
+   calls.push({url,options});
+   if(calls.length===1){
+    const stalled=new Promise(resolve=>{release=resolve;});
+    if(scenario.startsWith('fetch'))return stalled;
+    return Promise.resolve({ok:true,json:()=>{bodyReads++;return stalled;}});
+   }
+   return new Promise(resolve=>{releaseNext=resolve;});
+  });
+  const first=api.search('Stuttgart',undefined,parent.signal);
+  const rejected=assert.rejects(first,scenario.endsWith('timeout')?/deadline exceeded/:/Request aborted/);
+  await flush();
+  assert.equal(calls.length,1);
+  assert.equal(bodyReads,scenario.startsWith('body')?1:0);
+  await assert.rejects(api.search('Backnang'),/Bitte kurz warten/);
+  if(scenario.endsWith('timeout')){
+   t.mock.timers.tick(7999);await flush();
+   assert.equal(calls[0].options.signal.aborted,false);
+   t.mock.timers.tick(1);
+  }else parent.abort();
+  await rejected;
+  assert.equal(calls[0].options.signal.aborted,true);
+  t.mock.timers.tick(1000);
+  const next=api.search('Stuttgart');
+  await flush();
+  assert.equal(calls.length,2);
+  release(scenario.startsWith('fetch')?{ok:true,json:async()=>{bodyReads++;return payload(city);}}:payload(city));
+  await flush();
+  assert.equal(bodyReads,scenario.startsWith('body')?1:0);
+  assert.equal(calls[1].options.signal.aborted,false);
+  await assert.rejects(api.search('Stuttgart'),/Bitte kurz warten/);
+  releaseNext({ok:true,json:async()=>payload({...city,name:'Backnang',osm_id:456})});
+  const rows=await next;
+  assert.equal(rows[0].region.cityName,'Backnang');
+  assert.deepEqual(await api.search('Stuttgart'),rows);
+  assert.equal(calls.length,2);
+  t.mock.timers.tick(1000);
+ }
+});
+
+test('Photon pre-abort and transport errors cannot create a cache entry',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout'],now:100000});
+ let calls=0;
+ const api=createPhotonGeocoder(async()=>{
+  calls++;
+  if(calls===1)throw Error('offline');
+  if(calls===2)return {ok:true,json:async()=>{throw Error('bad body');}};
+  return {ok:true,json:async()=>payload(city)};
+ });
+ const parent=new AbortController();parent.abort();
+ await assert.rejects(api.search('Stuttgart',undefined,parent.signal),/cancelled/);
+ assert.equal(calls,0);
+ await assert.rejects(api.search('Stuttgart'),/offline/);
+ t.mock.timers.tick(1000);
+ await assert.rejects(api.search('Stuttgart'),/bad body/);
+ t.mock.timers.tick(1000);
+ assert.equal((await api.search('Stuttgart'))[0].region.cityName,'Stuttgart');
+ assert.equal(calls,3);
+});
