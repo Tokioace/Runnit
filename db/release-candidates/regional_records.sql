@@ -31,13 +31,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid limit' USING ERRCODE = '22023';
   END IF;
 
-  IF p_scope IS NULL OR p_scope NOT IN ('global','country','city')
-    OR (p_scope='global' AND (p_country IS NOT NULL OR p_city IS NOT NULL))
-    OR (p_scope<>'global' AND (p_country IS NULL OR p_country !~ '^[A-Z]{2}$'))
-    OR (p_scope='country' AND p_city IS NOT NULL)
-    OR (p_scope='city' AND (p_city IS NULL OR p_city !~ '^osm:[NWR]:[0-9]{1,18}$')) THEN
-    RAISE EXCEPTION 'Invalid ranking region' USING ERRCODE='22023';
-  END IF;
+  PERFORM runnit_private.validate_ranking_scope(p_scope,p_country,p_city);
   RETURN QUERY
   WITH visible AS (
     SELECT s.player_id, s.races, s.wins,

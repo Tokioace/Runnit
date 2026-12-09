@@ -31,7 +31,27 @@ BEGIN
  END IF;
 END
 $acl$;
+DO $scope_acl$
+BEGIN
+ IF has_function_privilege('anon','runnit_private.validate_ranking_scope(text,text,text)','EXECUTE')
+ OR has_function_privilege('authenticated','runnit_private.validate_ranking_scope(text,text,text)','EXECUTE') THEN
+  RAISE EXCEPTION 'private scope helper exposed'; END IF;
+END
+$scope_acl$;
 SET ROLE anon;
+DO $scope_parity$
+DECLARE v record;
+BEGIN
+ FOR v IN SELECT * FROM (VALUES
+  (NULL::text,NULL::text,NULL::text),('unknown',NULL,NULL),('global','DE',NULL),('global',NULL,'osm:R:1'),
+  ('country',NULL,NULL),('country','de',NULL),('country','DE','osm:R:1'),
+  ('city','DE',NULL),('city','DE','fixture:1'),('city',NULL,'osm:R:1'),('city','DE','osm:R:1234567890123456789')
+ ) AS cases(scope,country,city) LOOP
+  BEGIN PERFORM public.list_beta_runnit_regional_elo(10,v.scope,v.country,v.city); RAISE EXCEPTION 'invalid Elo scope accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM public.list_beta_runnit_regional_records('wins',50,10,v.scope,v.country,v.city); RAISE EXCEPTION 'invalid record scope accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ END LOOP;
+END
+$scope_parity$;
 DO $parity$
 BEGIN
  IF EXISTS (
