@@ -26,29 +26,44 @@ export function removeRaceById<T extends IdentifiedRace>(previous: T[], id: stri
   return previous.some(run => run.id === id) ? previous.filter(run => run.id !== id) : previous;
 }
 
-type OpenRaceSnapshot = IdentifiedRace & {
-  hostUsername: string;
-  distanceMeters: number;
-  location: { lat: number; lng: number };
-  createdAt?: string;
-  expiresAt?: string;
+/** All fields consumed by the local, regional and hosted marker feeds.
+ * Null and undefined deliberately remain distinct for nullable fields. */
+type DiscoveryRaceSnapshot = IdentifiedRace & {
+  hostUsername?: string;
+  distanceMeters?: number;
+  location?: { lat: number; lng: number } | null;
+  createdAt?: string | null;
+  expiresAt?: string | null;
   targetDistanceM?: number;
 };
 
+function sameRaceSnapshot(old: DiscoveryRaceSnapshot, updated: DiscoveryRaceSnapshot): boolean {
+  if (old === updated) return true;
+  return old.id === updated.id &&
+    old.hostUserId === updated.hostUserId &&
+    old.hostUsername === updated.hostUsername &&
+    Object.is(old.distanceMeters, updated.distanceMeters) &&
+    (old.location === updated.location || (!!old.location && !!updated.location &&
+      Object.is(old.location.lat, updated.location.lat) &&
+      Object.is(old.location.lng, updated.location.lng))) &&
+    old.createdAt === updated.createdAt &&
+    old.expiresAt === updated.expiresAt &&
+    Object.is(old.targetDistanceM, updated.targetDistanceM);
+}
+
+/** Apply a confirmed snapshot without invalidating unchanged React state.
+ * Keep incoming order, changes and removals; no cache or stale-data fallback. */
+export function retainRaceSnapshot<T extends DiscoveryRaceSnapshot>(previous: T[], next: T[]): T[] {
+  return previous.length === next.length &&
+    previous.every((row, index) => sameRaceSnapshot(row, next[index])) ? previous : next;
+}
+
 /** Preserve display order and state identity for an identical notification.
  * The caller still owns expiry, authorization, GPS and retirement guards. */
-export function upsertRealtimeOpenRace<T extends OpenRaceSnapshot>(previous: T[], updated: T): T[] {
+export function upsertRealtimeOpenRace<T extends DiscoveryRaceSnapshot>(previous: T[], updated: T): T[] {
   const index = previous.findIndex(run => run.id === updated.id);
   if (index < 0) return [...previous, updated];
-  const old = previous[index];
-  if (old.hostUserId === updated.hostUserId &&
-      old.hostUsername === updated.hostUsername &&
-      Object.is(old.distanceMeters, updated.distanceMeters) &&
-      Object.is(old.location.lat, updated.location.lat) &&
-      Object.is(old.location.lng, updated.location.lng) &&
-      old.createdAt === updated.createdAt &&
-      old.expiresAt === updated.expiresAt &&
-      Object.is(old.targetDistanceM, updated.targetDistanceM)) return previous;
+  if (sameRaceSnapshot(previous[index], updated)) return previous;
   const next = [...previous];
   next[index] = updated;
   return next;

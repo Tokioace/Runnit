@@ -31,7 +31,7 @@ import { duelRealtimeRow, createDuelRealtimeLifetime } from '../lib/duelRealtime
 import { createDuelRecoveryQueue, isCurrentRecovery } from '../lib/duelRecovery';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
-import { reconcileOpenRaces, removeRaceById, upsertRealtimeOpenRace } from '../lib/reconcileOpenRaces';
+import { reconcileOpenRaces, removeRaceById, upsertRealtimeOpenRace, retainRaceSnapshot } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
@@ -1110,6 +1110,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         if (data.length > 0) {
           const hostIds = Array.from(new Set(data
             .filter((d: any) => d.status === 'open' &&
+              !knownNonOpenRunIdsRef.current.has(d.id) &&
               (typeof d.expires_at !== 'string' || isOpenEventAvailable(d.expires_at)))
             .map((d: any) => d.host_user_id).filter(Boolean)));
           // Nicknames are optional enrichment, not a prerequisite for
@@ -1149,8 +1150,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             .filter((run): run is OpenRun => run !== null);
         }
 
-        if (isActive && finishAccountRef.current === authUser.id) setOpenRuns(previous => reconcileOpenRaces(previous, mapped, authUser.id)
-          .filter(run => !knownNonOpenRunIdsRef.current.has(run.id)));
+        if (isActive && finishAccountRef.current === authUser.id) setOpenRuns(previous => retainRaceSnapshot(previous, reconcileOpenRaces(previous, mapped, authUser.id)
+          .filter(run => !knownNonOpenRunIdsRef.current.has(run.id))));
       } catch {
         // Preserve the last confirmed event feed on transport rejection.
       } finally {
@@ -1182,12 +1183,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
       if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
-      setRegionalRuns(data.flatMap(row => {
+      const regional = data.flatMap(row => {
         if (knownNonOpenRunIdsRef.current.has(row.id)) return [];
         if (!isOpenEventAvailable(row.expires_at)) return [];
         const location = parseGeographyPoint(row.location);
         return location ? [{ id: row.id as string, location, expiresAt: row.expires_at as string }] : [];
-      }));
+      });
+      setRegionalRuns(previous => retainRaceSnapshot(previous, regional));
     });
     const whenRegionalVisible = () => {
       if (document.visibilityState === 'visible') regionalQueue.request();
@@ -1234,7 +1236,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           const now = Date.now();
           const open = runs.filter(run => !knownNonOpenRunIdsRef.current.has(run.id) &&
             (!run.expiresAt || isOpenEventAvailable(run.expiresAt, now)));
-          setHostedOpenDuels(open);
+          setHostedOpenDuels(previous => retainRaceSnapshot(previous, open));
           setOpenRuns(previous => {
             const restored: OpenRun[] = open
               .filter(run => Boolean(run.location) && !knownNonOpenRunIdsRef.current.has(run.id))
@@ -1249,7 +1251,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 targetDistanceM: run.distanceMeters,
               }));
             const others = previous.filter(run => run.hostUserId !== authUser.id);
-            return [...restored, ...others];
+            return retainRaceSnapshot(previous, [...restored, ...others]);
           });
           setHostedDuelsLoadError(false);
         })

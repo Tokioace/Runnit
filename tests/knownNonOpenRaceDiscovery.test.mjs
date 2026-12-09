@@ -5,8 +5,10 @@ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'
 
 test('confirmed non-open events cannot be restored by delayed nearby, regional or hosted reads',()=>{
   assert.match(map,/reconcileOpenRaces\(previous, mapped, authUser.id\)\s*\.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\)\)/);
-  assert.match(map,/setRegionalRuns\(data.flatMap\(row => \{\s*if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) return \[\];/);
-  assert.match(map,/const open = runs.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\) &&\s*\(!run.expiresAt \|\| isOpenEventAvailable\(run.expiresAt, now\)\)\);\s*setHostedOpenDuels\(open\)/);
+  assert.match(map,/const regional = data.flatMap\(row => \{\s*if \(knownNonOpenRunIdsRef.current.has\(row.id\)\) return \[\];/);
+  assert.match(map,/const open = runs.filter\(run => !knownNonOpenRunIdsRef.current.has\(run.id\) &&\s*\(!run.expiresAt \|\| isOpenEventAvailable\(run.expiresAt, now\)\)\);\s*setHostedOpenDuels\(previous => retainRaceSnapshot\(previous, open\)\)/);
+  assert.match(map,/setRegionalRuns\(previous => retainRaceSnapshot\(previous, regional\)\)/);
+  assert.match(map,/setOpenRuns\(previous => retainRaceSnapshot\(previous, reconcileOpenRaces/);
   const cancellation=map.slice(map.indexOf('const confirmCancelHostedRun ='),map.indexOf('const sendFinishedTime ='));
   assert.match(cancellation,/requestHostedDiscoveryRef.current\?\.\(\);/);
   assert.doesNotMatch(cancellation,/listHostedOpenDuels\(/);
