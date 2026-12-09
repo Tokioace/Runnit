@@ -49,6 +49,32 @@ A source discrepancy in the internal erasure operator was found during this revi
 
 The authorized alert endpoints were retried at this review and still returned HTTP 400 INVALID_ARGUMENT (not an allowed endpoint). No alert-list result or independent disposition of open/dismissed alerts is available. The [Dependabot](https://github.com/Tokioace/Runnit/security/dependabot) and [code scanning](https://github.com/Tokioace/Runnit/security/code-scanning) reviews remain necessary. Do not mark F05 complete or infer zero alerts. Phase 4 remains 4/6; release tracker #399 remains 8/20. Hosted and legal release gates remain separately open; no production mutation.
 
+## F05 owner-supplied alert evidence and branch disposition (09.12.2026)
+
+The repository owner supplied authenticated UI screenshots of Dependabot (11 open, 13 closed) and Code Scanning (0 open, 40 closed in the displayed query/filter scope; visible rows for develop explicitly closed as fixed, including #1/#2 and #14–16). This is owner-supplied point-in-time evidence, not an API export or verification of every historical closure reason. The direct alert endpoints remain unsupported by the integration. No alert was dismissed or modified.
+
+The default branch is main. Exact read-only lockfile comparison: main `0b03b406235a12f63d96d69f382c59d004529fbd` native lock blob `9768c649a697041dce1918003a879ba9ddcd8938` resolves cross-spawn 7.0.6, tar 7.5.23 and minimatch 11.0.9. Integrated develop `3a4bd3d3e58334a62147b6a3bda7a6c2810605f3` native lock blob `79c7c3dff08468e95826042a93b73b80f9fed70b` resolves only cross-spawn 7.1.2, tar 8.0.5 and minimatch 11.0.10 (all dev-only in this lock). Existing native lock changes were integrated in #626 and #682; no repeated upgrade or new dependency is necessary for these findings.
+
+All 11 displayed Dependabot findings were mapped by their visible titles/IDs to public advisories; severity is the screenshot classification. Their older main versions are affected; current develop resolves versions outside the reviewed affected ranges. The native lock matches the exact lock tested by the [#832 native preparation](https://github.com/Tokioace/Runnit/actions/runs/48338555357/job/148426275421) which ran npm ci and npm audit with zero vulnerabilities. The root audit is a separate job and does not by itself establish native lock security.
+
+| Repo alert | Package | Displayed severity | Public advisory | Patched version | Develop |
+| --- | --- | --- | --- | --- | --- |
+| [#25](https://github.com/Tokioace/Runnit/security/dependabot/25) | cross-spawn | High | [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) | 7.1.0 | 7.1.2 |
+| [#20](https://github.com/Tokioace/Runnit/security/dependabot/20) | tar | High | [GHSA-jmj2-9c5q-vw73](https://github.com/advisories/GHSA-jmj2-9c5q-vw73) | 8.0.0 | 8.0.5 |
+| [#19](https://github.com/Tokioace/Runnit/security/dependabot/19) | tar | High | [GHSA-3wwj-8j6r-q339](https://github.com/advisories/GHSA-3wwj-8j6r-q339) | 8.0.0 | 8.0.5 |
+| [#18](https://github.com/Tokioace/Runnit/security/dependabot/18) | tar | High | [GHSA-4pf9-5fpx-xmr6](https://github.com/advisories/GHSA-4pf9-5fpx-xmr6) | 8.0.0 | 8.0.5 |
+| [#16](https://github.com/Tokioace/Runnit/security/dependabot/16) | tar | High | [GHSA-6wwr-g865-f46r](https://github.com/advisories/GHSA-6wwr-g865-f46r) | 8.0.0 | 8.0.5 |
+| [#21](https://github.com/Tokioace/Runnit/security/dependabot/21) | tar | High | [GHSA-rgjp-p5j7-w36x](https://github.com/advisories/GHSA-rgjp-p5j7-w36x) | 8.0.0 | 8.0.5 |
+| [#22](https://github.com/Tokioace/Runnit/security/dependabot/22) | tar | High | [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp) | 7.5.24 | 8.0.5 |
+| [#15](https://github.com/Tokioace/Runnit/security/dependabot/15) | tar | High | [GHSA-98v3-7xjr-fg83](https://github.com/advisories/GHSA-98v3-7xjr-fg83) | 8.0.0 | 8.0.5 |
+| [#14](https://github.com/Tokioace/Runnit/security/dependabot/14) | tar | High | [GHSA-25mm-r35j-6hgm](https://github.com/advisories/GHSA-25mm-r35j-6hgm) | 8.0.0 | 8.0.5 |
+| [#23](https://github.com/Tokioace/Runnit/security/dependabot/23) | tar | Moderate | [GHSA-p96f-8xj2-g85p](https://github.com/advisories/GHSA-p96f-8xj2-g85p) | 8.0.0 | 8.0.5 |
+| [#24](https://github.com/Tokioace/Runnit/security/dependabot/24) | minimatch | Low | [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) | 11.0.10 | 11.0.10 |
+
+**Disposition:** the 11 reported dependencies have fixes already integrated on develop; open default-branch alerts are not considered resolved repository-wide. Recheck the unfiltered alert inventory, exact final lockfiles, all current advisories, closure reasons/relevant exceptions and the exact release candidate before production promotion (R10/R12); confirm actual alert closure after an expressly approved main update. No premature main promotion, production change or alert dismissal. No claim of absence of other vulnerabilities, nor that all 40 historical CodeQL closure reasons were inspected.
+
+#834 merged on develop `3a4bd3d3e58334a62147b6a3bda7a6c2810605f3`; 11 PR and 6 exact merge checks succeeded, [Quality](https://github.com/Tokioace/Runnit/actions/runs/48341524349/job/148436984417) 1451/1451 tests, 0 failures/skips; [strict root audit](https://github.com/Tokioace/Runnit/actions/runs/48341524416/job/148436985111) zero runtime vulnerabilities, no high/critical or exceptions; [independent CodeQL](https://github.com/Tokioace/Runnit/actions/runs/48341524306/job/148436983924) passed; both SQL jobs passed. The #834 transport guard is integrated; no actual erasure operator run. Based on available alert evidence, verified lock versions and integrated regressions, F05 technical review of develop is complete subject to this evidence PR's merge/CI; repository-wide release and hosted/device/legal gates remain separate. F06 technical overall acceptance follows; no release criterion is incremented.
+
 ## Read-only database/privacy audit (do not mutate production)
 
 For the merged `runner_stats_preferences` migration, inspect the migration SQL, RLS enablement and user-bound policies. Verify actual applied migration/policies only with explicitly authorized read-only access. If live status is unavailable, record **not verified**; do not infer it from a successful frontend build. Treat `SECURITY DEFINER` leaderboard functions, anonymous execute grants and opt-in visibility as separate security review items. Do not export user data, precise GPS traces or credentials to logs, comments or test fixtures.
