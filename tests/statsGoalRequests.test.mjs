@@ -89,3 +89,60 @@ test('weekly goal read is bounded and retired reads cannot publish or release ne
   assert.ok(gate.beginSave());cleanup();
  }
 });
+
+
+test('only an explicitly missing preference gets the default; malformed data preserves the last goal',async()=>{
+ const src=readFileSync(new URL('../src/hooks/useStatsGoal.ts',import.meta.url),'utf8');
+ const start=src.indexOf('  useEffect(()=>{\n    if(!userId)return;');
+ const end=src.indexOf('  const save=useCallback',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end).replace('saved as typeof ALLOWED_GOALS_M[number]','saved');
+ for(const [data,error,expected] of [
+  ...[1000,3000,5000,10000].map(v=>[{weekly_distance_goal_m:v},null,v]),
+  [null,null,1000],
+  ...[undefined,{},[],{weekly_distance_goal_m:null},{weekly_distance_goal_m:undefined},{weekly_distance_goal_m:'3000'},{weekly_distance_goal_m:2000},{weekly_distance_goal_m:NaN},{weekly_distance_goal_m:Infinity},{weekly_distance_goal_m:-1000},{weekly_distance_goal_m:3000.5}].map(v=>[v,null,null]),
+  [{weekly_distance_goal_m:1000},Error('network'),null]
+ ]){
+  const gate=createStatsGoalRequests();gate.open();
+  let goal=5000,loading=false,message=null,cleanup,reads=0;
+  const supabase={from:()=>({select:()=>({eq:()=>({abortSignal:()=>({maybeSingle:async()=>{reads++;return {data,error};}})})})})};
+  new Function('useEffect','userId','requests','setLoading','setError','setGoalM','supabase','withRequestDeadline','DEFAULT_GOAL_M','ALLOWED_GOALS_M','revision',body)(
+   fn=>{cleanup=fn();},'A',{current:gate},v=>{loading=v;},v=>{message=v;},v=>{goal=v;},supabase,fn=>fn({}),1000,[1000,3000,5000,10000],0);
+  for(let i=0;i<10;i++)await Promise.resolve();
+  assert.equal(reads,1);assert.equal(goal,expected??5000);
+  assert.equal(Boolean(message),expected===null);assert.equal(loading,false);
+  assert.ok(gate.beginSave());cleanup();
+ }
+});
+
+test('goal recovery reuses guarded refresh on visible focus, reconnect and visibility changes',()=>{
+ const src=readFileSync(new URL('../src/hooks/useStatsGoal.ts',import.meta.url),'utf8');
+ const start=src.indexOf('  useEffect(()=>{\n    if(!userId)return;\n    const onFocus=');
+ const end=src.indexOf('  return {goalM,loading,saving,error,refresh,save};',start);
+ assert.ok(start>=0&&end>start);
+ const refreshStart=src.indexOf('  const refresh=useCallback(');
+ const refreshEnd=src.indexOf('  useEffect(',refreshStart);
+ const gate=createStatsGoalRequests();gate.open();
+ let revision=0;
+ const refresh=new Function('useCallback','requests','setRevision',src.slice(refreshStart,refreshEnd)+'\nreturn refresh;')(fn=>fn,{current:gate},fn=>{revision=fn(revision);});
+ for(const userId of [null,'A']){
+  const listeners=new Map();
+  const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
+  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
+  let cleanup;
+  new Function('useEffect','userId','window','document','refresh',src.slice(start,end))(fn=>{cleanup=fn();},userId,window,document,refresh);
+  if(!userId){assert.equal(listeners.size,0);assert.equal(cleanup,undefined);continue;}
+  assert.deepEqual([...listeners.keys()],['w:focus','w:online','d:visibilitychange']);
+  for(const fn of listeners.values())fn();
+  assert.equal(revision,3);
+  document.visibilityState='hidden';
+  for(const fn of listeners.values())fn();
+  assert.equal(revision,3);
+  document.visibilityState='visible';
+  const write=gate.beginSave();assert.ok(write);
+  for(const fn of listeners.values())fn();
+  assert.equal(revision,3);
+  write.finish();listeners.get('w:online')();assert.equal(revision,4);
+  cleanup();assert.equal(listeners.size,0);
+ }
+});

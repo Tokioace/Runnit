@@ -38,9 +38,13 @@ export function useStatsGoal(userId:string|null|undefined) {
       if(!current())return;
       if(response.error){
         setError('Das Wochenziel konnte nicht aus Supabase geladen werden.');
+      }else if(response.data===null){
+        // A confirmed missing preference uses the existing schema default.
+        setGoalM(DEFAULT_GOAL_M);
       }else {
         const saved=response.data?.weekly_distance_goal_m;
-        setGoalM(typeof saved==='number' && ALLOWED_GOALS_M.includes(saved as typeof ALLOWED_GOALS_M[number])?saved:DEFAULT_GOAL_M);
+        if(typeof saved!=='number'||!ALLOWED_GOALS_M.includes(saved as typeof ALLOWED_GOALS_M[number]))throw new Error('Invalid weekly goal response');
+        setGoalM(saved);
       }
     })().catch(()=>{
       if(current())setError('Das Wochenziel konnte nicht geladen werden.');
@@ -69,5 +73,17 @@ export function useStatsGoal(userId:string|null|undefined) {
       if(write.current()){write.finish();setSaving(false);}
     }
   },[userId]);
+  useEffect(()=>{
+    if(!userId)return;
+    const onFocus=()=>{if(document.visibilityState==='visible')refresh();};
+    window.addEventListener('focus',onFocus);
+    window.addEventListener('online',onFocus);
+    document.addEventListener('visibilitychange',onFocus);
+    return()=>{
+      window.removeEventListener('focus',onFocus);
+      window.removeEventListener('online',onFocus);
+      document.removeEventListener('visibilitychange',onFocus);
+    };
+  },[userId,refresh]);
   return {goalM,loading,saving,error,refresh,save};
 }
