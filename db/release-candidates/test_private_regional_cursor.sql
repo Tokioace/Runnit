@@ -309,6 +309,102 @@ BEGIN
 END
 $session$;
 RESET ROLE;
+-- Larger open-event population: test a partial ordered index against the
+-- existing primary-key and expiry-index plans. Never install outside CI.
+SAVEPOINT regional_index_scale;
+DO $index_guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR NOT public.runnit_test_erasure_gate()
+ OR (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>now())<>995
+ OR to_regclass('public.runnit_test_duels_open_id_idx') IS NOT NULL
+ OR NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.duels'::regclass
+  AND tgname='runnit_duel_lifecycle_guard' AND tgenabled='O')
+ THEN RAISE EXCEPTION 'Unexpected regional scale fixture'; END IF;
+END
+$index_guard$;
+-- Reuse the discovery fixture's unique-host and timestamp technique.
+INSERT INTO auth.users(id,email,raw_user_meta_data)
+ SELECT md5('regional-scale-host-'||n)::uuid,'regional-scale-host-'||n||'@example.invalid',
+ jsonb_build_object('display_name','Regional scale fixture '||n)
+ FROM generate_series(1,4000) g(n);
+ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duels(id,host_user_id,location,max_distance_km,target_distance_m,status,created_at,expires_at)
+ SELECT md5('regional-scale-duel-'||n)::uuid,md5('regional-scale-host-'||n)::uuid,
+ ST_MakePoint(2+(n%40)*0.1,0)::geography,1,50,'open',
+ now()-interval '10 minutes',now()+interval '50 minutes'
+ FROM generate_series(1,4000) g(n);
+ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
+ANALYZE public.duels;
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $scale_before$
+DECLARE snap jsonb; started timestamptz; elapsed double precision; rep integer;
+BEGIN
+ IF (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>now())<>4995
+ THEN RAISE EXCEPTION 'Regional scale population mismatch'; END IF;
+ FOR rep IN 1..3 LOOP
+  started:=clock_timestamp();
+  snap:=runnit_test_regional_snapshot.read_snapshot(now());
+  elapsed:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF jsonb_array_length(snap->'rows')<>500 OR snap->'truncated' IS DISTINCT FROM 'true'::jsonb
+  THEN RAISE EXCEPTION 'Regional scale baseline mismatch'; END IF;
+  RAISE NOTICE '[regional-index-scale] baseline sample=% ms=% bytes=%',rep,elapsed,octet_length(snap::text);
+ END LOOP;
+ PERFORM set_config('test.regional_scale_before',snap::text,true);
+END
+$scale_before$;
+\echo [regional-index-scale-baseline-plan]
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 501;
+RESET ROLE;
+-- Candidate overlaps the PK's key but only indexes open rows; measure
+-- before deciding whether the extra write/storage cost is justified.
+CREATE INDEX runnit_test_duels_open_id_idx ON public.duels (id) WHERE status='open';
+SELECT pg_relation_size('public.runnit_test_duels_open_id_idx') AS regional_candidate_bytes;
+ANALYZE public.duels;
+SET LOCAL ROLE authenticated;
+DO $scale_after$
+DECLARE snap jsonb; started timestamptz; elapsed double precision; rep integer;
+BEGIN
+ FOR rep IN 1..3 LOOP
+  started:=clock_timestamp();
+  snap:=runnit_test_regional_snapshot.read_snapshot(now());
+  elapsed:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF snap IS DISTINCT FROM current_setting('test.regional_scale_before')::jsonb
+  THEN RAISE EXCEPTION 'Regional index changed snapshot'; END IF;
+  RAISE NOTICE '[regional-index-scale] candidate sample=% ms=% bytes=%',rep,elapsed,octet_length(snap::text);
+ END LOOP;
+END
+$scale_after$;
+\echo [regional-index-scale-candidate-plan]
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 501;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
+DO $scale_denied$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.duels WHERE status='open' AND expires_at>now())
+ THEN RAISE EXCEPTION 'Regional index changed session RLS'; END IF;
+ BEGIN
+  PERFORM runnit_test_regional_snapshot.read_snapshot(now());
+  RAISE EXCEPTION 'Regional indexed snapshot accepted mismatched session';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END
+$scale_denied$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT regional_index_scale;
+RELEASE SAVEPOINT regional_index_scale;
+DO $scale_restored$
+BEGIN
+ IF to_regclass('public.runnit_test_duels_open_id_idx') IS NOT NULL
+ OR (SELECT count(*) FROM public.duels WHERE status='open' AND expires_at>now())<>995
+ OR EXISTS(SELECT 1 FROM auth.users WHERE id=md5('regional-scale-host-1')::uuid)
+ THEN RAISE EXCEPTION 'Regional scale fixture rollback failed'; END IF;
+END
+$scale_restored$;
+\echo [regional-index-scale] 4995 active events, exact snapshot parity, RLS and rollback verified
 ROLLBACK TO SAVEPOINT private_regional_cursor;
 RELEASE SAVEPOINT private_regional_cursor;
 SELECT (EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.ghost_run_sessions'::regclass
