@@ -23,11 +23,7 @@ BEGIN
     JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
     JOIN public.users uh ON uh.id=d.host_user_id
     JOIN public.users ug ON ug.id=d.challenger_user_id
-    WHERE d.status='completed' AND d.host_user_id<>d.challenger_user_id
-      AND d.target_distance_m IN (50,75,100) AND d.start_at IS NOT NULL
-      AND runnit_private.beta_time_plausible(d.target_distance_m,a.time_ms,d.start_at,a.created_at)
-      AND runnit_private.beta_time_plausible(d.target_distance_m,b.time_ms,d.start_at,b.created_at)
-      AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2
+    JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
     ORDER BY greatest(a.created_at,b.created_at),d.id
   LOOP
     h:=game.host_id::text; g:=game.guest_id::text;

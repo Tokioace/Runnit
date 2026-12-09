@@ -2,6 +2,12 @@
 BEGIN;
 \ir beta_ranking_guard.sql
 \ir beta_elo.sql
+DO $eligibility$
+BEGIN
+ IF has_function_privilege('anon','runnit_private.beta_eligible_duels()','EXECUTE') OR has_function_privilege('authenticated','runnit_private.beta_eligible_duels()','EXECUTE') THEN RAISE EXCEPTION 'private eligibility exposed'; END IF;
+ IF (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>1 THEN RAISE EXCEPTION 'unexpected eligible duel count'; END IF;
+END
+$eligibility$;
 SET ROLE anon;
 DO $test$
 BEGIN
