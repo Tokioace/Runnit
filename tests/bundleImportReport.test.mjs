@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeBundle, assertDeferredRaceScreens } from '../scripts/bundle-import-report.mjs';
+import { summarizeBundle, assertDeferredScreens } from '../scripts/bundle-import-report.mjs';
 
 const chunk = (fileName, options = {}) => ({
   type: 'chunk', fileName, code: 'abc', isEntry: false,
@@ -50,26 +50,37 @@ test('a chunk reached by both static and dynamic edges remains initial', () => {
   assert.equal(report.nonInitialJsBytes, 0);
 });
 
+// Independent fixture list: keep all six diagnostic routes present when
+// exercising the same guard that also protects the two race screens.
+const diagnosticChunks = Object.fromEntries([
+  'GpsLabScreen', 'GpsFieldTestScreen', 'StrideCalibrationScreen',
+  'FusionLabScreen', 'SprintArenaLabScreen', 'NativeSensorScreen',
+].map(screen => [screen, chunk(screen + '.js', {
+  modules: {['/build/src/screens/' + screen + '.tsx']: {}},
+})]));
+
 test('build guard requires both race screens and MapLibre outside the static entry closure', () => {
   const fixtures = {
+    ...diagnosticChunks,
     entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'] }),
     map: chunk('map.js', { imports: ['maplibre.js'], modules: {'/build/src/screens/MapScreen.tsx': {}} }),
     ghost: chunk('ghost.js', { modules: {'/build/src/screens/GhostRunScreen.tsx': {}} }),
     library: chunk('maplibre.js', { modules: {'/build/node_modules/maplibre-gl/index.js': {}} }),
   };
-  assert.doesNotThrow(() => assertDeferredRaceScreens(summarizeBundle(fixtures)));
+  assert.doesNotThrow(() => assertDeferredScreens(summarizeBundle(fixtures)));
   for (const eager of ['map.js', 'ghost.js', 'maplibre.js']) {
     const changed = {...fixtures, entry: {...fixtures.entry, imports: [eager]}};
-    assert.throws(() => assertDeferredRaceScreens(summarizeBundle(changed)), /deferred/);
+    assert.throws(() => assertDeferredScreens(summarizeBundle(changed)), /deferred/);
   }
   const { ghost, ...missingGhost } = fixtures;
-  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(missingGhost)), /GhostRunScreen/);
+  assert.throws(() => assertDeferredScreens(summarizeBundle(missingGhost)), /GhostRunScreen/);
   const { library, ...missingLibrary } = fixtures;
-  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(missingLibrary)), /MapLibre/);
+  assert.throws(() => assertDeferredScreens(summarizeBundle(missingLibrary)), /MapLibre/);
 });
 
 test('static MapLibre CSS is not executable MapLibre, but real eager JS still fails', () => {
   const fixtures = {
+    ...diagnosticChunks,
     entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'], modules: {
       '/build/node_modules/maplibre-gl/dist/maplibre-gl.css': {},
       'C:\\work\\node_modules\\maplibre-gl\\dist\\maplibre-gl.css?direct': {},
@@ -86,12 +97,36 @@ test('static MapLibre CSS is not executable MapLibre, but real eager JS still fa
   assert.equal(entry.mapLibre, false);
   assert.equal(entry.mapLibreCss, true);
   assert.equal(report.chunks.find(row => row.file === 'map.js').mapLibre, true);
-  assert.doesNotThrow(() => assertDeferredRaceScreens(report));
+  assert.doesNotThrow(() => assertDeferredScreens(report));
 
   for (const id of ['/build/node_modules/maplibre-gl/dist/maplibre-gl.js', '/build/node_modules/maplibre-gl/dist/maplibre-gl.mjs?commonjs-proxy']) {
     const changed = {...fixtures, entry: {...fixtures.entry, modules: {...fixtures.entry.modules, [id]: {}}}};
-    assert.throws(() => assertDeferredRaceScreens(summarizeBundle(changed)), /MapLibre/);
+    assert.throws(() => assertDeferredScreens(summarizeBundle(changed)), /MapLibre/);
   }
   const cssOnly = {...fixtures, map: {...fixtures.map, modules: {'/build/src/screens/MapScreen.tsx': {}}}};
-  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(cssOnly)), /MapLibre/);
+  assert.throws(() => assertDeferredScreens(summarizeBundle(cssOnly)), /MapLibre/);
+});
+
+test('all diagnostic screens must remain deferred, present and unique', () => {
+  const fixtures = {
+    ...diagnosticChunks,
+    entry: chunk('index.js', {isEntry: true, dynamicImports: [
+      'map.js', 'ghost.js', ...Object.values(diagnosticChunks).map(c => c.fileName),
+    ]}),
+    map: chunk('map.js', {modules: {
+      '/build/src/screens/MapScreen.tsx': {},
+      '/build/node_modules/maplibre-gl/dist/maplibre-gl.js': {},
+    }}),
+    ghost: chunk('ghost.js', {modules: {'/build/src/screens/GhostRunScreen.tsx': {}}}),
+  };
+  assert.doesNotThrow(() => assertDeferredScreens(summarizeBundle(fixtures)));
+  for (const [screen, diagnostic] of Object.entries(diagnosticChunks)) {
+    const eager = {...fixtures, entry: {...fixtures.entry, imports: [diagnostic.fileName]}};
+    assert.throws(() => assertDeferredScreens(summarizeBundle(eager)), new RegExp(screen));
+    const missing = {...fixtures};
+    delete missing[screen];
+    assert.throws(() => assertDeferredScreens(summarizeBundle(missing)), new RegExp(screen));
+    const duplicate = {...fixtures, duplicate: {...diagnostic, fileName: 'duplicate.js'}};
+    assert.throws(() => assertDeferredScreens(summarizeBundle(duplicate)), new RegExp(screen));
+  }
 });
