@@ -139,7 +139,13 @@ test('ranking identity validation shares structural invariants and preserves the
   const own={...row,rank_position:limit+3};
   assert.throws(()=>assertLeaderboardRows([own],limit),/Invalid leaderboard row/);
   assert.throws(()=>assertLeaderboardRows([own],limit,'B'),/Invalid leaderboard row/);
-  assert.doesNotThrow(()=>assertLeaderboardRows([own],limit,'A'));
+  assert.throws(()=>assertLeaderboardRows([own],limit,'A'),/Invalid leaderboard row/);
+  const top=Array.from({length:limit},(_,i)=>({...row,user_id:'top-'+i,rank_position:i+1}));
+  assert.doesNotThrow(()=>assertLeaderboardRows([...top,own],limit,'A'));
+  assert.doesNotThrow(()=>assertLeaderboardRows([...top].reverse(),limit));
+  assert.throws(()=>assertLeaderboardRows([{...row,rank_position:2}],limit),/Invalid leaderboard row/);
+  assert.throws(()=>assertLeaderboardRows([row,{...row,user_id:'B',rank_position:3}],limit),/Invalid leaderboard row/);
+  assert.throws(()=>assertLeaderboardRows([...top.slice(0,-1),own],limit,'A'),/Invalid leaderboard row/);
   assert.doesNotThrow(()=>assertLeaderboardRows([{...row,wins_count:0}],limit));
  }
 });
