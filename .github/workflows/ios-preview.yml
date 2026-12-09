@@ -251,6 +251,13 @@ jobs:
           assert pe.get("get-task-allow", False) is False
           assert not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices")
           PY
+          # Apply the same asset/config/privacy integrity checks as the simulator
+          # to the actual signed export, not just its prepared input or archive.
+          python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"
+          printf 'Signed candidate source: %s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          ipa_sha256="$(shasum -a 256 "${ipas[0]}" | cut -d ' ' -f 1)"
+          [[ "$ipa_sha256" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Signed candidate IPA SHA-256: %s\n' "$ipa_sha256"
           echo "Signed App Store export verified."
           if [[ "$UPLOAD_TESTFLIGHT" == true ]]; then
             # altool locates the key in API_PRIVATE_KEYS_DIR; keep it in the existing

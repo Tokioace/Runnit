@@ -107,6 +107,32 @@ class CompiledAppTest(unittest.TestCase):
     def test_valid_compiled_app(self):
         self.verify()
 
+    def test_signed_build_identity_matches_workflow(self):
+        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="123")
+        self.write_manifest()
+        self.verify()
+        self.assertEqual(verifier.signed_build_identity(self.app, "123"),
+                         {"bundleIdentifier": "app.runnit.ios", "version": "1.0", "build": "123"})
+
+    def test_signed_build_identity_rejects_mismatched_build(self):
+        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="122")
+        self.write_manifest()
+        with self.assertRaisesRegex(AssertionError, "signed build number differs"):
+            verifier.signed_build_identity(self.app, "123")
+
+    def test_signed_build_identity_rejects_invalid_versions(self):
+        self.manifest["CFBundleVersion"] = "123"
+        for version in (None, "1.0\nInjected", "", 1, "1.0.0.1"):
+            self.manifest["CFBundleShortVersionString"] = version if version is not None else ""
+            self.write_manifest()
+            with self.assertRaisesRegex(AssertionError, "invalid signed marketing version"):
+                verifier.signed_build_identity(self.app, "123")
+        self.manifest["CFBundleShortVersionString"] = "1.0"
+        self.write_manifest()
+        for number in ("", "0", "001", "123\n", "-1"):
+            with self.assertRaisesRegex(AssertionError, "invalid expected build number"):
+                verifier.signed_build_identity(self.app, number)
+
     def test_export_compliance_requires_boolean_false(self):
         for value in (None, True, "false", 0):
             if value is None:
