@@ -50,6 +50,12 @@ CREATE POLICY runnit_live_session ON public.archived_personal_duel_times AS REST
   USING ((SELECT runnit_session_private.has_live_session()))
   WITH CHECK ((SELECT runnit_session_private.has_live_session()));
 
+-- Existing lifecycle triggers are internal, not application RPCs.
+-- Trigger registration already exists; client EXECUTE is not needed to fire
+-- an installed trigger during a permitted row write.
+REVOKE ALL ON FUNCTION public.guard_duel_cancellation(),
+  public.runnit_duel_lifecycle_guard() FROM PUBLIC, anon, authenticated;
+
 -- Existing privileged RPCs also need a guard because their owner bypasses RLS.
 CREATE OR REPLACE FUNCTION public.abort_duel(p_duel_id uuid)
  RETURNS public.duels
