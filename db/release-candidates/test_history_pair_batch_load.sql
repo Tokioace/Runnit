@@ -167,7 +167,17 @@ $outsider$;
 RESET ROLE;
 SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
+\ir test_discovery_recovery_indexes.sql
 ROLLBACK;
+DO $discovery_rollback$
+BEGIN
+ IF to_regclass('public.runnit_test_duels_open_location_gix') IS NOT NULL
+ OR to_regclass('public.runnit_test_duels_matched_challenger_idx') IS NOT NULL
+ OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.duels) THEN
+  RAISE EXCEPTION 'Discovery experiment rollback failed';
+ END IF;
+END
+$discovery_rollback$;
 SELECT ('public.duel_results_owner_recent_idx'::regclass::oid = :owner_index_oid_before::oid) AS original_owner_index_restored \gset
 \if :original_owner_index_restored
 \else
