@@ -159,6 +159,20 @@ test('current Ghost saves stay private and legacy leaderboard table is read-only
   assert.doesNotMatch(ghost+map,/from\(['"]ghost_runs['"]\)\s*\.(?:insert|upsert|update|delete)\(/);
   assert.match(guard,/REVOKE ALL ON TABLE public\.ghost_runs, public\.ghost_run_sessions,[\s\S]*?FROM PUBLIC, anon, authenticated;/);
   assert.match(guard,/GRANT SELECT ON public\.ghost_runs TO authenticated;/);
-  assert.match(guard,/GRANT SELECT, INSERT, DELETE ON public\.ghost_run_sessions TO authenticated;/);
+  assert.match(guard,/GRANT SELECT, DELETE ON public\.ghost_run_sessions TO authenticated;/);
+  assert.match(guard,/GRANT INSERT \(id,user_id,target_distance_m,run_state,elapsed_ms,[\s\S]*?source\)\s+ON public\.ghost_run_sessions TO authenticated;/);
   assert.match(map,/source: 'server-unverified'/);
+});
+
+
+test('private Ghost writes retain recovery UUID and optional acceleration but not client storage timestamps', () => {
+ const ghost = source('src/screens/GhostRunScreen.tsx');
+ const guard = source('db/release-candidates/session_access_guard.sql');
+ const acceleration = source('db/release-candidates/ghost_acceleration_storage.sql');
+ const columns = guard.match(/GRANT INSERT \((id,user_id,[\s\S]*?)\)\s+ON public\.ghost_run_sessions TO authenticated;/)?.[1];
+ assert.ok(columns);
+ assert.deepEqual(columns.split(',').map(s=>s.trim()),['id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m','steps_count','gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps','motion_permission','interrupted','source']);
+ assert.match(ghost,/const legacyPayload = \{ id: saveIdRef.current, user_id: user.id, \.\.\.item, source: 'ios-web-beta' \}/);
+ assert.match(guard,/CHECK \(\(run_state='finished' AND elapsed_ms IS NOT NULL\)\s+OR \(run_state='stopped' AND elapsed_ms IS NULL\)\) NOT VALID/);
+ for(const sql of [guard,acceleration]) assert.match(sql,/GRANT INSERT \(max_accel_mps2\) ON public\.ghost_run_sessions TO authenticated;/);
 });

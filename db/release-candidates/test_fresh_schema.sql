@@ -78,6 +78,7 @@ GRANT SELECT(location), UPDATE(joined_at) ON public.users TO authenticated;
 GRANT SELECT(city) ON public.users TO PUBLIC;
 GRANT DELETE, TRUNCATE ON public.runner_stats_preferences TO authenticated;
 GRANT UPDATE ON public.ghost_run_sessions TO authenticated;
+GRANT INSERT(created_at) ON public.ghost_run_sessions TO PUBLIC, anon, authenticated;
 GRANT SELECT ON public.ghost_runs TO PUBLIC;
 GRANT INSERT(time_ms,city,user_id) ON public.ghost_runs TO PUBLIC, anon, authenticated;
 -- Extra historical grants on the remaining race tables.
@@ -273,7 +274,7 @@ BEGIN
    ('duels',true,false,false,false),
    ('duel_results',true,false,false,false),
    ('ghost_runs',true,false,false,false),
-   ('ghost_run_sessions',true,true,false,true),
+   ('ghost_run_sessions',true,false,false,true),
    ('runner_stats_preferences',true,true,true,false),
    ('account_deletion_requests',false,false,false,false),
    ('archived_personal_duel_times',true,false,false,false),
@@ -294,6 +295,8 @@ BEGIN
      OR has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'INSERT')
        IS DISTINCT FROM (expected.can_insert
          OR (expected.tab='duels' AND col.attname IN ('host_user_id','location','max_distance_km','target_distance_m','status'))
+         OR (expected.tab='ghost_run_sessions' AND col.attname IN ('id','user_id','target_distance_m','run_state','elapsed_ms','observed_distance_m','steps_count',
+           'gps_accepted','gps_rejected','motion_samples','motion_gaps','max_speed_mps','motion_permission','interrupted','source','max_accel_mps2'))
          OR (expected.tab='account_deletion_requests' AND col.attname='user_id'))
      OR has_column_privilege('authenticated','public.'||expected.tab,col.attnum,'UPDATE')
        IS DISTINCT FROM (expected.can_update

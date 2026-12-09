@@ -63,7 +63,29 @@ GRANT SELECT (id,username,leaderboard_opt_in), UPDATE (username,leaderboard_opt_
 REVOKE ALL ON TABLE public.ghost_runs, public.ghost_run_sessions,
   public.runner_stats_preferences FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.ghost_runs TO authenticated;
-GRANT SELECT, INSERT, DELETE ON public.ghost_run_sessions TO authenticated;
+GRANT SELECT, DELETE ON public.ghost_run_sessions TO authenticated;
+-- Client chooses the diagnostic UUID for exact-save recovery, never the
+-- server-owned storage timestamp or additional future columns.
+GRANT INSERT (id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+  gps_accepted,gps_rejected,motion_samples,motion_gaps,max_speed_mps,motion_permission,interrupted,source)
+  ON public.ghost_run_sessions TO authenticated;
+-- The optional acceleration candidate may be installed before or after
+-- this guard. Preserve that existing optional write contract either way.
+DO $ghost_optional_acl$
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_attribute
+    WHERE attrelid='public.ghost_run_sessions'::regclass
+      AND attname='max_accel_mps2' AND attnum>0 AND NOT attisdropped) THEN
+  GRANT INSERT (max_accel_mps2) ON public.ghost_run_sessions TO authenticated;
+ END IF;
+END
+$ghost_optional_acl$;
+-- Match the existing private History validator. Do not scan, alter or
+-- discard historical rows as part of this staged write-only restriction.
+ALTER TABLE public.ghost_run_sessions
+  ADD CONSTRAINT runnit_ghost_state_elapsed_check
+  CHECK ((run_state='finished' AND elapsed_ms IS NOT NULL)
+      OR (run_state='stopped' AND elapsed_ms IS NULL)) NOT VALID;
 GRANT SELECT, INSERT, UPDATE ON public.runner_stats_preferences TO authenticated;
 
 -- Existing lifecycle triggers are internal, not application RPCs.

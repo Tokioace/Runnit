@@ -5,3 +5,7 @@
 ALTER TABLE public.ghost_run_sessions
   ADD COLUMN IF NOT EXISTS max_accel_mps2 double precision
   CHECK (max_accel_mps2 BETWEEN 0 AND 60);
+
+-- Preserve the optional column write after the staged session guard has
+-- narrowed table-level INSERT. The existing owner/session RLS still applies.
+GRANT INSERT (max_accel_mps2) ON public.ghost_run_sessions TO authenticated;

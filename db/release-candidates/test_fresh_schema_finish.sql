@@ -52,6 +52,36 @@ $legacy_ghost$;
 INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
  VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted');
+-- Same run-state contract as the private history validator, plus immutable
+-- storage timestamps. No sports plausibility threshold on diagnostics.
+DO $ghost_write_contract$
+DECLARE bad record; saved_id uuid; stamp timestamptz;
+BEGIN
+ FOR bad IN SELECT * FROM (VALUES ('finished'::text,NULL::integer),('stopped',6500)) AS v(state,elapsed) LOOP
+  BEGIN
+   INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+    gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+   VALUES(auth.uid(),50,bad.state,bad.elapsed,50,27,8,0,300,0,'granted');
+   RAISE EXCEPTION 'Contradictory Ghost state accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+ END LOOP;
+ BEGIN
+  INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+   gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,created_at)
+  VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted',now()-interval '7 days');
+  RAISE EXCEPTION 'Client supplied Ghost storage timestamp';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,source)
+ VALUES('20000000-0000-4000-8000-000000000011',auth.uid(),75,'stopped',NULL,12,0,2,1,0,0,'denied','ios-web-beta')
+ RETURNING id,created_at INTO saved_id,stamp;
+ IF saved_id IS DISTINCT FROM '20000000-0000-4000-8000-000000000011'::uuid OR stamp IS DISTINCT FROM now()
+ THEN RAISE EXCEPTION 'Ghost recovery UUID or default timestamp changed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id=saved_id AND elapsed_ms IS NULL AND run_state='stopped')
+ THEN RAISE EXCEPTION 'Valid stopped Ghost missing'; END IF;
+ DELETE FROM public.ghost_run_sessions WHERE id=saved_id;
+END
+$ghost_write_contract$;
 -- Exercise additive migration against an existing legacy row.
 RESET ROLE;
 \ir ghost_acceleration_storage.sql
@@ -60,6 +90,10 @@ SET ROLE authenticated;
 DO $ghost_acceleration$
 DECLARE v double precision;
 BEGIN
+ IF NOT has_column_privilege('authenticated','public.ghost_run_sessions','max_accel_mps2','INSERT')
+ OR has_column_privilege('authenticated','public.ghost_run_sessions','created_at','INSERT')
+ OR has_column_privilege('anon','public.ghost_run_sessions','max_accel_mps2','INSERT') THEN
+  RAISE EXCEPTION 'Optional Ghost acceleration ACL mismatch'; END IF;
  IF (SELECT count(*) FROM public.ghost_run_sessions) <> 1
  OR EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE max_accel_mps2 IS NOT NULL) THEN
    RAISE EXCEPTION 'Legacy Ghost measurement changed';
