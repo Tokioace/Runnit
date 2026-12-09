@@ -234,10 +234,11 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      ?await supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
      :regional?await supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):await supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100});
     if(!active)return;
-    if(response.error)throw response.error;
+    // Only a confirmed list can establish an empty public ranking.
+    if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
     const normalized:BoardRow[]=tab==='ladder'
-      ?((response.data??[]) as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
-      :((response.data??[]) as RecordRow[]).filter(r=>r.metric_value!==null).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
+      ?(response.data as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
+      :(response.data as RecordRow[]).filter(r=>r.metric_value!==null).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
     if(active)setBoard({key:boardKey,rows:normalized,error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
