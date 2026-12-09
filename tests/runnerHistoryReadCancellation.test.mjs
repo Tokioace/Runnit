@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 import {createFinishRefresh} from '../src/lib/finishRefresh.ts';
+import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import {mapWithConcurrency} from '../src/lib/mapWithConcurrency.ts';
 const source=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
 test('all six history query paths including legacy Ghost fallback share the effect cancellation signal',()=>{
@@ -54,8 +55,8 @@ test('actual history effect releases stalled stages and cancels only the failed 
    abortSignal:signal=>transport(table==='archived_personal_duel_times'?'archive':table==='ghost_run_sessions'&&!columns.includes('max_accel_mps2')?'fallback':table,signal)};return q;};
   const supabase={from:table=>({select:columns=>query(table,columns)}),rpc:()=>({abortSignal:signal=>transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','mapWithConcurrency','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
-   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},supabase,bounded,createFinishRefresh,mapWithConcurrency,
+  new Function('useEffect','userId','EMPTY','setState','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
    (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
   assert.ok(stalled,stage);assert.equal(reads,1);

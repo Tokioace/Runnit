@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createFinishRefresh } from '../lib/finishRefresh';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
@@ -133,18 +134,13 @@ export function useRunnerHistory(userId: string | null | undefined) {
     const request = () => { void queue.refresh(true); };
     requestRefresh.current = request;
     void queue.refresh();
-    const onFocus = () => { if (document.visibilityState === 'visible') refresh(); };
-    window.addEventListener('focus', onFocus);
-    window.addEventListener('online', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
+    const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document);
     return () => {
       active = false;
       queue.close();
       controller.abort();
       if (requestRefresh.current === request) requestRefresh.current = null;
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener('online', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
+      stopVisibleRefresh();
     };
   }, [userId, refresh]);
 

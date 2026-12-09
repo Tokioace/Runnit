@@ -82,25 +82,13 @@ test('personal history rejects duplicate, foreign and invalid row identities',()
  assert.ok(s.indexOf('if (!hasUniqueOwnedHistoryRows')<s.indexOf('const ids ='));
 });
 
-test('visible online recovery refreshes history and removes its listener on retirement',()=>{
+test('history subscribes once per account to shared visible recovery and removes it on retirement',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- const block=s.slice(s.indexOf('const onFocus ='),s.indexOf('// Calendar boundaries'));
- assert.match(block,/window.addEventListener\('online', onFocus\)/);
- assert.match(block,/active = false;[\s\S]*?window.removeEventListener\('online', onFocus\)/);
- const handler=block.match(/const onFocus = (\(\) => \{[^\n]+\});/);
- assert.ok(handler);
- let refreshes=0;
- const doc={visibilityState:'visible'};
- const onFocus=new Function('document','refresh','return '+handler[1])(doc,()=>refreshes++);
- onFocus();
- assert.equal(refreshes,1);
- doc.visibilityState='hidden';
- onFocus();
- assert.equal(refreshes,1);
- doc.visibilityState='visible';
- onFocus();
- assert.equal(refreshes,2);
- assert.doesNotMatch(block,/setInterval/);
+ const block=s.slice(s.indexOf('const stopVisibleRefresh ='),s.indexOf('// Calendar boundaries'));
+ assert.match(s,/import \{ subscribeVisibleRefresh \} from '\.\.\/lib\/visibleRefresh'/);
+ assert.match(block,/subscribeVisibleRefresh\(request, window, document\)/);
+ assert.match(block,/active = false;[\s\S]*?queue.close\(\);[\s\S]*?controller.abort\(\);[\s\S]*?stopVisibleRefresh\(\);/);
+ assert.doesNotMatch(block,/setInterval|addEventListener/);
 });
 
 test('overlapping history refreshes coalesce into a single follow-up',async()=>{
