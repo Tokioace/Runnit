@@ -70,10 +70,10 @@ test('weekly goal read is bounded and retired reads cannot publish or release ne
   }
   let successor;
   if(outcome==='superseded'){successor=gate.beginRead();assert.ok(successor.current());}
-  if(outcome==='success')resolve({data:{weekly_distance_goal_m:5000},error:null});
+  if(outcome==='success')resolve({data:{user_id:'A',weekly_distance_goal_m:5000},error:null});
   if(outcome==='missing')resolve({data:null,error:null});
   if(outcome==='server-error')resolve({data:null,error:Error('network')});
-  if(outcome==='retired'||outcome==='superseded')resolve({data:{weekly_distance_goal_m:10000},error:null});
+  if(outcome==='retired'||outcome==='superseded')resolve({data:{user_id:'A',weekly_distance_goal_m:10000},error:null});
   await new Promise(yes=>setTimeout(yes,20));
   const expected=[['loading',true],['error',null]];
   if(outcome==='success'||outcome==='missing')expected.push(['goal',outcome==='success'?5000:1000],['loading',false]);
@@ -82,7 +82,7 @@ test('weekly goal read is bounded and retired reads cannot publish or release ne
   assert.deepEqual(updates,expected);
   assert.equal(calls[0].signal.aborted,['timeout','retired','superseded'].includes(outcome));
   if(outcome==='timeout'){
-   resolve({data:{weekly_distance_goal_m:10000},error:null});await Promise.resolve();await Promise.resolve();
+   resolve({data:{user_id:'A',weekly_distance_goal_m:10000},error:null});await Promise.resolve();await Promise.resolve();
    assert.deepEqual(updates,expected);
   }
   if(successor){assert.ok(successor.current());assert.equal(gate.beginSave(),null);successor.finish();}
@@ -98,10 +98,10 @@ test('only an explicitly missing preference gets the default; malformed data pre
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end).replace('saved as typeof ALLOWED_GOALS_M[number]','saved');
  for(const [data,error,expected] of [
-  ...[1000,3000,5000,10000].map(v=>[{weekly_distance_goal_m:v},null,v]),
+  ...[1000,3000,5000,10000].map(v=>[{user_id:'A',weekly_distance_goal_m:v},null,v]),
   [null,null,1000],
-  ...[undefined,{},[],{weekly_distance_goal_m:null},{weekly_distance_goal_m:undefined},{weekly_distance_goal_m:'3000'},{weekly_distance_goal_m:2000},{weekly_distance_goal_m:NaN},{weekly_distance_goal_m:Infinity},{weekly_distance_goal_m:-1000},{weekly_distance_goal_m:3000.5}].map(v=>[v,null,null]),
-  [{weekly_distance_goal_m:1000},Error('network'),null]
+  ...[undefined,{},[],{user_id:'B',weekly_distance_goal_m:3000},{weekly_distance_goal_m:3000},{user_id:'A',weekly_distance_goal_m:null},{weekly_distance_goal_m:undefined},{weekly_distance_goal_m:'3000'},{weekly_distance_goal_m:2000},{weekly_distance_goal_m:NaN},{weekly_distance_goal_m:Infinity},{weekly_distance_goal_m:-1000},{weekly_distance_goal_m:3000.5}].map(v=>[v,null,null]),
+  [{user_id:'A',weekly_distance_goal_m:1000},Error('network'),null]
  ]){
   const gate=createStatsGoalRequests();gate.open();
   let goal=5000,loading=false,message=null,cleanup,reads=0;
@@ -144,5 +144,48 @@ test('goal recovery reuses guarded refresh on visible focus, reconnect and visib
   assert.equal(revision,3);
   write.finish();listeners.get('w:online')();assert.equal(revision,4);
   cleanup();assert.equal(listeners.size,0);
+ }
+});
+
+
+test('weekly goal save requires a matching owner and value and ignores retired completions',async()=>{
+ const src=readFileSync(new URL('../src/hooks/useStatsGoal.ts',import.meta.url),'utf8');
+ const start=src.indexOf('  const save=useCallback');
+ const end=src.indexOf('  useEffect(',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end)
+  .replace('async(next:number):Promise<boolean>','async(next)')
+  .replace('next as typeof ALLOWED_GOALS_M[number]','next');
+ for(const outcome of ['success','wrong-owner','missing-owner','wrong-value','missing','error','rejected','retired-success','retired-error','guest','invalid']){
+  const gate=createStatsGoalRequests();gate.open();
+  const updates=[],calls=[];
+  let resolve,reject;
+  const response=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  const supabase={from:table=>({upsert:(payload,options)=>({select:columns=>({single:()=>{
+   calls.push({table,payload,options,columns});return response;
+  }})})})};
+  const save=new Function('useCallback','userId','requests','setSaving','setError','setGoalM','supabase','ALLOWED_GOALS_M',body+'\nreturn save;')(
+   fn=>fn,outcome==='guest'?null:'A',{current:gate},v=>updates.push(['saving',v]),v=>updates.push(['error',v]),v=>updates.push(['goal',v]),supabase,[1000,3000,5000,10000]);
+  const pending=save(outcome==='invalid'?2000:3000);
+  if(outcome==='guest'||outcome==='invalid'){
+   assert.equal(await pending,false);assert.deepEqual(calls,[]);assert.deepEqual(updates,[]);continue;
+  }
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0],{table:'runner_stats_preferences',payload:{user_id:'A',weekly_distance_goal_m:3000},options:{onConflict:'user_id'},columns:'user_id,weekly_distance_goal_m'});
+  assert.equal(await save(5000),false);
+  assert.equal(calls.length,1);assert.equal(gate.canRefresh(),false);
+  let successor;
+  if(outcome.startsWith('retired')){gate.close();gate.open();successor=gate.beginSave();}
+  if(outcome==='rejected'||outcome==='retired-error')reject(Error('transport'));
+  else resolve({error:outcome==='error'?Error('server'):null,data:outcome==='missing'?null:{
+   ...(outcome==='missing-owner'?{}:{user_id:outcome==='wrong-owner'?'B':'A'}),
+   weekly_distance_goal_m:outcome==='wrong-value'?5000:3000}});
+  assert.equal(await pending,outcome==='success');
+  const expected=[['saving',true],['error',null]];
+  if(!successor){
+   expected.push(outcome==='success'?['goal',3000]:['error','Wochenziel konnte nicht gespeichert werden. Bitte erneut versuchen.'],['saving',false]);
+   assert.equal(gate.canRefresh(),true);
+  }else{assert.ok(successor.current());assert.equal(gate.canRefresh(),false);successor.finish();}
+  assert.deepEqual(updates,expected);
  }
 });
