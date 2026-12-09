@@ -84,9 +84,11 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          docker cp db/release-candidates/session_access_guard.sql "$DB_CONTAINER:/tmp/session_access_guard.sql"
-          docker cp db/release-candidates/test_session_access_guard.sql "$DB_CONTAINER:/tmp/test_session_access_guard.sql"
-          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_test -v ON_ERROR_STOP=1 -f /tmp/test_session_access_guard.sql
+          # Preserve the repository layout used by relative psql includes,
+          # as in the full-schema job; use the actual historical migration.
+          docker cp supabase "$DB_CONTAINER:/tmp/supabase"
+          docker cp db "$DB_CONTAINER:/tmp/db"
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_session_access_guard.sql
 
   full-schema:
     name: Fresh schema and combined release candidates
