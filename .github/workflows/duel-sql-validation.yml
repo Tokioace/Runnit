@@ -127,6 +127,11 @@ jobs:
           python3 scripts/build-release-rehearsal.py --verify "$RUNNER_TEMP/release_bundle"
           docker cp "$RUNNER_TEMP/release_bundle" "$DB_CONTAINER:/tmp/db/release-candidates/release_bundle"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_fresh_schema.sql
+      - name: Benchmark 150 complete synthetic duel pairs
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_history_pair_batch_load.sql
       - name: Complete actual-schema race and rehearse account erasure
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
