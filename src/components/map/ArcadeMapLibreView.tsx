@@ -440,6 +440,14 @@ export default function ArcadeMapLibreView({
   liveRegionalRef.current = regionalRuns;
   const hotspotEnabledRef = useRef(hotspotDemoEnabled);
   hotspotEnabledRef.current = hotspotDemoEnabled;
+  const hotspotClickRevision = useRef(0);
+  const hotspotContext = useRef({ view, hotspotDemoEnabled, focusTick: hotspotFocus.tick, retryTick });
+  const previousHotspotContext = hotspotContext.current;
+  if (previousHotspotContext.view !== view || previousHotspotContext.hotspotDemoEnabled !== hotspotDemoEnabled ||
+      previousHotspotContext.focusTick !== hotspotFocus.tick || previousHotspotContext.retryTick !== retryTick) {
+    hotspotClickRevision.current++;
+    hotspotContext.current = { view, hotspotDemoEnabled, focusTick: hotspotFocus.tick, retryTick };
+  }
   const [ready, setReady] = useState(false);
   const [tilted, setTilted] = useState(true);
   const [popupVisible, setPopupVisible] = useState(false);
@@ -499,6 +507,8 @@ export default function ArcadeMapLibreView({
       callbacks.current.onCameraChange({ zoom: map.getZoom(), lat: center.lat, lng: center.lng });
     };
     const onCommunityClusterClick = (event: import('maplibre-gl').MapLayerMouseEvent) => {
+      if (mapRef.current !== map || latestViewRef.current !== 'map') return;
+      hotspotClickRevision.current++;
       const geometry = event.features?.[0]?.geometry;
       if (!geometry || geometry.type !== 'Point') return;
       const coordinates = geometry.coordinates;
@@ -520,7 +530,8 @@ export default function ArcadeMapLibreView({
     map.on('click', COMMUNITY_RACE_DOT_LAYER, onCommunityClusterClick);
     map.on('click', COMMUNITY_SINGLE_SIGNAL_RING, onCommunityClusterClick);
     const onTestHotspotClick = (event: import('maplibre-gl').MapLayerMouseEvent) => {
-      if (!hotspotEnabledRef.current) return;
+      if (mapRef.current !== map || latestViewRef.current !== 'map' || !hotspotEnabledRef.current) return;
+      const revision = ++hotspotClickRevision.current;
       const feature = event.features?.[0];
       const geometry = feature?.geometry;
       if (!geometry || geometry.type !== 'Point') return;
@@ -532,11 +543,14 @@ export default function ArcadeMapLibreView({
         // Jump to the FIRST zoom that genuinely splits this particular
         // group. Never guess which of the three cities is behind the marker.
         if (source) {
+          const current = () => mapRef.current === map && latestViewRef.current === 'map' &&
+            hotspotEnabledRef.current && hotspotClickRevision.current === revision &&
+            map.getSource(HOTSPOT_TEST_CENTERS_SOURCE) === source;
           void source.getClusterExpansionZoom(clusterId).then(zoom => {
-            if (mapRef.current !== map) return;
+            if (!current()) return;
             map.easeTo({ center: target, zoom: Math.min(13.2, Math.max(zoom + 0.4, map.getZoom() + 1.5)), duration: 500 });
           }).catch(() => {
-            if (mapRef.current === map)
+            if (current())
               map.easeTo({ center: target, zoom: Math.min(13.2, map.getZoom() + 2.5), duration: 500 });
           });
           return;
@@ -546,6 +560,8 @@ export default function ArcadeMapLibreView({
       map.easeTo({ center: target, zoom: Math.max(13.2, map.getZoom()), duration: 500 });
     };
     map.on('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
+    const retireHotspotClick = () => { hotspotClickRevision.current++; };
+    map.on('dragstart', retireHotspotClick);
     return () => {
       mapRef.current = null;
       map.off('style.load', onStyle);
@@ -557,6 +573,7 @@ export default function ArcadeMapLibreView({
       map.off('click', COMMUNITY_RACE_DOT_LAYER, onCommunityClusterClick);
       map.off('click', COMMUNITY_SINGLE_SIGNAL_RING, onCommunityClusterClick);
       map.off('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
+      map.off('dragstart', retireHotspotClick);
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
       hostPopupRef.current?.remove();
@@ -967,6 +984,7 @@ export default function ArcadeMapLibreView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    let active = true;
     const markers: Marker[] = [];
     const visibleMarkers: Array<{ marker: Marker; point: MapCoordinate }> = [];
     for (const person of players) {
@@ -974,6 +992,9 @@ export default function ArcadeMapLibreView({
       const el = markerElement('runner', '#a985ff', person.source === 'demo');
       el.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (!active || mapRef.current !== map || latestViewRef.current !== 'map') return;
+        if (!livePlayersRef.current.some(live => live.id === person.id && live.source === person.source &&
+            live.location.lat === person.location.lat && live.location.lng === person.location.lng)) return;
         callbacks.current.onGhostClick();
       });
       const marker = new Marker({ element: markerShell(el), anchor: 'center' })
@@ -984,6 +1005,7 @@ export default function ArcadeMapLibreView({
     visiblePlayersRef.current = visibleMarkers;
     refreshVisiblePins();
     return () => {
+      active = false;
       visiblePlayersRef.current = [];
       for (const marker of markers) marker.remove();
     };
