@@ -167,6 +167,7 @@ $outsider$;
 RESET ROLE;
 SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
+\ir test_history_cursor.sql
 SELECT 'public.duels_active_challenger_idx'::regclass::oid AS challenger_index_oid_before \gset
 \ir test_discovery_recovery_indexes.sql
 \ir test_ranking_scale.sql
