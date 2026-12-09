@@ -143,7 +143,16 @@ test('top 150 archives by millisecond and ascending UUID preserve combined visib
  const all=[...live,...archive].sort(displayOrder);
  const reduced=[...live,...[...archive].sort(displayOrder).slice(0,150)].sort(displayOrder);
  assert.deepEqual(reduced.slice(0,150),all.slice(0,150));
- assert.ok(all.slice(0,150).every(r=>r.archivedPersonal));
+ // The reference fixture intentionally includes a future-dated live duel. It
+ // stays in history order but must not contribute to as-of statistics.
+ assert.equal(archive.length,1000);
+ assert.equal(all[0].id,'future');
+ assert.ok(all.slice(1,150).every(r=>r.archivedPersonal));
+ // All archive timestamps share one JS millisecond. Independently assert
+ // ascending UUIDs across the cutoff, not just equality of two sorts.
+ const orderedArchive=[...archive].sort(displayOrder);
+ assert.equal(Date.parse(orderedArchive[149].occurredAt),Date.parse(orderedArchive[150].occurredAt));
+ assert.deepEqual(orderedArchive.slice(0,151).map(r=>r.id),Array.from({length:151},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0')));
  assert.deepEqual(calculateActivityTotals(reduced,ghosts,week,now.getTime()),calculateActivityTotals(all,ghosts,week,now.getTime()));
  assert.deepEqual(calculateStatsOverview(reduced,ghosts,now),calculateStatsOverview(all,ghosts,now));
  assert.deepEqual(runnerMedals(reduced,ghosts,now.getTime()),runnerMedals(all,ghosts,now.getTime()));
