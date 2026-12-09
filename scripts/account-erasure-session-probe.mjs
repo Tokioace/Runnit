@@ -46,6 +46,14 @@ export function createErasureSessionProbe(admin,{url,ref,userId,controlDuelId,pu
       // Consume the baseline once, including when a post-deletion check fails.
       host=null;
       fresh();
+      // Require a specific Auth denial as well as independent PostgREST denial.
+      // A generic gateway error or missing endpoint is not revocation evidence.
+      const identity=await request('/auth/v1/user');
+      if(![401,403,404].includes(identity.status))
+        throw new Error('Revoked Auth identity denial not verified');
+      const authError=await json(identity);
+      if(!['session_not_found','user_not_found'].includes(authError?.error_code))
+        throw new Error('Revoked Auth identity denial not verified');
       const response=await request(path);
       if(response.status===200){
         const rows=await json(response);
