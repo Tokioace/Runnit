@@ -12,6 +12,7 @@ import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
+import { withRequestDeadline } from '../lib/requestDeadline';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
@@ -166,14 +167,15 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setConsentLoading(true);
     setPerformanceError(false);
     const controller = new AbortController();
+    let initialComplete = false;
     void (async () => {
       const [identity, duels, initialGhosts, consent] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
-          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal),
-        supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(controller.signal).maybeSingle(),
+        withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
+        withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
+          .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+        withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
+        withRequestDeadline(signal => supabase.from('users').select('leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -185,10 +187,11 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       if (consent.error) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
       else { setConsentError(''); setOptedIn(consent.data?.leaderboard_opt_in === true); }
       setConsentLoading(false);
+      initialComplete = true;
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
-        ? await supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
-          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(controller.signal)
+        ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted')
+          .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal)
         : initialGhosts;
       if (!active) return;
       // Use the same ownership and uniqueness contract as private runner history.
@@ -202,7 +205,17 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       const duelRows = duels.data as SpeedRow[];
       const ghostRows = ghosts.data as SpeedRow[];
       setPerformance(profilePerformance(duelRows, ghostRows));
-    })();
+    })().catch(() => {
+      if (!active) return;
+      controller.abort();
+      setPerformanceError(true);
+      if (!initialComplete) {
+        setProfileReadError(true);
+        setProfileLoading(false);
+        setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
+        setConsentLoading(false);
+      }
+    });
     return () => { active = false; controller.abort(); };
   }, [user?.id]);
 
