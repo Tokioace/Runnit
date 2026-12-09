@@ -12,6 +12,19 @@ export function normalizeRankingRegion(value:unknown):RankingRegion|null {
  if((r.cityId!=null||r.cityName!=null)&&(!cityId||!cityName))return null;
  return {countryCode,countryName,cityId,cityName};
 }
+// Persisted membership has an owner and stricter OSM/null contracts than a browsing suggestion.
+export type RankingMembership = {country_code:string;city_id:string|null;city_name:string|null};
+export function parseRankingMembership(value:unknown,userId:string):RankingMembership|null {
+ if(value===null)return null;
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid ranking membership');
+ const row=value as Record<string,unknown>;
+ if(row.user_id!==userId||!userId||(row.city_id===null)!==(row.city_name===null))throw new Error('Invalid ranking membership');
+ const region=normalizeRankingRegion({countryCode:row.country_code,countryName:row.country_code,cityId:row.city_id,cityName:row.city_name});
+ if(!region||region.countryCode!==row.country_code||region.cityId!==row.city_id||
+    (region.cityName===null)!==(row.city_name===null)||
+    (region.cityId!==null&&!/^osm:[NWR]:[0-9]{1,18}$/.test(region.cityId)))throw new Error('Invalid ranking membership');
+ return {country_code:region.countryCode,city_id:region.cityId,city_name:region.cityName};
+}
 export function detectRankingRegion(state:RegionSelection,value:unknown):RegionSelection {
  return {...state,detected:normalizeRankingRegion(value)};
 }

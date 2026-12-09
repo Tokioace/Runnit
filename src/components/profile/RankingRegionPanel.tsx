@@ -3,14 +3,13 @@ import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { withRequestDeadline } from '../../lib/requestDeadline';
 import { supabase } from '../../lib/supabaseClient';
 import { createPhotonGeocoder, type RegionHit } from '../../lib/rankingGeocoder';
-import type { RankingRegion } from '../../lib/leaderboardRegion';
-
-type Membership = {country_code:string;city_id:string|null;city_name:string|null};
+import { parseRankingMembership, type RankingMembership, type RankingRegion } from '../../lib/leaderboardRegion';
 export default function RankingRegionPanel({userId}:{userId:string}) {
  const [query,setQuery]=useState('');
  const [hits,setHits]=useState<RegionHit[]>([]);
  const [selected,setSelected]=useState<RankingRegion|null>(null);
- const [membership,setMembership]=useState<Membership|null>(null);
+ const [membership,setMembership]=useState<RankingMembership|null>(null);
+ const [readRevision,setReadRevision]=useState(0);
  const [loading,setLoading]=useState(true);
  const [ready,setReady]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -27,14 +26,14 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
   setLoading(true);setReady(false);setError('');
   void (async()=>{
    try {
-    const {data,error}=await withRequestDeadline(signal=>supabase.from('runner_ranking_regions').select('country_code,city_id,city_name').eq('user_id',userId).abortSignal(signal).maybeSingle(),15000,controller.signal);
+    const {data,error}=await withRequestDeadline(signal=>supabase.from('runner_ranking_regions').select('user_id,country_code,city_id,city_name').eq('user_id',userId).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(error)throw error;
-    if(!cancelled){setMembership(data);setReady(true);}
-   }catch{if(!cancelled)setError('Region konnte nicht geladen werden. Bitte Einstellungen erneut öffnen.');}
+    if(!cancelled){setMembership(parseRankingMembership(data,userId));setReady(true);}
+   }catch{if(!cancelled)setError('Region konnte nicht geladen werden. Bitte erneut laden.');}
    finally{if(!cancelled)setLoading(false);}
   })();
   return ()=>{cancelled=true;lifetime.close();pending.current?.abort();controller.abort();};
- },[userId,lifetime]);
+ },[userId,lifetime,readRevision]);
  async function run(action:()=>Promise<void>){
   if(lock.current||!ready)return;
   const current=lifetime.capture();
@@ -83,6 +82,7 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
   <h3 className="text-sm font-bold text-white">Ranglistenregion</h3>
   <p className="text-xs text-white/70">{loading?'Lädt …':!ready?'Nicht verfügbar':membership?(membership.city_name?membership.city_name+' · ':'')+membership.country_code:'Keine regionale Teilnahme'}</p>
   <p className="text-xs text-white/60">Freiwillig. Deine Region ist bei öffentlicher Ranglistenteilnahme sichtbar. Global bleibt deine Wertung gleich.</p>
+  {!loading&&!ready&&error&&<button type="button" className={button+' w-full'} onClick={()=>setReadRevision(revision=>revision+1)}>Erneut laden</button>}
   {ready&&<>
    <label htmlFor="ranking-region-query" className="block text-xs font-semibold">Stadt oder Land suchen</label>
    <div className="flex gap-2">
