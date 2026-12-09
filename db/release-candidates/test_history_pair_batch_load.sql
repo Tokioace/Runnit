@@ -164,6 +164,33 @@ BEGIN
  END IF;
 END
 $outsider$;
+-- The empty batch is deliberately a session check, not an access probe
+-- against another user's data. A successful empty list must still authorize.
+DO $empty_live$
+BEGIN
+ IF (SELECT count(*) FROM public.get_duel_history_pairs(ARRAY[]::uuid[]))<>0 THEN
+  RAISE EXCEPTION 'Live empty batch must return zero envelopes';
+ END IF;
+END
+$empty_live$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $empty_mismatch$
+BEGIN
+ PERFORM * FROM public.get_duel_history_pairs(ARRAY[]::uuid[]);
+ RAISE EXCEPTION 'Mismatched session accepted empty batch';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END
+$empty_mismatch$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000099',true);
+DO $empty_missing$
+BEGIN
+ PERFORM * FROM public.get_duel_history_pairs(ARRAY[]::uuid[]);
+ RAISE EXCEPTION 'Missing session accepted empty batch';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END
+$empty_missing$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
+\echo [history-batch-live-session] empty live accepted, mismatched and missing sessions denied
 RESET ROLE;
 SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
