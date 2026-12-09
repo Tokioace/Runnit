@@ -21,7 +21,9 @@ test('map IP and shared reverse lookup bound fetch and body, retire old sources 
   const state={ip:null,city:null};
   const calls=[],ref={current:null};
   let effects=[];
-  const fetch=(url,{signal})=>{
+  const fetch=(url,{signal,credentials,referrerPolicy,cache,redirect})=>{
+   assert.equal(credentials,'omit');assert.equal(referrerPolicy,'no-referrer');
+   assert.equal(cache,'no-store');assert.equal(redirect,'error');
    let resolve,reject,bodyResolve,bodyReject;
    const response=new Promise((yes,no)=>{resolve=yes;reject=no;});
    const json=new Promise((yes,no)=>{bodyResolve=yes;bodyReject=no;});
@@ -45,6 +47,21 @@ test('map IP and shared reverse lookup bound fetch and body, retire old sources 
   const s=setup();s.render(null,null);assert.equal(s.calls.length,1);const q=s.calls[0];q.headers();q.bodyResolve(data);await flush();
   const valid=data.latitude==='48'||data.latitude===0;
   assert.deepEqual(s.state.ip,valid?{lat:Number(data.latitude),lng:Number(data.longitude)}:null);s.cleanup();
+ }
+ // Both GPS and approximate-IP coordinates are minimized only at the provider boundary.
+ for(const useGps of [true,false]){
+  const s=setup(),precise={lat:48.123456,lng:-9.654321};
+  s.render(useGps?precise:null,useGps?null:precise);
+  assert.equal(s.calls.length,1);
+  const q=s.calls[0],url=new URL(q.url);
+  assert.equal(url.origin,'https://nominatim.openstreetmap.org');
+  assert.equal(url.searchParams.get('lat'),'48.123');
+  assert.equal(url.searchParams.get('lon'),'-9.654');
+  assert.equal(url.searchParams.get('zoom'),'10');
+  q.headers();q.bodyResolve({address:{city:'Fixture'}});await flush();
+  assert.equal(s.state.city,'Fixture');
+  assert.deepEqual(s.ref.current,{...precise,source:useGps?'gps':'ip',at:s.ref.current.at});
+  s.cleanup();
  }
  for(const stage of ['fetch','body']){
   const s=setup();s.render(null,null);const old=s.calls[0];
