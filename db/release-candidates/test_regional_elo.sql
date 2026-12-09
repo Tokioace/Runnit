@@ -182,4 +182,35 @@ BEGIN
 END
 $restored$;
 RESET ROLE;
+DO $rank_contract$
+DECLARE actor_role text; cap integer; q text; bad boolean;
+ suffix constant text := ') SELECT count(*) FILTER (WHERE rank_position<=$1) <> coalesce(max(rank_position) FILTER (WHERE rank_position<=$1),0) OR count(*)<>count(DISTINCT rank_position) OR count(*)<>count(DISTINCT user_id) OR count(*) FILTER (WHERE rank_position>$1)>1 OR coalesce(bool_or(rank_position>$1 AND user_id IS DISTINCT FROM auth.uid()),false) OR (count(*) FILTER (WHERE rank_position>$1)>0 AND count(*) FILTER (WHERE rank_position<=$1)<>$1) FROM rows';
+BEGIN
+ FOREACH actor_role IN ARRAY ARRAY['anon','authenticated'] LOOP
+  EXECUTE format('SET LOCAL ROLE %I',actor_role);
+  FOREACH cap IN ARRAY ARRAY[1,2,100] LOOP
+   FOR q IN
+    SELECT unnest(ARRAY[
+     format('SELECT rank_position,user_id FROM public.list_beta_runnit_elo(%s)',cap),
+     format('SELECT rank_position,user_id FROM public.list_beta_runnit_regional_elo(%s,''global'')',cap),
+     format('SELECT rank_position,user_id FROM public.list_beta_runnit_regional_elo(%s,''country'',''GR'')',cap),
+     format('SELECT rank_position,user_id FROM public.list_beta_duel_leaderboard(NULL,%s)',cap)])
+    UNION ALL
+    SELECT format('SELECT rank_position,user_id FROM public.list_beta_duel_leaderboard(%s,%s)',d,cap) FROM unnest(ARRAY[50,75,100]) d
+    UNION ALL
+    SELECT format('SELECT rank_position,user_id FROM public.list_beta_runnit_records(%L,%s,%s)',m,d,cap)
+     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,75,100]) d
+    UNION ALL
+    SELECT format('SELECT rank_position,user_id FROM public.list_beta_runnit_regional_records(%L,%s,%s,%s)',m,d,cap,s)
+     FROM unnest(ARRAY['times','speed','acceleration','wins','streak','duels']) m CROSS JOIN unnest(ARRAY[50,75,100]) d
+     CROSS JOIN unnest(ARRAY['''global''','''city'',''GR'',''osm:R:2''']) s
+   LOOP
+    EXECUTE 'WITH rows AS ('||q||suffix INTO bad USING cap;
+    IF bad THEN RAISE EXCEPTION 'invalid ranking top segment: %',q; END IF;
+   END LOOP;
+  END LOOP;
+  RESET ROLE;
+ END LOOP;
+END
+$rank_contract$;
 ROLLBACK;

@@ -238,7 +238,7 @@ Technischer Baseline-Abgleich auf develop `d1cf26fadd0b6f101ac40b968f0ef5e63b445
 ### Verbindliche Fortschrittswerte
 | Bereich | Stand | Bedeutung |
 |---|---:|---|
-| Phase 4 / Sicherheit und FairPlay | 2/6 = 33,3 % | F01 (#804), F02 (#808) technisch abgeschlossen; F03 #809–813 integriert, Gesamtabnahme offen; F04–F06 offen |
+| Phase 4 / Sicherheit und FairPlay | 3/6 = 50 % | F01–F03 technisch abgeschlossen; F04 aktiv; F05–F06 offen |
 | Release #399 | 8/20 = 40 % | 8 technische Basiskriterien; 12 Integrations-/Freigabekriterien offen |
 | Redundanzprüfung | 14/14 = 100 % | Historische Checkliste abgeschlossen |
 | Redundanzbereinigung | 28/28 = 100 % | Historische Checkliste abgeschlossen |
@@ -406,3 +406,5 @@ Die folgenden gemergten Änderungen sind Nachweise, keine erneut abzuarbeitenden
 **F04 Opt-in-/Opt-out-Nachweis:** #817 gemergt, sechs PR-Checks grün, Merge-CI bei Erstellung noch aktiv, Vercel grün. Alle fünf staged Ranking-RPCs verwenden bereits explizites leaderboard_opt_in IS TRUE; kein belegter Produktionscodefehler, daher keine neue Implementierung. Bestehendes regionales SQL-Fixture erweitert um anon/authenticated, alle sechs Record-Metriken und drei Distanzen, globale/regionale Sichtbarkeit, own-rank Ausnahme, Erhalt gegnerischer Historie und Wiederfreigabe nach Opt-in. Keine Änderung der Rankingregeln, keine Live-Installation. F04 bleibt offen bis CI und restlicher Privacy-/Replay-Abgleich. Nächster Punkt: #817/#818 CI, Client-Snapshot-/Provenance-Grenzen prüfen.
 
 **F04 Client-Ranking-Vertrag:** #818 gemergt, vier PR- und vier Merge-Workflows grün. Snapshot bereits account-/query-/revisiongebunden, Provenance ausschließlich ungeprüft/Demo; keine neue Cache-Implementierung. Konkrete Lücke: assertLeaderboardRows akzeptierte lückenhafte Top-Ränge und isolierten own-rank außerhalb des Limits ohne vollständige Top-Liste. Bestehende zentrale Prüfung erweitert um zusammenhängende Top-Ränge und vollständiges Top-Segment vor own-rank, Reihenfolge weiterhin beliebig. Bestehender Regressionstest erweitert, keine zusätzlichen Netzwerkabfragen. Neue CI ausstehend; F04 bleibt offen. Nächster Punkt: CI, SQL-Rangvertrag und restliche F04-Abnahme.
+
+**F04 SQL-Rangvertrag:** #819 gemergt, ausgeführte PR-Checks grün; Merge-CI noch aktiv, Simulator/Signierung skipped. Bestehendes SQL-Fixture prüft zusammenhängende Top-Segmente, eindeutige Nutzer/Ränge und own-rank Ausnahme über Rollen, Limits, Metriken und Distanzen; keine Produktionslogik geändert. F04 weiterhin offen bis CI und abschließender Replay-/Direktschreibschutz-Abgleich. Nächster Punkt: F04 Gesamtabnahme, dann F05.
