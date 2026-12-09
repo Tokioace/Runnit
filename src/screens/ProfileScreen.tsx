@@ -260,22 +260,31 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     };
   }, [user?.id, pane, refreshConsent]);
 
+  const changePane = useCallback((next: Pane) => {
+    // Closing remains possible even if the transport never settles.
+    if (next !== null && !profileRequests.current.canRefresh()) return false;
+    setPane(next);
+    return true;
+  }, []);
   useEffect(() => {
     if (!pane) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) setPane(null);
+      if (event.key === 'Escape') changePane(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pane, saving]);
+  }, [pane, changePane]);
 
-  const open = (next: Exclude<Pane, null>) => {
-    setDraft({ ...profile });
+  const open = (next: Exclude<Pane, null>, initialDraft = profile) => {
+    if (!changePane(next)) return;
+    setDraft({ ...initialDraft });
     setError(null);
     setNotice('');
-    setPane(next);
   };
-  const saveProfile = useCallback(async (next: RunnerProfile) => {
+  const editDraft = (next: RunnerProfile) => {
+    if (profileRequests.current.canRefresh()) setDraft(next);
+  };
+  const saveProfile = useCallback(async (next: RunnerProfile, closeOnSuccess = false) => {
     if (!user?.id) { setError('Melde dich an, um dein Profil zu speichern.'); return false; }
     const validation = validateProfile(next);
     if (validation) { setError(validation); return false; }
@@ -298,6 +307,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       assertCurrent();
       if (saveError || data.user?.id !== user.id) throw saveError || new Error('profile');
       setProfile(next); setDraft(next); setNotice('Profil gespeichert.');
+      // Close the submitting dialog while the write gate still excludes new panes.
+      if (closeOnSuccess) setPane(null);
       return true;
     } catch {
       if (write.current()) setError('Speichern konnte nicht bestätigt werden. Bitte prüfe deine Anmeldung.');
@@ -307,7 +318,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
 
   async function submitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await saveProfile(draft)) setPane(null);
+    await saveProfile(draft, true);
   }
   async function saveConsent(next: boolean) {
     if (!user?.id || consentSaving || consentLoading || optedIn === null) return;
@@ -476,7 +487,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
             <div className="rp-hub-style-layout">
               <div className="rp-hub-style-avatars" aria-label="Vorhandene Profilbilder">
                 {AVATARS.map(item =>
-                  <button key={item} type="button" onClick={() => { open('editor'); setDraft({ ...profile, avatar: item }); }}
+                  <button key={item} type="button" onClick={() => open('editor', { ...profile, avatar: item })}
                     aria-label={'Profilbild ' + avatarNames[item] + ' im Editor auswählen'}
                     className={profile.avatar === item ? 'is-current' : ''}>
                     <img src={avatarImages[item]} alt="" /><span>{avatarNames[item]}</span>
@@ -535,10 +546,10 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       <BottomNav />
 
       {pane && <div className="rp-modal-backdrop" role="presentation"
-        onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setPane(null); }}>
+        onMouseDown={(event) => { if (event.target === event.currentTarget) changePane(null); }}>
         <section className="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-modal-title">
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
-            <button type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => setPane(null)}>✕</button>
+            <button type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
           </div>
           {pane === 'account' && <AudioSettings />}
           {pane === 'account' && (user ?
@@ -569,8 +580,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
                 <p className="rp-mini-note">Wähle dein RUNNIT-Profilbild. Die Auswahl wird mit deinem Konto synchronisiert.</p>
                 <div className="rp-avatar-grid">
                   {AVATARS.map(item => (
-                    <button type="button" key={item} aria-pressed={draft.avatar === item}
-                      onClick={() => setDraft({ ...draft, avatar: item })}>
+                    <button type="button" key={item} aria-pressed={draft.avatar === item} disabled={saving}
+                      onClick={() => editDraft({ ...draft, avatar: item })}>
                       <img src={avatarImages[item]} alt="" />{avatarNames[item]}
                     </button>
                   ))}
@@ -579,25 +590,25 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               {pane === 'dna' && <>
                 <label>Geburtsjahr
                   <input type="number" inputMode="numeric" min="1900" max={new Date().getFullYear()}
-                    value={draft.birthYear} onChange={event => setDraft({ ...draft, birthYear: event.currentTarget.value })} placeholder="Optional" />
+                    value={draft.birthYear} disabled={saving} onChange={event => editDraft({ ...draft, birthYear: event.currentTarget.value })} placeholder="Optional" />
                 </label>
                 <label>Geschlecht (freiwillig)
-                  <select value={draft.gender} onChange={event => setDraft({ ...draft, gender: event.currentTarget.value })}>
+                  <select value={draft.gender} disabled={saving} onChange={event => editDraft({ ...draft, gender: event.currentTarget.value })}>
                     <option value="">Keine Angabe</option><option>Männlich</option><option>Weiblich</option><option>Divers</option>
                   </select>
                 </label>
                 <label>Körpergröße (cm)
                   <input inputMode="decimal" type="number" min="80" max="250" step="0.1" placeholder="z. B. 173"
-                    value={draft.heightCm} onChange={event => setDraft({ ...draft, heightCm: event.currentTarget.value })} />
+                    value={draft.heightCm} disabled={saving} onChange={event => editDraft({ ...draft, heightCm: event.currentTarget.value })} />
                 </label>
                 <label>Gewicht (kg)
                   <input inputMode="decimal" type="number" min="20" max="300" step=".1" placeholder="z. B. 80"
-                    value={draft.weightKg} onChange={event => setDraft({ ...draft, weightKg: event.currentTarget.value })} />
+                    value={draft.weightKg} disabled={saving} onChange={event => editDraft({ ...draft, weightKg: event.currentTarget.value })} />
                 </label>
                 <p className="rp-mini-note">BMI: {bmiFor(draft) === null ? '—' : bmiFor(draft)!.toFixed(1).replace('.', ',')} · aus deinen Eingaben berechnet, keine Körperanalyse. Der Körperscan ist eine Animation und keine echte Messung.</p>
               </>}
               {pane === 'equipment' && <label>Dein Laufschuh-Typ
-                <select value={draft.shoeType} onChange={event => setDraft({ ...draft, shoeType: event.currentTarget.value })}>
+                <select value={draft.shoeType} disabled={saving} onChange={event => editDraft({ ...draft, shoeType: event.currentTarget.value })}>
                   <option value="">Keine Angabe</option><option value="Straße">Straße</option>
                   <option value="Trail">Trail</option><option value="Allround">Allround</option>
                   <option value="Spikes">Spikes</option>
@@ -605,7 +616,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               </label>}
               {pane === 'training' && <>
                 <label>Bevorzugter Laufstil
-                  <select value={draft.runningStyle} onChange={event => setDraft({ ...draft, runningStyle: event.currentTarget.value })}>
+                  <select value={draft.runningStyle} disabled={saving} onChange={event => editDraft({ ...draft, runningStyle: event.currentTarget.value })}>
                     <option value="">Keine Angabe</option><option value="Sprint">Sprint</option>
                     <option value="Mittelstrecke">Mittelstrecke</option>
                     <option value="Langstrecke">Langstrecke</option>
@@ -623,18 +634,18 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               </>}
               {pane === 'goals' && <>
                 <label>Dein persönliches Ziel
-                  <input type="text" maxLength={100} value={draft.focus} placeholder="z. B. Technik verbessern"
-                    onChange={event => setDraft({ ...draft, focus: event.currentTarget.value, focusDone: false })} />
+                  <input type="text" maxLength={100} value={draft.focus} disabled={saving} placeholder="z. B. Technik verbessern"
+                    onChange={event => editDraft({ ...draft, focus: event.currentTarget.value, focusDone: false })} />
                 </label>
-                <label className="rp-goal-check"><input type="checkbox" checked={draft.focusDone}
-                  onChange={event => setDraft({ ...draft, focusDone: event.currentTarget.checked })} /> Ziel erreicht</label>
+                <label className="rp-goal-check"><input type="checkbox" checked={draft.focusDone} disabled={saving}
+                  onChange={event => editDraft({ ...draft, focusDone: event.currentTarget.checked })} /> Ziel erreicht</label>
               </>}
               {pane === 'bio' && <label>Deine Runner-Bio (max. 180 Zeichen)
-                <textarea maxLength={180} value={draft.bio} onChange={event => setDraft({ ...draft, bio: event.currentTarget.value })} placeholder="Wer bist du? Was motiviert dich?" />
+                <textarea maxLength={180} value={draft.bio} disabled={saving} onChange={event => editDraft({ ...draft, bio: event.currentTarget.value })} placeholder="Wer bist du? Was motiviert dich?" />
               </label>}
               {error && <p role="alert" className="rp-modal-error">{error}</p>}
               <button className="rp-modal-save" type="submit" disabled={saving || profileLoading || profileReadError}>{saving ? 'SPEICHERT …' : 'IN SUPABASE SPEICHERN'}</button>
-              <button className="rp-modal-secondary" type="button" onClick={() => setPane('privacy')}><ShieldCheck size={15}/> PRIVATSPHÄRE</button>
+              <button className="rp-modal-secondary" type="button" disabled={saving} onClick={() => changePane('privacy')}><ShieldCheck size={15}/> PRIVATSPHÄRE</button>
             </form> : <div className="rp-modal-form"><p>Als Gast kannst du das Profil ansehen. Zum Speichern melde dich an.</p>
               <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>
             </div>)}
