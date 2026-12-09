@@ -112,5 +112,32 @@ class PartialBetaRehearsalTest(unittest.TestCase):
             rehearsal.split_candidate("SELECT -- boundary\n1;", "-- boundary")
 
 
+class CatalogFingerprintTest(unittest.TestCase):
+    def test_exact_existing_projection_and_read_only_shape(self):
+        source = Path(__file__).resolve().parents[1] / "db/release-candidates"
+        query = rehearsal.catalog_fingerprint_query(source)
+        original = (source / "test_fresh_schema.sql").read_text()
+        projection = original.split("CREATE TEMP VIEW release_catalog_snapshot AS\n")[1].split(
+            "\nCREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_snapshot;")[0].strip()
+        self.assertIn(projection[:-1], query)
+        self.assertEqual(query, rehearsal.catalog_fingerprint_query(source))
+        self.assertEqual(query.count(";"), 1)
+        self.assertTrue(query.startswith("SELECT encode(sha256("))
+        self.assertNotIn("CREATE TEMP VIEW", query)
+
+    def test_missing_or_changed_snapshot_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            path = source / "test_fresh_schema.sql"
+            path.write_text("SELECT 1;")
+            with self.assertRaisesRegex(ValueError, "boundary changed"):
+                rehearsal.catalog_fingerprint_query(source)
+            path.write_text("CREATE TEMP VIEW release_catalog_snapshot AS\n"
+                            "WITH relations AS (SELECT 1) SELECT 1; SELECT (1) AS catalog;\n"
+                            "CREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_snapshot;")
+            with self.assertRaisesRegex(ValueError, "Unexpected statement"):
+                rehearsal.catalog_fingerprint_query(source)
+
+
 if __name__ == "__main__":
     unittest.main()

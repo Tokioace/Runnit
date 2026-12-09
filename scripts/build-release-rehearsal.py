@@ -221,6 +221,28 @@ $pristine_restored$;
 """
 
 
+def catalog_fingerprint_query(source):
+    """Reuse the CI catalog projection as a read-only, target-local fingerprint."""
+    sql = (source / "test_fresh_schema.sql").read_text(encoding="utf-8")
+    start = "CREATE TEMP VIEW release_catalog_snapshot AS\n"
+    end = "\nCREATE TEMP TABLE release_catalog_before AS SELECT catalog FROM release_catalog_snapshot;"
+    if sql.count(start) != 1 or sql.count(end) != 1:
+        raise ValueError("Catalog snapshot boundary changed")
+    _, tail = sql.split(start)
+    if end not in tail:
+        raise ValueError("Catalog snapshot boundary order changed")
+    query, _ = tail.split(end)
+    query = query.strip()
+    if not query.startswith("WITH relations AS (") or not query.endswith(") AS catalog;"):
+        raise ValueError("Catalog snapshot shape changed")
+    # This is the reviewed SELECT, not an arbitrary SQL parser or a migration.
+    # Fail closed on any additional top-level statement / psql directive.
+    if ";" in query[:-1] or re.search(r"(?m)^\s*\\", query):
+        raise ValueError("Unexpected statement in catalog snapshot")
+    return ("SELECT encode(sha256(convert_to(catalog::text,'UTF8')),'hex') AS catalog_sha256 FROM (\n"
+            + query[:-1] + "\n) AS reviewed_catalog;\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, default=Path("db/release-candidates"))
@@ -229,8 +251,11 @@ if __name__ == "__main__":
     operation.add_argument("--verify", type=Path)
     operation.add_argument("--partial-output", type=Path)
     operation.add_argument("--partial-commit-output", type=Path)
+    operation.add_argument("--catalog-fingerprint-output", type=Path)
     args = parser.parse_args()
-    if args.partial_output is not None:
+    if args.catalog_fingerprint_output is not None:
+        args.catalog_fingerprint_output.write_text(catalog_fingerprint_query(args.source), encoding="utf-8")
+    elif args.partial_output is not None:
         args.partial_output.write_text(partial_rehearsal(args.source), encoding="utf-8")
     elif args.partial_commit_output is not None:
         args.partial_commit_output.write_text(partial_rehearsal(args.source, commit=True), encoding="utf-8")
