@@ -172,9 +172,9 @@ BEGIN
  ), numbered AS (
   SELECT b.*,row_number() OVER (ORDER BY id) AS n FROM bounded b
  )
- SELECT jsonb_build_object('rows',coalesce(jsonb_agg(to_jsonb(n)-'n' ORDER BY n.id)
-  FILTER (WHERE n.n<=500),'[]'::jsonb),'truncated',count(*)>500)
- INTO result_json FROM numbered n;
+ SELECT jsonb_build_object('rows',coalesce(jsonb_agg(to_jsonb(q)-'n' ORDER BY q.id)
+  FILTER (WHERE q.n<=500),'[]'::jsonb),'truncated',count(*)>500)
+ INTO result_json FROM numbered q;
  RETURN result_json;
 END
 $snapshot$;
