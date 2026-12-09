@@ -42,9 +42,9 @@ test('popup timer is strictly scoped to popup lifetime and disables expired join
 test('expiry clears both local and country sources, even with no popup open', () => {
   const screen = read('src/screens/MapScreen.tsx');
   assert.match(screen, /onRunExpired=\{\(id\) => \{/);
-  assert.match(screen, /setOpenRuns\(previous => previous.filter\(run => run.id !== id\)\)/);
-  assert.match(screen, /setHostedOpenDuels\(previous => previous.filter\(run => run.id !== id\)\)/);
-  assert.match(screen, /setRegionalRuns\(previous => previous.filter\(run => run.id !== id\)\)/);
+  assert.match(screen, /setOpenRuns\(previous => removeRaceById\(previous, id\)\)/);
+  assert.match(screen, /setHostedOpenDuels\(previous => removeRaceById\(previous, id\)\)/);
+  assert.match(screen, /setRegionalRuns\(previous => removeRaceById\(previous, id\)\)/);
   assert.match(screen, /setRegionalRuns\(previous => \{/);
   assert.match(screen, /window.setInterval\(pruneExpired, 1000\)/);
   assert.match(screen, /expiresAt: row.expires_at as string/);

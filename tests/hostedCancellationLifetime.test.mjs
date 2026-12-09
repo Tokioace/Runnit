@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {removeRaceById} from '../src/lib/reconcileOpenRaces.ts';
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const confirm=map.slice(map.indexOf('const confirmCancelHostedRun ='),map.indexOf('const sendFinishedTime ='));
 test('hosted cancellation claims synchronously before the first request and prevents duplicate submissions',()=>{
@@ -77,7 +78,7 @@ test('hosted cancellation and its readback release the lock on timeout without o
   .replace('export function cancelHostedDuelMessage(result: CancelHostedDuelResult): string','function cancelHostedDuelMessage(result)');
  const bounded=fn=>withRequestDeadline(fn,25);
  const {cancelHostedOpenDuel,cancelHostedDuelMessage}=new Function('withRequestDeadline',js+'return {cancelHostedOpenDuel,cancelHostedDuelMessage};')(bounded);
- const setup=new Function('cancelHostedPendingRef','authUser','finishAccountRef','cancelConfirmation','cancellingRunId','knownNonOpenRunIdsRef','isOpenEventAvailable','setCancelConfirmation','setCancellingRunId','setCancelError','setRaceNotice','cancelHostedOpenDuel','cancelHostedDuelMessage','supabase','setRegionalRuns','setHostedOpenDuels','setOpenRuns','withRequestDeadline','applyMatchedDuel','requestHostedDiscoveryRef',confirm+'return confirmCancelHostedRun;');
+ const setup=new Function('cancelHostedPendingRef','authUser','finishAccountRef','cancelConfirmation','cancellingRunId','knownNonOpenRunIdsRef','isOpenEventAvailable','setCancelConfirmation','setCancellingRunId','setCancelError','setRaceNotice','cancelHostedOpenDuel','cancelHostedDuelMessage','supabase','setRegionalRuns','setHostedOpenDuels','setOpenRuns','withRequestDeadline','applyMatchedDuel','requestHostedDiscoveryRef','removeRaceById',confirm+'return confirmCancelHostedRun;');
  const host='d7c19625-40ac-4c53-a52f-b0657a412b8e',id='1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
  for(const stalled of ['update','readback'])for(const retired of [false,true]){
   const account={current:host},lock={current:false},known={current:new Set()},calls=[],signals=[],notices=[],errors=[],markers=[],reads=[],busy=[];
@@ -98,7 +99,7 @@ test('hosted cancellation and its readback release the lock on timeout without o
    return q;
   }};
   const mutate=fn=>markers.push(fn([{id}]));
-  const cancel=setup(lock,{id:host},account,{id,hostUserId:host},null,known,()=>true,()=>{},v=>busy.push(v),v=>errors.push(v),v=>notices.push(v),cancelHostedOpenDuel,cancelHostedDuelMessage,supabase,mutate,mutate,mutate,bounded,()=>assert.fail('unexpected match'),{current:()=>reads.push('owned')});
+  const cancel=setup(lock,{id:host},account,{id,hostUserId:host},null,known,()=>true,()=>{},v=>busy.push(v),v=>errors.push(v),v=>notices.push(v),cancelHostedOpenDuel,cancelHostedDuelMessage,supabase,mutate,mutate,mutate,bounded,()=>assert.fail('unexpected match'),{current:()=>reads.push('owned')},removeRaceById);
   const first=cancel();await started;
   assert.equal(lock.current,true);const before=calls.length;
   await cancel();assert.equal(calls.length,before);

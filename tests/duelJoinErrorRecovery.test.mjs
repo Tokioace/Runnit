@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {classifyDuelJoinError} from '../src/lib/duelJoinError.ts';
+import {removeRaceById} from '../src/lib/reconcileOpenRaces.ts';
 test('structured PostgREST rejection messages are classified without instanceof Error',()=>{
  for(const message of ['Challenge expired or unavailable','Duel was already joined or expired','Duel not found']){
   assert.equal(classifyDuelJoinError({code:'23514',message}),'unavailable');
@@ -34,9 +35,9 @@ test('stale event click cannot request a join after confirmed closure or local e
  assert.ok(guard>=0 && request>guard);
  const preflight=join.slice(guard,request);
  assert.match(preflight,/if \(knownNonOpenRunIdsRef.current.has\(run.id\) \|\|\s*\(run.expiresAt && !isOpenEventAvailable\(run.expiresAt\)\)\) \{/);
- assert.match(preflight,/setOpenRuns\(previous => previous.filter\(item => item.id !== run.id\)\)/);
- assert.match(preflight,/setHostedOpenDuels\(previous => previous.filter\(item => item.id !== run.id\)\)/);
- assert.match(preflight,/setRegionalRuns\(previous => previous.filter\(item => item.id !== run.id\)\)/);
+ assert.match(preflight,/setOpenRuns\(previous => removeRaceById\(previous, run.id\)\)/);
+ assert.match(preflight,/setHostedOpenDuels\(previous => removeRaceById\(previous, run.id\)\)/);
+ assert.match(preflight,/setRegionalRuns\(previous => removeRaceById\(previous, run.id\)\)/);
  assert.match(preflight,/setSelectedRunId\(previous => previous === run.id \? null : previous\)/);
  assert.match(preflight,/setDiscoveryRefreshTick\(tick => tick \+ 1\);\s*setRaceNotice\([^\n]+\);\s*return;\s*\}/);
 });
@@ -46,8 +47,8 @@ test('only an unavailable join rejection retires all discovery markers without r
  const join=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks'));
  const unavailable=join.slice(join.indexOf("if (kind === 'unavailable')"),join.indexOf("} else if (kind === 'permission')"));
  assert.match(unavailable,/knownNonOpenRunIdsRef.current.add\(run.id\)/);
- assert.match(unavailable,/setRegionalRuns\(previous => previous.filter\(item => item.id !== run.id\)\)/);
- assert.match(unavailable,/setHostedOpenDuels\(previous => previous.filter\(item => item.id !== run.id\)\)/);
+ assert.match(unavailable,/setRegionalRuns\(previous => removeRaceById\(previous, run.id\)\)/);
+ assert.match(unavailable,/setHostedOpenDuels\(previous => removeRaceById\(previous, run.id\)\)/);
  assert.match(unavailable,/setSelectedRunId\(previous => previous === run.id \? null : previous\)/);
  assert.doesNotMatch(unavailable,/endedDuelIdsRef.current.add|completedDuelIdsRef.current.add|forgetActiveDuelId|forgetPendingFinish/);
  const other=join.slice(join.indexOf("} else if (kind === 'permission')"));
@@ -72,7 +73,7 @@ test('timed-out join releases its lock without retiring the marker or starting a
  const joinDuel=new Function('withRequestDeadline',js+'return joinDuel;')(fn=>withRequestDeadline(fn,25));
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks')).replace('(run: OpenRun)','(run)');
- const setup=new Function('requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef',block+'return handleJoinRun;');
+ const setup=new Function('requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById',block+'return handleJoinRun;');
  for(const target of [50,75,100])for(const retire of ['none','account','matched']){
   const run={id:'race',hostUserId:'host',targetDistanceM:target,distanceMeters:target};
   const account={current:'runner'},joining={current:null},active={current:null},known={current:new Set()},notices=[],calls=[],transitions=[],reads=[],markers=[];
@@ -83,7 +84,7 @@ test('timed-out join releases its lock without retiring the marker or starting a
    return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});
   }})};
   const mutate=()=>markers.push('retired');
-  const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')});
+  const join=setup(()=>true,{}, {id:'runner'},joining,account,{status:'idle'},active,{current:null},{current:false},known,()=>true,mutate,mutate,mutate,mutate,()=>{},v=>notices.push(v),supabase,joinDuel,v=>transitions.push(v),{current:new Set()},{current:new Set()},classifyDuelJoinError,{current:()=>reads.push('recovery')},removeRaceById);
   const first=join(run);assert.equal(joining.current,'race');assert.ok(signal instanceof AbortSignal);
   await join(run);assert.equal(calls.length,1);
   if(retire==='account')account.current=null;
