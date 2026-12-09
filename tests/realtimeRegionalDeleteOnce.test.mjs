@@ -9,6 +9,6 @@ test('realtime DELETE retires regional markers exactly once',()=>{
  const section=source.slice(start,end);
  assert.equal((section.match(/setRegionalRuns\(/g)||[]).length,1);
  assert.match(section,/knownNonOpenRunIdsRef\.current\.add\(row\.id\)/);
- assert.match(section,/setOpenRuns\(previous => previous\.filter\(run => run\.id !== row\.id\)\)/);
- assert.match(section,/setHostedOpenDuels\(previous => previous\.filter\(run => run\.id !== row\.id\)\)/);
+ assert.match(section,/setOpenRuns\(previous => removeRaceById\(previous, row\.id\)\)/);
+ assert.match(section,/setHostedOpenDuels\(previous => removeRaceById\(previous, row\.id\)\)/);
 });

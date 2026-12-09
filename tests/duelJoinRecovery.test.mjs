@@ -46,7 +46,7 @@ test('map handles confirmed join directly and recovers missed realtime events', 
   assert.match(visible, /documentTarget.addEventListener\('visibilitychange', onVisibility\)/);
   assert.match(visible, /documentTarget.removeEventListener\('visibilitychange', onVisibility\)/);
   assert.match(map, /\.eq\('status', 'matched'\)/);
-  assert.match(map, /setOpenRuns\(previous => previous\.filter\(run => run\.id !== row\.id\)\)/);
+  assert.match(map, /setOpenRuns\(previous => removeRaceById\(previous, row\.id\)\)/);
   assert.match(map, /latest\?\.status === 'matched'/);
   assert.match(map, /setCancelConfirmation\(previous => previous\?\.id === row\.id \? null : previous\)/);
 });

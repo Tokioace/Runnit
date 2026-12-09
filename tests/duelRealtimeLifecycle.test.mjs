@@ -38,7 +38,7 @@ test('map closes callback lifetime before asynchronous removal and deletes marke
  const block=screen.slice(screen.indexOf('// DELETE supplies only'),screen.indexOf('// A second browser/device'));
  assert.match(block,/setOpenRuns/);assert.match(block,/setHostedOpenDuels/);
  const retirement=screen.slice(screen.indexOf("if (payload.eventType === 'DELETE' || row.status !== 'open') {"),screen.indexOf('// DELETE supplies only'));
- assert.match(retirement,/if \(payload\.eventType === 'DELETE' \|\| row\.status !== 'open'\) \{\s*knownNonOpenRunIdsRef\.current\.add\(row\.id\);\s*setRegionalRuns\(previous => previous\.filter\(run => run\.id !== row\.id\)\);/);
+ assert.match(retirement,/if \(payload\.eventType === 'DELETE' \|\| row\.status !== 'open'\) \{\s*knownNonOpenRunIdsRef\.current\.add\(row\.id\);\s*setRegionalRuns\(previous => removeRaceById\(previous, row\.id\)\);/);
  assert.doesNotMatch(block,/showCompletedDuel|clearAbortedDuel|applyMatchedDuel/);
  assert.match(screen,/if \(status === 'SUBSCRIBED'\) setDiscoveryRefreshTick/);
 });
@@ -55,7 +55,7 @@ test('local marker publication rejects non-open inserts and open callbacks queue
  const screen=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const realtime=screen.slice(screen.indexOf('// No Realtime subscription'),screen.indexOf('// The server is the authority for expiration'));
  const update=realtime.slice(realtime.indexOf('setOpenRuns((prev) => {'),realtime.indexOf('.subscribe(status =>'));
- assert.match(update,/if \(payload.eventType === 'DELETE' \|\| row.status !== 'open' \|\|\s*knownNonOpenRunIdsRef.current.has\(row.id\)\) \{\s*return copy.filter\(\(r\) => r.id !== row.id\);\s*\}/);
+ assert.match(update,/if \(payload.eventType === 'DELETE' \|\| row.status !== 'open' \|\|\s*knownNonOpenRunIdsRef.current.has\(row.id\)\) \{\s*return removeRaceById\(prev, row.id\);\s*\}/);
  assert.ok(update.indexOf("row.status !== 'open'")<update.indexOf('const updated: OpenRun'));
  assert.ok(update.indexOf('knownNonOpenRunIdsRef.current.has(row.id)')<update.indexOf('const updated: OpenRun'));
  for(const status of ['matched','completed','abandoned','cancelled','expired']){

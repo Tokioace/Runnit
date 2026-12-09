@@ -31,7 +31,7 @@ import { duelRealtimeRow, createDuelRealtimeLifetime } from '../lib/duelRealtime
 import { createDuelRecoveryQueue, isCurrentRecovery } from '../lib/duelRecovery';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { withRequestDeadline } from '../lib/requestDeadline';
-import { reconcileOpenRaces } from '../lib/reconcileOpenRaces';
+import { reconcileOpenRaces, removeRaceById, upsertRealtimeOpenRace } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
@@ -680,8 +680,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   // Regional removal stays at its original lifecycle position.
   const removeDuelFromLocalDiscovery = React.useCallback((duelId: string) => {
-    setOpenRuns(previous => previous.filter(run => run.id !== duelId));
-    setHostedOpenDuels(previous => previous.filter(run => run.id !== duelId));
+    setOpenRuns(previous => removeRaceById(previous, duelId));
+    setHostedOpenDuels(previous => removeRaceById(previous, duelId));
   }, []);
 
   const clearDuelLobbyOverlays = React.useCallback((duelId: string) => {
@@ -706,7 +706,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     recoveryRevisionRef.current += 1;
     endedDuelIdsRef.current.add(duelId);
     knownNonOpenRunIdsRef.current.add(duelId);
-    setRegionalRuns(previous => previous.filter(run => run.id !== duelId));
+    setRegionalRuns(previous => removeRaceById(previous, duelId));
     activeDuelIdRef.current = null;
     unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
@@ -736,7 +736,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (active && active !== row.id) return;
     completedDuelIdsRef.current.add(row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
-    setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
+    setRegionalRuns(previous => removeRaceById(previous, row.id));
     removeDuelFromLocalDiscovery(row.id);
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
@@ -796,7 +796,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     activeDuelIdRef.current = row.id;
     rememberActiveDuelId(authUser.id, row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
-    setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
+    setRegionalRuns(previous => removeRaceById(previous, row.id));
     removeDuelFromLocalDiscovery(row.id);
     setCancelConfirmation(previous => previous?.id === row.id ? null : previous);
     setSelectedRunId(previous => previous === row.id ? null : previous);
@@ -1392,7 +1392,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
           if (payload.eventType === 'DELETE' || row.status !== 'open') {
             knownNonOpenRunIdsRef.current.add(row.id);
-            setRegionalRuns(previous => previous.filter(run => run.id !== row.id));
+            setRegionalRuns(previous => removeRaceById(previous, row.id));
           } else if (knownNonOpenRunIdsRef.current.has(row.id)) {
             return; // a delayed open notification must not resurrect a retired marker
           }
@@ -1415,8 +1415,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           // DELETE supplies only the old primary key. Remove known local
           // markers; do not infer match completion or participant identity.
           if (payload.eventType === 'DELETE') {
-            setOpenRuns(previous => previous.filter(run => run.id !== row.id));
-            setHostedOpenDuels(previous => previous.filter(run => run.id !== row.id));
+            setOpenRuns(previous => removeRaceById(previous, row.id));
+            setHostedOpenDuels(previous => removeRaceById(previous, row.id));
             return;
           }
 
@@ -1426,7 +1426,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (row.host_user_id === authUser.id &&
               (payload.eventType === 'DELETE' || row.status !== 'open' ||
                (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)))) {
-            setHostedOpenDuels(previous => previous.filter(run => run.id !== row.id));
+            setHostedOpenDuels(previous => removeRaceById(previous, row.id));
           }
 
           // Do not invent a 3-second countdown when the database is only
@@ -1442,20 +1442,19 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           }
 
           setOpenRuns((prev) => {
-            const copy = [...prev];
             // INSERT can also carry a non-open row, and a queued open
             // update may execute after a later message has retired its ID.
             if (payload.eventType === 'DELETE' || row.status !== 'open' ||
                 knownNonOpenRunIdsRef.current.has(row.id)) {
-              return copy.filter((r) => r.id !== row.id);
+              return removeRaceById(prev, row.id);
             }
             // INSERT or UPDATE open; cron or client may deliver an expired
             // event before its status transition is observed.
             if (typeof row.expires_at === 'string' && !isOpenEventAvailable(row.expires_at)) {
-              return copy.filter(r => r.id !== row.id);
+              return removeRaceById(prev, row.id);
             }
             const location = parseGeographyPoint(row.location);
-            if (!location) return copy;
+            if (!location) return prev;
             // A global open-duels feed must not inject distant events into
             // the local 5-km list. Use the latest GPS fix without rebuilding
             // the Realtime subscription on every geolocation update.
@@ -1463,9 +1462,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             const mine = row.host_user_id === authUser.id;
             if (!mine && (!gps ||
               haversineM(gps.lat, gps.lng, location.lat, location.lng) > 5_000)) {
-              return copy.filter(r => r.id !== row.id);
+              return removeRaceById(prev, row.id);
             }
-            const existingIdx = copy.findIndex((r) => r.id === row.id);
             const updated: OpenRun = {
               id: row.id,
               hostUserId: row.host_user_id,
@@ -1476,14 +1474,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               expiresAt: row.expires_at,
               targetDistanceM: row.target_distance_m || undefined,
             };
-            if (existingIdx >= 0) {
-              copy[existingIdx] = updated;
-            } else {
-              // Append new events instead of pushing the user's current list
-              // viewport down while they are reading an existing challenge.
-              copy.push(updated);
-            }
-            return copy;
+            // Append new events without jumping the user's visible list.
+            // Identical notifications retain the existing React state reference.
+            return upsertRealtimeOpenRace(prev, updated);
           });
         }
       )
@@ -1719,9 +1712,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const message = cancelHostedDuelMessage(result);
       if (result.status === 'cancelled') {
         knownNonOpenRunIdsRef.current.add(run.id);
-        setRegionalRuns(previous => previous.filter(item => item.id !== run.id));
-        setHostedOpenDuels(previous => previous.filter(item => item.id !== run.id));
-        setOpenRuns(previous => previous.filter(item => item.id !== run.id));
+        setRegionalRuns(previous => removeRaceById(previous, run.id));
+        setHostedOpenDuels(previous => removeRaceById(previous, run.id));
+        setOpenRuns(previous => removeRaceById(previous, run.id));
         setCancelConfirmation(null);
         setRaceNotice(message);
       } else {
@@ -1744,9 +1737,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           setRaceNotice('Dein Gegner ist bereits beigetreten. Das Rennen kann nicht mehr als offene Challenge abgesagt werden.');
         } else if (latest && latest.status !== 'open') {
           knownNonOpenRunIdsRef.current.add(run.id);
-          setRegionalRuns(previous => previous.filter(item => item.id !== run.id));
-          setHostedOpenDuels(previous => previous.filter(item => item.id !== run.id));
-          setOpenRuns(previous => previous.filter(item => item.id !== run.id));
+          setRegionalRuns(previous => removeRaceById(previous, run.id));
+          setHostedOpenDuels(previous => removeRaceById(previous, run.id));
+          setOpenRuns(previous => removeRaceById(previous, run.id));
           setCancelConfirmation(null);
           setCancelError(null);
           // A readback can confirm cancellation after the write response was lost.
@@ -1919,9 +1912,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     // closed event or one whose visible deadline has already passed.
     if (knownNonOpenRunIdsRef.current.has(run.id) ||
         (run.expiresAt && !isOpenEventAvailable(run.expiresAt))) {
-      setOpenRuns(previous => previous.filter(item => item.id !== run.id));
-      setHostedOpenDuels(previous => previous.filter(item => item.id !== run.id));
-      setRegionalRuns(previous => previous.filter(item => item.id !== run.id));
+      setOpenRuns(previous => removeRaceById(previous, run.id));
+      setHostedOpenDuels(previous => removeRaceById(previous, run.id));
+      setRegionalRuns(previous => removeRaceById(previous, run.id));
       setSelectedRunId(previous => previous === run.id ? null : previous);
       setDiscoveryRefreshTick(tick => tick + 1);
       setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
@@ -1936,7 +1929,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       setMatchOverlay({ duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters, monotonicDeadline: monoNow + ARCADE_COUNTDOWN_SECONDS * 1000, clockEpochOffsetMs: wallNow - monoNow });
       setRace({ status: 'countdown', duelId: run.id, startsAt, targetDistanceM: run.targetDistanceM || run.distanceMeters });
       // Remove the run from open runs
-      setOpenRuns(prev => prev.filter(r => r.id !== run.id));
+      setOpenRuns(prev => removeRaceById(prev, run.id));
       return;
     }
     
@@ -1962,12 +1955,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current)) return;
       const kind = classifyDuelJoinError(e);
       if (kind === 'unavailable') {
-        setOpenRuns(prev => prev.filter(r => r.id !== run.id));
+        setOpenRuns(prev => removeRaceById(prev, run.id));
         // The join RPC rejects missing, expired or already joined events.
         // Retire discovery only; recovery can still confirm a lost join.
         knownNonOpenRunIdsRef.current.add(run.id);
-        setRegionalRuns(previous => previous.filter(item => item.id !== run.id));
-        setHostedOpenDuels(previous => previous.filter(item => item.id !== run.id));
+        setRegionalRuns(previous => removeRaceById(previous, run.id));
+        setHostedOpenDuels(previous => removeRaceById(previous, run.id));
         setSelectedRunId(previous => previous === run.id ? null : previous);
         setDiscoveryRefreshTick(tick => tick + 1);
         setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
@@ -2049,9 +2042,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onCancelRun={cancelArcadeRun}
         onRunExpired={(id) => {
           // Device-only instant cleanup; Supabase cron is authoritative.
-          setOpenRuns(previous => previous.filter(run => run.id !== id));
-          setHostedOpenDuels(previous => previous.filter(run => run.id !== id));
-          setRegionalRuns(previous => previous.filter(run => run.id !== id));
+          setOpenRuns(previous => removeRaceById(previous, id));
+          setHostedOpenDuels(previous => removeRaceById(previous, id));
+          setRegionalRuns(previous => removeRaceById(previous, id));
           setDiscoveryRefreshTick(tick => tick + 1);
         }}
         onOpenRunGroup={() => setArcadeMapView('list')}
