@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAccountMutationGuard,confirmMutationIdentity} from '../src/lib/accountMutationGuard.ts';
 import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('account mutation guard rejects guest and other identities',()=>{
  const g=createAccountMutationGuard();
@@ -97,4 +98,45 @@ test('account panel serializes password, name and logout actions and retires old
  assert.match(src,/useLayoutEffect\(\(\) => \{\s*lifetime.current.open\(\);[\s\S]*?return \(\) => lifetime.current.close\(\);\s*\}, \[user.id\]\)/);
  assert.match(src,/const busy = pending \|\| passwordPending;/);
  assert.doesNotMatch(src,/disabled=\{(?:pending|passwordPending)\}/);
+});
+
+
+test('a timed-out account identity preflight cannot authorize a late write',async()=>{
+ const src=read('src/lib/accountMutationGuard.ts');
+ const block=src.slice(src.indexOf('export async function confirmMutationIdentity('));
+ assert.match(block,/const actual = await withRequestDeadline\(\(\) => readIdentity\(\)\)/);
+ // Execute the actual shared preflight, shortening only its caller deadline.
+ const body=block.replace('export async function','async function')
+  .replace('expected: string | null','expected')
+  .replace('assertCurrent: () => void','assertCurrent')
+  .replace('readIdentity: () => Promise<string | null>','readIdentity')
+  .replace('): Promise<void> {',') {');
+ const preflight=new Function('withRequestDeadline',body+'\nreturn confirmMutationIdentity;')(
+  request=>withRequestDeadline(request,5));
+ for(const scenario of ['timeout-success','timeout-error','switch','logout-relogin','mismatch','missing','failure','success','retired-before-dispatch']){
+  const guard=createAccountMutationGuard();
+  guard.setAccount('A');const check=guard.begin('A');
+  let reads=0,writes=0,resolve,reject;
+  const response=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  if(scenario==='retired-before-dispatch')guard.setAccount('B');
+  const pending=(async()=>{
+   await preflight('A',check,()=>{reads++;return response;});
+   check();writes++;
+  })();
+  if(scenario==='switch'){guard.setAccount('B');resolve('A');}
+  else if(scenario==='logout-relogin'){guard.setAccount(null);guard.setAccount('A');resolve('A');}
+  else if(scenario==='mismatch')resolve('B');
+  else if(scenario==='missing')resolve(null);
+  else if(scenario==='failure')reject(Error('identity failure'));
+  else if(scenario==='success')resolve('A');
+  if(scenario==='success')await pending;
+  else if(scenario.startsWith('timeout'))await assert.rejects(pending,/deadline exceeded/);
+  else await assert.rejects(pending);
+  assert.equal(reads,scenario==='retired-before-dispatch'?0:1);
+  assert.equal(writes,scenario==='success'?1:0);
+  if(scenario==='timeout-success')resolve('A');
+  if(scenario==='timeout-error')reject(Error('late read failure'));
+  for(let i=0;i<6;i++)await Promise.resolve();
+  assert.equal(writes,scenario==='success'?1:0);
+ }
 });
