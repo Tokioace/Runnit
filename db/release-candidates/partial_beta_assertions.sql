@@ -9,10 +9,10 @@ BEGIN
  OR (SELECT jsonb_agg(r->'oid' ORDER BY r->'oid') FROM jsonb_array_elements(before_catalog->'relations') r)
     IS DISTINCT FROM
     (SELECT jsonb_agg(r->'oid' ORDER BY r->'oid') FROM jsonb_array_elements(after_catalog->'relations') r)
- OR before_catalog->'policies' IS DISTINCT FROM after_catalog->'policies'
- OR before_catalog->'triggers' IS DISTINCT FROM after_catalog->'triggers'
- OR NOT (after_catalog->'constraints' @> before_catalog->'constraints')
- OR NOT (after_catalog->'indexes' @> before_catalog->'indexes')
+ OR (before_catalog->'policies') IS DISTINCT FROM (after_catalog->'policies')
+ OR (before_catalog->'triggers') IS DISTINCT FROM (after_catalog->'triggers')
+ OR NOT ((after_catalog->'constraints') @> (before_catalog->'constraints'))
+ OR NOT ((after_catalog->'indexes') @> (before_catalog->'indexes'))
  THEN RAISE EXCEPTION 'Partial delta changed preserved objects or rows'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.ghost_run_sessions'::regclass
    AND conname='runnit_ghost_state_elapsed_check' AND NOT convalidated)
