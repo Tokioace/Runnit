@@ -62,7 +62,25 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprintBias: (east: Double, north: Double)?
     private var finalMotion: RunnitMotionSummary?
 
+    // Dedicated sandbox namespace for both diagnostic modes. Swift initializes
+    // this static property once per process, not once per bridge instance.
+    private static let diagnosticExportRoot: URL? = {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("runnit-diagnostic-exports-v1", isDirectory: true)
+        do {
+            if manager.fileExists(atPath: root.path) {
+                try manager.removeItem(at: root)
+            }
+            return root
+        } catch {
+            // Do not create another export when old diagnostic cleanup failed.
+            return nil
+        }
+    }()
+
     public override func load() {
+        // Retire files left behind by a previous process before any new share.
+        _ = Self.diagnosticExportRoot
         observer = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
             object: nil, queue: .main) { [weak self] _ in self?.finish("interrupted") }
         // UIScene can deactivate without the legacy application callback.
@@ -235,7 +253,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                 call.reject("Share sheet unavailable")
                 return
             }
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            guard let root = Self.diagnosticExportRoot else {
+                call.reject("Could not prepare diagnostic file")
+                return
+            }
+            let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = directory.appendingPathComponent(filename)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
