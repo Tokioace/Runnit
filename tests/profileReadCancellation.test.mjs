@@ -107,8 +107,8 @@ test('profile initial and fallback reads settle on timeout or rejection without 
   const supabase={auth:{getUser:()=>transport('identity',undefined)},from:table=>({select:columns=>query(table,columns)})};
   const set=name=>value=>updates.push([name,value]);
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','user','EMPTY_PROFILE','EMPTY_PERFORMANCE','setProfile','setDraft','setPerformance','setPerformanceError','setOptedIn','setProfileLoading','setProfileReadError','setConsentLoading','setConsentError','supabase','withRequestDeadline','profileFromMetadata','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','profilePerformance',body)(
-   fn=>{cleanup=fn();},{id:'A'},{},{},set('profile'),set('draft'),set('performance'),set('performanceError'),set('optedIn'),set('profileLoading'),set('profileReadError'),set('consentLoading'),set('consentError'),supabase,bounded,()=>({loaded:true}),(_,e)=>e?.code==='missing',()=>true,()=>({valid:true}));
+  new Function('useEffect','user','completeMode','EMPTY_PROFILE','EMPTY_PERFORMANCE','setProfile','setDraft','setPerformance','setPerformanceError','setOptedIn','setProfileLoading','setProfileReadError','setConsentLoading','setConsentError','supabase','withRequestDeadline','profileFromMetadata','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','profilePerformance',body)(
+   fn=>{cleanup=fn();},{id:'A'},false,{},{},set('profile'),set('draft'),set('performance'),set('performanceError'),set('optedIn'),set('profileLoading'),set('profileReadError'),set('consentLoading'),set('consentError'),supabase,bounded,()=>({loaded:true}),(_,e)=>e?.code==='missing',()=>true,()=>({valid:true}));
   for(let i=0;i<30;i++)await Promise.resolve();
   if(stage==='retired')cleanup();
   const before=updates.slice();

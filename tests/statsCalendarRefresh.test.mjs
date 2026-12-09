@@ -41,5 +41,5 @@ test('Stats chart and weekly totals consume the same observation time',()=>{
  const stats=readFileSync(new URL('../src/screens/StatsScreen.tsx',import.meta.url),'utf8');
  assert.match(s,/return \{ races: visibleState\.races, ghostSessions: visibleState\.ghostSessions,\s*loading: visibleState\.loading, error: visibleState\.error, totals, refresh, now,\s*statisticsRaces, statisticsGhostSessions, completePerformance: completeStatistics\?\.performance \?\? null,\s*statisticsComplete: Boolean\(completeStatistics\) \}/);
  assert.match(s,/calculateActivityTotals\(statisticsRaces, statisticsGhostSessions, currentLocalWeekStart\(now\), now.getTime\(\)\)/);
- assert.match(stats,/calculateStatsOverview\(races,ghostSessions,now,totals\),\[races,ghostSessions,now,totals\]/);
+ assert.match(stats,/calculateStatsOverview\(statisticsRaces,statisticsGhostSessions,now,totals\),\[statisticsRaces,statisticsGhostSessions,now,totals\]/);
 });
