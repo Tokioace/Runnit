@@ -60,6 +60,10 @@ SET LOCAL ROLE authenticated;
 DO $direct$
 BEGIN
   BEGIN
+    PERFORM runnit_private.submit_duel_result_core('00000000-0000-4000-8000-000000000001',6000,NULL,NULL,NULL,NULL,NULL,NULL);
+    RAISE EXCEPTION 'Direct private core call accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
     INSERT INTO public.duel_results(time_ms) VALUES (1);
     RAISE EXCEPTION 'direct authenticated insert accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL;

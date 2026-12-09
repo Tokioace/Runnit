@@ -105,10 +105,10 @@ SELECT pg_sleep(GREATEST(0, EXTRACT(epoch FROM
  ((SELECT start_at FROM public.duels WHERE id=:'race') + interval '7 seconds' - clock_timestamp()))));
 SET ROLE authenticated;
 SELECT public.submit_duel_result(:'race',5500,25,2,10,5,50,
- '{"motionCoverage":0.9,"verification":"verified","rawLocation":[0,0]}');
+ '{"motionCoverage":0.9,"verification":"verified","rawLocation":[0,0],"stepCounterVersion":"live-peak-sprint-v1"}');
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',false);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000012',false);
-SELECT public.submit_duel_result(:'race',6000,28,1.8,9,4,50,'{"motionCoverage":0.8}');
+SELECT public.submit_duel_result(:'race',6000,28,1.8,9,4,50,'{"motionCoverage":0.8,"stepCounterVersion":"unknown-version"}');
 DO $opponent$
 DECLARE race uuid:=current_setting('test.race')::uuid;
 BEGIN
@@ -134,6 +134,8 @@ BEGIN
  IF (SELECT status FROM public.duels WHERE id=race) IS DISTINCT FROM 'completed'
  OR (SELECT count(*) FROM public.duel_results WHERE duel_id=race)<>2
  OR EXISTS(SELECT 1 FROM public.duel_results WHERE duel_id=race AND metrics_json ? 'rawLocation')
+ OR (SELECT metrics_json->>'stepCounterVersion' FROM public.duel_results WHERE duel_id=race AND user_id='00000000-0000-4000-8000-000000000011') IS DISTINCT FROM 'live-peak-sprint-v1'
+ OR EXISTS(SELECT 1 FROM public.duel_results WHERE duel_id=race AND user_id='00000000-0000-4000-8000-000000000012' AND metrics_json ? 'stepCounterVersion')
  OR EXISTS(SELECT 1 FROM public.duel_results WHERE duel_id=race AND metrics_json->>'verification' IS DISTINCT FROM 'unverified') THEN
   RAISE EXCEPTION 'Combined finish or diagnostic validation failed';
  END IF;

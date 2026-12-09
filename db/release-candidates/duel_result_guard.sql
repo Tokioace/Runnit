@@ -6,17 +6,22 @@
 CREATE UNIQUE INDEX IF NOT EXISTS duel_results_one_per_runner_uidx
 ON public.duel_results(duel_id, user_id);
 
-CREATE OR REPLACE FUNCTION public.submit_duel_result(
+-- One implementation of participant authorization, finish validation and writes.
+-- The public RPC remains the entry point; no direct access to the private core.
+CREATE SCHEMA IF NOT EXISTS runnit_private;
+REVOKE ALL ON SCHEMA runnit_private FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION runnit_private.submit_duel_result_core(
   p_duel_id uuid,
   p_time_ms integer,
-  p_steps_count integer DEFAULT NULL,
-  p_step_length_m_avg double precision DEFAULT NULL,
-  p_max_speed_mps double precision DEFAULT NULL,
-  p_max_accel_mps2 double precision DEFAULT NULL,
-  p_distance_m double precision DEFAULT NULL,
-  p_metrics_json jsonb DEFAULT NULL
+  p_steps_count integer,
+  p_step_length_m_avg double precision,
+  p_max_speed_mps double precision,
+  p_max_accel_mps2 double precision,
+  p_distance_m double precision,
+  p_metrics_json jsonb
 ) RETURNS public.duel_results
-LANGUAGE plpgsql SECURITY DEFINER
+LANGUAGE plpgsql SECURITY INVOKER
 SET search_path TO 'pg_catalog'
 AS $finish$
 DECLARE
@@ -147,6 +152,27 @@ BEGIN
     END IF;
   END IF;
   RETURN v_result;
+END;
+$finish$;
+REVOKE ALL ON FUNCTION runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)
+FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.submit_duel_result(
+  p_duel_id uuid,
+  p_time_ms integer,
+  p_steps_count integer DEFAULT NULL,
+  p_step_length_m_avg double precision DEFAULT NULL,
+  p_max_speed_mps double precision DEFAULT NULL,
+  p_max_accel_mps2 double precision DEFAULT NULL,
+  p_distance_m double precision DEFAULT NULL,
+  p_metrics_json jsonb DEFAULT NULL
+) RETURNS public.duel_results
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $finish$
+BEGIN
+  RETURN runnit_private.submit_duel_result_core(p_duel_id,p_time_ms,p_steps_count,
+    p_step_length_m_avg,p_max_speed_mps,p_max_accel_mps2,p_distance_m,p_metrics_json);
 END;
 $finish$;
 

@@ -235,6 +235,7 @@ BEGIN
    ('runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz)',false,false),
    ('runnit_private.beta_record_scores(integer)',false,false),
    ('runnit_private.replay_beta_elo()',false,false),
+   ('runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false),
    ('runnit_session_private.has_live_session()',false,true),
    ('public.runnit_test_erasure_gate()',false,false)
  ) AS expected(signature,anon_execute,authenticated_execute) LOOP
