@@ -15,6 +15,8 @@ const GHOST_COLUMNS = 'id,user_id,created_at,target_distance_m,run_state,elapsed
 const ARCHIVE_COLUMNS = 'id,user_id,occurred_at,target_distance_m,time_ms,steps_count,distance_m';
 const PAGE_SIZE = 150;
 const MAX_REQUESTS = 100;
+const SNAPSHOT_ROW_CAP = 3000;
+const SNAPSHOT_BYTE_CAP = 8388608;
 type Options = {
   signal: AbortSignal;
   includeArchive: boolean;
@@ -52,11 +54,11 @@ function assembleCompleteStatistics(
  */
 export function decodeCompleteStatisticsSnapshot(
   data: unknown, owner: string, includeArchive: boolean, now: Date,
-  rowCap = 3000,
+  rowCap = SNAPSHOT_ROW_CAP,
 ) {
   const asOf = now.getTime();
   if (!Number.isFinite(asOf) || typeof includeArchive !== 'boolean' ||
-      !Number.isInteger(rowCap) || rowCap < 1 || rowCap > 3000 ||
+      !Number.isInteger(rowCap) || rowCap < 1 || rowCap > SNAPSHOT_ROW_CAP ||
       !data || typeof data !== 'object' || Array.isArray(data))
     throw new Error('Invalid complete statistics snapshot');
   const snapshot = data as Record<string, unknown>;
@@ -76,17 +78,20 @@ export function decodeCompleteStatisticsSnapshot(
   return assembleCompleteStatistics(owner, own, ghosts, duels, pairs, archive, asOf);
 }
 
-/** Complete statistics source, used only by the explicit opt-in mode.
- * Existing reducers own all metric/outcome rules; activity totals, overview
- * and medals are calculated by their actual consumers, not twice here. Complete means every
- * requested source scan reached its end, not a transactional snapshot.
- * Missing metadata, inconsistent completed pairs or unavailable batch RPC
- * fails closed. Live database session checks bracket the scan, including
- * a genuinely empty history. No per-duel
- * RPC fallback, no feature activation and no unbounded retry loop.
- * Caller must retire signal on account/session change.
- */
-export async function readCompleteRunnerStatistics(client: SupabaseClient, owner: string, options: Options) {
+type ReadGuard = {
+  signal: AbortSignal;
+  asOf: number;
+  maxRequests: number;
+  beforeRequest: () => void;
+  checkOwner: () => Promise<void>;
+  checkLiveSession: () => Promise<void>;
+  requestCount: () => number;
+};
+
+async function withCompleteStatisticsRead<T>(
+  client: SupabaseClient, owner: string, options: Options,
+  read: (guard: ReadGuard) => Promise<T>,
+): Promise<T> {
   const maxRequests = options.maxRequests ?? MAX_REQUESTS;
   const asOf = options.now.getTime();
   if (!Number.isInteger(maxRequests) || maxRequests < 1 || maxRequests > MAX_REQUESTS ||
@@ -107,12 +112,28 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
     };
     const checkLiveSession = async () => {
       beforeRequest();
-      // The existing session-protected RPC checks authorization before
-      // inspecting IDs. An empty successful response proves this check ran,
-      // without querying a real duel or duplicating the SQL session policy.
+      // The existing empty batch guard proves the database session is live
+      // without querying a real duel or copying its authorization policy.
       const verified = await getHistoryPairBatch(client, [], signal, true);
       if (verified === null) throw new Error('Complete statistics require the paired history batch RPC');
     };
+    return read({ signal, asOf, maxRequests, beforeRequest, checkOwner, checkLiveSession,
+      requestCount: () => requests });
+  }, options.timeoutMs ?? 60000, options.signal);
+}
+
+/** Complete statistics source, used only by the explicit opt-in mode.
+ * Existing reducers own all metric/outcome rules; activity totals, overview
+ * and medals are calculated by their actual consumers, not twice here. Complete means every
+ * requested source scan reached its end, not a transactional snapshot.
+ * Missing metadata, inconsistent completed pairs or unavailable batch RPC
+ * fails closed. Live database session checks bracket the scan, including
+ * a genuinely empty history. No per-duel
+ * RPC fallback, no feature activation and no unbounded retry loop.
+ * Caller must retire signal on account/session change.
+ */
+export async function readCompleteRunnerStatistics(client: SupabaseClient, owner: string, options: Options) {
+  return withCompleteStatisticsRead(client, owner, options, async ({ signal, asOf, maxRequests, beforeRequest, checkOwner, checkLiveSession, requestCount }) => {
     const readOptions = { pageSize: PAGE_SIZE, maxRequests, signal, beforeRequest };
     await checkOwner();
     await checkLiveSession();
@@ -161,6 +182,40 @@ export async function readCompleteRunnerStatistics(client: SupabaseClient, owner
     if (signal.aborted) throw new Error('Retired statistics request');
     await checkLiveSession();
     if (signal.aborted) throw new Error('Retired statistics request');
-    return { ...assembleCompleteStatistics(owner, own, ghosts, duels, pairs, archive, asOf), requests };
-  }, options.timeoutMs ?? 60000, options.signal);
+    return { ...assembleCompleteStatistics(owner, own, ghosts, duels, pairs, archive, asOf), requests: requestCount() };
+  });
+}
+
+/** Explicit staged transport contract. No installed RPC is assumed.
+ * The implementation supplied by a future caller must enforce the same
+ * server-side live-session, full-response, row and byte caps before returning.
+ * The caller must retire the parent signal on account OR session changes.
+ */
+type SnapshotTransport = (
+  limits: { includeArchive: boolean; rowCap: number; byteCap: number; compact: false },
+  signal: AbortSignal,
+) => PromiseLike<{ data: unknown; error: unknown }>;
+
+export async function readCompleteStatisticsSnapshot(
+  client: SupabaseClient, owner: string, options: Options, fetchSnapshot: SnapshotTransport,
+) {
+  return withCompleteStatisticsRead(client, owner, options, async ({ signal, asOf, beforeRequest, checkOwner, checkLiveSession, requestCount }) => {
+    await checkOwner();
+    beforeRequest();
+    // The snapshot itself authorizes the live session in the same SQL
+    // statement as its reads; a redundant pre-snapshot probe is unnecessary.
+    const response = await withRequestDeadline(child => fetchSnapshot({
+      includeArchive: options.includeArchive, rowCap: SNAPSHOT_ROW_CAP,
+      byteCap: SNAPSHOT_BYTE_CAP, compact: false,
+    }, child), 15000, signal);
+    if (signal.aborted) throw new Error('Retired statistics request');
+    // No implicit paged/legacy fallback, even for an unavailable endpoint
+    // or a server row/byte budget error. Never present partial totals.
+    if (response.error) throw response.error;
+    const result = decodeCompleteStatisticsSnapshot(response.data, owner, options.includeArchive, new Date(asOf));
+    await checkOwner();
+    await checkLiveSession();
+    if (signal.aborted) throw new Error('Retired statistics request');
+    return { ...result, requests: requestCount() };
+  });
 }
