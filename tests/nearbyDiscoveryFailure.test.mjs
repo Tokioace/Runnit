@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {retainRaceSnapshot} from '../src/lib/reconcileOpenRaces.ts';
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const nearby=map.slice(map.indexOf('// Guests have an empty real challenge feed'),map.indexOf('// A regional view'));
 test('optional nickname lookup cannot discard confirmed open races',()=>{
@@ -31,7 +32,7 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
   .replace('let hostUsers: Array<{ id: string; username: string }>','let hostUsers')
   .replaceAll('(d: any)','(d)').replace('new Map<string, any>','new Map')
   .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
- const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true; const controller = new AbortController();'+body);
+ const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true; const controller = new AbortController();'+body);
  for(const scenario of ['nearby','names','retired']){
   const account={current:'runner'},loading=[],publications=[],calls=[],signals=[];
   const point={lat:48,lng:9},prior=[{id:'confirmed',hostUserId:'other'}];
@@ -49,7 +50,7 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
    return q;
   }};
   const loaded={current:false};
-  const load=setup({id:'runner'},point,loaded,v=>loading.push(v),getNearbyDuels,supabase,account,bounded,parseGeographyPoint,()=>true,reconcileOpenRaces,{current:new Set()},fn=>publications.push(fn(prior)));
+  const load=setup({id:'runner'},point,loaded,v=>loading.push(v),getNearbyDuels,supabase,account,bounded,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>publications.push(fn(prior)));
   const pending=load();await started;
   if(scenario==='retired')account.current=null;
   await pending;
@@ -80,14 +81,14 @@ test('only confirmed nearby lists replace markers; malformed optional nicknames 
   .replace('let hostUsers: Array<{ id: string; username: string }>','let hostUsers')
   .replaceAll('(d: any)','(d)').replace('new Map<string, any>','new Map')
   .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
- const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true; const controller = new AbortController();'+body);
+ const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true; const controller = new AbortController();'+body);
  const prior=[{id:'confirmed',hostUserId:'other'}];
  for(const target of [50,75,100]){
   const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:target,location:'SRID=4326;POINT(9 48)'};
   let data,names,reads=0;
   const published=[];
   const q={select:()=>q,in:()=>q,abortSignal:()=>Promise.resolve({data:names,error:null})};
-  const load=setup({id:'runner'},{lat:48,lng:9},{current:true},()=>{},async()=>({data,error:null}),{from:()=>{reads++;return q;}},{current:'runner'},withRequestDeadline,parseGeographyPoint,()=>true,reconcileOpenRaces,{current:new Set()},fn=>published.push(fn(prior)));
+  const load=setup({id:'runner'},{lat:48,lng:9},{current:true},()=>{},async()=>({data,error:null}),{from:()=>{reads++;return q;}},{current:'runner'},withRequestDeadline,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>published.push(fn(prior)));
   for(const invalid of [null,undefined,{},false,0,'']){
    data=invalid;await load();assert.equal(published.length,0);assert.equal(reads,0);
   }
@@ -129,8 +130,8 @@ test('retired nearby discovery aborts both transport stages without publishing o
    calls.push(table);const q={select:()=>q,in:()=>q,abortSignal:stall};return q;
   }};
   const loaded={current:false};
-  new Function('useEffect','authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','knownNonOpenRunIdsRef','setOpenRuns','discoveryRefreshTick',body)(
-   fn=>{cleanup=fn();},{id:'runner'},{lat:48,lng:9},loaded,v=>loading.push(v),getNearbyDuels,supabase,{current:'runner'},withRequestDeadline,()=>({lat:48,lng:9}),()=>true,(_,rows)=>rows,{current:new Set()},v=>publications.push(v),0);
+  new Function('useEffect','authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','discoveryRefreshTick',body)(
+   fn=>{cleanup=fn();},{id:'runner'},{lat:48,lng:9},loaded,v=>loading.push(v),getNearbyDuels,supabase,{current:'runner'},withRequestDeadline,()=>({lat:48,lng:9}),()=>true,(_,rows)=>rows,retainRaceSnapshot,{current:new Set()},v=>publications.push(v),0);
   await waiting;cleanup();
   assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
   await new Promise(resolve=>setImmediate(resolve));

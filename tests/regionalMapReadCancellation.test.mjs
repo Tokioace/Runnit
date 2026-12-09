@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {retainRaceSnapshot} from '../src/lib/reconcileOpenRaces.ts';
 const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
 test('regional map closes its queue and aborts retired reads', () => {
  const block = source.split('const regionalReadController = new AbortController();')[1].split('}, [authUser?.id, wideMapView]);')[0];
@@ -19,7 +20,7 @@ test('regional recovery survives a hung read and cleanup aborts the new read wit
  const end=source.indexOf('const whenRegionalVisible =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as string','');
- const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
+ const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
  const signals=[],releases=[],published=[];
  let started,markStarted;
  const nextRead=()=>{started=new Promise(r=>{markStarted=r;});return started;};
@@ -32,7 +33,7 @@ test('regional recovery survives a hung read and cleanup aborts the new read wit
    markStarted();return p;
   }};return q;
  }};
- const owner=make(createDuelRecoveryQueue,(fn,_ms,parent)=>withRequestDeadline(fn,25,parent),supabase,{current:'runner'},{id:'runner'},{current:new Set()},isOpenEventAvailable,parseGeographyPoint,v=>published.push(v),AbortController);
+ const owner=make(createDuelRecoveryQueue,(fn,_ms,parent)=>withRequestDeadline(fn,25,parent),supabase,{current:'runner'},{id:'runner'},{current:new Set()},isOpenEventAvailable,parseGeographyPoint,fn=>published.push(fn(published.at(-1)??[])),AbortController,retainRaceSnapshot);
  const first=nextRead();owner.queue.request();await first;
  const second=nextRead();owner.queue.request();owner.queue.request();owner.queue.poll();await second;
  assert.equal(signals.length,2);assert.equal(signals[0].aborted,true);assert.equal(signals[1].aborted,false);
@@ -58,14 +59,15 @@ test('regional discovery publishes only confirmed lists, preserving the previous
  const end=source.indexOf('const whenRegionalVisible =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as string','');
- const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
+ const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
  let data;
  const published=[];
  const q={select:()=>q,eq:()=>q,gt:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};
- const owner=make(createDuelRecoveryQueue,withRequestDeadline,{from:()=>q},{current:'runner'},{id:'runner'},{current:new Set()},isOpenEventAvailable,parseGeographyPoint,v=>published.push(v),AbortController);
+ const owner=make(createDuelRecoveryQueue,withRequestDeadline,{from:()=>q},{current:'runner'},{id:'runner'},{current:new Set()},isOpenEventAvailable,parseGeographyPoint,fn=>published.push(fn(published.at(-1)??[])),AbortController,retainRaceSnapshot);
  const read=async()=>{owner.queue.request();await new Promise(r=>setImmediate(r));};
  data=[{id:'race',location:'SRID=4326;POINT(9 48)',expires_at:'2099-01-01T00:00:00Z'}];await read();
  assert.equal(published.length,1);assert.equal(published[0][0].id,'race');
- for(const invalid of [null,undefined,{},false,0,'']){data=invalid;await read();assert.equal(published.length,1);}
- data=[];await read();assert.deepEqual(published[1],[]);owner.close();
+ await read();assert.equal(published.length,2);assert.strictEqual(published[1],published[0]);
+ for(const invalid of [null,undefined,{},false,0,'']){data=invalid;await read();assert.equal(published.length,2);}
+ data=[];await read();assert.deepEqual(published[2],[]);owner.close();
 });
