@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { OPEN_EVENT_LIFETIME_MS, openEventClockLabel, openEventMsLeft } from '../../lib/duelExpiry.ts';
+import { startVisibleDisplayClock } from '../../lib/visibleDisplayClock';
 
 type Props = {
   expiresAt: string;
@@ -11,27 +12,27 @@ type Props = {
  * every second, and the timer resumes from server time after iOS suspension. */
 export default function OpenEventCountdown({ expiresAt, variant = 'inline', onExpire }: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const expiredNotified = useRef(false);
+  const latestExpiry = useRef(expiresAt);
+  latestExpiry.current = expiresAt;
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+  const notifiedExpiry = useRef<string | null>(null);
   useEffect(() => {
-    expiredNotified.current = false;
-    const tick = () => setNowMs(Date.now());
-    tick();
-    const interval = window.setInterval(tick, 1000);
-    const restore = () => { if (!document.hidden) tick(); };
-    document.addEventListener('visibilitychange', restore);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', restore);
-    };
+    if (notifiedExpiry.current !== expiresAt) notifiedExpiry.current = null;
+    return startVisibleDisplayClock(() => {
+      if (latestExpiry.current !== expiresAt) return false;
+      const now = Date.now();
+      setNowMs(now);
+      if (openEventMsLeft(expiresAt, now) > 0) return true;
+      if (notifiedExpiry.current !== expiresAt) {
+        notifiedExpiry.current = expiresAt;
+        onExpireRef.current?.();
+      }
+      return false;
+    }, 1000);
   }, [expiresAt]);
 
   const remainingMs = openEventMsLeft(expiresAt, nowMs);
-  useEffect(() => {
-    if (remainingMs === 0 && !expiredNotified.current) {
-      expiredNotified.current = true;
-      onExpire?.();
-    }
-  }, [remainingMs, onExpire]);
 
   const label = openEventClockLabel(expiresAt, nowMs);
   const endingSoon = remainingMs > 0 && remainingMs <= 5 * 60_000;

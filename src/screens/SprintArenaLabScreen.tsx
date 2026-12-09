@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Flag, Footprints, Gauge, RotateCcw, ShieldAlert,
 import { Link } from 'react-router-dom';
 import PageFrame from '../components/ui/PageFrame';
 import AnimatedRunner from '../components/ui/AnimatedRunner';
+import { startVisibleDisplayClock } from '../lib/visibleDisplayClock';
 import { analyzeSprintCadence, syntheticSprintTrace, type SyntheticSprintMode } from '../lib/sprintCadence';
 import { demoRaceSnapshot, type DemoRaceMeters, type DemoRaceScenario } from '../lib/raceArenaPreview';
 
@@ -97,8 +98,10 @@ export default function SprintArenaLabScreen() {
     if (startEpochMs === null || race.finished) return;
     // Only this synthetic clock advances. The personal stopwatch in the HUD
     // freezes independently at yourFinishMs, even while the opponent is running.
-    const id = window.setInterval(() => setNowMs(Date.now()), 80);
-    return () => window.clearInterval(id);
+    return startVisibleDisplayClock(() => {
+      setNowMs(Date.now());
+      return true;
+    }, 80);
   }, [startEpochMs, race.finished]);
 
   const resetRace = () => { setStartEpochMs(null); setNowMs(0); };

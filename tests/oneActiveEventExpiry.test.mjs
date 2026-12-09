@@ -77,10 +77,12 @@ test('countdown is isolated from expensive MapLibre render, with expiry on map a
   const cards = read('src/components/map/ArcadeMapChrome.tsx');
   const hosted = read('src/db/cancelHostedDuel.ts');
   const created = read('src/db/createDuel.ts');
-  assert.match(timer, /window\.setInterval\(tick, 1000\)/);
-  assert.match(timer, /visibilitychange/);
+  const displayClock = read('src/lib/visibleDisplayClock.ts');
+  assert.match(timer, /startVisibleDisplayClock\(\(\) => \{[\s\S]*?\}, 1000\)/);
+  assert.match(displayClock, /visibilitychange/);
+  assert.match(displayClock, /window\.clearInterval\(interval\)/);
   assert.match(timer, /openEventClockLabel\(expiresAt, nowMs\)/);
-  assert.match(timer, /onExpire\?\.\(\)/);
+  assert.match(timer, /onExpireRef\.current\?\.\(\)/);
   const renderer = read('src/components/map/ArcadeMapLibreView.tsx');
   assert.doesNotMatch(screen, /<OpenEventCountdown/);
   assert.match(renderer, /clock.textContent = openEventClockLabel\(run.expiresAt\)/);
