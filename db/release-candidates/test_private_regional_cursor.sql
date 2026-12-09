@@ -23,7 +23,8 @@ INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,
  CASE WHEN n<=250 THEN '00000000-0000-4000-8000-000000000051'::uuid
  ELSE '00000000-0000-4000-8000-000000000053'::uuid END,
  50,CASE WHEN n%25=0 THEN 'stopped' ELSE 'finished' END,
- 6000,CASE WHEN n%25=0 THEN 25 ELSE 50 END,25,15,0,300,0,9,'granted',
+ CASE WHEN n%25=0 THEN NULL::integer ELSE 6000 END,
+ CASE WHEN n%25=0 THEN 25 ELSE 50 END,25,15,0,300,0,9,'granted',
  false,now()-(n/13)*interval '1 minute'
  FROM generate_series(1,270) g(n);
 INSERT INTO public.archived_personal_duel_times(id,user_id,occurred_at,
