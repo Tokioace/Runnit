@@ -2,17 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withRequestDeadline } from '../src/lib/requestDeadline.ts';
+import { createStatsGoalRequests } from '../src/lib/statsGoalRequests.ts';
 const source = readFileSync(new URL('../src/screens/ProfileScreen.tsx', import.meta.url), 'utf8');
 test('profile effect bounds identity and all database reads with shared retirement', () => {
   const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
   assert.match(effect, /const controller = new AbortController\(\)/);
-  for (const table of ['duel_results', 'ghost_run_sessions', 'users']) {
+  for (const table of ['duel_results', 'ghost_run_sessions']) {
     const query = effect.split("supabase.from('" + table + "')")[1]?.split(',\n')[0];
     assert.ok(query?.includes('.abortSignal(signal)'), table);
     assert.ok(query?.includes('15000, controller.signal)'), table);
   }
   assert.match(effect, /return \(\) => \{ active = false; controller\.abort\(\); \}/);
-  assert.equal(effect.split('withRequestDeadline(').length-1,5);
+  assert.equal(effect.split('withRequestDeadline(').length-1,4);
+  assert.match(source,/withRequestDeadline\(signal => supabase.from\('users'\).select\('id,leaderboard_opt_in'\).eq\('id', user.id\).abortSignal\(signal\).maybeSingle\(\), 15000, controller.signal\)/);
   assert.match(effect,/withRequestDeadline\(\(\) => supabase\.auth\.getUser\(\), 15000, controller\.signal\)/);
   assert.match(effect, /if \(!active\) return;/);
 });
@@ -79,14 +81,14 @@ test('profile initial and fallback reads settle on timeout or rejection without 
  const end=source.indexOf('  }, [user?.id]);',start)+'  }, [user?.id]);'.length;
  assert.ok(start>=0&&end>start);
  const body=source.slice(start,end).replaceAll(' as SpeedRow[]','');
- for(const stage of ['identity','duel_results','ghost_run_sessions','users','fallback','rejection','retired','success']){
+ for(const stage of ['identity','duel_results','ghost_run_sessions','fallback','rejection','retired','success']){
   const updates=[],calls=[],pending=[];
   let cleanup;
   const row={error:null,data:[]};
   const transport=(kind,signal)=>{
    calls.push({kind,signal});
    if(stage==='retired'||kind===stage&&stage!=='success')return new Promise(resolve=>pending.push({resolve,kind,signal}));
-   if(stage==='rejection'&&kind==='users')return Promise.reject(Error('transport'));
+   if(stage==='rejection'&&kind==='duel_results')return Promise.reject(Error('transport'));
    if(stage==='fallback'&&kind==='ghost_run_sessions')return Promise.resolve({error:{code:'missing'},status:400,data:null});
    if(kind==='identity')return Promise.resolve({error:null,data:{user:{id:'A',user_metadata:{}}}});
    if(kind==='users')return Promise.resolve({error:null,data:{id:'A',leaderboard_opt_in:true}});
@@ -110,9 +112,8 @@ test('profile initial and fallback reads settle on timeout or rejection without 
   }else{
    assert.ok(updates.some(v=>v[0]==='performanceError'&&v[1]===true));
    assert.ok(updates.some(v=>v[0]==='profileLoading'&&v[1]===false));
-   assert.ok(updates.some(v=>v[0]==='consentLoading'&&v[1]===false));
    assert.equal(updates.some(v=>v[0]==='profileReadError'&&v[1]===true),stage!=='fallback');
-   assert.equal(updates.some(v=>v[0]==='consentError'&&Boolean(v[1])),stage!=='fallback');
+   assert.ok(updates.every(v=>!['consentError','consentLoading','optedIn'].includes(v[0])));
   }
   assert.ok(pending.every(p=>!p.signal||p.signal.aborted));
   const count=updates.length;
@@ -126,7 +127,7 @@ test('profile initial and fallback reads settle on timeout or rejection without 
 
 test('profile consent accepts only a confirmed account Boolean and cannot turn unknown into a false opt-out',()=>{
  const start=source.indexOf('      if (consent.error || consent.data?.id');
- const end=source.indexOf('      setConsentLoading(false);',start);
+ const end=source.indexOf('    })().catch',start);
  assert.ok(start>=0&&end>start);
  const apply=new Function('consent','user','setConsentError','setOptedIn',source.slice(start,end));
  for(const [data,error,expected] of [
@@ -161,11 +162,12 @@ test('profile consent save confirms both owner and value and leaves uncertain re
   [null,{id:'A',leaderboard_opt_in:true},null,null]
  ]){
   let value=prior,message='',saving=false;const calls=[];
+  const gate=createStatsGoalRequests();gate.open();
   const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({single:async()=>{
    calls.push({table,payload,key,id,columns});return {data,error};
   }})})})})};
-  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase',body+'\nreturn saveConsent;')(
-   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase);
+  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests',body+'\nreturn saveConsent;')(
+   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate});
   await save(!prior);
   assert.equal(value,expected);assert.equal(saving,false);
   assert.equal(calls.length,prior===null?0:1);
@@ -174,4 +176,66 @@ test('profile consent save confirms both owner and value and leaves uncertain re
    assert.equal(Boolean(message),expected===null);
   }
  }
+});
+
+
+test('consent-only recovery retires superseded reads and never touches profile drafts',async()=>{
+ const start=source.indexOf('  useEffect(() => {\n    if (!user?.id) return;\n    const read = consentRequests.current.beginRead();');
+ const end=source.indexOf('  useEffect(() => {',start+1);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end);
+ assert.doesNotMatch(body,/setProfile|setDraft|setPerformance|auth.getUser/);
+ for(const scenario of ['success','timeout','retired','superseded','guest','saving']){
+  const gate=createStatsGoalRequests();gate.open();
+  const updates=[],calls=[],pending=[];
+  const supabase={from:table=>({select:columns=>({eq:(key,id)=>({abortSignal:signal=>({maybeSingle:()=>{
+   calls.push({table,columns,key,id,signal});return new Promise(resolve=>pending.push(resolve));
+  }})})})})};
+  const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
+  const launch=()=>{let cleanup;new Function('useEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision',body)(
+   fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0);return cleanup;};
+  let write;if(scenario==='saving')write=gate.beginSave();
+  const cleanup=launch();
+  if(scenario==='guest'||scenario==='saving'){assert.equal(calls.length,0);assert.deepEqual(updates,[]);write?.finish();continue;}
+  assert.equal(calls.length,1);assert.equal(calls[0].id,'A');assert.equal(gate.beginSave(),null);
+  if(scenario==='success')pending[0]({data:{id:'A',leaderboard_opt_in:false},error:null});
+  if(scenario==='retired'||scenario==='superseded')cleanup();
+  let next;if(scenario==='superseded'){next=launch();pending[1]({data:{id:'A',leaderboard_opt_in:true},error:null});}
+  await new Promise(resolve=>setTimeout(resolve,20));
+  if(scenario==='success'||scenario==='superseded')assert.deepEqual(updates.slice(-3),[['error',''],['value',scenario==='superseded'],['loading',false]]);
+  if(scenario==='timeout')assert.deepEqual(updates.slice(-2),[['error','Datenschutz-Einstellung konnte nicht geladen werden.'],['loading',false]]);
+  if(scenario==='retired')assert.deepEqual(updates,[['value',null],['loading',true],['error','']]);
+  assert.equal(calls[0].signal.aborted,['timeout','retired','superseded'].includes(scenario));
+  const count=updates.length;pending[0]({data:{id:'A',leaderboard_opt_in:true},error:null});
+  for(let i=0;i<20;i++)await Promise.resolve();
+  assert.equal(updates.length,count);
+  assert.ok(gate.canRefresh());next?.();cleanup();
+ }
+});
+
+test('visible privacy recovery reuses guarded refresh and removes event listeners',()=>{
+ const start=source.indexOf("  useEffect(() => {\n    if (!user?.id || pane !== 'privacy') return;");
+ const end=source.indexOf('  useEffect(() => {',start+1);
+ assert.ok(start>=0&&end>start);
+ const refreshStart=source.indexOf('  const refreshConsent = useCallback');
+ const refreshEnd=source.indexOf('  useEffect(',refreshStart);
+ const gate=createStatsGoalRequests();gate.open();let revision=0;
+ const refresh=new Function('useCallback','consentRequests','setConsentRevision',source.slice(refreshStart,refreshEnd)+'\nreturn refreshConsent;')(
+  fn=>fn,{current:gate},fn=>{revision=fn(revision);});
+ for(const [user,pane] of [[null,'privacy'],[{id:'A'},'editor'],[{id:'A'},'privacy']]){
+  const listeners=new Map();
+  const target=prefix=>({addEventListener:(name,fn)=>listeners.set(prefix+name,fn),removeEventListener:(name,fn)=>{assert.equal(listeners.get(prefix+name),fn);listeners.delete(prefix+name);}});
+  const window=target('w:'),document={...target('d:'),visibilityState:'visible'};
+  let cleanup;
+  new Function('useEffect','user','pane','window','document','refreshConsent',source.slice(start,end))(fn=>{cleanup=fn();},user,pane,window,document,refresh);
+  if(!user||pane!=='privacy'){assert.equal(listeners.size,0);continue;}
+  assert.equal(listeners.size,3);
+  for(const fn of listeners.values())fn();assert.equal(revision,3);
+  document.visibilityState='hidden';for(const fn of listeners.values())fn();assert.equal(revision,3);
+  document.visibilityState='visible';const write=gate.beginSave();
+  for(const fn of listeners.values())fn();assert.equal(revision,3);
+  write.finish();listeners.get('w:online')();assert.equal(revision,4);
+  cleanup();assert.equal(listeners.size,0);
+ }
+ assert.match(source,/onClick=\{refreshConsent\}>ERNEUT LADEN/);
 });
