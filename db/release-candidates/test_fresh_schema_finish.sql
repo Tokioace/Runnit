@@ -32,6 +32,25 @@ UPDATE public.users SET leaderboard_opt_in=true WHERE id=auth.uid();
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
 INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name) VALUES(auth.uid(),'DE','osm:R:1','Fixture city');
+-- An expired/missing session must not change its own ranking membership.
+SELECT set_config('test.session','',false);
+DO $region_session$
+DECLARE affected integer;
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.runner_ranking_regions) THEN RAISE EXCEPTION 'Missing session saw ranking membership'; END IF;
+ UPDATE public.runner_ranking_regions SET country_code='GR' WHERE user_id=auth.uid();
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Missing session updated ranking membership'; END IF;
+ DELETE FROM public.runner_ranking_regions WHERE user_id=auth.uid();
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Missing session deleted ranking membership'; END IF;
+ BEGIN
+  INSERT INTO public.runner_ranking_regions(user_id,country_code) VALUES(auth.uid(),'GR') ON CONFLICT(user_id) DO NOTHING;
+  RAISE EXCEPTION 'Missing session inserted ranking membership';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$region_session$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',false);
 DO $legacy_ghost$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.ghost_runs WHERE user_id=auth.uid() AND time_ms=6500)
@@ -245,7 +264,18 @@ BEGIN
   VALUES('00000000-0000-4000-8000-000000000011',50,'finished',6500,50,27,8,0,300,0,'granted');
   RAISE EXCEPTION 'Outsider inserted private Ghost run';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- IF EXISTS(SELECT 1 FROM public.ghost_runs)
+ UPDATE public.runner_ranking_regions SET country_code='GR' WHERE user_id='00000000-0000-4000-8000-000000000011';
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Outsider updated ranking membership'; END IF;
+ DELETE FROM public.runner_ranking_regions WHERE user_id='00000000-0000-4000-8000-000000000011';
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Outsider deleted ranking membership'; END IF;
+ BEGIN
+  INSERT INTO public.runner_ranking_regions(user_id,country_code) VALUES('00000000-0000-4000-8000-000000000011','GR') ON CONFLICT(user_id) DO NOTHING;
+  RAISE EXCEPTION 'Outsider inserted ranking membership';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF EXISTS(SELECT 1 FROM public.runner_ranking_regions)
+ OR EXISTS(SELECT 1 FROM public.ghost_runs)
  OR EXISTS(SELECT 1 FROM public.duels WHERE id=current_setting('test.race')::uuid)
  OR EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.race')::uuid))
  OR EXISTS(SELECT 1 FROM public.duel_results)
