@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { isNativeAuthRuntime } from './lib/authRedirect'
-import { prunePendingFinishes } from './lib/pendingDuelFinish'
+import { pruneRaceRecoveryStorage } from './lib/pendingDuelFinish'
 import RouteScrollToTop from './components/ui/RouteScrollToTop'
 import AppErrorBoundary from './components/ui/AppErrorBoundary'
 import './index.css'
@@ -16,7 +16,7 @@ import './styles/maplibreArcade.css'
 if (isNativeAuthRuntime()) document.documentElement.dataset.runnitNative = 'ios'
 
 // Best-effort expiry cleanup once per document bootstrap, outside React StrictMode.
-prunePendingFinishes()
+pruneRaceRecoveryStorage()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

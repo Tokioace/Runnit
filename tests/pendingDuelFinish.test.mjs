@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, prunePendingFinishes } from '../src/lib/pendingDuelFinish.ts';
+import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
@@ -47,12 +47,14 @@ test('startup and reads remove expired or malformed pending finishes without era
   [prefix+third,'{broken'],
   [prefix+fourth,JSON.stringify({...fresh,userId:third})],
   ['runnit:active-duel:v1:'+userId,duelId],
+  ['runnit:active-duel:v1:'+third,'invalid-local-value'],
+  ['runnit:active-duel:v1:'+fourth,''],
   ['sb-test-auth-token','opaque'],
  ]);
  const storage={get length(){return store.size},key:i=>[...store.keys()][i]??null,getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  globalThis.window={localStorage:storage};
  try{
-  prunePendingFinishes(now);
+  pruneRaceRecoveryStorage(now);
   assert.deepEqual([...store.keys()],[prefix+other,'runnit:active-duel:v1:'+userId,'sb-test-auth-token']);
   assert.equal(readPendingFinish(other,duelId),null);
   assert.equal(readPendingFinish(other,newer).timeMs,fresh.timeMs);
@@ -64,7 +66,7 @@ test('startup and reads remove expired or malformed pending finishes without era
   assert.equal(store.has(prefix+userId),false);
   const localStart=now-10000;
   store.set(prefix+userId,JSON.stringify({...fresh,startedAt:localStart-5*3600000,measurementStartedAt:localStart}));
-  prunePendingFinishes(now);
+  pruneRaceRecoveryStorage(now);
   assert.equal(readPendingFinish(userId,duelId).measurementStartedAt,localStart);
   // A concurrent replacement observed before removal is not discarded.
   store.set(prefix+userId,JSON.stringify(stale));
@@ -75,14 +77,22 @@ test('startup and reads remove expired or malformed pending finishes without era
   };
   assert.equal(readPendingFinish(userId,duelId),null);
   assert.equal(JSON.parse(store.get(prefix+userId)).startedAt,fresh.startedAt);
+  // One blocked removal does not prevent subsequent cleanup; valid hints remain.
+  const blocked='runnit:active-duel:v1:'+third, removable='runnit:active-duel:v1:'+fourth;
+  store.set(blocked,'bad');store.set(removable,'bad');
+  storage.removeItem=k=>{if(k===blocked)throw Error('denied');store.delete(k);};
+  pruneRaceRecoveryStorage(now);
+  assert.equal(store.get(blocked),'bad');
+  assert.equal(store.has(removable),false);
+  assert.equal(store.get('runnit:active-duel:v1:'+userId),duelId);
  }finally{delete globalThis.window;}
  const main=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
- assert.equal((main.match(/prunePendingFinishes\(\)/g)||[]).length,1);
- assert.ok(main.indexOf('prunePendingFinishes()')<main.indexOf('ReactDOM.createRoot('));
+ assert.equal((main.match(/pruneRaceRecoveryStorage\(\)/g)||[]).length,1);
+ assert.ok(main.indexOf('pruneRaceRecoveryStorage()')<main.indexOf('ReactDOM.createRoot('));
 });
 test('private browsing / unavailable storage falls back safely',()=>{
  globalThis.window={get localStorage(){throw Error('denied')}};
- try {assert.equal(rememberPendingFinish(payload),false);assert.equal(readPendingFinish(userId,duelId),null);assert.doesNotThrow(()=>forgetPendingFinish(userId,duelId));assert.doesNotThrow(()=>prunePendingFinishes());}
+ try {assert.equal(rememberPendingFinish(payload),false);assert.equal(readPendingFinish(userId,duelId),null);assert.doesNotThrow(()=>forgetPendingFinish(userId,duelId));assert.doesNotThrow(()=>pruneRaceRecoveryStorage());}
  finally { delete globalThis.window; }
 });
 test('integration saves before RPC, restores only matched server context and guards duplicate submissions',()=>{
