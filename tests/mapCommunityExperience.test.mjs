@@ -78,7 +78,7 @@ test('automatic refresh cannot inject loading banners, reorder selected card or 
   assert.doesNotMatch(chrome, /sort\(\(a, b\) => Number\(b\.id === selectedId\)/);
   assert.match(chrome, /const orderedEntries = entries/);
   assert.match(screen, /discoveryLoadedRef\.current/);
-  assert.match(screen, /window\.setInterval\(\(\) => setDiscoveryRefreshTick/);
+  assert.match(screen, /window\.setInterval\(\(\) => \{\s*if \(document.visibilityState === 'visible'\) setDiscoveryRefreshTick\(value => value \+ 1\);\s*\}, 90_000\)/);
   assert.match(css, /overflow-anchor:none/);
   assert.match(chrome, /runnit-arcade-live-dot/);
 });
