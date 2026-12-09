@@ -192,6 +192,7 @@ $empty_missing$;
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
 \echo [history-batch-live-session] empty live accepted, mismatched and missing sessions denied
 RESET ROLE;
+\ir test_complete_statistics_snapshot.sql
 SELECT 'public.duel_results_owner_recent_idx'::regclass::oid AS owner_index_oid_before \gset
 \ir test_history_owner_index.sql
 \ir test_history_cursor.sql
