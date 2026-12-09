@@ -15,6 +15,21 @@ AS $time$
 $time$;
 REVOKE ALL ON FUNCTION runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated;
 
+-- Canonical paired-race eligibility for all Beta ranking consumers.
+CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_duels()
+RETURNS TABLE(duel_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path = 'pg_catalog'
+AS $eligible$
+ SELECT d.id FROM public.duels d
+ JOIN public.duel_results a ON a.duel_id=d.id AND a.user_id=d.host_user_id
+ JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
+ WHERE d.status='completed' AND d.host_user_id<>d.challenger_user_id
+ AND d.target_distance_m IN (50,75,100) AND d.start_at IS NOT NULL
+ AND runnit_private.beta_time_plausible(d.target_distance_m,a.time_ms,d.start_at,a.created_at)
+ AND runnit_private.beta_time_plausible(d.target_distance_m,b.time_ms,d.start_at,b.created_at)
+ AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2;
+$eligible$;
+REVOKE ALL ON FUNCTION runnit_private.beta_eligible_duels() FROM PUBLIC,anon,authenticated;
+
 -- Make the voluntary public Beta ranking browseable in guest mode.
 -- The function exposes ONLY players whose leaderboard_opt_in is TRUE.
 CREATE OR REPLACE FUNCTION public.list_beta_duel_leaderboard(
@@ -44,21 +59,9 @@ BEGIN
 
   RETURN QUERY
   WITH paired AS (
-    SELECT d.id
-    FROM public.duels AS d
-    JOIN public.duel_results AS host_r
-      ON host_r.duel_id=d.id AND host_r.user_id=d.host_user_id
-    JOIN public.duel_results AS guest_r
-      ON guest_r.duel_id=d.id AND guest_r.user_id=d.challenger_user_id
-    WHERE d.status='completed'
-      AND d.host_user_id IS NOT NULL AND d.challenger_user_id IS NOT NULL
-      AND d.host_user_id<>d.challenger_user_id
-      AND d.target_distance_m IN (50,75,100)
-      AND d.start_at IS NOT NULL
-      AND runnit_private.beta_time_plausible(d.target_distance_m,host_r.time_ms,d.start_at,host_r.created_at)
-      AND runnit_private.beta_time_plausible(d.target_distance_m,guest_r.time_ms,d.start_at,guest_r.created_at)
-      AND (p_target_distance_m IS NULL OR d.target_distance_m=p_target_distance_m)
-      AND (SELECT count(*) FROM public.duel_results all_r WHERE all_r.duel_id=d.id)=2
+    SELECT d.id FROM runnit_private.beta_eligible_duels() eligible
+    JOIN public.duels d ON d.id=eligible.duel_id
+    WHERE p_target_distance_m IS NULL OR d.target_distance_m=p_target_distance_m
   ),
   performances AS (
     SELECT own.user_id,own.duel_id,own.time_ms,
@@ -122,16 +125,7 @@ AS $scores$
     JOIN public.duel_results rival
       ON rival.duel_id = d.id AND rival.user_id <> own.user_id
       AND rival.user_id IN (d.host_user_id, d.challenger_user_id)
-    WHERE d.status = 'completed'
-      AND d.host_user_id IS NOT NULL
-      AND d.challenger_user_id IS NOT NULL
-      AND d.host_user_id <> d.challenger_user_id
-      AND d.target_distance_m IN (50,75,100)
-      AND d.start_at IS NOT NULL
-      AND runnit_private.beta_time_plausible(d.target_distance_m,own.time_ms,d.start_at,own.created_at)
-      AND runnit_private.beta_time_plausible(d.target_distance_m,rival.time_ms,d.start_at,rival.created_at)
-      AND (SELECT COUNT(*) FROM public.duel_results total
-           WHERE total.duel_id = d.id) = 2
+    JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
   ),
   grouped AS (
     SELECT r.player_id, r.win,
