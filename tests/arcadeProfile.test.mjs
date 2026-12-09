@@ -201,9 +201,11 @@ test('Profile hub reads real results and does not invent badges, XP or editable 
   assert.match(screen, /historyAvailable \? personalBest50\(history\.totals\)/);
   assert.match(screen, /formatRaceTime\(personalBest\.timeMs\)/);
   assert.match(screen, /personalBest\.mode === 'ghost' \? 'GHOST 50 M'/);
-  assert.match(screen, /formatMetric\(performance\.acceleration/);
-  assert.match(screen, /formatMetric\(performance\.stride/);
-  assert.match(screen, /formatMetric\(performance\.cadence/);
+  assert.match(screen, /const displayedPerformance = completeMode \? \(historyAvailable \? history\.completePerformance \?\? EMPTY_PERFORMANCE : EMPTY_PERFORMANCE\) : performance;/);
+  assert.match(screen, /formatMetric\(displayedPerformance\.speed === null \? null : displayedPerformance\.speed \* 3\.6, 'km\/h'\)/);
+  assert.match(screen, /formatMetric\(displayedPerformance\.acceleration/);
+  assert.match(screen, /formatMetric\(displayedPerformance\.stride/);
+  assert.match(screen, /formatMetric\(displayedPerformance\.cadence/);
   assert.match(screen, /Noch keine vergebenen Badges/);
   assert.match(screen, /Das Original-Outfit ist aktuell fest/);
   assert.doesNotMatch(screen, /LVL 14|3\.420 \/ 5\.000|128 spm|1,24 m\/s²/);
