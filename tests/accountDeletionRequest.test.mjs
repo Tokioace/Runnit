@@ -17,6 +17,17 @@ test('release gate hides unfinished feature; no direct admin deletion from brows
  assert.match(panel,/VITE_ACCOUNT_DELETION_REQUESTS_ENABLED === 'true'/);
  assert.match(db,/data.user\?\.id !== userId/);
  assert.match(db,/error.code !== '23505'/);
- assert.match(db,/await readAccountDeletionRequest\(userId\)/);
+ assert.match(db,/await readAccountDeletionRequest\(userId, signal\)/);
  assert.doesNotMatch(db,/service_role|auth\.admin|deleteUser/);
+});
+
+
+test('deletion reads and writes reuse deadline and retire transport on panel cleanup',()=>{
+ const db=read('src/db/accountDeletionRequest.ts'),panel=read('src/components/profile/AccountDeletionPanel.tsx');
+ assert.equal((db.match(/withRequestDeadline\(/g)||[]).length,3);
+ assert.match(db,/\.abortSignal\(requestSignal\)\.maybeSingle\(\)/);
+ assert.match(db,/\.insert\(\{ user_id: userId \}\)\.abortSignal\(requestSignal\)/);
+ assert.match(panel,/controller\.abort\(\)/);
+ assert.match(panel,/requestAccountDeletion\(userId, confirmation, controller\.signal\)/);
+ assert.match(panel,/readAccountDeletionRequest\(userId, controller\.signal\)/);
 });
