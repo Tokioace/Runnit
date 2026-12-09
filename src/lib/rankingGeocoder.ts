@@ -33,7 +33,7 @@ export function parsePhotonRegions(payload:unknown):RegionHit[]{
  return hits;
 }
 
-/** Explicit calls only; no background polling or persistent location cache. */
+/** Explicit lookup or caller-authorized automatic lookup; no polling or persistent location cache. */
 export function createPhotonGeocoder(fetcher:typeof fetch=fetch):RankingGeocoder{
  const cache=new Map<string,{expires:number;hits:RegionHit[]}>();
  let lastRequest=0;
@@ -47,7 +47,7 @@ export function createPhotonGeocoder(fetcher:typeof fetch=fetch):RankingGeocoder
   busy=true;lastRequest=Date.now();
   try{
    const hits=await withRequestDeadline(async requestSignal=>{
-    const response=await fetcher('https://photon.komoot.io/'+key,{signal:requestSignal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    const response=await fetcher('https://photon.komoot.io/'+key,{signal:requestSignal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error'});
     if(requestSignal.aborted)throw new Error('Location request cancelled');
     if(!response.ok)throw new Error('Ortssuche momentan nicht verfügbar');
     const payload=await response.json();
