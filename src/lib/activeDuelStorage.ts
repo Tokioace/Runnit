@@ -1,7 +1,15 @@
 /** The selected duel survives a Safari/PWA reload until this device dismisses the
- *  confirmed final results. Only UUIDs are stored; never identities or GPS. */
+ *  confirmed final results. Only account and duel UUIDs are stored, never names or GPS. */
 const PREFIX = 'runnit:active-duel:v1:';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Called only by the existing startup sweep, never during React rendering.
+ * Valid hints have no local expiry: the server recovery path owns retirement. */
+export function pruneInvalidActiveDuelId(storage: Storage, key: string): void {
+  if (!key.startsWith(PREFIX) || !UUID.test(key.slice(PREFIX.length))) return;
+  const value = storage.getItem(key);
+  if (value !== null && !UUID.test(value) && storage.getItem(key) === value) storage.removeItem(key);
+}
 
 export function readActiveDuelId(userId: string): string | null {
   if (!UUID.test(userId) || typeof window === 'undefined') return null;

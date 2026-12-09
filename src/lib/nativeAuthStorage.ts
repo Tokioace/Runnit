@@ -8,8 +8,10 @@ function checkKey(key:string) {
 }
 export function purgeLegacyNativeAuth(storage:StorageLike):void {
   for(let i=storage.length-1;i>=0;i--){
-    const key=storage.key(i);
-    if(key && keyPattern.test(key)) storage.removeItem(key);
+    try {
+      const key=storage.key(i);
+      if(key && keyPattern.test(key)) storage.removeItem(key);
+    } catch { /* A blocked key must not prevent removal of the others. */ }
   }
 }
 export function createNativeAuthStorage(bridge?:Bridge) {

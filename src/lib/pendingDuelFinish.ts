@@ -1,6 +1,7 @@
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
+import { pruneInvalidActiveDuelId } from './activeDuelStorage.ts';
 
 /** Recover only the last measured finish for this account. Browser data is
  * untrusted and does not confer ranking eligibility or prove a sprint. */
@@ -81,21 +82,28 @@ function readStoredPendingFinish(storage: Storage, userId: string, now: number):
   return clean;
 }
 
-/** One startup sweep, restricted to our account-keyed finish records.
- * Keep valid results for every account; never clear unrelated storage. */
-export function prunePendingFinishes(now = Date.now()): void {
+/** One startup sweep for account-keyed race recovery records.
+ * Keep valid records for every account; never clear unrelated storage. */
+export function pruneRaceRecoveryStorage(now = Date.now()): void {
   if (typeof window === 'undefined' || !Number.isFinite(now)) return;
   try {
     const storage = window.localStorage;
-    const users: string[] = [];
+    const keys: string[] = [];
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key?.startsWith(PREFIX)) {
-        const userId = key.slice(PREFIX.length);
-        if (UUID.test(userId)) users.push(userId);
-      }
+      if (key !== null) keys.push(key);
     }
-    for (const userId of users) readStoredPendingFinish(storage, userId, now);
+    for (const key of keys) {
+      // A failure on one record must not prevent cleanup of subsequent ones.
+      try {
+        if (key.startsWith(PREFIX)) {
+          const userId = key.slice(PREFIX.length);
+          if (UUID.test(userId)) readStoredPendingFinish(storage, userId, now);
+        } else {
+          pruneInvalidActiveDuelId(storage, key);
+        }
+      } catch { /* Best effort per key. */ }
+    }
   } catch { /* Restricted storage must not prevent startup. */ }
 }
 

@@ -35,6 +35,13 @@ test('native legacy cleanup touches only SDK auth keys and never imports them',(
  purgeLegacyNativeAuth(storage);
  assert.deepEqual(keys,['theme','runnit:guest-mode','other']);
 });
+test('legacy cleanup continues after one blocked native auth key',()=>{
+ const keys=['theme','sb-project-auth-token','sb-project-auth-token-user','sb-project-auth-token-code-verifier','other'];
+ const blocked='sb-project-auth-token-user';
+ const storage={get length(){return keys.length},key:i=>keys[i],removeItem:k=>{if(k===blocked)throw Error('denied');keys.splice(keys.indexOf(k),1);}};
+ assert.doesNotThrow(()=>purgeLegacyNativeAuth(storage));
+ assert.deepEqual(keys,['theme',blocked,'other']);
+});
 test('native vault has non-sync device-only protection and preview wiring',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const swift=read('native/ios-preview/RunnitSessionVault.swift');
