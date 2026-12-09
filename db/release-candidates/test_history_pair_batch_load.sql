@@ -172,7 +172,7 @@ ROLLBACK;
 DO $discovery_rollback$
 BEGIN
  IF to_regclass('public.runnit_test_duels_open_location_gix') IS NOT NULL
- OR to_regclass('public.runnit_test_duels_matched_challenger_idx') IS NOT NULL
+ OR to_regclass('public.runnit_test_duels_active_challenger_idx') IS NOT NULL
  OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.duels) THEN
   RAISE EXCEPTION 'Discovery experiment rollback failed';
  END IF;

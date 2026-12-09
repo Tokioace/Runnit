@@ -57,7 +57,7 @@ SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
 -- Assert the actual RPC, including its order, not merely its underlying predicate.
 SELECT set_config('test.discovery_baseline',(
  SELECT jsonb_agg(to_jsonb(d)-'ordinality' ORDER BY d.ordinality)::text
- FROM public.get_duels_nearby(0,0,1) WITH ORDINALITY d),true) IS NOT NULL AS nearby_captured;
+ FROM public.get_duels_nearby(0,0,5) WITH ORDINALITY d),true) IS NOT NULL AS nearby_captured;
 SELECT set_config('test.recovery_baseline',(
  SELECT to_jsonb(d)::text FROM (
   SELECT id,status,host_user_id,challenger_user_id,target_distance_m,host_ready,challenger_ready,start_at
@@ -67,10 +67,12 @@ SELECT set_config('test.recovery_baseline',(
  ) d),true) IS NOT NULL AS recovery_captured;
 DO $baseline$
 BEGIN
- IF (SELECT array_agg(d.id ORDER BY d.ordinality) FROM public.get_duels_nearby(0,0,1) WITH ORDINALITY d)
+ IF (SELECT array_agg(d.id ORDER BY d.ordinality) FROM public.get_duels_nearby(0,0,5) WITH ORDINALITY d)
    IS DISTINCT FROM ARRAY(SELECT md5('discovery-duel-'||n)::uuid FROM generate_series(6,20) g(n) ORDER BY n)
  OR current_setting('test.recovery_baseline')::jsonb->>'id' IS DISTINCT FROM md5('discovery-duel-1001')::uuid::text
  OR (SELECT count(*) FROM public.duels WHERE status='matched')<>5
+ OR NOT EXISTS(SELECT id FROM public.duels WHERE status IN ('open','matched')
+   AND (host_user_id=auth.uid() OR challenger_user_id=auth.uid()) LIMIT 1)
  OR (SELECT count(*) FROM (SELECT id,location,expires_at FROM public.duels
      WHERE status='open' AND expires_at>now() LIMIT 500) q)<>500
  THEN RAISE EXCEPTION 'Discovery/recovery baseline contract failed'; END IF;
@@ -80,11 +82,11 @@ $baseline$;
 -- Function Scan may hide the spatial plan because of the fixed search_path.
 \echo [discovery-baseline] actual Nearby RPC
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
- SELECT * FROM public.get_duels_nearby(0,0,1);
+ SELECT * FROM public.get_duels_nearby(0,0,5);
 \echo [discovery-baseline] Nearby body, authenticated RLS
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT * FROM public.duels WHERE status='open' AND expires_at>now()
- AND ST_DWithin(location,ST_MakePoint(0,0)::geography,1000) ORDER BY created_at DESC;
+ AND ST_DWithin(location,ST_MakePoint(0,0)::geography,5000) ORDER BY created_at DESC;
 \echo [regional-baseline] current unordered 500-row discovery
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() LIMIT 500;
@@ -94,21 +96,26 @@ EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  FROM public.duels WHERE status='matched'
  AND (host_user_id='00000000-0000-4000-8000-000000000051' OR challenger_user_id='00000000-0000-4000-8000-000000000051')
  ORDER BY created_at DESC LIMIT 1;
+\echo [ghost-active-baseline] current Ghost/Solo active-duel gate
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id FROM public.duels WHERE status IN ('open','matched')
+ AND (host_user_id='00000000-0000-4000-8000-000000000051' OR challenger_user_id='00000000-0000-4000-8000-000000000051')
+ LIMIT 1;
 RESET ROLE;
 -- Experimental, nonunique indexes. The outer fixture transaction removes both.
 -- Existing expiry/host/PK and regional membership indexes remain untouched.
 CREATE INDEX runnit_test_duels_open_location_gix ON public.duels USING gist(location) WHERE status='open';
-CREATE INDEX runnit_test_duels_matched_challenger_idx ON public.duels(challenger_user_id) WHERE status='matched';
+CREATE INDEX runnit_test_duels_active_challenger_idx ON public.duels(challenger_user_id) WHERE challenger_user_id IS NOT NULL AND status IN ('open','matched');
 SELECT pg_relation_size('public.runnit_test_duels_open_location_gix') AS nearby_index_bytes,
- pg_relation_size('public.runnit_test_duels_matched_challenger_idx') AS recovery_index_bytes;
+ pg_relation_size('public.runnit_test_duels_active_challenger_idx') AS recovery_index_bytes;
 SET LOCAL ROLE authenticated;
 \echo [discovery-candidate] actual Nearby RPC
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
- SELECT * FROM public.get_duels_nearby(0,0,1);
+ SELECT * FROM public.get_duels_nearby(0,0,5);
 \echo [discovery-candidate] Nearby body, authenticated RLS
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT * FROM public.duels WHERE status='open' AND expires_at>now()
- AND ST_DWithin(location,ST_MakePoint(0,0)::geography,1000) ORDER BY created_at DESC;
+ AND ST_DWithin(location,ST_MakePoint(0,0)::geography,5000) ORDER BY created_at DESC;
 \echo [regional-candidate] current unordered 500-row discovery
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() LIMIT 500;
@@ -118,11 +125,16 @@ EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
  FROM public.duels WHERE status='matched'
  AND (host_user_id='00000000-0000-4000-8000-000000000051' OR challenger_user_id='00000000-0000-4000-8000-000000000051')
  ORDER BY created_at DESC LIMIT 1;
+\echo [ghost-active-candidate] current Ghost/Solo active-duel gate
+EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON)
+ SELECT id FROM public.duels WHERE status IN ('open','matched')
+ AND (host_user_id='00000000-0000-4000-8000-000000000051' OR challenger_user_id='00000000-0000-4000-8000-000000000051')
+ LIMIT 1;
 DO $compare$
 DECLARE nearby jsonb; recovery jsonb;
 BEGIN
  SELECT jsonb_agg(to_jsonb(d)-'ordinality' ORDER BY d.ordinality) INTO nearby
- FROM public.get_duels_nearby(0,0,1) WITH ORDINALITY d;
+ FROM public.get_duels_nearby(0,0,5) WITH ORDINALITY d;
  SELECT to_jsonb(d) INTO recovery FROM (
   SELECT id,status,host_user_id,challenger_user_id,target_distance_m,host_ready,challenger_ready,start_at
   FROM public.duels WHERE status='matched'
@@ -131,6 +143,8 @@ BEGIN
  IF nearby IS DISTINCT FROM current_setting('test.discovery_baseline')::jsonb
  OR recovery IS DISTINCT FROM current_setting('test.recovery_baseline')::jsonb
  OR (SELECT count(*) FROM public.duels WHERE status='matched')<>5
+ OR NOT EXISTS(SELECT id FROM public.duels WHERE status IN ('open','matched')
+   AND (host_user_id=auth.uid() OR challenger_user_id=auth.uid()) LIMIT 1)
  OR (SELECT count(*) FROM (SELECT id,location,expires_at FROM public.duels
    WHERE status='open' AND expires_at>now() LIMIT 500) q)<>500
  THEN RAISE EXCEPTION 'Index changed discovery or recovery contract'; END IF;
@@ -143,15 +157,17 @@ SELECT set_config('test.actor','00000000-0000-4000-8000-000000000053',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
 DO $outsider$
 BEGIN
- IF (SELECT count(*) FROM public.get_duels_nearby(0,0,1))<>15
+ IF (SELECT count(*) FROM public.get_duels_nearby(0,0,5))<>15
  OR EXISTS(SELECT 1 FROM public.duels WHERE status='matched')
+ OR EXISTS(SELECT id FROM public.duels WHERE status IN ('open','matched')
+   AND (host_user_id=auth.uid() OR challenger_user_id=auth.uid()) LIMIT 1)
  THEN RAISE EXCEPTION 'Discovery/recovery index changed outsider visibility'; END IF;
 END
 $outsider$;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
 DO $session$
 BEGIN
- IF EXISTS(SELECT 1 FROM public.get_duels_nearby(0,0,1))
+ IF EXISTS(SELECT 1 FROM public.get_duels_nearby(0,0,5))
  OR EXISTS(SELECT 1 FROM public.duels) THEN
   RAISE EXCEPTION 'Mismatched session exposed discovery or recovery rows';
  END IF;
