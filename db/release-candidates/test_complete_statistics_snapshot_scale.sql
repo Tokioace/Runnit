@@ -167,6 +167,13 @@ BEGIN
  THEN RAISE EXCEPTION 'Archive fixture did not cross a millisecond tie'; END IF;
 END
 $scale$;
+\if :{?snapshot_decoder_export}
+\pset format unaligned
+\pset tuples_only on
+SELECT runnit_test_statistics_snapshot.read_snapshot(true,3000) \g /tmp/runnit-snapshot-decoder/scale.json
+\pset tuples_only off
+\pset format aligned
+\endif
 RESET ROLE;
 ROLLBACK TO SAVEPOINT complete_snapshot_scale;
 RELEASE SAVEPOINT complete_snapshot_scale;
