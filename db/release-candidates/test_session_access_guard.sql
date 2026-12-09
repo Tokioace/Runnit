@@ -7,7 +7,14 @@ CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $jwt$
  SELECT jsonb_build_object('session_id',current_setting('test.session',true))
 $jwt$;
 CREATE TABLE public.ghost_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,city text,time_ms integer);
-CREATE TABLE public.ghost_run_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid);
+\ir ../../supabase/migrations/20261117_001_private_ghost_run_sessions.sql
+-- Exercise acceleration-before-session order and preserve an inconsistent
+-- historical row without permitting another such insert.
+\ir ghost_acceleration_storage.sql
+INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+ gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+ SELECT '20000000-0000-4000-8000-000000000012',id,50,'finished',NULL,50,0,0,0,0,0,'unavailable'
+ FROM public.users WHERE id='00000000-0000-4000-8000-000000000011';
 CREATE TABLE public.runner_stats_preferences(user_id uuid PRIMARY KEY);
 ALTER TABLE public.ghost_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ghost_run_sessions ENABLE ROW LEVEL SECURITY;
@@ -27,6 +34,10 @@ GRANT EXECUTE ON FUNCTION public.runnit_duel_lifecycle_guard() TO anon, authenti
 \ir session_access_guard.sql
 DO $trigger_acl$
 BEGIN
+ IF NOT has_column_privilege('authenticated','public.ghost_run_sessions','max_accel_mps2','INSERT')
+ OR has_column_privilege('authenticated','public.ghost_run_sessions','created_at','INSERT')
+ OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000012' AND elapsed_ms IS NULL)
+ THEN RAISE EXCEPTION 'Ghost prior acceleration ACL or historical preservation failed'; END IF;
  IF has_function_privilege('anon','public.guard_duel_cancellation()','EXECUTE')
  OR has_function_privilege('authenticated','public.guard_duel_cancellation()','EXECUTE')
  OR has_function_privilege('anon','public.runnit_duel_lifecycle_guard()','EXECUTE')
