@@ -18,20 +18,24 @@ ORDER = (
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+def read_candidate(source, name):
+    raw = (source / name).read_bytes()
+    sql = raw.decode("utf-8").strip()
+    # Conservative source contract: not a general-purpose SQL parser.
+    if re.search(r"(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|START TRANSACTION|END TRANSACTION)\s*;", sql):
+        raise ValueError("Candidate owns transaction: " + name)
+    if re.search(r"(?m)^\s*\\", sql):
+        raise ValueError("Unexpected psql command: " + name)
+    return raw, sql
+
+
 def generate(source, output):
     output.mkdir(parents=True, exist_ok=False)
     inputs = {}
     bodies = []
     for name in ("release_preflight.sql", *ORDER):
-        raw = (source / name).read_bytes()
+        raw, sql = read_candidate(source, name)
         inputs[name] = digest(raw)
-        sql = raw.decode("utf-8").strip()
-        # Conservative source contract: current candidates own no transaction
-        # and require no psql meta-command. Not a general-purpose SQL parser.
-        if re.search(r"(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|START TRANSACTION|END TRANSACTION)\s*;", sql):
-            raise ValueError("Candidate owns transaction: " + name)
-        if re.search(r"(?m)^\s*\\", sql):
-            raise ValueError("Unexpected psql command: " + name)
         if name == "release_preflight.sql":
             if not sql.endswith(";"):
                 raise ValueError("Preflight must end in semicolon")
@@ -93,14 +97,101 @@ def verify(source, bundle):
             if actual.read_bytes() != (expected / name).read_bytes():
                 raise ValueError("Rehearsal bundle differs from reviewed source: " + name)
 
+def split_candidate(sql, anchor):
+    # Split only at a unique reviewed top-level boundary, never rewrite a
+    # function body or discard a CI-only guard.
+    if sql.count(anchor) != 1:
+        raise ValueError("Partial rehearsal source boundary changed: " + anchor)
+    before, after = sql.split(anchor)
+    if not before.rstrip().endswith(";"):
+        raise ValueError("Partial rehearsal boundary must follow a statement")
+    return before.rstrip(), anchor + after
+
+
+def partial_rehearsal(source):
+    """Build a rollback-only model of already installed beta objects, not a hosted installer."""
+    reviewed = {name: read_candidate(source, name)[1] for name in ORDER}
+    session_setup, session_delta = split_candidate(reviewed["session_access_guard.sql"],
+        "-- Explicit client ACL allowlists;")
+    region_setup, region_delta = split_candidate(reviewed["regional_elo.sql"],
+        "-- Staged candidate only; do not apply to production without separate approval.")
+    region_policy, region_acl = split_candidate(reviewed["regional_session_guard.sql"],
+        "-- Remove inherited high-risk privileges")
+    setup = {
+        "account_deletion_requests.sql": reviewed["account_deletion_requests.sql"],
+        "account_erasure_guard.sql": reviewed["account_erasure_guard.sql"],
+        "shared_duel_erasure.sql": reviewed["shared_duel_erasure.sql"],
+        "session_access_guard.sql": session_setup,
+        "regional_elo.sql": region_setup,
+        "regional_session_guard.sql": region_policy,
+    }
+    delta = {name: reviewed[name] for name in ORDER if name not in setup}
+    delta.update({"session_access_guard.sql": session_delta,
+                  "regional_elo.sql": region_delta,
+                  "regional_session_guard.sql": region_acl})
+    def ordered_sections(sections):
+        return "\n\n".join("-- Reviewed source: " + name + "\n" + sections[name]
+                           for name in ORDER if name in sections)
+    # The fixture and delta run inside one outer transaction in the existing
+    # fresh-schema test. The outer rollback restores the original baseline.
+    return r"""-- DISPOSABLE CI ONLY. NOT A HOSTED MIGRATION.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $partial_guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+ OR to_regclass('pg_temp.release_catalog_snapshot') IS NULL
+ OR to_regclass('public.account_deletion_requests') IS NOT NULL
+ OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.users)
+ THEN RAISE EXCEPTION 'Pristine disposable partial-beta rehearsal required'; END IF;
+END
+$partial_guard$;
+""" + ordered_sections(setup) + r"""
+\ir partial_beta_fixture.sql
+\ir verify_installed_session_policies.sql
+CREATE TEMP TABLE partial_catalog_before AS SELECT catalog FROM release_catalog_snapshot;
+CREATE TEMP TABLE partial_rows_before AS SELECT evidence FROM partial_beta_rows;
+SAVEPOINT partial_delta;
+""" + ordered_sections(delta) + r"""
+\ir verify_installed_session_policies.sql
+\ir verify_installed_acl.sql
+\ir partial_beta_assertions.sql
+ROLLBACK TO SAVEPOINT partial_delta;
+DO $partial_restored$
+BEGIN
+ IF (SELECT catalog FROM release_catalog_snapshot)
+    IS DISTINCT FROM (SELECT catalog FROM partial_catalog_before)
+ OR (SELECT evidence FROM partial_beta_rows)
+    IS DISTINCT FROM (SELECT evidence FROM partial_rows_before)
+ THEN RAISE EXCEPTION 'Partial beta rollback changed catalog or fixture rows'; END IF;
+END
+$partial_restored$;
+ROLLBACK;
+DO $pristine_restored$
+BEGIN
+ IF (SELECT catalog FROM release_catalog_snapshot)
+    IS DISTINCT FROM (SELECT catalog FROM release_catalog_before)
+ OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.users)
+ THEN RAISE EXCEPTION 'Partial rehearsal changed pristine baseline'; END IF;
+END
+$pristine_restored$;
+\echo [partial-beta-rehearsal] installed contract, preserved objects and rows, both rollbacks verified
+"""
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, default=Path("db/release-candidates"))
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument("--output", type=Path)
     operation.add_argument("--verify", type=Path)
+    operation.add_argument("--partial-output", type=Path)
     args = parser.parse_args()
-    if args.verify is not None:
+    if args.partial_output is not None:
+        args.partial_output.write_text(partial_rehearsal(args.source), encoding="utf-8")
+    elif args.verify is not None:
         verify(args.source, args.verify)
         print("Disposable rehearsal bundle matches reviewed source")
     else:
