@@ -169,6 +169,8 @@ BEGIN
  END IF;
 END
 $rollback$;
+-- Rehearse a partially installed beta before the pristine install.
+\ir partial_beta_rehearsal.sql
 DROP TABLE release_catalog_before;
 DROP VIEW release_catalog_snapshot;
 -- Install exactly the same payload with COMMIT, then run existing tests.
