@@ -398,3 +398,5 @@ Die folgenden gemergten Änderungen sind Nachweise, keine erneut abzuarbeitenden
 
 ## 7. Referenzen
 [Release-Tracker #399](https://github.com/Tokioace/Runnit/issues/399), [historische Übergaben](docs/archive/agents-2026-12-02.md), docs/ios-native-preview.md, docs/ghost-native-acceptance.md, docs/duel-two-device-recovery-matrix.md, docs/gps-field-validation.md, docs/hosted-auth-smoke.md, docs/account-deletion-release-gate.md, docs/legal-release-drafts.md.
+
+**#816 CI-Korrektur:** SQL 48313288902, Jobs 148335867193/148335867722 scheiterten an beschädigtem Regex durch JavaScript replacement-string `$'`-Expansion. Helper aus unverändertem develop-Original mit literal callback rekonstruiert, Originalblock und einmalige RPC-Definition geprüft. Keine Testabschwächung. Quality 48313288833 und Audit 48313289146 grün; neue CI ausstehend.
