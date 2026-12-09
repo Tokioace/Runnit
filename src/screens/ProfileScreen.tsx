@@ -1,5 +1,5 @@
 import { profilePerformance, isMissingGhostAccelerationRead, type Performance, type SpeedRow } from '../lib/profilePerformance';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity, ArrowLeft, Copy, Dna,
@@ -13,6 +13,7 @@ import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { withRequestDeadline } from '../lib/requestDeadline';
+import { createStatsGoalRequests } from '../lib/statsGoalRequests';
 import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
@@ -137,9 +138,11 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [optedIn, setOptedIn] = useState<boolean | null>(null);
-  const [consentLoading, setConsentLoading] = useState(false);
+  const [consentLoading, setConsentLoading] = useState(Boolean(user?.id));
   const [consentSaving, setConsentSaving] = useState(false);
   const [consentError, setConsentError] = useState('');
+  const [consentRevision, setConsentRevision] = useState(0);
+  const consentRequests = useRef(createStatsGoalRequests());
 
   useEffect(() => {
     let active = true;
@@ -148,11 +151,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       setDraft({ ...EMPTY_PROFILE });
       setPerformance(EMPTY_PERFORMANCE);
       setPerformanceError(false);
-      setOptedIn(null);
       setProfileLoading(false);
       setProfileReadError(false);
-      setConsentLoading(false);
-      setConsentError('');
       return;
     }
     // Never show the previous signed-in runner's private information while
@@ -160,22 +160,18 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     setProfile({ ...EMPTY_PROFILE });
     setDraft({ ...EMPTY_PROFILE });
     setPerformance(EMPTY_PERFORMANCE);
-    setOptedIn(null);
-    setConsentError('');
     setProfileLoading(true);
     setProfileReadError(false);
-    setConsentLoading(true);
     setPerformanceError(false);
     const controller = new AbortController();
     let initialComplete = false;
     void (async () => {
-      const [identity, duels, initialGhosts, consent] = await Promise.all([
+      const [identity, duels, initialGhosts] = await Promise.all([
         withRequestDeadline(() => supabase.auth.getUser(), 15000, controller.signal),
         withRequestDeadline(signal => supabase.from('duel_results').select('duel_id,user_id,max_speed_mps,max_accel_mps2,step_length_m_avg,steps_count,time_ms,metrics_json')
           .eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
         withRequestDeadline(signal => supabase.from('ghost_run_sessions').select('id,user_id,max_speed_mps,steps_count,elapsed_ms,observed_distance_m,motion_permission,target_distance_m,motion_samples,motion_gaps,interrupted,max_accel_mps2')
           .eq('user_id', user.id).eq('run_state', 'finished').order('created_at', { ascending: false }).limit(200).abortSignal(signal), 15000, controller.signal),
-        withRequestDeadline(signal => supabase.from('users').select('id,leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal),
       ]);
       if (!active) return;
       if (!identity.error && identity.data.user?.id === user.id) {
@@ -184,10 +180,6 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         setDraft(loaded);
       } else { setProfileReadError(true); }
       setProfileLoading(false);
-      if (consent.error || consent.data?.id !== user.id || typeof consent.data?.leaderboard_opt_in !== 'boolean') {
-        setConsentError('Datenschutz-Einstellung konnte nicht bestätigt werden. Bitte öffne die Profilseite erneut.');
-      } else { setConsentError(''); setOptedIn(consent.data.leaderboard_opt_in); }
-      setConsentLoading(false);
       initialComplete = true;
       // Older backends may not have the optional staged column yet.
       const ghosts = isMissingGhostAccelerationRead(initialGhosts.status, initialGhosts.error)
@@ -213,12 +205,52 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
       if (!initialComplete) {
         setProfileReadError(true);
         setProfileLoading(false);
-        setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
-        setConsentLoading(false);
       }
     });
     return () => { active = false; controller.abort(); };
   }, [user?.id]);
+
+  // Consent has its own read/write lifetime; recovery never reloads profile drafts.
+  useLayoutEffect(() => {
+    const gate = consentRequests.current;
+    gate.open();
+    setOptedIn(null); setConsentLoading(Boolean(user?.id)); setConsentSaving(false); setConsentError('');
+    return () => gate.close();
+  }, [user?.id]);
+  const refreshConsent = useCallback(() => {
+    if (consentRequests.current.canRefresh()) setConsentRevision(n => n + 1);
+  }, []);
+  useEffect(() => {
+    if (!user?.id) return;
+    const read = consentRequests.current.beginRead();
+    if (!read) return;
+    const controller = new AbortController();
+    setOptedIn(null); setConsentLoading(true); setConsentError('');
+    void (async () => {
+      const consent = await withRequestDeadline(signal => supabase.from('users').select('id,leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal);
+      if (!read.current()) return;
+      if (consent.error || consent.data?.id !== user.id || typeof consent.data?.leaderboard_opt_in !== 'boolean') {
+        setConsentError('Datenschutz-Einstellung konnte nicht bestätigt werden. Bitte erneut laden.');
+      } else { setConsentError(''); setOptedIn(consent.data.leaderboard_opt_in); }
+    })().catch(() => {
+      if (read.current()) setConsentError('Datenschutz-Einstellung konnte nicht geladen werden.');
+    }).finally(() => {
+      if (read.current()) { read.finish(); setConsentLoading(false); }
+    });
+    return () => { read.finish(); controller.abort(); };
+  }, [user?.id, consentRevision]);
+  useEffect(() => {
+    if (!user?.id || pane !== 'privacy') return;
+    const onFocus = () => { if (document.visibilityState === 'visible') refreshConsent(); };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [user?.id, pane, refreshConsent]);
 
   useEffect(() => {
     if (!pane) return;
@@ -267,19 +299,24 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   }
   async function saveConsent(next: boolean) {
     if (!user?.id || consentSaving || consentLoading || optedIn === null) return;
+    const write = consentRequests.current.beginSave();
+    if (!write) return;
     setConsentSaving(true); setConsentError('');
     try {
       const assertCurrent = beginAccountMutation();
       const { data, error: updateError } = await supabase.from('users')
         .update({ leaderboard_opt_in: next }).eq('id', user.id)
         .select('id,leaderboard_opt_in').single();
+      if (!write.current()) return;
       assertCurrent();
       if (updateError || data?.id !== user.id || data?.leaderboard_opt_in !== next) throw updateError || new Error('not confirmed');
       setOptedIn(next);
     } catch {
-      setOptedIn(null);
-      setConsentError('Speichern konnte nicht bestätigt werden. Bitte öffne die Profilseite erneut.');
-    } finally { setConsentSaving(false); }
+      if (write.current()) {
+        setOptedIn(null);
+        setConsentError('Speichern konnte nicht bestätigt werden. Bitte lade die Einstellung erneut.');
+      }
+    } finally { if (write.current()) { write.finish(); setConsentSaving(false); } }
   }
   async function toggleGoal() {
     if (!profile.focus.trim()) { open('goals'); return; }
@@ -507,6 +544,7 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
                 onChange={(event) => { void saveConsent(event.currentTarget.checked); }} />
             </label> : <Link to="/login?next=%2Fprofile" className="rp-modal-save">ZUM LOGIN</Link>}
             {consentError && <p role="alert" className="rp-modal-error">{consentError}</p>}
+            {user && consentError && <button type="button" className="rp-modal-save" disabled={consentLoading || consentSaving} onClick={refreshConsent}>ERNEUT LADEN</button>}
             <LegalLinks />
           </div>}
           {pane === 'badges' && <div className="rp-modal-form">
