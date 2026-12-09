@@ -51,14 +51,14 @@ function ActivityChart({days}:{
  </div>;
 }
 
-function SpeedGauge({fraction,active,measured}:{
- fraction:number;active:boolean;measured:boolean
+function SpeedGauge({fraction,active,measured,goalReady}:{
+ fraction:number;active:boolean;measured:boolean;goalReady:boolean
 }){
  const progress=clampProgress(fraction);
  const radius=77, circumference=2*Math.PI*radius;
  const degrees=-115+230*progress;
  return <div className="stats-v2-speed" role="img"
-   aria-label={measured?'Wochenziel zu '+Math.round(progress*100)+' Prozent erreicht':'Für diesen Zeitraum ist noch keine Strecke aufgezeichnet'}>
+   aria-label={!goalReady?'Wochenziel noch nicht bestätigt':measured?'Wochenziel zu '+Math.round(progress*100)+' Prozent erreicht':'Für diesen Zeitraum ist noch keine Strecke aufgezeichnet'}>
    <svg viewBox="0 0 220 220" className="stats-v2-speed-svg" aria-hidden="true">
      <defs>
        <linearGradient id="statsGaugeStroke" x1="0" y1="1" x2="1" y2="0">
@@ -101,7 +101,7 @@ export default function StatsScreen({userId}:Props) {
    return()=>cancelAnimationFrame(frame);
  },[historyRequested,userId,loading,error]);
  const [goalDraft,setGoalDraft]=useState(goal.goalM);
- const [saved,setSaved]=useState(false);
+ const [savedGoal,setSavedGoal]=useState<number|null>(null);
  const [active,setActive]=useState(false);
  const [recordMode,setRecordMode]=useState<'duel'|'ghost'>('duel');
  const performance=useMemo(()=>performanceHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
@@ -110,12 +110,18 @@ export default function StatsScreen({userId}:Props) {
  const stats=useMemo(()=>calculateStatsOverview(races,ghostSessions,now,totals),[races,ghostSessions,now,totals]);
  useEffect(()=>setGoalDraft(goal.goalM),[goal.goalM]);
  useEffect(()=>{
+   if(goal.loading||goal.error||savedGoal!==goal.goalM)setSavedGoal(null);
+ },[goal.loading,goal.error,goal.goalM,savedGoal]);
+ useEffect(()=>{
    setActive(false);
    if(!userId || loading || error)return;
    const frame=requestAnimationFrame(()=>setActive(true));
    return()=>cancelAnimationFrame(frame);
  },[userId,loading,error]);
- const progress=stats.weeklyMeasuredDistanceM===null?0:stats.weeklyMeasuredDistanceM/goal.goalM;
+ const goalReady=!goal.loading&&!goal.error;
+ const goalMeasured=goalReady&&stats.weeklyMeasuredDistanceM!==null;
+ const progress=goalMeasured&&stats.weeklyMeasuredDistanceM!==null?stats.weeklyMeasuredDistanceM/goal.goalM:0;
+ const saved=goalReady&&!goal.saving&&savedGoal===goal.goalM&&savedGoal===goalDraft;
  const allEntries=useMemo(()=>[
    ...races.map(r=>({id:'d-'+r.id,at:r.occurredAt,
      title:'1V1 · '+r.distanceM+' M',time:formatStatsTime(r.timeMs),
@@ -128,8 +134,8 @@ export default function StatsScreen({userId}:Props) {
 
  const winRate=stats.completedDuels?Math.round(stats.wins/stats.completedDuels*100):null;
  const saveGoal=async()=>{
-   setSaved(false);
-   if(await goal.save(goalDraft)){setSaved(true);}
+   setSavedGoal(null);
+   if(await goal.save(goalDraft)){setSavedGoal(goalDraft);}
  };
 
  return <main className="runnit-game-home runnit-stats-screen runnit-stats-v2 text-white">
@@ -208,14 +214,14 @@ export default function StatsScreen({userId}:Props) {
        <section className="stats-v2-panel stats-v2-form" aria-labelledby="stats-form">
          <Headline id="stats-form">AKTUELLE <em>FORM</em></Headline>
          <div className="stats-v2-form-body">
-           <SpeedGauge fraction={progress} active={active} measured={stats.weeklyMeasuredDistanceM!==null}/>
+           <SpeedGauge fraction={progress} active={active&&goalReady} measured={goalMeasured} goalReady={goalReady}/>
            <div className="stats-v2-form-info">
              <div className="stats-v2-form-line"><CalendarDays aria-hidden="true"/><div><span>AKTIVE TAGE · DIESE WOCHE</span><strong>{stats.activeDaysThisWeek} TAGE</strong></div></div>
              <div className="stats-v2-form-line"><Zap aria-hidden="true"/><div><span>LAUF-SERIE</span><strong>{stats.currentStreak} TAGE AM STÜCK</strong></div></div>
-             <div className="stats-v2-goal-copy"><Target aria-hidden="true"/><div><span>WOCHENZIEL</span><strong>{formatStatsDistance(stats.weeklyMeasuredDistanceM)} / {formatStatsDistance(goal.goalM)}</strong></div></div>
-             <div className="stats-v2-progress" role="progressbar" aria-valuemin={0} aria-valuemax={goal.goalM}
-               aria-valuenow={Math.min(goal.goalM,stats.weeklyMeasuredDistanceM??0)}
-               aria-label="Fortschritt zum persönlichen Wochenziel">
+             <div className="stats-v2-goal-copy"><Target aria-hidden="true"/><div><span>WOCHENZIEL</span><strong>{formatStatsDistance(stats.weeklyMeasuredDistanceM)} / {formatStatsDistance(goalReady?goal.goalM:null)}</strong></div></div>
+             <div className="stats-v2-progress" role="progressbar" aria-valuemin={goalReady?0:undefined} aria-valuemax={goalReady?goal.goalM:undefined}
+               aria-valuenow={goalMeasured?Math.min(goal.goalM,stats.weeklyMeasuredDistanceM??0):undefined}
+               aria-label={goalReady?'Fortschritt zum persönlichen Wochenziel':'Wochenziel noch nicht bestätigt'}>
                <span style={{transform:'scaleX('+(active?clampProgress(progress):0)+')'}}/>
              </div>
            </div>
@@ -225,7 +231,7 @@ export default function StatsScreen({userId}:Props) {
            <div className="stats-v2-goal-controls">
              <label htmlFor="stats-goal-select">ZIEL-DISTANZ</label>
              <select id="stats-goal-select" value={goalDraft} disabled={goal.saving||goal.loading}
-               onChange={e=>{setGoalDraft(Number(e.target.value));setSaved(false);}}>
+               onChange={e=>{setGoalDraft(Number(e.target.value));setSavedGoal(null);}}>
                {goals.map(m=><option key={m} value={m}>{(m/1000).toLocaleString('de-DE')} km</option>)}
              </select>
              <button type="button" disabled={goal.saving||goal.loading||goalDraft===goal.goalM} onClick={saveGoal}>
