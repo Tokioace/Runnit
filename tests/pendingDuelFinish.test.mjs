@@ -111,3 +111,17 @@ test('live handoff records the actual GPS epoch while retry keeps canonical serv
  assert.match(source,/serverStart === pending.startedAt &&\s*pending.targetDistanceM === targetDistanceM/);
  assert.match(source,/submitDuelResult\(supabase, payload.duelId, payload.timeMs, payload.metrics\)/);
 });
+
+
+test('recovery drops malformed step counts without discarding the measured time',()=>{
+ for(const stepsCount of [1.5,10001,2147483648,-1,NaN,Infinity]){
+  const restored=parsePendingFinish({...payload,metrics:{...payload.metrics,stepsCount,stepLengthAvgM:2}},userId,duelId);
+  assert.equal(restored.timeMs,6000);
+  assert.equal(restored.metrics.stepsCount,undefined);
+  assert.equal(restored.metrics.stepLengthAvgM,undefined);
+  assert.equal(restored.metrics.metricsJson.verification,'unverified');
+ }
+ const absent=parsePendingFinish({...payload,metrics:{stepsCount:25,stepLengthAvgM:2,metricsJson:{motionSamples:0}}},userId,duelId);
+ assert.equal(absent.metrics.stepsCount,undefined);
+ assert.equal(absent.metrics.stepLengthAvgM,undefined);
+});

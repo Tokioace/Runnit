@@ -1,5 +1,6 @@
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
+import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
 
 /** Recover only the last measured finish for this account. Browser data is
  * untrusted and does not confer ranking eligibility or prove a sprint. */
@@ -35,7 +36,8 @@ function aggregateMetrics(value: unknown): DuelMetrics | undefined {
     fields.verification = 'unverified';
     result.metricsJson = fields;
   }
-  return result;
+  // Same optional step contract as live measurement and RPC submission.
+  return { ...result, ...duelObservedStepMetrics(result.stepsCount, result.stepLengthAvgM, result.metricsJson) };
 }
 export function parsePendingFinish(value: unknown, userId: string, duelId: string, now = Date.now()): PendingFinish | null {
   if (!UUID.test(userId) || !UUID.test(duelId) || !value || typeof value !== 'object') return null;

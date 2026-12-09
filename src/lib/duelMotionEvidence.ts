@@ -12,15 +12,27 @@ export type DuelMotionEvidence = Readonly<{
 
 /** A partial count remains diagnostic, but cannot establish full-race
  * step length. Explicitly absent samples are not a measured zero.
- * Preserve legacy callers without persisted motion evidence. */
+ * Preserve legacy callers without persisted motion evidence. Only a read
+ * of historical profile data may retain a standalone stored stride. */
 export function duelObservedStepMetrics(
   stepsCount: number | undefined, stepLengthAvgM: number | undefined, evidence: unknown,
+  allowLegacyStoredStride = false,
 ): { stepsCount?: number; stepLengthAvgM?: number } {
   const motion = evidence && typeof evidence === 'object' ? evidence as Partial<DuelMotionEvidence> : null;
   const absent = motion?.motionSamples === 0;
+  // The RPC has an integer step-count argument. Never let a malformed
+  // optional count (including recovered local data) reject a valid finish.
+  // Match the existing staged SQL bounds; do not round or invent counts.
+  const count = !absent && typeof stepsCount === 'number' &&
+    Number.isInteger(stepsCount) && stepsCount >= 0 && stepsCount <= 10000
+    ? stepsCount : undefined;
+  const stride = typeof stepLengthAvgM === 'number' && Number.isFinite(stepLengthAvgM) &&
+    stepLengthAvgM >= 0 && stepLengthAvgM <= 10 ? stepLengthAvgM : undefined;
+  const legacyStride = allowLegacyStoredStride && stepsCount === undefined && !absent;
   return {
-    stepsCount: absent ? undefined : stepsCount,
-    stepLengthAvgM: absent || motion?.motionEvidence === 'incomplete' ? undefined : stepLengthAvgM,
+    stepsCount: count,
+    stepLengthAvgM: (count === undefined && !legacyStride) || count === 0 || motion?.motionEvidence === 'incomplete'
+      ? undefined : stride,
   };
 }
 

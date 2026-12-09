@@ -94,3 +94,19 @@ test('explicitly empty duel motion cannot contribute profile stride or cadence, 
   assert.deepEqual(profilePerformance([{...row,metrics_json:{motionSamples:0}}],[emptyGhost]),{speed:8,acceleration:4,stride:null,cadence:null});
  }
 });
+
+
+test('historical standalone stride remains readable but cannot become a new finish metric', async () => {
+ const {duelObservedStepMetrics}=await import('../src/lib/duelMotionEvidence.ts');
+ const row={step_length_m_avg:2};
+ for(const steps_count of [undefined,null]){
+  assert.equal(profilePerformance([{...row,steps_count}],[]).stride,2);
+  assert.equal(profilePerformance([{...row,steps_count}],[]).cadence,null);
+ }
+ for(const steps_count of [0,-1,1.5,NaN,Infinity,10001])
+  assert.equal(profilePerformance([{...row,steps_count}],[]).stride,null);
+ for(const metrics_json of [{motionSamples:0},{motionEvidence:'incomplete'}])
+  assert.equal(profilePerformance([{...row,metrics_json}],[]).stride,null);
+ assert.equal(duelObservedStepMetrics(undefined,2,{}).stepLengthAvgM,undefined);
+ assert.equal(duelObservedStepMetrics(undefined,2,{},true).stepLengthAvgM,2);
+});
