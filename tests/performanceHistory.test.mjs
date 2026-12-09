@@ -39,7 +39,7 @@ test('optional history column fallback retains owner, cancellation and response 
  assert.ok(!queries[1].split('.eq(')[0].includes('max_accel_mps2'));
  for(const query of queries) {
   const request=query.slice(0,query.indexOf('15000, batch.signal)')+'15000, batch.signal)'.length);
-  assert.match(request,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch\.signal\)/);
+  assert.match(request,/\.eq\('user_id', userId\)\.order\('created_at', \{ ascending: false \}\)\.order\('id', \{ ascending: false \}\)\.limit\(150\)\.abortSignal\(signal\), 15000, batch\.signal\)/);
  }
  assert.equal(source.split("withRequestDeadline(signal => supabase.from('ghost_run_sessions')").length-1,2);
  assert.match(source,/controller\.signal\.addEventListener\('abort', retireBatch, \{ once: true \}\)/);
