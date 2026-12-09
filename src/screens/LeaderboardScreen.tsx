@@ -252,7 +252,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   const controller=new AbortController();
   async function loadConsent(){
    try{
-    const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).maybeSingle().abortSignal(signal),15000,controller.signal);
+    const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(active)setConsentResult({key:consentKey,value:error||!data?null:data.leaderboard_opt_in===true});
    }catch{if(active)setConsentResult({key:consentKey,value:null});}
   }
