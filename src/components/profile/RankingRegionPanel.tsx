@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
+import { withRequestDeadline } from '../../lib/requestDeadline';
 import { supabase } from '../../lib/supabaseClient';
 import { createPhotonGeocoder, type RegionHit } from '../../lib/rankingGeocoder';
 import type { RankingRegion } from '../../lib/leaderboardRegion';
@@ -22,16 +23,17 @@ export default function RankingRegionPanel({userId}:{userId:string}) {
  useEffect(()=>{
   lifetime.open();
   let cancelled=false;
-  setLoading(true);setReady(false);
+  const controller=new AbortController();
+  setLoading(true);setReady(false);setError('');
   void (async()=>{
    try {
-    const {data,error}=await supabase.from('runner_ranking_regions').select('country_code,city_id,city_name').eq('user_id',userId).maybeSingle();
+    const {data,error}=await withRequestDeadline(signal=>supabase.from('runner_ranking_regions').select('country_code,city_id,city_name').eq('user_id',userId).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(error)throw error;
     if(!cancelled){setMembership(data);setReady(true);}
    }catch{if(!cancelled)setError('Region konnte nicht geladen werden. Bitte Einstellungen erneut öffnen.');}
    finally{if(!cancelled)setLoading(false);}
   })();
-  return ()=>{cancelled=true;lifetime.close();pending.current?.abort();};
+  return ()=>{cancelled=true;lifetime.close();pending.current?.abort();controller.abort();};
  },[userId,lifetime]);
  async function run(action:()=>Promise<void>){
   if(lock.current||!ready)return;
