@@ -131,8 +131,17 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_history_pair_batch_load.sql
+          docker exec "$DB_CONTAINER" mkdir -p /tmp/runnit-snapshot-decoder
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -v snapshot_decoder_export=1 -f /tmp/db/release-candidates/test_history_pair_batch_load.sql
           docker exec "$DB_CONTAINER" bash /tmp/db/release-candidates/test_complete_statistics_mvcc.sh
+          docker cp "$DB_CONTAINER:/tmp/runnit-snapshot-decoder" "$RUNNER_TEMP/runnit-snapshot-decoder"
+      - name: Set up Node.js for SQL snapshot consumer parity
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Decode actual PostgreSQL snapshots with canonical TypeScript consumers
+        run: |
+          RUNNIT_SQL_SNAPSHOT_DIR="$RUNNER_TEMP/runnit-snapshot-decoder" node --experimental-strip-types --test tests/completeRunnerStatistics.test.mjs
       - name: Complete actual-schema race and rehearse account erasure
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
