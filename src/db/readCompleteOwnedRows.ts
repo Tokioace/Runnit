@@ -15,7 +15,20 @@ type Options = {
   maxRequests: number;
   signal: AbortSignal;
   timeoutMs?: number;
+  beforeRequest?: () => void;
 };
+
+/** Retain the HTTP status for the existing optional-column fallback. */
+export class OwnedHistoryResponseError extends Error {
+  readonly status: number;
+  readonly responseError: unknown;
+  constructor(status: number, responseError: unknown) {
+    super(responseError && typeof responseError === 'object' && 'message' in responseError &&
+      typeof responseError.message === 'string' ? responseError.message : 'Owned history read failed');
+    this.status = status;
+    this.responseError = responseError;
+  }
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // PostgREST timestamptz, including the original six-digit fractional part.
@@ -62,6 +75,7 @@ export async function readCompleteOwnedRows(
     for (let request = 0; request < maxRequests; request++) {
       if (totalSignal.aborted) throw new Error('Retired history request');
       const current = cursor;
+      options.beforeRequest?.();
       const response = await withRequestDeadline(child => {
         let query = client.from(spec.table).select(columns).eq('user_id', owner);
         if (source === 'finishedGhosts') query = query.eq('run_state', 'finished');
@@ -73,7 +87,7 @@ export async function readCompleteOwnedRows(
           .limit(pageSize).abortSignal(child);
       }, 15000, totalSignal);
       if (totalSignal.aborted) throw new Error('Retired history request');
-      if (response.error) throw response.error;
+      if (response.error) throw new OwnedHistoryResponseError(response.status, response.error);
       const data: unknown = response.data;
       if (!Array.isArray(data) || data.length > pageSize ||
           !hasUniqueOwnedHistoryRows(data, spec.id, owner))
