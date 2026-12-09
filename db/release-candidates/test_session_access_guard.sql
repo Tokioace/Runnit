@@ -32,6 +32,7 @@ INSERT INTO auth.users SELECT id FROM public.users;
 GRANT EXECUTE ON FUNCTION public.guard_duel_cancellation() TO PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.runnit_duel_lifecycle_guard() TO anon, authenticated;
 \ir session_access_guard.sql
+\ir experiments/history_pair_batch.sql
 DO $trigger_acl$
 BEGIN
  IF NOT has_column_privilege('authenticated','public.ghost_run_sessions','max_accel_mps2','INSERT')
@@ -66,6 +67,10 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.completed')::uuid)) THEN
   RAISE EXCEPTION 'valid session denied';
  END IF;
+ IF (SELECT jsonb_array_length(results) FROM public.get_duel_history_pairs(ARRAY[current_setting('test.completed')::uuid])) IS DISTINCT FROM
+    (SELECT count(*)::integer FROM public.get_duel_results(current_setting('test.completed')::uuid)) THEN
+  RAISE EXCEPTION 'Valid session history batch mismatch';
+ END IF;
  BEGIN
   INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',1);
   RAISE EXCEPTION 'Legacy Ghost insertion allowed';
@@ -81,6 +86,10 @@ BEGIN
      OR EXISTS(SELECT 1 FROM public.get_top_ghost_runs('Fixture')) THEN
    RAISE EXCEPTION 'invalid session accepted';
   END IF;
+  BEGIN
+   PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.completed')::uuid]);
+   RAISE EXCEPTION 'Invalid session can batch read';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  END LOOP;
 END
 $test$;
@@ -97,6 +106,10 @@ BEGIN
     OR EXISTS(SELECT 1 FROM public.get_top_ghost_runs('Fixture')) THEN
   RAISE EXCEPTION 'revoked session can still read protected data';
  END IF;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.completed')::uuid]);
+  RAISE EXCEPTION 'Revoked session can batch read';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
   INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
   RAISE EXCEPTION 'revoked session created request';

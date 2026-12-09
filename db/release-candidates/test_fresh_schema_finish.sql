@@ -14,6 +14,7 @@ BEGIN
  END IF;
 END
 $guard$;
+\ir experiments/history_pair_batch.sql
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('00000000-0000-4000-8000-000000000011','alpha@example.invalid','{"display_name":"Alpha"}'),
  ('00000000-0000-4000-8000-000000000012','beta@example.invalid','{"display_name":"Beta"}'),
@@ -221,6 +222,68 @@ BEGIN
  END IF;
 END
 $opponent$;
+-- Exercise the experiment against actual completed-race rows under both
+-- participants. No synthetic replacement of the canonical result RPC.
+DO $history_batch$
+DECLARE
+ race uuid:=current_setting('test.race')::uuid;
+ absent uuid:='ffffffff-ffff-4fff-8fff-ffffffffffff';
+ ids uuid[];
+ actor_suffix text;
+ expected jsonb;
+ actual jsonb;
+BEGIN
+ IF has_function_privilege('anon','public.get_duel_history_pairs(uuid[])','EXECUTE')
+ OR NOT has_function_privilege('authenticated','public.get_duel_history_pairs(uuid[])','EXECUTE')
+ OR (SELECT prosecdef FROM pg_proc WHERE oid='public.get_duel_history_pairs(uuid[])'::regprocedure) THEN
+  RAISE EXCEPTION 'History batch privilege escalation';
+ END IF;
+ FOREACH actor_suffix IN ARRAY ARRAY['011','012'] LOOP
+  PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000'||actor_suffix,false);
+  PERFORM set_config('test.session','10000000-0000-4000-8000-000000000'||actor_suffix,false);
+  SELECT jsonb_agg(jsonb_build_object('user_id',r.user_id,'username',r.username,'time_ms',r.time_ms)
+    ORDER BY r.created_at,r.user_id) INTO expected FROM public.get_duel_results(race) AS r;
+  SELECT results INTO STRICT actual FROM public.get_duel_history_pairs(ARRAY[absent,race]) AS b WHERE b.duel_id=race;
+  IF actual IS DISTINCT FROM expected OR jsonb_array_length(actual) IS DISTINCT FROM 2
+  OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[absent,race]) AS b WHERE b.duel_id=absent) IS DISTINCT FROM '[]'::jsonb
+  OR (SELECT count(*) FROM public.get_duel_history_pairs(ARRAY[absent,race]))<>2 THEN
+   RAISE EXCEPTION 'History batch differs from authorized result RPC';
+  END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(actual) AS e(row)
+    WHERE e.row - ARRAY['user_id','username','time_ms'] <> '{}'::jsonb) THEN
+   RAISE EXCEPTION 'History batch leaked additional metrics';
+  END IF;
+ END LOOP;
+ -- End with the original challenger identity. 149 absent IDs plus the
+ -- completed race: exactly 150 envelopes, not a silent server-side truncation.
+ ids:=ARRAY[race]||ARRAY(SELECT md5('history-batch-absent-'||i)::uuid FROM generate_series(1,149) AS n(i));
+ IF (SELECT count(*) FROM public.get_duel_history_pairs(ids))<>150
+ OR (SELECT count(*) FROM public.get_duel_history_pairs(ids) AS b WHERE b.results<>'[]'::jsonb)<>1
+ OR EXISTS(SELECT 1 FROM public.get_duel_history_pairs(ARRAY[]::uuid[])) THEN
+  RAISE EXCEPTION 'History batch bounds/cardinality mismatch';
+ END IF;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(NULL::uuid[]);
+  RAISE EXCEPTION 'Null history IDs accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[race,NULL::uuid]);
+  RAISE EXCEPTION 'Null history ID accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[race,race]);
+  RAISE EXCEPTION 'Duplicate history ID accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ids||absent);
+  RAISE EXCEPTION 'Oversized history request accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[[race,absent]]);
+  RAISE EXCEPTION 'Multidimensional history request accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END
+$history_batch$;
 RESET ROLE;
 DO $finished$
 DECLARE race uuid:=current_setting('test.race')::uuid;
@@ -238,6 +301,10 @@ $finished$;
 SET ROLE anon;
 DO $optin$
 BEGIN
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.race')::uuid]);
+  RAISE EXCEPTION 'Anonymous history batch allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF (SELECT count(*) FROM public.list_beta_duel_leaderboard(50,100))<>1
  OR NOT EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(50,100) WHERE username='Alpha' AND best_time_ms=5500)
  OR (SELECT count(*) FROM public.list_beta_runnit_records('times',50,10))<>1
@@ -283,6 +350,9 @@ BEGIN
  OR EXISTS(SELECT 1 FROM public.account_deletion_requests) THEN
   RAISE EXCEPTION 'Outsider saw private records';
  END IF;
+ IF (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.race')::uuid])) IS DISTINCT FROM '[]'::jsonb THEN
+  RAISE EXCEPTION 'Outsider read a private history pair';
+ END IF;
 END
 $outsider$;
 RESET ROLE;
@@ -324,6 +394,9 @@ BEGIN
  IF (SELECT count(*) FROM public.archived_personal_duel_times WHERE time_ms=6000)<>1 THEN
   RAISE EXCEPTION 'Survivor cannot read own private result';
  END IF;
+ IF (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.race')::uuid])) IS DISTINCT FROM '[]'::jsonb THEN
+  RAISE EXCEPTION 'Erased shared pair still visible';
+ END IF;
 END
 $archive_owner$;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000011',false);
@@ -333,6 +406,10 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM public.archived_personal_duel_times) THEN
   RAISE EXCEPTION 'Deleted session still reads protected tables';
  END IF;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.race')::uuid]);
+  RAISE EXCEPTION 'Deleted session read history pairs';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
    INSERT INTO public.users(id,username) VALUES(auth.uid(),'Stale');
    RAISE EXCEPTION 'Deleted session recreated profile';
@@ -353,4 +430,5 @@ BEGIN
 END
 $no_rank$;
 RESET ROLE;
+DROP FUNCTION public.get_duel_history_pairs(uuid[]);
 \echo Combined completed race, privacy and erasure passed
