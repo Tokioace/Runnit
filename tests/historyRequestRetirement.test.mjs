@@ -38,7 +38,7 @@ test('retired history workers cannot start new reads',async()=>{
 });
 test('history initializes signed-in accounts as loading and guards staged reads',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId } : EMPTY)'));
+ assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode } : EMPTY)'));
  assert.ok(s.includes("if (!active) throw new Error('Retired history request')"));
  assert.ok(s.includes("if (response.error) throw response.error;"));
  assert.ok(s.includes('if (!active) return;\n        if (ownResultResponse.error)'));
@@ -64,7 +64,7 @@ test('history distinguishes valid empty server lists from absent or malformed re
   for(const invalid of [null,undefined,{},'bad',42]) assert.throws(()=>check({data:invalid}),/Invalid .* history response/);
  }
  assert.doesNotMatch(s,/Response\.data \?\? \[\]|response\.data \?\? \[\]/);
- assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: 'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
+ assert.match(s,/catch \{\s*\/\/[^\n]*\n\s*batch.abort\(\);\s*if \(active\) setState\(\{[\s\S]*?error: completeMode \? 'Vollständige Statistik konnte nicht geladen werden\. Bitte erneut versuchen\.'\s*:\s*'Deine gespeicherten Ergebnisse konnten nicht geladen werden/);
 });
 
 test('personal history rejects duplicate, foreign and invalid row identities',()=>{
@@ -127,10 +127,10 @@ test('history uses one queue per account and retires its public refresh callback
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  assert.match(s,/const requestRefresh = useRef<\(\(\) => void\) \| null>\(null\);/);
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
- assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId \? prev : EMPTY\), ownerId: userId!, loading: true, error: null \}\)\);/);
+ assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, loading: true, error: null \}\)\);/);
  assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;\s*void queue.refresh\(\);/);
  assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
- assert.match(s,/\}, \[userId, refresh\]\);/);
+ assert.match(s,/\}, \[userId, refresh, completeMode\]\);/);
  assert.doesNotMatch(s,/reload\(n => n \+ 1\)/);
 });
 
@@ -152,28 +152,35 @@ test('account switches hide old personal history before effects or requests sett
  assert.ok(gate);assert.ok(update);
  const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
  const LOADING={...EMPTY,loading:true};
- const select=new Function('state','userId','EMPTY','LOADING','return '+gate[1]);
- const start=new Function('prev','userId','EMPTY','return ('+update[1].replace('userId!','userId')+')');
+ const select=new Function('state','userId','EMPTY','LOADING','completeMode','return '+gate[1]);
+ const start=new Function('prev','userId','EMPTY','completeMode','return ('+update[1].replace('userId!','userId')+')');
  const a={ownerId:'a',races:[{id:'private-a'}],ghostSessions:[{id:'ghost-a'}],loading:false,error:'old error'};
- assert.strictEqual(select(a,'a',EMPTY,LOADING),a);
+ assert.strictEqual(select(a,'a',EMPTY,LOADING,false),a);
  for(const user of ['b',null,undefined,'']){
-  const visible=select(a,user,EMPTY,LOADING);
+  const visible=select(a,user,EMPTY,LOADING,false);
   assert.deepEqual(visible.races,[]);
   assert.deepEqual(visible.ghostSessions,[]);
   assert.equal(visible.error,null);
   assert.equal(visible.loading,Boolean(user));
  }
- const b=start(a,'b',EMPTY);
+ const b=start(a,'b',EMPTY,false);
  assert.equal(b.ownerId,'b');
  assert.deepEqual(b.races,[]);
  assert.deepEqual(b.ghostSessions,[]);
  assert.equal(b.loading,true);
  assert.equal(b.error,null);
- assert.strictEqual(start(a,'a',EMPTY).races,a.races);
- assert.strictEqual(start(a,'a',EMPTY).ghostSessions,a.ghostSessions);
- assert.strictEqual(select(b,'b',EMPTY,LOADING),b);
- assert.strictEqual(select(b,'a',EMPTY,LOADING),LOADING);
- assert.match(s,/calculateActivityTotals\(visibleState.races, visibleState.ghostSessions,/);
+ assert.strictEqual(start(a,'a',EMPTY,false).races,a.races);
+ assert.strictEqual(start(a,'a',EMPTY,false).ghostSessions,a.ghostSessions);
+ assert.strictEqual(select(b,'b',EMPTY,LOADING,false),b);
+ assert.strictEqual(select(b,'a',EMPTY,LOADING,false),LOADING);
+ const complete={...a,completeMode:true,completeStatistics:{races:a.races,ghostSessions:a.ghostSessions}};
+ assert.strictEqual(select(complete,'a',EMPTY,LOADING,true),complete);
+ assert.strictEqual(select(complete,'a',EMPTY,LOADING,false),LOADING);
+ assert.strictEqual(select(a,'a',EMPTY,LOADING,true),LOADING);
+ assert.strictEqual(select(complete,'b',EMPTY,LOADING,true),LOADING);
+ assert.deepEqual(start(complete,'a',EMPTY,true).races,[]);
+ assert.equal(start(complete,'a',EMPTY,true).completeStatistics,undefined);
+ assert.match(s,/calculateActivityTotals\(statisticsRaces, statisticsGhostSessions,/);
  assert.match(s,/return \{ races: visibleState.races, ghostSessions: visibleState.ghostSessions,\s*loading: visibleState.loading, error: visibleState.error,/);
  assert.equal((s.match(/if \(active\) setState\(\{\s*ownerId: userId!,/g)||[]).length,2);
 });
