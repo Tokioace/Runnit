@@ -189,7 +189,8 @@ test('zoom-consistent synthetic heat does not outshine grouped nodes at Europe/w
 test('hotspot ring pulse follows user reduced-motion preference and stops while hidden', () => {
   const renderer = read('src/components/map/ArcadeMapLibreView.tsx');
   const css = read('src/styles/arcadeMap.css');
-  assert.match(renderer, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(renderer, /const motion = window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
+  assert.match(renderer, /document\.hidden \|\| motion\.matches/);
   assert.match(renderer, /document\.hidden \|\| !map\.getLayer\(auraLayer\)/);
   assert.match(renderer, /window\.setInterval\(pulse, 320\)/);
   assert.match(renderer, /window\.clearInterval\(pulseInterval\)/);

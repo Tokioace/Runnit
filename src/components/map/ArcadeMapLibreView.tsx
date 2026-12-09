@@ -938,25 +938,55 @@ export default function ArcadeMapLibreView({
   // GPU textures. Keep the animation offscreen/reduced-motion safe.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !ready || !hotspotDemoEnabled ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!map || !ready || !hotspotDemoEnabled || view !== 'map') return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const auraLayer = 'runnit-test-hub-aura';
     let frame = 0;
-    const pulse = () => {
-      if (document.hidden || !map.getLayer(auraLayer)) return;
-      frame = (frame + 1) % 16;
-      const alpha = .085 + .018 * Math.sin(frame * Math.PI / 8);
-      map.setPaintProperty(auraLayer, 'circle-opacity',
-        ['interpolate', ['linear'], ['zoom'], 0, alpha, 8, alpha + .025, 12.8, 0]);
+    let active = true;
+    let revision = 0;
+    let pulseInterval: number | null = null;
+    const current = () => active && mapRef.current === map &&
+      hotspotEnabledRef.current && latestViewRef.current === 'map';
+    const stop = () => {
+      revision++;
+      if (pulseInterval !== null) window.clearInterval(pulseInterval);
+      pulseInterval = null;
     };
-    const pulseInterval = window.setInterval(pulse, 320);
-    return () => {
-      window.clearInterval(pulseInterval);
-      if (map.getLayer(auraLayer))
+    const resetAura = () => {
+      if (mapRef.current === map && map.getLayer(auraLayer))
         map.setPaintProperty(auraLayer, 'circle-opacity',
           ['interpolate', ['linear'], ['zoom'], 0, .07, 8, .11, 12.8, 0]);
     };
-  }, [ready, hotspotDemoEnabled]);
+    const reconcile = () => {
+      if (!current()) { stop(); return; }
+      if (document.hidden || motion.matches) {
+        stop();
+        resetAura();
+        return;
+      }
+      if (pulseInterval !== null) return;
+      const generation = ++revision;
+      const pulse = () => {
+        if (!current() || generation !== revision || motion.matches) return;
+        if (document.hidden || !map.getLayer(auraLayer)) return;
+        frame = (frame + 1) % 16;
+        const alpha = .085 + .018 * Math.sin(frame * Math.PI / 8);
+        map.setPaintProperty(auraLayer, 'circle-opacity',
+          ['interpolate', ['linear'], ['zoom'], 0, alpha, 8, alpha + .025, 12.8, 0]);
+      };
+      pulseInterval = window.setInterval(pulse, 320);
+    };
+    document.addEventListener('visibilitychange', reconcile);
+    motion.addEventListener('change', reconcile);
+    reconcile();
+    return () => {
+      active = false;
+      stop();
+      document.removeEventListener('visibilitychange', reconcile);
+      motion.removeEventListener('change', reconcile);
+      resetAura();
+    };
+  }, [ready, hotspotDemoEnabled, view]);
 
   // Focus buttons fly between the three synthetic scenes. The user can pan
   // and pinch afterward; camera movements do not retrigger this effect.

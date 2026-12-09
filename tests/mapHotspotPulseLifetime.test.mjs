@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+test('decorative hotspot pulse owns one interval only while visible and motion is allowed',()=>{
+ const src=readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx',import.meta.url),'utf8');
+ const start=src.indexOf('  // A slow, low-frequency breathing halo'),end=src.indexOf('  // Focus buttons fly',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end).replace('let pulseInterval: number | null','let pulseInterval');
+ assert.match(body,/\[ready, hotspotDemoEnabled, view\]/);
+ const ticks=new Map(),docListeners=new Map(),motionListeners=new Map(),writes=[];
+ let seq=0,layer=true;
+ const map={getLayer:()=>layer,setPaintProperty:(...args)=>writes.push(args)};
+ const mapRef={current:map},hotspotEnabledRef={current:true},latestViewRef={current:'map'};
+ const motion={matches:false,addEventListener:(k,f)=>motionListeners.set(k,f),removeEventListener:(k,f)=>{if(motionListeners.get(k)===f)motionListeners.delete(k);}};
+ const document={hidden:false,addEventListener:(k,f)=>docListeners.set(k,f),removeEventListener:(k,f)=>{if(docListeners.get(k)===f)docListeners.delete(k);}};
+ const window={matchMedia:q=>{assert.equal(q,'(prefers-reduced-motion: reduce)');return motion;},setInterval:(fn,ms)=>{assert.equal(ms,320);ticks.set(++seq,fn);return seq;},clearInterval:id=>ticks.delete(id)};
+ const create=new Function('useEffect','mapRef','ready','hotspotDemoEnabled','view','hotspotEnabledRef','latestViewRef','window','document',body);
+ const launch=(view='map',enabled=true)=>{let cleanup;latestViewRef.current=view;hotspotEnabledRef.current=enabled;create(fn=>{cleanup=fn();},mapRef,true,enabled,view,hotspotEnabledRef,latestViewRef,window,document);return cleanup;};
+ const visibility=()=>docListeners.get('visibilitychange')();
+ const preference=()=>motionListeners.get('change')();
+ assert.equal(launch('list'),undefined);assert.equal(ticks.size,0);
+ assert.equal(launch('map',false),undefined);assert.equal(ticks.size,0);
+ let cleanup=launch();assert.equal(ticks.size,1);assert.equal(docListeners.size,1);assert.equal(motionListeners.size,1);
+ const first=[...ticks.values()][0];first();assert.equal(writes.length,1);assert.equal(writes[0][1],'circle-opacity');
+ visibility();preference();assert.equal(ticks.size,1);
+ document.hidden=true;visibility();assert.equal(ticks.size,0);const hiddenWrites=writes.length;first();assert.equal(writes.length,hiddenWrites);
+ document.hidden=false;visibility();assert.equal(ticks.size,1);const second=[...ticks.values()][0];first();assert.equal(writes.length,hiddenWrites);second();assert.equal(writes.length,hiddenWrites+1);
+ motion.matches=true;preference();assert.equal(ticks.size,0);const reducedWrites=writes.length;second();assert.equal(writes.length,reducedWrites);
+ motion.matches=false;preference();assert.equal(ticks.size,1);const third=[...ticks.values()][0];layer=false;third();assert.equal(writes.length,reducedWrites);layer=true;third();assert.equal(writes.length,reducedWrites+1);
+ latestViewRef.current='list';third();assert.equal(writes.length,reducedWrites+1);cleanup();assert.equal(ticks.size,0);assert.equal(docListeners.size,0);assert.equal(motionListeners.size,0);
+ motion.matches=true;cleanup=launch();assert.equal(ticks.size,0);motion.matches=false;preference();assert.equal(ticks.size,1);const fourth=[...ticks.values()][0];
+ mapRef.current=null;const retiredWrites=writes.length;fourth();cleanup();assert.equal(writes.length,retiredWrites);assert.equal(ticks.size,0);assert.equal(docListeners.size,0);assert.equal(motionListeners.size,0);
+});
