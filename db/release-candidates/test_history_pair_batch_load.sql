@@ -165,5 +165,6 @@ BEGIN
 END
 $outsider$;
 RESET ROLE;
+\ir test_history_owner_index.sql
 ROLLBACK;
 \echo History batch synthetic 150-duel benchmark passed
