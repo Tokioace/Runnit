@@ -17,14 +17,11 @@ DECLARE
   rh integer; rg integer; delta integer; actual double precision;
 BEGIN
   FOR game IN
-    SELECT d.host_user_id AS host_id,d.challenger_user_id AS guest_id,a.time_ms AS host_time,b.time_ms AS guest_time
-    FROM public.duels d
-    JOIN public.duel_results a ON a.duel_id=d.id AND a.user_id=d.host_user_id
-    JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
-    JOIN public.users uh ON uh.id=d.host_user_id
-    JOIN public.users ug ON ug.id=d.challenger_user_id
-    JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
-    ORDER BY greatest(a.created_at,b.created_at),d.id
+    SELECT e.host_id,e.guest_id,e.host_time,e.guest_time
+    FROM runnit_private.beta_eligible_pairs() e
+    JOIN public.users uh ON uh.id=e.host_id
+    JOIN public.users ug ON ug.id=e.guest_id
+    ORDER BY greatest(e.host_created,e.guest_created),e.duel_id
   LOOP
     h:=game.host_id::text; g:=game.guest_id::text;
     rh:=coalesce((ratings->>h)::integer,1000); rg:=coalesce((ratings->>g)::integer,1000);

@@ -1,5 +1,5 @@
--- Disposable plan experiment, never installed in the release bundle.
--- Reuse exact eligibility predicates and share already joined pair data.
+-- Disposable regression: compare installed shared projections against prior join plan.
+-- Temporarily reconstruct the old query from the installed eligibility predicate.
 \set ON_ERROR_STOP on
 DO $guard$
 BEGIN
@@ -7,12 +7,14 @@ BEGIN
  OR NOT public.runnit_test_erasure_gate()
  OR (SELECT count(*) FROM runnit_private.beta_eligible_duels())<>5310
  OR (SELECT count(*) FROM public.duel_results)<>10620
- OR to_regprocedure('runnit_private.beta_eligible_pairs()') IS NOT NULL
- OR to_regprocedure('runnit_private.beta_eligible_performances()') IS NOT NULL
+ OR to_regprocedure('runnit_private.beta_eligible_pairs()') IS NULL
+ OR to_regprocedure('runnit_private.beta_eligible_performances()') IS NULL
  THEN RAISE EXCEPTION 'Expected ranking scale fixture'; END IF;
 END
 $guard$;
 SELECT md5(concat(pg_get_functiondef('runnit_private.beta_eligible_duels()'::regprocedure),
+ pg_get_functiondef('runnit_private.beta_eligible_pairs()'::regprocedure),
+ pg_get_functiondef('runnit_private.beta_eligible_performances()'::regprocedure),
  pg_get_functiondef('runnit_private.replay_beta_elo()'::regprocedure),
  pg_get_functiondef('runnit_private.beta_record_scores(integer)'::regprocedure),
  pg_get_functiondef('public.list_beta_duel_leaderboard(integer,integer)'::regprocedure))) AS eligibility_definition_before \gset
@@ -70,68 +72,46 @@ SELECT jsonb_build_object(
    CROSS JOIN LATERAL public.list_beta_duel_leaderboard(d.distance,100) r)
 ) AS snapshot;
 CREATE TEMP TABLE ranking_eligibility_before AS SELECT snapshot FROM ranking_eligibility_snapshot;
-\echo [eligibility-baseline] exact private SQL body, owner (ranking definer context)
+\echo [installed-pair-projection] shared pair body, owner (ranking definer context)
 SELECT 'EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) '||prosrc
- FROM pg_proc WHERE oid='runnit_private.beta_eligible_duels()'::regprocedure \gexec
+ FROM pg_proc WHERE oid='runnit_private.beta_eligible_pairs()'::regprocedure \gexec
 SELECT set_config('test.actor','',true);
 SELECT set_config('test.session','',true);
 SET LOCAL ROLE anon;
-\echo [eligibility-baseline] Elo
+\echo [installed-pair-projection] Elo
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_runnit_elo(10);
-\echo [eligibility-baseline] records
+\echo [installed-pair-projection] records
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_runnit_records('wins',50,100);
-\echo [eligibility-baseline] legacy
+\echo [installed-pair-projection] legacy
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_duel_leaderboard(NULL,100);
 RESET ROLE;
 DO $experiment$
-DECLARE
- original text;
- needle text;
- candidate text;
- body text;
+DECLARE body text; needle text; candidate text;
 BEGIN
- -- Reuse the exact existing eligibility predicate, changing only its projection.
- -- No alternate plausibility rules or assumption that there can be no third result.
- SELECT prosrc INTO STRICT body FROM pg_proc WHERE oid='runnit_private.beta_eligible_duels()'::regprocedure;
- needle:='SELECT d.id FROM public.duels d';
- candidate:='SELECT d.id,d.host_user_id,d.challenger_user_id,d.created_at,d.target_distance_m,
+ SELECT prosrc INTO STRICT body FROM pg_proc WHERE oid='runnit_private.beta_eligible_pairs()'::regprocedure;
+ needle:='SELECT d.id,d.host_user_id,d.challenger_user_id,d.created_at,d.target_distance_m,
  a.time_ms,b.time_ms,a.created_at,b.created_at,a.max_speed_mps,b.max_speed_mps,
  a.max_accel_mps2,b.max_accel_mps2 FROM public.duels d';
+ candidate:='SELECT d.id FROM public.duels d';
  IF length(body)-length(replace(body,needle,''))<>length(needle)
- THEN RAISE EXCEPTION 'Exact eligibility projection not found once'; END IF;
- EXECUTE format($ddl$CREATE FUNCTION runnit_private.beta_eligible_pairs()
- RETURNS TABLE(duel_id uuid,host_id uuid,guest_id uuid,played_at timestamptz,race_distance integer,
- host_time integer,guest_time integer,host_created timestamptz,guest_created timestamptz,
- host_speed double precision,guest_speed double precision,host_accel double precision,guest_accel double precision)
+ THEN RAISE EXCEPTION 'Exact installed pair projection not found once'; END IF;
+ EXECUTE format($ddl$CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_duels()
+ RETURNS TABLE(duel_id uuid)
  LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog' AS %L$ddl$,
  replace(body,needle,candidate));
 END
 $experiment$;
-REVOKE ALL ON FUNCTION runnit_private.beta_eligible_pairs() FROM PUBLIC,anon,authenticated;
--- Retain the existing ID-only contract, now projected from the same pair source.
-CREATE OR REPLACE FUNCTION runnit_private.beta_eligible_duels()
-RETURNS TABLE(duel_id uuid) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
-AS $ids$ SELECT p.duel_id FROM runnit_private.beta_eligible_pairs() p; $ids$;
--- Both record consumers reuse the same per-participant projection and win rule.
-CREATE FUNCTION runnit_private.beta_eligible_performances()
-RETURNS TABLE(duel_id uuid,played_at timestamptz,race_distance integer,player_id uuid,
- time_ms integer,max_speed_mps double precision,max_accel_mps2 double precision,win integer)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
-AS $rows$
- SELECT p.duel_id,p.played_at,p.race_distance,r.player_id,r.time_ms,r.speed,r.accel,
- CASE WHEN r.time_ms<r.other_time THEN 1 ELSE 0 END
- FROM runnit_private.beta_eligible_pairs() p
- CROSS JOIN LATERAL (VALUES
- (p.host_id,p.host_time,p.guest_time,p.host_speed,p.host_accel),
- (p.guest_id,p.guest_time,p.host_time,p.guest_speed,p.guest_accel)
- ) r(player_id,time_ms,other_time,speed,accel);
-$rows$;
-REVOKE ALL ON FUNCTION runnit_private.beta_eligible_performances() FROM PUBLIC,anon,authenticated;
 DO $consumers$
 DECLARE original text; needle text; candidate text;
 BEGIN
  original:=pg_get_functiondef('runnit_private.replay_beta_elo()'::regprocedure);
- needle:=$old$    SELECT d.host_user_id AS host_id,d.challenger_user_id AS guest_id,a.time_ms AS host_time,b.time_ms AS guest_time
+ needle:=$new$    SELECT e.host_id,e.guest_id,e.host_time,e.guest_time
+    FROM runnit_private.beta_eligible_pairs() e
+    JOIN public.users uh ON uh.id=e.host_id
+    JOIN public.users ug ON ug.id=e.guest_id
+    ORDER BY greatest(e.host_created,e.guest_created),e.duel_id
+$new$;
+ candidate:=$old$    SELECT d.host_user_id AS host_id,d.challenger_user_id AS guest_id,a.time_ms AS host_time,b.time_ms AS guest_time
     FROM public.duels d
     JOIN public.duel_results a ON a.duel_id=d.id AND a.user_id=d.host_user_id
     JOIN public.duel_results b ON b.duel_id=d.id AND b.user_id=d.challenger_user_id
@@ -140,18 +120,16 @@ BEGIN
     JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
     ORDER BY greatest(a.created_at,b.created_at),d.id
 $old$;
- candidate:=$new$    SELECT e.host_id,e.guest_id,e.host_time,e.guest_time
-    FROM runnit_private.beta_eligible_pairs() e
-    JOIN public.users uh ON uh.id=e.host_id
-    JOIN public.users ug ON ug.id=e.guest_id
-    ORDER BY greatest(e.host_created,e.guest_created),e.duel_id
-$new$;
  IF length(original)-length(replace(original,needle,''))<>length(needle)
  THEN RAISE EXCEPTION 'Exact source block not found once: runnit_private.replay_beta_elo()'; END IF;
  EXECUTE replace(original,needle,candidate);
 
  original:=pg_get_functiondef('runnit_private.beta_record_scores(integer)'::regprocedure);
- needle:=$old$  WITH race_rows AS (
+ needle:=$new$  WITH race_rows AS (
+    SELECT * FROM runnit_private.beta_eligible_performances()
+  ),
+$new$;
+ candidate:=$old$  WITH race_rows AS (
     SELECT d.id AS duel_id,
            d.created_at AS played_at,
            d.target_distance_m AS race_distance,
@@ -170,16 +148,18 @@ $new$;
     JOIN runnit_private.beta_eligible_duels() eligible ON eligible.duel_id=d.id
   ),
 $old$;
- candidate:=$new$  WITH race_rows AS (
-    SELECT * FROM runnit_private.beta_eligible_performances()
-  ),
-$new$;
  IF length(original)-length(replace(original,needle,''))<>length(needle)
  THEN RAISE EXCEPTION 'Exact source block not found once: runnit_private.beta_record_scores(integer)'; END IF;
  EXECUTE replace(original,needle,candidate);
 
  original:=pg_get_functiondef('public.list_beta_duel_leaderboard(integer,integer)'::regprocedure);
- needle:=$old$  WITH paired AS (
+ needle:=$new$  WITH performances AS (
+    SELECT p.player_id AS user_id,p.duel_id,p.time_ms,p.win
+    FROM runnit_private.beta_eligible_performances() p
+    WHERE p_target_distance_m IS NULL OR p.race_distance=p_target_distance_m
+  ),
+$new$;
+ candidate:=$old$  WITH paired AS (
     SELECT d.id FROM runnit_private.beta_eligible_duels() eligible
     JOIN public.duels d ON d.id=eligible.duel_id
     WHERE p_target_distance_m IS NULL OR d.target_distance_m=p_target_distance_m
@@ -192,12 +172,6 @@ $new$;
     JOIN public.duel_results other ON other.duel_id=p.id AND other.user_id<>own.user_id
   ),
 $old$;
- candidate:=$new$  WITH performances AS (
-    SELECT p.player_id AS user_id,p.duel_id,p.time_ms,p.win
-    FROM runnit_private.beta_eligible_performances() p
-    WHERE p_target_distance_m IS NULL OR p.race_distance=p_target_distance_m
-  ),
-$new$;
  IF length(original)-length(replace(original,needle,''))<>length(needle)
  THEN RAISE EXCEPTION 'Exact source block not found once: public.list_beta_duel_leaderboard(integer,integer)'; END IF;
  EXECUTE replace(original,needle,candidate);
@@ -216,15 +190,15 @@ $new$;
  THEN RAISE EXCEPTION 'Pair projection cardinality changed'; END IF;
 END
 $consumers$;
-\echo [eligibility-candidate] shared pair projection body, owner (ranking definer context)
+\echo [prior-join-plan] exact private SQL body, owner (ranking definer context)
 SELECT 'EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) '||prosrc
- FROM pg_proc WHERE oid='runnit_private.beta_eligible_pairs()'::regprocedure \gexec
+ FROM pg_proc WHERE oid='runnit_private.beta_eligible_duels()'::regprocedure \gexec
 SET LOCAL ROLE anon;
-\echo [eligibility-candidate] Elo
+\echo [prior-join-plan] Elo
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_runnit_elo(10);
-\echo [eligibility-candidate] records
+\echo [prior-join-plan] records
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_runnit_records('wins',50,100);
-\echo [eligibility-candidate] legacy
+\echo [prior-join-plan] legacy
 EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, SUMMARY ON) SELECT * FROM public.list_beta_duel_leaderboard(NULL,100);
 DO $public$
 BEGIN
@@ -252,11 +226,13 @@ $parity$;
 ROLLBACK TO SAVEPOINT ranking_eligibility_experiment;
 RELEASE SAVEPOINT ranking_eligibility_experiment;
 SELECT (md5(concat(pg_get_functiondef('runnit_private.beta_eligible_duels()'::regprocedure),
+ pg_get_functiondef('runnit_private.beta_eligible_pairs()'::regprocedure),
+ pg_get_functiondef('runnit_private.beta_eligible_performances()'::regprocedure),
  pg_get_functiondef('runnit_private.replay_beta_elo()'::regprocedure),
  pg_get_functiondef('runnit_private.beta_record_scores(integer)'::regprocedure),
  pg_get_functiondef('public.list_beta_duel_leaderboard(integer,integer)'::regprocedure)))=:'eligibility_definition_before'
- AND to_regprocedure('runnit_private.beta_eligible_pairs()') IS NULL
- AND to_regprocedure('runnit_private.beta_eligible_performances()') IS NULL
+ AND to_regprocedure('runnit_private.beta_eligible_pairs()') IS NOT NULL
+ AND to_regprocedure('runnit_private.beta_eligible_performances()') IS NOT NULL
  AND (SELECT count(*) FROM public.duel_results)=10620
  AND to_regclass('pg_temp.ranking_eligibility_before') IS NULL) AS eligibility_experiment_restored \gset
 \if :eligibility_experiment_restored
@@ -264,4 +240,4 @@ SELECT (md5(concat(pg_get_functiondef('runnit_private.beta_eligible_duels()'::re
  \echo Eligibility experiment rollback failed
  SELECT 1/0;
 \endif
-\echo [pair-projection-summary] private/public parity, invalid pairs, ACL and all original definitions restored
+\echo [pair-projection-summary] installed projection equals prior join plan, negative controls and ACL passed; all installed definitions restored
