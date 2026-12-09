@@ -125,3 +125,17 @@ test('native launch safe areas never repeat logo or baked-in account buttons',()
  assert.match(portrait,/\.runnit-launch-art > nav\[aria-label="Schnellzugriff für angemeldete Nutzer"\]::after\s*\{[^}]*height: env\(safe-area-inset-bottom, 0px\);[^}]*pointer-events: none;/s);
  assert.match(portrait,/\.runnit-launch-art\s*\{[^}]*height: 100%;/s);
 });
+
+test('manual selection is checked in prepare before dependency install or signing jobs',()=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ assert.match(flow,/expected_commit:\s*\n\s*description:[^\n]*\n\s*required: false\s*\n\s*type: string/);
+ const prepare=flow.split('  simulator:')[0];
+ const gate=prepare.indexOf('run: node scripts/build-native-preview-web.mjs --validate-dispatch');
+ assert.ok(gate>0&&gate<prepare.indexOf('- run: npm ci'));
+ const block=prepare.slice(prepare.indexOf('- name: Validate manual options and selected source commit'),gate);
+ assert.match(block,/if: github.event_name == 'workflow_dispatch'/);
+ for(const input of ['expected_commit','build_testflight','upload_testflight','build_simulator','test_backend'])
+  assert.ok(block.includes('inputs.'+input));
+ assert.match(flow.split('  testflight_archive:')[1],/needs: prepare/);
+ assert.match(read('scripts/build-native-preview-web.mjs'),/spawnSync\('git',\['rev-parse','HEAD'\]/);
+});
