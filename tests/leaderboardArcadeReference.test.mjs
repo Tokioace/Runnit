@@ -99,3 +99,55 @@ test('region dialog escapes isolated stage and stacks above shared dock',()=>{
  assert.match(s,/overflow-y-auto overscroll-contain/);
  assert.match(s,/if\(!hit\)\{if\(automatic\)setAutoNeedsPermission\(true\)/);
 });
+
+
+test('Legends region permission and GPS deadlines release only their own request without transmitting retired fixes',async()=>{
+ const {withRequestDeadline}=await import('../src/lib/requestDeadline.ts');
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ const start=s.indexOf(' const locateRegion=useCallback');
+ const end=s.indexOf(' useEffect(',start);
+ assert.ok(start>=0&&end>start);
+ const body=s.slice(start,end).replace('new Promise<GeolocationPosition>','new Promise');
+ const create=new Function('useCallback','regionPending','autoPending','regionActive','navigator','geocoder','setRegionBusy','setRegionMessage','setAutoNeedsPermission','setRegionState','setScope','setRegionOpen','setRegionHits','detectRankingRegion','returnToCurrentRegion','withRequestDeadline',body+'\nreturn locateRegion;');
+ for(const scenario of ['permission-timeout','permission-denied','permission-missing','permission-retired','gps-timeout','gps-retired','manual-timeout','manual-success','automatic-success','superseded']){
+  const pending={current:null},auto={current:false},active={current:true};
+  const calls=[],updates=[];let releasePermission,releaseGps,started;
+  const waiting=new Promise(resolve=>{started=resolve;});
+  const automatic=!scenario.startsWith('manual');
+  const permissionStalls=['permission-timeout','permission-retired'].includes(scenario);
+  const position={coords:{latitude:48,longitude:9}};
+  const navigator={permissions:scenario==='permission-missing'?undefined:{query:args=>{
+   calls.push(['permission',args]);if(permissionStalls)return new Promise(resolve=>{releasePermission=resolve;started();});
+   return Promise.resolve({state:scenario==='permission-denied'?'denied':'granted'});
+  }},geolocation:{getCurrentPosition:(resolve,reject,opts)=>{
+   calls.push(['gps',opts]);releaseGps=resolve;started();
+   if(scenario.endsWith('success'))resolve(position);
+  }}};
+  const region={countryCode:'DE',countryName:'Deutschland',cityId:null,cityName:null};
+  const set=name=>value=>updates.push([name,typeof value==='function'?value('city'):value]);
+  const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);assert.equal(parent,pending.current.signal);return withRequestDeadline(fn,10,parent);};
+  const locate=create(fn=>fn,pending,auto,active,navigator,{locate:async(lat,lng,signal)=>{calls.push(['geocoder',lat,lng,signal.aborted]);return {region};}},set('busy'),set('message'),set('permission'),set('region'),set('scope'),set('open'),set('hits'),(_,r)=>r,p=>p,bounded);
+  const result=locate(automatic);
+  let successor;
+  if(['permission-retired','gps-retired','superseded'].includes(scenario)){
+   await waiting;pending.current.abort();
+   if(scenario==='superseded'){successor=new AbortController();pending.current=successor;auto.current=false;}
+  }
+  await result;
+  assert.equal(pending.current,successor??null);
+  if(successor)assert.equal(updates.some(v=>v[0]==='busy'&&v[1]===false),false);
+  else assert.deepEqual(updates.at(-1),['busy',false]);
+  const success=scenario.endsWith('success');
+  assert.equal(calls.filter(v=>v[0]==='geocoder').length,success?1:0);
+  assert.equal(calls.filter(v=>v[0]==='gps').length,scenario.startsWith('permission-')?0:1);
+  if(!automatic)assert.equal(calls.some(v=>v[0]==='permission'),false);
+  if(success)assert.deepEqual(calls.at(-1),['geocoder',48,9,false]);
+  if(['permission-timeout','permission-denied','permission-missing','gps-timeout'].includes(scenario))assert.ok(updates.some(v=>v[0]==='permission'&&v[1]===true));
+  const snapshot=JSON.stringify(updates),count=calls.length;
+  releasePermission?.({state:'granted'});releaseGps?.(position);
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(calls.length,count);assert.equal(JSON.stringify(updates),snapshot);
+ }
+ assert.match(s,/withRequestDeadline\(\(\)=>Promise.resolve\(navigator.permissions\?\.query\(\{name:'geolocation'\}\)\),15000,controller.signal\)/);
+ assert.match(s,/getCurrentPosition\(resolve,reject,\{enableHighAccuracy:false,timeout:10000,maximumAge:60000\}\)\),15000,controller.signal\)/);
+});
