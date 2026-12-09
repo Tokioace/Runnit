@@ -44,6 +44,11 @@ on:
       - 'postcss.config.*'
   workflow_dispatch:
     inputs:
+      expected_commit:
+        description: 'Exact 40-character selected develop commit (mandatory for signed builds)'
+        required: false
+        type: string
+        default: ''
       build_testflight:
         description: 'Manually authorize signed archive/export (macOS minutes)'
         required: true
@@ -79,6 +84,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Validate manual options and selected source commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
+          RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
+        run: node scripts/build-native-preview-web.mjs --validate-dispatch
       - run: npm ci
       - name: Test native web asset integrity checks
         run: python3 native/ios-preview/tests/test_verify_ios_assets.py
