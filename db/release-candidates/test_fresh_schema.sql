@@ -190,6 +190,7 @@ BEGIN
    'archived_personal_duel_times','runner_ranking_regions'))
  THEN RAISE EXCEPTION 'Private application table in Realtime publication'; END IF;
  IF NOT public.runnit_test_erasure_gate() THEN RAISE EXCEPTION 'Erasure gate missing'; END IF;
+ IF NOT has_table_privilege('service_role','public.runner_ranking_regions','SELECT') THEN RAISE EXCEPTION 'Operator cannot verify ranking membership'; END IF;
  IF has_function_privilege('anon','runnit_private.replay_beta_elo()','EXECUTE')
  OR has_function_privilege('authenticated','runnit_private.replay_beta_elo()','EXECUTE')
  OR has_function_privilege('anon','public.join_duel(uuid)','EXECUTE')
