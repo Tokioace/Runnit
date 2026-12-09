@@ -47,7 +47,8 @@ function assembleCompleteStatistics(
 /** Staged decoder for the full single-statement SQL experiment, not an RPC
  * invocation or a feature flag. Authentication, request retirement, server
  * byte budget and transport error handling are obligations of a future caller.
- * The compact archive ordering is deliberately not accepted as a full scan.
+ * Only the full SQL mode is supported. A decoder cannot prove server-side
+ * completeness from a well-formed truncated response alone.
  */
 export function decodeCompleteStatisticsSnapshot(
   data: unknown, owner: string, includeArchive: boolean, now: Date,
