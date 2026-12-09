@@ -50,6 +50,21 @@ CREATE POLICY runnit_live_session ON public.archived_personal_duel_times AS REST
   USING ((SELECT runnit_session_private.has_live_session()))
   WITH CHECK ((SELECT runnit_session_private.has_live_session()));
 
+-- Explicit client ACL allowlists; RLS below/above still determines row access.
+-- Registration is handled by the existing privileged auth trigger. The only
+-- current profile writes are nickname and leaderboard consent updates.
+REVOKE ALL ON TABLE public.users FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id,username,leaderboard_opt_in), UPDATE (username,leaderboard_opt_in)
+  ON TABLE public.users TO authenticated;
+
+-- Preserve existing owner-only legacy Ghost read/insert, private diagnostic
+-- read/insert/delete, and Stats goal upsert; no direct edit of race history.
+REVOKE ALL ON TABLE public.ghost_runs, public.ghost_run_sessions,
+  public.runner_stats_preferences FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.ghost_runs TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.ghost_run_sessions TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.runner_stats_preferences TO authenticated;
+
 -- Existing lifecycle triggers are internal, not application RPCs.
 -- Trigger registration already exists; client EXECUTE is not needed to fire
 -- an installed trigger during a permitted row write.

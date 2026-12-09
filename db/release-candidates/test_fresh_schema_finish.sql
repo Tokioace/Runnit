@@ -153,8 +153,19 @@ SET ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000013',false);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000013',false);
 DO $outsider$
+DECLARE affected integer;
 BEGIN
- IF EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.race')::uuid))
+ DELETE FROM public.ghost_run_sessions WHERE user_id='00000000-0000-4000-8000-000000000011';
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'Outsider deleted private Ghost run'; END IF;
+ BEGIN
+  INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+   gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+  VALUES('00000000-0000-4000-8000-000000000011',50,'finished',6500,50,27,8,0,300,0,'granted');
+  RAISE EXCEPTION 'Outsider inserted private Ghost run';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF EXISTS(SELECT 1 FROM public.ghost_runs)
+ OR EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.race')::uuid))
  OR EXISTS(SELECT 1 FROM public.duel_results)
  OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
  OR EXISTS(SELECT 1 FROM public.account_deletion_requests) THEN
