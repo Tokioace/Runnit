@@ -67,3 +67,31 @@ test('build guard requires both race screens and MapLibre outside the static ent
   const { library, ...missingLibrary } = fixtures;
   assert.throws(() => assertDeferredRaceScreens(summarizeBundle(missingLibrary)), /MapLibre/);
 });
+
+test('static MapLibre CSS is not executable MapLibre, but real eager JS still fails', () => {
+  const fixtures = {
+    entry: chunk('index.js', { isEntry: true, dynamicImports: ['map.js', 'ghost.js'], modules: {
+      '/build/node_modules/maplibre-gl/dist/maplibre-gl.css': {},
+      'C:\\work\\node_modules\\maplibre-gl\\dist\\maplibre-gl.css?direct': {},
+    } }),
+    map: chunk('map.js', { modules: {
+      '/build/src/screens/MapScreen.tsx': {},
+      '/build/node_modules/maplibre-gl/dist/maplibre-gl.js': {},
+      '/build/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url': {},
+    } }),
+    ghost: chunk('ghost.js', { modules: {'/build/src/screens/GhostRunScreen.tsx': {}} }),
+  };
+  const report = summarizeBundle(fixtures);
+  const entry = report.chunks.find(row => row.entry);
+  assert.equal(entry.mapLibre, false);
+  assert.equal(entry.mapLibreCss, true);
+  assert.equal(report.chunks.find(row => row.file === 'map.js').mapLibre, true);
+  assert.doesNotThrow(() => assertDeferredRaceScreens(report));
+
+  for (const id of ['/build/node_modules/maplibre-gl/dist/maplibre-gl.js', '/build/node_modules/maplibre-gl/dist/maplibre-gl.mjs?commonjs-proxy']) {
+    const changed = {...fixtures, entry: {...fixtures.entry, modules: {...fixtures.entry.modules, [id]: {}}}};
+    assert.throws(() => assertDeferredRaceScreens(summarizeBundle(changed)), /MapLibre/);
+  }
+  const cssOnly = {...fixtures, map: {...fixtures.map, modules: {'/build/src/screens/MapScreen.tsx': {}}}};
+  assert.throws(() => assertDeferredRaceScreens(summarizeBundle(cssOnly)), /MapLibre/);
+});

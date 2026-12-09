@@ -34,7 +34,11 @@ export function summarizeBundle(bundle) {
       imports: chunk.imports.filter(name => chunks.has(name)),
       dynamicImports: chunk.dynamicImports.filter(name => chunks.has(name)),
       screens: [...new Set(screens)].sort(),
-      mapLibre: modules.some(id => id.includes('/node_modules/maplibre-gl/')),
+      // Vite includes extracted CSS modules in chunk.modules even though
+      // their stylesheet is not the MapLibre executable runtime. Keep that
+      // distinction explicit; a JS module in the same chunk still fails the guard.
+      mapLibre: modules.some(id => id.includes('/node_modules/maplibre-gl/') && !/\.css(?:\?|$)/i.test(id)),
+      mapLibreCss: modules.some(id => id.includes('/node_modules/maplibre-gl/') && /\.css(?:\?|$)/i.test(id)),
     };
   });
   return { initialJsBytes, nonInitialJsBytes, chunks: rows };
