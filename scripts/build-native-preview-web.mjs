@@ -5,6 +5,25 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {PRODUCTION_REF,MIXED_BETA_REF,isSyntheticTestProjectRef} from './synthetic-test-target.mjs';
+// Validate the selected manual job before dependencies, credentials or paid runners.
+export function validateNativeDispatch(env,checkoutCommit){
+ if(env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw Error('Native dispatch validation requires a manual workflow');
+ const names=['RUNNIT_BUILD_TESTFLIGHT','RUNNIT_UPLOAD_TESTFLIGHT','RUNNIT_BUILD_SIMULATOR','RUNNIT_TEST_BACKEND'];
+ for(const name of names)if(env[name]!=='true'&&env[name]!=='false')throw Error('Invalid manual native build inputs');
+ const signed=env.RUNNIT_BUILD_TESTFLIGHT==='true',upload=env.RUNNIT_UPLOAD_TESTFLIGHT==='true',
+  simulator=env.RUNNIT_BUILD_SIMULATOR==='true',connected=env.RUNNIT_TEST_BACKEND==='true';
+ if(upload&&!signed)throw Error('TestFlight upload requires a signed archive');
+ if(signed&&(!connected||simulator))throw Error('Signed archive requires the test backend without simulator compilation');
+ if(connected&&env.GITHUB_REF!=='refs/heads/develop')throw Error('Connected preview requires manual develop workflow');
+ const selected=env.RUNNIT_EXPECTED_COMMIT;
+ const sha=env.GITHUB_SHA;
+ if(typeof sha!=='string'||!/^[0-9a-f]{40}$/.test(sha)||checkoutCommit!==sha)
+  throw Error('Checked-out commit differs from workflow commit');
+ if(signed||selected){
+  if(typeof selected!=='string'||!/^[0-9a-f]{40}$/.test(selected)||selected!==sha)
+   throw Error('Selected commit differs from workflow commit');
+ }
+}
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test')throw Error('Unknown native preview backend mode');
@@ -86,6 +105,13 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false}={}){
  if(!hasUrl||!hasKey)throw Error('Expected preview backend configuration missing from JavaScript');
 }
 async function main(){
+ if(process.argv[2]==='--validate-dispatch'){
+  const checkout=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});
+  if(checkout.error||checkout.status!==0)throw Error('Cannot verify native checkout identity');
+  validateNativeDispatch(process.env,checkout.stdout.trim());
+  console.log('Manual native build inputs and selected commit verified.');
+  return;
+ }
  const config=previewEnvironment(process.env);
  if(process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config);
  // Do not pass build credential source variables into the build subprocess.
