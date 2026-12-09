@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { createStatsGoalRequests } from '../lib/statsGoalRequests';
+import { withRequestDeadline } from '../lib/requestDeadline';
 
 const DEFAULT_GOAL_M = 1000;
 const ALLOWED_GOALS_M = [1000,3000,5000,10000] as const;
@@ -26,13 +27,14 @@ export function useStatsGoal(userId:string|null|undefined) {
     const read=requests.current.beginRead();
     if(!read)return;
     let active=true;
+    const controller=new AbortController();
     const current=()=>active&&read.current();
     setLoading(true);
     setError(null);
     (async()=>{
-      const response=await supabase.from('runner_stats_preferences')
+      const response=await withRequestDeadline(signal=>supabase.from('runner_stats_preferences')
         .select('weekly_distance_goal_m')
-        .eq('user_id',userId).maybeSingle();
+        .eq('user_id',userId).abortSignal(signal).maybeSingle(),15000,controller.signal);
       if(!current())return;
       if(response.error){
         setError('Das Wochenziel konnte nicht aus Supabase geladen werden.');
@@ -45,7 +47,7 @@ export function useStatsGoal(userId:string|null|undefined) {
     }).finally(()=>{
       if(current()){read.finish();setLoading(false);}
     });
-    return()=>{active=false;read.finish();};
+    return()=>{active=false;read.finish();controller.abort();};
   },[userId,revision]);
   const save=useCallback(async(next:number):Promise<boolean>=>{
     if(!userId || !ALLOWED_GOALS_M.includes(next as typeof ALLOWED_GOALS_M[number]))return false;
