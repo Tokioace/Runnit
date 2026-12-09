@@ -79,6 +79,7 @@ GRANT SELECT(city) ON public.users TO PUBLIC;
 GRANT DELETE, TRUNCATE ON public.runner_stats_preferences TO authenticated;
 GRANT UPDATE ON public.ghost_run_sessions TO authenticated;
 GRANT SELECT ON public.ghost_runs TO PUBLIC;
+GRANT INSERT(time_ms,city,user_id) ON public.ghost_runs TO PUBLIC, anon, authenticated;
 -- Extra historical grants on the remaining race tables.
 GRANT SELECT ON public.duels, public.duel_results TO PUBLIC;
 GRANT DELETE, TRUNCATE, MAINTAIN ON public.duels TO authenticated;
@@ -271,7 +272,7 @@ BEGIN
    ('users',false,false,false,false),
    ('duels',true,false,false,false),
    ('duel_results',true,false,false,false),
-   ('ghost_runs',true,true,false,false),
+   ('ghost_runs',true,false,false,false),
    ('ghost_run_sessions',true,true,false,true),
    ('runner_stats_preferences',true,true,true,false),
    ('account_deletion_requests',false,false,false,false),

@@ -22,6 +22,9 @@ INSERT INTO auth.sessions VALUES
  ('10000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000011',NULL),
  ('10000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000012',NULL),
  ('10000000-0000-4000-8000-000000000013','00000000-0000-4000-8000-000000000013',NULL);
+-- Trusted historical fixture only; not a current client write path.
+INSERT INTO public.ghost_runs(user_id,city,time_ms)
+ VALUES('00000000-0000-4000-8000-000000000011','Fixture',6500);
 SET ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000011',false);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000011',false);
@@ -29,7 +32,23 @@ UPDATE public.users SET leaderboard_opt_in=true WHERE id=auth.uid();
 INSERT INTO public.runner_stats_preferences(user_id,weekly_distance_goal_m) VALUES(auth.uid(),3000);
 INSERT INTO public.account_deletion_requests(user_id) VALUES(auth.uid());
 INSERT INTO public.runner_ranking_regions(user_id,country_code,city_id,city_name) VALUES(auth.uid(),'DE','osm:R:1','Fixture city');
-INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',6500);
+DO $legacy_ghost$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.ghost_runs WHERE user_id=auth.uid() AND time_ms=6500)
+ OR (SELECT count(*) FROM public.get_top_ghost_runs('Fixture'))<>1
+ OR EXISTS(SELECT 1 FROM public.get_top_ghost_runs('Fixture')
+   WHERE time_ms IS DISTINCT FROM 6500 OR user_id IS NOT NULL OR user_lat IS NOT NULL OR user_lng IS NOT NULL)
+ THEN RAISE EXCEPTION 'Existing unverified Ghost read contract changed'; END IF;
+ BEGIN
+  INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',1);
+  RAISE EXCEPTION 'Client injected a legacy leaderboard time';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  UPDATE public.ghost_runs SET time_ms=1 WHERE user_id=auth.uid();
+  RAISE EXCEPTION 'Client changed legacy leaderboard time';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$legacy_ghost$;
 INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
  VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted');
@@ -70,6 +89,28 @@ BEGIN
  END IF;
 END
 $ghost_acceleration$;
+-- A private diagnostic is not attested by its successful storage. Even a
+-- structurally valid but impossible claimed time must never reach rankings.
+DO $private_ghost_isolation$
+DECLARE diagnostic_id uuid;
+BEGIN
+ INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+   gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+ VALUES(auth.uid(),50,'finished',1,50,27,8,0,300,0,'granted') RETURNING id INTO diagnostic_id;
+ IF NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id=diagnostic_id AND elapsed_ms=1)
+ OR (SELECT count(*) FROM public.get_top_ghost_runs('Fixture'))<>1
+ OR EXISTS(SELECT 1 FROM public.get_top_ghost_runs('Fixture') WHERE time_ms IS DISTINCT FROM 6500)
+ OR EXISTS(SELECT 1 FROM public.list_beta_duel_leaderboard(50,100))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_records('times',50,10))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_elo(10))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_elo(10,'city','DE','osm:R:1'))
+ OR EXISTS(SELECT 1 FROM public.list_beta_runnit_regional_records('times',50,10,'city','DE','osm:R:1'))
+ THEN RAISE EXCEPTION 'Private Ghost diagnostic leaked into ranking'; END IF;
+ DELETE FROM public.ghost_run_sessions WHERE id=diagnostic_id;
+ IF EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id=diagnostic_id)
+ THEN RAISE EXCEPTION 'Owner private diagnostic deletion denied'; END IF;
+END
+$private_ghost_isolation$;
 -- Existing outsider and erasure checks below also cover the added rows.
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
  VALUES(auth.uid(),ST_GeogFromText('SRID=4326;POINT(0 0)'),1,50,'open') RETURNING id AS race \gset

@@ -57,11 +57,12 @@ REVOKE ALL ON TABLE public.users FROM PUBLIC, anon, authenticated;
 GRANT SELECT (id,username,leaderboard_opt_in), UPDATE (username,leaderboard_opt_in)
   ON TABLE public.users TO authenticated;
 
--- Preserve existing owner-only legacy Ghost read/insert, private diagnostic
--- read/insert/delete, and Stats goal upsert; no direct edit of race history.
+-- Legacy ghost_runs feeds the map's unverified scoreboard and is read-only
+-- for clients. Current Ghost/Solo saves only private ghost_run_sessions.
+-- Preserve private diagnostic read/insert/delete and Stats goal upsert.
 REVOKE ALL ON TABLE public.ghost_runs, public.ghost_run_sessions,
   public.runner_stats_preferences FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON public.ghost_runs TO authenticated;
+GRANT SELECT ON public.ghost_runs TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.ghost_run_sessions TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.runner_stats_preferences TO authenticated;
 

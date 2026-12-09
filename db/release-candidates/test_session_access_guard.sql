@@ -13,8 +13,10 @@ ALTER TABLE public.ghost_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ghost_run_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.runner_stats_preferences ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.users,public.ghost_runs TO authenticated;
+GRANT INSERT ON public.ghost_runs TO authenticated, anon, PUBLIC;
 CREATE POLICY fixture_profile_read ON public.users FOR SELECT TO authenticated USING(true);
 CREATE POLICY fixture_ghost_read ON public.ghost_runs FOR SELECT TO authenticated USING(user_id=auth.uid());
+CREATE POLICY fixture_ghost_insert ON public.ghost_runs FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid());
 INSERT INTO auth.users SELECT id FROM public.users;
 \ir account_deletion_requests.sql
 \ir account_erasure_guard.sql
@@ -53,6 +55,10 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM public.get_duel_results(current_setting('test.completed')::uuid)) THEN
   RAISE EXCEPTION 'valid session denied';
  END IF;
+ BEGIN
+  INSERT INTO public.ghost_runs(user_id,city,time_ms) VALUES(auth.uid(),'Fixture',1);
+  RAISE EXCEPTION 'Legacy Ghost insertion allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END
 $test$;
 DO $test$
