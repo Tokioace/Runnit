@@ -7,7 +7,7 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime } from '../lib/runnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
-import { currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
+import { assertLeaderboardRows, currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
@@ -224,11 +224,11 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
      if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid ELO response');
+     assertLeaderboardRows(response.data as EloRow[],10,userId);
      const normalized:BoardRow[]=(response.data as EloRow[]).map(r=>{
-      if(!Number.isSafeInteger(r.rank_position)||r.rank_position<1||!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.races_count)||r.races_count<1||!Number.isSafeInteger(r.wins_count)||r.wins_count<0||r.wins_count>r.races_count||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count||typeof r.user_id!=='string'||typeof r.username!=='string'||(r.rank_position>10&&r.user_id!==userId))throw new Error('Invalid ELO row');
+      if(!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count)throw new Error('Invalid ELO row');
       return {rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.rating,races_count:r.races_count,wins_count:r.wins_count,upset_wins:r.upset_wins};
      });
-     if(new Set(normalized.map(r=>r.user_id)).size!==normalized.length||new Set(normalized.map(r=>r.rank_position)).size!==normalized.length)throw new Error('Duplicate ELO rows');
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
@@ -238,9 +238,19 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
     if(!active)return;
     // Only a confirmed list can establish an empty public ranking.
     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
+    assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],regional?10:100,regional?userId:undefined);
     const normalized:BoardRow[]=tab==='ladder'
       ?(response.data as PublicRow[]).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.wins_count,races_count:r.races_count,wins_count:r.wins_count}))
-      :(response.data as RecordRow[]).filter(r=>r.metric_value!==null).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
+      :(response.data as RecordRow[]).filter(r=>{
+        const value=r.metric_value;
+        if(value===null)return false;
+        if(typeof value!=='number'||!Number.isFinite(value)||value<0||
+          ((metric==='times'||metric==='speed'||metric==='acceleration')&&value===0)||
+          (metric==='wins'&&value!==r.wins_count)||
+          (metric==='duels'&&value!==r.races_count)||
+          (metric==='streak'&&(!Number.isSafeInteger(value)||value>r.wins_count)))throw new Error('Invalid record value');
+        return true;
+      }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
     if(active)setBoard({key:boardKey,rows:normalized,error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }

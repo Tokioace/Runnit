@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {currentLeaderboardSnapshot} from '../src/lib/leaderboardSnapshot.ts';
+import {assertLeaderboardRows,currentLeaderboardSnapshot} from '../src/lib/leaderboardSnapshot.ts';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const key=(account,tab,metric,distance,revision)=>JSON.stringify([account,tab,metric,distance,revision]);
@@ -37,7 +37,8 @@ test('Elo is explicitly gated and own rank never enters the top ten list',()=>{
  assert.ok(s.includes("rpc('list_beta_runnit_elo',{p_limit:10})"));
  assert.ok(s.includes("rpc('list_beta_duel_leaderboard'"));
  assert.ok(s.includes('rows.filter(row=>row.rank_position<=10)'));
- assert.ok(s.includes('r.rank_position>10&&r.user_id!==userId'));
+ assert.ok(s.includes('assertLeaderboardRows(response.data as EloRow[],10,userId)'));
+ assert.ok(s.includes('assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],regional?10:100,regional?userId:undefined)'));
  assert.ok(s.includes('upset_wins:r.upset_wins'));
 });
 
@@ -49,16 +50,16 @@ test('public ladder and records distinguish confirmed empty lists from missing o
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
   .replace('const normalized:BoardRow[]','const normalized')
-  .replace(' as PublicRow[]','').replace(' as RecordRow[]','').replace('value:r.metric_value!','value:r.metric_value');
+  .replace(' as (PublicRow|RecordRow)[]','').replace(' as PublicRow[]','').replace(' as RecordRow[]','').replace('value:r.metric_value!','value:r.metric_value');
  const row={rank_position:1,user_id:'runner',username:'Runner',wins_count:2,races_count:3,metric_value:6000};
  for(const userId of [undefined,'account']){
   for(const [tab,regional,rpc] of [['ladder',false,'list_beta_duel_leaderboard'],['records',false,'list_beta_runnit_records'],['records',true,'list_beta_runnit_regional_records']]){
    for(const [data,error,active] of [[null,null,true],[undefined,null,true],[{},null,true],[false,null,true],['',null,true],[0,null,true],[[],Error('network'),true],[[],null,true],[[row],null,true],[[row],null,false]]){
     const calls=[],updates=[];
-    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller',
+    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId',
      'return async()=>{try{'+body+'}catch{if(active)setBoard({key:boardKey,rows:[],error:"failed"});}}')(
      {rpc:(name,args)=>{calls.push([name,args]);return {abortSignal:async()=>({data,error})};}},tab,regional,{p_scope:'city'},'times',50,active,
-     value=>updates.push(value),JSON.stringify([userId,tab,regional]),request=>request({}),{signal:{}});
+     value=>updates.push(value),JSON.stringify([userId,tab,regional]),request=>request({}),{signal:{}},assertLeaderboardRows,userId);
     await load();
     assert.equal(calls.length,1);assert.equal(calls[0][0],rpc);
     if(!active){assert.equal(updates.length,0);continue;}
@@ -83,7 +84,7 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end)
   .replaceAll('const normalized:BoardRow[]','const normalized')
-  .replace(' as EloRow[]','').replace(' as PublicRow[]','').replace(' as RecordRow[]','')
+  .replaceAll(' as EloRow[]','').replace(' as (PublicRow|RecordRow)[]','').replace(' as PublicRow[]','').replace(' as RecordRow[]','')
   .replace('value:r.metric_value!','value:r.metric_value').replace("eq('id',userId!)","eq('id',userId)");
  for(const [tab,eloEnabled,regional,userId] of [['ladder',true,false,'A'],['ladder',true,true,'A'],['ladder',false,false,undefined],['records',false,false,'A'],['records',false,true,'A'],['rivals',false,false,'A'],['rivals',false,false,undefined]]){
   for(const outcome of ['timeout','retired','success']){
@@ -102,8 +103,8 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
     assert.equal(ms,15000);
     return withRequestDeadline(fn,5,parent);
    };
-   new Function('useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult',body)(
-    fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v));
+   new Function('useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
+    fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();
    if(outcome==='success')for(const request of requests)request.resolve({data:request.kind==='consent'?{leaderboard_opt_in:true}:[],error:null});
@@ -119,6 +120,54 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    await Promise.resolve();await Promise.resolve();
    assert.deepEqual([boards.length,consents.length],before);
    if(outcome!=='retired')for(const cleanup of cleanups)cleanup?.();
+  }
+ }
+});
+
+
+test('ranking identity validation shares structural invariants and preserves the own-rank exception',()=>{
+ const row={rank_position:1,user_id:'A',username:'Runner A',races_count:3,wins_count:2};
+ for(const limit of [10,100]){
+  assert.doesNotThrow(()=>assertLeaderboardRows([],limit));
+  assert.doesNotThrow(()=>assertLeaderboardRows([row,{...row,rank_position:2,user_id:'B'}],limit));
+  for(const patch of [{rank_position:0},{rank_position:1.5},{rank_position:NaN},{rank_position:'1'},{user_id:''},{user_id:' '},{user_id:null},{username:''},{username:undefined},{races_count:0},{races_count:1.5},{races_count:'3'},{wins_count:-1},{wins_count:4},{wins_count:NaN},{wins_count:'2'}]){
+   assert.throws(()=>assertLeaderboardRows([{...row,...patch}],limit),/Invalid leaderboard row/);
+  }
+  assert.throws(()=>assertLeaderboardRows([null],limit),/Invalid leaderboard row/);
+  assert.throws(()=>assertLeaderboardRows([row,{...row,rank_position:2}],limit),/Duplicate leaderboard rows/);
+  assert.throws(()=>assertLeaderboardRows([row,{...row,user_id:'B'}],limit),/Duplicate leaderboard rows/);
+  const own={...row,rank_position:limit+3};
+  assert.throws(()=>assertLeaderboardRows([own],limit),/Invalid leaderboard row/);
+  assert.throws(()=>assertLeaderboardRows([own],limit,'B'),/Invalid leaderboard row/);
+  assert.doesNotThrow(()=>assertLeaderboardRows([own],limit,'A'));
+  assert.doesNotThrow(()=>assertLeaderboardRows([{...row,wins_count:0}],limit));
+ }
+});
+
+test('record response uses the SQL value contract without changing measurement eligibility',async()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const start=src.indexOf("const response=await withRequestDeadline(signal=>(tab==='ladder'");
+ const end=src.indexOf('\n   }catch',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end)
+  .replace('const normalized:BoardRow[]','const normalized')
+  .replace(' as (PublicRow|RecordRow)[]','').replace(' as PublicRow[]','').replace(' as RecordRow[]','').replace('value:r.metric_value!','value:r.metric_value');
+ const row={rank_position:1,user_id:'A',username:'Runner A',races_count:3,wins_count:2};
+ const values={times:[0.5,6000],speed:[0.1,100],acceleration:[0.1,100],wins:[2],streak:[0,1,2],duels:[3]};
+ for(const [metric,valid] of Object.entries(values)){
+  const invalid=[undefined,NaN,Infinity,-Infinity,-1,'2',{},...(metric==='times'||metric==='speed'||metric==='acceleration'?[0]:metric==='wins'?[0,1,3]:metric==='duels'?[0,2,4]:[0.5,3])];
+  for(const regional of [false,true]){
+   for(const [value,expected] of [...valid.map(v=>[v,'valid']),[null,'empty'],...invalid.map(v=>[v,'error'])]){
+    const results=[];
+    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId',
+     'return async()=>{try{'+body+'}catch{setBoard({rows:[],error:"failed"});}}')(
+     {rpc:()=>({abortSignal:async()=>({data:[{...row,metric_value:value}],error:null})})},'records',regional,{p_scope:'city'},metric,50,true,v=>results.push(v),'board',request=>request({}),{signal:{}},assertLeaderboardRows,'A');
+    await load();
+    assert.equal(results.length,1);
+    assert.equal(Boolean(results[0].error),expected==='error');
+    assert.equal(results[0].rows.length,expected==='valid'?1:0);
+    if(expected==='valid')assert.equal(results[0].rows[0].value,value);
+   }
   }
  }
 });

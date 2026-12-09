@@ -8,6 +8,6 @@ test('retired leaderboard responses skip validation and normalization',()=>{
  const publicEnd=source.indexOf('const normalized:BoardRow[]',publicStart);
  assert.ok(publicStart>=0&&publicEnd>publicStart);
  const publicRead=source.slice(publicStart,publicEnd);
- assert.match(publicRead,/if\(!active\)return;\s*\/\/[^\n]*\n\s*if\(response.error\|\|!Array.isArray\(response.data\)\)throw response.error\|\|new Error\('Invalid leaderboard response'\);/);
+ assert.match(publicRead,/if\(!active\)return;\s*\/\/[^\n]*\n\s*if\(response.error\|\|!Array.isArray\(response.data\)\)throw response.error\|\|new Error\('Invalid leaderboard response'\);\s*assertLeaderboardRows\(/);
  assert.ok(source.includes('void load();return()=>{active=false;controller.abort();};'));
 });
