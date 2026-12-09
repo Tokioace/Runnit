@@ -110,3 +110,15 @@ test('historical standalone stride remains readable but cannot become a new fini
  assert.equal(duelObservedStepMetrics(undefined,2,{}).stepLengthAvgM,undefined);
  assert.equal(duelObservedStepMetrics(undefined,2,{},true).stepLengthAvgM,2);
 });
+
+test('legacy contradictory duel aggregates cannot inflate profile stride or cadence',()=>{
+ const row={max_speed_mps:8,max_accel_mps2:4,steps_count:30,time_ms:10000,step_length_m_avg:2.5};
+ for(const patch of [{motionSamples:9},{motionCoverage:.699},{motionGapCount:1}]){
+  const metrics_json={motionEvidence:'consistent',motionSamples:10,motionCoverage:.7,motionGapCount:0,...patch};
+  assert.deepEqual(profilePerformance([{...row,metrics_json}],[]),{speed:8,acceleration:4,stride:null,cadence:null});
+  const combined=profilePerformance([{...row,metrics_json}],[ghost]);
+  assert.equal(combined.stride,50/60);
+  assert.equal(combined.cadence,60*60000/30230);
+ }
+ assert.deepEqual(profilePerformance([{...row,metrics_json:{motionSamples:10,motionCoverage:.7,motionGapCount:0}}],[]),{speed:8,acceleration:4,stride:2.5,cadence:180});
+});

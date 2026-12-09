@@ -1,4 +1,4 @@
-import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
+import { duelObservedStepMetrics, hasIncompleteDuelMotionEvidence } from './duelMotionEvidence.ts';
 
 export type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
 export type SpeedRow = {
@@ -37,11 +37,7 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
   // New duel summaries explicitly report incomplete motion. Keep legacy rows
   // without this field compatible, but never turn known partial counts into
   // full-race stride or cadence records. Uncertain rhythm alone is not a gap.
-  const duelMotion = duelRows.filter(row => {
-    const evidence = row.metrics_json;
-    return !(evidence && typeof evidence === 'object' && 'motionEvidence' in evidence &&
-      evidence.motionEvidence === 'incomplete');
-  }).map(row => ({
+  const duelMotion = duelRows.filter(row => !hasIncompleteDuelMotionEvidence(row.metrics_json)).map(row => ({
     // Retain standalone stride values from historical rows without a count.
     // This read-only exception is never used for new or recovered writes.
     ...duelObservedStepMetrics(row.steps_count ?? undefined, row.step_length_m_avg ?? undefined, row.metrics_json, true),
