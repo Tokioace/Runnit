@@ -263,7 +263,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
   async function loadConsent(){
    try{
     const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).abortSignal(signal).maybeSingle(),15000,controller.signal);
-    if(active)setConsentResult({key:consentKey,value:error||!data?null:data.leaderboard_opt_in===true});
+    if(active)setConsentResult({key:consentKey,value:error||typeof data?.leaderboard_opt_in!=='boolean'?null:data.leaderboard_opt_in});
    }catch{if(active)setConsentResult({key:consentKey,value:null});}
   }
   void loadConsent();
@@ -271,8 +271,8 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  },[userId,consentKey]);
  useEffect(()=>{
   const focus=()=>{if(document.visibilityState==='visible')refresh();};
-  window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
-  return()=>{window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
+  window.addEventListener('focus',focus);window.addEventListener('online',focus);document.addEventListener('visibilitychange',focus);
+  return()=>{window.removeEventListener('focus',focus);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
  },[refresh]);
 
  const selectTab=(next:PageTab)=>{setTab(next);resetScroll();};
