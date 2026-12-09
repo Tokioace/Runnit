@@ -143,6 +143,14 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const [consentError, setConsentError] = useState('');
   const [consentRevision, setConsentRevision] = useState(0);
   const consentRequests = useRef(createStatsGoalRequests());
+  const profileRequests = useRef(createStatsGoalRequests());
+
+  useLayoutEffect(() => {
+    const gate = profileRequests.current;
+    gate.open();
+    setSaving(false);
+    return () => gate.close();
+  }, [user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -272,6 +280,8 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     const validation = validateProfile(next);
     if (validation) { setError(validation); return false; }
     if (saving || profileLoading || profileReadError) return false;
+    const write = profileRequests.current.beginSave();
+    if (!write) return false;
     setSaving(true); setError(null);
     try {
       const assertCurrent = beginAccountMutation();
@@ -279,18 +289,20 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
         const { data, error } = await supabase.auth.getUser();
         return error ? null : data.user?.id ?? null;
       });
+      if (!write.current()) return false;
       assertCurrent();
       const { data, error: saveError } = await supabase.auth.updateUser({
         data: { runnit_profile_v1: next },
       });
+      if (!write.current()) return false;
       assertCurrent();
       if (saveError || data.user?.id !== user.id) throw saveError || new Error('profile');
       setProfile(next); setDraft(next); setNotice('Profil gespeichert.');
       return true;
     } catch {
-      setError('Speichern fehlgeschlagen. Bitte prüfe deine Anmeldung.');
+      if (write.current()) setError('Speichern konnte nicht bestätigt werden. Bitte prüfe deine Anmeldung.');
       return false;
-    } finally { setSaving(false); }
+    } finally { if (write.current()) { write.finish(); setSaving(false); } }
   }, [user?.id, saving, profileLoading, profileReadError, beginAccountMutation]);
 
   async function submitProfile(event: FormEvent<HTMLFormElement>) {

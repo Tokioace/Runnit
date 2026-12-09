@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createAccountMutationGuard,confirmMutationIdentity} from '../src/lib/accountMutationGuard.ts';
 import {createMeasurementLifetime} from '../src/lib/measurementLifetime.ts';
 import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
+import {createStatsGoalRequests} from '../src/lib/statsGoalRequests.ts';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('account mutation guard rejects guest and other identities',()=>{
  const g=createAccountMutationGuard();
@@ -28,8 +29,8 @@ test('profile account switch remounts draft, history and password form state',()
  const app=read('src/App.tsx'),screen=read('src/screens/ProfileScreen.tsx');
  assert.match(app,/<ProfileScreen key=\{auth\.user\?\.id \?\? 'guest'\} auth=\{auth\}/);
  assert.doesNotMatch(screen,/useSupabaseUser\(\)/);
- assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
- assert.match(screen,/assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
+ assert.match(screen,/const assertCurrent = beginAccountMutation\(\);\s*await confirmMutationIdentity\(user\.id, assertCurrent, async \(\) => \{\s*const \{ data, error \} = await supabase.auth.getUser\(\);\s*return error \? null : data.user\?\.id \?\? null;\s*\}\);\s*if \(!write.current\(\)\) return false;\s*assertCurrent\(\);\s*const \{ data, error: saveError \} = await supabase.auth.updateUser/);
+ assert.match(screen,/if \(!write.current\(\)\) return false;\s*assertCurrent\(\);\s*if \(saveError \|\| data.user\?\.id !== user.id\)/);
  assert.match(screen,/assertCurrent\(\);\s*if \(updateError \|\| data\?\.id !== user\.id \|\| data\?\.leaderboard_opt_in !== next\)/);
 });
 test('password and name mutations verify identity before write and returned identity afterward',()=>{
@@ -138,5 +139,68 @@ test('a timed-out account identity preflight cannot authorize a late write',asyn
   if(scenario==='timeout-error')reject(Error('late read failure'));
   for(let i=0;i<6;i++)await Promise.resolve();
   assert.equal(writes,scenario==='success'?1:0);
+ }
+});
+
+
+test('profile metadata save excludes synchronous duplicates and retires preflight and write continuations',async()=>{
+ const src=read('src/screens/ProfileScreen.tsx');
+ const start=src.indexOf('  const saveProfile = useCallback');
+ const end=src.indexOf('  async function submitProfile',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(start,end).replace('next: RunnerProfile','next');
+ assert.match(src,/const gate = profileRequests.current;\s*gate.open\(\);\s*setSaving\(false\);\s*return \(\) => gate.close\(\);/);
+ for(const scenario of ['success','server-error','wrong-owner','rejection','retire-preflight','retire-write','retire-rejection','reopen-preflight','reopen-write','account-switch-preflight','account-switch-write','guest','invalid','loading','read-error']){
+  const gate=createStatsGoalRequests();gate.open();
+  const account=createAccountMutationGuard();account.setAccount('A');
+  let identityResolve,writeResolve,writeReject;
+  const identity=new Promise(yes=>{identityResolve=yes;});
+  let writePromise;
+  const calls=[],updates=[];
+  const supabase={auth:{
+   getUser:()=>{calls.push(['identity']);return identity;},
+   updateUser:payload=>{calls.push(['write',payload]);writePromise=new Promise((yes,no)=>{writeResolve=yes;writeReject=no;});return writePromise;}
+  }};
+  const set=name=>value=>updates.push([name,value]);
+  const user=scenario==='guest'?null:{id:'A'};
+  const save=new Function('useCallback','user','validateProfile','saving','profileLoading','profileReadError','profileRequests','setSaving','setError','beginAccountMutation','confirmMutationIdentity','supabase','setProfile','setDraft','setNotice',body+'\nreturn saveProfile;')(
+   fn=>fn,user,()=>scenario==='invalid'?'invalid':null,false,scenario==='loading',scenario==='read-error',{current:gate},set('saving'),set('error'),()=>account.begin('A'),confirmMutationIdentity,supabase,set('profile'),set('draft'),set('notice'));
+  const next={avatar:'zak',bio:'Runner'},other={avatar:'zoe'};
+  const pending=save(next);
+  if(['guest','invalid','loading','read-error'].includes(scenario)){
+   assert.equal(await pending,false);assert.deepEqual(calls,[]);continue;
+  }
+  assert.deepEqual(calls,[['identity']]);
+  assert.equal(await save(other),false);
+  assert.deepEqual(calls,[['identity']]);
+  assert.deepEqual(updates,[['saving',true],['error',null]]);
+  let successor;
+  const retire=()=>{gate.close();if(scenario.startsWith('reopen')){gate.open();successor=gate.beginSave();}};
+  if(scenario.endsWith('preflight')){
+   if(scenario.startsWith('account-switch'))account.setAccount('B');
+   else retire();
+  }
+  identityResolve({data:{user:{id:'A'}},error:null});
+  for(let i=0;i<30;i++)await Promise.resolve();
+  if(scenario.endsWith('preflight')){
+   assert.equal(await pending,false);assert.deepEqual(calls,[['identity']]);
+  }else{
+   assert.deepEqual(calls,[['identity'],['write',{data:{runnit_profile_v1:next}}]]);
+   assert.equal(await save(other),false);
+   if(scenario.startsWith('retire')||scenario.startsWith('reopen'))retire();
+   if(scenario==='account-switch-write')account.setAccount('B');
+   if(scenario==='rejection'||scenario==='retire-rejection')writeReject(Error('network'));
+   else writeResolve({data:{user:{id:scenario==='wrong-owner'?'B':'A'}},error:scenario==='server-error'?Error('server'):null});
+   assert.equal(await pending,scenario==='success');
+  }
+  if(scenario.startsWith('retire')||scenario.startsWith('reopen')){
+   assert.deepEqual(updates,[['saving',true],['error',null]]);
+   if(successor){assert.ok(successor.current());successor.finish();}
+  }else if(scenario==='success'){
+   assert.deepEqual(updates,[['saving',true],['error',null],['profile',next],['draft',next],['notice','Profil gespeichert.'],['saving',false]]);
+  }else{
+   assert.deepEqual(updates,[['saving',true],['error',null],['error','Speichern konnte nicht bestätigt werden. Bitte prüfe deine Anmeldung.'],['saving',false]]);
+  }
+  if(!scenario.startsWith('retire'))assert.ok(gate.canRefresh());
  }
 });
