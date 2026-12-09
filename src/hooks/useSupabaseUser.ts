@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { createAuthSnapshotGuard } from '../lib/authSnapshotGuard';
+import { createAuthSessionLifetime } from '../lib/authSessionLifetime';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { createAccountMutationGuard, confirmMutationIdentity } from '../lib/accountMutationGuard';
 import {
@@ -16,14 +17,16 @@ export type AuthUser = {
   emailConfirmed: boolean;
   walkingCalibration: WalkingCalibration | null;
   createdAt?: string;
+  sessionSignal?: AbortSignal;
 };
 
 type SessionUser = NonNullable<Awaited<ReturnType<typeof supabase.auth.getUser>>['data']['user']>;
 
-function toAuthUser(user: SessionUser | null | undefined): AuthUser | null {
+function toAuthUser(user: SessionUser | null | undefined, sessionSignal?: AbortSignal): AuthUser | null {
   if (!user) return null;
   return {
     id: user.id,
+    sessionSignal,
     email: user.email || undefined,
     displayName: getAccountDisplayName(user.user_metadata),
     emailConfirmed: Boolean(user.email_confirmed_at),
@@ -45,6 +48,7 @@ export function useSupabaseUser() {
 
   useEffect(() => {
     const guard = createAuthSnapshotGuard();
+    const sessionLifetime = createAuthSessionLifetime();
     const initialRevision = guard.capture();
     const initialController = new AbortController();
     const init = async () => {
@@ -54,11 +58,12 @@ export function useSupabaseUser() {
         if (!guard.isCurrent(initialRevision)) return;
         if (error) throw error;
         mutationGuard.current.setAccount(data.session?.user.id ?? null);
-        setUser(toAuthUser(data.session?.user));
+        setUser(toAuthUser(data.session?.user, sessionLifetime.update(data.session)));
         setLoadError(false);
       } catch {
         if (!guard.isCurrent(initialRevision)) return;
         mutationGuard.current.setAccount(null);
+        sessionLifetime.update(null);
         setLoadError(true);
         setUser(null);
       } finally {
@@ -71,13 +76,14 @@ export function useSupabaseUser() {
       if (!guard.acceptEvent()) return;
       initialController.abort();
       mutationGuard.current.setAccount(session?.user.id ?? null);
-      setUser(toAuthUser(session?.user));
+      setUser(toAuthUser(session?.user, sessionLifetime.update(session)));
       setLoading(false);
       setLoadError(false);
     });
 
     return () => {
       guard.close();
+      sessionLifetime.close();
       mutationGuard.current.setAccount(null);
       initialController.abort();
       sub.subscription.unsubscribe();

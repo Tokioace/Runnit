@@ -41,11 +41,11 @@ test('complete profile mode does not dispatch bounded performance queries and re
  }
 });
 test('profile and dashboard use complete aggregates without enlarging visible history',()=>{
- assert.match(profile,/useRunnerHistory\(user\?\.id, completeMode\)/);
+ assert.match(profile,/useRunnerHistory\(user\?\.id, completeMode, user\?\.sessionSignal\)/);
  assert.match(profile,/historyAvailable = Boolean\(user\) && !history.loading && !history.error && \(!completeMode \|\| history.statisticsComplete\)/);
  assert.match(profile,/displayedPerformance = completeMode \? \(historyAvailable \? history.completePerformance \?\? EMPTY_PERFORMANCE : EMPTY_PERFORMANCE\) : performance/);
  assert.match(profile,/runnerMedals\(history.statisticsRaces, history.statisticsGhostSessions, history.now.getTime\(\)\)/);
- assert.match(stats,/useRunnerHistory\(userId,completeMode\)/);
+ assert.match(stats,/useRunnerHistory\(userId,completeMode,sessionSignal\)/);
  assert.match(stats,/calculateStatsOverview\(statisticsRaces,statisticsGhostSessions,now,totals\)/);
  assert.match(stats,/performanceHistory\(races,ghostSessions,now.getTime\(\)\)/);
  assert.match(stats,/\.\.\.races.map/);

@@ -38,7 +38,7 @@ test('retired history workers cannot start new reads',async()=>{
 });
 test('history initializes signed-in accounts as loading and guards staged reads',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
- assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode } : EMPTY)'));
+ assert.ok(s.includes('useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope } : EMPTY)'));
  assert.ok(s.includes("if (!active) throw new Error('Retired history request')"));
  assert.ok(s.includes("if (response.error) throw response.error;"));
  assert.ok(s.includes('if (!active) return;\n        if (ownResultResponse.error)'));
@@ -127,10 +127,10 @@ test('history uses one queue per account and retires its public refresh callback
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  assert.match(s,/const requestRefresh = useRef<\(\(\) => void\) \| null>\(null\);/);
  assert.match(s,/const refresh = useCallback\(\(\) => requestRefresh.current\?\.\(\), \[\]\);/);
- assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, loading: true, error: null \}\)\);/);
- assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;\s*void queue.refresh\(\);/);
+ assert.match(s,/async function read\(\) \{\s*if \(!active\) return;\s*setState\(prev => \(\{ \.\.\.\(prev.ownerId === userId && !completeMode && !prev.completeMode \? prev : EMPTY\), ownerId: userId!, completeMode, sessionScope, loading: true, error: null \}\)\);/);
+ assert.match(s,/const queue = createFinishRefresh\(read, \(\) => \{\}\);\s*const request = \(\) => \{ void queue.refresh\(true\); \};\s*requestRefresh.current = request;[\s\S]*?sessionScope\?\.addEventListener\('abort', retireSession, \{ once: true \}\);\s*void queue.refresh\(\);/);
  assert.match(s,/active = false;\s*queue.close\(\);\s*controller.abort\(\);\s*if \(requestRefresh.current === request\) requestRefresh.current = null;/);
- assert.match(s,/\}, \[userId, refresh, completeMode\]\);/);
+ assert.match(s,/\}, \[userId, refresh, completeMode, sessionScope\]\);/);
  assert.doesNotMatch(s,/reload\(n => n \+ 1\)/);
 });
 
@@ -152,8 +152,8 @@ test('account switches hide old personal history before effects or requests sett
  assert.ok(gate);assert.ok(update);
  const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
  const LOADING={...EMPTY,loading:true};
- const select=new Function('state','userId','EMPTY','LOADING','completeMode','return '+gate[1]);
- const start=new Function('prev','userId','EMPTY','completeMode','return ('+update[1].replace('userId!','userId')+')');
+ const select=new Function('state','userId','EMPTY','LOADING','completeMode','sessionScope','return '+gate[1]);
+ const start=new Function('prev','userId','EMPTY','completeMode','sessionScope','return ('+update[1].replace('userId!','userId')+')');
  const a={ownerId:'a',races:[{id:'private-a'}],ghostSessions:[{id:'ghost-a'}],loading:false,error:'old error'};
  assert.strictEqual(select(a,'a',EMPTY,LOADING,false),a);
  for(const user of ['b',null,undefined,'']){
@@ -180,6 +180,10 @@ test('account switches hide old personal history before effects or requests sett
  assert.strictEqual(select(complete,'b',EMPTY,LOADING,true),LOADING);
  assert.deepEqual(start(complete,'a',EMPTY,true).races,[]);
  assert.equal(start(complete,'a',EMPTY,true).completeStatistics,undefined);
+ const oldSession=new AbortController(), newSession=new AbortController();
+ const old={...complete,sessionScope:oldSession.signal};
+ assert.strictEqual(select(old,'a',EMPTY,LOADING,true,oldSession.signal),old);
+ assert.strictEqual(select(old,'a',EMPTY,LOADING,true,newSession.signal),LOADING);
  assert.match(s,/calculateActivityTotals\(statisticsRaces, statisticsGhostSessions,/);
  assert.match(s,/return \{ races: visibleState.races, ghostSessions: visibleState.ghostSessions,\s*loading: visibleState.loading, error: visibleState.error,/);
  assert.equal((s.match(/if \(active\) setState\(\{\s*ownerId: userId!,/g)||[]).length,2);

@@ -108,7 +108,7 @@ test('goal editing and run archive remain accessible after compacting mobile STA
  assert.match(screen,/stats-v2-goal-controls/);
  assert.match(screen,/<details className="stats-v2-panel stats-v2-history"/);
  assert.match(screen,/entries\.map\(e=>/);
- assert.match(screen,/useRunnerHistory\(userId,completeMode\)/);
+ assert.match(screen,/useRunnerHistory\(userId,completeMode,sessionSignal\)/);
  assert.match(screen,/useStatsGoal\(userId\)/);
 });
 
@@ -134,7 +134,7 @@ test('STATS mini density preserves animated charts, server numbers, goal form, a
  assert.doesNotMatch(pass,/runnit-(?:game-dock|dock-item|legends|showcase-home)/);
  assert.match(css,/stats-v2-stage\[data-active="true"\] \.stats-v2-bar-fill/);
  assert.match(css,/stats-v2-speed-needle[\s\S]*?transition:transform/);
- assert.match(screen,/useRunnerHistory\(userId,completeMode\)/);
+ assert.match(screen,/useRunnerHistory\(userId,completeMode,sessionSignal\)/);
  assert.match(screen,/useStatsGoal\(userId\)/);
  assert.match(screen,/requestAnimationFrame\(\(\)=>setActive\(true\)\)/);
  assert.match(screen,/await goal\.save\(goalDraft\)/);
@@ -205,7 +205,7 @@ test('STATS screenshot refinement does not change dimensions, Supabase values or
  assert.doesNotMatch(pass,/\.stats-v2-tile\s*\{[^}]*min-height/);
  assert.doesNotMatch(pass,/\.stats-v2-panel\s*\{[^}]*min-height/);
  assert.doesNotMatch(pass,/runnit-game-dock|runnit-dock-item|runnit-showcase-home|runnit-legends/);
- assert.match(screen,/useRunnerHistory\(userId,completeMode\)/);
+ assert.match(screen,/useRunnerHistory\(userId,completeMode,sessionSignal\)/);
  assert.match(screen,/useStatsGoal\(userId\)/);
  assert.match(screen,/stats\.bestTimes\[d\]/);
  assert.match(screen,/stats\.completedDuels/);

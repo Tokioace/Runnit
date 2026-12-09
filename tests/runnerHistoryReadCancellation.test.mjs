@@ -61,8 +61,8 @@ test('actual history effect releases stalled stages and cancels only the failed 
    ? transport('batch',signal).then(response=>({...response,data:args.p_duel_ids.map(duel_id=>({duel_id,results:[]}))}))
    : transport('paired',signal)})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  new Function('useEffect','userId','EMPTY','setState','completeMode','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
-   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
+  new Function('useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','withRequestDeadline','createFinishRefresh','subscribeVisibleRefresh','mapWithConcurrency','getHistoryPairBatch','batchEnabled','isMissingGhostAccelerationRead','hasUniqueOwnedHistoryRows','hasRequestedDuelMetadata','hasValidGhostHistoryMeasurements','raceHistoryFromServer','archivedPersonalTimes','requestRefresh','refresh','window','document',body)(
+   fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;if(state.loading)reads++;updates.push({...state});},false,undefined,()=>assert.fail('complete read must remain disabled'),supabase,bounded,createFinishRefresh,subscribeVisibleRefresh,mapWithConcurrency,
    (client,ids,signal)=>getHistoryPairBatch({rpc:(name,args)=>({abortSignal:()=>bounded(child=>client.rpc(name,args).abortSignal(child),15000,signal)})},ids,signal),batchEnabled,
    (_,error)=>error?.code==='missing',()=>true,()=>true,()=>true,()=>[],()=>[],requestRefresh,()=>requestRefresh.current?.(),window,document);
   for(let i=0;i<60&&!stalled;i++)await Promise.resolve();
@@ -116,27 +116,34 @@ test('complete history mode reuses the actual queue, keeps bounded lists and fai
   .replace(' as StoredArchivedPersonalTime[]','').replace(' as StoredGhostSession[]','');
  const EMPTY={ownerId:null,races:[],ghostSessions:[],loading:false,error:null};
  const rows=Array.from({length:151},(_,i)=>({id:String(i)}));
- for(const stage of ['success','error','foreign','retire']){
+ for(const stage of ['success','error','foreign','retire','session-change','session-after-success','missing-session']){
   let state=EMPTY,cleanup,release,signal,reads=0;const updates=[];
+  const session=new AbortController();
   const requestRefresh={current:null};
   const target={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
   const readCompleteRunnerStatisticsMock=(_client,owner,options)=>{
    assert.equal(owner,'A');assert.equal(options.includeArchive,true);signal=options.signal;reads++;
    return new Promise(resolve=>{release=resolve;});
   };
-  const launch=new Function('useEffect','userId','EMPTY','setState','completeMode','readCompleteRunnerStatisticsMock','supabase','createFinishRefresh','subscribeVisibleRefresh','requestRefresh','refresh','window','document',body);
-  launch(fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;updates.push(state);},true,readCompleteRunnerStatisticsMock,{from(){assert.fail('legacy reads must not run');}},createFinishRefresh,subscribeVisibleRefresh,requestRefresh,()=>requestRefresh.current?.(),target,target);
+  const launch=new Function('useEffect','userId','EMPTY','setState','completeMode','sessionScope','readCompleteRunnerStatisticsMock','supabase','createFinishRefresh','subscribeVisibleRefresh','requestRefresh','refresh','window','document',body);
+  launch(fn=>{cleanup=fn();},'A',EMPTY,update=>{state=typeof update==='function'?update(state):update;updates.push(state);},true,stage==='missing-session'?undefined:session.signal,readCompleteRunnerStatisticsMock,{from(){assert.fail('legacy reads must not run');}},createFinishRefresh,subscribeVisibleRefresh,requestRefresh,()=>requestRefresh.current?.(),target,target);
   for(let i=0;i<20&&!release;i++)await Promise.resolve();
+  if(stage==='missing-session'){
+   assert.equal(reads,0);assert.equal(state.loading,false);assert.match(state.error,/Vollständige Statistik/);cleanup();continue;
+  }
   assert.equal(reads,1);assert.equal(state.loading,true);assert.equal(state.completeStatistics,undefined);
   if(stage==='retire'){cleanup();assert.equal(signal.aborted,true);}
+  if(stage==='session-change'){session.abort();assert.equal(signal.aborted,true);requestRefresh.current?.();assert.equal(reads,1);}
   if(stage==='error')release(Promise.reject(Error('offline')));
   else release({ownerId:stage==='foreign'?'B':'A',races:rows,ghostSessions:rows,performance:{speed:10}});
   await new Promise(resolve=>setImmediate(resolve));
-  if(stage==='success'){
+  if(stage==='success'||stage==='session-after-success'){
    assert.equal(state.races.length,150);assert.equal(state.ghostSessions.length,150);
    assert.strictEqual(state.completeStatistics.races,rows);assert.strictEqual(state.completeStatistics.ghostSessions,rows);
    assert.equal(state.completeStatistics.performance.speed,10);assert.equal(state.loading,false);assert.equal(state.error,null);
+   if(stage==='session-after-success'){session.abort();assert.equal(state.completeStatistics,undefined);assert.deepEqual(state.races,[]);assert.match(state.error,/Sitzung/);requestRefresh.current?.();assert.equal(reads,1);}
   }else if(stage==='retire')assert.equal(updates.length,1);
+  else if(stage==='session-change'){assert.equal(updates.length,2);assert.equal(state.completeStatistics,undefined);assert.match(state.error,/Sitzung/);}
   else {assert.equal(state.loading,false);assert.match(state.error,/Vollständige Statistik/);assert.equal(state.completeStatistics,undefined);assert.deepEqual(state.races,[]);}
   if(stage!=='retire')cleanup();
  }

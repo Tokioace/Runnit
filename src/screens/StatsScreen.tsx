@@ -13,7 +13,7 @@ import {
 } from '../lib/statsDashboard';
 import { performanceHistory } from '../lib/performanceHistory';
 
-type Props = { userId?: string | null };
+type Props = { userId?: string | null; sessionSignal?: AbortSignal };
 const goals = [1000,3000,5000,10000] as const;
 
 function Headline({children,detail,id}: {children:ReactNode,detail?:ReactNode,id?:string}){
@@ -86,9 +86,9 @@ function SpeedGauge({fraction,active,measured,goalReady}:{
  </div>;
 }
 
-export default function StatsScreen({userId}:Props) {
+export default function StatsScreen({userId,sessionSignal}:Props) {
  const completeMode=completeStatisticsEnabled(import.meta.env.VITE_COMPLETE_STATISTICS_ENABLED, import.meta.env.VITE_HISTORY_PAIR_BATCH_ENABLED);
- const {races,ghostSessions,totals,loading,error,refresh,now,statisticsRaces,statisticsGhostSessions}=useRunnerHistory(userId,completeMode);
+ const {races,ghostSessions,totals,loading,error,refresh,now,statisticsRaces,statisticsGhostSessions}=useRunnerHistory(userId,completeMode,sessionSignal);
  const goal=useStatsGoal(userId);
  const {search}=useLocation();
  const historyRequested=new URLSearchParams(search).get('history')==='1';

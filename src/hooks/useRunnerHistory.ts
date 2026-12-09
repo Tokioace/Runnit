@@ -17,6 +17,7 @@ import {
 type CompleteStatistics = Pick<Awaited<ReturnType<typeof readCompleteRunnerStatistics>>, 'races' | 'ghostSessions' | 'performance'>;
 type HistoryState = {
   completeMode?: boolean;
+  sessionScope?: AbortSignal;
   completeStatistics?: CompleteStatistics;
   ownerId: string | null;
   races: RaceHistoryItem[];
@@ -30,8 +31,9 @@ const LOADING: HistoryState = { ...EMPTY, loading: true };
  * Opponent outcomes come from the authorized get_duel_results RPC.
  * A failed request stays visible as an error instead of becoming false zeroes. */
 // Explicit opt-in only. Current screens still use the bounded default.
-export function useRunnerHistory(userId: string | null | undefined, completeMode = false) {
-  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode } : EMPTY);
+export function useRunnerHistory(userId: string | null | undefined, completeMode = false, sessionSignal?: AbortSignal) {
+  const sessionScope = completeMode ? sessionSignal : undefined;
+  const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope } : EMPTY);
   const requestRefresh = useRef<(() => void) | null>(null);
   const [clockRevision, tickClock] = useState(0);
 
@@ -46,12 +48,13 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
     const controller = new AbortController();
     async function read() {
       if (!active) return;
-      setState(prev => ({ ...(prev.ownerId === userId && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, loading: true, error: null }));
+      setState(prev => ({ ...(prev.ownerId === userId && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, sessionScope, loading: true, error: null }));
       const batch = new AbortController();
       const retireBatch = () => batch.abort();
       controller.signal.addEventListener('abort', retireBatch, { once: true });
       try {
         if (completeMode) {
+          if (!sessionScope || sessionScope.aborted) throw new Error('Statistics session not confirmed');
           // Reuse the same lifetime and queue. Never run both read modes.
           const { readCompleteRunnerStatistics } = await import('../db/readCompleteRunnerStatistics');
           if (!active || batch.signal.aborted) return;
@@ -62,7 +65,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           if (!active || batch.signal.aborted) return;
           if (result.ownerId !== userId) throw new Error('Contradictory complete statistics owner');
           setState({
-            ownerId: userId!, completeMode,
+            ownerId: userId!, completeMode, sessionScope,
             races: result.races.slice(0, 150), ghostSessions: result.ghostSessions.slice(0, 150),
             completeStatistics: { races: result.races, ghostSessions: result.ghostSessions, performance: result.performance },
             loading: false, error: null,
@@ -142,7 +145,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]);
         }
         if (active) setState({
-          ownerId: userId!, completeMode,
+          ownerId: userId!, completeMode, sessionScope,
           races: [...raceHistoryFromServer(userId!, own, duels, pairedResults), ...archive]
             .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).slice(0,150),
           ghostSessions: ghostResponse.data as StoredGhostSession[],
@@ -152,7 +155,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
         // Stop remaining reads in this failed batch without retiring its successor.
         batch.abort();
         if (active) setState({
-          ownerId: userId!, completeMode,
+          ownerId: userId!, completeMode, sessionScope,
           races: [], ghostSessions: [], loading: false,
           error: completeMode ? 'Vollständige Statistik konnte nicht geladen werden. Bitte erneut versuchen.'
             : 'Deine gespeicherten Ergebnisse konnten nicht geladen werden. Bitte erneut versuchen.',
@@ -164,16 +167,28 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
     const queue = createFinishRefresh(read, () => {});
     const request = () => { void queue.refresh(true); };
     requestRefresh.current = request;
-    void queue.refresh();
+    const retireSession = () => {
+      active = false;
+      queue.close();
+      controller.abort();
+      setState({ ...EMPTY, ownerId: userId!, completeMode, sessionScope,
+        error: 'Deine Sitzung hat sich geändert. Bitte erneut anmelden.' });
+    };
+    if (sessionScope?.aborted) retireSession();
+    else {
+      sessionScope?.addEventListener('abort', retireSession, { once: true });
+      void queue.refresh();
+    }
     const stopVisibleRefresh = subscribeVisibleRefresh(request, window, document);
     return () => {
       active = false;
       queue.close();
       controller.abort();
       if (requestRefresh.current === request) requestRefresh.current = null;
+      sessionScope?.removeEventListener('abort', retireSession);
       stopVisibleRefresh();
     };
-  }, [userId, refresh, completeMode]);
+  }, [userId, refresh, completeMode, sessionScope]);
 
   // Calendar boundaries and clock corrections must update existing records
   // even when the screen stays open. This clock does not trigger network reads.
@@ -194,7 +209,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
 
   // Effects run after render. Never expose a previous account's history even
   // for the first render after a switch or while the new account is loading.
-  const visibleState = state.ownerId === (userId || null) && Boolean(state.completeMode) === completeMode ? state : userId ? LOADING : EMPTY;
+  const visibleState = state.ownerId === (userId || null) && Boolean(state.completeMode) === completeMode && state.sessionScope === sessionScope ? state : userId ? LOADING : EMPTY;
   const completeStatistics = visibleState.loading || visibleState.error ? undefined : visibleState.completeStatistics;
   const statisticsRaces = completeStatistics?.races ?? visibleState.races;
   const statisticsGhostSessions = completeStatistics?.ghostSessions ?? visibleState.ghostSessions;
