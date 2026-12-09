@@ -158,24 +158,23 @@ GRANT USAGE ON SCHEMA runnit_test_regional_snapshot TO authenticated;
 CREATE FUNCTION runnit_test_regional_snapshot.read_snapshot(cutoff timestamptz)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='pg_catalog'
 AS $snapshot$
-DECLARE result_json jsonb;
+DECLARE rows_json jsonb; overflow boolean;
 BEGIN
  IF NOT runnit_session_private.has_live_session() THEN
   RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
  END IF;
  IF cutoff IS NULL THEN RAISE EXCEPTION 'Missing regional cutoff' USING ERRCODE='22023'; END IF;
- -- One extra row is an overflow sentinel, never a displayed marker.
- -- No COUNT over the full population and no second page or private fields.
- WITH bounded AS MATERIALIZED (
+ -- Aggregate the bounded projection once; derive overflow from its length.
+ -- Remove only the final sentinel (zero-based index 500), not a JSON key
+ -- on each of 500 rows. No window, count aggregate or second population read.
+ SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id),'[]'::jsonb)
+ INTO rows_json FROM (
   SELECT id,location,expires_at FROM public.duels
   WHERE status='open' AND expires_at>cutoff ORDER BY id LIMIT 501
- ), numbered AS (
-  SELECT b.*,row_number() OVER (ORDER BY id) AS n FROM bounded b
- )
- SELECT jsonb_build_object('rows',coalesce(jsonb_agg(to_jsonb(q)-'n' ORDER BY q.id)
-  FILTER (WHERE q.n<=500),'[]'::jsonb),'truncated',count(*)>500)
- INTO result_json FROM numbered q;
- RETURN result_json;
+ ) p;
+ overflow:=jsonb_array_length(rows_json)>500;
+ IF overflow THEN rows_json:=rows_json-500; END IF;
+ RETURN jsonb_build_object('rows',rows_json,'truncated',overflow);
 END
 $snapshot$;
 REVOKE ALL ON FUNCTION runnit_test_regional_snapshot.read_snapshot(timestamptz) FROM PUBLIC, anon, authenticated;
@@ -192,6 +191,7 @@ DO $bounded$
 DECLARE snap jsonb; expected jsonb; baseline jsonb; cutoff_at timestamptz;
  expected_count integer; started timestamptz; unordered_ms double precision;
  ordered_ms double precision; bounded_ms double precision; rep integer;
+ window_snap jsonb; direct_rows jsonb; window_ms double precision; direct_ms double precision;
 BEGIN
  -- Unique expiry times in this existing fixture create exact 499/500/501
  -- boundary populations without modifying lifecycle status or adding rows.
@@ -227,15 +227,52 @@ BEGIN
    SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 500
   ) p;
   ordered_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  -- Alternate candidate/reference order to reduce systematic warm-cache bias.
+  IF rep%2=0 THEN
+   started:=clock_timestamp();
+   snap:=runnit_test_regional_snapshot.read_snapshot(now());
+   bounded_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  END IF;
+  -- Prior #875 algorithm retained only as an independent benchmark reference.
+  -- Apply the same explicit live-session guard; compare equal JSON envelopes.
   started:=clock_timestamp();
-  snap:=runnit_test_regional_snapshot.read_snapshot(now());
-  bounded_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF NOT runnit_session_private.has_live_session() THEN
+   RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+  END IF;
+  WITH bounded AS MATERIALIZED (
+   SELECT id,location,expires_at FROM public.duels
+   WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 501
+  ), numbered AS (
+   SELECT b.*,row_number() OVER (ORDER BY id) AS n FROM bounded b
+  )
+  SELECT jsonb_build_object('rows',coalesce(jsonb_agg(to_jsonb(q)-'n' ORDER BY q.id)
+   FILTER (WHERE q.n<=500),'[]'::jsonb),'truncated',count(*)>500)
+  INTO window_snap FROM numbered q;
+  window_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  -- Direct 501-row projection is a possible REST alternative, but it only
+  -- proves overflow if the hosted row cap allows all 501 returned rows.
+  started:=clock_timestamp();
+  SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) INTO direct_rows FROM (
+   SELECT id,location,expires_at FROM public.duels WHERE status='open' AND expires_at>now() ORDER BY id LIMIT 501
+  ) p;
+  direct_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  IF rep%2=1 THEN
+   started:=clock_timestamp();
+   snap:=runnit_test_regional_snapshot.read_snapshot(now());
+   bounded_ms:=1000*extract(epoch FROM clock_timestamp()-started);
+  END IF;
   IF jsonb_array_length(baseline)<>500 OR snap->'rows' IS DISTINCT FROM expected
    OR snap->'truncated' IS DISTINCT FROM 'true'::jsonb
+   OR snap IS DISTINCT FROM window_snap
+   OR jsonb_array_length(direct_rows)<>501
+   OR (direct_rows-500) IS DISTINCT FROM snap->'rows'
   THEN RAISE EXCEPTION 'Regional timed projection mismatch'; END IF;
   RAISE NOTICE '[regional-bounded-load] %',jsonb_build_object('sample',rep,'unordered_ms',unordered_ms,
    'ordered_ms',ordered_ms,'bounded_ms',bounded_ms,'unordered_bytes',octet_length(baseline::text),
    'ordered_bytes',octet_length(expected::text),'bounded_bytes',octet_length(snap::text));
+  RAISE NOTICE '[regional-aggregate-ab] %',jsonb_build_object('sample',rep,'window_ms',window_ms,
+   'aggregate_ms',bounded_ms,'direct501_ms',direct_ms,'envelope_bytes',octet_length(snap::text),
+   'direct501_bytes',octet_length(direct_rows::text));
  END LOOP;
  PERFORM set_config('test.regional_bounded_expected',snap::text,true);
 END
