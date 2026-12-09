@@ -4,8 +4,15 @@ import { readFileSync } from 'node:fs';
 import { withRequestDeadline } from '../src/lib/requestDeadline.ts';
 import { createStatsGoalRequests } from '../src/lib/statsGoalRequests.ts';
 const source = readFileSync(new URL('../src/screens/ProfileScreen.tsx', import.meta.url), 'utf8');
+// Match the end after the initial read begins, not an earlier layout effect.
+function profileReadEffect() {
+ const start=source.indexOf('    let active = true;');
+ const end=source.indexOf('  }, [user?.id]);',start);
+ assert.ok(start>=0&&end>start,'profile read effect boundaries');
+ return source.slice(start,end);
+}
 test('profile effect bounds identity and all database reads with shared retirement', () => {
-  const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
+  const effect = profileReadEffect();
   assert.match(effect, /const controller = new AbortController\(\)/);
   for (const table of ['duel_results', 'ghost_run_sessions']) {
     const query = effect.split("supabase.from('" + table + "')")[1]?.split(',\n')[0];
@@ -20,7 +27,7 @@ test('profile effect bounds identity and all database reads with shared retireme
 });
 
 test('optional Ghost acceleration fallback remains owner-scoped and abortable', () => {
-  const effect = source.slice(source.indexOf('    let active = true;'), source.indexOf('  }, [user?.id]);'));
+  const effect = profileReadEffect();
   const queries = effect.split("supabase.from('ghost_run_sessions')").slice(1);
   assert.equal(queries.length,2);
   for (const query of queries) assert.match(query,/\.eq\('user_id', user.id\)\.eq\('run_state', 'finished'\)\.order\('created_at', \{ ascending: false \}\)\.limit\(200\)\.abortSignal\(signal\), 15000, controller\.signal\)/);
@@ -50,7 +57,7 @@ test('profile requests existing duel motion evidence in the same owner-scoped qu
 test('profile performance uses the same ownership and uniqueness checks as private history for both race modes',async()=>{
  const {hasUniqueOwnedHistoryRows}=await import('../src/lib/runnerHistory.ts');
  const {profilePerformance}=await import('../src/lib/profilePerformance.ts');
- const effect=source.slice(source.indexOf('    let active = true;'),source.indexOf('  }, [user?.id]);'));
+ const effect=profileReadEffect();
  const duelQuery=effect.split("supabase.from('duel_results')")[1].split(".eq('user_id'")[0];
  assert.match(duelQuery,/select\('duel_id,user_id,/);
  for(const query of effect.split("supabase.from('ghost_run_sessions')").slice(1))
