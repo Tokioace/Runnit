@@ -9,6 +9,7 @@ import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
 import { createFinishRefresh } from '../../lib/finishRefresh';
+import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { withRequestDeadline } from '../../lib/requestDeadline';
 
 export type DuelResultRow = {
@@ -158,17 +159,13 @@ export default function DuelFinishScreen({
       if (document.visibilityState === 'visible') void refresh();
     }, 3000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(true); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    window.addEventListener('online', onVisible);
+    const stopVisibleRefresh = subscribeVisibleRefresh(onVisible, window, document);
     return () => {
       active = false;
       request.close();
       recoveryController.abort();
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-      window.removeEventListener('online', onVisible);
+      stopVisibleRefresh();
     };
   }, [supabase, duelId, userId, isDemo]);
 
