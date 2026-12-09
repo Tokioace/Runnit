@@ -64,12 +64,22 @@ BEGIN
   FROM public.duel_results WHERE user_id=actor
   ORDER BY created_at DESC,duel_id DESC LIMIT row_cap+1
  ) r;
- SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.created_at DESC,g.id DESC),'[]'::jsonb)
- INTO ghost_rows FROM (
-  SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2
-  FROM public.ghost_run_sessions WHERE user_id=actor
-  ORDER BY created_at DESC,id DESC LIMIT row_cap+1
- ) g;
+ -- Mirror the existing client's optional Ghost acceleration projection:
+ -- absent column => absent JSON key; installed column => preserve null/value.
+ -- Only a fixed, catalog-selected suffix is dynamic; owner/cap are parameters.
+ EXECUTE format($ghost$
+  SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.created_at DESC,g.id DESC),'[]'::jsonb)
+  FROM (
+   SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted%s
+   FROM public.ghost_run_sessions WHERE user_id=$1
+   ORDER BY created_at DESC,id DESC LIMIT $2
+  ) g
+ $ghost$,CASE WHEN EXISTS(
+  SELECT 1 FROM pg_catalog.pg_attribute
+  WHERE attrelid='public.ghost_run_sessions'::regclass
+   AND attname='max_accel_mps2' AND attnum>0 AND NOT attisdropped
+ ) THEN ',max_accel_mps2' ELSE '' END)
+ INTO ghost_rows USING actor,row_cap+1;
  IF include_archive AND compact THEN
   -- Complete-mode UI sorts by Date.parse (millisecond precision), then
   -- ascending canonical UUID. A raw microsecond/descending-ID LIMIT would
@@ -157,6 +167,67 @@ BEGIN
 END
 $before$;
 RESET ROLE;
+-- Exercise the exact same function on an actual absent optional column.
+-- The surrounding fixture remains isolated and its installed schema restored.
+SAVEPOINT snapshot_legacy_ghost;
+ALTER TABLE public.ghost_run_sessions DROP COLUMN max_accel_mps2;
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $legacy_ghost$
+DECLARE
+ prior jsonb:=current_setting('test.snapshot_before')::jsonb;
+ snap jsonb:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+ expected jsonb;
+BEGIN
+ SELECT jsonb_agg(v-'max_accel_mps2' ORDER BY n) INTO expected
+ FROM jsonb_array_elements(prior->'ghosts') WITH ORDINALITY e(v,n);
+ IF jsonb_array_length(snap->'ghosts')<>151
+ OR snap->'ghosts' IS DISTINCT FROM expected
+ OR (snap-'ghosts') IS DISTINCT FROM (prior-'ghosts')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(snap->'ghosts') e(v) WHERE v ? 'max_accel_mps2')
+ THEN RAISE EXCEPTION 'Legacy Ghost snapshot projection changed'; END IF;
+ IF runnit_test_statistics_snapshot.read_snapshot(true,3000,8388608,true)->'ghosts'
+ IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Compact legacy Ghost projection changed'; END IF;
+ RAISE NOTICE '[complete-snapshot-ghost-schema] absent acceleration key, 151 exact legacy rows';
+END
+$legacy_ghost$;
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000053',true);
+DO $legacy_denied$
+BEGIN
+ PERFORM runnit_test_statistics_snapshot.read_snapshot(true,3000);
+ RAISE EXCEPTION 'Legacy snapshot accepted mismatched session';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END
+$legacy_denied$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT snapshot_legacy_ghost;
+RELEASE SAVEPOINT snapshot_legacy_ghost;
+-- Check both measured and explicit NULL values on installed schema.
+SAVEPOINT snapshot_nullable_ghost;
+UPDATE public.ghost_run_sessions SET max_accel_mps2=NULL
+ WHERE id=md5('snapshot-ghost-151')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.actor','00000000-0000-4000-8000-000000000051',true);
+SELECT set_config('test.session','10000000-0000-4000-8000-000000000051',true);
+DO $installed_ghost$
+DECLARE
+ snap jsonb:=runnit_test_statistics_snapshot.read_snapshot(true,3000);
+ expected jsonb;
+BEGIN
+ SELECT jsonb_agg(to_jsonb(g) ORDER BY g.created_at DESC,g.id DESC) INTO expected
+ FROM (SELECT id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2
+ FROM public.ghost_run_sessions WHERE user_id=auth.uid()) g;
+ IF snap->'ghosts' IS DISTINCT FROM expected
+ OR (SELECT count(*) FROM jsonb_array_elements(snap->'ghosts') e(v) WHERE v->'max_accel_mps2'='null'::jsonb)<>1
+ OR (SELECT count(*) FROM jsonb_array_elements(snap->'ghosts') e(v) WHERE v->'max_accel_mps2'='4'::jsonb)<>150
+ THEN RAISE EXCEPTION 'Installed Ghost acceleration projection changed'; END IF;
+ RAISE NOTICE '[complete-snapshot-ghost-schema] installed acceleration preserves 150 values and one null';
+END
+$installed_ghost$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT snapshot_nullable_ghost;
+RELEASE SAVEPOINT snapshot_nullable_ghost;
 \ir test_complete_statistics_snapshot_scale.sql
 SET LOCAL ROLE authenticated;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000053',true);
