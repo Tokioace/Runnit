@@ -149,3 +149,16 @@ test('existing compact Ghost result keeps intrinsic widths and all terminal cont
  // Keep the existing vertical accessibility fallback; no forced clipping.
  assert.doesNotMatch(css,/overflow-y\s*:\s*(hidden|clip)/);
 });
+
+
+test('current Ghost saves stay private and legacy leaderboard table is read-only in staged session guard', () => {
+  const ghost=source('src/screens/GhostRunScreen.tsx');
+  const map=source('src/screens/MapScreen.tsx');
+  const guard=source('db/release-candidates/session_access_guard.sql');
+  assert.match(ghost,/from\('ghost_run_sessions'\)\.insert\(payload\)/);
+  assert.doesNotMatch(ghost+map,/from\(['"]ghost_runs['"]\)\s*\.(?:insert|upsert|update|delete)\(/);
+  assert.match(guard,/REVOKE ALL ON TABLE public\.ghost_runs, public\.ghost_run_sessions,[\s\S]*?FROM PUBLIC, anon, authenticated;/);
+  assert.match(guard,/GRANT SELECT ON public\.ghost_runs TO authenticated;/);
+  assert.match(guard,/GRANT SELECT, INSERT, DELETE ON public\.ghost_run_sessions TO authenticated;/);
+  assert.match(map,/source: 'server-unverified'/);
+});
