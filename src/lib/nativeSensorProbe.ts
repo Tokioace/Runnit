@@ -110,8 +110,9 @@ export function createNativeProbe(bridge:Bridge){
   return stopped;
  };
  return {
-  async start(permissionMode: 'interactive'|'passive' = 'interactive'):Promise<ProbeReport|'permission-requested'|'permission-denied'>{
-   const raw=await invoke('startProbe', permissionMode === 'passive' ? {permissionMode} : {});
+  async start(permissionMode: 'interactive'|'passive' = 'interactive', orientationExport = false):Promise<ProbeReport|'permission-requested'|'permission-denied'>{
+   const raw=await invoke('startProbe', {...(permissionMode === 'passive' ? {permissionMode} : {}),
+    ...(orientationExport ? {orientationTrace:'local-export'} : {})});
    if(raw && typeof raw === 'object' && ('status' in raw)){
     if(raw.status==='permission-requested')return 'permission-requested';
     if(raw.status==='permission-denied')return 'permission-denied';

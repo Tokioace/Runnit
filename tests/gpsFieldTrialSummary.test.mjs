@@ -510,3 +510,70 @@ test('duel field reader accepts optional peak context and retains old exports',(
   assert.throws(()=>summarizeFieldTrials(trials,'duel'),/Invalid duel performance evidence/);
  }
 });
+
+function nativeOrientationTrace(){
+ const row={t_ms:0,ax:3,ay:4,az:0,magnitude:5,gravity_mps2:[0,0,-9.80665],
+  rotation_rate_rad_s:[0.1,0.2,0.3],attitude_matrix:[1,0,0,0,1,0,0,0,1],attitude_t_ms:0};
+ return {schema:'runnit-native-orientation-v1',attitude_frame:'reference-to-device-v1',time_origin:'native_arm',
+  diagnostic_only:true,reference_frame:'xArbitraryZVertical',duration_ms:12000,retained_samples:3,
+  missing_orientation_samples:1,truncated:false,motion:[row,{...row,t_ms:12000,attitude_t_ms:12000}]};
+}
+test('Ghost orientation is optional and cannot change Web timing or performance comparisons',()=>{
+ for(const distance of [50,75,100]){
+  const slot=[50,75,100].indexOf(distance)*10;
+  const trials=ghostPlan(),report=performanceReport('ghost');
+  report.target_distance_m=distance;report.observed_distance_m=distance+3;
+  attach(trials[slot],report);trials[slot].referenceSeconds=9;
+  trials[slot].referencePerformance=referencePerformance(32);
+  const baseline=summarizeFieldTrials(trials,'ghost');
+  const trace=nativeOrientationTrace();
+  for(const value of [null,trace,{...trace,reference_frame:'xTrueNorthZVertical',truncated:true},
+    {...trace,duration_ms:0,retained_samples:0,missing_orientation_samples:0,motion:[]},
+    {...trace,retained_samples:3000,missing_orientation_samples:3000,motion:[]}]){
+   report.native_orientation_trace=value;
+   const result=summarizeFieldTrials(trials,'ghost');
+   assert.deepEqual(result,baseline);
+   assert.doesNotMatch(JSON.stringify(result),/attitude_matrix|native_orientation_trace|native_arm/);
+  }
+  report.native_orientation_trace=null;report.native_diagnostic_pending=true;
+  assert.deepEqual(summarizeFieldTrials(trials,'ghost'),baseline);
+  delete report.native_orientation_trace;
+  assert.deepEqual(summarizeFieldTrials(trials,'ghost'),baseline);
+ }
+});
+test('Ghost orientation rejects unknown/private fields and malformed producer schema',()=>{
+ const trace=nativeOrientationTrace(),row=trace.motion[0];
+ const trials=ghostPlan(),report=ghostReport(50);attach(trials[0],report);
+ for(const value of [undefined,[],false,{}, {...trace,latitude:0},{...trace,runId:'private'},
+  {...trace,schema:'future'},{...trace,time_origin:'web_go'},{...trace,attitude_frame:'device-to-reference'},
+  {...trace,diagnostic_only:false},{...trace,reference_frame:'unknown'},{...trace,duration_ms:30001},
+  {...trace,duration_ms:-1},{...trace,retained_samples:3001,missing_orientation_samples:2999},
+  {...trace,missing_orientation_samples:0},{...trace,truncated:0},
+  {...trace,motion:[row,row]},{...trace,motion:[trace.motion[1],row]},
+  ...[{latitude:0},{device_id:'private'},{t_ms:-1},{attitude_t_ms:1},{ax:Infinity},{magnitude:200},
+    {gravity_mps2:[0,0]},{rotation_rate_rad_s:[0,0,NaN]},{attitude_matrix:[1,0,0,0,1,0,0,0,'1']},
+    {attitude_matrix:[1,0,0,0,1,0,0,0,1,0]}].map(patch=>({...trace,motion:[{...row,...patch},trace.motion[1]]})),
+  {...trace,motion:[row,{...trace.motion[1],t_ms:12001,attitude_t_ms:12001}]}]){
+   report.native_orientation_trace=value;
+   assert.throws(()=>summarizeFieldTrials(trials,'ghost'),/Invalid native orientation trace/);
+ }
+ report.native_orientation_trace=trace;report.native_diagnostic_pending=true;
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),/Invalid native orientation trace/);
+ report.native_diagnostic_pending=false;report.latitude=0;
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),/Incompatible Ghost report/);
+ for(const mode of ['browser','duel']){
+  const other=mode==='browser'?plan():ghostPlan();
+  attach(other[0],{...(mode==='browser'?finished(50):duelReport(50)),native_orientation_trace:trace});
+  assert.throws(()=>summarizeFieldTrials(other,mode));
+ }
+});
+test('stopped Ghost trace stays diagnostic and does not create a finish',()=>{
+ const trials=ghostPlan(),report=ghostReport(50);
+ Object.assign(report,{run_state:'stopped',elapsed_ms:null});
+ Object.assign(report.diagnostics,{finishTimingMethod:null,crossingIntervalMs:null});
+ attach(trials[0],report);
+ const baseline=summarizeFieldTrials(trials,'ghost');
+ report.native_orientation_trace=nativeOrientationTrace();
+ assert.deepEqual(summarizeFieldTrials(trials,'ghost'),baseline);
+ assert.equal(baseline.distances[0].unfinished,1);
+});

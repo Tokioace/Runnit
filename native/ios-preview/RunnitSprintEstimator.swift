@@ -60,8 +60,9 @@ struct RunnitSprintEstimator {
 }
 
 
-// Experimental motion peaks, not verified steps. No raw samples leave this
-// in-memory, bounded capture. Analyze the exact selected measurement window.
+// Experimental motion peaks, not verified steps. Keep the existing bounded
+// in-memory capture; optional orientation details are for explicit local export only.
+// Analyze the exact selected measurement window.
 struct RunnitMotionSummary {
     let candidates: Int
     let samples: Int
@@ -70,22 +71,80 @@ struct RunnitMotionSummary {
     let cadence: Double?
     let state: String
 }
+// All components originate in one Core Motion event. Acceleration and gravity
+// are m/s²; rotation rate is rad/s; attitude maps reference to device.
+// Do not project or apply the horizontal Kalman limit to these diagnostic data.
+struct RunnitMotionOrientation {
+    let acceleration: [Double]
+    let gravity: [Double]
+    let rotationRate: [Double]
+    let matrix: [Double]
+
+    init?(acceleration: [Double], gravity: [Double], rotationRate: [Double], matrix: [Double]) {
+        guard acceleration.count == 3, gravity.count == 3, rotationRate.count == 3, matrix.count == 9,
+              acceleration.allSatisfy({ $0.isFinite }), gravity.allSatisfy({ $0.isFinite }),
+              rotationRate.allSatisfy({ $0.isFinite }), matrix.allSatisfy({ $0.isFinite }) else { return nil }
+        self.acceleration = acceleration; self.gravity = gravity
+        self.rotationRate = rotationRate; self.matrix = matrix
+    }
+}
+struct RunnitOrientationTrace: Encodable {
+    struct Sample: Encodable {
+        let t_ms: Double
+        let ax: Double
+        let ay: Double
+        let az: Double
+        let magnitude: Double
+        let gravity_mps2: [Double]
+        let rotation_rate_rad_s: [Double]
+        let attitude_matrix: [Double]
+        let attitude_t_ms: Double
+    }
+    let schema = "runnit-native-orientation-v1"
+    let attitude_frame = "reference-to-device-v1"
+    let time_origin = "native_arm"
+    let diagnostic_only = true
+    let reference_frame: String
+    let duration_ms: Double
+    let retained_samples: Int
+    let missing_orientation_samples: Int
+    let truncated: Bool
+    let motion: [Sample]
+}
 struct RunnitMotionCapture {
     private struct Sample {
         let t: Double
         let magnitude: Double
+        let orientation: RunnitMotionOrientation?
     }
     private var samples: [Sample] = []
     // Retain the earliest omitted timestamp, not a global overflow flag.
     private var firstOmittedTime: Double?
-    mutating func push(time: Double, magnitude: Double) {
+    mutating func push(time: Double, magnitude: Double, orientation: RunnitMotionOrientation? = nil) {
         guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude < 200,
               samples.last.map({ time > $0.t }) ?? true else { return }
         guard samples.count < 3000 else {
             firstOmittedTime = min(firstOmittedTime ?? time, time)
             return
         }
-        samples.append(Sample(t: time, magnitude: magnitude))
+        samples.append(Sample(t: time, magnitude: magnitude, orientation: orientation))
+    }
+    // Snapshot once, at terminal native cutoff. Missing or omitted observations
+    // are explicit; never fabricate attitude or interpolate across a sensor gap.
+    func orientationTrace(from start: Double, through end: Double, trueNorth: Bool) -> RunnitOrientationTrace? {
+        guard start.isFinite, end.isFinite, end >= start, end - start <= 30 else { return nil }
+        let window = samples.filter { $0.t >= start && $0.t <= end }
+        let rows: [RunnitOrientationTrace.Sample] = window.compactMap { sample in
+            guard let o = sample.orientation else { return nil }
+            let t = (sample.t - start) * 1000
+            return .init(t_ms: t, ax: o.acceleration[0], ay: o.acceleration[1], az: o.acceleration[2],
+                magnitude: sample.magnitude, gravity_mps2: o.gravity, rotation_rate_rad_s: o.rotationRate,
+                attitude_matrix: o.matrix, attitude_t_ms: t)
+        }
+        return RunnitOrientationTrace(reference_frame: trueNorth ? "xTrueNorthZVertical" : "xArbitraryZVertical",
+            duration_ms: (end - start) * 1000, retained_samples: window.count,
+            missing_orientation_samples: window.count - rows.count,
+            truncated: firstOmittedTime.map { $0 <= end } ?? false, motion: rows)
     }
     private func median(_ values: [Double]) -> Double {
         let sorted = values.sorted()

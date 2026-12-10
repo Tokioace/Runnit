@@ -590,7 +590,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     // Optional native diagnostic preparation; never delay the existing GO clock.
     if (!nativePreparation.current) {
       const probe = nativeProbeForWindow();
-      if (probe) nativePreparation.current = createGhostNativePreparation({...probe, start: () => probe.start('passive')});
+      if (probe) nativePreparation.current = createGhostNativePreparation({...probe, start: () => probe.start('passive', true)});
     }
     void nativePreparation.current?.prepare();
     const wall = Date.now();
@@ -923,6 +923,10 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const state = activeRef.current;
     if (!state || (phaseRef.current !== 'finished' && phaseRef.current !== 'stopped')) return;
     // Export has no absolute GPS positions, user ID, email, or device identifier.
+    // The native run ID is an ephemeral bridge selector only, never JSON content.
+    const nativeReport = nativeTerminal.current?.pending === false ? nativeTerminal.current.report : null;
+    const nativeRunId = nativeReport && nativeReport.sprint?.targetM === summary.target_distance_m &&
+      (nativeReport.status === 'completed' || nativeReport.status === 'stopped') ? nativeReport.runId : undefined;
     const report = {
       schema: 'runnit-ghost-diagnostic-v1',
       note: 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.',
@@ -931,6 +935,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
       native_diagnostic_pending: nativeTerminal.current?.pending === true,
+      native_orientation_trace: null,
       native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),
       gps: gpsTraceRef.current,
       motion: motionTraceRef.current,
@@ -939,7 +944,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     exportPendingRef.current = true;
     setExportPending(true);
     try {
-      await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m);
+      await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m, 'ghost', nativeRunId);
     } catch {
       if (isLive() && terminalReportRef.current === terminal) {
         window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');

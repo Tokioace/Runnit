@@ -1019,3 +1019,40 @@ do {
         }
     }
 }
+
+// Optional orientation shares the existing bounded motion buffer and preserves
+// the aggregate cadence path. Export timestamps are native-arm relative.
+do {
+    let attitude = RunnitMotionOrientation(acceleration: [3,4,0], gravity: [0,0,-9.80665],
+        rotationRate: [0.1,0.2,0.3], matrix: [1,0,0,0,1,0,0,0,1])!
+    check(RunnitMotionOrientation(acceleration: [3,4], gravity: [0,0,-9.8],
+        rotationRate: [0,0,0], matrix: [1,0,0,0,1,0,0,0,1]) == nil, "invalid vector rejected")
+    check(RunnitMotionOrientation(acceleration: [3,4,0], gravity: [0,0,-9.8],
+        rotationRate: [0,0,Double.nan], matrix: [1,0,0,0,1,0,0,0,1]) == nil, "nonfinite orientation rejected")
+    var detailed = RunnitMotionCapture(), baseline = RunnitMotionCapture()
+    for i in 0...100 {
+        let t = Double(i)*0.02
+        baseline.push(time:t,magnitude:5)
+        detailed.push(time:t,magnitude:5,orientation:i == 40 ? nil : attitude)
+    }
+    let plain = baseline.summarize(from:0.5,through:1.5)
+    let enriched = detailed.summarize(from:0.5,through:1.5)
+    check(plain.candidates == enriched.candidates && plain.samples == enriched.samples &&
+          plain.state == enriched.state && plain.coverage == enriched.coverage, "orientation must not alter aggregate")
+    let trace = detailed.orientationTrace(from:0.5,through:1.5,trueNorth:false)!
+    check(trace.motion.count == 50 && trace.retained_samples == 51 &&
+          trace.missing_orientation_samples == 1, "same sample window and missing detail")
+    check(trace.motion.first?.t_ms == 0 && trace.motion.last?.t_ms == 1000 &&
+          trace.motion.allSatisfy { $0.t_ms == $0.attitude_t_ms }, "same-event relative timestamps")
+    check(trace.reference_frame == "xArbitraryZVertical" && !trace.truncated, "frame and cutoff")
+    let data = try! JSONEncoder().encode(trace)
+    let json = try! JSONSerialization.jsonObject(with:data) as! [String:Any]
+    check(json["time_origin"] as? String == "native_arm" && json["attitude_frame"] as? String == "reference-to-device-v1" &&
+          json["runId"] == nil && json["latitude"] == nil, "local schema and no identifier")
+    check(detailed.orientationTrace(from:2,through:1,trueNorth:false) == nil, "invalid window")
+    var full = RunnitMotionCapture()
+    for i in 0...3000 { full.push(time:Double(i)/200,magnitude:5,orientation:attitude) }
+    check(full.orientationTrace(from:0,through:14,trueNorth:true)?.truncated == false, "later omission cannot truncate earlier finish")
+    check(full.orientationTrace(from:0,through:15,trueNorth:true)?.truncated == true, "omission at cutoff is explicit")
+}
+print("Swift orientation export synthetic tests passed")
