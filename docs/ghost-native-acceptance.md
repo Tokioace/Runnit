@@ -118,3 +118,15 @@ Bewegung ergibt keine native Kandidatenzahl. Bei ungültiger Rotationsmatrix
 bleibt die rohe Diagnose wie in V11 erhalten, die Korrektur ist nicht
 verfügbar. Alle Ergebnisse sind rein diagnostisch; unabhängige Referenz
 und physische Geräteabnahme bleiben erforderlich.
+
+### Randwellen-Audit im privaten Replay
+
+`peakAudit` zählt verworfene lokale Maxima der bestehenden Distanz- und
+Prominenzselektion im jeweils neu festgeschriebenen Streamintervall.
+Bis zu 128 abgeleitete Randbeobachtungen pro Spur werden ausgegeben,
+mit Ablehnungsgrund, Prominenz/Schwelle (bei Distanzverwerfung null),
+relativer Fensterposition und Frequenz. Die Randzone umfasst eine
+Periodendauer am analysierten Bout-Rand; sie ist keine zusätzliche
+Schrittschwelle und nicht zwangsläufig ein tatsächlicher Bewegungsrand.
+Keine zweite Filterung, kein neuer bestätigter Kandidat, keine
+nachträgliche Schwellenabsenkung. Die App ruft den Observer nicht auf.
