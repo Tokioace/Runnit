@@ -1,4 +1,4 @@
-import { analyzeRhythmWindow, RHYTHM_SAMPLE_HZ, type RhythmBout, type RhythmActivityObserver } from './rhythmWindow.ts';
+import { analyzeRhythmWindow, RHYTHM_SAMPLE_HZ, type RhythmBout, type RhythmActivityObserver, type RhythmActivityMode } from './rhythmWindow.ts';
 import type { RaceMotionSample } from './duelMotionEvidence.ts';
 
 /** V8 research detector. No official step, speed, distance or FairPlay claim.
@@ -144,8 +144,9 @@ export type RhythmWaveObserver = (rejection: RhythmWaveRejection) => void;
  * stream will establish confirmation ownership and GO/finish boundaries.
  * Optional audit observes the actual decision, never reruns the filter. */
 export function analyzeRhythmPeaks(samples: readonly RaceMotionSample[],
-  onRejected?: RhythmWaveObserver, onActivity?: RhythmActivityObserver): RhythmPeakBout[] {
-  return analyzeRhythmWindow(samples,onActivity).map(({signal,...bout})=>{
+  onRejected?: RhythmWaveObserver, onActivity?: RhythmActivityObserver,
+  mode: RhythmActivityMode='v8'): RhythmPeakBout[] {
+  return analyzeRhythmWindow(samples,onActivity,mode).map(({signal,...bout})=>{
     const filtered=filterRhythmSignal(signal,bout.frequencyHz);
     const indices=selectRhythmPeakIndices(filtered,bout.frequencyHz,onRejected?r=>onRejected({
       offsetMs:bout.startMs+r.index*1000/FS,boutStartMs:bout.startMs,boutEndMs:bout.endMs,
