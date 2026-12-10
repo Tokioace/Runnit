@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
-import { MAX_RACE_MOTION_SAMPLES } from '../src/lib/motionGap.ts';
+import { MAX_RACE_MOTION_SAMPLES, motionWindowGapCount } from '../src/lib/motionGap.ts';
 import { validateNativeOrientationTrace } from './summarize-gps-field-trials.mjs';
 import { referenceMotion } from './rhythm-reference-orientation.mjs';
 
@@ -17,6 +17,18 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
     ...result};
+}
+
+/** V12.1 terminal association on the native arm clock alone. A completed
+ * probe does not imply a native or Web finish. A short retained duration
+ * is allowed; do not extend it to the full probe duration. */
+export function matchesNativeWindow(report,trace){
+  const d=report.native_diagnostic,s=d?.sprint,target=report.target_distance_m;
+  if(![50,75,100].includes(target)||d?.diagnostic_only!==true||
+    !['completed','stopped'].includes(d.status)||!s||s.targetM!==target||s.invalid!==false)return false;
+  const elapsed=d.elapsedMs,arm=s.startOffsetMs;
+  return Number.isFinite(elapsed)&&Number.isFinite(arm)&&
+    0<=arm&&arm<=elapsed&&elapsed<=30000&&trace.duration_ms<=elapsed-arm+0.001;
 }
 
 /** This is an analysis of retained samples, not a race validation or independent
@@ -40,29 +52,50 @@ export function replayGhostRhythm(report){
   let native=unavailable(nativeOrigin,report.native_diagnostic_pending===true?'pending':'not-exported');
   let nativeCorrected=native;
   let attitudeStatus='unavailable';
+  let nativePreflight={status:'unavailable'};
   if(trace!=null){
     requireThat(report.native_diagnostic_pending===false);
     validateNativeOrientationTrace(trace);
-    native=trace.truncated?unavailable(nativeOrigin,'truncated-trace'):
-      trace.missing_orientation_samples>0?unavailable(nativeOrigin,'missing-native-samples'):
-      localReplay(trace.motion,trace.duration_ms,nativeOrigin);
-    nativeCorrected=native.status==='unavailable'?native:unavailable(nativeOrigin,'invalid-attitude');
-    if(native.status!=='unavailable'){
-      const corrected=referenceMotion(trace);
-      attitudeStatus='invalid-attitude';
-      if(corrected!==null){
-        try {
-          nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin);
-          attitudeStatus='diagnostic-only';
-        } catch {
-          nativeCorrected=unavailable(nativeOrigin,'invalid-corrected-motion');
-          attitudeStatus='invalid-corrected-motion';
+    if(!matchesNativeWindow(report,trace)){
+      native=unavailable(nativeOrigin,'invalid-native-window');
+      nativeCorrected=native;
+      nativePreflight={status:'invalid-native-window'};
+    }else if(trace.truncated||trace.missing_orientation_samples>0||trace.motion.length<2){
+      const reason=trace.truncated?'truncated-trace':trace.missing_orientation_samples>0?'missing-native-samples':'insufficient-native-samples';
+      native=unavailable(nativeOrigin,reason);
+      nativeCorrected=native;
+      nativePreflight={status:'incomplete-trace'};
+    }else{
+      const first=trace.motion[0].t_ms,last=trace.motion[trace.motion.length-1].t_ms;
+      const edgeGapCount=motionWindowGapCount(0,trace.duration_ms,first,last,trace.motion.length,0);
+      try{
+        native=localReplay(trace.motion,trace.duration_ms,nativeOrigin,edgeGapCount);
+        nativePreflight={status:native.status==='partial'?'diagnostic-with-gaps':'diagnostic-only',
+          durationMs:trace.duration_ms,sampleCount:trace.motion.length,
+          leadingUnobservedMs:first,trailingUnobservedMs:trace.duration_ms-last,
+          edgeGapCount,internalGapCount:native.gapCount};
+      }catch{
+        native=unavailable(nativeOrigin,'invalid-native-motion');
+        nativePreflight={status:'invalid-motion'};
+      }
+      nativeCorrected=native.status==='unavailable'?native:unavailable(nativeOrigin,'invalid-attitude');
+      if(native.status!=='unavailable'){
+        const corrected=referenceMotion(trace);
+        attitudeStatus='invalid-attitude';
+        if(corrected!==null){
+          try {
+            nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin,edgeGapCount);
+            attitudeStatus='diagnostic-only';
+          } catch {
+            nativeCorrected=unavailable(nativeOrigin,'invalid-corrected-motion');
+            attitudeStatus='invalid-corrected-motion';
+          }
         }
       }
     }
   }
   return {schema:'runnit-rhythm-private-replay-v1',diagnosticOnly:true,
-    runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus};
+    runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
