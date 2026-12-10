@@ -923,6 +923,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const state = activeRef.current;
     if (!state || (phaseRef.current !== 'finished' && phaseRef.current !== 'stopped')) return;
     // Export has no absolute GPS positions, user ID, email, or device identifier.
+    const nativeReport = nativeTerminal.current?.pending === false ? nativeTerminal.current.report : null;
+    const nativeRunId = nativeReport?.status === 'completed' || nativeReport?.status === 'stopped' ? nativeReport.runId : undefined;
     const report = {
       schema: 'runnit-ghost-diagnostic-v1',
       note: 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.',
@@ -939,7 +941,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     exportPendingRef.current = true;
     setExportPending(true);
     try {
-      await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m);
+      await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m, 'ghost', nativeRunId);
     } catch {
       if (isLive() && terminalReportRef.current === terminal) {
         window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
@@ -1065,7 +1067,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
                   Private Messzusammenfassung nach Laufende in meinem Konto speichern.
                 </label>
-                <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>
+                <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Beim manuellen JSON-Export können auf iOS zusätzlich lokale IMU- und Ausrichtungsdaten enthalten sein.</p>
               </section>
             )}
 
