@@ -12,9 +12,13 @@ export function validateNativeDispatch(env,checkoutCommit){
  for(const name of names)if(env[name]!=='true'&&env[name]!=='false')throw Error('Invalid manual native build inputs');
  const signed=env.RUNNIT_BUILD_TESTFLIGHT==='true',upload=env.RUNNIT_UPLOAD_TESTFLIGHT==='true',
   simulator=env.RUNNIT_BUILD_SIMULATOR==='true',connected=env.RUNNIT_TEST_BACKEND==='true';
+ const internalFlag=env.RUNNIT_NATIVE_INTERNAL_BETA ?? 'false';
+ if(internalFlag!=='true'&&internalFlag!=='false')throw Error('Invalid internal beta input');
+ const internalBeta=internalFlag==='true';
  if(upload&&!signed)throw Error('TestFlight upload requires a signed archive');
- if(signed&&(!connected||simulator))throw Error('Signed archive requires the test backend without simulator compilation');
- if(connected&&env.GITHUB_REF!=='refs/heads/develop')throw Error('Connected preview requires manual develop workflow');
+ if(internalBeta&&(!signed||connected||simulator))throw Error('Internal beta requires signed archive, no synthetic backend and no simulator');
+ if(signed&&(!(connected||internalBeta)||simulator))throw Error('Signed archive requires the test backend without simulator compilation');
+ if((connected||internalBeta)&&env.GITHUB_REF!=='refs/heads/develop')throw Error('Connected preview requires manual develop workflow');
  const selected=env.RUNNIT_EXPECTED_COMMIT;
  const sha=env.GITHUB_SHA;
  if(typeof sha!=='string'||!/^[0-9a-f]{40}$/.test(sha)||checkoutCommit!==sha)
@@ -26,7 +30,7 @@ export function validateNativeDispatch(env,checkoutCommit){
 }
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
- if(mode!=='offline'&&mode!=='test')throw Error('Unknown native preview backend mode');
+ if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
  const flags={
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
   VITE_LEGAL_PAGES_ENABLED:'false',
@@ -39,24 +43,35 @@ export function previewEnvironment(env){
   throw Error('Connected preview requires manual develop workflow');
  const ref=env.RUNNIT_NATIVE_TEST_REF;
  const key=env.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY;
- if(typeof ref!=='string'||!(/^[a-z]{20}$/).test(ref)||!isSyntheticTestProjectRef(ref))
-  throw Error('A distinct, approved test project reference is required');
- if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!=='synthetic-only')
-  throw Error('Synthetic-only test project confirmation missing');
+ if(mode==='internal-beta'){
+  // Explicit manual authorization for the known mixed-data project only.
+  // Never treat this target as synthetic or infer approval from a legacy flag.
+  if(env.RUNNIT_NATIVE_INTERNAL_BETA!=='true')throw Error('Explicit internal beta authorization required');
+  validateNativeDispatch(env,env.GITHUB_SHA);
+  if(ref!==MIXED_BETA_REF)throw Error('Internal beta requires exact RUNNIT-BETA project');
+  if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!==undefined)throw Error('Internal beta must not assert synthetic provenance');
+ }else{
+  if(env.RUNNIT_NATIVE_INTERNAL_BETA==='true')throw Error('Synthetic and internal beta are mutually exclusive');
+  if(typeof ref!=='string'||!(/^[a-z]{20}$/).test(ref)||!isSyntheticTestProjectRef(ref))
+   throw Error('A distinct, approved test project reference is required');
+  if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!=='synthetic-only')
+   throw Error('Synthetic-only test project confirmation missing');
+ }
  if(typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(key))
   throw Error('Only a Supabase publishable key is allowed');
  return {...flags,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_ANON_KEY:key};
 }
-function isApprovedTestConfig(config,{externalBeta=false}={}){
+function isApprovedTestConfig(config,{externalBeta=false,internalBeta=false}={}){
  return typeof config?.VITE_SUPABASE_URL==='string'&&
   /^https:\/\/[a-z]{20}\.supabase\.co$/.test(config.VITE_SUPABASE_URL)&&
   config.VITE_SUPABASE_URL!=='https://'+PRODUCTION_REF+'.supabase.co'&&
-  (externalBeta||isSyntheticTestProjectRef(config.VITE_SUPABASE_URL.slice(8,-12)))&&
+  (internalBeta ? config.VITE_SUPABASE_URL==='https://'+MIXED_BETA_REF+'.supabase.co' :
+   (externalBeta||isSyntheticTestProjectRef(config.VITE_SUPABASE_URL.slice(8,-12))))&&
   typeof config.VITE_SUPABASE_ANON_KEY==='string'&&
   /^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(config.VITE_SUPABASE_ANON_KEY);
 }
-export async function checkTestBackend(config,request=fetch){
- if(!isApprovedTestConfig(config))throw Error('Invalid test backend configuration');
+export async function checkTestBackend(config,request=fetch,{internalBeta=false}={}){
+ if(!isApprovedTestConfig(config,{internalBeta}))throw Error('Invalid test backend configuration');
  // Read-only Auth settings endpoint; this validates API reachability, not RLS
  // or whether the operator actually populated the approved project safely.
  let response;
@@ -69,9 +84,9 @@ export async function checkTestBackend(config,request=fetch){
  if(!response.ok)throw Error('Test backend rejected public credential');
 }
 // Inspect the actual build output, not only the environment supplied to Vite.
-export function verifyPreviewBundle(directory,config,{externalBeta=false}={}){
+export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false}={}){
  const offline=config?.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&config?.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
- if(!offline&&!isApprovedTestConfig(config,{externalBeta}))throw Error('Invalid preview backend configuration');
+ if((internalBeta||!offline)&&!isApprovedTestConfig(config,{externalBeta,internalBeta}))throw Error('Invalid preview backend configuration');
  const root=lstatSync(directory);
  if(!root.isDirectory()||root.isSymbolicLink())throw Error('Invalid preview output directory');
  if(!lstatSync(join(directory,'index.html')).isFile())throw Error('Missing preview entry');
@@ -84,7 +99,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false}={}){
    if(!entry.isFile())throw Error('Invalid preview asset');
    const bytes=readFileSync(file);
    if(bytes.includes(PRODUCTION_REF))throw Error('Production project reference found in preview');
-   if(!externalBeta&&bytes.includes(MIXED_BETA_REF))throw Error('Mixed-data beta project reference found in synthetic preview');
+   if(!externalBeta&&!internalBeta&&bytes.includes(MIXED_BETA_REF))throw Error('Mixed-data beta project reference found in synthetic preview');
    // Expected configuration alone is not enough: another embedded project
    // URL or private credential can coexist with it in a stale/mixed build.
    const content=bytes.toString('utf8');
@@ -113,15 +128,22 @@ async function main(){
   return;
  }
  const config=previewEnvironment(process.env);
- if(process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config);
+ const internalBeta=process.env.RUNNIT_NATIVE_BACKEND_MODE==='internal-beta';
+ if(internalBeta){
+  const checkout=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});
+  if(checkout.error||checkout.status!==0)throw Error('Cannot verify internal beta checkout identity');
+  validateNativeDispatch(process.env,checkout.stdout.trim());
+ }
+ if(internalBeta||process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config,fetch,{internalBeta});
  // Do not pass build credential source variables into the build subprocess.
  const env={...process.env,...config};
  for(const key of Object.keys(env))if(key.startsWith('RUNNIT_NATIVE_TEST_'))delete env[key];
  const run=spawnSync('npm',['run','build'],{env,stdio:'inherit'});
  if(run.error||run.status!==0)throw Error('Native preview web build failed');
- try{verifyPreviewBundle('dist',config);}
+ try{verifyPreviewBundle('dist',config,{internalBeta});}
  catch{throw Error('Native preview output validation failed; check expected backend and readable assets');}
- console.log('Preview output contains expected backend configuration and no known production reference.');
+ console.log(internalBeta ? 'Internal mixed-data RUNNIT-BETA build verified; not synthetic evidence.' :
+  'Preview output contains expected backend configuration and no known production reference.');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  main().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -139,3 +139,13 @@ test('manual selection is checked in prepare before dependency install or signin
  assert.match(flow.split('  testflight_archive:')[1],/needs: prepare/);
  assert.match(read('scripts/build-native-preview-web.mjs'),/spawnSync\('git',\['rev-parse','HEAD'\]/);
 });
+
+test('internal mixed-data beta is a separate explicit opt-in, not synthetic test evidence',()=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ assert.match(flow,/internal_beta:\s*\n\s*description:[^\n]*\n\s*required: true\s*\n\s*type: boolean\s*\n\s*default: false/);
+ const internal=flow.slice(flow.indexOf('- name: Build explicitly authorized internal mixed-data beta'),flow.indexOf('- name: Prepare clean native shell'));
+ assert.match(internal,/inputs.internal_beta && inputs.build_testflight && !inputs.test_backend && !inputs.build_simulator/);
+ assert.match(internal,/RUNNIT_NATIVE_BACKEND_MODE: internal-beta/);
+ assert.doesNotMatch(internal,/RUNNIT_NATIVE_TEST_DATA_CONFIRMED/);
+ assert.match(flow.split('  testflight_archive:')[1],/inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator/);
+});
