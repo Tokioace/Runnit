@@ -42,7 +42,7 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
     }
     if(activityRecords.length>=MAX_ACTIVITY_RECORDS)omittedActivityRecords++;
     else activityRecords.push(decision);
-  },mode,mode==='adaptive-activity-v1'?decision=>{
+  },mode,mode!=='v8'?decision=>{
     dispositionCounts[decision.reason]++;
     if(decision.candidate.recurrence)adaptiveDispositionCounts[decision.reason]++;
     // Keep detail of recovered-bout peaks and actual deduplication only.
@@ -54,11 +54,12 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
-    ...(mode==='adaptive-activity-v1'?{adaptiveCandidateCount:result.candidateEvents.filter(e=>e.recurrence).length}:{}),
+    ...(mode!=='v8'?{adaptiveCandidateCount:result.candidateEvents.filter(e=>e.recurrence).length}:{}),
+    ...(mode==='adaptive-transition-v1'?{transitionCandidateCount:result.candidateEvents.filter(e=>e.transitionEvidence).length}:{}),
     ...result,activityAudit:{scope:'overlapping-evaluations',counts:activityCounts,
       maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords,
-      ...(mode==='adaptive-activity-v1'?{adaptiveGroups,adaptiveAccepted}:{})},
-    ...(mode==='adaptive-activity-v1'?{commitAudit:{scope:'overlapping-evaluations',
+      ...(mode!=='v8'?{adaptiveGroups,adaptiveAccepted}:{})},
+    ...(mode!=='v8'?{commitAudit:{scope:'overlapping-evaluations',
       counts:dispositionCounts,adaptiveCounts:adaptiveDispositionCounts,
       omittedRecords:omittedDispositionRecords,records:dispositionRecords}}:{}),
     peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
@@ -82,7 +83,7 @@ export function matchesNativeWindow(report,trace){
  * offset is inferred from sample cadence or GPS. Native raw and V11-corrected
  * replay use exactly the same retained observations; no acceptance implied. */
 export function replayGhostRhythm(report,mode='v8'){
-  requireThat(mode==='v8'||mode==='adaptive-activity-v1');
+  requireThat(mode==='v8'||mode==='adaptive-activity-v1'||mode==='adaptive-transition-v1');
   requireThat(report&&typeof report==='object'&&report.schema==='runnit-ghost-diagnostic-v1'&&
     report.raw_location_included===false&&['finished','stopped'].includes(report.run_state)&&
     (report.run_state==='finished'?count(report.elapsed_ms)&&report.elapsed_ms>0:report.elapsed_ms===null)&&
@@ -142,19 +143,20 @@ export function replayGhostRhythm(report,mode='v8'){
     }
   }
   return {schema:'runnit-rhythm-private-replay-v1',diagnosticOnly:true,
-    ...(mode==='adaptive-activity-v1'?{activityMode:mode}:{}),
+    ...(mode!=='v8'?{activityMode:mode}:{}),
     runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight,
     gpsRhythmContext:rhythmGpsContext(report,web)};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
-    const compare=process.argv.length===4&&process.argv[2]==='--compare-adaptive';
+    const compare=process.argv.length===4&&['--compare-adaptive','--compare-transition'].includes(process.argv[2]);
     requireThat(process.argv.length===3||compare);
     const report=JSON.parse(readFileSync(process.argv[compare?3:2],'utf8'));
-    const baseline=replayGhostRhythm(report);
+    const transition=compare&&process.argv[2]==='--compare-transition';
+    const baseline=replayGhostRhythm(report,transition?'adaptive-activity-v1':'v8');
     console.log(JSON.stringify(compare?{diagnosticOnly:true,baseline,
-      candidate:replayGhostRhythm(report,'adaptive-activity-v1')}:baseline,null,2));
+      candidate:replayGhostRhythm(report,transition?'adaptive-transition-v1':'adaptive-activity-v1')}:baseline,null,2));
   }catch{
     console.error('Rhythm diagnostic invalid or unreadable; use a local Ghost JSON export.');
     process.exitCode=1;

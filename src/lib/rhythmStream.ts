@@ -8,6 +8,14 @@ export const RHYTHM_CONFIRMATION_DELAY_MS = 2500;
 export const RHYTHM_UPDATE_MS = 500;
 export const RHYTHM_STREAM_VERSION = 'v8-rhythm-diagnostic-v1';
 
+// Experimental temporal corroboration bounds, not gait calibration.
+const TRANSITION_HISTORY_MS=1500;
+const TRANSITION_MATCH_MS=100;
+export type RhythmTransitionEvidence = Readonly<{
+  firstObservedAtOffsetMs: number;
+  lastObservedAtOffsetMs: number;
+  rejectedPeakOffsetMs: number;
+}>;
 export type RhythmCandidate = Readonly<{
   offsetMs: number;
   frequencyHz: number;
@@ -16,6 +24,7 @@ export type RhythmCandidate = Readonly<{
   channel: number;
   availableAtOffsetMs: number;
   recurrence?: RhythmRecurrenceEvidence;
+  transitionEvidence?: RhythmTransitionEvidence;
 }>;
 export type RhythmCommittedRejection = RhythmWaveRejection & Readonly<{
   availableAtOffsetMs: number;
@@ -47,7 +56,7 @@ export type RhythmMotionWindow = Readonly<{
 }>;
 export type RhythmStreamReport = Readonly<{
   version: typeof RHYTHM_STREAM_VERSION;
-  activityMode?: 'adaptive-activity-v1';
+  activityMode?: Exclude<RhythmActivityMode,'v8'>;
   candidateEvents: readonly RhythmCandidate[];
   motionWindows: readonly RhythmMotionWindow[];
   observationOffsetMs: number | null;
@@ -89,6 +98,8 @@ export class RhythmStream {
 
   private readonly mode: RhythmActivityMode;
   private readonly onDisposition: RhythmDispositionObserver | undefined;
+  // Only provisional adaptive peaks; never survive a capture boundary.
+  private transitionHistory: RhythmCandidate[] = [];
 
   constructor(startedAtMs: number, onRejected?: RhythmRejectionObserver, onActivity?: RhythmEvaluationObserver,
     mode: RhythmActivityMode='v8', onDisposition?: RhythmDispositionObserver) {
@@ -106,8 +117,9 @@ export class RhythmStream {
   snapshot(): RhythmStreamReport {
     return {
       version:RHYTHM_STREAM_VERSION,
-      ...(this.mode==='adaptive-activity-v1'?{activityMode:this.mode}:{}),
-      candidateEvents:this.events.map(e=>({...e,...(e.recurrence?{recurrence:{...e.recurrence}}:{})})),
+      ...(this.mode!=='v8'?{activityMode:this.mode}:{}),
+      candidateEvents:this.events.map(e=>({...e,...(e.recurrence?{recurrence:{...e.recurrence}}:{}),
+        ...(e.transitionEvidence?{transitionEvidence:{...e.transitionEvidence}}:{})})),
       motionWindows:this.windows.map(w=>({...w})),
       observationOffsetMs:this.lastSample,
       watermarkOffsetMs:Number.isFinite(this.watermark)?this.watermark:null,
@@ -119,6 +131,34 @@ export class RhythmStream {
     };
   }
 
+  /** A rejected edge peak may corroborate (not create) a previously observed
+   * candidate. Require two distinct earlier evaluations of a recovered bout,
+   * keep the actual prior peak time and frequency, and never cross a committed
+   * prefix. No override of distance/spectral rejection or ordinary V8 bouts. */
+  private confirmTransitions(candidates: RhythmCandidate[], rejected: RhythmWaveRejection[],
+    future: RhythmCandidate[], limit: number, available: number): void {
+    const history=this.transitionHistory.filter(p=>
+      p.offsetMs>this.watermark&&available-p.availableAtOffsetMs<=TRANSITION_HISTORY_MS);
+    for(const r of rejected){
+      const prior=history.filter(p=>p.offsetMs<=limit&&
+        Math.abs(p.offsetMs-r.offsetMs)<=TRANSITION_MATCH_MS);
+      const latest=prior[prior.length-1];
+      if(!latest)continue;
+      const first=prior.find(p=>p.availableAtOffsetMs<latest.availableAtOffsetMs);
+      if(!first||Math.abs(first.offsetMs-latest.offsetMs)>TRANSITION_MATCH_MS)continue;
+      // Preserve current accepted candidates. Reuse the stream's separation
+      // rule rather than overriding peak distance or adding an offset.
+      if(candidates.some(c=>Math.abs(c.offsetMs-latest.offsetMs)<
+        550/Math.max(c.frequencyHz,latest.frequencyHz)))continue;
+      candidates.push({...latest,availableAtOffsetMs:available,transitionEvidence:{
+        firstObservedAtOffsetMs:first.availableAtOffsetMs,
+        lastObservedAtOffsetMs:latest.availableAtOffsetMs,rejectedPeakOffsetMs:r.offsetMs}});
+    }
+    // At most the last 1.5 s of evaluation-local peaks (500 ms schedule,
+    // bounded six-second input). Retire already committed observations.
+    this.transitionHistory=[...history.filter(p=>p.offsetMs>limit),...future];
+  }
+
   private evaluate(limit: number): void {
     if(this.lastSample===null||this.buffer.length<2||limit<=this.watermark)return;
     const observer=this.onRejected;
@@ -126,11 +166,19 @@ export class RhythmStream {
     const disposition=this.onDisposition;
     const previousWatermarkOffsetMs=Number.isFinite(this.watermark)?this.watermark:null;
     const availableAtOffsetMs=this.lastSample;
-    const bouts=analyzeRhythmPeaks(this.buffer,observer?r=>{
+    const transition=this.mode==='adaptive-transition-v1';
+    const rejected: RhythmWaveRejection[]=[];
+    const future: RhythmCandidate[]=[];
+    const bouts=analyzeRhythmPeaks(this.buffer,observer||transition?r=>{
       const offsetMs=Math.round(r.offsetMs);
       // Audit only the same newly committed prefix as the normal candidates.
       // Later overlapping windows cannot report the same committed interval.
-      if(this.watermark<offsetMs&&offsetMs<=limit)observer({...r,offsetMs,availableAtOffsetMs});
+      if(this.watermark<offsetMs&&offsetMs<=limit){
+        observer?.({...r,offsetMs,availableAtOffsetMs});
+        if(transition&&r.recurrence&&r.reason==='prominence'&&
+          Math.min(r.offsetMs-r.boutStartMs,r.boutEndMs-r.offsetMs)<=1000/r.frequencyHz)
+          rejected.push({...r,offsetMs});
+      }
     }:undefined,activity?decision=>activity({...decision,availableAtOffsetMs,
       previousWatermarkOffsetMs:Number.isFinite(this.watermark)?this.watermark:null,
       commitThroughOffsetMs:limit}):undefined,this.mode);
@@ -146,7 +194,8 @@ export class RhythmStream {
       for(const peak of bout.candidateTimesMs){
         const ms=Math.round(peak);
         const eligible=this.watermark<ms&&ms<=limit;
-        if(!eligible&&!disposition)continue;
+        const pending=transition&&!!bout.recurrence&&ms>limit;
+        if(!eligible&&!disposition&&!pending)continue;
         const candidate: RhythmCandidate={
           offsetMs:ms,frequencyHz:hz,
           baseFrequencyHz:Math.round(bout.baseHz*1000)/1000,
@@ -155,10 +204,14 @@ export class RhythmStream {
           ...(bout.recurrence?{recurrence:bout.recurrence}:{}),
         };
         if(eligible)candidates.push(candidate);
-        else disposition?.({reason:ms<=this.watermark?'at-or-before-watermark':'after-commit-limit',
-          candidate,previousWatermarkOffsetMs,commitThroughOffsetMs:limit});
+        else {
+          if(pending)future.push(candidate);
+          disposition?.({reason:ms<=this.watermark?'at-or-before-watermark':'after-commit-limit',
+            candidate,previousWatermarkOffsetMs,commitThroughOffsetMs:limit});
+        }
       }
     }
+    if(transition)this.confirmTransitions(candidates,rejected,future,limit,availableAtOffsetMs);
     for(const c of candidates.sort((a,b)=>a.offsetMs-b.offsetMs)){
       const previous=this.events[this.events.length-1];
       if(previous&&c.offsetMs-previous.offsetMs<550/Math.max(c.frequencyHz,previous.frequencyHz)){
@@ -177,6 +230,7 @@ export class RhythmStream {
     if(this.buffer.length===0)return;
     if(this.lastSample!==null)this.evaluate(this.lastSample);
     this.buffer=[];
+    this.transitionHistory=[];
     this.nextUpdate=null;
     this.gaps++;
   }
@@ -240,6 +294,7 @@ export class RhythmStream {
     if(this.lastSample!==null)this.evaluate(this.lastSample);
     this.finishedAt=t;
     this.buffer=[];
+    this.transitionHistory=[];
     return this.snapshot();
   }
 }

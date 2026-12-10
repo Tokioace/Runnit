@@ -50,7 +50,7 @@ export type RhythmActivityDecision = Readonly<{
   recurrence?: RhythmRecurrenceEvidence;
 }>;
 export type RhythmActivityObserver = (decision: RhythmActivityDecision) => void;
-export type RhythmActivityMode = 'v8' | 'adaptive-activity-v1';
+export type RhythmActivityMode = 'v8' | 'adaptive-activity-v1' | 'adaptive-transition-v1';
 
 // Symmetric 3x3 covariance eigenbasis via deterministic Jacobi rotations.
 function canonicalMotion(rows: Vector[]): Vector[] {
@@ -262,7 +262,7 @@ function analyzeSegment(samples: readonly RaceMotionSample[], onActivity?: Rhyth
   }
   const squared=rows.map(x=>x[3]*x[3]);
   const groups: Vector[]=[];
-  const islands=mode==='adaptive-activity-v1'?[] as Vector[]:null;
+  const islands=mode!=='v8'?[] as Vector[]:null;
   let begin=-1;
   // Bounded 360-grid-sample window; centered RMS uses only observed segment.
   for(let i=0;i<=rows.length;i++){
