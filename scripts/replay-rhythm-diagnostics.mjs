@@ -15,12 +15,16 @@ const unavailable=(timeOrigin,reason)=>({timeOrigin,status:'unavailable',reason}
 // the moving buffer, not a physical movement start/end.
 const MAX_EDGE_RECORDS=128;
 const MAX_ACTIVITY_RECORDS=128;
+const MAX_DISPOSITION_RECORDS=128;
 function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
   if(motion.length===0)return unavailable(timeOrigin,'no-samples');
   const edgeRejections=[],activityRecords=[];
   const activityCounts={'short-segment':0,inactive:0,'short-bout':0,'spectral-rejection':0,accepted:0};
   let maxBoutGridSamples=0,maxMergedGapSamples=0,omittedActivityRecords=0,adaptiveGroups=0,adaptiveAccepted=0;
   let distanceRejected=0,prominenceRejected=0,omittedEdgeRecords=0;
+  const dispositionCounts={'at-or-before-watermark':0,'after-commit-limit':0,deduplicated:0};
+  const adaptiveDispositionCounts={...dispositionCounts},dispositionRecords=[];
+  let omittedDispositionRecords=0;
   const result=replayRhythmPrefix(motion.map(vector),0,cutoff,r=>{
     if(r.reason==='distance')distanceRejected++;else prominenceRejected++;
     const period=1000/r.frequencyHz;
@@ -38,7 +42,15 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
     }
     if(activityRecords.length>=MAX_ACTIVITY_RECORDS)omittedActivityRecords++;
     else activityRecords.push(decision);
-  },mode);
+  },mode,mode==='adaptive-activity-v1'?decision=>{
+    dispositionCounts[decision.reason]++;
+    if(decision.candidate.recurrence)adaptiveDispositionCounts[decision.reason]++;
+    // Keep detail of recovered-bout peaks and actual deduplication only.
+    // Other dispositions still contribute to the aggregate counters.
+    if(!decision.candidate.recurrence&&decision.reason!=='deduplicated')return;
+    if(dispositionRecords.length>=MAX_DISPOSITION_RECORDS)omittedDispositionRecords++;
+    else dispositionRecords.push(decision);
+  }:undefined);
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
@@ -46,6 +58,9 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
     ...result,activityAudit:{scope:'overlapping-evaluations',counts:activityCounts,
       maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords,
       ...(mode==='adaptive-activity-v1'?{adaptiveGroups,adaptiveAccepted}:{})},
+    ...(mode==='adaptive-activity-v1'?{commitAudit:{scope:'overlapping-evaluations',
+      counts:dispositionCounts,adaptiveCounts:adaptiveDispositionCounts,
+      omittedRecords:omittedDispositionRecords,records:dispositionRecords}}:{}),
     peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
       edgeRejections:edgeRejections.sort((a,b)=>a.offsetMs-b.offsetMs)}};
 }
