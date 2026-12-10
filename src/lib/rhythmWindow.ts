@@ -16,6 +16,13 @@ const MIN_BIN = Math.ceil(0.8 * NFFT / FS);
 const MAX_BIN = Math.floor(4.8 * NFFT / FS);
 const HZ = FS / NFFT;
 type Vector = number[];
+/** RMS island center intervals are movement evidence, not footfall periods. */
+export type RhythmRecurrenceEvidence = Readonly<{
+  islandCount: number;
+  minCenterIntervalMs: number;
+  maxCenterIntervalMs: number;
+  meanCenterIntervalMs: number;
+}>;
 export type RhythmBout = Readonly<{
   startMs: number;
   endMs: number;
@@ -25,6 +32,7 @@ export type RhythmBout = Readonly<{
   channel: number;
   concentration: number;
   signal: readonly number[];
+  recurrence?: RhythmRecurrenceEvidence;
 }>;
 
 /** Evaluation-local activity evidence; overlapping windows are not unique bouts.
@@ -39,6 +47,7 @@ export type RhythmActivityDecision = Readonly<{
   maxMergedGapSamples: number;
   precedingGapSamples: number | null;
   adaptive?: true;
+  recurrence?: RhythmRecurrenceEvidence;
 }>;
 export type RhythmActivityObserver = (decision: RhythmActivityDecision) => void;
 export type RhythmActivityMode = 'v8' | 'adaptive-activity-v1';
@@ -193,12 +202,18 @@ function recoverShortActivityGroups(groups: Vector[], islands: Vector[]): Vector
       if(chain.length<3)return;
       const start=chain[0][0],end=chain[chain.length-1][1];
       if(end-start<MIN_BOUT)return;
-      let active=0,maxGap=0;
+      let active=0,maxGap=0,minPeriod=Infinity,maxPeriod=0,totalPeriod=0;
       for(let j=0;j<chain.length;j++){
         active+=chain[j][1]-chain[j][0];
-        if(j>0)maxGap=Math.max(maxGap,chain[j][0]-chain[j-1][1]);
+        if(j>0){
+          maxGap=Math.max(maxGap,chain[j][0]-chain[j-1][1]);
+          const period=(chain[j][0]+chain[j][1]-chain[j-1][0]-chain[j-1][1])/2;
+          minPeriod=Math.min(minPeriod,period);
+          maxPeriod=Math.max(maxPeriod,period);
+          totalPeriod+=period;
+        }
       }
-      recovered.push([start,end,active,maxGap,1]);
+      recovered.push([start,end,active,maxGap,1,chain.length,minPeriod,maxPeriod,totalPeriod/(chain.length-1)]);
     };
     while(rawIndex<islands.length&&islands[rawIndex][0]<lo)rawIndex++;
     while(rawIndex<islands.length&&islands[rawIndex][1]<=hi){
@@ -276,7 +291,9 @@ function analyzeSegment(samples: readonly RaceMotionSample[], onActivity?: Rhyth
     endMs:origin+(rows.length-1)*1000/FS,gridSamples:rows.length,
     activeSamples:0,maxMergedGapSamples:0,precedingGapSamples:null});
   let previousEnd: number | null=null;
-  for(const [lo,hi,activeSamples,maxMergedGapSamples,adaptive] of islands?recoverShortActivityGroups(groups,islands):groups){
+  for(const [lo,hi,activeSamples,maxMergedGapSamples,adaptive,islandCount,minPeriod,maxPeriod,meanPeriod] of islands?recoverShortActivityGroups(groups,islands):groups){
+    const recurrence=adaptive===1?{islandCount,minCenterIntervalMs:minPeriod*1000/FS,
+      maxCenterIntervalMs:maxPeriod*1000/FS,meanCenterIntervalMs:meanPeriod*1000/FS}:undefined;
     const longEnough=hi-lo>=MIN_BOUT;
     const bout=longEnough?selectSpectrum(rows.slice(lo,hi),origin+lo*1000/FS):null;
     if(onActivity){
@@ -284,10 +301,10 @@ function analyzeSegment(samples: readonly RaceMotionSample[], onActivity?: Rhyth
         startMs:origin+lo*1000/FS,endMs:origin+(hi-1)*1000/FS,
         gridSamples:hi-lo,activeSamples,maxMergedGapSamples,
         precedingGapSamples:previousEnd===null?null:lo-previousEnd,
-        ...(adaptive===1?{adaptive:true as const}:{})});
+        ...(recurrence?{adaptive:true as const,recurrence}:{})});
       previousEnd=hi;
     }
-    if(bout)result.push(bout);
+    if(bout)result.push(recurrence?{...bout,recurrence}:bout);
   }
   return result;
 }
