@@ -18,8 +18,13 @@ test('native preparation retires on GPS shutdown, rejected GO and countdown abor
 test('native arm timing uses actual Web GO and survives terminal cleanup in local export',()=>{
  assert.match(source,/void nativePreparation.current\?\.arm\(target, startMono\)/);
  const owner=readFileSync(new URL('../src/lib/ghostNativePreparation.ts',import.meta.url),'utf8');
- const finish=owner.slice(owner.indexOf('finish(isCurrent:'),owner.indexOf('  close() {'));
- assert.ok(finish.indexOf('const timing = armTiming') < finish.indexOf('this.close()'));
+ const start=owner.indexOf('finish(isCurrent:');
+ const end=owner.indexOf('  close(discardOrientation = true) {',start);
+ assert.ok(start>=0&&end>start);
+ const finish=owner.slice(start,end);
+ const timing=finish.indexOf('const timing = armTiming');
+ const close=finish.indexOf('this.close(!old)');
+ assert.ok(timing>=0&&close>timing);
  assert.match(finish,/armTiming: timing/);
  assert.match(source,/const nativeResult: NativeTerminalResult \| null = owner\?\.finish\(/);
  assert.match(source,/ghostNativeDiagnostic\(nativeTerminal.current\?\.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current\?\.armTiming\)/);

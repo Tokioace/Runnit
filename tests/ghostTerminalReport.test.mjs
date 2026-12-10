@@ -18,17 +18,17 @@ test('Ghost Run records a stable terminal timestamp before displaying the summar
 test('terminal export cannot use a previous run snapshot after a new start or screen retirement',()=>{
  const a=source.indexOf('const beginRun ='),b=source.indexOf('useEffect(() =>',a);
  assert.ok(a>=0&&b>a);
- assert.match(source.slice(a,b),/activeRef.current = first;\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
+ assert.match(source.slice(a,b),/activeRef.current = first;\s*nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
  const c=source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),d=source.indexOf('}, [stopGps]);',c);
  assert.ok(c>=0&&d>c);
- assert.match(source.slice(c,d),/activeRef.current = null;\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
+ assert.match(source.slice(c,d),/activeRef.current = null;\s*nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;/);
 });
 test('explicit reset drops discarded measurement data immediately without deleting stored runs',()=>{
  const a=source.indexOf('const reset ='),b=source.indexOf('const elapsedMs =',a);
  assert.ok(a>=0&&b>a);
  const reset=source.slice(a,b);
  assert.match(reset,/if \(savePendingRef.current \|\| phaseRef.current === 'running' \|\| phaseRef.current === 'countdown'\) return;/);
- assert.match(reset,/activeRef.current = null;\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;\s*startedRef.current = null;/);
+ assert.match(reset,/activeRef.current = null;\s*nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal.current = null;\s*terminalReportRef.current = null;\s*startedRef.current = null;/);
  assert.match(reset,/gpsTraceRef.current = \[\];\s*motionTraceRef.current = \[\];\s*gpsTraceOmittedRef.current = 0;\s*firstMotionOmittedMsRef.current = null;/);
  assert.match(reset,/stepRef.current.reset\(\);\s*lastMotionAt.current = null;\s*gapCountRef.current = 0;/);
  assert.doesNotMatch(reset,/supabase|localStorage|setSavedRuns/);
@@ -38,8 +38,8 @@ test('native terminal response is scoped to captured lifetime and cleared on cle
  assert.match(source,/const isNativeResultLive = lifetime\.current\.capture\(\);/);
  assert.match(source,/owner\?\.finish\(\s*\(\) => nativeTerminal\.current === nativeResult && isNativeResultLive\(\)/);
  const owner=readFileSync(new URL('../src/lib/ghostNativePreparation.ts',import.meta.url),'utf8');
- assert.match(owner,/if \(next && isCurrent\(\)\) result\.report = next;/);
- assert.match(source,/lifetime\.current\.close\(\);[\s\S]*?nativeTerminal\.current = null;/);
+ assert.match(owner,/if \(next && !retired && isCurrent\(\)\) result\.report = next;/);
+ assert.match(source,/lifetime\.current\.close\(\);[\s\S]*?nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal\.current = null;/);
 });
 
 test('early diagnostic export explicitly marks outstanding native finish',()=>{
