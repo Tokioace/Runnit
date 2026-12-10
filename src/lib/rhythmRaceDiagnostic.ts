@@ -70,7 +70,7 @@ export function isLocalRhythmDiagnostic(value: unknown): boolean {
   const r=value as Record<string,unknown>;
   const keys=['version','diagnosticOnly','timeOrigin','status','reason','candidateCount',
     'harmonicCandidateCount','sampleCount','gapCount','minFrequencyHz','maxFrequencyHz'];
-  if(Object.keys(r).length!==keys.length||!keys.every(k=>Object.hasOwn(r,k))||
+  if(Object.keys(r).length!==keys.length||!keys.every(k=>Object.prototype.hasOwnProperty.call(r,k))||
     r.version!==RHYTHM_STREAM_VERSION||r.diagnosticOnly!==true||r.timeOrigin!=='web_go')return false;
   const metrics=[r.candidateCount,r.harmonicCandidateCount,r.sampleCount,r.gapCount,r.minFrequencyHz,r.maxFrequencyHz];
   if(r.status==='unavailable')return ['no-samples','interrupted','truncated','invalid-or-capacity'].includes(r.reason as string)&&metrics.every(v=>v===null);
