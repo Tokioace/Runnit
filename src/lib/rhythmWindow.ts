@@ -3,7 +3,8 @@ import { MAX_MOTION_GAP_MS } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 
 /** Offline V8 reference front end. Not a step count or live race evidence. */
-const FS = 60;
+export const RHYTHM_SAMPLE_HZ = 60;
+const FS = RHYTHM_SAMPLE_HZ;
 export const RHYTHM_WINDOW_MS = 6000;
 export const RHYTHM_MAX_SAMPLES = 1200;
 const NFFT = 4096;
