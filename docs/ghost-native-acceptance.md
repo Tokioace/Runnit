@@ -99,3 +99,22 @@ Der bereits gemessene Betrag bleibt erhalten. Keine Umrechnung in g,
 keine geografische ENU-Zusage und keine Kompensation realer Dreh- oder
 Kontaktbeschleunigung. Die V12.1-Terminal- und Randlückenprüfung folgt
 separat; die Ergebnisse sind ausschließlich diagnostisch.
+
+### V12.1-Preflight für die native Offline-Auswertung
+
+`nativePreflight` weist die native Terminalfensterprüfung separat aus:
+gültiges Ziel 50/75/100 m, terminaler nativer Status, gültiger Startoffset,
+nicht invalider Sprint und native Spurdauer höchstens Probezeit minus
+Arm-Offset plus 0,001 ms. Kein Abgleich mit Web-Elapsed, keine Gleichsetzung
+eines abgeschlossenen Probevorgangs mit einem erfolgreichen Rennfinish.
+Erfassungslücken größer als 250 ms werden an beiden Rändern und innerhalb
+der Spur getrennt dokumentiert. Bei Randlücken sind beide A/B-Replays
+`partial`; `gapCount` bleibt die interne Stream-Lückenzahl.
+`nativePreflight.edgeGapCount`, `leadingUnobservedMs` und
+`trailingUnobservedMs` machen die Randlücken explizit.
+Strukturell ungültige Exporte werden weiterhin abgelehnt; unpassendes
+Terminalfenster, fehlende/trunkierte/zu kurze Spur oder ungültige native
+Bewegung ergibt keine native Kandidatenzahl. Bei ungültiger Rotationsmatrix
+bleibt die rohe Diagnose wie in V11 erhalten, die Korrektur ist nicht
+verfügbar. Alle Ergebnisse sind rein diagnostisch; unabhängige Referenz
+und physische Geräteabnahme bleiben erforderlich.

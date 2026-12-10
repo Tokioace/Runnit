@@ -24,7 +24,9 @@ const trace=motion=>({schema:'runnit-native-orientation-v1',attitude_frame:'refe
  duration_ms:motion.at(-1)?.t_ms??0,retained_samples:motion.length,missing_orientation_samples:0,truncated:false,motion});
 const report=motion=>({schema:'runnit-ghost-diagnostic-v1',raw_location_included:false,
  run_state:'stopped',elapsed_ms:null,motion:[],motion_samples:0,motion_gaps:0,steps_count:0,interrupted:false,
- diagnostics:{motionTraceTruncated:false},native_diagnostic_pending:false,native_orientation_trace:trace(motion)});
+ diagnostics:{motionTraceTruncated:false},target_distance_m:50,native_diagnostic_pending:false,native_orientation_trace:trace(motion),
+ native_diagnostic:{diagnostic_only:true,status:'completed',elapsedMs:(motion.at(-1)?.t_ms??0)+3000,
+   sprint:{targetM:50,invalid:false,startOffsetMs:3000}}});
 test('proper rotation gate rejects scale, shear, reflection, sparse and nonfinite matrices',()=>{
  assert.equal(isProperAttitudeMatrix(identity),true);
  assert.equal(isProperAttitudeMatrix(rotation(.2,.8,-1.7)),true);
