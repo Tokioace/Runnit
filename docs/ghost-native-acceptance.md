@@ -219,3 +219,27 @@ Das opt-in Skript vergleicht V8, adaptive-activity-v1 und adaptive-transition-v1
 `node --experimental-strip-types scripts/replay-rhythm-diagnostics.mjs --native-motion-context /privater/pfad/export.json`
 
 Verwendet den bestehenden adaptiven Transition-Replay und dessen korrigierte native Arm-Zeitfenster. Je vorhandenes Sample einmal in oder außerhalb dieser Fenster: RMS der Gerätebeschleunigung, der Projektion auf den normierten Schwerkraftvektor, der horizontalen Komponente (Kreuzprodukt) und der Drehrate sowie vertikaler Beschleunigungsenergieanteil. Gleiche Samplegewichte, keine Zeitintegration, keine erneute FFT oder Interpolation. Der vorhandene native Terminal-/Lücken-/Matrix-Preflight bleibt maßgeblich; fehlende, ungültige oder abgeschnittene Daten liefern unavailable, partielle Evidenz bleibt partial. Leere Teilmengen liefern null statt einer erfundenen Nullmessung. Das Fehlen eines Rhythmusfensters beweist keinen Stillstand. Keine Gleichsetzung mit Web-GO, keine neuen Rohdaten im Bericht, keine zusätzlichen Sensorlistener. Die Auswertung nutzt dieselben Sensordaten und ist daher keine unabhängige Fußkontaktreferenz. Gyroskopwerte alleine unterscheiden Schritte nicht sicher von Handbewegung; keine Grenzwerte oder Sanktionen ableiten. Vor Klassifikation reale Negativkontrollen und unabhängige Fußkontaktreferenzen gemäß bestehendem Feldprotokoll.
+
+### Kurztestreihe mit TestFlight #951 (Screening, keine Release-Abnahme)
+
+Die vorhandenen Ghost-Exporte reichen aus; keine neue App-Version und keine GPS-Zieldurchquerung nötig. Je ein gestoppter Ghost 50 m pro Bedingung; bei wenig Platz nur gehen, nicht sprinten. Nach GO ca. 2 s ruhig, Bewegungsaufgabe, anschließend ca. 2 s ruhig stehen und stoppen. Möglichst innerhalb von 15–18 s nach GO bleiben, damit das native Fenster nicht vorzeitig endet; tatsächlich exportierte Dauer prüfen. Pro Bedingung eine separate Datei. Keine Bewegung während Countdown, keine Bewegung zum Stoppen des Handys als Fußkontakt zählen. Bei Fehler Datei nicht als Nullmessung behandeln, Versuch protokollieren.
+
+| Slot | Aufgabe | Trageposition |
+|---|---|---|
+| S01 | 10 s ruhig stehen | Hand |
+| S02 | 8–10 s Handy langsam hin und her drehen, Füße still | Hand |
+| S03 | 8–10 s rhythmisch Handy auf/ab bewegen, Füße still | Hand |
+| S04 | 10 s ruhig stehen | Hosentasche |
+| S05 | 10 sehr langsame Schritte | Hosentasche |
+| S06 | 10 normale Schritte | Hosentasche |
+| S07 | 4 langsame, 4 etwas schnellere, 4 langsame Schritte | Hosentasche |
+| S08 | 5 Schritte, 2 s Pause, 5 Schritte | Hosentasche |
+
+Schrittzahlen sind Aufgaben, keine Referenzwerte. Alle tatsächlichen Fußkontakte einschließlich Bremsschritten unabhängig zählen; bei Abweichung tatsächliche Zahl notieren. Positive Referenzen möglichst mit zweitem Gerät/Beobachter nach bestehendem Protokoll; nur bei sicherer vollständiger Zuordnung zum jeweiligen Web-GO- bzw. nativen Arm-Prefix im jeweiligen Feld eintragen. Selbstzählung ohne unabhängigen Beobachter bleibt explorativ, im Auswerter Referenz null. Nullreferenz nur bei bestätigtem Stillstand der Füße über den gesamten jeweiligen Beobachtungszeitraum. Native und Web nicht gleichsetzen, fehlende/partielle Evidenz nicht als Null werten. S09–S16 wiederholen dieselben Bedingungen als getrennte Validierungsgruppe; erst nach festgelegten Änderungen verwenden, keine nachträgliche Abstimmung auf die Validierung. Wenn ein Versuch nicht auswertbar ist, ihn als Fehler behalten. Private Dateien und Videos nicht veröffentlichen.
+
+```sh
+node --experimental-strip-types scripts/summarize-rhythm-short-trials.mjs --plan > private-short-plan.json
+node --experimental-strip-types scripts/summarize-rhythm-short-trials.mjs private-short-plan.json
+```
+
+Die Slots behalten beide getrennten Referenzfelder (web/native), Status und den vorhandenen lokalen Ghost-Export als report. not-run, failed-no-export, failed-invalid-export oder captured; bei nicht erfasstem Export report null. Der Bericht verwendet den vorhandenen V8- und Transition-Replay, den korrigierten nativen Pfad und den bestehenden Bewegungskontext. Fehler nur auf paarweise vollständigen Spuren mit unabhängiger Referenz; alle Versuche bleiben im Nenner, Kalibrierung/Validierung und Nullkontrollen/Gehversuche getrennt. Nur lokale diagnostische Aggregation; keine offiziellen Werte, kein zusätzlicher Sensorlistener, keine Änderung der regulären 30–50 Distanzversuche oder Release-Freigabe.
