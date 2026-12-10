@@ -142,7 +142,7 @@ const exactKeys = (value,keys) => value && typeof value==='object' && !Array.isA
   Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
 // Match the native local-export contract, not the Web GO window. Only
 // structural/producer bounds are checked; orientation is never performance evidence.
-function validateNativeOrientationTrace(trace) {
+export function validateNativeOrientationTrace(trace) {
   const keys=['schema','attitude_frame','time_origin','diagnostic_only','reference_frame',
     'duration_ms','retained_samples','missing_orientation_samples','truncated','motion'];
   const sampleKeys=['t_ms','ax','ay','az','magnitude','gravity_mps2','rotation_rate_rad_s','attitude_matrix','attitude_t_ms'];

@@ -38,3 +38,34 @@ FairPlay separat mit normalen Läufen, sicher kontrollierten Transportmustern un
 
 ## Freigabe
 Erst nach dokumentierter Ghost-Abnahme native Architektur auf 1v1 übertragen. Offizielle Zeitmessung und Ranglisten erst nach eigener Validierung ändern. Release-Tracker #399 nur mit tatsächlichen Belegen aktualisieren.
+
+### Lokaler rhythmischer Replay (Diagnose, keine Abnahme)
+
+`node --experimental-strip-types scripts/replay-rhythm-diagnostics.mjs /privater/pfad/export.json`
+
+Der Befehl liest den vorhandenen Ghost/Solo-Export lokal und gibt ausschließlich
+abgeleitete Kandidaten, Frequenzherkunft, relative Zeitfenster und
+Erfassungsevidenz aus. Keine Dateinamen, GPS-Positionen, Rohvektoren, Identitäten,
+Netzwerkzugriffe oder Writes. Web-GO und native Arm-Zeitbasis werden getrennt
+ausgewertet; native Vektoren bleiben in Geräteachsen. Keine Annahme eines
+gemeinsamen Rennfensters und keine Orientierungsprojektion in diesem Schritt.
+Fehlende, abgeschnittene oder explizit unterbrochene Aufzeichnungen ohne
+Unterbrechungsgrenzen sind nicht als vollständiger Replay auswertbar; sichtbare
+Zeitlücken kennzeichnen ein partielles Ergebnis. `observed-prefix` bezeichnet
+nur die vorhandene Spur, ausdrücklich keine verifizierte Schrittzahl.
+Ein retrospektiver Finish-Cutoff wird über die gemeinsame
+`replayRhythmPrefix`-Funktion vor der Filterung erzwungen.
+
+Die Frequenzherkunft stammt aus derselben Spektralanalyse wie der Kandidat:
+`baseFrequencyHz`, `frequencyHz`, `harmonicSelected`, `channel`.
+Ein dominantes schnelles Spektrum kann auch **ohne** explizite Harmonikauswahl
+auftreten. Deshalb niemals pauschal schnelle Kandidaten halbieren oder anhand
+eines alten Live-Zählers als Fehlzählung einstufen. Unabhängige Fußkontakt-
+Referenz und unterschiedliche Tragepositionen bleiben erforderlich.
+
+Numerische Abgrenzung zur Python-V8: exakt sechs Sekunden sind im TypeScript
+ein halboffenes Raster mit 360 Punkten. Bei absoluter Sekundenarithmetik kann
+NumPy `arange` durch binäre Rundung vereinzelt den 361. Endpunkt aufnehmen.
+Das kann eine grenznahe terminale Prominenz verändern. Kein Nachbau des
+Gleitkommaeffekts und keine globale Schwellenänderung; Randwellen separat
+validieren. Private Originalaufzeichnungen gehören nicht ins Repository.

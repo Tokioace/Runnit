@@ -11,6 +11,9 @@ export const RHYTHM_STREAM_VERSION = 'v8-rhythm-diagnostic-v1';
 export type RhythmCandidate = Readonly<{
   offsetMs: number;
   frequencyHz: number;
+  baseFrequencyHz: number;
+  harmonicSelected: boolean;
+  channel: number;
   availableAtOffsetMs: number;
 }>;
 export type RhythmMotionWindow = Readonly<{
@@ -93,7 +96,10 @@ export class RhythmStream {
       for(const peak of bout.candidateTimesMs){
         const ms=Math.round(peak);
         if(this.watermark<ms&&ms<=limit)candidates.push({
-          offsetMs:ms,frequencyHz:hz,availableAtOffsetMs:this.lastSample,
+          offsetMs:ms,frequencyHz:hz,
+          baseFrequencyHz:Math.round(bout.baseHz*1000)/1000,
+          harmonicSelected:bout.harmonicSelected,channel:bout.channel,
+          availableAtOffsetMs:this.lastSample,
         });
       }
     }
@@ -176,4 +182,24 @@ export class RhythmStream {
     this.buffer=[];
     return this.snapshot();
   }
+}
+
+/** Reconstruct a retrospective terminal window from the retained chronological
+ * capture, never from candidates influenced by later samples. Call only when
+ * the caller knows the capture's time origin and has no unrecorded explicit
+ * interruption. Validate chronological order even after the finish so a
+ * later array entry cannot conceal an earlier observation. */
+export function replayRhythmPrefix(samples: readonly RaceMotionSample[],
+  startedAtMs: number, finishedAtMs: number): RhythmStreamReport {
+  if(!Number.isFinite(finishedAtMs)||finishedAtMs<startedAtMs||
+    samples.length>MAX_RACE_MOTION_SAMPLES)throw new RangeError('Invalid rhythm replay window');
+  const stream=new RhythmStream(startedAtMs);
+  let previous=-Infinity;
+  for(const sample of samples){
+    const t=sample.timestampMs;
+    if(!Number.isFinite(t)||t<startedAtMs||t<=previous)throw new RangeError('Invalid rhythm replay order');
+    previous=t;
+    if(t<=finishedAtMs&&!stream.push(sample))throw new RangeError('Invalid rhythm replay sample');
+  }
+  return stream.finishAt(finishedAtMs);
 }
