@@ -85,3 +85,17 @@ Abnahmemetriken. Abgeschnittene, explizit unterbrochene oder ungültige Spuren
 bleiben unavailable, erkannte Lücken partial. Die native Arm-Spur bleibt
 separat; die Matrixkorrektur folgt im Offline-Replay. Geräte-CPU und
 Exportlatenz müssen noch gemessen werden.
+
+### V11-Orientierung im privaten Offline-Replay
+
+Der vorhandene CLI-Befehl enthält zusätzlich `nativeCorrected` und
+`attitudeStatus`. Native Roh- und korrigierte Spur benutzen denselben
+Sample-Prefix und dieselbe V8-Auswertung, getrennt von Web-GO.
+Die transponierte reference-to-device-Matrix projiziert in ein fixes
+Bezugssystem, einschließlich vertikaler Achse. Orthogonalität und
+Determinante +1 werden mit V11-Toleranz 0,001 geprüft; fehlende,
+ungültige oder zeitlich nicht zugehörige Matrizen werden nie ersetzt.
+Der bereits gemessene Betrag bleibt erhalten. Keine Umrechnung in g,
+keine geografische ENU-Zusage und keine Kompensation realer Dreh- oder
+Kontaktbeschleunigung. Die V12.1-Terminal- und Randlückenprüfung folgt
+separat; die Ergebnisse sind ausschließlich diagnostisch.
