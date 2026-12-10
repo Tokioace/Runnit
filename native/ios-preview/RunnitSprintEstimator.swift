@@ -114,6 +114,29 @@ struct RunnitMotionCapture {
                 "truncated": firstOmittedTime.map { $0 <= end } ?? false,
                 "motion": motion]
     }
+    // Only the owning, armed terminal Ghost run may enrich its user-initiated
+    // export. Keep the existing aggregate-only JS report and share lifecycle.
+    static func localDiagnosticData(_ original: Data, filename: String, requestedRunID: String?,
+                                    runID: String?, status: String, targetM: Int?,
+                                    trace: [String: Any]?) -> Data {
+        guard let id = requestedRunID, id == runID,
+              status == "completed" || status == "stopped",
+              let target = targetM, [50, 75, 100].contains(target), let trace = trace,
+              filename == "runnit-ghost-run-\(target)m.json",
+              var object = (try? JSONSerialization.jsonObject(with: original)) as? [String: Any],
+              object["schema"] as? String == "runnit-ghost-diagnostic-v1",
+              object["target_distance_m"] as? Int == target,
+              object["native_diagnostic_pending"] as? Bool == false,
+              let native = object["native_diagnostic"] as? [String: Any],
+              let nativeSprint = native["sprint"] as? [String: Any],
+              nativeSprint["targetM"] as? Int == target
+        else { return original }
+        object["native_motion_trace"] = trace
+        guard let enriched = try? JSONSerialization.data(withJSONObject: object),
+              enriched.count <= 16 * 1024 * 1024 else { return original }
+        return enriched
+    }
+
     private func median(_ values: [Double]) -> Double {
         let sorted = values.sorted()
         let i = sorted.count / 2
