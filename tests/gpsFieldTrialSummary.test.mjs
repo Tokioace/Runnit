@@ -6,6 +6,7 @@ import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservat
 import {syntheticPoint,gpsGapDiagnostics,observedGpsAcceleration,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelReferenceReport} from '../src/lib/duelGpsMeasurement.ts';
 import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
+import {ghostRhythmDiagnostic} from '../src/lib/rhythmRaceDiagnostic.ts';
 import {ghostNativeDiagnostic} from '../src/lib/ghostNativeDiagnostic.ts';
 
 
@@ -369,7 +370,7 @@ function ghostExport(state){
  const finished=state.finishTimestampMs!==null;
  const summary=ghostSummary(state,0,0,0,'unavailable',false,finished);
  return exportedObject('src/screens/GhostRunScreen.tsx','const exportJson =','const report = {',{
-  summary,state,terminal:{recordedAt:'local-test'},ghostTraceDiagnostics,ghostNativeDiagnostic,
+  summary,state,terminal:{recordedAt:'local-test'},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
   gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:null},motionTraceRef:{current:[]},
   nativeTerminal:{current:null},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
  });
@@ -576,4 +577,19 @@ test('stopped Ghost trace stays diagnostic and does not create a finish',()=>{
  report.native_orientation_trace=nativeOrientationTrace();
  assert.deepEqual(summarizeFieldTrials(trials,'ghost'),baseline);
  assert.equal(baseline.distances[0].unfinished,1);
+});
+
+test('optional rhythm aggregate is validated but never enters acceptance statistics',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan(),report=mode==='ghost'?ghostReport(50):duelReport(50);
+  attach(trials[0],report);
+  const baseline=summarizeFieldTrials(trials,mode);
+  const r=ghostRhythmDiagnostic([],null,null,false,0);
+  report.rhythm_diagnostic=r;
+  assert.deepEqual(summarizeFieldTrials(trials,mode),baseline);
+  for(const bad of [{...r,userId:'private'},{...r,diagnosticOnly:false},{...r,timeOrigin:'native_arm'},{...r,candidateCount:0},null]){
+    report.rhythm_diagnostic=bad;
+    assert.throws(()=>summarizeFieldTrials(trials,mode),/Invalid rhythm diagnostic/);
+  }
+ }
 });

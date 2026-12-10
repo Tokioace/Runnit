@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
 import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
+import type { RhythmDiagnosticReader } from '../../lib/rhythmRaceDiagnostic';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDuelResults } from '../../db/getDuelResults';
 import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
@@ -30,6 +31,7 @@ type Props = {
   isDemo: boolean;
   submissionError: string | null;
   referenceReport?: DuelReferenceReport;
+  rhythmDiagnosticReader?: RhythmDiagnosticReader;
   onRetrySubmit: () => Promise<void>;
   onAbort: () => Promise<void>;
   onClose: () => void;
@@ -44,7 +46,7 @@ function displayRunnerName(value: unknown): string {
 }
 
 export default function DuelFinishScreen({
-  supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport,
+  supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport, rhythmDiagnosticReader,
   onRetrySubmit, onAbort, onClose,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
@@ -65,7 +67,7 @@ export default function DuelFinishScreen({
     exportPendingRef.current = false;
     setExportPending(false);
     return () => lifetime.close();
-  }, [duelId, userId, referenceReport]);
+  }, [duelId, userId, referenceReport, rhythmDiagnosticReader]);
   const playedRef = useRef(false);
   const pendingActionRef = useRef<'retry' | 'abort' | null>(null);
 
@@ -193,7 +195,8 @@ export default function DuelFinishScreen({
     exportPendingRef.current = true;
     setExportPending(true);
     try {
-      await exportRaceDiagnostic(window, JSON.stringify(referenceReport), targetDistanceM, 'duel');
+      const report = rhythmDiagnosticReader ? { ...referenceReport, rhythm_diagnostic: rhythmDiagnosticReader() } : referenceReport;
+      await exportRaceDiagnostic(window, JSON.stringify(report), targetDistanceM, 'duel');
     } catch {
       if (isLive()) window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
     } finally {

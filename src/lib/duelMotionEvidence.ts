@@ -1,6 +1,7 @@
 import { MAX_RACE_MOTION_SAMPLES, motionCaptureTruncatedAt, summarizeMotionWindow } from './motionGap.ts';
 import { isValidAccelerationMagnitude } from './motionMagnitude.ts';
 import { analyzeSprintCadence, type SprintMotionSample } from './sprintCadence.ts';
+import { summarizeCapturedRhythm, type LocalRhythmDiagnostic, type RhythmDiagnosticReader } from './rhythmRaceDiagnostic.ts';
 
 export type DuelMotionEvidence = Readonly<{
   motionEvidence: 'consistent' | 'uncertain' | 'incomplete';
@@ -132,6 +133,23 @@ export class DuelMotionCapture {
     }
     this.samples.push({ ...sample });
     return true;
+  }
+
+  /** Terminal prefix retained only by the local result owner. No analysis
+   * during finish; release sample references after first manual export. */
+  rhythmDiagnosticReader(finishedAtMs: number, reportedGaps: number): RhythmDiagnosticReader {
+    const start=this.startedAtMs;
+    const interrupted=this.firstResumeMs!==null&&this.firstResumeMs<=finishedAtMs;
+    const truncated=motionCaptureTruncatedAt(this.firstOmittedMs,finishedAtMs);
+    let prefix=this.samples.filter(s=>s.timestampMs<=finishedAtMs);
+    let cached:LocalRhythmDiagnostic|undefined;
+    return ()=>{
+      if(cached===undefined){
+        cached=summarizeCapturedRhythm(prefix,start,finishedAtMs,interrupted,truncated,reportedGaps);
+        prefix=[];
+      }
+      return cached;
+    };
   }
 
   summarize(finishedAtMs: number, distanceM: number): DuelMotionEvidence {
