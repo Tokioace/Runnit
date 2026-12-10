@@ -31,7 +31,13 @@ test('late host preflight, join, ready and abort cannot transition an old instan
  const ready=map.slice(start,end);
  assert.match(ready,/const stillCurrent = \(\) => finishAccountRef.current === authUser.id &&\s*activeDuelIdRef.current === matchedDuel.id &&\s*!endedDuelIdsRef.current.has\(matchedDuel.id\) &&\s*!completedDuelIdsRef.current.has\(matchedDuel.id\);/);
  assert.match(ready,/await readyForDuel\(supabase, matchedDuel.id\);\s*if \(!stillCurrent\(\)\) return;/);
- assert.match(map,/onFinish=\{\(endedAt, metrics, referenceReport\) => \{\s*if \(finishAccountRef.current !== authUser.id \|\| endedDuelIdsRef.current.has\(race.duelId\)\) return;/);
+ // The local rhythm reader must obey the same account/terminal ownership.
+ assert.match(map,/onFinish=\{\(endedAt, metrics, referenceReport, rhythmDiagnosticReader\) => \{\s*if \(finishAccountRef.current !== authUser.id \|\| endedDuelIdsRef.current.has\(race.duelId\)\) return;/);
+ const finish=map.slice(map.indexOf('onFinish={(endedAt, metrics, referenceReport, rhythmDiagnosticReader) => {'),map.indexOf('<DuelFinishScreen'));
+ const guard=finish.indexOf('finishAccountRef.current !== authUser.id');
+ const local=finish.indexOf('rhythmDiagnosticReader: rhythmDiagnosticReader');
+ assert.ok(guard>=0&&local>guard);
+ assert.doesNotMatch(finish.slice(finish.indexOf('const payload: PendingFinish')),/rhythmDiagnosticReader|rhythm_diagnostic/);
 });
 test('retiring the map does not delete saved account-scoped finish or active race keys',()=>{
  const map=read('src/screens/MapScreen.tsx');
