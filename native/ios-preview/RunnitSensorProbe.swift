@@ -1,4 +1,5 @@
-// Foreground-only diagnostic: no coordinates or raw motion samples leave native code.
+// Foreground-only diagnostic: no coordinates or raw motion samples cross the live JS bridge.
+// A user-initiated local Ghost JSON export may include bounded native motion evidence.
 import Foundation
 import UIKit
 import CoreLocation
@@ -61,6 +62,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var stationaryBias = RunnitStationaryBias()
     private var sprintBias: (east: Double, north: Double)?
     private var finalMotion: RunnitMotionSummary?
+    // Native-only terminal snapshot, scoped to runID and cleared before a replacement probe.
+    private var finalOrientationTrace: [String: Any]?
 
     // Dedicated sandbox namespace for both diagnostic modes. Swift initializes
     // this static property once per process, not once per bridge instance.
@@ -192,6 +195,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         elapsed = ProcessInfo.processInfo.systemUptime - started
         status = reason
         finalMotion = motionSummary()
+        finalOrientationTrace = nil
+        if (reason == "completed" || reason == "stopped"), let go = sprintUptime {
+            let end = sprint?.finishSeconds.map { go + $0 } ?? min(started + 30, started + elapsed)
+            finalOrientationTrace = motionCapture.orientationTrace(from: go, through: end, trueNorth: trueNorthFrame)
+        }
         // Freeze the same diagnostic validity decision before evaluating FairPlay.
         if let fusion = fusion {
             let finishTime = sprintUptime.flatMap { go in sprint?.finishSeconds.map { go + $0 } }
@@ -239,6 +247,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             call.reject("Invalid diagnostic file")
             return
         }
+        let requestedRunID = call.getString("nativeRunId")
         DispatchQueue.main.async {
             // UIKit can decline presentation during a transition without
             // invoking the activity completion handler. Reject before writing
@@ -259,6 +268,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = directory.appendingPathComponent(filename)
+            let data = RunnitMotionCapture.localDiagnosticData(data, filename: filename,
+                requestedRunID: requestedRunID, runID: self.runID, status: self.status,
+                targetM: self.sprint.map { Int($0.targetM) }, trace: self.finalOrientationTrace)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
                 try data.write(to: file, options: [.atomic, .completeFileProtection])
@@ -313,6 +325,7 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
+            self.finalOrientationTrace = nil
             self.ballistic = RunnitBallisticCapture(); self.finalBallistic = nil
             self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
             self.stationaryEvidence = RunnitStationaryEvidence()
@@ -353,20 +366,24 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     // Core Motion userAcceleration is in g; convert to m/s².
                     let a = data.userAcceleration
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
-                    self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
+                    let rate = data.rotationRate
+                    let m = data.attitude.rotationMatrix
+                    var orientation: [Double]?
                     if let go = self.sprintUptime, data.timestamp > go {
                         let g = data.gravity
-                        let rate = data.rotationRate
+                        orientation = [a.x * 9.80665, a.y * 9.80665, a.z * 9.80665,
+                            g.x, g.y, g.z, rate.x, rate.y, rate.z,
+                            m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]
                         let force = hypot(hypot(a.x + g.x, a.y + g.y), a.z + g.z) * 9.80665
                         self.ballistic.push(time: data.timestamp, specificForce: force,
                             rotationRate: hypot(hypot(rate.x, rate.y), rate.z))
                     }
+                    self.motionCapture.push(time: data.timestamp, magnitude: magnitude, orientation: orientation)
                     if self.gps.accuracyAuthorization != .fullAccuracy { self.disableFusionForPermissionLoss() }
                     let magneticReady = data.magneticField.accuracy == .high || data.magneticField.accuracy == .medium
                     let latePreparation = self.sprintUptime.map { data.timestamp <= $0 } ?? false
                     // A queued pre-GO observation cannot become active fusion input.
                     // It may, however, disprove the rest/frame assumption at GO.
-                    let rate = data.rotationRate
                     let contradictsRest = latePreparation && !RunnitStationaryEvidence.supportsRest(
                         magnitude: magnitude, rotation: hypot(hypot(rate.x, rate.y), rate.z))
                     if !magneticReady || contradictsRest {
@@ -375,21 +392,17 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     if latePreparation { return }
                     self.magneticQualityReady = magneticReady
                     if self.sprint == nil {
-                        let rate = data.rotationRate
                         self.stationaryEvidence.motion(time: data.timestamp, magnitude: magnitude,
                             rotation: hypot(hypot(rate.x, rate.y), rate.z))
                         if self.trueNorthFrame, self.magneticQualityReady, !self.fusionPermissionLost {
-                            let m = data.attitude.rotationMatrix
-                            let rotation = data.rotationRate
                             if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
                                 matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
                                 self.stationaryBias.push(time: data.timestamp, east: p.east, north: p.north,
-                                    rotation: hypot(hypot(rotation.x, rotation.y), rotation.z), magnitude: magnitude)
+                                    rotation: hypot(hypot(rate.x, rate.y), rate.z), magnitude: magnitude)
                             } else { self.stationaryBias = RunnitStationaryBias() }
                         } else { self.stationaryBias = RunnitStationaryBias() }
                     }
                     if self.trueNorthFrame, self.fusion != nil, data.timestamp > (self.sprintUptime ?? .infinity) {
-                        let m = data.attitude.rotationMatrix
                         if let p = RunnitEarthAcceleration.project(x: a.x, y: a.y, z: a.z,
                             matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33]) {
                             self.fusion?.push(.init(time: data.timestamp, east: p.east - (self.sprintBias?.east ?? 0), north: p.north - (self.sprintBias?.north ?? 0)))

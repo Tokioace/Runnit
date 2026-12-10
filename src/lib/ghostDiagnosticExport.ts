@@ -1,6 +1,6 @@
 type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
-export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost'): Promise<void> {
+export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost', nativeRunId?: string): Promise<void> {
   if (![50, 75, 100].includes(target)) throw new Error('Invalid diagnostic distance');
   if (mode !== 'ghost' && mode !== 'duel') throw new Error('Invalid diagnostic mode');
   const filename = 'runnit-' + mode + '-run-' + target + 'm.json';
@@ -14,7 +14,11 @@ export async function exportRaceDiagnostic(win: Window, json: string, target: nu
       : typeof cap?.nativePromise === 'function';
   if (native) {
     if (typeof cap?.nativePromise !== 'function') throw new Error('Native export unavailable');
-    await cap.nativePromise('RunnitSensorProbe', 'shareDiagnostic', { json, filename });
+    // Only an explicitly owned native terminal run may attach local raw IMU.
+    // Never put this identity in the downloaded JSON or a Web export.
+    const options = { json, filename, ...(mode === 'ghost' && nativeRunId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(nativeRunId) ? {nativeRunId} : {}) };
+    await cap.nativePromise('RunnitSensorProbe', 'shareDiagnostic', options);
     return;
   }
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));

@@ -1019,3 +1019,77 @@ do {
         }
     }
 }
+
+
+// Native orientation evidence is local-only; legacy magnitude metrics remain unchanged.
+do {
+    let v: [Double] = [1,2,3, 0,0,-1, 0.1,0.2,0.3, 1,0,0,0,1,0,0,0,1]
+    var capture = RunnitMotionCapture()
+    var legacy = RunnitMotionCapture()
+    for (time, magnitude, orientation) in [(9.9, 2.0, Optional(v)), (10.0, 4.0, Optional(v)),
+        (10.02, 5.0, Optional(v)), (10.04, 6.0, Optional([Double.nan])),
+        (10.06, 3.0, nil), (10.08, 7.0, Optional(v))] {
+        capture.push(time: time, magnitude: magnitude, orientation: orientation)
+        legacy.push(time: time, magnitude: magnitude)
+    }
+    let old = legacy.summarize(from: 10, through: 10.06)
+    let next = capture.summarize(from: 10, through: 10.06)
+    check(old.samples == next.samples && old.candidates == next.candidates && old.state == next.state &&
+          old.gaps == next.gaps && old.coverage == next.coverage && old.cadence == next.cadence,
+          "orientation capture must not change existing magnitude metrics")
+    let trace = capture.orientationTrace(from: 10, through: 10.06, trueNorth: false)!
+    let motion = trace["motion"] as! [[String: Any]]
+    check(trace["captured_samples"] as? Int == 4 && trace["missing_orientation_samples"] as? Int == 2,
+          "missing orientation is explicitly counted")
+    check(motion.count == 2 && motion[0]["t_ms"] as? Double == 0 &&
+          abs((motion[1]["t_ms"] as! Double) - 20) < 0.001, "only native ARM-to-cutoff samples")
+    check(motion[0]["ax"] as? Double == 1 && motion[0]["attitude_matrix"] as? [Double] == Array(v[9..<18]) &&
+          motion[0]["rotation_rate_rad_s"] as? [Double] == Array(v[6..<9]) &&
+          motion[0]["gravity_g"] as? [Double] == Array(v[3..<6]), "explicit axis convention and units")
+    check(trace["reference_frame"] as? String == "arbitrary-x-z-vertical", "label requested frame")
+    check(capture.orientationTrace(from: 11, through: 10, trueNorth: true) == nil &&
+          capture.orientationTrace(from: 0, through: 31, trueNorth: true) == nil, "invalid windows omitted")
+    var capped = RunnitMotionCapture()
+    for i in 0...3000 { capped.push(time: Double(i) / 200, magnitude: 4, orientation: v) }
+    let bounded = capped.orientationTrace(from: 0, through: 16, trueNorth: true)!
+    check((bounded["motion"] as! [[String: Any]]).count == 3000 && bounded["truncated"] as? Bool == true,
+          "bounded existing sample capacity, no second unbounded buffer")
+    check(capped.orientationTrace(from: 0, through: 14.99, trueNorth: true)!["truncated"] as? Bool == false,
+          "omissions after the finish do not truncate the selected race window")
+    for target in [50, 75, 100] {
+        let json: [String: Any] = ["schema": "runnit-ghost-diagnostic-v1", "target_distance_m": target,
+            "native_diagnostic_pending": false, "native_diagnostic": ["sprint": ["targetM": target]],
+            "steps_count": 12]
+        let original = try! JSONSerialization.data(withJSONObject: json)
+        let filename = "runnit-ghost-run-\(target)m.json"
+        let enriched = RunnitMotionCapture.localDiagnosticData(original, filename: filename,
+            requestedRunID: "owner", runID: "owner", status: "completed", targetM: target, trace: trace)
+        let obj = (try! JSONSerialization.jsonObject(with: enriched)) as! [String: Any]
+        check(obj["native_motion_trace"] != nil && obj["steps_count"] as? Int == 12 && obj["runId"] == nil,
+              "manual file includes trace, not native identity or changed race result")
+        for (requested, status, file, expectedTarget) in [
+            ("other", "completed", filename, target), ("owner", "running", filename, target),
+            ("owner", "interrupted", filename, target), ("owner", "sensor-error", filename, target),
+            ("owner", "completed", "runnit-duel-run-\(target)m.json", target),
+            ("owner", "completed", filename, 125)] {
+            check(RunnitMotionCapture.localDiagnosticData(original, filename: file, requestedRunID: requested,
+                runID: "owner", status: status, targetM: expectedTarget, trace: trace) == original,
+                "foreign, nonterminal, invalid or duel request must not receive native evidence")
+        }
+        check(RunnitMotionCapture.localDiagnosticData(original, filename: filename, requestedRunID: nil,
+            runID: "owner", status: "completed", targetM: target, trace: trace) == original,
+            "legacy export unchanged")
+        var pending = json
+        pending["native_diagnostic_pending"] = true
+        let pendingData = try! JSONSerialization.data(withJSONObject: pending)
+        check(RunnitMotionCapture.localDiagnosticData(pendingData, filename: filename, requestedRunID: "owner",
+            runID: "owner", status: "completed", targetM: target, trace: trace) == pendingData,
+            "pending Web report not enriched")
+        var wrong = json
+        wrong["native_diagnostic"] = ["sprint": ["targetM": 125]]
+        let wrongData = try! JSONSerialization.data(withJSONObject: wrong)
+        check(RunnitMotionCapture.localDiagnosticData(wrongData, filename: filename, requestedRunID: "owner",
+            runID: "owner", status: "completed", targetM: target, trace: trace) == wrongData,
+            "native report target must match")
+    }
+}

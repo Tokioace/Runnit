@@ -60,8 +60,9 @@ struct RunnitSprintEstimator {
 }
 
 
-// Experimental motion peaks, not verified steps. No raw samples leave this
-// in-memory, bounded capture. Analyze the exact selected measurement window.
+// Experimental motion peaks, not verified steps. Bounded in-memory capture;
+// orientation samples are available only for the explicit local diagnostic file.
+// The aggregate measurement uses the same magnitude and window as before.
 struct RunnitMotionSummary {
     let candidates: Int
     let samples: Int
@@ -74,19 +75,68 @@ struct RunnitMotionCapture {
     private struct Sample {
         let t: Double
         let magnitude: Double
+        // Device acceleration (m/s²), gravity (g), rotation (rad/s), reference-to-device matrix.
+        let orientation: [Double]?
     }
     private var samples: [Sample] = []
     // Retain the earliest omitted timestamp, not a global overflow flag.
     private var firstOmittedTime: Double?
-    mutating func push(time: Double, magnitude: Double) {
+    mutating func push(time: Double, magnitude: Double, orientation: [Double]? = nil) {
         guard time.isFinite, magnitude.isFinite, magnitude >= 0, magnitude < 200,
               samples.last.map({ time > $0.t }) ?? true else { return }
         guard samples.count < 3000 else {
             firstOmittedTime = min(firstOmittedTime ?? time, time)
             return
         }
-        samples.append(Sample(t: time, magnitude: magnitude))
+        let validOrientation = orientation.flatMap { values in
+            values.count == 18 && values.allSatisfy({ $0.isFinite }) ? values : nil
+        }
+        samples.append(Sample(t: time, magnitude: magnitude, orientation: validOrientation))
     }
+
+    // No absolute clock, GPS, account or device identifiers. This is native ARM
+    // time, not the Web GO clock. Do not mix it with Web IMU timestamps.
+    func orientationTrace(from start: Double, through end: Double, trueNorth: Bool) -> [String: Any]? {
+        guard start.isFinite, end.isFinite, end >= start, end - start <= 30 else { return nil }
+        let window = samples.filter { $0.t >= start && $0.t <= end }
+        let motion: [[String: Any]] = window.compactMap { sample in
+            guard let v = sample.orientation else { return nil }
+            return ["t_ms": (sample.t - start) * 1000,
+                    "ax": v[0], "ay": v[1], "az": v[2], "magnitude": sample.magnitude,
+                    "gravity_g": Array(v[3..<6]), "rotation_rate_rad_s": Array(v[6..<9]),
+                    "attitude_matrix": Array(v[9..<18])]
+        }
+        return ["schema": "runnit-native-motion-trace-v1", "diagnostic_only": true,
+                "time_origin": "native-arm", "window_ms": (end - start) * 1000,
+                "reference_frame": trueNorth ? "true-north-z-vertical" : "arbitrary-x-z-vertical",
+                "matrix_convention": "reference-to-device-row-major",
+                "captured_samples": window.count, "missing_orientation_samples": window.count - motion.count,
+                "truncated": firstOmittedTime.map { $0 <= end } ?? false,
+                "motion": motion]
+    }
+    // Only the owning, armed terminal Ghost run may enrich its user-initiated
+    // export. Keep the existing aggregate-only JS report and share lifecycle.
+    static func localDiagnosticData(_ original: Data, filename: String, requestedRunID: String?,
+                                    runID: String?, status: String, targetM: Int?,
+                                    trace: [String: Any]?) -> Data {
+        guard let id = requestedRunID, id == runID,
+              status == "completed" || status == "stopped",
+              let target = targetM, [50, 75, 100].contains(target), let trace = trace,
+              filename == "runnit-ghost-run-\(target)m.json",
+              var object = (try? JSONSerialization.jsonObject(with: original)) as? [String: Any],
+              object["schema"] as? String == "runnit-ghost-diagnostic-v1",
+              object["target_distance_m"] as? Int == target,
+              object["native_diagnostic_pending"] as? Bool == false,
+              let native = object["native_diagnostic"] as? [String: Any],
+              let nativeSprint = native["sprint"] as? [String: Any],
+              nativeSprint["targetM"] as? Int == target
+        else { return original }
+        object["native_motion_trace"] = trace
+        guard let enriched = try? JSONSerialization.data(withJSONObject: object),
+              enriched.count <= 16 * 1024 * 1024 else { return original }
+        return enriched
+    }
+
     private func median(_ values: [Double]) -> Double {
         let sorted = values.sorted()
         let i = sorted.count / 2
