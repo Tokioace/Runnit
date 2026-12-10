@@ -79,10 +79,19 @@ export function filterRhythmSignal(signal: readonly number[], hz: number): numbe
   return output;
 }
 
+export type RhythmPeakRejection = Readonly<{
+  index: number;
+  reason: 'distance' | 'prominence';
+  prominence: number | null;
+  minimumProminence: number;
+}>;
+export type RhythmPeakRejectionObserver = (rejection: RhythmPeakRejection) => void;
+
 /** Local maxima (plateau midpoint rounded down), distance selection by height
  * before prominence. Exact height ties prefer the later peak deterministically;
  * NumPy's unstable tie sort is not a guaranteed cross-platform contract. */
-export function selectRhythmPeakIndices(values: readonly number[], hz: number): number[] {
+export function selectRhythmPeakIndices(values: readonly number[], hz: number,
+  onRejected?: RhythmPeakRejectionObserver): number[] {
   if (!Number.isFinite(hz) || hz < 0.8 || hz > 4.8 ||
       values.length > 360 || !values.every(Number.isFinite)) throw new RangeError('Invalid rhythm peaks input');
   if (values.length < 3) return [];
@@ -101,6 +110,7 @@ export function selectRhythmPeakIndices(values: readonly number[], hz: number): 
   const retained: number[] = [];
   for(const p of [...maxima].sort((a,b)=>values[b]-values[a]||b-a)) {
     if(retained.every(q=>Math.abs(p-q)>=distance)) retained.push(p);
+    else onRejected?.({index:p,reason:'distance',prominence:null,minimumProminence:minimum});
   }
   return retained.sort((a,b)=>a-b).filter(p=>{
     const height=values[p];
@@ -108,7 +118,10 @@ export function selectRhythmPeakIndices(values: readonly number[], hz: number): 
     // Equal-height maxima do not stop the search; a higher peak does.
     for(let i=p-1;i>=0 && values[i]<=height;i--) left=Math.min(left,values[i]);
     for(let i=p+1;i<n && values[i]<=height;i++) right=Math.min(right,values[i]);
-    return height-Math.max(left,right)>=minimum;
+    const prominence=height-Math.max(left,right);
+    if(prominence>=minimum)return true;
+    onRejected?.({index:p,reason:'prominence',prominence,minimumProminence:minimum});
+    return false;
   });
 }
 
@@ -116,12 +129,29 @@ export type RhythmPeakBout = Omit<RhythmBout,'signal'> & Readonly<{
   candidateTimesMs: readonly number[];
 }>;
 
+export type RhythmWaveRejection = Readonly<{
+  offsetMs: number;
+  boutStartMs: number;
+  boutEndMs: number;
+  frequencyHz: number;
+  reason: RhythmPeakRejection['reason'];
+  prominence: number | null;
+  minimumProminence: number;
+}>;
+export type RhythmWaveObserver = (rejection: RhythmWaveRejection) => void;
+
 /** One implementation for every mode. Past-window result only; the delayed
- * stream will establish confirmation ownership and GO/finish boundaries. */
-export function analyzeRhythmPeaks(samples: readonly RaceMotionSample[]): RhythmPeakBout[] {
+ * stream will establish confirmation ownership and GO/finish boundaries.
+ * Optional audit observes the actual decision, never reruns the filter. */
+export function analyzeRhythmPeaks(samples: readonly RaceMotionSample[],
+  onRejected?: RhythmWaveObserver): RhythmPeakBout[] {
   return analyzeRhythmWindow(samples).map(({signal,...bout})=>{
     const filtered=filterRhythmSignal(signal,bout.frequencyHz);
-    const indices=selectRhythmPeakIndices(filtered,bout.frequencyHz);
+    const indices=selectRhythmPeakIndices(filtered,bout.frequencyHz,onRejected?r=>onRejected({
+      offsetMs:bout.startMs+r.index*1000/FS,boutStartMs:bout.startMs,boutEndMs:bout.endMs,
+      frequencyHz:bout.frequencyHz,reason:r.reason,prominence:r.prominence,
+      minimumProminence:r.minimumProminence,
+    }):undefined);
     return {...bout,candidateTimesMs:indices.map(i=>bout.startMs+i*1000/FS)};
   });
 }

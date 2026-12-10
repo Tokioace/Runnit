@@ -10,13 +10,27 @@ const requireThat=(ok)=>{if(!ok)throw new RangeError('Invalid rhythm diagnostic 
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const vector=m=>({timestampMs:m.t_ms,ax:m.ax,ay:m.ay,az:m.az,accelerationMagnitudeMps2:m.magnitude});
 const unavailable=(timeOrigin,reason)=>({timeOrigin,status:'unavailable',reason});
+// Retain bounded, derived evidence only. A window edge can be caused by
+// the moving buffer, not a physical movement start/end.
+const MAX_EDGE_RECORDS=128;
 function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
   if(motion.length===0)return unavailable(timeOrigin,'no-samples');
-  const result=replayRhythmPrefix(motion.map(vector),0,cutoff);
+  const edgeRejections=[];
+  let distanceRejected=0,prominenceRejected=0,omittedEdgeRecords=0;
+  const result=replayRhythmPrefix(motion.map(vector),0,cutoff,r=>{
+    if(r.reason==='distance')distanceRejected++;else prominenceRejected++;
+    const period=1000/r.frequencyHz;
+    const fromStart=Math.max(0,r.offsetMs-r.boutStartMs),fromEnd=Math.max(0,r.boutEndMs-r.offsetMs);
+    if(Math.min(fromStart,fromEnd)>period)return;
+    if(edgeRejections.length>=MAX_EDGE_RECORDS){omittedEdgeRecords++;return;}
+    edgeRejections.push({...r,edge:fromStart<=fromEnd?'leading-window':'trailing-window',
+      prominenceRatio:r.prominence!==null&&r.minimumProminence>0?r.prominence/r.minimumProminence:null});
+  });
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
-    ...result};
+    ...result,peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
+      edgeRejections:edgeRejections.sort((a,b)=>a.offsetMs-b.offsetMs)}};
 }
 
 /** V12.1 terminal association on the native arm clock alone. A completed
