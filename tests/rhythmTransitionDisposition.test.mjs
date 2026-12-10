@@ -2,19 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
 import { replayGhostRhythm } from '../scripts/replay-rhythm-diagnostics.mjs';
+import * as fixture from '../scripts/rhythm-synthetic-profiles.mjs';
 const mode='adaptive-activity-v1';
-const pulses=(centers)=>Array.from({length:Math.floor((centers.at(-1)+3500)*.06)},(_,i)=>{
- const timestampMs=Math.round(i*1000/60);
- const ax=centers.reduce((m,c)=>Math.max(m,Math.abs(timestampMs-c)<90?7*Math.cos((timestampMs-c)/90*Math.PI/2):0),0);
- return {timestampMs,ax,ay:0,az:0,accelerationMagnitudeMps2:Math.abs(ax)};
-});
-const profiles=[
- Array.from({length:10},(_,i)=>1000+i*1100),
- [1000,2500,3800,4900,5800,6550,7150,7650,8100,8500,8900,9300],
- [1000,1400,1800,2200,2700,3300,4050,4950,6050,7350,8850],
- [1000,2300,3600,4900,5300,5700,6100,6500,6900,7300,8600,9900,11200,11600,12000,12400,12800,13200,13600],
- [1000,2100,3200,4300,5400,10000,11100,12200,13300,14400],
-];
+const {pulses,profiles}=fixture;
 const replay=(xs,kind=mode,observer,cutoff=xs.at(-1).timestampMs)=>
  replayRhythmPrefix(xs,0,cutoff,undefined,undefined,kind,observer);
 // Synthetic pulse centers only. 200 ms tolerance is not a field acceptance
