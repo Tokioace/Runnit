@@ -1,0 +1,179 @@
+import type { RaceMotionSample } from './duelMotionEvidence.ts';
+import { MAX_MOTION_GAP_MS, MAX_RACE_MOTION_SAMPLES } from './motionGap.ts';
+import { analyzeRhythmPeaks } from './rhythmPeaks.ts';
+import { RHYTHM_WINDOW_MS, RHYTHM_MAX_SAMPLES, isValidRhythmSample } from './rhythmWindow.ts';
+
+/** Original V8 stream schedule, not a calibrated latency guarantee. */
+export const RHYTHM_CONFIRMATION_DELAY_MS = 2500;
+export const RHYTHM_UPDATE_MS = 500;
+export const RHYTHM_STREAM_VERSION = 'v8-rhythm-diagnostic-v1';
+
+export type RhythmCandidate = Readonly<{
+  offsetMs: number;
+  frequencyHz: number;
+  availableAtOffsetMs: number;
+}>;
+export type RhythmMotionWindow = Readonly<{
+  startOffsetMs: number;
+  endOffsetMs: number;
+  frequencyHz: number;
+}>;
+export type RhythmStreamReport = Readonly<{
+  version: typeof RHYTHM_STREAM_VERSION;
+  candidateEvents: readonly RhythmCandidate[];
+  motionWindows: readonly RhythmMotionWindow[];
+  observationOffsetMs: number | null;
+  watermarkOffsetMs: number | null;
+  finishedAtOffsetMs: number | null;
+  gapCount: number;
+  sampleCount: number;
+  evaluations: number;
+  maxBufferSamples: number;
+}>;
+
+/**
+ * Bounded, chronological V8 research stream. It consumes only already
+ * accepted samples, with no listener, timer, network or result mutation.
+ * All reported times are relative to the explicit GO epoch. A watermark
+ * commits a disjoint prefix; later evaluations cannot rewrite it.
+ * Availability is acquisition-time evidence, not actual UI latency.
+ * Terminal or interruption flush uses only the observed prefix, not
+ * invented post-finish context. Candidate events are not verified steps.
+ */
+export class RhythmStream {
+  private readonly startedAtMs: number;
+  private buffer: RaceMotionSample[] = [];
+  private events: RhythmCandidate[] = [];
+  private windows: RhythmMotionWindow[] = [];
+  private lastInput = -Infinity;
+  private lastSample: number | null = null;
+  private watermark = -Infinity;
+  private nextUpdate: number | null = null;
+  private finishedAt: number | null = null;
+  private gaps = 0;
+  private samples = 0;
+  private evaluations = 0;
+  private maxBuffer = 0;
+
+  constructor(startedAtMs: number) {
+    if(!Number.isFinite(startedAtMs)||startedAtMs<0)throw new RangeError('Invalid rhythm GO epoch');
+    this.startedAtMs=startedAtMs;
+  }
+
+  get confirmedCandidateCount(): number { return this.events.length; }
+
+  /** Detached local snapshot; no raw acceleration samples are exposed. */
+  snapshot(): RhythmStreamReport {
+    return {
+      version:RHYTHM_STREAM_VERSION,
+      candidateEvents:this.events.map(e=>({...e})),
+      motionWindows:this.windows.map(w=>({...w})),
+      observationOffsetMs:this.lastSample,
+      watermarkOffsetMs:Number.isFinite(this.watermark)?this.watermark:null,
+      finishedAtOffsetMs:this.finishedAt,
+      gapCount:this.gaps,
+      sampleCount:this.samples,
+      evaluations:this.evaluations,
+      maxBufferSamples:this.maxBuffer,
+    };
+  }
+
+  private evaluate(limit: number): void {
+    if(this.lastSample===null||this.buffer.length<2||limit<=this.watermark)return;
+    const bouts=analyzeRhythmPeaks(this.buffer);
+    this.evaluations++;
+    const candidates: RhythmCandidate[]=[];
+    for(const bout of bouts){
+      // The Python stream rounds its replay output to milliseconds and
+      // frequency to three decimals before watermark/deduplication.
+      const hz=Math.round(bout.frequencyHz*1000)/1000;
+      const lo=Math.max(Math.round(bout.startMs),this.watermark);
+      const hi=Math.min(Math.round(bout.endMs),limit);
+      if(hi>lo)this.windows.push({startOffsetMs:lo,endOffsetMs:hi,frequencyHz:hz});
+      for(const peak of bout.candidateTimesMs){
+        const ms=Math.round(peak);
+        if(this.watermark<ms&&ms<=limit)candidates.push({
+          offsetMs:ms,frequencyHz:hz,availableAtOffsetMs:this.lastSample,
+        });
+      }
+    }
+    for(const c of candidates.sort((a,b)=>a.offsetMs-b.offsetMs)){
+      const previous=this.events[this.events.length-1];
+      if(previous&&c.offsetMs-previous.offsetMs<550/Math.max(c.frequencyHz,previous.frequencyHz))continue;
+      this.events.push(c);
+    }
+    this.watermark=limit;
+  }
+
+  /** Flush the observed side of a discontinuity before retiring its buffer.
+   * Repeated hide/resume boundaries without samples do not add extra gaps. */
+  private breakSegment(): void {
+    if(this.buffer.length===0)return;
+    if(this.lastSample!==null)this.evaluate(this.lastSample);
+    this.buffer=[];
+    this.nextUpdate=null;
+    this.gaps++;
+  }
+
+  /** Explicit interruption boundary from the existing capture lifecycle.
+   * Reject stale queued samples even if the outage is shorter than 250 ms. */
+  resumeAfter(timestampMs: number): boolean {
+    const t=timestampMs-this.startedAtMs;
+    if(this.finishedAt!==null||!Number.isFinite(t)||t<0||t<this.lastInput)return false;
+    this.breakSegment();
+    this.lastInput=t;
+    return true;
+  }
+
+  /** Invalid/stale/pre-GO input is rejected without moving the acquisition
+   * clock. Capacity overflow throws before dropping evidence; callers must
+   * treat such a diagnostic as unavailable, never as a complete count. */
+  push(sample: RaceMotionSample): boolean {
+    if(this.finishedAt!==null||!isValidRhythmSample(sample))return false;
+    const t=sample.timestampMs-this.startedAtMs;
+    if(!Number.isFinite(t)||t<0||t<=this.lastInput)return false;
+    if(this.samples>=MAX_RACE_MOTION_SAMPLES)throw new RangeError('Rhythm race sample capacity exceeded');
+    const gap=this.buffer.length>0&&this.lastSample!==null&&t-this.lastSample>MAX_MOTION_GAP_MS;
+    let discard=0;
+    if(!gap){
+      while(discard<this.buffer.length&&this.buffer[discard].timestampMs<t-RHYTHM_WINDOW_MS)discard++;
+      if(this.buffer.length-discard>=RHYTHM_MAX_SAMPLES)throw new RangeError('Rhythm window sample capacity exceeded');
+    }
+    if(gap)this.breakSegment();
+    else if(discard>0)this.buffer.splice(0,discard);
+    this.buffer.push({
+      timestampMs:t,ax:sample.ax,ay:sample.ay,az:sample.az,
+      accelerationMagnitudeMps2:sample.accelerationMagnitudeMps2,
+    });
+    this.lastInput=t;
+    this.lastSample=t;
+    this.samples++;
+    this.maxBuffer=Math.max(this.maxBuffer,this.buffer.length);
+    if(this.nextUpdate===null)this.nextUpdate=t+RHYTHM_CONFIRMATION_DELAY_MS;
+    if(t>=this.nextUpdate){
+      this.evaluate(t-RHYTHM_CONFIRMATION_DELAY_MS);
+      this.nextUpdate=t+RHYTHM_UPDATE_MS;
+    }
+    return true;
+  }
+
+  /**
+   * Finalize exactly once using the already observed prefix. A GPS crossing
+   * may be reported retrospectively: if later samples or lifecycle events
+   * were consumed, do not trim committed events (their filter could have
+   * seen later evidence). The caller must replay the existing capture prefix
+   * in a fresh stream instead. No terminal count is fabricated across gaps.
+   */
+  finishAt(timestampMs: number): RhythmStreamReport {
+    const t=timestampMs-this.startedAtMs;
+    if(!Number.isFinite(t)||t<0||t<this.lastInput)throw new RangeError('Rhythm finish precedes consumed input');
+    if(this.finishedAt!==null){
+      if(t!==this.finishedAt)throw new RangeError('Rhythm finish already finalized');
+      return this.snapshot();
+    }
+    if(this.lastSample!==null)this.evaluate(this.lastSample);
+    this.finishedAt=t;
+    this.buffer=[];
+    return this.snapshot();
+  }
+}
