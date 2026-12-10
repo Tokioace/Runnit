@@ -238,27 +238,6 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         latestGoodFix = nil; latestFixTimestamp = nil; sprintAnchor = nil; sprintPrevious = nil
         sprintStart = nil; sprintUptime = nil
     }
-    // Only the owning, armed terminal Ghost run may enrich its user-initiated
-    // export. Keep the existing aggregate-only JS report and share lifecycle.
-    private func localDiagnosticData(_ original: Data, filename: String, requestedRunID: String?) -> Data {
-        guard let id = requestedRunID, id == runID,
-              status == "completed" || status == "stopped",
-              let sprint = sprint, let trace = finalOrientationTrace,
-              filename == "runnit-ghost-run-\(Int(sprint.targetM))m.json",
-              var object = (try? JSONSerialization.jsonObject(with: original)) as? [String: Any],
-              object["schema"] as? String == "runnit-ghost-diagnostic-v1",
-              object["target_distance_m"] as? Int == Int(sprint.targetM),
-              object["native_diagnostic_pending"] as? Bool == false,
-              let native = object["native_diagnostic"] as? [String: Any],
-              let nativeSprint = native["sprint"] as? [String: Any],
-              nativeSprint["targetM"] as? Int == Int(sprint.targetM)
-        else { return original }
-        object["native_motion_trace"] = trace
-        guard let enriched = try? JSONSerialization.data(withJSONObject: object),
-              enriched.count <= 16 * 1024 * 1024 else { return original }
-        return enriched
-    }
-
     // User-initiated local file sharing; no network or sensor state changes.
     @objc public func shareDiagnostic(_ call: CAPPluginCall) {
         guard let json = call.getString("json"), let filename = call.getString("filename"),
@@ -289,7 +268,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = directory.appendingPathComponent(filename)
-            let data = self.localDiagnosticData(data, filename: filename, requestedRunID: requestedRunID)
+            let data = RunnitMotionCapture.localDiagnosticData(data, filename: filename,
+                requestedRunID: requestedRunID, runID: self.runID, status: self.status,
+                targetM: self.sprint.map { Int($0.targetM) }, trace: self.finalOrientationTrace)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
                 try data.write(to: file, options: [.atomic, .completeFileProtection])
