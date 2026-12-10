@@ -69,3 +69,19 @@ NumPy `arange` durch binäre Rundung vereinzelt den 361. Endpunkt aufnehmen.
 Das kann eine grenznahe terminale Prominenz verändern. Kein Nachbau des
 Gleitkommaeffekts und keine globale Schwellenänderung; Randwellen separat
 validieren. Private Originalaufzeichnungen gehören nicht ins Repository.
+
+### Gemeinsamer Web-Rhythmus im manuellen Rennexport
+
+Ghost/Solo und der lokale 1v1-Ergebnisowner ergänzen den optionalen
+`rhythm_diagnostic`-Block erst bei ausdrücklichem Diagnoseexport. Es werden nur
+Kandidatenzahl, Harmonikauswahl-Anzahl, Frequenzspanne und Erfassungsevidenz
+ausgegeben, keine Ereigniszeitreihe oder Rohvektoren beim Duel. Ghost nutzt
+bestehende gerundete Exportwerte; Duel nutzt den bereits erfassten
+Terminal-Prefix ohne neue Listener. Der Reader ist nicht Teil des
+Server-/Recovery-Payloads und gibt seine Sample-Referenzen nach erster
+Auswertung frei. Kein Replay während des Rennens oder beim Ergebnis-Submit.
+Keine Änderung an bestehenden Schritt-, GPS-, FairPlay- oder
+Abnahmemetriken. Abgeschnittene, explizit unterbrochene oder ungültige Spuren
+bleiben unavailable, erkannte Lücken partial. Die native Arm-Spur bleibt
+separat; die Matrixkorrektur folgt im Offline-Replay. Geräte-CPU und
+Exportlatenz müssen noch gemessen werden.

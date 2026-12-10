@@ -23,6 +23,7 @@ import { isFreshStartFix, primeGpsSprint, gpsFieldDurationReached, gpsFieldClock
 import { inspectGhostGpsFix, ghostGpsFixNotice, ghostFixOrder, type GhostGpsFixIssue } from '../lib/ghostGpsReadiness';
 import { LiveStepPeakCounter } from '../lib/liveStepPeaks';
 import { motionEventSample, requestRaceMotionPermission } from '../lib/duelMotionEvidence';
+import { ghostRhythmDiagnostic } from '../lib/rhythmRaceDiagnostic';
 import { MAX_RACE_MOTION_SAMPLES } from '../lib/motionGap';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useRaceMusic } from '../hooks/useRaceMusic';
@@ -934,6 +935,9 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       ...summary,
       recorded_at: terminal.recordedAt,
       diagnostics: ghostTraceDiagnostics(state, gpsTraceOmittedRef.current, firstMotionOmittedMsRef.current, motionTraceRef.current),
+      rhythm_diagnostic: ghostRhythmDiagnostic(motionTraceRef.current,
+        summary.run_state === 'finished' && state.finishTimestampMs !== null ? state.finishTimestampMs - state.startedAtMs : null,
+        firstMotionOmittedMsRef.current, summary.interrupted, summary.motion_gaps),
       native_diagnostic_pending: nativeTerminal.current?.pending === true,
       native_orientation_trace: null,
       native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),

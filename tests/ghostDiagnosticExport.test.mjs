@@ -114,10 +114,10 @@ test('duel export is confined to the live local report and has its own lifecycle
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(map,/referenceReport=\{race.referenceReport\}/);
  assert.match(source,/const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport\?\.targetMeters === targetDistanceM;/);
- assert.match(source,/return \(\) => lifetime.close\(\);\s*\}, \[duelId, userId, referenceReport\]\);/);
+ assert.match(source,/return \(\) => lifetime.close\(\);\s*\}, \[duelId, userId, referenceReport, rhythmDiagnosticReader\]\);/);
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
  assert.match(action,/if \(!canExportDiagnostic \|\| !referenceReport \|\| exportPendingRef.current \|\| !exportLifetime.current.isActive\(\)\) return;/);
- assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*await exportRaceDiagnostic\(window, JSON.stringify\(referenceReport\), targetDistanceM, 'duel'\);/);
+ assert.match(action,/exportPendingRef.current = true;\s*setExportPending\(true\);\s*try \{\s*const report = rhythmDiagnosticReader \? \{ \.\.\.referenceReport, rhythm_diagnostic: rhythmDiagnosticReader\(\) \} : referenceReport;\s*await exportRaceDiagnostic\(window, JSON.stringify\(report\), targetDistanceM, 'duel'\);/);
  assert.match(action,/catch \{\s*if \(isLive\(\)\) window.alert/);
  assert.match(action,/finally \{\s*if \(isLive\(\)\) \{\s*exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(source,/\{canExportDiagnostic && \(\s*<button[^>]+disabled=\{exportPending\} aria-busy=\{exportPending\} onClick=\{exportJson\}/);
@@ -127,18 +127,21 @@ test('duel export action locks synchronously and ignores late completion after o
  const {createMeasurementLifetime}=await import('../src/lib/measurementLifetime.ts');
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const retrySubmission ='));
- const factory=new Function('canExportDiagnostic','referenceReport','exportPendingRef','exportLifetime','setExportPending','exportRaceDiagnostic','window','targetDistanceM',action+'return exportJson;');
+ const factory=new Function('canExportDiagnostic','referenceReport','exportPendingRef','exportLifetime','setExportPending','exportRaceDiagnostic','window','targetDistanceM','rhythmDiagnosticReader',action+'return exportJson;');
  for(const retire of [false,true]){
   const lifetime=createMeasurementLifetime();lifetime.open();
   const lock={current:false},states=[],calls=[],alerts=[];
   let rejectExport;
   const report={targetMeters:50,schema:'runnit-duel-diagnostic-v1'};
   const win={alert:m=>alerts.push(m)};
-  const run=factory(true,report,lock,{current:lifetime},v=>states.push(v),(...args)=>{calls.push(args);return new Promise((_,reject)=>{rejectExport=reject;});},win,50);
+  let replays=0; const rhythm={diagnosticOnly:true,candidateCount:12};
+  const run=factory(true,report,lock,{current:lifetime},v=>states.push(v),(...args)=>{calls.push(args);return new Promise((_,reject)=>{rejectExport=reject;});},win,50,()=>{replays++;return rhythm;});
   const pending=run();
   await run();
   assert.equal(calls.length,1);
-  assert.deepEqual(calls[0],[win,JSON.stringify(report),50,'duel']);
+  assert.deepEqual(calls[0],[win,JSON.stringify({...report,rhythm_diagnostic:rhythm}),50,'duel']);
+  assert.equal(replays,1);
+  assert.equal(Object.hasOwn(report,'rhythm_diagnostic'),false);
   if(retire){lifetime.close();lifetime.open();}
   rejectExport(Error('share'));await pending;
   assert.deepEqual(states,retire?[true]:[true,false]);
@@ -156,7 +159,7 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
  assert.match(reset,/terminalReportRef.current = null;/);
  assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);
- const factory=new Function('summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window',action+'return exportJson;');
+ const factory=new Function('summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window','ghostRhythmDiagnostic',action+'return exportJson;');
  for(const target of [50,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
   const life=createMeasurementLifetime(); life.open();
   const lock={current:false}, terminal={current:null}, states=[], alerts=[], pending=[];
@@ -166,7 +169,7 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
   const makeRun=()=>{
    const summary={target_distance_m:target,elapsed_ms:10000};
    terminal.current={summary,recordedAt:'2026-12-08T20:00:00Z'};
-   return factory(summary,lock,{current:life},terminal,{current:{}},{current:'finished'},()=>({}),{current:0},{current:null},{current:[]},{current:null},()=>null,{current:[]},setBusy,share,win);
+   return factory(summary,lock,{current:life},terminal,{current:{}},{current:'finished'},()=>({}),{current:0},{current:null},{current:[]},{current:null},()=>null,{current:[]},setBusy,share,win,()=>({diagnosticOnly:true}));
   };
   const old=makeRun(), oldPromise=old();
   await old();

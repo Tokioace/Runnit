@@ -167,15 +167,16 @@ test('explicit GPS recovery episodes are retained without manufacturing silent g
 });
 test('local reference evidence reaches only the live finished state, not the persisted finish payload',()=>{
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- const start=source.indexOf('onFinish={(endedAt, metrics, referenceReport) => {');
+ const start=source.indexOf('onFinish={(endedAt, metrics, referenceReport, rhythmDiagnosticReader) => {');
  const end=source.indexOf('        />',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end);
  assert.match(block,/if \(finishAccountRef.current !== authUser.id/);
  assert.match(block,/referenceReport: referenceReport \?\? undefined/);
+ assert.match(block,/rhythmDiagnosticReader: rhythmDiagnosticReader \?\? undefined/);
  const payload=block.slice(block.indexOf('const payload: PendingFinish'));
- assert.doesNotMatch(payload,/referenceReport/);
- assert.match(source,/const steps = raceStepTimestamps\([\s\S]*?\)\.length;\s*const motion = motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\);\s*finishCallbackRef.current\(next.sprint.finishTimestampMs,\s*duelGpsMetrics\(next, steps, motion\), duelReferenceReport\(next, steps, motion\)\);/);
+ assert.doesNotMatch(payload,/referenceReport|rhythmDiagnosticReader|rhythm_diagnostic/);
+ assert.match(source,/const steps = raceStepTimestamps\([\s\S]*?\)\.length;\s*const motion = motionCapture.current.summarize\(next.sprint.finishTimestampMs, next.sprint.targetMeters\);\s*finishCallbackRef.current\(next.sprint.finishTimestampMs,\s*duelGpsMetrics\(next, steps, motion\), duelReferenceReport\(next, steps, motion\),\s*motionCapture.current.rhythmDiagnosticReader\(next.sprint.finishTimestampMs, motion.motionGapCount\)\);/);
 });
 
 test('local duel performance retains the same finish-limited measurements and missing evidence',()=>{

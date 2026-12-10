@@ -1,6 +1,7 @@
 // Offline descriptive evaluation only. No network, database, coordinates or ranking writes.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isLocalRhythmDiagnostic } from '../src/lib/rhythmRaceDiagnostic.ts';
 
 const distances = [50, 75, 100];
 const trialModes = ['browser','ghost','duel'];
@@ -74,7 +75,7 @@ const ghostKeys = new Set([
   'schema','note','raw_location_included','target_distance_m','run_state','elapsed_ms',
   'observed_distance_m','steps_count','gps_accepted','gps_rejected','motion_samples',
   'motion_gaps','max_speed_mps','motion_permission','interrupted','recorded_at',
-  'diagnostics','native_diagnostic_pending','native_diagnostic','native_orientation_trace','gps','motion'
+  'diagnostics','native_diagnostic_pending','native_diagnostic','native_orientation_trace','gps','motion','rhythm_diagnostic'
 ]);
 
 function validateGhostReport(report, distance, referenceSeconds) {
@@ -83,6 +84,7 @@ function validateGhostReport(report, distance, referenceSeconds) {
     report.schema === 'runnit-ghost-diagnostic-v1' && report.raw_location_included === false &&
     report.note === 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.' &&
     report.target_distance_m === distance, 'Incompatible Ghost report');
+  if (Object.hasOwn(report,'rhythm_diagnostic')) requireThat(isLocalRhythmDiagnostic(report.rhythm_diagnostic), 'Invalid rhythm diagnostic');
   if (Object.hasOwn(report,'native_orientation_trace') && report.native_orientation_trace !== null) {
     requireThat(report.native_diagnostic_pending === false, 'Invalid native orientation trace');
     validateNativeOrientationTrace(report.native_orientation_trace);
@@ -122,12 +124,13 @@ const duelKeys = new Set([
 ]);
 function validateDuelReport(report, distance, referenceSeconds) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
-    Object.keys(report).every(k => duelKeys.has(k) || k === 'performance') && [...duelKeys].every(k => Object.hasOwn(report,k)) &&
+    Object.keys(report).every(k => duelKeys.has(k) || k === 'performance' || k === 'rhythm_diagnostic') && [...duelKeys].every(k => Object.hasOwn(report,k)) &&
     report.schema === 'runnit-duel-diagnostic-v1' && report.raw_location_included === false &&
     report.source === 'device-gps' && report.eligibility === 'not-eligible' &&
     report.targetMeters === distance && report.finished === true && count(report.recoveryEpisodes),
     'Incompatible duel reference report');
   if (Object.hasOwn(report,'performance')) validateDuelPerformance(report.performance);
+  if (Object.hasOwn(report,'rhythm_diagnostic')) requireThat(isLocalRhythmDiagnostic(report.rhythm_diagnostic), 'Invalid rhythm diagnostic');
   const recovered = report.recoveryEpisodes > 0;
   const result = validateMeasurement(report, distance, recovered);
   validateReference(referenceSeconds);
