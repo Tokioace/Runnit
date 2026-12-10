@@ -6,6 +6,7 @@ import { MAX_RACE_MOTION_SAMPLES, motionWindowGapCount } from '../src/lib/motion
 import { validateNativeOrientationTrace } from './summarize-gps-field-trials.mjs';
 import { referenceMotion } from './rhythm-reference-orientation.mjs';
 import { rhythmGpsContext } from './rhythm-gps-context.mjs';
+import { nativeMotionContext } from './rhythm-native-motion-context.mjs';
 
 const requireThat=(ok)=>{if(!ok)throw new RangeError('Invalid rhythm diagnostic export');};
 const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -82,7 +83,7 @@ export function matchesNativeWindow(report,trace){
  * footfall reference. Web GO and native arm have separate time origins; no
  * offset is inferred from sample cadence or GPS. Native raw and V11-corrected
  * replay use exactly the same retained observations; no acceptance implied. */
-export function replayGhostRhythm(report,mode='v8'){
+export function replayGhostRhythm(report,mode='v8',includeNativeMotionContext=false){
   requireThat(mode==='v8'||mode==='adaptive-activity-v1'||mode==='adaptive-transition-v1');
   requireThat(report&&typeof report==='object'&&report.schema==='runnit-ghost-diagnostic-v1'&&
     report.raw_location_included===false&&['finished','stopped'].includes(report.run_state)&&
@@ -145,16 +146,18 @@ export function replayGhostRhythm(report,mode='v8'){
   return {schema:'runnit-rhythm-private-replay-v1',diagnosticOnly:true,
     ...(mode!=='v8'?{activityMode:mode}:{}),
     runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight,
-    gpsRhythmContext:rhythmGpsContext(report,web)};
+    gpsRhythmContext:rhythmGpsContext(report,web),
+    ...(includeNativeMotionContext?{nativeMotionContext:nativeMotionContext(trace,nativeCorrected)}:{})};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
     const compare=process.argv.length===4&&['--compare-adaptive','--compare-transition'].includes(process.argv[2]);
-    requireThat(process.argv.length===3||compare);
-    const report=JSON.parse(readFileSync(process.argv[compare?3:2],'utf8'));
+    const context=process.argv.length===4&&process.argv[2]==='--native-motion-context';
+    requireThat(process.argv.length===3||compare||context);
+    const report=JSON.parse(readFileSync(process.argv[compare||context?3:2],'utf8'));
     const transition=compare&&process.argv[2]==='--compare-transition';
-    const baseline=replayGhostRhythm(report,transition?'adaptive-activity-v1':'v8');
+    const baseline=replayGhostRhythm(report,context?'adaptive-transition-v1':transition?'adaptive-activity-v1':'v8',context);
     console.log(JSON.stringify(compare?{diagnosticOnly:true,baseline,
       candidate:replayGhostRhythm(report,transition?'adaptive-transition-v1':'adaptive-activity-v1')}:baseline,null,2));
   }catch{
