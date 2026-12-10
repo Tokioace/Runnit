@@ -190,3 +190,45 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
   assert.deepEqual(states,[true,false,true,false]);
  }
 });
+
+
+test('only explicit Ghost native export passes the valid terminal run identity out of band', async () => {
+ const id='00000000-0000-4000-8000-000000000001';
+ const calls=[];
+ const win={Capacitor:{nativePromise:async(...args)=>calls.push(args)}};
+ const json=JSON.stringify({schema:'runnit-ghost-diagnostic-v1',target_distance_m:50});
+ await exportGhostDiagnostic(win,json,50,'ghost',id);
+ await exportGhostDiagnostic(win,json,50,'ghost','invalid-id');
+ await exportRaceDiagnostic(win,json,50,'duel',id);
+ assert.deepEqual(calls,[
+   ['RunnitSensorProbe','shareDiagnostic',{json,filename:'runnit-ghost-run-50m.json',nativeRunId:id}],
+   ['RunnitSensorProbe','shareDiagnostic',{json,filename:'runnit-ghost-run-50m.json'}],
+   ['RunnitSensorProbe','shareDiagnostic',{json,filename:'runnit-duel-run-50m.json'}]
+ ]);
+ assert.ok(!json.includes(id));
+ const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
+ assert.match(action,/nativeTerminal\.current\?\.pending === false \? nativeTerminal\.current\.report : null/);
+ assert.match(action,/nativeReport\?\.status === 'completed' \|\| nativeReport\?\.status === 'stopped' \? nativeReport\.runId : undefined/);
+ assert.match(action,/exportGhostDiagnostic\(window, JSON\.stringify\(report\), summary\.target_distance_m, 'ghost', nativeRunId\)/);
+ const report=action.slice(action.indexOf('const report = {'),action.indexOf('const isLive ='));
+ assert.doesNotMatch(report,/nativeRunId|native_motion_trace/);
+});
+
+test('native raw orientation remains outside aggregate bridge and capture is reset for replacement runs', () => {
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const report=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
+ assert.doesNotMatch(report,/finalOrientationTrace|native_motion_trace|attitude_matrix/);
+ const finish=swift.slice(swift.indexOf('private func finish('),swift.indexOf('func shareDiagnostic'));
+ assert.match(finish,/finalOrientationTrace = nil/);
+ assert.match(finish,/reason == "completed" \|\| reason == "stopped"/);
+ assert.match(finish,/sprint\?\.finishSeconds\.map \{ go \+ \$0 \}/);
+ assert.match(finish,/orientationTrace\(from: go, through: end, trueNorth: trueNorthFrame\)/);
+ assert.ok(finish.indexOf('orientationTrace(from: go')<finish.indexOf('motionCapture = RunnitMotionCapture()'));
+ assert.match(swift,/self\.motionCapture = RunnitMotionCapture\(\); self\.finalMotion = nil\s*self\.finalOrientationTrace = nil/);
+ const share=swift.slice(swift.indexOf('func shareDiagnostic'),swift.indexOf('func previewPing'));
+ assert.match(share,/RunnitMotionCapture\.localDiagnosticData\(data, filename: filename,/);
+ assert.match(share,/requestedRunID: requestedRunID, runID: self\.runID, status: self\.status/);
+ assert.match(share,/trace: self\.finalOrientationTrace/);
+ assert.equal((swift.match(/startDeviceMotionUpdates\(/g)||[]).length,1);
+});
