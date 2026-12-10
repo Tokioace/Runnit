@@ -14,9 +14,12 @@ const unavailable=(timeOrigin,reason)=>({timeOrigin,status:'unavailable',reason}
 // Retain bounded, derived evidence only. A window edge can be caused by
 // the moving buffer, not a physical movement start/end.
 const MAX_EDGE_RECORDS=128;
+const MAX_ACTIVITY_RECORDS=128;
 function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
   if(motion.length===0)return unavailable(timeOrigin,'no-samples');
-  const edgeRejections=[];
+  const edgeRejections=[],activityRecords=[];
+  const activityCounts={'short-segment':0,inactive:0,'short-bout':0,'spectral-rejection':0,accepted:0};
+  let maxBoutGridSamples=0,maxMergedGapSamples=0,omittedActivityRecords=0;
   let distanceRejected=0,prominenceRejected=0,omittedEdgeRecords=0;
   const result=replayRhythmPrefix(motion.map(vector),0,cutoff,r=>{
     if(r.reason==='distance')distanceRejected++;else prominenceRejected++;
@@ -26,11 +29,21 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
     if(edgeRejections.length>=MAX_EDGE_RECORDS){omittedEdgeRecords++;return;}
     edgeRejections.push({...r,edge:fromStart<=fromEnd?'leading-window':'trailing-window',
       prominenceRatio:r.prominence!==null&&r.minimumProminence>0?r.prominence/r.minimumProminence:null});
+  },decision=>{
+    activityCounts[decision.reason]++;
+    if(decision.reason!=='inactive'&&decision.reason!=='short-segment'){
+      maxBoutGridSamples=Math.max(maxBoutGridSamples,decision.gridSamples);
+      maxMergedGapSamples=Math.max(maxMergedGapSamples,decision.maxMergedGapSamples);
+    }
+    if(activityRecords.length>=MAX_ACTIVITY_RECORDS)omittedActivityRecords++;
+    else activityRecords.push(decision);
   });
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
-    ...result,peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
+    ...result,activityAudit:{scope:'overlapping-evaluations',counts:activityCounts,
+      maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords},
+    peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
       edgeRejections:edgeRejections.sort((a,b)=>a.offsetMs-b.offsetMs)}};
 }
 

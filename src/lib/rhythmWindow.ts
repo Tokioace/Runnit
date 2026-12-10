@@ -27,6 +27,20 @@ export type RhythmBout = Readonly<{
   signal: readonly number[];
 }>;
 
+/** Evaluation-local activity evidence; overlapping windows are not unique bouts.
+ * endMs is the last observed grid point, not an extrapolated exclusive end.
+ * Grid durations and quiet gaps use sample counts at RHYTHM_SAMPLE_HZ. */
+export type RhythmActivityDecision = Readonly<{
+  reason: 'short-segment' | 'inactive' | 'short-bout' | 'spectral-rejection' | 'accepted';
+  startMs: number;
+  endMs: number;
+  gridSamples: number;
+  activeSamples: number;
+  maxMergedGapSamples: number;
+  precedingGapSamples: number | null;
+}>;
+export type RhythmActivityObserver = (decision: RhythmActivityDecision) => void;
+
 // Symmetric 3x3 covariance eigenbasis via deterministic Jacobi rotations.
 function canonicalMotion(rows: Vector[]): Vector[] {
   const n = rows.length;
@@ -157,10 +171,14 @@ function reflect(i: number,n: number): number {
   return i;
 }
 
-function analyzeSegment(samples: readonly RaceMotionSample[]): RhythmBout[] {
+function analyzeSegment(samples: readonly RaceMotionSample[], onActivity?: RhythmActivityObserver): RhythmBout[] {
   const origin=samples[0].timestampMs;
   const duration=samples[samples.length-1].timestampMs-origin;
-  if(duration<2500)return [];
+  if(duration<2500){
+    onActivity?.({reason:'short-segment',startMs:origin,endMs:origin+duration,
+      gridSamples:0,activeSamples:0,maxMergedGapSamples:0,precedingGapSamples:null});
+    return [];
+  }
   const count=Math.ceil(duration*FS/1000);
   const rows: Vector[]=[];
   let j=0;
@@ -186,15 +204,31 @@ function analyzeSegment(samples: readonly RaceMotionSample[]): RhythmBout[] {
     if(active&&begin<0)begin=i;
     if(!active&&begin>=0){
       const last=groups[groups.length-1];
-      if(last&&begin-last[1]<MERGE_GAP)last[1]=i;
-      else groups.push([begin,i]);
+      if(last&&begin-last[1]<MERGE_GAP){
+        if(onActivity){
+          last[2]+=i-begin;
+          last[3]=Math.max(last[3],begin-last[1]);
+        }
+        last[1]=i;
+      }else groups.push(onActivity?[begin,i,i-begin,0]:[begin,i]);
       begin=-1;
     }
   }
   const result: RhythmBout[]=[];
-  for(const [lo,hi] of groups){
-    if(hi-lo<MIN_BOUT)continue;
-    const bout=selectSpectrum(rows.slice(lo,hi),origin+lo*1000/FS);
+  if(groups.length===0)onActivity?.({reason:'inactive',startMs:origin,
+    endMs:origin+(rows.length-1)*1000/FS,gridSamples:rows.length,
+    activeSamples:0,maxMergedGapSamples:0,precedingGapSamples:null});
+  let previousEnd: number | null=null;
+  for(const [lo,hi,activeSamples,maxMergedGapSamples] of groups){
+    const longEnough=hi-lo>=MIN_BOUT;
+    const bout=longEnough?selectSpectrum(rows.slice(lo,hi),origin+lo*1000/FS):null;
+    if(onActivity){
+      onActivity({reason:!longEnough?'short-bout':bout?'accepted':'spectral-rejection',
+        startMs:origin+lo*1000/FS,endMs:origin+(hi-1)*1000/FS,
+        gridSamples:hi-lo,activeSamples,maxMergedGapSamples,
+        precedingGapSamples:previousEnd===null?null:lo-previousEnd});
+      previousEnd=hi;
+    }
     if(bout)result.push(bout);
   }
   return result;
@@ -211,7 +245,7 @@ export function isValidRhythmSample(s: RaceMotionSample): boolean {
 /** Strict bounded input: no interpolation across capture gaps, no mutation,
  * no extrapolation past the last observed sample. Missing axes fail closed.
  * Selected signal is local-only input for the subsequent V8 filter port. */
-export function analyzeRhythmWindow(samples: readonly RaceMotionSample[]): RhythmBout[] {
+export function analyzeRhythmWindow(samples: readonly RaceMotionSample[], onActivity?: RhythmActivityObserver): RhythmBout[] {
   if(samples.length>RHYTHM_MAX_SAMPLES)throw new RangeError('Rhythm sample capacity exceeded');
   if(samples.length===0)return [];
   const start=samples[0].timestampMs;
@@ -225,7 +259,7 @@ export function analyzeRhythmWindow(samples: readonly RaceMotionSample[]): Rhyth
   let lo=0;
   for(let i=1;i<=samples.length;i++){
     if(i===samples.length||samples[i].timestampMs-samples[i-1].timestampMs>MAX_MOTION_GAP_MS){
-      if(i-lo>=2)result.push(...analyzeSegment(samples.slice(lo,i)));
+      if(i-lo>=2)result.push(...analyzeSegment(samples.slice(lo,i),onActivity));
       lo=i;
     }
   }
