@@ -74,7 +74,7 @@ const ghostKeys = new Set([
   'schema','note','raw_location_included','target_distance_m','run_state','elapsed_ms',
   'observed_distance_m','steps_count','gps_accepted','gps_rejected','motion_samples',
   'motion_gaps','max_speed_mps','motion_permission','interrupted','recorded_at',
-  'diagnostics','native_diagnostic_pending','native_diagnostic','gps','motion'
+  'diagnostics','native_diagnostic_pending','native_diagnostic','native_orientation_trace','gps','motion'
 ]);
 
 function validateGhostReport(report, distance, referenceSeconds) {
@@ -83,6 +83,10 @@ function validateGhostReport(report, distance, referenceSeconds) {
     report.schema === 'runnit-ghost-diagnostic-v1' && report.raw_location_included === false &&
     report.note === 'Experimentelle Messung, weder offizieller Rekord noch Anti-Cheat-Nachweis.' &&
     report.target_distance_m === distance, 'Incompatible Ghost report');
+  if (Object.hasOwn(report,'native_orientation_trace') && report.native_orientation_trace !== null) {
+    requireThat(report.native_diagnostic_pending === false, 'Invalid native orientation trace');
+    validateNativeOrientationTrace(report.native_orientation_trace);
+  }
   requireThat(['finished','stopped'].includes(report.run_state) &&
     typeof report.interrupted === 'boolean' &&
     (report.elapsed_ms === null || count(report.elapsed_ms)), 'Invalid Ghost finish status');
@@ -136,6 +140,35 @@ const speedOffsets = ['startOffsetMs','endOffsetMs'];
 const accelerationOffsets = ['startOffsetMs','middleOffsetMs','endOffsetMs'];
 const exactKeys = (value,keys) => value && typeof value==='object' && !Array.isArray(value) &&
   Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k));
+// Match the native local-export contract, not the Web GO window. Only
+// structural/producer bounds are checked; orientation is never performance evidence.
+function validateNativeOrientationTrace(trace) {
+  const keys=['schema','attitude_frame','time_origin','diagnostic_only','reference_frame',
+    'duration_ms','retained_samples','missing_orientation_samples','truncated','motion'];
+  const sampleKeys=['t_ms','ax','ay','az','magnitude','gravity_mps2','rotation_rate_rad_s','attitude_matrix','attitude_t_ms'];
+  const finiteVector=(v,n)=>Array.isArray(v) && v.length===n && Array.from(v).every(Number.isFinite);
+  const error='Invalid native orientation trace';
+  requireThat(exactKeys(trace,keys) &&
+    trace.schema==='runnit-native-orientation-v1' && trace.attitude_frame==='reference-to-device-v1' &&
+    trace.time_origin==='native_arm' && trace.diagnostic_only===true &&
+    ['xTrueNorthZVertical','xArbitraryZVertical'].includes(trace.reference_frame) &&
+    nonnegative(trace.duration_ms) && trace.duration_ms<=30000 &&
+    count(trace.retained_samples) && trace.retained_samples<=3000 &&
+    count(trace.missing_orientation_samples) && typeof trace.truncated==='boolean' &&
+    Array.isArray(trace.motion) &&
+    trace.motion.length+trace.missing_orientation_samples===trace.retained_samples, error);
+  let previous=-1;
+  for(const sample of trace.motion){
+    requireThat(exactKeys(sample,sampleKeys) &&
+      nonnegative(sample.t_ms) && sample.t_ms>previous && sample.t_ms<=trace.duration_ms &&
+      sample.attitude_t_ms===sample.t_ms &&
+      [sample.ax,sample.ay,sample.az].every(Number.isFinite) &&
+      nonnegative(sample.magnitude) && sample.magnitude<200 &&
+      finiteVector(sample.gravity_mps2,3) && finiteVector(sample.rotation_rate_rad_s,3) &&
+      finiteVector(sample.attitude_matrix,9), error);
+    previous=sample.t_ms;
+  }
+}
 const nullableCount = v => v===null || count(v);
 const nullableNonnegative = v => v===null || nonnegative(v);
 function validOffsets(value,keys) {
