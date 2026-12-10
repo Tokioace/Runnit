@@ -2,13 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replayRhythmPrefix, RhythmStream } from '../src/lib/rhythmStream.ts';
 import { replayGhostRhythm } from '../scripts/replay-rhythm-diagnostics.mjs';
+import {pulses,profiles} from '../scripts/rhythm-synthetic-profiles.mjs';
 const a='adaptive-activity-v1',b='adaptive-transition-v1';
-const centers=[1000,2300,3600,4900,5300,5700,6100,6500,6900,7300,8600,9900,11200,11600,12000,12400,12800,13200,13600];
-const pulses=cs=>Array.from({length:Math.floor((cs.at(-1)+3500)*.06)},(_,i)=>{
- const timestampMs=Math.round(i*1000/60);
- const ax=cs.reduce((m,c)=>Math.max(m,Math.abs(timestampMs-c)<90?7*Math.cos((timestampMs-c)/90*Math.PI/2):0),0);
- return {timestampMs,ax,ay:0,az:0,accelerationMagnitudeMps2:Math.abs(ax)};
-});
+const centers=profiles[3];
 const replay=(xs,mode,cutoff=xs.at(-1).timestampMs,onRejected,onActivity,onDisposition)=>
  replayRhythmPrefix(xs,0,cutoff,onRejected,onActivity,mode,onDisposition);
 const events=r=>r.candidateEvents;
@@ -35,10 +31,7 @@ test('two earlier adaptive peak observations recover transition peaks without re
  assert.equal(new Set(ids).size,19);assert.ok(ids.every(i=>i>=0));
 });
 test('other synthetic profiles retain adaptive events and finish-prefix parity',()=>{
- for(const cs of [Array.from({length:10},(_,i)=>1000+i*1100),
- [1000,2500,3800,4900,5800,6550,7150,7650,8100,8500,8900,9300],
- [1000,1400,1800,2200,2700,3300,4050,4950,6050,7350,8850],
- [1000,2100,3200,4300,5400,10000,11100,12200,13300,14400]]){
+ for(const cs of profiles.filter((_,i)=>i!==3)){
   const xs=pulses(cs);
   assert.deepEqual(events(replay(xs,b)),events(replay(xs,a)));
  }

@@ -207,3 +207,9 @@ die Validierungsgruppe. Vor offizieller Freigabe Fehlergrenzen, tolerierte
 Fehlzählungen und Ausfallquote anhand der beabsichtigten Nutzung ausdrücklich
 festlegen. CPU, Exportlatenz, Speicher und Akkubelastung auf dem Gerät
 prüfen. Keine privaten JSONs, Videos, Namen, IDs oder Standorte ins Repo.
+
+### Adaptive Übergänge: zusätzliche synthetische Kontrollen (keine Feldabnahme)
+
+`node --experimental-strip-types scripts/evaluate-rhythm-transition-controls.mjs`
+
+Das opt-in Skript vergleicht V8, adaptive-activity-v1 und adaptive-transition-v1 auf denselben künstlichen Impulsen. Es verwendet die gemeinsamen bestehenden Übergangsfixtures, zwei zusätzliche Brems-/Neustartprofile und getrennte Nullreferenz-Kontrollen. Die Zuordnung ist strikt <200 ms und eins-zu-eins; zusätzliche Peaks und fehlende Impulse werden separat ausgewiesen. Dies ist nur ein reproduzierbarer synthetischer Test, keine kalibrierte Fußkontakt-Toleranz. Periodische Handbewegung ohne Fußkontakt und Rotation mit konstantem Betrag können Kandidaten erzeugen. Das ist eine offene Klassifikationsgrenze und kein Bestehen eines Feldtests. Keine private Datei wird eingelesen. Für echte Negativkontrollen vor Aktivierung Stillstand, einzelne Stöße, wiederholte Handybewegung im Stand, Drehung, in der Hand und Hosentasche getrennt mit Video und unabhängig gezählten Fußkontakten erfassen; bestehendes privates Feldprotokoll verwenden. Keine GPS-Geschwindigkeit oder Bewegung aus einem einzelnen IMU-Signal als sichere Fußkontaktbestätigung behandeln. Keine Änderungen offizieller Rennwerte.
