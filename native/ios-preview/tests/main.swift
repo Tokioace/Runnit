@@ -1050,6 +1050,27 @@ do {
     check(json["time_origin"] as? String == "native_arm" && json["attitude_frame"] as? String == "reference-to-device-v1" &&
           json["runId"] == nil && json["latitude"] == nil, "local schema and no identifier")
     check(detailed.orientationTrace(from:2,through:1,trueNorth:false) == nil, "invalid window")
+    for target in [50,75,100] {
+        let nativeTarget = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!.targetM
+        check(RunnitOrientationTrace.localGhostTarget(nativeTarget, filename:"runnit-ghost-run-\(target)m.json") == target,
+              "native Double target must match integer Ghost filename")
+        for wrong in ["runnit-ghost-run-\(nativeTarget)m.json", "runnit-duel-run-\(target)m.json", "runnit-ghost-run-25m.json"] {
+            check(RunnitOrientationTrace.localGhostTarget(nativeTarget, filename:wrong) == nil, "wrong filename rejected")
+        }
+    }
+    for value in [Double.nan, Double.infinity, 50.1, 25] {
+        check(RunnitOrientationTrace.localGhostTarget(value, filename:"runnit-ghost-run-50m.json") == nil, "invalid target")
+    }
+    for status in ["completed","stopped"] {
+        func match(_ reportedStatus: String?, _ reportedElapsed: Double?, _ reportedArm: Double?, elapsed: Double = 1800) -> Bool {
+            trace.matchesTerminalWindow(status:status, elapsedMs:elapsed, armOffsetMs:800,
+                reportedStatus:reportedStatus, reportedElapsedMs:reportedElapsed, reportedArmOffsetMs:reportedArm)
+        }
+        check(match(status,1800,800) && match(status,1800.00000000001,800), "matching terminal window")
+        check(!match("running",1800,800) && !match(status,1801,800) && !match(status,1800,801), "mismatched terminal snapshot")
+        check(!match(status,nil,800) && !match(status,1800,nil) && !match(status,Double.nan,800), "missing or nonfinite clock evidence")
+        check(!match(status,1799,800,elapsed:1799), "trace cannot exceed observed native arm window")
+    }
     var full = RunnitMotionCapture()
     for i in 0...3000 { full.push(time:Double(i)/200,magnitude:5,orientation:attitude) }
     check(full.orientationTrace(from:0,through:14,trueNorth:true)?.truncated == false, "later omission cannot truncate earlier finish")

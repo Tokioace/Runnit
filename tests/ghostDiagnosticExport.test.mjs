@@ -205,7 +205,7 @@ test('native orientation remains terminal, run-scoped and absent from live bridg
  const report=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
  assert.doesNotMatch(report,/finalOrientation|orientationTrace|attitude_matrix/);
  const share=swift.slice(swift.indexOf('func shareDiagnostic'),swift.indexOf('func previewPing'));
- for(const boundary of ['id == self.runID','filename == "runnit-ghost-run-', 'payload["native_diagnostic_pending"] as? Bool == false','sprint["targetM"] as? Int == target','augmented.count <= 16 * 1024 * 1024']) assert.ok(share.includes(boundary),boundary);
+ for(const boundary of ['id == self.runID','RunnitOrientationTrace.localGhostTarget(nativeTarget, filename: filename)', 'payload["native_diagnostic_pending"] as? Bool == false','sprint["targetM"] as? Int == target','diagnostic["diagnostic_only"] as? Bool == true','trace.matchesTerminalWindow(status: self.status','reportedArmOffsetMs: sprint["startOffsetMs"] as? Double','augmented.count <= 16 * 1024 * 1024']) assert.ok(share.includes(boundary),boundary);
  assert.match(swift,/self\.finalOrientation = nil\s*self\.orientationRequested = call\.getString\("orientationTrace"\) == "local-export"/);
  const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  assert.match(screen,/nativeTerminal\.current\?\.pending === false \? nativeTerminal\.current\.report : null/);
