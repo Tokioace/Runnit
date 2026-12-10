@@ -1,7 +1,7 @@
 import type { RaceMotionSample } from './duelMotionEvidence.ts';
 import { MAX_MOTION_GAP_MS, MAX_RACE_MOTION_SAMPLES } from './motionGap.ts';
 import { analyzeRhythmPeaks, type RhythmWaveRejection } from './rhythmPeaks.ts';
-import { RHYTHM_WINDOW_MS, RHYTHM_MAX_SAMPLES, isValidRhythmSample, type RhythmActivityDecision } from './rhythmWindow.ts';
+import { RHYTHM_WINDOW_MS, RHYTHM_MAX_SAMPLES, isValidRhythmSample, type RhythmActivityDecision, type RhythmActivityMode } from './rhythmWindow.ts';
 
 /** Original V8 stream schedule, not a calibrated latency guarantee. */
 export const RHYTHM_CONFIRMATION_DELAY_MS = 2500;
@@ -35,6 +35,7 @@ export type RhythmMotionWindow = Readonly<{
 }>;
 export type RhythmStreamReport = Readonly<{
   version: typeof RHYTHM_STREAM_VERSION;
+  activityMode?: 'adaptive-activity-v1';
   candidateEvents: readonly RhythmCandidate[];
   motionWindows: readonly RhythmMotionWindow[];
   observationOffsetMs: number | null;
@@ -74,11 +75,15 @@ export class RhythmStream {
 
   private readonly onActivity: RhythmEvaluationObserver | undefined;
 
-  constructor(startedAtMs: number, onRejected?: RhythmRejectionObserver, onActivity?: RhythmEvaluationObserver) {
+  private readonly mode: RhythmActivityMode;
+
+  constructor(startedAtMs: number, onRejected?: RhythmRejectionObserver, onActivity?: RhythmEvaluationObserver,
+    mode: RhythmActivityMode='v8') {
     if(!Number.isFinite(startedAtMs)||startedAtMs<0)throw new RangeError('Invalid rhythm GO epoch');
     this.startedAtMs=startedAtMs;
     this.onRejected=onRejected;
     this.onActivity=onActivity;
+    this.mode=mode;
   }
 
   get confirmedCandidateCount(): number { return this.events.length; }
@@ -87,6 +92,7 @@ export class RhythmStream {
   snapshot(): RhythmStreamReport {
     return {
       version:RHYTHM_STREAM_VERSION,
+      ...(this.mode==='adaptive-activity-v1'?{activityMode:this.mode}:{}),
       candidateEvents:this.events.map(e=>({...e})),
       motionWindows:this.windows.map(w=>({...w})),
       observationOffsetMs:this.lastSample,
@@ -111,7 +117,7 @@ export class RhythmStream {
       if(this.watermark<offsetMs&&offsetMs<=limit)observer({...r,offsetMs,availableAtOffsetMs});
     }:undefined,activity?decision=>activity({...decision,availableAtOffsetMs,
       previousWatermarkOffsetMs:Number.isFinite(this.watermark)?this.watermark:null,
-      commitThroughOffsetMs:limit}):undefined);
+      commitThroughOffsetMs:limit}):undefined,this.mode);
     this.evaluations++;
     const candidates: RhythmCandidate[]=[];
     for(const bout of bouts){
@@ -219,10 +225,10 @@ export class RhythmStream {
  * later array entry cannot conceal an earlier observation. */
 export function replayRhythmPrefix(samples: readonly RaceMotionSample[],
   startedAtMs: number, finishedAtMs: number, onRejected?: RhythmRejectionObserver,
-  onActivity?: RhythmEvaluationObserver): RhythmStreamReport {
+  onActivity?: RhythmEvaluationObserver, mode: RhythmActivityMode='v8'): RhythmStreamReport {
   if(!Number.isFinite(finishedAtMs)||finishedAtMs<startedAtMs||
     samples.length>MAX_RACE_MOTION_SAMPLES)throw new RangeError('Invalid rhythm replay window');
-  const stream=new RhythmStream(startedAtMs,onRejected,onActivity);
+  const stream=new RhythmStream(startedAtMs,onRejected,onActivity,mode);
   let previous=-Infinity;
   for(const sample of samples){
     const t=sample.timestampMs;

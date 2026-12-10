@@ -15,11 +15,11 @@ const unavailable=(timeOrigin,reason)=>({timeOrigin,status:'unavailable',reason}
 // the moving buffer, not a physical movement start/end.
 const MAX_EDGE_RECORDS=128;
 const MAX_ACTIVITY_RECORDS=128;
-function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
+function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
   if(motion.length===0)return unavailable(timeOrigin,'no-samples');
   const edgeRejections=[],activityRecords=[];
   const activityCounts={'short-segment':0,inactive:0,'short-bout':0,'spectral-rejection':0,accepted:0};
-  let maxBoutGridSamples=0,maxMergedGapSamples=0,omittedActivityRecords=0;
+  let maxBoutGridSamples=0,maxMergedGapSamples=0,omittedActivityRecords=0,adaptiveGroups=0,adaptiveAccepted=0;
   let distanceRejected=0,prominenceRejected=0,omittedEdgeRecords=0;
   const result=replayRhythmPrefix(motion.map(vector),0,cutoff,r=>{
     if(r.reason==='distance')distanceRejected++;else prominenceRejected++;
@@ -31,18 +31,20 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0){
       prominenceRatio:r.prominence!==null&&r.minimumProminence>0?r.prominence/r.minimumProminence:null});
   },decision=>{
     activityCounts[decision.reason]++;
+    if(decision.adaptive){adaptiveGroups++;if(decision.reason==='accepted')adaptiveAccepted++;}
     if(decision.reason!=='inactive'&&decision.reason!=='short-segment'){
       maxBoutGridSamples=Math.max(maxBoutGridSamples,decision.gridSamples);
       maxMergedGapSamples=Math.max(maxMergedGapSamples,decision.maxMergedGapSamples);
     }
     if(activityRecords.length>=MAX_ACTIVITY_RECORDS)omittedActivityRecords++;
     else activityRecords.push(decision);
-  });
+  },mode);
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
     ...result,activityAudit:{scope:'overlapping-evaluations',counts:activityCounts,
-      maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords},
+      maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords,
+      ...(mode==='adaptive-activity-v1'?{adaptiveGroups,adaptiveAccepted}:{})},
     peakAudit:{distanceRejected,prominenceRejected,omittedEdgeRecords,
       edgeRejections:edgeRejections.sort((a,b)=>a.offsetMs-b.offsetMs)}};
 }
@@ -63,7 +65,8 @@ export function matchesNativeWindow(report,trace){
  * footfall reference. Web GO and native arm have separate time origins; no
  * offset is inferred from sample cadence or GPS. Native raw and V11-corrected
  * replay use exactly the same retained observations; no acceptance implied. */
-export function replayGhostRhythm(report){
+export function replayGhostRhythm(report,mode='v8'){
+  requireThat(mode==='v8'||mode==='adaptive-activity-v1');
   requireThat(report&&typeof report==='object'&&report.schema==='runnit-ghost-diagnostic-v1'&&
     report.raw_location_included===false&&['finished','stopped'].includes(report.run_state)&&
     (report.run_state==='finished'?count(report.elapsed_ms)&&report.elapsed_ms>0:report.elapsed_ms===null)&&
@@ -74,7 +77,7 @@ export function replayGhostRhythm(report){
   const webOrigin='web_go';
   const web=report.interrupted?unavailable(webOrigin,'explicit-interruption-without-boundaries'):
     report.diagnostics.motionTraceTruncated?unavailable(webOrigin,'truncated-trace'):
-    localReplay(report.motion,report.elapsed_ms??report.motion.at(-1)?.t_ms??0,webOrigin,report.motion_gaps);
+    localReplay(report.motion,report.elapsed_ms??report.motion.at(-1)?.t_ms??0,webOrigin,report.motion_gaps,mode);
   const trace=report.native_orientation_trace;
   const nativeOrigin='native_arm';
   let native=unavailable(nativeOrigin,report.native_diagnostic_pending===true?'pending':'not-exported');
@@ -97,7 +100,7 @@ export function replayGhostRhythm(report){
       const first=trace.motion[0].t_ms,last=trace.motion[trace.motion.length-1].t_ms;
       const edgeGapCount=motionWindowGapCount(0,trace.duration_ms,first,last,trace.motion.length,0);
       try{
-        native=localReplay(trace.motion,trace.duration_ms,nativeOrigin,edgeGapCount);
+        native=localReplay(trace.motion,trace.duration_ms,nativeOrigin,edgeGapCount,mode);
         nativePreflight={status:native.status==='partial'?'diagnostic-with-gaps':'diagnostic-only',
           durationMs:trace.duration_ms,sampleCount:trace.motion.length,
           leadingUnobservedMs:first,trailingUnobservedMs:trace.duration_ms-last,
@@ -112,7 +115,7 @@ export function replayGhostRhythm(report){
         attitudeStatus='invalid-attitude';
         if(corrected!==null){
           try {
-            nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin,edgeGapCount);
+            nativeCorrected=localReplay(corrected,trace.duration_ms,nativeOrigin,edgeGapCount,mode);
             attitudeStatus='diagnostic-only';
           } catch {
             nativeCorrected=unavailable(nativeOrigin,'invalid-corrected-motion');
@@ -123,15 +126,19 @@ export function replayGhostRhythm(report){
     }
   }
   return {schema:'runnit-rhythm-private-replay-v1',diagnosticOnly:true,
+    ...(mode==='adaptive-activity-v1'?{activityMode:mode}:{}),
     runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight,
     gpsRhythmContext:rhythmGpsContext(report,web)};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
-    requireThat(process.argv.length===3);
-    const report=JSON.parse(readFileSync(process.argv[2],'utf8'));
-    console.log(JSON.stringify(replayGhostRhythm(report),null,2));
+    const compare=process.argv.length===4&&process.argv[2]==='--compare-adaptive';
+    requireThat(process.argv.length===3||compare);
+    const report=JSON.parse(readFileSync(process.argv[compare?3:2],'utf8'));
+    const baseline=replayGhostRhythm(report);
+    console.log(JSON.stringify(compare?{diagnosticOnly:true,baseline,
+      candidate:replayGhostRhythm(report,'adaptive-activity-v1')}:baseline,null,2));
   }catch{
     console.error('Rhythm diagnostic invalid or unreadable; use a local Ghost JSON export.');
     process.exitCode=1;
