@@ -8,7 +8,7 @@ const origin=1700000000000;
 const event=(timeStamp,x=1)=>({timeStamp,acceleration:{x,y:0,z:0}});
 
 test('Ghost Run shares the validated sensor event clock with 1v1',()=>{
- assert.deepEqual(motionEventSample(event(100,4),origin,500),{timestampMs:origin+100,accelerationMagnitudeMps2:4});
+ assert.deepEqual(motionEventSample(event(100,4),origin,500),{timestampMs:origin+100,accelerationMagnitudeMps2:4,ax:4,ay:0,az:0});
  for(const [e,now] of [[event(100),1101],[event(501),500],[event(100,NaN),500],[event(100,200),500],[event(-1),500]]){
   assert.equal(motionEventSample(e,origin,now),null);
  }

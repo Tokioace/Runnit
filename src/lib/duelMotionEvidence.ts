@@ -67,23 +67,33 @@ export async function requestDuelMotionPermission(): Promise<void> {
   await requestRaceMotionPermission();
 }
 
+/** One locally acquired, validated acceleration vector; no geographic orientation implied. */
+export type RaceMotionSample = SprintMotionSample & Readonly<{
+  ax: number;
+  ay: number;
+  az: number;
+}>;
+
 /** Convert modern DOM monotonic event timestamps to the GPS epoch clock.
  * Reject ambiguous, future or stale timestamps instead of inventing a sample time.
  */
 export function motionEventSample(
   event: Pick<DeviceMotionEvent, 'timeStamp' | 'acceleration'>,
   timeOrigin: number, nowMs: number,
-): SprintMotionSample | null {
+): RaceMotionSample | null {
   const a = event.acceleration;
   const t = event.timeStamp;
-  if (!a || a.x === null || a.y === null || a.z === null ||
-      !Number.isFinite(timeOrigin) || !Number.isFinite(nowMs) ||
-      !Number.isFinite(t) || t < 0 || t > nowMs || nowMs - t > 1000 ||
-      ![a.x, a.y, a.z].every(Number.isFinite)) return null;
-  const magnitude = Math.hypot(a.x, a.y, a.z);
+  if (!a || !Number.isFinite(timeOrigin) || !Number.isFinite(nowMs) ||
+      !Number.isFinite(t) || t < 0 || t > nowMs || nowMs - t > 1000) return null;
+  // Retain direction from the very same acquisition as the existing magnitude.
+  // Local input for the staged rhythm detector, not a second capture or upload.
+  const { x: ax, y: ay, z: az } = a;
+  if (ax === null || ay === null || az === null ||
+      ![ax, ay, az].every(Number.isFinite)) return null;
+  const magnitude = Math.hypot(ax, ay, az);
   const timestampMs = timeOrigin + t;
   if (!Number.isFinite(timestampMs) || !isValidAccelerationMagnitude(magnitude)) return null;
-  return { timestampMs, accelerationMagnitudeMps2: magnitude };
+  return { timestampMs, accelerationMagnitudeMps2: magnitude, ax, ay, az };
 }
 
 /** Bounded, local-only samples. No coordinates, audio, or raw sensor upload. */

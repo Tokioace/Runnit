@@ -33,7 +33,7 @@ test('finish cutoff, prestart, duplicate, nonfinite and stale events',()=>{
   assert.equal(c.push({timestampMs:start+200,accelerationMagnitudeMps2:1}),true);
   assert.equal(c.summarize(start+100,50).motionSamples,2);
   const e={timeStamp:100,acceleration:{x:3,y:4,z:0}};
-  assert.deepEqual(motionEventSample(e,start,110),{timestampMs:start+100,accelerationMagnitudeMps2:5});
+  assert.deepEqual(motionEventSample(e,start,110),{timestampMs:start+100,accelerationMagnitudeMps2:5,ax:3,ay:4,az:0});
   assert.equal(motionEventSample(e,start,1200),null);
   assert.equal(motionEventSample(e,start,90),null);
 });
@@ -358,4 +358,25 @@ test('both race modes use the same permission helper without moving their readin
  assert.doesNotMatch(prepare,/\.requestPermission\(/);
  const duel=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  assert.match(duel,/void requestDuelMotionPermission\(\);\s*void confirmMatchReady\(\);/);
+});
+
+test('shared race acquisition retains one signed vector without exposing it in duel aggregates',()=>{
+  let reads=0;
+  const event={timeStamp:100,acceleration:{get x(){reads++;return -3;},y:4,z:0}};
+  const sample=motionEventSample(event,start,110);
+  assert.deepEqual(sample,{timestampMs:start+100,accelerationMagnitudeMps2:5,ax:-3,ay:4,az:0});
+  assert.equal(reads,1);
+  for(const a of [{x:null,y:4,z:0},{x:NaN,y:4,z:0},{x:3,y:Infinity,z:0},{x:3,y:4,z:undefined}]){
+    assert.equal(motionEventSample({timeStamp:100,acceleration:a},start,110),null);
+  }
+  const c=new DuelMotionCapture(start);
+  assert.equal(c.push(sample),true);
+  assert.equal(c.summarize(start+100,50).motionSamples,1);
+  const evidence=c.summarize(start+100,50);
+  const state=createDuelGpsMeasurement(50,start,null);
+  assert.doesNotMatch(JSON.stringify(evidence),/"(?:ax|ay|az|timestampMs|accelerationMagnitudeMps2)"/);
+  assert.doesNotMatch(JSON.stringify(duelGpsMetrics(state,0,evidence)),/"(?:ax|ay|az|timestampMs|accelerationMagnitudeMps2)"/);
+  assert.doesNotMatch(JSON.stringify(duelReferenceReport(state,0,evidence)),/"(?:ax|ay|az|timestampMs|accelerationMagnitudeMps2)"/);
+  const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+  assert.match(ghost,/ax: safeNumber\(sample\.ax\), ay: safeNumber\(sample\.ay\), az: safeNumber\(sample\.az\)/);
 });
