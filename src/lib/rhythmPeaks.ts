@@ -1,4 +1,4 @@
-import { analyzeRhythmWindow, RHYTHM_SAMPLE_HZ, type RhythmBout, type RhythmActivityObserver, type RhythmActivityMode } from './rhythmWindow.ts';
+import { analyzeRhythmWindow, RHYTHM_SAMPLE_HZ, type RhythmBout, type RhythmActivityObserver, type RhythmActivityMode, type RhythmRecurrenceEvidence } from './rhythmWindow.ts';
 import type { RaceMotionSample } from './duelMotionEvidence.ts';
 
 /** V8 research detector. No official step, speed, distance or FairPlay claim.
@@ -137,6 +137,7 @@ export type RhythmWaveRejection = Readonly<{
   reason: RhythmPeakRejection['reason'];
   prominence: number | null;
   minimumProminence: number;
+  recurrence?: RhythmRecurrenceEvidence;
 }>;
 export type RhythmWaveObserver = (rejection: RhythmWaveRejection) => void;
 
@@ -152,6 +153,7 @@ export function analyzeRhythmPeaks(samples: readonly RaceMotionSample[],
       offsetMs:bout.startMs+r.index*1000/FS,boutStartMs:bout.startMs,boutEndMs:bout.endMs,
       frequencyHz:bout.frequencyHz,reason:r.reason,prominence:r.prominence,
       minimumProminence:r.minimumProminence,
+      ...(bout.recurrence?{recurrence:bout.recurrence}:{}),
     }):undefined);
     return {...bout,candidateTimesMs:indices.map(i=>bout.startMs+i*1000/FS)};
   });

@@ -1,7 +1,7 @@
 import type { RaceMotionSample } from './duelMotionEvidence.ts';
 import { MAX_MOTION_GAP_MS, MAX_RACE_MOTION_SAMPLES } from './motionGap.ts';
 import { analyzeRhythmPeaks, type RhythmWaveRejection } from './rhythmPeaks.ts';
-import { RHYTHM_WINDOW_MS, RHYTHM_MAX_SAMPLES, isValidRhythmSample, type RhythmActivityDecision, type RhythmActivityMode } from './rhythmWindow.ts';
+import { RHYTHM_WINDOW_MS, RHYTHM_MAX_SAMPLES, isValidRhythmSample, type RhythmActivityDecision, type RhythmActivityMode, type RhythmRecurrenceEvidence } from './rhythmWindow.ts';
 
 /** Original V8 stream schedule, not a calibrated latency guarantee. */
 export const RHYTHM_CONFIRMATION_DELAY_MS = 2500;
@@ -15,6 +15,7 @@ export type RhythmCandidate = Readonly<{
   harmonicSelected: boolean;
   channel: number;
   availableAtOffsetMs: number;
+  recurrence?: RhythmRecurrenceEvidence;
 }>;
 export type RhythmCommittedRejection = RhythmWaveRejection & Readonly<{
   availableAtOffsetMs: number;
@@ -93,7 +94,7 @@ export class RhythmStream {
     return {
       version:RHYTHM_STREAM_VERSION,
       ...(this.mode==='adaptive-activity-v1'?{activityMode:this.mode}:{}),
-      candidateEvents:this.events.map(e=>({...e})),
+      candidateEvents:this.events.map(e=>({...e,...(e.recurrence?{recurrence:{...e.recurrence}}:{})})),
       motionWindows:this.windows.map(w=>({...w})),
       observationOffsetMs:this.lastSample,
       watermarkOffsetMs:Number.isFinite(this.watermark)?this.watermark:null,
@@ -134,6 +135,7 @@ export class RhythmStream {
           baseFrequencyHz:Math.round(bout.baseHz*1000)/1000,
           harmonicSelected:bout.harmonicSelected,channel:bout.channel,
           availableAtOffsetMs:this.lastSample,
+          ...(bout.recurrence?{recurrence:bout.recurrence}:{}),
         });
       }
     }

@@ -42,6 +42,7 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
   return {timeOrigin,status:reportedGapCount>0||result.gapCount>0?'partial':'observed-prefix',
     candidateCount:result.candidateEvents.length,
     harmonicCandidateCount:result.candidateEvents.filter(e=>e.harmonicSelected).length,
+    ...(mode==='adaptive-activity-v1'?{adaptiveCandidateCount:result.candidateEvents.filter(e=>e.recurrence).length}:{}),
     ...result,activityAudit:{scope:'overlapping-evaluations',counts:activityCounts,
       maxBoutGridSamples,maxMergedGapSamples,omittedActivityRecords,records:activityRecords,
       ...(mode==='adaptive-activity-v1'?{adaptiveGroups,adaptiveAccepted}:{})},
