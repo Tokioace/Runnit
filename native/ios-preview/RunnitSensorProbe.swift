@@ -280,7 +280,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             // export. Legacy, pending, retired or unrelated exports stay intact.
             if let id = call.getString("nativeRunId"), id == self.runID,
                self.status == "completed" || self.status == "stopped",
-               let target = self.sprint?.targetM, filename == "runnit-ghost-run-\(target)m.json",
+               let nativeTarget = self.sprint?.targetM,
+               let target = RunnitOrientationTrace.localGhostTarget(nativeTarget, filename: filename),
                let trace = self.finalOrientation,
                let object = try? JSONSerialization.jsonObject(with: data),
                var payload = object as? [String: Any],
@@ -290,6 +291,11 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                let diagnostic = payload["native_diagnostic"] as? [String: Any],
                let sprint = diagnostic["sprint"] as? [String: Any],
                sprint["targetM"] as? Int == target,
+               diagnostic["diagnostic_only"] as? Bool == true,
+               trace.matchesTerminalWindow(status: self.status,
+                   elapsedMs: min(30000, max(0, self.elapsed * 1000)), armOffsetMs: self.sprintStartOffsetMs,
+                   reportedStatus: diagnostic["status"] as? String, reportedElapsedMs: diagnostic["elapsedMs"] as? Double,
+                   reportedArmOffsetMs: sprint["startOffsetMs"] as? Double),
                let encoded = try? JSONEncoder().encode(trace),
                let localTrace = try? JSONSerialization.jsonObject(with: encoded) {
                 payload["native_orientation_trace"] = localTrace

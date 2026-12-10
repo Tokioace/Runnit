@@ -110,6 +110,27 @@ struct RunnitOrientationTrace: Encodable {
     let missing_orientation_samples: Int
     let truncated: Bool
     let motion: [Sample]
+
+    // The estimator stores Double metres; the export filename contract uses Int.
+    static func localGhostTarget(_ nativeTarget: Double, filename: String) -> Int? {
+        guard let target = Int(exactly: nativeTarget), [50, 75, 100].contains(target),
+              filename == "runnit-ghost-run-\(target)m.json" else { return nil }
+        return target
+    }
+    func matchesTerminalWindow(status: String, elapsedMs: Double, armOffsetMs: Double?,
+                               reportedStatus: String?, reportedElapsedMs: Double?, reportedArmOffsetMs: Double?) -> Bool {
+        // 1 microsecond allows only floating-point round-trip/subtraction noise.
+        let epsilon = 0.001
+        guard status == "completed" || status == "stopped", reportedStatus == status,
+              let arm = armOffsetMs, let reportedArm = reportedArmOffsetMs, let reportedElapsed = reportedElapsedMs,
+              elapsedMs.isFinite, elapsedMs >= 0, elapsedMs <= 30000,
+              arm.isFinite, arm >= 0, arm <= elapsedMs,
+              reportedElapsed.isFinite, reportedElapsed >= 0, reportedElapsed <= 30000,
+              reportedArm.isFinite, reportedArm >= 0, reportedArm <= reportedElapsed,
+              abs(reportedElapsed - elapsedMs) <= epsilon, abs(reportedArm - arm) <= epsilon,
+              duration_ms.isFinite, duration_ms >= 0, duration_ms <= elapsedMs - arm + epsilon else { return false }
+        return true
+    }
 }
 struct RunnitMotionCapture {
     private struct Sample {
