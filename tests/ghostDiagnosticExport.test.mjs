@@ -190,3 +190,24 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
   assert.deepEqual(states,[true,false,true,false]);
  }
 });
+
+test('orientation selector stays out of JSON and is scoped to the native Ghost export',async()=>{
+ const calls=[];
+ const win={Capacitor:{nativePromise:async(...args)=>calls.push(args)}};
+ const id='00000000-0000-4000-8000-000000000001';
+ const json='{"native_orientation_trace":null}';
+ await exportRaceDiagnostic(win,json,50,'ghost',id);
+ await exportRaceDiagnostic(win,json,50,'duel',id);
+ assert.deepEqual(calls,[['RunnitSensorProbe','shareDiagnostic',{json,filename:'runnit-ghost-run-50m.json',nativeRunId:id}],['RunnitSensorProbe','shareDiagnostic',{json,filename:'runnit-duel-run-50m.json'}]]);
+});
+test('native orientation remains terminal, run-scoped and absent from live bridge report',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const report=swift.slice(swift.indexOf('private func report()'),swift.indexOf('private func finish('));
+ assert.doesNotMatch(report,/finalOrientation|orientationTrace|attitude_matrix/);
+ const share=swift.slice(swift.indexOf('func shareDiagnostic'),swift.indexOf('func previewPing'));
+ for(const boundary of ['id == self.runID','filename == "runnit-ghost-run-', 'payload["native_diagnostic_pending"] as? Bool == false','sprint["targetM"] as? Int == target','augmented.count <= 16 * 1024 * 1024']) assert.ok(share.includes(boundary),boundary);
+ assert.match(swift,/self\.finalOrientation = nil\s*self\.orientationRequested = call\.getString\("orientationTrace"\) == "local-export"/);
+ const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ assert.match(screen,/nativeTerminal\.current\?\.pending === false \? nativeTerminal\.current\.report : null/);
+ assert.match(screen,/native_orientation_trace: null/);
+});

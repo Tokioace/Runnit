@@ -1,4 +1,5 @@
-// Foreground-only diagnostic: no coordinates or raw motion samples leave native code.
+// Foreground-only diagnostic: live bridge reports contain aggregates only.
+// Optional orientation samples are attached in native code to a user-initiated local file.
 import Foundation
 import UIKit
 import CoreLocation
@@ -45,6 +46,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var sprintStartOffsetMs: Double?
     private var sprint: RunnitSprintEstimator?
     private var motionCapture = RunnitMotionCapture()
+    private var orientationRequested = false
+    private var finalOrientation: RunnitOrientationTrace?
     private var ballistic = RunnitBallisticCapture()
     private var fairPlayGPSPrevious: CLLocation?
     private var fairPlayDisplacementContradictionTime: Double?
@@ -82,11 +85,15 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         // Retire files left behind by a previous process before any new share.
         _ = Self.diagnosticExportRoot
         observer = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
-            object: nil, queue: .main) { [weak self] _ in self?.finish("interrupted") }
+            object: nil, queue: .main) { [weak self] _ in
+                self?.finish("interrupted"); self?.finalOrientation = nil
+            }
         // UIScene can deactivate without the legacy application callback.
         // Conservative: stop for any scene deactivation, never continue capture.
         sceneObserver = NotificationCenter.default.addObserver(forName: UIScene.willDeactivateNotification,
-            object: nil, queue: .main) { [weak self] _ in self?.finish("interrupted") }
+            object: nil, queue: .main) { [weak self] _ in
+                self?.finish("interrupted"); self?.finalOrientation = nil
+            }
     }
     deinit {
         if let observer = observer { NotificationCenter.default.removeObserver(observer) }
@@ -206,6 +213,14 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             finalMotionFairPlay = RunnitMotionFairPlayWindow.evaluate(from: start, through: end,
                 speeds: fusion.timeline.fairPlayMotionSpeeds, motion: motionCapture.summarize(from: start, through: end, fullWindowCadence: true))
         } else { finalMotionFairPlay = nil }
+        // Freeze optional detail before clearing the existing capture. Native
+        // arm/crossing are a separate clock/window from the Web race.
+        if orientationRequested, reason == "completed" || reason == "stopped",
+           let go = sprintUptime, sprint?.invalid == false {
+            let end = sprint?.finishSeconds.map { go + $0 } ?? min(started + 30, started + elapsed)
+            finalOrientation = motionCapture.orientationTrace(from: go, through: end, trueNorth: trueNorthFrame)
+        } else { finalOrientation = nil }
+        orientationRequested = false
         motionCapture = RunnitMotionCapture()
         if let go = sprintUptime, let crossing = sprint?.finishSeconds, reason == "completed" {
             finalBallistic = ballistic.summarize(from: go, through: go + crossing)
@@ -259,6 +274,28 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = directory.appendingPathComponent(filename)
+            var data = data
+            // Never send the raw native trace through report()/readProbe().
+            // Attach only the current terminal run to the matching local Ghost
+            // export. Legacy, pending, retired or unrelated exports stay intact.
+            if let id = call.getString("nativeRunId"), id == self.runID,
+               self.status == "completed" || self.status == "stopped",
+               let target = self.sprint?.targetM, filename == "runnit-ghost-run-\(target)m.json",
+               let trace = self.finalOrientation,
+               let object = try? JSONSerialization.jsonObject(with: data),
+               var payload = object as? [String: Any],
+               payload["schema"] as? String == "runnit-ghost-diagnostic-v1",
+               payload["target_distance_m"] as? Int == target,
+               payload["native_diagnostic_pending"] as? Bool == false,
+               let diagnostic = payload["native_diagnostic"] as? [String: Any],
+               let sprint = diagnostic["sprint"] as? [String: Any],
+               sprint["targetM"] as? Int == target,
+               let encoded = try? JSONEncoder().encode(trace),
+               let localTrace = try? JSONSerialization.jsonObject(with: encoded) {
+                payload["native_orientation_trace"] = localTrace
+                if let augmented = try? JSONSerialization.data(withJSONObject: payload),
+                   augmented.count <= 16 * 1024 * 1024 { data = augmented }
+            }
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
                 try data.write(to: file, options: [.atomic, .completeFileProtection])
@@ -313,6 +350,8 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.elapsed = 0; self.fixes = 0; self.rejected = 0; self.accuracy = nil
             self.motionSamples = 0; self.motionGaps = 0; self.lastMotion = nil
             self.motionCapture = RunnitMotionCapture(); self.finalMotion = nil
+            self.finalOrientation = nil
+            self.orientationRequested = call.getString("orientationTrace") == "local-export"
             self.ballistic = RunnitBallisticCapture(); self.finalBallistic = nil
             self.stationaryBias = RunnitStationaryBias(); self.sprintBias = nil
             self.stationaryEvidence = RunnitStationaryEvidence()
@@ -353,7 +392,18 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
                     // Core Motion userAcceleration is in g; convert to m/s².
                     let a = data.userAcceleration
                     let magnitude = sqrt(a.x*a.x + a.y*a.y + a.z*a.z) * 9.80665
-                    self.motionCapture.push(time: data.timestamp, magnitude: magnitude)
+                    var orientation: RunnitMotionOrientation?
+                    if self.orientationRequested, let go = self.sprintUptime, data.timestamp >= go {
+                        let g = data.gravity
+                        let rate = data.rotationRate
+                        let m = data.attitude.rotationMatrix
+                        orientation = RunnitMotionOrientation(
+                            acceleration: [a.x * 9.80665, a.y * 9.80665, a.z * 9.80665],
+                            gravity: [g.x * 9.80665, g.y * 9.80665, g.z * 9.80665],
+                            rotationRate: [rate.x, rate.y, rate.z],
+                            matrix: [m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33])
+                    }
+                    self.motionCapture.push(time: data.timestamp, magnitude: magnitude, orientation: orientation)
                     if let go = self.sprintUptime, data.timestamp > go {
                         let g = data.gravity
                         let rate = data.rotationRate
