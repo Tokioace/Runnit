@@ -130,3 +130,20 @@ Periodendauer am analysierten Bout-Rand; sie ist keine zusätzliche
 Schrittschwelle und nicht zwangsläufig ein tatsächlicher Bewegungsrand.
 Keine zweite Filterung, kein neuer bestätigter Kandidat, keine
 nachträgliche Schwellenabsenkung. Die App ruft den Observer nicht auf.
+
+### GPS-/IMU-Intervallkontext im privaten Replay
+
+`gpsRhythmContext` vergleicht vorhandene GPS-Stützintervalle mit der
+V8-Web-GO-Spur. Höchstgeschwindigkeit und die beiden Stützintervalle einer
+GPS-Beschleunigungsdifferenz bleiben getrennt. Der Anteil überlappender
+rhythmischer Fenster wird aus ihrer Vereinigung berechnet, nicht doppelt
+gezählt. Erfasst werden lokale Kandidaten, IMU-Abdeckung und Lücken sowie
+bereits exportierter Positionsgenauigkeitskontext ohne Koordinaten.
+Die Intervalle werden auf GO und das Replay-Ende begrenzt; fehlende
+Zeitpunkte oder unvereinbare Zeitbasis sind unverfügbar. Bei weniger als
+zwei Samples keine gemessene Null für die Überlappung. Lücken, weniger
+als 70 % Abdeckung oder abgeschnittene Intervalle bleiben partial
+(bestehende konservative Abdeckungsgrenze). Auch vollständige Erfassung
+ohne erkanntes V8-Fenster beweist keinen Stillstand. Kein Vergleich mit
+nativen Arm-Zeitpunkten, keine neue GPS-Berechnung oder Geschwindigkeits-
+korrektur, kein Anti-Cheat- oder Abnahmeurteil.
