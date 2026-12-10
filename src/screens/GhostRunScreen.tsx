@@ -731,8 +731,6 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     const handler = (event: DeviceMotionEvent) => {
       if (!lifetime.current.isActive() || phaseRef.current !== 'running' || !isGpsLive()) return;
       if (stopAtDurationLimit()) return;
-      const a = event.acceleration;
-      if (!a || a.x == null || a.y == null || a.z == null) return;
       const start = startedRef.current;
       const monoStart = monotonicStartRef.current;
       if (start === null || monoStart === null) return;
@@ -762,7 +760,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       if (updated !== null) setStepCount(updated);
       motionTraceRef.current.push({
         t_ms: stamp - start,
-        ax: safeNumber(a.x), ay: safeNumber(a.y), az: safeNumber(a.z),
+        ax: safeNumber(sample.ax), ay: safeNumber(sample.ay), az: safeNumber(sample.az),
         magnitude: safeNumber(magnitude), steps: stepRef.current.count,
       });
     };

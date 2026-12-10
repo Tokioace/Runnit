@@ -60,7 +60,12 @@ test('solo run reuses real GPS evaluator and same live IMU peak detector as 1v1'
   assert.match(ghost,/primeGpsSprint\(createGpsSprint\(target, startMs\), anchor\)/);
   assert.match(ghost,/motionTraceRef\.current\.push\(/);
   assert.match(ghost,/gpsTraceRef\.current\.push\(/);
-  assert.match(ghost,/event\.acceleration/);
+  const acquisition=source('src/lib/duelMotionEvidence.ts');
+  assert.match(acquisition,/const a = event\.acceleration;/);
+  assert.match(ghost,/const sample = motionEventSample\(event, start - monoStart, performance.now\(\)\);/);
+  assert.match(map,/const sample = motionEventSample\(event, motionEpoch, monoNow\);/);
+  assert.match(ghost,/ax: safeNumber\(sample\.ax\), ay: safeNumber\(sample\.ay\), az: safeNumber\(sample\.az\)/);
+  assert.doesNotMatch(ghost,/event\.acceleration/);
   assert.match(ghost,/onDone=\{beginRun\}/);
   assert.match(ghost,/startsAt=\{countdownAt\}/);
   assert.match(ghost,/stopRun\('finished'/);
