@@ -593,3 +593,56 @@ test('optional rhythm aggregate is validated but never enters acceptance statist
   }
  }
 });
+
+test('opt-in rhythm comparison pairs only matched reference counts on the same captured finish prefix',()=>{
+ for(const mode of ['ghost','duel']){
+  const trials=ghostPlan();
+  const make=(c,patch={})=>({...performanceReport(mode),rhythm_diagnostic:{
+    version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+    status:'observed-prefix',reason:null,candidateCount:c,harmonicCandidateCount:0,
+    sampleCount:100,gapCount:0,minFrequencyHz:c?1.5:null,maxFrequencyHz:c?1.5:null,...patch}});
+  const ref=(i,steps)=>{trials[i].referencePerformance={steps,speedInterval:null,accelerationInterval:null};};
+  attach(trials[0],make(31));ref(0,32); // legacy -2, rhythm -1
+  attach(trials[1],make(33));ref(1,30); // legacy 0, rhythm +3
+  attach(trials[2],make(34));ref(2,32); // absolute tie, opposite sign
+  attach(trials[3],performanceReport(mode));ref(3,30); // legacy only
+  attach(trials[4],make(29,{sampleCount:99}));ref(4,30); // mismatched capture
+  attach(trials[5],make(29,{status:'partial',gapCount:1}));ref(5,30);
+  const old=make(29);
+  if(mode==='ghost')old.diagnostics.stepCounterVersion='older';else old.performance.stepCounterVersion='older';
+  attach(trials[6],old);ref(6,30); // rhythm only, not a paired improvement
+  trials[7].outcome='failed-no-export';ref(7,30);
+  trials[8].outcome='failed-invalid-export';ref(8,30);
+  attach(trials[9],make(20)); // no independent reference
+  const baseline=summarizeFieldTrials(trials,mode);
+  const result=summarizeFieldTrials(trials,mode,true);
+  const {rhythmComparison:r,...same}=result.distances[0];
+  assert.deepEqual(same,baseline.distances[0]);assert.equal(result.acceptance,'not-assessed');
+  assert.equal(r.diagnosticOnly,true);assert.equal(r.providedReferences,9);
+  assert.equal(r.paired,3);assert.equal(r.legacyOnly,3);assert.equal(r.rhythmOnly,1);assert.equal(r.neither,2);
+  assert.equal(r.withoutStepReference,1);assert.equal(r.better,1);assert.equal(r.equal,1);assert.equal(r.worse,1);
+  assert.equal(r.legacy.meanAbsoluteErrorSteps,4/3);
+  assert.equal(r.rhythm.meanAbsoluteErrorSteps,2);
+  assert.equal(r.legacy.meanSignedErrorSteps,-4/3);
+  assert.equal(r.rhythm.meanSignedErrorSteps,4/3);
+  assert.equal(r.pairedUnevaluableRate,.7);
+  assert.equal(result.distances[1].rhythmComparison.pairedUnevaluableRate,null);
+  assert.equal(result.distances[1].rhythmComparison.legacy.meanAbsoluteErrorSteps,null);
+  assert.equal(Object.hasOwn(baseline.distances[0],'rhythmComparison'),false);
+ }
+});
+test('paired comparison treats observed zero as data and unfinished or missing captures as unavailable',()=>{
+ const trials=ghostPlan(),r=performanceReport('ghost');
+ r.steps_count=0;r.rhythm_diagnostic={version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
+  status:'observed-prefix',reason:null,candidateCount:0,harmonicCandidateCount:0,sampleCount:100,
+  gapCount:0,minFrequencyHz:null,maxFrequencyHz:null};
+ attach(trials[0],r);trials[0].referencePerformance={steps:0,speedInterval:null,accelerationInterval:null};
+ const stopped={...r,run_state:'stopped',elapsed_ms:null,diagnostics:{...r.diagnostics,
+  crossingIntervalMs:null,finishTimingMethod:null}};
+ attach(trials[1],stopped);trials[1].referencePerformance={steps:0,speedInterval:null,accelerationInterval:null};
+ const out=summarizeFieldTrials(trials,'ghost',true).distances[0].rhythmComparison;
+ assert.equal(out.paired,1);assert.equal(out.equal,1);assert.equal(out.neither,1);
+ assert.equal(out.legacy.meanAbsoluteErrorSteps,0);assert.equal(out.rhythm.meanAbsoluteErrorSteps,0);
+ assert.throws(()=>summarizeFieldTrials(plan(),'browser',true),/Rhythm comparison requires/);
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost','true'),/Rhythm comparison requires/);
+});

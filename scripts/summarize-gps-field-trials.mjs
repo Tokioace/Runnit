@@ -269,8 +269,10 @@ export function createFieldTrialPlan(mode = 'browser', counts = [10,10,10]) {
   return trials;
 }
 
-export function summarizeFieldTrials(trials, mode = 'browser') {
+export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison = false) {
   requireThat(trialModes.includes(mode), 'Unsupported trial mode');
+  requireThat(typeof rhythmComparison==='boolean'&&(!rhythmComparison||mode!=='browser'),
+    'Rhythm comparison requires Ghost or duel reference mode');
   const ghost = mode === 'ghost';
   const duel = mode === 'duel';
   const slotKeys = (ghost || duel) ? ['id','distanceMeters','outcome','report','referenceSeconds'] : ['id','distanceMeters','outcome','report'];
@@ -282,7 +284,8 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
     noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
     explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],
-    performance:Object.fromEntries(performanceKeys.map(k=>[k,{provided:0,errors:[]}]))}));
+    performance:Object.fromEntries(performanceKeys.map(k=>[k,{provided:0,errors:[]}])),
+    rhythm:{provided:0,legacyOnly:0,rhythmOnly:0,neither:0,pairedLegacy:[],pairedRhythm:[],better:0,equal:0,worse:0}}));
   for (const trial of trials) {
     requireThat(trial && typeof trial === 'object' &&
       slotKeys.every(k=>Object.hasOwn(trial,k)) && Object.keys(trial).every(k => slotKeys.includes(k) || (withPerformance && k==='referencePerformance')) &&
@@ -308,6 +311,9 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
         else group.invalidExport++;
         if((ghost || duel) && trial.referenceSeconds!==null)group.referencesWithoutReport++;
         if(referencePerformance)for(const k of performanceKeys)if(referencePerformance[k]!==null)group.performance[k].provided++;
+        if(rhythmComparison&&referencePerformance?.steps!=null){
+          group.rhythm.provided++;group.rhythm.neither++;
+        }
       }
       continue;
     }
@@ -320,6 +326,26 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
       for(const k of performanceKeys){
         if(referencePerformance[k]!==null)group.performance[k].provided++;
         if(errors[k]!==null)group.performance[k].errors.push(errors[k]);
+      }
+      if(rhythmComparison&&referencePerformance.steps!==null){
+        const r=group.rhythm;
+        r.provided++;
+        const legacy=errors.steps;
+        const diag=trial.report.rhythm_diagnostic;
+        // A matched reference is a count in the same inclusive Web GO/finish
+        // window. No inference from app counts, native arm or GPS distance.
+        const samples=ghost?trial.report.motion_samples:trial.report.performance?.motionSamples;
+        const complete=result.finished&&diag?.status==='observed-prefix'&&
+          diag.gapCount===0&&diag.sampleCount===samples;
+        const rhythm=complete?diag.candidateCount-referencePerformance.steps:null;
+        if(legacy===null&&rhythm===null)r.neither++;
+        else if(legacy===null)r.rhythmOnly++;
+        else if(rhythm===null)r.legacyOnly++;
+        else{
+          r.pairedLegacy.push(legacy);r.pairedRhythm.push(rhythm);
+          const difference=Math.abs(rhythm)-Math.abs(legacy);
+          if(difference<0)r.better++;else if(difference>0)r.worse++;else r.equal++;
+        }
       }
     }
     group.stopReasons[result.stopReason]=(group.stopReasons[result.stopReason]??0)+1;
@@ -354,7 +380,7 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
   return {
     scope:ghost ? 'experimental-ghost-web-gps-only' : duel ? 'experimental-duel-web-gps-only' : 'experimental-browser-gps-only',
     acceptance:'not-assessed',
-    distances:groups.map(({errors,gapErrors,continuousErrors,explicitRecoveries,recoveryErrors,noRecoveryErrors,performance,...g}) => ({
+    distances:groups.map(({errors,gapErrors,continuousErrors,explicitRecoveries,recoveryErrors,noRecoveryErrors,performance,rhythm,...g}) => ({
       ...g, ...errorSummary(errors),
       withObservationGapErrors:errorSummary(gapErrors),
       withoutObservationGapErrors:errorSummary(continuousErrors),
@@ -364,6 +390,16 @@ export function summarizeFieldTrials(trials, mode = 'browser') {
         providedReferences:performance[k].provided,...errorSummary(performance[k].errors,performanceUnits[k]),
         unevaluableRate:g.attempted?(g.attempted-performance[k].errors.length)/g.attempted:null
       }]))} : {}),
+      ...(rhythmComparison?{rhythmComparison:{
+        diagnosticOnly:true,reference:'independent-web-go-finish-footfall-count',
+        providedReferences:rhythm.provided,paired:rhythm.pairedLegacy.length,
+        legacyOnly:rhythm.legacyOnly,rhythmOnly:rhythm.rhythmOnly,neither:rhythm.neither,
+        withoutStepReference:g.attempted-rhythm.provided,
+        better:rhythm.better,equal:rhythm.equal,worse:rhythm.worse,
+        legacy:errorSummary(rhythm.pairedLegacy,'Steps'),
+        rhythm:errorSummary(rhythm.pairedRhythm,'Steps'),
+        pairedUnevaluableRate:g.attempted?(g.attempted-rhythm.pairedLegacy.length)/g.attempted:null
+      }}:{}),
       unconfirmedFinishRate:g.attempted ? (g.noExport+g.invalidExport+g.unfinished)/g.attempted : null,
       unevaluableRate:g.attempted ? (g.attempted-errors.length)/g.attempted : null
     }))
@@ -379,8 +415,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }else{
       const mode = process.argv[2] === '--ghost' ? 'ghost' : process.argv[2] === '--duel' ? 'duel' : 'browser';
       const explicit = mode !== 'browser';
-      requireThat(process.argv.length === (explicit ? 4 : 3), 'Provide one local trial manifest');
-      console.log(JSON.stringify(summarizeFieldTrials(JSON.parse(readFileSync(process.argv[explicit ? 3 : 2],'utf8')),mode),null,2));
+      const rhythmComparison=explicit&&process.argv[3]==='--rhythm';
+      const index=explicit?(rhythmComparison?4:3):2;
+      requireThat(process.argv.length===index+1, 'Provide one local trial manifest');
+      console.log(JSON.stringify(summarizeFieldTrials(JSON.parse(readFileSync(process.argv[index],'utf8')),mode,rhythmComparison),null,2));
     }
   } catch {
     console.error('Field trial manifest invalid or unreadable; review the documented input contract.');

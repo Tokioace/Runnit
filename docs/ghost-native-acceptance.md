@@ -147,3 +147,63 @@ als 70 % Abdeckung oder abgeschnittene Intervalle bleiben partial
 ohne erkanntes V8-Fenster beweist keinen Stillstand. Kein Vergleich mit
 nativen Arm-Zeitpunkten, keine neue GPS-Berechnung oder Geschwindigkeits-
 korrektur, kein Anti-Cheat- oder Abnahmeurteil.
+
+## U09 – Unabhängige Fußkontakt-Referenz (vorläufiges Feldprotokoll)
+
+Keine Abnahme durch CI oder durch Übereinstimmung mit früheren App-Zählern.
+Vor der Datenerhebung Gerätemodell, iOS, Build-Commit, Trageposition,
+Tempo, Streckenmarken und Referenzmethode lokal dokumentieren.
+Bestehenden Feldplan verwenden, getrennt für Ghost/Solo und 1v1:
+
+```sh
+node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --plan ghost > private-ghost-plan.json
+node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --ghost --rhythm private-ghost-plan.json
+node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --plan duel > private-duel-plan.json
+node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --duel --rhythm private-duel-plan.json
+```
+
+30–50 vorab geplante Versuche je Abnahmemodus, mindestens zehn je 50/75/100 m.
+Innerhalb jeder Distanz langsames Laufen und Sprinten sowie unterschiedliche
+Hand-/Taschenpositionen vorab verteilen; nicht nur erfolgreiche Exporte
+auswählen. Ghost und Solo im Ghost-Plan lokal kennzeichnen; für 1v1 beide
+Teilnehmer unabhängig beobachten, keine Teilnehmer als unabhängige
+Wiederholungen derselben Bedingungen ausgeben. Zwischen Sprints erholen,
+Test nur auf sicherer, gerader und vermessener Strecke.
+
+Referenz: ein zweites Gerät oder Beobachter zeichnet beide Füße und die
+Start-/Zielereignisse auf, bevorzugt Video mit dokumentierter Bildrate
+(z. B. 120 fps), ohne Gesicht oder Standort zu veröffentlichen.
+GO/Finish-Zeitmarken und Unsicherheit in der Referenzaufnahme prüfen.
+Ein Schritt ist ein tatsächlicher Fußkontakt im inklusiven Web-GO- bis
+Web-Finish-Fenster; nicht Abstoß, Armbewegung oder ein durch App-Signale
+erratener Kontakt. Unabhängig vom App-JSON zählen, idealerweise zweite
+Zählung ohne Kenntnis der App-Ergebnisse; bei uneiniger oder zeitlich
+nicht auflösbarer Randzuordnung bleibt steps null. Physischer Ziellinien-
+übertritt und Web-Finish können abweichen; unabhängige Zeitreferenz für
+die vermessene Strecke getrennt erfassen. Native Arm-/Finish-Fenster
+benötigen eine eigene belegte Zuordnung; keine direkte Gleichsetzung.
+
+In jeden bestehenden Slot das lokale Exportobjekt als report eintragen,
+outcome entsprechend dem bestehenden Vertrag, referencePerformance.steps
+als unabhängige Anzahl oder null; speedInterval und accelerationInterval
+null, sofern keine passende unabhängige Intervallreferenz vorliegt.
+Fehlgeschlagene Exporte als failed-no-export/failed-invalid-export zählen.
+Bei --rhythm werden Altzählung und V8 auf demselben Referenzpaar verglichen.
+Nur vollständige, passende V8-Prefixe ohne Lücken und mit vorhandener
+Schrittzahl zählen als rhythmische Evidenz; native und unpaarige Ergebnisse
+fließen nicht in die gepaarten Fehlerstatistiken ein. Alle Versuche bleiben
+im Nenner. Null Fehler bei fehlender Referenz wird nie angenommen.
+Das Werkzeug liefert deskriptive Ergebnisse, keine Freigabe.
+
+Zusätzlich separate private Negativkontrollen (Stillstand, Smartphone-
+Drehen ohne Schritte, kurzes Gehen/Stoppen, isolierte Bewegungsimpulse)
+sowie bewusst schwache Start-/Endkontakte mit Video; keine Vermischung
+mit den regulären Distanz-Slots. Private Replay-Dateien mit dem vorhandenen
+replay-rhythm-diagnostics.mjs untersuchen. Für Randwellen-Kalibrierung
+Versuche vorab in Kalibrierungs- und unangetastete Validierungsgruppen
+trennen, einschließlich Negativkontrollen. Keine globale Prominenz-
+Absenkung aufgrund eines einzelnen Laufs; keine Schwellenanpassung an
+die Validierungsgruppe. Vor offizieller Freigabe Fehlergrenzen, tolerierte
+Fehlzählungen und Ausfallquote anhand der beabsichtigten Nutzung ausdrücklich
+festlegen. CPU, Exportlatenz, Speicher und Akkubelastung auf dem Gerät
+prüfen. Keine privaten JSONs, Videos, Namen, IDs oder Standorte ins Repo.
