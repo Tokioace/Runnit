@@ -69,6 +69,11 @@ on:
         required: true
         type: boolean
         default: false
+      internal_beta:
+        description: 'Internal TestFlight only: use existing RUNNIT-BETA with real/mixed data (not synthetic)'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,12 +97,13 @@ jobs:
           RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
           RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
           RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
+          RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
         run: node scripts/build-native-preview-web.mjs --validate-dispatch
       - run: npm ci
       - name: Test native web asset integrity checks
         run: python3 native/ios-preview/tests/test_verify_ios_assets.py
       - name: Build non-production preview assets
-        if: github.event_name != 'workflow_dispatch' || !inputs.test_backend
+        if: github.event_name != 'workflow_dispatch' || (!inputs.test_backend && !inputs.internal_beta)
         env:
           RUNNIT_NATIVE_BACKEND_MODE: offline
         run: node scripts/build-native-preview-web.mjs
@@ -107,6 +113,19 @@ jobs:
           RUNNIT_NATIVE_BACKEND_MODE: test
           RUNNIT_NATIVE_TEST_REF: ${{ vars.RUNNIT_NATIVE_TEST_REF }}
           RUNNIT_NATIVE_TEST_DATA_CONFIRMED: ${{ vars.RUNNIT_NATIVE_TEST_DATA_CONFIRMED }}
+          RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
+        run: node scripts/build-native-preview-web.mjs
+      - name: Build explicitly authorized internal mixed-data beta
+        if: github.event_name == 'workflow_dispatch' && inputs.internal_beta && inputs.build_testflight && !inputs.test_backend && !inputs.build_simulator
+        env:
+          RUNNIT_NATIVE_BACKEND_MODE: internal-beta
+          RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
+          RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
+          RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_NATIVE_TEST_REF: ${{ vars.RUNNIT_NATIVE_TEST_REF }}
           RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
         run: node scripts/build-native-preview-web.mjs
       - name: Prepare clean native shell without modifying root dependencies
@@ -180,7 +199,7 @@ jobs:
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && inputs.test_backend && !inputs.build_simulator
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && (inputs.test_backend || inputs.internal_beta) && !inputs.build_simulator
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 35
@@ -271,6 +290,7 @@ jobs:
           # to the actual signed export, not just its prepared input or archive.
           python3 verify-ios-project.py --verify-signed-app "$app" "$GITHUB_RUN_NUMBER"
           printf 'Signed candidate source: %s run=%s attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          echo "Internal mixed-data beta: ${{ inputs.internal_beta }}"
           ipa_sha256="$(shasum -a 256 "${ipas[0]}" | cut -d ' ' -f 1)"
           [[ "$ipa_sha256" =~ ^[0-9a-f]{64}$ ]]
           printf 'Signed candidate IPA SHA-256: %s\n' "$ipa_sha256"

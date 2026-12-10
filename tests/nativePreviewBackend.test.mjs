@@ -162,3 +162,39 @@ test('manual offline preparation and simulator retain their optional commit sele
   assert.throws(()=>validateNativeDispatch({...offline,RUNNIT_EXPECTED_COMMIT:'b'.repeat(40)},dispatchSha));
  }
 });
+
+const internalEnv={...dispatchEnv,RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true',
+ RUNNIT_NATIVE_BACKEND_MODE:'internal-beta',RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj',
+ RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY};
+test('explicit internal signed beta permits only exact mixed-data project and keeps staged flags off',()=>{
+ const out=previewEnvironment(internalEnv);
+ assert.equal(out.VITE_SUPABASE_URL,'https://jyimbfnrqszduomisvfj.supabase.co');
+ for(const k of ['VITE_BETA_ELO_ENABLED','VITE_BETA_REGIONS_ENABLED','VITE_ACCOUNT_DELETION_REQUESTS_ENABLED','VITE_LEGAL_PAGES_ENABLED'])assert.equal(out[k],'false');
+ for(const upload of ['true','false'])assert.doesNotThrow(()=>validateNativeDispatch({...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:upload},dispatchSha));
+ for(const patch of [{RUNNIT_NATIVE_INTERNAL_BETA:'false'},{RUNNIT_NATIVE_INTERNAL_BETA:'yes'},
+  {RUNNIT_TEST_BACKEND:'true'},{RUNNIT_BUILD_SIMULATOR:'true'},{RUNNIT_BUILD_TESTFLIGHT:'false'},
+  {RUNNIT_EXPECTED_COMMIT:''},{GITHUB_REF:'refs/heads/main'},{GITHUB_EVENT_NAME:'push'},
+  {RUNNIT_NATIVE_TEST_REF:'fcbffqcmvgdojsdfwgyt'},{RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst'},
+  {RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'},{RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_secret_not_public'}])
+  assert.throws(()=>previewEnvironment({...internalEnv,...patch}));
+ assert.throws(()=>previewEnvironment({...testEnv,RUNNIT_NATIVE_INTERNAL_BETA:'true'}));
+});
+test('internal beta preflight and bundle permit only exact mixed-data target, not production',async t=>{
+ const config=previewEnvironment(internalEnv);
+ let calls=0;
+ const request=async(url,options)=>{calls++;assert.equal(url,config.VITE_SUPABASE_URL+'/auth/v1/settings');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');return {ok:true};};
+ await checkTestBackend(config,request,{internalBeta:true});
+ assert.equal(calls,1);
+ await assert.rejects(checkTestBackend(config,request));
+ const fixture=bundleFixture(t,config);
+ verifyPreviewBundle(fixture.dir,config,{internalBeta:true});
+ assert.throws(()=>verifyPreviewBundle(fixture.dir,config));
+ for(const other of [previewEnvironment(testEnv),previewEnvironment({}),{...config,VITE_SUPABASE_URL:'https://fcbffqcmvgdojsdfwgyt.supabase.co'}]){
+  await assert.rejects(checkTestBackend(other,request,{internalBeta:true}));
+  const f=bundleFixture(t,other);
+  assert.throws(()=>verifyPreviewBundle(f.dir,other,{internalBeta:true}));
+ }
+ assert.equal(calls,1);
+ writeFileSync(join(fixture.dir,'assets','extra.bin'),'fcbffqcmvgdojsdfwgyt');
+ assert.throws(()=>verifyPreviewBundle(fixture.dir,config,{internalBeta:true}),/Production project reference/);
+});

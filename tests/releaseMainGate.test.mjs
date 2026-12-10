@@ -114,5 +114,14 @@ test('branch pushes independently trigger all development validation checks', ()
   const pushPaths = native.match(/^  push:\n[\s\S]*?^    paths:\n([\s\S]*?)(?=^  workflow_dispatch:)/m);
   assert.ok(prPaths && pushPaths, 'native path filters required');
   assert.equal(pushPaths[1], prPaths[1]);
-  assert.match(native, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && inputs.test_backend && !inputs.build_simulator/);
+  const archive = native.split('  testflight_archive:')[1];
+  assert.ok(archive, 'signed archive job required');
+  assert.match(archive, /^    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator$/m);
+  assert.match(archive, /^    needs: prepare$/m);
+  const prepare = native.split('  simulator:')[0];
+  const gate = prepare.indexOf('run: node scripts/build-native-preview-web.mjs --validate-dispatch');
+  assert.ok(gate > 0 && gate < prepare.indexOf('- run: npm ci'));
+  assert.match(prepare.slice(0,gate), /RUNNIT_NATIVE_INTERNAL_BETA: \$\{\{ inputs.internal_beta \}\}/);
+  const dispatch = read('scripts/build-native-preview-web.mjs');
+  assert.match(dispatch, /if\(internalBeta&&\(!signed\|\|connected\|\|simulator\)\)throw Error/);
 });
