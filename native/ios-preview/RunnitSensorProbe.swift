@@ -517,7 +517,10 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             guard let id = call.getString("runId"), id == self.runID else {
                 call.reject("Unknown probe"); return
             }
+            let discardOrientation = call.getString("orientationTrace") == "discard"
+            if discardOrientation { self.orientationRequested = false }
             self.finish("stopped")
+            if discardOrientation { self.finalOrientation = nil }
             call.resolve(self.report())
         }
     }

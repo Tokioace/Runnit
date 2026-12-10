@@ -211,3 +211,11 @@ test('native orientation remains terminal, run-scoped and absent from live bridg
  assert.match(screen,/nativeTerminal\.current\?\.pending === false \? nativeTerminal\.current\.report : null/);
  assert.match(screen,/native_orientation_trace: null/);
 });
+
+test('native orientation retirement is ID scoped and terminal screen retirement invokes it',()=>{
+ const swift=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
+ const stop=swift.slice(swift.indexOf('func stopProbe'),swift.indexOf('guard status == "running"',swift.indexOf('func stopProbe')));
+ assert.match(stop,/id == self\.runID[\s\S]*?let discardOrientation = call\.getString\("orientationTrace"\) == "discard"[\s\S]*?if discardOrientation \{ self\.orientationRequested = false \}[\s\S]*?self\.finish\("stopped"\)[\s\S]*?if discardOrientation \{ self\.finalOrientation = nil \}/);
+ const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
+ assert.equal((screen.match(/nativeTerminal\.current\?\.retireOrientation\(\);\s*nativeTerminal\.current = null;/g)||[]).length,3);
+});

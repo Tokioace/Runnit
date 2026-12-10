@@ -5,7 +5,7 @@ type Probe = {
  start(): Promise<ProbeReport | 'permission-requested' | 'permission-denied'>;
  arm?(id: string, target: 50|75|100): Promise<ProbeReport>;
  read?(id: string): Promise<ProbeReport>;
- stop(id: string): Promise<ProbeReport>;
+ stop(id: string, discardOrientation?: boolean): Promise<ProbeReport>;
 };
 
 /** Bounds relative to Web GO, not a calibrated cross-clock offset. */
@@ -16,6 +16,7 @@ export type NativeTerminalResult = {
  pending: boolean;
  armTiming: NativeArmTiming | null;
  settled: Promise<ProbeReport | null>;
+ retireOrientation: () => void;
 };
 
 /** Later snapshots must belong to the same armed sprint and time origin.
@@ -37,8 +38,8 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
  let pending: Promise<ProbeReport | null> | null = null;
  let active: ProbeReport | null = null;
  let cleanup: Promise<unknown> | null = null;
- const stop = (id: string) => {
-  const task = Promise.resolve().then(() => probe.stop(id)).catch(() => null);
+ const stop = (id: string, discardOrientation = true) => {
+  const task = Promise.resolve().then(() => discardOrientation ? probe.stop(id, true) : probe.stop(id)).catch(() => null);
   cleanup = task;
   void task.then(() => { if (cleanup === task) cleanup = null; });
   return task;
@@ -111,7 +112,7 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    const old = active?.sprint ? active : null;
    const timing = armTiming;
    const preparation = pending;
-   this.close();
+   this.close(!old);
    const final = cleanup;
    // An unconfirmed arm is not evidence. Still wait for the scoped stop
    // (or a retired pending start's cleanup) before declaring it settled.
@@ -121,22 +122,30 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
      const next = raw as ProbeReport | null;
      return next && continuesArmedSprint(old, next) && next.status !== 'running' ? next : old;
     });
+   let retired = false;
    const result: NativeTerminalResult = {
     report: old, pending: true, armTiming: timing,
     settled: report.then(next => {
-     if (next && isCurrent()) result.report = next;
+     if (next && !retired && isCurrent()) result.report = next;
      return next;
     }).finally(() => { result.pending = false; }),
+    retireOrientation() {
+     if (retired) return;
+     retired = true;
+     // Stop is already dispatched by finish. The additional ID-scoped stop
+     // discards only this run's detail, even if a successor has started.
+     if (old) void Promise.resolve().then(() => probe.stop(old.runId, true)).catch(() => null);
+    },
    };
    return result;
   },
-  close() {
+  close(discardOrientation = true) {
    armIssued = false;
    armTiming = null;
    generation++;
    const old = active;
    active = null;
-   if (old) void stop(old.runId);
+   if (old) void stop(old.runId, discardOrientation);
   },
  };
 }

@@ -103,9 +103,9 @@ export function createNativeProbe(bridge:Bridge){
   if(!parsed)throw new Error('Invalid sensor response');
   return parsed;
  };
- const stop = async (id:string) => {
+ const stop = async (id:string, discardOrientation = false) => {
   if(!uuid.test(id))throw new Error('Invalid probe ID');
-  const stopped=report(await invoke('stopProbe',{runId:id}),id);
+  const stopped=report(await invoke('stopProbe',{runId:id,...(discardOrientation?{orientationTrace:'discard'}:{})}),id);
   if(stopped.status==='running')throw new Error('Invalid sensor stop confirmation');
   return stopped;
  };

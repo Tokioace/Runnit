@@ -555,3 +555,14 @@ test('native deadline and watchdog retire with their original run ID',()=>{
  const finish=swift.slice(swift.indexOf('private func finish(_ reason:'),swift.indexOf('// User-initiated local file sharing'));
  assert.match(finish,/timer\?\.invalidate\(\); timer = nil\s*fusionWatchdog\?\.invalidate\(\); fusionWatchdog = nil/);
 });
+
+test('native stop can explicitly retire local orientation without changing legacy stop options',async()=>{
+ const id='00000000-0000-4000-8000-000000000001';
+ const calls=[];
+ const response={runId:id,status:'stopped',elapsedMs:100,gpsFixes:0,rejectedFixes:0,accuracyM:null,
+  motionSamples:0,motionGaps:0,motionAvailable:false};
+ const api=createNativeProbe({nativePromise:async(...args)=>{calls.push(args);return response;}});
+ await api.stop(id);await api.stop(id,true);
+ assert.deepEqual(calls,[['RunnitSensorProbe','stopProbe',{runId:id}],
+  ['RunnitSensorProbe','stopProbe',{runId:id,orientationTrace:'discard'}]]);
+});

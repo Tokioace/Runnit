@@ -683,6 +683,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     }
     setCountdownAt(null);
     activeRef.current = first;
+    nativeTerminal.current?.retireOrientation();
     nativeTerminal.current = null;
     terminalReportRef.current = null;
     startedRef.current = startMs;
@@ -854,6 +855,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
       preparingRef.current = false;
       readyRef.current = null;
       activeRef.current = null;
+      nativeTerminal.current?.retireOrientation();
       nativeTerminal.current = null;
       terminalReportRef.current = null;
       startedRef.current = null;
@@ -963,6 +965,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     if ((uncertainSaveRef.current !== null || saveStatus === 'error') && !window.confirm('Die Speicherung ist nicht bestätigt. Möchtest du wirklich einen neuen Lauf beginnen? Exportiere bei Bedarf zuerst die Diagnose.')) return;
     uncertainSaveRef.current = null;
     stopGps(); readyRef.current = null; activeRef.current = null;
+    nativeTerminal.current?.retireOrientation();
     nativeTerminal.current = null;
     terminalReportRef.current = null;
     startedRef.current = null;

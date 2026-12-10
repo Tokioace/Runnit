@@ -345,3 +345,33 @@ test('native read timeout releases retired read ownership but never bypasses sto
   assert.deepEqual(readIds,['old']);
  }
 });
+
+test('native terminal detail is retained for export, then retired once by exact run ID',async()=>{
+ for(const target of [50,75,100]){
+  const started={runId:'old',status:'running',elapsedMs:100};
+  const armed={...started,elapsedMs:500,sprint:{targetM:target,invalid:false,finishMs:null}};
+  const terminal={...armed,status:'stopped',elapsedMs:900};
+  let resolveStop;
+  const calls=[];
+  const owner=createGhostNativePreparation({start:async()=>started,arm:async()=>armed,
+   stop:(id,discard)=>{calls.push([id,discard]);return discard?Promise.resolve(terminal):new Promise(r=>{resolveStop=r;});}});
+  await owner.prepare();await owner.arm(target);
+  const result=owner.finish();
+  await Promise.resolve();
+  assert.deepEqual(calls,[['old',undefined]]);
+  result.retireOrientation();result.retireOrientation();
+  await Promise.resolve();
+  assert.deepEqual(calls,[['old',undefined],['old',true]]);
+  resolveStop(terminal);await result.settled;
+  assert.equal(result.pending,false);
+  assert.deepEqual(result.report,armed);
+ }
+});
+test('retiring a nonterminal native owner discards detail on its existing stop',async()=>{
+ const started={runId:'old',status:'running',elapsedMs:100};
+ const calls=[];
+ const owner=createGhostNativePreparation({start:async()=>started,stop:async(id,discard)=>{calls.push([id,discard]);}});
+ await owner.prepare();owner.close();owner.close();
+ await Promise.resolve();
+ assert.deepEqual(calls,[['old',true]]);
+});
