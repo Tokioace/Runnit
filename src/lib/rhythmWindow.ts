@@ -200,6 +200,14 @@ function analyzeSegment(samples: readonly RaceMotionSample[]): RhythmBout[] {
   return result;
 }
 
+/** Shared validity contract for window and chronological replay input. */
+export function isValidRhythmSample(s: RaceMotionSample): boolean {
+  return Number.isFinite(s.timestampMs)&&s.timestampMs>=0&&
+    [s.ax,s.ay,s.az].every(Number.isFinite)&&
+    isValidAccelerationMagnitude(Math.hypot(s.ax,s.ay,s.az))&&
+    isValidAccelerationMagnitude(s.accelerationMagnitudeMps2);
+}
+
 /** Strict bounded input: no interpolation across capture gaps, no mutation,
  * no extrapolation past the last observed sample. Missing axes fail closed.
  * Selected signal is local-only input for the subsequent V8 filter port. */
@@ -209,10 +217,7 @@ export function analyzeRhythmWindow(samples: readonly RaceMotionSample[]): Rhyth
   const start=samples[0].timestampMs;
   let previous=-Infinity;
   for(const s of samples){
-    if(!Number.isFinite(s.timestampMs)||s.timestampMs<0||s.timestampMs<=previous||
-      ![s.ax,s.ay,s.az].every(Number.isFinite)||
-      !isValidAccelerationMagnitude(Math.hypot(s.ax,s.ay,s.az))||
-      !isValidAccelerationMagnitude(s.accelerationMagnitudeMps2))throw new RangeError('Invalid rhythm sample');
+    if(!isValidRhythmSample(s)||s.timestampMs<=previous)throw new RangeError('Invalid rhythm sample');
     previous=s.timestampMs;
   }
   if(previous-start>RHYTHM_WINDOW_MS)throw new RangeError('Rhythm window capacity exceeded');
