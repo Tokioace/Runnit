@@ -5,6 +5,7 @@ import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
 import { MAX_RACE_MOTION_SAMPLES, motionWindowGapCount } from '../src/lib/motionGap.ts';
 import { validateNativeOrientationTrace } from './summarize-gps-field-trials.mjs';
 import { referenceMotion } from './rhythm-reference-orientation.mjs';
+import { rhythmGpsContext } from './rhythm-gps-context.mjs';
 
 const requireThat=(ok)=>{if(!ok)throw new RangeError('Invalid rhythm diagnostic export');};
 const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -109,7 +110,8 @@ export function replayGhostRhythm(report){
     }
   }
   return {schema:'runnit-rhythm-private-replay-v1',diagnosticOnly:true,
-    runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight};
+    runState:report.run_state,legacyWebCount:report.steps_count,web,native,nativeCorrected,attitudeStatus,nativePreflight,
+    gpsRhythmContext:rhythmGpsContext(report,web)};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
