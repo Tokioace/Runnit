@@ -30,8 +30,12 @@ test('GPS and motion callbacks enforce the cutoff before collecting measurements
  const c=source.indexOf('const handler = (event: DeviceMotionEvent)'),d=source.indexOf("window.addEventListener('devicemotion'",c);
  assert.ok(c>=0&&d>c);
  const motion=source.slice(c,d);
- assert.match(motion,/if \(stopAtDurationLimit\(\)\) return;\s*const a = event.acceleration;/);
- assert.ok(motion.indexOf('stopAtDurationLimit()')<motion.indexOf('stepRef.current.push(sample)'));
+ assert.match(motion,/if \(stopAtDurationLimit\(\)\) return;\s*const start = startedRef.current;/);
+ const acquire=motion.indexOf('motionEventSample(event, start - monoStart, performance.now())');
+ const count=motion.indexOf('stepRef.current.push(sample)');
+ const retain=motion.indexOf('motionTraceRef.current.push(');
+ assert.ok(acquire>motion.indexOf('stopAtDurationLimit()')&&count>acquire&&retain>count);
+ assert.doesNotMatch(motion,/event\.acceleration/);
 });
 test('late timer or motion callback cannot continue a replacement run',()=>{
  const gps=createMeasurementLifetime();
