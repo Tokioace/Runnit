@@ -21,6 +21,7 @@
 }
 .sr-race-layout { display:grid; gap:var(--race-gap); align-items:start; grid-template-columns:minmax(0,1fr); }
 .sr-race-hero {
+  overflow:hidden;
   padding:var(--race-gap);
   border-radius:19px 19px 0 0;
   background:linear-gradient(90deg,#002358a8,transparent 70%),url('/street/blocks.webp') center 50% / cover;
@@ -28,16 +29,7 @@
 }
 .sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
 .sr-race-hero h2 { background:var(--aero-lime); color:var(--aero-navy); width:fit-content; padding:.25em .8em; transform:skew(-10deg); text-shadow:none; }
-.sr-race-number {
-  font:italic 900 clamp(3.9rem,18vw,5.9rem)/1.26 var(--aero-font);
-  background:linear-gradient(white 27%,#b0d7ef 48%,#7597bf 50%,#fbfeff 67%,#b1d5e8);
-  background-clip:text;
-  -webkit-background-clip:text; color:transparent;
-  -webkit-text-stroke:.9px white;
-  filter:drop-shadow(0 3px 0 #08214c) drop-shadow(0 0 7px #399fed);
-  letter-spacing:-.03em;
-}
-.sr-race-number small { font-size:.65em; }
+.sr-race-number { font-size:clamp(3.9rem,18vw,5.9rem); line-height:1.26; }
 .sr-race-picks { grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:18px; border:1px solid #6cc7ef; background:#001b41e6; }
 .sr-race-picks button { font-size:1.1rem; display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px 0; }
 .sr-race-picks button[aria-pressed=true] { outline:1px solid white; }
@@ -59,10 +51,15 @@
 .sr-loc-tools > *, .sr-loc-source { display:inline-flex; align-items:center; color:var(--aero-cyan); min-height:44px; text-decoration:underline; }
 @media (min-width:880px) {
   .sr-races .aero-wrap { width:min(1024px,96%); }
+  .sr-race-hero { min-height:270px; display:flex; flex-direction:column; justify-content:space-between; }
   .sr-race-layout { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
 }
 @media (max-width:370px) {
   .sr-race-tabs, .sr-race-picks button { font-size:.94rem; }
   .sr-race-picks button { flex-direction:column; }
   .sr-race-setup .aero-cta { font-size:1rem; }
+}
+@media (max-height:600px) {
+  .sr-race-setup { gap:6px; }
+  .sr-race-number { line-height:1.14; }
 }

@@ -1,8 +1,7 @@
 import { meters, validPoint, type Point } from '../geometry.ts';
 import { withRequestDeadline } from '../../lib/requestDeadline.ts';
+import type { SprintDistance as Distance } from '../../lib/sprintDistance.ts';
 
-export const distances = [50, 60, 100] as const;
-export type Distance = typeof distances[number];
 export type Track = {
   id: number; name: string; surface: string; start: Point; end: Point;
   length: number; away: number; flat: boolean;
@@ -55,6 +54,7 @@ export function readTracks(payload: any, center: Point): Track[] {
   if (!validPoint(center) || !Array.isArray(payload?.elements) || payload.remark || payload.elements.length > 2000)
     throw Error('Kartendaten unvollständig');
   const features: Feature[] = payload.elements.map(parseFeature);
+  if (features.reduce((n,f) => n+f.points.length,0)>12000) throw Error('Zu viele Kartendaten');
   const obstacles = features.filter(({tags:t,type}) => type === 'node' || t.highway || t.railway || t.barrier).map(f => f.points);
   const tracks: Track[] = [];
   for (const { id, tags:t, points, type } of features) {
@@ -63,7 +63,8 @@ export function readTracks(payload: any, center: Point): Track[] {
       !['yes','public'].includes(t.access) || !surface || t.area === 'yes' || t.indoor === 'yes' ||
       (t.foot && !['yes','designated','public'].includes(t.foot)) ||
       (t.incline && !['0','0%'].includes(t.incline)) || t.construction || t['access:conditional'] ||
-      t['foot:conditional'] || t.motor_vehicle === 'yes' || t.vehicle === 'yes') continue;
+      t['foot:conditional'] || t.oneway === '-1' || t.disused === 'yes' || t.abandoned === 'yes' ||
+      (t.motor_vehicle && t.motor_vehicle !== 'no') || (t.vehicle && t.vehicle !== 'no')) continue;
     // Never join adjacent segments across a bend. Pick one long straight per facility.
     let best: Track | undefined;
     for (let i=1;i<points.length;i++) {

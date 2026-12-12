@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locationQuery, readTracks, sprintFinish, distances } from '../src/street/ui/sprintLocations.ts';
+import { SPRINT_DISTANCES as distances } from '../src/lib/sprintDistance.ts';
+import { locationQuery, readTracks, sprintFinish } from '../src/street/ui/sprintLocations.ts';
 import { meters } from '../src/street/geometry.ts';
 
 const center = [0,0];

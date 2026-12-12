@@ -8,8 +8,8 @@
   min-height:100dvh;
   background:
     linear-gradient(175deg,transparent 58%,#4bb7d755 65%,transparent 71%),
-    radial-gradient(ellipse at 100% 30%,#92ffff,#2386c5 38%,transparent 69%),
-    linear-gradient(176deg,#022d5e,#135fa0 50%,#082848);
+    radial-gradient(ellipse at 100% 30%,#92ffff,#32b1e6 38%,transparent 78%),
+    linear-gradient(176deg,#0b6fb3,#1476be 50%,#053664);
   font:500 .9rem/1.26 var(--aero-font);
   color:white;
 }
@@ -27,8 +27,8 @@
   z-index:-1;
   inset:calc(-4px - env(safe-area-inset-top,0px)) calc(-1 * var(--pad)) -110px;
   background:
-    linear-gradient(90deg,#001f5188,transparent 80%),
-    linear-gradient(#024985 0%, #024985 15%, transparent 25%, transparent 66%, #03508c 100%),
+    linear-gradient(90deg,#002f5c69,transparent 80%),
+    linear-gradient(#006dbd 0%, #036abd 15%, transparent 25%, transparent 66%, #03508c 100%),
     url('/street/sky.webp') center calc(14vw + env(safe-area-inset-top,0px)) / 100% auto no-repeat;
   mask-image:linear-gradient(black 74%,transparent);
 }
@@ -73,8 +73,8 @@
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:var(--gap);
 }
-.sr-panels > * { position:relative; isolation:isolate; min-width:0; }
-.sr-sprint {
+.sr-panels > * { border-color:#c3f6ff; position:relative; isolation:isolate; min-width:0; }
+.sr-sprint.aero-glass {
   grid-column:1/-1;
   display:flex;
   flex-direction:column;
@@ -97,21 +97,6 @@
   font-size:var(--label);
   transform:skew(-12deg);
 }
-.sr-chrome {
-  width:fit-content;
-  font:italic 900 clamp(3.35rem,15.2vw,5.6rem)/1.2 var(--aero-font);
-  background:linear-gradient(white 27%,#b0d7ef 48%,#7597bf 50%,#fbfeff 67%,#b1d5e8);
-  background-clip:text;
-  -webkit-background-clip:text;
-  color:transparent;
-  -webkit-text-stroke:.9px white;
-  filter:drop-shadow(0 3px 0 #08214c) drop-shadow(0 0 7px #399fed);
-  transform:skew(-7deg) scaleX(1.12);
-  transform-origin:left;
-  letter-spacing:-.025em;
-  margin-left:.08em;
-}
-.sr-chrome small { margin-left:-.14em; font-size:.7em; }
 .sr-action { margin-top:auto; display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap; }
 .sr-action .aero-cta { padding:.64em .8em; min-width:46%; font-size:clamp(.87rem,4vw,1.2rem); text-transform:uppercase; }
 .sr-distances {
@@ -154,7 +139,7 @@
 }
 .sr-panels h2 svg { color:var(--aero-lime); flex:none; width:1.22em; height:1.22em; }
 .sr-tile strong { font:italic 820 clamp(1.14rem,4.9vw,1.62rem)/1.14 var(--aero-font); color:var(--aero-lime); margin-top:auto; }
-.sr-rivals { padding-right:21px; }
+.sr-rivals { padding-right:21px; background:radial-gradient(circle at 90% 30%,#1d9af38c,transparent 58%),var(--aero-glass); }
 .sr-rivals > svg { position:absolute; right:3px; top:49%; height:20px; }
 .sr-records { background:radial-gradient(circle at 90% 60%,#127cb8b5,transparent 55%),var(--aero-glass); }
 .sr-prize {
@@ -178,8 +163,8 @@
   transform:rotate(-43deg); box-shadow:0 1px 7px #84faff;
 }
 .sr-runner::before { transform:rotate(-66deg); }
-.sr-dna p { margin: auto 0 0 36%; }
-.sr-dna strong { margin:0 0 .1em 34%; font-size:clamp(.99rem,4.4vw,1.5rem); }
+.sr-dna p { margin: auto 0 0 41%; }
+.sr-dna strong { margin:0 0 .1em 40%; font-size:clamp(.99rem,4.4vw,1.5rem); }
 .sr-dna h2 svg { color:var(--aero-cyan); }
 .sr-route-art { position:absolute; z-index:-1; inset:0; height:100%; width:100%; mask-image:linear-gradient(transparent 8%,black 42%,black 75%,transparent); }
 .sr-routes strong {
@@ -187,21 +172,27 @@
   color:#012446; border-radius:12px; font-size:.98em; padding:5px 8px; text-shadow:none;
   width:fit-content;
 }
-.sr-standings {
+.sr-standings.aero-glass {
   grid-column:1/-1;
   overflow:hidden;
   background:
-    linear-gradient(100deg,#022447ed 30%,#01386ed1 50%,#0976b44a),
-    url('/street/blocks.webp') center 65% / cover no-repeat, #06355f;
+    linear-gradient(100deg,#002245ee 10%,#023466c4 46%,#0976b414 76%),
+    url('/street/river.webp') center 57% / cover no-repeat, #06355f;
+  min-height:clamp(94px,24vw,117px); text-shadow:0 2px 3px #001c3d;
+  border:2px solid #d6f7ff;
   padding:0 var(--pad) .84em;
 }
+.sr-standings > a > svg { filter:drop-shadow(0 1px 2px #01315f); }
 .sr-standings > a { display:flex; align-items:center; gap:5px; justify-content:space-between; min-height:44px; }
 .sr-standings h2 span { color:var(--aero-cyan); text-transform:none; }
 .sr-standings li a { display:grid; grid-template-columns:1.5em minmax(0,1fr) max-content; min-height:44px; padding:.3em .6em; border-radius:13px; align-items:center; background:#012543b8; font-style:italic; }
 .sr-standings li + li { margin-top:3px; }
 .sr-standings li a.sr-me { background:var(--aero-press); color:var(--aero-navy); }
 .sr-standings li b { overflow-wrap:anywhere; }
-.sr-standings p { text-shadow:0 1px 3px #002448; }
+.sr-standings p { font-size:1rem; text-wrap:balance; max-width:67%; font-weight:650; text-shadow:0 1px 3px #002448; }
+@media (max-width:620px) {
+  .sr-action > *, .sr-distances button { flex-grow:1; }
+}
 @media (max-width:355px) {
   .sr-sprint { padding:8px; }
   .sr-action { gap:3px; }
@@ -209,6 +200,7 @@
   .sr-action .aero-cta svg:first-child { display:none; }
   .sr-tile { padding:9px; }
   .sr-rivals { padding-right:18px; }
+  .sr-panels h2:not(.aero-title) { font-size:.8rem; }
   .sr-routes strong { padding:4px; }
   .sr-dna strong { font-size:.94rem; }
 }
@@ -217,10 +209,20 @@
 }
 @media (min-width:840px) {
   .sr-home { display:grid; align-items:center; }
-  .sr-stage { width:min(1130px,96%); }
+  .sr-stage { width:96%; max-width:1130px; }
   .sr-panels { grid-template-columns: 1.2fr 1.2fr 1fr 1fr; }
   .sr-head { min-height:290px; }
-  .sr-head::before { background-position:0 0,0 0,75% 30px; background-size:auto,auto,760px auto; }
+  .sr-head::before {
+    background:
+      linear-gradient(90deg,#003c71b8,transparent 65%),
+      linear-gradient(#024985 0%, #024985 14%, transparent 25%, transparent 66%, #03508c 100%),
+      url('/street/sky.webp') center 53px / 100% auto no-repeat;
+    mask-image:linear-gradient(90deg,transparent,black 7%,black 93%,transparent), linear-gradient(transparent, black 15%, black 70%,transparent);
+  }
+  .sr-greeting { margin-left:5%; }
+  .sr-welcome h1 { font-size:2.4rem; }
+  .sr-records strong { max-width:77%; }
+  .sr-runner { height:66%; }
   .sr-sprint { grid-column:1/3; grid-row:1/3; }
   .sr-chrome { margin-block:auto; }
   .sr-dna,.sr-routes { min-height:156px; }
@@ -229,8 +231,12 @@
   .sr-standings li+li { margin-top:0; }
 }
 @media (min-width:840px) and (max-width:974px) {
-  .sr-tile { padding:12px; }
+  .sr-tile { padding:12px; font-size:.88rem; }
+  .sr-tile strong:not(.sr-routes strong) { font-size:1.3rem; }
+  .sr-dna strong { margin-left:36%; }
+  .sr-routes strong { padding-inline:5px; }
   .sr-chrome { font-size:4.5rem; }
+  .sr-distances button { min-width:48px; }
   .sr-action .aero-cta { font-size:1rem; }
   .sr-panels h2:not(.aero-title) { font-size:1rem; }
 }
