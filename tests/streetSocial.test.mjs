@@ -60,8 +60,11 @@ test('crew events, participation, cancellation and public share cards require pr
   const {id:room}=await request('a','create',{title:'Sprint Crew'});
   await assert.rejects(request('a','invite',{room,id:'b'}),/Einladung/);
   await settings('b');
+  await request('a','send',{room,nonce:'prior',kind:'text',text:'Crew history is visible after joining'});
   await request('a','invite',{room,id:'b'});
+  assert.equal((await request('b','inbox')).invites[0].unread,0);
   await request('b','accept',{room});
+  assert.equal((await request('b','inbox')).rooms[0].unread,1);
   await assert.rejects(request('b','invite',{room,id:'c'}));
   await assert.rejects(request('a','send',{room,nonce:'secret',kind:'route',route:'secret'}),/öffentliche/);
   const route=await request('a','send',{room,nonce:'open',kind:'route',route:'open'});
