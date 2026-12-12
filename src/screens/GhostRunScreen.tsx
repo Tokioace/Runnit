@@ -1,3 +1,7 @@
+import { getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
+import { atTime } from '../street/geometry';
+import { useRaceCoach } from '../street/motion/useRaceCoach';
+import Result from '../street/Result';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -11,7 +15,7 @@ import { createFinishRefresh } from '../lib/finishRefresh';
 import { isGhostAccelerationColumnMissing, isUncertainGhostSave, isGhostSaveConflict, matchesGhostSave, ownsGhostSaveReport } from '../lib/ghostSaveResponse';
 import { createLatestRead } from '../lib/latestRead';
 import { withRequestDeadline } from '../lib/requestDeadline';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -40,6 +44,7 @@ type SavedRun = {
   id: string; created_at: string; target_distance_m: number; run_state: 'finished' | 'stopped';
   elapsed_ms: number | null; steps_count: number; observed_distance_m: number;
 };
+const street = import.meta.env.MODE === 'street';
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 const MAX_GPS_SAMPLES = 3000;
 
@@ -47,7 +52,15 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const { user, loading, beginAccountMutation } = auth;
   const [phase, setPhase] = useState<Phase>('idle');
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
-  const [notice, setNotice] = useState('Ghost Run: allein laufen und echte Sensordaten sammeln.');
+  const [mode, setMode] = useState<'solo' | 'ghost'>(() =>
+    street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
+  const [attempt, setAttempt] = useState(0);
+  // Pin the original reference through the result, even if this run replaces it.
+  const rival = useMemo(() => street && user && mode === 'ghost' ? getSprintGhost(user.id, target) : null,
+    [user?.id, mode, target, attempt]);
+  const needsGhost = mode === 'ghost' && !rival;
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [notice, setNotice] = useState(street ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : 'Ghost Run: allein laufen und echte Sensordaten sammeln.');
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [fixTimestampMs, setFixTimestampMs] = useState<number | null>(null);
   const [fixIssue, setFixIssue] = useState<GhostGpsFixIssue>('missing');
@@ -354,7 +367,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         startFixesRef.current = [...startFixesRef.current.filter(fix => isFreshStartFix(fix, observedNow)), sample].slice(-8);
         if (current === 'acquiring') {
           setCurrentPhase('ready');
-          setNotice('GPS bereit. An die Startlinie stellen und Ghost Run starten.');
+          setNotice(street ? 'GPS bereit. Stell dich an die Startlinie.' : 'GPS bereit. An die Startlinie stellen und Ghost Run starten.');
         }
       } else {
         startFixesRef.current = [];
@@ -585,6 +598,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   };
 
   const beginCountdown = () => {
+    if (needsGhost) return;
     if (!lifetime.current.isActive() || phaseRef.current !== 'ready') return;
     if (!gpsLifetime.current.isActive() || document.visibilityState !== 'visible') return;
     if (expireReadyFix(Date.now())) return;
@@ -988,11 +1002,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     setAccuracyM(null); setSavedMessage(''); setSaveStatus('idle'); setMotionGaps(0);
     exportPendingRef.current = false;
     setExportPending(false);
-    setCurrentPhase('idle'); setNotice('Bereit für deinen nächsten Ghost Run.');
+    if (street) window.scrollTo(0, 0);
+    setAttempt(value => value + 1);
+    setStorageFailed(false);
+    setCurrentPhase('idle'); setNotice(street ? 'Bereit für deinen nächsten Sprint.' : 'Bereit für deinen nächsten Ghost Run.');
   };
   // Keep the terminal screen alive until the pending write has settled.
   // An uncertain/failed write can still be discarded explicitly by the runner.
-  const guardFinishExit = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const guardFinishExit = (event: React.MouseEvent) => {
     if (savePendingRef.current) {
       event.preventDefault();
       return;
@@ -1009,22 +1026,46 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
   const gpsState = live;
   const distance = gpsState?.distanceM ?? 0;
   const progress = Math.min(100, Math.max(0, distance / target * 100));
+  const finished = phase === 'finished' && summary?.run_state === 'finished';
+  const recorded = useMemo(() =>
+    street && finished && live && !summary?.interrupted && !gpsTraceOmittedRef.current
+      ? recordedSprint(live, gpsTraceRef.current) : null, [finished, live, summary]);
+  useEffect(() => {
+    if (!recorded || !user?.id || saveStatus !== 'saved' || !saveIdRef.current ||
+        terminalReportRef.current?.summary !== summary) return;
+    try {
+      const assertAccount = beginAccountMutation();
+      if (measurementAccountCurrent(lifetime.current.capture(), assertAccount)) {
+        setStorageFailed(!keepSprintGhost(user.id, target, recorded));
+      }
+    } catch { /* account retired */ }
+  }, [recorded, saveStatus, user?.id, summary, target, beginAccountMutation]);
+  const deltaSeconds = rival && live && phase === 'running'
+    ? sprintDeltaSeconds(rival, live, liveElapsedMs) : null;
+  useRaceCoach({ userId: user?.id, active: street && phase === 'running',
+    remainingM: live?.observationGapCount ? null : Math.max(0, target - distance),
+    deltaSeconds, finished: street && finished, audioEnabled: soundEnabled });
+  useLayoutEffect(() => {
+    if (street && (phase === 'running' || phase === 'stopped' || phase === 'finished')) window.scrollTo(0, 0);
+  }, [phase]);
+  const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
+  const streetResult = street && finished && summary?.elapsed_ms !== null;
 
   return (
-    <main className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
+    <main data-sprint={street ? phase : undefined} className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
       <div className="runnit-ghost-wrap">
         <header className="runnit-ghost-top">
           {isActive
             ? <span className="runnit-ghost-back" aria-label="Lauf aktiv, Zurück erst nach Abbruch"><Flag size={19} /></span>
             : saveStatus === 'saving' ? <span className="runnit-ghost-back" aria-label="Speicherung läuft"><Flag size={19} /></span>
             : <Link to="/home" className="runnit-ghost-back" aria-label="Zur Startseite" onClick={guardFinishExit}><ArrowLeft size={20} /></Link>}
-          <span>RUNNIT // SOLO LAB</span>
-          <span className="runnit-ghost-beta">GHOST BETA</span>
+          <span>{street ? 'RUNNIT // SPRINT' : 'RUNNIT // SOLO LAB'}</span>
+          <span className="runnit-ghost-beta">{street ? label : 'GHOST BETA'}</span>
         </header>
         <div className="runnit-ghost-hero">
-          <p>TRAIN SOLO / BEAT YOURSELF</p>
-          <h1>{phaseLabel}</h1>
-          <span>Y2K ARCADE · GPS + LIVE IMU</span>
+          <p>{street ? target + ' M · ' + label : 'TRAIN SOLO / BEAT YOURSELF'}</p>
+          <h1>{street && !showSummary && !isActive ? 'DEIN SPRINT' : phaseLabel}</h1>
+          <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>
         </div>
 
         {loading ? <p role="status">Anmeldung wird geprüft …</p> : !user ? (
@@ -1047,6 +1088,16 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                     </button>
                   ))}
                 </div>
+                {street && <>
+                  <div className="sprint-mode" role="group" aria-label="Sprintmodus">
+                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Solo</button>
+                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'ghost'} onClick={() => setMode('ghost')}>Ghost</button>
+                  </div>
+                  <p className="runnit-ghost-small" role="status">{needsGhost
+                    ? 'Noch kein Ghost für ' + target + ' m auf diesem Gerät. Speichere zuerst einen durchgehend gemessenen Solo-Lauf.'
+                    : rival ? 'Dein schnellster Ghost auf diesem Gerät · ' + formatRaceSeconds(rival.timeMs) + ' s'
+                    : 'Du läufst allein. Mit einem gespeicherten Lauf kannst du später gegen dich antreten.'}</p>
+                </>}
                 <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
                 <div className="runnit-ghost-metric"><span>GPS GENAUIGKEIT</span><strong>{accuracyM === null ? '—' : safeNumber(accuracyM,1) + ' m'}</strong></div>
                 <div className="runnit-ghost-metric">
@@ -1060,12 +1111,12 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{motionPermission.toUpperCase()}</strong></div>
                 {phase !== 'ready' ? (
                   <button className="race-arcade-primary" type="button"
-                    onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
+                    disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
                     {phase === 'acquiring' ? 'FRISCHEN GPS-FIX ANFORDERN »' : 'SENSOREN FREIGEBEN »'}
                   </button>
                 ) : (
-                  <button className="race-arcade-primary" type="button" onClick={beginCountdown}>
-                    <Play size={20} className="inline mr-2" /> GHOST RUN STARTEN »
+                  <button className="race-arcade-primary" type="button" disabled={needsGhost} onClick={beginCountdown}>
+                    <Play size={20} className="inline mr-2" /> {street ? label + ' STARTEN »' : 'GHOST RUN STARTEN »'}
                   </button>
                 )}
                 <button type="button" className="runnit-ghost-secondary"
@@ -1074,7 +1125,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 </button>
                 <label className="runnit-ghost-optin">
                   <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
-                  Private Messzusammenfassung nach Laufende in meinem Konto speichern.
+                  <span>Private Messzusammenfassung nach Laufende in meinem Konto speichern.
+                  {street && ' Mein schnellster Ghost bleibt mit Zeit und Distanz auf diesem Gerät.'}</span>
                 </label>
                 <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>
               </section>
@@ -1082,12 +1134,23 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
 
             {phase === 'running' && (
               <section className="runnit-ghost-card runnit-ghost-running">
-                <p className="runnit-ghost-kicker">LIVE // TRAINING</p>
+                <p className="runnit-ghost-kicker">{street ? 'LIVE // ' + label : 'LIVE // TRAINING'}</p>
                 <div className="runnit-ghost-timer">{formatRaceSeconds(Math.max(0,elapsedMs ?? 0))}<small>s</small></div>
                 <div className="runnit-ghost-distance">{distance.toFixed(1)} <span>/ {target} M</span></div>
                 <div className="runnit-ghost-progress" role="progressbar" aria-label="Distanz" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target,Math.round(distance))}>
                   <span style={{width: progress + '%'}} />
                 </div>
+                {rival && <>
+                  <div className="runnit-ghost-progress sprint-reference" aria-hidden="true">
+                    <span style={{transform: 'scaleX(' + atTime(rival.points, liveElapsedMs) / target + ')'}} />
+                  </div>
+                  <div className="runnit-ghost-metric">
+                    <span>Ghost · {formatRaceSeconds(rival.timeMs)} s</span>
+                    <strong>{deltaSeconds === null ? '—' :
+                      Math.abs(deltaSeconds) < .005 ? 'Gleichauf' :
+                      formatRaceSeconds(Math.abs(deltaSeconds) * 1000) + (deltaSeconds > 0 ? ' s zurück' : ' s vorn')}</strong>
+                  </div>
+                </>}
                 <div className="runnit-ghost-grid">
                   <div><Footprints size={19} /><strong>{stepCount}</strong><small>LIVE STEPS</small></div>
                   <div><Gauge size={19} /><strong>{(gpsState?.maxSpeedMps ?? 0).toFixed(1)}</strong><small>MAX M/S</small></div>
@@ -1101,8 +1164,22 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
               </section>
             )}
 
+            {streetResult && summary && summary.elapsed_ms !== null && (
+              <div onClickCapture={event => {
+                if (event.target instanceof Element && event.target.closest('a')) guardFinishExit(event);
+              }}>
+              <Result userId={user.id} distance={target} ms={summary.elapsed_ms} mode={mode}
+                id={saveStatus === 'saved' ? saveIdRef.current ?? '' : ''}
+                points={recorded?.points} opponentMs={recorded ? rival?.timeMs : undefined}
+                speed={summary.max_speed_mps} accel={live ? observedGpsAcceleration(live) : null}
+                steps={summary.motion_samples ? summary.steps_count : null} />
+              </div>
+            )}
             {showSummary && (
               <section className="runnit-ghost-card runnit-ghost-finish">
+                {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
+                {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
+                {!streetResult && <>
                 <p className="runnit-ghost-kicker">{showSummary.run_state === 'finished' ? 'RUN COMPLETED' : 'INCOMPLETE TEST'}</p>
                 <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : formatRaceSeconds(showSummary.elapsed_ms)}<small>s</small></div>
                 <div className="runnit-ghost-distance">{showSummary.observed_distance_m.toFixed(1)} <span>/ {target} M</span></div>
@@ -1112,11 +1189,12 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   <div><CheckCircle2 size={19}/><strong>{showSummary.gps_accepted}</strong><small>GPS OK</small></div>
                   <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>GPS VERWORFEN</small></div>
                 </div>
+                </>}
                 <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : 'Messung abgeschlossen.')}</p>
                 {interrupted && <p className="runnit-ghost-alert">Safari-Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 <button type="button" className="race-arcade-primary" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE EXPORTIEREN »</button>
-                <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>NEUER GHOST RUN</button>
+                <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
                   : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
               </section>
@@ -1133,13 +1211,13 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 ))}
               </section>
             )}
-            <p className="runnit-ghost-status" role="status">{notice}</p>
+            {(!street || !isActive && !streetResult) && <p className="runnit-ghost-status" role="status">{notice}</p>}
             <details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise</summary><p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p></details>
           </>
         )}
       </div>
       {phase === 'countdown' && countdownAt !== null && (
-        <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost"
+        <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" sprintMode={street ? mode : undefined}
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
             const atMs = Date.now();

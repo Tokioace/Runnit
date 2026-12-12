@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceLiveGpsSprint, createGpsSprint, syntheticPoint } from '../src/lib/sprintGps.ts';
 import { primeGpsSprint } from '../src/lib/gpsField.ts';
-import { recordedSprint, replayMeters, sprintDeltaSeconds, keepSprintGhost, getSprintGhost } from '../src/lib/sprintGhost.ts';
+import { recordedSprint, sprintDeltaSeconds, keepSprintGhost, getSprintGhost } from '../src/lib/sprintGhost.ts';
 
 function finish(distance) {
   const start = 100000;
@@ -21,10 +21,8 @@ for (const distance of [50,60,100]) test('measured Ghost '+distance+' m ends on 
   const run = recordedSprint(state, [{decision:'out-of-order', t_ms:null},...trace]);
   assert.equal(run.timeMs, 500 + distance * 100);
   assert.deepEqual(run.points.at(-1), {ms:run.timeMs, m:distance});
-  assert.equal(replayMeters(run,-5), 0);
-  assert.equal(replayMeters(run,500), 2.5);
-  assert.equal(replayMeters(run,1500), 10);
-  assert.equal(replayMeters(run,105000), distance);
+  assert.deepEqual(run.points.slice(0,3), [{ms:0,m:0},{ms:1000,m:5},{ms:2000,m:15}]);
+  assert.ok(run.points.every((p,i) => !i || p.ms > run.points[i-1].ms));
   assert.equal(recordedSprint({...state,finishTimestampMs:null},trace), null);
   assert.equal(recordedSprint({...state,observationGapCount:1},trace), null);
   assert.equal(recordedSprint(state,trace.slice(0,-1)), null);
