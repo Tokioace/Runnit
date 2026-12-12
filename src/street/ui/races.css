@@ -1,0 +1,68 @@
+.sr-races {
+  --race-gap:clamp(10px,3vw,18px);
+  background:linear-gradient(#017acc50,#0461a88c 27%,#064879 68%,#032144),
+    url('/street/sky.webp') center top / max(100%,760px) auto no-repeat,#035188;
+  font:500 .92rem/1.35 var(--aero-font);
+  overflow-wrap:anywhere;
+}
+.sr-races :is(header,h2,.sr-race-alt,.sr-race-tabs > *) { display:flex; align-items:center; gap:8px; }
+.sr-races header { justify-content:space-between; margin-bottom:var(--race-gap); }
+.sr-races header a { display:grid; place-items:center; width:44px; height:44px; border-radius:15px; }
+.sr-races header > svg { width:44px; color:var(--aero-lime); filter:drop-shadow(0 1px 3px #036); }
+.sr-races h1 { font-size:clamp(1.7rem,7vw,2.4rem); text-shadow:0 2px 2px #035,0 3px 8px #007; }
+.sr-race-tabs,.sr-race-picks { display:grid; gap:5px; padding:4px; font:italic 800 1rem/1.15 var(--aero-font); }
+.sr-race-tabs { grid-template-columns:4fr 5fr; margin-bottom:var(--race-gap); }
+.sr-race-tabs > *, .sr-race-picks button { justify-content:center; min-height:44px; border-radius:15px; text-align:center; }
+.sr-race-tabs svg { width:20px; flex:none; }
+.sr-race-tabs span,.sr-race-picks [aria-pressed=true] {
+  background:linear-gradient(#85eeff,#128ccf 45%,#00549f 72%,#24bbf5);
+  box-shadow:inset 0 1px 2px white, 0 0 8px #00bfff96;
+  text-shadow:0 1px 3px #001c3c;
+}
+.sr-race-layout { display:grid; gap:var(--race-gap); align-items:start; grid-template-columns:minmax(0,1fr); }
+.sr-race-hero {
+  padding:var(--race-gap);
+  border-radius:19px 19px 0 0;
+  background:linear-gradient(90deg,#002358a8,transparent 70%),url('/street/blocks.webp') center 50% / cover;
+  border-bottom:1px solid #8cebff;
+}
+.sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
+.sr-race-hero h2 { background:var(--aero-lime); color:var(--aero-navy); width:fit-content; padding:.25em .8em; transform:skew(-10deg); text-shadow:none; }
+.sr-race-number {
+  font:italic 900 clamp(3.9rem,18vw,5.9rem)/1.26 var(--aero-font);
+  background:linear-gradient(white 27%,#b0d7ef 48%,#7597bf 50%,#fbfeff 67%,#b1d5e8);
+  background-clip:text;
+  -webkit-background-clip:text; color:transparent;
+  -webkit-text-stroke:.9px white;
+  filter:drop-shadow(0 3px 0 #08214c) drop-shadow(0 0 7px #399fed);
+  letter-spacing:-.03em;
+}
+.sr-race-number small { font-size:.65em; }
+.sr-race-picks { grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:18px; border:1px solid #6cc7ef; background:#001b41e6; }
+.sr-race-picks button { font-size:1.1rem; display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px 0; }
+.sr-race-picks button[aria-pressed=true] { outline:1px solid white; }
+.sr-race-picks button:focus-visible { outline:3px solid var(--aero-lime); }
+.sr-race-setup,.sr-loc,.sr-loc-detail { display:grid; gap:10px; padding:var(--race-gap); grid-template-columns:minmax(0,1fr); }
+.sr-race-setup .aero-cta { min-height:53px; text-transform:uppercase; font-size:1.16rem; }
+.sr-race-setup p { text-align:center; color:#defaff; }
+.sr-race-setup p:last-child { font-size:.84rem; }
+.sr-race-alt { justify-content:center; min-height:54px; font-weight:750; }
+.sr-loc [role=status]:empty { display:none; }
+.sr-loc select { width:100%; min-height:44px; background:#012647; border:1px solid #6cc7ef; padding:6px; border-radius:12px; }
+.sr-loc-detail { padding:0; }
+.sr-loc-detail h3 { font:italic 800 1.24rem/1.1 var(--aero-font); }
+.sr-loc-detail label { display:flex; align-items:center; gap:12px; min-height:44px; }
+.sr-loc-detail input { width:22px; height:22px; flex:none; }
+.sr-loc-map { height:226px; border-radius:12px; }
+.sr-loc-marker { background:#00224e; border:2px solid white; border-radius:50%; font:bold 1rem/24px var(--aero-font); width:28px; text-align:center; color:var(--aero-lime); }
+.sr-loc-tools { display:flex; justify-content:space-between; flex-wrap:wrap; }
+.sr-loc-tools > *, .sr-loc-source { display:inline-flex; align-items:center; color:var(--aero-cyan); min-height:44px; text-decoration:underline; }
+@media (min-width:880px) {
+  .sr-races .aero-wrap { width:min(1024px,96%); }
+  .sr-race-layout { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+}
+@media (max-width:370px) {
+  .sr-race-tabs, .sr-race-picks button { font-size:.94rem; }
+  .sr-race-picks button { flex-direction:column; }
+  .sr-race-setup .aero-cta { font-size:1rem; }
+}
