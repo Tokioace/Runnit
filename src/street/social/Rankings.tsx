@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, profilePath, sec, useSocial, type Account, type Person } from './shared';
+import { Badge, Login, Screen, Tabs, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
 
 type Score = Person & {ms:number,rank:number,city:string,country:string};
 type Group = {id?:string,label:string,n:number,ms:number};
@@ -26,7 +26,7 @@ function Ranking({me}:{me:string}) {
       <div className="soc-tools"><button className="aero-button" aria-pressed={season} onClick={()=>setSeason(!season)}>
         <CalendarDays size={18}/> {season?'Ewige Bestenliste':'Aktuelle Season'}</button><Link className="aero-button" to="/routes"><MapPin size={18}/> Streckenrekorde</Link></div>
     </section>
-    <Tabs options={['50 m','60 m','100 m']} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
+    <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
     <Tabs options={['Global','Land','Stadt','Städte','Crew']} current={tab} set={setTab}/>
     {status}
     {!value&&!status&&<p role="status">Rangliste wird geladen …</p>}

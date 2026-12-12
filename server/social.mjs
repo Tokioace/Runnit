@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { determineDuelOutcome } from '../src/lib/duelOutcome.ts';
 import { profilePerformance } from '../src/lib/profilePerformance.ts';
 import { runnerMedals } from '../src/lib/runnerMedals.ts';
+import { SPRINT_DISTANCES as distances, RECORDED_DISTANCES } from '../src/lib/sprintDistance.ts';
 
 // Local beta only. No Supabase credentials, remote grants, service role or social
 // state in the client. The authenticated request dispatcher supplies userId.
@@ -53,7 +54,6 @@ function slot(t) {
   requireThat(Number.isSafeInteger(t) && t > Date.now() && t <= Date.now() + 366*86400000, 'Wähle einen zukünftigen Termin.');
   return t;
 }
-const distances = [50,60,100];
 function sprint(n) {
   requireThat(distances.includes(n), 'Ungültige Sprintdistanz.');
   return n;
@@ -61,6 +61,7 @@ function sprint(n) {
 const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
 const finishedRun = 'ms>0 AND distance>0';
 const knownRun = `eligible=1 AND ${finishedRun}`;
+const completeTraining = `r.mode IN ('solo','ghost') AND CASE WHEN json_valid(r.points) THEN json_array_length(r.points)>=2 ELSE 0 END`;
 const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
 
 export async function social({db, userId, action, data = {}}) {
@@ -114,7 +115,7 @@ export async function social({db, userId, action, data = {}}) {
       SELECT r.id,r.user_id,r.distance,r.route_id,r.ms,r.created,u.name
       FROM runs r JOIN users u ON u.id=r.user_id JOIN sr_settings s ON s.user=u.id AND s.listed=1
       WHERE ${knownRun} AND r.created<=? AND ${noBlock}
-      AND (r.route_id IS NULL AND r.distance IN (50,60,100)
+      AND (r.route_id IS NULL AND r.distance IN (${distances.join(',')})
         OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
     )
     SELECT v.id,v.name,v.user_id AS runner,v.distance,v.route_id AS route,v.ms FROM visible v
@@ -281,7 +282,7 @@ export async function social({db, userId, action, data = {}}) {
         case 'result': {
           const result=one(`SELECT r.id,r.distance,r.ms,r.mode,r.eligible FROM runs r WHERE r.id=? AND r.user_id=? AND ${finishedRun}
             AND r.created<=? AND (r.route_id IS NULL OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
-            AND (r.mode<>'duel' OR r.eligible=1)`,clean(data.run,64),me,now);
+            AND (r.eligible=1 OR r.mode='route' OR (${completeTraining}))`,clean(data.run,64),me,now);
           requireThat(result,'Dieser Lauf kann nicht geteilt werden.');
           body.result=result;
           break;
@@ -420,7 +421,7 @@ function profile({all,person,settings,me,now},data) {
     r.created,r.mode,r.duel_id,r.route_id,r.eligible, t.public AS route_public
     FROM runs r LEFT JOIN routes t ON t.id=r.route_id
     WHERE r.user_id=? AND ${finishedRun} AND r.created BETWEEN 0 AND ?
-    AND (eligible=1 OR (? AND mode IN ('solo','ghost','route')))
+    AND (eligible=1 OR (? AND (r.mode='route' OR (${completeTraining}))))
     AND (r.route_id IS NULL OR t.public=1 OR ?)
     ORDER BY r.created DESC,r.id`,id,now,Number(own),Number(own));
   const sprints=rows.filter(r=>!r.route_id && distances.includes(r.distance));
@@ -428,7 +429,7 @@ function profile({all,person,settings,me,now},data) {
   let improved=false, endurance=0;
   for(const row of [...rows].reverse()) {
     if(row.route_id) { endurance=Math.max(endurance,row.distance); continue; }
-    if(!distances.includes(row.distance) && row.distance!==75) continue;
+    if(!RECORDED_DISTANCES.includes(row.distance)) continue;
     const date=new Date(row.created).toISOString();
     if(row.mode==='duel') {
       if(!row.duel_id) continue;
@@ -465,7 +466,23 @@ function profile({all,person,settings,me,now},data) {
   const h2h=duels.filter(d=>d.versusMe);
   return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,
     dna:{speed,acceleration,spread,endurance:endurance || null,wins,duels:duels.length,streak:streak===-1?duels.length:streak},
+    comparison:{
+      current:measuredDna(rows,duels,distance,now-28*86400000,now),
+      baseline:measuredDna(rows,duels,distance,now-56*86400000,now-28*86400000),
+    },
     h2h:{wins:h2h.filter(d=>d.outcome==='won').length,losses:h2h.filter(d=>d.outcome==='lost').length,n:h2h.length},
     recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created,
       eligible:!!r.eligible,routeId:r.route_id,shareable:!r.route_id||!!r.route_public}))};
+}
+
+function measuredDna(rows,duels,distance,start,end) {
+  const window=rows.filter(r=>r.eligible && r.created>start && r.created<=end);
+  const sprintRows=window.filter(r=>!r.route_id&&r.distance===distance);
+  const {speed,acceleration}=profilePerformance([],sprintRows);
+  const matches=duels.filter(d=>Date.parse(d.occurredAt)>start&&Date.parse(d.occurredAt)<=end);
+  const mean=sprintRows.reduce((total,row)=>total+row.ms,0)/sprintRows.length;
+  return {speed,acceleration,reaction:null,
+    endurance:window.reduce((longest,row)=>row.route_id?Math.max(longest,row.distance):longest,0)||null,
+    consistency:sprintRows.length>=3 ? Math.sqrt(sprintRows.reduce((sum,row)=>sum+(row.ms-mean)**2,0)/sprintRows.length) : null,
+    competition:matches.length ? matches.filter(d=>d.outcome==='won').length/matches.length : null};
 }

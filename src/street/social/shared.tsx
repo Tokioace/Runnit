@@ -5,6 +5,7 @@ import { api } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import './social.css';
 
 export type Account = {userId?:string,name?:string};
@@ -16,6 +17,7 @@ export type Notice = {id:string,name:string,runner:string,distance:number,route:
 export type Inbox = {rooms:Room[],invites:Room[],settings:Settings,blocked:Person[],events:Event[],next?:Event,notices:Notice[]};
 export type Mode = 'duel'|'solo'|'ghost'|'route';
 export const modeName:Record<Mode,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
+export const distanceLabels=SPRINT_DISTANCES.map(distance=>`${distance} m`);
 export type Post = {
   id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,
   votes:(Person & {choice:number})[],route?:{id:string,name:string,meters:number},
@@ -54,7 +56,6 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
       } catch(e) {
         if(!controller.signal.aborted) {
           setError((e as Error).message);
-          setSnapshot(undefined);
         }
       }
     },()=>{});
