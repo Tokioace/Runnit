@@ -1064,7 +1064,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         </header>
         <div className="runnit-ghost-hero">
           <p>{street ? target + ' M · ' + label : 'TRAIN SOLO / BEAT YOURSELF'}</p>
-          <h1>{street && !showSummary && !isActive ? 'DEIN SPRINT' : phaseLabel}</h1>
+          <h1>{street && !showSummary ? 'DEIN SPRINT' : phaseLabel}</h1>
           <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>
         </div>
 
@@ -1108,7 +1108,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   <p className="runnit-ghost-small" role="status">{ghostGpsFixNotice({ issue: fixIssue,
                     ageMs: fixTimestampMs === null ? null : now - fixTimestampMs, accuracyM })}</p>
                 )}
-                <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{motionPermission.toUpperCase()}</strong></div>
+                <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{street ? motionPermission === 'granted' ? 'Freigegeben' : motionPermission === 'denied' ? 'Verweigert' : '—' : motionPermission.toUpperCase()}</strong></div>
                 {phase !== 'ready' ? (
                   <button className="race-arcade-primary" type="button"
                     disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
@@ -1152,14 +1152,14 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   </div>
                 </>}
                 <div className="runnit-ghost-grid">
-                  <div><Footprints size={19} /><strong>{stepCount}</strong><small>LIVE STEPS</small></div>
+                  <div><Footprints size={19} /><strong>{stepCount}</strong><small>{street ? 'SCHRITTE' : 'LIVE STEPS'}</small></div>
                   <div><Gauge size={19} /><strong>{(gpsState?.maxSpeedMps ?? 0).toFixed(1)}</strong><small>MAX M/S</small></div>
-                  <div><Flag size={19} /><strong>{gpsState?.acceptedSamples ?? 0}</strong><small>GPS FIXES</small></div>
-                  <div><WifiOff size={19} /><strong>{motionGaps}</strong><small>IMU GAPS</small></div>
+                  <div><Flag size={19} /><strong>{gpsState?.acceptedSamples ?? 0}</strong><small>{street ? 'GPS-PUNKTE' : 'GPS FIXES'}</small></div>
+                  <div><WifiOff size={19} /><strong>{motionGaps}</strong><small>{street ? 'IMU-LÜCKEN' : 'IMU GAPS'}</small></div>
                 </div>
                 <p className="runnit-ghost-small">{wakeStatus === 'idle' ? 'Bildschirm bitte eingeschaltet lassen.' : screenWakeLockMessage(wakeStatus)}</p>
                 <button className="race-arcade-danger-link" type="button" onClick={() => stopRun('stopped','Manuell beendet. Kein bestätigter Zieleinlauf.')}>
-                  <PauseCircle size={17} className="inline mr-2" /> TESTLAUF ABBRECHEN
+                  <PauseCircle size={17} className="inline mr-2" /> {street ? 'LAUF ABBRECHEN' : 'TESTLAUF ABBRECHEN'}
                 </button>
               </section>
             )}
