@@ -142,6 +142,8 @@ async function syntheticSprint(first, second) {
   await first.addInitScript(() => {
     if (location.pathname !== '/ghost-run') return
     window.streetQaLatitude = 10
+    // Exercise the file-download path without invoking an operating-system share sheet.
+    Object.defineProperty(navigator, 'canShare', { value: () => false })
     const position = () => ({
       coords: { latitude: window.streetQaLatitude, longitude: 0, accuracy: 3,
         altitude: null, altitudeAccuracy: null, heading: null, speed: null },
@@ -193,6 +195,14 @@ async function syntheticSprint(first, second) {
   }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
+  await first.getByRole('button', { name: 'Replay starten' }).click()
+  await first.waitForFunction(() => Number(document.querySelector('[aria-label="Zeit im Replay"]').value) > 0)
+  await first.getByRole('button', { name: 'Pause', exact: true }).click()
+  const share = first.waitForEvent('download', { timeout: 5000 })
+  await first.getByRole('button', { name: 'Karte teilen' }).click()
+  const card = await share
+  assert.equal(card.suggestedFilename(), 'RUNNIT.png')
+  await card.saveAs(join(output, 'synthetic-result-card.png'))
   await first.goto(ghost)
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
@@ -343,6 +353,7 @@ async function inspect(page, path, width, height) {
     })
   }
   console.log(JSON.stringify({ kind: 'viewport', path, width, height, ...metrics }))
+  if (path === '/coach') await page.getByRole('button', { name: 'Tutorial überspringen' }).click()
   return metrics.scroll <= width + 1
 }
 
