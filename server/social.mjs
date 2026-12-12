@@ -1,0 +1,402 @@
+import { randomUUID } from 'node:crypto';
+import { determineDuelOutcome } from '../src/lib/duelOutcome.ts';
+import { profilePerformance } from '../src/lib/profilePerformance.ts';
+import { runnerMedals } from '../src/lib/runnerMedals.ts';
+
+// Local beta only. No Supabase credentials, remote grants, service role or social
+// state in the client. The authenticated request dispatcher supplies userId.
+const initialized = new WeakSet();
+function init(db) {
+  if (initialized.has(db)) return;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sr_settings (
+      user TEXT PRIMARY KEY, accepts INTEGER DEFAULT 1, listed INTEGER DEFAULT 0,
+      city TEXT DEFAULT '', country TEXT DEFAULT '', notices INTEGER DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS sr_blocks (actor TEXT, target TEXT, PRIMARY KEY(actor,target));
+    CREATE TABLE IF NOT EXISTS sr_rooms (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, owner TEXT NOT NULL,
+      pair TEXT UNIQUE, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sr_members (
+      room TEXT, user TEXT, invitedBy TEXT, joined INTEGER, muted INTEGER DEFAULT 0,
+      seen INTEGER DEFAULT 0, PRIMARY KEY(room,user)
+    );
+    CREATE INDEX IF NOT EXISTS sr_inbox ON sr_members(user, joined);
+    CREATE TABLE IF NOT EXISTS sr_posts (
+      id INTEGER PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, at INTEGER,
+      kind TEXT NOT NULL, body TEXT NOT NULL, voice TEXT, cancelled INTEGER DEFAULT 0,
+      nonce TEXT NOT NULL, UNIQUE(author, nonce)
+    );
+    CREATE INDEX IF NOT EXISTS sr_by_room ON sr_posts(room, id);
+    CREATE TABLE IF NOT EXISTS sr_votes (post INTEGER, user TEXT, choice INTEGER, PRIMARY KEY(post,user));
+    CREATE TABLE IF NOT EXISTS sr_reports (
+      reporter TEXT, post INTEGER, reason TEXT, at INTEGER, PRIMARY KEY(reporter,post)
+    );
+    CREATE TABLE IF NOT EXISTS sr_limits (actor TEXT, bucket TEXT, stamp INTEGER);
+    CREATE INDEX IF NOT EXISTS sr_limits_actor ON sr_limits(actor,bucket,stamp);
+  `);
+  initialized.add(db);
+}
+function requireThat(condition, message = 'Aktion nicht verfügbar.') {
+  if (!condition) throw new Error(message);
+}
+function clean(s, max = 48, min = 1) {
+  requireThat(typeof s === 'string' && s.trim().length >= min && s.trim().length <= max, 'Eingabe prüfen.');
+  return s.trim();
+}
+function slot(t) {
+  requireThat(Number.isSafeInteger(t) && t > Date.now() && t <= Date.now() + 366*86400000, 'Wähle einen zukünftigen Termin.');
+  return t;
+}
+const distances = [50,60,100];
+function sprint(n) {
+  requireThat(distances.includes(n), 'Ungültige Sprintdistanz.');
+  return n;
+}
+const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
+const knownRun = 'eligible=1 AND ms>0 AND distance>0';
+const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
+
+export async function social({db, userId, action, data = {}}) {
+  init(db);
+  const me = clean(userId, 64);
+  const one = (q,...p) => db.prepare(q).get(...p);
+  const all = (q,...p) => db.prepare(q).all(...p);
+  const edit = (q,...p) => db.prepare(q).run(...p);
+  const person = id => one(`SELECT u.id,u.name FROM users u WHERE u.id=? AND ${noBlock}`,id,me,me);
+  requireThat(person(me), 'Bitte erneut anmelden.');
+  const settings = id => one('SELECT accepts,listed,city,country,notices FROM sr_settings WHERE user=?',id) || emptySettings;
+  const now = Date.now();
+  function limit(bucket, count) {
+    edit('DELETE FROM sr_limits WHERE stamp<?',now-60000);
+    requireThat(one('SELECT COUNT(*) AS n FROM sr_limits WHERE actor=? AND bucket=?',me,bucket).n < count,
+      'Zu viele Anfragen. Bitte warte kurz.');
+    edit('INSERT INTO sr_limits VALUES (?,?,?)',me,bucket,now);
+  }
+  function publicRoute(id) {
+    return one('SELECT id,name,meters FROM routes WHERE id=? AND public=1', clean(id,64));
+  }
+  const members = room => all(`SELECT u.id,u.name,m.joined FROM sr_members m
+    JOIN users u ON u.id=m.user WHERE m.room=?`,room);
+  function invite(room,id) {
+    limit('invite',8);
+    const group = members(room);
+    requireThat(group.length < 24 && person(id) && settings(id).accepts && !group.some(m=>m.id===id) &&
+      !one(`SELECT 1 FROM sr_blocks b JOIN sr_members m ON m.room=? AND
+        ((b.actor=m.user AND b.target=?) OR (b.target=m.user AND b.actor=?))`,room,id,id),
+      'Einladung derzeit nicht möglich.');
+    edit('INSERT INTO sr_members(room,user,invitedBy) VALUES(?,?,?)',room,id,me);
+  }
+  function remove(room) {
+    if(room.pair || room.owner===me) {
+      edit('DELETE FROM sr_votes WHERE post IN (SELECT id FROM sr_posts WHERE room=?)',room.id);
+      edit('DELETE FROM sr_members WHERE room=?',room.id);
+      // Retain reported content for the local operator only.
+      edit('DELETE FROM sr_posts WHERE room=? AND NOT EXISTS (SELECT 1 FROM sr_reports WHERE post=sr_posts.id)',room.id);
+      edit('DELETE FROM sr_rooms WHERE id=?',room.id);
+    } else {
+      edit('DELETE FROM sr_votes WHERE user=? AND post IN (SELECT id FROM sr_posts WHERE room=?)',me,room.id);
+      edit('DELETE FROM sr_members WHERE user=? AND room=?',me,room.id);
+    }
+  }
+  function submit() {
+    switch(action) {
+      case 'social.profile': return profile({one,all,person,settings,me,now},data);
+      case 'social.board': return board({all,me,settings,now},data);
+      case 'social.settings': {
+        const flags = ['accepts','listed','notices'].map(k => {
+          requireThat(typeof data[k]==='boolean');
+          return Number(data[k]);
+        });
+        edit(`INSERT OR REPLACE INTO sr_settings(user,accepts,listed,notices,city,country) VALUES(?,?,?,?,?,?)`,
+          me,...flags,clean(data.city,40,0),clean(data.country,40,0));
+        return {};
+      }
+      case 'social.lookup': {
+        limit('lookup',24);
+        const result = one(`SELECT u.id,u.name FROM users u WHERE u.name=? COLLATE NOCASE AND ${noBlock}`,
+          clean(data.name,64),me,me);
+        requireThat(result && result.id!==me,'Runner nicht gefunden.');
+        return result;
+      }
+      case 'social.inbox': {
+        const entries=all(`SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
+          (SELECT name FROM users WHERE id=m.invitedBy) inviter,
+          (SELECT COUNT(*) FROM sr_posts p WHERE p.room=r.id AND p.id>m.seen AND p.author<>?) unread,
+          COALESCE((SELECT MAX(at) FROM sr_posts p WHERE p.room=r.id),r.created) activity
+          FROM sr_members m JOIN sr_rooms r ON m.room=r.id WHERE m.user=? ORDER BY activity DESC`,me,me)
+          .map(({title,...r}) => {
+            const peer = r.direct && members(r.id).find(m=>m.id!==me);
+            return {...r,name:peer ? peer.name : title,pending:!!peer && !peer.joined};
+          });
+        let next=null;
+        for(const row of all(`SELECT p.room,p.body,v.choice FROM sr_votes v JOIN sr_posts p ON p.id=v.post
+          JOIN sr_members m ON m.room=p.room AND m.user=v.user AND m.joined IS NOT NULL
+          WHERE v.user=? AND v.choice>=0 AND p.cancelled=0`,me)) {
+          const body=JSON.parse(row.body), time=body.times[row.choice];
+          if(time>now && (!next || next.time>time)) next={
+            room:row.room,title:entries.find(e=>e.id===row.room).name,distance:body.distance || null,time};
+        }
+        return {next,rooms:entries.filter(e=>e.joined),invites:entries.filter(e=>!e.joined),
+          settings:settings(me),blocked:all('SELECT id,name FROM users JOIN sr_blocks ON target=id WHERE actor=?',me)};
+      }
+      case 'social.block':
+      case 'social.unblock': {
+        const id=clean(data.id,64);
+        requireThat(id!==me);
+        if(action==='social.unblock') edit('DELETE FROM sr_blocks WHERE actor=? AND target=?',me,id);
+        else {
+          requireThat(person(id));
+          edit('INSERT INTO sr_blocks VALUES(?,?)',me,id);
+          for(const row of all(`SELECT r.* FROM sr_rooms r JOIN sr_members a ON r.id=a.room
+            JOIN sr_members b ON r.id=b.room WHERE a.user=? AND b.user=?`,me,id)) {
+            if(row.owner===me && !row.pair) edit('DELETE FROM sr_members WHERE user=? AND room=?',id,row.id);
+            else remove(row);
+          }
+        }
+        return {};
+      }
+      case 'social.create': {
+        const peer = data.peer ? clean(data.peer,64) : null;
+        const pair = peer ? [me,peer].sort().join('/') : null;
+        if(pair) {
+          const existing=one('SELECT id FROM sr_rooms WHERE pair=?',pair);
+          if(existing) return existing;
+        }
+        limit('create',8);
+        const id=randomUUID();
+        edit('INSERT INTO sr_rooms VALUES(?,?,?,?,?)',id,peer ? '' : clean(data.title),me,pair,now);
+        edit('INSERT INTO sr_members(room,user,joined) VALUES(?,?,?)',id,me,now);
+        if(peer) invite(id,peer);
+        return {id};
+      }
+    }
+    const room=clean(data.room,64);
+    const r=one('SELECT r.*,m.joined FROM sr_rooms r JOIN sr_members m ON r.id=m.room WHERE r.id=? AND m.user=?',room,me);
+    requireThat(r,'Kein Zugriff auf diesen Chat.');
+    if(action==='social.leave') { remove(r); return {}; }
+    if(action==='social.accept') {
+      requireThat(!r.joined);
+      edit('UPDATE sr_members SET joined=? WHERE room=? AND user=?',now,room,me);
+      return {};
+    }
+    requireThat(r.joined,'Bitte erst die Einladung annehmen.');
+    if(action==='social.invite') {
+      requireThat(!r.pair && r.owner===me);
+      invite(room, clean(data.id,64)); return {};
+    }
+    if(action==='social.kick') {
+      const id=clean(data.id,64);
+      requireThat(!r.pair && r.owner===me && id!==me);
+      edit('DELETE FROM sr_members WHERE room=? AND user=?',room,id);
+      return {};
+    }
+    if(action==='social.mute') {
+      edit('UPDATE sr_members SET muted=? WHERE room=? AND user=?',Number(data.muted===true),room,me);
+      return {};
+    }
+    if(action==='social.thread') {
+      const before = data.before==null ? Number.MAX_SAFE_INTEGER : cleanPost(data.before);
+      const posts=all(`SELECT p.id,p.author,u.name,p.kind,p.body,p.cancelled,p.at FROM sr_posts p JOIN users u ON u.id=p.author
+        WHERE p.room=? AND p.id<? AND ${noBlock} ORDER BY p.id DESC LIMIT 50`,room,before,me,me).reverse()
+        .map(p => {
+          const body=JSON.parse(p.body);
+          const votes=p.kind==='plan' ? all(`SELECT v.choice,u.name,u.id FROM sr_votes v JOIN users u ON u.id=v.user
+            JOIN sr_members m ON m.user=v.user AND m.room=? AND m.joined IS NOT NULL WHERE post=? AND ${noBlock}`,room,p.id,me,me) : [];
+          const route=body.route ? publicRoute(body.route) || null : null;
+          return {...p,body,votes,route};
+        });
+      const people=members(room);
+      const peer=r.pair && people.find(m=>m.id!==me);
+      return {id:room,title:peer?peer.name:r.title,owner:r.owner,direct:!!peer,pending:!!peer&&!peer.joined,people,posts};
+    }
+    if(action==='social.send') {
+      const nonce=clean(data.nonce,64);
+      const previous=one('SELECT id FROM sr_posts WHERE room=? AND author=? AND nonce=?',room,me,nonce);
+      if(previous) return previous;
+      requireThat(!r.pair || members(room).every(m=>m.joined),'Antwort auf Anfrage ausstehend.');
+      limit('send',30);
+      let body={}, voice=null;
+      switch(data.kind) {
+        case 'text': body.text=clean(data.text,1000); break;
+        case 'voice':
+          limit('voice',5);
+          voice=clean(data.voice,220000);
+          requireThat(/^data:audio\/(?:webm|mp4|ogg)(?:;codecs=opus)?;base64,[A-Za-z0-9+/]+=*$/.test(voice),'Audioformat nicht unterstützt.');
+          break;
+        case 'profile': body.runner=me; break;
+        case 'result': {
+          const result=one(`SELECT id,distance,ms FROM runs WHERE id=? AND user_id=? AND ${knownRun}`,clean(data.run,64),me);
+          requireThat(result);
+          body.result=result;
+          break;
+        }
+        case 'route':
+        case 'plan': {
+          if(data.route) {
+            requireThat(publicRoute(data.route),'Nur öffentliche Strecken können geteilt werden.');
+            body.route=clean(data.route,64);
+          } else {
+            requireThat(data.kind==='plan');
+            body.distance=sprint(data.distance);
+          }
+          if(data.kind==='plan') {
+            requireThat(Array.isArray(data.times) && data.times.length>=1 && data.times.length<=4);
+            body.times=[...new Set(data.times.map(slot))].sort((a,b)=>a-b);
+          }
+          break;
+        }
+        default: throw new Error('Unbekannter Nachrichtentyp.');
+      }
+      const result=edit('INSERT INTO sr_posts(room,author,at,kind,body,voice,nonce) VALUES(?,?,?,?,?,?,?)',
+        room,me,now,data.kind,JSON.stringify(body),voice,nonce);
+      return {id:result.lastInsertRowid};
+    }
+    const post=cleanPost(data.post);
+    const p=one(`SELECT p.author,p.kind,p.cancelled,p.body FROM sr_posts p JOIN users u ON p.author=u.id
+      WHERE p.id=? AND p.room=? AND ${noBlock}`,post,room,me,me);
+    requireThat(p);
+    switch(action) {
+      case 'social.seen':
+        edit('UPDATE sr_members SET seen=max(seen,?) WHERE user=? AND room=?',post,me,room);
+        break;
+      case 'social.voice':
+        requireThat(p.kind==='voice');
+        return one('SELECT voice FROM sr_posts WHERE id=?',post);
+      case 'social.report':
+        requireThat(p.author!==me);
+        limit('report',6);
+        edit('INSERT OR REPLACE INTO sr_reports VALUES(?,?,?,?)',me,post,clean(data.reason,200),now);
+        break;
+      case 'social.cancel':
+        requireThat(p.author===me && p.kind==='plan');
+        edit('UPDATE sr_posts SET cancelled=1 WHERE id=?',post);
+        break;
+      case 'social.vote': {
+        requireThat(p.kind==='plan' && !p.cancelled);
+        const {times}=JSON.parse(p.body);
+        const choice=data.choice;
+        requireThat(Number.isInteger(choice) && (choice===-1 || times[choice]>now),'Termin bereits vorbei.');
+        edit('INSERT OR REPLACE INTO sr_votes VALUES(?,?,?)',post,me,choice);
+        break;
+      }
+      default: throw new Error('Aktion nicht verfügbar.');
+    }
+    return {};
+  }
+  // Synchronous savepoint: a failed invite also rolls back room creation.
+  db.exec('SAVEPOINT social_request');
+  try {
+    const result=submit();
+    db.exec('RELEASE social_request');
+    return result;
+  } catch(e) {
+    db.exec('ROLLBACK TO social_request; RELEASE social_request');
+    throw e;
+  }
+}
+function cleanPost(n) {
+  requireThat(Number.isSafeInteger(n) && n>0);
+  return n;
+}
+
+export function leaders(db) {
+  init(db);
+  return db.prepare(`SELECT u.name,r.user_id,MIN(r.ms) AS ms,r.distance FROM runs r
+    JOIN users u ON r.user_id=u.id JOIN sr_settings s ON s.user=u.id AND s.listed=1
+    WHERE ${knownRun} AND r.distance=100 AND r.route_id IS NULL
+    GROUP BY r.user_id ORDER BY ms,r.user_id LIMIT 3`).all();
+}
+function board({all,me,now,settings},data) {
+  const distance=sprint(data.distance);
+  const own=settings(me);
+  const start=data.season ? Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth(),1) : 0;
+  let filter='', params=[];
+  if(data.scope==='city' || data.scope==='country') {
+    const field=data.scope;
+    requireThat(own[field] && own.listed,'Bitte zuerst Region und Freigabe in Rivals festlegen.');
+    filter=`AND s.${field}=? COLLATE NOCASE`; params.push(own[field]);
+    if(field==='city') { filter+=' AND s.country=? COLLATE NOCASE'; params.push(own.country); }
+  }
+  const scores=all(`SELECT u.id,u.name,s.city,s.country,MIN(r.ms) AS ms FROM runs r JOIN users u ON r.user_id=u.id
+    JOIN sr_settings s ON s.user=u.id AND s.listed=1
+    WHERE ${knownRun} AND r.distance=? AND r.route_id IS NULL AND r.created BETWEEN ? AND ?
+    AND ${noBlock} ${filter} GROUP BY u.id ORDER BY ms,u.id`,distance,start,now,me,me,...params);
+  const cities=new Map();
+  let rank=0;
+  scores.forEach((s,i)=>{
+    if(!i || scores[i-1].ms!==s.ms) rank=i+1;
+    s.rank=rank;
+    if(s.city) {
+      const label=[s.city,s.country].filter(Boolean).join(', ');
+      const key=label.toLowerCase();
+      const entry=cities.get(key) || {label,n:0,total:0};
+      entry.total+=s.ms; entry.n++; cities.set(key,entry);
+    }
+  });
+  const mine=scores.find(s=>s.id===me);
+  const similar=mine ? scores.filter(s=>s!==mine).sort((a,b)=>Math.abs(a.ms-mine.ms)-Math.abs(b.ms-mine.ms))[0] : null;
+  const teams=all(`SELECT r.id,r.title,m.user FROM sr_rooms r JOIN sr_members m ON m.room=r.id
+    JOIN sr_members self ON self.room=r.id WHERE r.pair IS NULL AND m.joined IS NOT NULL
+    AND self.joined IS NOT NULL AND self.user=?`,me);
+  const groups=new Map();
+  for(const t of teams) {
+    const member=scores.find(s=>s.id===t.user);
+    if(!member) continue;
+    const entry=groups.get(t.id) || {label:t.title,n:0,total:0};
+    entry.total+=member.ms;entry.n++;groups.set(t.id,entry);
+  }
+  const normalized=map=>[...map.values()].filter(g=>g.n>=2).map(g=>({...g,ms:Math.round(g.total/g.n)}))
+    .sort((a,b)=>a.ms-b.ms).slice(0,100);
+  return {mine,similar,scores:scores.slice(0,100),cities:normalized(cities),teams:normalized(groups)};
+}
+
+function profile({all,person,settings,me,now},data) {
+  const id=data.id ? clean(data.id,64) : me;
+  const p=person(id); requireThat(p,'Profil nicht verfügbar.');
+  const {listed,city,country}=settings(id);
+  if(id!==me && !listed) return {...p,private:true};
+  const rows=all(`SELECT id,distance,ms,speed AS max_speed_mps,accel AS max_accel_mps2,
+    created,mode,duel_id,route_id FROM runs WHERE user_id=? AND ${knownRun} AND created<=?
+    ORDER BY created DESC,id`,id,now);
+  const sprints=rows.filter(r=>!r.route_id && distances.includes(r.distance));
+  const records={},duels=[],solo=[];
+  let improved=false, endurance=0;
+  for(const row of [...rows].reverse()) {
+    if(row.route_id) { endurance=Math.max(endurance,row.distance); continue; }
+    if(!distances.includes(row.distance)) continue;
+    const date=new Date(row.created).toISOString();
+    if(row.mode==='duel') {
+      if(!row.duel_id) continue;
+      const pair=all(`SELECT user_id,ms AS time_ms FROM runs WHERE duel_id=? AND mode='duel' AND distance=?
+        AND route_id IS NULL AND ${knownRun}`,row.duel_id,row.distance);
+      const outcome=determineDuelOutcome(pair,id,'completed');
+      if(outcome==='pending') continue;
+      duels.unshift({completed:true,timeMs:row.ms,occurredAt:date,outcome,versusMe:id!==me&&pair.some(r=>r.user_id===me)});
+    } else solo.push({run_state:'finished',elapsed_ms:row.ms,created_at:date,target_distance_m:row.distance});
+    const last=records[row.distance];
+    if(last && row.ms<last) improved=true;
+    records[row.distance]=Math.min(last || Infinity,row.ms);
+  }
+  // Derived, deterministic awards: refreshing, retrying or viewing a profile
+  // never increments a counter. One award per condition, not per attempt.
+  const medals=runnerMedals(duels,solo,now).map(m=>({...m,xp:50}));
+  medals.push(
+    {id:'record',name:'PERSONAL BEST',description:'Eigene Sprintzeit verbessert',earned:improved,xp:100},
+    {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',earned:new Set(rows.map(r=>Math.floor(r.created/86400000))).size>=3,xp:75},
+    {id:'route',name:'EXPLORER',description:'Erste Street Route abgeschlossen',earned:endurance>0,xp:50});
+  const xp=medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
+  const distance=data.distance ? sprint(data.distance) : sprints[0]?.distance || 100;
+  const form=sprints.filter(r=>r.distance===distance && now-r.created<28*86400000).slice(0,10).map(r=>r.ms).reverse();
+  const avg=form.reduce((sum,t)=>sum+t,0)/form.length;
+  const spread=form.length>=3 ? Math.sqrt(form.reduce((sum,t)=>sum+(t-avg)**2,0)/form.length) : null;
+  const {speed,acceleration}=profilePerformance([],sprints.filter(r=>r.distance===distance));
+  const wins=duels.filter(d=>d.outcome==='won').length;
+  const streak=duels.findIndex(d=>d.outcome!=='won');
+  const h2h=duels.filter(d=>d.versusMe);
+  return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,
+    dna:{speed,acceleration,spread,endurance:endurance || null,wins,duels:duels.length,streak:streak===-1?duels.length:streak},
+    h2h:{wins:h2h.filter(d=>d.outcome==='won').length,losses:h2h.filter(d=>d.outcome==='lost').length,n:h2h.length},
+    recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created}))};
+}
