@@ -15,7 +15,7 @@ Der API-Test startet einen eigenen Loopback-Server mit frischer SQLite-Datenbank
 
 | Prüfung | Beobachtung |
 | --- | --- |
-| Lokaler API-Server | Sechs Tests vom 12.12.2026 bestanden. Anmeldung, Sitzungsbindung, Logout und Origin-Prüfung, private Strecken und Läufe, Streckenversionen, Chat-Mitgliedschaften und wiederholtes Senden, Crew-Einladungen und Terminabstimmungen, Profilfreigaben und Anmeldelimit. |
+| Lokaler API-Server | Sieben Tests vom 12.12.2026 bestanden. Anmeldung, Sitzungsbindung, Logout und Origin-Prüfung, private Strecken und Läufe, Streckenversionen, 60-m-Duell mit Beitritt, serverseitigem Starttermin und Abbruch, Chat-Mitgliedschaften und wiederholtes Senden, Crew-Einladungen und Terminabstimmungen, Profilfreigaben und Anmeldelimit. |
 | Chromium 156 | Zwei getrennte Browser-Kontexte mit Registrierung und lokalen Sitzungen. Intro und Reduced Motion, Tutorial-Navigation und Skip, Runner-Look nach Reload, Ziel-Links aller neun Sprintauswahlen, direkter Chat und Crew mit zweitem Konto, Terminwahl und Absage, Zeichnen und Speichern auf der Karte sowie Ablehnung einer privaten Strecke für das zweite Konto geprüft. |
 | Portrait | 117 Seitenaufrufe der ersten Integration. 13 Seiten auf 320×568, 375×667, 375×812, 390×844, 393×852, 402×874, 414×896, 430×932 und 440×956. Jede Seite lud im vorgesehenen Viewport. Dokumentbreite entsprach der jeweiligen Viewportbreite. Screenshots an den beiden Randbreiten und für den Karteneditor. |
 | WebKit | Der vorhandene Playwright-Download wurde mit HTTP 403 blockiert. Der lokal extrahierte WebKitGTK-Browser konnte den fest erwarteten NetworkProcess-Pfad nicht auflösen. WebKit- und iOS-Geräteabnahme offen. |

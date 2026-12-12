@@ -146,6 +146,37 @@ test('community profiles keep details private unless opted in', async t => {
   await ask(other, 'social.profile', query, 400)
 })
 
+test('a 60 m duel opens, joins, schedules one start and retires on abort', async t => {
+  const { ask, register } = await fixture(t)
+  const host = await register('QA Alpha')
+  const challenger = await register('QA Bravo')
+  const spectator = await register('QA Charlie')
+  const sprint = (account, path, body, status = 200) =>
+    ask(account, 'sprint', { path, method: 'POST', body }, status)
+  const location = 'SRID=4326;POINT(0 10)'
+  const { body: [open] } = await sprint(host, 'duels', {
+    host_user_id: host.id, target_distance_m: 60, location,
+  })
+  assert.equal(open.status, 'open')
+  assert.deepEqual((await sprint(challenger, 'rpc/get_duels_nearby', { lng: 0, lat: 10 })).body, [open])
+  const { body: matched } = await sprint(challenger, 'rpc/join_duel', { p_duel_id: open.id })
+  assert.equal(matched.status, 'matched')
+  assert.equal(matched.location, null)
+  await sprint(spectator, 'rpc/get_duel_results', { p_duel_id: open.id }, 400)
+  assert.deepEqual((await ask(spectator, 'sprint', { path: 'duels' })).body, [])
+  const { body: waiting } = await sprint(host, 'rpc/ready_for_duel', { p_duel_id: open.id })
+  assert.equal(waiting.host_ready, true)
+  assert.equal(waiting.start_at, null)
+  const { body: ready } = await sprint(challenger, 'rpc/ready_for_duel', { p_duel_id: open.id })
+  assert.equal(ready.challenger_ready, true)
+  assert.ok(Date.parse(ready.start_at) > Date.now())
+  const { body: repeated } = await sprint(host, 'rpc/ready_for_duel', { p_duel_id: open.id })
+  assert.equal(repeated.start_at, ready.start_at)
+  const { body: aborted } = await sprint(host, 'rpc/abort_duel', { p_duel_id: open.id })
+  assert.equal(aborted.status, 'abandoned')
+  assert.deepEqual((await sprint(challenger, 'rpc/get_duel_results', { p_duel_id: open.id })).body, [])
+})
+
 test('chat requests require acceptance, membership and unique sends', async t => {
   const { ask, register } = await fixture(t)
   const sender = await register('QA Alpha')
