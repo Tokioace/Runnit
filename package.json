@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:gps": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test:gps": "node --experimental-strip-types --test tests/*.test.mjs",
+    "build:street": "vite build --mode street --config vite.street.ts",
+    "preview:street": "node server/web.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

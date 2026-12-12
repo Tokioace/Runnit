@@ -1,0 +1,65 @@
+import { haversineMeters, MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps.ts'
+export type Point = [number,number] // longitude, latitude
+export type Fix = { point: Point, accuracy: number, ms: number }
+export type Progress = {m:number, ms:number}
+export function meters([longitude,latitude]:Point, [lng,lat]:Point) {
+  return haversineMeters({latitude,longitude,timestampMs:0,accuracyM:0},{latitude:lat,longitude:lng,timestampMs:0,accuracyM:0})
+}
+export function validPoint(p:unknown):p is Point {
+  return Array.isArray(p) && p.length===2 && p.every(Number.isFinite) && Math.abs(p[0])<=180 && Math.abs(p[1])<=85
+}
+export function cumulative(points:Point[]) {
+  let total = 0
+  return points.map((p,i)=> i ? total+=meters(points[i-1],p) : 0)
+}
+export function lengthOf(points:Point[]) {
+  return cumulative(points).pop() || 0
+}
+// Directional projection on the next reachable segment. Keep the earliest
+// projection at a crossing, including at the shared start/end of loops.
+export function routeTracker(path:Point[]) {
+  if(path.length<2 || !path.every(validPoint)) throw Error('Strecke unvollständig')
+  const distances=cumulative(path)
+  const total=distances[path.length-1]
+  let last:Fix | undefined
+  let m=0, finished=false
+  const trace:Progress[]=[]
+  return (fix:Fix) => {
+    if(finished || !fix || !validPoint(fix.point) || !Number.isSafeInteger(fix.ms) || fix.ms<0 ||
+      !Number.isFinite(fix.accuracy) || fix.accuracy<=0 || fix.accuracy>MAX_ACCURACY_M) throw Error('GPS unzuverlässig')
+    if(!last) {
+      if(fix.ms!==0 || meters(fix.point,path[0])>fix.accuracy+3) throw Error('Bitte zu Start A gehen')
+    } else {
+      const dt=fix.ms-last.ms
+      if(dt<=0 || dt>MAX_LIVE_FIX_AGE_MS) throw Error('GPS-Lücke')
+      const movement=meters(last.point,fix.point)
+      const reach=dt*.012
+      if(movement>reach+fix.accuracy+last.accuracy) throw Error('Unplausible Bewegung')
+      let best=Infinity, next=m
+      const scale=Math.cos(fix.point[1]*Math.PI/180)
+      for(let i=1;i<path.length && distances[i-1]<=m+reach+fix.accuracy;i++){
+        if(distances[i]<m-fix.accuracy) continue
+        const a=path[i-1], b=path[i], x=(b[0]-a[0])*scale, y=b[1]-a[1]
+        const t=Math.max(0,Math.min(1,(((fix.point[0]-a[0])*scale*x+(fix.point[1]-a[1])*y)/(x*x+y*y || 1))))
+        const along=distances[i-1]+t*(distances[i]-distances[i-1])
+        if(along>m+reach+fix.accuracy || along<m-fix.accuracy) continue
+        const off=meters(fix.point,[a[0]+t*(b[0]-a[0]),a[1]+t*y])
+        if(off<best){best=off;next=along}
+      }
+      if(best>fix.accuracy+4 || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
+      m=Math.max(m,next)
+      finished=m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total
+      if(finished) m=total
+    }
+    last=fix
+    trace.push({m,ms:fix.ms})
+    return {m,finished,trace}
+  }
+}
+export function atTime(trace: Progress[], ms:number){
+  const i=trace.findIndex(p=>p.ms>=ms)
+  if(i<0) return trace[trace.length-1]?.m ?? 0
+  if(!i) return trace[0].m
+  const a=trace[i-1], b=trace[i]
+  return a.m+(b.m-a.m)*(ms-a.ms)/(b.ms-a.ms)
+}

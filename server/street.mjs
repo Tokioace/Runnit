@@ -1,0 +1,92 @@
+import {DatabaseSync} from 'node:sqlite'
+import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
+import {promisify} from 'node:util'
+import {isValidDisplayName} from '../src/lib/accountProfile.ts'
+import {social, leaders} from './social.mjs'
+import {routes} from './routes.mjs'
+import {sprintRequest, attachRun} from './sprints.mjs'
+
+const derive=promisify(scrypt)
+const digest=s=>createHash('sha256').update(s).digest('hex')
+
+export function database(filename=':memory:') {
+  const db=new DatabaseSync(filename)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,hash TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,owner TEXT NOT NULL,expires INTEGER);
+    CREATE TABLE IF NOT EXISTS routes(id TEXT PRIMARY KEY,owner TEXT,name TEXT,public INTEGER,meters REAL,points TEXT,parent TEXT);
+    CREATE TABLE IF NOT EXISTS starts(id TEXT PRIMARY KEY,owner TEXT,route TEXT,created INTEGER);
+    CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,speed REAL,accel REAL,steps INTEGER,mode TEXT,created INTEGER,points TEXT,eligible INTEGER,UNIQUE(user_id,duel_id));
+    CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
+    CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);
+  `)
+  return db
+}
+export function handler(db){
+  let since=0, attempts=0
+  return async(req,res,next)=>{
+    if(req.url!=='/api/street') return next()
+    res.setHeader('content-type','application/json')
+    res.setHeader('cache-control','no-store')
+    const send=(status,value)=>{res.statusCode=status;res.end(JSON.stringify(value))}
+    try {
+      if(req.method!=='POST' || req.headers['content-type']!=='application/json' || !req.headers['x-runner'] ||
+        req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && new URL(req.headers.origin).host!==req.headers.host))
+        return send(403,{error:'Ungültige Anfrage'})
+      const chunks=[]
+      let size=0
+      for await(const part of req){
+        if((size+=part.length)>307200) return send(413,{error:'Nachricht zu groß'})
+        chunks.push(part)
+      }
+      const {action,data}=JSON.parse(Buffer.concat(chunks).toString())
+      if(typeof action!=='string'|| !data || typeof data!=='object') throw Error('Ungültige Anfrage')
+      const session=digest(req.headers.cookie?.match(/(?:^|; *)street=([a-f0-9]{64})\b/)?.[1]||'')
+      const current=db.prepare('SELECT id,name FROM sessions JOIN users ON owner=id WHERE sessions.hash=? AND expires>?').get(session,Date.now())
+      const user=current?.id??null
+      if(action==='session') return send(200,current||null)
+      if(req.headers['x-runner']!==(user||'guest')) return send(401,{error:'Konto geändert. Bitte neu laden.'})
+      if(action==='register'||action==='login'){
+        if(Date.now()>since+60000){since=Date.now();attempts=0}
+        if(++attempts>35) return send(429,{error:'Bitte eine Minute warten.'})
+        const {name,password}=data
+        if(typeof name!=='string'||!isValidDisplayName(name)||typeof password!=='string'||password.length<8||password.length>128)
+          throw Error('Bitte Runner-Namen (3–24 Zeichen) und Testpasswort (8–128 Zeichen) prüfen.')
+        const existing=db.prepare('SELECT * FROM users WHERE name=?').get(name)
+        const id=existing?.id||randomUUID()
+        const hash=await derive(password,id,64)
+        if(action==='register'){
+          if(existing) throw Error('Runner-Name bereits vergeben')
+          db.prepare('INSERT INTO users VALUES(?,?,?)').run(id,name,hash.toString('hex'))
+        } else if(!existing || !timingSafeEqual(hash,Buffer.from(existing.hash,'hex'))) throw Error('Anmeldedaten prüfen')
+        const token=randomBytes(32).toString('hex')
+        db.prepare('DELETE FROM sessions WHERE expires<=? OR hash=?').run(Date.now(),session)
+        db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),id,Date.now()+86400000)
+        res.setHeader('set-cookie','street='+token+'; HttpOnly; SameSite=Strict; Path=/api; Max-Age=86400'+(req.headers.origin?.startsWith('https:')?'; Secure':''))
+        return send(200,{id,name:existing?.name||name})
+      }
+      if(action==='logout'){
+        db.prepare('DELETE FROM sessions WHERE hash=?').run(session)
+        res.setHeader('set-cookie','street=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0')
+        return send(200,{ok:true})
+      }
+      if(action==='summary'){
+        const runs=db.prepare('SELECT id,user_id,distance,route_id,ms,speed,accel,steps,created,mode,eligible FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200').all(user)
+        return send(200,{runs,leaders:leaders(db)})
+      }
+      if(action==='routes.list'||action==='routes.detail') return send(200,routes(db,user,action,data))
+      if(!user) return send(401,{error:'Bitte anmelden'})
+      if(action.startsWith('social.')) return send(200,await social({db,userId:user,action,data}))
+      if(action.startsWith('routes.')) return send(200,routes(db,user,action,data))
+      if(action==='sprint') return send(200,sprintRequest(db,user,data))
+      if(action==='run.save') return send(200,attachRun(db,user,data))
+      if(action==='run.read'){
+        const row=db.prepare('SELECT * FROM runs WHERE id=? AND user_id=?').get(data.id,user)
+        if(row) return send(200,{...row,points:JSON.parse(row.points||'[]')})
+      }
+      send(404,{error:'Nicht verfügbar'})
+    } catch(e) {
+      send(400,{error:e.constructor===Error && !e.code ? e.message : 'Anfrage konnte nicht verarbeitet werden'})
+    }
+  }
+}
