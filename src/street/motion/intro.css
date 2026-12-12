@@ -90,3 +90,9 @@
 .shot-6 .run-frame:after { inset:0; background:radial-gradient(white,#78ecff); animation:run-flare .7s ease-in-out both }
 @keyframes run-flare { from {opacity:0} 75% {opacity:.85} to {opacity:.55} }
 .run-logo { position:absolute; width:96%; bottom:26%; left:2%; filter:drop-shadow(0 3px 5px #003767); animation:run-sweep-right .68s .48s both }
+
+@media (max-aspect-ratio: 3/5) {
+  :is(.shot-7,.shot-8) .run-logo { top:16%; bottom:auto; }
+  :is(.shot-7,.shot-8) :is(.run-zak,.run-zoe) { bottom:29%; }
+  :is(.shot-7,.shot-8) .run-player { bottom:23%; }
+}
