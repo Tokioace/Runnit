@@ -36,7 +36,7 @@ export default function Runner({ userId, look, portrait, head, className }: Prop
   const skin = choices.skin[kit.skin], hair = choices.tint[kit.tint];
   const base = choices.fabric[kit.fabric], trim = choices.accent[kit.accent];
   const scale = [.88, 1, 1.14][kit.build];
-  return <svg viewBox={head ? '56 0 88 76' : portrait ? '36 0 128 128' : '0 0 200 431'} role="img"
+  return <svg viewBox={head ? '56 0 88 76' : portrait ? '43 0 114 111' : '0 0 200 431'} role="img"
     aria-label="Persönlicher Runner" className={className} strokeLinejoin="round">
     <defs>
       {Object.entries({ skin, hair, base, trim, dark: '#192a44', boot: kit.shoes === 1 ? base : '#cbe7ff' }).map(([key, color]) =>
@@ -44,7 +44,11 @@ export default function Runner({ userId, look, portrait, head, className }: Prop
           <stop stopColor="#0d1931" /><stop offset=".11" stopColor={color}/>
           <stop offset=".39" stopColor={color}/><stop offset=".98" stopColor="#0c1024"/>
         </linearGradient>)}
-      <linearGradient id={id + 'lens'} x2=".18" y2="1">
+      <radialGradient id={id + 'face'} cx=".37" cy=".35" r=".75">
+        <stop stopColor={skin}/><stop offset=".48" stopColor={skin}/>
+        <stop offset=".97" stopColor="#2b192a"/>
+      </radialGradient>
+      <linearGradient id={id + 'lens'} x2=".22" y2="1">
         <stop stopColor="#090c29" /><stop offset=".33" stopColor="#109dff" />
         <stop offset=".47" stopColor="#e9fdff" /><stop offset=".58" stopColor={trim}/>
         <stop offset="1" stopColor="#0c2e69"/>
@@ -101,15 +105,29 @@ export default function Runner({ userId, look, portrait, head, className }: Prop
         transform={kit.top ? 'translate(-14 1)' : 'translate(33 27) scale(.74)'} fill="white" stroke="none"/>
       <path d="M64 186Q96 198 135 186L137 197 61 197Z" fill={paint('dark')} />
       <path d="M74 43Q66 39 75 56L83 55M123 42Q133 40 123 56L116 55" fill={skin}/>
-      <path d={faces[kit.face]} fill={paint('skin')} />
+      <path d={faces[kit.face]} fill={paint('face')} strokeWidth="1.65"/>
+      <path d="M81 35L89 30 113 31 119 35 112 34 114 37 96 34 85 43 90 53 99 57 87 55 81 48Z" fill="#441930" opacity=".34" stroke="none"/>
+      <path d="M82 42 86 52 96 55 90 57 97 66 86 59Z M101 47 103 52 99 55Z" fill="#fff6dc" opacity=".37" stroke="none"/>
       <path d="M85 54 98 58 112 53 119 46 116 60 106 70 98 69Z" fill={skin} opacity=".53" stroke="none"/>
-      <path d="M85 44 96 47 88 48ZM107 47 117 43 115 47Z" fill="white" strokeWidth="1"/>
-      <path d="M84 40 97 44M106 44 119 39" strokeWidth="2.7"/>
-      <path d="M102 47 106 54 102 56M96 62Q105 64 111 60" fill="none" strokeWidth="1.6"/>
+      <path d="M84 43 Q88 42 97 46 L95 49 89 49ZM106 46 Q112 42 118 42 L114 48 108 49Z" fill="white" strokeWidth="1"/>
+      {[92,111].map(x => <g key={x}>
+        <circle cx={x} cy="46" r="2.7" fill="#1e273b" strokeWidth=".7"/>
+        <circle cx={x+.9} cy="45.5" r=".78" fill="white" stroke="none"/>
+      </g>)}
+      <path d="M83 40 90 39 97 44 88 41ZM106 44L113 38 119 38 113 40Z" fill={hair} strokeWidth="1"/>
+      <path d="M102 47 106 54 102 56M96 62Q105 64 111 60" fill="none" strokeWidth="1.2"/>
+      <path d="M95 62 100 61 108 62 100 63Z M99 65Q104 67 110 63L105 67 101 67Z" fill="#491832" opacity=".7" stroke="none"/>
       <path d={hairstyles[kit.hair]} fill={paint('hair')}/>
-      {kit.hair === 0 && <path d="M78 20 93 22 107 17 102 22 123 15 107 25 112 28 98 24 90 28 81 26 89 25Z" fill="white" opacity=".3" stroke="none"/>}
+      {kit.hair === 0 && <>
+        <path d="M78 20 93 22 107 17 102 22 123 15 107 25 112 28 98 24 90 28 81 26 89 25Z" fill="#eafaff" opacity=".25" stroke="none"/>
+        <path d="M76 29 90 30 85 29 91 29 83 26 95 27 106 22 103 27 122 22 116 27 128 25 120 31 124 35 115 30 121 37 101 28 90 32 84 31 81 39Z" fill="#030f28" opacity=".55" stroke="none"/>
+        <path d="M73 19 84 24 80 21 92 25 84 24ZM90 15 97 20 99 16 103 13 101 20 107 18 98 22Z M119 18 128 16 123 19 115 21Z" fill="#b5ecff" opacity=".44" stroke="none"/>
+        <path d="M73 28 84 31 81 33 90 31M84 12 95 18M111 12 120 9" stroke="#96dfff" opacity=".74" strokeWidth=".65" fill="none"/>
+      </>}
       {kit.accessory === 0 && <>
-        <path d="M73 40Q96 35 127 38L119 52 108 53 102 48 97 54 84 53Z" fill={paint('lens')} strokeWidth="3"/>
+        <path d="M74 41Q98 32 126 38L122 49Q119 54 110 53L103 49 98 54Q84 57 80 49Z" fill={paint('lens')} strokeWidth="2.4"/>
+        <path d="M78 42 82 48 83 44 88 52 95 50 99 45 97 51 88 53 84 51Z M106 47Q113 51 121 46L118 51 110 52Z" fill="#001e42" stroke="none" opacity=".58"/>
+        <path d="M85 41 93 39 88 49 85 48Z M110 38H115L110 48 108 45Z M114 44 117 39 118 40Z" fill="#fff" opacity=".53" stroke="none"/>
         <path d="M77 41Q99 36 124 39" stroke="white" fill="none" strokeWidth="1.5"/>
       </>}
       {kit.accessory === 2 && <path d="M74 30Q95 25 126 28L124 36Q99 32 76 39Z" fill={paint('trim')}/>}

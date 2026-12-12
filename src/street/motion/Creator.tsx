@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronRight, Save, Shuffle, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Save, Shuffle, ZoomIn, ZoomOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { choices, getLook, saveLook, type Identity, type Look } from './settings';
 import Runner from './Runner';
@@ -9,11 +9,26 @@ const parts: [keyof Look, string][] = [
   ['face', 'Gesicht'], ['skin','Hautton'], ['hair','Frisur'], ['tint','Haarfarbe'], ['build','Körperbau'],
   ['top','Oberteil'], ['legs','Hose'], ['shoes','Schuhe'], ['accessory','Accessoires'], ['accent','Akzente'], ['fabric','Stofffarbe'],
 ];
+const colors: Partial<Record<keyof Look, string[]>> = {
+  skin: ['Hell', 'Goldbraun', 'Kupfer', 'Braun', 'Dunkelbraun', 'Tiefbraun'],
+  tint: ['Schwarz', 'Braun', 'Blond', 'Silber', 'Petrol', 'Rot'],
+  accent: ['Lime', 'Cyan', 'Orange', 'Pink', 'Weiß', 'Lavendel'],
+  fabric: ['Marineblau', 'Eisweiß', 'Blau', 'Anthrazit', 'Bordeaux', 'Smaragd'],
+};
 export default function Creator({ userId }: Identity) {
+  return <Editor key={userId} userId={userId}/>;
+}
+function Editor({ userId }: Identity) {
   const [look, set] = useState(() => getLook(userId));
   const [field, select] = useState<keyof Look>('top');
   const [message, notify] = useState('');
   const [portrait, zoom] = useState(false);
+  const index = parts.findIndex(([key]) => key === field);
+  function openPart(partIndex: number) {
+    const [key] = parts[(partIndex + parts.length) % parts.length];
+    select(key);
+    zoom(['hair','tint','face','skin','accessory'].includes(key));
+  }
   function update(next: Look) { set(next); notify(''); }
   function randomize() {
     const next = { ...look };
@@ -35,14 +50,18 @@ export default function Creator({ userId }: Identity) {
       </section>
       <section aria-label="Anpassen" className="aero-glass">
         <div className="run-kit-parts">
-          {parts.map(([k,label]) => <button key={k} aria-pressed={field === k} onClick={e => {
-            select(k); zoom(['hair','tint','face','skin','accessory'].includes(k));
-            e.currentTarget.scrollIntoView({inline:'center', block:'nearest'});
-          }}>{label}</button>)}
+          <button aria-label="Vorige Kategorie" onClick={() => openPart(index - 1)}><ChevronLeft/></button>
+          <label>
+            <select aria-label="Kategorie" value={index} onChange={e => openPart(Number(e.currentTarget.value))}>
+              {parts.map(([key,label], i) => <option key={key} value={i}>{label}</option>)}
+            </select>
+            <ChevronDown size={18} aria-hidden/>
+          </label>
+          <button aria-label="Nächste Kategorie" onClick={() => openPart(index + 1)}><ChevronRight/></button>
         </div>
-        <div className="run-kit-choices">
+        <div className="run-kit-choices" role="group" aria-label={parts[index][1]}>
           {choices[field].map((value, i) => <button key={value} aria-pressed={look[field] === i} onClick={() => update({...look, [field]:i})}
-            aria-label={value.startsWith('#') ? parts.find(([key]) => key === field)?.[1] + ' ' + (i + 1) : value}>
+            aria-label={colors[field]?.[i] ?? value}>
             {value.startsWith('#') ? <span style={{background:value}}/> : value}
           </button>)}
         </div>
