@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
+import { api } from '../api';
+import { createFinishRefresh } from '../../lib/finishRefresh';
+import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
+import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import './social.css';
+
+export type Account = {userId?:string,name?:string};
+export type Person = {id:string,name:string};
+export type Room = Person & {owner:string,direct:boolean,pending:boolean,inviter:string,unread:number,muted:boolean,activity:number};
+export type Settings = {accepts:boolean,listed:boolean,notices:boolean,city:string,country:string};
+export type Inbox = {rooms:Room[],invites:Room[],settings:Settings,blocked:Person[]};
+export type Post = {
+  id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,
+  votes:(Person & {choice:number})[],route?:{id:string,name:string,meters:number},
+  body:{text?:string,route?:string,distance?:number,times?:number[],result?:Result}
+};
+export type Result={id:string,distance:number,ms:number,mode:string,created:number};
+export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,posts:Post[],people:(Person & {joined?:number})[]};
+export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
+export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
+export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+export const profilePath=(id:string)=>'/community-profile/'+encodeURIComponent(id);
+export function useSocial<T>(action:string,data:object={},delay=0) {
+  const args=JSON.stringify(data);
+  const [snapshot,setSnapshot]=useState<{key:string,value:T}>();
+  const [error,setError]=useState('');
+  const [feedback,setFeedback]=useState('');
+  const [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const request=useRef<AbortController>();
+  const refresh=useRef(()=>{});
+  useEffect(()=>{
+    const controller=new AbortController();
+    request.current=controller;
+    lock.current=false;
+    setBusy(false);
+    setFeedback('');
+    setError('');
+    const queue=createFinishRefresh(async()=>{
+      try {
+        const value=await api<T>('social.'+action,JSON.parse(args),controller.signal);
+        if(!controller.signal.aborted) {
+          setSnapshot({key:args,value});
+          setError('');
+        }
+      } catch(e) {
+        if(!controller.signal.aborted) {
+          setError((e as Error).message);
+          setSnapshot(undefined);
+        }
+      }
+    },()=>{});
+    refresh.current=()=>void queue.refresh(true);
+    const stop=subscribeVisibleRefresh(refresh.current,window,document);
+    const timer=delay?window.setInterval(()=>{
+      if(document.visibilityState==='visible' && navigator.onLine) void queue.refresh();
+    },delay):undefined;
+    refresh.current();
+    return ()=>{stop();controller.abort();queue.close();window.clearInterval(timer)};
+  },[args,action,delay]);
+  const act:Action=async(name,payload={},done)=>{
+    const signal=request.current?.signal;
+    if(lock.current || !signal || signal.aborted) return;
+    lock.current=true;
+    setBusy(true);
+    setFeedback('');
+    try {
+      const result=await api('social.'+name,payload,signal);
+      if(!signal.aborted) { done?.(result); refresh.current(); }
+    } catch(e) { if(!signal.aborted) setFeedback((e as Error).message); }
+    finally { if(!signal.aborted) { setBusy(false);lock.current=false; } }
+  };
+  const status=error?<p role="alert">{error} <button className="aero-button" onClick={()=>refresh.current()}>Erneut laden</button></p>:
+    feedback?<p role="alert">{feedback}</p>:null;
+  return {value:snapshot?.key===args ? snapshot.value : undefined,status,act,busy,setFeedback};
+}
+export function Screen({title,back='/',children}:{title:string,back?:string,children:ReactNode}) {
+  return <main className="aero-page"><div className="aero-wrap soc">
+    <header className="soc-head"><Link to={back} aria-label="Zurück" className="aero-glass"><ChevronLeft/></Link>
+      <h1 className="aero-title">{title}</h1></header>
+    {children}
+  </div></main>;
+}
+export function Login() {
+  return <Screen title="Street Rivals"><section className="aero-glass">
+    <h2>Deine Crew wartet</h2><p>Melde dich für private Chats, Rennanfragen und den Vergleich deiner Zeiten an.</p>
+    <Link to="/login" className="aero-cta">Anmelden</Link>
+  </section></Screen>;
+}
+export function Badge({name}:{name:string}) {
+  return <span aria-hidden="true" className="soc-badge">{Array.from(name).slice(0,2).join('').toUpperCase()}</span>;
+}
+export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
+  return <div className="soc-tabs aero-glass">{options.map(o=><button key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;
+}
