@@ -2,6 +2,7 @@
 """Validate generated preview project and record its exact inputs; no credentials."""
 import hashlib
 import json
+import os
 import plistlib
 import re
 import stat
@@ -149,6 +150,20 @@ def validate_app_icon():
 def validate_export_compliance(manifest):
     assert manifest.get("ITSAppUsesNonExemptEncryption") is False, "missing or incorrect export compliance declaration"
 
+ORIENTATION_KEYS = ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~ipad")
+
+def configure_street_portrait(manifest, enabled):
+    # Explicit experiment opt-in. The standard preview keeps the Capacitor defaults.
+    if enabled:
+        for key in ORIENTATION_KEYS:
+            manifest[key] = ["UIInterfaceOrientationPortrait"]
+        manifest["UIRequiresFullScreen"] = True
+
+def validate_street_portrait(manifest):
+    for key in ORIENTATION_KEYS:
+        assert manifest.get(key) == ["UIInterfaceOrientationPortrait"], "expected portrait-only Street Rivals preview"
+    assert manifest.get("UIRequiresFullScreen") is True, "expected full-screen Street Rivals preview"
+
 def validate():
     validate_app_icon()
     scene = SCENE.read_text()
@@ -157,6 +172,8 @@ def validate():
     validate_native_config(ROOT / "capacitor.config.json", APP / "capacitor.config.json")
     validate_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
     manifest = plistlib.loads(PLIST.read_bytes())
+    if os.getenv("RUNNIT_STREET_PORTRAIT") == "1":
+        validate_street_portrait(manifest)
     validate_export_compliance(manifest)
     for key, value in PURPOSES.items():
         assert manifest.get(key) == value, "permission description missing"
@@ -179,6 +196,13 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     info = app / "Info.plist"
     assert info.is_file() and not info.is_symlink(), "compiled Info.plist missing or linked"
     manifest = plistlib.loads(info.read_bytes())
+    # Check what actually shipped even if the build step had a different environment.
+    prepared_info = generated_config.parent / "Info.plist"
+    if prepared_info.is_file():
+        source = plistlib.loads(prepared_info.read_bytes())
+        if source.get(ORIENTATION_KEYS[0]) == ["UIInterfaceOrientationPortrait"]:
+            validate_street_portrait(source)
+            validate_street_portrait(manifest)
     validate_export_compliance(manifest)
     assert manifest.get("CFBundleIdentifier") == "app.runnit.ios", "compiled bundle identifier mismatch"
     for key, value in PURPOSES.items():
@@ -229,6 +253,7 @@ if __name__ == "__main__":
         assert not MANIFEST.exists(), "already prepared"
         manifest = plistlib.loads(PLIST.read_bytes())
         manifest.update(PURPOSES)
+        configure_street_portrait(manifest, os.getenv("RUNNIT_STREET_PORTRAIT") == "1")
         manifest['ITSAppUsesNonExemptEncryption'] = False
         PLIST.write_bytes(plistlib.dumps(manifest, sort_keys=False))
         install_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
