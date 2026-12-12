@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getCoach, readPref } from './settings';
-import { distanceCue, initialCueState, type RouteComparison } from './cues';
+import { courseBends, distanceCue, initialCueState, type RouteComparison, type RouteShape } from './cues';
 
 // Restrict speech to installed local German voices, never send race information
 // to a remote TTS service. Text and vibration work independently of voice.
@@ -69,7 +69,7 @@ function ping() {
   } catch { return; }
 }
 
-type RaceCue = RouteComparison & {
+type RaceCue = RouteComparison & RouteShape & {
   userId?: string;
   active: boolean;
   remainingM: number | null;
@@ -78,7 +78,14 @@ type RaceCue = RouteComparison & {
   audioEnabled?: boolean;
   route?: boolean;
 };
-export function useRaceCoach({ userId, active, remainingM, deltaSeconds, ghostGapM, recordGhost, finished = false, audioEnabled = true, route = false }: RaceCue) {
+export function useRaceCoach({
+  userId, active, remainingM, deltaSeconds, ghostGapM, recordGhost, routePoints, routeDistances, progressM,
+  finished = false, audioEnabled = true, route = false,
+}: RaceCue) {
+  const bends = useMemo(() => {
+    if (!route || !active || readPref(userId, 'audio') !== 'on' || readPref(userId, 'bends') !== 'on') return;
+    return courseBends(routePoints, routeDistances);
+  }, [route, active, userId, routePoints, routeDistances]);
   const cue = useRef(initialCueState());
   const stop = useRef<() => void>();
   const haptics = useRef(false), sound = useRef(false);
@@ -104,12 +111,13 @@ export function useRaceCoach({ userId, active, remainingM, deltaSeconds, ghostGa
     if (!active || finished || document.hidden) return;
     if (!audioEnabled || !Number.isFinite(remainingM) || remainingM === null || remainingM <= 0) stop.current?.();
     if (!sound.current && !haptics.current) return;
-    const next = distanceCue(cue.current, performance.now(), route, remainingM, deltaSeconds, { ghostGapM, recordGhost });
+    const next = distanceCue(cue.current, performance.now(), route, remainingM, deltaSeconds,
+      { ghostGapM, recordGhost, bends: audioEnabled ? bends : undefined, progressM });
     if (!next) return;
     if (haptics.current) pulse(next.pulse);
     if (sound.current && audioEnabled) {
       stop.current?.();
       stop.current = next.text ? speakLocally(userId, next.text) : ping();
     }
-  }, [active, finished, audioEnabled, userId, route, remainingM, deltaSeconds, ghostGapM, recordGhost]);
+  }, [active, finished, audioEnabled, userId, route, remainingM, deltaSeconds, ghostGapM, recordGhost, bends, progressM]);
 }
