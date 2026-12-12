@@ -26,8 +26,8 @@ const faces = [
   'M80 33Q94 11 119 29L120 55 110 69Q103 75 98 72L82 57Z',
 ];
 
-type Props = Identity & { look?: Look; portrait?: boolean; className?: string };
-export default function Runner({ userId, look, portrait, className }: Props) {
+type Props = Identity & { look?: Look; portrait?: boolean; head?: boolean; className?: string };
+export default function Runner({ userId, look, portrait, head, className }: Props) {
   const change = useSyncExternalStore(subscribe, snapshot);
   const saved = useMemo(() => getLook(userId), [userId, change]);
   const kit = look ?? saved;
@@ -36,7 +36,7 @@ export default function Runner({ userId, look, portrait, className }: Props) {
   const skin = choices.skin[kit.skin], hair = choices.tint[kit.tint];
   const base = choices.fabric[kit.fabric], trim = choices.accent[kit.accent];
   const scale = [.88, 1, 1.14][kit.build];
-  return <svg viewBox={portrait ? '36 0 128 128' : '0 0 200 431'} role="img"
+  return <svg viewBox={head ? '56 0 88 76' : portrait ? '36 0 128 128' : '0 0 200 431'} role="img"
     aria-label="Persönlicher Runner" className={className} strokeLinejoin="round">
     <defs>
       {Object.entries({ skin, hair, base, trim, dark: '#192a44', boot: kit.shoes === 1 ? base : '#cbe7ff' }).map(([key, color]) =>
@@ -52,7 +52,7 @@ export default function Runner({ userId, look, portrait, className }: Props) {
     </defs>
     {kit.hair === 2 && <path d="M92 24Q56-20 50 68T20 127Q68 120 73 70T93 47Z" fill={paint('hair')}/>}
     <g transform={`translate(100 0) scale(${scale} 1) translate(-100 0)`} stroke="#101c37" strokeWidth="2">
-      {!portrait && <g>
+      {!portrait && !head && <g>
         {[-1, 1].map(side => <g key={side} transform={`translate(100 0) scale(${side} 1)`}>
           <path d="M0 207L40 202C55 244 44 255 49 292C68 340 48 347 60 395L39 397C35 354 25 335 26 302L-4 224Z"
             fill={paint(kit.legs === 1 ? 'skin' : 'dark')}/>

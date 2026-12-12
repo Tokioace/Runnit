@@ -1,0 +1,92 @@
+.run-film,.run-frame {
+  position:fixed; inset:0; isolation:isolate; overflow:hidden; background:linear-gradient(#0782c8,#025399 60%,#032f65);
+  font:italic 900 1.1rem var(--aero-font); text-transform:uppercase;
+}
+.run-film { z-index:1000 }
+.run-film[data-paused=true] * { animation-play-state:paused!important }
+.run-frame {
+  position:absolute; width:min(100%,720px,79dvh); margin:auto;
+  background:linear-gradient(0deg,#002858 3%,#075bad55 38%,transparent 73%),url('/street/blocks.webp') 8% top /cover;
+}
+.shot-0 .run-frame { background:radial-gradient(ellipse at center,#1fd3ff,#0479d7 45%,#003a89) }
+.run-mark { position:absolute; width:45%; top:50%; left:50%; transform:translate(-50%,-50%); filter:drop-shadow(0 0 16px #85ffff) }
+.run-glint,.shot-0 .run-frame:after,.shot-6 .run-frame:after {
+  content:""; position:absolute; inset:45% 0; background:radial-gradient(ellipse at center,#fff,#00d9ff7d 19%,transparent 70%);
+  animation:run-scan .9s ease-in-out both;
+}
+@keyframes run-scan { from {transform:translateX(-100%)} to {transform:translateX(100%)} }
+.run-skip.aero-button,.run-start.aero-cta,.run-music.aero-button {
+  position:absolute; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top));
+  width:auto; gap:7px; padding:6px 14px; display:flex;
+}
+.run-music.aero-button { left:max(14px,env(safe-area-inset-left)); right:auto; width:44px; padding:0; border-radius:50% }
+.run-start.aero-cta { top:auto; bottom:max(10%,env(safe-area-inset-bottom)); right:0; left:0; margin:auto; width:min(88%,510px); font-size:clamp(1.05rem,6vw,1.9rem); animation:run-guide .35s ease-out }
+.run-zak,.run-zoe,.run-player {
+  position:absolute; width:87%; left:-25%; bottom:32%; animation:run-sweep .65s cubic-bezier(.15,.55,.16,1) both;
+  mask-image:linear-gradient(black 82%,transparent);
+}
+.run-zoe { left:auto; right:-25%; animation-name:run-sweep-right }
+.run-player { width:60%; left:20%; bottom:28%; filter:drop-shadow(0 -3px 4px #95d7fc); }
+@keyframes run-sweep { from {transform:translateX(-120%)} }
+@keyframes run-sweep-right { from {transform:translateX(130%)} }
+.run-vs { position:absolute; bottom:29%; width:100%; display:flex; justify-content:space-around; color:#fff; font-size:clamp(2rem,10vw,4rem); text-shadow:0 3px 2px #011b36; }
+.shot-4 .run-zoe,.shot-4 .run-zak { width:148%; left:-55%; top:30%; bottom:auto; animation:run-rival .5s both }
+.shot-4 .run-zoe { left:auto; right:-61%; animation:run-rival-right .5s both }
+.run-glint { inset:39% 0 51%; animation-delay:.33s; }
+@keyframes run-rival { from {transform:translateX(-28%)} }
+@keyframes run-rival-right { from {transform:translateX(28%) scaleX(-1)} to {transform:scaleX(-1)} }
+.shot-2 strong {
+  position:absolute; top:21%; width:100%; text-align:center; font-size:clamp(2rem,14vw,6rem);
+  color:white; text-shadow:0 3px 8px #003563; animation:run-focus 1.5s both;
+}
+@keyframes run-focus { from {transform:scale(.6);opacity:0} to {transform:scale(1.1)} }
+.run-tracks {
+  position:absolute; inset:44% 0 0; background:linear-gradient(#007bd877,#007ccc55 62%,#042b6e99),
+    repeating-linear-gradient(0deg,transparent 0 21%,#b5e3fc 21% 22%);
+}
+.run-lane { position:absolute; width:44%; left:8%; bottom:39%; animation:run-sprint 2s linear both }
+.run-lane:before {
+  content:""; position:absolute; left:7%; bottom:1%; width:88%; height:6%;
+  background:radial-gradient(ellipse,#061b37b0,transparent 67%);
+}
+.lane-1 { left:12%; bottom:26%; width:54%; animation-duration:1.75s }
+.lane-2 { left:-12%; bottom:14%; width:60% }
+.run-flag {
+  position:absolute; width:10%; height:54%; right:30%; bottom:0;
+  background:repeating-conic-gradient(#fff 0 25%,#04274f 25% 50%) 0 0/24px 24px;
+  transform:skewX(14deg);
+}
+.shot-2 .run-lane { animation:none; left:8%; }
+.shot-2 .lane-1 { left:25%; }
+.shot-2 .lane-2 { left:42%; }
+.shot-2 .stride * { animation:none; }
+.shot-2 .stride-bob { transform:translateY(12px); }
+.shot-2 .stride-arm { transform:rotate(53deg); }
+.shot-2 .stride-arm.stride-far { transform:rotate(-26deg); }
+.shot-2 .stride-leg { transform:rotate(-38deg); }
+.shot-2 .stride-shin { transform:rotate(51deg); }
+.shot-2 .stride-leg.stride-far { transform:rotate(17deg); }
+.shot-2 .stride-far .stride-shin { transform:rotate(16deg); }
+.shot-5 .run-lane { animation:run-finish 1.8s linear both }
+.shot-5 .lane-2 { left:-5%; }
+.shot-5 .lane-1 { animation-duration:1.66s }
+@keyframes run-sprint { from {transform:translateX(-45%)} to {transform:translateX(64%)} }
+@keyframes run-finish { from {transform:translateX(-35%)} to {transform:translateX(122%)} }
+.stride {
+  width:100%; overflow:visible;
+  --stride:.55s; --offset:-.19s; --phase:var(--offset);
+}
+.lane-1 .stride { --stride:.51s; --offset:-.09s; --phase:var(--offset) }
+.lane-2 .stride { --stride:.53s; --offset:-.24s; --phase:var(--offset) }
+.stride-far { --phase:calc(var(--offset) - .5 * var(--stride)); opacity:.9; }
+.stride-bob { animation:stride-bob calc(var(--stride) * .5) ease-in-out var(--phase) infinite }
+.stride-arm { transform-origin:122px 76px; animation:stride-arm var(--stride) ease-in-out var(--phase) infinite }
+.stride-leg { transform-origin:100px 132px; animation:stride-leg var(--stride) ease-in-out var(--phase) infinite }
+.stride-shin { transform-origin:100px 182px; animation:stride-shin var(--stride) ease-in-out var(--phase) infinite }
+@keyframes stride-bob { 55% {transform:translateY(-7px)} }
+@keyframes stride-arm { 0%,100% {transform:rotate(-63deg)} 50% {transform:rotate(70deg)} }
+@keyframes stride-leg { 0%,100% {transform:rotate(39deg)} 50% {transform:rotate(-74deg)} }
+@keyframes stride-shin { 0%,100% {transform:rotate(17deg)} 27% {transform:rotate(125deg)} 50% {transform:rotate(86deg)} 77% {transform:rotate(13deg)} }
+.shot-6 .run-frame:after { inset:0; background:radial-gradient(white,#78ecff); animation:run-flare .7s ease-in-out both }
+@keyframes run-flare { from {opacity:0} 75% {opacity:.85} to {opacity:.55} }
+.run-logo { position:absolute; width:96%; bottom:26%; left:2%; filter:drop-shadow(0 3px 5px #003767); animation:run-sweep-right .68s .48s both }
