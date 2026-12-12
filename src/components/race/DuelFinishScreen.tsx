@@ -1,3 +1,5 @@
+import type { SprintGhost } from '../../lib/sprintGhost';
+import Result from '../../street/Result';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -20,6 +22,8 @@ export type DuelResultRow = {
   distance_m?: number | null;
   steps_count?: number | null;
   max_speed_mps?: number | null;
+  max_accel_mps2?: number | null;
+  eligible?: 0 | 1;
 };
 
 type Status = 'loading' | 'matched' | 'completed' | 'abandoned' | 'unavailable' | 'unexpected';
@@ -30,6 +34,7 @@ type Props = {
   targetDistanceM: number;
   isDemo: boolean;
   submissionError: string | null;
+  replay?: SprintGhost | null;
   referenceReport?: DuelReferenceReport;
   rhythmDiagnosticReader?: RhythmDiagnosticReader;
   onRetrySubmit: () => Promise<void>;
@@ -47,7 +52,7 @@ function displayRunnerName(value: unknown): string {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose,
+  onRetrySubmit, onAbort, onClose, replay,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [rows, setRows] = useState<DuelResultRow[]>([]);
@@ -184,6 +189,9 @@ export default function DuelFinishScreen({
   // A validated server result takes precedence over a lost write response.
   // Only offer another write while the player's stored time is unconfirmed.
   const ownTimeConfirmed = status === 'matched' && mine !== undefined;
+  const confirmed = import.meta.env.MODE === 'street' && !isDemo && status === 'completed' && completed && mine && other;
+  const consistent = replay && replay.timeMs === mine?.time_ms && replay.points[replay.points.length - 1].m === targetDistanceM;
+  const comparable = mine?.eligible === 1 && other?.eligible === 1;
   const resultTitle = isDemo ? 'TESTLAUF!' : outcome === 'won' ? 'DU GEWINNST!'
     : outcome === 'lost' ? 'DU VERLIERST!' : outcome === 'tie' ? 'UNENTSCHIEDEN!'
       : status === 'abandoned' ? 'DUELL ABGEBROCHEN!'
@@ -238,6 +246,17 @@ export default function DuelFinishScreen({
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
         <div className="race-arcade-topline"><span>RUNNIT // RACE RESULTS</span><span>1V1</span></div>
+        {confirmed ? <>
+          <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
+          <Result userId={userId} id="" duelId={duelId} mode="duel" distance={targetDistanceM}
+            ms={mine.time_ms} points={consistent ? replay.points : undefined}
+            speed={mine.max_speed_mps} accel={mine.max_accel_mps2} steps={mine.steps_count}
+            opponentMs={comparable ? other.time_ms : undefined} />
+          <p className="race-arcade-finish-note" role="status">{comparable
+            ? 'Lokaler Testvergleich · keine offizielle Wertung.'
+            : 'Vergleich offen. Erst wenn beide GPS-Verläufe vollständig vorliegen, gibt es eine Testwertung.'}</p>
+          {!consistent && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.</p>}
+        </> : <>
         <div className="race-arcade-finish-flag" aria-hidden="true">🏁</div>
         <h2 id="duel-finish-title" className="race-arcade-finish-title">{resultTitle}</h2>
         <p className="race-arcade-sound-caption">
@@ -256,7 +275,8 @@ export default function DuelFinishScreen({
           </p>
         </div>
 
-        {!isDemo && (
+        </>}
+        {!isDemo && !confirmed && (
           <div className="race-arcade-result-versus" aria-live="polite">
             <div className={'race-arcade-result-runner ' + (outcome === 'won' ? 'winner' : '')}>
               <span>DU · {displayRunnerName(mine?.username)}</span>
@@ -298,8 +318,7 @@ export default function DuelFinishScreen({
           </div>
         )}
         <p className="race-arcade-finish-note">
-          GPS- und Zeitmessung sind experimentell. Sieger und Verlierer werden
-          anhand der gespeicherten Zeiten angezeigt, nicht als verifizierte Ranglistenwertung.
+          GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.
         </p>
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
