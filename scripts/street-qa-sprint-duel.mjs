@@ -11,9 +11,10 @@ const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const folder=await mkdtemp(join(tmpdir(),'sprint-duel-'))
 console.log(folder)
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
 const pages=[]
 const errors=[]
-async function runner(i){
+async function runner(){
   const page=await browser.newPage({baseURL:url.origin, viewport:{width:390,height:844},reducedMotion:'reduce'})
   pages.push(page)
   page.setDefaultTimeout(11000)
@@ -32,9 +33,9 @@ async function runner(i){
   }
   id=(await call('register',{name,password:randomUUID()})).id
   // Only test coordinates. Exercise real application timing and server validation.
-  await page.addInitScript(({id,i})=>{
+  await page.addInitScript(({id,uncertain})=>{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
-    const fix=()=>({timestamp:Date.now(),coords:{latitude:10+window.moveMeters/111195,longitude:0,accuracy:2,altitude:null,heading:null,speed:null,altitudeAccuracy:null}})
+    const fix=()=>({timestamp:Date.now(),coords:{latitude:10+window.moveMeters/111195,longitude:0,accuracy:uncertain&&!document.querySelector('.race-arcade-live')?50:2,altitude:null,heading:null,speed:null,altitudeAccuracy:null}})
     window.moveMeters=0
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition:callback=>setTimeout(()=>callback(fix()),0),
@@ -44,11 +45,11 @@ async function runner(i){
       },
       clearWatch:token=>window.clearInterval(token)
     }})
-  },{id,i})
+  },{id,uncertain})
   return {page,call,name,id}
 }
 try{
-  const a=await runner(0),b=await runner(1)
+  const a=await runner(),b=await runner()
   const distance=Number(process.env.STREET_QA_DISTANCE||60)
   assert.ok([50,60,100].includes(distance))
   const sprint=(a,path,body)=>a.call('sprint',{method:'POST',path,body})
@@ -70,18 +71,28 @@ try{
       if(n===6)await page.screenshot({path:join(folder,'live-'+i+'.png')})
       if(!await page.locator('.race-arcade-live').count())break
     }
-    await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:18000})
+    const report=page.getByRole('button',{name:/DIAGNOSE EXPORTIEREN/})
+    await report.waitFor({timeout:18000})
+    const download=page.waitForEvent('download')
+    await report.click()
+    await (await download).saveAs(join(folder,'diagnostic-'+i+'.json'))
+    if(uncertain){
+      await page.getByText(/kein vollständiger GPS-Verlauf/).waitFor({timeout:18000})
+      assert.equal(await page.getByText(/^(Sieg!|Niederlage)$/).count(),0)
+    }else{
+      await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:18000})
+    }
     await page.screenshot({path:join(folder,'result-'+i+'.png')})
   }))
   for(const runner of [a,b]){
     const {runs}=await runner.call('summary',{})
     assert.equal(runs.length,1)
     assert.equal(runs[0].distance,distance)
-    assert.equal(runs[0].eligible,1)
-    assert.equal(runs[0].complete,1)
+    assert.equal(runs[0].eligible,uncertain?0:1)
+    assert.equal(runs[0].complete,uncertain?0:1)
   }
   assert.deepEqual(errors,[])
-  console.log('PASS',distance,'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
+  console.log('PASS',distance,uncertain?'m, missing start evidence prevents comparison':'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
 } catch(error){
   for(const page of pages)console.error((await page.locator('body').innerText()).slice(-900))
   throw error

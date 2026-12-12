@@ -55,9 +55,10 @@
 .soc-post.own { margin-left:auto; margin-right:0; background:#0b5379; border-radius:13px 13px 3px 13px; }
 .soc-post > a:first-child { display:flex; align-items:center; gap:4px; font-size:.79rem; }
 .soc-post .soc-badge { width:24px; height:24px; }
-.soc-text { white-space:pre-wrap; }
-.soc-text button:not([class]), .soc-report { min-height:40px; padding:4px 8px; text-decoration:underline; }
-.soc-text a { display:block; padding:6px; border-radius:7px; background:#d8f6ff33; }
+.soc-text { white-space:pre-wrap; min-width:0; }
+.soc-text .aero-cta { min-height:44px; padding:8px 12px; font-size:.94rem; }
+.soc-text button:not([class]), .soc-report { min-height:44px; padding:4px 8px; text-decoration:underline; }
+.soc-text a:not(.aero-cta) { display:block; padding:6px; border-radius:7px; background:#d8f6ff33; }
 .soc-report { justify-self:end; min-width:44px; display:grid; place-items:center; }
 .soc audio { display:block; width:min(280px,100%); }
 .soc-radar svg { display:block; width:100%; max-width:430px; margin:4px auto; overflow:visible; }

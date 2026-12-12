@@ -114,6 +114,7 @@ async function avatar(first, second) {
   await second.getByText('Privates Outfit im Testkonto').click()
   await second.getByRole('button',{name:'Vorschau laden'}).click()
   await second.getByText('Noch kein Look im Testkonto.').waitFor()
+  await first.screenshot({path:join(output,'outfit-preview.png'),fullPage:true})
   const separate = second.getByRole('button', { name: 'Singlet', exact: true })
   await separate.waitFor()
   assert.equal(await separate.getAttribute('aria-pressed'), 'false')
@@ -305,6 +306,7 @@ async function chat(first, second, recipient) {
   const plan = second.getByRole('article').filter({ hasText: '60 m' })
   await plan.getByRole('button', { name: /· 0/ }).click({ timeout: 10000 })
   await first.getByText(recipient.name + ' · ', { exact: false }).first().waitFor()
+  await first.screenshot({path:join(output,'chat-plan.png'),fullPage:true})
   await first.getByRole('button', { name: 'Absagen', exact: true }).click()
   await plan.getByText(/60 m.*Abgesagt/).waitFor({ timeout: 10000 })
 
@@ -337,6 +339,7 @@ async function challenge(first,second,runner){
   first.once('dialog',dialog=>dialog.accept())
   await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
   await second.getByRole('link',{name:new RegExp('Ghost · '+sprintDistance+' m')}).click({timeout:10000})
+  await first.screenshot({path:join(output,'crew-ghost.png'),fullPage:true})
   const url=second.url()
   await second.getByText('Ghost von '+runner.name,{exact:false}).waitFor()
   assert.ok(await second.getByRole('button',{name:sprintDistance===100?'50 M':'100 M',exact:true}).isDisabled())
