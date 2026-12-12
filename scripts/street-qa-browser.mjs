@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const target = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173')
 assert.equal(target.protocol, 'http:')
@@ -13,9 +14,14 @@ const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
 assert.ok(['chromium', 'webkit'].includes(engine))
 const output = process.env.STREET_QA_OUTPUT ?? await mkdtemp(join(tmpdir(), 'street-qa-browser-'))
 await mkdir(output, { recursive: true })
-const browser = await playwright[engine].launch({ executablePath: process.env.STREET_QA_BROWSER })
-const ports = [[320, 568], [375, 667], [375, 812], [390, 844], [393, 852],
-  [402, 874], [414, 896], [430, 932], [440, 956]]
+const browser = await playwright[engine].launch({
+  executablePath: process.env.STREET_QA_BROWSER,
+  args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
+})
+const ports = process.env.STREET_QA_SMOKE === '0' ? [] : [
+  [320, 568], [375, 667], [375, 812], [390, 844], [393, 852],
+  [402, 874], [414, 896], [430, 932], [440, 956],
+]
 const requiredPaths = ['/', '/races', '/routes', '/rivals', '/runner', '/intro',
   '/coach', '/leaderboard', '/stats', '/profile', '/map', '/ghost-run']
 const errors = []
@@ -55,11 +61,18 @@ async function register(page, name) {
     response.request().postDataJSON()?.action === 'register')
   await form.getByRole('button', { name: 'Konto erstellen' }).click()
   const registered = await complete
-  assert.equal(registered.status(), 200, await registered.text())
-  const identity = await registered.json()
+  assert.equal(registered.status(), 200)
+  await page.getByRole('dialog', { name: 'Tutorial' }).waitFor()
+  const identity = await page.evaluate(async () => {
+    const response = await fetch('/api/street', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-runner': 'guest' },
+      body: JSON.stringify({ action: 'session', data: {} }),
+    })
+    return response.json()
+  })
   assert.equal(identity.name, name)
   assert.ok(identity.id)
-  await page.getByRole('dialog', { name: 'Tutorial' }).waitFor()
   return identity
 }
 
@@ -111,6 +124,7 @@ async function intro(page) {
 async function sprintEntries(page) {
   await page.goto('/races')
   const distancePicker = page.getByRole('group', { name: 'Sprintdistanz' })
+  await distancePicker.waitFor()
   const modePicker = page.getByRole('group', { name: 'Rennmodus' })
   assert.deepEqual(await distancePicker.getByRole('button').allTextContents(), ['50 m', '60 m', '100 m'])
   for (const distance of [50, 60, 100]) {
@@ -122,6 +136,103 @@ async function sprintEntries(page) {
         '/map?distance=' + distance : '/ghost-run?mode=' + mode + '&distance=' + distance)
     }
   }
+}
+
+async function syntheticSprint(first, second) {
+  const instance = first.context()
+  await instance.grantPermissions(['geolocation'], { origin: target.origin })
+  const fix = (latitude = 10) => instance.setGeolocation({ latitude, longitude: 0, accuracy: 3 })
+  await fix()
+  const solo = '/ghost-run?mode=solo&distance=60'
+  const ghost = '/ghost-run?mode=ghost&distance=60'
+  await first.goto(solo)
+  await second.goto(ghost)
+  await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
+  await first.bringToFront()
+  async function begin(label) {
+    let active = true
+    const stationary = (async () => {
+      for (let tick = 0; active; tick++) {
+        await fix(10 + (tick % 2) * 0.00000001)
+        await delay(500)
+      }
+    })()
+    try {
+      await first.getByRole('button', { name: /Sensoren freigeben/i }).click()
+      await first.getByRole('button', { name: new RegExp(label + ' STARTEN', 'i') }).click({ timeout: 10000 })
+      await first.locator('main[data-sprint=countdown]').waitFor()
+      await first.locator('main[data-sprint=running]').waitFor({ timeout: 15000 })
+    } catch (error) {
+      const state = await first.locator('main[data-sprint]').getAttribute('data-sprint')
+      const notices = await first.getByRole('status').allTextContents()
+      throw Error(label + ' stopped in ' + state + ': ' + notices.join(' | '), { cause: error })
+    } finally {
+      active = false
+      await stationary
+    }
+  }
+  await begin('Solo')
+  for (let meters = 3; meters <= 72; meters += 3) {
+    await delay(500)
+    await fix(10 + meters / 111195)
+    if (await first.locator('main[data-sprint=finished]').count()) break
+  }
+  await first.getByRole('heading', { name: 'ZIEL ERREICHT!', exact: true }).waitFor()
+  await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
+  await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
+  await fix()
+  await first.goto(ghost)
+  await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
+  await begin('Ghost')
+  await first.getByRole('button', { name: 'Testlauf abbrechen' }).click()
+  await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
+  await second.reload()
+  await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
+}
+
+async function routes(first, second, runner, suffix) {
+  const name = 'Private QA ' + suffix
+  await first.goto('/routes')
+  await first.getByRole('link', { name: 'Neue Strecke erstellen' }).click()
+  await first.context().grantPermissions(['geolocation'], { origin: target.origin })
+  await first.context().setGeolocation({ latitude: 0, longitude: 0, accuracy: 3 })
+  const canvas = first.locator('.rt-map canvas')
+  await canvas.waitFor()
+  await first.getByRole('button', { name: 'Standort zentrieren' }).click()
+  await first.getByRole('button', { name: 'Standort zentrieren' }).waitFor()
+  await first.waitForFunction(() => !document.querySelector('[aria-label="Standort zentrieren"]').disabled)
+  await canvas.click({ position: { x: 55, y: 120 } })
+  await canvas.click({ position: { x: 150, y: 120 } })
+  await first.getByRole('heading', { name: /2 Punkte/ }).waitFor()
+  await first.screenshot({ path: join(output, 'route-editor.png') })
+  await first.getByLabel('Streckenname').fill(name)
+  await first.getByRole('button', { name: 'Strecke speichern' }).click()
+  await first.getByRole('heading', { name, exact: true }).waitFor()
+  const privateRoute = new URL(first.url()).searchParams.get('id')
+  assert.ok(privateRoute)
+  const [longitude, latitude] = await first.evaluate(async ({ id, owner }) => {
+    const response = await fetch('/api/street', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-runner': owner },
+      body: JSON.stringify({ action: 'routes.detail', data: { id } }),
+    })
+    if (!response.ok) throw Error('Gespeicherte Teststrecke nicht lesbar.')
+    return (await response.json()).points[0]
+  }, { id: privateRoute, owner: runner.id })
+  await first.goto('/routes')
+  await first.getByRole('searchbox', { name: 'Strecken suchen' }).fill(name)
+  await first.getByRole('link', { name: new RegExp(name) }).click()
+  await first.getByRole('heading', { name, exact: true }).waitFor()
+  await first.getByRole('link', { name: 'Solo starten' }).click()
+  await first.waitForURL(url => url.searchParams.get('run') === privateRoute)
+  await first.context().setGeolocation({ latitude, longitude, accuracy: 3 })
+  await first.getByLabel('Strecke und Auslauf vor Ort geprüft').check()
+  await first.getByRole('button', { name: 'GPS aktivieren & starten' }).click()
+  await first.getByText('LIVE · GPS-ZEIT', { exact: true }).waitFor()
+  await first.getByRole('button', { name: 'Abbrechen', exact: true }).click()
+  await first.getByText('Abgebrochen. Keine Wertung.', { exact: true }).waitFor()
+  await second.goto('/routes?id=' + privateRoute)
+  await second.getByRole('alert').getByText('Strecke nicht verfügbar').waitFor()
 }
 
 async function chat(first, second, recipient) {
@@ -176,6 +287,25 @@ async function logout(page, name) {
   await page.waitForURL(target.origin + '/')
   await page.goto('/profile')
   await page.getByRole('heading', { name: 'Gast', exact: true }).waitFor()
+  await page.goto('/login?next=%2Fprofile')
+  await page.getByLabel('Runner-Name').fill(name)
+  await page.getByLabel('Testpasswort').fill('Synthetic-Test-Only')
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+  await page.getByRole('heading', { name, exact: true }).waitFor()
+}
+
+async function offlineRetry(page) {
+  const request = '**/api/street'
+  const disconnect = route => route.abort('internetdisconnected')
+  await page.route(request, disconnect)
+  try {
+    await page.goto('/profile')
+    await page.getByText('Testserver nicht erreichbar.', { exact: true }).waitFor()
+  } finally {
+    await page.unroute(request, disconnect)
+  }
+  await page.getByRole('button', { name: 'Erneut versuchen', exact: true }).click()
+  await page.getByRole('button', { name: 'Abmelden', exact: true }).waitFor()
 }
 
 async function inspect(page, path, width, height) {
@@ -224,6 +354,8 @@ try {
     ['avatar', () => avatar(first, second)],
     ['sprint-entry-modes', () => sprintEntries(first)],
     ['chat-and-crew', () => chat(first, second, runnerB)],
+    ['draw-save-reopen-start-abort-private-route', () => routes(first, second, runnerA, suffix)],
+    ['synthetic-solo-finish-and-ghost-abort', () => syntheticSprint(first, second)],
   ]) {
     try {
       await run()
@@ -247,9 +379,15 @@ try {
     await logout(first, runnerA.name)
     await second.goto('/profile')
     await second.getByRole('heading', { name: runnerB.name, exact: true }).waitFor()
-    console.log(JSON.stringify({ kind: 'flow', flow: 'isolated-logout', passed: true }))
+    console.log(JSON.stringify({ kind: 'flow', flow: 'isolated-logout-and-login', passed: true }))
   } catch (error) {
     failures.push('logout: ' + error.message)
+  }
+  try {
+    await offlineRetry(second)
+    console.log(JSON.stringify({ kind: 'flow', flow: 'auth-offline-error-and-retry', passed: true }))
+  } catch (error) {
+    failures.push('offline: ' + error.message)
   }
   console.log(JSON.stringify({ kind: 'external-blocked', origins: [...external].sort() }))
   console.log(JSON.stringify({ kind: 'screenshots', directory: output }))
