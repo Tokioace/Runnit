@@ -161,8 +161,10 @@ export async function social({db, userId, action, data = {}}) {
       case 'social.inbox': {
         const entries=all(`SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
           (SELECT name FROM users WHERE id=m.invitedBy) inviter,
-          (SELECT COUNT(*) FROM sr_posts p WHERE p.room=r.id AND p.id>m.seen AND p.author<>?) unread,
-          COALESCE((SELECT MAX(at) FROM sr_posts p WHERE p.room=r.id),r.created) activity
+          CASE WHEN m.joined IS NULL THEN 0 ELSE
+            (SELECT COUNT(*) FROM sr_posts p WHERE p.room=r.id AND p.id>m.seen AND p.author<>?) END unread,
+          CASE WHEN m.joined IS NULL THEN r.created ELSE
+            COALESCE((SELECT MAX(at) FROM sr_posts p WHERE p.room=r.id),r.created) END activity
           FROM sr_members m JOIN sr_rooms r ON m.room=r.id WHERE m.user=? ORDER BY activity DESC`,me,me)
           .map(({title,...r}) => {
             const peer = r.direct && members(r.id).find(m=>m.id!==me);
@@ -449,8 +451,10 @@ function profile({all,person,settings,me,now},data) {
   const ghostMedal=medals.find(m=>m.id==='first-ghost');
   ghostMedal.earned=solo.length>0;
   const triple=medals.find(m=>m.id==='triple-distance');
-  triple.description='Sprinttraining über 50, 60 und 100 m';
-  triple.earned=distances.every(d=>solo.some(r=>r.target_distance_m===d));
+  if(!triple.earned) {
+    triple.description='Sprinttraining über 50, 60 und 100 m';
+    triple.earned=distances.every(d=>solo.some(r=>r.target_distance_m===d));
+  }
   medals.push(
     {id:'record',name:'PERSONAL BEST',description:'Eigene Sprintzeit verbessert',earned:improved,xp:100},
     {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',earned:new Set(rows.map(r=>Math.floor(r.created/86400000))).size>=3,xp:75},
