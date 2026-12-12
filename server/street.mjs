@@ -20,6 +20,7 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
     CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);
   `)
+  leaders(db) // Initialize shared social visibility policies before map lookups.
   return db
 }
 export function handler(db){
@@ -71,7 +72,7 @@ export function handler(db){
         return send(200,{ok:true})
       }
       if(action==='summary'){
-        const runs=db.prepare('SELECT id,user_id,distance,route_id,ms,speed,accel,steps,created,mode,eligible FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200').all(user)
+        const runs=db.prepare(`SELECT id,user_id,distance,route_id,duel_id,ms,speed,accel,steps,created,mode,eligible,CASE WHEN points IS NOT NULL AND points<>'[]' THEN 1 ELSE 0 END AS complete FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200`).all(user)
         return send(200,{runs,leaders:leaders(db)})
       }
       if(action==='routes.list'||action==='routes.detail') return send(200,routes(db,user,action,data))

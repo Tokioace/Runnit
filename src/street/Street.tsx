@@ -1,0 +1,130 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ChevronRight, Dna, History, LogOut, PlayCircle, Shirt, UserPlus } from 'lucide-react'
+import { useSupabaseUser } from '../hooks/useSupabaseUser'
+import { mountBackgroundMusic } from '../lib/backgroundMusic'
+import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
+import { api } from './api'
+import { shouldPlayIntro } from './motion/settings'
+import Runner from './motion/Runner'
+import Coach from './motion/Coach'
+import Home from './ui/Home'
+import Nav from './ui/Nav'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '../styles/raceArcade.css'
+import '../styles/ghostRun.css'
+import '../styles/runnitCompetition.css'
+import './ui/aero.css'
+import './street.css'
+import { HistoryView } from './Result'
+
+const Intro=lazy(()=>import('./motion/Intro'))
+const Creator=lazy(()=>import('./motion/Creator'))
+const Preferences=lazy(()=>import('./motion/Preferences'))
+const Ghost=lazy(()=>import('../screens/GhostRunScreen'))
+const MapScreen=lazy(()=>import('../screens/MapScreen'))
+const Sprint=lazy(()=>import('./ui/Races'))
+const Streets=lazy(()=>import('./Routes'))
+const CommunityProfile=lazy(()=>import('./social/CommunityProfile'))
+const Rankings=lazy(()=>import('./social/Rankings'))
+const Rivals=lazy(()=>import('./social/Rivals'))
+
+export type Account={userId?:string,name?:string}
+function Loading(){
+  return <main className="aero-page st-center" role="status"><img alt="RUNNIT lädt …" width={240} src="/runnit-metal-logo.svg"/></main>
+}
+
+function Login(){
+  const [query]=useSearchParams()
+  const register=query.get('register')==='1'
+  const [error,warn]=useState('')
+  const [busy,lock]=useState(false)
+  const next=query.get('next')
+  const target=next?.startsWith('/') && /^\/[a-z0-9-]+(?:\?[a-zA-Z0-9&=_-]+)?$/.test(next)?next:'/'
+  return <main className="aero-page st-login">
+    <div className="aero-wrap">
+      <Link to="/" className="aero-button"><ArrowLeft size={17}/> Home</Link>
+      <img className="st-brand" src="/runnit-metal-logo.svg" alt="RUNNIT"/>
+      <form className="aero-glass st-box" onSubmit={async e=>{
+        e.preventDefault()
+        if(busy)return
+        const fd=new FormData(e.currentTarget)
+        const name=normalizeDisplayName(String(fd.get('name')))
+        const invalid=getAccountDisplayNameError(name)
+        if(invalid){warn(invalid);return}
+        warn('');lock(true)
+        try{
+          await api(register?'register':'login',{name,password:fd.get('password')})
+          window.location.replace(register?'/':target)
+        }catch(e){warn(e.message);lock(false)}
+      }}>
+        <small>STREET RIVALS · LOKALE WEB-BETA</small>
+        <h1 className="aero-title">{register?'Konto erstellen':'Anmelden'}</h1>
+        <label>Runner-Name<input name="name" autoComplete="username" required minLength={3} maxLength={24} placeholder="Dein Spitzname"/></label>
+        <label>Testpasswort<input name="password" type="password" autoComplete={register?'new-password':'current-password'} minLength={8} maxLength={128} required placeholder="Mindestens 8 Zeichen"/></label>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} className="aero-cta">{busy?'Einen Moment …':register?'Konto erstellen':'Anmelden'} <ChevronRight size={18}/></button>
+        <Link className="aero-button" to={'/login?register='+(register?'0':'1')+'&next='+encodeURIComponent(target)}>
+          {register?'Ich habe ein Testkonto':'Neues Testkonto'}</Link>
+        <p>Nur für diese Testumgebung. Nutze erfundene Namen und ein eigenes Testpasswort. Beim Neustart des Servers werden die Testkonten und Läufe zurückgesetzt.</p>
+      </form>
+    </div>
+  </main>
+}
+function Profile({userId,name}:Account){
+  const [error,warn]=useState('')
+  return <main className="aero-page"><div className="aero-wrap st-stack">
+    <section className="st-identity">
+      <Runner userId={userId} className="st-me"/>
+      <div><small>RUNNER PROFIL</small><h1>{name||'Gast'}</h1>
+        <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link></div>
+    </section>
+    {userId ? <section className="aero-glass st-box">
+      <Link className="st-row" to={'/community-profile/'+userId}><Dna/>Meine DNA &amp; Form<ChevronRight/></Link>
+      <Link className="st-row" to="/stats"><History/>Meine Rennen<ChevronRight/></Link>
+      <Link className="st-row" to="/routes"><PlayCircle/>Street Routes<ChevronRight/></Link>
+    </section>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
+    <Preferences userId={userId}/>
+    {userId&&<button className="aero-button" onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
+    {error&&<p role="alert">{error}</p>}
+    <small>Lokale Web-Beta · Testkonto · Ergebnisse ohne amtliche Wertung</small>
+  </div></main>
+}
+
+export default function Street(){
+  const auth=useSupabaseUser()
+  const {pathname,search}=useLocation()
+  const [launch]=useState(()=>pathname==='/'&&shouldPlayIntro())
+  const [first,mark]=useState(launch)
+  useEffect(()=>mountBackgroundMusic(),[])
+  useEffect(()=>{ if(pathname!=='/')mark(false) },[pathname])
+  if(auth.loading)return <Loading/>
+  if(auth.loadError)return <main className="aero-page st-center"><p role="alert">Testserver nicht erreichbar.</p><button className="aero-button" onClick={()=>location.reload()}>Erneut versuchen</button></main>
+  if(first && pathname==='/')return <Navigate replace to="/intro"/>
+  const account={userId:auth.user?.id,name:auth.user?.displayName}
+  const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
+  const fullscreen=['/intro','/login','/ghost-run','/map'].includes(pathname)|| (pathname==='/routes' && new URLSearchParams(search).has('run'))
+  return <div className="dark" key={account.userId||'guest'}>
+    <Suspense fallback={<Loading/>}>
+      <Routes>
+        <Route path="/" element={<Home {...account}/>}/>
+        <Route path="/intro" element={<Intro {...account}/>}/>
+        <Route path="/coach" element={<Home {...account}/>}/>
+        <Route path="/login" element={auth.user?<Navigate to="/" replace/>:<Login/>}/>
+        <Route path="/profile" element={<Profile {...account}/>}/>
+        <Route path="/runner" element={<Creator {...account}/>}/>
+        <Route path="/stats" element={auth.user?<HistoryView {...account}/>:login}/>
+        <Route path="/races" element={<Sprint {...account}/>}/>
+        <Route path="/routes" element={<Streets {...account}/>}/>
+        <Route path="/rivals" element={<Rivals {...account}/>}/>
+        <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
+        <Route path="/leaderboard" element={<Rankings {...account}/>}/>
+        <Route path="/map" element={auth.user?<MapScreen auth={auth}/>:login}/>
+        <Route path="/ghost-run" element={auth.user?<Ghost key={search} auth={auth}/>:login}/>
+        <Route path="*" element={<Navigate to="/" replace/>}/>
+      </Routes>
+    </Suspense>
+    {!fullscreen && <Nav/>}
+    <Coach userId={account.userId}/>
+  </div>
+}

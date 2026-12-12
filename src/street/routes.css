@@ -1,0 +1,22 @@
+.rt-hero{position:relative;display:flex;isolation:isolate;flex-direction:column;justify-content:center;min-height:clamp(165px,46vw,247px);padding:22px;background:linear-gradient(90deg,#001f48ee,transparent 77%),url('/street/river.webp') center /cover}
+.rt-hero h1{font-size:clamp(2rem,10vw,3.8rem);text-transform:uppercase;letter-spacing:-.04em;line-height:.88;background:linear-gradient(#fff 8%,#bbdef6 35%,#fff 48%,#befaff 50%,#fff 73%,#80d9ff);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 1px #00234c)}
+.rt-hero p{margin-top:12px;font-style:italic;line-height:1.13;font-weight:650;text-shadow:0 2px 3px #002345}
+.rt-switch{display:flex;padding:3px;gap:4px;background-color:#001c38ab;border-radius:20px}
+.rt-switch>*{min-height:44px;display:flex;flex:1;align-items:center;justify-content:center;gap:6px;border-radius:18px;font:italic 780 clamp(.85rem,3.6vw,1.05rem) var(--aero-font)}
+.rt-switch strong,.rt-switch [aria-pressed=true]{background:var(--aero-press);color:#082543;box-shadow:0 0 11px #b8ff0050}
+.rt-back{align-self:flex-start}
+.rt-map{position:relative;overflow:hidden;height:clamp(225px,37dvh,410px);background:repeating-linear-gradient(45deg,#084175 0 1px,#11395d 1px 18px)}
+.rt-map>div:first-child{height:100%}
+.rt-map>.aero-button{position:absolute;bottom:15px;left:8px;z-index:2;padding:10px}
+.rt-map .maplibregl-ctrl-group button{color:#012;height:38px;width:38px}
+.rt-cross{position:absolute;top:50%;left:50%;color:white;filter:drop-shadow(0 1px 2px #001);pointer-events:none;transform:translate(-50%,-50%)}
+.rt-pin{display:grid;place-items:center;min-width:28px;height:28px;background:#d0ff24;border:2px solid #fff;box-shadow:0 1px 6px #002a53;color:#00224b;border-radius:100%;font:bold italic 16px var(--aero-font);cursor:grab}
+.rt-manual summary{padding:10px 0;font-weight:600;cursor:pointer}
+.rt-sketch{width:24%;max-width:90px;flex-shrink:0;border-radius:10px;background:radial-gradient(#027cb588,#003464c9),url('/street/river.webp') center/cover}
+.rt-page input[type=checkbox]{accent-color:#ccfb19;width:20px;height:20px;vertical-align:middle}
+.rt-page .st-row[aria-pressed=true]{color:var(--aero-lime)}
+.rt-page .st-row svg.rt-sketch{margin-right:3px}
+.rt-run{padding-top:6vh}
+.rt-run h2{display:flex;align-items:center;gap:9px}
+.rt-clock{font:italic 900 clamp(2.4rem,13vw,4.5rem) var(--aero-font);font-variant-numeric:tabular-nums}
+.rt-run progress{width:100%;accent-color:var(--aero-lime)}

@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto'
 import {parseGeographyPoint} from '../src/lib/duelLocation.ts'
 import {meters} from '../src/street/geometry.ts'
 
-const sprint = d=>[50,60,100].includes(d)
+import {isSprintDistance as sprint} from '../src/lib/sprintDistance.ts'
+import {MAX_LIVE_FIX_AGE_MS} from '../src/lib/sprintGps.ts'
 const time = (ms,d)=>Number.isSafeInteger(ms) && ms>0 && ms<14400000 && ms*0.012>=d
 const iso=ms=>new Date(ms).toISOString()
 const reject=()=>{throw Error('Aktion nicht zulässig oder veraltet')}
@@ -24,12 +25,10 @@ function filter(rows, query) {
 export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   if(!user) reject()
   const now=Date.now(), q=new URLSearchParams(search)
-  const one=(s,...args)=>db.prepare(s).get(...args)
   const all=(s,...args)=>db.prepare(s).all(...args)
   const run=(s,...args)=>db.prepare(s).run(...args)
   const read=method==='GET'
   if(path==='rpc/duel_server_clock') return now
-  if(path==='users' && read) return filter(all('SELECT id,name AS username FROM users'),q)
   if(path==='rpc/get_top_ghost_runs') return [] // No imported public legacy sessions
   if(path==='ghost_run_sessions'){
     if(read) return filter(all('SELECT payload FROM ghosts WHERE owner=? ORDER BY rowid DESC',user).map(r=>JSON.parse(r.payload)),q)
@@ -46,11 +45,23 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   const allMatches=all('SELECT payload FROM matches ORDER BY rowid DESC').map(r=>JSON.parse(r.payload))
   const own=d=>[d.host_user_id,d.challenger_user_id].includes(user)
   for(const d of allMatches){
-    if(d.status==='open' && Date.parse(d.expires_at)<=now) store({...Object.assign(d,{status:'expired'}),location:null})
+    if(d.status==='open' && Date.parse(d.expires_at)<=now) store(Object.assign(d,{status:'expired',location:null}))
     if(d.status==='matched' && Date.parse(d.start_at||d.created_at)+14400000<=now) store(Object.assign(d,{status:'abandoned',location:null}))
   }
   const active=()=>allMatches.some(d=>own(d) && ['open','matched'].includes(d.status))
-  const visible=allMatches.filter(d=>own(d)||d.status==='open')
+  const blocked=new Set(all('SELECT actor,target FROM sr_blocks WHERE actor=? OR target=?',user,user)
+    .map(r=>r.actor===user?r.target:r.actor))
+  const visible=allMatches.filter(d=>own(d)||(d.status==='open'&&!blocked.has(d.host_user_id)))
+  if(path==='users' && read) {
+    // Limit map lookup to explicit participants. No global user-directory endpoint.
+    const ids=new Set([user])
+    for(const d of visible){
+      ids.add(d.host_user_id)
+      if(own(d))ids.add(d.challenger_user_id)
+    }
+    if(!q.has('id'))return []
+    return filter(all('SELECT id,name AS username FROM users').filter(u=>ids.has(u.id)&&!blocked.has(u.id)),q)
+  }
   if(path==='duels'){
     if(read) return filter(visible,q)
     if(method==='POST' && body.host_user_id===user && sprint(body.target_distance_m) && parseGeographyPoint(body.location) && !active()){
@@ -74,7 +85,9 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   if(path==='rpc/join_duel' && d.status==='open' && !own(d) && !active())
     return store({...d,status:'matched',challenger_user_id:user,location:null})
   if(!own(d)) reject()
-  const results=()=>all('SELECT user_id,ms AS time_ms,steps AS steps_count,accel AS max_accel_mps2,speed AS max_speed_mps FROM runs WHERE duel_id=?',d.id)
+  const results=()=>all(`SELECT user_id,ms AS time_ms,steps AS steps_count,accel AS max_accel_mps2,
+    speed AS max_speed_mps,distance AS distance_m,eligible,name AS username FROM runs
+    JOIN users ON user_id=users.id WHERE duel_id=?`,d.id)
   if(path==='rpc/get_duel_results') return results()
   if(path==='rpc/submit_duel_result' && results().some(r=>r.user_id===user)) return null
   if(d.status!=='matched') reject()
@@ -89,7 +102,6 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
       randomUUID(),user,d.id,d.target_distance_m,body.p_time_ms,metric(body.p_max_speed_mps,12),metric(body.p_max_accel_mps2,60),metric(body.p_steps_count,10000),now)
     if(results().length===2){
       store({...d,status:'completed'})
-      run('UPDATE runs SET eligible=1 WHERE duel_id=?',d.id)
     }
     return null
   }
@@ -102,9 +114,22 @@ export function attachRun(db,user,b){
   const points=Array.isArray(b.points) ? b.points.map(p=>({ms:p.ms,m:p.m})) : []
   if(points.length>4000 || points.some((p,i)=>![p.ms,p.m].every(Number.isFinite)||p.ms<0||p.m<0||p.m>b.distance+1||
     p.ms>b.ms+3000 || (i && p.ms<points[i-1].ms))) reject()
-  const trace=JSON.stringify(points)
+  const complete=points.length>=3 && points[0].ms===0 && points[0].m===0 &&
+    points.at(-1).ms===b.ms && points.at(-1).m===b.distance &&
+    points.every((p,i)=>Number.isInteger(p.ms) && p.m<=b.distance &&
+      (i===0 || (p.ms>points[i-1].ms && p.ms-points[i-1].ms<=MAX_LIVE_FIX_AGE_MS)))
+  const trace=JSON.stringify(complete?points:[])
   if(b.duelId) {
-    db.prepare('UPDATE runs SET points=? WHERE user_id=? AND duel_id=? AND points IS NULL').run(trace,user,b.duelId)
+    const own=db.prepare('SELECT ms,distance FROM runs WHERE user_id=? AND duel_id=?').get(user,b.duelId)
+    if(!own || own.ms!==b.ms || own.distance!==b.distance) reject()
+    if(complete){
+      db.prepare('UPDATE runs SET points=? WHERE user_id=? AND duel_id=? AND points IS NULL').run(trace,user,b.duelId)
+      // Eligibility is for the isolated opt-in beta only. No sensor attestation.
+      db.prepare(`UPDATE runs SET eligible=1 WHERE duel_id=? AND
+        (SELECT COUNT(*) FROM runs WHERE duel_id=? AND points IS NOT NULL)=2 AND
+        EXISTS (SELECT 1 FROM matches WHERE id=? AND json_extract(payload,'$.status')='completed')`)
+        .run(b.duelId,b.duelId,b.duelId)
+    }
   } else {
     const row=db.prepare('SELECT payload FROM ghosts WHERE id=? AND owner=?').get(b.id,user)
     if(!row) reject()
@@ -113,5 +138,5 @@ export function attachRun(db,user,b){
     db.prepare('INSERT OR IGNORE INTO runs(id,user_id,distance,ms,speed,accel,steps,created,mode,points,eligible) VALUES(?,?,?,?,?,?,?,?,?,?,0)')
       .run(g.id,user,g.target_distance_m,g.elapsed_ms,metric(g.max_speed_mps,12),metric(g.max_accel_mps2,60),metric(g.steps_count,10000),Date.parse(g.created_at),b.mode==='ghost'?'ghost':'solo',trace)
   }
-  return {ok:true}
+  return {ok:true,complete}
 }
