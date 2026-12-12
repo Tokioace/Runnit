@@ -2281,6 +2281,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {/* Server-synchronized countdown, never triggered before both READY. */}
       {matchOverlay && (
         <RaceCountdown
+          runnerId={street ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}

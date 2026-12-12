@@ -8,6 +8,7 @@ import { useRaceCoach } from './motion/useRaceCoach'
 import { playArcadeFinishSfx,scheduleArcadeStartSfx,unlockRaceAudio } from '../lib/arcadeRaceAudio'
 import { duelClockDiscontinuous } from '../lib/duelClock'
 import { readPref } from './motion/settings'
+import Runner from './motion/Runner'
 import RouteTrace from './RouteTrace'
 import Result from './Result'
 import RouteLobby from './live/RouteLobby'
@@ -155,7 +156,11 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           {ghost&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}
         </>:<>
           <h2><Satellite size={21}/>{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>
-          {count>0?<b className="rt-clock">{count}</b>:<>
+          {count>0?<div className="rt-countdown">
+            <Runner userId={userId} className="rt-avatar"/>
+            <span>START IN</span><strong key={count}>{count}</strong>
+            <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
+          </div>:<>
           <p>{duel?'Beide starten nach dem gemeinsamen Countdown bei A. Deine Zeit wird deinem Gegner angezeigt.':'Die Uhr startet mit dem ersten genauen GPS-Signal bei A.'} Lass den Bildschirm an und achte auf den Weg.</p>
           <p>Zur Prüfung sendest du die GPS-Spur nach dem Ziel an den lokalen Testserver. Im Verlauf bleiben nur Zeit und Fortschritt.</p>
           <label><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>

@@ -20,3 +20,8 @@
 .rt-run h2{display:flex;align-items:center;gap:9px}
 .rt-clock{font:italic 900 clamp(2.4rem,13vw,4.5rem) var(--aero-font);font-variant-numeric:tabular-nums}
 .rt-run progress{width:100%;accent-color:var(--aero-lime)}
+.rt-countdown{position:relative;isolation:isolate;border-radius:20px;overflow:hidden;padding:18px 14px 14px;border:1px solid #abeaffb0;display:grid;justify-items:end;background:linear-gradient(120deg,#00b4f022,#001d44be),url('/street/river.webp') center/cover}
+.rt-countdown span{font-size:.92rem;font-weight:900;letter-spacing:.18em;color:#e3fcff;filter:drop-shadow(0 1px 3px #002747)}
+.rt-countdown strong{margin:0 6px 12px 0;font:italic 940 clamp(5rem,27vw,10rem)/1.13 var(--aero-font);letter-spacing:-.06em;background:linear-gradient(#fff 10%,#a7d8ff 46%,#faffff 48%,#8fe9fc 86%);background-clip:text;color:transparent;filter:drop-shadow(1px 3px 1px #002150)}
+.rt-countdown .rt-avatar{position:absolute;height:97%;bottom:0;left:8%;z-index:-1;filter:drop-shadow(0 3px 5px #00234c)}
+@media(prefers-reduced-motion:no-preference){.rt-countdown strong{animation:rt-tick .25s ease-out}@keyframes rt-tick{from{transform:scale(.88)}}}

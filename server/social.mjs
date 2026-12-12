@@ -1,3 +1,4 @@
+import { decodeGhost } from '../src/lib/sprintGhost.ts';
 import { randomUUID } from 'node:crypto';
 import { determineDuelOutcome } from '../src/lib/duelOutcome.ts';
 import { profilePerformance } from '../src/lib/profilePerformance.ts';
@@ -281,6 +282,13 @@ export async function social({db, userId, action, data = {}}) {
           requireThat(/^data:audio\/(?:webm|mp4|ogg)(?:;codecs=opus)?;base64,[A-Za-z0-9+/]+=*$/.test(voice),'Audioformat nicht unterstützt.');
           break;
         case 'profile': body.runner=me; break;
+        case 'challenge': {
+          const run=one(`SELECT id,ms,distance,points FROM runs r WHERE id=? AND user_id=? AND route_id IS NULL
+            AND (eligible=1 OR (${completeTraining}))`,clean(data.run,64),me);
+          requireThat(run && decodeGhost(run.distance,{timeMs:run.ms,points:JSON.parse(run.points)}),'Keine durchgehende Sprintspur.');
+          body.challenge={id:run.id,distance:run.distance,ms:run.ms};
+          break;
+        }
         case 'result': {
           const result=one(`SELECT r.id,r.distance,r.ms,r.mode,r.eligible FROM runs r WHERE r.id=? AND r.user_id=? AND ${finishedRun}
             AND r.created<=? AND (r.route_id IS NULL OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
@@ -320,6 +328,14 @@ export async function social({db, userId, action, data = {}}) {
       case 'social.seen':
         edit('UPDATE sr_members SET seen=max(seen,?) WHERE user=? AND room=?',post,me,room);
         break;
+      case 'social.challenge': {
+        requireThat(p.kind==='challenge' && !p.cancelled && person(p.author));
+        const {challenge}=JSON.parse(p.body);
+        const row=one('SELECT ms,points,distance FROM runs WHERE id=? AND user_id=? AND route_id IS NULL',challenge.id,p.author);
+        const ghost=row && decodeGhost(row.distance,{timeMs:row.ms,points:JSON.parse(row.points)});
+        requireThat(ghost && row.distance===challenge.distance && row.ms===challenge.ms);
+        return {...ghost,distance:row.distance,name:person(p.author).name};
+      }
       case 'social.voice':
         requireThat(p.kind==='voice');
         return one('SELECT voice FROM sr_posts WHERE id=?',post);
@@ -329,7 +345,7 @@ export async function social({db, userId, action, data = {}}) {
         edit('INSERT OR REPLACE INTO sr_reports VALUES(?,?,?,?)',me,post,clean(data.reason,200),now);
         break;
       case 'social.cancel':
-        requireThat(p.author===me && p.kind==='plan');
+        requireThat(p.author===me && (p.kind==='plan'||p.kind==='challenge'));
         edit('UPDATE sr_posts SET cancelled=1 WHERE id=?',post);
         break;
       case 'social.vote': {

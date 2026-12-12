@@ -1,4 +1,4 @@
-import { getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
+import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { atTime } from '../street/geometry';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
@@ -48,7 +48,7 @@ const street = import.meta.env.MODE === 'street';
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 const MAX_GPS_SAMPLES = 3000;
 
-export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }) {
+export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number} }) {
   const { user, loading, beginAccountMutation } = auth;
   const [phase, setPhase] = useState<Phase>('idle');
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
@@ -56,8 +56,8 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
     street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
   const [attempt, setAttempt] = useState(0);
   // Pin the original reference through the result, even if this run replaces it.
-  const rival = useMemo(() => street && user && mode === 'ghost' ? getSprintGhost(user.id, target) : null,
-    [user?.id, mode, target, attempt]);
+  const rival = useMemo(() => street && user && mode === 'ghost' ? shared ?? getSprintGhost(user.id, target) : null,
+    [user?.id, mode, target, attempt,shared]);
   const needsGhost = mode === 'ghost' && !rival;
   const [storageFailed, setStorageFailed] = useState(false);
   const [notice, setNotice] = useState(street ? 'Bitte wähle eine freie Strecke mit Platz zum Auslaufen.' : 'Ghost Run: allein laufen und echte Sensordaten sammeln.');
@@ -1083,7 +1083,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   {SPRINT_DISTANCES.map(meters => (
                     <button type="button" key={meters} onClick={() => setTarget(meters)}
                       className={target === meters ? 'selected' : ''}
-                      disabled={phase === 'acquiring'} aria-pressed={target === meters}>
+                      disabled={phase === 'acquiring'||Boolean(shared&&shared.distance!==meters)} aria-pressed={target === meters}>
                       {meters}<small>M</small>
                     </button>
                   ))}
@@ -1095,7 +1095,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                   </div>
                   <p className="runnit-ghost-small" role="status">{needsGhost
                     ? 'Noch kein Ghost für ' + target + ' m auf diesem Gerät. Speichere zuerst einen durchgehend gemessenen Solo-Lauf.'
-                    : rival ? 'Dein schnellster Ghost auf diesem Gerät · ' + formatRaceSeconds(rival.timeMs) + ' s'
+                    : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceSeconds(rival.timeMs) + ' s'
                     : 'Du läufst allein. Mit einem gespeicherten Lauf kannst du später gegen dich antreten.'}</p>
                 </>}
                 <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
@@ -1217,7 +1217,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
         )}
       </div>
       {phase === 'countdown' && countdownAt !== null && (
-        <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" sprintMode={street ? mode : undefined}
+        <RaceCountdown runnerId={street ? user?.id : undefined} key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" sprintMode={street ? mode : undefined}
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
             const atMs = Date.now();

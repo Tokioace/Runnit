@@ -55,7 +55,8 @@
   margin:0 auto; inset-inline:0; color:white; background:transparent; padding:0; overflow:visible;
   font:500 1rem/1.35 var(--aero-font);
 }
-.run-tip { pointer-events:none; padding:12px; z-index:999; bottom:var(--aero-bottom); background:var(--aero-glass) }
+.run-tip button{pointer-events:auto;display:grid;place-items:center;min-width:44px;min-height:44px}
+.run-tip { pointer-events:none;display:flex;align-items:center;justify-content:space-between; padding:4px 4px 4px 12px; z-index:999; bottom:var(--aero-bottom); background:var(--aero-glass) }
 .run-coach::backdrop { background:linear-gradient(transparent 35%,#00356283 72%,#001a36e0) }
 .run-coach .run-guide {
   position:absolute; width:48%; left:-10%; bottom:17%; mask-image:linear-gradient(black 74%,transparent);

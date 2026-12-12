@@ -50,3 +50,5 @@
  .st-result header:before{animation:finish-reveal .72s ease-out}
  @keyframes finish-reveal{from{transform:scale(1.13);filter:brightness(1.24)}}
 }
+.st-clock-runner{position:absolute;bottom:-4%;right:-6%;width:30%;border-radius:100%;background:linear-gradient(175deg,#34bdff,#011939);border:2px solid #9defff;z-index:2;box-shadow:0 2px 6px #002}
+:is([data-sprint],[data-street-map]) .race-arcade-time-ring .race-arcade-number{font-family:var(--aero-font);background:linear-gradient(#fff 12%,#a9d8fa 46%,#fff 48%,#8be2ff 88%);background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(1px 3px 1px #002552);padding-inline:.15em .24em}

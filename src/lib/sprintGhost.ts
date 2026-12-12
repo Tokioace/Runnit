@@ -8,7 +8,7 @@ type Fix = { t_ms: number | null; distance_m: number; decision: string };
 
 // Training only. Store elapsed time and displacement, never a GPS or IMU trace.
 // Rebuild the allowlisted shape on both sides of localStorage.
-function decodeGhost(distance: number, raw: unknown): SprintGhost | null {
+export function decodeGhost(distance: number, raw: unknown): SprintGhost | null {
   if (!isSprintDistance(distance) || !raw || typeof raw !== 'object') return null;
   const { timeMs, points } = raw as SprintGhost;
   if (!Number.isSafeInteger(timeMs) || timeMs <= 0 || timeMs > MAX_GPS_FIELD_RUN_MS ||

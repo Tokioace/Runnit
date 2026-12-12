@@ -21,7 +21,7 @@ export const distanceLabels=SPRINT_DISTANCES.map(distance=>`${distance} m`);
 export type Post = {
   id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,
   votes:(Person & {choice:number})[],route?:{id:string,name:string,meters:number},
-  body:{text?:string,route?:string,distance?:number,times?:number[],result?:Result,mode?:Mode}
+  body:{challenge?:{ms:number,distance:number},text?:string,route?:string,distance?:number,times?:number[],result?:Result,mode?:Mode}
 };
 export type Result={id:string,distance:number,ms:number,mode:Mode,created:number,eligible?:boolean|number,shareable?:boolean};
 export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,listed:boolean,posts:Post[],people:(Person & {joined?:number})[]};

@@ -58,7 +58,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
       {tab==='Chat'&&!t.pending&&<section className="aero-glass">
         <div ref={log} className="soc-log" role="log" aria-label="Nachrichten">
           {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
-          {t.posts.map(p=><Bubble key={p.id} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
+          {t.posts.map(p=><Bubble key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
           {!last&&<p>Noch keine Nachrichten.</p>}
         </div>
         {before?<button className="aero-button" onClick={showLatest}>Zum aktuellen Chat</button>:<>
@@ -77,7 +77,15 @@ export default function Chat({me,room}:{me:string,room:string}) {
                   if(!run) { setFeedback('Noch kein teilbarer Lauf.');return; }
                   if(confirm(sec(run.ms)+' über '+Math.round(run.distance)+' m teilen?'))send('result',{run:run.id});
                 } catch {setFeedback('Ergebnis nicht verfügbar.')}
-              }}>Letztes Ergebnis</button></div>
+              }}>Letztes Ergebnis</button>
+              <button className="aero-button" disabled={busy} onClick={async()=>{
+                try{
+                  const {runs}=await api('summary')
+                  const run=runs.find(r=>!r.route_id && r.complete && [50,60,100].includes(r.distance) && (r.mode!=='duel'||r.eligible))
+                  if(!run){setFeedback('Für einen Ghost fehlt ein vollständig aufgezeichneter Sprint.');return}
+                  if(confirm('Ghost über '+run.distance+' m ('+sec(run.ms)+') in diesem Chat freigeben? Mitglieder sehen Zeit und Distanzverlauf ohne Standort.'))send('challenge',{run:run.id})
+                }catch{setFeedback('Ghost nicht verfügbar.')}
+              }}>Sprint-Ghost teilen</button></div>
           </details>
         </>}
       </section>}
@@ -110,7 +118,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
     </>}
   </Screen>;
 }
-function Bubble({p,me,act,report}:{p:Post,me:string,act:Action,report:()=>void}) {
+function Bubble({p,room,me,act,report}:{p:Post,room:string,me:string,act:Action,report:()=>void}) {
   const [voice,setVoice]=useState('');
   const mine=p.author===me;
   const {result,times,distance}=p.body;
@@ -136,6 +144,12 @@ function Bubble({p,me,act,report}:{p:Post,me:string,act:Action,report:()=>void})
       {p.kind==='voice'&&(voice?<audio controls src={voice}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
       {p.kind==='profile'&&<Link to={profilePath(p.author)}>Runner DNA ansehen ›</Link>}
       {result&&<Link to={profilePath(p.author)}>{Math.round(result.distance)} m · {sec(result.ms)}{result.eligible===false||result.eligible===0?' · Persönlich':''} ›</Link>}
+      {p.body.challenge&&(p.cancelled?<small>Ghost zurückgezogen</small>:<>
+        <Link className="aero-cta" to={'/ghost-run?mode=ghost&distance='+p.body.challenge.distance+'&room='+encodeURIComponent(room)+'&post='+p.id}>
+          Ghost · {p.body.challenge.distance} m · {sec(p.body.challenge.ms)}
+        </Link>
+        {mine&&<button className="aero-button" onClick={()=>act('cancel',{post:p.id})}>Freigabe zurückziehen</button>}
+      </>)}
       {p.body.route&&(p.route?<Link to={'/routes?id='+encodeURIComponent(p.route.id)}>{p.route.name} · {(p.route.meters/1000).toFixed(2)} km ›</Link>:'Strecke nicht verfügbar')}
       {plan}
     </div>

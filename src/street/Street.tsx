@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Dna, History, LogOut, PlayCircle, Shirt, UserP
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
+import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
 import { api } from './api'
 import { shouldPlayIntro } from './motion/settings'
 import Runner from './motion/Runner'
@@ -32,6 +33,24 @@ const Rivals=lazy(()=>import('./social/Rivals'))
 export type Account={userId?:string,name?:string}
 function Loading(){
   return <main className="aero-page st-center" role="status"><img alt="RUNNIT lädt …" width={240} src="/runnit-metal-logo.svg"/></main>
+}
+
+function Invitation({auth}:{auth:ReturnType<typeof useSupabaseUser>}){
+  const [query]=useSearchParams()
+  const [ghost,accept]=useState<SprintGhost & {name:string,distance:number}>()
+  const [failed,fail]=useState(false)
+  const room=query.get('room'), post=Number(query.get('post')), distance=Number(query.get('distance'))
+  useEffect(()=>{
+    const c=new AbortController()
+    api('social.challenge',{room,post},c.signal).then(result=>{
+      const trace=decodeGhost(distance,result)
+      if(!trace||result.distance!==distance||String(distance)!==query.get('distance'))throw Error()
+      if(!c.signal.aborted)accept({...trace,distance,name:result.name})
+    }).catch(()=>{if(!c.signal.aborted)fail(true)})
+    return ()=>c.abort()
+  },[room,post,distance])
+  if(failed)return <main className="aero-page st-center"><p role="alert">Ghost nicht mehr verfügbar.</p><Link className="aero-cta" to="/rivals">Zu Rivals</Link></main>
+  return ghost?<Ghost auth={auth} shared={ghost}/>:<Loading/>
 }
 
 function Login(){
@@ -120,7 +139,7 @@ export default function Street(){
         <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
         <Route path="/leaderboard" element={<Rankings {...account}/>}/>
         <Route path="/map" element={auth.user?<MapScreen auth={auth}/>:login}/>
-        <Route path="/ghost-run" element={auth.user?<Ghost key={search} auth={auth}/>:login}/>
+        <Route path="/ghost-run" element={auth.user?new URLSearchParams(search).has('post')?<Invitation key={search} auth={auth}/>:<Ghost key={search} auth={auth}/>:login}/>
         <Route path="*" element={<Navigate to="/" replace/>}/>
       </Routes>
     </Suspense>

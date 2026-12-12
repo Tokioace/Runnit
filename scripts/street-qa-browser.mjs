@@ -173,6 +173,7 @@ async function syntheticSprint(first, second) {
       await first.getByRole('button', { name: /Sensoren freigeben/i }).click()
       await first.getByRole('button', { name: new RegExp(label + ' STARTEN', 'i') }).click({ timeout: 10000 })
       await first.locator('main[data-sprint=countdown]').waitFor()
+      await first.screenshot({path:join(output,label+'-countdown.png')})
       await first.locator('main[data-sprint=running]').waitFor({ timeout: 15000 })
     } catch (error) {
       const state = await first.locator('main[data-sprint]').getAttribute('data-sprint')
@@ -206,7 +207,8 @@ async function syntheticSprint(first, second) {
   await first.goto(ghost)
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
-  await first.getByRole('button', { name: 'Testlauf abbrechen' }).click()
+  await first.screenshot({path:join(output,'Ghost-live.png')})
+  await first.getByRole('button', { name: /^Lauf abbrechen$/i }).click()
   await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
   await second.reload()
   await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
@@ -302,6 +304,25 @@ async function chat(first, second, recipient) {
   await first.getByRole('log').getByText(crewMessage, { exact: true }).waitFor({ timeout: 10000 })
 }
 
+async function challenge(first,second,runner){
+  for(const page of [first,second]){
+    await page.goto('/rivals')
+    await page.getByRole('link',{name:/QA Crew/}).first().click()
+    await page.getByRole('log').waitFor()
+  }
+  await first.getByText('Sprachnachricht, Profil oder Ergebnis').click()
+  first.once('dialog',dialog=>dialog.accept())
+  await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
+  await second.getByRole('link',{name:/Ghost · 60 m/}).click({timeout:10000})
+  const url=second.url()
+  await second.getByText('Ghost von '+runner.name,{exact:false}).waitFor()
+  assert.ok(await second.getByRole('button',{name:'100 M',exact:true}).isDisabled())
+  await first.getByRole('button',{name:'Freigabe zurückziehen'}).click()
+  await first.getByText('Ghost zurückgezogen').waitFor()
+  await second.goto(url)
+  await second.getByText('Ghost nicht mehr verfügbar.').waitFor()
+}
+
 async function logout(page, name) {
   await page.goto('/profile')
   await page.getByRole('heading', { name, exact: true }).waitFor()
@@ -379,6 +400,7 @@ try {
     ['chat-and-crew', () => chat(first, second, runnerB)],
     ['draw-save-reopen-start-abort-private-route', () => routes(first, second, runnerA, suffix)],
     ['synthetic-solo-finish-and-ghost-abort', () => syntheticSprint(first, second)],
+    ['explicit-crew-ghost-and-revoke',()=>challenge(first,second,runnerA)],
   ]) {
     try {
       await run()

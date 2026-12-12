@@ -97,7 +97,9 @@ function Guide({ userId }: Identity) {
   }, [step, audio, userId, coach]);
 
   if (step === null) return hint && hint === tipKey && allowTip ?
-    <aside className="run-tip aero-glass" role="status">{contextual[hint]}</aside> : null;
+    <aside className="run-tip aero-glass" role="status">{contextual[hint]}
+      <button aria-label="Hinweis schließen" onClick={()=>{writePref(userId,'tip:'+hint,'seen');showHint('')}}><X size={18}/></button>
+    </aside> : null;
   const [, title, text] = steps[step];
   return <dialog ref={dialog} className="run-coach" onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
     <Mascot name={coach} className="run-guide"/>

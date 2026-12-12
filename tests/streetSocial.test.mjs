@@ -154,3 +154,22 @@ test('rankings use selected distance and eligibility, opt-in city and crew, and 
   await settings('b',{listed:false});
   assert.deepEqual((await request('a','board',args)).scores.map(s=>s.id),['a']);
 });
+
+test('private sprint ghost requires an explicit challenge, accepted members, matching owner and live authorization',async t=>{
+  const {request,run}=fixture(t)
+  const {id:room}=await request('a','create',{peer:'b'})
+  await request('b','accept',{room})
+  run({id:'sprint',user:'a',mode:'solo',eligible:0,distance:60,ms:9000,points:[0,1,2,3,4,5].map(i=>({ms:i*1800,m:i*12,latitude:42}))})
+  const data={room,nonce:'record',kind:'challenge',run:'sprint'}
+  await assert.rejects(request('b','send',data))
+  const {id:post}=await request('a','send',data)
+  const ticket={room,post}
+  await assert.rejects(request('c','challenge',ticket))
+  const ghost=await request('b','challenge',ticket)
+  assert.equal(ghost.name,'Athena')
+  assert.equal(ghost.points[5].ms,9000)
+  assert.deepEqual(Object.keys(ghost.points[0]),['ms','m'])
+  await assert.rejects(request('b','cancel',ticket))
+  await request('a','cancel',ticket)
+  await assert.rejects(request('b','challenge',ticket))
+})
