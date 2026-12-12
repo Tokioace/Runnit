@@ -2,9 +2,10 @@ import Foundation
 func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     if !condition() { fatalError(message) }
 }
+check(RunnitSprintEstimator(targetM: 75, anchorSeconds: 0) == nil, "archived distance")
 check(RunnitSprintEstimator(targetM: 10, anchorSeconds: 0) == nil, "unsupported distance")
 check(RunnitSprintEstimator(targetM: 50, anchorSeconds: -4) == nil, "stale anchor")
-for target in [50,75,100] {
+for target in [50,60,100] {
     var run = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
     for i in 1...(target/5) { check(run.accept(seconds: Double(i), displacementM: Double(i*5), segmentM: 5, accuracyM: 3), "valid fix") }
     check(run.finishSeconds == nil, "one beyond is insufficient")
@@ -28,7 +29,7 @@ check(crossing.finishSeconds == nil, "crossing reset")
 check(crossing.accept(seconds: 10, displacementM: 56, segmentM: 3, accuracyM: 3), "confirm")
 check(abs((crossing.finishSeconds ?? -1)-8.25)<0.001, "interpolation")
 // An explicit active acquisition outage invalidates even a short gap.
-for target in [50, 75, 100] {
+for target in [50, 60, 100] {
     var interrupted = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
     for i in 1...(target/5) {
         check(interrupted.accept(seconds: Double(i), displacementM: Double(i*5), segmentM: 5, accuracyM: 3), "outage approach")
@@ -374,7 +375,7 @@ do {
 }
 
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
         // Accelerate at 10 m/s² for one second, then coast at 10 m/s.
         for i in 1...4 {
@@ -707,7 +708,7 @@ do {
 
 do {
     let plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var queued = RunnitNativeFusion(filter: plane, targetM: target)
         for i in 1...17 {
             queued.observe(time: Double(i) * 0.1, east: .nan, north: 0, accuracy: 3)
@@ -727,7 +728,7 @@ do {
 
 do {
     let plane = RunnitKalmanPlane(time: 0, accuracyM: 3)!
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var fusion = RunnitNativeFusion(filter: plane, targetM: target)
         fusion.push(.init(time: 0.25, east: 0, north: 0))
         fusion.observe(time: 0.25, east: 0, north: 0, accuracy: 3)
@@ -742,7 +743,7 @@ do {
 }
 
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         let plane = RunnitKalmanPlane(time: 100, accuracyM: 3)!
         var fusion = RunnitNativeFusion(filter: plane, targetM: target)
         check(fusion.isMotionFresh(at: 100.25), "initial GO grace includes exact boundary")
@@ -763,7 +764,7 @@ do {
 }
 
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         let plane = RunnitKalmanPlane(time: 100, accuracyM: 3)!
         var fusion = RunnitNativeFusion(filter: plane, targetM: target)
         fusion.push(.init(time: 100.125, east: 0, north: 0))
@@ -786,7 +787,7 @@ do {
 }
 
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var timeline = RunnitFusionTimeline(filter: RunnitKalmanPlane(time: 100, accuracyM: 3)!, targetM: target)
         check(timeline.push(.init(time: 100.125, east: 2, north: 0)), "first motion")
         check(timeline.observe(time: 100.125, east: 0, north: 0, accuracyM: 3), "committed fix")
@@ -809,7 +810,7 @@ do {
 }
 
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var estimator = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!
         let approach = Double(target) - 2
         for i in 1...10 {
@@ -954,7 +955,7 @@ do {
         check(evidence.confirmed(at: 1.25) == expected, "late GPS rest evidence shares predicate")
     }
     // A preparation fix cannot update the post-GO filter even at GO exactly.
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         var fusion = RunnitNativeFusion(filter: RunnitKalmanPlane(time: 100, accuracyM: 3)!, targetM: target)
         for t in [99.99, 100.0] { fusion.observe(time: t, east: 0, north: 0, accuracy: 3) }
         check(fusion.accepted == 0 && !fusion.failed, "pre-GO correction excluded")
@@ -967,7 +968,7 @@ do {
  // The original raw velocity bounds and the correlation inflation have
  // different jobs. A valid observation must not be re-gated as inflated data.
 do {
-    for target in [50, 75, 100] {
+    for target in [50, 60, 100] {
         let go = 100.0, t = 100.125
         let initial = RunnitKalmanPlane(time: go, accuracyM: 3)!
         var positionOnly = initial
@@ -1050,7 +1051,7 @@ do {
     check(json["time_origin"] as? String == "native_arm" && json["attitude_frame"] as? String == "reference-to-device-v1" &&
           json["runId"] == nil && json["latitude"] == nil, "local schema and no identifier")
     check(detailed.orientationTrace(from:2,through:1,trueNorth:false) == nil, "invalid window")
-    for target in [50,75,100] {
+    for target in [50,60,100] {
         let nativeTarget = RunnitSprintEstimator(targetM: target, anchorSeconds: 0)!.targetM
         check(RunnitOrientationTrace.localGhostTarget(nativeTarget, filename:"runnit-ghost-run-\(target)m.json") == target,
               "native Double target must match integer Ghost filename")

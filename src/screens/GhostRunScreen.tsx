@@ -1,3 +1,4 @@
+import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
@@ -32,7 +33,7 @@ import { unlockRaceAudio, playArcadeFinishSfx, setRaceAudioMuted } from '../lib/
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
 
 type Phase = 'idle' | 'acquiring' | 'ready' | 'countdown' | 'running' | 'finished' | 'stopped' | 'error';
-type Target = 50 | 75 | 100;
+
 type GpsTrace = { t_ms: number | null; east_m: number | null; north_m: number | null; accuracy_m: number | null; distance_m: number; decision: string };
 type MotionTrace = { t_ms: number; ax: number; ay: number; az: number; magnitude: number; steps: number };
 type SavedRun = {
@@ -45,7 +46,7 @@ const MAX_GPS_SAMPLES = 3000;
 export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, loading, beginAccountMutation } = auth;
   const [phase, setPhase] = useState<Phase>('idle');
-  const [target, setTarget] = useState<Target>(50);
+  const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
   const [notice, setNotice] = useState('Ghost Run: allein laufen und echte Sensordaten sammeln.');
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [fixTimestampMs, setFixTimestampMs] = useState<number | null>(null);
@@ -1038,7 +1039,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
               <section className="runnit-ghost-card">
                 <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>
                 <div className="runnit-ghost-targets" role="group" aria-label="Distanz">
-                  {([50,75,100] as const).map(meters => (
+                  {SPRINT_DISTANCES.map(meters => (
                     <button type="button" key={meters} onClick={() => setTarget(meters)}
                       className={target === meters ? 'selected' : ''}
                       disabled={phase === 'acquiring'} aria-pressed={target === meters}>
@@ -1126,7 +1127,7 @@ export default function GhostRunScreen({ auth }: { auth: UseSupabaseUserReturn }
                 <h2>DEINE LETZTEN SOLO-MESSUNGEN</h2>
                 {savedRuns.map(run => (
                   <div key={run.id} className="runnit-ghost-metric">
-                    <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
+                    <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M{run.target_distance_m===75?' (Archiv)':''} · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
                     <strong>{run.elapsed_ms ? formatRaceSeconds(run.elapsed_ms)+'s' : '—'}</strong>
                   </div>
                 ))}

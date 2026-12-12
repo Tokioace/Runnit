@@ -1,3 +1,4 @@
+import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
 import { ghostFixOrder } from '../lib/ghostGpsReadiness';
@@ -365,7 +366,7 @@ function HostRunDialog({
             <small>01 / DISTANZ</small>
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
-            {[50, 75, 100].map(value => (
+            {SPRINT_DISTANCES.map(value => (
               <button type="button" key={value} disabled={submitting}
                 aria-pressed={distance === value}
                 className={distance === value ? 'is-selected' : ''}
@@ -831,7 +832,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow));
       const measurementStartedAt = calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow);
       if (isDuelStartRecoverable(deadline, monoNow) &&
-          matchStartHandledRef.current !== key) {
+          matchStartHandledRef.current !== key && isSprintDistance(row.target_distance_m)) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
@@ -1924,6 +1925,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       return;
     }
 
+    if (!isSprintDistance(run.targetDistanceM ?? run.distanceMeters)) {
+      setRaceNotice('Diese Distanz ist nur im Archiv verfügbar.');
+      return;
+    }
     // Signed-in runners may try explicitly labeled, non-scored sample races.
     if (run.id.startsWith('demo-run-')) {
       const wallNow = Date.now();
@@ -2423,7 +2428,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onHost={handleHostRun}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
-        defaultDistance={50}
+        defaultDistance={requestedSprint(window.location.search)}
       />
 
       <AuthModal

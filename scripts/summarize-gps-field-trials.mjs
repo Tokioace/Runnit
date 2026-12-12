@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isLocalRhythmDiagnostic } from '../src/lib/rhythmRaceDiagnostic.ts';
 
-const distances = [50, 75, 100];
+import { SPRINT_DISTANCES as distances } from '../src/lib/sprintDistance.ts';
 const trialModes = ['browser','ghost','duel'];
 const reportKeys = new Set([
   'schema','source','eligibility','targetMeters','observedDistanceMeters','durationSeconds',
@@ -280,7 +280,9 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
     'Record 30–50 preplanned trial slots');
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
-  const groups = distances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
+  // Legacy manifests are evaluated separately, never pooled with 60 m.
+  const planDistances = trials.some(trial => trial?.distanceMeters === 75) ? [50, 75, 100] : distances;
+  const groups = planDistances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
     noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
     explicitRecoveries:0,recoveryErrors:[],noRecoveryErrors:[],

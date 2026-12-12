@@ -25,7 +25,7 @@ test('saved Ghost acceleration uses the same diagnostic bounds as duel',()=>{
   assert.equal(performanceHistory([], [{...ghost,max_accel_mps2:value}],now)[0].acceleration,null);
   assert.deepEqual(performanceHistory([], [{...ghost,max_speed_mps:null,max_accel_mps2:value}],now),[]);
  }
- for(const patch of [{run_state:'stopped'},{created_at:'2099-01-01'},{target_distance_m:60}])
+ for(const patch of [{run_state:'stopped'},{created_at:'2099-01-01'},{target_distance_m:65}])
   assert.deepEqual(performanceHistory([], [{...ghost,max_accel_mps2:4,...patch}],now),[]);
 });
 

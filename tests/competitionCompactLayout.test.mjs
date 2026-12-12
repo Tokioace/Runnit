@@ -26,7 +26,7 @@ test('the new-duel button and 50m champion have dedicated non-overlapping room',
   assert.match(fixes, /\.arena-rematch \{[\s\S]*?margin-top: 6px;/);
   assert.match(fixes, /\.arena-champion:has\(\.arena-distance\) \{[\s\S]*?flex: 0 0 clamp\(97px, 12dvh, 108px\);/);
   assert.match(fixes, /\.arena-champion:has\(\.arena-distance\) \.arena-champion-main \{[\s\S]*?padding-top: 28px;/);
-  assert.match(screen, /\(\[50,75,100\] as const\)/);
+  assert.match(screen, /RECORDED_DISTANCES\.map/);
 });
 
 test('the existing Supabase data sources and bottom navigation are unchanged', () => {

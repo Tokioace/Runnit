@@ -1,7 +1,8 @@
+import { isRecordedDistance } from './sprintDistance.ts';
 type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
 export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost', nativeRunId?: string): Promise<void> {
-  if (![50, 75, 100].includes(target)) throw new Error('Invalid diagnostic distance');
+  if (!isRecordedDistance(target)) throw new Error('Invalid diagnostic distance');
   if (mode !== 'ghost' && mode !== 'duel') throw new Error('Invalid diagnostic mode');
   const filename = 'runnit-' + mode + '-run-' + target + 'm.json';
   const cap = (win as Window & { Capacitor?: ExportBridge }).Capacitor;

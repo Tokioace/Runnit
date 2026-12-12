@@ -157,7 +157,7 @@ END
 $test$;
 -- Invoke the RPC with real authenticated privileges on a separate duel.
 INSERT INTO public.duels(id,host_user_id,challenger_user_id,target_distance_m,start_at,status) VALUES
- ('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012',75,statement_timestamp()-interval '30 seconds','matched');
+ ('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012',60,statement_timestamp()-interval '30 seconds','matched');
 SET LOCAL ROLE authenticated;
 DO $role_test$
 DECLARE r public.duel_results;

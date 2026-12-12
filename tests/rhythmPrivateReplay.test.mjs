@@ -115,7 +115,7 @@ test('native terminal window requires matching supported target and valid native
  d.native_orientation_trace=t;
  d.native_diagnostic.elapsedMs=t.duration_ms+3000;
  d.native_diagnostic.sprint.startOffsetMs=3000;
- for(const target of [50,75,100]){
+ for(const target of [50,60,75,100]){
    d.target_distance_m=target;d.native_diagnostic.sprint.targetM=target;
    assert.equal(matchesNativeWindow(d,t),true);
    assert.equal(replayGhostRhythm(d).nativePreflight.status,'diagnostic-only');

@@ -52,7 +52,7 @@ ANALYZE public.duels;
 ANALYZE public.duel_results;
 -- View is private to the disposable owner; it is only a comparison harness.
 -- Capture all private eligible IDs, ratings/counters, six record aggregates
--- for all three distances, and the actual public ranking projections.
+-- for current and legacy distances, and the actual public ranking projections.
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000052',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000052',true);
 CREATE TEMP VIEW ranking_eligibility_snapshot AS
@@ -60,7 +60,7 @@ SELECT jsonb_build_object(
  'eligible',(SELECT jsonb_agg(duel_id ORDER BY duel_id) FROM runnit_private.beta_eligible_duels()),
  'elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY player_id) FROM runnit_private.replay_beta_elo() r),
  'scores',(SELECT jsonb_agg(jsonb_build_object('distance',d.distance,'score',to_jsonb(s)) ORDER BY d.distance,s.player_id)
-   FROM (VALUES (50),(75),(100)) d(distance)
+   FROM (VALUES (50),(60),(75),(100)) d(distance)
    CROSS JOIN LATERAL runnit_private.beta_record_scores(d.distance) s),
  'global_elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_elo(10) r),
  'city_elo',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_regional_elo(10,'city','DE','osm:R:1') r),
@@ -68,7 +68,7 @@ SELECT jsonb_build_object(
  'city_records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_runnit_regional_records('wins',50,10,'city','DE','osm:R:1') r),
  'legacy',(SELECT jsonb_agg(to_jsonb(r) ORDER BY rank_position) FROM public.list_beta_duel_leaderboard(NULL,100) r),
  'legacy_distances',(SELECT jsonb_agg(jsonb_build_object('distance',d.distance,'row',to_jsonb(r)) ORDER BY d.distance,r.rank_position)
-   FROM (VALUES (50),(75),(100)) d(distance)
+   FROM (VALUES (50),(60),(75),(100)) d(distance)
    CROSS JOIN LATERAL public.list_beta_duel_leaderboard(d.distance,100) r)
 ) AS snapshot;
 CREATE TEMP TABLE ranking_eligibility_before AS SELECT snapshot FROM ranking_eligibility_snapshot;

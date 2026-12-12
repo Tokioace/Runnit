@@ -1,3 +1,4 @@
+import { isRecordedDistance } from './sprintDistance.ts';
 import { duelObservedStepMetrics, hasIncompleteDuelMotionEvidence } from './duelMotionEvidence.ts';
 
 export type Performance = { speed: number | null; acceleration: number | null; stride: number | null; cadence: number | null };
@@ -52,7 +53,7 @@ export function profilePerformance(duelRows: readonly SpeedRow[], ghostRows: rea
     // confirmation fix. Require a supported target and observed crossing.
     const target = row.target_distance_m;
     const observed = positiveMetric(row.observed_distance_m, 10000);
-    const distance = typeof target === 'number' && [50, 75, 100].includes(target) &&
+    const distance = typeof target === 'number' && isRecordedDistance(target) &&
       observed !== null && observed >= target ? target : null;
     return steps !== null && Number.isInteger(steps) && distance !== null &&
       positiveMetric(row.elapsed_ms, 3600000) !== null

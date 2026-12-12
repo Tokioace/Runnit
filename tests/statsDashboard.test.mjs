@@ -227,8 +227,8 @@ test('STATS screenshot refinement does not change dimensions, Supabase values or
 
 test('private Ghost records remain separate by distance and exclude stopped or future sessions',()=>{
  const data=calculateStatsOverview([owner],[ghost,{...ghost,id:'fast',elapsed_ms:10000},{...ghost,id:'stop',run_state:'stopped',elapsed_ms:1},{...ghost,id:'future',created_at:'2099-01-01',elapsed_ms:2}],when);
- assert.deepEqual(data.bestTimes,{50:14521,75:null,100:null});
- assert.deepEqual(data.ghostBestTimes,{50:null,75:10000,100:null});
+ assert.deepEqual(data.bestTimes,{50:14521,60:null,75:null,100:null});
+ assert.deepEqual(data.ghostBestTimes,{50:null,60:null,75:10000,100:null});
  const page=read('src/screens/StatsScreen.tsx');
  assert.match(page,/recordMode==='duel'\?stats\.bestTimes\[d\]:stats\.ghostBestTimes\[d\]/);
 });
@@ -249,7 +249,7 @@ test('run archive expands on demand without silently claiming complete lifetime 
  const totals=calculateActivityTotals(races,ghosts,currentLocalWeekStart(when),when.getTime());
  const data=calculateStatsOverview(races,ghosts,when,totals);
  assert.deepEqual(data,calculateStatsOverview(races,ghosts,when));
- assert.deepEqual(data.bestTimes,{50:14521,75:null,100:18000});
+ assert.deepEqual(data.bestTimes,{50:14521,60:null,75:null,100:18000});
  assert.equal(data.completedDuels,2);assert.equal(data.wins,1);assert.equal(data.losses,1);
  assert.equal(data.weeklyMeasuredDistanceM,totals.weeklyDistanceM);
  assert.equal(calculateStatsOverview([{...owner,measuredDistanceM:0}],[],when).weeklyMeasuredDistanceM,0);

@@ -178,7 +178,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
  const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','let active = true;'+block+'return request;');
- for(const target of [50,75,100])for(const stalled of ['status','results']){
+ for(const target of [50,60,100])for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
   const rows=[{user_id:'runner',time_ms:8000},{user_id:'rival',time_ms:9000}];
   const calls=[],signals=[],errors=[];

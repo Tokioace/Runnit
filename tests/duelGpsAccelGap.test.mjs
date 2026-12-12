@@ -46,7 +46,7 @@ test('a rejected GPS fix does not reset the last accepted baseline',()=>{
 });
 
 test('Ghost and duel calculate the same speed and acceleration from one evaluator',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const anchor=fix(0,0);
   let ghost=primeGpsSprint(createGpsSprint(target,start),anchor);
   let duel=createDuelGpsMeasurement(target,start,anchor);
@@ -64,7 +64,7 @@ test('Ghost and duel calculate the same speed and acceleration from one evaluato
 });
 
  test('Ghost and duel distinguish missing acceleration evidence from measured zero',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const anchor=fix(0,0);
   let duel=createDuelGpsMeasurement(target,start,anchor);
   let ghost=primeGpsSprint(createGpsSprint(target,start),anchor);
@@ -97,7 +97,7 @@ test('Ghost and duel calculate the same speed and acceleration from one evaluato
 });
 
 test('unequal GPS intervals recover constant acceleration using interval midpoint separation',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   for(const [firstMs,secondMs] of [[1000,200],[200,1000],[600,600],[700,1300]]){
    for(const signedAccel of [2,-2]){
     // Exact straight-line quadratic displacement: v0=5 m/s, constant a.

@@ -1,3 +1,4 @@
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -204,11 +205,13 @@ export default function StatsScreen({userId,sessionSignal}:Props) {
        <section className="stats-v2-panel" aria-labelledby="stats-records">
          <Headline id="stats-records" detail={<Trophy size={17} aria-hidden="true" />}>PERSÖNLICHE BESTZEITEN</Headline>
          <div className="stats-v2-record-grid">
-           {([50,75,100] as const).map(d=><div className="stats-v2-record" key={d}>
+           {SPRINT_DISTANCES.map(d=><div className="stats-v2-record" key={d}>
              <span>{d} m</span><strong>{formatStatsTime(recordMode==='duel'?stats.bestTimes[d]:stats.ghostBestTimes[d])}</strong>
            </div>)}
            <button type="button" className="stats-v2-record" aria-label="Bestzeiten zwischen Duell und Ghost wechseln" onClick={()=>setRecordMode(mode=>mode==='duel'?'ghost':'duel')}><span>MODUS ↻</span><strong>{recordMode==='duel'?'1V1':'GHOST'}</strong></button>
          </div>
+         {(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])!==null &&
+           <p className="stats-v2-caption">Archiv · 75 m · {formatStatsTime(recordMode==='duel'?stats.bestTimes[75]:stats.ghostBestTimes[75])}</p>}
          <p className="stats-v2-caption">{recordMode==='duel'?'Beidseitig erfasste Duelle · Modus antippen für Ghost.':'Private Ghost-Bestzeiten · keine Ranglistenwertung.'}</p>
        </section>
 

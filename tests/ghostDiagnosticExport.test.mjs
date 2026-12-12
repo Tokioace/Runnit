@@ -89,9 +89,9 @@ test('shared diagnostic exporter preserves Ghost alias and uses allowlisted duel
  assert.equal(exportGhostDiagnostic,exportRaceDiagnostic);
  const nativeSource=readFileSync(new URL('../native/ios-preview/RunnitSensorProbe.swift',import.meta.url),'utf8');
  const share=nativeSource.slice(nativeSource.indexOf('func shareDiagnostic'),nativeSource.indexOf('func previewPing'));
- const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
- assert.equal(allowed.length,6);
- for(const target of [50,75,100]){
+ const allowed=[...share.matchAll(/"runnit-(?:ghost|duel)-run-(?:50|60|75|100)m\.json"/g)].map(m=>m[0].slice(1,-1));
+ assert.equal(allowed.length,8);
+ for(const target of [50,60,75,100]){
   const json=JSON.stringify({schema:'runnit-duel-diagnostic-v1',targetMeters:target});
   const filename='runnit-duel-run-'+target+'m.json';
   assert.ok(allowed.includes(filename));
@@ -160,7 +160,7 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
  assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);
  const factory=new Function('summary','exportPendingRef','lifetime','terminalReportRef','activeRef','phaseRef','ghostTraceDiagnostics','gpsTraceOmittedRef','firstMotionOmittedMsRef','motionTraceRef','nativeTerminal','ghostNativeDiagnostic','gpsTraceRef','setExportPending','exportGhostDiagnostic','window','ghostRhythmDiagnostic',action+'return exportJson;');
- for(const target of [50,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
+ for(const target of [50,60,75,100]) for(const reopen of [false,true]) for(const fail of [false,true]){
   const life=createMeasurementLifetime(); life.open();
   const lock={current:false}, terminal={current:null}, states=[], alerts=[], pending=[];
   const setBusy=v=>states.push(v);

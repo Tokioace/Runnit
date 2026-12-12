@@ -13,7 +13,7 @@ test('Leaderboard removes all fictional names, levels and fantasy points', () =>
 });
 
 test('Leaderboard uses meaningful wins and independent distance rankings', () => {
-  const s=read('src/screens/LeaderboardScreen.tsx');for(const x of ['RIVALEN','RANGLISTE','REKORDE','50,75,100'])assert.ok(s.includes(x),x);assert.match(s,/role="tablist"/);assert.match(s,/aria-selected/);assert.doesNotMatch(s,/friends|Freunde|FRIENDS/);
+  const s=read('src/screens/LeaderboardScreen.tsx');for(const x of ['RIVALEN','RANGLISTE','REKORDE','RECORDED_DISTANCES.map'])assert.ok(s.includes(x),x);assert.match(s,/role="tablist"/);assert.match(s,/aria-selected/);assert.doesNotMatch(s,/friends|Freunde|FRIENDS/);
 });
 
 test('avatar art and skyline are local static assets, no remote profile data or photo permissions', () => {

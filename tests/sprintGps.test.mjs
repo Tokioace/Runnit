@@ -8,7 +8,7 @@ import {
 const START = 1_800_000_000_000;
 const pt = (meters, seconds, accuracy = 3) => syntheticPoint(meters, START + seconds * 1000, accuracy);
 
-for (const [target, speed] of [[50, 8], [75, 7.5], [100, 10]]) {
+for (const [target, speed] of [[50, 8], [60, 7.5], [100, 10]]) {
   test(target + ' m constant-speed synthetic sprint produces interpolated finish', () => {
     const count = Math.ceil(target / speed) + 2;
     const samples = Array.from({length: count}, (_, n) => pt(n * speed, n));

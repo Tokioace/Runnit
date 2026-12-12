@@ -13,7 +13,7 @@ CREATE TABLE public.ghost_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),use
 \ir ghost_acceleration_storage.sql
 INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
  gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
- SELECT '20000000-0000-4000-8000-000000000012',id,50,'finished',NULL,50,0,0,0,0,0,'unavailable'
+ SELECT '20000000-0000-4000-8000-000000000012',id,75,'finished',NULL,75,0,0,0,0,0,'unavailable'
  FROM public.users WHERE id='00000000-0000-4000-8000-000000000011';
 CREATE TABLE public.runner_stats_preferences(user_id uuid PRIMARY KEY);
 ALTER TABLE public.ghost_runs ENABLE ROW LEVEL SECURITY;
@@ -37,7 +37,7 @@ DO $trigger_acl$
 BEGIN
  IF NOT has_column_privilege('authenticated','public.ghost_run_sessions','max_accel_mps2','INSERT')
  OR has_column_privilege('authenticated','public.ghost_run_sessions','created_at','INSERT')
- OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000012' AND elapsed_ms IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000012' AND target_distance_m=75 AND elapsed_ms IS NULL)
  THEN RAISE EXCEPTION 'Ghost prior acceleration ACL or historical preservation failed'; END IF;
  IF has_function_privilege('anon','public.guard_duel_cancellation()','EXECUTE')
  OR has_function_privilege('authenticated','public.guard_duel_cancellation()','EXECUTE')

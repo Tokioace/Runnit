@@ -16,11 +16,11 @@ import { selectWalkingFusionEvidence } from '../lib/walkingFusionEvidence';
 import { reconcileWalkingDistance } from '../lib/walkingDistanceFusion';
 import { runGpsSimulation, syntheticPoint, type GpsSample } from '../lib/sprintGps';
 
-type Scenario = '50m' | '75m' | '100m' | 'still' | 'spike' | 'poor';
+type Scenario = '50m' | '60m' | '100m' | 'still' | 'spike' | 'poor';
 const START = 1_800_000_000_000;
 const OPTIONS: { id: Scenario; label: string; description: string; icon: typeof Timer }[] = [
   { id: '50m', label: '50 Meter', description: '8 m/s', icon: Timer },
-  { id: '75m', label: '75 Meter', description: '7,5 m/s', icon: Zap },
+  { id: '60m', label: '60 Meter', description: '7,5 m/s', icon: Zap },
   { id: '100m', label: '100 Meter', description: '10 m/s', icon: Gauge },
   { id: 'still', label: 'GPS-Rauschen', description: 'Stillstand', icon: Waves },
   { id: 'spike', label: 'GPS-Sprung', description: 'Positionsfehler', icon: MapPinned },
@@ -39,8 +39,8 @@ function buildScenario(scenario: Scenario): { samples: GpsSample[]; target: numb
   if (scenario === 'poor') {
     return { target: 50, expectedSeconds: null, samples: [point(0, 0), point(9, 1, 40), point(18, 2, 35), point(9, 3)] };
   }
-  const target = scenario === '50m' ? 50 : scenario === '75m' ? 75 : 100;
-  const speed = target === 50 ? 8 : target === 75 ? 7.5 : 10;
+  const target = scenario === '50m' ? 50 : scenario === '60m' ? 60 : 100;
+  const speed = target === 50 ? 8 : target === 60 ? 7.5 : 10;
   const count = Math.ceil(target / speed) + 2;
   return { target, expectedSeconds: target / speed, samples: Array.from({ length: count }, (_, i) => point(i * speed, i)) };
 }

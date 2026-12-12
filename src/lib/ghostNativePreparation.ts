@@ -1,9 +1,10 @@
+import { type SprintDistance, isSprintDistance } from './sprintDistance.ts';
 import type { ProbeReport } from './nativeSensorProbe';
 import { withRequestDeadline } from './requestDeadline.ts';
 
 type Probe = {
  start(): Promise<ProbeReport | 'permission-requested' | 'permission-denied'>;
- arm?(id: string, target: 50|75|100): Promise<ProbeReport>;
+ arm?(id: string, target: SprintDistance): Promise<ProbeReport>;
  read?(id: string): Promise<ProbeReport>;
  stop(id: string, discardOrientation?: boolean): Promise<ProbeReport>;
 };
@@ -61,8 +62,8 @@ export function createGhostNativePreparation(probe: Probe, monotonicNow = () => 
    void task.then(() => { if (pending === task) pending = null; });
    return task;
   },
-  async arm(target: 50|75|100, webGoMonoMs?: number): Promise<ProbeReport | null> {
-   if (armIssued || arming) return null;
+  async arm(target: SprintDistance, webGoMonoMs?: number): Promise<ProbeReport | null> {
+   if (!isSprintDistance(target) || armIssued || arming) return null;
    armIssued = true;
    const started = active;
    if (!started || !probe.arm) { this.close(); return null; }

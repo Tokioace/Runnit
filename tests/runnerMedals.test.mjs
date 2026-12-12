@@ -7,6 +7,7 @@ const ghost=d=>({run_state:'finished',target_distance_m:d,elapsed_ms:10000,creat
 const earned=(r,g)=>runnerMedals(r,g,now).filter(m=>m.earned).map(m=>m.id);
 test('medals require completed persisted evidence',()=>{
  assert.deepEqual(earned([],[]),[]);
+ assert.deepEqual(earned([race],[ghost(50),ghost(60),ghost(100)]),['first-duel','first-win','first-ghost','triple-distance']);
  assert.deepEqual(earned([race],[ghost(50),ghost(75),ghost(100)]),['first-duel','first-win','first-ghost','triple-distance']);
  assert.deepEqual(earned([{...race,outcome:'lost'}],[ghost(50)]),['first-duel','first-ghost']);
 });

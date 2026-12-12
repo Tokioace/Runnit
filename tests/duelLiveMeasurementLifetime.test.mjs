@@ -104,7 +104,7 @@ test('duel start anchor requires a compatible observed receipt epoch without rew
  const init=new Function('useState','createDuelGpsMeasurement','duelClockDiscontinuous','targetDistanceM','startedAt','startFix','clockEpochOffsetMs',overlay.slice(a,b)+'return initialMeasurement;');
  const start=1700000000000,epoch=start-10000;
  const fix=syntheticPoint(0,start-500,3);
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   for(const drift of [-251,-250,0,250,251,NaN,undefined]){
    const anchor={lat:fix.latitude,lng:fix.longitude,accuracyMeters:fix.accuracyM,sampledAtMs:fix.timestampMs,
     receiptClockOffsetMs:drift===undefined?undefined:epoch+drift};
@@ -123,7 +123,7 @@ test('retired or terminal duel page events cannot change the active GPS/IMU visi
  const a=overlay.indexOf('const onPageHide ='),b=overlay.indexOf("window.addEventListener('pagehide'",a);
  assert.ok(a>=0&&b>a);
  const setup=new Function('isLive','finishedRef','abortBusyRef','pageHiddenRef','onVisibilityChange',overlay.slice(a,b)+'return {onPageHide,onPageShow};');
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const life=createMeasurementLifetime();life.open();
   const finished={current:false},busy={current:false},hidden={current:false},boundaries=[];
   const old=setup(life.capture(),finished,busy,hidden,()=>boundaries.push([target,hidden.current]));

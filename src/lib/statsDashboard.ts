@@ -1,3 +1,4 @@
+import { type RecordedDistance } from './sprintDistance.ts';
 import { raceCentiseconds } from './raceTimeDisplay.ts';
 import { calculateActivityTotals, currentLocalWeekStart, type ActivityTotals, isRecordedBy, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 
@@ -11,8 +12,8 @@ type StatsOverview = {
   weeklyMeasuredDistanceM: number | null;
   activeDaysThisWeek: number;
   currentStreak: number;
-  bestTimes: Record<50 | 75 | 100, number | null>;
-  ghostBestTimes: Record<50 | 75 | 100, number | null>;
+  bestTimes: Record<RecordedDistance, number | null>;
+  ghostBestTimes: Record<RecordedDistance, number | null>;
 };
 
 const finiteNonnegative = (v: number | null | undefined): v is number =>
@@ -101,7 +102,7 @@ export function calculateStatsOverview(
     weeklyMeasuredDistanceM:totals.weeklyDistanceM,
     activeDaysThisWeek:days.filter(d=>d.sessions>0).length,
     currentStreak:streak,
-    bestTimes:{50:totals.best50Ms,75:totals.best75Ms,100:totals.best100Ms},
+    bestTimes:{50:totals.best50Ms,60:totals.best60Ms,75:totals.best75Ms,100:totals.best100Ms},
     ghostBestTimes: totals.ghostBestTimes,
   };
 }

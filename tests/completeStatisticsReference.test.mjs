@@ -48,7 +48,7 @@ test('complete personal statistics include older bests, wins and weekly sessions
   assert.deepEqual(totals,{
     completedDuels:205,wins:2,losses:202,ties:1,recordedSessions:412,
     weeklySessions:411,weeklySteps:9255,weeklyDistanceM:20700,
-    best50Ms:6000,best75Ms:11000,best100Ms:13000,ghostBestTimes:{50:9000,75:10000,100:12000}
+    best50Ms:6000,best60Ms:null,best75Ms:11000,best100Ms:13000,ghostBestTimes:{50:9000,60:null,75:10000,100:12000}
   });
   assert.deepEqual(personalBest50(totals),{timeMs:6000,mode:'duel'});
   const recent=calculateActivityTotals(races.slice(0,150),ghosts.slice(0,150),week,now.getTime());

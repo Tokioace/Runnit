@@ -11,7 +11,7 @@ import {ghostNativeDiagnostic} from '../src/lib/ghostNativeDiagnostic.ts';
 
 
 function plan() {
- return Array.from({length:30},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:[50,75,100][Math.floor(i/10)],outcome:'not-run',report:null}));
+ return Array.from({length:30},(_,i)=>({id:'T'+String(i+1).padStart(2,'0'),distanceMeters:[50,60,100][Math.floor(i/10)],outcome:'not-run',report:null}));
 }
 function finished(distance,duration=10,reference=9) {
  return {schema:'runnit-gps-field-v1',source:'device-gps',eligibility:'not-eligible',
@@ -44,7 +44,9 @@ test('rejects duplicate IDs and unbalanced or incomplete plans',()=>{
  const trials=plan();trials[1].id=trials[0].id;
  assert.throws(()=>summarizeFieldTrials(trials),/repeated trial/);
  assert.throws(()=>summarizeFieldTrials(plan().slice(1)),/30–50/);
- const other=plan();other[0].distanceMeters=75;
+ const other=plan();other[0].distanceMeters=60;
+ const mixed=plan();mixed[10].distanceMeters=75;
+ assert.throws(()=>summarizeFieldTrials(mixed),/Invalid trial distance/);
  assert.throws(()=>summarizeFieldTrials(other),/ten slots/);
 });
 test('rejects simulated, mismatched, contradictory or coordinate-containing reports',()=>{
@@ -378,7 +380,7 @@ function ghostExport(state){
 test('real screen export projections and duel helper are accepted for all distances, including silent GPS gaps',()=>{
  const start=1700000000000;
  const manifests={browser:plan(),ghost:ghostPlan(),duel:ghostPlan()};
- for(const [index,target] of [50,75,100].entries()){
+ for(const [index,target] of [50,60,100].entries()){
   for(const [offset,gap] of [false,true].entries()){
    let duel=createDuelGpsMeasurement(target,start,syntheticPoint(0,start));
    let time=0;
@@ -520,8 +522,8 @@ function nativeOrientationTrace(){
   missing_orientation_samples:1,truncated:false,motion:[row,{...row,t_ms:12000,attitude_t_ms:12000}]};
 }
 test('Ghost orientation is optional and cannot change Web timing or performance comparisons',()=>{
- for(const distance of [50,75,100]){
-  const slot=[50,75,100].indexOf(distance)*10;
+ for(const distance of [50,60,100]){
+  const slot=[50,60,100].indexOf(distance)*10;
   const trials=ghostPlan(),report=performanceReport('ghost');
   report.target_distance_m=distance;report.observed_distance_m=distance+3;
   attach(trials[slot],report);trials[slot].referenceSeconds=9;

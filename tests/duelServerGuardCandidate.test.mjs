@@ -13,7 +13,7 @@ test('staged RPC keeps auth, lock, idempotency, completion and grants', () => {
   assert.ok(candidate.indexOf('IF FOUND THEN RETURN v_result; END IF') < candidate.indexOf('v_elapsed_ms :='));
 });
 test('staged server guard uses database-owned target and start time', () => {
-  assert.match(candidate,/v_duel.target_distance_m NOT IN \(50,75,100\)/);
+  assert.match(candidate,/v_duel.target_distance_m NOT IN \(50,60,75,100\)/);
   assert.match(candidate,/statement_timestamp\(\) - v_duel.start_at/);
   assert.match(candidate,/p_time_ms < CEIL\(v_duel.target_distance_m \* 1000.0 \/ 15\)/);
   assert.match(candidate,/p_time_ms > v_elapsed_ms \+ 2000/);

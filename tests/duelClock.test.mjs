@@ -325,7 +325,7 @@ test('Ghost existing timer uses one monotonic observation for guard and live dis
   const body=source.slice(timerStart+marker.length,timerEnd);
   const tick=new Function('isGpsLive','phaseRef','Date','performance','monotonicStartRef','stopAtDurationLimit','setLiveElapsedMs','raceMonotonicElapsedMs',body);
   const wall=1800000000000, start=5000;
-  for(const distance of [50,75,100]){
+  for(const distance of [50,60,100]){
     let live=true, phase='running', updates=[], stopped=0;
     const startRef={current:start};
     for(const [delta,drift] of [[100,0],[175,1000],[250,-100],[325,250],[400,1001]]){
@@ -374,7 +374,7 @@ test('calibrated, missing and stale server calibration keep a fixed GO across sm
  const serverStart=server+10000;
  const matching={accountId:'u',duelId:'d',sample:estimateDuelClock(mono,mono,server)};
  const stale={...matching,sample:estimateDuelClock(0,0,server-60001)};
- for(const distance of [50,75,100]){
+ for(const distance of [50,60,100]){
   for(const [sample,expected] of [[matching,11000],[null,41000],[{...matching,duelId:'other'},41000],[stale,41000]]){
    const initialMono=sample===stale?60001:mono;
    const projected=admit(sample,{id:'u'},{id:'d'},serverStart,initialMono,wall,duelMonotonicDeadline);
