@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Activity, Flame, Medal, MessageCircle, Swords, Trophy } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
+import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
+import RunnerAvatar from '../motion/Runner';
+import { Badge, Login, Screen, Tabs, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
+import DnaRadar, { type Comparison } from './DnaRadar';
 
 type Award = {id:string,name:string,description:string,earned:boolean,xp:number};
 type Runner = Person & {
   private?:boolean, listed:boolean, city:string, country:string, level:number, xp:number,
   dna:{speed:number|null,acceleration:number|null,endurance:number|null,spread:number|null,wins:number,duels:number,streak:number},
   records:Record<number,number>, h2h:{wins:number,losses:number,n:number}, distance:number, form:number[],
-  medals:Award[], recent:(Result & {eligible:boolean,routeId?:string})[],
+  medals:Award[], recent:(Result & {eligible:boolean,routeId?:string})[], comparison:Comparison,
 };
 const number = (value:number|null, unit:string, factor=1) => value===null ? 'Offen' : `${(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`;
 const modes:Record<string,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
@@ -27,7 +30,7 @@ function Profile({id,me}:{id:string,me:string}) {
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
       <section className={'soc-hero aero-glass'+(p.level>=3?' soc-award-rim':'')}>
-        <div className="soc-profile-head"><Badge name={p.name}/><div>
+        <div className="soc-profile-head">{own?<RunnerAvatar userId={me} head className="soc-avatar"/>:<Badge name={p.name}/>}<div>
           <h2 className="aero-title">{p.name}</h2>
           <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
         </div></div>
@@ -44,10 +47,11 @@ function Profile({id,me}:{id:string,me:string}) {
         {tab==='Runner DNA'&&<>
           <section className="aero-glass">
             <h2><Activity size={21}/> Aktuelle Form</h2>
-            <Tabs options={['50 m','60 m','100 m']} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
+            <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
             <FormGraph form={p.form}/>
             <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p>
           </section>
+          <DnaRadar comparison={p.comparison}/>
           <section className="aero-glass"><h2>Leistungsprofil</h2>
             <dl className="soc-metrics"><div><dt>Tempo</dt><dd>{number(p.dna.speed,'km/h',3.6)}</dd></div>
               <div><dt>Beschleunigung</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
@@ -59,7 +63,7 @@ function Profile({id,me}:{id:string,me:string}) {
             <p className="soc-note">Konstanz misst die Streuung ab drei Läufen. Für Reaktion fehlen bestätigte Messwerte.</p>
           </section>
           <section className="aero-glass"><h2><Trophy size={21}/> Bestzeiten</h2><dl className="soc-metrics">
-            {[50,60,100,...(p.records[75]?[75]:[])].map(d=><div key={d}><dt>{d} m{d===75?' · Archiv':''}</dt><dd>{sec(p.records[d])}</dd></div>)}
+            {[...SPRINT_DISTANCES,...(p.records[75]?[75]:[])].map(d=><div key={d}><dt>{d} m{d===75?' · Archiv':''}</dt><dd>{sec(p.records[d])}</dd></div>)}
           </dl></section>
           {!own&&<section className="aero-glass"><h2><Swords size={21}/> Direkte Duelle</h2>
             {p.h2h.n ? <p>{p.name} {p.h2h.wins} · {p.h2h.losses} Du<br/>{p.h2h.n} abgeschlossene Duelle{p.h2h.n>p.h2h.wins+p.h2h.losses?' inklusive Unentschieden':''}</p> : <p>Ihr habt noch kein gemeinsames Ergebnis.</p>}

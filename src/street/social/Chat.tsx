@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Flag, Play, Send, UserPlus } from 'lucide-react';
 import { api } from '../api';
-import { Badge, Screen, Tabs, modeName, profilePath, sec, stamp, useSocial,
+import { Badge, Screen, Tabs, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
 import Voice from './Voice';
 
@@ -27,12 +27,16 @@ export default function Chat({me,room}:{me:string,room:string}) {
     if(log.current) log.current.scrollTop=log.current.scrollHeight;
   };
   useEffect(()=>{
-    if(tab!=='Chat' || !last || before || document.hidden) return;
-    if(log.current) log.current.scrollTop=log.current.scrollHeight;
-    if(seen.current>=last) return;
+    if(tab!=='Chat' || !last || before) return;
     const c=new AbortController();
-    api('social.seen',{room,post:last},c.signal).then(()=>{seen.current=last}).catch(()=>{});
-    return ()=>c.abort();
+    const markRead=()=>{
+      if(document.hidden||seen.current>=last) return;
+      if(log.current) log.current.scrollTop=log.current.scrollHeight;
+      api('social.seen',{room,post:last},c.signal).then(()=>{seen.current=last}).catch(()=>{});
+    };
+    markRead();
+    document.addEventListener('visibilitychange',markRead);
+    return ()=>{c.abort(); document.removeEventListener('visibilitychange',markRead)};
   },[room,last,before,tab]);
   useEffect(()=>{
     const c=new AbortController();
@@ -167,7 +171,7 @@ function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:stri
           <label>Modus<select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
             <option value="duel">1v1</option><option value="solo">Solo</option><option value="ghost">Ghost</option>
           </select></label>
-          <Tabs options={['50 m','60 m','100 m']} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
+          <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
         </>}
         <p>{crew?'Gemeinsam planen und einzeln oder zu zweit laufen.':'Wähle einen Termin oder stimme über mehrere Uhrzeiten ab.'}</p>
         {times.map((time,i)=><label key={i}>Startzeit {i+1}<input required type="datetime-local" value={time} onChange={e=>setTimes(times.map((v,j)=>j===i?e.target.value:v))}/></label>)}

@@ -10,15 +10,15 @@ function fixture(t) {
     CREATE TABLE users(id TEXT PRIMARY KEY,name TEXT);
     CREATE TABLE routes(id TEXT PRIMARY KEY,name TEXT,public INTEGER,meters REAL);
     CREATE TABLE runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,
-      speed REAL,accel REAL,mode TEXT,created INTEGER,eligible INTEGER);
+      speed REAL,accel REAL,mode TEXT,created INTEGER,eligible INTEGER,points TEXT);
     INSERT INTO users VALUES('a','Athena'),('b','Boreas'),('c','Ceto');
     INSERT INTO routes VALUES('secret','Private route',0,180),('open','Public route',1,220);
   `);
   const now=Date.now();
   const request=(userId,name,data={})=>social({db,userId,action:'social.'+name,data});
   const settings=(id,change={})=>request(id,'settings',{accepts:true,listed:true,notices:true,city:'Berlin',country:'DE',...change});
-  const run=({id,user,created=now-10000,ms=8500,distance=60,route=null,duel=null,eligible=1,mode='duel'})=>
-    db.prepare('INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,user,route,duel,distance,ms,9.3,1.8,mode,created,eligible);
+  const run=({id,user,created=now-10000,ms=8500,distance=60,route=null,duel=null,eligible=1,mode='duel',points=[{ms:0,m:0},{ms,m:distance}]})=>
+    db.prepare('INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,user,route,duel,distance,ms,9.3,1.8,mode,created,eligible,JSON.stringify(points));
   return {db,now,request,settings,run};
 }
 
@@ -66,6 +66,8 @@ test('crew events, participation, cancellation and public share cards require pr
   await assert.rejects(request('a','send',{room,nonce:'secret',kind:'route',route:'secret'}),/öffentliche/);
   const route=await request('a','send',{room,nonce:'open',kind:'route',route:'open'});
   run({id:'mine',user:'a',mode:'solo',eligible:0});
+  run({id:'incomplete',user:'a',mode:'ghost',eligible:0,points:[]});
+  await assert.rejects(request('a','send',{room,nonce:'incomplete',kind:'result',run:'incomplete'}));
   await assert.rejects(request('b','send',{room,nonce:'personal',kind:'result',run:'mine'}));
   const personal=await request('a','send',{room,nonce:'personal',kind:'result',run:'mine'});
   const {id:post}=await request('a','send',{room,nonce:'plan',kind:'plan',distance:60,mode:'ghost',times:[now+120000,now+60000]});
@@ -96,6 +98,7 @@ test('profile remains private by default, keeps personal runs and derives one aw
   run({id:'private',user:'a',route:'secret',mode:'route',distance:180,eligible:0});
   run({id:'first',user:'a',mode:'solo',eligible:0,ms:9600,created:Date.now()-40000});
   run({id:'best',user:'a',mode:'solo',eligible:0,ms:8400});
+  run({id:'incomplete',user:'a',mode:'ghost',eligible:0,ms:8100,points:[]});
   run({id:'legacy',user:'a',mode:'solo',eligible:0,distance:75,ms:9850});
   run({id:'duel-a',user:'a',duel:'pair',ms:8570});
   run({id:'duel-b',user:'b',duel:'pair',ms:8630});
@@ -106,6 +109,10 @@ test('profile remains private by default, keeps personal runs and derives one aw
   assert.equal(own.form.length,3);
   assert.equal(own.dna.endurance,180);
   assert.equal(own.medals.find(m=>m.id==='record').earned,true);
+  assert.equal(own.comparison.current.speed,9.3);
+  assert.equal(own.comparison.current.consistency,null);
+  assert.equal(own.comparison.current.reaction,null);
+  assert.equal(own.comparison.baseline.speed,null);
   assert.equal((await request('a','profile',{distance:60})).xp,own.xp);
   await settings('a');
   const other=await request('b','profile',{id:'a'});
