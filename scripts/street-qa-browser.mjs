@@ -306,7 +306,7 @@ async function chat(first, second, recipient) {
   const plan = second.getByRole('article').filter({ hasText: '60 m' })
   await plan.getByRole('button', { name: /· 0/ }).click({ timeout: 10000 })
   await first.getByText(recipient.name + ' · ', { exact: false }).first().waitFor()
-  await first.screenshot({path:join(output,'chat-plan.png'),fullPage:true})
+  await first.screenshot({path:join(output,'chat-plan.png')})
   await first.getByRole('button', { name: 'Absagen', exact: true }).click()
   await plan.getByText(/60 m.*Abgesagt/).waitFor({ timeout: 10000 })
 

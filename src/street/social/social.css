@@ -50,7 +50,7 @@
 .soc-earned > :is(svg,strong), .soc-award-rim { color:var(--aero-lime); }
 .soc progress { width:100%; height:12px; accent-color:var(--aero-lime); }
 .soc-hero.soc-award-rim { border:2px solid #a9fbff; box-shadow:0 0 10px #72f5ff93,var(--aero-rim); }
-.soc-log { max-height:min(53dvh,580px); min-height:52px; overflow:auto; overflow-wrap:anywhere; padding:0 3px 7px; }
+.soc-log { max-height:clamp(7rem,100dvh - 21.5rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px),580px); min-height:52px; overflow:auto; overflow-wrap:anywhere; padding:0 3px 7px; }
 .soc-post { display:grid; gap:4px; width:fit-content; max-width:94%; padding:8px; margin:0 auto 8px 0; position:relative; border:1px solid #8ce2ff75; border-radius:13px 13px 13px 3px; background:#062749; }
 .soc-post.own { margin-left:auto; margin-right:0; background:#0b5379; border-radius:13px 13px 3px 13px; }
 .soc-post > a:first-child { display:flex; align-items:center; gap:4px; font-size:.79rem; }
