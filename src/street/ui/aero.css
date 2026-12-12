@@ -20,10 +20,10 @@
   --aero-lime: #caff17;
   --aero-glass:
     linear-gradient(167deg, #ddfeff3b, transparent 26%, transparent 85%, #1bd9ff36),
-    linear-gradient(115deg, #0d4976ec, #031f42f5 76%, #0c4878f0);
+    linear-gradient(115deg, #0e5585ec, #022a51f5 76%, #0c5387f0);
   --aero-rim:
-    inset 0 1px 1px #fff9,
-    inset 0 -2px 3px #68dfff73,
+    inset 0 1px 1px #fffd, inset 0 3px 4px #aaf2ff50,
+    inset 0 -2px 3px #68dfffa3,
     inset 0 0 16px #2bc1fa33,
     0 1px 2px #011426cc, 0 5px 13px #001c3d66;
   --aero-press:
@@ -44,7 +44,8 @@
   color: #fff;
 }
 .aero-wrap { width: min(100%,580px); margin-inline:auto; }
-.aero-glass {
+/* Feature styles may be loaded before this shared stylesheet. */
+:where(.aero-glass) {
   border-radius: 20px;
   border: 1px solid #85dcffb8;
   color: #fff;
@@ -68,6 +69,21 @@
   font:italic 800 1rem/1.15 var(--aero-font);
   text-align:center;
 }
+.sr-chrome {
+  width:fit-content;
+  font:italic 900 clamp(3.35rem,15.2vw,5.6rem)/1.2 var(--aero-font);
+  background:linear-gradient(white 27%,#b0d7ef 48%,#7597bf 50%,#fbfeff 67%,#b1d5e8);
+  background-clip:text;
+  -webkit-background-clip:text;
+  color:transparent;
+  -webkit-text-stroke:.9px white;
+  filter:drop-shadow(0 3px 0 #08214c) drop-shadow(0 0 7px #399fed);
+  transform:skew(-7deg) scaleX(1.12);
+  transform-origin:left;
+  letter-spacing:-.025em;
+  margin-left:.08em;
+}
+.sr-chrome small { margin-left:-.14em; font-size:.7em; }
 .aero-title {
   font-family:var(--aero-font);
   font-style:italic;
@@ -102,6 +118,7 @@
 :is(.aero-button,.aero-cta,.sr-home a,.sr-home button,.aero-dock a):not(:disabled):active {
   transform:scale(.975);
 }
+:is(.aero-page,.sr-home) :is(button,input,select,a) { scroll-margin-bottom:var(--aero-bottom); }
 .aero-dock {
   position:fixed;
   z-index:950;
@@ -114,7 +131,7 @@
   padding:3px;
   border:1px solid #dcf9ff;
   border-radius:25px;
-  font:italic 600 clamp(.67rem,3vw,.84rem)/1.13 var(--aero-font);
+  font:italic 600 clamp(min(.67rem,3.8vw),3vw,.84rem)/1.13 var(--aero-font);
   background:linear-gradient(#216896fa,#09375dfc 42%,#041f41 57%,#082848);
   box-shadow:var(--aero-rim),inset 0 -3px 5px #3ec9ff7d,0 3px 3px #001537ee,0 4px 21px #001a34cc;
 }

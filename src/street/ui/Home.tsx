@@ -6,6 +6,7 @@ import Runner from '../motion/Runner';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
+import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import './home.css';
 
 type HomeProps = { userId?: string; name?: string };
@@ -20,7 +21,7 @@ type Inbox = {
 };
 type Profile = { level: number; xp: number; records: Partial<Record<number,number>> };
 type Snapshot = { summary: Summary; profile?: Profile; inbox?: Inbox };
-const distances = [50, 60, 100] as const;
+
 
 function useSnapshot(userId?: string) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -136,7 +137,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <div className="sr-chrome">{distance} <small>m</small></div>
             <div className="sr-action">
               <div role="group" aria-label="Sprintdistanz" className="sr-distances">
-                {distances.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
+                {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
                   onClick={() => setDistance(m)}>{m}</button>)}
               </div>
               <Link to={'/races?distance='+distance} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Start <ChevronsRight size={18} aria-hidden /></Link>

@@ -2,21 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { Map as GLMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { sprintFinish, type Track, type Distance } from './sprintLocations';
+import { sprintFinish, type Track } from './sprintLocations';
+import type { SprintDistance as Distance } from '../../lib/sprintDistance';
 
 setWorkerUrl(workerUrl);
 
-export default function TrackMap({ track, distance }: { track: Track; distance: Distance }) {
+export default function TrackMap({ track, distance, onReady }: { track: Track; distance: Distance; onReady: (ready: boolean) => void }) {
   const node = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const { start, end } = track;
     const finish = sprintFinish(track,distance);
     let map: GLMap | undefined;
+    let active = true;
+    const fail = () => {
+      if (!active) return;
+      setFailed(true);
+      onReady(false);
+      active = false;
+    };
     try {
       map = new GLMap({
         container:node.current!, interactive:false, attributionControl:false,
-        bounds:[start,end], fitBoundsOptions:{ padding:32, maxZoom:18 },
+        bounds:[
+          [Math.min(start[0],end[0]),Math.min(start[1],end[1])],
+          [Math.max(start[0],end[0]),Math.max(start[1],end[1])],
+        ],
+        fitBoundsOptions:{ padding:32, maxZoom:18 },
         style:{
           version:8,
           sources:{
@@ -32,16 +44,17 @@ export default function TrackMap({ track, distance }: { track: Track; distance: 
           ],
         },
       });
-      map.on('error', () => setFailed(true));
+      map.on('error',fail);
+      map.once('load', () => { if (active) onReady(true); });
       for (const [i,point] of [start,finish].entries()) {
         const marker = document.createElement('span');
         marker.className = 'sr-loc-marker';
         marker.textContent = i ? 'B' : 'A';
         new Marker({element:marker}).setLngLat(point).addTo(map);
       }
-    } catch { setFailed(true); }
-    return () => map?.remove();
-  },[track,distance]);
+    } catch { fail(); }
+    return () => { active = false; map?.remove(); };
+  },[track,distance,onReady]);
   return <div>
     <div hidden={failed} ref={node} className="sr-loc-map" aria-label="Sprint von A nach B, Auslauf gestrichelt" />
     {failed && <p role="status">Kartenvorschau nicht verfügbar.</p>}
