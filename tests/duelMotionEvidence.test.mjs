@@ -234,6 +234,8 @@ test('duel page suspension shares the visibility boundary without accepting cach
 
 test('actual duel GPS watch shares both foreground edges with IMU and cannot finish from cached fixes', async () => {
   const { syntheticPoint } = await import('../src/lib/sprintGps.ts');
+  const { createDuelReplay } = await import('../src/lib/sprintGhost.ts');
+  const replay = createDuelReplay();
   const source = readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
   const overlay = source.slice(source.indexOf('function RaceOverlay('));
   const gps = overlay.slice(overlay.indexOf('// Use GPS fix timestamps'),overlay.indexOf('// Shared foreground peak detector'));
@@ -256,7 +258,7 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
     document:doc,window:win,Date:{now:()=>start+mono},performance:{now:()=>mono},
     measurementLifetime:{current:{capture:()=>()=>live}},finishedRef,pageHiddenRef,
     abortBusyRef:{current:false},clockInvalidRef:{current:false},measurementClockInvalid:()=>false,
-    measurementRef,advanceDuelGpsMeasurement,resumeDuelGpsMeasurement,watchIdRef:{current:null},
+    measurementRef,replay,advanceDuelGpsMeasurement,resumeDuelGpsMeasurement,watchIdRef:{current:null},
     navigator:{geolocation:{watchPosition(success,error){watch={success,error};return 1;},clearWatch(){cleared++;}}},
     motionEpoch:start,motionEventSample,motionCapture:{current:new DuelMotionCapture(start)},
     liveStepCounter:{current:{resumeAfter(){},timestampsMs:[]}},setLiveStepCount(){},
@@ -297,6 +299,7 @@ test('actual duel GPS watch shares both foreground edges with IMU and cannot fin
   assert.equal(finishes,0);
   mono=7500;observe(60,7500);
   assert.equal(finishes,1);
+  assert.equal(replay.result,null); // the outage invalidated any replay
   const completed=measurementRef.current;
   mono=7600;win.emit('pagehide');observe(62,7600);
   assert.equal(measurementRef.current,completed);

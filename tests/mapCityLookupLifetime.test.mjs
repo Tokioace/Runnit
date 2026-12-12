@@ -13,11 +13,11 @@ test('map IP and shared reverse lookup bound fetch and body, retire old sources 
  assert.equal((body.match(/nominatim\.openstreetmap\.org\/reverse/g)||[]).length,1);
  assert.equal((body.match(/withRequestDeadline\(/g)||[]).length,2);
  assert.equal((body.match(/cancelled = true; controller.abort\(\)/g)||[]).length,2);
- const create=new Function('useEffect','useRef','userCoords','ipCoords','window','fetch','withRequestDeadline','validMapPoint','setIpCoords','setCityName','AbortController',body);
+ const create=new Function('useEffect','useRef','userCoords','ipCoords','window','fetch','withRequestDeadline','validMapPoint','setIpCoords','setCityName','AbortController','street',body);
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  const wait=()=>new Promise(resolve=>setTimeout(resolve,35));
  const point={lat:48,lng:9},other={lat:50,lng:10};
- function setup(){
+ function setup(street=false){
   const state={ip:null,city:null};
   const calls=[],ref={current:null};
   let effects=[];
@@ -38,11 +38,16 @@ test('map IP and shared reverse lookup bound fetch and body, retire old sources 
     const old=effects[i];
     if(!old||deps.some((v,j)=>v!==old.deps[j])){old?.cleanup?.();effects[i]={deps,cleanup:fn()};}
     i++;
-   },()=>ref,gps,ip,{},fetch,bounded,validMapPoint,v=>{state.ip=v;},v=>{state.city=v;},AbortController);
+   },()=>ref,gps,ip,{},fetch,bounded,validMapPoint,v=>{state.ip=v;},v=>{state.city=v;},AbortController,street);
   };
   const cleanup=()=>{effects.forEach(x=>x.cleanup?.());effects=[];};
   return {state,calls,render,cleanup,ref};
  }
+ const isolated=setup(true);
+ isolated.render(null,null);
+ isolated.render(point,null);
+ assert.equal(isolated.calls.length,0);
+ isolated.cleanup();
  for(const data of [{latitude:'48',longitude:9},{latitude:null,longitude:9},{latitude:false,longitude:9},{latitude:' ',longitude:9},{latitude:91,longitude:9},{latitude:48,longitude:181},{latitude:0,longitude:0}]){
   const s=setup();s.render(null,null);assert.equal(s.calls.length,1);const q=s.calls[0];q.headers();q.bodyResolve(data);await flush();
   const valid=data.latitude==='48'||data.latitude===0;

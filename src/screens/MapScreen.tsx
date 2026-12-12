@@ -1,3 +1,6 @@
+import { createDuelReplay } from '../lib/sprintGhost';
+import { useRaceCoach } from '../street/motion/useRaceCoach';
+import Nav from '../street/ui/Nav';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
@@ -53,6 +56,8 @@ import DuelFinishScreen from '../components/race/DuelFinishScreen';
 import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 
 // Types
+const street = import.meta.env.MODE === 'street';
+
 type Coordinates = {
   lat: number;
   lng: number;
@@ -382,7 +387,7 @@ function HostRunDialog({
           disabled={submitting}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
-          <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>
+          {!street && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
         </div>
       </section>
     </div>
@@ -597,7 +602,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [wideMapView, setWideMapView] = useState(false);
   // The synthetic load test is opt-in via ?hotspotDemo=1, off for all normal
   // visitors. No synthetic race/player/match is persisted or queried.
-  const hotspotTestAvailable = typeof window !== 'undefined' &&
+  const hotspotTestAvailable = !street && typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('hotspotDemo') === '1';
   const [hotspotDemoEnabled, setHotspotDemoEnabled] = useState(hotspotTestAvailable);
   // The map stays visible by default. An explicit chip opens this test-only HUD.
@@ -675,6 +680,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     | { status: 'running'; duelId: string; startedAt: number; measurementStartedAt?: number; clockEpochOffsetMs: number; targetDistanceM: number }
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number; referenceReport?: DuelReferenceReport; rhythmDiagnosticReader?: RhythmDiagnosticReader }
   >({ status: 'idle' });
+  const replayId = race.status === 'idle' ? null : race.duelId;
+  const replay = useMemo(() => street && replayId ? createDuelReplay() : null, [authUser?.id, replayId]);
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
@@ -926,6 +933,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (authUser) {
       // Use the account's editable nickname, not the private email address.
       setCurrentUser({ id: authUser.id, username: authUser.displayName });
+    } else if (street) {
+      setCurrentUser(null);
     } else {
       // Demo mode: create a demo user for testing
       const demoUserId = 'demo-user-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -998,7 +1007,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   // Approximate IP fallback is display-only, never GPS evidence.
   useEffect(() => {
-    if (userCoords || ipCoords || typeof window === 'undefined') return;
+    if (street || userCoords || ipCoords || typeof window === 'undefined') return;
     let cancelled = false;
     const controller = new AbortController();
     void (async () => {
@@ -1022,7 +1031,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   // One city lookup for either location source. Keep the existing GPS throttle.
   const lastGeocodeRef = useRef<{ lat: number; lng: number; source: 'gps' | 'ip'; at: number } | null>(null);
-  const cityCoords = userCoords ?? ipCoords;
+  const cityCoords = street ? null : userCoords ?? ipCoords;
   const citySource = userCoords ? 'gps' : 'ip';
   useEffect(() => {
     if (!cityCoords) {
@@ -1931,6 +1940,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     }
     // Signed-in runners may try explicitly labeled, non-scored sample races.
     if (run.id.startsWith('demo-run-')) {
+      if (street) return;
       const wallNow = Date.now();
       const monoNow = performance.now();
       const startsAt = wallNow + ARCADE_COUNTDOWN_SECONDS * 1000; // local demo only; real time is stored by server
@@ -2321,6 +2331,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {race.status === 'running' && authUser && (
         <RaceOverlay
           key={race.duelId}
+          replay={replay}
+          runnerId={authUser.id}
+          audioEnabled={raceSoundEnabled}
           startFix={locationError || locating ? null : userCoords}
           wakeStatus={wakeStatus}
           startedAt={race.measurementStartedAt ?? race.startedAt}
@@ -2360,6 +2373,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}
           submissionError={finishSubmissionError}
+          replay={replay?.result}
           referenceReport={race.referenceReport}
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
           onRetrySubmit={() => retryFinishedTime(race.duelId)}
@@ -2449,12 +2463,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       />
       
       {/* Bottom Navigation */}
-      <BottomNav />
+      {street ? <Nav /> : <BottomNav />}
     </div>
   );
 }
 
-function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: { startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null, rhythmDiagnosticReader?: RhythmDiagnosticReader) => void; onAbort: () => Promise<void> }) {
+function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: {
+  replay: ReturnType<typeof createDuelReplay> | null; runnerId: string; audioEnabled: boolean;
+  startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null, rhythmDiagnosticReader?: RhythmDiagnosticReader) => void; onAbort: () => Promise<void> }) {
   const clockInvalidNotice = 'Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.';
   // Carry the validated GO epoch through mount; do not silently recalibrate.
   const [timerAnchor] = useState(() => {
@@ -2478,6 +2494,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
     accuracyM: startFix.accuracyMeters ?? NaN,
     timestampMs: startFix.sampledAtMs ?? NaN,
   } : null));
+  // Both are pinned to this specific keyed race, including its GO epoch.
   const measurementRef = useRef(initialMeasurement);
   const finishCallbackRef = useRef(onFinish);
   finishCallbackRef.current = onFinish;
@@ -2577,6 +2594,7 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
       if (next.sprint.lastDecision !== 'accepted') return;
       setGpsErrorNotice(null);
       setMaxSpeed(next.sprint.maxSpeedMps);
+      replay?.observe(next.sprint, next.recoveryEpisodes);
       const distance = next.sprint.distanceM;
       setDisplayDistanceM(previous => previous + 0.35 * (distance - previous));
       if (next.sprint.finishTimestampMs !== null) {
@@ -2680,6 +2698,10 @@ function RaceOverlay({ startedAt, clockEpochOffsetMs, targetDistanceM, startFix,
   // GPS remains authoritative for measured distance. Live steps are diagnostics.
   const seconds = formatRaceSeconds(elapsedMs);
   const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
+  const observed = measurementRef.current;
+  useRaceCoach({ userId: runnerId, active: street && !abortBusy && !clockInvalidRef.current,
+    remainingM: gpsNotice || observed.recoveryEpisodes || observed.sprint.observationGapCount
+      ? null : Math.max(0, targetDistanceM - observed.sprint.distanceM), audioEnabled });
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));
   return (
     <div className="race-arcade-screen race-arcade-live">

@@ -89,3 +89,20 @@ export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, ela
   }
   return null;
 }
+
+/** In-memory, per-duel display data. Never appended to PendingFinish or
+ * the diagnostic report. An interrupted or unprimed run has no full replay. */
+export function createDuelReplay() {
+  const trace: Fix[] = [];
+  let result: SprintGhost | null = null;
+  return {
+    observe(state: GpsSprintState, recoveryEpisodes = 0) {
+      if (state.lastDecision !== 'accepted' || !state.lastAccepted || recoveryEpisodes ||
+          state.observationGapCount || trace.length >= 3000 || result) return;
+      trace.push({ t_ms: state.lastAccepted.timestampMs - state.startedAtMs,
+        distance_m: state.distanceM, decision: state.lastDecision });
+      if (state.finishTimestampMs !== null) result = recordedSprint(state, trace);
+    },
+    get result() { return result; },
+  };
+}

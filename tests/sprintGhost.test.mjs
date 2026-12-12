@@ -63,3 +63,34 @@ test('only fastest complete device ghost per runner and active distance, fail cl
   globalThis.localStorage.setItem=()=>{throw new Error('denied')};
   assert.equal(keepSprintGhost('one',60,run),false);
 });
+
+test('duel replay is local to one uninterrupted run and never extrapolated from server times',async()=>{
+  const { createDuelReplay }=await import('../src/lib/sprintGhost.ts');
+  const [clean, resumed, untouched] = Array.from({length:3}, () => createDuelReplay());
+  const start = 100000;
+  let state = primeGpsSprint(createGpsSprint(60, start), syntheticPoint(0, start, 3));
+  for (let m=5;m<=75;m+=10) {
+    const ms = start + 1000 + (m - 5) * 100;
+    state = advanceLiveGpsSprint(state, syntheticPoint(m, ms, 3), ms);
+    assert.equal(clean.result,null);
+    clean.observe(state);
+    resumed.observe(state,Number(m>=35));
+  }
+  assert.equal(clean.result.timeMs,6500);
+  assert.deepEqual(clean.result.points.at(-1),{ms:6500,m:60});
+  assert.equal(resumed.result,null);
+  assert.equal(untouched.result,null);
+});
+
+test('street results attach measured progress, gate competition on both eligible rows',async()=>{
+  const { readFileSync }=await import('node:fs');
+  const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
+  const finish=read('components/race/DuelFinishScreen.tsx');
+  const solo=read('screens/GhostRunScreen.tsx');
+  assert.match(finish,/const comparable = mine\?\.eligible === 1 && other\?\.eligible === 1;/);
+  assert.match(finish,/opponentMs=\{comparable \? other.time_ms : undefined\}/);
+  assert.match(finish,/points=\{consistent \? replay.points : undefined\}/);
+  assert.match(solo,/id=\{saveStatus === 'saved' \? saveIdRef.current \?\? '' : ''\}/);
+  assert.match(solo,/if \(needsGhost\) return;/);
+  assert.match(solo,/opponentMs=\{recorded \? rival\?\.timeMs : undefined\}/);
+});
