@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { leaders, social } from '../server/social.mjs';
+
+function fixture(t) {
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(`
+    CREATE TABLE users(id TEXT PRIMARY KEY,name TEXT);
+    CREATE TABLE routes(id TEXT PRIMARY KEY,name TEXT,public INTEGER,meters REAL);
+    CREATE TABLE runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,
+      speed REAL,accel REAL,mode TEXT,created INTEGER,eligible INTEGER);
+    INSERT INTO users VALUES('a','Athena'),('b','Boreas'),('c','Ceto');
+    INSERT INTO routes VALUES('secret','Private route',0,180),('open','Public route',1,220);
+  `);
+  const now=Date.now();
+  const request=(userId,name,data={})=>social({db,userId,action:'social.'+name,data});
+  const settings=(id,change={})=>request(id,'settings',{accepts:true,listed:true,notices:true,city:'Berlin',country:'DE',...change});
+  const run=({id,user,created=now-10000,ms=8500,distance=60,route=null,duel=null,eligible=1,mode='duel'})=>
+    db.prepare('INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,user,route,duel,distance,ms,9.3,1.8,mode,created,eligible);
+  return {db,now,request,settings,run};
+}
+
+test('direct chat approval, membership, retry, unread, audio and blocking use the server identity',async t=>{
+  const {request}=fixture(t);
+  const {id:room}=await request('a','create',{peer:'b'});
+  const text={room,nonce:'one',kind:'text',text:'Sprint later?',author:'b'};
+  assert.equal((await request('b','inbox')).invites[0].inviter,'Athena');
+  await assert.rejects(request('a','send',text),/ausstehend/);
+  await assert.rejects(request('b','thread',{room}),/Einladung/);
+  await assert.rejects(request('c','accept',{room}),/Kein Zugriff/);
+  await request('b','accept',{room});
+  assert.equal((await request('b','create',{peer:'a'})).id,room);
+  const {id:post}=await request('a','send',text);
+  assert.equal((await request('a','send',text)).id,post);
+  assert.equal((await request('b','inbox')).rooms[0].unread,1);
+  const thread=await request('b','thread',{room});
+  assert.equal(thread.posts.length,1);
+  assert.equal(thread.posts[0].author,'a');
+  await request('b','seen',{room,post});
+  assert.equal((await request('b','inbox')).rooms[0].unread,0);
+  const voice='data:audio/webm;base64,GkXfow==';
+  await assert.rejects(request('a','send',{room,nonce:'audio',kind:'voice',voice:'data:text/html;base64,ZW1wdHk='}),/Audioformat/);
+  const audio=await request('a','send',{room,nonce:'audio',kind:'voice',voice});
+  await assert.rejects(request('c','voice',{room,post:audio.id}),/Kein Zugriff/);
+  assert.equal((await request('b','voice',{room,post:audio.id})).voice,voice);
+  await request('b','report',{room,post,reason:'Test report'});
+  await request('b','block',{id:'a'});
+  await assert.rejects(request('a','thread',{room}),/Kein Zugriff/);
+  await assert.rejects(request('a','create',{peer:'b'}),/Einladung/);
+  assert.equal((await request('a','inbox')).rooms.length,0);
+  await request('b','unblock',{id:'a'});
+  assert.notEqual((await request('a','create',{peer:'b'})).id,room);
+});
+
+test('crew events, participation, cancellation and public share cards require proper permissions',async t=>{
+  const {request,settings,now,run}=fixture(t);
+  await settings('b',{accepts:false});
+  const {id:room}=await request('a','create',{title:'Sprint Crew'});
+  await assert.rejects(request('a','invite',{room,id:'b'}),/Einladung/);
+  await settings('b');
+  await request('a','invite',{room,id:'b'});
+  await request('b','accept',{room});
+  await assert.rejects(request('b','invite',{room,id:'c'}));
+  await assert.rejects(request('a','send',{room,nonce:'secret',kind:'route',route:'secret'}),/öffentliche/);
+  const route=await request('a','send',{room,nonce:'open',kind:'route',route:'open'});
+  run({id:'mine',user:'a',mode:'solo',eligible:0});
+  await assert.rejects(request('b','send',{room,nonce:'personal',kind:'result',run:'mine'}));
+  const personal=await request('a','send',{room,nonce:'personal',kind:'result',run:'mine'});
+  const {id:post}=await request('a','send',{room,nonce:'plan',kind:'plan',distance:60,mode:'ghost',times:[now+120000,now+60000]});
+  const thread=await request('b','thread',{room});
+  assert.equal(thread.posts.find(p=>p.id===route.id).route.name,'Public route');
+  assert.equal(thread.posts.find(p=>p.id===personal.id).body.result.eligible,0);
+  assert.deepEqual(thread.posts.find(p=>p.id===post).body.times,[now+60000,now+120000]);
+  assert.equal((await request('b','inbox')).events[0].mode,'ghost');
+  assert.equal((await request('b','inbox')).events[0].voted,false);
+  await request('b','vote',{room,post,choice:1});
+  assert.equal((await request('b','inbox')).next.time,now+120000);
+  await request('b','mute',{room,muted:true});
+  assert.equal((await request('b','inbox')).next,undefined);
+  await request('b','vote',{room,post,choice:-1});
+  assert.equal((await request('b','inbox')).events.length,0);
+  await assert.rejects(request('b','cancel',{room,post}));
+  await request('a','cancel',{room,post});
+  await assert.rejects(request('b','vote',{room,post,choice:0}));
+  await request('a','kick',{room,id:'b'});
+  await assert.rejects(request('b','thread',{room}),/Kein Zugriff/);
+  await request('a','invite',{room,id:'b'});
+  await request('b','accept',{room});
+  assert.deepEqual((await request('b','thread',{room})).posts.find(p=>p.id===post).votes,[]);
+});
+
+test('profile remains private by default, keeps personal runs and derives one award per condition',async t=>{
+  const {request,settings,run}=fixture(t);
+  run({id:'private',user:'a',route:'secret',mode:'route',distance:180,eligible:0});
+  run({id:'first',user:'a',mode:'solo',eligible:0,ms:9600,created:Date.now()-40000});
+  run({id:'best',user:'a',mode:'solo',eligible:0,ms:8400});
+  run({id:'legacy',user:'a',mode:'solo',eligible:0,distance:75,ms:9850});
+  run({id:'duel-a',user:'a',duel:'pair',ms:8570});
+  run({id:'duel-b',user:'b',duel:'pair',ms:8630});
+  assert.deepEqual(await request('b','profile',{id:'a'}),{id:'a',name:'Athena',private:true});
+  const own=await request('a','profile',{distance:60});
+  assert.equal(own.records[60],8400);
+  assert.equal(own.records[75],9850);
+  assert.equal(own.form.length,3);
+  assert.equal(own.dna.endurance,180);
+  assert.equal(own.medals.find(m=>m.id==='record').earned,true);
+  assert.equal((await request('a','profile',{distance:60})).xp,own.xp);
+  await settings('a');
+  const other=await request('b','profile',{id:'a'});
+  assert.equal(other.records[60],8570);
+  assert.equal(other.dna.endurance,null);
+  assert.deepEqual(other.h2h,{wins:1,losses:0,n:1});
+  assert.deepEqual(other.recent.map(r=>r.id),['duel-a']);
+});
+
+test('rankings use selected distance and eligibility, opt-in city and crew, and dismiss real overtakes',async t=>{
+  const {db,request,settings,run,now}=fixture(t);
+  await settings('a');
+  await settings('b');
+  await settings('c',{city:'München'});
+  run({id:'previous',user:'a',ms:9050,created:now-60000});
+  run({id:'record',user:'b',ms:8250,created:now-5000});
+  run({id:'one-hundred',distance:100,user:'a',ms:11500});
+  run({id:'personal-fast',user:'c',mode:'solo',eligible:0,ms:7950});
+  const {id:room}=await request('a','create',{title:'A Crew'});
+  await request('a','invite',{room,id:'b'});
+  await request('b','accept',{room});
+  const args={distance:60,scope:'global',season:false};
+  assert.deepEqual((await request('c','board',args)).teams,[]);
+  await assert.rejects(request('b','team-listing',{room,listed:true}));
+  await request('a','team-listing',{room,listed:true});
+  const board=await request('c','board',args);
+  assert.deepEqual(board.scores.map(s=>s.id),['b','a']);
+  assert.equal(board.teams[0].ms,8650);
+  assert.equal(board.cities[0].label,'Berlin, DE');
+  assert.equal((await request('a','board',{...args,scope:'city'})).similar.id,'b');
+  assert.deepEqual(leaders(db).map(r=>r.user_id),['a']);
+  const inbox=await request('a','inbox');
+  assert.deepEqual(inbox.notices.map(n=>n.id),['record']);
+  await request('a','dismiss',{run:'record'});
+  assert.deepEqual((await request('a','inbox')).notices,[]);
+  await settings('b',{listed:false});
+  assert.deepEqual((await request('a','board',args)).scores.map(s=>s.id),['a']);
+});

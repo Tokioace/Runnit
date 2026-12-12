@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BellOff, ChevronRight, Crown, Plus, Search, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, profilePath, stamp, useSocial,
+import { BellOff, CalendarClock, ChevronRight, Crown, Plus, Search, UsersRound } from 'lucide-react';
+import { Badge, Login, Screen, Tabs, modeName, profilePath, sec, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 
@@ -15,7 +15,7 @@ function Mail({me}:{me:string}) {
   const [query]=useSearchParams();
   const to=query.get('to');
   const duel=query.has('duel');
-  const [tab,setTab]=useState(to?'Runner':'Inbox');
+  const [tab,setTab]=useState(to?'Runner':query.get('tab')==='privacy'?'Privat':query.get('tab')==='crew'?'Crew':'Inbox');
   const [search,setSearch]=useState('');
   const [crew,setCrew]=useState('');
   const [runner,setRunner]=useState<Person>();
@@ -32,10 +32,21 @@ function Mail({me}:{me:string}) {
       <Link to={profilePath(me)} className="aero-button">Meine DNA</Link>
       <Link to="/leaderboard" className="aero-button"><Crown size={18}/> Ranglisten</Link>
     </div>
-    <Tabs options={['Inbox','Runner','Crew','Privat']} current={tab} set={setTab}/>
+    <Tabs options={['Inbox','Termine','Runner','Crew','Privat']} current={tab} set={setTab}/>
     {status}
+    {!value&&!status&&<p role="status">Posteingang wird geladen …</p>}
     {value && tab==='Inbox'&&<>
       {query.has('route')&&<p>Chat wählen, um deine öffentliche Strecke zu teilen.</p>}
+      {value.next&&<section className="aero-glass"><h2><CalendarClock size={20}/> Nächster Termin</h2>
+        <Link className="soc-line" to={target(value.next.room)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
+      </section>}
+      {value.notices.length>0&&<section className="aero-glass"><h2><Crown size={20}/> Rekordwechsel</h2>
+        {value.notices.map(n=><div className="soc-line" key={n.id}>
+          <div className="soc-grow"><Link to={profilePath(n.runner)}><b>{n.name}</b></Link>
+            <small>{n.route?<Link to={'/routes?id='+encodeURIComponent(n.route)}>Streckenrekord</Link>:`${n.distance} m`} · {sec(n.ms)}</small></div>
+          <button disabled={busy} className="aero-button" onClick={()=>act('dismiss',{run:n.id})}>Gelesen</button>
+        </div>)}
+      </section>}
       {value.invites.length>0&&<section className="aero-glass"><h2>Einladungen</h2>
         {value.invites.map(r=><div key={r.id}>
           <p><b>{r.inviter}</b> · {r.direct?'Privater Chat':r.name}</p>
@@ -51,7 +62,7 @@ function Mail({me}:{me:string}) {
           {r.direct?<Badge name={r.name}/>:<UsersRound/>}
           <div className="soc-grow"><b>{r.name}</b>
             <small>{r.pending?'Anfrage gesendet':stamp(r.activity)}</small></div>
-          {r.muted?<BellOff size={16}/>:r.unread>0&&<strong>{r.unread} neu</strong>}<ChevronRight size={16}/>
+          {r.muted?<BellOff size={16}/>:!!value.settings.notices&&r.unread>0&&<strong>{r.unread} neu</strong>}<ChevronRight size={16}/>
         </Link>)}
         {!value.rooms.length&&<p>Noch keine Chats. Finde einen Runner über seinen Namen oder lade Freunde in deine Crew ein.</p>}
         <div className="soc-tools">
@@ -59,6 +70,14 @@ function Mail({me}:{me:string}) {
           <button className="aero-button" onClick={()=>setTab('Crew')}>Neue Crew</button>
         </div>
       </section></>}
+    {tab==='Termine'&&value&&<section className="aero-glass">
+      <h2><CalendarClock size={20}/> Geplante Läufe</h2>
+      {!value.events.length&&<p>Rennanfragen und Crew-Termine erscheinen hier.</p>}
+      {value.events.map(e=><Link className="soc-line" key={e.id} to={target(e.room)+'&post='+e.id}>
+        <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
+          <small>{stamp(e.time)} · {e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
+      </Link>)}
+    </section>}
     {tab==='Runner'&&<section className="aero-glass">
       <h2>{duel?'Duell anfragen':'Runner finden'}</h2>
       {!to&&<form className="soc-tools" onSubmit={e=>{e.preventDefault();act('lookup',{name:search},setRunner)}}>
@@ -77,6 +96,7 @@ function Mail({me}:{me:string}) {
         <input required placeholder="Crew-Name" aria-label="Crew-Name" maxLength={48} value={crew} onChange={e=>setCrew(e.target.value)}/>
         <button className="aero-cta" disabled={busy}>Erstellen</button>
       </form>
+      {value?.rooms.filter(r=>!r.direct).map(r=><Link className="soc-line" key={r.id} to={target(r.id)}><UsersRound size={18}/><b className="soc-grow">{r.name}</b><ChevronRight size={18}/></Link>)}
     </section>}
     {tab==='Privat'&&value&&<Preferences value={value} act={act} done={()=>setFeedback('Gespeichert.')}/>}
   </Screen>;

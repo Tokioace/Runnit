@@ -23,12 +23,16 @@ function init(db) {
       seen INTEGER DEFAULT 0, PRIMARY KEY(room,user)
     );
     CREATE INDEX IF NOT EXISTS sr_inbox ON sr_members(user, joined);
+    CREATE TABLE IF NOT EXISTS sr_team_listings (room TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS sr_posts (
       id INTEGER PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, at INTEGER,
       kind TEXT NOT NULL, body TEXT NOT NULL, voice TEXT, cancelled INTEGER DEFAULT 0,
       nonce TEXT NOT NULL, UNIQUE(author, nonce)
     );
     CREATE INDEX IF NOT EXISTS sr_by_room ON sr_posts(room, id);
+    CREATE TABLE IF NOT EXISTS sr_dismissed_notices (
+      user TEXT, run TEXT, PRIMARY KEY(user,run)
+    );
     CREATE TABLE IF NOT EXISTS sr_votes (post INTEGER, user TEXT, choice INTEGER, PRIMARY KEY(post,user));
     CREATE TABLE IF NOT EXISTS sr_reports (
       reporter TEXT, post INTEGER, reason TEXT, at INTEGER, PRIMARY KEY(reporter,post)
@@ -55,7 +59,8 @@ function sprint(n) {
   return n;
 }
 const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
-const knownRun = 'eligible=1 AND ms>0 AND distance>0';
+const finishedRun = 'ms>0 AND distance>0';
+const knownRun = `eligible=1 AND ${finishedRun}`;
 const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
 
 export async function social({db, userId, action, data = {}}) {
@@ -77,6 +82,10 @@ export async function social({db, userId, action, data = {}}) {
   function publicRoute(id) {
     return one('SELECT id,name,meters FROM routes WHERE id=? AND public=1', clean(id,64));
   }
+  function removeMember(room,id) {
+    edit('DELETE FROM sr_votes WHERE user=? AND post IN (SELECT id FROM sr_posts WHERE room=?)',id,room);
+    edit('DELETE FROM sr_members WHERE user=? AND room=?',id,room);
+  }
   const members = room => all(`SELECT u.id,u.name,m.joined FROM sr_members m
     JOIN users u ON u.id=m.user WHERE m.room=?`,room);
   function invite(room,id) {
@@ -91,14 +100,36 @@ export async function social({db, userId, action, data = {}}) {
   function remove(room) {
     if(room.pair || room.owner===me) {
       edit('DELETE FROM sr_votes WHERE post IN (SELECT id FROM sr_posts WHERE room=?)',room.id);
+      edit('DELETE FROM sr_team_listings WHERE room=?',room.id);
       edit('DELETE FROM sr_members WHERE room=?',room.id);
       // Retain reported content for the local operator only.
       edit('DELETE FROM sr_posts WHERE room=? AND NOT EXISTS (SELECT 1 FROM sr_reports WHERE post=sr_posts.id)',room.id);
       edit('DELETE FROM sr_rooms WHERE id=?',room.id);
-    } else {
-      edit('DELETE FROM sr_votes WHERE user=? AND post IN (SELECT id FROM sr_posts WHERE room=?)',me,room.id);
-      edit('DELETE FROM sr_members WHERE user=? AND room=?',me,room.id);
-    }
+    } else removeMember(room.id,me);
+  }
+  function overtakes() {
+    // A previous record must lead the field when it was set. Show the current
+    // record holder once per result and only while both profiles are listed.
+    return all(`WITH visible AS (
+      SELECT r.id,r.user_id,r.distance,r.route_id,r.ms,r.created,u.name
+      FROM runs r JOIN users u ON u.id=r.user_id JOIN sr_settings s ON s.user=u.id AND s.listed=1
+      WHERE ${knownRun} AND r.created<=? AND ${noBlock}
+      AND (r.route_id IS NULL AND r.distance IN (50,60,100)
+        OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
+    )
+    SELECT v.id,v.name,v.user_id AS runner,v.distance,v.route_id AS route,v.ms FROM visible v
+    WHERE v.user_id<>? AND v.created>=? AND NOT EXISTS (
+      SELECT 1 FROM sr_dismissed_notices WHERE user=? AND run=v.id
+    ) AND EXISTS (
+      SELECT 1 FROM visible prior WHERE prior.user_id=? AND prior.distance=v.distance
+        AND prior.route_id IS v.route_id AND prior.created<v.created AND prior.ms>v.ms
+        AND NOT EXISTS(SELECT 1 FROM visible at_time WHERE at_time.distance=prior.distance
+          AND at_time.route_id IS prior.route_id AND at_time.created<=prior.created AND at_time.ms<prior.ms)
+    ) AND NOT EXISTS (
+      SELECT 1 FROM visible fastest WHERE fastest.distance=v.distance AND fastest.route_id IS v.route_id
+        AND (fastest.ms<v.ms OR (fastest.ms=v.ms AND (fastest.created<v.created
+          OR (fastest.created=v.created AND fastest.id<v.id))))
+    ) ORDER BY v.created DESC LIMIT 10`,now,me,me,me,now-30*86400000,me,me);
   }
   function submit() {
     switch(action) {
@@ -120,6 +151,12 @@ export async function social({db, userId, action, data = {}}) {
         requireThat(result && result.id!==me,'Runner nicht gefunden.');
         return result;
       }
+      case 'social.dismiss': {
+        const run=clean(data.run,64);
+        requireThat(settings(me).listed && settings(me).notices && overtakes().some(n=>n.id===run));
+        edit('INSERT OR IGNORE INTO sr_dismissed_notices VALUES(?,?)',me,run);
+        return {};
+      }
       case 'social.inbox': {
         const entries=all(`SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
           (SELECT name FROM users WHERE id=m.invitedBy) inviter,
@@ -130,16 +167,23 @@ export async function social({db, userId, action, data = {}}) {
             const peer = r.direct && members(r.id).find(m=>m.id!==me);
             return {...r,name:peer ? peer.name : title,pending:!!peer && !peer.joined};
           });
-        let next=null;
-        for(const row of all(`SELECT p.room,p.body,v.choice FROM sr_votes v JOIN sr_posts p ON p.id=v.post
-          JOIN sr_members m ON m.room=p.room AND m.user=v.user AND m.joined IS NOT NULL
-          WHERE v.user=? AND v.choice>=0 AND p.cancelled=0`,me)) {
-          const body=JSON.parse(row.body), time=body.times[row.choice];
-          if(time>now && (!next || next.time>time)) next={
-            room:row.room,title:entries.find(e=>e.id===row.room).name,distance:body.distance || null,time};
+        const events=[];
+        for(const row of all(`SELECT p.room,p.id,p.body,v.choice FROM sr_posts p
+          JOIN sr_members m ON m.room=p.room AND m.user=? AND m.joined IS NOT NULL
+          LEFT JOIN sr_votes v ON v.post=p.id AND v.user=m.user
+          WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=?`,me,now-366*86400000)) {
+          const entry=entries.find(e=>e.id===row.room);
+          if(row.choice===-1) continue;
+          const body=JSON.parse(row.body);
+          const time=row.choice===null ? body.times.find(t=>t>now) : body.times[row.choice];
+          if(time>now) events.push({id:row.id,room:row.room,title:entry.name,distance:body.distance || null,
+            mode:body.mode || (body.route?'route':'duel'),time,voted:row.choice!==null,muted:entry.muted});
         }
-        return {next,rooms:entries.filter(e=>e.joined),invites:entries.filter(e=>!e.joined),
-          settings:settings(me),blocked:all('SELECT id,name FROM users JOIN sr_blocks ON target=id WHERE actor=?',me)};
+        events.sort((a,b)=>a.time-b.time);
+        const preferences=settings(me);
+        return {events:events.slice(0,40),next:preferences.notices?events.find(e=>e.voted&&!e.muted):null,
+          notices:preferences.listed&&preferences.notices?overtakes():[],rooms:entries.filter(e=>e.joined),invites:entries.filter(e=>!e.joined),
+          settings:preferences,blocked:all('SELECT id,name FROM users JOIN sr_blocks ON target=id WHERE actor=?',me)};
       }
       case 'social.block':
       case 'social.unblock': {
@@ -151,7 +195,7 @@ export async function social({db, userId, action, data = {}}) {
           edit('INSERT INTO sr_blocks VALUES(?,?)',me,id);
           for(const row of all(`SELECT r.* FROM sr_rooms r JOIN sr_members a ON r.id=a.room
             JOIN sr_members b ON r.id=b.room WHERE a.user=? AND b.user=?`,me,id)) {
-            if(row.owner===me && !row.pair) edit('DELETE FROM sr_members WHERE user=? AND room=?',id,row.id);
+            if(row.owner===me && !row.pair) removeMember(row.id,id);
             else remove(row);
           }
         }
@@ -159,6 +203,7 @@ export async function social({db, userId, action, data = {}}) {
       }
       case 'social.create': {
         const peer = data.peer ? clean(data.peer,64) : null;
+        requireThat(peer!==me,'Wähle einen anderen Runner.');
         const pair = peer ? [me,peer].sort().join('/') : null;
         if(pair) {
           const existing=one('SELECT id FROM sr_rooms WHERE pair=?',pair);
@@ -189,11 +234,17 @@ export async function social({db, userId, action, data = {}}) {
     if(action==='social.kick') {
       const id=clean(data.id,64);
       requireThat(!r.pair && r.owner===me && id!==me);
-      edit('DELETE FROM sr_members WHERE room=? AND user=?',room,id);
+      removeMember(room,id);
       return {};
     }
     if(action==='social.mute') {
       edit('UPDATE sr_members SET muted=? WHERE room=? AND user=?',Number(data.muted===true),room,me);
+      return {};
+    }
+    if(action==='social.team-listing') {
+      requireThat(!r.pair && r.owner===me && typeof data.listed==='boolean');
+      if(data.listed) edit('INSERT OR IGNORE INTO sr_team_listings VALUES(?)',room);
+      else edit('DELETE FROM sr_team_listings WHERE room=?',room);
       return {};
     }
     if(action==='social.thread') {
@@ -209,7 +260,8 @@ export async function social({db, userId, action, data = {}}) {
         });
       const people=members(room);
       const peer=r.pair && people.find(m=>m.id!==me);
-      return {id:room,title:peer?peer.name:r.title,owner:r.owner,direct:!!peer,pending:!!peer&&!peer.joined,people,posts};
+      return {id:room,title:peer?peer.name:r.title,owner:r.owner,direct:!!peer,pending:!!peer&&!peer.joined,people,posts,
+        listed:!!one('SELECT 1 FROM sr_team_listings WHERE room=?',room)};
     }
     if(action==='social.send') {
       const nonce=clean(data.nonce,64);
@@ -227,8 +279,10 @@ export async function social({db, userId, action, data = {}}) {
           break;
         case 'profile': body.runner=me; break;
         case 'result': {
-          const result=one(`SELECT id,distance,ms FROM runs WHERE id=? AND user_id=? AND ${knownRun}`,clean(data.run,64),me);
-          requireThat(result);
+          const result=one(`SELECT r.id,r.distance,r.ms,r.mode,r.eligible FROM runs r WHERE r.id=? AND r.user_id=? AND ${finishedRun}
+            AND r.created<=? AND (r.route_id IS NULL OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
+            AND (r.mode<>'duel' OR r.eligible=1)`,clean(data.run,64),me,now);
+          requireThat(result,'Dieser Lauf kann nicht geteilt werden.');
           body.result=result;
           break;
         }
@@ -244,6 +298,8 @@ export async function social({db, userId, action, data = {}}) {
           if(data.kind==='plan') {
             requireThat(Array.isArray(data.times) && data.times.length>=1 && data.times.length<=4);
             body.times=[...new Set(data.times.map(slot))].sort((a,b)=>a-b);
+            body.mode=body.route?'route':(data.mode||'duel');
+            requireThat(['duel','solo','ghost','route'].includes(body.mode) && (body.mode!=='route'||body.route));
           }
           break;
         }
@@ -338,13 +394,15 @@ function board({all,me,now,settings},data) {
   const mine=scores.find(s=>s.id===me);
   const similar=mine ? scores.filter(s=>s!==mine).sort((a,b)=>Math.abs(a.ms-mine.ms)-Math.abs(b.ms-mine.ms))[0] : null;
   const teams=all(`SELECT r.id,r.title,m.user FROM sr_rooms r JOIN sr_members m ON m.room=r.id
-    JOIN sr_members self ON self.room=r.id WHERE r.pair IS NULL AND m.joined IS NOT NULL
-    AND self.joined IS NOT NULL AND self.user=?`,me);
+    WHERE r.pair IS NULL AND m.joined IS NOT NULL AND (
+      EXISTS (SELECT 1 FROM sr_team_listings t WHERE t.room=r.id) OR EXISTS (
+        SELECT 1 FROM sr_members self WHERE self.room=r.id AND self.user=? AND self.joined IS NOT NULL
+      ))`,me);
   const groups=new Map();
   for(const t of teams) {
     const member=scores.find(s=>s.id===t.user);
     if(!member) continue;
-    const entry=groups.get(t.id) || {label:t.title,n:0,total:0};
+    const entry=groups.get(t.id) || {id:t.id,label:t.title,n:0,total:0};
     entry.total+=member.ms;entry.n++;groups.set(t.id,entry);
   }
   const normalized=map=>[...map.values()].filter(g=>g.n>=2).map(g=>({...g,ms:Math.round(g.total/g.n)}))
@@ -357,15 +415,20 @@ function profile({all,person,settings,me,now},data) {
   const p=person(id); requireThat(p,'Profil nicht verfügbar.');
   const {listed,city,country}=settings(id);
   if(id!==me && !listed) return {...p,private:true};
-  const rows=all(`SELECT id,distance,ms,speed AS max_speed_mps,accel AS max_accel_mps2,
-    created,mode,duel_id,route_id FROM runs WHERE user_id=? AND ${knownRun} AND created<=?
-    ORDER BY created DESC,id`,id,now);
+  const own=id===me;
+  const rows=all(`SELECT r.id,r.distance,r.ms,r.speed AS max_speed_mps,r.accel AS max_accel_mps2,
+    r.created,r.mode,r.duel_id,r.route_id,r.eligible, t.public AS route_public
+    FROM runs r LEFT JOIN routes t ON t.id=r.route_id
+    WHERE r.user_id=? AND ${finishedRun} AND r.created BETWEEN 0 AND ?
+    AND (eligible=1 OR (? AND mode IN ('solo','ghost','route')))
+    AND (r.route_id IS NULL OR t.public=1 OR ?)
+    ORDER BY r.created DESC,r.id`,id,now,Number(own),Number(own));
   const sprints=rows.filter(r=>!r.route_id && distances.includes(r.distance));
   const records={},duels=[],solo=[];
   let improved=false, endurance=0;
   for(const row of [...rows].reverse()) {
     if(row.route_id) { endurance=Math.max(endurance,row.distance); continue; }
-    if(!distances.includes(row.distance)) continue;
+    if(!distances.includes(row.distance) && row.distance!==75) continue;
     const date=new Date(row.created).toISOString();
     if(row.mode==='duel') {
       if(!row.duel_id) continue;
@@ -382,6 +445,11 @@ function profile({all,person,settings,me,now},data) {
   // Derived, deterministic awards: refreshing, retrying or viewing a profile
   // never increments a counter. One award per condition, not per attempt.
   const medals=runnerMedals(duels,solo,now).map(m=>({...m,xp:50}));
+  const ghostMedal=medals.find(m=>m.id==='first-ghost');
+  ghostMedal.earned=solo.length>0;
+  const triple=medals.find(m=>m.id==='triple-distance');
+  triple.description='Sprinttraining über 50, 60 und 100 m';
+  triple.earned=distances.every(d=>solo.some(r=>r.target_distance_m===d));
   medals.push(
     {id:'record',name:'PERSONAL BEST',description:'Eigene Sprintzeit verbessert',earned:improved,xp:100},
     {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',earned:new Set(rows.map(r=>Math.floor(r.created/86400000))).size>=3,xp:75},
@@ -398,5 +466,6 @@ function profile({all,person,settings,me,now},data) {
   return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,
     dna:{speed,acceleration,spread,endurance:endurance || null,wins,duels:duels.length,streak:streak===-1?duels.length:streak},
     h2h:{wins:h2h.filter(d=>d.outcome==='won').length,losses:h2h.filter(d=>d.outcome==='lost').length,n:h2h.length},
-    recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created}))};
+    recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created,
+      eligible:!!r.eligible,routeId:r.route_id,shareable:!r.route_id||!!r.route_public}))};
 }

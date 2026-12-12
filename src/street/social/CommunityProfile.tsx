@@ -26,7 +26,7 @@ function Profile({id,me}:{id:string,me:string}) {
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
-      <section className="soc-hero aero-glass">
+      <section className={'soc-hero aero-glass'+(p.level>=3?' soc-award-rim':'')}>
         <div className="soc-profile-head"><Badge name={p.name}/><div>
           <h2 className="aero-title">{p.name}</h2>
           <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
@@ -46,7 +46,7 @@ function Profile({id,me}:{id:string,me:string}) {
             <h2><Activity size={21}/> Aktuelle Form</h2>
             <Tabs options={['50 m','60 m','100 m']} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
             <FormGraph form={p.form}/>
-            <p className="soc-note">Bis zu zehn gespeicherte Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p>
+            <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p>
           </section>
           <section className="aero-glass"><h2>Leistungsprofil</h2>
             <dl className="soc-metrics"><div><dt>Tempo</dt><dd>{number(p.dna.speed,'km/h',3.6)}</dd></div>
