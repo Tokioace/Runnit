@@ -1,7 +1,9 @@
+import Runner from '../../street/motion/Runner';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type ReadyLobbyProps = {
+  runnerId?:string;
   hostName: string;
   challengerName: string;
   hostReady: boolean;
@@ -18,12 +20,13 @@ type ReadyLobbyProps = {
   onAbort: () => Promise<void>;
 };
 
-function RunnerCard({ name, role, ready, isMe, number }: {
+function RunnerCard({ name, role, ready, isMe, number, runnerId }: {
+  runnerId?:string;
   name: string; role: string; ready: boolean; isMe: boolean; number: '01' | '02';
 }) {
   return (
     <div className={'race-arcade-player ' + (ready ? 'is-ready' : '')}>
-      <div className="race-arcade-avatar" aria-hidden="true">{name.trim().slice(0, 1).toUpperCase() || 'R'}</div>
+      <div className="race-arcade-avatar" aria-hidden="true">{isMe&&runnerId?<Runner userId={runnerId} portrait/>:name.trim().slice(0, 1).toUpperCase() || 'R'}</div>
       <div className="race-arcade-player-info">
         <span className="race-arcade-eyebrow">{role}{isMe ? ' · DU' : ''}</span>
         <strong className="race-arcade-player-name">{name}</strong>
@@ -95,9 +98,9 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
           <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
         </div>
         <div className="race-arcade-versus">
-          <RunnerCard role="HOST" name={hostName} ready={hostReady} isMe={isHost} number="01" />
+          <RunnerCard runnerId={props.runnerId} role="HOST" name={hostName} ready={hostReady} isMe={isHost} number="01" />
           <div className="race-arcade-vs" aria-hidden="true">VS</div>
-          <RunnerCard role="CHALLENGER" name={challengerName} ready={challengerReady}
+          <RunnerCard runnerId={props.runnerId} role="CHALLENGER" name={challengerName} ready={challengerReady}
             isMe={!isHost} number="02" />
         </div>
         <div className="race-arcade-lobby-footer">

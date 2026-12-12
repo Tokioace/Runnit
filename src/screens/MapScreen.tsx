@@ -2237,6 +2237,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         dismissedMatchId !== matchedDuel.id && (
         <ReadyLobby
           key={matchedDuel.id}
+          runnerId={street ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
             : (matchedNames[matchedDuel.hostUserId] || 'HOST')}

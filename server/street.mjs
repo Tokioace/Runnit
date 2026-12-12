@@ -1,3 +1,4 @@
+import {parseLook,choices} from '../src/street/motion/settings.ts'
 import {review} from './review.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
@@ -19,6 +20,7 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS routes(id TEXT PRIMARY KEY,owner TEXT,name TEXT,public INTEGER,meters REAL,points TEXT,parent TEXT);
     CREATE TABLE IF NOT EXISTS starts(id TEXT PRIMARY KEY,owner TEXT,route TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,speed REAL,accel REAL,steps INTEGER,mode TEXT,created INTEGER,points TEXT,eligible INTEGER,UNIQUE(user_id,duel_id));
+    CREATE TABLE IF NOT EXISTS outfits(owner TEXT PRIMARY KEY,look TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
     CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);
   `)
@@ -80,6 +82,20 @@ export function handler(db,portal){
       }
       if(action==='routes.list'||action==='routes.detail') return send(200,routes(db,user,action,data))
       if(!user) return send(401,{error:'Bitte anmelden'})
+      if(action==='outfit.save'){
+        const clean=parseLook(data.look)
+        if(Object.keys(choices).some(k=>data.look?.[k]!==clean[k]))throw Error('Ungültiger Look')
+        db.prepare('INSERT OR REPLACE INTO outfits VALUES(?,?)').run(user,JSON.stringify(clean))
+        return send(200,{ok:true})
+      }
+      if(action==='outfit.load'){
+        const saved=db.prepare('SELECT look FROM outfits WHERE owner=?').get(user)
+        return send(200,saved?parseLook(JSON.parse(saved.look)):null)
+      }
+      if(action==='outfit.clear'){
+        db.prepare('DELETE FROM outfits WHERE owner=?').run(user)
+        return send(200,{ok:true})
+      }
       if(action.startsWith('social.')) return send(200,await social({db,userId:user,action,data}))
       if(action.startsWith('routes.')) return send(200,routes(db,user,action,data))
       if(action.startsWith('lobby.')) return send(200,lobby(db,user,action,data))

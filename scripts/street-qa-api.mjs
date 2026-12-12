@@ -207,3 +207,17 @@ test('authentication attempts have an application-wide limit', async t => {
   }
   await ask(guest, 'login', { name: 'QA Alpha', password }, 429)
 })
+
+test('outfits remain private, portable and independent of measurement data',async t=>{
+  const {ask,register}=await fixture(t)
+  const {initialLook}=await import(pathToFileURL(resolve(app,'src/street/motion/settings.ts')).href)
+  const a=await register('QA First'), b=await register('QA Second')
+  await ask(a,'outfit.save',{look:{...initialLook,face:-2}},400)
+  await ask(a,'outfit.save',{look:{...initialLook,ms:1},owner:b.id})
+  assert.equal((await ask(b,'outfit.load',{owner:a.id})).body,null)
+  const again=await ask(guest,'login',{name:a.name,password})
+  const device={...again.body,cookie:again.cookie}
+  assert.deepEqual((await ask(device,'outfit.load',{})).body,initialLook)
+  await ask(device,'outfit.clear',{})
+  assert.equal((await ask(a,'outfit.load',{})).body,null)
+})

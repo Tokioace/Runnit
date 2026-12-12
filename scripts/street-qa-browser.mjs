@@ -10,6 +10,8 @@ assert.equal(target.hostname, '127.0.0.1')
 assert.equal(target.href, target.origin + '/')
 
 const playwright = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
+const sprintDistance=Number(process.env.STREET_QA_DISTANCE||60)
+assert.ok([50,60,100].includes(sprintDistance))
 const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
 assert.ok(['chromium', 'webkit'].includes(engine))
 const output = process.env.STREET_QA_OUTPUT ?? await mkdtemp(join(tmpdir(), 'street-qa-browser-'))
@@ -102,6 +104,16 @@ async function avatar(first, second) {
   await selected.waitFor()
   assert.equal(await selected.getAttribute('aria-pressed'), 'true')
   await second.goto('/runner')
+  await first.getByText('Privates Outfit im Testkonto').click()
+  await first.getByRole('button',{name:'Look sichern'}).click()
+  await first.getByText('Privat im Testkonto gesichert.').waitFor()
+  await first.getByRole('button',{name:'Team Shirt'}).click()
+  await first.getByRole('button',{name:'Vorschau laden'}).click()
+  await first.getByText(/Vorschau aus dem Konto geladen/).waitFor()
+  assert.equal(await selected.getAttribute('aria-pressed'),'true')
+  await second.getByText('Privates Outfit im Testkonto').click()
+  await second.getByRole('button',{name:'Vorschau laden'}).click()
+  await second.getByText('Noch kein Look im Testkonto.').waitFor()
   const separate = second.getByRole('button', { name: 'Singlet', exact: true })
   await separate.waitFor()
   assert.equal(await separate.getAttribute('aria-pressed'), 'false')
@@ -162,11 +174,11 @@ async function syntheticSprint(first, second) {
       },
     } })
   })
-  const solo = '/ghost-run?mode=solo&distance=60'
-  const ghost = '/ghost-run?mode=ghost&distance=60'
+  const solo = '/ghost-run?mode=solo&distance='+sprintDistance
+  const ghost = '/ghost-run?mode=ghost&distance='+sprintDistance
   await first.goto(solo)
   await second.goto(ghost)
-  await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
+  await second.getByText('Noch kein Ghost für '+sprintDistance+' m', { exact: false }).waitFor()
   await first.bringToFront()
   async function begin(label) {
     try {
@@ -182,7 +194,7 @@ async function syntheticSprint(first, second) {
     }
   }
   await begin('Solo')
-  for (let meters = 3; meters <= 72; meters += 3) {
+  for (let meters = 3; meters <= sprintDistance+18; meters += 3) {
     await delay(500)
     await first.evaluate(latitude => { window.streetQaLatitude = latitude }, 10 + meters / 111195)
     if (await first.locator('main[data-sprint=finished]').count()) break
@@ -208,10 +220,21 @@ async function syntheticSprint(first, second) {
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
   await first.screenshot({path:join(output,'Ghost-live.png')})
-  await first.getByRole('button', { name: /^Lauf abbrechen$/i }).click()
-  await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
+  if(sprintDistance===60){
+    await first.getByRole('button', { name: /^Lauf abbrechen$/i }).click()
+    await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
+  }else{
+    for(let meters=2.3;meters<=sprintDistance+16;meters+=2.3){
+      await delay(500)
+      await first.evaluate(latitude=>{window.streetQaLatitude=latitude},10+meters/111195)
+      if(await first.locator('main[data-sprint=finished]').count())break
+    }
+    await first.getByText('Niederlage',{exact:true}).waitFor()
+    await first.getByText('Messzusammenfassung privat im Konto gespeichert.',{exact:false}).waitFor()
+    await first.screenshot({path:join(output,'Ghost-finish.png')})
+  }
   await second.reload()
-  await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
+  await second.getByText('Noch kein Ghost für '+sprintDistance+' m', { exact: false }).waitFor()
 }
 
 async function routes(first, second, runner, suffix) {
@@ -313,10 +336,10 @@ async function challenge(first,second,runner){
   await first.getByText('Sprachnachricht, Profil oder Ergebnis').click()
   first.once('dialog',dialog=>dialog.accept())
   await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
-  await second.getByRole('link',{name:/Ghost · 60 m/}).click({timeout:10000})
+  await second.getByRole('link',{name:new RegExp('Ghost · '+sprintDistance+' m')}).click({timeout:10000})
   const url=second.url()
   await second.getByText('Ghost von '+runner.name,{exact:false}).waitFor()
-  assert.ok(await second.getByRole('button',{name:'100 M',exact:true}).isDisabled())
+  assert.ok(await second.getByRole('button',{name:sprintDistance===100?'50 M':'100 M',exact:true}).isDisabled())
   await first.getByRole('button',{name:'Freigabe zurückziehen'}).click()
   await first.getByText('Ghost zurückgezogen').waitFor()
   await second.goto(url)
@@ -399,7 +422,7 @@ try {
     ['sprint-entry-modes', () => sprintEntries(first)],
     ['chat-and-crew', () => chat(first, second, runnerB)],
     ['draw-save-reopen-start-abort-private-route', () => routes(first, second, runnerA, suffix)],
-    ['synthetic-solo-finish-and-ghost-abort', () => syntheticSprint(first, second)],
+    ['synthetic-solo-'+sprintDistance+'-ghost-'+(sprintDistance===60?'abort':'finish'), () => syntheticSprint(first, second)],
     ['explicit-crew-ghost-and-revoke',()=>challenge(first,second,runnerA)],
   ]) {
     try {
