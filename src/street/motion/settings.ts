@@ -36,6 +36,9 @@ export function readPref(userId: string | undefined, field: string) {
 export function writePref(userId: string | undefined, field: string, value: string) {
   try {
     localStorage.setItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]), value);
+    if (field === 'audio' || field === 'pulse' || field === 'coach') {
+      window.dispatchEvent(new Event('runnit:coach'));
+    }
     return true;
   } catch { return false; }
 }
@@ -52,6 +55,6 @@ export function shouldPlayIntro() {
   return readPref(undefined, 'intro') !== 'seen'
     && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
-export function getCoach(userId?: string) {
+export function getCoach(userId?: string): 'Zak' | 'Zoe' {
   return readPref(userId, 'coach') === 'Zak' ? 'Zak' : 'Zoe';
 }
