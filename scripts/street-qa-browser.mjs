@@ -139,10 +139,27 @@ async function sprintEntries(page) {
 }
 
 async function syntheticSprint(first, second) {
-  const instance = first.context()
-  await instance.grantPermissions(['geolocation'], { origin: target.origin })
-  const fix = (latitude = 10) => instance.setGeolocation({ latitude, longitude: 0, accuracy: 3 })
-  await fix()
+  await first.addInitScript(() => {
+    if (location.pathname !== '/ghost-run') return
+    window.streetQaLatitude = 10
+    const position = () => ({
+      coords: { latitude: window.streetQaLatitude, longitude: 0, accuracy: 3,
+        altitude: null, altitudeAccuracy: null, heading: null, speed: null },
+      timestamp: Date.now(),
+    })
+    Object.defineProperty(navigator, 'geolocation', { value: {
+      getCurrentPosition(callback) {
+        setTimeout(() => callback(position()), 0)
+      },
+      watchPosition(callback) {
+        setTimeout(() => callback(position()), 0)
+        return setInterval(() => callback(position()), 500)
+      },
+      clearWatch(id) {
+        clearInterval(id)
+      },
+    } })
+  })
   const solo = '/ghost-run?mode=solo&distance=60'
   const ghost = '/ghost-run?mode=ghost&distance=60'
   await first.goto(solo)
@@ -150,13 +167,6 @@ async function syntheticSprint(first, second) {
   await second.getByText('Noch kein Ghost für 60 m', { exact: false }).waitFor()
   await first.bringToFront()
   async function begin(label) {
-    let active = true
-    const stationary = (async () => {
-      for (let tick = 0; active; tick++) {
-        await fix(10 + (tick % 2) * 0.00000001)
-        await delay(500)
-      }
-    })()
     try {
       await first.getByRole('button', { name: /Sensoren freigeben/i }).click()
       await first.getByRole('button', { name: new RegExp(label + ' STARTEN', 'i') }).click({ timeout: 10000 })
@@ -166,21 +176,17 @@ async function syntheticSprint(first, second) {
       const state = await first.locator('main[data-sprint]').getAttribute('data-sprint')
       const notices = await first.getByRole('status').allTextContents()
       throw Error(label + ' stopped in ' + state + ': ' + notices.join(' | '), { cause: error })
-    } finally {
-      active = false
-      await stationary
     }
   }
   await begin('Solo')
   for (let meters = 3; meters <= 72; meters += 3) {
     await delay(500)
-    await fix(10 + meters / 111195)
+    await first.evaluate(latitude => { window.streetQaLatitude = latitude }, 10 + meters / 111195)
     if (await first.locator('main[data-sprint=finished]').count()) break
   }
   await first.getByRole('heading', { name: 'ZIEL ERREICHT!', exact: true }).waitFor()
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
-  await fix()
   await first.goto(ghost)
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
