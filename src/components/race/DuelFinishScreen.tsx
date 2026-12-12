@@ -1,4 +1,4 @@
-import type { SprintGhost } from '../../lib/sprintGhost';
+import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
 import Result from '../../street/Result';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -35,11 +35,19 @@ type Props = {
   isDemo: boolean;
   submissionError: string | null;
   replay?: SprintGhost | null;
+  replayIssue?: ReplayIssue | null;
   referenceReport?: DuelReferenceReport;
   rhythmDiagnosticReader?: RhythmDiagnosticReader;
   onRetrySubmit: () => Promise<void>;
   onAbort: () => Promise<void>;
   onClose: () => void;
+};
+
+const replayHelp: Record<ReplayIssue, string> = {
+  start: 'Die GPS-Position zum Start fehlt. Warte vor dem nächsten Ready-Check auf ein stabiles Signal.',
+  interrupted: 'Die Aufzeichnung wurde unterbrochen. Lass RUNNIT während des Web-Duells im Vordergrund.',
+  gap: 'Das GPS-Signal ist zu lange ausgefallen. Versuche es unter freiem Himmel erneut.',
+  incomplete: 'Die aufgezeichneten Messpunkte reichen für eine zuverlässige Rekonstruktion nicht aus.',
 };
 
 function displayTime(ms: number | null | undefined) {
@@ -52,7 +60,7 @@ function displayRunnerName(value: unknown): string {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose, replay,
+  onRetrySubmit, onAbort, onClose, replay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [rows, setRows] = useState<DuelResultRow[]>([]);
@@ -255,7 +263,9 @@ export default function DuelFinishScreen({
           <p className="race-arcade-finish-note" role="status">{comparable
             ? 'Lokaler Testvergleich · keine offizielle Wertung.'
             : 'Vergleich offen. Erst wenn beide GPS-Verläufe vollständig vorliegen, gibt es eine Testwertung.'}</p>
-          {!consistent && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.</p>}
+          {!consistent && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.
+            {replayIssue && <> {replayHelp[replayIssue]}</>}
+          </p>}
         </> : <>
         <div className="race-arcade-finish-flag" aria-hidden="true">🏁</div>
         <h2 id="duel-finish-title" className="race-arcade-finish-title">{resultTitle}</h2>

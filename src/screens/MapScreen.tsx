@@ -2376,6 +2376,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           isDemo={race.duelId.startsWith('demo-run-')}
           submissionError={finishSubmissionError}
           replay={replay?.result}
+          replayIssue={replay?.issue}
           referenceReport={race.referenceReport}
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
           onRetrySubmit={() => retryFinishedTime(race.duelId)}

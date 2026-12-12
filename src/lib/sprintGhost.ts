@@ -90,19 +90,31 @@ export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, ela
   return null;
 }
 
+export type ReplayIssue = 'start' | 'interrupted' | 'gap' | 'incomplete';
+
 /** In-memory, per-duel display data. Never appended to PendingFinish or
  * the diagnostic report. An interrupted or unprimed run has no full replay. */
 export function createDuelReplay() {
   const trace: Fix[] = [];
   let result: SprintGhost | null = null;
+  let issue: ReplayIssue | null = null;
   return {
     observe(state: GpsSprintState, recoveryEpisodes = 0) {
-      if (state.lastDecision !== 'accepted' || !state.lastAccepted || recoveryEpisodes ||
-          state.observationGapCount || trace.length >= 3000 || result) return;
+      if (state.lastDecision !== 'accepted' || !state.lastAccepted || result) return;
+      if (recoveryEpisodes || state.observationGapCount || trace.length >= 3000) {
+        issue = recoveryEpisodes ? 'interrupted' : state.observationGapCount ? 'gap' : 'incomplete';
+        return;
+      }
       trace.push({ t_ms: state.lastAccepted.timestampMs - state.startedAtMs,
         distance_m: state.distanceM, decision: state.lastDecision });
-      if (state.finishTimestampMs !== null) result = recordedSprint(state, trace);
+      if (state.finishTimestampMs !== null) {
+        result = recordedSprint(state, trace);
+        if (result) issue = null;
+        else if (!state.origin || state.origin.timestampMs > state.startedAtMs) issue = 'start';
+        else issue ??= 'incomplete';
+      }
     },
     get result() { return result; },
+    get issue() { return issue; },
   };
 }

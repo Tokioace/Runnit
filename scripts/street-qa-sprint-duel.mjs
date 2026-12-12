@@ -78,6 +78,7 @@ try{
     await (await download).saveAs(join(folder,'diagnostic-'+i+'.json'))
     if(uncertain){
       await page.getByText(/kein vollständiger GPS-Verlauf/).waitFor({timeout:18000})
+      await page.getByText(/Die GPS-Position zum Start fehlt/).waitFor()
       assert.equal(await page.getByText(/^(Sieg!|Niederlage)$/).count(),0)
     }else{
       await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:18000})

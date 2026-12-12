@@ -80,6 +80,25 @@ test('duel replay is local to one uninterrupted run and never extrapolated from 
   assert.deepEqual(clean.result.points.at(-1),{ms:6500,m:60});
   assert.equal(resumed.result,null);
   assert.equal(untouched.result,null);
+  assert.equal(clean.issue,null);
+  assert.equal(resumed.issue,'interrupted');
+  assert.equal(untouched.issue,null);
+});
+
+test('missing replay explains start evidence, GPS gaps and missing samples without exporting fixes',async()=>{
+  const {createDuelReplay}=await import('../src/lib/sprintGhost.ts');
+  const {state}=finish(100);
+  for(const [changes,reason] of [
+    [{origin:{...state.origin,timestampMs:state.startedAtMs+1}},'start'],
+    [{observationGapCount:1},'gap'],
+    [{},'incomplete'],
+  ]){
+    const replay=createDuelReplay();
+    replay.observe({...state,...changes});
+    assert.equal(replay.result,null);
+    assert.equal(replay.issue,reason);
+    assert.deepEqual(JSON.parse(JSON.stringify(replay)), {result:null,issue:reason});
+  }
 });
 
 test('street results attach measured progress, gate competition on both eligible rows',async()=>{
