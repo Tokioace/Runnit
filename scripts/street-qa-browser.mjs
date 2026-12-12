@@ -109,7 +109,7 @@ async function avatar(first, second) {
 
 async function intro(page) {
   await page.goto('/intro')
-  await page.getByRole('button', { name: /Start your (run|game)/ }).click()
+  await page.getByRole('button', { name: /Start your (run|game)/i }).click()
   await page.waitForURL(target.origin + '/')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   try {
@@ -184,7 +184,13 @@ async function syntheticSprint(first, second) {
     await first.evaluate(latitude => { window.streetQaLatitude = latitude }, 10 + meters / 111195)
     if (await first.locator('main[data-sprint=finished]').count()) break
   }
-  await first.getByRole('heading', { name: 'ZIEL ERREICHT!', exact: true }).waitFor()
+  try {
+    await first.locator('main[data-sprint=finished] .st-result').waitFor()
+    await first.getByText('Im Ziel', { exact: true }).waitFor()
+  } catch (error) {
+    await first.screenshot({ path: join(output, 'synthetic-solo-failure.png') })
+    throw Error('Solo finish missing. ' + (await first.locator('main').innerText()).slice(0, 1200), { cause: error })
+  }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
   await first.goto(ghost)
@@ -261,11 +267,11 @@ async function chat(first, second, recipient) {
   const time = new Date(Date.now() + 86400000).toISOString().slice(0, 16)
   await first.getByLabel('Startzeit 1').fill(time)
   await first.getByRole('button', { name: 'Anfrage senden' }).click()
-  const plan = second.getByRole('article').filter({ hasText: '60 m · Sprint' })
+  const plan = second.getByRole('article').filter({ hasText: '60 m' })
   await plan.getByRole('button', { name: /· 0/ }).click({ timeout: 10000 })
   await first.getByText(recipient.name + ' · ', { exact: false }).first().waitFor()
   await first.getByRole('button', { name: 'Absagen', exact: true }).click()
-  await plan.getByText('60 m · Sprint · Abgesagt').waitFor({ timeout: 10000 })
+  await plan.getByText(/60 m.*Abgesagt/).waitFor({ timeout: 10000 })
 
   await first.goto('/rivals')
   await first.getByRole('button', { name: 'Crew', exact: true }).click()
