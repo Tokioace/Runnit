@@ -1,13 +1,15 @@
 import { Clapperboard, GraduationCap, Headphones } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AudioSettings from '../../components/ui/AudioSettings';
 import Mascot from './Mascot';
 import { useCoachSettings } from './useCoachSettings';
-import type { Identity } from './settings';
+import { readPref, type Identity } from './settings';
 import './motion.css';
 
 function Controls({ userId }: Identity) {
-  const { coach, audio, haptic, voices, notice, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
+  const [bends, enableBends] = useState(() => readPref(userId, 'bends') === 'on');
+  const { coach, audio, haptic, voices, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   return <section className="aero-glass run-prefs" aria-label="Coach und Sound">
     <h2 className="aero-title"><Headphones aria-hidden /> Coach und Sound</h2>
     <div role="group" aria-label="Coach auswählen" className="run-names">
@@ -21,6 +23,14 @@ function Controls({ userId }: Identity) {
     </label>
     {audio && <p>{voices ? 'Lokale Gerätestimme für Tutorial und Streckenhinweise.' :
       'Keine deutsche Gerätestimme verfügbar. Die Hinweise im Tutorial bleiben lesbar.'} Im Sprint hörst du kurze Töne.</p>}
+    {audio && <>
+      <label>Kurven ansagen
+        <input type="checkbox" checked={bends} onChange={() => {
+          if (store('bends', bends ? 'off' : 'on')) enableBends(!bends);
+        }}/>
+      </label>
+      {bends && <p>Nur deutliche Kurven aus deiner Street Route. Prüfe den Weg und den Verkehr selbst.</p>}
+    </>}
     {typeof navigator.vibrate === 'function' &&
       <label>Haptik beim Rennen<input type="checkbox" checked={haptic} onChange={toggleHaptics}/></label>}
     {notice && <p role="alert">{notice}</p>}

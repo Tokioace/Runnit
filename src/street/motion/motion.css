@@ -9,7 +9,7 @@
 }
 .run-kit-stage.aero-glass {
   isolation:isolate; display:grid; overflow:hidden; position:relative; margin-bottom:12px;
-  height:clamp(225px,46svh,500px);
+  height:clamp(225px,min(46svh,100svh - 322px),500px);
   background:radial-gradient(ellipse at 50% 20%,#fff5,#0b549050 50%,#001e43d9 85%),
     url('/street/blocks.webp') 0 0 / cover;
 }
@@ -61,9 +61,18 @@
   position:absolute; width:48%; left:-10%; bottom:17%; mask-image:linear-gradient(black 74%,transparent);
   filter:drop-shadow(0 0 6px #89dfff); animation:run-guide .35s ease-out;
 }
-.run-coach section { position:relative; padding:6px 12px 12px; margin-left:27%; max-height:75dvh; overflow-y:auto; overflow-wrap:anywhere; }
+.run-coach section {
+  position:relative; display:grid; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr);
+  padding:6px 12px 12px; margin-left:27%; max-height:80dvh; overflow-y:auto; overflow-wrap:anywhere;
+}
+.run-coach section>div { overflow-y:auto; overscroll-behavior:contain; }
+.run-coach section>div button:focus-visible { outline-offset:-3px; }
 .run-coach header strong { color:var(--aero-lime); margin-right:auto; font-size:.91rem }
-.run-coach header { gap:0; flex-wrap:wrap }
+.run-coach header { gap:0; flex-wrap:wrap; justify-content:flex-end; }
+@media (max-height:360px) {
+  .run-coach section { display:block; max-height:88dvh; margin-left:20%; }
+  .run-coach section>div { overflow-y:visible; }
+}
 .run-coach h2 { margin:5px 0 }
 .run-coach button { border-radius:14px }
 .run-coach button:focus-visible { outline:2px solid white; outline-offset:1px; }

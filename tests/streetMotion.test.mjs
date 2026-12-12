@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   choices, getCoach, getLook, initialLook, parseLook, readPref, saveLook, shouldPlayIntro, writePref,
 } from '../src/street/motion/settings.ts';
-import { distanceCue, initialCueState } from '../src/street/motion/cues.ts';
+import { courseBends, distanceCue, initialCueState } from '../src/street/motion/cues.ts';
 
 function installBrowser(t, reduced = false) {
   const values = new Map();
@@ -111,4 +111,32 @@ test('A bad clock sample retires the crossing before the next valid observation'
   assert.equal(distanceCue(state, NaN, true, 500), undefined);
   assert.equal(distanceCue(state, 13000, true, 490), undefined);
   assert.equal(distanceCue(state, 31000, true, 400).text, 'Noch etwa 400 Meter.');
+});
+
+test('Bend previews use only isolated changes of course in the supplied running direction', () => {
+  const course = [[0,0],[.001,0],[.001,.001],[.002,.001]];
+  assert.deepEqual(courseBends(course, [0,111,222,333]), [
+    { at: 111, direction: 'links' }, { at: 222, direction: 'rechts' },
+  ]);
+  assert.deepEqual(courseBends(course, [0,100,110,220]), []);
+  assert.deepEqual(courseBends(course, [0,111,222,NaN]), []);
+  assert.deepEqual(courseBends(course, [0,111,222]), []);
+  assert.deepEqual(courseBends([[1,1],[1,1.001],[1,1.002]], [0,111,222]), []);
+  assert.deepEqual(courseBends([[1,1],[1,1.001],[1,1]], [0,111,222]), []);
+  assert.deepEqual(courseBends([[179.999,0],[-179.999,0],[-179.999,.001]], [0,222,333]), []);
+});
+
+test('Optional direction and split hints share a cooldown and do not replay near, stale or missed bends', () => {
+  const bends = [{at:110,direction:'links'}, {at:220,direction:'rechts'}, {at:355,direction:'links'}];
+  const state = initialCueState();
+  const cue = (ms, m) => distanceCue(state, ms, true, m === null ? null : 490 - m, null, { bends, progressM:m });
+  assert.equal(cue(0,0), undefined);
+  assert.equal(cue(14000,50).text, 'Die geplante Strecke führt gleich nach links.');
+  assert.equal(cue(15000,55), undefined);
+  assert.equal(cue(22000,90), undefined);
+  assert.equal(cue(31000,null), undefined);
+  assert.equal(cue(37000,170), undefined);
+  assert.equal(cue(40000,174), undefined);
+  assert.equal(cue(51000,190).text, 'Noch etwa 300 Meter.');
+  assert.equal(cue(70000,330), undefined);
 });

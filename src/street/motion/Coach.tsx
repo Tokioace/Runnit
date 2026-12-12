@@ -44,6 +44,7 @@ function Guide({ userId }: Identity) {
   const [hint, showHint] = useState('');
   const inTour = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
 
   function move(index: number) {
     const done = index < 0 || index >= steps.length;
@@ -87,6 +88,7 @@ function Guide({ userId }: Identity) {
   }, [open]);
   useEffect(() => {
     if (step === null) return;
+    if (content.current) content.current.scrollTop = 0;
     const stop = audio ? speakLocally(userId, steps[step][2]) : undefined;
     if (stop) document.addEventListener('visibilitychange', stop);
     return () => {
@@ -107,7 +109,7 @@ function Guide({ userId }: Identity) {
           onClick={toggleHaptics}><Vibrate size={20}/></button>}
         <button aria-label="Tutorial überspringen" onClick={() => move(-1)}><X/></button>
       </header>
-      <div aria-live="polite" aria-atomic="true">
+      <div ref={content} aria-live="polite" aria-atomic="true" tabIndex={0}>
         <h2>{title}</h2>
         <p>{text}</p>
         {step === 0 && <>
