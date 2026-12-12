@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
+const app = resolve(process.env.STREET_QA_APP ?? process.cwd())
+const { database, handler } = await import(pathToFileURL(resolve(app, 'server/street.mjs')).href)
+const password = 'Synthetic-Test-Only'
+const guest = { id: 'guest' }
+const points = [[0, 0], [0.001, 0]]
+
+async function fixture(t) {
+  const db = database()
+  const api = handler(db)
+  const server = createServer((req, res) => api(req, res, () => {
+    res.statusCode = 404
+    res.end()
+  }))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.closeAllConnections()
+    return new Promise(resolve => server.close(() => {
+      db.close()
+      resolve()
+    }))
+  })
+  const origin = 'http://127.0.0.1:' + server.address().port
+
+  async function ask(account, action, data = {}, status = 200, headers = {}) {
+    const response = await fetch(origin + '/api/street', {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        'x-runner': account.id,
+        ...(account.cookie ? { cookie: account.cookie } : {}),
+        ...headers,
+      },
+      body: JSON.stringify({ action, data }),
+      redirect: 'error',
+    })
+    const body = await response.json()
+    assert.equal(response.status, status, action + ': ' + JSON.stringify(body))
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    return { body, cookie: response.headers.get('set-cookie') }
+  }
+
+  async function register(name) {
+    const { body, cookie } = await ask(guest, 'register', { name, password })
+    assert.match(cookie, /^street=[a-f0-9]{64}; HttpOnly; SameSite=Strict; Path=\/api; Max-Age=86400$/)
+    return { ...body, cookie: cookie.split(';')[0] }
+  }
+
+  return { ask, register }
+}
+
+test('sessions are cookie-bound, origin-checked and revoked by logout', async t => {
+  const { ask, register } = await fixture(t)
+  const runner = await register('QA Alpha')
+  await ask(guest, 'register', { name: 'qa alpha', password }, 400)
+  await ask(guest, 'login', { name: runner.name, password: 'Bad-Test-Password' }, 400)
+  await ask(runner, 'summary', {}, 403, { origin: 'https://other.invalid' })
+  await ask(runner, 'summary', {}, 403, { 'sec-fetch-site': 'cross-site' })
+  await ask({ id: runner.id }, 'summary', {}, 401)
+  const result = await ask({ ...runner, id: 'guest' }, 'session')
+  assert.deepEqual(result.body, { id: runner.id, name: runner.name })
+  await ask(runner, 'logout')
+  await ask(runner, 'summary', {}, 401)
+  assert.equal((await ask(runner, 'session')).body, null)
+})
+
+test('private routes and saved runs are visible only to their owner', async t => {
+  const { ask, register } = await fixture(t)
+  const owner = await register('QA Alpha')
+  const other = await register('QA Bravo')
+  const route = (await ask(owner, 'routes.save', { name: 'Private QA', points })).body
+  const publicRoute = (await ask(owner, 'routes.save', { name: 'Public QA', points, public: true })).body
+  assert.deepEqual((await ask(other, 'routes.list')).body.map(item => item.id), [publicRoute.id])
+  assert.deepEqual((await ask(guest, 'routes.list')).body.map(item => item.id), [publicRoute.id])
+  await ask(other, 'routes.detail', route, 400)
+  await ask(other, 'routes.start', route, 400)
+  await ask(other, 'routes.save', { name: 'Other QA', points, parent: publicRoute.id }, 400)
+  assert.equal((await ask(owner, 'routes.detail', route)).body.id, route.id)
+  assert.ok((await ask(owner, 'routes.start', route)).body.id)
+  const recordedRun = {
+    id: 'qa-synthetic-run',
+    user_id: owner.id,
+    target_distance_m: 60,
+    elapsed_ms: 10000,
+    run_state: 'finished',
+  }
+  await ask(owner, 'sprint', { path: 'ghost_run_sessions', method: 'POST', body: recordedRun })
+  await ask(owner, 'run.save', { id: recordedRun.id, ms: 10000, distance: 60, mode: 'solo' })
+  await ask(other, 'run.read', { id: recordedRun.id }, 404)
+  assert.deepEqual((await ask(other, 'summary')).body.runs, [])
+  assert.equal((await ask(owner, 'run.read', { id: recordedRun.id })).body.eligible, 0)
+  assert.deepEqual((await ask(other, 'sprint', { path: 'ghost_run_sessions' })).body, [])
+})
+
+test('chat requests require acceptance, membership and unique sends', async t => {
+  const { ask, register } = await fixture(t)
+  const sender = await register('QA Alpha')
+  const recipient = await register('QA Bravo')
+  const outsider = await register('QA Charlie')
+  const room = (await ask(sender, 'social.create', { peer: recipient.id })).body.id
+  const message = { room, nonce: 'qa-once', kind: 'text', text: 'Synthetic QA' }
+  await ask(sender, 'social.send', message, 400)
+  await ask(recipient, 'social.thread', { room }, 400)
+  await ask(outsider, 'social.accept', { room }, 400)
+  const inbox = (await ask(recipient, 'social.inbox')).body
+  assert.equal(inbox.invites[0].id, room)
+  await ask(recipient, 'social.accept', { room })
+  assert.deepEqual((await ask(sender, 'social.send', message)).body, (await ask(sender, 'social.send', message)).body)
+  assert.equal((await ask(recipient, 'social.thread', { room })).body.posts.length, 1)
+  await ask(outsider, 'social.thread', { room }, 400)
+  await ask(recipient, 'social.block', { id: sender.id })
+  await ask(sender, 'social.thread', { room }, 400)
+  await ask(sender, 'social.create', { peer: recipient.id }, 400)
+  assert.deepEqual((await ask(sender, 'social.inbox')).body.rooms, [])
+  await ask(sender, 'social.lookup', { name: recipient.name }, 400)
+})
+
+test('authentication attempts have an application-wide limit', async t => {
+  const { ask } = await fixture(t)
+  for (let attempt = 0; attempt < 35; attempt++) {
+    await ask(guest, 'login', { name: 'QA Alpha', password: '' }, 400)
+  }
+  await ask(guest, 'login', { name: 'QA Alpha', password }, 429)
+})
