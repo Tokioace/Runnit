@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, Globe, LockKeyhole, MapPin, Pencil, Plus, RotateCcw, Share2, Undo2, Zap } from 'lucide-react'
 import { api } from './api'
-import { lengthOf, type Point, type Progress } from './geometry'
+import { meters, lengthOf, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
 import { Replay } from './Result'
 import RouteMap from './RouteMap'
+import Elevation from './ui/Elevation'
 import RouteRun from './RouteRun'
 import './routes.css'
 
@@ -28,6 +29,16 @@ function Path({json}:{json:string}){
 function Directory({userId}:Account){
   const [rows,set]=useState<Tile[]>()
   const [filter,search]=useState('')
+  const [here,locate]=useState<Point>()
+  const [locationNote,report]=useState('')
+  function nearby(){
+    if(here){locate(undefined);report('');return}
+    if(!navigator.geolocation){report('Ortung nicht verfügbar.');return}
+    report('Suche Standort …')
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      locate([coords.longitude,coords.latitude]);report('Entfernung zum Start · Luftlinie')
+    },()=>report('Standort nicht verfügbar. Suche nach Namen möglich.'),{timeout:10000})
+  }
   const [mine,own]=useState(false)
   const [error,warn]=useState('')
   useEffect(()=>{
@@ -35,7 +46,7 @@ function Directory({userId}:Account){
     api('routes.list',{},c.signal).then(set).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
   },[])
-  const list=rows?.filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const list=rows?.map(r=>({...r,away:here?meters(here,JSON.parse(r.points)[0]):0})).sort((a,b)=>a.away-b.away).filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
   return <>
     <header className="rt-hero aero-glass"><h1>Street<br/>Routes</h1><p>Deine Strecken.<br/>Deine Rekorde.</p></header>
     <div className="rt-switch aero-glass"><Link to="/races"><Zap size={18}/>Sprint</Link><strong><Flag size={18}/>Street Routes</strong></div>
@@ -43,9 +54,11 @@ function Directory({userId}:Account){
     <section className="aero-glass st-box">
       <div className="rt-switch"><button aria-pressed={!mine} onClick={()=>own(false)}>Entdecken</button><button aria-pressed={mine} onClick={()=>own(true)}>Meine Strecken</button></div>
       <input type="search" aria-label="Strecken suchen" placeholder="Strecken suchen" value={filter} onChange={e=>search(e.target.value)}/>
+      <button className="aero-button" aria-pressed={!!here} onClick={nearby}><MapPin size={16}/>{here?'Entfernung ausblenden':'Nach Nähe sortieren'}</button>
+      {locationNote&&<p role="status">{locationNote}</p>}
       {error?<p role="alert">{error}</p>:!list?<p>Strecken laden …</p>:list.length===0?<p>{mine?'Keine eigene Strecke gefunden.':'Keine passenden öffentlichen oder eigenen Strecken gefunden.'}</p>:null}
       {list?.map(r=><Link className="st-row" key={r.id} to={'?id='+r.id}>
-        <Path json={r.points}/><span>{r.name}<small>{km(r.meters)} · {r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
+        <Path json={r.points}/><span>{r.name}<small>{km(r.meters)} · {here&&km(r.away)+' entfernt · '}{r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
       </Link>)}
     </section>
     <Link className="aero-button" to="/map"><MapPin size={18}/>1v1 auf der Karte</Link>
@@ -76,7 +89,8 @@ function Editor({course}:{course?:Course}){
     </div>
     <section className="aero-glass st-box">
       <h2>{km(lengthOf(points))} · {points.length} Punkte</h2>
-      <p>Direkte Linien zwischen Punkten. Setze an jeder Kurve einen Wegpunkt. Höhenprofil nicht verfügbar.</p>
+      <p>Direkte Linien zwischen Punkten. Setze an jeder Kurve einen Wegpunkt.</p>
+      {points.length>=2&&<Elevation points={points}/>}
       <label>Streckenname<input maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder="Deine Strecke"/></label>
       <label className="st-row"><input type="checkbox" disabled={busy} checked={publish} onChange={e=>toggle(e.target.checked)}/>{publish?<Globe/>:<LockKeyhole/>}{publish?'Öffentlich':'Privat'}</label>
       {publish&&<p role="alert">Alle können den exakten Verlauf und Start und Ziel sehen. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>}
@@ -97,6 +111,8 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
     <div className="st-row"><h1>{c.name}</h1>{userId===c.owner&&<Link aria-label="Neue Version bearbeiten" className="aero-button" to={'?edit='+c.id}><Pencil size={17}/></Link>}</div>
     <div className="st-note">{km(c.meters)} · {c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · A → B</div>
     <RouteMap points={c.points}/>
+    <Elevation points={c.points}/>
+    {Boolean(c.public)&&<Link className="aero-cta" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}>1v1 · Live-Duell</Link>}
     <div className="st-duo">
       <Link className="aero-cta" to={userId?'?run='+c.id+(ghost?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
       {Boolean(c.public)&&<Link className="aero-button" to={'/rivals?route='+c.id}><Share2 size={16}/>Teilen</Link>}
@@ -129,7 +145,7 @@ export default function Streets({userId}:Account){
     {(id||q.has('create'))&& !q.has('run')&&<Link to="/routes" className="aero-button rt-back"><ArrowLeft size={17}/>Street Routes</Link>}
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
       q.has('create')||q.has('edit')?userId?<Editor key={id||'new'} course={active}/>:<Link to="/login" className="aero-cta">Anmelden</Link>:
-      q.has('run')&&active?<RouteRun course={active} userId={userId} ghost={active.history.find(r=>r.id===q.get('ghost'))}/>:
+      q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={q.has('duel')?undefined:active.history.find(r=>r.id===q.get('ghost'))}/>:
       active?<Detail course={active} userId={userId}/>:<Directory userId={userId}/>}
   </div></main>
 }

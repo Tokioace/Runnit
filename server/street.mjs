@@ -3,6 +3,7 @@ import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node
 import {promisify} from 'node:util'
 import {isValidDisplayName} from '../src/lib/accountProfile.ts'
 import {social, leaders} from './social.mjs'
+import {lobby} from './routeLobby.mjs'
 import {routes} from './routes.mjs'
 import {sprintRequest, attachRun} from './sprints.mjs'
 
@@ -37,7 +38,7 @@ export function handler(db){
       const chunks=[]
       let size=0
       for await(const part of req){
-        if((size+=part.length)>307200) return send(413,{error:'Nachricht zu groß'})
+        if((size+=part.length)>1572864) return send(413,{error:'Nachricht zu groß'})
         chunks.push(part)
       }
       const {action,data}=JSON.parse(Buffer.concat(chunks).toString())
@@ -79,6 +80,7 @@ export function handler(db){
       if(!user) return send(401,{error:'Bitte anmelden'})
       if(action.startsWith('social.')) return send(200,await social({db,userId:user,action,data}))
       if(action.startsWith('routes.')) return send(200,routes(db,user,action,data))
+      if(action.startsWith('lobby.')) return send(200,lobby(db,user,action,data))
       if(action==='sprint') return send(200,sprintRequest(db,user,data))
       if(action==='run.save') return send(200,attachRun(db,user,data))
       if(action==='run.read'){
