@@ -90,3 +90,25 @@ test('Sprint signals never queue speech or play stale crossings after loss of po
   assert.equal(sprint(12000, 2), undefined);
   assert.equal(sprint(12500, 0), undefined);
 });
+
+test('Route comparisons announce a record reference only for a clear lead over that selected ghost', () => {
+  function text(ghostGapM, recordGhost) {
+    const state = initialCueState();
+    distanceCue(state, 0, true, 600);
+    return distanceCue(state, 20000, true, 500, -3, { ghostGapM, recordGhost }).text;
+  }
+  for (const ambiguous of [null, NaN, Infinity, 0, 5, -12, 30]) {
+    assert.equal(text(ambiguous, true), 'Noch etwa 500 Meter.');
+  }
+  assert.equal(text(44, false), 'Noch etwa 500 Meter. Du liegst vorne.');
+  assert.equal(text(44, true), 'Noch etwa 500 Meter. Du liegst vor dem Rekord-Ghost.');
+  assert.equal(text(-44, true), 'Noch etwa 500 Meter. Dein Ghost liegt vorne.');
+});
+
+test('A bad clock sample retires the crossing before the next valid observation', () => {
+  const state = initialCueState();
+  distanceCue(state, 0, true, 600);
+  assert.equal(distanceCue(state, NaN, true, 500), undefined);
+  assert.equal(distanceCue(state, 13000, true, 490), undefined);
+  assert.equal(distanceCue(state, 31000, true, 400).text, 'Noch etwa 400 Meter.');
+});
