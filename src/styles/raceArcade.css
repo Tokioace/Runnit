@@ -171,3 +171,42 @@
  text-shadow:0 0 9px #d2ff37b5}
 .race-arcade-result-retry,.race-arcade-finish-actions{display:grid;gap:9px}
 @media(max-width:350px){.race-arcade-result-versus{grid-template-columns:minmax(0,1fr) 25px minmax(0,1fr)}.race-arcade-result-runner{padding:10px 6px}}
+
+/* Street preview overlays. Keep the start/abort controls inside the same
+   safe area as the countdown, including on the shortest portrait phones. */
+:is([data-sprint],[data-street-map]) .race-arcade-screen{
+  padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#0062a080,#022249 90%),url('/street/blocks.webp') center / cover #022249
+}
+:is([data-sprint],[data-street-map]) .race-arcade-light-b{background:#087eb6}
+:is([data-sprint],[data-street-map]) .race-arcade-time-ring:after{border-color:#c5ff2c transparent}
+:is([data-sprint],[data-street-map]) .race-arcade-timer-track span,
+[data-street-map] .race-arcade-live-meter span{background:linear-gradient(90deg,#04caff,#b5ff11)}
+:is([data-sprint],[data-street-map]) .race-arcade-link{min-height:44px}
+:is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-shell{
+  gap:8px;min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))
+}
+:is([data-sprint],[data-street-map]) .race-arcade-count-footer{gap:4px}
+:is([data-sprint],[data-street-map]) .race-arcade-count-center{min-height:auto;gap:14px}
+:is([data-sprint],[data-street-map]) .race-arcade-time-ring{
+  width:min(59vw,34dvh,300px);height:min(59vw,34dvh,300px);background:#002858e6
+}
+:is([data-sprint],[data-street-map]) .race-arcade-number{font-size:min(28vw,16dvh,150px)}
+:is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-sound-caption{display:none}
+[data-street-map] .race-arcade-live-panel{background:var(--aero-glass);border-color:#8ae5ff}
+[data-street-map] .race-arcade-shell>*{max-width:100%;min-width:0;overflow-wrap:anywhere}
+@media(max-height:740px){
+  :is([data-sprint],[data-street-map]) .race-arcade-countdown :is(.race-arcade-headline h2,.race-arcade-color-strip){display:none}
+  :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-duel-tag{margin-top:0;padding:4px 15px}
+  :is([data-sprint],[data-street-map]) .race-arcade-confirm{padding:6px;gap:4px}
+  [data-street-map] .race-arcade-live .race-arcade-shell{gap:6px}
+  [data-street-map] .race-arcade-live-panel{padding:10px}
+  [data-street-map] .race-arcade-mini-stat{padding:5px 0}
+  [data-street-map] .race-arcade-live-big{line-height:1.15}
+}
+@media(max-height:610px){
+  :is([data-sprint],[data-street-map]) .race-arcade-time-ring{width:29dvh;height:29dvh}
+  :is([data-sprint],[data-street-map]) .race-arcade-number{font-size:15dvh}
+  :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-topline{display:none}
+  [data-street-map] .race-arcade-live .race-arcade-headline h2{display:none}
+}
