@@ -8,6 +8,7 @@ import { useRaceCoach } from './motion/useRaceCoach'
 import { playArcadeFinishSfx,scheduleArcadeStartSfx,unlockRaceAudio } from '../lib/arcadeRaceAudio'
 import { duelClockDiscontinuous } from '../lib/duelClock'
 import { readPref } from './motion/settings'
+import RouteTrace from './RouteTrace'
 import Result from './Result'
 import RouteLobby from './live/RouteLobby'
 import { km,clock,type Course,type Entry } from './Routes'
@@ -143,11 +144,12 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   return <section className="st-stack rt-run">
     <small>STREET ROUTES · {km(course.meters)}</small><h1>{course.name}</h1>
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
-      <Result userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={standing?.opponentMs??ghost?.ms}/></>:
+      <Result path={course.points} userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={standing?.opponentMs??ghost?.ms}/></>:
       <div className="st-box aero-glass">
         {active||phase==='saving'?<>
           <small>{phase==='saving'?'ZIEL · SPEICHERN …':'LIVE · GPS-ZEIT'}</small>
           <b className="rt-clock">{clock(step.ms)}</b>
+          <RouteTrace path={course.points} progress={step.m}/>
           <progress value={step.m} max={course.meters} aria-label="Streckenfortschritt"/>
           <h2>{km(step.m)} · noch {km(course.meters-step.m)}</h2>
           {ghost&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}

@@ -112,6 +112,9 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
     <div className="st-note">{km(c.meters)} · {c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · A → B</div>
     <RouteMap points={c.points}/>
     <Elevation points={c.points}/>
+    {board.length>0&&<div className="st-box aero-glass"><small>STRECKENREKORD · TESTWERTUNG</small>
+      <button className="st-row" onClick={()=>pick(board[0].id)}><span>{board[0].name}</span><strong>{clock(board[0].ms)}</strong><ChevronRight size={17}/></button>
+    </div>}
     {Boolean(c.public)&&<Link className="aero-cta" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}>1v1 · Live-Duell</Link>}
     <div className="st-duo">
       <Link className="aero-cta" to={userId?'?run='+c.id+(ghost?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
@@ -123,8 +126,9 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       <p>{tab==='Rangliste'?'Freiwillig geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {!rows.length&&<p>Keine Zeiten vorhanden.</p>}
       {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
-        <span>{tab==='Rangliste'?(i+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
-      {selected&&<><h2>Ghost · {selected.name}</h2><Replay userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/><button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
+        <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
+      {selected&&<><h2>Ghost · {selected.name}</h2>
+      <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/><button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
     </section>
   </>
 }

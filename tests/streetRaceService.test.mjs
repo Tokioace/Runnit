@@ -100,3 +100,23 @@ test('route version, server starts and validated in-memory route finishes', t=>{
   assert.equal(call('red','status').state,'completed')
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM starts').get().n,0)
 })
+
+import {review} from '../server/review.mjs'
+test('result compares prior times, ignores later runs, excludes private rivals and checks caller',t=>{
+  const db=accounts(t)
+  const add=(id,name,ms,created,eligible)=>db.prepare("INSERT INTO runs(id,user_id,route_id,distance,ms,mode,created,eligible,points) VALUES(?,?,'route',100,?,'route',?,?,'[{},{}]')").run(id,name,ms,created,eligible)
+  add('old','red',15300,1,1)
+  add('public','blue',14100,2,1)
+  add('private','other',12000,3,0)
+  add('current','red',13000,4,1)
+  add('later','red',12100,5,1)
+  assert.deepEqual(review(db,'red',{id:'current'}),{complete:true,pb:15300,previous:2,rank:1})
+  assert.throws(()=>review(db,'blue',{id:'current'}))
+  assert.deepEqual(review(db,'other',{id:'private'}),{complete:true,pb:null})
+})
+
+test('two plausible endpoints cannot skip a hairpin between observations',()=>{
+  const apply=routeTracker([[0,0],[.0001,0],[.0001,.00009],[0,.00009],[-.001,.00009]])
+  apply(fix(0,0,1))
+  assert.throws(()=>apply({point:[0,.00009],accuracy:1,ms:2800}),/Kurve/)
+})

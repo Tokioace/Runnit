@@ -1,3 +1,4 @@
+import {review} from './review.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -83,9 +84,13 @@ export function handler(db){
       if(action.startsWith('lobby.')) return send(200,lobby(db,user,action,data))
       if(action==='sprint') return send(200,sprintRequest(db,user,data))
       if(action==='run.save') return send(200,attachRun(db,user,data))
+      if(action==='run.review') return send(200,review(db,user,data))
       if(action==='run.read'){
         const row=db.prepare('SELECT * FROM runs WHERE id=? AND user_id=?').get(data.id,user)
-        if(row) return send(200,{...row,points:JSON.parse(row.points||'[]')})
+        if(row){
+          const route=row.route_id&&db.prepare('SELECT points FROM routes WHERE id=? AND (owner=? OR public=1)').get(row.route_id,user)
+          return send(200,{...row,path:route?JSON.parse(route.points):undefined,points:JSON.parse(row.points||'[]')})
+        }
       }
       send(404,{error:'Nicht verfügbar'})
     } catch(e) {

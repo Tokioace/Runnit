@@ -37,3 +37,16 @@
 .st-transport{display:flex;align-items:center;gap:10px}
 .st-transport button{min-width:44px;min-height:44px;display:grid;place-items:center}
 .st-transport input[type=range]{margin:0;min-width:0;accent-color:var(--aero-lime);box-shadow:none;padding:0}
+.st-result header{position:relative;isolation:isolate;min-height:clamp(124px,20vh,188px);align-items:flex-end;border:1px solid #c1fbffb0;border-radius:16px;padding:12px;box-shadow:0 3px 12px #0017407a,inset 0 0 10px #63d8ff88;text-shadow:0 2px 6px #001335;overflow:hidden}
+.st-result header:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,#00235377 60%,#001639f5),var(--finish) center 38%/cover}
+.st-result .st-victory{--finish:url('/street/finish.webp')}
+.st-result .st-chase{--finish:url('/street/river.webp')}
+.st-result header span{font-size:clamp(1.3rem,5.7vw,2.1rem);text-transform:uppercase;letter-spacing:-.02em}
+.st-result header b{line-height:1.04;font-size:clamp(1.5rem,6.7vw,2rem)}
+.st-result .st-metrics{font-style:italic;min-height:40px}
+.st-metrics small{font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.st-result .st-timeline{background:linear-gradient(160deg,#0456a69c,#01163ce8 65%),url('/street/blocks.webp') center 65%/cover}
+@media (prefers-reduced-motion:no-preference){
+ .st-result header:before{animation:finish-reveal .72s ease-out}
+ @keyframes finish-reveal{from{transform:scale(1.13);filter:brightness(1.24)}}
+}

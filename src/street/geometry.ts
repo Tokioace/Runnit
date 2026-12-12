@@ -47,6 +47,16 @@ export function routeTracker(path:Point[]) {
         if(off<best){best=off;next=along}
       }
       if(best>fix.accuracy+4 || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
+      // Endpoints alone can match opposite sides of a narrow bend. Require
+      // any crossed waypoint to be near the segment between observations.
+      for(let i=1;i<path.length-1 && distances[i]<next;i++){
+        if(distances[i]<=m)continue
+        const a=last.point, b=fix.point, corner=path[i]
+        const x=(b[0]-a[0])*scale, y=b[1]-a[1]
+        const ratio=Math.max(0,Math.min(1,((corner[0]-a[0])*scale*x+(corner[1]-a[1])*y)/(x*x+y*y||1)))
+        const off=meters(corner,[a[0]+ratio*(b[0]-a[0]),a[1]+ratio*y])
+        if(off>Math.max(last.accuracy,fix.accuracy)+4)throw Error('Kurve nicht ausreichend erfasst')
+      }
       m=Math.max(m,next)
       finished=m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total
       if(finished) m=total
@@ -57,8 +67,13 @@ export function routeTracker(path:Point[]) {
   }
 }
 export function atTime(trace: Progress[], ms:number){
-  const i=trace.findIndex(p=>p.ms>=ms)
-  if(i<0) return trace[trace.length-1]?.m ?? 0
+  let i=0, hi=trace.length
+  while(i<hi){
+    const mid=(i+hi)>>>1
+    if(trace[mid].ms<ms)i=mid+1
+    else hi=mid
+  }
+  if(i===trace.length) return trace[trace.length-1]?.m ?? 0
   if(!i) return trace[0].m
   const a=trace[i-1], b=trace[i]
   return a.m+(b.m-a.m)*(ms-a.ms)/(b.ms-a.ms)

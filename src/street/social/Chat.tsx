@@ -115,7 +115,7 @@ function Bubble({p,me,act,report}:{p:Post,me:string,act:Action,report:()=>void})
   const mine=p.author===me;
   const {result,times,distance}=p.body;
   const mode=p.body.mode || (p.body.route?'route':'duel');
-  const start=mode==='duel'?'/map?distance='+distance:mode==='route' ? p.route&&'/routes?id='+encodeURIComponent(p.route.id):'/ghost-run?mode='+mode+'&distance='+distance;
+  const start=mode==='duel'?'/map?distance='+distance:mode==='route' ? p.route&&'/routes?run='+encodeURIComponent(p.route.id)+'&duel=1':'/ghost-run?mode='+mode+'&distance='+distance;
   const plan=times&&<div>
     <b>{modeName[mode]}{distance?' · '+distance+' m':''} · {p.cancelled?'Abgesagt':'Startzeit'}</b>
     {!p.cancelled&&<>
@@ -125,7 +125,7 @@ function Bubble({p,me,act,report}:{p:Post,me:string,act:Action,report:()=>void})
       {p.votes.map(v=><small key={v.id}>{v.name} · {v.choice===-1?'abgelehnt':stamp(times[v.choice])}</small>)}
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
-        {start&&<Link className="aero-cta" to={start}>{mode==='duel'?'1v1-Lobby':mode==='route'?'Strecke öffnen':'Lauf öffnen'}</Link>}
+        {start&&<Link className="aero-cta" to={start}>{mode==='duel'?'1v1-Lobby':mode==='route'?'Zur Streckenlobby':'Lauf öffnen'}</Link>}
       </div>
     </>}
   </div>;
