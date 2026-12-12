@@ -85,6 +85,10 @@ test('private routes and saved runs are visible only to their owner', async t =>
   await ask(other, 'routes.save', { name: 'Other QA', points, parent: publicRoute.id }, 400)
   assert.equal((await ask(owner, 'routes.detail', route)).body.id, route.id)
   assert.ok((await ask(owner, 'routes.start', route)).body.id)
+  const version = (await ask(owner, 'routes.save', { name: 'QA Version', points, parent: route.id })).body
+  assert.notEqual(route.id, version.id)
+  assert.equal((await ask(owner, 'routes.detail', version)).body.parent, route.id)
+  assert.deepEqual((await ask(owner, 'routes.detail', version)).body.history, [])
   const recordedRun = {
     id: 'qa-synthetic-run',
     user_id: owner.id,
@@ -96,8 +100,50 @@ test('private routes and saved runs are visible only to their owner', async t =>
   await ask(owner, 'run.save', { id: recordedRun.id, ms: 10000, distance: 60, mode: 'solo' })
   await ask(other, 'run.read', { id: recordedRun.id }, 404)
   assert.deepEqual((await ask(other, 'summary')).body.runs, [])
+  assert.deepEqual((await ask(guest, 'summary')).body.runs, [])
   assert.equal((await ask(owner, 'run.read', { id: recordedRun.id })).body.eligible, 0)
   assert.deepEqual((await ask(other, 'sprint', { path: 'ghost_run_sessions' })).body, [])
+})
+
+test('crew invitations and race plans honor membership and authorship', async t => {
+  const { ask, register } = await fixture(t)
+  const organizer = await register('QA Alpha')
+  const member = await register('QA Bravo')
+  const outsider = await register('QA Charlie')
+  const room = (await ask(organizer, 'social.create', { title: 'QA Crew' })).body.id
+  await ask(organizer, 'social.invite', { room, id: member.id })
+  await ask(member, 'social.thread', { room }, 400)
+  await ask(member, 'social.accept', { room })
+  await ask(member, 'social.invite', { room, id: outsider.id }, 400)
+  const times = [Date.now() + 300000]
+  const plan = { room, kind: 'plan', nonce: 'qa-proposal', times, distance: 60 }
+  await ask(organizer, 'social.send', { ...plan, distance: 75 }, 400)
+  await ask(organizer, 'social.send', { ...plan, times: [Date.now() - 300000] }, 400)
+  const { id: post } = (await ask(organizer, 'social.send', plan)).body
+  await ask(outsider, 'social.vote', { room, post, choice: 0 }, 400)
+  await ask(member, 'social.cancel', { room, post }, 400)
+  await ask(member, 'social.vote', { room, post, choice: 0 })
+  assert.equal((await ask(organizer, 'social.thread', { room })).body.posts[0].votes[0].id, member.id)
+  await ask(organizer, 'social.cancel', { room, post })
+  await ask(member, 'social.vote', { room, post, choice: 0 }, 400)
+  await ask(organizer, 'social.kick', { room, id: member.id })
+  await ask(member, 'social.thread', { room }, 400)
+})
+
+test('community profiles keep details private unless opted in', async t => {
+  const { ask, register } = await fixture(t)
+  const owner = await register('QA Alpha')
+  const other = await register('QA Bravo')
+  const settings = { accepts: true, notices: true, city: 'Test City', country: 'Test Country' }
+  await ask(owner, 'social.settings', { ...settings, listed: false })
+  const query = { id: owner.id }
+  assert.deepEqual((await ask(other, 'social.profile', query)).body, {
+    id: owner.id, name: owner.name, private: true,
+  })
+  await ask(owner, 'social.settings', { ...settings, listed: true })
+  assert.equal((await ask(other, 'social.profile', query)).body.city, settings.city)
+  await ask(owner, 'social.block', { id: other.id })
+  await ask(other, 'social.profile', query, 400)
 })
 
 test('chat requests require acceptance, membership and unique sends', async t => {
