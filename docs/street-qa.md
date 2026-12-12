@@ -11,7 +11,42 @@ STREET_QA_ORIGIN=http://127.0.0.1:5173 node scripts/street-qa-browser.mjs
 
 Der API-Test startet einen eigenen Loopback-Server mit frischer SQLite-Datenbank im Arbeitsspeicher. `STREET_QA_APP` ermöglicht die Ausführung gegen einen anderen lokalen Experiment-Worktree. Der Browsertest benötigt Playwright mit Chromium. `STREET_QA_PLAYWRIGHT` kann auf ein vorhandenes Playwright-Modul und `STREET_QA_BROWSER` auf eine vorhandene Browserdatei zeigen. `STREET_QA_OUTPUT` bestimmt den Screenshot-Ordner. Mit `STREET_QA_SMOKE=0` läuft nur die Browser-Interaktionssuite. `STREET_QA_ENGINE=webkit` benötigt die entsprechende Playwright-WebKit-Laufzeit.
 
-## Prüfumfang
+## Abschlussprüfung vom 12. Dezember 2026
+
+Web-Code auf `06ae35e2`. Danach wurde der Test für das Ghost-Ziel bei 60 m vom Abbruchfall getrennt. Der vollständige Funktionsstand, die technischen Grenzen und der Migrationsplan stehen in [Street Rivals · Übergabe](street-rivals-status.md).
+
+In einer isolierten Installation mit Node 24, Playwright, Chromium und laufender Web-Beta ausführen. Die regulären Tests verwenden keine produktiven Zugangsdaten.
+
+```bash
+node_modules/.bin/tsc --noEmit
+npm run test:gps
+node --test scripts/street-qa-api.mjs src/street/live/routeLobby.test.mjs
+export STREET_QA_ORIGIN=http://127.0.0.1:5173
+STREET_QA_ABORT_GHOST=1 node scripts/street-qa-browser.mjs
+for distance in 50 60 100
+do
+  STREET_QA_DISTANCE=$distance STREET_QA_SMOKE=0 node scripts/street-qa-browser.mjs
+  STREET_QA_DISTANCE=$distance node scripts/street-qa-sprint-duel.mjs
+done
+STREET_QA_DISTANCE=100 STREET_QA_NO_ANCHOR=1 node scripts/street-qa-sprint-duel.mjs
+node scripts/street-qa-route-duel.mjs
+```
+
+| Nachweis im Abnahmepaket | Ergebnis |
+| --- | --- |
+| `final-gps.log`, `final-api.log`, `final-tsc.log` | 1.666 Tests der GPS-Suite, acht API- und fünf Lobbytests bestanden. TypeScript ohne Fehler. |
+| `final-build.log`, `final-standard.log` | Separater Street- und Standard-Build erfolgreich. Warnungen zur Dateigröße beachten. |
+| `final-matrix.log`, `chat-final-2.log` | 117 Hochformatansichten, elf Browserabläufe, zusätzlicher Chat-Test auf 320 × 568. |
+| `rc-50.log`, `final-ghost.log`, `rc-100.log` | Solo und anschließender Ghost-Lauf bis zum Ziel für alle drei Distanzen. Die Matrix prüfte zusätzlich den 60-m-Abbruch. |
+| `sprintduel-50.log`, `sprintduel.log`, `final-duel-0.log` | Erfolgreiche 50-, 60- und 100-m-Duelle mit zwei getrennten Sitzungen, gegensätzlichen Ergebnissen und vollständigen Spuren. |
+| `sprintduel-100.log`, `rc-duel100.log`, `confirm-sprint-*.log` | Erster 100-m-Versuch mit fehlenden Spuren auf beiden Seiten, Ursache offen. Wiederholung und drei weitere Durchläufe erfolgreich. |
+| `final-duel-1.log` | Ungenaues GPS vor dem Start. Beide Seiten zeigen den fehlenden Startnachweis, keine Siegerwertung. |
+| `candidate-duel*.log` | Zwei abgeschlossene Street-Route-Duelle mit synthetischen Koordinaten und zwei Sitzungen. |
+| `pg-race.log`, `street-ios-portrait.log` | Isolierte SQL-Suite und 40 Python-Tests zur iOS-Projektvorbereitung bestanden. Keine reale Geräteprüfung. |
+
+Die Logs beziehen sich auf die einzelnen Testzeitpunkte. Temporäre Dateipfade darin gelten nur für die damalige Entwicklungsumgebung. Die Dateien unter Bilder zeigen synthetische Testkonten. Diagnosedateien und Datenbanken sind nicht Teil des Archivs.
+
+## Frühere Integrationsprüfungen
 
 | Prüfung | Beobachtung |
 | --- | --- |

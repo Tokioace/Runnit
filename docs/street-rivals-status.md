@@ -1,0 +1,77 @@
+# RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
+
+Stand 12. Dezember 2026 · Code der Web-App `06ae35e2` · Branch `experiment/runnit-next-gen-street-rivals`
+
+**Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## In fünf Minuten ausprobieren
+
+1. In der privaten Vorschau das Intro unter `/intro` ansehen. Unter `/login?register=1` einen erfundenen Runner-Namen und ein eigenes Testpasswort mit mindestens acht Zeichen benutzen. Keine echten Zugangsdaten, privaten Strecken oder vertraulichen Nachrichten verwenden.
+2. Zak oder Zoe wählen, das Tutorial durchgehen und im Creator ein Outfit speichern. Das Aussehen bleibt lokal erhalten. Eine private Sicherung im Testkonto ist optional.
+3. Unter Rennen zwischen Sprint und Street Routes wechseln. Erst eine kurze private Strecke mit mehreren Wegpunkten zeichnen und nach dem Speichern wieder öffnen. Die Karten- und Höhenansichten sind von externen Diensten abhängig. Vor Ort Strecke, Auslauf und Verkehr selbst prüfen.
+4. Über zwei getrennte Browsersitzungen mit zwei Testkonten Einladungen, Crew, Terminwahl oder ein Duell ausprobieren. Die Vorschau startet leer. Ohne passende echte Läufe bleiben Bestzeiten, Rang und manche DNA-Werte offen.
+5. Die Screenshots im Abnahmepaket zeigen auch die Rennergebnisse mit simulierten Bewegungen. Für Tests am Schreibtisch ist kein echter Lauf nötig.
+
+Der Vorschau-Server erstellt bei jedem Start eine neue temporäre SQLite-Datenbank. Auf dem Gerät gespeicherte Einstellungen können den Serverneustart überdauern. Nur in einer isolierten Umgebung betreiben. Der Vorschau-Server lauscht auf allen Netzwerkschnittstellen.
+
+## Stand pro Bereich
+
+| Bereich | In der Web-Beta umgesetzt | Offen bis zur Abnahme |
+| --- | --- | --- |
+| Home und Navigation | Glaskarten, Stadt- und Sportmotive, nächste Rennen, Rivalen, Bestzeiten, Sprint-Orte und Ranglisten. Hochformat mit variablen Bildschirmbreiten. | Referenzvergleich auf iPhone, VoiceOver, echte Tastatur und Safe Areas, noch feinere Übergänge und Lesbarkeit bei Bewegung. |
+| Zak, Zoe und eigener Runner | Originalfiguren aus `public/runnit-legends-hero.webp`, Brillen auf den Augen, Projektlogo aus `public/runnit-metal-logo.svg`. Überspringbares animiertes Intro mit neun Abschnitten, Tutorial, Coach-Wahl, Signale, lokale deutsche Stimmen, Haptik und reduzierte Bewegung. Creator für Gesicht, Haare, Körperbau, Kleidung, Schuhe, Farben und Accessoires. | Die Laufanimation ist stilisiert. Filmreife Rennen, Blicke, Mimik, durchgängige individuelle Posen, finale Musik und zwei freigegebene Markenstimmen fehlen. Dafür werden passende Originalposen bzw. animierbare Figuren und Nutzungsrechte benötigt. |
+| Sprint | Neue Sprints über 50, 60 und 100 m, getrennte historische 75-m-Daten. Solo, gespeicherter Ghost, 1v1, Bereitschaft, Countdown, Live-Anzeige und Ziel. Optionale Suche nach geeigneten Geraden mit Sicherheitsfiltern. | Wiederholbare Messgenauigkeit, Freigabe der Streckenvorschläge im Feld, vollständige Migration und Prüfung alter Clients. Ein nicht reproduzierter 100-m-Ausfall bleibt offen. |
+| Street Routes | A–B und Rundkurse mit Wegpunkten, Distanz, optionalem Höhenprofil, privater oder öffentlicher Sichtbarkeit, Versionierung, Suche, GPS-Prüfung, Rekorden, Ghost und zeitlich koordiniertem Duell. | Straßenschluchten, Abkürzungen, Netzverlust und Laufstrecken unter realen Bedingungen erproben. Öffentliche Routen können sensible Orte offenlegen. Externe Daten sind keine Sicherheitsfreigabe. |
+| Ergebnisse, Rivalen und DNA | Zeitvergleich, Revanche, relative Messpunkte als Replay, teilbare Bildkarte, Historie, Rang, Form, Radar und Profilzugriff. Testwertungen werden gekennzeichnet. Keine künstliche Reaktionszeit bei fehlenden Sensordaten. | Echte ELO- und Rekordübernahmen mit den bestehenden Konten abgleichen, Reaktions- und Bewegungsdaten gegen Referenzmessungen prüfen, Vergleichsgruppen und Mehrfachvergabe unter Last testen. |
+| Chat und Crew | Direkte Anfragen, Gruppen, Einladungen, Sprachnachrichten, freigegebene Strecken und Ghosts, Terminabstimmung, Rennanfragen, Lobby, Sperren, Meldungen, Zugriffskontrolle und Limits. | Mehrere Personen können planen. Ein Rennen trägt zwei Teilnehmende. Live-Telefonie und Video haben keinen eingerichteten Medien- und Signalisierungsdienst. Geräte-Push, Moderationsbetrieb und Hintergrundzustellung sind offen. |
+| Technik und Datenschutz | Getrennter Street-Build, lokale Sitzungen, Testserver mit serverseitigen Prüfungen, vorbereitete SQL-Änderungen und native Distanzänderungen im Experiment. | Produktionsfähige Sitzungen und Speicherung, Rechteprüfung einschließlich RLS, Löschfristen, Last- und Missbrauchstests, Abnahme der alten und neuen Rennpfade. |
+
+Die zusätzlichen Sport- und Landschaftsmotive liegen unter `public/street/`. Die im Chat und in der Vorlage gezeigten Beispielzeiten und Personen haben keine Testkonten oder Ranglisteneinträge erzeugt.
+
+## Tatsächliche Prüfungen
+
+- TypeScript, normaler Build und Street-Build erfolgreich. Die GPS-Testsuite meldete 1.666 bestandene Tests ohne Überspringen. Daneben bestanden 13 lokale API- und Lobbytests. Im Projekt existiert kein eigenes Lint-Skript. Das Paket-Audit meldete im geprüften Stand keine bekannten Schwachstellen.
+- Der Karten-Worker umfasst minifiziert etwa 1.085 kB und komprimiert etwa 294 kB. Die Build-Warnung zu großen Dateien bleibt relevant. Bildrate, Akku, Speicher und Ladezeit auf älteren iPhones sind offen.
+- Chromium mit erfundenen Testkonten und synthetischen Koordinaten. 13 Seiten auf neun Hochformatgrößen von 320 × 568 bis 440 × 956, insgesamt 117 Aufrufe ohne horizontales Überlaufen der Seite. Das ist keine Garantie gegen verdeckte Bedienelemente. Der Chat wurde zusätzlich auf 320 × 568 geprüft und korrigiert.
+- Zwei-Konten-Duelle über 50, 60 und 100 m sowie zwei erfolgreiche Street-Route-Duelle. Die Sprint-Paarung erfolgte im Test per lokaler API, Bereitschaft und Rennen im Browser. Das Streckenduell wurde auch mit einseitiger Verzögerung geprüft. Externe Kartenaufrufe waren in der Browsermatrix gesperrt.
+- **Offener Fehler** Beim ersten regulären 100-m-Duell fehlten auf beiden Geräten vollständige Replay-Spuren. Die App zeigte keinen Sieger. Ein Wiederholungslauf, drei weitere reguläre Durchläufe und der Abschlusstest gelangen. Die Ursache bleibt unbekannt. Absichtlich ungenaues Start-GPS verhinderte separat die Wertung und zeigte jetzt den Grund an. Dieser Gegenversuch beweist keine Ursache des ersten Ausfalls.
+- Lokale PostgreSQL-Prüfungen mit isoliertem Schema erfolgreich. 40 Python-Tests zur iOS-Projektvorbereitung bestanden. Kein signierter iOS-Build, kein echter iPhone-Lauf und kein TestFlight-Test. WebKit-Download blockiert mit HTTP 403, lokaler Ersatz nicht lauffähig. Gerätemikrofon, Kopfhörer, Stummschalter, Sperrbildschirm, Audio-Unterbrechungen, GPS und IMU bleiben offen.
+- Die Testberichte und Bilder stammen aus mehreren Integrationsständen. Die Protokolle enthalten auch den fehlgeschlagenen 100-m-Versuch. Technische Details stehen in `docs/street-qa.md`.
+
+## Sicherer Weg zur Integration
+
+1. Vor dem nächsten Abgleich mit dem aktuellen Entwicklungsstand den zugrunde liegenden Commit und CI prüfen. Eine getrennte Staging-Umgebung mit synthetischen oder anonymisierten Daten und getesteter Wiederherstellung einrichten. Keine produktiven Schlüssel in der Beta.
+2. Die Kandidaten unter `db/release-candidates/` separat prüfen. Neue Distanzen in API, Constraints, Validierung und regionalen Wertungen gemeinsam unterstützen. Historische 75-m-Werte behalten und separat lesen. Bestehende Datensätze weder umbenennen noch löschen. Altclients gezielt testen.
+3. Testserver-Funktionen auf die vorhandene Authentifizierung und persistente Datenbank übertragen. Zugriffe pro Mitglied und Objekt mit RLS absichern. Widerruf, Blockierung, Zweitkonto, Wiederholung, veraltete Streckenversionen und parallele Zieleinläufe prüfen. SQLite-Testdaten nicht übernehmen.
+4. Mit zwei physischen Geräten und unabhängiger Zeitreferenz je Distanz und Untergrund wiederholt messen. Bei fehlendem Replay die lokale Ursache, Startqualität und Unterbrechungen festhalten. Das bestehende Messverfahren und die Sperre unvollständiger Vergleiche beibehalten. Offene Sensor- und Releaseprüfungen im Tracker #399 einzeln abnehmen.
+5. Erst nach bestandener Staging-, Design-, Sicherheits- und Geräteprüfung über eine getrennt freizugebende Übernahme entscheiden. Bei Regressionen die neue Oberfläche deaktivieren und die unabhängigen alten Lesepfade erhalten. Keine automatische Veröffentlichung.
+
+## Aufwand und Budget
+
+**Planungsschätzung ab diesem Stand.** Fünf Arbeitsstränge können Teile parallel entwickeln. Geräteversuche, Vergleichsmessungen, Freigaben, Integration und erneute Tests bauen aufeinander auf. Die Wochen sind Kalenderzeit bei fortlaufender Bearbeitung mit zeitnahem Zugang zu Staging, Geräten, Testpersonen und Medien. Eine Wartezeit auf externe Store-Prüfung ist nicht enthalten.
+
+| Szenario | Restzeit | Annahmen |
+| --- | --- | --- |
+| Optimistisch | 4–6 Wochen | Geräte und Medien sofort verfügbar, keine neue Messregression, geringe Nacharbeit am Backend. |
+| Realistisch | 8–14 Wochen | Mehrere iPhone-Messreihen, Backend- und Medienarbeit parallel, mindestens zwei Integrations- und Korrekturrunden. |
+| Pessimistisch | 16–24 Wochen oder länger | Reproduzierbare Sensorprobleme, Überarbeitung der Hintergrundmessung, Verzögerungen bei Medien oder Zugängen. |
+
+Als Planungsgrundlage veranschlage ich überlappend etwa 2–4 Wochen für Backend und Migration, 3–6 für Geräte- und Renntechnik, 3–6 für Figuren, Bewegung, Audio und Design sowie anschließend 2–4 für gemeinsame Abnahme, Fehlerbehebung und Optimierung. Das sind Erfahrungswerte mit großer Unsicherheit. Bestandene Tests und geänderte Dateien ergeben keinen belastbaren Fertigstellungsprozentsatz.
+
+Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier keinen Zugriff auf die Pro-Wochenanzeige, den Gesamtverbrauch pro Agent oder eine verlässliche Umrechnung in Credits. Daher sind weder das Erreichen von 10 % noch eine Reichweite von 2.500 Credits belegbar. Eine beobachtete Differenz vor und nach einem Zeitfenster kann den Gesamtverbrauch bei vergleichbarer Arbeit grob einordnen, sofern keine anderen Sitzungen oder Rücksetzungen einfließen. Sie trennt die einzelnen Agenten nicht auf.
+
+## Lokal nachvollziehen
+
+Basis des inkrementellen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+
+```bash
+git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
+git fetch /pfad/RUNNIT-Street-Rivals.bundle refs/heads/experiment/runnit-next-gen-street-rivals
+git worktree add --detach ../runnit-webtest FETCH_HEAD
+cd ../runnit-webtest
+npm ci
+npm run build:street
+npm run preview:street
+```
+
+Geprüft mit Node 24.22.3. Die lokale Vorschau läuft standardmäßig auf Port 5173. Entwicklungs- und Hauptbranch blieben unberührt. Es gab keinen Push, keine Produktionsmigration und keine Veröffentlichung.

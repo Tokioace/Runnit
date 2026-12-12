@@ -12,6 +12,7 @@ assert.equal(target.href, target.origin + '/')
 const playwright = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const sprintDistance=Number(process.env.STREET_QA_DISTANCE||60)
 assert.ok([50,60,100].includes(sprintDistance))
+const abortGhost = process.env.STREET_QA_ABORT_GHOST === '1'
 const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
 assert.ok(['chromium', 'webkit'].includes(engine))
 const output = process.env.STREET_QA_OUTPUT ?? await mkdtemp(join(tmpdir(), 'street-qa-browser-'))
@@ -221,7 +222,7 @@ async function syntheticSprint(first, second) {
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
   await first.screenshot({path:join(output,'Ghost-live.png')})
-  if(sprintDistance===60){
+  if(abortGhost){
     await first.getByRole('button', { name: /^Lauf abbrechen$/i }).click()
     await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
   }else{
@@ -425,7 +426,7 @@ try {
     ['sprint-entry-modes', () => sprintEntries(first)],
     ['chat-and-crew', () => chat(first, second, runnerB)],
     ['draw-save-reopen-start-abort-private-route', () => routes(first, second, runnerA, suffix)],
-    ['synthetic-solo-'+sprintDistance+'-ghost-'+(sprintDistance===60?'abort':'finish'), () => syntheticSprint(first, second)],
+    ['synthetic-solo-'+sprintDistance+'-ghost-'+(abortGhost?'abort':'finish'), () => syntheticSprint(first, second)],
     ['explicit-crew-ghost-and-revoke',()=>challenge(first,second,runnerA)],
   ]) {
     try {
