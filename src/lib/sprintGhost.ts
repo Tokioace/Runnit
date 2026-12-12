@@ -1,0 +1,105 @@
+import { MAX_GPS_FIELD_RUN_MS } from './gpsField.ts';
+import { isSprintDistance } from './sprintDistance.ts';
+import { MAX_LIVE_FIX_AGE_MS, type GpsSprintState } from './sprintGps.ts';
+
+export type SprintPoint = { ms: number; m: number };
+export type SprintGhost = { timeMs: number; points: SprintPoint[] };
+type Fix = { t_ms: number | null; distance_m: number; decision: string };
+
+// Training only. Store elapsed time and displacement, never a GPS or IMU trace.
+// Rebuild the allowlisted shape on both sides of localStorage.
+function decodeGhost(distance: number, raw: unknown): SprintGhost | null {
+  if (!isSprintDistance(distance) || !raw || typeof raw !== 'object') return null;
+  const { timeMs, points } = raw as SprintGhost;
+  if (!Number.isSafeInteger(timeMs) || timeMs <= 0 || timeMs > MAX_GPS_FIELD_RUN_MS ||
+      !Array.isArray(points) || points.length < 3 || points.length > 3002) return null;
+  const result: SprintPoint[] = [];
+  for (const point of points) {
+    if (!point || !Number.isSafeInteger(point.ms) || !Number.isFinite(point.m) ||
+        point.m < 0 || point.m > distance) return null;
+    const previous = result[result.length - 1];
+    if (previous ? point.ms <= previous.ms || point.ms - previous.ms > MAX_LIVE_FIX_AGE_MS
+      : point.ms !== 0 || point.m !== 0) return null;
+    result.push({ ms: point.ms, m: point.m });
+  }
+  const end = result[result.length - 1];
+  return end.ms === timeMs && end.m === distance ? { timeMs, points: result } : null;
+}
+
+/** Derive display samples only after the engine has confirmed the crossing.
+ * The confirmation fix lies after the crossing and must not extend playback. */
+export function recordedSprint(state: GpsSprintState, trace: readonly Fix[]): SprintGhost | null {
+  if (state.finishTimestampMs === null || state.observationGapCount || !state.origin ||
+      state.origin.timestampMs > state.startedAtMs) return null;
+  const timeMs = Math.round(state.finishTimestampMs - state.startedAtMs);
+  const points = [{ ms: 0, m: 0 }];
+  let accepted = 1; // primed anchor
+  for (const fix of trace) {
+    if (fix.decision !== 'accepted') continue;
+    accepted++;
+    if (fix.t_ms === null || !Number.isFinite(fix.t_ms) || fix.t_ms < 0) return null;
+    const ms = Math.round(fix.t_ms);
+    if (ms > 0 && ms < timeMs) {
+      // Preserve stationary samples and small backwards movements. An earlier
+      // unconfirmed crossing is not an eligible head-to-head comparison.
+      if (fix.distance_m >= state.targetMeters) return null;
+      points.push({ ms, m: fix.distance_m });
+    }
+  }
+  if (accepted !== state.acceptedSamples) return null;
+  points.push({ ms: timeMs, m: state.targetMeters });
+  return decodeGhost(state.targetMeters, { timeMs, points });
+}
+
+const ghostKey = (userId: string, distance: number) => `runnit:street:sprint:v1:${userId}:${distance}`;
+
+export function getSprintGhost(userId: string, distance: number): SprintGhost | null {
+  if (!userId || !isSprintDistance(distance)) return null;
+  try {
+    const raw = localStorage.getItem(ghostKey(userId, distance));
+    return raw ? decodeGhost(distance, JSON.parse(raw)) : null;
+  } catch { return null; }
+}
+
+export function keepSprintGhost(userId: string, distance: number, run: SprintGhost): boolean {
+  const clean = decodeGhost(distance, run);
+  if (!userId || !clean) return false;
+  try {
+    const best = getSprintGhost(userId, distance);
+    if (!best || clean.timeMs < best.timeMs) {
+      localStorage.setItem(ghostKey(userId, distance), JSON.stringify(clean));
+    }
+    return true;
+  } catch { return false; }
+}
+
+/** Linear display interpolation between accepted samples; never extrapolate. */
+export function replayMeters({ points, timeMs }: SprintGhost, ms: number): number {
+  if (ms <= 0) return 0;
+  if (ms >= timeMs) return points[points.length - 1].m;
+  let left = 0, right = points.length - 1;
+  while (left + 1 < right) {
+    const mid = Math.floor((left + right) / 2);
+    if (points[mid].ms <= ms) left = mid;
+    else right = mid;
+  }
+  const a = points[left], b = points[right];
+  return a.m + (b.m - a.m) * ((ms - a.ms) / (b.ms - a.ms));
+}
+
+/** Compare at the runner's latest *fix time*. Callback latency must not
+ * count as a deficit. Positive means the runner is behind the first split. */
+export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, elapsedMs: number): number | null {
+  if (live.observationGapCount || live.lastDecision !== 'accepted' || !live.lastAccepted ||
+      live.distanceM <= 0 || live.distanceM >= live.targetMeters) return null;
+  const ms = live.lastAccepted.timestampMs - live.startedAtMs;
+  if (ms < 0 || elapsedMs - ms > MAX_LIVE_FIX_AGE_MS) return null;
+  for (let i = 1; i < ghost.points.length; i++) {
+    const a = ghost.points[i - 1], b = ghost.points[i];
+    if (b.m >= live.distanceM) {
+      const split = a.ms + (b.ms - a.ms) * (live.distanceM - a.m) / (b.m - a.m);
+      return (ms - split) / 1000;
+    }
+  }
+  return null;
+}
