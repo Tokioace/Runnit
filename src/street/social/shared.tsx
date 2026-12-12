@@ -11,20 +11,25 @@ export type Account = {userId?:string,name?:string};
 export type Person = {id:string,name:string};
 export type Room = Person & {owner:string,direct:boolean,pending:boolean,inviter:string,unread:number,muted:boolean,activity:number};
 export type Settings = {accepts:boolean,listed:boolean,notices:boolean,city:string,country:string};
-export type Inbox = {rooms:Room[],invites:Room[],settings:Settings,blocked:Person[]};
+export type Event = {id:number,room:string,title:string,distance:number|null,time:number,voted:boolean,mode:Mode};
+export type Notice = {id:string,name:string,runner:string,distance:number,route:string|null,ms:number};
+export type Inbox = {rooms:Room[],invites:Room[],settings:Settings,blocked:Person[],events:Event[],next?:Event,notices:Notice[]};
+export type Mode = 'duel'|'solo'|'ghost'|'route';
+export const modeName:Record<Mode,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
 export type Post = {
   id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,
   votes:(Person & {choice:number})[],route?:{id:string,name:string,meters:number},
-  body:{text?:string,route?:string,distance?:number,times?:number[],result?:Result}
+  body:{text?:string,route?:string,distance?:number,times?:number[],result?:Result,mode?:Mode}
 };
-export type Result={id:string,distance:number,ms:number,mode:string,created:number};
-export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,posts:Post[],people:(Person & {joined?:number})[]};
+export type Result={id:string,distance:number,ms:number,mode:Mode,created:number,eligible?:boolean|number,shareable?:boolean};
+export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,listed:boolean,posts:Post[],people:(Person & {joined?:number})[]};
 export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 export const profilePath=(id:string)=>'/community-profile/'+encodeURIComponent(id);
 export function useSocial<T>(action:string,data:object={},delay=0) {
   const args=JSON.stringify(data);
+  const key=action+args;
   const [snapshot,setSnapshot]=useState<{key:string,value:T}>();
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -43,7 +48,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
       try {
         const value=await api<T>('social.'+action,JSON.parse(args),controller.signal);
         if(!controller.signal.aborted) {
-          setSnapshot({key:args,value});
+          setSnapshot({key,value});
           setError('');
         }
       } catch(e) {
@@ -60,7 +65,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     },delay):undefined;
     refresh.current();
     return ()=>{stop();controller.abort();queue.close();window.clearInterval(timer)};
-  },[args,action,delay]);
+  },[args,key,action,delay]);
   const act:Action=async(name,payload={},done)=>{
     const signal=request.current?.signal;
     if(lock.current || !signal || signal.aborted) return;
@@ -75,7 +80,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
   };
   const status=error?<p role="alert">{error} <button className="aero-button" onClick={()=>refresh.current()}>Erneut laden</button></p>:
     feedback?<p role="alert">{feedback}</p>:null;
-  return {value:snapshot?.key===args ? snapshot.value : undefined,status,act,busy,setFeedback};
+  return {value:snapshot?.key===key ? snapshot.value : undefined,status,act,busy,setFeedback};
 }
 export function Screen({title,back='/',children}:{title:string,back?:string,children:ReactNode}) {
   return <main className="aero-page"><div className="aero-wrap soc">
@@ -94,5 +99,5 @@ export function Badge({name}:{name:string}) {
   return <span aria-hidden="true" className="soc-badge">{Array.from(name).slice(0,2).join('').toUpperCase()}</span>;
 }
 export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
-  return <div className="soc-tabs aero-glass">{options.map(o=><button key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;
+  return <div className="soc-tabs aero-glass">{options.map(o=><button type="button" key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Trash2 } from 'lucide-react';
 
-export default function Voice({send}:{send:(data:string)=>void}) {
+export default function Voice({send,busy}:{send:(data:string,done:()=>void)=>void,busy:boolean}) {
   const [active,setActive]=useState(false);
   const [error,setError]=useState('');
   const [clip,setClip]=useState('');
@@ -21,7 +21,7 @@ export default function Voice({send}:{send:(data:string)=>void}) {
     document.addEventListener('visibilitychange',hide);
     return ()=>{close();document.removeEventListener('visibilitychange',hide)};
   },[]);
-  if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==='undefined') return null;
+  if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==='undefined') return <p>Sprachnachrichten sind in diesem Browser nicht verfügbar.</p>;
   async function record() {
     if(active) return;
     const generation=++owner.current;
@@ -31,7 +31,9 @@ export default function Voice({send}:{send:(data:string)=>void}) {
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
       if(generation!==owner.current) {stream.getTracks().forEach(t=>t.stop());return;}
       const chunks:Blob[]=[];
-      const recorder=new MediaRecorder(stream,{audioBitsPerSecond:32000});
+      const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+      if(!mimeType) throw new Error('Audioformat nicht unterstützt.');
+      const recorder=new MediaRecorder(stream,{audioBitsPerSecond:32000,mimeType});
       current.current=recorder;
       recorder.ondataavailable=e=>chunks.push(e.data);
       recorder.onstop=()=>{
@@ -54,8 +56,8 @@ export default function Voice({send}:{send:(data:string)=>void}) {
   return <div className="soc-tools">
     {active?<button className="aero-button" onClick={()=>{if(current.current) close(false); else {close();setActive(false)}}}><Square size={16}/> Stopp</button>:
       !clip&&<button className="aero-button" onClick={record}><Mic size={16}/> Stimme · 10 s</button>}
-    {clip&&<><audio controls src={clip}/><button className="aero-cta" onClick={()=>{send(clip);setClip('')}}>Clip senden</button>
-      <button className="aero-button" aria-label="Verwerfen" onClick={()=>setClip('')}><Trash2 size={16}/></button></>}
+    {clip&&<><audio controls src={clip}/><button className="aero-cta" disabled={busy} onClick={()=>send(clip,()=>setClip(''))}>Clip senden</button>
+      <button className="aero-button" disabled={busy} aria-label="Verwerfen" onClick={()=>setClip('')}><Trash2 size={16}/></button></>}
     {error&&<p role="alert">{error}</p>}
   </div>;
 }
