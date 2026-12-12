@@ -2,8 +2,9 @@ import { ArrowLeft, ArrowRight, Vibrate, Volume2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Mascot from './Mascot';
-import { getCoach, readPref, writePref, type Identity } from './settings';
-import { pulse, speakLocally, localVoices } from './useRaceCoach';
+import { readPref, type Identity } from './settings';
+import { useCoachSettings } from './useCoachSettings';
+import { speakLocally } from './useRaceCoach';
 import './motion.css';
 
 const steps = [
@@ -26,21 +27,18 @@ const contextual: Record<string, string> = {
 };
 
 export default function Coach({ userId }: Identity) {
+  return <Guide key={userId} userId={userId} />;
+}
+
+function Guide({ userId }: Identity) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
   const [step, setStep] = useState<number | null>(null);
-  const [coach, choose] = useState<'Zak'|'Zoe'>(() => getCoach(userId));
-  const [audio, sound] = useState(() => readPref(userId, 'audio') === 'on');
-  const [vibration, vibrate] = useState(() => readPref(userId, 'pulse') === 'on');
-  const [voices, hasVoice] = useState(false);
+  const { coach, audio, haptic, voices, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   const [hint, showHint] = useState('');
-  const [notice, warn] = useState('');
   const inTour = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
 
-  function store(key:string, value:string) {
-    if (!writePref(userId, key, value)) warn('Einstellungen konnten nicht gespeichert werden.');
-  }
   function move(index: number) {
     const done = index < 0 || index >= steps.length;
     store('tour', done ? 'done' : String(index));
@@ -48,12 +46,6 @@ export default function Coach({ userId }: Identity) {
     setStep(done ? null : index);
     if (!done) go(steps[index][0], {replace:true});
   }
-  useEffect(() => {
-    const sync = () => hasVoice(Boolean(localVoices().length));
-    sync();
-    window.speechSynthesis?.addEventListener?.('voiceschanged', sync);
-    return () => window.speechSynthesis?.removeEventListener?.('voiceschanged', sync);
-  }, []);
   useEffect(() => {
     showHint('');
     if (inTour.current) {
@@ -96,10 +88,9 @@ export default function Coach({ userId }: Identity) {
     <section className="aero-glass">
       <header>
         <strong>{coach} · {step + 1}/{steps.length}</strong>
-        <button aria-pressed={audio} aria-label="Audio-Coach" onClick={() => {store('audio', audio ? 'off':'on'); sound(!audio);}}><Volume2 size={20}/></button>
-        {'vibrate' in navigator && <button aria-pressed={vibration} aria-label="Haptik beim Rennen" onClick={() => {
-          store('pulse', vibration ? 'off':'on'); vibrate(!vibration); if (!vibration) pulse(45);
-        }}><Vibrate size={20}/></button>}
+        <button aria-pressed={audio} aria-label="Audio-Coach" onClick={toggleAudio}><Volume2 size={20}/></button>
+        {typeof navigator.vibrate === 'function' && <button aria-pressed={haptic} aria-label="Haptik beim Rennen"
+          onClick={toggleHaptics}><Vibrate size={20}/></button>}
         <button aria-label="Tutorial überspringen" onClick={() => move(-1)}><X/></button>
       </header>
       <div key={step} aria-live="polite">
@@ -107,9 +98,7 @@ export default function Coach({ userId }: Identity) {
         <p>{text}</p>
         {step === 0 && <>
           <div className="run-names">
-            {(['Zak','Zoe'] as const).map(name => <button key={name} aria-pressed={name === coach} onClick={() => {
-              store('coach', name); choose(name);
-            }}>{name}</button>)}
+            {(['Zak','Zoe'] as const).map(name => <button key={name} aria-pressed={name === coach} onClick={() => chooseCoach(name)}>{name}</button>)}
           </div>
           <small>{audio ? (voices ? 'Lokale Gerätestimme und Rennsignale aktiv.' : 'Keine deutsche Gerätestimme. Rennsignale aktiv.') : 'Stimme und Rennhinweise aus.'}</small>
         </>}
