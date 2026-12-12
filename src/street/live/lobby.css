@@ -1,0 +1,9 @@
+.route-lobby small,.route-lobby label{display:flex;gap:8px;align-items:center}
+.route-lobby label{min-height:44px}
+.route-lobby input[type=checkbox]{flex-shrink:0;width:20px;height:20px;accent-color:var(--aero-lime)}
+.route-lobby button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.route-lobby button:disabled{opacity:.62}
+.route-lobby [role=status]{color:#fff}
+.route-ready{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.route-ready span{padding:9px 12px;border-left:3px solid var(--aero-cyan);background:#00254988}
+.route-ready b{display:block;color:var(--aero-lime)}
