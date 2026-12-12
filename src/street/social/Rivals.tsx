@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BellOff, ChevronRight, Crown, Plus, Search, UsersRound } from 'lucide-react';
+import { Badge, Login, Screen, Tabs, profilePath, stamp, useSocial,
+  type Account,type Action,type Inbox,type Person,type Settings } from './shared';
+import Chat from './Chat';
+
+export default function Rivals({userId}:Account) {
+  const [query]=useSearchParams();
+  if(!userId) return <Login/>;
+  const room=query.get('room');
+  return room?<Chat key={userId+room} me={userId} room={room}/>:<Mail key={userId+query.toString()} me={userId}/>;
+}
+function Mail({me}:{me:string}) {
+  const [query]=useSearchParams();
+  const to=query.get('to');
+  const duel=query.has('duel');
+  const [tab,setTab]=useState(to?'Runner':'Inbox');
+  const [search,setSearch]=useState('');
+  const [crew,setCrew]=useState('');
+  const [runner,setRunner]=useState<Person>();
+  const nav=useNavigate();
+  const {value,status,act,busy,setFeedback}=useSocial<Inbox>('inbox',{},5000);
+  const target=(id:string)=>{
+    const params=new URLSearchParams(query);
+    params.set('room',id);params.delete('to');
+    return '/rivals?'+params;
+  };
+  const open=({id}:Person)=>nav(target(id));
+  return <Screen title="Rivals">
+    <div className="soc-tools">
+      <Link to={profilePath(me)} className="aero-button">Meine DNA</Link>
+      <Link to="/leaderboard" className="aero-button"><Crown size={18}/> Ranglisten</Link>
+    </div>
+    <Tabs options={['Inbox','Runner','Crew','Privat']} current={tab} set={setTab}/>
+    {status}
+    {value && tab==='Inbox'&&<>
+      {query.has('route')&&<p>Chat wählen, um deine öffentliche Strecke zu teilen.</p>}
+      {value.invites.length>0&&<section className="aero-glass"><h2>Einladungen</h2>
+        {value.invites.map(r=><div key={r.id}>
+          <p><b>{r.inviter}</b> · {r.direct?'Privater Chat':r.name}</p>
+          <div className="soc-tools">
+            <button disabled={busy} className="aero-cta" onClick={()=>act('accept',{room:r.id},()=>open(r))}>Annehmen</button>
+            <button disabled={busy} className="aero-button" onClick={()=>act('leave',{room:r.id})}>Ablehnen</button>
+          </div>
+        </div>)}
+      </section>}
+      <section className="aero-glass">
+        <h2>Nachrichten</h2>
+        {value.rooms.map(r=><Link className="soc-line" key={r.id} to={target(r.id)}>
+          {r.direct?<Badge name={r.name}/>:<UsersRound/>}
+          <div className="soc-grow"><b>{r.name}</b>
+            <small>{r.pending?'Anfrage gesendet':stamp(r.activity)}</small></div>
+          {r.muted?<BellOff size={16}/>:r.unread>0&&<strong>{r.unread} neu</strong>}<ChevronRight size={16}/>
+        </Link>)}
+        {!value.rooms.length&&<p>Noch keine Chats. Finde einen Runner über seinen Namen oder lade Freunde in deine Crew ein.</p>}
+        <div className="soc-tools">
+          <button className="aero-cta" onClick={()=>setTab('Runner')}><Plus size={18}/> Chat starten</button>
+          <button className="aero-button" onClick={()=>setTab('Crew')}>Neue Crew</button>
+        </div>
+      </section></>}
+    {tab==='Runner'&&<section className="aero-glass">
+      <h2>{duel?'Duell anfragen':'Runner finden'}</h2>
+      {!to&&<form className="soc-tools" onSubmit={e=>{e.preventDefault();act('lookup',{name:search},setRunner)}}>
+        <input aria-label="Runner-Name" placeholder="Exakter Runner-Name" required value={search} onChange={e=>{setSearch(e.target.value);setRunner(undefined)}}/>
+        <button disabled={busy} className="aero-button" aria-label="Suchen"><Search size={18}/></button>
+      </form>}
+      {(to||runner)&&<>
+        {runner&&<Link className="soc-line" to={profilePath(runner.id)}><Badge name={runner.name}/>{runner.name}<ChevronRight/></Link>}
+        <p>Nach der Annahme könnt ihr Nachrichten austauschen und euer Rennen planen.</p>
+        <button className="aero-cta" disabled={busy} onClick={()=>act('create',{peer:to||runner?.id},open)}>Chat anfragen oder öffnen</button>
+      </>}
+    </section>}
+    {tab==='Crew'&&<section className="aero-glass">
+      <h2>Deine Crew gründen</h2><p>Plant Läufe im privaten Chat. Neue Mitglieder können auch frühere Nachrichten lesen.</p>
+      <form className="soc-tools" onSubmit={e=>{e.preventDefault();act('create',{title:crew},open)}}>
+        <input required placeholder="Crew-Name" aria-label="Crew-Name" maxLength={48} value={crew} onChange={e=>setCrew(e.target.value)}/>
+        <button className="aero-cta" disabled={busy}>Erstellen</button>
+      </form>
+    </section>}
+    {tab==='Privat'&&value&&<Preferences value={value} act={act} done={()=>setFeedback('Gespeichert.')}/>}
+  </Screen>;
+}
+function Preferences({value,act,done}:{value:Inbox,act:Action,done:()=>void}) {
+  const [prefs,setPrefs]=useState<Settings>(()=>({...value.settings,listed:!!value.settings.listed,notices:!!value.settings.notices,accepts:!!value.settings.accepts}));
+  return <section className="aero-glass">
+    <h2>Freigaben</h2>
+    {([['accepts','Chat- und Crew-Anfragen erlauben'],['notices','Hinweise im Posteingang'],['listed','Runner-Profil und Zeiten veröffentlichen']] as const)
+      .map(([key,title])=><label key={key} className="soc-line"><input type="checkbox" checked={prefs[key]} onChange={e=>setPrefs({...prefs,[key]:e.target.checked})}/>{title}</label>)}
+    <p>Die Freigabe zeigt Name, Zeiten, DNA, Verlauf und freiwillige Region in der Testumgebung. Keine GPS-Daten.</p>
+    <div className="soc-tools">
+      <input placeholder="Stadt (optional)" aria-label="Stadt" maxLength={40} value={prefs.city} onChange={e=>setPrefs({...prefs,city:e.target.value})}/>
+      <input placeholder="Land (optional)" aria-label="Land" maxLength={40} value={prefs.country} onChange={e=>setPrefs({...prefs,country:e.target.value})}/>
+      <button className="aero-cta" onClick={()=>act('settings',prefs,done)}>Speichern</button>
+    </div>
+    {value.blocked.map(p=><button key={p.id} className="aero-button" onClick={()=>act('unblock',{id:p.id})}>{p.name} freigeben</button>)}
+  </section>;
+}
