@@ -73,20 +73,6 @@ export function keepSprintGhost(userId: string, distance: number, run: SprintGho
   } catch { return false; }
 }
 
-/** Linear display interpolation between accepted samples; never extrapolate. */
-export function replayMeters({ points, timeMs }: SprintGhost, ms: number): number {
-  if (ms <= 0) return 0;
-  if (ms >= timeMs) return points[points.length - 1].m;
-  let left = 0, right = points.length - 1;
-  while (left + 1 < right) {
-    const mid = Math.floor((left + right) / 2);
-    if (points[mid].ms <= ms) left = mid;
-    else right = mid;
-  }
-  const a = points[left], b = points[right];
-  return a.m + (b.m - a.m) * ((ms - a.ms) / (b.ms - a.ms));
-}
-
 /** Compare at the runner's latest *fix time*. Callback latency must not
  * count as a deficit. Positive means the runner is behind the first split. */
 export function sprintDeltaSeconds(ghost: SprintGhost, live: GpsSprintState, elapsedMs: number): number | null {

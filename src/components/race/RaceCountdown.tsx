@@ -16,9 +16,9 @@ function countdownSecond(startsAt: number, now: number): number {
 }
 
 type Props = { startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
-  mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean; onAbort: () => Promise<void> };
+  sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, mode = 'duel' }: Props) {
+export default function RaceCountdown({ startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [aborting, setAborting] = useState(false);
@@ -93,10 +93,10 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        <div className="race-arcade-topline"><span>RUNNIT // RACE CONTROL</span><span>{mode === 'ghost' ? 'SOLO LIVE' : '1V1 LIVE'}</span></div>
+        <div className="race-arcade-topline"><span>RUNNIT // RACE CONTROL</span><span>{sprintMode === 'ghost' ? 'GHOST LIVE' : mode === 'ghost' ? 'SOLO LIVE' : '1V1 LIVE'}</span></div>
         <div className="race-arcade-headline">
           <h2>START YOUR ENGINES</h2>
-          <div className="race-arcade-duel-tag">{mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b></div>
+          <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b></div>
         </div>
         <div className="race-arcade-count-center">
           <p className="race-arcade-caption">RENNEN STARTET IN</p>
@@ -121,7 +121,7 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
           </button>}
           {confirmAbort ? (
             <div className="race-arcade-confirm" role="alertdialog" aria-label="Countdown abbrechen">
-              <p>{mode === 'ghost' ? 'GHOST RUN ABBRECHEN?' : 'RENNEN FÜR BEIDE SPIELER ABBRECHEN?'}</p>
+              <p>{sprintMode === 'solo' ? 'SOLO ABBRECHEN?' : mode === 'ghost' ? 'GHOST RUN ABBRECHEN?' : 'RENNEN FÜR BEIDE SPIELER ABBRECHEN?'}</p>
               <div className="race-arcade-confirm-actions">
                 <button type="button" disabled={aborting} onClick={() => setConfirmAbort(false)}>NEIN</button>
                 <button type="button" disabled={aborting} onClick={() => { void confirmExit(); }}>
