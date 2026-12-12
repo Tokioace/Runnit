@@ -1,4 +1,4 @@
-import {isLobbyTicket, confirmRouteFinish} from './routeLobby.mjs'
+import {isLobbyTicket, confirmRouteFinish, withdrawRoute} from './routeLobby.mjs'
 import {randomUUID} from 'node:crypto'
 import {validPoint,lengthOf,routeTracker,meters} from '../src/street/geometry.ts'
 
@@ -19,6 +19,24 @@ export function routes(db, user, action, data) {
   if(action==='routes.list') return db.prepare('SELECT id,name,public,meters,owner=? AS mine,points FROM routes WHERE owner=? OR public=1 ORDER BY rowid DESC LIMIT 200').all(user,user)
   const route=get(data.id)
   if(!route) throw Error('Strecke nicht verfügbar')
+  if(action==='routes.hide' && user && route.owner===user){
+    db.exec('SAVEPOINT hide_route')
+    try{
+      withdrawRoute(db,route.id)
+      db.prepare('UPDATE routes SET public=0 WHERE id=?').run(route.id)
+      db.prepare('UPDATE runs SET eligible=0 WHERE route_id=?').run(route.id)
+      db.exec('RELEASE hide_route')
+      return {ok:true}
+    } catch(e) {
+      db.exec('ROLLBACK TO hide_route; RELEASE hide_route')
+      throw e
+    }
+  }
+  if(action==='routes.unshare' && user){
+    const row=db.prepare('UPDATE runs SET eligible=0 WHERE id=? AND user_id=? AND route_id=?').run(data.run,user,route.id)
+    if(!row.changes)throw Error('Kein eigener Lauf')
+    return {ok:true}
+  }
   const path=JSON.parse(route.points)
   if(action==='routes.finish'){
     if(!user || !Array.isArray(data.fixes) || data.fixes.length>15000) throw Error('Aufzeichnung fehlt')
@@ -54,6 +72,27 @@ export function routes(db, user, action, data) {
     return {id}
   }
   if(action!=='routes.detail') throw Error('Unbekannte Aktion')
-  const history=db.prepare('SELECT r.id,r.ms,r.created,r.points,r.eligible,u.name,u.id AS user_id FROM runs r JOIN users u ON u.id=r.user_id WHERE r.id IN (SELECT id FROM (SELECT id FROM runs WHERE route_id=? AND user_id=? ORDER BY created DESC LIMIT 100) UNION SELECT id FROM (SELECT id FROM runs WHERE route_id=? AND user_id=? ORDER BY ms LIMIT 1) UNION SELECT id FROM (SELECT id FROM (SELECT id,ms,row_number() OVER (PARTITION BY user_id ORDER BY ms,created) AS pos FROM runs WHERE route_id=? AND eligible=1) WHERE pos=1 ORDER BY ms LIMIT 100)) ORDER BY r.ms').all(route.id,user,route.id,user,route.id)
-  return {...route,points:path,history:history.map(r=>({...r,points:JSON.parse(r.points)}))}
+  // Read only the chosen replay. A route may have hundreds of long
+  // recordings. Browsing the board should not download every sample.
+  const history=db.prepare(`WITH visible AS (
+    SELECT r.id,r.ms,r.created,r.eligible,r.user_id FROM runs r WHERE r.route_id=?
+      AND (r.user_id=? OR (r.eligible=1 AND NOT EXISTS (
+        SELECT 1 FROM sr_blocks WHERE (actor=? AND target=r.user_id) OR (actor=r.user_id AND target=?))))
+    ), public_best AS (
+      SELECT id,ms,row_number() OVER (PARTITION BY user_id ORDER BY ms,created,id) AS pos FROM visible WHERE eligible=1
+    ), chosen AS (
+      SELECT id FROM (SELECT id FROM visible WHERE user_id=? ORDER BY created DESC LIMIT 100)
+      UNION SELECT id FROM (SELECT id FROM visible WHERE user_id=? ORDER BY ms LIMIT 1)
+      UNION SELECT id FROM (SELECT id FROM public_best WHERE pos=1 ORDER BY ms LIMIT 100)
+      UNION SELECT id FROM visible WHERE id=?
+    )
+    SELECT v.*,u.name FROM visible v JOIN users u ON u.id=v.user_id
+      JOIN chosen c ON c.id=v.id ORDER BY v.ms,v.created,v.id`)
+    .all(route.id,user,user,user,user,user,data.ghost||null)
+  if(data.ghost){
+    const ghost=history.find(r=>r.id===data.ghost)
+    if(!ghost)throw Error('Ghost nicht mehr verfügbar')
+    ghost.points=JSON.parse(db.prepare('SELECT points FROM runs WHERE id=?').get(ghost.id).points)
+  }
+  return {...route,points:path,history}
 }

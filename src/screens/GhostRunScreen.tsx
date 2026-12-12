@@ -1217,7 +1217,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         )}
       </div>
       {phase === 'countdown' && countdownAt !== null && (
-        <RaceCountdown runnerId={street ? user?.id : undefined} key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" sprintMode={street ? mode : undefined}
+        <RaceCountdown key={countdownAt} startsAt={countdownAt} monotonicDeadline={countdownClockRef.current?.deadline} targetDistanceM={target} wakeStatus={wakeStatus} mode="ghost" runnerId={street ? user?.id : undefined} sprintMode={street ? mode : undefined}
           soundEnabled={soundEnabled} onDone={beginRun} onAbort={async () => {
             if (phaseRef.current !== 'countdown' || countdownAtRef.current !== countdownAt) return;
             const atMs = Date.now();

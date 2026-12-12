@@ -11,11 +11,10 @@ import { readPref } from './motion/settings'
 import Runner from './motion/Runner'
 import RouteTrace from './RouteTrace'
 import Result from './Result'
-import RouteLobby from './live/RouteLobby'
+import RouteLobby,{type RouteStart} from './live/RouteLobby'
 import { km,clock,type Course,type Entry } from './Routes'
 
 type Props={userId?:string,course:Course,ghost?:Entry,duel:boolean}
-type Race={epoch:number,ticket:string,lobby:string}
 type Standing={state:string,opponentMs?:number}
 type Phase='idle'|'waiting'|'running'|'saving'|'finished'|'error'
 export default function RouteRun({course,userId,ghost,duel}:Props){
@@ -51,7 +50,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',retire)}
   },[busy,active])
 
-  async function start(race?:Race){
+  async function start(race?:RouteStart){
     lifetime.current?.abort()
     const c=lifetime.current=new AbortController()
     set('waiting');warn('GPS wird gesucht …');advance({m:0,ms:0});show(undefined)
@@ -132,6 +131,13 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           navigator.geolocation.clearWatch(watch)
           set('saving')
           if(readPref(userId,'audio')==='on')playArcadeFinishSfx()
+          // The midpoint estimate can lead the server by half the round trip.
+          // Wait out that uncertainty AFTER freezing the GPS time. Never adjust
+          // a finish or widen the server's validation window to make it fit.
+          if(race){
+            await new Promise(resolve=>setTimeout(resolve,Math.ceil(race.uncertaintyMs)+3))
+            if(c.signal.aborted)return
+          }
           const answer=await api('routes.finish',{id:course.id,ticket:ticket.current,lobby:race?.lobby,fixes,share},c.signal)
           stored=true
           if(!c.signal.aborted){saveTrace(result.trace);show(answer.duel);set('finished')}

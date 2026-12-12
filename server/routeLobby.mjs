@@ -150,3 +150,11 @@ export function confirmRouteFinish(db, userId, lobbyId, ticket, ms) {
   db.prepare(`UPDATE route_lobbies SET ${side}Ms=?,state=? WHERE id=?`).run(ms,state,row.id);
   return snapshot(db,participants(db,userId,row.id),userId,now);
 }
+
+// Called from the owner's visibility transaction. Already submitted personal
+// times stay in history. Active participants must not race a withdrawn route.
+export function withdrawRoute(db,routeId) {
+  init(db);
+  for(const row of db.prepare("SELECT * FROM route_lobbies WHERE route=? AND state IN ('waiting','started')").all(routeId))cancel(db,row);
+  db.prepare('DELETE FROM starts WHERE route=?').run(routeId);
+}

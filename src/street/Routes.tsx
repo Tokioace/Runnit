@@ -103,10 +103,29 @@ function Editor({course}:{course?:Course}){
 function Detail({course:c,userId}:{course:Course,userId?:string}){
   const [ghost,pick]=useState('')
   const [tab,view]=useState('Rangliste')
+  const [preview,load]=useState<Entry>()
+  const [error,warn]=useState('')
+  useEffect(()=>{
+    warn('');load(undefined)
+    if(!ghost)return
+    const request=new AbortController()
+    api<Course>('routes.detail',{id:c.id,ghost},request.signal).then(result=>{
+      if(!request.signal.aborted)load(result.history.find(r=>r.id===ghost))
+    }).catch(e=>{if(!request.signal.aborted)warn(e.message)})
+    return ()=>request.abort()
+  },[ghost,c.id])
+  async function withdraw(run?:string){
+    const message=run?'Diesen Lauf aus Rangliste und Ghost-Auswahl entfernen?':'Diese Version privat machen? Laufende Duelle enden und die öffentliche Wertung entfällt. Persönliche Zeiten bleiben gespeichert.'
+    if(!confirm(message))return
+    try{
+      await api(run?'routes.unshare':'routes.hide',{id:c.id,run})
+      window.location.reload()
+    }catch(e){warn(e.message)}
+  }
   const personal=c.history.filter(r=>r.user_id===userId)
   const board=c.history.filter((r,i,rows)=>r.eligible && rows.findIndex(x=>x.eligible&&x.user_id===r.user_id)===i)
   const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
-  const selected=c.history.find(r=>r.id===ghost)
+  const selected=preview?.id===ghost?preview:undefined
   return <>
     <div className="st-row"><h1>{c.name}</h1>{userId===c.owner&&<Link aria-label="Neue Version bearbeiten" className="aero-button" to={'?edit='+c.id}><Pencil size={17}/></Link>}</div>
     <div className="st-note">{km(c.meters)} · {c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · A → B</div>
@@ -117,7 +136,7 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
     </div>}
     {Boolean(c.public)&&<Link className="aero-cta" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}>1v1 · Live-Duell</Link>}
     <div className="st-duo">
-      <Link className="aero-cta" to={userId?'?run='+c.id+(ghost?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
+      <Link className="aero-cta" to={userId?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
       {Boolean(c.public)&&<Link className="aero-button" to={'/rivals?route='+c.id}><Share2 size={16}/>Teilen</Link>}
     </div>
     <section className="st-box aero-glass">
@@ -127,9 +146,12 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       {!rows.length&&<p>Keine Zeiten vorhanden.</p>}
       {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
         <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
+      {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}
+      {error&&<p role="alert">{error}</p>}
       {selected&&<><h2>Ghost · {selected.name}</h2>
-      <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/><button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
+      <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
     </section>
+    {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
   </>
 }
 export default function Streets({userId}:Account){
@@ -141,9 +163,9 @@ export default function Streets({userId}:Account){
     warn('');set(undefined)
     if(!id)return
     const c=new AbortController()
-    api('routes.detail',{id},c.signal).then(r=>{if(!c.signal.aborted)set(r)}).catch(e=>{if(!c.signal.aborted)warn(e.message)})
+    api('routes.detail',{id,ghost:q.get('ghost')},c.signal).then(r=>{if(!c.signal.aborted)set(r)}).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
-  },[id,q.has('run')])
+  },[id,q.has('run'),q.get('ghost')])
   const active=course&&course.id===id?course:null
   return <main className="aero-page rt-page"><div className="aero-wrap st-stack">
     {(id||q.has('create'))&& !q.has('run')&&<Link to="/routes" className="aero-button rt-back"><ArrowLeft size={17}/>Street Routes</Link>}

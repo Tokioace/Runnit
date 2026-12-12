@@ -17,6 +17,7 @@ type Summary = {
 type Inbox = {
   rooms: { name: string; unread: number; muted: boolean }[];
   invites: unknown[];
+  notices?: {name:string,ms:number,distance:number,route?:string}[];
   next?: { room: string; title: string; distance: number | null; time: number };
 };
 type Profile = { level: number; xp: number; records: Partial<Record<number,number>> };
@@ -100,7 +101,8 @@ function Dashboard({ userId, name }: HomeProps) {
   const [distance, setDistance] = useState<number>(100);
   const next = inbox?.next && inbox.next.time > Date.now() ? inbox.next : null;
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
-  const alerts = unread + (inbox?.invites.length ?? 0);
+  const takeover = inbox?.notices?.[0]
+  const alerts = unread + (inbox?.invites.length ?? 0) + (inbox?.notices?.length ?? 0);
   const leaders = summary?.leaders.filter(entry => entry.distance === 100).slice(0,3);
   const best = profile?.records[distance];
   const last = summary?.runs[0];
@@ -144,9 +146,9 @@ function Dashboard({ userId, name }: HomeProps) {
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>
-            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Nächstes Rennen' : 'Rivalen'}</h2>
-            <strong>{next ? next.title : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? new Date(next.time).toLocaleString('de-DE',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
+            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Nächstes Rennen' : takeover?'Rekord geknackt':'Rivalen'}</h2>
+            <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
+            <p>{next ? new Date(next.time).toLocaleString('de-DE',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
             <ChevronRight aria-hidden />
           </Link>
           <Link className="aero-glass sr-tile sr-records" to={userId ? '/stats' : '/leaderboard'}>

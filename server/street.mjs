@@ -25,7 +25,7 @@ export function database(filename=':memory:') {
   leaders(db) // Initialize shared social visibility policies before map lookups.
   return db
 }
-export function handler(db){
+export function handler(db,portal){
   let since=0, attempts=0
   return async(req,res,next)=>{
     if(req.url!=='/api/street') return next()
@@ -34,7 +34,8 @@ export function handler(db){
     const send=(status,value)=>{res.statusCode=status;res.end(JSON.stringify(value))}
     try {
       if(req.method!=='POST' || req.headers['content-type']!=='application/json' || !req.headers['x-runner'] ||
-        req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && new URL(req.headers.origin).host!==req.headers.host))
+        req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && new URL(req.headers.origin).host!==req.headers.host &&
+          (!portal||req.headers.origin!=='https://'+portal)))
         return send(403,{error:'Ungültige Anfrage'})
       const chunks=[]
       let size=0

@@ -18,7 +18,15 @@ async function runner(i){
   pages.push(page)
   page.setDefaultTimeout(11000)
   page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort())
+  await page.route('**/*',async r=>{
+    if(new URL(r.request().url()).origin!==url.origin)return r.abort()
+    // Delay the outgoing ready request on one device to test an asymmetric
+    // RTT. The GPS time is unchanged and the server still rejects early data.
+    if(i===1&&r.request().postDataJSON()?.action==='lobby.ready'){
+      await new Promise(resolve=>setTimeout(resolve,90))
+    }
+    await r.continue()
+  })
   const name='Runner'+randomUUID().slice(0,7)
   let id='guest'
   const call=async(action,data)=>{
@@ -68,7 +76,9 @@ try{
     const {history}=await call('routes.detail',{id})
     assert.equal(history.length,1)
     assert.equal(history[0].eligible,0)
-    assert.ok(history[0].points.length>6)
+    assert.equal(history[0].points,undefined)
+    const detail=await call('routes.detail',{id,ghost:history[0].id})
+    assert.ok(detail.history[0].points.length>6)
   }
   assert.deepEqual(errors,[])
   console.log('PASS two isolated accounts, synthetic route duel, opposite results, private replay, no overflow')

@@ -4,8 +4,8 @@ import { duelMonotonicDeadline, estimateDuelClock } from '../../lib/duelClock';
 import { api } from '../api';
 import './lobby.css';
 
-type Start = {ticket:string; epoch:number; lobby:string};
-type Props = {userId:string; routeId:string; onStart:(start:Start)=>void};
+export type RouteStart = {ticket:string; epoch:number; lobby:string; uncertaintyMs:number};
+type Props = {userId:string; routeId:string; onStart:(start:RouteStart)=>void};
 type Match = {
   lobby:string; routeId:string; serverNow:number;
   state:'waiting'|'countdown'|'running'|'aborted'|'completed';
@@ -70,12 +70,12 @@ function Lobby({userId,routeId,onStart}:Props) {
         } else if (row.state === 'countdown' && row.ticket && row.epoch && row.ready && row.opponentReady) {
           const clock = estimateDuelClock(sent,received,row.serverNow);
           const deadline = clock && duelMonotonicDeadline(clock,row.epoch,received);
-          if (!clock || deadline === null || deadline-received <= clock.uncertaintyMs) {
+          if (!clock || clock.uncertaintyMs>125 || deadline === null || deadline-received <= clock.uncertaintyMs) {
             setMessage('Startzeit nicht sicher. Die Synchronisierung wird wiederholt.');
             return;
           }
           handedOff = true;
-          start.current({ticket:row.ticket,epoch:Math.round(Date.now()+deadline-performance.now()),lobby:row.lobby});
+          start.current({ticket:row.ticket,uncertaintyMs:clock.uncertaintyMs,epoch:Math.round(Date.now()+deadline-performance.now()),lobby:row.lobby});
         }
       } catch (error) {
         if (!closed && pending === request) {
