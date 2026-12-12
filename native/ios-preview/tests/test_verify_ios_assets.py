@@ -107,6 +107,28 @@ class CompiledAppTest(unittest.TestCase):
     def test_valid_compiled_app(self):
         self.verify()
 
+    def test_portrait_requires_explicit_experiment(self):
+        original = self.manifest.copy()
+        verifier.configure_street_portrait(self.manifest, False)
+        self.assertEqual(self.manifest, original)
+
+    def test_portrait_must_survive_compilation(self):
+        verifier.configure_street_portrait(self.manifest, True)
+        (self.generated_config.parent / "Info.plist").write_bytes(plistlib.dumps(self.manifest))
+        self.write_manifest()
+        self.verify()
+        for key in verifier.ORIENTATION_KEYS:
+            with self.subTest(key=key):
+                self.manifest[key].append("UIInterfaceOrientationLandscapeLeft")
+                self.write_manifest()
+                with self.assertRaisesRegex(AssertionError, "portrait-only"):
+                    self.verify()
+                self.manifest[key].pop()
+        self.manifest.pop("UIRequiresFullScreen")
+        self.write_manifest()
+        with self.assertRaisesRegex(AssertionError, "full-screen"):
+            self.verify()
+
     def test_signed_build_identity_matches_workflow(self):
         self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="123")
         self.write_manifest()
