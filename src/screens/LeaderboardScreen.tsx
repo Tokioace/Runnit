@@ -1,3 +1,4 @@
+import { RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
@@ -15,7 +16,7 @@ import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 
 type PageTab = 'rivals' | 'ladder' | 'records';
 type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
-type Distance = 50 | 75 | 100;
+type Distance = RecordedDistance;
 const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
 const regionsEnabled = import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true';
 type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
@@ -355,8 +356,8 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
      </div>
      <div className="arena-champion" aria-label="Bester öffentlich freigegebener Datensatz">
       {metric==='times'&&<div className="arena-distance" role="group" aria-label="Renndistanz">
-       {([50,75,100] as const).map(d=><button key={d} type="button" aria-pressed={distance===d}
-        className={distance===d?'is-active':''} onClick={()=>{setDistance(d);resetScroll();}}>{d} M</button>)}
+       {RECORDED_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
+        className={distance===d?'is-active':''} onClick={()=>{setDistance(d);resetScroll();}}>{d} M{d===75?'*':''}</button>)}
       </div>}
       <div className="arena-champion-main">
        <div className="arena-champion-avatar"><Crown aria-hidden="true"/><Avatar large/></div>
@@ -364,7 +365,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
        <strong className="arena-champion-score">{!loading&&champ?valueText(champ.value,metric):'—'}</strong>
       </div>
      </div>
-     <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' M':'')}
+     <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' M'+(distance===75?' (ARCHIV)':''):'')}
       rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
     </div>}
    </div>

@@ -1,3 +1,4 @@
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Flag, Footprints, Gauge, RotateCcw, ShieldAlert, Timer, Trophy, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -193,7 +194,7 @@ export default function SprintArenaLabScreen() {
         <div><h2 className="text-xl font-black">Stelle dein Duell ein</h2>
           <p className="mt-1 text-xs leading-5 text-white/55">Hier werden nur festgelegte Beispielgeschwindigkeiten animiert, keine echte Distanz gemessen.</p></div>
         <div className="grid grid-cols-3 gap-2">
-          {([50, 75, 100] as const).map(m => (
+          {SPRINT_DISTANCES.map(m => (
             <button key={m} type="button" disabled={active} aria-pressed={distance === m}
               onClick={() => { resetRace(); setDistance(m); }}
               className={`min-h-12 rounded-xl border text-sm font-black disabled:opacity-40 ${distance === m ? 'border-cyan-300/50 bg-cyan-300/15 text-cyan-100' : 'border-white/10 bg-white/[0.04] text-white/70'}`}>

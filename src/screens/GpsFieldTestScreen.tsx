@@ -1,3 +1,4 @@
+import { type SprintDistance } from '../lib/sprintDistance.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
 import { ghostFixOrder, inspectGhostGpsFix, ghostGpsFixNotice } from '../lib/ghostGpsReadiness';
@@ -18,7 +19,7 @@ import {
 } from '../lib/gpsField';
 
 type Phase = 'idle' | 'acquiring' | 'ready' | 'running' | 'finished' | 'stopped' | 'error';
-type TargetMeters = 50 | 75 | 100;
+type TargetMeters = SprintDistance;
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 
 function formatSeconds(value: number | null): string {
@@ -375,7 +376,7 @@ export default function GpsFieldTestScreen() {
             disabled={phase !== 'idle' && phase !== 'error'}
             className="w-full rounded-xl border border-white/20 bg-[#141b2a] p-3 text-white disabled:opacity-60">
             <option value={50}>50 Meter</option>
-            <option value={75}>75 Meter</option>
+            <option value={60}>60 Meter</option>
             <option value={100}>100 Meter</option>
           </select>
           <p className="text-xs leading-5 text-white/60">Im Freien auf einer tatsächlich abgemessenen, möglichst geraden Strecke testen. Den Startpunkt vor dem Lauf fixieren.</p>

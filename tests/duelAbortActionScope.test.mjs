@@ -37,7 +37,7 @@ test('timed-out abort releases its local gate and requests read-only recovery, n
  const abortMatchedDuel=makeAbort(fn=>withRequestDeadline(fn,25));
  const makeConfirm=new Function('authUser','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','supabase','abortMatchedDuel','clearAbortedDuel','requestMatchRecoveryRef',abort.replace('(duelId: string)','(duelId)')+'return confirmAbortMatchedDuel;');
  const duelId='12345678-1234-4234-8234-123456789abc';
- for(const target of [50,75,100])for(const retire of [false,true]){
+ for(const target of [50,60,100])for(const retire of [false,true]){
   const gate=createDuelWriteGate(),active={current:duelId},ended={current:new Set()},completed={current:new Set()};
   const transitions=[],reads=[],calls=[];
   let release,signal;

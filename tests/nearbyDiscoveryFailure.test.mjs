@@ -83,7 +83,7 @@ test('only confirmed nearby lists replace markers; malformed optional nicknames 
   .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
  const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','let isActive = true; const controller = new AbortController();'+body);
  const prior=[{id:'confirmed',hostUserId:'other'}];
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:target,location:'SRID=4326;POINT(9 48)'};
   let data,names,reads=0;
   const published=[];

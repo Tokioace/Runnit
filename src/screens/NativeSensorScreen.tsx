@@ -1,3 +1,4 @@
+import { type SprintDistance } from '../lib/sprintDistance.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {nativeProbeForWindow,nativeReferenceDifference,nativeStepDifference,type ProbeReport} from '../lib/nativeSensorProbe';
@@ -10,7 +11,7 @@ export default function NativeSensorScreen(){
  const starting=useRef(false);
  const mounted=useRef(false);
  const [busy,setBusy]=useState(false);
- const [target,setTarget]=useState<50|75|100>(50);
+ const [target,setTarget]=useState<SprintDistance>(50);
  const [reference,setReference]=useState('');
  const [manualSteps,setManualSteps]=useState('');
  const arming=useRef(false);
@@ -111,8 +112,8 @@ export default function NativeSensorScreen(){
    {report?.status==='running'&&!sprint&&<section className="space-y-3 rounded-xl border border-white/15 p-4">
     <label htmlFor="native-target">Abgemessene Teststrecke</label>
     <select id="native-target" className="w-full rounded-lg bg-[#141b2a] p-3" value={target}
-     disabled={armBusy} onChange={e=>setTarget(Number(e.target.value) as 50|75|100)}>
-     <option value={50}>50 m</option><option value={75}>75 m</option><option value={100}>100 m</option>
+     disabled={armBusy} onChange={e=>setTarget(Number(e.target.value) as SprintDistance)}>
+     <option value={50}>50 m</option><option value={60}>60 m</option><option value={100}>100 m</option>
     </select>
     <p className="text-xs text-white/60">Am Startpunkt stillstehen. Innerhalb der ersten 15 s starten, sobald ein frischer Fix vorliegt. Bis hinter die Ziellinie laufen. Nicht aufs Display schauen.</p>
     <button type="button" disabled={armBusy||report.accuracyM===null||report.accuracyM>15||report.elapsedMs>15000}

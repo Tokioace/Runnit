@@ -69,7 +69,7 @@ BEGIN
   -- Server-owned target and clock. These intentionally generous bounds reject
   -- impossible claims; they do not verify athletic authenticity.
   IF v_duel.target_distance_m IS NULL
-     OR v_duel.target_distance_m NOT IN (50,75,100) THEN
+     OR v_duel.target_distance_m NOT IN (50,60,75,100) THEN
     RAISE EXCEPTION 'Invalid race distance' USING ERRCODE='23514';
   END IF;
   v_elapsed_ms := EXTRACT(EPOCH FROM (statement_timestamp() - v_duel.start_at)) * 1000;

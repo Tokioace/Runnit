@@ -307,7 +307,7 @@ test('native pre-start stationary evidence requires valid GPS coordinates',()=>{
 });
 
 test('native bridge strips future fusion crossings without losing the GPS report',()=>{
- for(const targetM of [50,75,100]){
+ for(const targetM of [50,60,100]){
   const base={...report,elapsedMs:8000,sprint:{targetM,distanceM:0,accepted:0,rejected:0,invalid:false,finishMs:null}};
   const fusion={accepted:1,failed:false};
   for(const crossingSeconds of [8,8.1]){
@@ -366,7 +366,7 @@ test('native GPS candidate is supplied before the same fix advances fusion',()=>
 });
 
 test('native sprint time bounds exclude probe preparation for every distance',()=>{
- for(const targetM of [50,75,100]){
+ for(const targetM of [50,60,100]){
   const sprint={targetM,distanceM:targetM,accepted:2,rejected:0,invalid:false,finishMs:6000,startOffsetMs:3000};
   const base={...report,status:'completed',elapsedMs:9000,sprint};
   assert.deepEqual(parseProbeReport(base),base);

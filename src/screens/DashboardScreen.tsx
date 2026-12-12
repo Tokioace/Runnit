@@ -1,3 +1,4 @@
+import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, ChevronRight, Flag, Play, RefreshCw, Swords, Target, Timer, Trophy, UserRound, X, Zap } from 'lucide-react';
@@ -9,7 +10,7 @@ import '../styles/homeShowcase.css';
 
 type DashboardProps = { displayName?: string | null; userId?: string | null };
 
-const RECORD_DISTANCES = [50, 75, 100] as const;
+
 const formatDate = (date: string) => {
   const parsed = new Date(date);
   return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('de-DE') : '—';
@@ -27,7 +28,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
   const milestone = nextWinMilestone(totals.wins);
   const bestTimes = {
     50: ready ? totals.best50Ms : null,
-    75: ready ? totals.best75Ms : null,
+    60: ready ? totals.best60Ms : null,
     100: ready ? totals.best100Ms : null,
   };
   const outcome = completed?.outcome === 'won' ? 'SIEG'
@@ -127,7 +128,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
             <Link to="/leaderboard?tab=records">ALLE REKORDE <span aria-hidden="true">»</span></Link>
           </div>
           <div className="runnit-showcase-record-grid">
-            {RECORD_DISTANCES.map(distance => (
+            {SPRINT_DISTANCES.map(distance => (
               <Link to="/leaderboard?tab=records" key={distance} className={'runnit-showcase-record ' + (bestTimes[distance] != null ? 'has-record' : '')}
                 aria-label={distance + ' Meter Bestzeit: ' + formatRaceTime(bestTimes[distance])}>
                 <small>{distance} M</small>

@@ -24,7 +24,7 @@ BEGIN
        ('times', 'speed', 'acceleration', 'wins', 'streak', 'duels') THEN
     RAISE EXCEPTION 'Invalid record metric' USING ERRCODE = '22023';
   END IF;
-  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 75, 100) THEN
+  IF p_distance_m IS NULL OR p_distance_m NOT IN (50, 60, 75, 100) THEN
     RAISE EXCEPTION 'Invalid distance' USING ERRCODE = '22023';
   END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN

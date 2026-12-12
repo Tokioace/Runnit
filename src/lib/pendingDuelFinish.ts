@@ -1,3 +1,4 @@
+import { isRecordedDistance } from './sprintDistance.ts';
 import type { DuelMetrics } from '../db/submitDuelResult.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from './liveStepPeaks.ts';
 import { duelObservedStepMetrics } from './duelMotionEvidence.ts';
@@ -47,7 +48,7 @@ export function parsePendingFinish(value: unknown, userId: string, duelId: strin
       typeof raw.startedAt !== 'number' || !Number.isFinite(raw.startedAt) ||
       typeof raw.timeMs !== 'number' || !Number.isSafeInteger(raw.timeMs) || raw.timeMs <= 0 ||
       raw.timeMs > MAX_AGE_MS || !Number.isFinite(now) ||
-      typeof raw.targetDistanceM !== 'number' || ![50,75,100].includes(raw.targetDistanceM)) return null;
+      typeof raw.targetDistanceM !== 'number' || !isRecordedDistance(raw.targetDistanceM)) return null;
   // Legacy records contain only the server epoch. New records carry the
   // same local start that was used for GPS elapsed time. Never compare a
   // calibrated server timestamp directly with the device's wall clock.

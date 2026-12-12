@@ -71,7 +71,7 @@ test('demo race starts at zero and increases both fictional track positions', ()
 });
 
 test('race animation respects target, winner and timing without affecting ranked results', () => {
-  for (const targetMeters of [50, 75, 100]) {
+  for (const targetMeters of [50, 60, 100]) {
     const win = demoRaceSnapshot({ targetMeters, scenario: 'chase', elapsedMs: 120000 });
     const loss = demoRaceSnapshot({ targetMeters, scenario: 'fast-rival', elapsedMs: 120000 });
     assert.equal(win.finished, true);
@@ -111,7 +111,7 @@ test('sprint page and model are separate from GPS, live sensors, Supabase and ra
 });
 
 test('personal stopwatch freezes at own simulated finish while the rival is still running', () => {
-  for (const targetMeters of [50, 75, 100]) {
+  for (const targetMeters of [50, 60, 100]) {
     const seed = demoRaceSnapshot({ targetMeters, scenario: 'chase', elapsedMs: 0 });
     const justBefore = demoRaceSnapshot({ targetMeters, scenario: 'chase', elapsedMs: seed.yourFinishMs - 1 });
     assert.equal(justBefore.youFinished, false);

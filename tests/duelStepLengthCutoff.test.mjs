@@ -10,7 +10,7 @@ function crossing(target){
  for(let i=1;i<target/5;i++)s=advance(s,i*5,i*1000);
  return advance(s,target+1,target/5*1000);
 }
-for(const target of [50,75,100]){
+for(const target of [50,60,100]){
  test(target+' m step length uses the finish cutoff regardless of confirmation overshoot',()=>{
   const before=crossing(target);
   assert.equal(before.sprint.finishTimestampMs,null);
@@ -33,7 +33,7 @@ test('unfinished measurement retains observed displacement rather than target di
 });
 
 test('all distances distinguish partial counts and absent observations from full-race step length',()=>{
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const finished=advance(crossing(target),target+2,(target/5+1)*1000);
   assert.notEqual(finished.sprint.finishTimestampMs,null);
   const complete={motionEvidence:'uncertain',motionSamples:100,motionCoverage:.95,motionGapCount:0,sprintCadenceSpm:null};
@@ -115,7 +115,7 @@ test('contradictory allowlisted motion aggregates retain partial counts but neve
  const now=1700000010000;
  const calls=[];
  const client={rpc:(name,args)=>({abortSignal:async()=>{calls.push(args);return {data:null,error:null};}})};
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const finished=advance(crossing(target),target+2,(target/5+1)*1000);
   for(const patch of [{motionSamples:9},{motionCoverage:.699},{motionGapCount:1}]){
    const evidence={motionEvidence:'consistent',motionSamples:10,motionCoverage:.7,motionGapCount:0,sprintCadenceSpm:null,...patch};

@@ -92,13 +92,24 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
   gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,source)
- VALUES('20000000-0000-4000-8000-000000000011',auth.uid(),75,'stopped',NULL,12,0,2,1,0,0,'denied','ios-web-beta')
+ VALUES('20000000-0000-4000-8000-000000000011',auth.uid(),60,'stopped',NULL,12,0,2,1,0,0,'denied','ios-web-beta')
  RETURNING id,created_at INTO saved_id,stamp;
  IF saved_id IS DISTINCT FROM '20000000-0000-4000-8000-000000000011'::uuid OR stamp IS DISTINCT FROM now()
  THEN RAISE EXCEPTION 'Ghost recovery UUID or default timestamp changed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id=saved_id AND elapsed_ms IS NULL AND run_state='stopped')
  THEN RAISE EXCEPTION 'Valid stopped Ghost missing'; END IF;
  DELETE FROM public.ghost_run_sessions WHERE id=saved_id;
+ BEGIN
+   INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,
+     gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission,source)
+     VALUES(auth.uid(),75,'stopped',NULL,12,0,2,1,0,0,'denied','ios-web-beta');
+   RAISE EXCEPTION 'New 75 m Ghost accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+   INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+     VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,75,'open');
+   RAISE EXCEPTION 'New 75 m duel accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END
 $ghost_write_contract$;
 -- Exercise additive migration against an existing legacy row.

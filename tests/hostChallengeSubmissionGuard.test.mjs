@@ -1,3 +1,4 @@
+import { isSprintDistance } from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -61,10 +62,10 @@ test('host preflight and creation timeouts release the lock without publishing o
  const db=readFileSync(new URL('../src/db/createDuel.ts',import.meta.url),'utf8');
  const js=db.slice(db.indexOf('export async function')).replace('export async function createDuel(','async function createDuel(').replace('supabase: SupabaseClient','supabase').replace('}: CreateDuelParams','}');
  const bounded=fn=>withRequestDeadline(fn,25);
- const createDuel=new Function('withRequestDeadline','toGeographyPoint',js+'return createDuel;')(bounded,toGeographyPoint);
+ const createDuel=new Function('withRequestDeadline','toGeographyPoint','isSprintDistance',js+'return createDuel;')(bounded,toGeographyPoint,isSprintDistance);
  const host=map.slice(map.indexOf('const handleHostRun ='),map.indexOf('const handleCancelHostedRun =')).replace('(distanceMeters: number)','(distanceMeters)').replace('const created: OpenRun','const created');
  const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
- for(const target of [50,75,100])for(const stalled of ['preflight','insert'])for(const retired of [false,true]){
+ for(const target of [50,60,100])for(const stalled of ['preflight','insert'])for(const retired of [false,true]){
   const account={current:'runner'},lock={current:false},revision={current:0},calls=[],writes=[],published=[],recoveries=[],notices=[];
   const point={lat:48,lng:9};
   const row={id:'race',host_user_id:'runner',status:'open',target_distance_m:target,created_at:'2026-12-08T21:30:00Z',expires_at:'2026-12-08T22:30:00Z'};
@@ -121,7 +122,7 @@ test('host preflight, like Ghost preparation, requires a confirmed empty list be
  assert.match(host,/if \(!Array\.isArray\(activeHosted\)\) throw new Error/);
  assert.ok(host.indexOf('if (!Array.isArray(activeHosted))')<host.indexOf('await createDuel'));
  const setup=new Function('requireRaceAccount','authUser','finishAccountRef','race','hasConfirmedOrJoiningDuel','userCoords','hostLocation','currentUser','canHostAt','hostingRunPendingRef','supabase','withRequestDeadline','liveUserCoordsRef','createDuel','knownNonOpenRunIdsRef','setDiscoveryRefreshTick','setRaceNotice','isOpenEventAvailable','hostedCreationRevisionRef','setOpenRuns','setHostedOpenDuels','setHostedDuelsLoadError','requestHostedDiscoveryRef',host+'return handleHostRun;');
- for(const target of [50,75,100]){
+ for(const target of [50,60,100]){
   const lock={current:false},point={lat:48,lng:9},writes=[],published=[],recoveries=[];
   let data;
   const q={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};

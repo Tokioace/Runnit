@@ -80,6 +80,20 @@ BEGIN
  END IF;
 END
 $ghost_optional_acl$;
+-- Experiment only. Preserve 75 m rows verbatim. Keep the four-value
+-- history domain separate from the three-value INSERT and RPC contracts.
+-- Stop on an unexpected historical schema instead of assuming its ACLs.
+ALTER TABLE public.ghost_run_sessions
+  DROP CONSTRAINT ghost_run_sessions_target_distance_m_check,
+  ADD CONSTRAINT ghost_run_sessions_target_distance_m_check
+  CHECK (target_distance_m IN (50,60,75,100));
+CREATE POLICY runnit_active_distance ON public.ghost_run_sessions
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (target_distance_m IN (50,60,100));
+CREATE POLICY runnit_active_distance ON public.duels
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (target_distance_m IN (50,60,100));
+
 -- Match the existing private History validator. Do not scan, alter or
 -- discard historical rows as part of this staged write-only restriction.
 ALTER TABLE public.ghost_run_sessions
@@ -202,7 +216,8 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Duel not found';
   END IF;
-  IF v_duel.status <> 'open' OR v_duel.expires_at <= statement_timestamp() THEN
+  IF v_duel.status <> 'open' OR v_duel.expires_at <= statement_timestamp()
+     OR v_duel.target_distance_m IS NULL OR v_duel.target_distance_m NOT IN (50,60,100) THEN
     RAISE EXCEPTION 'Challenge expired or unavailable'
       USING ERRCODE = '23514';
   END IF;
@@ -254,6 +269,9 @@ begin
   end if;
   -- Ready and the chosen start time are immutable once scheduled.
   if v_duel.start_at is not null then return v_duel; end if;
+  if v_duel.target_distance_m is null or v_duel.target_distance_m not in (50,60,100) then
+    raise exception 'Distance archived' using errcode = '23514';
+  end if;
   v_is_host := v_actor = v_duel.host_user_id;
 
   update public.duels

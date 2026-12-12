@@ -1,4 +1,5 @@
 // Private local diagnostics only. No raw trace, filename, GPS, or identity in output.
+import { isRecordedDistance } from '../src/lib/sprintDistance.ts';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { replayRhythmPrefix } from '../src/lib/rhythmStream.ts';
@@ -72,7 +73,7 @@ function localReplay(motion,cutoff,timeOrigin,reportedGapCount=0,mode='v8'){
  * is allowed; do not extend it to the full probe duration. */
 export function matchesNativeWindow(report,trace){
   const d=report.native_diagnostic,s=d?.sprint,target=report.target_distance_m;
-  if(![50,75,100].includes(target)||d?.diagnostic_only!==true||
+  if(!isRecordedDistance(target)||d?.diagnostic_only!==true||
     !['completed','stopped'].includes(d.status)||!s||s.targetM!==target||s.invalid!==false)return false;
   const elapsed=d.elapsedMs,arm=s.startOffsetMs;
   return Number.isFinite(elapsed)&&Number.isFinite(arm)&&

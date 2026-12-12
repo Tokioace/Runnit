@@ -37,7 +37,7 @@ test('retired duel write cannot suppress a new finish or release its gate',async
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
  const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
  const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
- for(const target of [50,75,100]) for(const failure of [false,true]) for(const retirement of ['completed','abandoned']){
+ for(const target of [50,60,100]) for(const failure of [false,true]) for(const retirement of ['completed','abandoned']){
   const old={userId:'runner',duelId:'old',timeMs:8000,targetDistanceM:target};
   const next={...old,duelId:'next'};
   const latest={current:old},active={current:old.duelId},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
@@ -80,7 +80,7 @@ test('timed-out finish preserves the exact payload, requests recovery and permit
  const submit=new Function('withRequestDeadline','duelObservedStepMetrics','gpsAccelerationForStorage',js+'return submitDuelResult;')(fn=>withRequestDeadline(fn,25),duelObservedStepMetrics,gpsAccelerationForStorage);
  const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
  const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
- for(const target of [50,75,100])for(const retire of [false,true]){
+ for(const target of [50,60,100])for(const retire of [false,true]){
   const metrics={stepsCount:25,stepLengthAvgM:target/25,maxSpeedMps:9.125,maxAccelMps2:4.125,distanceM:target+1,metricsJson:{motionSamples:100,motionEvidence:'uncertain'}};
   const payload={userId:'runner',duelId:'race',timeMs:8000,startedAt:1700000000000,targetDistanceM:target,metrics};
   const latest={current:payload},active={current:'race'},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
@@ -126,7 +126,7 @@ test('stalled session validation cannot submit a late finish or hold its gate in
  const {createDuelWriteGate}=await import('../src/lib/duelWriteGate.ts');
  const block=source.slice(source.indexOf('const sendFinishedTime ='),source.indexOf('const retryFinishedTime =')).replace('(payload: PendingFinish)','(payload)');
  const setup=new Function('finishAccountRef','latestFinishPayloadRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','finishSubmittingRef','duelWriteGate','setFinishSubmissionError','supabase','submitDuelResult','requestMatchRecoveryRef','withRequestDeadline',block+'return sendFinishedTime;');
- for(const target of [50,75,100])for(const retire of [false,true]){
+ for(const target of [50,60,100])for(const retire of [false,true]){
   const payload={userId:'runner',duelId:'race',timeMs:8000,targetDistanceM:target,metrics:{maxSpeedMps:8.125}};
   const account={current:'runner'},latest={current:payload},active={current:'race'},ended={current:new Set()},completed={current:new Set()},submitting={current:null};
   const gate=createDuelWriteGate(),errors=[],recoveries=[],writes=[];

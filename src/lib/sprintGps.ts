@@ -1,3 +1,4 @@
+import { isSprintDistance } from './sprintDistance.ts';
 import { hasValidGpsCoordinates } from './gpsCoordinates.ts';
 /**
  * Experimental GPS sprint evaluator. Pure and deterministic: no permissions,
@@ -73,7 +74,7 @@ export function haversineMeters(a: GpsSample, b: GpsSample): number {
 }
 
 export function createGpsSprint(targetMeters: number, startedAtMs: number): GpsSprintState {
-  if (![50, 75, 100].includes(targetMeters) || !Number.isFinite(startedAtMs)) {
+  if (!isSprintDistance(targetMeters) || !Number.isFinite(startedAtMs)) {
     throw new Error('Unsupported sprint distance or start time');
   }
   return {

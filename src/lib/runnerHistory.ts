@@ -1,3 +1,4 @@
+import { RECORDED_DISTANCES, isRecordedDistance, type RecordedDistance } from './sprintDistance.ts';
 import { formatRaceSeconds } from './raceTimeDisplay.ts';
 
 type RaceOutcome = 'won' | 'lost' | 'tie' | 'pending';
@@ -29,8 +30,8 @@ export type ActivityTotals = {
   completedDuels: number; wins: number; losses: number; ties: number;
   recordedSessions: number; weeklySessions: number;
   weeklySteps: number | null; weeklyDistanceM: number | null;
-  best50Ms: number | null; best75Ms: number | null; best100Ms: number | null;
-  ghostBestTimes: Record<50 | 75 | 100, number | null>;
+  best50Ms: number | null; best60Ms: number | null; best75Ms: number | null; best100Ms: number | null;
+  ghostBestTimes: Record<RecordedDistance, number | null>;
 };
 
 const nonnegative = (value: number | null | undefined): number | null =>
@@ -64,7 +65,7 @@ export function hasValidGhostHistoryMeasurements(rows: readonly unknown[]): bool
     if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
     const row = item as StoredGhostSession;
     return typeof row.created_at === 'string' && Number.isFinite(Date.parse(row.created_at)) &&
-      [50, 75, 100].includes(row.target_distance_m) &&
+      isRecordedDistance(row.target_distance_m) &&
       (row.run_state === 'finished'
         ? typeof row.elapsed_ms === 'number' && Number.isInteger(row.elapsed_ms) &&
           row.elapsed_ms > 0 && row.elapsed_ms <= 3600000
@@ -205,8 +206,8 @@ export function calculateActivityTotals(
     weeklySessions: weekRaces.length + weekGhosts.length,
     weeklySteps: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0)) : null,
     weeklyDistanceM: distances.length ? distances.reduce((a, b) => a + b, 0) : null,
-    best50Ms: best(50), best75Ms: best(75), best100Ms: best(100),
-    ghostBestTimes: Object.fromEntries(([50,75,100] as const).map(distance => {
+    best50Ms: best(50), best60Ms: best(60), best75Ms: best(75), best100Ms: best(100),
+    ghostBestTimes: Object.fromEntries(RECORDED_DISTANCES.map(distance => {
       const fastest = finishedGhosts.reduce<number | null>((min, g) => {
         if (g.target_distance_m !== distance) return min;
         const time = g.elapsed_ms as number;
