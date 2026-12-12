@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getCoach, readPref } from './settings';
-import { distanceCue, initialCueState } from './cues';
+import { distanceCue, initialCueState, type RouteComparison } from './cues';
 
 // Restrict speech to installed local German voices, never send race information
 // to a remote TTS service. Text and vibration work independently of voice.
@@ -33,7 +33,7 @@ export function speakLocally(userId: string | undefined, text: string) {
   } catch { return; }
 }
 export function pulse(pattern: number | number[]) {
-  try { if (!document.hidden) navigator.vibrate?.(pattern); } catch { /* Unsupported on iOS Safari */ }
+  try { if (pattern === 0 || !document.hidden) navigator.vibrate?.(pattern); } catch { /* Unsupported on iOS Safari */ }
 }
 
 function ping() {
@@ -47,16 +47,29 @@ function ping() {
     level.gain.exponentialRampToValueAtTime(0.085 * getEffectsVolume() + 0.0001, start + 0.012);
     level.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
     tone.connect(level).connect(ctx.destination);
-    tone.start(start);
-    tone.stop(start + 0.12);
-    const stop = () => { try { tone.stop(); } catch {} };
+    let retired = false;
+    const cleanup = () => {
+      if (retired) return;
+      retired = true;
+      ctx.removeEventListener('statechange', stop);
+      tone.disconnect();
+      level.disconnect();
+    };
+    const stop = () => {
+      try { tone.stop(); } catch { /* Already stopped */ }
+      cleanup();
+    };
     ctx.addEventListener('statechange', stop);
-    tone.onended = () => ctx.removeEventListener('statechange', stop);
+    tone.onended = cleanup;
+    try {
+      tone.start(start);
+      tone.stop(start + 0.12);
+    } catch { stop(); return; }
     return stop;
   } catch { return; }
 }
 
-type RaceCue = {
+type RaceCue = RouteComparison & {
   userId?: string;
   active: boolean;
   remainingM: number | null;
@@ -65,7 +78,7 @@ type RaceCue = {
   audioEnabled?: boolean;
   route?: boolean;
 };
-export function useRaceCoach({ userId, active, remainingM, deltaSeconds, finished = false, audioEnabled = true, route = false }: RaceCue) {
+export function useRaceCoach({ userId, active, remainingM, deltaSeconds, ghostGapM, recordGhost, finished = false, audioEnabled = true, route = false }: RaceCue) {
   const cue = useRef(initialCueState());
   const stop = useRef<() => void>();
   const haptics = useRef(false), sound = useRef(false);
@@ -89,14 +102,14 @@ export function useRaceCoach({ userId, active, remainingM, deltaSeconds, finishe
   }, [active, finished, userId, route]);
   useEffect(() => {
     if (!active || finished || document.hidden) return;
-    if (!audioEnabled) stop.current?.();
+    if (!audioEnabled || !Number.isFinite(remainingM) || remainingM === null || remainingM <= 0) stop.current?.();
     if (!sound.current && !haptics.current) return;
-    const next = distanceCue(cue.current, performance.now(), route, remainingM, deltaSeconds);
+    const next = distanceCue(cue.current, performance.now(), route, remainingM, deltaSeconds, { ghostGapM, recordGhost });
     if (!next) return;
     if (haptics.current) pulse(next.pulse);
     if (sound.current && audioEnabled) {
       stop.current?.();
       stop.current = next.text ? speakLocally(userId, next.text) : ping();
     }
-  }, [active, finished, audioEnabled, userId, route, remainingM, deltaSeconds]);
+  }, [active, finished, audioEnabled, userId, route, remainingM, deltaSeconds, ghostGapM, recordGhost]);
 }
