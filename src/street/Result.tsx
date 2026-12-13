@@ -3,7 +3,7 @@ import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
-import { api, sessionOwner, sessionSignal } from './api'
+import { api, sessionOwner, sessionSignal, StreetError } from './api'
 import FormGraph from './social/FormGraph'
 import ResultCard from './ui/ResultCard'
 import Runner from './motion/Runner'
@@ -225,7 +225,8 @@ const margin=(ms:number)=>ms>0&&ms<10?ms+' ms':formatRaceTime(ms)
 
 export default function Result(run:Run){
   const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
-  const [note,setNote]=useState('')
+  const [issue,setIssue]=useState<{step:'save'|'review',retry:boolean}>()
+  const [attempt,retry]=useState(0)
   const [liveReview,update]=useState<Review>()
   const writing=useRef<{id:string;receipt:Promise<{complete:boolean}>}>()
   const review=historic?run.review:liveReview
@@ -235,24 +236,35 @@ export default function Result(run:Run){
     // Read the comparison only when both traces have qualified.
     if(historic||(!id&&!duelId)||(mode==='duel'&&!opponentMs))return
     const controller=new AbortController()
+    let step:'save'|'review'='review'
     async function record(){
       const signal=controller.signal
       if(!routeId&&!duelId){
         // The private summary and history are separate writes. A tap on
         // “Nochmal” retires only the review, not the account's history write.
         if(sessionOwner()!==run.userId)return
+        step='save'
         if(writing.current?.id!==id){
           writing.current={id,receipt:api('run.save',run,sessionSignal)}
         }
         const outcome=await writing.current.receipt
-        if(signal.aborted||sessionSignal.aborted||!outcome.complete)return
+        if(signal.aborted||sessionSignal.aborted)return
+        if(!outcome.complete){update({complete:false});return}
       }
+      step='review'
       const evidence=await api('run.review',{id,duelId},signal)
       if(!signal.aborted)update(evidence)
     }
-    record().catch(()=>{if(!controller.signal.aborted)setNote('Verlauf gerade nicht verfügbar.')})
+    record().catch(error=>{
+      if(controller.signal.aborted||sessionSignal.aborted)return
+      // An acknowledged upload remains valid when only the comparison
+      // failed. Repeating the read must never repeat the write.
+      if(step==='save'&&writing.current?.id===id)writing.current=undefined
+      const temporary=error instanceof StreetError&&(error.status>=500||error.status===408)
+      setIssue({step,retry:temporary&&!cityMode&&sessionOwner()===run.userId})
+    })
     return ()=>controller.abort()
-  },[id,duelId,routeId,historic,mode,distance,ms,opponentMs])
+  },[id,duelId,routeId,historic,mode,distance,ms,opponentMs,run.userId,attempt])
   const compared=typeof opponentMs==='number' && opponentMs>0
   const course=!!routeId||mode==='route'
   const win=compared&&ms<opponentMs
@@ -386,7 +398,18 @@ export default function Result(run:Run){
       }} state={rematch?{rematch,fromPicker:true}:undefined}
         aria-label={rival?'Revanche mit '+rival.name+' anfragen':undefined}><RotateCcw size={16}/>{nextLabel}</Link>
     </div>
-    {note&&<p role="status">{note}</p>}
+    {issue&&<div className="st-recovery aero-glass">
+      <p role="status">{issue.step==='save'?'Verlauf noch nicht bestätigt.':writing.current?.id===id&&!duelId&&!routeId
+        ?'Verlauf gespeichert. Vergleich fehlt.':'Vergleich gerade nicht verfügbar.'}</p>
+      {issue.retry&&<button className="aero-button" onClick={()=>{
+        if(sessionOwner()!==run.userId)return
+        setIssue(undefined)
+        retry(i=>i+1)
+      }} aria-label={issue.step==='save'?'Verlauf erneut speichern':'Vergleich erneut laden'}>
+        <RotateCcw size={16} aria-hidden/>{issue.step==='save'?'Speichern':'Neu laden'}
+      </button>}
+    </div>}
+    {!issue&&attempt>0&&!review&&<p role="status">Prüfe Verlauf …</p>}
     <Replay {...run}/>
   </section>
 }

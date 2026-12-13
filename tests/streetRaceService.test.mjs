@@ -370,3 +370,25 @@ test('route top 100 breaks ties before adding owner-only history and requested g
     if(ghost)assert.deepEqual(history.slice(100).map(row=>row.id),[ghost,viewer])
   }
 })
+
+for(const mode of ['solo','ghost'])test(mode+' recovery confirms only the owned, stored evidence after a lost response',t=>{
+  const db=accounts(t)
+  const points=Array.from({length:9},(_,i)=>({ms:1000*i,m:50*i/8}))
+  function start(id){
+    sprintRequest(db,'red',{path:'ghost_run_sessions',method:'POST',
+      body:{id,user_id:'red',run_state:'finished',elapsed_ms:8000,target_distance_m:50}})
+    return {id,mode,ms:8000,distance:50,points}
+  }
+  const run=start('valid')
+  assert.equal(attachRun(db,'red',run).complete,true)
+  assert.equal(attachRun(db,'red',run).complete,true)
+  assert.equal(attachRun(db,'red',{...run,points:[]}).complete,true)
+  assert.throws(()=>attachRun(db,'blue',run))
+  assert.throws(()=>attachRun(db,'red',{...run,ms:8500}))
+  assert.throws(()=>attachRun(db,'red',{...run,mode:mode==='solo'?'ghost':'solo'}))
+  const partial=start('partial')
+  assert.equal(attachRun(db,'red',{...partial,points:[]}).complete,false)
+  assert.equal(attachRun(db,'red',partial).complete,false)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM runs').get().n,2)
+  assert.equal(db.prepare('SELECT points FROM runs WHERE id=?').get('partial').points,'[]')
+})

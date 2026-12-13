@@ -237,8 +237,18 @@ export function attachRun(db,user,b){
     if(!row) reject()
     const g=JSON.parse(row.payload)
     if(g.run_state!=='finished' || g.elapsed_ms!==b.ms || g.target_distance_m!==b.distance) reject()
-    db.prepare('INSERT OR IGNORE INTO runs(id,user_id,distance,ms,speed,accel,steps,created,mode,points,eligible) VALUES(?,?,?,?,?,?,?,?,?,?,0)')
-      .run(g.id,user,g.target_distance_m,g.elapsed_ms,metric(g.max_speed_mps,12),metric(g.max_accel_mps2,60),metric(g.steps_count,10000),Date.parse(g.created_at),b.mode==='ghost'?'ghost':'solo',trace)
+    const mode=b.mode==='ghost'?'ghost':'solo'
+    const inserted=db.prepare('INSERT INTO runs(id,user_id,distance,ms,speed,accel,steps,created,mode,points,eligible) VALUES(?,?,?,?,?,?,?,?,?,?,0) ON CONFLICT(id) DO NOTHING')
+      .run(g.id,user,g.target_distance_m,g.elapsed_ms,metric(g.max_speed_mps,12),metric(g.max_accel_mps2,60),metric(g.steps_count,10000),Date.parse(g.created_at),mode,trace)
+    if(!inserted.changes){
+      // A retry only confirms what the first request actually stored. An
+      // unrelated row with the same ID cannot acknowledge this sprint.
+      const saved=db.prepare(`SELECT ${candidateTrace} AS trace FROM runs WHERE id=? AND user_id=?
+        AND distance=? AND ms=? AND mode=? AND route_id IS NULL AND duel_id IS NULL`)
+        .get(g.id,user,b.distance,b.ms,mode)
+      if(!saved)reject()
+      return {ok:true,complete:storedTrace(saved.trace,b.ms,b.distance)}
+    }
   }
   return {ok:true,complete}
 }

@@ -738,3 +738,11 @@ body:has(.st-theater[open]) {overflow:hidden}
   .st-keepsake .st-verdict b {font-size:11cqw}
   .dark .st-ledger .st-keepsake .st-verdict::before {opacity:.33}
 }
+
+.dark .st-result .st-recovery {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:4px 5px 4px 12px;border-radius:16px 6px;
+  background:linear-gradient(112deg,#033159f2,#074577ed);
+}
+.dark .st-result .st-recovery p {font-size:.92rem;font-weight:660;line-height:1.16;color:#fff;margin:0}
+.dark .st-result .st-recovery button {flex:none;min-height:44px;padding:6px 10px;font-size:.86rem;width:auto;gap:5px}

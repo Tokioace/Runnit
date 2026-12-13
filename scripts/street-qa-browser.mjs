@@ -12,6 +12,7 @@ assert.equal(target.href, target.origin + '/')
 const playwright = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const sprintDistance=Number(process.env.STREET_QA_DISTANCE||60)
 assert.ok([50,60,100].includes(sprintDistance))
+const recoverFinish=process.env.STREET_QA_SAVE_EXIT==='recover'
 const retireSession = process.env.STREET_QA_SAVE_EXIT === 'retire'
 const leaveFinish = retireSession || process.env.STREET_QA_SAVE_EXIT === '1'
 const winGhost = process.env.STREET_QA_WIN_GHOST === '1'
@@ -184,8 +185,19 @@ async function syntheticSprint(first, second) {
     window.announcer=[]
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(at,offset,duration){
-      if(this.buffer?.duration>12&&this.buffer.duration<13&&offset!==undefined)
-        window.announcer.push({at,offset})
+      if(this.buffer?.duration>12&&this.buffer.duration<13&&offset!==undefined){
+        // A clock correction can retire a full countdown before Ready.
+        // Count any cue that could have played, even for one audio block.
+        const cue={at,offset}
+        window.announcer.push(cue)
+        const stop=this.stop.bind(this)
+        this.stop=when=>{
+          const beforeStart=Math.max(this.context.currentTime,when??0)<at
+          const result=stop(when)
+          if(beforeStart)cue.cancelled=true
+          return result
+        }
+      }
       return start.apply(this,arguments)
     }
     const tone=OscillatorNode.prototype.start
@@ -227,7 +239,7 @@ async function syntheticSprint(first, second) {
       await first.screenshot({path:join(output,label+'-countdown.png')})
       await first.locator('main[data-sprint=running]').waitFor({ timeout: 15000 })
       if(engine==='chromium'){
-        const {voices,tone}=await first.evaluate(()=>({voices:window.announcer,tone:window.toneAt}))
+        const {voices,tone}=await first.evaluate(()=>({voices:window.announcer.filter(v=>!v.cancelled),tone:window.toneAt}))
         assert.deepEqual(voices.map(v=>v.offset),[2.6426,3.4322,4.1135])
         assert.equal(voices[2].at,tone)
       }
@@ -237,6 +249,22 @@ async function syntheticSprint(first, second) {
       throw Error(label + ' stopped in ' + state + ': ' + notices.join(' | '), { cause: error })
     }
   }
+  const writes=[]
+  let reviews=0
+  if(recoverFinish)await first.route('**/api/street',async route=>{
+    const {action,data}=route.request().postDataJSON()
+    if(action==='run.save'){
+      writes.push(data)
+      if(writes.length===1){
+        // Commit locally but lose the acknowledgement on the way back.
+        const reply=await route.fetch()
+        assert.equal((await reply.json()).complete,true)
+        return route.fulfill({status:503,json:{error:'QA response lost'}})
+      }
+    }
+    if(action==='run.review'&&++reviews===1)return route.fulfill({status:503,json:{error:'QA read failed'}})
+    return route.fallback()
+  })
   await begin('Solo')
   for (let meters = 3; meters <= sprintDistance+18; meters += 3) {
     await delay(500)
@@ -252,6 +280,29 @@ async function syntheticSprint(first, second) {
   }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
+  if(recoverFinish){
+    await first.locator('.st-result [role=status]').filter({hasText:'Verlauf'}).first().waitFor()
+    await first.screenshot({path:join(output,'recover.jpg')})
+    const retry=first.getByRole('button',{name:'Verlauf erneut speichern'})
+    await retry.click()
+    const reload=first.getByRole('button',{name:'Vergleich erneut laden'})
+    await reload.waitFor()
+    await first.getByText('Verlauf gespeichert. Vergleich fehlt.').waitFor()
+    assert.equal(writes.length,2)
+    assert.deepEqual(writes[0],writes[1])
+    await first.screenshot({path:join(output,'review.jpg')})
+    await reload.click()
+    await first.getByText('Erste Zeit über '+sprintDistance+' m').waitFor()
+    await first.screenshot({path:join(output,'confirmed.jpg')})
+    assert.equal(writes.length,2)
+    assert.equal(reviews,2)
+    await first.goto('/stats')
+    const row=first.locator('[data-run="'+writes[0].id+'"]')
+    await row.first().waitFor()
+    assert.equal(await row.count(),1)
+    console.log({writes:writes.length,reviews,recorded:await row.count()})
+    return
+  }
   if(leaveFinish){
     await first.waitForFunction(()=>window.writeId)
     await first.getByRole('link',{name:'Nochmal'}).click()
@@ -513,7 +564,7 @@ async function runBrowserTests(){
   assert.ok((await alpha.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   assert.ok((await bravo.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   console.log(JSON.stringify({ kind: 'registered', accounts: 2 }))
-  if(leaveFinish){
+  if(leaveFinish||recoverFinish){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await syntheticSprint(first,second)
     assert.deepEqual(errors,[])
