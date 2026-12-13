@@ -202,3 +202,7 @@ Auf 320 × 504 px verdeckte ein GPS-Hinweis die zweite Aktion „Karte neu laden
 Beim Vergleich eines simulierten Fußwegpaares sprang die Kamera zwischen den beiden Wegen. Die gestrichelte Alternative bleibt nun im selben Ausschnitt wie der grüne gewählte Weg. Nach dem ersten Versuch wurde die Karte zu klein und fiel im Test unter die Zoomstufe der verfügbaren Vektorkachel. Angepasste Abstände für die geneigte Kamera und ein nicht scrollbar gezeichneter Kartenrahmen halten die Wege und die Bedienelemente im Bild. Vergleich in 320 × 504, 375 × 667 und 390 × 844 px auf einer lokalen Testkachel. Die gezeichneten Testwege sind keine Wegempfehlung.
 
 Die Vorschau für eigene Strecken erbte die Schriftgröße eines übergeordneten Dialogs. Auf 320 × 504 px geriet die Unterzeile um 36 px in den Demohinweis. Das Logo skaliert jetzt mit dem Platz neben den Schaltflächen. Bei Sprint und Strecke blieben in acht Größen mindestens 5 px Abstand.
+
+## V26 · C · Wiederholung auf der ganzen Bühne
+
+Der kleine Verlauf bot wenig Platz für den eigenen Läufer. In der Großansicht laufen dieselben Messpunkte über die volle Breite. Zunächst fehlten bei 320 × 504 px das Ende der vierten Zeile und ein Teil des Schuhs am Start. Nach der Korrektur stehen die Abschnitte auf kurzen Displays in zwei Spalten. Jeweils Start, Mitte und Ziel sowie zwei gespeicherte Outfits bei identischem Zeitstand in Chromium verglichen. Die Seitenansicht bleibt eine animierte Vektorgrafik. Der Vergleich V26 zeigt den ursprünglichen Einstieg, zwei Iterationen sowie die Grenzen der Darstellung.

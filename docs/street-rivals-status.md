@@ -1,16 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V25 · Code der Web-App `4e1543b9` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V26 · Code der Web-App `749f7e5d` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V25
+## Aktueller Prüfstand V26
+
+- Sprintwiederholung mit identischer Uhr, Distanz, Steuerung und eigenem Runner in Klein- und Großansicht. Ein Tipp auf einen Abschnitt springt an dessen Beginn. Die Zeitwerte an den Viertelmarken sind interpoliert. Die Silhouette illustriert den Lauf mit dem aktuellen Creator-Look. Keine Messung der tatsächlichen Pose oder der getragenen Kleidung.
+- TypeScript, beide Builds, 1.712 Tests und 9 API-Prüfungen des gepackten Servers bestanden. Chromium mit Demodaten für Ergebnis, Jubel, Revanche, Verlauf und Replay. Bei 50 und 100 m Touch, Escape, Fokus und Tempo in drei Formaten geprüft. Standortschutz und Lauf auf Teststrecke mit simuliertem GPS bestanden. Einstieg der Vorschau per HTTP geprüft. Safari und echte Sensoren bleiben offen.
+- Nächster Schritt im isolierten Zweig ist ein direkter Vergleich der Runner DNA auf freigegebenen Rivalenprofilen. Der Vergleich der beiden Zeiträume bleibt erhalten.
+
+## V25
 
 - Street Routes verwirft ausstehende GPS-Antworten nach Tabwechsel, Seitenwechsel oder Anmeldesignal. Ein unbestätigter Standort verschwindet. Bestätigte Wegpunkte bleiben stehen. Im Test mit synthetischen Eingaben keine Kartenanfragen zur verspäteten Position.
 - Der Editor vergleicht zurückgegebene Fußwege in einem gemeinsamen Ausschnitt. Die App wählt die kleinste geschätzte Gehzeit aus den gelieferten Varianten. Keine Aussage über die beste Laufzeit oder sämtliche Wege vor Ort. Die Auswahl allein bestimmt die gespeicherte Strecke. „Ganze Strecke zeigen“ lässt den Standortknopf und die Zielfahne sichtbar.
 - Das Kartensignal richtet sich nach den sichtbaren Verkehrslinien im aktuellen Ausschnitt. Die erste langsame Kachel darf den Kartenstil nicht ersetzen. Eine Teilladung gibt die Kartenvorschau für die Sprintprüfung nicht frei. Kein Ersatz für die Kontrolle vor Ort.
 - TypeScript, beide Builds und 1.712 Tests bestanden. Chromium mit lokalen Kacheln, Testdienst und simulierten Messwerten. Acht Formate je Vorschau, Streckenauswahl, Start, GPS, Registrierung der Wegpunkte, 1v1-Streckenlobby. Nach Korrektur des Größenwechsels bei langsamen Kacheln Street-Build, TypeScript, Standorttest zweimal, Fußwegtest und Bilder wiederholt. Echter Kartenanbieter und Safari noch offen.
-- Nächster Schritt im isolierten Zweig ist die interaktive Sprintwiederholung auf dem Ergebnisbildschirm. Die kleine Bahn zeigt den eigenen Runner und den zeitlichen Verlauf nur auf einem Bruchteil der Fläche. Eine vergrößerte Ansicht soll die gemessene Bewegung und die Grenzen der Rekonstruktion ablesbar machen.
 
 ## V24
 
@@ -138,7 +143,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V25 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V26 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
