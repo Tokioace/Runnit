@@ -131,8 +131,17 @@
     radial-gradient(ellipse at 47% 45%,#007397,#02223f);
   border:1px solid #9de5ff75;
 }
-.rt-sketch {width:26%;max-width:100px;flex-shrink:0}
-.rt-sketch polyline {filter:drop-shadow(0 1px 2px #022341)}
+.rt-sketch {
+  width:26%;max-width:100px;flex-shrink:0;aspect-ratio:90/55;overflow:hidden;
+  border-radius:12px 5px 12px 5px;border-color:#96ebffbf;
+  background:
+    linear-gradient(155deg,#e1faff63,transparent 31%,#51b5ff16 42%,transparent 43%),
+    repeating-radial-gradient(ellipse at 115% 93%,transparent 0 7px,#82faff31 8px,transparent 9px),
+    repeating-radial-gradient(ellipse at -22% 0%,transparent 0 10px,#6de1ff29 11px,transparent 12px),
+    linear-gradient(145deg,#087394,#012448 46%,#075a7b);
+  box-shadow:inset 0 1px #fff9,inset 0 -2px 6px #09cbff7d;
+}
+.rt-sketch polyline {filter:drop-shadow(0 1px 1px #001a3a)}
 
 /* The planning surface and its control deck form a single module. */
 /* Give the interactive map the unclaimed height. Keep a working area for

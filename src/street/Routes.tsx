@@ -1,5 +1,5 @@
 import { formatRaceClock as clock } from '../lib/raceTimeDisplay'
-import { lazy, Suspense, useEffect, useState, useMemo } from 'react'
+import { lazy, memo, Suspense, useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navigation, LocateFixed, Search, RouteOff } from 'lucide-react'
 import { api } from './api'
@@ -7,6 +7,7 @@ import { onDevice, practiceCourses } from './deviceCourses'
 import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
 import { useCourseLocation } from './useCourseLocation'
+import { courseSketch } from './courseSketch'
 import './routes.css'
 
 // Course cards use only their geometry. Fetch the map engine, elevation
@@ -21,31 +22,41 @@ type Tile=Pick<Course,'id'|'name'|'meters'|'public'> & {mine:boolean,points:stri
 export const km=(m:number)=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2).replace('.',',')+' km'
 export { clock }
 
-function Path({json}:{json:string}){
-  const points:Point[]=JSON.parse(json)
-  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
-  const x=Math.min(...xs),y=Math.max(...ys),scale=Math.cos(y*Math.PI/180)
-  const dx=(Math.max(...xs)-x)*scale,dy=y-Math.min(...ys),k=Math.min(64/dx,34/dy)
-  const line=points.map(p=>[40+((p[0]-x)*scale-dx/2)*k,25+((y-p[1])-dy/2)*k])
-  return <svg viewBox="0 0 80 50" className="rt-sketch" aria-hidden>
-    <polyline stroke="var(--aero-lime)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill="none" points={line.map(p=>p.join(',')).join(' ')}/>
-    <circle cx={line[0][0]} cy={line[0][1]} r="3" fill="#062c4d" stroke="#fff" strokeWidth="1.5"/>
-    <circle cx={line[line.length-1][0]} cy={line[line.length-1][1]} r="3" fill="#fff" stroke="#082844" strokeWidth="1.5"/>
-  </svg>
+type Card=Omit<Tile,'points'> & {start:Point,sketch:ReturnType<typeof courseSketch>}
+function card({points,...route}:Omit<Tile,'points'> & {points:Point[]}):Card {
+  return {...route,start:points[0],sketch:courseSketch(points)}
 }
+const Path=memo(function Path({sketch:{first,last,line}}:Pick<Card,'sketch'>){
+  return <svg viewBox="0 0 90 55" className="rt-sketch" aria-hidden>
+    <polyline stroke="var(--aero-lime)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill="none" points={line}/>
+    <g transform={'translate('+first+')'}>
+      <circle r="5" fill="#042346" stroke="#dcff48" strokeWidth="1.5"/>
+      <circle r="2" fill="#fff"/>
+    </g>
+    <g transform={'translate('+last+')'}>
+      {first!==last&&<circle r="3" fill="white" stroke="#011830" strokeWidth="1.5"/>}
+      <path d="M0 -3V-12H9V-6H0" stroke="#012049" strokeWidth="2.6" fill="none" strokeLinejoin="round"/>
+      <path d="M0 -3V-12" stroke="white" strokeWidth="1.2"/>
+      <path d="M0 -12H9V-6H0Z" fill="white"/>
+      <path d="M0 -12h3v3H0zm6 0h3v3H6zm-3 3h3v3H3z" fill="#011731"/>
+    </g>
+  </svg>
+})
 function Directory({userId}:Account){
-  const [rows,set]=useState<Tile[]>()
+  const [rows,set]=useState<Card[]>()
   const [filter,search]=useState('')
   const {point:here,note:locationNote,pending,toggle:nearby}=useCourseLocation()
   const [mine,own]=useState(false)
   const [error,warn]=useState('')
   useEffect(()=>{
     const c=new AbortController()
-    api('routes.list',{},c.signal).then(set).catch(e=>{if(!c.signal.aborted)warn(e.message)})
+    api<Tile[]>('routes.list',{},c.signal).then(rows=>{
+      if(!c.signal.aborted)set(rows.map(row=>card({...row,points:JSON.parse(row.points)})))
+    }).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
   },[])
-  const saved=useMemo(()=>practiceCourses(userId).map(r=>({name:r.name,id:r.id,owner:r.owner,public:0,meters:r.meters,mine:true,points:JSON.stringify(r.points)})),[userId])
-  const sorted=useMemo(()=>[...saved,...(rows||[])].map(r=>({...r,away:here?meters(here,JSON.parse(r.points)[0]):0})).sort((a,b)=>a.away-b.away),[saved,rows,here])
+  const saved=useMemo(()=>practiceCourses(userId).map(r=>card({name:r.name,id:r.id,public:0,meters:r.meters,mine:true,points:r.points})),[userId])
+  const sorted=useMemo(()=>[...saved,...(rows||[])].map(r=>({...r,away:here?meters(here,r.start):0})).sort((a,b)=>a.away-b.away),[saved,rows,here])
   const list=sorted.filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
   return <>
     <header className="rt-hero">
@@ -75,7 +86,7 @@ function Directory({userId}:Account){
       {locationNote&&<p className="rt-nearby" role="status">{locationNote}</p>}
       {error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:!rows&&!saved.length?<p role="status">Strecken laden …</p>:list.length===0?filter?<p className="rt-empty"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:<Link className="rt-first" to="?create=1"><span>{mine?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span><strong>Deinen ersten Lauf planen <ChevronRight size={17}/></strong></Link>:null}
       {list?.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+r.id}>
-        <Path json={r.points}/><span>{r.name}<small><b>{km(r.meters)}</b> · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
+        <Path sketch={r.sketch}/><span>{r.name}<small><b>{km(r.meters)}</b> · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
       </Link>)}
     </section>
 
