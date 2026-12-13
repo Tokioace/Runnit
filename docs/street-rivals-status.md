@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V150 · Code der Web-App `b2ca176c` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V151 · Code der Web-App `a90aef0c` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V150
+## Aktueller Prüfstand V151
+
+- Bei privaten 1v1 erschien der zweite vorgeschlagene Termin nach Zusage beim Gastgeber nicht. Beide Seiten sehen nun dieselbe Uhrzeit und den Sprung zum Beitrag. Keine Terminkarte bei Ablehnung oder widersprüchlichen Stimmen. Stummschalten blendet die Erinnerung aus. Crew und Solo behalten die eigene Auswahl. Direkte Altbeiträge ohne Modus bleiben im Verlauf und erlauben keinen Start.
+- Lokaler Browsertest inklusive älterem Nachrichtenformat und drei Testkonten mit simuliertem GPS bestanden. Im aktuellen Ablauf ein privater Schreibversuch, kein sichtbarer Pin beim dritten Konto. 29 gezielte Tests, Gesamtprüfung mit 1.781 Tests, zehn API-Tests am Paket, TypeScript und beide Builds bestanden. Die Erinnerung endet weiterhin zur Startzeit. Der Einstieg im Chat ist innerhalb des privaten Zeitfensters möglich.
+- Nächster Schritt im isolierten Zweig ist ein Messvergleich der geladenen Lobby-Musik bei vom Browser blockierter Wiedergabe.
+
+## V150
 
 - Sichtprüfung der Startseite von 320 × 504 bis 430 × 932 und im Querformat bei 568 × 320. Eine statische Lichtbahn rahmt die DNA-Silhouette. Der Druckimpuls respektiert reduzierte Bewegung. Beschriftung, Daten und Hitbox bleiben unverändert.
 - Street-Build, city und home-distance bestanden. Keine App- oder Gerätetests auf physischer Hardware.
-- Nächster Schritt im isolierten Zweig ist die Reproduktion einer fehlenden Terminerinnerung beim Gastgeber, wenn der Gast im privaten 1v1 das zweite Zeitfenster bestätigt.
 
 ## V149
 
@@ -786,7 +791,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V150 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V151 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

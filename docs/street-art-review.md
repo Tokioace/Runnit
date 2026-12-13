@@ -702,3 +702,7 @@ Die erste Variante zeigte Strähnen durch das Stirnband. Ein breiterer Querschni
 ## V150 · Lichtbahn auf der Startseite
 
 Die Referenz A rahmt den Läufer mit einer geneigten blauen Bahn und einem kurzen limettengrünen Abschnitt. Die Silhouette sitzt nun zwischen den beiden Reflexpunkten. Die Zeile mit der Siegbilanz hat auf dem kleinen Display weiterhin Platz.
+
+## V151 · Termin und Rivalität
+
+Die Terminkarte zeigt den Namen des Gegenübers, Zeit, Distanz und ein Schloss. Beide Gesichter aus dem 1v1-Motiv bleiben sichtbar. Die Uhrzeit passt bei 320 × 504. Beim Öffnen springt der Chat auch nach vielen Nachrichten zum verabredeten Lauf.
