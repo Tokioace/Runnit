@@ -398,3 +398,7 @@ Bei 320 × 504 bleiben die Köpfe unter der Zeit sichtbar und das Siegermotiv fr
 ## V74 · Querformat auf der Strecke
 
 Während des Startsignals bleibt der Startblock links, die große Sekundenzahl rechts. Im Lauf wechselt rechts die tatsächliche Streckenskizze mit dem Fortschritt ein. Der Abbruch bleibt an derselben Stelle. Die erste Fassung hatte eine harte Kante im Foto und ließ auf breiten Geräten Fläche ungenutzt. Der Verlauf endet nun vor dem Bildrand und die Ansicht nutzt bis zu 1080 px.
+
+## V75 · Eigene Position und Ghost
+
+Der eigene Punkt bleibt grün, die blaue Raute zeigt die aus der Aufzeichnung interpolierte Position auf derselben geplanten Strecke. Bei einem Abstand bis 30 m wird keine Rangfolge behauptet. Das entspricht der konservativen Schwelle der Sprachhinweise. Keine echten Standorte oder neuen Kartenabrufe. Der Vergleich V75 stammt aus zwei Durchläufen derselben lokalen Eingabefolge.
