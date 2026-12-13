@@ -1,16 +1,36 @@
 import { choices, type Look } from '../settings';
 
+// Live UVs occupy four 512px quadrants. The catalogue still draws only
+// the requested item at its own lower resolution on a separate canvas.
+export const tiles={head:[0,0], chest:[512,0], sleeves:[0,512], lower:[512,512]} as const;
+type Tile=keyof typeof tiles;
+const printOnDark=(look:Look)=>look.fabric!==1;
+export function changedTiles(look:Look,last?:Look):Tile[]{
+  const result:Tile[]=[];
+  const colour=!last||last.fabric!==look.fabric||last.accent!==look.accent;
+  // The wrapped back print spans the atlas seam next to the head.
+  if(!last||last.model!==look.model||last.face!==look.face||last.skin!==look.skin||
+    last.tint!==look.tint||printOnDark(last)!==printOnDark(look))result.push('head');
+  if(colour||last.top!==look.top)result.push('chest','sleeves');
+  if(colour||last.legs!==look.legs||last.shoes!==look.shoes)result.push('lower');
+  return result;
+}
+
 // Five original patterns share a single atlas. Each cut wraps at the spine
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
-export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes') {
+export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes', tile?:Tile) {
   const {face, top, legs} = look;
   const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
   const ink='#061228', white='#edfaff', bright='#fff', hair=choices.tint[look.tint];
-  const print=look.fabric===1?ink:white;
+  const print=printOnDark(look)?white:ink;
+  const scale=tile?1:ctx.canvas.width/1024;
+  const [ox,oy]=tile?tiles[tile]:[0,0];
+  function origin(x:number,y:number){
+    ctx.setTransform(scale,0,0,scale,(x-ox)*scale,(y-oy)*scale);
+  }
   function panel(x:number,y:number,color:string) {
-    const scale=ctx.canvas.width/1024;
-    ctx.setTransform(scale,0,0,scale,x*scale,y*scale);
+    origin(x,y);
     ctx.fillStyle=color;
     ctx.fillRect(0,0,512,512);
   }
@@ -37,15 +57,23 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     ctx.resetTransform();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
   }
-  if(!sample||sample==='face')portrait();
-  if(!sample||sample==='top')upper();
-  if(!sample||sample==='legs')lower();
-  if(!sample||sample==='shoes')footwear();
+  if(tile==='head'){
+    portrait();
+    origin(512,0);
+    backPrint();
+  }else if(tile==='chest')upper();
+  else if(tile==='sleeves')sleeves();
+  else if(tile==='lower'){lower();footwear();}
+  else{
+    if(!sample||sample==='face')portrait();
+    if(!sample||sample==='top'){upper();sleeves();}
+    if(!sample||sample==='legs')lower();
+    if(!sample||sample==='shoes')footwear();
+  }
   // Reserve the bottom quarter of the trouser panel for a wrap-around
   // shoe pattern. Toe at the centre, heel at the two matching edges.
   function footwear(){
-    const scale=ctx.canvas.width/1024;
-    ctx.setTransform(scale,0,0,scale,512*scale,896*scale);
+    origin(512,896);
     const high=[2,4,6].includes(look.shoes);
     const shell=['#94abc6',white,fabric,white,ink,trim,white][look.shoes];
     const dark=shell===ink||(shell===fabric&&look.fabric!==1);
@@ -258,11 +286,15 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     }
     path('M115 477L202 490L167 488L226 458 M306 467L399 436L375 468 M130 305L195 346L159 338 M372 232L333 247L365 252','#000f353a');
     path('M133 484L200 495L155 485 M325 483L395 464L378 475 M123 315L181 351L152 342','#ffffff47');
-    // Rear panel extends across the UV seam.
+    backPrint();
+  }
+  function backPrint(){
     for(const x of [0,512]){
       mark(x,196,1.1,print);
       check(x-21,243,9,6);
     }
+  }
+  function sleeves(){
     panel(0,512,top===0||top===5?white:top===6?ink:fabric);
     for(const side of [-1,1]){
       ctx.save();ctx.translate(256,0);ctx.scale(side,1);

@@ -1,6 +1,6 @@
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
-import { paint } from './garments';
+import { changedTiles, paint, tiles } from './garments';
 import { palette, sameCut, stride, tailor, type Sample } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
@@ -274,14 +274,14 @@ export function renderer(canvas:HTMLCanvasElement) {
   const pivot=gl.getUniformLocation(program,'pivot');
   const hem=gl.getUniformLocation(program,'hem');
   const dyes=gl.getUniformLocation(program,'dyes[0]');
-  function layer(size:number) {
+  function layer(catalogue=false) {
     // Program uniforms are shared by both vertex arrays. Rebind the live
     // palette after a catalogue readback, just like the atlas and hem.
     const colours=new Float32Array(15);
     let edge=0;
     const vao=gl.createVertexArray(), buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
     const pattern=document.createElement('canvas');
-    pattern.width=pattern.height=size;
+    pattern.width=pattern.height=catalogue?256:512;
     const ctx=pattern.getContext('2d',{alpha:false});
     function dispose(){
       gl.deleteVertexArray(vao);
@@ -299,6 +299,9 @@ export function renderer(canvas:HTMLCanvasElement) {
       gl.bindTexture(gl.TEXTURE_2D,atlas);
     }
     bind();
+    // Allocate all mip levels once. The live paint canvas is one quarter
+    // of the texture, so no readback or pixel-store changes are needed.
+    if(!catalogue)gl.texStorage2D(gl.TEXTURE_2D,11,gl.RGBA8,1024,1024);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
@@ -306,13 +309,25 @@ export function renderer(canvas:HTMLCanvasElement) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
     }
+    let previous:Look|undefined;
     function dye(look:Look,sample?:Sample){
       colours.set(palette(look));
       gl.uniform3fv(dyes,colours);
-      const side=sample==='face'?512:size;
-      if(pattern.width!==side)pattern.width=pattern.height=side;
-      paint(ctx,look,sample);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+      if(sample){
+        const side=sample==='face'?512:256;
+        if(pattern.width!==side)pattern.width=pattern.height=side;
+        paint(ctx,look,sample);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+      }else{
+        const dirty=changedTiles(look,previous);
+        if(!dirty.length)return;
+        for(const tile of dirty){
+          const [x,y]=tiles[tile];
+          paint(ctx,look,undefined,tile);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+        }
+        previous={...look};
+      }
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     function upload(look:Look,sample?:Sample){
@@ -326,7 +341,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     }
     return {bind,upload,dye,dispose};
   }
-  const live=layer(1024);
+  const live=layer();
   if(!live){gl.deleteProgram(program);return null;}
   let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined,opticsCount:0};
   let cut:Look;
@@ -363,7 +378,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     const width=target.width=112, height=target.height=140;
     const view=target.getContext('2d');
     const frame=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
-    const product=layer(256), pack=gl.createBuffer();
+    const product=layer(true), pack=gl.createBuffer();
     let cancel:(()=>void)|undefined;
     function dispose(){
       cancel?.();
