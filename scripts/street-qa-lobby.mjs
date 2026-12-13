@@ -17,7 +17,7 @@ async function runner(prefix){
   page.setDefaultTimeout(15000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort())
-  const name=prefix+randomUUID().slice(0,6)
+  const name=prefix+String(parseInt(randomUUID().slice(0,8),16)%1000000).padStart(6,'0')
   let id='guest'
   const call=async(action,data)=>{
     const res=await page.request.post('/api/street',{headers:{'X-Runner':id},data:{action,data}})
@@ -49,6 +49,8 @@ async function shot(page,label,width,height,save=true){
   const metrics=await page.locator('.race-arcade-lobby').evaluate(lobby=>{
     const names=[...lobby.querySelectorAll('.race-arcade-player-name')]
     return {
+      aligned:Math.abs([...lobby.querySelectorAll('.race-arcade-status')].map(e=>e.getBoundingClientRect().bottom)
+        .reduce((a,b)=>a-b))<1,
       vertical:lobby.scrollHeight-lobby.clientHeight,
       horizontal:lobby.scrollWidth-lobby.clientWidth,
       clipped:names.some(el=>{
@@ -65,6 +67,7 @@ async function shot(page,label,width,height,save=true){
   console.log(label,width,height,metrics)
   if(save)await page.screenshot({path:join(folder,label+'-'+width+'x'+height+'.jpg'),quality:80})
   if(!baseline){
+    assert.ok(metrics.aligned)
     assert.equal(metrics.horizontal,0)
     assert.equal(metrics.clipped,false)
     assert.equal(metrics.vertical,0)
@@ -82,6 +85,7 @@ try{
     await page.goto('/map?distance='+distance)
     await page.getByRole('button',{name:/ICH BIN READY/}).waitFor()
     await page.locator('.race-arcade-lobby .st-duel-gps[data-ready=true]').waitFor()
+    await page.locator('.race-arcade-player-name').filter({hasText:page===a.page?b.name:a.name}).waitFor()
   }))
   for(const [w,h] of [[390,844],[375,667],[320,568],[320,504],[440,956],[375,812],[393,852],[402,874],[414,896],[430,932]]){
     await shot(a.page,'host',w,h,[390,320,440].includes(w)||h===667)
@@ -95,7 +99,10 @@ try{
     for(const {page} of [a,b]){
       assert.match(await waiting(page).innerText(),/0 \/ 2 bereit/)
       assert.deepEqual(await page.locator('.race-arcade-player-name').allTextContents(),[a.name,b.name])
-      assert.equal(await page.locator('.race-arcade-avatar svg').count(),1)
+      assert.equal(await page.locator('.race-arcade-avatar > svg').count(),1)
+      const crest=page.locator('.race-arcade-avatar .sr-crest')
+      assert.equal(await crest.locator('text').textContent(),page===a.page?'RW':'SL')
+      assert.equal(await crest.getAttribute('aria-hidden'),'true')
     }
     await a.page.getByRole('button',{name:/ICH BIN READY/}).click()
     for(const {page} of [a,b]){

@@ -338,6 +338,10 @@
   line-height:1.13;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
   width:100%;margin:4px 0 var(--pair-gap);font-size:clamp(.97rem,4.55vw,1.26rem);text-wrap:balance;
 }
+.dark [data-street-map] .race-arcade-player-name[data-long] {
+  font-size:clamp(.895rem,4vw,1.08rem);letter-spacing:-.02em;
+  padding-inline:5px;font-weight:790;
+}
 .dark [data-street-map] .race-arcade-avatar {
   width:var(--portrait);height:var(--portrait);min-width:0;border-radius:50%;
   box-shadow:0 0 0 3px #002745ac,var(--run-stroke);border:1px solid white;overflow:hidden;
@@ -410,6 +414,7 @@
   .dark [data-street-map] .race-arcade-versus {grid-area:1/2/3/3;align-self:center}
   .dark [data-street-map] .race-arcade-lobby-footer {grid-area:3/2}
   .dark [data-street-map] .race-arcade-player-name {font-size:1rem}
+  .dark [data-street-map] .race-arcade-player-name[data-long] {font-size:.895rem}
   .dark [data-street-map] .race-arcade-player .race-arcade-eyebrow {font-size:.73rem}
   .dark [data-street-map] .race-arcade-status {font-size:.8rem}
   .dark [data-street-map] .race-arcade-help {font-size:.83rem;padding:1px 0;gap:5px}

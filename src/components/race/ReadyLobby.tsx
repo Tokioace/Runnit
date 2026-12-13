@@ -1,3 +1,4 @@
+import RaceCrest from '../../street/ui/RaceCrest';
 import Runner from '../../street/motion/Runner';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -23,6 +24,13 @@ type ReadyLobbyProps = {
   onAbort: () => Promise<void>;
 };
 
+// Prefer breaks between nickname parts without adding visible spaces or
+// changing the copied name. Keep a single unbroken word as a safe fallback.
+function lobbyName(name:string) {
+  const parts=name.replace(/(\p{Ll})(?=\p{Lu}\p{Ll}|\p{N}[\p{L}\p{N}]{3,7}$)/gu,'$1\n').split('\n');
+  return parts.map((part,index) => index ? [<wbr key={index}/>,part] : part);
+}
+
 function RunnerCard({ name, role, ready, isMe, number, runnerId, missed }: {
   missed:boolean;
   runnerId?:string;
@@ -30,10 +38,16 @@ function RunnerCard({ name, role, ready, isMe, number, runnerId, missed }: {
 }) {
   return (
     <div className={'race-arcade-player ' + (ready && !missed ? 'is-ready' : '')}>
-      <div className="race-arcade-avatar" aria-hidden="true">{isMe&&runnerId?<Runner userId={runnerId} portrait/>:name.trim().slice(0, 1).toUpperCase() || 'R'}</div>
+      <div className="race-arcade-avatar" aria-hidden="true">
+        {runnerId
+          ? isMe ? <Runner userId={runnerId} portrait/> : <RaceCrest name={name}/>
+          : name.trim().slice(0, 1).toUpperCase() || 'R'}
+      </div>
       <div className="race-arcade-player-info">
         <span className="race-arcade-eyebrow">{role}{isMe ? ' · DU' : ''}</span>
-        <strong className="race-arcade-player-name">{name}</strong>
+        <strong className="race-arcade-player-name" dir="auto" data-long={runnerId && name.length>14 || undefined}>
+          {runnerId && name.length>14 ? lobbyName(name) : name}
+        </strong>
         {!missed && <span className={'race-arcade-status ' + (ready ? 'ready' : 'waiting')}>
           <span aria-hidden="true">{ready ? '✓ ' : '◌ '}</span>{ready ? 'READY' : runnerId ? 'NOCH OFFEN' : 'WARTET AUF READY'}
         </span>}
@@ -112,7 +126,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
         <div className="race-arcade-versus">
           <RunnerCard missed={startMissed} runnerId={props.runnerId} role="HOST" name={hostName} ready={hostReady} isMe={isHost} number="01" />
           <div className="race-arcade-vs" aria-hidden="true">VS</div>
-          <RunnerCard missed={startMissed} runnerId={props.runnerId} role="CHALLENGER" name={challengerName} ready={challengerReady}
+          <RunnerCard missed={startMissed} runnerId={props.runnerId} role={props.runnerId ? "GAST" : "CHALLENGER"} name={challengerName} ready={challengerReady}
             isMe={!isHost} number="02" />
         </div>
         <div className="race-arcade-lobby-footer">

@@ -1,3 +1,4 @@
+import RaceCrest from '../ui/RaceCrest';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Flag, Swords, MessageCircle, UserRoundPlus } from 'lucide-react';
@@ -165,9 +166,7 @@ export function Login({rankings=false}:{rankings?:boolean}) {
 export function Badge({name}:{name:string}) {
   if(cityMode&&/^(JonasM|TimK|ElenaR|MaiS|LeoB|NiaK|AlexJ)$/.test(name))
     return <img alt="" className="soc-badge" src={'/street/kit/city-'+name+'.webp'}/>;
-  const initials=name.trim().split(/\s+/u).map(part=>Array.from(part)[0]).slice(0,2);
-  const tone=Array.from(name).reduce((sum,c)=>sum+c.charCodeAt(0),0)%5;
-  return <span aria-hidden="true" className="soc-badge" data-tone={tone}>{initials.join('').toUpperCase()}</span>;
+  return <RaceCrest name={name} className="soc-badge"/>;
 }
 export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
   return <div className="soc-tabs aero-glass">{options.map(o=><button type="button" key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;

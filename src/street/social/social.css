@@ -178,19 +178,6 @@
   background:linear-gradient(135deg,#83f7ff,#0b62ac 20%,#032347 70%,#1bd5ff);
   border:1px solid #bdfaff; box-shadow:0 1px 5px #031a3f77, inset 0 2px 4px #a0e9ffe0;
 }
-/* Stable team colours distinguish abbreviated names in lists and chat. */
-span.soc-badge {
-  --team:#44deff;
-  background:linear-gradient(156deg,#fff5,transparent 33%,#021636da 62%,transparent 64%),
-    linear-gradient(135deg,var(--team),#073065 42%,#032557 72%,var(--team));
-  border-color:var(--team);
-  font-size:1.04rem; letter-spacing:-.03em;
-  text-shadow:0 2px 2px #001631;
-}
-span.soc-badge[data-tone='1'] { --team:#d9ff4f; }
-span.soc-badge[data-tone='2'] { --team:#a59bff; }
-span.soc-badge[data-tone='3'] { --team:#ffbb70; }
-span.soc-badge[data-tone='4'] { --team:#35f7b3; }
 svg.soc-badge { padding:2px; }
 .soc-crew-badge { background:linear-gradient(#00316170,#012761c7),url('/street/bay-crew.webp') top right / auto 155%; }
 .soc-plain, .soc details > summary { min-height:44px; padding:8px; text-decoration:underline; text-underline-offset:3px; }

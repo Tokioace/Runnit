@@ -2713,10 +2713,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           runnerId={street ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
-            : (matchedNames[matchedDuel.hostUserId] || 'HOST')}
+            : (matchedNames[matchedDuel.hostUserId] || (street ? 'Rivale' : 'HOST'))}
           challengerName={matchedDuel.challengerUserId === authUser?.id
             ? (authUser?.displayName || 'RUNNER')
-            : (matchedNames[matchedDuel.challengerUserId] || 'CHALLENGER')}
+            : (matchedNames[matchedDuel.challengerUserId] || (street ? 'Rivale' : 'CHALLENGER'))}
           hostReady={matchedDuel.hostReady}
           challengerReady={matchedDuel.challengerReady}
           isHost={matchedDuel.hostUserId === authUser?.id}
