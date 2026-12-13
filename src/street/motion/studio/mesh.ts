@@ -455,7 +455,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
     // Front locks frame the brow and lift into one asymmetrical crest.
     for(let i=0;i<13;i++){
       const a=i/6-1;
-      const root:Point=[a*7.26*cranium,172.71-abs(a)*1.84,6.83-4.01*a*a];
+      const root:Point=[a*7.26*cranium,173.32-abs(a)*1.78,6.53-4.01*a*a];
       // Three offset peaks. The longer crest cuts across the silhouette,
       // with the short cut keeping more forehead and less temple mass.
       const crest=i<4?-.77:i<10?.11:.83;
@@ -465,6 +465,18 @@ export function tailor(kit:Look, sample?:Sample):Model {
       blade(root,tip,short?2.35:2.59,[-1.24,1.14,4.82-1.37*a*a],1.51);
       if(!short)blade(root,[tip[0]-5.47,tip[1]-1.86,tip[2]-4.07],1.87,[.67,1.67,3.86],-1.42);
     }
+    // Break the horizontal line of lifted roots with tapered tips.
+    // Follow this skull's forehead so the points sit just above the skin.
+    function fringe(x:number,y:number,offset:number):Point {
+      const [,w,d,,z=-1.1]=headSection(y);
+      return [x*cranium,y,z+d*Math.sqrt(Math.max(0,1-(x/w)**2))+offset];
+    }
+    const lift=short?1:0;
+    blade(fringe(-2.08,175.1,.24),fringe(-6.07,170.42+lift,.28),1.42,[-.52,.23,1.72],.36);
+    blade(fringe(.12,175.28,.27),fringe(-4.68,171.52+lift*.46,.22),1.53,[-.46,.69,1.82],.47);
+    blade(fringe(1.93,175.21,.28),fringe(-2.75,172.52+lift*.27,.21),1.17,[-.18,.37,1.48],.52);
+    blade(fringe(3.14,175.3,.25),fringe(6.11,171.39+lift*.48,.29),1.39,[.3,.34,1.62],-.4);
+    blade(fringe(2.24,175.18,.28),fringe(4.04,172.84+lift*.29,.28),1.15,[.55,.26,1.34],-.19);
     for(const s of [-1,1]){
       // Overlap the fade with short swept sections rather than leaving
       // isolated clumps protruding from the side of the scalp.
