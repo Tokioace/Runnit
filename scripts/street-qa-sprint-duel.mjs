@@ -12,6 +12,7 @@ const folder=await mkdtemp(join(tmpdir(),'sprint-duel-'))
 console.log(folder)
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
+const stationary=process.env.STREET_QA_STATIONARY==='1'
 const pages=[]
 const errors=[]
 async function runner(){
@@ -33,19 +34,25 @@ async function runner(){
   }
   id=(await call('register',{name,password:randomUUID()})).id
   // Only test coordinates. Exercise real application timing and server validation.
-  await page.addInitScript(({id,uncertain})=>{
+  await page.addInitScript(({id,uncertain,stationary})=>{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
     const fix=()=>({timestamp:Date.now(),coords:{latitude:10+window.moveMeters/111195,longitude:0,accuracy:uncertain&&!document.querySelector('.race-arcade-live')?50:2,altitude:null,heading:null,speed:null,altitudeAccuracy:null}})
     window.moveMeters=0
+    window.freshRequests=0
     Object.defineProperty(navigator,'geolocation',{value:{
-      getCurrentPosition:callback=>setTimeout(()=>callback(fix()),0),
+      getCurrentPosition(callback,_error,options){
+        if(options?.maximumAge===0)window.freshRequests++
+        setTimeout(()=>callback(fix()),0)
+      },
       watchPosition(receive){
         setTimeout(()=>receive(fix()),0)
-        return setInterval(()=>receive(fix()),500)
+        return setInterval(()=>{
+          if(!stationary||document.querySelector('.race-arcade-live'))receive(fix())
+        },500)
       },
       clearWatch:token=>window.clearInterval(token)
     }})
-  },{id,uncertain})
+  },{id,uncertain,stationary})
   return {page,call,name,id}
 }
 try{
@@ -63,7 +70,22 @@ try{
     await ready.click()
     await page.locator('.race-arcade-countdown').waitFor()
     if(!i)await page.screenshot({path:join(folder,'ready.png')})
+    if(stationary && i===1){
+      // Emulate suspension across the scheduled fresh fix in the second tab.
+      await page.locator('.race-arcade-number').filter({hasText:/^3$/}).waitFor()
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await page.waitForTimeout(1400)
+      assert.equal(await page.evaluate(()=>window.freshRequests),0)
+      await page.evaluate(()=>{
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
     await page.locator('.race-arcade-live').waitFor({timeout:15000})
+    if(stationary)assert.equal(await page.evaluate(()=>window.freshRequests),1,'one fresh start request')
     const rate=i?5:6.5
     for(let n=1;n<=(distance+22)*2/rate;n++){
       await page.waitForTimeout(500)

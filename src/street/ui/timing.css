@@ -349,3 +349,28 @@
   .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid {padding-block:5px}
   .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-small {font-size:.82rem}
 }
+
+/* Only a measured duel carries the phone's GPS status in the start plate. */
+.dark [data-street-map] .st-duel-gps {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:26px;
+  color:#ffe290;font:italic 780 .84rem/1.1 var(--aero-font);letter-spacing:0;
+  white-space:normal;text-align:center;text-transform:none;text-shadow:0 1px 3px #00223c;
+  font-variant-numeric:tabular-nums;
+}
+.dark [data-street-map] .st-duel-gps::before {
+  content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;
+}
+.dark [data-street-map] .st-duel-gps[data-ready=true] {color:var(--aero-lime)}
+.dark [data-street-map] .race-arcade-duel-tag:has(.st-duel-gps) {
+  display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;
+  column-gap:6px;padding:7px 14px;max-width:100%;
+}
+.dark [data-street-map] .race-arcade-duel-tag .st-duel-gps {
+  border-left:1px solid #9deafa66;padding-left:10px;margin-left:4px;
+}
+.dark [data-street-map] .race-arcade-topline:has(.st-duel-gps) > span:first-child {width:29%;min-width:0}
+.dark [data-street-map] .race-arcade-topline .st-duel-gps {padding:4px 7px;background:#011936bb;border-radius:12px}
+@media(max-width:355px) {
+  .dark [data-street-map] .race-arcade-duel-tag:has(.st-duel-gps) {font-size:1rem;padding:4px 9px}
+  .dark [data-street-map] .race-arcade-topline:has(.st-duel-gps) > span:first-child {display:none}
+}

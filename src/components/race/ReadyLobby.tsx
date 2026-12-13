@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type ReadyLobbyProps = {
+  gpsSignal?: React.ReactNode;
   runnerId?:string;
   hostName: string;
   challengerName: string;
@@ -88,6 +89,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
       <div className="race-arcade-shell">
         <div className="race-arcade-topline">
           <span>RUNNIT // READY LOBBY</span>
+          {props.gpsSignal}
           <button className="race-arcade-sound" type="button" onClick={onSoundToggle}
             aria-label={soundEnabled ? 'Ton ausschalten' : 'Ton einschalten'}
             aria-pressed={soundEnabled}>{soundEnabled ? '♪ TON AN' : 'TON AUS'}</button>

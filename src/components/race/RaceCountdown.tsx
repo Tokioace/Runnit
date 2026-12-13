@@ -16,10 +16,10 @@ function countdownSecond(startsAt: number, now: number): number {
   return Math.max(0, Math.min(ARCADE_COUNTDOWN_SECONDS, Math.ceil((startsAt - now) / 1000)));
 }
 
-type Props = { startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
+type Props = { gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
   runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
+export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [aborting, setAborting] = useState(false);
@@ -97,7 +97,7 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
         <div className="race-arcade-topline"><span>RUNNIT // RACE CONTROL</span><span>{sprintMode === 'ghost' ? 'GHOST LIVE' : mode === 'ghost' ? 'SOLO LIVE' : '1V1 LIVE'}</span></div>
         <div className="race-arcade-headline">
           <h2>{runnerId?'AUF DIE PLÄTZE':'START YOUR ENGINES'}</h2>
-          <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b></div>
+          <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b>{gpsSignal}</div>
         </div>
         <div className="race-arcade-count-center">
           <p className="race-arcade-caption">RENNEN STARTET IN</p>

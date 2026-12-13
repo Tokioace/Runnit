@@ -3,7 +3,8 @@ import { useRaceCoach } from '../street/motion/useRaceCoach';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
-import { ghostFixOrder } from '../lib/ghostGpsReadiness';
+import { MAX_LIVE_FIX_AGE_MS } from '../lib/sprintGps';
+import { ghostFixOrder, inspectGhostGpsFix } from '../lib/ghostGpsReadiness';
 import { classifyDuelJoinError } from '../lib/duelJoinError';
 import { canReleaseUnconfirmedDuelHint } from '../lib/duelRecoveryHint';
 import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/duelReadiness';
@@ -299,7 +300,23 @@ function useUserLocation() {
     };
   }, [locating, lookup, onSuccess, onError]);
 
-  return { coords, recentFixes, locationError, locating, requestOnce, insecureContext, unsupported };
+  // One uncached sample, still owned by the active watch. It cannot revive a
+  // retired permission, and a late callback cannot change the measured origin.
+  const sampleStart = React.useCallback(() => {
+    const isLive = locationLifetime.current.capture();
+    if (!isLive() || document.visibilityState !== 'visible') return;
+    let active = true;
+    try {
+      navigator.geolocation.getCurrentPosition(
+        pos => { if (active && isLive() && document.visibilityState === 'visible') onSuccess(pos); },
+        err => { if (active && isLive() && err.code === 1) onError(err); },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 2000 },
+      );
+    } catch { /* Leave the live watch and its real accuracy unchanged. */ }
+    return () => { active = false; };
+  }, [onSuccess, onError]);
+
+  return { coords, recentFixes, sampleStart, locationError, locating, requestOnce, insecureContext, unsupported };
 }
 
 // Utility: format seconds to 0.00s string
@@ -633,10 +650,33 @@ function AuthModal({
   );
 }
 
+function mapGpsQuality(coords: Coordinates | null, at: number) {
+  return inspectGhostGpsFix(coords ? {
+    latitude: coords.lat, longitude: coords.lng,
+    timestampMs: coords.sampledAtMs ?? NaN, accuracyM: coords.accuracyMeters ?? NaN,
+  } : null, at);
+}
+
+function DuelGpsSignal({ coords, denied }: {coords: Coordinates | null; denied: boolean}) {
+  const [, update] = useState(0);
+  const fix = mapGpsQuality(coords, Date.now());
+  useEffect(() => {
+    if (fix.issue !== 'ready' || fix.ageMs === null) return;
+    const timer = window.setTimeout(() => update(n => n + 1), MAX_LIVE_FIX_AGE_MS - fix.ageMs + 1);
+    return () => window.clearTimeout(timer);
+  }, [coords, fix.issue]);
+  const accuracy = fix.accuracyM === null ? '' : '± ' + Math.ceil(fix.accuracyM) + ' m';
+  return <span className="st-duel-gps" data-ready={fix.issue === 'ready'}>
+    GPS {denied ? 'gesperrt' : fix.issue === 'ready' ? accuracy :
+      fix.issue === 'poor-accuracy' ? accuracy + ' · ungenau' :
+      fix.issue === 'stale' ? 'veraltet' : 'ausstehend'}
+  </span>;
+}
+
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords, recentFixes, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const { coords, recentFixes, sampleStart, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
   const userCoords = validMapPoint(coords) ? coords : null;
   const locationProblem = insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
@@ -768,6 +808,37 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   >({ status: 'idle' });
   const replayId = race.status === 'idle' ? null : race.duelId;
   const replay = useMemo(() => street && replayId ? createDuelReplay() : null, [authUser?.id, replayId]);
+  const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
+  const candidate = locationError || locating ? null : recentFixes[0] ?? null;
+  const lastCandidate = useRef(candidate);
+  React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
+  useEffect(() => {
+    if (countdownDeadline === null || locating || locationError === 'denied') return;
+    // A stationary phone may stop reporting during the ten-second countdown.
+    // Ask once per foreground stretch, and only if the existing sample cannot
+    // qualify at GO. Never use the cached map pin across a visibility change.
+    let stop: (() => void) | undefined;
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      stop?.();
+      if (document.visibilityState !== 'visible') return;
+      timer = window.setTimeout(() => {
+        const remaining = countdownDeadline - performance.now();
+        if (remaining <= 0 ||
+            mapGpsQuality(lastCandidate.current, Date.now() + remaining).issue === 'ready') return;
+        stop = sampleStart();
+      }, Math.max(0, countdownDeadline - performance.now() - 2100));
+    };
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
+    return () => {
+      document.removeEventListener('visibilitychange', schedule);
+      window.clearTimeout(timer);
+      stop?.();
+    };
+  }, [countdownDeadline, sampleStart, locating, locationError]);
+  const gpsSignal = street ? <DuelGpsSignal coords={candidate} denied={locationError === 'denied'}/> : null;
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
@@ -2312,6 +2383,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         dismissedMatchId !== matchedDuel.id && (
         <ReadyLobby
           key={matchedDuel.id}
+          gpsSignal={gpsSignal}
           runnerId={street ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
@@ -2357,6 +2429,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {/* Server-synchronized countdown, never triggered before both READY. */}
       {matchOverlay && (
         <RaceCountdown
+          gpsSignal={matchOverlay.lobby ? gpsSignal : null}
           runnerId={street ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
