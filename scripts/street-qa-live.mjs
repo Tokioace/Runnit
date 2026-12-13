@@ -1,7 +1,7 @@
 // Local Chromium runs with synthetic sensor inputs. Never contact an external service.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {mkdir, mkdtemp} from 'node:fs/promises'
+import {mkdir, mkdtemp, readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -136,6 +136,29 @@ try {
   await page.getByRole('button',{name:/^Lauf abbrechen$/i}).click()
   await page.getByRole('heading',{name:'LAUF ABGEBROCHEN',exact:true}).waitFor()
   assert.equal(await page.locator('.runnit-ghost-grid strong').first().innerText(),'—')
+  const report=page.locator('main[data-sprint=stopped] .runnit-ghost-finish')
+  await report.getByText('Messzusammenfassung privat im Konto gespeichert.',{exact:false}).waitFor()
+  assert.equal(await report.locator('.runnit-ghost-timer').count(),0)
+  assert.equal(await report.locator('.st-stop-distance strong').innerText(),'15,0 / 50 m')
+  const actions=report.locator('button,a')
+  assert.equal(await actions.count(),3)
+  for(const [width,height] of [[320,504],[390,844],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await delay(80)
+    for(const action of await actions.all())await checkControl(action)
+    await page.screenshot({path:join(out,'stop-'+width+'.jpg'),quality:90})
+  }
+  const download=page.waitForEvent('download')
+  await report.getByRole('button',{name:'DIAGNOSE EXPORTIEREN'}).tap()
+  const file=await download
+  assert.match(file.suggestedFilename(),/\.json$/)
+  const data=JSON.parse(await readFile(await file.path(),'utf8'))
+  assert.equal(data.raw_location_included,false)
+  assert.equal(data.target_distance_m,50)
+  assert.equal(data.elapsed_ms,null)
+  await report.getByRole('button',{name:'NEUER SPRINT'}).tap()
+  await page.getByRole('button',{name:/Sensoren freigeben/i}).waitFor()
+  await page.getByText('Dein schnellster Ghost auf diesem Gerät',{exact:false}).waitFor()
   assert.deepEqual(errors,[])
   console.log('Synthetic Solo + Ghost', out)
 } catch(error) {

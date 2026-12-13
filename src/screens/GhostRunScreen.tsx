@@ -1162,11 +1162,18 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const saveOption = (
     <label className="runnit-ghost-optin">
       <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
-      <span>{street ? 'Privat im Konto speichern. Dein bester Ghost bleibt auf diesem Gerät.' : 'Private Messzusammenfassung nach Laufende in meinem Konto speichern.'}</span>
+      <span>{street ? 'Privat im Konto speichern und besten Ghost auf diesem Gerät behalten.' : 'Private Messzusammenfassung nach Laufende in meinem Konto speichern.'}</span>
     </label>
   );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
   const streetResult = street && finished && summary?.elapsed_ms !== null;
+  const stoppedReport = street && phase === 'stopped';
+  const exportAction = (
+    <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
+      aria-label="DIAGNOSE EXPORTIEREN" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
+      <Download size={18} className="inline mr-2" />{stoppedReport ? 'DIAGNOSE' : 'DIAGNOSE EXPORTIEREN »'}
+    </button>
+  );
 
   return (
     <main data-sprint={street ? phase : undefined} className={`runnit-ghost-page${showSummary ? ' runnit-ghost-result' : ''}`}>
@@ -1186,7 +1193,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
           </> : <>
             <p>{street ? target + ' M · ' + label : 'TRAIN SOLO / BEAT YOURSELF'}</p>
             <h1>{phaseLabel}</h1>
-            <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>
+            {stoppedReport ? <p className="st-stop-reason" role="status">{notice}</p>
+              : <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>}
           </>}
         </div>
 
@@ -1326,21 +1334,28 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
                 {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
                 {!streetResult && <>
-                <p className="runnit-ghost-kicker">{showSummary.run_state === 'finished' ? 'RUN COMPLETED' : 'INCOMPLETE TEST'}</p>
-                <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : formatRaceSeconds(showSummary.elapsed_ms)}<small>s</small></div>
-                <div className="runnit-ghost-distance">{showSummary.observed_distance_m.toFixed(1)} <span>/ {target} M</span></div>
-                <div className="runnit-ghost-grid">
-                  <div><Footprints size={19}/><strong>{street && !showSummary.motion_samples ? '—' : showSummary.steps_count}</strong><small>SCHRITTE</small></div>
-                  <div><Gauge size={19}/><strong>{street && speedPeak.current === null ? '—' : showSummary.max_speed_mps.toFixed(1)}</strong><small>MAX M/S</small></div>
-                  <div><CheckCircle2 size={19}/><strong>{showSummary.gps_accepted}</strong><small>GPS OK</small></div>
-                  <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>GPS VERWORFEN</small></div>
-                </div>
+                  {street ? <div className="st-stop-distance">
+                    <span>Erfasste Distanz</span>
+                    <strong>{showSummary.gps_accepted >= 2 ? showSummary.observed_distance_m.toFixed(1).replace('.', ',') : '—'} <small>/ {target} m</small></strong>
+                  </div> : <>
+                    <p className="runnit-ghost-kicker">{showSummary.run_state === 'finished' ? 'RUN COMPLETED' : 'INCOMPLETE TEST'}</p>
+                    <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : formatRaceSeconds(showSummary.elapsed_ms)}<small>s</small></div>
+                    <div className="runnit-ghost-distance">{showSummary.observed_distance_m.toFixed(1)} <span>/ {target} M</span></div>
+                  </>}
+                  <div className="runnit-ghost-grid">
+                    <div><Footprints size={19}/><strong>{street && !showSummary.motion_samples ? '—' : showSummary.steps_count}</strong><small>{street ? 'Schritte' : 'SCHRITTE'}</small></div>
+                    <div><Gauge size={19}/><strong>{street && speedPeak.current === null ? '—' : street ? (showSummary.max_speed_mps * 3.6).toFixed(1).replace('.', ',') : showSummary.max_speed_mps.toFixed(1)}</strong><small>{street ? 'Max. km/h' : 'MAX M/S'}</small></div>
+                    <div><CheckCircle2 size={19}/><strong>{showSummary.gps_accepted}</strong><small>GPS OK</small></div>
+                    <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>{street ? 'GPS verworfen' : 'GPS VERWORFEN'}</small></div>
+                  </div>
                 </>}
-                <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : 'Messung abgeschlossen.')}</p>
+                <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? (streetResult ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}</p>
                 {interrupted && <p className="runnit-ghost-alert">Safari-Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
-                <button type="button" className="race-arcade-primary" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}><Download size={18} className="inline mr-2" /> DIAGNOSE EXPORTIEREN »</button>
-                <button type="button" className="runnit-ghost-secondary" onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>
+                {!stoppedReport && exportAction}
+                <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
+                  onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>
+                {stoppedReport && exportAction}
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
                   : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
               </section>
@@ -1357,7 +1372,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 ))}
               </section>
             )}
-            {(!street || showSummary && !streetResult) && <p className="runnit-ghost-status" role="status">{notice}</p>}
+            {(!street || showSummary && !streetResult && phase !== 'stopped') && <p className="runnit-ghost-status" role="status">{notice}</p>}
             <details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise</summary>{street && <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>}<p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p></details>
           </>
         )}
