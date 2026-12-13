@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V94 · Code der Web-App `7d3e6355` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V95 · Code der Web-App `e152b340` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V94
+## Aktueller Prüfstand V95
+
+- Nach einem Ergebnis zurück zur gewählten Zeile einschließlich Fokus. Die Auswahl ist kontogebunden und kehrt nach Revanche oder Reload als Listeneintrag zurück. Ein Lesefehler steht direkt am betroffenen Lauf. Ergebnis, Replay und Liste nutzen für Strecken dieselbe Uhr.
+- Lokale Sammlung mit 200 Läufen. Lauf 83 kehrte in vier Größen auf y 352, 182, 125 bzw. 90 zurück. Auch nach Rückkehr des Diagramms, Reload und Fehler beim nächsten Abruf getestet. Der erste Stand öffnete bei Rückkehr aus einer Revanche ungefragt die alte Detailansicht. Korrektur mit ledger, rematch und history geprüft. Zusätzlich Ergebnis, Replay, Zeitkarten und Sprintwahl sowie TypeScript, 1.743 Tests und beide Builds am Zwischenstand bestanden.
+- Nächster Schritt im isolierten Zweig ist ein direkter Zeitvergleich von der Startseite zur richtigen Rangliste.
+
+## V94
 
 - Persönliche 1080er-PNG zuerst prüfen, dann per eigenem Tipp freigeben oder herunterladen. Namen, Konto, Datum, GPS-Spur und Ortsangaben bleiben lokal. Motiv je Modus, Streckenuhr auch bei Vergleichen über die Minutengrenze. Eine späte Gegnerzeit lässt die Vorschau unverändert.
 - Lokaler Chromium-Test mit vier echten PNG-Downloads und vier Fenstergrößen. Freigabe mit Abbruch, Ablehnung, Wiederholung und Erfolg simuliert. Browserablauf mit zwei Testkonten und synthetischen Läufen bestanden, auch der Fall 59.999 gegen 60.001 ms. TypeScript, 1.743 Tests sowie Street- und Standard-Build bestanden. Nativer iOS-Dialog und Bildspeicherung auf dem Gerät offen.
-- Nächster Schritt im isolierten Zweig ist die Rückkehr zum ausgewählten Lauf im langen Verlauf.
 
 ## V93
 
@@ -496,7 +501,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V94 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V95 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

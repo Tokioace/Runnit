@@ -478,3 +478,7 @@ Das Foto steht neben der Wertung. Bestzeit und Revanche teilen eine gemeinsame U
 ## V94 · Persönliche Zeitkarte
 
 Ufer für Street Routes, Startbahn für Solo, Zieleinlauf und Duell für direkte Vergleiche. Uhr und Zielflagge liegen auf der unteren Chromleiste. Die Vorschau zeigt genau die lokale PNG-Datei. Geprüft bei 320 × 504, 390 × 844, 568 × 320 und 844 × 390. Änderungen der Gegnerzeit dürfen einen offenen Entwurf nicht austauschen.
+
+## V95 · Rückweg zum Lauf
+
+Sonnenlicht im oberen Motiv, definierte Abdunklung und gleichmäßiger Kontrast bis zum 200. Eintrag. Grüne Markierung und Fokus kennzeichnen den zuletzt geöffneten Lauf. Bei 320 × 504 passt die Strecke samt Zeit in den gleichen Zeilenaufbau wie ein Sprint. Bei 568 × 320 begrenzt die Miniaturhöhe den Platzbedarf.
