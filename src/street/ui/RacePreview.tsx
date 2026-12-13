@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
-import { sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
-import { startCall } from '../motion/announcer'
+import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
+import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import { getLook } from '../motion/settings'
@@ -10,6 +10,8 @@ import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
+import GhostStart, { type Trial } from './GhostStart'
+import { duelFrame } from './ghostTrial'
 import { Wordmark } from './Home'
 import './preview.css'
 
@@ -70,18 +72,20 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
 }
 
 // Cosmetic clock only. The preview has no sensor, race, ticket or persistence API.
-function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
+function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>void;trial?:Trial}) {
   const {search}=useLocation()
-  const [stadium,setStadium]=useState(()=>new URLSearchParams(search).get('view')==='stadium')
-  const full=!path&&new URLSearchParams(search).get('start')==='1'
-  const [entry,enter]=useState(()=>full||(!path&&new URLSearchParams(search).get('finale')==='1'))
-  const [sound,enable]=useState(true)
+  const [stadium,setStadium]=useState(()=>!!trial||new URLSearchParams(search).get('view')==='stadium')
+  const full=!trial&&!path&&new URLSearchParams(search).get('start')==='1'
+  const [entry,enter]=useState(()=>full||(!trial&&!path&&new URLSearchParams(search).get('finale')==='1'))
+  const [localSound,enable]=useState(true)
+  const sound=trial?.sound??localSound
   const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)
-  const [time,draw]=useState(0)
-  const position=useRef(0)
+  const reaction=trial?.ms??0
+  const [time,draw]=useState(trial?3000+reaction:0)
+  const position=useRef(time)
   const runMs=path?10000:1250+distance*114
-  const end=3000+runMs
+  const end=3000+runMs+reaction
   const finished=time>=end
   const counting=time<3000
   useLayoutEffect(()=>{
@@ -119,21 +123,32 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     pause(freeze)
   }
   const phase=counting?'countdown':finished?'finished':'running'
-  const fraction=Math.max(0,(time-3000)/runMs)
-  const progress=fraction*(1-(1-fraction)**5)
+  const duel=trial&&duelFrame(time-3000,runMs,reaction,trial.ghost.ms)
+  const fraction=duel?.fraction??Math.max(0,(time-3000)/runMs)
+  const progress=duel?.progress??fraction*(1-(1-fraction)**5)
   const count=3-Math.floor(time/1000)
   const total=Math.round(distance)
   const seconds=Math.max(0,time-3000)/1000
   // Synthetic split at the same progress. The ghost pulls ahead, then tires.
-  const gap=.59*Math.sin(Math.PI*progress)-.23*progress
+  const gap=duel?duel.delta/1000:.59*Math.sin(Math.PI*progress)-.23*progress
+  const won=!duel||duel.result==='win'
+  const drawGame=duel?.result==='draw'
+  const outcome=duel?.result
+  useEffect(()=>{
+    if(!finished||!outcome||outcome==='win'||photo||!sound||!raceSoundAllowed()||document.hidden)return
+    const ctx=sharedRaceAudioContext()
+    if(ctx?.state==='running')return announce(ctx,outcome,.13)
+  },[finished,photo,outcome,sound])
   const gapLabel=(gap>0?'−':'+')+Math.abs(gap).toFixed(2).replace('.',',')+' s'
   const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
   const clock=seconds.toFixed(2).replace('.',',')
   function audioButton(){
     if(!sound)primeStadium()
-    enable(!sound)
+    if(sound)trial?.stopGo()
+    if(trial)trial.mute(!sound)
+    else enable(!sound)
   }
-  return <section onPointerDown={()=>{if(sound&&!finished)primeStadium()}} className="sr-preview" data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label="Rennvorschau">
+  return <section onPointerDown={()=>{if(sound&&!finished)primeStadium()}} className="sr-preview" data-trial={outcome} data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label={trial?"Ghost-Duell":"Rennvorschau"}>
     <header>
       <Wordmark/>
       <button className="aero-button demo-sound" aria-label="Stadionton" aria-pressed={sound}
@@ -142,7 +157,7 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
         onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
       <button className="aero-button" aria-label="Vorschau schließen" onClick={exit}><X/></button>
     </header>
-    <div className="demo-label">DEMO · {path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT'} · {total} m</div>
+    <div className="demo-label">{trial?'ARCADE · '+trial.ghost.name.toUpperCase():'DEMO · '+(path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT')} · {total} m</div>
     {entry?<div className="demo-entry">
       <h1 className="aero-title">{full?'Sprint':'Zielsprint'}</h1>
       <p>{full?'Mit Arcade-Stimme gegen den Ghost':'Die letzten 20 Meter gegen den Ghost'}</p>
@@ -164,15 +179,22 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
         <Runner userId={userId} className="st-clock-runner" portrait/>
         <div className="race-arcade-number" key={count}>{count}</div>
       </div>
-    </div>:finished?<div className="demo-finish" data-victory={!path}>
-      <Celebration kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>
+    </div>:finished?<div className="demo-finish" data-victory={!path&&won}>
+      {won&&<Celebration kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>}
       {path?<><h1 className="aero-title">Im Ziel!</h1><p>Vorschau beendet · {total} m</p></>:<>
-        <div className="demo-verdict"><Crown size={37} fill="currentColor" aria-hidden/>
-          <h1 className="aero-title">Sieg!</h1><b>{clock}<em> s</em></b>
+        <div className="demo-verdict" role="status">{won&&<Crown size={37} fill="currentColor" aria-hidden/>}
+          <h1 className="aero-title">{won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
+          <b>{trial?reaction:clock}<em>{trial?' ms':' s'}</em></b>
         </div>
-        <p className="demo-margin"><Trophy size={19} aria-hidden/>Ghost geschlagen · {Math.abs(gap).toFixed(2).replace('.',',')} s vorn</p>
+        <p className="demo-margin">{won&&<Trophy size={19} aria-hidden/>}
+          {duel?(won?(-duel.delta)+' ms vorn · '+(trial.streak===1?'Erster Sieg':trial.streak+'× in Folge'):drawGame?'Auf die Millisekunde gleich!':duel.delta+' ms zurück · Ziel unter '+trial.ghost.ms+' ms')
+            :'Ghost geschlagen · '+Math.abs(gap).toFixed(2).replace('.',',')+' s vorn'}
+        </p>
       </>}
-      {!path&&<div className="demo-board aero-glass">
+      {trial?<div className="demo-board aero-glass">
+        <div><span>Dein Start</span><strong>{reaction} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/reaction+'%'}}/></div>
+        <div><span>{trial.ghost.name} · Ghost</span><strong>{trial.ghost.ms} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/trial.ghost.ms+'%'}}/></div>
+      </div>:!path&&<div className="demo-board aero-glass">
         <div><span>Deine Demozeit</span><strong>{clock} s</strong><i/></div>
         <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong><i style={{width:(seconds/(seconds-gap))*90+'%'}}/></div>
       </div>}
@@ -182,11 +204,11 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
         {path ? <>{Math.floor(total*progress)} / {total} m</> :
           <div className="demo-splits">
             <div><span>Distanz</span>{Math.floor(total*progress)} m</div>
-            <div><span>Tempo</span>{speed.toFixed(1).replace('.',',')} km/h</div>
-            <div><span>Zum Ghost</span><b data-lead={gap<=0}>{gapLabel}</b></div>
+            {trial?<div><span>Dein Start</span>{reaction} ms</div>:<div><span>Tempo</span>{speed.toFixed(1).replace('.',',')} km/h</div>}
+            <div><span>Zum Ghost</span><b data-lead={gap<=0}>{duel?(duel.delta===0?'Gleich':(won?'+':'−')+Math.abs(duel.delta)+' ms'):gapLabel}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds} gap={gap} userId={userId}/>}
+      {!path&&<Pacer photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} gap={duel?Math.max(-.36,Math.min(.6,duel.lead*distance*.19)):gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
       {photo&&paused&&<label className="demo-jog">
@@ -194,20 +216,28 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
         <input aria-label="Zeitlupe spulen" type="range" min={finishClip} max={end-1} step={1}
           value={Math.round(time)} aria-valuetext={clock+' Sekunden'} onChange={e=>seek(e.currentTarget.valueAsNumber,true,true)}/>
       </label>}
-      <div className="demo-ends"><span>{path?'Start':'0 m'}</span>
-        <span>{path?'Ziel':total+' m'}</span></div>
-      <div className="runnit-ghost-progress" role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
+      {trial&&<div className="gt-split" aria-hidden="true">
+        <span>Du</span><div><i style={{width:progress*100+'%'}}/></div>
+        <span>Ghost</span><div><i style={{width:duel.rival*100+'%'}}/></div>
+      </div>}
+      {!trial&&<div className="demo-ends"><span>{path?'Start':'0 m'}</span>
+        <span>{path?'Ziel':total+' m'}</span></div>}
+      <div className={trial?"sr-only":"runnit-ghost-progress"} role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
         <span style={{width:progress*100+'%'}}/>
       </div>
     </>}
     <footer>
-      <p>{path?'Zeitraffer · ':''}Ohne GPS · Keine Wertung oder Speicherung</p>
-      {finished&&!path&&<button className="aero-cta demo-slow" onClick={()=>{setStadium(true);seek(finishClip,true)}}>
-        <Clapperboard/> Zielsprint in Zeitlupe
+      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {trial.crowns}/3 · Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
+        (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
+      {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
+      {finished&&!path&&<button className={trial?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
+        <Clapperboard/> {trial?'Zeitlupe':'Zielsprint in Zeitlupe'}
       </button>}
-      {!entry&&(finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
-        :<button className="aero-button" onClick={()=>pause(!paused)}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
-      <button className="aero-button" onClick={exit}>Zurück zur Auswahl</button>
+      {!entry&&!(trial&&finished)&&(finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
+        :<button className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
+      {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
+        Zum Ergebnis
+      </button>:<button className="aero-button" onClick={trial?trial.choose:exit}>{trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }
@@ -216,8 +246,12 @@ export default function RacePreview({userId}:{userId?:string}){
   const {search,state}=useLocation()
   const go=useNavigate()
   const distance=requestedSprint(search)
-  return <main><Playback key={distance} distance={distance} userId={userId}
-    exit={()=>state?.fromPicker?go(-1):go('/races?distance='+distance,{replace:true})}/></main>
+  const exit=()=>state?.fromPicker?go(-1):go('/races?distance='+distance,{replace:true})
+  const props={distance,userId,exit}
+  if(new URLSearchParams(search).get('duel')==='1')return <main>
+    <GhostStart key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</GhostStart>
+  </main>
+  return <main><Playback key={distance} {...props}/></main>
 }
 
 // Keep the private route in the current screen, out of the URL and history.

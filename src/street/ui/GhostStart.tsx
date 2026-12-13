@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, Crown, Flame, Hand, RotateCcw, Volume2, VolumeX, Zap, Trophy } from 'lucide-react'
+import { sharedRaceAudioContext, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
+import { startCall } from '../motion/announcer'
+import { readPref } from '../motion/settings'
+import { pulse } from '../motion/useRaceCoach'
+import { primeStadium } from './Celebration'
+import { Wordmark } from './Home'
+import { ghosts, cutoff, reactionAt } from './ghostTrial'
+import './ghostStart.css'
+
+type Phase='idle'|'ready'|'set'|'go'|'early'|'late'|'paused'
+type Attempt={ms:number;best:number;streak:number}
+export type Trial=Attempt & {
+  ghost:typeof ghosts[number]; sound:boolean; mute:(value:boolean)=>void
+  retry:()=>void; choose:()=>void; stopGo:()=>void; crowns:number
+}
+type Props={userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode}
+const labels={
+  idle:'Ghost-Duell',ready:'Ready',set:'Set',go:'Go!',
+  early:'Fehlstart',late:'Zu spät',paused:'Pause',
+}
+
+export default function GhostStart({userId,distance,exit,children}:Props){
+  const [level,pick]=useState(0)
+  const [sound,enable]=useState(raceSoundAllowed)
+  const [phase,set]=useState<Phase>('idle')
+  const [attempt,run]=useState<Attempt>()
+  const [best,save]=useState(0)
+  const [streak,score]=useState(0)
+  const [cleared,award]=useState<number[]>([])
+  const tail=useRef<()=>void>()
+  function stopGo(){tail.current?.();tail.current=undefined}
+  const gate=useRef<{line:number;frame:number;cancel?:()=>void}>()
+  const ghost=ghosts[level]
+  const waiting=phase==='ready'||phase==='set'||phase==='go'
+  function retire(){
+    if(!gate.current)return
+    cancelAnimationFrame(gate.current.frame)
+    gate.current.cancel?.()
+    gate.current=undefined
+  }
+  useEffect(()=>{
+    function interrupted(){
+      if(!gate.current)return
+      retire()
+      set('paused')
+    }
+    const hide=()=>{if(document.hidden)interrupted()}
+    window.addEventListener('blur',interrupted)
+    window.addEventListener('pagehide',interrupted)
+    document.addEventListener('visibilitychange',hide)
+    return ()=>{
+      retire()
+      stopGo()
+      window.removeEventListener('blur',interrupted)
+      window.removeEventListener('pagehide',interrupted)
+      document.removeEventListener('visibilitychange',hide)
+    }
+  },[])
+  function arm(){
+    if(document.hidden||gate.current)return
+    stopGo()
+    run(undefined)
+    set('ready')
+    if(sound)primeStadium()
+    const ctx=sound?sharedRaceAudioContext():null
+    const delay=2190+Math.random()*490
+    const line=performance.now()+delay
+    const cancel=ctx?startCall(ctx,ctx.currentTime+delay/1000):undefined
+    let step:Phase='ready'
+    function tick(){
+      const active=gate.current
+      if(!active||active.line!==line)return
+      const left=line-performance.now()
+      if(left<=-cutoff){
+        retire()
+        score(0)
+        set('late')
+        return
+      }
+      const next=left>1000?'ready':left>0?'set':'go'
+      if(step!==next){
+        set(next)
+        step=next
+        if(next==='go'&&readPref(userId,'pulse')==='on')pulse(32)
+      }
+      active.frame=requestAnimationFrame(tick)
+    }
+    gate.current={line,frame:requestAnimationFrame(tick),cancel}
+  }
+  function tap(stamp:number){
+    const active=gate.current
+    if(!active){
+      if(!waiting)arm()
+      return
+    }
+    const result=reactionAt(stamp,active.line)
+    if(typeof result!=='number'){
+      retire()
+      score(0)
+      set(result)
+      return
+    }
+    // Leave the short GO tail audible across the transition into playback.
+    cancelAnimationFrame(active.frame)
+    tail.current=active.cancel
+    gate.current=undefined
+    const fastest=best?Math.min(best,result):result
+    const wins=result<ghost.ms?streak+1:0
+    if(wins&&!cleared.includes(level))award([...cleared,level])
+    score(wins)
+    save(fastest)
+    run({ms:result,best:fastest,streak:wins})
+  }
+  if(attempt)return children({...attempt,ghost,sound,mute:enable,retry:arm,stopGo,crowns:cleared.length,
+    choose:()=>{stopGo();run(undefined);set('idle')}})
+  const help=phase==='early'?'Warte auf Grün. Dann einmal tippen.':
+    phase==='late'?'Tippe direkt bei GO auf die Startfläche.':
+    phase==='paused'?'Start unterbrochen. Versuch es noch einmal.':
+    waiting?'Erst bei Grün tippen!':'Tippe bei GO schneller als dein Ghost.'
+  return <section className="gt" data-step={phase} aria-label="Ghost-Duell">
+    <div className="gt-scene" aria-hidden="true"><div/><i/></div>
+    <div className="gt-bay">
+      <header>
+        <button className="aero-glass" onClick={exit} aria-label="Zurück zur Auswahl"><ChevronLeft/></button>
+        <Wordmark/>
+        <button className="aero-glass" aria-label="Stadionton" aria-pressed={sound}
+          disabled={!raceSoundAllowed()} onClick={()=>{
+            if(sound)gate.current?.cancel?.()
+            else primeStadium()
+            enable(!sound)
+          }}>{sound?<Volume2/>:<VolumeX/>}</button>
+      </header>
+      <div className="gt-tag">Arcade · {distance} m · Ohne GPS</div>
+      <div className="gt-console">
+        <div className="gt-ready">
+          <div className="gt-lights" aria-hidden="true">{[0,1,2].map(n=><i key={n}/>)}</div>
+          <h1 aria-live="polite" aria-atomic="true">{labels[phase]}</h1>
+        </div>
+        <p>{help}</p>
+        <div className="gt-choice" role="group" aria-label="Ghost wählen">
+          {ghosts.map(({name,ms},i)=><button key={ms} className="aero-glass" disabled={waiting}
+            aria-pressed={i===level} onClick={()=>pick(i)}>
+            {cleared.includes(i)&&<Crown size={18} fill="currentColor" aria-label="Geschlagen"/>}
+            {name}<strong>{ms} <small>ms</small></strong></button>)}
+        </div>
+        <div className="gt-stats">
+          <span><Trophy/>Bestzeit <b>{best?best+' ms':'—'}</b></span>
+          <span><Flame/><b>{streak}</b> Siege in Folge</span>
+        </div>
+        <button type="button" className="gt-pad aero-cta"
+          onPointerDown={e=>{if(e.isPrimary&&e.button===0)tap(e.timeStamp)}}
+          onClick={e=>{if(e.detail===0)tap(e.timeStamp)}}
+          onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)tap(e.timeStamp)}}}
+          onKeyUp={e=>{if(e.key===' '||e.key==='Enter')e.preventDefault()}}>
+          {waiting?phase==='go'?<><Zap fill="currentColor"/>Jetzt tippen!</>:<><Hand/>Warten …</>:
+            phase==='idle'?<><Zap fill="currentColor"/>Duell starten</>:<><RotateCcw/>Neu starten</>}
+        </button>
+        <small>Fingerreaktion · Simulierter Lauf · Ohne Wertung</small>
+      </div>
+    </div>
+  </section>
+}

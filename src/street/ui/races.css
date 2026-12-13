@@ -171,6 +171,11 @@ body:has(.sr-search[open]) {overflow:hidden}
 }
 
 @media(max-width:359px) {
-  .sr-race-setup .aero-cta .sr-demo-prefix {display:none}
   .sr-race-setup .aero-cta {padding-inline:7px;gap:6px}
 }
+.sr-practice {display:grid;grid-template-columns:1.16fr 1fr;gap:6px}
+.sr-race-setup .sr-practice>a {min-height:44px;font-size:clamp(.84rem,4vw,1.08rem);padding:4px;gap:4px}
+.sr-race-setup .sr-practice>a:first-child.sr-demo-link {color:var(--aero-lime);border-color:#baff74}
+
+.sr-practice a>span {display:grid;line-height:1.04}
+.sr-practice small {font-size:.77rem;font-weight:620;text-transform:none;letter-spacing:normal}
