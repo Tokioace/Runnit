@@ -209,6 +209,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
 }
 function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:string,me:string,act:Action,report:()=>void}) {
   const [voice,setVoice]=useState('');
+  const [audioFailed,setAudioFailed]=useState(false);
   const mine=p.author===me;
   const {result,times,distance}=p.body;
   const mode=p.body.mode || (p.body.route?'route':'duel');
@@ -233,7 +234,8 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
       <b>{p.name}</b> <time dateTime={new Date(p.at).toISOString()}>{stamp(p.at)}</time></Link>
     <div className={'soc-text'+(p.kind==='text'?' soc-message':'')}>
       {p.body.text}
-      {p.kind==='voice'&&(voice?<audio controls src={voice}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
+      {p.kind==='voice'&&(voice?audioFailed?<span role="status">Diese Sprachnachricht lässt sich hier nicht abspielen.</span>:
+        <audio controls aria-label={'Sprachnachricht von '+p.name} src={voice} onError={()=>setAudioFailed(true)}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
       {p.kind==='profile'&&<Link to={profilePath(p.author)}><Dna size={20}/>Runner DNA ansehen ›</Link>}
       {result&&<Link to={profilePath(p.author)}><Trophy size={18}/>{Math.round(result.distance)} m · {sec(result.ms)}{result.eligible===false||result.eligible===0?' · Persönlich':''} ›</Link>}
       {p.body.challenge&&(p.cancelled?<small>Ghost zurückgezogen</small>:<>

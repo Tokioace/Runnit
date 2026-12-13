@@ -763,3 +763,37 @@ svg.soc-badge { padding:2px; }
   .soc-chat .soc-conversation .soc-log {min-height:4rem;flex:1 1 4rem}
   .soc-chat .soc-conversation:has(details[open]) {overflow-y:auto;overscroll-behavior:contain}
 }
+
+/* Composer and sharing controls alternate in the same footprint. Keep
+   the message draft mounted and the capture status above the dock. */
+.soc-conversation:has(details[open]) .soc-compact {display:none}
+.soc-conversation:has(details[open]) .soc-log {flex-basis:4rem;min-height:4rem}
+.soc-conversation details[open] {min-height:0;overflow:auto;overscroll-behavior:contain}
+.soc-conversation details[open] summary {
+  position:sticky;top:0;z-index:1;background:#04284bed;border-radius:12px;min-height:44px;
+}
+.soc-conversation .soc-voice:not([data-phase=idle]) + .soc-tools,
+.soc-conversation .soc-voice[data-clip=true] + .soc-tools {display:none}
+.soc-conversation .soc-voice[data-phase=live] {
+  display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px;
+  background:linear-gradient(170deg,#085487,#00244b 50%);box-shadow:var(--aero-rim);border-radius:18px
+}
+.soc-rec {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px}
+.soc-rec b {display:flex;align-items:center;gap:4px;font-style:italic}
+.soc-rec b svg {color:#ff879d}
+.soc-rec span {font-size:.87rem;font-variant-numeric:tabular-nums}
+.soc-rec progress {width:100%;height:8px;appearance:none;border:0;border-radius:8px;overflow:hidden}
+.soc-rec progress::-webkit-progress-bar {background:#001830}
+.soc-rec progress::-webkit-progress-value {background:var(--aero-press)}
+.soc-rec progress::-moz-progress-bar {background:var(--aero-press)}
+.soc-voice[data-phase=live] small {grid-column:1/-1;color:#c3edff;font-size:.81rem}
+.soc-voice[data-phase=live] button {background:linear-gradient(#ef637b,#a10d33 65%);padding-inline:10px}
+.soc-voice[data-clip=true] audio {width:100%;height:44px}
+.soc-voice .aero-cta {flex:1}
+.soc-conversation .soc-voice + .soc-tools {display:grid;grid-template-columns:1fr 1fr}
+.soc-voice + .soc-tools button {font-size:.91rem;padding:5px}
+.soc-voice + .soc-tools button:last-child {grid-column:1/-1}
+@media (max-height:590px) {
+  .soc-chat .soc:has(details[open]) .soc-pair {display:none}
+  .soc-conversation details[open] {flex:1 0 auto;max-height:calc(100% - 65px)}
+}
