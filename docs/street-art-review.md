@@ -218,3 +218,7 @@ Das gewählte Profil führte zu einem anonymen Rookie. Die Startansicht zeigt je
 ## V29 · 1v1 · Im Ziel, vor dem Vergleich
 
 Die Warteansicht trennt die eigene Zielzeit, die Bestätigung der Laufspur und den Ausgang des Duells. Bei einer verspäteten Antwort gibt es keine leere Platzierung und keine falsche Abschlussmeldung. Die erste Version schnitt die führende Person rechts an. Die korrigierte Bildfläche ist an der rechten oberen Ecke verankert und in der Höhe an die Breite gebunden. Browservergleich bei 320 × 504, 390 × 844 und 430 × 932. Die Warteansicht bietet weder vorzeitige Siegesanimation noch eine Navigation direkt zur nächsten Herausforderung.
+
+## V30 · Rennwahl und Profil
+
+In der Rennwahl grenzt sich der Rangvergleich durch das Porträt und einen direkten Ghost-Start von der Karte ab. In der ersten Fassung verschwand bei 375 × 667 der Kartenlink teilweise hinter dem Dock. Schon bei dieser Höhe passen jetzt alle Ziele oberhalb der Navigation. Beim 1v1 ist die vordere Person mit Visier vollständig im Bild. Auf dem Profil stehen Name, Avatar und messbare Leistung im Vordergrund. Die Medaillen stehen neben dem Logo, ein angeheftetes Abzeichen bleibt am Namen. Bei 320 × 504 bleiben die direkten Profilverknüpfungen 9 px über der Navigation. Die sekundären Optionen erfordern in den getesteten Profilen bis zu 129 px Scrollweg.
