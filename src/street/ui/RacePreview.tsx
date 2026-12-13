@@ -262,8 +262,9 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       {finished&&!path&&<button className={trial?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
         <Clapperboard/> {trial?'Zeitlupe':'Zielsprint in Zeitlupe'}
       </button>}
-      {!entry&&!(trial&&finished)&&(finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
-        :<button className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
+      {/* A press begun on Pause must not activate Replay on release after the finish. */}
+      {!entry&&!(trial&&finished)&&(finished?<button key="replay" className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
+        :<button key="pause" className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
       </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromChat?'Zum Chat':state?.fromMap?'Zur Karte':state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':state?.fromMap?'Zur Karte':'Zurück zur Auswahl'}</button>}

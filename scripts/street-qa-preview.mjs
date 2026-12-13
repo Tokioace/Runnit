@@ -90,12 +90,31 @@ try {
   await page.locator('[data-sprint=countdown]').waitFor()
   await btn('Pause').click()
   await checkWordmark('sprint')
-  await shot('countdown')
+  const digit=page.locator('.demo-count .race-arcade-number')
+  const frozen=await digit.innerText()
+  for(const [width,height] of [[320,504],[375,615],[390,844]]){
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(100)
+    assert.equal(await digit.innerText(),frozen)
+    assert.ok(await digit.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      const root=el.closest('.sr-preview')
+      return getComputedStyle(el).opacity==='1' && r.top>root.querySelector('.demo-label').getBoundingClientRect().bottom &&
+        r.bottom<root.querySelector('footer').getBoundingClientRect().top && document.documentElement.scrollWidth===innerWidth
+    }), 'readable paused digit at '+width)
+    await shot(width===390?'countdown':'countdown-'+width)
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  assert.equal(await digit.evaluate(el=>el.getAnimations().length),0)
+  assert.equal(await digit.innerText(),frozen)
+  await page.emulateMedia({reducedMotion:'no-preference'})
   await checkLandscape('countdown')
   await btn('Fortsetzen').click()
   await page.locator('[data-sprint=running]').waitFor()
-  await page.waitForTimeout(2300)
+  // Stop while the first running frames are visible, before a slow
+  // software GPU can spend the remaining race processing the tap.
   await btn('Pause').click()
+  await page.locator('[data-sprint=running][data-paused=true]').waitFor()
   const readout=page.locator('.runnit-ghost-timer')
   const paused=await readout.innerText()
   const ghost=page.locator('.demo-pacer canvas')
@@ -129,8 +148,14 @@ try {
   assert.equal(paused,await readout.innerText())
   assert.equal(split,await page.locator('.demo-splits').innerText())
   await btn('Fortsetzen').click()
+  const stop=await btn('Pause').boundingBox()
+  await page.mouse.move(stop.x+stop.width/2,stop.y+stop.height/2)
+  await page.mouse.down()
   await btn('Nochmal ansehen').waitFor()
+  await page.mouse.up()
   await page.waitForTimeout(1000)
+  assert.equal(await page.locator('.sr-preview').getAttribute('data-sprint'),'finished',
+    'releasing a held pause after finishing must not start a replay')
   await shot('finish')
   await checkLandscape('finish')
   assert.deepEqual(await page.locator('.demo-board strong').allInnerTexts(),['8,09 s','8,32 s'])

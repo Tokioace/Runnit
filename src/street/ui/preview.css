@@ -82,7 +82,29 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 /* Keep the split and time together when the system text size is increased. */
 .demo-splits div {min-width:0;overflow-wrap:anywhere}
 .demo-splits,.demo-board {text-shadow:0 2px 3px #011525}
-.sr-preview[data-paused=true] .demo-count * {animation-play-state:paused}
+/* The first frame must read as clearly as the last. Pausing mid-beat
+   holds the scale instead of freezing a translucent fade or replaying it. */
+.sr-preview .demo-count .race-arcade-number {animation:none;opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  .sr-preview .demo-count .race-arcade-number {animation:sr-start-beat .34s ease-out both}
+  @keyframes sr-start-beat {
+    from {transform:scale(1.08) rotate(-3deg)}
+    68% {transform:scale(.97)}
+  }
+}
+.sr-preview[data-paused=true] .demo-count .race-arcade-number {animation-play-state:paused}
+@media (max-width:539px),(min-height:501px) {
+  .sr-preview .demo-count {margin-bottom:clamp(16px,26dvh - 83px,144px)}
+  .sr-preview .demo-count .race-arcade-caption {grid-row:2;letter-spacing:.31em;font-size:clamp(.94rem,4.2vw,1.3rem)}
+  .dark .sr-preview .demo-count .race-arcade-time-ring {
+    background:url('./startPulse.svg') center 53% / 100% auto no-repeat,
+      radial-gradient(ellipse at 50% 62%,#026df3d4 10%,#0350d467 45%,transparent 71%);
+    width:min(82vw,368px);height:min(27dvh,58vw,244px)
+  }
+  .dark .sr-preview .demo-count .race-arcade-time-ring .race-arcade-number {
+    font-size:min(51vw,25dvh,218px)
+  }
+}
 @media(min-height:701px) {
   .sr-preview .demo-board {margin-top:24px}
   .sr-preview .demo-finish {margin-bottom:clamp(26px,6svh,60px)}
@@ -226,7 +248,6 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview:not([data-sprint=finished])>footer p {font-size:.8rem}
   .sr-preview:not([data-sprint=finished])>footer button {padding:4px;font-size:.94rem;flex-basis:108px;min-height:44px}
   .sr-preview .demo-entry {margin:auto}
-  .sr-preview[data-paused=true] .demo-count .race-arcade-number {animation:none;opacity:1}
   .sr-preview .demo-entry p {margin:6px 0 12px}
   .sr-preview .demo-entry h1 {font-size:clamp(2rem,10dvh,3rem)}
   .sr-preview .demo-entry button {min-height:50px}
