@@ -1,17 +1,14 @@
-/* One portrait stage. Positioning relative to the stage (not the viewport)
-   keeps the same camera framing in the desktop / iPad letterbox. */
+/* Each shot is framed relative to the portrait aperture. On wider screens
+   the same key art extends into the side mattes behind an optical vignette. */
 .run-film {
   position:fixed; z-index:1000; inset:0; isolation:isolate; overflow:hidden;
-  color:white; background:#004aa8 url('/street/intro-arena.webp') center /cover;
+  color:white; background:#031b3b;
   font:italic 900 1.1rem var(--aero-font); text-transform:uppercase;
 }
-.run-film::before {
-  content:""; position:absolute; inset:0; background:radial-gradient(ellipse,#04459d42,#001638cb);
-}
 .run-frame {
-  position:absolute; inset:0; width:min(100%,760px,79dvh); margin:auto; overflow:hidden;
-  container-type:size; background:#0867d9 url('/street/intro-arena.webp') 23% center /cover;
-  box-shadow:0 0 80px #011d5180;
+  position:absolute; inset:0; width:min(100%,760px,68dvh); margin:auto; overflow:hidden;
+  container-type:size; background:radial-gradient(ellipse at 32% 54%,#016db7,#001432 60%,#000913);
+  box-shadow:0 0 80px #0111329c;
 }
 .run-frame:after {
   content:""; position:absolute; inset:0; pointer-events:none; z-index:6;
@@ -26,48 +23,41 @@
 }
 .run-music.aero-button { left:max(14px,env(safe-area-inset-left)); right:auto; width:44px; padding:0; }
 .run-start.aero-cta {
-  color:#031e43; text-shadow:0 1px 0 #f6ffc3; top:auto;
-  bottom:max(10%,calc(env(safe-area-inset-bottom) + 10px)); right:0; left:0; margin:auto;
-  width:min(84%,510px,64dvh); min-width:min(100%,260px); min-height:clamp(50px,7dvh,74px);
-  font:italic 950 clamp(1.05rem,6.3vw,2rem)/1.08 var(--aero-font); letter-spacing:-.03em;
-  background:linear-gradient(172deg, #f8ffea 0%, #d8ff3b 21%,#c9ff00 45%,#adf000 48%,#b1fd00 77%,#e0ff35);
-  border-radius:15px; border:2px solid #fff; transform:skewX(-11deg);
-  box-shadow:0 -1px 0 1px #0e468f,0 6px 0 #215498,0 8px 0 #9cffff,0 9px 3px #001c5bd6,0 0 18px #98fcff,
+  color:#031e43; text-transform:uppercase; text-shadow:0 1px 0 #f6ffc3; top:auto;
+  bottom:max(8%,calc(env(safe-area-inset-bottom) + 10px)); right:0; left:0; margin:auto;
+  width:min(78%,510px,54dvh); min-width:min(100%,224px); min-height:clamp(50px,7dvh,74px);
+  font:italic 950 clamp(1.05rem,6.1vw,2rem)/1.08 var(--aero-font); letter-spacing:.03em;
+  background:linear-gradient(175deg, #f8ffea 0%, #d8ff3b 21%,#c9ff00 45%,#adf000 48%,#b1fd00 77%,#e0ff35);
+  border-radius:17px; border:2px solid #fff; transform:skewX(-19deg);
+  box-shadow:0 -1px 0 1px #0e468f,0 5px 0 #215498,0 7px 0 #9cffff,0 9px 3px #001c5bd6,0 0 18px #98fcff,
     inset 0 0 7px white,inset 0 -3px 0 #65aa2b,inset 0 4px 0 #fff8;
   animation:film-cta .4s ease-out both;
 }
 .run-start.aero-cta::before,.run-start.aero-cta::after {
-  content:""; position:absolute; top:19%; height:67%; width:2%; right:102%;
-  background:linear-gradient(white,#5fddff 50%,#1facff 53%,white); transform:skewX(-11deg);
+  content:""; position:absolute; top:19%; height:67%; width:2%; right:103%;
+  background:linear-gradient(white,#5fddff 50%,#1facff 53%,white);
   box-shadow:-10px 0 0 #c6ff00, -20px 0 0 #91fff8;
 }
-.run-start.aero-cta::after { left:102%; box-shadow:10px 0 0 #c6ff00,20px 0 0 #91fff8; }
+.run-start.aero-cta::after { left:103%; box-shadow:10px 0 0 #c6ff00,20px 0 0 #91fff8; }
 .run-start.aero-cta svg { width:.95em; height:.95em; stroke-width:3; flex-shrink:0 }
-.run-start.aero-cta:active { transform:skewX(-11deg) translateY(3px) }
+.run-start.aero-cta:active { transform:skewX(-19deg) translateY(3px) }
 .run-film button:focus-visible { outline:3px solid white; outline-offset:4px; }
-@keyframes film-cta { from{opacity:0;transform:translateY(50%) skewX(-11deg)} }
+@keyframes film-cta { from{opacity:0;transform:translateY(50%) skewX(-19deg)} }
 
-/* Title treatment wraps the project's original chrome mark. */
+/* Optical scan and chrome lockup. */
 .run-brand {
-  position:absolute; top:61%; width:94%; left:3%; z-index:4;
-  transform:rotate(-5deg); animation:film-wordmark .74s .38s cubic-bezier(.18,.83,.14,1.08) both;
+  position:absolute; bottom:max(21%,calc(env(safe-area-inset-bottom) + 84px)); width:96%; left:2%;
+  transform:rotate(-4deg); animation:film-wordmark .74s .28s cubic-bezier(.18,.83,.14,1.08) both;
 }
 .run-logo {
-  width:100%; position:relative; filter:drop-shadow(0 2px 0 #2ba3fb) drop-shadow(0 4px 0 #051b56)
-    drop-shadow(0 6px 6px #00194b) drop-shadow(0 0 11px #7ceeff);
+  width:100%; position:relative; filter:drop-shadow(0 3px 0 #052858) drop-shadow(0 4px 5px #00194b) drop-shadow(0 0 6px #7ceeff);
 }
 .run-brand span {
-  display:block; font-size:clamp(10px,3.1cqw,20px); font-weight:800; letter-spacing:.33em;
-  text-shadow:0 2px 0 #032766,0 0 8px #002158; margin:3cqw auto 0; text-align:center;
-}
-.run-orbit {
-  position:absolute; width:97%; height:92%; top:-15%; left:2%; border-radius:50%;
-  border:solid 1.5cqw #cbff0e; transform:rotate(-12deg);
-  box-shadow:inset 0 0 9px #0bcbfd,0 0 6px #fcffa6;
-  mask-image:linear-gradient(60deg,black 0 9%,transparent 20% 58%,black 85%,transparent 96%);
+  display:block; font-size:clamp(11px,3.5cqw,20px); font-weight:800; letter-spacing:.31em;
+  text-shadow:0 2px 0 #032766,0 0 8px #002158; margin:1cqw auto 0; text-align:center; transform:rotate(4deg);
 }
 .run-spark {
-  position:absolute; width:26cqw; aspect-ratio:1; top:28%; left:88%; transform:translate(-50%,-50%);
+  position:absolute; width:26cqw; aspect-ratio:1; top:26%; left:92%; transform:translate(-50%,-50%);
   background:radial-gradient(circle,#fff 2%,#76fcffaa 6%,transparent 53%);
   animation:film-spark 1s .75s both; mix-blend-mode:screen; z-index:3;
 }
@@ -76,180 +66,115 @@
   background:radial-gradient(ellipse,#fff 6%,#72eaff99 32%,transparent 67%);
 }
 .run-spark:after { transform:rotate(-72deg) scaleX(.55); }
-.shot-0 .run-frame { background:radial-gradient(ellipse at 30% 54%,#0596f2,#01245c 48%,#001335); }
-.shot-0 .run-brand { top:43%; animation-delay:.02s; }
-.run-scan { inset:42% 0; animation:film-scan 1.15s ease-in both; }
+.shot-0 .run-brand { bottom:43%; animation:film-laser 2s both; }
+.run-scan { inset:43% 0; animation:film-scan 1.65s both; }
 @keyframes film-scan { from{transform:translateX(-96%)} to{transform:translateX(96%)} }
 @keyframes film-wordmark { from{transform:translateX(140%) rotate(-12deg);opacity:0} }
+@keyframes film-laser {
+  from{clip-path:inset(0 100% 0 0);opacity:0}
+  55%{clip-path:inset(-50% -10%);opacity:1}
+  88%{transform:scale(1.02) rotate(-4deg);opacity:1}
+  to{transform:scale(1.55) rotate(-4deg);opacity:0}
+}
 @keyframes film-spark { from{opacity:0;transform:translate(-340%,-15%) scale(.3)} 64%{opacity:1} }
 
-/* Back-to-back close-ups, then a tighter reverse angle for the duel. */
-.run-versus,.run-versus>div { position:absolute; inset:0; }
-.run-versus>div {
-  overflow:hidden; height:58%; clip-path:polygon(0 0,100% 0,100% 73%,0 100%);
-  background:linear-gradient(120deg,#0ff4,transparent),url('/street/intro-arena.webp') 9% bottom /cover;
+/* Purpose-composed portraits. Do not mix the legacy SVG character crops
+   into these frames. */
+.run-print,.run-camera,.run-coast,.run-camera canvas {
+  position:absolute; inset:0; width:100%; height:100%;
 }
-.run-versus>div+div {
-  top:42%; clip-path:polygon(0 27%,100% 0,100% 100%,0 100%);
-  background:linear-gradient(60deg,#0028ad52,transparent),url('/street/intro-arena.webp') 95% bottom /cover;
+.run-print { background:center /cover no-repeat; }
+.shot-1 .run-print { background-image:url('/street/intro-cast.webp'); background-position:50% 12%; animation:film-pair 2s both }
+.run-cast {
+  position:absolute; top:57%; width:100%; display:flex; justify-content:space-between;
+  transform:rotate(-7deg); font-size:12cqw; letter-spacing:-.03em;
 }
-.run-versus svg {
-  width:max(128cqw,67cqh); position:absolute; left:-28%; top:13%;
-  filter:drop-shadow(0 0 7px #cffffd);
-  animation:film-portrait-in 1.85s cubic-bezier(.12,.79,.27,.95) both;
+.run-cast b {
+  padding:0 10% 1% 5%; line-height:1.04; font-weight:950; text-shadow:0 .45cqw #092669;
+  clip-path:polygon(0 0,100% 0,80% 100%,0 100%);
+  background:linear-gradient(115deg,#0755c9 5%,#044388 61%,#15ceff 72%,#fcfffc 77%,#063578 77% 79%,#b9ff00 79% 84%,#063578 84% 86%,#fff 86%);
+  animation:film-tag .36s .2s both;
 }
-.run-versus>div+div svg {
-  top:13%; left:auto; right:-28%; transform:scaleX(-1);
-  animation-name:film-portrait-right;
+.run-cast b+b {
+  padding:0 6% 1% 12%; animation-name:film-tag-r; animation-delay:.38s;
+  clip-path:polygon(19% 0,100% 0,100% 100%,0 100%);
+  background:linear-gradient(115deg,#fff 13%,#063578 13% 15%,#b9ff00 15% 20%,#063578 20% 22%,#fff 22%,#ff27cd 26%,#721358 40%,#031338);
 }
-.run-versus b {
-  position:absolute; top:64%; right:0; padding:0 8% 2% 13%; line-height:1.04;
-  font-size:13cqw; font-weight:1000; text-shadow:0 .45cqw #092669;
-  letter-spacing:-.04em; transform:rotate(-8deg);
-  clip-path:polygon(18% 0,100% 0,100% 87%,0 100%);
-  background:linear-gradient(115deg,white 16%,#c4ff00 16% 21%,#009deb 21% 23%,#05386a 24%,#00bdff00 94%);
-  animation:film-tag .3s .24s both;
+@keyframes film-tag { from{transform:translateX(-110%)} }
+@keyframes film-tag-r { from{transform:translateX(110%)} }
+@keyframes film-pair { from{transform:scale(1.4) translateY(11%)} 36%{transform:scale(1)} to{transform:scale(1.08)} }
+.shot-2 .run-print { background-image:url('/street/intro-marks.webp'); animation:film-on-line 2s both }
+.shot-2 .run-camera { visibility:hidden; }
+.run-lights {
+  position:absolute; top:14%; inset-inline:0; display:flex; justify-content:center;
+  transform:skewX(-24deg); gap:2cqw;
 }
-.run-versus>div+div b { top:48%; left:-4%; right:auto; padding-right:11%; animation-delay:.48s }
-.run-divider {
-  position:absolute; width:140%; top:50%; left:-20%; height:4px; transform:rotate(-17deg);
-  transform:rotate(atan2(-16cqh,100cqw)); background:white;
-  box-shadow:0 0 3px white,0 0 16px 3px cyan,0 -.6cqw #00cdfb,0 .6cqw #baff00;
+.run-lights i {
+  background:var(--aero-lime); width:15%; height:1.6cqh; border:1px solid white;
+  box-shadow:0 2px 2px #001f58,0 0 12px #caff27,inset 0 2px 3px #fff9;
+  animation:film-light .16s .3s both;
 }
-.run-versus .run-spark { left:50%; top:50%; width:68%; animation-delay:.2s; }
-.shot-4 .run-versus svg { width:max(206cqw,86cqh); left:-61%; top:-10%; animation-duration:1.35s }
-.shot-4 .run-versus>div+div svg { right:-66%; left:auto; top:-8% }
-@keyframes film-tag { from{opacity:0;transform:translateY(70%) rotate(-14deg)} }
-@keyframes film-portrait-in {
-  from{transform:translateX(-43%)} 46%{transform:translateX(0)} to{transform:scale(1.09)}
-}
-@keyframes film-portrait-right {
-  from{transform:translateX(43%) scaleX(-1)} 46%{transform:scaleX(-1)} to{transform:scale(-1.09,1.09)}
+.run-lights i+i { animation-delay:.84s; }
+.run-lights i+i+i { animation-delay:1.38s; }
+@keyframes film-light { from{background:#05336c; box-shadow:none} }
+@keyframes film-on-line {
+  from{transform:scale(1.94);transform-origin:50% 78%}
+  58%,85%{transform:scale(1)}
+  to{transform:scale(1.55); transform-origin:50% 37%}
 }
 
-/* The foreground road and the grandstand move at different depths.
-   Each runner occupies one lane. The low camera banks at take-off. */
-.run-track-camera {
-  position:absolute; inset:0; background:#007bd2;
-  transform:rotate(-6deg) scale(1.12);
-}
+/* Orbit from track level into a broadside follow. */
 .run-coast {
-  position:absolute; inset:-12% -25% auto; height:94%;
-  background:#008ee8 url('/street/intro-arena.webp') 22% bottom /cover;
+  inset:0; width:100%; height:100%;
+  background:#0583ee url('/street/intro-flight.webp') 50% 50% /cover;
+  animation:film-city 2s linear both;
 }
-.run-ground {
-  position:absolute; inset:55% -25% -22%;
-  background:
-    linear-gradient(#1fb2ec33,#003471bb),
-    linear-gradient(90deg,transparent 11%,#a9fdff99 20%,transparent 39%,#ecffa466 66%,transparent 90%),
-    linear-gradient(transparent 12%,#befbff 12.5%,transparent 13.1% 32%,white 32.5%,transparent 33.3% 56%,white 57%,transparent 58%),
-    linear-gradient(#0b90d93d,#00489675 57%,#051444d1),
-    url('/street/intro-arena.webp') center bottom/auto 350%;
-}
-.run-ground:after,.run-streaks,.run-foreground {
-  content:""; position:absolute; inset:0; opacity:.72;
-  background:repeating-linear-gradient(104deg,transparent 0 4%,#74d8fe38 4.6%,transparent 7% 26%);
-  transform:perspective(100px) rotateX(27deg);
-}
-.run-streaks,.run-foreground {
-  inset:16% -240% 25%;
+.shot-2 .run-coast { animation:none }
+.run-streaks {
+  position:absolute; inset:15% -100% 24%; opacity:.65;
   background:
     linear-gradient(90deg, transparent,#fffe,transparent) 28% 80% /18% 1px,
     linear-gradient(90deg, transparent,#eefe,transparent) 83% 92% /23% 2px,
     linear-gradient(90deg, transparent,#a8ff18,transparent) 52% 98% /12% 4px,
     linear-gradient(90deg, transparent,#ddfe,transparent) 13% 64% /26% 1px,
     linear-gradient(90deg, transparent,#85ffff,transparent) 75% 88% /30% 4px;
-  background-repeat:no-repeat; transform:none;
-  animation:film-motion .58s linear infinite both;
+  background-repeat:no-repeat; animation:film-motion .43s linear infinite both;
 }
-.run-foreground { inset:62% -220% 2%; transform:scale(1.3); opacity:.92; animation-duration:.37s; }
-.shot-2 :is(.run-foreground,.run-streaks,.run-wake) { display:none }
-.shot-2 .run-track-camera { animation:film-ready 1.65s both }
-.shot-3 .run-track-camera { animation:film-track 2.55s cubic-bezier(.2,.48,.62,1) both }
-.shot-3 .run-coast,.shot-5 .run-coast {
-  inset:-12% -55% auto; background-position:80% bottom;
-  animation:film-city 2.6s linear both;
+.shot-2 .run-streaks { display:none }
+.run-near { inset:62% -120% 2%; transform:scale(1.3); opacity:.92; animation-duration:.28s; }
+@keyframes film-motion { from{transform:translateX(36%)} to{transform:translateX(-36%)} }
+@keyframes film-city { from{transform:translate(1%,3%) scale(1.11)} 55%{transform:rotate(5deg) scale(1.15)} to{transform:translate(-5%,-3%) scale(1.14)} }
+/* Reduced-cost silhouette cut if WebGL2 is unavailable. */
+.run-shadowplay {
+  position:absolute; inset:0; transform:rotate(-9deg) scale(1.1);
+  animation:film-follow 2s both;
 }
-.run-call {
-  position:absolute; top:15%; width:100%; text-align:center; transform:rotate(-7deg);
-  animation:film-ready-type 1.65s both;
+.run-shadowplay>div { position:absolute; width:64%; left:31%; bottom:36% }
+.run-shadowplay>div+div { width:73%; left:3%; bottom:21% }
+.run-shadowplay>div+div+div { width:83%; left:-20%; bottom:6% }
+.run-shadowplay .stride {
+  display:block; width:100%; overflow:visible; filter:brightness(.23) saturate(.6) drop-shadow(0 -2px 2px #fff);
+  -webkit-box-reflect:below -11% linear-gradient(transparent 77%,#fff5);
 }
-.run-call b,.run-post b {
-  display:block; font:italic 1000 17cqw/1 var(--aero-font); letter-spacing:-.055em;
-  transform:skewX(-9deg); color:transparent;
-  background:linear-gradient(white 27%,#9fbfe8 48%,#37548c 49%,#d1fcff 54%,white 72%,#57a8ee);
-  -webkit-text-stroke:.2cqw #fff; background-clip:text;
-  filter:drop-shadow(0 .8cqw #032147) drop-shadow(0 1cqw 2cqw #003384);
-}
-.run-call i {
-  display:inline-block; transform:skewX(-28deg);
-  background:#c5ff00; width:12%; height:1.2cqh; margin:0 1%;
-  box-shadow:0 0 9px #d1ff44; animation:film-light .2s .18s both;
-}
-.run-call i+i { animation-delay:.66s; }
-.run-call i+i+i { animation-delay:1.1s; }
-.run-lane { position:absolute; width:52cqw; bottom:37%; left:34%; }
-.run-lane.lane-1 { width:61cqw; bottom:23%; left:13%; }
-.run-lane.lane-2 { width:68cqw; bottom:8%; left:-9%; }
-.run-shadow,.run-wake {
-  position:absolute; height:7%; left:1%; right:1%; bottom:1%;
-  background:radial-gradient(ellipse,#061632c9 12%,#06356367 41%,transparent 65%);
-}
-.run-wake {
-  left:-55%; right:60%; height:12%; bottom:36%; transform:rotate(-6deg);
-  background:radial-gradient(ellipse,white,#15fff975 20%,transparent 66%);
-}
-.lane-2 .run-wake { background:radial-gradient(ellipse,white,#cfff1055 22%,transparent 70%) }
-.run-wake i {
-  position:absolute; width:145%; right:5%; height:240%; top:-156%; transform:rotate(5deg);
-  border-radius:50%; border-bottom:.8cqw solid #fff;
-  box-shadow:0 .4cqw 1cqw #4cf7ff, inset 0 -.5cqw 1.2cqw #4cf7ff;
-  mask-image:radial-gradient(ellipse at 68% 96%,black,transparent 58%);
-}
-.lane-2 .run-wake i { box-shadow:0 .4cqw 1cqw #caff29,inset 0 -.5cqw 1.5cqw #aff600 }
-.run-wake i+i { top:-185%; transform:rotate(10deg); opacity:.56; }
-.run-wake:after {
-  position:absolute; content:""; inset:48% 0; background:linear-gradient(90deg,transparent,#fff,transparent);
-}
-.run-lane .stride { display:block; width:100%; overflow:visible; -webkit-box-reflect:below -11% linear-gradient(transparent 77%,#fff5); }
-:is(.shot-3,.shot-5) .run-lane { width:61cqw; left:39%; bottom:36%; animation:film-lead 2.55s both }
-:is(.shot-3,.shot-5) .lane-1 { width:69cqw; left:8%; bottom:21%; animation-name:film-chase }
-:is(.shot-3,.shot-5) .lane-2 { width:79cqw; left:-19%; bottom:6%; animation-name:film-pass }
-@keyframes film-ready { from{transform:rotate(-9deg) scale(1.46) translateY(-12%)} }
-@keyframes film-ready-type { from{opacity:0;transform:scale(.7)} 30%,96%{opacity:1} to{opacity:.9} }
-@keyframes film-light { from{opacity:.15;background:#023e8b} }
-@keyframes film-track {
-  from{transform:rotate(-6deg) scale(1.12)} 55%{transform:rotate(-9deg) scale(1.17)}
-  to{transform:rotate(-15deg) scale(1.5) translateY(-14%)}
-}
-@keyframes film-city { from{transform:translateX(16%)} to{transform:translateX(-23%)} }
-@keyframes film-motion { from{transform:translateX(41%)} to{transform:translateX(-41%)} }
-@keyframes film-lead { from{transform:translateX(-22%)} 38%{transform:translateX(9%)} to{transform:translateX(16%)} }
-@keyframes film-chase { from{transform:translateX(-21%)} 44%{transform:translateX(12%)} to{transform:translateX(22%)} }
-@keyframes film-pass { from{transform:translateX(-15%)} 37%{transform:translateX(9%)} to{transform:translateX(30%)} }
+@keyframes film-follow { from{transform:rotate(-4deg) translateX(-6%)} to{transform:rotate(-14deg) translateX(9%) scale(1.35)} }
 
-/* The finish gate passes the camera. Two halves of the ribbon break apart. */
-.shot-5 .run-track-camera { animation:film-line 2.2s ease-out both; }
-.shot-5 .run-lane { animation:film-cross 2.2s both; }
-.shot-5 .lane-1 { animation-name:film-cross2 }
-.shot-5 .lane-2 { animation-name:film-cross3 }
-.run-post {
-  position:absolute; width:120%; left:-10%; top:17%; height:10%;
-  display:grid; place-items:center;
-  background:repeating-conic-gradient(white 0 25%,#002952 25% 50%) center/9cqw 9cqw;
-  box-shadow:0 2px 0 white,0 7px 14px #00325aba;
-  transform:rotate(-4deg); animation:film-gate .42s both;
-}
-.run-post b { font-size:15cqw; color:var(--aero-lime); -webkit-text-stroke:.4cqw #082757; }
+.shot-4 .run-print { background-image:url('/street/intro-duel.webp'); animation:film-duel 1s both }
+.shot-4 .run-spark { left:51%; top:34%; width:36%; animation:film-duel-spark .9s both }
+@keyframes film-duel { from{transform:scale(1.24) rotate(-5deg)} 43%{transform:scale(1)} to{transform:scale(1.05)} }
+@keyframes film-duel-spark { from{transform:translate(-212%,-130%);opacity:0} 35%{opacity:1} to{transform:translate(176%,-87%);opacity:0} }
+
+/* The two halves of the ribbon tear apart at the apex of the push-in. */
+:is(.shot-5,.shot-6) .run-print { background-image:url('/street/intro-finish.webp'); background-position:50% 22%; animation:film-finish 3s both }
 .run-tape {
-  position:absolute; width:120%; height:6cqw; left:-10%; top:65%;
-  transform:rotate(-13deg); animation:film-tape 1.15s both linear;
+  position:absolute; width:140%; height:9cqw; left:-20%; top:61%;
+  transform:rotate(-7deg); animation:film-tape .65s both ease-in;
 }
 .run-tape i {
   position:absolute; width:50%; height:100%; left:0;
-  background:linear-gradient(175deg,white,#71eeff 44%,#0aafed 49%,white 80%);
+  background:linear-gradient(175deg,#fff9,#fff1 44%,#03134333 49%,#fff8 80%),
+    repeating-conic-gradient(#fff 0 25%,#03275b 25% 50%) 0 0/9cqw 9cqw;
   clip-path:polygon(0 0,100% 0,90% 62%,100% 100%,0 100%);
-  animation:film-snap .75s 1.05s both;
+  animation:film-snap .65s .57s both;
 }
 .run-tape i+i { left:50%; transform:scaleX(-1); animation-name:film-snap2 }
 .run-confetti { position:absolute; inset:0; }
@@ -257,104 +182,43 @@
   position:absolute; width:1.5cqw; height:3.3cqw; background:linear-gradient(60deg,#fff,#baff00);
   animation:film-confetti 1.36s both;
 }
-.run-confetti i:nth-child(odd) { background:#7befff; animation-direction:alternate }
-@keyframes film-line { from{transform:scale(1.1) rotate(-7deg)} to{transform:scale(1.24) rotate(-11deg) translateY(-4%)} }
-@keyframes film-cross { from{transform:translateX(-18%)} to{transform:translateX(17%)} }
-@keyframes film-cross2 { from{transform:translateX(-15%)} to{transform:translateX(24%)} }
-@keyframes film-cross3 { from{transform:translateX(-12%)} 58%{transform:translateX(27%)} to{transform:translateX(49%)} }
-@keyframes film-gate { from{opacity:.2;transform:translateX(76%) rotate(-4deg)} }
-@keyframes film-tape { from{translate:112% 0} to{translate:0 0} }
+.run-confetti i:nth-child(odd) { background:#7befff }
+@keyframes film-finish { from{transform:scale(1.03)} 22%{transform:scale(1.31) translateY(6%)} to{transform:scale(1.02)} }
+@keyframes film-tape { from{transform:scale(1.7) rotate(5deg) translateY(66%)} }
 @keyframes film-snap { to{transform:translate(-130%,120%) rotate(-26deg)} }
 @keyframes film-snap2 { to{transform:translate(130%,-200%) rotate(-30deg) scaleX(-1)} }
-@keyframes film-confetti { from{opacity:0;transform:translate(4cqw,16cqh) rotate(60deg)} 35%{opacity:1} to{opacity:0;transform:translate(-16cqw,-14cqh) rotate(420deg)} }
-.shot-6 .run-frame { background:radial-gradient(#94faff,#0085ef) }
-.shot-6 .run-team { animation:film-silhouette .62s ease-out both; filter:brightness(.46) saturate(.28) }
-.shot-6 .run-team svg { animation:none; }
-@keyframes film-silhouette {
-  from{opacity:.64;transform:scale(.8) translateY(12%)}
-  to{opacity:0;transform:scale(1.05) translateY(0)}
-}
+@keyframes film-confetti { from{opacity:0;transform:translate(5cqw,14cqh) rotate(60deg)} 35%{opacity:1} to{opacity:0;transform:translate(-17cqw,-18cqh) rotate(420deg)} }
 .run-flare {
-  position:absolute; inset:-66%; background:radial-gradient(ellipse,#fff 30%,#58e2ff 53%,transparent 68%);
-  animation:film-flare .62s ease-out both;
+  position:absolute; inset:-65%; background:radial-gradient(ellipse,#fff 30%,#58e2ff 53%,transparent 68%);
+  animation:film-flare 3s both;
 }
-@keyframes film-flare { from{transform:scale(.24);opacity:.2} 70%{opacity:1} to{transform:scale(1.5)} }
+@keyframes film-flare { 0%,63%{transform:scale(.24);opacity:0} 87%{opacity:.9} to{transform:scale(1.5);opacity:1} }
 
-/* Hero composition. No idle animation remains after the reveal. */
-.run-arch {
-  position:absolute; left:-34%; top:12%; height:29%; width:168%;
-  border-radius:50%; overflow:hidden; transform:rotate(-5deg);
-  animation:film-arch 1s ease-out both;
+/* Hero. Keep expressions, hands and the runner in the middle clear of the
+   wordmark. All motion stops when the CTA has landed. */
+:is(.shot-7,.shot-8) .run-print {
+  background-image:linear-gradient(transparent 52%,#031d4799 70%,#00254880 92%,transparent),url('/street/intro-hero.webp');
+  background-position:50% 29%;
+  animation:film-hero 1.2s both;
 }
-.run-arch div {
-  position:absolute; inset:0; border-top:3px solid white; border-radius:50%;
-  background:linear-gradient(105deg,#007ce5aa,transparent 40%,#85eeff73),
-    repeating-conic-gradient(#ecffff 0 25%,#174074 25% 50%) center top /14cqw 14cqw;
-  mask:radial-gradient(ellipse closest-side at 50% 62%,transparent 102%,black 104%);
-}
-.run-halo {
-  position:absolute; inset:0; mix-blend-mode:screen;
-  background:
-    radial-gradient(ellipse at 50% 35%,#fff 2%,#b4efffcc 14%,transparent 42%),
-    repeating-conic-gradient(from 25deg at 50% 38%, transparent 0 6deg,#c1fffb42 6.4deg 7.6deg,transparent 9deg 23deg);
-  animation:film-halo 1.17s both;
-}
-.run-team {
-  position:absolute; inset:0; mask-image:linear-gradient(black 61%,transparent 74%);
-}
-.run-team svg { position:absolute; }
-.run-team .run-zak,.run-team .run-zoe {
-  width:85%; top:calc(57% - 69cqw); left:-27%;
-  mask-image:linear-gradient(black 80%,transparent);
-  filter:drop-shadow(2px -1px 2px #bcffff); animation:film-fly 1.1s cubic-bezier(.16,.88,.25,1) both;
-}
-.run-team .run-zoe {
-  left:auto; right:-30%; transform:scaleX(-1); animation-name:film-fly-right;
-}
-.run-team .run-player {
-  width:83%; top:calc(60% - 74cqw); left:9.5%;
-  filter:drop-shadow(0 -2px 2px #e2ffff) drop-shadow(0 3px 8px #102f7e);
-  animation:film-fly-up 1s .12s both;
-}
-.run-ribbon {
-  position:absolute; width:150%; left:-25%; top:48.6%; height:32%; transform:rotate(12deg);
-  border-top:1.6cqw solid #a1fdff; border-radius:50%;
-  box-shadow:0 -1cqw 2cqw #06dfff,inset 0 1cqw 1cqw #fff;
-  mask-image:linear-gradient(90deg,black,transparent 35% 64%,black);
-  animation:film-arch 1.1s .16s both;
-}
-.run-sweep {
-  position:absolute; width:164%; left:-34%; height:37%; top:33%;
-  border-bottom:2cqw solid #bfff14; border-radius:50%; transform:rotate(-15deg);
+.run-arc {
+  position:absolute; width:156%; left:-32%; height:37%; top:36%;
+  border-bottom:1.2cqw solid #ceff35; border-radius:50%; transform:rotate(-14deg);
   box-shadow:0 1cqw 2cqw #08bbff,inset 0 -1cqw 1cqw #fff;
-  mask-image:linear-gradient(transparent 57%,black 86%);
-  animation:film-arch 1s .26s both;
+  mask-image:linear-gradient(transparent 66%,black 90%);
+  animation:film-arc 1.05s both;
 }
-.run-team:after {
-  content:""; position:absolute; inset:53% 0 0;
-  background:linear-gradient(transparent,#02245c 25%,#0071cdac 63%,transparent);
-}
-@keyframes film-arch { from{transform:translateY(-46%) rotate(9deg);opacity:0} }
-@keyframes film-halo { from{opacity:1;background-color:white} to{opacity:.83;background-color:transparent} }
-@keyframes film-fly { from{transform:translate(-67%,18%) scale(.82)} }
-@keyframes film-fly-right { from{transform:translate(67%,18%) scale(-.82,.82)} }
-@keyframes film-fly-up { from{transform:translateY(27%) scale(.7);opacity:0} }
-@media (max-aspect-ratio: 9/20) {
-  .run-team .run-zak,.run-team .run-zoe { top:calc(56% - 68cqw) }
-  .run-team .run-player { top:calc(59% - 75cqw) }
-}
-@media (min-aspect-ratio: 63/100) {
-  .run-team .run-zak,.run-team .run-zoe { top:calc(53% - 46cqh); }
-  .run-team .run-player { top:calc(54% - 46cqh); }
-  .run-arch { top:8%; }
-  .run-brand { top:58%; }
+@keyframes film-arc { from{transform:translateY(-56%) rotate(9deg);opacity:0} }
+@keyframes film-hero { from{transform:scale(1.18);opacity:.2} 46%{opacity:1} }
+@media (min-aspect-ratio:68/100) {
+  .run-film { background:linear-gradient(#001738be,#002457d9),url('/street/intro-arena.webp') center /cover }
+  .run-frame { width:min(760px,68dvh) }
   .run-start.aero-cta { bottom:max(5%,env(safe-area-inset-bottom)) }
   .run-brand span { margin-top:1cqw }
 }
 @media (max-height:430px) {
   .run-start.aero-cta { font-size:clamp(16px,5.6dvh,23px) }
-  .run-brand { top:55%; }
-  .run-brand span,.run-arch { display:none }
+  .run-brand span { display:none }
 }
 @media (prefers-reduced-motion:reduce) {
   .run-film *,.run-film *:after,.run-film *:before { animation:none !important }

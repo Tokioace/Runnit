@@ -1,7 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { choices, type Look } from './settings';
-import Mascot, { type CoachName } from './Mascot';
-import Runner from './Runner';
+import type { CoachName } from './Mascot';
 import { filmPose } from './introPose';
 
 export type Rig = SVGSVGElement;
@@ -123,9 +122,11 @@ export default function Sprinter({ athlete }: { athlete: CoachName | Look }) {
         </>}
         <g>
           {zoe && <path d="M-1-52Q-52-54-78-25T-124-2M-4-42Q-55-41-68-18T-112 12M-7-35Q-46-32-53-15T-100 23" fill="none" stroke="#391627" strokeWidth="7" strokeDasharray="5 .5"/>}
-          <svg x="-39" y="-70" width="87" height="76" stroke="none">
-            {typeof athlete==='string'?<Mascot name={athlete} head/>:<Runner look={athlete} head/>}
-          </svg>
+          <path fill={paint('skin')} d="M-11-3L-10-18Q-28-50-1-56Q23-56 24-35L30-24L25-22L20-10L10-11L7-1Z"/>
+          <path fill={look?choices.tint[look.tint]:'#160e24'} d={zoe||look?.hair===2
+            ? 'M-19-17Q-44-44-25-57Q7-79 22-48L-3-39Z'
+            : 'M-15-16L-29-28L-20-30L-42-42L-27-43L-39-55L-19-52L-30-67L-12-58L-12-70L-2-58L5-69L10-58L19-66L25-45L-1-35Z'} />
+          {(!look||look.accessory===0)&&<path fill={trim} d="M-15-38L26-44L25-33L7-32Z"/>}
         </g>
       </g>
       {foot(false)}{arm(false)}
