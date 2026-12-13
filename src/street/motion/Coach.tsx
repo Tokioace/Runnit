@@ -78,6 +78,7 @@ function Guide({ userId }: Identity) {
   const content = useRef<HTMLDivElement>(null);
 
   const jumped = useRef(false);
+  const completedHere = useRef(false);
   const returnTo = useRef<number>();
   function move(index: number, fromMenu=false) {
     returnTo.current=index===1&&jumped.current?step:undefined;
@@ -86,7 +87,11 @@ function Guide({ userId }: Identity) {
     if (audio && !done) void unlockRaceAudio();
     store('tour', done ? 'done' : String(index));
     inTour.current = !done;
+    completedHere.current = done;
     setStep(done ? null : index);
+    // Keep an already mounted Home underneath the automatic welcome.
+    // Leaving and remounting it would fetch the same profile twice.
+    if (!done && index===0 && userId && pathname==='/' && !search) return;
     if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
     else if (pathname==='/coach') go('/',{replace:true});
     else if (pathname==='/races') go('/races',{replace:true});
@@ -102,7 +107,7 @@ function Guide({ userId }: Identity) {
     if (pathname === '/coach') { move(0); return; }
     if (!userId) return;
     const resume = steps[Number(progress)] ? Number(progress) : 0;
-    if (progress !== 'done' && (pathname + search === '/' || steps[resume][0] === pathname + search)) {
+    if (!completedHere.current && progress !== 'done' && (pathname + search === '/' || steps[resume][0] === pathname + search)) {
       move(resume);
       return;
     }

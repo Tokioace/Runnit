@@ -503,3 +503,52 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .race-arcade-finish[data-podium] .race-arcade-shell {gap:4px}
   .dark .race-arcade-finish[data-podium] .st-verdict {padding:10px 4% 9px}
 }
+
+/* With no personal history, bring the runner to the blocks. Keep the
+   launch actions together and preserve the track as open space above. */
+.dark .st-history:has(.st-debut) {
+  background:
+    linear-gradient(#00193cb5,transparent 19%,transparent 36%,#032445db 68%,#001631 97%),
+    url('/street/velocity.webp') 66% top / max(100vw,52.7dvh) auto no-repeat #012749;
+}
+.st-history:has(.st-debut) .st-stack {
+  min-height:calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top)));
+  justify-content:space-between;
+}
+.dark .st-history:has(.st-debut) .st-history-head {
+  min-height:44px;flex-direction:row;align-items:center;gap:12px;justify-content:start;
+}
+.dark .st-history:has(.st-debut) .st-history-head h1 {font-size:clamp(1.33rem,6.2vw,2rem)}
+.st-debut {display:grid;gap:15px;max-width:480px;width:100%;margin-inline:auto;padding-bottom:2vh}
+.st-debut-call {text-shadow:0 2px 6px #001532}
+.dark .st-debut-call h2 {font-size:clamp(.97rem,3.8vw,1.3rem);text-shadow:none;color:var(--aero-navy)}
+.st-debut-call .sr-speedtype {width:min(65%,253px);margin:8px 0}
+.st-debut-call .sr-speedtype svg {height:100%;width:100%;object-position:left}
+.st-debut-call p {max-width:34ch;font-weight:650;font-style:italic;line-height:1.28;text-wrap:pretty}
+.st-debut-picks {display:grid;gap:9px}
+.st-debut-picks .aero-cta {min-height:54px}
+.st-debut-picks a.aero-glass {
+  border-radius:17px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;
+  font:italic 840 1.06rem/1.1 var(--aero-font)
+}
+.st-debut-picks a span {font-size:.92rem;color:var(--aero-cyan);font-weight:620}
+@media (max-height:680px) {
+  .dark .st-history:has(.st-debut) {
+    background-position:center,80% 22%;
+    background-image:linear-gradient(#00193cbb,transparent 23%,#032445ad 45%,#01162ef0 83%),url('/street/velocity.webp');
+  }
+  .st-debut {gap:8px;padding:0}
+  .st-debut-picks {gap:5px}
+  .st-debut-picks .aero-cta,.st-debut-picks a.aero-glass {min-height:44px}
+  .st-debut-call .sr-speedtype {width:52%;margin:4px 0}
+}
+@media (max-height:460px) and (min-width:540px) {
+  .dark .st-history:has(.st-debut) {
+    background:linear-gradient(#001936bf,transparent 30%,#04274fc4 60%,#001631 95%),url('/street/blocks.webp') 86% 83% / cover no-repeat #011b35;
+  }
+  .st-history:has(.st-debut) .st-stack {max-width:900px;width:100%}
+  .st-debut {grid-template-columns:46fr 54fr;align-items:end;max-width:100%;gap:16px}
+  .dark .st-debut-call h2 {font-size:clamp(.85rem,2.4vw,1.05rem)}
+  .st-debut-call .sr-speedtype {width:70%}
+  .st-debut-call p {font-size:.93rem}
+}

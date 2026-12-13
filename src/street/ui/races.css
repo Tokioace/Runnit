@@ -12,16 +12,6 @@
 .sr-races header a { display:grid; place-items:center; width:44px; height:44px; border-radius:15px; }
 .sr-races .sr-wordmark { width:min(55%,250px); }
 .sr-races .sr-wordmark span { font-size:clamp(7px,1.85vw,9px); }
-.sr-race-tabs,.sr-race-picks { display:grid; gap:3px; padding:3px; font:italic 800 1rem/1.15 var(--aero-font); }
-.sr-race-tabs { grid-template-columns:4fr 5fr; margin-bottom:var(--race-gap); text-transform:uppercase; }
-.sr-race-tabs > *, .sr-race-picks button { justify-content:center; min-height:44px; border-radius:16px; text-align:center; }
-.sr-race-tabs svg { width:20px; flex:none; }
-.sr-race-tabs span,.sr-race-picks [aria-pressed=true] {
-  background:linear-gradient(#fff,#e3f7ff 13%,#a7c7fc 47%,#d1e5ff 64%,#fff 88%,#95e2ff);
-  box-shadow:inset 0 1px 2px white, inset 0 1px 5px #326dba,0 0 10px #00bfff96;
-  text-shadow:0 1px 3px #d5faff;
-  color:#062952;
-}
 .sr-race-layout { display:grid; gap:var(--race-gap); align-items:start; grid-template-columns:minmax(0,1fr); }
 .sr-race-card,.sr-loc {
   border-color:#c3f6ff;
@@ -52,11 +42,7 @@
 .sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
 .sr-race-hero h2 { text-shadow:none; }
 .sr-race-hero .sr-speedtype { width:47%; }
-.sr-race-picks { grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:18px; border:1px solid #6cc7ef; background:#001b41e6; }
 .sr-race-hero .sr-race-picks { margin-top:auto; width:100%; }
-.sr-race-picks button { font-size:1.1rem; display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px 0; }
-.sr-race-picks button[aria-pressed=true] { outline:1px solid white; }
-.sr-race-picks button:focus-visible { outline:3px solid var(--aero-lime); }
 .sr-race-setup,.sr-loc,.sr-loc-detail { display:grid; gap:9px; padding:var(--race-gap); grid-template-columns:minmax(0,1fr); }
 .sr-race-setup h2 { font-size:.89rem; color:white; }
 .sr-race-setup .sr-race-picks { background:transparent; border:none; padding:0; gap:5px; }
@@ -95,8 +81,6 @@
   .sr-loc { min-height:270px; align-content:start; }
 }
 @media (max-width:370px) {
-  .sr-race-tabs, .sr-race-picks button { font-size:.91rem; }
-  .sr-race-picks svg { width:18px;height:18px; }
   .sr-race-setup .aero-cta { font-size:1rem; }
   .sr-race-tabs :is(a,span) { gap:3px; }
 }

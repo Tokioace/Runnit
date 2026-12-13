@@ -110,7 +110,7 @@
     linear-gradient(90deg,#001739d6,#00194128),url('/street/lanes.webp') center / cover,#07375c;
   background-blend-mode:screen,normal,normal;
 }
-.sr-sprint h2,.sr-races .sr-race-hero h2 {
+.sr-sprint h2,.sr-races .sr-race-hero h2,.st-debut-call h2 {
   width:fit-content; max-width:100%;
   margin-left:.36em; padding:.23em 3.42em .23em .91em;
   background:
@@ -120,7 +120,7 @@
   color:var(--aero-navy); font-size:var(--label);
   transform:skew(-18deg); position:relative; isolation:isolate;
 }
-.sr-sprint h2::before,.sr-races .sr-race-hero h2::before {
+.sr-sprint h2::before,.sr-races .sr-race-hero h2::before,.st-debut-call h2::before {
   position:absolute;content:"";inset:0 3em 0 0;z-index:-1;background:linear-gradient(#e8ff48,#b9fd05);
 }
 .sr-event {

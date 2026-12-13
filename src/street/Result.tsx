@@ -13,7 +13,10 @@ import { raceCentiseconds } from '../lib/raceTimeDisplay'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
 import { announce } from './motion/announcer'
-import { Celebration } from './ui/Celebration'
+import { SprintNumber } from './ui/Home'
+import SprintPicker from './ui/SprintPicker'
+import { sprintSelection } from './ui/sprintSelection'
+import { Celebration, primeStadium } from './ui/Celebration'
 import { getLook, readPref } from './motion/settings'
 import type { Account } from './Street'
 import './street.css'
@@ -409,6 +412,26 @@ const historyState=(run:Stored)=>{
   return run.eligible?'Testlauf':'Persönlich'
 }
 
+function FirstRun({search}:{search:string}){
+  const [meters,select]=useState(()=>sprintSelection(search,60).distance)
+  return <section className="st-debut" aria-label="Erster Sprint">
+    <div className="st-debut-call">
+      <h2 className="aero-title">Deine erste Zeit</h2>
+      <SprintNumber distance={meters}/>
+      <p>Starte solo. Dein schnellster Lauf wird dein Ghost auf diesem Gerät.</p>
+    </div>
+    <div className="st-debut-picks">
+      <SprintPicker distance={meters} select={select}/>
+      <Link to={'/ghost-run?mode=solo&distance='+meters} className="aero-cta">
+        <Flag size={19} fill="currentColor" aria-hidden/>Zur Solo-Lobby<ChevronRight size={21} aria-hidden/>
+      </Link>
+      <Link className="aero-glass" to={'/demo?distance='+meters+'&view=stadium'} onClick={primeStadium}>
+        <Play fill="currentColor" size={18} aria-hidden/>Stadion-Demo <span>Ohne GPS</span>
+      </Link>
+    </div>
+  </section>
+}
+
 export function HistoryView({userId}:Account){
   const [query,change]=useSearchParams()
   const {state}=useLocation()
@@ -499,7 +522,9 @@ export function HistoryView({userId}:Account){
         <strong>{delta===0?'Gleich schnell':margin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
       </>}/>
     </section>}
-    <section className="aero-glass st-box st-ledger" aria-busy={!!loading}>
+    {!cityMode && !error && !selected && runs?.length===0 && !routes && distance!==75
+      ? <FirstRun key={distance??0} search={query.toString()}/>
+      : <section className="aero-glass st-box st-ledger" aria-busy={!!loading}>
       {visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
       {!runs&&!error && <p role="status">Läufe werden geladen …</p>}
       {visible?.length===0&&<>
@@ -511,6 +536,6 @@ export function HistoryView({userId}:Account){
         <i data-mode={r.mode} aria-hidden/>
         <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
         <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
-    </section>
+    </section>}
   </div></main>
 }

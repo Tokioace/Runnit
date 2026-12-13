@@ -8,7 +8,8 @@ import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
 import { getSprintGhost, ghostKey } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { api } from '../api';
-import { SPRINT_DISTANCES, type SprintDistance as Distance } from '../../lib/sprintDistance';
+import SprintPicker from './SprintPicker';
+import { type SprintDistance as Distance } from '../../lib/sprintDistance';
 import { cityMode } from '../city/mode'
 import { nearbyTracks, sprintFinish, type Track } from './sprintLocations';
 import './races.css';
@@ -213,10 +214,7 @@ export default function Races({ userId }: { userId?:string }) {
             <img className="sr-mode-art" key={mode.id} alt="" src={'/street/'+mode.art+'.webp'}/>
             <h2 className="aero-title">{mode.title}</h2>
             <SprintNumber distance={distance}/>
-            <div className="sr-race-picks" role="group" aria-label="Sprintdistanz">
-              {SPRINT_DISTANCES.map(d => <button key={d} aria-pressed={distance===d}
-                onClick={() => setParams({distance:String(d),mode:mode.id},{replace:true})}>{d} m</button>)}
-            </div>
+            <SprintPicker distance={distance} select={d => setParams({distance:String(d),mode:mode.id},{replace:true})}/>
           </div>
           <div className="sr-race-setup">
             <h2 className="sr-only">Rennmodus</h2>

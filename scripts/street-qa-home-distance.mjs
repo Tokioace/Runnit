@@ -11,7 +11,7 @@ const sizes = [[320,568],[375,667],[375,812],[390,664],[390,844],[393,852],[402,
 const guestRow = (distance,id,ms) => ({distance,user_id:id,name:id,ms})
 const artRequests = []
 
-async function home(path, respond) {
+async function home(path, respond, denyStorage=false) {
   const page = await browser.newPage({baseURL:origin,viewport:{width:390,height:844},
     isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'})
   page.setDefaultTimeout(12000)
@@ -29,7 +29,11 @@ async function home(path, respond) {
     }
     await route.fulfill(response)
   })
+  if(denyStorage)await page.addInitScript(()=>{
+    Object.defineProperty(window,'localStorage',{get:()=>{throw new DOMException('Denied','SecurityError')}})
+  })
   await page.goto(path)
+  if(denyStorage)await page.getByRole('button',{name:'Tutorial überspringen'}).click()
   await ready(page)
   await page.evaluate(()=>document.fonts.ready)
   return page
@@ -120,6 +124,16 @@ try {
   await runner.waitForURL('/stats?distance=50')
   await runner.locator('.st-history-head a[aria-label=Home]').waitFor()
   await runner.close()
+
+  const noStorage=await home('/coach',action=>{
+    if(action==='session')return {json:{id:'local',name:'Avery'}}
+    if(action==='social.inbox')return {json:{rooms:[],invites:[]}}
+    if(action==='social.board')return {json:{scores:[]}}
+    if(action==='social.profile')return {json:{level:1,xp:0,records:{},medals:[],dna:{},recent:[]}}
+  },true)
+  await noStorage.waitForURL(origin+'/')
+  assert.equal(await noStorage.getByRole('dialog',{name:'Tutorial'}).count(),0)
+  await noStorage.close()
 
   const demo = await home('/city')
   await demo.locator('.sr-rivals[data-art=crew]').waitFor()
