@@ -78,6 +78,8 @@ function Editor({ userId }: Identity) {
     finally{lock(false)}
   }
   const [detail, zoom] = useState(false);
+  const [showOptics,setOptics] = useState(false);
+  const inspectFace=detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
   const frame = detail ? closeup[field] : 'body';
@@ -93,6 +95,7 @@ function Editor({ userId }: Identity) {
     host.scrollTop=node.offsetTop+(node.offsetHeight-host.clientHeight)/2;
   },[field,look]);
   function openPart(key: Option) {
+    if(key!=='face'&&key!=='skin')setOptics(false);
     select(key);
     zoom(closeup[key]==='portrait'||key==='shoes');
   }
@@ -139,7 +142,11 @@ function Editor({ userId }: Identity) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio ref={studio} onAvailable={enable} userId={userId} look={look} frame={frame}/>
+        <Studio ref={studio} onAvailable={enable} userId={userId} look={look} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
+          aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
+          <Glasses size={18} aria-hidden/>Vorschau · {showOptics?'An':'Aus'}
+        </button>}
         {frame==='shoes'&&canTurn&&<button className="kit-fit" aria-label="Am Runner – Ganzkörperansicht" onClick={()=>zoom(false)}>
           <PersonStanding size={19}/> Am Runner
         </button>}
@@ -192,7 +199,7 @@ function Editor({ userId }: Identity) {
           report('');backup.current?.showModal();
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}
       </div>
-      <p role="status">{message || (cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
+      <p role="status">{message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
       {userId&&!cityMode&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>

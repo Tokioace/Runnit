@@ -84,3 +84,27 @@ test('inspection uses the worn shoe around its own pivot without drawing any oth
     assert.equal(tailor(look,'shoes').shoe,undefined);
   }
 });
+
+test('face inspection omits just the optical assembly, keeps ears, hoops and footwear',()=>{
+  for(const model of [0,1]){
+    for(const accessory of choices.accessory.keys()){
+      const look={...switchModel(initialLook,model),accessory};
+      const {vertices,indices,shoe,opticsCount}=tailor(look);
+      assert.ok(shoe.first>=opticsCount);
+      assert.equal(shoe.first+shoe.count,indices.length);
+      assert.equal(opticsCount%3,0);
+      assert.equal(opticsCount>0,accessory===0||accessory===5);
+      const seen=new Set(indices.subarray(opticsCount));
+      const lens=new Set(indices.subarray(0,opticsCount));
+      for(const index of lens){
+        assert.ok(!seen.has(index));
+        assert.ok(vertices[index*stride+1]>159);
+        assert.equal(Math.floor(vertices[index*stride+11]/16),2);
+      }
+      assert.equal([...seen].some(index=>vertices[index*stride+11]%16===5),false);
+      if(accessory===0&&model===1){
+        assert.ok([...seen].some(index=>vertices[index*stride+11]===38 && vertices[index*stride+1]<161));
+      }
+    }
+  }
+});

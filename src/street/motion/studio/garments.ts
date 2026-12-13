@@ -87,66 +87,88 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       ctx.fillStyle=color;ctx.fillRect(-1,-1,2,2);
       ctx.restore();
     }
-    airbrush(256,126,185,93,'#61152d70');
-    airbrush(256,346,26,18,'#4510227d');
-    airbrush(256,312,17,11,'#ffd1a65c');
-    airbrush(256,414,32,19,'#4713286b');
-    airbrush(256,444,31,20,'#ffcbae61');
-    for(const s of [-1,1]){
-      airbrush(256+87*s,279,45,95,'#51172e80');
-      airbrush(256+44*s,302,41,39,'#ee634558');
-      airbrush(256+39*s,290,27,9,'#ffdea86e');
-      airbrush(256+18*s,334,13,16,'#6e122c42');
-      airbrush(256+45*s,243,57,51,'#53223f3d');
-    }
-    // Eye sockets, brow, highlights, cheek contour. The mesh models brow,
-    // bridge, philtrum, malar plane and chin independently of these features.
+    const deep=look.skin>=3;
+    const bounce=deep?'#ef935f':'#ffd09b';
+    airbrush(256,126,185,93,'#61152d60');
+    // The geometry already shades the underside of the tip. Use warm
+    // reflected light between the nostrils, not a second cast shadow.
+    airbrush(256,339,23,20,bounce+(deep?'36':'72'));
+    airbrush(256,315,12,10,bounce+'51');
+    airbrush(256,414,29,14,'#47132841');
+    airbrush(256,443,34,25,bounce+'42');
     for(const side of [-1,1]){
-      ctx.save();ctx.translate(256,13);ctx.scale(side,1);
-      const shade=ctx.createRadialGradient(35,244,1,35,244,44);
-      shade.addColorStop(0,'#2c061b94');shade.addColorStop(.85,'#63161300');
-      ctx.fillStyle=shade;ctx.fillRect(0,194,88,102);
-      path('M9 244 Q25 216 55 223 L65 219 Q61 256 38 257 L15 255Z','#3c061835');
-      if(female){
-        path('M11 219 Q48 182 72 211 Q53 196 31 216 L11 225Z', hair);
-        path('M36 232L69 216L58 228L70 225L47 236Z',ink);
-        oval(49,264,16,6,'#ef4e5944');
-      }else path('M10 224 L12 212 Q31 206 54 193 L71 204 L52 202 L33 215Z',hair);
-      ctx.translate(0,female?-40.5:-13.6);
-      ctx.scale(1,female?1.17:1.056);
-      path('M11 249 Q26 231 55 232 Q36 274 11 249','#eeeaff');
-      const iris=face===2?9:10;
-      oval(32,245,iris,13,ink);
-      oval(32,245,iris-2,11,face===1?'#356f79':'#905738');
-      oval(32,242,iris-4,9,ink);
-      oval(27,244,3.1,2.6,bright);
-      oval(36,250,1.5,2,'#fffa');
-      path('M8 252 Q15 233 61 224 L53 234 Q25 237 8 252',ink);
-      path('M18 254 Q35 266 50 248 Q40 269 18 254','#371622');
-      ctx.restore();ctx.save();ctx.translate(256,10);ctx.scale(side,1);
-      path('M17 269 L41 265 L30 270','#7b304658');
-      path('M15 300Q23 317 16 328L20 320Z','#72152b73');
-      path('M32 278L61 269L49 276Z','#ffdfb777');
-      if(!female&&face===0)path('M45 291L67 278L61 286L53 291L60 292L47 301L52 294Z','#fff0d981');
-      path('M2 326 Q8 318 17 321 Q15 313 9 315Z','#321020ad');
-      path('M59 276 L80 254 L63 317 L30 366Z','#f8645624');
+      ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+      airbrush(88,276,51,95,'#51172e65');
+      airbrush(48,301,43,37,'#ee63453e');
+      airbrush(40,290,27,11,bounce+'52');
+      airbrush(38,246,54,39,'#48122e63');
+      // Lift just one arch. Keep the lower edge close to the eye on
+      // the leading side so the expression reads even on a small badge.
+      const lift=side===1?[6,4,2][face]:0;
+      ctx.save();ctx.translate(0,-lift);
+      const brow=female
+        ? 'M11 231C19 228 33 214 48 213Q59 211 72 224Q56 213 45 220C34 223 21 235 12 236Z'
+        : 'M11 227Q27 223 47 211Q56 207 72 221L54 217C40 219 25 234 12 236Z';
+      path(brow,hair);
+      path(brow,look.tint===2||look.tint===3?'#31152cac':'#2411264b');
+      path('M17 229Q31 223 43 216L27 226Z','#ffdfca45');
+      if(!female&&face===0&&side===1)path('M45 209L50 208 46 221 43 222Z',skin);
+      ctx.restore();
+
+      // Keep the iris inside the eyelids. A catchlight on the same side
+      // of both pupils anchors the eyes to the single studio key light.
+      ctx.save();
+      ctx.translate(0,(female?-4:0)-266*.17);
+      ctx.scale(1,1.17);
+      const opening=new Path2D(female
+        ? 'M11 262C20 249 37 244 55 245C46 265 29 273 11 262Z'
+        : 'M11 262Q28 246 55 247Q37 275 11 262Z');
+      ctx.save();
+      ctx.clip(opening);
+      const sclera=ctx.createLinearGradient(0,245,0,268);
+      sclera.addColorStop(0,'#90819b');sclera.addColorStop(.58,'#fcf3ec');sclera.addColorStop(1,'#c7daee');
+      ctx.fillStyle=sclera;ctx.fillRect(8,242,51,31);
+      const iris=(face===2?9:10)+(female?1:0);
+      const x=32-side*1.35;
+      oval(x,254,iris,13,ink);
+      oval(x,254,iris-1.6,11,face===1?'#287381':'#8c512c');
+      oval(x,258,iris-3,6,face===1?'#48b3b9':'#ce8640');
+      oval(x,253,iris-4,9,ink);
+      oval(x-side*4,252,2.7,2.9,bright);
+      oval(x+side*4,259,1.3,1.7,'#fff9');
+      ctx.restore();
+      path(female
+        ? 'M9 264Q22 242 52 241L67 235 58 243 65 241 54 248Q24 248 9 264Z'
+        : 'M9 264Q22 244 59 243L53 249Q28 248 9 264Z',ink);
+      path('M21 266Q37 271 53 249Q42 271 21 266Z','#40152bcc');
+      path('M18 248Q34 233 55 236Q35 229 18 248Z','#43112865');
+      ctx.restore();
+
+      path('M28 277Q45 275 54 266Q48 276 28 277Z','#91354d7a');
+      path('M33 285Q45 281 56 280L41 285Z','#ffdfb752');
+      if(!female&&face===0)path('M45 291L67 278L61 286L53 291L60 292L47 301L52 294Z','#fff0d974');
+      path('M5 336Q11 331 16 334Q11 327 5 336Z','#481526a1');
+      airbrush(36,387,10,12,'#6320323e');
       ctx.restore();
     }
-    ctx.save();
-    ctx.translate(0,35);
-    if(female) {
-      path('M222 356 Q237 349 250 348 L257 351 Q266 345 272 349 L290 354 Q263 385 239 371Z','#a62344');
-      path('M223 355 Q248 360 265 357 L287 352 Q271 361 255 364Z','#481127');
-      path('M240 366 Q252 367 267 365 L259 370 L249 370Z','#ffc1b3');
+
+    // The mouth follows the two existing lip ridges. Vary the corner lift
+    // with the face shape, from a half smile to a focused closed mouth.
+    const corner=[378,381,385][face];
+    const end=' 292 '+corner;
+    if(female){
+      path('M222 389Q239 384 249 382L257 385C267 380 270 386'+end+
+        'Q278 401 260 404Q243 405 222 389Z',deep?'#89203ccb':'#b32c4bcb');
+      path('M234 392Q259 398 284 387Q262 412 234 392Z','#ea657477');
     }else{
-      path('M221 354Q248 350 255 355Q272 349 287 353Q252 379 221 354','#7f282c83');
-      path('M241 360 Q253 353 257 357 Q266 352 283 357 Q269 376 252 369Z','#7c253572');
-      path('M222 356 Q254 359 271 357 L289 348 L275 360 Q247 365 222 356','#390f1be6');
-      path('M245 380 Q262 384 272 377 L269 383 L251 385Z','#7d172c60');
-      path('M250 369 Q260 367 267 368 L254 372Z','#fff8');
+      path('M219 389Q239 384 254 388Q274 388'+end+
+        'Q272 413 225 393Z','#972d3f61');
     }
-    ctx.restore();
+    path('M219 388Q253 396'+end+'C277 393 242 398 219 388Z','#410f21e0');
+    path('M243 397Q257 399 268 395Q258 402 243 397Z',female?'#ffd0bcad':'#ffd4ad7a');
+    path('M286 '+(corner+3)+'Q293 '+(corner-1)+' 295 '+(corner-6)+'L294 '+(corner+1)+'Z','#651a2999');
   }
+
   function upper(){
     panel(512,0,fabric);
     if(top===0) {

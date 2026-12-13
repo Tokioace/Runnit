@@ -309,15 +309,15 @@ export function renderer(canvas:HTMLCanvasElement) {
       paint(ctx,look,sample);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
       gl.generateMipmap(gl.TEXTURE_2D);
-      return {elements:model.indices.length,shoe:model.shoe};
+      return {elements:model.indices.length,shoe:model.shoe,opticsCount:model.opticsCount};
     }
     return {bind,upload,dispose};
   }
   const live=layer(1024);
   if(!live){gl.deleteProgram(program);return null;}
-  let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined};
+  let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined,opticsCount:0};
   function fit(look:Look){full=live.upload(look);}
-  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false){
+  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false,skip=0){
     gl.viewport(0,0,width,height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
@@ -326,7 +326,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     const shoe=inspect&&full.shoe;
     if(shoe)gl.uniform3f(pivot,shoe.center[0],.21,shoe.center[2]);
     else gl.uniform3f(pivot,0,0,0);
-    gl.drawElements(gl.TRIANGLES,shoe?shoe.count:elements,gl.UNSIGNED_SHORT,shoe?shoe.first*2:0);
+    gl.drawElements(gl.TRIANGLES,shoe?shoe.count:elements-skip,gl.UNSIGNED_SHORT,(shoe?shoe.first:skip)*2);
   }
   function copy(target:HTMLCanvasElement,frame:Frame,angle:number) {
     const width=target.width, height=target.height;
@@ -429,8 +429,8 @@ export function renderer(canvas:HTMLCanvasElement) {
     live.dispose();
     gl.deleteProgram(program);
   }
-  function preview(lens:Lens,angle:number,t:number,shoe:boolean){
-    draw(lens,angle,t,canvas.width,canvas.height,full.elements,shoe);
+  function preview(lens:Lens,angle:number,t:number,shoe:boolean,uncovered=false){
+    draw(lens,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0);
   }
   return {fit,draw,copy,dispose,sample,preview};
 }

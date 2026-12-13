@@ -16,6 +16,12 @@ Die Gesichtsauswahl rendert drei Ansichten im bestehenden WebGL-Kontext mit der 
 
 Vor der ersten eigenen Gestaltung zeigt die App außerhalb des Editors das neue Standardmotiv. Die Inszenierung unterscheidet sich sichtbar vom regulären drehbaren Modell. Nach dem Speichern liefert der Creator drei lokal zwischengespeicherte Ausschnitte seiner tatsächlichen 3D-Ansicht. Sie sind an die Outfitwerte und das lokale Konto gebunden. Die Kontosicherung überträgt weiterhin nur die Optionen. Ohne WebGL 2, bei Kontextverlust oder fehlendem Cache bleibt eine vereinfachte 2D-Zeichnung mit ähnlichen Kleidungsformen verfügbar. Nach erneutem Speichern mit WebGL 2 entsteht die Vorschau neu. Kernlogik, UI der Rennen und Messung benötigen keinen eigenen 3D-Kontext.
 
+## V32 · Gesichtsansicht
+
+Bei Gesicht und Hautton bleiben Augen und Brauen in der Nahaufnahme frei. Die Brille lässt sich in dieser Ansicht zuschalten. Beim Wechsel aus der Nahaufnahme erscheint die tatsächliche Ausstattung. Die Wahl der Vorschau ist keine Änderung des Looks. Speichern, Kleiderschrank und Profil verwenden die vollständige Ausrüstung. Ein bereits lokal gespeichertes Porträt bleibt bis zum erneuten Speichern erhalten.
+
+Der erste Indexbereich enthält für die beiden Brillen die optischen Teile inklusive Bügel. Die Gesichtsansicht lässt nur diesen Bereich im vorhandenen Draw-Aufruf aus. Ohrringe, Schuhe und restliche Geometrie bleiben gleich. Bei Verlust des Kontexts greift die entsprechende 2D-Variante. Der Test `scripts/street-qa-eyewear.mjs` vergleicht alle drei gespeicherten Ansichten mit ein- und ausgeblendeter Brille. Den neutralen Katalog und die City-Porträts nach Änderungen mit `node scripts/street-studio-gallery.mjs` und `node scripts/street-studio-gallery.mjs --city` erzeugen.
+
 ## V22 · Anprobe und Licht
 
 Die Schuhkamera verwendet den Indexbereich des rechten Schuhs und dreht diesen um die Mitte seiner Sohle. Der Bodenfleck bleibt im Raum. Der reguläre Bildspeicher für das Profil zeichnet unabhängig davon immer das gesamte gewählte Modell. Keine zweite Szene oder zusätzliche WebGL-Instanz. Bei ruhender Schuhkamera endet die Bildschleife. Die digitalen Schnittmuster liegen in einem Atlas. Die unteren 128 Pixel der Hosenfläche ergeben die umlaufende 512 × 128 px Schuhgrafik. Der Renderer liest die angepassten UV-Bereiche für Hose und Schuh getrennt. Auch der Generator für die sieben neutralen Produktbilder nutzt die Produktkamera.

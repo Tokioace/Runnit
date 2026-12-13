@@ -4,18 +4,18 @@ import { writePref, type Identity, type Look } from '../settings';
 import { frameFor, renderer, type Lens } from './renderer';
 import type { Sample } from './mesh';
 
-type Props = Identity & { look:Look; frame:Frame; onAvailable:(enabled:boolean)=>void };
+type Props = Identity & { look:Look; frame:Frame; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:Sample,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const viewAngle=(view:Frame)=>view==='shoes'?-1.48:view==='head'||view==='portrait'?-.39:-.55;
-  let visible=true;
+  let visible=true,uncovered=false;
   let dragging=false, from=0, yaw=-.55, targetYaw=-.55, pending=0, previous=0;
   let frame:Frame='body', lens:Lens, target:Lens;
   function render(time:number){
-    gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes');
+    gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes',uncovered);
   }
   function paint(time:number) {
     pending=0;
@@ -81,7 +81,8 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
     wake,rotate,
     ready:()=>visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
     restore(){render(previous);},
-    aim(next:Frame,center=false) {
+    aim(next:Frame,center=false,showFace=false) {
+      uncovered=showFace;
       if(next!==frame||center){
         const switchProduct=next==='shoes'||frame==='shoes';
         frame=next;
@@ -107,7 +108,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   };
 }
 
-const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable},ref){
+const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable,uncovered},ref){
   const canvas=useRef<HTMLCanvasElement>(null);
   const device=useRef<Device>();
   const camera=useRef<ReturnType<typeof animate>>();
@@ -145,8 +146,8 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     camera.current.wake();
   },[active,look]);
   useEffect(()=>{
-    if(active)camera.current?.aim(frame);
-  },[active,frame]);
+    if(active)camera.current?.aim(frame,false,uncovered);
+  },[active,frame,uncovered]);
   function capture(frame:Frame,width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
@@ -181,11 +182,11 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
       finally{ camera.current.restore(); }
     }
   }));
-  return <div className="kit-preview" data-frame={frame}>
+  return <div className="kit-preview" data-frame={frame} data-uncovered={uncovered||undefined}>
     <div className="kit-shadow" aria-hidden/>
     <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
       aria-label={(frame==='shoes'?'Schuh':'Persönlicher Runner')+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden.'} ref={canvas}/>
-    {!active&&<Runner key={frame} look={look} frame={frame} className="kit-model"/>}
+    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&look.accessory===0?4:1}:look} frame={frame} className="kit-model"/>}
   </div>;
 });
 export default Studio;

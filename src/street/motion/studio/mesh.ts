@@ -38,7 +38,7 @@ function normal(a:Point,b:Point):Point{
   return [x/d,y/d,z/d];
 }
 
-export type Model = { vertices: Float32Array; indices: Uint16Array;
+export type Model = { vertices: Float32Array; indices: Uint16Array; opticsCount:number;
   shoe?: {first:number; count:number; center:Point};
 };
 
@@ -57,9 +57,10 @@ export function tailor(kit:Look, sample?:Sample):Model {
   const cargo=kit.legs===4, jog=kit.legs===2 || cargo, shorts=[1,3,6].includes(kit.legs);
   const capri=kit.legs===7, split=kit.legs===3, basket=kit.legs===6;
   let shoe:Model['shoe'];
+  let opticsCount=0;
   function pack(){
     if(vertices.length/stride>65535)throw Error('Vertex budget');
-    return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),shoe};
+    return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),shoe,opticsCount};
   }
   // The catalogue visits the same pattern definitions but only tessellates
   // the requested garment. Keep the athlete and every unrelated part out.
@@ -134,7 +135,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
         // Narrow bridge, softly rounded tip and projecting alae. The
         // small indentation under each wing meets its painted nostril.
         const nose=hill(0,165.17,1.16,3.25)*(femme?1.19:1.55)+
-          hill(0,163.75,1.31,.99)*(femme?1.41:1.73)+hill(1.19,163.39,.79,.65)*.91
+          hill(0,163.75,1.28,1.09)*(femme?1.28:1.53)+hill(1.19,163.39,.79,.69)*.73
           -hill(.91,163.01,.57,.34)*.33+hill(0,163.04,.59,.56)*.34;
         const lip=hill(.54,161.63,.67,.91)*.19+hill(0,160.67,2.38,.49)*.84
           +hill(0,159.91,2.09,.45)*.83-hill(0,160.31,2.27,.23)*.26
@@ -314,6 +315,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
       blade([5.64*s*cranium,174.78,5.51],[10.23*s*cranium,171.04,2.41],1.45,[1.13*s,1.82,1.21],1.07);
     }
   }
+  const eyewearStart=indices.length;
   if(kit.accessory===5){
     for(const s of [-1,1]){
       const lens=(a:number,v:number):Point=>{
@@ -350,6 +352,12 @@ export function tailor(kit:Look, sample?:Sample):Model {
       round(s*11.23,164.3,-.3,1.1,3.26,3.11,trim,metallic);
       round(s*11.68,164.3,-.3,.88,2.72,2.65,rubber);
     }
+  }
+  if(!sample&&(kit.accessory===0||kit.accessory===5)){
+    // The face camera skips just this index prefix. The shoe remains
+    // the final contiguous range and the full look still takes one draw.
+    opticsCount=indices.length-eyewearStart;
+    indices.unshift(...indices.splice(eyewearStart));
   }
   joint=1;
   pose=([x,y,z])=>{
