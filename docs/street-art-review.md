@@ -734,3 +734,7 @@ Die Aufnahme am kleinen Testfenster zeigt bei einem veralteten Signal den orange
 ## V158 · Karte und Messstatus
 
 Die Kombination aus blauem „Du“ und „Letzter Standort“ ist im Browservergleich durch ein orangefarbenes „Letzter Punkt“ und eine passende Aktualisierungsaktion ersetzt. Getrennte Beschriftung „Ungenau“ für unpräzise Live-Ortung. Geprüft in drei Fenstergrößen mit synthetischen Vektorkacheln. Kein Nachweis realer Messgenauigkeit.
+
+## V159 · Rennvorschau bei fehlender Ortung
+
+Die bestehende Stadionvorschau ist als eigener Weg mit Schuhmotiv unter dem Ortungshinweis erreichbar. Im Querformat stehen Anleitung und Aktionen nebeneinander. 568 × 320 vormals 45 Pixel Überlauf, mit der ersten Fassung 11, zuletzt 0. Auch bei 320 × 504 und 390 × 615 vollständig sichtbar. Chromium, lokale Konten und gesperrte Kacheln. Keine echte GPS-Abnahme.

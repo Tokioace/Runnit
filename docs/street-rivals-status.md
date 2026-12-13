@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V158 · Code der Web-App `6f7140f4` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V159 · Code der Web-App `d4c54d21` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V158
+## Aktueller Prüfstand V159
+
+- Bei fehlender Standortfreigabe erlaubt die öffentliche Karte eine GPS-freie Rennvorschau mit der gewählten Distanz. Rückweg zur Karte. Link erst nach erfolgreicher Prüfung des Kontos auf offene und laufende Duelle. Kein Link aus privaten Plänen. Keine zusätzlichen Abfragen oder Änderungen an der Messung.
+- Verspätete Antwort zuerst mit verfrühtem Link reproduziert. Der korrigierte Browserlauf mit künstlich angehaltener Abfrage zeigt keine vorzeitige Aktion. Kein Erstellen oder Übermitteln eines Laufes bei der Vorschau. Die isolierten Tests der Wiederherstellung benötigten die zusätzlichen Statusfelder. 24 gezielte und anschließend 1.781 lokale Tests, TypeScript, beide Builds, zehn paketierte API-Tests, gps und map-privacy bestanden.
+- Nächster Schritt im isolierten Zweig ist die Prüfung der privaten Zusage zum vereinbarten Zeitpunkt und während der noch zulässigen Startzeit.
+
+## V158
 
 - Bei schweigender Ortung wird der letzte Kartenpunkt orange. Schlechte Genauigkeit wird gesondert bezeichnet. Neue Taste „GPS aktualisieren“ löst nur auf Wunsch die vorhandene Ortung aus. Kameraführung und Messgrenzen bleiben erhalten. Nach Review bleibt die Statusregion beim Aktualisieren mit der Tastatur fokussiert.
 - Browser-Simulation mit 320 × 504, 390 × 615 und 568 × 320. Taste 48 Pixel hoch. Alte Watch-Antwort abgewiesen, schwaches Signal und frischer Fix unterschieden. pin, map-privacy, host, beide Builds, TypeScript und 1.781 lokale Tests bestanden. VoiceOver auf dem iPhone offen.
-- Nächster Schritt im isolierten Zweig ist die vorhandene GPS-freie Rennvorschau direkt vom Ortungsfehler der öffentlichen Karte und die Korrektur des 45 Pixel hohen Überlaufs im Querformat.
 
 ## V157
 
@@ -827,7 +832,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V158 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V159 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
