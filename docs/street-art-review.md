@@ -594,3 +594,7 @@ Im ersten Bild war zwischen Schulter und Himmel kaum Bewegung erkennbar. Versetz
 ## V123 · Speicherprüfung im Archiv
 
 Nach „Nochmal“ muss ein gespeicherter Lauf über das Archiv wieder aufrufbar sein. Der Vorher-Nachher-Vergleich dokumentiert den verlorenen Eintrag und den tatsächlichen Verlauf im Testkonto. Im Einzelzustand ist die untere Hälfte noch ungenutzt und das Zielfoto endet abrupt.
+
+## V124 · Mein erster Lauf
+
+Die einzige Zielzeit erhält eine eigene Fotofläche mit schrägem Schachbrettstreifen. Die gesamte Fläche öffnet das Ergebnis. Der nächste Start bleibt separat. Im ersten Versuch verdeckte der Streifen die Schultern im Querformat, beim Duell war das vordere Gesicht abgeschnitten. Eine gemeinsame Zeile für Distanz und Zeit im schmalen Querformat sowie ein eigener Fokuspunkt je Motiv lösen beides. Bei mehreren Läufen bleibt die Liste für den schnellen Vergleich.

@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V123 · Code der Web-App `95f093c2` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V124 · Code der Web-App `f2479203` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V123
+## Aktueller Prüfstand V124
+
+- Bei genau einem Lauf unter Alle eigenes Foto je Modus, vergrößerte Zeit, Datum, Status und Einstieg in die passende Distanz. Keine automatische Bestzeit, keine neue Anfrage für die Vorschau. Auf 568 × 320 war vorher der Eintrag unter dem Dock. Kurze Fenster zeigen Filter neben der Zeit.
+- Chromium mit synthetischen Läufen. ledger mit sechs Größen und vier weiteren Modi, Linkzielen, Spur fehlt, Fokus und Position bei 200 Einträgen. history und precision bestanden. Der Exporttest begann beim Aufbau der Karte zu früh auf den Download zu warten und lief einmal ins Zeitlimit. Ab dem tatsächlichen Auslöser vier PNG-Downloads, Dialoggrößen und simulierte Freigabefehler separat bestanden. 1.752 Tests, TypeScript, beide Builds und 10 Tests am Paket bestanden. Isolierte Staging-Vorschau dpl_GCVrTWdyQeXbaYxQ57NWURBYmMge. Fünf Einstiegsseiten auf den passenden JS-Einstieg geprüft.
+- Nächster Schritt im isolierten Zweig ist die Knieform und der Fersenverlauf in der gerenderten Intro-Zielsequenz.
+
+## V123
 
 - Bei bereits gespeicherter privater Zusammenfassung und verzögertem run.save brach „Nochmal“ die Übertragung ab. Gleiche ID im Verlauf vor dem Fix nullmal, nach dem Fix genau einmal. Eine Anfrage je Ergebnis, kein nachträglicher Vergleich bei bereits verlassener Ansicht. Nicht auf Schließen des gesamten Browsers übertragbar.
 - Chromium mit zwei Testkonten, 50 m synthetisch und künstlich verzögertem Versand. STREET_QA_SAVE_EXIT=1 ergab 200, null Folgeabrufe, ein Eintrag. Mit retire und simulierter abgelaufener Sitzung nach echter Benachrichtigungslogik erwarteter Abbruch, keine Folgeabrufe, kein Eintrag. TypeScript und Street-Build bestanden.
-- Nächster Schritt im isolierten Zweig ist die Archivdarstellung bei genau einem gespeicherten Lauf.
 
 ## V122
 
@@ -646,7 +651,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V123 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V124 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
