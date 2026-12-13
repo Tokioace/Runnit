@@ -41,7 +41,7 @@ Die vom Eigentümer ausgewählten ursprünglichen blau-cyan/neongrünen Frutiger
 - Seasons, Stadt-gegen-Stadt, Teams/Crews, lokale Events/Challenges in aktuellem Auftrag; fair normalisierte Wertungen, keine fiktive Aktivität. Keine Features still aus Umfang entfernen; offene Arbeit ehrlich melden.
 
 ## 7. Fünf parallele Agenten — Koordination
-Starte nach kurzer gemeinsamer Bestandsaufnahme fünf reale Arbeitsstränge/subagents, sofern die Umgebung dies erlaubt; bestätige tatsächliche Starts/IDs. Andernfalls klar melden und getrennte Codex-Aufgaben verwenden. Ein Koordinator integriert auf experiment/runnit-next-gen; je Strang eigener Branch/Worktree vom gemeinsamen Snapshot, kein paralleles Überschreiben derselben Dateien. Gemeinsame Verträge und Dateibesitz zuerst festlegen. 
+Starte nach kurzer gemeinsamer Bestandsaufnahme fünf reale Arbeitsstränge/subagents, sofern die Umgebung dies erlaubt; bestätige tatsächliche Starts/IDs. Andernfalls klar melden und getrennte Codex-Aufgaben verwenden. Ein Koordinator integriert auf experiment/runnit-next-gen; je Strang eigener Branch/Worktree vom gemeinsamen Snapshot, kein paralleles Überschreiben derselben Dateien. Gemeinsame Verträge und Dateibesitz zuerst festlegen.
 1. Creative Director / UI: Referenzen, Designsystem, App-Shell, responsive Haupt-/Unterseiten, visuelle Hierarchie, gemeinsame Assets/Navigation; verifiziert Designqualität.
 2. Motion / Characters: Original-Zak/Zoe, Runner Creator und Avatar-Rendering, Intro, Tutorials, Audio-Coach, Countdown, Resultate und Haptik; mit UI-Verträgen.
 3. Race / Maps: Distanzmigration, Sprintempfehlungen, Street Routes, Karteneditor, GPS-Validierung und Ghost/Live/Solo-Integration; schützt offizielle Messung.

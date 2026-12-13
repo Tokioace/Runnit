@@ -786,3 +786,7 @@ Die drei Beläge sind stilisierte Oberflächen auf den vorhandenen Gebäudeumris
 ## V171 · Stoffdruck auf dem bewegten Trikot
 
 Helle Fläche ohne Einsätze in der Track Jacket, keine Nummer beim Court Jersey. In der zweiten Fassung folgen die Originalmuster des Creators dem Torso. Silhouetten der Ärmel korrigiert. Unabhängige Prüfung fand einen Versatz beim Rückenstreifen, der auch im Creator behoben wurde. Der Visierreflex und das Gesicht bleiben in der Demo zu flach. Die Stofftextur gilt für den Oberkörper in der Demo. Intro und Replays behalten ihre bisherige Beleuchtung und Bemalung.
+
+## V172 · Gesicht und Ausrüstung im Stadion
+
+Das Standardvisier war beim eigenen Lauf eine grüne Fläche. Kreolen verschwanden und zwei Frisuren waren kaum unterscheidbar. Beide Bahnen teilen jetzt die Kopfdetails. Sechs Accessoire-Paare bei 390 × 844 mit pausierter identischer Demo-Zeit geprüft. In der Gesamtansicht bleiben Gesichter sehr klein und vereinfacht. Einzelne Details ersetzen die Abnahme von Proportionen, Blick, Pose und Animation auf iPhones nicht.

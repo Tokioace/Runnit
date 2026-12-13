@@ -1,14 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V171 · Code der Web-App `c799caa7` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V172 · Code der Web-App `cdd9649b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V171
+## Aktueller Prüfstand V172
+
+- Webcode V172 ab542e0b, Versionsvorbereitung d7d1773f, Abschlussprüfung b6be9a71 und cdd9649b im Entwurf [#914](https://github.com/Tokioace/Runnit/pull/914). Vor jeder Übernahme aktuellen PR-Head, Annotationen und die eigenständige CodeQL-Ergebnisprüfung abgleichen. Dieser Arbeitsstand ist noch kein TestFlight-Update.
+- Die beiden Stadionbahnen teilen Kopfgeometrie, Material und Accessoires für identische Looks. Alle sieben Frisuren und sechs Accessoires verglichen, sechs Ansichten in Chromium vor und nach der Anpassung gerendert. Keine Änderung der Messung. Chronik bis V171 siehe unten.
+- Am Zwischenstand b6be9a71 bestanden 1.786 Tests, TypeScript, beide Web-Builds, 42 iOS-Projektprüfungen und 10 paketierte API-Tests. cdd9649b ergänzt zwei Tests der gleichverteilten Zufallsauswahl. Lokale Simulationen mit Chromium für Creator, Reaktion, Rückkampf, Ghost, öffentliche und private 1v1-Angebote, gesperrte Kontakte, verlorene Schreibantworten und Audioworker. Auch bei einer verlorenen Schreibantwort nur eine Übermittlung des öffentlichen Angebots. Die Beobachtung gilt für die synthetischen Testfälle.
+- Die GitHub-CI erzeugt das Capacitor-Projekt für die normale App. Version 1.1 ist vorbereitet. Der bisherige Upload 1.0 (951) bleibt unangetastet. Vor Freigabe müssen der Street-Einstieg und die echten Konten dieselben Abläufe unterstützen. Weder die Testdaten noch das lokale API als Apple-Update ausliefern.
+- Nächster Schritt im isolierten Zweig ist ein automatisierter Upgrade-Test für eine bestehende Testsitzung mit historischem 75-m-Lauf. Anschließend Home, Sprint, Solo/Ghost, Ergebnis und Profil an den normalen App-Einstieg anbinden, siehe [AGENTS.md](../AGENTS.md).
+
+## V171
 
 - In der 3D-Demo folgen neun Creator-Oberteile dem bewegten Oberkörper. Einmalig je Outfit eine Ebene mit 128 × 128 Pixeln plus fünf kleineren Stufen. Kein zweiter Upload beim anonymen Ghost. Ärmel und Kapuzen unterscheiden die Schnitte. Zwei Drucke an der Rückennaht korrigiert.
 - Fünf Oberteile in Chromium angesehen, vier davon vor und nach der Änderung. Kamerawechsel und Rotation ohne weiteren Upload, je ein neuer nach Bewegungsreduktion und simuliertem Grafikverlust. Der zuerst zu früh ausgeführte Zählertest ist korrigiert und erneut bestanden. Studio, Zeitlupe, Ghost, Intro, Replay, beide Builds, TypeScript, 1.785 lokale Tests und zehn API-Tests bestanden. Keine echte iPhone-Abnahme.
-- Nächster Schritt im isolierten Zweig ist die Zuordnung von Visier, Frisur und Gesicht für den eigenen Läufer in der Stadionkamera.
 
 ## V170
 
@@ -894,7 +901,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V171 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die historischen inkrementellen Bundles auf Basis V14 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
