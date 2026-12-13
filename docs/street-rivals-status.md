@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V107 · Code der Web-App `66a11686` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V108 · Code der Web-App `91610d3d` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V107
+## Aktueller Prüfstand V108
+
+- Bei eigenen Strecken verkleinerte das Stiftsymbol den Platz für den Namen. Bei 64 Zeichen belegte der Titel bis zu sechs Zeilen. Nur wenn der Platz fehlt, lässt sich die Anzeige ein- und ausklappen.
+- Lokaler Browser mit Teststrecke ohne Kartenserver. Start und erneuter Abruf bei 320, 390, 568 und 844 px Breite erreichbar. Vollständigen Titel und Rückkehr ins kompakte Layout geprüft. precision und route-history bestanden. Keine reale Messung.
+- Nächster Schritt im isolierten Zweig ist die Live-Vorschau der Frisuren auf dem aktuellen Runner.
+
+## V107
 
 - Die drei Startaktionen bleiben auf kurzen Displays vor den Rekorden. Bei Querformat stehen Karte und Bedienelemente nebeneinander. In der ersten Variante drückte der Titel bei 568 × 320 die Wiederholung der Kartensuche nach unten. Titelbreite und Anordnung korrigiert.
 - Lokaler Street-Build. Chromium mit simulierten Streckendaten und blockierten externen Kacheln. Bei vier von sieben Größen lagen vor der Korrektur Tasten unter der Navigation. Nachher neun Größen von 320 × 504 bis 844 × 390 mit mindestens 44 px großen Bedienelementen. precision, route-history, route-ghost bestanden. Extralange Streckennamen und reale iPhone-Einzüge separat prüfen.
-- Nächster Schritt im isolierten Zweig ist die Absicherung der Kartenvorschau mit langen Streckennamen und geringer Displayhöhe.
 
 ## V106
 
@@ -563,7 +568,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V107 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V108 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

@@ -530,3 +530,7 @@ Im Vergleich 59,999 zu 60,001 s sahen zuvor alle drei Zeiten gleich aus. Die Auf
 ## V107 · Karte und Start gleichzeitig im Blick
 
 Hochformat mit geringer Höhe zieht den Start vor die Wertung. Bei 568 × 320 und 844 × 390 bildet die Karte die linke Hälfte. Die rechte Hälfte gruppiert Streckenname, Distanz, Aktionen und Kartenhinweis. Die ältere Anordnung zeigte im Querformat nur den oberen Kartenausschnitt.
+
+## V108 · Ausklappbarer Streckenname
+
+Auf besonders kurzen Displays darf der vollständige Name auf Wunsch die Karte nach unten verschieben. Im Ausgangszustand bleibt die Strecke zusammen mit den Aktionen sichtbar. Im ersten Durchlauf beschnitt die Zeilenhöhe die Schrift. Der Titel hat jetzt mehr Zeilenhöhe ohne zusätzlichen Zwischenraum zur Sichtbarkeit.
