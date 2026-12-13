@@ -332,7 +332,7 @@ export default function Result(run:Run){
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
-      <small><Flag size={15} aria-hidden/> {modeNames[mode]} · {km(distance)} · {cityMode?'Demo':'Web-Beta'}</small>
+      <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{modeNames[mode]} · </span>{km(distance)} · {cityMode?'Demo':'Web-Beta'}</span></small>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
         sound={sound}/>}
       <div className="st-verdict" role="status" aria-atomic="true">

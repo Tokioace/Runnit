@@ -629,46 +629,53 @@ body:has(.st-theater[open]) {overflow:hidden}
   .dark .st-race-pair .st-face {width:24px}
 }
 
-/* A historic finish is a two-page spread on a rotated phone. Restrict
-   this composition to the archive, leaving the live HUD and share sheet alone. */
+/* A finished sprint and a saved race share their two-column layout.
+   Neither the live HUD nor modal replays participate in that grid. */
 @media (orientation:landscape) and (min-width:550px) and (max-height:550px) {
   .dark .st-history:has(.st-result) .aero-wrap {max-width:970px;width:100%}
-  .dark .st-history .st-result {
+  .dark .runnit-ghost-page[data-sprint=finished] .runnit-ghost-wrap:has(.st-result) {
+    max-width:970px;
+    --finish-height:clamp(146px,calc(100dvh - 135px - env(safe-area-inset-top)),285px);
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result header small {
+    font-size:.75rem;padding-inline:5px;
+  }
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result {
     display:grid;grid-template-columns:minmax(0,1.08fr) minmax(278px,1fr);
     gap:6px 9px;
   }
-  .dark .st-history .st-result > * {grid-column:1/-1}
-  .dark .st-history .st-result > header {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result > * {grid-column:1/-1}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result > header {
     container-type:inline-size;grid-area:1/1;min-width:0;
-    min-height:clamp(136px,calc(100dvh - var(--aero-bottom) - 124px),285px);
+    min-height:var(--finish-height,clamp(136px,calc(100dvh - var(--aero-bottom) - 124px),285px));
   }
-  .dark .st-history .st-result:not(:has(.st-record)) > header {grid-row:1/3}
-  .dark .st-history .st-result .st-record {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result:not(:has(.st-record)) > header {grid-row:1/3}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result .st-record {
     grid-area:2/1;margin:0;font-size:clamp(.8rem,2.1vw,1rem);gap:4px;
   }
-  .dark .st-history .st-result > .st-classification {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result > .st-classification {
     grid-area:1/2;container-type:inline-size;align-content:stretch;
   }
-  .dark .st-history .st-result .st-duo {grid-area:2/2;align-self:stretch}
-  .dark .st-history .st-result .st-duo > :not(dialog) {font-size:clamp(.8rem,2.12vw,1rem);min-height:44px}
-  .dark .st-history .st-result .st-duo svg {width:15px;height:15px}
-  .dark .st-history .st-result > .st-timeline {margin-top:5px}
-  .dark .st-history .st-result .st-metrics {align-content:center}
-  .dark .st-history .st-classification:has(.st-race-pair+.st-metrics) {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result .st-duo {grid-area:2/2;align-self:stretch}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result .st-duo > :not(dialog) {font-size:clamp(.8rem,2.12vw,1rem);min-height:44px}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result .st-duo svg {width:15px;height:15px}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result > .st-timeline {margin-top:5px}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-result .st-metrics {align-content:center}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-classification:has(.st-race-pair+.st-metrics) {
     grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
   }
-  .dark .st-history .st-race-pair+.st-metrics {grid-column:2}
-  .dark .st-history .st-race-pair+.st-metrics .st-dna {max-width:none;gap:3px}
-  .dark .st-history .st-race-pair+.st-metrics>span+span {margin:0}
-  .dark .st-history .st-metrics:only-child {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-race-pair+.st-metrics {grid-column:2}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-race-pair+.st-metrics .st-dna {max-width:none;gap:3px}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-race-pair+.st-metrics>span+span {margin:0}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-metrics:only-child {
     justify-content:center;flex-direction:column;gap:8px;
   }
-  .dark .st-history .st-metrics:only-child span {margin:0}
-  .dark .st-history .st-metrics:only-child span+span {
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-metrics:only-child span {margin:0}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-metrics:only-child span+span {
     display:flex;align-items:center;gap:12px;justify-content:space-between;
     width:82%;font-size:clamp(1.13rem,5.6cqw,1.7rem);
   }
-  .dark .st-history .st-metrics:only-child>svg {display:none}
+  .dark :is(.st-history,.runnit-ghost-page:where([data-sprint=finished])) .st-metrics:only-child>svg {display:none}
 }
 
 /* With just one time, give the finish photo the room a list would take. */
@@ -746,3 +753,61 @@ body:has(.st-theater[open]) {overflow:hidden}
 }
 .dark .st-result .st-recovery p {font-size:.92rem;font-weight:660;line-height:1.16;color:#fff;margin:0}
 .dark .st-result .st-recovery button {flex:none;min-height:44px;padding:6px 10px;font-size:.86rem;width:auto;gap:5px}
+
+.dark .runnit-ghost-page[data-sprint=finished] .st-event-mode {display:none}
+/* Live sprint results. Reclaim the wordmark row for the image without
+   moving the result actions or changing history, demo and interrupted runs. */
+@media (orientation:portrait) {
+  .dark .runnit-ghost-page[data-sprint=finished]:has(.st-result) {
+    --finish-safe:env(safe-area-inset-top,0px);
+    padding-top:0;
+  }
+  .dark [data-sprint=finished] .runnit-ghost-wrap:has(.st-result) > :is(.runnit-ghost-top,div:has(>.st-result)) {
+    grid-area:1/1;
+  }
+  .dark [data-sprint=finished] .runnit-ghost-wrap:has(.st-result) > .runnit-ghost-top {
+    align-self:start;
+    position:relative;
+    z-index:1;
+    margin-top:calc(10px + var(--finish-safe));
+  }
+  .dark [data-sprint=finished] .runnit-ghost-top span:nth-child(2) {
+    filter:drop-shadow(0 2px 3px #001635);
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result header {
+    --finish-photo:clamp(170px,min(62cqw,26dvh),308px);
+    margin-inline:-12px;
+    min-height:calc(var(--finish-photo) + 61px + var(--finish-safe));
+    padding-top:calc(60px + var(--finish-safe));
+    border:0;
+    border-radius:0 0 42% 42% / 0 0 4% 4%;
+    background:linear-gradient(100deg,#064193,#13b4f7 65%,#072e6c);
+    box-shadow:0 2px 1px #93f6ff,0 6px 12px #011b35;
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result header::before {
+    top:var(--finish-safe);
+    background:linear-gradient(177deg,#00235796,transparent 32%,transparent 60%,#002558a1 82%),
+      var(--finish) center 12% / cover;
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result .st-chase::before {
+    top:calc(44px + var(--finish-safe));
+    mask-image:linear-gradient(transparent,#000 15%);
+    background-position:0 0,right top;
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result header>.sr-roar {
+    top:calc(57px + var(--finish-safe));right:10px;
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-result header small {
+    max-width:46%;padding:5px 8px;font-size:clamp(.75rem,3.3vw,.89rem);
+  }
+  .dark .runnit-ghost-page[data-sprint=finished] .st-verdict {
+    padding-inline:5%;
+    background:linear-gradient(176deg,transparent 15%,#b5fcffd4 16%,#0264a7ad 18%,#021d40d9 61%,#095284cf);
+  }
+  @media(max-height:730px) {
+    .dark .runnit-ghost-page[data-sprint=finished] .st-result header {--finish-photo:clamp(152px,25dvh,176px)}
+  }
+  @media(max-height:540px) {
+    .dark .runnit-ghost-page[data-sprint=finished] .st-result header {--finish-photo:134px}
+  }
+}

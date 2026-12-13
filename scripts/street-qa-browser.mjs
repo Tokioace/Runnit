@@ -161,6 +161,30 @@ async function sprintEntries(page) {
   }
 }
 
+async function inspectSprintFinish(page,label){
+  const view=page.viewportSize()
+  for(const [width,height] of [[320,504],[375,667],[390,844],[440,956],[568,320]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForTimeout(120)
+    const metrics=await page.evaluate(()=>{
+      const box=s=>document.querySelector(s)?.getBoundingClientRect()
+      const photo=box('.st-result header'),score=box('.st-verdict')
+      const back=box('.runnit-ghost-back'),cta=box('.st-duo')
+      return {x:photo.x,y:photo.y,w:photo.width,h:photo.height,score:score.y,buttons:cta.bottom,
+        overflow:document.documentElement.scrollWidth>innerWidth,
+        back:document.elementFromPoint(back.x+20,back.y+20)?.closest('.runnit-ghost-back')!==null,
+        text:document.querySelector('.st-verdict').scrollWidth<=score.width+1}
+    })
+    console.log(JSON.stringify({label,width,...metrics}))
+    assert.equal(metrics.overflow,false)
+    assert.ok(metrics.back&&metrics.text)
+    if(height>=504)assert.ok(metrics.buttons<=height)
+    await page.screenshot({path:join(output,label+'-'+width+'.jpg'),quality:92})
+  }
+  await page.setViewportSize(view)
+}
+
 async function syntheticSprint(first, second, shareSolo=false) {
   await first.addInitScript(leave => {
     if (location.pathname !== '/ghost-run') return
@@ -279,6 +303,7 @@ async function syntheticSprint(first, second, shareSolo=false) {
     throw Error('Solo finish missing. ' + (await first.locator('main').innerText()).slice(0, 1200), { cause: error })
   }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
+  if(process.env.STREET_QA_FINISH==='1')await inspectSprintFinish(first,'solo')
   if(shareSolo)return // Targeted Crew QA needs one saved sprint as the sharing source.
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
   if(recoverFinish){
@@ -379,6 +404,7 @@ async function syntheticSprint(first, second, shareSolo=false) {
       await first.waitForFunction(offset=>window.announcer.some(line=>line.offset===offset),winGhost?5.1477:6.9856)
     }
     await first.screenshot({path:join(output,'Ghost-finish.png')})
+    if(process.env.STREET_QA_FINISH==='1')await inspectSprintFinish(first,winGhost?'win':'loss')
   }
   await second.reload()
   await second.getByText('Noch kein Ghost für '+sprintDistance+' m', { exact: false }).waitFor()
@@ -660,7 +686,7 @@ async function runBrowserTests(){
     console.log('PASS chat, vote, cancellation, crew invitation and crew message')
     return
   }
-  if(leaveFinish||recoverFinish){
+  if(leaveFinish||recoverFinish||process.env.STREET_QA_FINISH==='1'){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await syntheticSprint(first,second)
     assert.deepEqual(errors,[])
