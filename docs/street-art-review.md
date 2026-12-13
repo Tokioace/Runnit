@@ -578,3 +578,7 @@ Die Kinnkante ist bei Markant jetzt unabhängig von der Augenfarbe erkennbar. Je
 ## V119 · Nach dem Ausstieg
 
 Nach einem frühen Abbruch muss die Wartestellung auf der Karte weichen. Ein verspäteter Stand darf keine neue Bereitschaftsabfrage zeigen. Vergleich mit zwei Testkonten auf synthetischer Karte in Chromium.
+
+## V120 · Stadionton
+
+Den eingeschalteten Stadionton auch nach einem stummgeschalteten Sprint mit echten Audioquellen im Browser prüfen. Die Fankurve am Start und der Jubel bei einem Sieg sind unterschiedliche Signale. Visuelle Kontrolle der Konfetti und der angezeigten Vorschau im lokalen Browser.

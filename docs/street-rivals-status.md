@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V119 · Code der Web-App `12c8feb7` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V120 · Code der Web-App `7e95fd8c` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V119
+## Aktueller Prüfstand V120
+
+- Bei einem stummen Solo-Lauf zeigte die Rennvorschau nach Navigation im selben Tab aktivierten Stadionton. Im WebAudio-Protokoll fehlten alle vier Ansagen. Den lokalen Stummschalter beim Verlassen von Sprint oder 1v1 vor dem nächsten Bildschirm freigeben. Die Einstellung im zurückliegenden Sprint bleibt erhalten. Der globale Lautstärkeregler bleibt unverändert.
+- Chromium mit Testkonto und WebAudio. Im ersten Test nach der Korrektur waren alle Ansagen vorhanden, der Test suchte jedoch den Startjubel (2,84 s) statt des Siegesjubels (2,9 s). Nach Anpassung alle vier Sprachabschnitte und Stereojubel bei laufendem Kontext sowie Stummschaltung beim Zurückgehen bestätigt. announcer, celebration, preview und separat clock-audio, 1.752 Tests, TypeScript, beide Builds und 10 Tests des gepackten Dienstes bestanden. Keine Aufnahme am Gerätelautsprecher.
+- Nächster Schritt im isolierten Zweig ist die persönliche Einordnung im Ergebnis eines Duells ohne öffentlichen Rang.
+
+## V119
 
 - Zwei Fehler mit zwei lokalen Testkonten und kontrollierter Antwortreihenfolge reproduziert. (1) Bei Beitritt und sofortigem Abbruch vor dem ersten Abruf blieb die eigene Challenge offen. Der bestehende Abruf erhält jetzt die lokal bestätigte ID bei noch unbekanntem Match. (2) Eine verspätete ältere Zusage öffnete anschließend die abgebrochene Lobby erneut. Für die eigenen bestätigten Abbrüche die ID auch ohne sichtbare Lobby als beendet merken. Keine neuen Abrufe, Ortsdaten oder Änderungen an der Zeitmessung.
 - host mit sechs Fällen, feed, offer und map-recovery bestanden. Nach der zweiten Korrektur early-abort mit verspäteter Antwort nochmals separat sowie sprint-duel über 60 m mit zwei Testkonten, synthetischen Messdaten, beiden Ergebnissen und gespeicherten Testspuren bestanden. 1.752 Tests, TypeScript und beide Builds bestanden. Die abschließenden Creator-Tests portraits, studio, hair und catalogue ebenfalls bestanden.
-- Nächster Schritt im isolierten Zweig ist die lokale Stummschaltung beim Wechsel aus dem Sprint zur Rennvorschau.
 
 ## V118
 
@@ -626,7 +631,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V119 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V120 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
