@@ -294,3 +294,7 @@ Der erste Versuch dämpfte nur Wangenlicht und Zahnreflex. Die zweite Fassung fo
 ## V48 · Unterbrochene Sitzung
 
 Bei 568 × 320 px lag die Unterkante der Taste bei y = 360,33 px. Das überarbeitete Querformat stellt die beiden Maskottchen links neben die Meldung. Das Logo verdeckte im ersten Durchlauf bei 844 × 390 px einen Teil des Lächelns. Die Korrektur nutzt die Höhe als Größenbegrenzung. Siehe RUNNIT-Vergleich-v48.pdf.
+
+## V49 · Standort nach kurzzeitigem GPS-Fehler
+
+Bei 320 × 504 überdeckte der erste Entwurf den Standort mit dem Hinweis auf fehlende Kartendaten. Der kompakte Hinweis sitzt nun über dem Dock. Der gelbe letzte Punkt trägt zusätzlich eine Textmarke. Erst die bestätigte Position verwendet die blaue „Du“-Marke. Vorher und nachher im Browser mit blockierten Fremdkacheln geprüft.
