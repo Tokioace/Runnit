@@ -430,3 +430,7 @@ Die Zeiten sind auf der rechten Seite direkt erreichbar. Die erste Fassung ließ
 ## V82 · Die letzten Schritte nach dem Band
 
 Drei Varianten und ein zusätzlicher Durchlauf für die Handgelenke. Das Licht lag zuerst über den Oberkörpern. Es scheint jetzt hinter der Gruppe. Die Anhebung und das Abfedern der Arme folgen abweichenden Zeitkurven. Die Konturen bleiben bei 360 × 900 und 390 × 844 unterscheidbar. An den inneren Armen gibt es in einzelnen Phasen noch Überdeckung. Die Szene verwendet die vorhandenen vereinfachten WebGL-Modelle.
+
+## V83 · Panorama im Intro
+
+Bei 844 × 390 hatte die Verfolgung 265 px Bildbreite. Die Kamera und die Lichtspur füllen nun alle 844 px. Breite und Höhe der WebGL-Zeichenfläche werden beim Lauf und im Zieleinlauf überprüft. Nach dem ersten Entwurf wurde Zoes Name vom Kinn abgerückt. Die Seitenansichten im Ersatzablauf werden mit versetzten Standhöhen gezeichnet. Verdeckungen der Füße sind bei einzelnen Schritten noch möglich.

@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V82 · Code der Web-App `6e622d2f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V83 · Code der Web-App `956f7298` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V82
+## Aktueller Prüfstand V83
+
+- In breiten Fenstern kommen die ersten sechs Einstellungen ohne seitliche Abdunklung eines schmalen Hochformats aus. Die Verfolgung nutzt eine engere Linse. Die Kamera im Stadion-Testlauf bleibt unverändert. Ohne WebGL kreuzt das Band im Jubelbild kein zweites Mal den Bildschirm.
+- Lokale Bilder aus 844 × 390, 568 × 320 und 760 × 760, zusätzlich der 2D-Ersatz in 700 × 375. Bei 844 × 390 füllt die Bühne in allen neun Einstellungen das Fenster. Schriftzug, Seitenwechsel, Zielband, reduzierte Bewegung, Stadionvorschau, TypeScript, 1.740 Tests und beide Builds bestanden. Die Nahaufnahmen bleiben illustriert.
+- Nächster Schritt im isolierten Zweig ist die Meldung vor dem Bereitschaftssignal in der 1v1-Lobby. Derzeit ist die Taste auch bei verweigertem GPS ohne vorherige Erklärung aktiv.
+
+## V82
 
 - Lichtblende bei Sekunde elf mit drei versetzten Armbewegungen, körpernaher Gegenbewegung und Perspektivwechsel. Der Canvas wechselt seine Größe erst beim Zeichnen. Eine überflüssige Neuzuweisung löschte zuvor kurzzeitig die Gruppe nach einer Drehung.
 - Lokal mit Chromium und Software-WebGL, simulierter Uhr und fünf Abtastungen des Schnitts geprüft. Neun Szenen, Querformatwechsel, 2D-Pfad und reduzierte Bewegung. 1.740 Tests und beide Builds bestanden. Nach den letzten Korrekturen an Handabstand und Größenbeobachtung zusätzlich TypeScript, vier Bewegungsprüfungen, Street-Build und Intro erneut bestanden. Keine echte iPhone-Leistungsmessung. Vercel V81 enthält diesen Abschnitt noch nicht.
-- Nächster Schritt im isolierten Zweig ist die Querkomposition der sechs vorherigen Einstellungen. Bei 844 × 390 belegen Startposition und Verfolgung bisher nur 265 Pixel Breite.
 
 ## V81
 
@@ -435,7 +440,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V82 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V83 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
