@@ -1,12 +1,11 @@
-/* Each shot is framed relative to the portrait aperture. On wider screens
-   the same key art extends into the side mattes behind an optical vignette. */
+/* Portrait art and the moving track have separate lens treatments. */
 .run-film {
   position:fixed; z-index:1000; inset:0; isolation:isolate; overflow:hidden;
   color:white; background:#031b3b;
   font:italic 900 1.1rem var(--aero-font); text-transform:uppercase;
 }
 .run-frame {
-  position:absolute; inset:0; z-index:0; width:min(100%,760px,68dvh); margin:auto; overflow:hidden;
+  position:absolute; inset:0; z-index:0; width:100%;margin:auto;overflow:hidden;
   container-type:size; background:radial-gradient(ellipse at 32% 54%,#016db7,#001432 60%,#000913);
   box-shadow:0 0 80px #0111329c;
 }
@@ -261,7 +260,6 @@
 @keyframes film-hero { from{transform:scale(1.18);opacity:.2} 46%{opacity:1} }
 @media (min-aspect-ratio:68/100) {
   .run-film { background:linear-gradient(#001738be,#002457d9),url('/street/intro-arena.webp') center /cover }
-  .run-frame { width:min(760px,68dvh) }
   .run-start.aero-cta { bottom:max(5%,env(safe-area-inset-bottom)) }
   .run-brand span { margin-top:1cqw }
 }
@@ -351,7 +349,8 @@
   to{transform:scale(1.13) rotate(1deg)}
 }
 .shot-5 .run-camera[data-fallback=false]~.run-flare { animation:film-white-out .21s 1.79s both }
-.shot-6 .run-camera[data-fallback=false]~:is(.run-print,.run-confetti,.run-tape),
+.shot-6 .run-tape,.shot-6 .run-confetti,
+.shot-6 .run-camera[data-fallback=false]~.run-print,
 .shot-6 .run-streaks { display:none }
 .shot-6 .run-camera[data-fallback=false]~.run-flare {
   animation:film-walk 1s both;
@@ -363,7 +362,6 @@
   content:"";position:absolute;inset:0;
   background:radial-gradient(ellipse at 50% 59%,#fff 4%,#e0fdffdc 14%,#96eaff61 32%,transparent 56%);
 }
-.shot-6 .run-frame:has(.run-camera[data-fallback=false]) {width:100%}
 @keyframes film-photo { from{opacity:0} }
 @keyframes film-white-out { from{opacity:0} to{opacity:1} }
 @keyframes film-walk { from,to{opacity:1} 20%,75%{opacity:.08} }
@@ -382,9 +380,6 @@
 .run-listen.aero-button {
   position:absolute;z-index:8;bottom:max(7%,env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;
   width:fit-content;background:var(--aero-glass);border-radius:26px;
-}
-@media (min-aspect-ratio:6/5) and (min-width:560px) {
-  .shot-6 .run-listen.aero-button {margin-left:max(12px,env(safe-area-inset-left))}
 }
 /* Final storyboard. Keep the mark above the new direct-entry controls,
    including the home indicator inset when launched standalone. */
@@ -477,4 +472,58 @@
     width:88%;left:5%;bottom:47%;transform:rotate(-14deg);opacity:.65;
     mask-image:linear-gradient(90deg,transparent 33%,#000 47%,#000 76%,transparent 99%);
   }
+}
+
+/* Use the full lens for tracking shots. Compose the portrait illustrations
+   separately so a wide field of view never stretches the athletes. */
+@media (min-aspect-ratio:68/100) {
+  .run-frame {box-shadow:none}
+  .shot-0 .run-sigil {width:min(70%,65dvh);left:50%;translate:-50% 0}
+  .shot-0 .run-orbit {width:min(100%,94dvh);left:50%;translate:-50% 0}
+  :is(.shot-1,.shot-4) .run-frame {
+    background:linear-gradient(112deg,#014c96aa,transparent 42%,#03265255 70%,#29106099),
+      url('/street/intro-flight.webp') center /cover;
+  }
+  .shot-1 .run-print,.shot-4 .run-print {
+    width:min(100%,155dvh);margin:auto;
+    mask-image:linear-gradient(90deg,transparent,black 16% 84%,transparent);
+  }
+  .shot-1 .run-cast {top:62%;font-size:min(10cqw,12dvh);transform:rotate(-4deg)}
+  .shot-1 .run-print {background-position:50% 11%}
+  .shot-2 .run-print {background-position:50% 39%}
+  .run-lights {inset-inline:25%;top:10%;gap:1cqw}
+  .run-lights i {width:17%}
+  .shot-4 .run-print {background-position:50% 33%}
+  .shot-4 .run-spark {width:28dvh;top:40%}
+  .shot-5 .run-print,.shot-6 .run-print {background-position:50% 22%}
+  .run-confetti i {width:min(1cqw,1dvh);height:min(2.2cqw,2.4dvh)}
+  .run-shadowplay {inset:0;margin:auto;width:min(100%,142dvh);animation:film-wide-follow 2s both}
+  .run-shadowplay>div {width:min(44%,64dvh);left:55%;bottom:12%}
+  .run-shadowplay>div+div {width:min(49%,71dvh);left:26%;bottom:11%}
+  .run-shadowplay>div+div+div {width:min(53%,76dvh);left:-6%;bottom:9%}
+  .run-shadowplay .stride {filter:brightness(.5) saturate(.85) drop-shadow(0 -2px 2px #bdefff)}
+  @keyframes film-wide-follow {
+    from{transform:rotate(-4deg) translateX(-8%)}
+    to{transform:rotate(-3deg) translateX(5%) scale(1.06)}
+  }
+  .run-tape {height:7dvh}
+  .run-tape i {background-size:auto,7dvh 7dvh}
+}
+@media (min-aspect-ratio:6/5) {
+  :is(.shot-2,.shot-5,.shot-6) .run-frame {background:#07518c url('/street/intro-arena.webp') center /cover}
+  :is(.shot-2,.shot-5,.shot-6) .run-print {
+    width:min(100%,130dvh);margin:auto;
+    mask-image:linear-gradient(90deg,transparent,black 13% 87%,transparent);
+  }
+  .shot-2 .run-print {background-position:50% 35%;mask-image:linear-gradient(90deg,transparent,black 7% 93%,transparent)}
+  .shot-2 .run-lights {top:9%;inset-inline:33%}
+  .shot-4 .run-print {width:min(100%,194dvh);background-position:50% 31%;mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent)}
+  .shot-4 .run-print:after {inset:-28% -30%}
+  .shot-5 .run-print,.shot-6 .run-print {background-position:50% 20%}
+  .shot-1 .run-cast {top:70%;transform:rotate(-2deg);font-size:min(9cqw,11dvh)}
+  .shot-1 .run-cast b {padding:0 6% 1% 4%}
+  .shot-1 .run-cast b+b {padding:0 4% 1% 7%}
+  .shot-1 .run-print {background-position:50% 13%}
+  .shot-2 .run-coast {background-position:50% 20%}
+  .run-film:not(.shot-1) .run-listen.aero-button {margin-left:max(12px,env(safe-area-inset-left))}
 }

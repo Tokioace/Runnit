@@ -141,6 +141,30 @@ try{
   await page.getByRole('button',{name:'Überspringen'}).dispatchEvent('click')
   await page.waitForURL(target.origin+'/')
   await page.close()
+  const panorama=await open(844,390,'film')
+  const edits=[0,2000,2000,2000,2000,1000,2000,1000,2000]
+  for(const [i,duration] of edits.entries()){
+    if(duration)await advance(panorama,i,duration)
+    const aperture=await panorama.locator('.run-frame').boundingBox()
+    assert.equal(aperture.width,844,'Side matte on shot '+i)
+    assert.equal(aperture.height,390,'Top matte on shot '+i)
+    if(i===1){
+      await capture(panorama,'cast-wide')
+      const tags=panorama.locator('.run-cast b')
+      for(const tag of await tags.all()){
+        const rect=await tag.boundingBox()
+        assert.ok(rect.y>390*.60&&rect.y+rect.height<390)
+      }
+    }
+    if(i===3||i===5){
+      await advance(panorama,i,610)
+      edits[i+1]-=610
+      const size=await panorama.locator('.run-camera canvas').evaluate(el=>[el.width,el.height])
+      assert.deepEqual(size,[844,390])
+      await capture(panorama,i===3?'pursuit-wide':'line-wide')
+    }
+  }
+  await panorama.close()
   const fallback=await open(375,667,'fallback')
   for(let i=1;i<=3;i++)await advance(fallback,i,2000)
   assert.equal(await fallback.locator('.stride').count(),3)
@@ -149,6 +173,8 @@ try{
   await advance(fallback,4,1400)
   await advance(fallback,5,1000)
   assert(await fallback.locator('.run-tape').isVisible())
+  await advance(fallback,6,2000)
+  assert.equal(await fallback.locator('.run-tape').isVisible(),false)
   await fallback.emulateMedia({reducedMotion:'reduce'})
   await fallback.locator('.shot-8').waitFor()
   assert.equal(await fallback.locator('canvas').count(),0)

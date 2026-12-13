@@ -782,7 +782,13 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     // Reverse the frontal camera's screen axis across the portrait cut,
     // keeping Zak on the left and Zoe on the right without changing lanes.
-    const focus=walk?Math.min(1.76,3.28*canvas.width/canvas.height):finish?Math.min(1.58,3.54*canvas.width/canvas.height):photo?1.48:1.58;
+    // A landscape film cut needs a closer lens on the three lanes.
+    // The preview has its own camera distance, independent of the film.
+    const aspect=canvas.width/canvas.height;
+    const wide=easeBetween(aspect,.72,1.52);
+    const focus=walk?Math.min(1.76,3.28*aspect):
+      finish?Math.min(1.58,3.54*aspect)+wide*(.42+.42*descend-.29*push):
+      photo?1.48:preview?1.58:1.58+wide*(.82-.18*crane);
     gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
