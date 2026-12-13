@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V141 · Code der Web-App `586a879e` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V142 · Code der Web-App `ec955f45` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V141
+## Aktueller Prüfstand V142
+
+- Bei abgelehnter Displaysperren-Anfrage in Chromium zuvor iOS als Ursache genannt. Kürzerer plattformneutraler Hinweis. Unveränderte Wake-Lock-Verarbeitung. Sechs Tests und zusätzlicher Chromium-Lauf mit gezielter Ablehnung, Start und Abbruch bestanden.
+- Solo und Ghost-Sieg mit simuliertem GPS und fünf Größen, Randabdeckung, Aktionshöhe und Navigation sowie 50/100-m-Replays geprüft. Keine Hardwareabnahme.
+- Nächster Schritt im isolierten Zweig ist die lesbare Replay-Inszenierung unter dem neuen Zieleinlauf.
+
+## V141
 
 - Zielfoto im Hochformat bis zu den Bildschirmrändern und hinter das Logo gezogen. In 390 × 844 wächst es im Solo von 366 × 219 auf 390 × 280. Die Aktionszeile endet wie zuvor bei 384 Pixeln. Nach der ersten Bildprüfung den Ghost-Ausschnitt abgesenkt, damit das Moduszeichen vom Gesicht abrückt.
 - Querformat und Archiv teilen die Anordnung mit zwei Spalten. Nach einer Ghost-Niederlage in 568 × 320 endeten die Aktionen vorher bei 335 und jetzt bei 246 Pixeln. Mit Sieg und persönlichem Rekord bei 296 Pixeln. Browser-Simulation, je fünf Größen für Solo, Ghost-Niederlage und Ghost-Sieg, Jubel, PNG-Export, Navigation, result und precision bestanden.
-- Nächster Schritt im isolierten Zweig ist die kompaktere und plattformneutrale Statusmeldung für die Bildschirmsperre.
 
 ## V140
 
@@ -739,7 +744,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V141 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V142 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

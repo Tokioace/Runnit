@@ -666,3 +666,7 @@ RUNNIT-Vergleich-v140.pdf zeigt nach absichtlich verlorener Antwort den fälschl
 ## V141 · Zielfoto unter dem Logo
 
 RUNNIT-Vergleich-v141.pdf vergleicht Solo, Ghost und das gedrehte Display in drei Browserpaaren. Neue Komposition nur beim abgeschlossenen Sprint. Die Aufnahmen zeigen getrennte Testläufe, keine Sportmessungen. Die kleine Replay-Ansicht bleibt im Verhältnis zum Zielfoto zu flach und kleinteilig.
+
+## V142 · Start bei abgelehnter Bildschirmsperre
+
+RUNNIT-Vergleich-v142.pdf. Der Hinweis verkürzt sich bei 375 × 667 von drei Zeilen auf eine. Der Start bleibt unabhängig von der Berechtigung möglich. Freie Fläche rund um den Startblock und die Countdown-Ziffer statt eines Gerätehinweises ohne Beleg.
