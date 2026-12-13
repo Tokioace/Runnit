@@ -214,7 +214,7 @@ export function SprintMenu({userId,sessionSignal,preview}:{
 }) {
   const cityMode=!!preview?.cityTarget;
   const [params, setParams] = useSearchParams();
-  const {distance,mode:selected}=sprintSelection(params.toString(),60)
+  const {distance,mode:selected}=sprintSelection(params.toString(),60);
   const mode = modes.find(item => item.id === selected.id) ?? modes[0];
   // A tour visit previews each discipline. Only the runner's own selections
   // should affect Home. A manual selection replaces this history state.
