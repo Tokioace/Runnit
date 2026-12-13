@@ -46,7 +46,6 @@ function crossing(points:Progress[],distance:number,ms:number,m:number){
 }
 
 const Athlete=memo(Sprinter)
-const replayTime=(t:number)=>t?formatRaceTime(t):'0,00 s'
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
 function SprintLane({userId,m,distance,goTo}:{userId:string,m:number,distance:number,goTo:(m:number)=>void}){
@@ -93,6 +92,7 @@ export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'po
   },[expanded])
   const pos=useRef(0)
   const onCourse=path?.length>1
+  const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
   const splits=useMemo(()=>{
     if(onCourse||!points||points.length<2)return []
@@ -428,19 +428,48 @@ export function HistoryView({userId}:Account){
   const fastest=record??comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
   const trend=comparable.slice(0,10).map(r=>r.ms).reverse()
   const delta=trend.length>1 ? comparable[0].ms-comparable[1].ms : null
+  const exit=useRef<HTMLButtonElement>(null)
+  const ledger=useRef<HTMLElement>(null)
+  const anchor=useRef<{id:string,top:number}>()
+  const [unavailable,failRow]=useState<string>()
+  const origin=fromDna?{runner:userId,dnaDistance:state.dnaDistance}:state?.fromHome?{fromHome:true}:null
+  useLayoutEffect(()=>{
+    // Measure after the result leaves and any trend graph is back. Absolute
+    // scroll offsets would include the height of the previous result.
+    if(selected){
+      exit.current?.focus({preventScroll:true})
+      window.scrollTo(0,0)
+    }else if(anchor.current){
+      const {id,top}=anchor.current
+      anchor.current=undefined
+      const button=Array.from(ledger.current?.querySelectorAll<HTMLButtonElement>('.st-row')??[]).find(b=>b.dataset.run===id)
+      if(!button)return
+      const box=button.getBoundingClientRect()
+      const bottom=document.querySelector('.aero-base')?.getBoundingClientRect().top || innerHeight
+      const y=Math.max(2,Math.min(top,bottom-box.height-4))
+      window.scrollBy(0,box.top-y)
+      button.focus({preventScroll:true})
+    }
+  },[selected,runs])
   function close(){
     request.current?.abort()
     open(undefined)
+    failRow(undefined)
     load(undefined)
     warn('')
   }
+  function backToList(){
+    close()
+    change(query,{replace:true,state:origin,preventScrollReset:true})
+  }
   function filter(label:string){
     if(label===choice)return
+    anchor.current=undefined
     close()
     const next=new URLSearchParams()
     if(label==='Routen')next.set('routes','1')
     else if(label!=='Alle')next.set('distance',String(parseInt(label)))
-    change(next,{replace:true,state:fromDna?{runner:userId,dnaDistance:state.dnaDistance}:state?.profileOwner?null:state,preventScrollReset:true})
+    change(next,{replace:true,state:origin,preventScrollReset:true})
     if(selected)window.scrollTo(0,0)
   }
   useEffect(()=>{
@@ -451,7 +480,10 @@ export function HistoryView({userId}:Account){
       setRecords(r.recordRuns??{})
       // Treat history state only as a selection hint. Resolve the ID against
       // this account's response, never request a foreign or stale reference.
-      if((fromDna||(userId&&state?.profileOwner===userId))&&state.personalRun){
+      // A return from a rematch goes to the list, without re-reading a replay.
+      if(userId&&state?.profileOwner===userId&&state.rowId&&Number.isFinite(state.rowTop)){
+        anchor.current={id:state.rowId,top:state.rowTop}
+      }else if((fromDna||(userId&&state?.profileOwner===userId))&&state.personalRun){
         const row=r.runs.find(r=>r.id===state.personalRun)??Object.values(r.recordRuns??{}).find(r=>r.id===state.personalRun)
         if(row)void inspect(row)
         else warn('Der Lauf ist nicht mehr in der aktuellen Liste.')
@@ -460,19 +492,34 @@ export function HistoryView({userId}:Account){
       .catch(()=>{if(!c.signal.aborted)warn('Verlauf nicht erreichbar.')})
     return ()=>{c.abort();request.current?.abort()}
   },[attempt])
-  async function inspect(row:Stored){
+  async function inspect(row:Stored,button?:HTMLButtonElement){
     request.current?.abort()
     const c=request.current=new AbortController()
+    failRow(undefined)
     load(row.id)
     try{
       const data=await api<Stored>('run.read',{id:row.id},c.signal)
-      if(!c.signal.aborted){open(data);warn('');window.scrollTo(0,0)}
-    }catch{if(!c.signal.aborted){open(undefined);warn('Lauf nicht abrufbar.')}}
+      if(c.signal.aborted)return
+      if(button){
+        const rowTop=button.getBoundingClientRect().top
+        anchor.current={id:row.id,top:rowTop}
+        change(query,{replace:true,state:{...origin,profileOwner:userId,rowId:row.id,rowTop},preventScrollReset:true})
+      }else if(state?.personalRun){
+        change(query,{replace:true,state:origin,preventScrollReset:true})
+      }
+      open(data)
+      warn('')
+    }catch{
+      if(!c.signal.aborted){
+        if(button)failRow(row.id)
+        else warn('Lauf nicht abrufbar.')
+      }
+    }
     finally{if(!c.signal.aborted)load(undefined)}
   }
   return <main className="aero-page st-history"><div className="aero-wrap st-stack">
     <header className="st-history-head">
-      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" onClick={close}><ArrowLeft/></button>
+      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" ref={exit} onClick={backToList}><ArrowLeft/></button>
         :<Link className="aero-glass" to={back} aria-label={fromDna?'Zurück zur Runner DNA':state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
       <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>
@@ -495,7 +542,7 @@ export function HistoryView({userId}:Account){
     </section>}
     {!cityMode && !error && !selected && runs?.length===0 && !routes && distance!==75
       ? <FirstRun key={distance??0} search={query.toString()}/>
-      : <section className="aero-glass st-box st-ledger" aria-busy={!!loading}>
+      : <section ref={ledger} className="aero-glass st-box st-ledger" aria-busy={!!loading}>
       {visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
       {!runs&&!error && <p role="status">Läufe werden geladen …</p>}
       {visible?.length===0&&<>
@@ -503,10 +550,10 @@ export function HistoryView({userId}:Account){
         {distance===75||(runs.length===200&&choice!=='Alle')?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>
           :<Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta"><Flag/>{routes?'Strecken entdecken':'Zum Start'}</Link>}
       </>}
-      {visible?.map(r=><button key={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={()=>inspect(r)}>
-        <i data-mode={r.mode} aria-hidden/>
-        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
-        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
+      {visible?.map(r=><button key={r.id} data-run={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={e=>inspect(r,e.currentTarget)}>
+        <i data-mode={isCourse(r)?'route':r.mode} aria-hidden/>
+        <span>{Math.round(r.distance)} m · {r.mode==='route'?'Route':modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
+        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{isCourse(r)?formatRaceClock(r.ms):formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
     </section>}
   </div></main>
 }

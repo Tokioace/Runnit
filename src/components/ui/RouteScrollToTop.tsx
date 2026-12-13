@@ -15,9 +15,10 @@ import { resetPageScrollToTop } from '../../lib/pageScroll';
  */
 export default function RouteScrollToTop() {
   const { pathname, key: entry } = useLocation();
-  // Distance and mode are in-page controls in the Street sprint picker.
-  // Keep the normal navigation policy for all other screens and builds.
-  const key = import.meta.env.MODE === 'street' && pathname === '/races' ? pathname : entry;
+  // Street manages its own in-page sprint choice and history row anchors.
+  // A location-state replacement must not reset those again on the next frame.
+  const inPage = import.meta.env.MODE === 'street' && (pathname === '/races' || pathname === '/stats');
+  const key = inPage ? pathname : entry;
 
   useLayoutEffect(() => {
     const reset = () => resetPageScrollToTop(window, document);
