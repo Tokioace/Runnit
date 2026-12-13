@@ -1,8 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 12. Dezember 2026 · Code der Web-App `06ae35e2` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V15 · Code der Web-App `55b02de3` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Aktueller Prüfstand V15
+
+- Bei Abmeldung oder Kontowechsel in einem zweiten Tab beendet Street die bisherige Ansicht und gibt die Sensoren frei. Beim erneuten Anmelden bleiben Modus und Distanz erhalten. Der Wechsel überträgt keine privaten Objektkennungen.
+- Wenn der letzte Standort bis Go zu alt wäre, fordert das 1v1 kurz vor dem Start eine aktuelle Position an. Die Bereitschaft zeigt Alter und Genauigkeit. Die bestehende Bewertung der Messdaten bleibt unverändert. Ohne ausreichenden Beleg gibt es keinen Sieger.
+- Beim Wechsel vom Fußweg zur manuellen Bearbeitung bleibt die Geometrie bis zur ersten echten Änderung erhalten. Der Testweg bleibt bei 339 m statt auf 251 m Luftlinie zu schrumpfen. Auch der Rundkurs mit 25 Punkten bleibt erhalten. Lokale Routing-Antworten, kein Nachweis zur Qualität des Live-Routings.
+- Rang und Vergleich behalten den gewählten Zeitraum und die Distanz. Das Profil zeigt auf Wunsch eine bereits verdiente Medaille. Die Gerätewahl vergibt keine XP und ändert kein öffentliches Profil. Unter `/city` endet die Auswahl beim Neuladen.
+- Creator, Home und Ziellinie siehe [Bildprüfung](street-art-review.md). Die erste Weiterleitung zum Intro fordert die Menümusik nicht mehr an. Das Gastprofil lud im lokalen Chromium-Vergleich rund 442 statt 465 KiB entpacktes JavaScript. Keine Aussage zur Ladezeit auf iOS.
+- Lokal bestanden TypeScript, beide Builds, 1.680 Tests mit `npm run test:gps` und acht isolierte API-Prüfungen. Gezielte Chromium-Läufe über mehrere Zwischenstände umfassen u. a. session, host, gps, sprint-duel, walk, result, selection, rivalry, portraits, badges, opening, city, entry und preview. Im 60-m-Test mit einem frühen GPS-Punkt und zeitweise verdecktem Tab sowie im 100-m-Test kamen beide simulierten Läufe an. Im negativen 50-m-Test fehlte der Startbeleg absichtlich. Die Vercel-Staging-Prüfung bestätigte nur HTTP 200 und das passende Einstiegsskript für drei Adressen.
+- Offen bleiben der ursprüngliche iPhone-Fehler, dynamische Safari-Leisten, reale Positionsqualität und der Abgleich auf zwei Geräten. Der Vorschau-Server speichert lokal und flüchtig. Getrennte Instanzen können unterschiedliche Sitzungen sehen.
+- Als Nächstes aus dem Demo-Verlauf eine Revanche starten und die Übergabe von Distanz und Zielzeit überprüfen. Dann die Marker-Rückkehr und die Vorschau der gewählten Kleidungsfarben im Creator prüfen.
 
 ## In fünf Minuten ausprobieren
 
@@ -28,7 +39,7 @@ Der Vorschau-Server erstellt bei jedem Start eine neue temporäre SQLite-Datenba
 
 Die zusätzlichen Sport- und Landschaftsmotive liegen unter `public/street/`. Die im Chat und in der Vorlage gezeigten Beispielzeiten und Personen haben keine Testkonten oder Ranglisteneinträge erzeugt.
 
-## Tatsächliche Prüfungen
+## Frühere Prüfungen vor V15
 
 - TypeScript, normaler Build und Street-Build erfolgreich. Die GPS-Testsuite meldete 1.666 bestandene Tests ohne Überspringen. Daneben bestanden 13 lokale API- und Lobbytests. Im Projekt existiert kein eigenes Lint-Skript. Das Paket-Audit meldete im geprüften Stand keine bekannten Schwachstellen.
 - Der Karten-Worker umfasst minifiziert etwa 1.085 kB und komprimiert etwa 294 kB. Die Build-Warnung zu großen Dateien bleibt relevant. Bildrate, Akku, Speicher und Ladezeit auf älteren iPhones sind offen.
@@ -46,7 +57,7 @@ Die zusätzlichen Sport- und Landschaftsmotive liegen unter `public/street/`. Di
 4. Mit zwei physischen Geräten und unabhängiger Zeitreferenz je Distanz und Untergrund wiederholt messen. Bei fehlendem Replay die lokale Ursache, Startqualität und Unterbrechungen festhalten. Das bestehende Messverfahren und die Sperre unvollständiger Vergleiche beibehalten. Offene Sensor- und Releaseprüfungen im Tracker #399 einzeln abnehmen.
 5. Erst nach bestandener Staging-, Design-, Sicherheits- und Geräteprüfung über eine getrennt freizugebende Übernahme entscheiden. Bei Regressionen die neue Oberfläche deaktivieren und die unabhängigen alten Lesepfade erhalten. Keine automatische Veröffentlichung.
 
-## Aufwand und Budget
+## Frühere Planung zu Aufwand und Budget vor V15
 
 **Planungsschätzung ab diesem Stand.** Fünf Arbeitsstränge können Teile parallel entwickeln. Geräteversuche, Vergleichsmessungen, Freigaben, Integration und erneute Tests bauen aufeinander auf. Die Wochen sind Kalenderzeit bei fortlaufender Bearbeitung mit zeitnahem Zugang zu Staging, Geräten, Testpersonen und Medien. Eine Wartezeit auf externe Store-Prüfung ist nicht enthalten.
 

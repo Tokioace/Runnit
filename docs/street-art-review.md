@@ -138,3 +138,13 @@ Für den Bildvergleich mit V13 in Chromium bei 320 × 504 CSS-Pixeln denselben K
 Im Tutorial zwischen Zak und Zoe wechseln und das Fenster verkleinern. Die Kulisse füllt die verfügbare Fläche, die Tasten für Sprache und Vibration stehen über dem Fortschritt. Die Leisten des iOS-Browsers liegen außerhalb dieser Fläche. `scripts/street-qa-voices.mjs` prüft beide Figuren und die erste Sprint-Erklärung auf fünf Fenstergrößen. Eine Kontrolle auf echter iPhone-Hardware bleibt erforderlich.
 
 Beim Übergang zu „Go“ zählt der letzte Messwert bis zum Startzeitpunkt. Ein späterer Wert darf ihn nicht verdrängen. `scripts/street-qa-sprint-duel.mjs` mit zwei lokalen Testkonten und simuliertem GPS bei 50 m prüfen. Mit `STREET_QA_NO_ANCHOR=1` muss der Vergleich bei fehlendem Startnachweis offen bleiben.
+
+
+## Webversion 15 · Profil, Vergleich und Ziellinie
+
+Bildpaare aus Chromium gegen V14 (`12bd16b6`). Die Aufnahmen zeigen die isolierte App mit Testdaten. Demo, simuliertes GPS und fehlende Kartenkacheln sind im Vergleichsdokument gekennzeichnet.
+
+- Home A und Profil F. Namen, Zeiten und Platzierung stehen untereinander. Die Hervorhebung folgt der eigenen Zeile. Das Profil übernimmt den Rang der geöffneten Liste und wechselt beim Sprung aus der 100-m-Liste nicht mehr auf 60 m. Beim kleinen Display benötigt das vollständige Radar noch Scrollen.
+- Ziel C. Der Abstand steht direkt bei der Zeit. Bei 320 × 504 bleiben die Aktionen über der Navigation. Das Replay ist eine Illustration. Der Zieleinlauf zeigt weiterhin ein festes Motiv.
+- Strecken D. Auf 390 × 844 bleiben beide Speicheraktionen im Blick. Auf 320 × 504 führt „Prüfen“ zu den Aktionen. Die Offline-Ansicht belegt nur den Verlauf, keine Live-Kartenqualität.
+- Identität E und Creator K. Neue Visierreflexe, Haarformen, Bündchen, Schnürung und Kontaktschatten. Die Gesichtsvorschau zeigt die gewählte Kombination aus Frisur und Hautfarbe. Die Hände, Stoffe und Produktansichten sind noch unter der Referenzqualität. Am Podium steht das eigene Abzeichen über dem Namen. Nach einem zweiten Durchgang sind bei 390 × 844 auch lange Namen und die Abmeldung vollständig sichtbar. Unter Belohnungen entfällt die doppelte Levelanzeige.
