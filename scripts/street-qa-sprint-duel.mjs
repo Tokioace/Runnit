@@ -92,7 +92,12 @@ try{
     for(let n=1;n<=(distance+22)*2/rate;n++){
       await page.waitForTimeout(500)
       await page.evaluate(m=>window.moveMeters=m,n*.5*rate)
-      if(n===6)await page.screenshot({path:join(folder,'live-'+i+'.png')})
+      if(n===6){
+        const metrics=page.locator('.st-sprint-stats dd')
+        assert.equal(await metrics.last().innerText(),'—','no IMU samples in the simulator')
+        assert.match(await metrics.nth(1).innerText(),/^[1-9]\d?,\d km\/h$/)
+        await page.screenshot({path:join(folder,'live-'+i+'.png')})
+      }
       if(!await page.locator('.race-arcade-live').count())break
     }
     const report=page.getByRole('button',{name:/DIAGNOSE EXPORTIEREN/})

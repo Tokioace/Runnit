@@ -1,6 +1,6 @@
 import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { readPosition } from '../street/position';
-import { atTime } from '../street/geometry';
+import LiveSprint from '../street/ui/LiveSprint';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import Result from '../street/Result';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance.ts';
@@ -84,6 +84,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [live, setLive] = useState<GpsSprintState | null>(null);
   const [stepCount, setStepCount] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const speedPeak = useRef<number | null>(null);
   const [liveElapsedMs, setLiveElapsedMs] = useState(0);
   const [summary, setSummary] = useState<DiagnosticSummary | null>(null);
   const exportPendingRef = useRef(false);
@@ -393,6 +394,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const prior = activeRef.current;
     const next = advanceLiveGpsSprint(prior, sample, observedNow);
     activeRef.current = next;
+    // Preserve a measured zero over later gaps. An anchor alone gives no speed.
+    if (next.previousSpeedMps !== null) speedPeak.current = next.maxSpeedMps;
     setLive(next);
     if (gpsTraceRef.current.length < MAX_GPS_SAMPLES) {
       const fix = ghostRelativeGpsFix(sample, next.origin, next.startedAtMs);
@@ -781,6 +784,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     startedRef.current = startMs;
     monotonicStartRef.current = startMono;
     setLiveElapsedMs(0);
+    speedPeak.current = null;
     gpsTraceRef.current = [];
     motionTraceRef.current = [];
     gpsTraceOmittedRef.current = 0;
@@ -1250,29 +1254,22 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
 
             {phase === 'running' && (
               <section className="runnit-ghost-card runnit-ghost-running">
-                <p className="runnit-ghost-kicker">{street ? <><Flag aria-hidden />{label} · {target} m</> : 'LIVE // TRAINING'}</p>
-                <div className="runnit-ghost-timer">{formatRaceSeconds(Math.max(0,elapsedMs ?? 0))}<small>s</small></div>
-                <div className="runnit-ghost-distance">{street && 'Distanz '}{distance.toFixed(1)} <span>/ {target} M</span></div>
-                <div className="runnit-ghost-progress" role="progressbar" aria-label="Distanz" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target,Math.round(distance))}>
-                  <span style={{width: progress + '%'}} />
-                </div>
-                {rival && <>
-                  <div className="runnit-ghost-progress sprint-reference" aria-hidden="true">
-                    <span style={{transform: 'scaleX(' + atTime(rival.points, liveElapsedMs) / target + ')'}} />
+                {street ? <LiveSprint mode={label} elapsedMs={liveElapsedMs} target={target}
+                  gps={gpsState} speedPeak={speedPeak.current} steps={motionTraceRef.current.length ? stepCount : null}
+                  imuGaps={motionGaps} rival={rival} deltaSeconds={deltaSeconds} /> : <>
+                  <p className="runnit-ghost-kicker">LIVE // TRAINING</p>
+                  <div className="runnit-ghost-timer">{formatRaceSeconds(Math.max(0,elapsedMs ?? 0))}<small>s</small></div>
+                  <div className="runnit-ghost-distance">{distance.toFixed(1)} <span>/ {target} M</span></div>
+                  <div className="runnit-ghost-progress" role="progressbar" aria-label="Distanz" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target,Math.round(distance))}>
+                    <span style={{width: progress + '%'}} />
                   </div>
-                  <div className="runnit-ghost-metric">
-                    <span>Ghost · {formatRaceSeconds(rival.timeMs)} s</span>
-                    <strong>{deltaSeconds === null ? '—' :
-                      Math.abs(deltaSeconds) < .005 ? 'Gleichauf' :
-                      formatRaceSeconds(Math.abs(deltaSeconds) * 1000) + (deltaSeconds > 0 ? ' s zurück' : ' s vorn')}</strong>
+                  <div className="runnit-ghost-grid">
+                    <div><Footprints size={19} /><strong>{stepCount}</strong><small>LIVE STEPS</small></div>
+                    <div><Gauge size={19} /><strong>{(gpsState?.maxSpeedMps ?? 0).toFixed(1)}</strong><small>MAX M/S</small></div>
+                    <div><Flag size={19} /><strong>{gpsState?.acceptedSamples ?? 0}</strong><small>GPS FIXES</small></div>
+                    <div><WifiOff size={19} /><strong>{motionGaps}</strong><small>IMU GAPS</small></div>
                   </div>
                 </>}
-                <div className="runnit-ghost-grid">
-                  <div><Footprints size={19} /><strong>{stepCount}</strong><small>{street ? 'SCHRITTE' : 'LIVE STEPS'}</small></div>
-                  <div><Gauge size={19} /><strong>{(gpsState?.maxSpeedMps ?? 0).toFixed(1)}</strong><small>MAX M/S</small></div>
-                  <div><Flag size={19} /><strong>{gpsState?.acceptedSamples ?? 0}</strong><small>{street ? 'GPS-PUNKTE' : 'GPS FIXES'}</small></div>
-                  <div><WifiOff size={19} /><strong>{motionGaps}</strong><small>{street ? 'IMU-LÜCKEN' : 'IMU GAPS'}</small></div>
-                </div>
                 <p className="runnit-ghost-small">{wakeStatus === 'idle' ? 'Bildschirm bitte eingeschaltet lassen.' : screenWakeLockMessage(wakeStatus)}</p>
                 <button className="race-arcade-danger-link" type="button" onClick={() => stopRun('stopped','Manuell beendet. Kein bestätigter Zieleinlauf.')}>
                   <PauseCircle size={17} className="inline mr-2" /> {street ? 'LAUF ABBRECHEN' : 'TESTLAUF ABBRECHEN'}
@@ -1300,8 +1297,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 <div className="runnit-ghost-timer">{showSummary.elapsed_ms === null ? '—' : formatRaceSeconds(showSummary.elapsed_ms)}<small>s</small></div>
                 <div className="runnit-ghost-distance">{showSummary.observed_distance_m.toFixed(1)} <span>/ {target} M</span></div>
                 <div className="runnit-ghost-grid">
-                  <div><Footprints size={19}/><strong>{showSummary.steps_count}</strong><small>SCHRITTE</small></div>
-                  <div><Gauge size={19}/><strong>{showSummary.max_speed_mps.toFixed(1)}</strong><small>MAX M/S</small></div>
+                  <div><Footprints size={19}/><strong>{street && !showSummary.motion_samples ? '—' : showSummary.steps_count}</strong><small>SCHRITTE</small></div>
+                  <div><Gauge size={19}/><strong>{street && speedPeak.current === null ? '—' : showSummary.max_speed_mps.toFixed(1)}</strong><small>MAX M/S</small></div>
                   <div><CheckCircle2 size={19}/><strong>{showSummary.gps_accepted}</strong><small>GPS OK</small></div>
                   <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>GPS VERWORFEN</small></div>
                 </div>

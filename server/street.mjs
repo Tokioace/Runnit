@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
 import {promisify} from 'node:util'
 import {isValidDisplayName} from '../src/lib/accountProfile.ts'
-import {social, leaders, personalHistory} from './social.mjs'
+import {social, leaders, personalHistory, indexedTrace} from './social.mjs'
 import {lobby} from './routeLobby.mjs'
 import {routes} from './routes.mjs'
 import {sprintRequest, attachRun} from './sprints.mjs'
@@ -21,6 +21,10 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS starts(id TEXT PRIMARY KEY,owner TEXT,route TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,speed REAL,accel REAL,steps INTEGER,mode TEXT,created INTEGER,points TEXT,eligible INTEGER,UNIQUE(user_id,duel_id));
     CREATE INDEX IF NOT EXISTS sr_duels ON runs(duel_id) WHERE duel_id IS NOT NULL;
+    -- Validate long paths at write time. Keep points out of the index and
+    -- use the same test as the history view (without the query alias).
+    CREATE INDEX IF NOT EXISTS sr_route_times ON runs(route_id,user_id,ms,created,id,eligible)
+      WHERE route_id IS NOT NULL AND ms>0 AND ${indexedTrace};
     CREATE TABLE IF NOT EXISTS outfits(owner TEXT PRIMARY KEY,look TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
     CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);

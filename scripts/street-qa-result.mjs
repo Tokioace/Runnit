@@ -36,15 +36,20 @@ async function select(index,heading){
 try{
   await page.goto('/city/stats')
   await select(0,'Sieg!')
-  for(const [w,h] of [[320,568],[375,667],[375,812],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956]]){
+  for(const [w,h] of [[320,504],[320,568],[375,667],[375,812],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956]]){
     await shot('duel',w,h,[320,390,440].includes(w)||h===667)
   }
   assert.match(await result.locator('.st-metrics').getAttribute('href'),/distance=100$/)
+  assert.match(await result.locator('.st-standing').innerText(),/#5 → #2/)
+  assert.match(await result.locator('.st-record').innerText(),/0,18 s schneller/i)
   await select(1,'Niederlage')
   assert.match(await result.locator('.st-metrics').getAttribute('href'),/distance=60$/)
+  assert.equal(await result.getByText('Demo-Rang').count(),0)
+  assert.match(await result.locator('.st-record').innerText(),/0,09 s schneller/i)
   await shot('loss',390,844)
   await shot('loss',320,504)
   await select(3,'Im Ziel')
+  assert.equal(await result.getByText('Demo-Rang').count(),0)
   await shot('solo',390,844)
   await page.getByRole('button',{name:'Replay starten'}).click()
   await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Zeit im Replay"]').value)>0)

@@ -383,3 +383,15 @@ test('shared race acquisition retains one signed vector without exposing it in d
   const ghost=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
   assert.match(ghost,/ax: safeNumber\(sample\.ax\), ay: safeNumber\(sample\.ay\), az: safeNumber\(sample\.az\)/);
 });
+test('live step availability requires a retained measurement, including at rest',()=>{
+  const c=new DuelMotionCapture(start);
+  assert.equal(c.hasSamples,false);
+  assert.equal(c.push({timestampMs:start-1, accelerationMagnitudeMps2:0}),false);
+  assert.equal(c.push({timestampMs:start, accelerationMagnitudeMps2:NaN}),false);
+  assert.equal(c.hasSamples,false);
+  assert.equal(c.push({timestampMs:start+10, accelerationMagnitudeMps2:0}),true);
+  assert.equal(c.hasSamples,true);
+  c.resumeAfter(start+500);
+  assert.equal(c.hasSamples,true);
+  assert.equal(new DuelMotionCapture(start+1000).hasSamples,false);
+});

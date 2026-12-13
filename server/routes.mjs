@@ -1,3 +1,4 @@
+import {hasTrace} from './social.mjs'
 import {isLobbyTicket, confirmRouteFinish, withdrawRoute} from './routeLobby.mjs'
 import {randomUUID} from 'node:crypto'
 import {validPoint,lengthOf,routeTracker,meters} from '../src/street/geometry.ts'
@@ -74,8 +75,8 @@ export function routes(db, user, action, data) {
   if(action!=='routes.detail') throw Error('Unbekannte Aktion')
   // Read only the chosen replay. A route may have hundreds of long
   // recordings. Browsing the board should not download every sample.
-  const history=db.prepare(`WITH visible AS (
-    SELECT r.id,r.ms,r.created,r.eligible,r.user_id FROM runs r WHERE r.route_id=?
+  const history=db.prepare(`WITH visible AS MATERIALIZED (
+    SELECT r.id,r.ms,r.created,r.eligible,r.user_id FROM runs r WHERE r.route_id=? AND r.ms>0 AND ${hasTrace}
       AND (r.user_id=? OR (r.eligible=1 AND NOT EXISTS (
         SELECT 1 FROM sr_blocks WHERE (actor=? AND target=r.user_id) OR (actor=r.user_id AND target=?))))
     ), public_best AS (

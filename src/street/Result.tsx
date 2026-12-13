@@ -326,13 +326,13 @@ export default function Result(run:Run){
         <ChevronRight size={17} aria-hidden/>
       </Link>
     </div>
-    <Replay {...run}/>
     <div className="st-duo">
       {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>}
       <Link className="aero-cta" to={next} state={rematch?{rematch,fromPicker:true}:undefined}
         aria-label={rival?'Revanche mit '+rival.name+' anfragen':undefined}><RotateCcw size={16}/>{nextLabel}</Link>
     </div>
     {note&&<p role="status">{note}</p>}
+    <Replay {...run}/>
   </section>
 }
 

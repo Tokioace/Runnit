@@ -28,12 +28,18 @@ export const events=[
 export const clock=(time:number)=>new Date(time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
 export const person=(id?:string)=>runners.find(p=>p.id===id)??runners[1]
 export const stamp=(n:number)=>(n/1000).toFixed(2).replace('.',',')+' s'
+// Demo rankings only use the public part of Luca's history. His faster
+// private Ghost remains visible on his own profile.
+const published=history().filter(run=>run.eligible)
+function posted(id:string,distance:number){
+  return id===me ? Math.min(...published.filter(r=>r.distance===distance).map(r=>r.ms)) : person(id).records[distance]
+}
 export function board(distance:number,scope='global',season=false){
   const scores=runners.filter(p=>scope==='country'?p.country==='DE':scope==='city'?p.city==='Backnang':true)
-    .map((p,i)=>({...p,ms:p.records[distance]+(season&&i>3?60*i:0)}))
+    .map((p,i)=>({...p,ms:posted(p.id,distance)+(season&&i>3?60*i:0)}))
     .sort((a,b)=>a.ms-b.ms).map((p,i)=>({...p,rank:i+1}))
   function group(label:string,indices:number[]){
-    return {label,n:indices.length,ms:Math.round(indices.reduce((sum,i)=>sum+runners[i].records[distance],0)/indices.length)}
+    return {label,n:indices.length,ms:Math.round(indices.reduce((sum,i)=>sum+posted(runners[i].id,distance),0)/indices.length)}
   }
   return {scores,mine:scores.find(p=>p.id===me),similar:scores.find(p=>p.id!==me),
     cities:[group('Backnang',[0,1,2,3]),group('Stuttgart',[5,7])],
@@ -72,9 +78,16 @@ export function localRead(action:string,{id=me,distance=100,scope,season}:Reques
     case 'summary':return {runs:history()}
     case 'run.read':
     case 'run.review':{
-      const run=history().find(r=>r.id===id)
+      const runs=history()
+      const run=runs.find(r=>r.id===id)
       if(run){
-        const review={complete:true,pb:person(me).records[run.distance],rank:board(run.distance).mine.rank}
+        const prior=runs.filter(r=>r.distance===run.distance && r.created<run.created)
+        const pb=prior.length?Math.min(...prior.map(r=>r.ms)):null
+        const previous=Math.min(...prior.filter(r=>r.eligible).map(r=>r.ms))
+        const rank=(ms:number)=>1+runners.filter(p=>p.id!==me && p.records[run.distance]<ms).length
+        const review={complete:true,pb,...(run.eligible?{
+          rank:rank(Math.min(previous,run.ms)),previous:Number.isFinite(previous)?rank(previous):null
+        }:{})}
         return action==='run.read'?{...run,review}:review
       }
       break

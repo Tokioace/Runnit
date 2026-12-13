@@ -148,3 +148,33 @@ test('duel evidence is consistent across the feed, PB, profile form and review e
   assert.deepEqual((await ask(a,'run.read',{id:'new'})).review,{complete:false})
   assert.equal((await ask(a,'summary',q)).recordRuns[60].id,'legacy')
 })
+
+test('one-sample training neither earns nor displaces a PB, including on later reviews',async t=>{
+  const {a,ask,run}=await fixture(t)
+  const legacy=ms=>[{ms:0,m:0},{ms,m:100}]
+  run('first',{distance:100,ms:11000,created:1,points:legacy(11000)})
+  run('short-solo',{distance:100,ms:10000,created:2,points:[{ms:0,m:0}]})
+  run('short-ghost',{mode:'ghost',distance:100,ms:9900,created:3,points:[{ms:9900,m:100}]})
+  run('after',{mode:'ghost',distance:100,ms:10500,created:4,points:legacy(10500)})
+  const {runs,recordRuns}=await ask(a,'summary',{historyOnly:true})
+  for(const id of ['short-solo','short-ghost']){
+    assert.equal(runs.find(r=>r.id===id).complete,0)
+    assert.deepEqual((await ask(a,'run.read',{id})).review,{complete:false})
+    assert.deepEqual(await ask(a,'run.review',{id}),{complete:false})
+  }
+  assert.equal(recordRuns[100].id,'after')
+  assert.equal((await ask(a,'social.profile')).records[100],10500)
+  assert.deepEqual(await ask(a,'run.review',{id:'first'}),{complete:true,pb:null})
+  assert.deepEqual((await ask(a,'run.read',{id:'after'})).review,{complete:true,pb:11000})
+})
+
+test('incomplete route traces are absent from reviewed personal times and placement',async t=>{
+  const {a,b,ask,run}=await fixture(t)
+  const {id:route}=await ask(a,'routes.save',{name:'Only traces',points:[[0,0],[.001,0]],public:true})
+  const base={mode:'route',route,distance:111,eligible:1}
+  run('mine-short',{...base,ms:10000,created:1,points:[{ms:0,m:0}]})
+  run('peer-short',{...base,who:b,ms:11000,created:2,points:[{ms:0,m:0}]})
+  run('mine-full',{...base,ms:14000,created:3})
+  assert.deepEqual(await ask(a,'run.review',{id:'mine-short'}),{complete:false})
+  assert.deepEqual(await ask(a,'run.review',{id:'mine-full'}),{complete:true,pb:null,rank:1,previous:null})
+})

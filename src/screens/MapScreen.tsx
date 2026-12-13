@@ -1,3 +1,4 @@
+import LiveSprint from '../street/ui/LiveSprint';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
@@ -2649,7 +2650,7 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
   const [elapsedMs, setElapsedMs] = useState(timerAnchor.elapsedMs);
   const [displayDistanceM, setDisplayDistanceM] = useState(0);
   const [gpsErrorNotice, setGpsErrorNotice] = useState<string | null>(timerAnchor.clockInvalid ? clockInvalidNotice : null);
-  const [maxSpeed, setMaxSpeed] = useState(0);
+  const [maxSpeed, setMaxSpeed] = useState<number | null>(null);
   // Compare the observed receipt epoch with GO; an inconsistent or missing
   // receipt clock cannot qualify the cached fix. The live watch still works.
   const [initialMeasurement] = useState(() => createDuelGpsMeasurement(targetDistanceM, startedAt,
@@ -2758,7 +2759,7 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
       measurementRef.current = next;
       if (next.sprint.lastDecision !== 'accepted') return;
       setGpsErrorNotice(null);
-      setMaxSpeed(next.sprint.maxSpeedMps);
+      if (next.sprint.previousSpeedMps !== null) setMaxSpeed(next.sprint.maxSpeedMps);
       replay?.observe(next.sprint, next.recoveryEpisodes);
       const distance = next.sprint.distanceM;
       setDisplayDistanceM(previous => previous + 0.35 * (distance - previous));
@@ -2874,25 +2875,29 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
         <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
-        <div className="race-arcade-headline">
+        {!street && <div className="race-arcade-headline">
           <h2>FULL SPEED!</h2>
           <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
-        </div>
+        </div>}
         <div className="race-arcade-live-panel">
-          <p className="race-arcade-eyebrow">LIVE TIMER</p>
-          <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
-          <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
-          <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
-            aria-valuemin={0} aria-valuemax={targetDistanceM}
-            aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
-            <span style={{ width: `${progress}%` }} />
-          </div>
-          <div className="race-arcade-mini-stat">
-            <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
-          </div>
-          <div className="race-arcade-mini-stat">
-            <span>GPS MAX SPEED</span><strong>{maxSpeed.toFixed(1)} m/s</strong>
-          </div>
+          {street ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
+            gps={observed.sprint} gpsWarning={!!gpsNotice} speedPeak={maxSpeed}
+            steps={motionCapture.current.hasSamples ? liveStepCount : null} /> : <>
+            <p className="race-arcade-eyebrow">LIVE TIMER</p>
+            <p className="race-arcade-live-big">{seconds}<span style={{ fontSize: '.38em', color: '#d0ff25' }}>s</span></p>
+            <p className="race-arcade-live-distance">{displayDistanceM.toFixed(1)} / {targetDistanceM} M</p>
+            <div className="race-arcade-live-meter" role="progressbar" aria-label="Gelaufene Distanz"
+              aria-valuemin={0} aria-valuemax={targetDistanceM}
+              aria-valuenow={Math.min(targetDistanceM, Math.round(displayDistanceM))}>
+              <span style={{ width: `${progress}%` }} />
+            </div>
+            <div className="race-arcade-mini-stat">
+              <span>LIVE STEPS · EXPERIMENTELL</span><strong>{liveStepCount}</strong>
+            </div>
+            <div className="race-arcade-mini-stat">
+              <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
+            </div>
+          </>}
           <p className="race-arcade-wake">GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</p>
         </div>
         {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}

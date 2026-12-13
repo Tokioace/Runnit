@@ -62,7 +62,9 @@ function sprint(n) {
 const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
 const finishedRun = 'ms>0 AND distance>0';
 const knownRun = `eligible=1 AND ${finishedRun}`;
-const hasTrace = 'CASE WHEN json_valid(r.points) THEN json_array_length(r.points)>=2 ELSE 0 END';
+const traceCheck = points => `CASE WHEN json_valid(${points}) THEN json_array_length(${points})>=2 ELSE 0 END`;
+export const hasTrace = traceCheck('r.points');
+export const indexedTrace = traceCheck('points');
 const completeTraining = `r.mode IN ('solo','ghost') AND ${hasTrace}`;
 const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
 
@@ -84,6 +86,11 @@ export const provenDuel = `(r.mode='duel' AND r.eligible=1 AND r.duel_id IS NOT 
         AND json_extract(p.points,'$[#-1].m')=p.distance END
     END)=2
     FROM runs p LEFT JOIN matches m ON m.id=p.duel_id WHERE p.duel_id=r.duel_id))`;
+
+// Public sprint tables historically include opt-in times without a duel
+// reference. Keep those traced times, but never fall back to them when an
+// identified pair loses its evidence. No contact or result access follows.
+const sprintEvidence = `CASE WHEN r.duel_id IS NULL THEN ${hasTrace} ELSE ${provenDuel} END`;
 
 // null = insufficient evidence; {} = complete but no direct comparison.
 // The block and contact policy is deliberately separate from personal PBs.
@@ -154,12 +161,14 @@ export async function social({db, userId, action, data = {}}) {
   function overtakes() {
     // A previous record must lead the field when it was set. Show the current
     // record holder once per result and only while both profiles are listed.
-    return all(`WITH visible AS (
+    // Reuse the evidence check across the three correlated comparisons.
+    return all(`WITH visible AS MATERIALIZED (
       SELECT r.id,r.user_id,r.distance,r.route_id,r.ms,r.created,u.name
       FROM runs r JOIN users u ON u.id=r.user_id JOIN sr_settings s ON s.user=u.id AND s.listed=1
       WHERE ${knownRun} AND r.created<=? AND ${noBlock}
-      AND (r.route_id IS NULL AND r.distance IN (${distances.join(',')})
-        OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
+      AND (r.route_id IS NULL AND r.distance IN (${distances.join(',')}) AND ${sprintEvidence}
+        OR (EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1)
+          AND r.id IN (SELECT r.id FROM runs r WHERE r.route_id IS NOT NULL AND r.ms>0 AND ${hasTrace})))
     )
     SELECT v.id,v.name,v.user_id AS runner,v.distance,v.route_id AS route,v.ms FROM visible v
     WHERE v.user_id<>? AND v.created>=? AND NOT EXISTS (
@@ -455,7 +464,7 @@ export function leaders(db,distance=100,viewer=null) {
   return db.prepare(`SELECT u.name,r.user_id,MIN(r.ms) AS ms,r.distance FROM runs r
     JOIN users u ON r.user_id=u.id JOIN sr_settings s ON s.user=u.id AND s.listed=1
     WHERE ${knownRun} AND r.distance=? AND r.route_id IS NULL
-      AND r.created BETWEEN 0 AND ? AND ${noBlock}
+      AND r.created BETWEEN 0 AND ? AND ${noBlock} AND ${sprintEvidence}
     GROUP BY r.user_id ORDER BY ms,r.user_id LIMIT 3`).all(sprint(distance),Date.now(),viewer,viewer);
 }
 function board({all,me,now,settings},data) {
@@ -472,7 +481,7 @@ function board({all,me,now,settings},data) {
   const scores=all(`SELECT u.id,u.name,s.city,s.country,MIN(r.ms) AS ms FROM runs r JOIN users u ON r.user_id=u.id
     JOIN sr_settings s ON s.user=u.id AND s.listed=1
     WHERE ${knownRun} AND r.distance=? AND r.route_id IS NULL AND r.created BETWEEN ? AND ?
-    AND ${noBlock} ${filter} GROUP BY u.id ORDER BY ms,u.id`,distance,start,now,me,me,...params);
+    AND ${noBlock} ${filter} AND ${sprintEvidence} GROUP BY u.id ORDER BY ms,u.id`,distance,start,now,me,me,...params);
   const cities=new Map();
   let rank=0;
   scores.forEach((s,i)=>{

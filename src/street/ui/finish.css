@@ -272,18 +272,16 @@
 .dark [data-sprint=finished]:has(.st-result) .runnit-ghost-finish>.runnit-ghost-secondary {
   display:grid; place-items:center; padding:6px; letter-spacing:0;
 }
-/* Short windows keep the rematch and share actions above replay details. */
-@media (max-height:810px) {
-  .dark .st-result { reading-flow:flex-visual; }
-  .dark .st-result>.st-timeline { order:1; }
-}
 @media (max-height:730px) {
   .dark .st-result { gap:5px; }
   .dark .st-result header { min-height:clamp(152px,25dvh,176px); }
   .dark .st-result .st-timeline { padding-block:5px; }
 }
 @media (max-height:540px) {
-  .dark .st-result header { min-height:140px; }
+  .dark .st-result header { min-height:134px; }
+  .dark .st-result:has(.st-record) { gap:3px; }
+  .dark .st-result .st-record { padding-block:3px; margin-top:-8px; }
+  .dark .st-history:has(.st-result) .aero-wrap { gap:3px; }
   .dark .st-result .st-verdict { padding-block:10px 6px; }
   .dark .st-result :is(.st-race-pair,.st-standing) { padding-block:4px; gap:3px; }
   .dark .st-result .st-classification { gap:4px; }

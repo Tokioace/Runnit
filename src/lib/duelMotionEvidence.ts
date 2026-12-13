@@ -116,6 +116,8 @@ export class DuelMotionCapture {
     this.startedAtMs = startedAtMs;
   }
 
+  get hasSamples(): boolean { return this.samples.length > 0; }
+
   /** Keep previous samples but mark the explicit interruption as a gap. */
   resumeAfter(timestampMs: number): void {
     if (!Number.isFinite(timestampMs)) return;

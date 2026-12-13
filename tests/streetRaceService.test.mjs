@@ -240,3 +240,21 @@ test('owners can withdraw a route or their own public ghost without erasing pers
   assert.throws(()=>routes(db,'blue','routes.detail',{id}))
   assert.equal(db.prepare('SELECT user_id FROM runs WHERE id=?').get(ticket).user_id,'blue')
 })
+
+test('route detail and Ghost selection skip missing traces even after a stored run changes',t=>{
+  const db=accounts(t)
+  const {id}=routes(db,'red','routes.save',{name:'Public route',points:path,public:true})
+  const add=db.prepare("INSERT INTO runs(id,user_id,route_id,distance,ms,mode,created,points,eligible) VALUES(?,?,?,110,?,'route',1,?,1)")
+  add.run('full','blue',id,12000,'[{"ms":0,"m":0},{"ms":12000,"m":110}]')
+  for(const [i,trace] of [null,'','{broken','[]','[{}]'].entries()){
+    add.run(String(i),i%2?'red':'blue',id,10500,trace)
+    assert.throws(()=>routes(db,'red','routes.detail',{id,ghost:String(i)}),/nicht mehr verfügbar/)
+  }
+  add.run('zero','red',id,0,'[{},{}]')
+  const detail=()=>routes(db,'red','routes.detail',{id}).history
+  assert.deepEqual(detail().map(r=>r.id),['full'])
+  assert.equal(routes(db,'red','routes.detail',{id,ghost:'full'}).history[0].points.length,2)
+  db.prepare("UPDATE runs SET points='[]' WHERE id='full'").run()
+  assert.deepEqual(detail(),[])
+  assert.throws(()=>routes(db,'blue','routes.detail',{id,ghost:'full'}),/nicht mehr verfügbar/)
+})
