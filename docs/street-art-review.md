@@ -610,3 +610,7 @@ Nach Rückkehr ins Dokument bleibt der gestoppte Lauf sichtbar. Beim Vergleich a
 ## V127 · Wieder zum Start
 
 Nach einer Unterbrechung ersetzt der Grund das Startbanner. Modus und Distanz stehen über dem Titel. Das obere Streckenbild und die Meldung teilen sich in kurzen Fenstern die Breite. Der erste Versuch verdeckte bei mittleren Höhen das Motiv, die zweite Fassung ließ zu wenig Platz für den längeren Hinweis bei abgelehntem Standort. In der finalen Ansicht sind Vorschau, Streckenprüfung, öffentliche Freigabe und GPS-Start erreichbar.
+
+## V128 · Sichtbarer Abbruch bei der Standortsuche
+
+Beim Warten die A/B-Skizze auch nach Startfreigabe zeigen. Sie bleibt eine Zeichnung der geplanten Strecke, keine Darstellung der gemessenen Position. Verfügbare Höhe im Hochformat dem Laufmotiv geben. Im Querformat den GPS-Status und den Abbruch rechts gruppieren. Vergleich mit 320 × 504, 390 × 844 und 568 × 320, verspätete Meldung ohne GPS zusätzlich geprüft.
