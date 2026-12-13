@@ -1,4 +1,4 @@
-import {getEffectsVolume,raceSoundAllowed,sharedRaceAudioContext} from '../../lib/arcadeRaceAudio'
+import {getEffectsVolume,observeEffectsVolume,raceSoundAllowed,sharedRaceAudioContext} from '../../lib/arcadeRaceAudio'
 
 // Download only in the opening. The decoded music belongs to one visit.
 // The short crowd buffer can keep playing as the title gives way to Home.
@@ -12,8 +12,9 @@ function loadFans(ctx:AudioContext){
   return fans??=decode(ctx,'terraces').catch(err=>{fans=undefined;throw err})
 }
 export function prepareFans(){
+  if(!raceSoundAllowed())return
   const ctx=sharedRaceAudioContext()
-  if(ctx&&raceSoundAllowed())void loadFans(ctx).catch(()=>{})
+  if(ctx)void loadFans(ctx).catch(()=>{})
 }
 let stand:undefined|(()=>void)
 export function stopFans(){stand?.()}
@@ -25,6 +26,7 @@ export function entrance(){
   const tapped=performance.now()
   let src:AudioBufferSourceNode|undefined,gain:GainNode|undefined
   const stop=()=>{
+    unsubscribe()
     if(stand===stop)stand=undefined
     document.removeEventListener('visibilitychange',stop)
     window.removeEventListener('pagehide',stop)
@@ -37,6 +39,10 @@ export function entrance(){
     }
     gain?.disconnect()
   }
+  const unsubscribe=observeEffectsVolume(volume=>{
+    if(!volume)return stop()
+    gain?.gain.setTargetAtTime(.64*volume,ctx.currentTime,.008)
+  })
   const interrupt=()=>{if(ctx.state!=='running')stop()}
   stand=stop
   document.addEventListener('visibilitychange',stop)

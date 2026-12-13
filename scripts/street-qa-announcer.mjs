@@ -78,8 +78,43 @@ try{
   await voice.check()
   await page.getByRole('link',{name:'Rennen',exact:true}).click()
   assert.equal((await lines(1))[0].offset,1.4432)
+
+  // Follow the actual preview buses. Volume changes must affect every
+  // scheduled word and the crowd, including nodes with future start times.
+  await page.addInitScript(()=>{
+    window.previews=[]
+    const connect=AudioBufferSourceNode.prototype.connect
+    AudioBufferSourceNode.prototype.connect=function(destination,...args){
+      const duration=Math.round((this.buffer?.duration||0)*1000)
+      if(duration===2840 || (duration>12000 && duration<13000)){
+        const row={gain:destination.gain,stopped:false}
+        window.previews.push(row)
+        const stop=this.stop.bind(this)
+        this.stop=(...params)=>{row.stopped=true;return stop(...params)}
+      }
+      return connect.call(this,destination,...args)
+    }
+  })
+  await page.goto('/settings')
+  await page.getByText('Soundcheck').click()
+  const volume=page.getByRole('slider',{name:'Rennsignale'})
+  let count=0
+  for(const [label,n,level] of [['Ready, Set, Go!',3,1],['Fankurve',1,.64]]){
+    await volume.fill('100')
+    await btn(label).click()
+    count+=n
+    await page.waitForFunction(count=>window.previews.length===count,count)
+    await volume.fill('25')
+    await page.waitForFunction(({n,level})=>window.previews.slice(-n).every(
+      v=>!v.stopped&&Math.abs(v.gain.value-.25*level)<.002),{n,level},{timeout:1300})
+    await volume.fill('0')
+    assert.ok(await page.evaluate(()=>window.previews.every(v=>v.stopped)))
+    await volume.fill('100')
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate(()=>window.previews.length),count)
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS synchronized countdown, pause, mute, win, title, settings, replay and menu')
+  console.log('PASS synchronized countdown, pause, live preview gain, mute, win, title, settings, replay and menu')
 } catch(error){
   console.log(await page.evaluate(()=>[location.pathname,window.lines,document.body.innerText.slice(0,200)]))
   throw error

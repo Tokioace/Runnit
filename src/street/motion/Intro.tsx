@@ -1,5 +1,5 @@
 import { cityMode } from '../city/mode'
-import { letsRace } from '../motion/announcer'
+import { announcerEnabled, letsRace } from './announcer'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
@@ -9,7 +9,7 @@ import Sprinter, { animateSprinter, type Rig } from './Sprinter';
 import { getLook, writePref, type Identity, type Look } from './settings';
 import { openTrack } from './introTrack';
 import { openingTrack, prepareFans, entrance } from './openingAudio'
-import { hearCut } from './introSound';
+import { hearCut, hearLogo } from './introSound';
 import './intro.css';
 
 // The ninth shot holds until the player taps. The first eight follow the
@@ -149,7 +149,10 @@ export default function Intro({ userId }: Identity) {
   const [shot, cut] = useState(() => reduce ? finalShot : 0);
   const [visible, show] = useState(() => !document.hidden);
   const [music, setMusic] = useState(getMusicPreferences);
+  const voice = announcerEnabled() && raceSoundAllowed();
+  const audible = (music.enabled && music.volume > 0) || (voice && shot < finalShot);
   const track=useMemo(openingTrack,[]);
+  const logoStop=useRef<(()=>void)|undefined>();
   useEffect(()=>{
     if (raceSoundAllowed()) prepareFans();
     return track.stop;
@@ -200,16 +203,27 @@ export default function Intro({ userId }: Identity) {
     };
   }, [shot, visible, track]);
   useEffect(()=>{
-    if(!visible || reduce || !music.enabled || !music.volume){
+    if(!visible || reduce || !audible){
       track.stop();
       return;
     }
     return hearCut(shot,started.current,setBlocked,track,cutTimes[shot]);
-  },[shot,visible,reduce,music,track]);
+  },[shot,visible,reduce,music,audible,track]);
+  // The title call belongs to the reveal. Changing the music mid-word
+  // must neither restart it nor cut it off.
+  // Let the last syllable ring into the start screen if the audio clock
+  // lags the visual cut. A replay, reduced motion or leaving stops it.
+  useEffect(()=>()=>logoStop.current?.(),[]);
+  useEffect(()=>{
+    if (shot===finalShot && voice && !reduce) return;
+    logoStop.current?.();
+    logoStop.current=shot===7 && voice && !reduce
+      ? hearLogo(started.current,track,cutTimes[shot]) : undefined;
+  },[shot,voice,reduce,track]);
   const home = () => go('/', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}
     onClickCapture={event=>{
-      if (music.enabled && music.volume && blocked && !(event.target as Element).closest('.run-music')) unlockScore();
+      if (audible && blocked && !(event.target as Element).closest('button,a')) unlockScore();
     }}>
     <div className="run-frame" aria-hidden="true">
       {shot===0 && <>
@@ -242,13 +256,18 @@ export default function Intro({ userId }: Identity) {
         setMusicPreferences(next);
         setMusic(next);
       }}>{music.enabled ? <Volume2 size={20}/> : <VolumeX size={20}/>}</button>
-    {shot < finalShot && blocked && music.enabled && music.volume>0 &&
-      <button className="aero-button run-listen" onClick={()=>setMusicPreferences(music)}>
+    {shot < finalShot && blocked && audible &&
+      <button className="aero-button run-listen" data-quiet onClick={unlockScore}>
         <Volume2 size={18} aria-hidden/> Ton aktivieren
       </button>}
     {shot < finalShot ? <button className="aero-button run-skip" onClick={home}>Überspringen <SkipForward size={15}/></button> :
       <>
-        {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{track.stop();elapsed.current=0;cut(0)}}><RotateCcw size={16}/> Intro</button>}
+        {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{
+          if(audible||voice)unlockScore();
+          track.stop();
+          elapsed.current=0;
+          cut(0);
+        }}><RotateCcw size={16}/> Intro</button>}
         <button className="aero-cta run-start" data-quiet onClick={()=>{
           track.stop();
           try { entrance(); } catch { /* Audio must never block the entrance. */ }

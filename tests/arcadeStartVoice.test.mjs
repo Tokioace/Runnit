@@ -1,6 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { registerStartVoice, scheduleArcadeStartSfx, setRaceAudioMuted } from '../src/lib/arcadeRaceAudio.ts'
+import { getEffectsVolume, observeEffectsVolume, registerStartVoice, scheduleArcadeStartSfx,
+  setEffectsVolume, setRaceAudioMuted } from '../src/lib/arcadeRaceAudio.ts'
+
+test('a muted preview can retire while notifying listeners without replaying on unmute',()=>{
+  const saved=getEffectsVolume()
+  const preview=[],other=[]
+  const detach=observeEffectsVolume(value=>{
+    preview.push(value)
+    if(!value)detach()
+  })
+  const unsubscribe=observeEffectsVolume(value=>other.push(value))
+  try{
+    setEffectsVolume(.25)
+    setEffectsVolume(NaN)
+    setRaceAudioMuted(true)
+    setEffectsVolume(.8)
+    assert.equal(getEffectsVolume(),.8)
+    setRaceAudioMuted(false)
+    setEffectsVolume(0)
+    unsubscribe()
+    setEffectsVolume(1)
+    assert.deepEqual(preview,[.25,0])
+    assert.deepEqual(other,[.25,0,0,.8,0])
+  }finally{
+    detach()
+    unsubscribe()
+    setRaceAudioMuted(false)
+    setEffectsVolume(saved)
+  }
+})
 
 test('announcer uses the original GO deadline, stops on abort or interruption and cannot break the tones',()=>{
   const original=globalThis.window, date=Date.now

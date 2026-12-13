@@ -22,7 +22,7 @@ Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordi
 
 Nur im WebGL-Zieleinlauf des Intros wird das Karomuster direkt auf das schwingende Band gezeichnet. Die beiden Reihen der blau-silbernen Karos und die schmale Limettenkante folgen der Geometrie bis zum Ausblenden. Bei 1.065 ms müssen beide losen Enden noch zu sehen sein und unter den Gesichtern vorbeifliegen. Die Variante ohne WebGL behält das eigene zweidimensionale Band.
 
-Die Musikfreigabe erfolgt innerhalb der Berührung am gemeinsamen Audiokontext. Mit `node scripts/street-qa-intro-audio.mjs` lokal die gesperrte Wiedergabe simulieren. Musik muss auch bei stummen Rennsignalen starten. Der Musikschalter bleibt wie bisher die übergeordnete Freigabe des Introtons. Den stummen Fall auch bis nach dem Startknopf prüfen.
+Die Musikfreigabe erfolgt innerhalb der Berührung am gemeinsamen Audiokontext. Mit `node scripts/street-qa-intro-audio.mjs` lokal die gesperrte Wiedergabe simulieren. Musik muss auch bei stummen Rennsignalen starten. Der RUNNIT-Ruf hängt von Arcade-Stimme und Rennsignalen ab. Ohne Musik muss die Ansage einmal beim Logo einsetzen, ohne dass das Musikstück geladen wird. Sie darf beim Einschalten der Musik und beim Wechsel zur letzten Einstellung ausklingen. Bei gesperrtem Ton muss „Intro wiederholen“ die Audiofreigabe auch ohne Tastentöne versuchen. Den vollständig stummen Fall bis nach dem Startknopf prüfen.
 
 ## Kosten des aktuellen Bildaufbaus
 

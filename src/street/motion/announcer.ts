@@ -1,4 +1,4 @@
-import { getEffectsVolume, raceSoundAllowed, registerStartVoice, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
+import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, registerStartVoice, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { readPref, writePref } from './settings'
 
 // One locally produced mono reel. Offsets and lengths in seconds, separated
@@ -36,7 +36,7 @@ function load(ctx:AudioContext){
   }).catch(error=>{reel=undefined;throw error})
 }
 export function warmAnnouncer(){
-  if(!enabled||!getEffectsVolume())return
+  if(!enabled||!raceSoundAllowed())return
   const ctx=sharedRaceAudioContext()
   if(ctx)void load(ctx).catch(()=>{})
 }
@@ -44,7 +44,7 @@ export function warmAnnouncer(){
 // Absolute times on the shared audio clock. Skip missed words individually.
 // Stopping a line also invalidates a fetch/decode that is still in flight.
 function schedule(ctx:AudioContext,beats:readonly Beat[],strict=false,level=1){
-  if(!enabled||!getEffectsVolume()||document.hidden)return
+  if(!enabled||!raceSoundAllowed()||document.hidden)return
   current?.()
   const sources:AudioBufferSourceNode[]=[]
   let gain:GainNode|undefined
@@ -54,6 +54,7 @@ function schedule(ctx:AudioContext,beats:readonly Beat[],strict=false,level=1){
   const clock=ctx.currentTime
   const unlocking=ctx.state==='suspended'
   const stop=()=>{
+    unsubscribe()
     clearTimeout(expiry)
     pending=undefined
     if(current===stop)current=undefined
@@ -69,6 +70,12 @@ function schedule(ctx:AudioContext,beats:readonly Beat[],strict=false,level=1){
     sources.length=0
     gain?.disconnect()
   }
+  // Subscribe before decoding. Muting must retire the pending line as
+  // well, even if volume is restored before the download completes.
+  const unsubscribe=observeEffectsVolume(volume=>{
+    if(!volume)return stop()
+    gain?.gain.setTargetAtTime(volume*level,ctx.currentTime,.008)
+  })
   const interrupt=()=>{
     if(ctx.state!=='running')stop()
     else if(pending)play(pending)
@@ -86,7 +93,7 @@ function schedule(ctx:AudioContext,beats:readonly Beat[],strict=false,level=1){
     pending=undefined
     clearTimeout(expiry)
     const age=(performance.now()-requested)/1000
-    if(document.hidden||ctx.state!=='running'||!getEffectsVolume()||
+    if(document.hidden||ctx.state!=='running'||!raceSoundAllowed()||
         ((!strict||unlocking)&&age>.55))return stop()
     const drift=strict&&unlocking?Math.max(0,age-(ctx.currentTime-clock)):0
     try{
@@ -125,7 +132,7 @@ export function announce(ctx:AudioContext,call:Call,delay=0){
   return schedule(ctx,[[call,ctx.currentTime+delay]],false,call==='logo'?.99:.91)
 }
 export function audition(call:Call|'countdown'){
-  if(!enabled||document.hidden||!getEffectsVolume())return
+  if(!enabled||document.hidden||!raceSoundAllowed())return
   const ctx=sharedRaceAudioContext()
   if(!ctx)return
   if(ctx.state!=='running')void ctx.resume().catch(()=>{})

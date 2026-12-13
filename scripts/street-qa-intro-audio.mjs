@@ -7,7 +7,7 @@ assert.equal(target.protocol, 'http:')
 const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const browser = await chromium.launch({ executablePath: process.env.STREET_QA_BROWSER })
 const errors = []
-async function intro(enabled, volume) {
+async function intro(enabled, volume, effects = 0) {
   const page = await browser.newPage({
     baseURL: target.origin, viewport: { width:390, height:844 },
     isMobile:true, hasTouch:true, serviceWorkers:'block', reducedMotion:'no-preference'
@@ -16,11 +16,12 @@ async function intro(enabled, volume) {
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', route =>
     new URL(route.request().url()).origin === target.origin ? route.continue() : route.abort())
-  await page.addInitScript(({enabled,volume}) => {
+  await page.addInitScript(({enabled,volume,effects}) => {
     localStorage.setItem('runnit:music-enabled', enabled ? '1' : '0')
     localStorage.setItem('runnit:music-volume-v2', String(volume))
-    localStorage.setItem('runnit:sfx-volume', '0')
-    window.audioLog = { contexts:0, resumes:0, songs:0, effects:0 }
+    localStorage.setItem('runnit:sfx-volume', String(effects))
+    localStorage.setItem('runnit:street:v1:[null,"buttons"]','off')
+    window.audioLog = { contexts:0, resumes:0, songs:0, effects:0, logos:0, cuts:0 }
     const log = window.audioLog
     window.AudioContext = class extends window.AudioContext {
       constructor(...args) {
@@ -40,11 +41,19 @@ async function intro(enabled, volume) {
     }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function(...args) {
+      if (args.length === 3 && args[1] === .04 && this.buffer.duration > 12) {
+        log.logos++
+        const stop = this.stop.bind(this)
+        this.stop = (...params) => {
+          if (this.context.currentTime < args[0] + args[2] - .03) log.cuts++
+          return stop(...params)
+        }
+      }
       if (Math.round(this.buffer.duration * 1000) === 16000) log.songs++
       else log.effects++
       return start.apply(this,args)
     }
-  }, {enabled,volume})
+  }, {enabled,volume,effects})
   const files = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
@@ -79,6 +88,32 @@ try {
   assert.deepEqual(files, ['/street/slipstream.mp3'])
   await music.close()
 
+  // Arcade voice is independent of music. Unlock the suspended clock with
+  // a tap, then change music while the title call is already scheduled.
+  const {page:voice,files:voiceFiles} = await intro(false,.2,1)
+  await voice.waitForFunction(() => window.ctx)
+  await voice.evaluate(() => window.ctx.suspend())
+  await voice.getByRole('button',{name:'Ton aktivieren'}).tap()
+  await voice.waitForFunction(() => window.audioLog.logos === 1, null, {timeout:26000})
+  assert.ok(!voiceFiles.includes('/street/slipstream.mp3'))
+  assert.equal(await voice.evaluate(() => window.audioLog.songs),0)
+  const switchMusic = voice.getByRole('button',{name:'Hintergrundmusik'})
+  await switchMusic.tap()
+  await switchMusic.tap()
+  await voice.locator('.run-start').waitFor()
+  await voice.waitForTimeout(700)
+  const calls = await voice.evaluate(() => window.audioLog)
+  assert.equal(calls.logos,1)
+  assert.equal(calls.cuts,0)
+  // A replay tap is itself the gesture even when the music and the
+  // interface feedback are disabled. The voice needs the shared clock.
+  await voice.evaluate(()=>window.ctx.suspend())
+  const resumes=await voice.evaluate(()=>window.audioLog.resumes)
+  await voice.getByRole('button',{name:'Intro wiederholen'}).tap()
+  await voice.waitForFunction(n=>window.ctx.state==='running'&&window.audioLog.resumes===n+1,resumes,{timeout:2000})
+  assert.equal(await voice.evaluate(()=>window.audioLog.songs),calls.songs)
+  await voice.close()
+
   for (const [enabled,volume] of [[true,0],[false,.2]]) {
     const {page:silent,files} = await intro(enabled,volume)
     await silent.touchscreen.tap(155,350)
@@ -90,5 +125,5 @@ try {
     await silent.close()
   }
   assert.deepEqual(errors, [])
-  console.log('PASS music-only gesture unlock, no duplicate score, silent intro and CTA allocate no audio')
+  console.log('PASS independent music and voice unlock, no duplicate score or logo, silent intro and CTA allocate no audio')
 } finally { await browser.close() }

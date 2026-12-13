@@ -39,14 +39,28 @@ try {
 } catch { /* Storage is optional. */ }
 export function raceSoundAllowed() { return !isMuted && effectsVolume > 0; }
 export function getEffectsVolume() { return effectsVolume; }
+// Long-lived Street voices and crowd previews can already be scheduled
+// when the slider moves. Observers do not create or unlock any audio.
+const effectsListeners = new Set<(volume: number) => void>();
+export function observeEffectsVolume(listener: (volume: number) => void) {
+  effectsListeners.add(listener);
+  return () => { effectsListeners.delete(listener); };
+}
+function notifyEffectsVolume() {
+  for (const listener of effectsListeners) {
+    try { listener(isMuted ? 0 : effectsVolume); } catch { /* Optional audio may have been retired. */ }
+  }
+}
 export function setEffectsVolume(value: number) {
   if (!Number.isFinite(value)) return;
   effectsVolume = Math.max(0, Math.min(1, value));
   try { localStorage.setItem('runnit:sfx-volume', String(effectsVolume)); } catch {}
+  notifyEffectsVolume();
 }
 
 export function setRaceAudioMuted(muted: boolean) {
   isMuted = muted;
+  notifyEffectsVolume();
 }
 
 /** Call synchronously from the user's tap (iOS Safari gesture policy). */

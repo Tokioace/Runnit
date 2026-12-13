@@ -105,14 +105,38 @@ function score(ctx: AudioContext, shot: number, elapsed: number, level: number) 
   return stop;
 }
 
+// The announcer uses the same clock when music is playing, otherwise the
+// reveal's own timeline. Never queue a missed title on a late unlock.
+export function hearLogo(started:number, track:ReturnType<typeof openingTrack>, offset:number) {
+  const ctx=sharedRaceAudioContext();
+  if (!ctx || document.hidden) return;
+  let stop:(()=>void)|undefined;
+  const play=()=>{
+    if(ctx.state !== 'running') return;
+    ctx.removeEventListener('statechange',play);
+    const elapsed=(performance.now()-started)/1000;
+    if(document.hidden || !raceSoundAllowed() || elapsed>=.63) return;
+    const position=track.position();
+    const logoTime=position===undefined?elapsed:(position-offset)/1000;
+    stop=announce(ctx,'logo',Math.min(.78,Math.max(0,.52-logoTime)));
+  };
+  ctx.addEventListener('statechange',play);
+  play();
+  return ()=>{
+    ctx.removeEventListener('statechange',play);
+    stop?.();
+  };
+}
+
 export function hearCut(shot:number, started:number, blocked:(value:boolean)=>void,
   track:ReturnType<typeof openingTrack>, offset:number) {
   const music=getMusicPreferences();
-  const level=.48*Math.sqrt(music.volume)*getEffectsVolume();
-  if(!music.enabled || !music.volume) return;
+  const scoreOn=music.enabled && music.volume>0;
+  const level=scoreOn ? .48*Math.sqrt(music.volume)*getEffectsVolume() : 0;
+  if(!scoreOn) track.stop();
   const ctx=sharedRaceAudioContext();
   if(!ctx) return;
-  void track.load(ctx).catch(()=>{});
+  if(scoreOn) void track.load(ctx).catch(()=>{});
   let cancel:(()=>void)|undefined;
   const stop=()=>{ cancel?.(); cancel=undefined; };
   const sync=()=>{
@@ -124,15 +148,11 @@ export function hearCut(shot:number, started:number, blocked:(value:boolean)=>vo
       return;
     }
     blocked(false);
-    track.sync(ctx,started-offset,music.volume);
+    if(scoreOn) track.sync(ctx,started-offset,music.volume);
     if(!cancel && level>0 && raceSoundAllowed()) {
       try {
         const elapsed=(performance.now()-started)/1000;
-        const stopScore=score(ctx,shot,elapsed,level);
-        const position=track.position();
-        const logoTime=position===undefined?elapsed:(position-offset)/1000;
-        const title=shot===7 && elapsed<.63 ? announce(ctx,'logo',Math.min(.78,Math.max(0,.52-logoTime))) : undefined;
-        cancel=()=>{title?.();stopScore();};
+        cancel=score(ctx,shot,elapsed,level);
       }
       catch { /* Video continues silently. */ }
     }
