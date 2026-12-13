@@ -63,3 +63,33 @@ export function assertDeferredScreens(report) {
     throw new Error('MapLibre JavaScript must be present only in deferred chunks');
   }
 }
+
+// The regular build is also the input to the Capacitor shell. Check every
+// emitted chunk (including lazy screens) and Vite's standalone worker assets.
+// Shared Street UI can leave inert module initialization after tree shaking,
+// so check the emitted transport strings as well as dedicated client modules.
+export function assertRegularAppBundle(bundle) {
+  let app = false;
+  let client = false;
+  for (const output of Object.values(bundle)) {
+    let code;
+    if (output.type === 'chunk') {
+      code = output.code;
+      for (const [id, module] of Object.entries(output.modules)) {
+        const path = id.replaceAll('\\', '/').split('?')[0];
+        if (/\/src\/street\/(?:localClient\.ts|Street\.tsx|city\/data\.ts)$/.test(path)) {
+          throw new Error('Isolated Street preview module in regular build');
+        }
+        if (!module.renderedLength) continue;
+        if (path.endsWith('/src/App.tsx')) app = true;
+        if (path.endsWith('/src/lib/supabaseClient.ts')) client = true;
+      }
+    } else if (output.type === 'asset' && /\.[cm]?js$/i.test(output.fileName)) {
+      code = typeof output.source === 'string' ? output.source : Buffer.from(output.source).toString('utf8');
+    } else continue;
+    if (code.includes('/api/street') || code.includes('isolated-web-preview')) {
+      throw new Error('Isolated Street preview transport in regular build');
+    }
+  }
+  if (!app || !client) throw new Error('Regular App and Supabase client required');
+}
