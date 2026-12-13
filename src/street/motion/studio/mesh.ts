@@ -10,7 +10,7 @@ const {sin,cos,PI,abs,pow} = Math;
 const tau=2*PI;
 export const stride=12;
 const ink='#070f22', rubber='#101730', ice='#e6f4ff', silver='#94a8c7';
-const face=1, chest=2, sleeve=3, trouser=4, visor=5, metallic=6, fibre=7, dermis=8, ground=9, footwear=10;
+const face=1, chest=2, sleeve=3, trouser=4, visor=5, metallic=6, fibre=7, dermis=8, ground=9, footwear=10, crop=11;
 const white='#ffffff';
 
 // Keep the original proportions and UV coordinates, but round the
@@ -216,15 +216,31 @@ export function tailor(kit:Look, sample?:Sample):Model {
   }
   const braids=kit.hair===5, knot=kit.hair===6;
   const short=kit.hair===3, buzz=kit.hair===4, tail=kit.hair===2||braids||knot, curls=kit.hair===1;
+  // Fit the fade to the same skull sections as the face. The temples
+  // recede before the sideburn, and the back follows the nape.
+  const cropped=buzz||short||kit.hair===0;
   surface((a,v)=>{
-    const fade=.5-.5*cos(a),edge=1.09+1.46*fade+.053*cos(4*a)+.027*sin(7*a)+.009*cos(16*a);
-    const groove=tail?.009*sin(18*a+v*2):.009*sin(18*a);
-    // Tuck the lower edge beneath the scalp instead of ending in an open rim.
-    const h=.01+v*edge, size=(buzz?1.005:1.04)+groove-.15*v**28;
-    return [cranium*9.31*sin(a)*sin(h)*size,168.5+11.35*cos(h)*size,-1.1+11.2*cos(a)*sin(h)*size];
-  },hair,fibre,72,22);
-  for(const s of [-1,1]){
-    strand([s*7.9*cranium,172,3.5],[s*8.46*cranium,165.38,2.31],1.22,hair,fibre,[s*.31,0,.42],.15);
+    const fade=.5-.5*cos(a);
+    const temple=Math.exp(-(((abs(a)-.86)/.32)**2));
+    const sideburn=Math.exp(-(((abs(a)-1.31)/.11)**2));
+    const edge=1.106+1.406*fade+.021*cos(5*a)+.019*sin(7*a)+.006*cos(16*a)
+      -.11*temple+.18*sideburn+.026*sin(2*a);
+    const h=.01+v*edge;
+    const size=buzz?.984:1.034;
+    const capY=168.5+11.35*cos(h)*size;
+    const capX=9.31*size*sin(h), capZ=11.2*size*sin(h);
+    if(h<=.6)return [cranium*capX*sin(a),capY,-1.1+capZ*cos(a)];
+    const y=168.5+11.35*cos(h);
+    const [,w,d,,z=-1.1]=headSection(y);
+    const sheen=cropped?.007*sin(39*a+v*5):.08*sin(18*a+v*2);
+    const radius=(buzz?.38:1.04)*(1-.73*v**5)+sheen-.56*v**32;
+    const t=Math.min(1,(h-.6)/.31), blend=t*t*(3-2*t);
+    const width=capX+(w+radius-capX)*blend;
+    const depth=capZ+(d+radius-capZ)*blend;
+    return [cranium*width*sin(a),capY+(y-capY)*blend,-1.1+(z+1.1)*blend+depth*cos(a)];
+  },hair,cropped?crop:fibre,80,24);
+  if(!buzz)for(const s of [-1,1]){
+    strand([s*7.9*cranium,172,3.5],[s*8.46*cranium,165.38,2.31],.94,hair,fibre,[s*.31,0,.42],.09);
   }
   if(tail){
     // Start the tied sections under the hairline, then arc them over the
@@ -237,11 +253,11 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const edge=1.08+.61*(1-cos(a))+.061*sin(phase)+.055*cos(a*6.1);
       const x=8.06*cranium*sin(a)*sin(edge), y=168.5+9.71*cos(edge), z=-1.24+9.36*cos(a)*sin(edge);
       surface((u,v)=>{
-        const lift=sin(PI*v), w=.18+(1.01+.19*cos(phase))*sin(v**.69*PI);
+        const lift=sin(PI*v), w=.13+(.93+.24*cos(phase))*sin(v**.76*PI);
         const lateral=(x+sin(a)*.95)*(1-v)+sin(a)*3.46*v;
         return [lateral+lift*(2.08*sin(a)+sweep*(1-v))+w*sin(u),y+(179.85-y)*v+
-          lift*(4.16+.63*cos(5.1*a)+.46*sin(phase)-1.21*a*a)+w*cos(u)*v,
-          z+(-10-z)*v+lift*(3.52+1.49*cos(a)+.43*cos(phase))+w*cos(u)*(.58+.42*v)*(1-v)];
+          lift*(3.91+.67*cos(5.1*a)+.54*sin(phase)-1.08*a*a)+w*cos(u)*v,
+          z+(-10-z)*v+lift*(3.49+1.44*cos(a)+.46*cos(phase))+w*cos(u)*(.58+.42*v)*(1-v)];
       },hair,fibre,7,12);
     }
   }
@@ -317,8 +333,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
   } else if(!buzz) {
     // Broad, flattened locks overlap at the hairline and sweep backwards.
     // The tips share a direction rather than pointing out radially.
-    const length=short?.57:1;
-    round(0,174.78,-1.34,9.23*cranium,short?6.2:7.31,10.14,hair,fibre,32,14);
+    const length=short?.49:1;
+    round(0,174.14,-2.14,8.7*cranium,short?5.66:6.16,9.01,hair,fibre,32,14);
     // Taper each blade in two axes. Its curved spine twists from a broad
     // rooted section into a sharp swept tip. Short hair uses the same part.
     function blade(from:Point,to:Point,width:number,bow:Point,twist:number){
@@ -327,7 +343,9 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const path=diff(to,from), across=normal(path,[0,1,0]), depth=normal(across,path);
       surface((a,v)=>{
         const lift=sin(PI*v), roll=twist*(v-.5);
-        const w=width*(1-v**1.67)*(.55+.55*lift)+.012;
+        // Bury and taper the root, so a side view never exposes the
+        // rectangular end of a lock at the temple or hairline.
+        const w=width*(1-v**1.67)*(.55+.55*lift)*Math.min(1,.03+v*5.2)+.012;
         const u=w*sin(a), d=w*cos(a)*.58;
         const side=u*cos(roll)-d*sin(roll), up=d*cos(roll)+u*sin(roll);
         function at(i:number){return from[i]+path[i]*v+bow[i]*lift+across[i]*side+depth[i]*up}
@@ -339,31 +357,53 @@ export function tailor(kit:Look, sample?:Sample):Model {
       for(let i=0;i<count;i++){
         const a=(i/(count-1)-.5)*2.65+.088*sin(layer*4+i);
         const sweep=layer/4;
-        const x=7.21*sin(a)*cranium, y=172.2+3.1*cos(a)-layer*1.65;
-        const z=4.26*cos(a)-layer*2.9;
-        const rise=length*(6.47+2.81*cos(i*4.1+layer)+2*sin(3*a)-2.48*sweep);
-        const side=length*(6.4*sin(a)-1.04+1.84*cos(4*i));
-        const trail=length*(13.5+3.17*cos(4.1*i+layer)-sweep*3);
-        blade([x,y,z],[x+side,y+rise,z-trail],short?2.16:2.72,
+        const x=(7.21-2.81*sweep*sweep)*sin(a)*cranium, y=172.2+3.1*cos(a)-layer*1.18;
+        const z=4.26*cos(a)-layer*2.23;
+        const rise=length*(5.65+2.59*cos(i*4.1+layer)+2*sin(3*a)-2.29*sweep);
+        const side=length*(4.75*sin(a)-1.04+1.84*cos(4*i+layer))+1.57*sweep*sweep*sin(a);
+        const trail=length*(11.4+3.1*cos(4.1*i+layer)-sweep*3.1);
+        blade([x,y,z],[x+side,y+rise,z-trail],short?1.94:2.73,
           [side*.12,(2.74+cos(3.2*i+layer))*length+1.03,1.3*cos(a)],2.3*sin(a));
+      }
+    }
+    if(short){
+      // Bridge the part with overlapping sweeps. The clipped
+      // material is for the fade, never a visible patch on the crown.
+      for(let j=0;j<5;j++){
+        const a=j-2;
+        blade([a*2.19*cranium,176.1,5.92-.34*a*a],[a*2.82*cranium+1.67,180.94+.54*sin(3*j),-6.73],
+          2.49,[-1.38,3.04-.29*abs(a),1.26],.22*a);
       }
     }
     for(let i=0;i<14;i++){
       const a=i/6.5-1;
       const root:Point=[a*7.68,176.8-abs(a)*2,4.92-3.1*a*a];
-      const tip:Point=[a*10.34+2.28,177.64+2.14*sin(i*3.47)+length*4,-5.27-length*3.68-a*a];
+      const tip:Point=[a*8.46+1.63,176.33+1.53*sin(i*3.47)+length*3.23,-5.27-length*3.68-a*a];
       blade(root,tip,2.82,[2.08,2.6,.89],1.26);
     }
     // Front locks frame the brow and lift into one asymmetrical crest.
     for(let i=0;i<13;i++){
       const a=i/6-1;
-      const root:Point=[a*7.26*cranium,173.21-abs(a)*2,6.12-3.85*a*a];
-      const tip:Point=[a*10.51*cranium+length*(4.41+1.16*sin(i*3.47)),
-        179.1-4.77*a*a+length*(4.84+2.25*sin(i*2.7)),1.44-5*a*a-1.42*cos(i*3.2)];
-      blade(root,tip,2.52,[-1.42,1.02,4.41-1.62*a*a],1.51);
-      if(!short)blade(root,[tip[0]-5.47,tip[1]-1.86,tip[2]-4.07],1.87,[.67,1.67,4.19],-1.42);
+      const root:Point=[a*7.26*cranium,172.71-abs(a)*1.84,6.83-4.01*a*a];
+      // Three offset peaks. The longer crest cuts across the silhouette,
+      // with the short cut keeping more forehead and less temple mass.
+      const crest=i<4?-.77:i<10?.11:.83;
+      const rise=(i<4?6.17:i<10?10.12:4.71)-abs(crest-a)*10;
+      const tip:Point=[(6.7*a+3.25*crest)*cranium+length*(5.72+1.6*sin(i*3.47)),
+        176.23-3.54*a*a+length*(rise+1.16*sin(i*2.7)),.43-5*a*a-1.42*cos(i*3.2)];
+      blade(root,tip,short?2.35:2.59,[-1.24,1.14,4.82-1.37*a*a],1.51);
+      if(!short)blade(root,[tip[0]-5.47,tip[1]-1.86,tip[2]-4.07],1.87,[.67,1.67,3.86],-1.42);
     }
     for(const s of [-1,1]){
+      // Overlap the fade with short swept sections rather than leaving
+      // isolated clumps protruding from the side of the scalp.
+      for(let j=0;j<6;j++){
+        const z=5.38-j*2.15, h=173.5-j*.4+.31*sin(3*j+s);
+        const x=cranium*s*(7.04-.048*z*z);
+        const sweep=short?4.7:7.1;
+        blade([x,h,z],[(8.17-j*.24)*s*cranium,h+2.42+length*(.55+cos(j)),z-sweep],
+          1.64+.16*cos(j*4),[2.02*s*cranium,.98,-.19],.96*s);
+      }
       blade([6.46*s*cranium,175.8,4.77],[8.46*s*cranium,167.97,4.82],1.31,[1.12*s,.29,1.08],.81);
       blade([5.64*s*cranium,174.78,5.51],[10.23*s*cranium,171.04,2.41],1.45,[1.13*s,1.82,1.21],1.07);
     }

@@ -54,3 +54,7 @@ Das WebGL-Modell verwendet fünf Farbplätze für Stoff, Akzent, Haut, Haare und
 Mit `scripts/street-qa-palette.mjs` gegen die lokale Vorschau die übertragenen Geometriebytes und die Porträts nach dem Neuladen prüfen. Bei `scripts/street-studio-gallery.mjs` wird vor dem Export zusätzlich ein anders eingefärbtes Gesicht in den Katalog gerendert. Das Live-Porträt davor und danach muss identisch sein.
 
 Die Live-Textur bleibt 1024 × 1024 Pixel groß. Eine Zeichenfläche mit 512 × 512 Pixeln befüllt nur geänderte Felder über WebGL 2. Die Auswahl von Haarfarbe oder Hautton aktualisiert das Kopffeld. Die Stoffwahl kann auch dessen Rand betreffen, weil das Rückensignet über die Texturgrenze läuft. Alle betroffenen Bereiche werden vor dem gemeinsamen Aufbau der Mipmaps übertragen. Prüfen mit `scripts/street-qa-palette.mjs`, insbesondere bei einem Wechsel von oder zu Eisweiß. Die erfassten Bytewerte gelten für das Basisbild und erlauben keine Aussage über Treiberkopien oder Zeitgewinn.
+
+## Haaransatz und Kurzhaar
+
+Die Kappe folgt den Querschnitten des Kopfes. An den Schläfen und im Nacken läuft sie schmal aus. Material 11 verbindet Haarfarbe und Hautton über die Seitenhöhe. Für den Buzz Cut wird das Stoppelmuster im Fragment-Shader für die Entfernung gefiltert. Bei jeder Änderung auch mit gedrehter Figur den Übergang von der Kappe zu den Strähnen prüfen. Mit `scripts/street-qa-hair.mjs` die fünf Ansichten im Creator aufnehmen und nach der Freigabe den Katalog über `scripts/street-studio-gallery.mjs` aus demselben Modell erzeugen.

@@ -56,6 +56,10 @@ void main(){
   normal=norm;
   cloth=color;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
+  if(finish==11){
+    float fade=smoothstep(.57,1.,seam.y)*(.15+.39*(1.-smoothstep(167.,174.,p.y)));
+    cloth=mix(cloth,dyes[2],fade);
+  }
   uv=seam.xy;
   place=p;
   gl_Position=vec4(q.xy*(2.*camera.y)/vec2(camera.z,crop.z),-q.z,eye.z);
@@ -164,6 +168,12 @@ void main(){
     c+=vec3(.88,.97,1.)*specular;
     c+=vec3(.47,.68,.95)*(1.-smoothstep(.00,.012,abs(R.x+.24*R.y+.18)));
     c+=vec3(.75,.95,1.)*pow(max(0.,1.-length((uv-vec2(.66,.22))*vec2(4.,2.))),6.);
+  }
+  if(finish==11){
+    // Soft stubble, without the broad highlight ribbons of long hair.
+    vec2 cell=floor(uv*vec2(330.,105.));
+    float speck=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
+    c*=.88+(speck-.5)*.32*(1.-smoothstep(.002,.011,fwidth(uv.x)));
   }
   if(hair){
     float strand=uv.x*166.+uv.y*5.+sin(uv.y*8.);
