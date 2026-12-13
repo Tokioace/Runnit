@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
+import { Badge, profilePath, stamp } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -22,11 +23,13 @@ type Inbox = {
   next?: { room: string; title: string; distance: number | null; time: number };
 };
 type Profile = {
+  medals: {id:string; name:string; earned:boolean; xp:number; description:string}[];
   city: string; level: number; xp: number; records: Partial<Record<number,number>>;
   distance: number; dna: {speed: number | null; wins: number; duels: number};
   recent: {ms:number; distance:number}[];
 };
-type Board = {scores: {id:string; name:string; ms:number; rank:number}[]};
+type Score = {id:string; name:string; ms:number; rank:number};
+type Board = {scores:Score[]; mine?:Score};
 type Snapshot = { profile?: Profile; inbox?: Inbox };
 
 
@@ -112,30 +115,42 @@ export function SprintNumber({ distance }: {distance:number}) {
 }
 
 function Standings({userId,distance,sprint}:{userId?:string;distance:number;sprint:number}){
-  const [scores, setScores] = useState<Board['scores']>();
+  const [board, setBoard] = useState<Board>();
+  const scores = board?.scores;
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(()=>{
     const controller=new AbortController();
     const update=createFinishRefresh(async()=>{
-      const rows=userId
-        ? (await api<Board>('social.board',{distance,scope:'global',season:false},controller.signal)).scores
-        : (await api<Summary>('summary',{},controller.signal)).leaders.map((row,_,all)=>({
+      const result: Board = userId
+        ? await api<Board>('social.board',{distance,scope:'global',season:false},controller.signal)
+        : {scores:(await api<Summary>('summary',{},controller.signal)).leaders.map((row,_,all)=>({
           name:row.name,ms:row.ms,id:row.user_id,rank:all.findIndex(s=>s.ms===row.ms)+1
-        }));
-      if(!controller.signal.aborted){ setScores(rows.slice(0,3)); setFailed(false); }
-    },()=>{ if(!controller.signal.aborted){ setFailed(true);setScores(undefined); } });
+        }))};
+      if(!controller.signal.aborted){
+        setBoard({scores:result.scores.slice(0,3), mine:result.mine});
+        setFailed(false);
+      }
+    },()=>{ if(!controller.signal.aborted){ setFailed(true);setBoard(undefined); } });
     const read=()=>{ void update.refresh(true); };
     const close=subscribeVisibleRefresh(read,window,document);
     read();
     return ()=>{close();update.close();controller.abort();};
   },[userId,distance,attempt]);
   return <section className="aero-glass sr-standings">
-    <Link to={'/leaderboard?distance='+distance+'&all=1'}><h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>· {distance} m · Global</span></h2><ChevronRight aria-hidden /></Link>
+    <Link className="sr-board-title" to={'/leaderboard?distance='+distance+'&all=1'}>
+      <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · Global</span></h2>
+      {board?.mine && !scores?.some(s => s.id===userId) && <b>Du #{board.mine.rank}</b>}
+      <ChevronRight aria-hidden />
+    </Link>
     {scores?.length ? <ol>{scores.map(entry => (
       <li key={entry.id}>
-        <Link to={'/community-profile/'+encodeURIComponent(entry.id)} className={entry.id===userId ? 'sr-me' : ''}>
-          <span>{entry.rank}</span><b>{entry.id===userId ? 'Du' : entry.name}</b>
+        <Link to={profilePath(entry.id)+'?distance='+distance} className={entry.id===userId ? 'sr-me' : ''}>
+          <span className="sr-place">{entry.rank}</span>
+          <span className="sr-racer" aria-hidden>
+            {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
+          </span>
+          <b>{entry.id===userId ? 'Du' : entry.name}</b>
           <strong>{formatRaceTime(entry.ms)}</strong>
         </Link>
       </li>
@@ -157,6 +172,7 @@ function Dashboard({ userId, name }: HomeProps) {
   const race = 'distance='+distance+'&mode='+mode.id;
   useEffect(() => rememberSprint(race), [race]);
   const next = inbox?.next && inbox.next.time > Date.now() ? inbox.next : null;
+  const nickname = name?.trim() || 'Runner';
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
   const takeover = inbox?.notices?.[0];
   const alerts = unread + (inbox?.invites.length ?? 0) + (inbox?.notices?.length ?? 0);
@@ -193,10 +209,10 @@ function Dashboard({ userId, name }: HomeProps) {
               <Runner userId={userId} portrait />
             </Link>
             <div className="sr-welcome">
-              <h1>Hey, {name?.trim() || 'Runner'}!</h1>
+              <h1 data-long={nickname.length > 10 || undefined}>Hey, {nickname}!</h1>
               {profile ? <Level level={profile.level} xp={profile.xp}/> : <Link to={userId ? '/profile' : '/login'}>{userId ? 'Mein Profil' : 'Jetzt anmelden'} <ChevronRight size={16} aria-hidden /></Link>}
             </div>
-            <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label="Duellkarte öffnen">
+            <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label={profile?.city ? profile.city+', Duellkarte öffnen' : 'Duellkarte öffnen'}>
               <MapPin size={16} fill="#91efff" stroke="#075497" aria-hidden/><span>{profile?.city || 'Karte'}</span>
             </Link>
           </div>
@@ -222,27 +238,26 @@ function Dashboard({ userId, name }: HomeProps) {
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>
-            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord geknackt':'Rivalen'}</h2>
+            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord geknackt':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? new Date(next.time).toLocaleString('de-DE',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
+            <p>{next ? stamp(next.time) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
             <ChevronRight aria-hidden />
           </Link>
           <Link className="aero-glass sr-tile sr-records" to={userId ? '/stats' : '/leaderboard?distance='+distance+'&all=1'}>
             <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
-            <strong>{best ? formatRaceTime(best) : distance+' m'}</strong>
-            <p>{best ? distance+' m · Sprint' : userId ? 'Zeit aufstellen' : 'Zur Rangliste'}</p>
-
+            <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
+            <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}</p>
           </Link>
-          <Link className="aero-glass sr-tile sr-dna" to={userId ? '/community-profile/'+encodeURIComponent(userId) : '/runner'}>
+          <Link className="aero-glass sr-tile sr-dna" to={userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
             <h2><Dna aria-hidden />Runner DNA</h2>
             {speed && profile ? <>
-              <p>Top-Speed<br/>{profile.distance} m</p>
+              <p>Top-Speed <span>{profile.distance} m</span></p>
               <strong>{(speed*3.6).toFixed(1).replace('.',',')} km/h</strong>
             </> : <>
               <p>{last ? 'Letzter Lauf' : userId ? 'Deine Form' : 'Dein Runner'}</p>
               <strong>{last ? formatRaceTime(last.ms) : userId ? 'Ansehen' : 'Erstellen'}</strong>
             </>}
-            {profile && profile.dna.duels>0 && <small>{profile.dna.wins} / {profile.dna.duels} gewonnen</small>}
+            {profile && profile.dna.duels>0 && <small><Crown size={13} aria-hidden /> {profile.dna.wins} von {profile.dna.duels} gewonnen</small>}
           </Link>
           <Link className="aero-glass sr-tile sr-routes" to="/routes">
             <h2><MapPin aria-hidden />Street Routes</h2>

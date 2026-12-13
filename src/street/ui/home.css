@@ -2,9 +2,8 @@
   --pad:clamp(8px,2.4vw,16px);
   --gap:clamp(7px,2.1vw,13px);
   --label:clamp(.83rem,3.8vw,1.1rem);
-  --sr-edges:var(--aero-rim), inset 0 -3px 1px #0f468bac,
-    inset 0 0 1px 2px #a4eaff52, 0 1px 0 1px #00326b, 0 2px 0 1px #92c1d6,
-    0 0 6px #adf9ff9c, 0 4px 8px #001633ae;
+  --sr-edges:var(--aero-rim),inset 0 -3px 1px #0f468bac,
+    0 1px 0 1px #00326b,0 2px 0 1px #92c1d6;
   position:relative;
   isolation:isolate;
   min-height:100vh;
@@ -30,8 +29,8 @@
   background:url('/street/velocity.webp') 89% calc(-14vw + env(safe-area-inset-top,0px)) / 112% auto no-repeat;
 }
 .sr-head::after {
-  background:linear-gradient(180deg,#01204866,transparent 25%),
-    radial-gradient(ellipse at 18% 45%,#021c39e0 0,#073466a8 24%,transparent 49%);
+  background:radial-gradient(ellipse at 26% 48%,#002043d9,#07346694 23%,transparent 48%),
+    radial-gradient(ellipse at 18% 3%,#67e2ff54,transparent 37%);
 }
 .sr-bar { position:relative;display:flex; justify-content:space-between; align-items:center; }
 .sr-orbit {position:absolute;width:min(69%,334px);left:50%;top:1%;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 0 4px #5feaffaa)}
@@ -65,12 +64,16 @@
 .sr-welcome progress::-moz-progress-bar { background:var(--aero-press); }
 .sr-area {
   display:flex; align-items:center; gap:.3em; position:relative;
-  align-self:flex-end; max-width:30%; margin-left:auto; margin-bottom:.2em;
+  align-self:flex-end; max-width:33%; margin-left:auto; margin-bottom:.2em;
   border:1px solid #a0f7ff94; background:linear-gradient(#0b527cd1,#002546cb);
   box-shadow:inset 0 1px 3px #d2f3ff70,0 2px 8px #08255059;
   border-radius:24px; padding:.46em .78em; font:italic 680 .87rem/1.2 var(--aero-font);
 }
 .sr-area span { white-space:nowrap;text-overflow:ellipsis;overflow:hidden; }
+.sr-home .sr-welcome h1[data-long] { font-size:clamp(1.02rem,4.2vw,1.4rem); }
+.sr-home .sr-welcome progress {
+  box-shadow:inset 0 2px 2px #001831,0 1px 0 #bbeaff7d;
+}
 .sr-area svg { flex:none; }
 .sr-area::before { content:"";position:absolute;inset:-8px 0; }
 .sr-error { margin-bottom:var(--gap); display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
@@ -82,8 +85,7 @@
   content:""; pointer-events:none; position:absolute; inset:0; border-radius:inherit;
   background:
     radial-gradient(ellipse 30% 5px at 26% 0,#fff,#b8faffaa 41%,transparent 100%),
-    radial-gradient(ellipse 74% 44% at 43% -16%,#c2fbff59,transparent),
-    linear-gradient(168deg,transparent 58%,#76e2ff12 74%,transparent 75%),
+    radial-gradient(ellipse 72% 45% at 46% -21%,#c2fbff5c,transparent),
     radial-gradient(ellipse 24% 4px at 70% 100%,#e0ffff,#54f7ff86 38%,transparent 100%),
     linear-gradient(144deg,#eeffff43,transparent 17%,transparent 74%,#b1efff18 81%,transparent 86%);
 }
@@ -171,7 +173,11 @@
   background:linear-gradient(96deg,#041f3cfa 4%,#02264bde 35%,#07345631 76%),linear-gradient(0deg,#00172b9c,transparent 32%),url('/street/face-off.webp') 7% 50%/auto 100%,#11395a;
 }
 .sr-rivals > svg { position:absolute; right:1px; bottom:6px; height:18px; }
-.sr-rivals strong { color:white; text-shadow:0 1px 5px #002345; }
+.sr-rivals h2 { flex-wrap:wrap; }
+.sr-rivals h2 span { color:var(--aero-cyan); font-size:.91em; text-transform:none; white-space:nowrap; }
+.sr-rivals strong { color:white; text-shadow:0 1px 4px #001837,0 0 8px #002345; }
+.sr-rivals:has(h2 span) { background-image:linear-gradient(90deg,#042548fa,#002844ab 54%,#07345638),url('/street/bay-crew.webp'); background-size:cover; background-position:center; }
+.sr-rivals:has(h2 span) strong { font-size:clamp(1rem,4.5vw,1.5rem); }
 .sr-rivals p { color:var(--aero-lime);font-weight:680; }
 .sr-records {
   background:linear-gradient(95deg,#0c3251 5%,#022a54 28%,#00142b);
@@ -181,6 +187,10 @@
   mask-image:linear-gradient(90deg,transparent 44%,black 75%);
 }
 .sr-records strong { color:white; }
+.sr-records strong[data-record=true] {
+  color:var(--aero-lime); font-size:clamp(1.2rem,5.6vw,1.78rem); font-variant-numeric:tabular-nums;
+}
+.sr-records strong[data-record=true] + p { color:white; }
 .sr-records p { color:var(--aero-lime); font-weight:750; max-width:76%; }
 .sr-dna,.sr-routes { min-height:clamp(118px,32vw,180px); }
 .sr-dna {
@@ -198,9 +208,16 @@
   width:58%; bottom:6%; top:20%;
   mask-image:radial-gradient(ellipse at 47% 50%,black 51%,transparent 77%);
 }
-.sr-dna p { margin:auto 0 0 43%; }
-.sr-dna strong { margin:0 0 .4em 43%; font-size:clamp(.99rem,4.4vw,1.5rem); }
-.sr-dna small { margin-left:44%;font-weight:600; }
+.sr-dna p { margin:auto 0 0 37%; font-weight:640; }
+.sr-dna p span {display:block; color:var(--aero-cyan); white-space:nowrap}
+.sr-dna strong { margin:0 0 .4em 36%; font-size:clamp(.99rem,4.4vw,1.5rem); }
+.sr-dna:has(small) strong {margin-bottom:0}
+.sr-dna small {
+  display:flex; gap:4px; justify-content:flex-end; align-items:center;
+  font-size:clamp(.78rem,3.3vw,.91rem); font-weight:630;
+}
+.sr-dna small svg {color:var(--aero-lime); flex:none}
+.sr-dna:has(small)::before {top:18%;bottom:16%;width:48%}
 .sr-panels .sr-dna h2 svg,.sr-standings h2 svg { color:var(--aero-cyan); }
 .sr-routes {
   justify-content:space-between;
@@ -222,11 +239,6 @@
 .sr-standings::before {
   background:url('/street/spikes.webp') right 61% / 61% auto no-repeat;
   mask-image:linear-gradient(90deg,transparent 40%,black 71%);
-}
-.sr-standings ol {width:75%;}
-@media (min-height:760px) and (max-width:619px) {
-  .sr-stage {display:flex;flex-direction:column;min-height:100dvh}
-  .sr-panels {flex:1;grid-template-rows:auto auto auto auto}
 }
 
 .sr-standings > a > svg { filter:drop-shadow(0 1px 2px #01315f); }
@@ -251,11 +263,44 @@
 }
 .sr-lamps i:nth-child(2) {color:#ffd738}
 .sr-lamps i:last-child {color:var(--aero-lime)}
+.sr-standings h2 span::before { content:"· "; }
 .sr-standings h2 span { color:var(--aero-cyan); text-transform:none; font-size:.91em; font-weight:600; }
-.sr-standings li a { display:grid; grid-template-columns:1.5em minmax(0,1fr) max-content; min-height:44px; padding:.3em .6em; border-radius:13px; align-items:center; background:#012543b8; font-style:italic; }
-.sr-standings li + li { margin-top:3px; }
-.sr-standings li a.sr-me { background:var(--aero-press); color:var(--aero-navy); }
-.sr-standings li b { overflow-wrap:anywhere; }
+.sr-board-title h2 {flex-wrap:wrap}
+.sr-board-title b { margin-left:auto; color:var(--aero-lime); font-style:italic; white-space:nowrap; }
+.sr-board-title > svg {flex:none}
+.sr-standings:has(ol) {
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);
+  grid-template-rows:auto 1fr; column-gap:var(--gap); padding-bottom:7px;
+}
+.sr-standings .sr-board-title { grid-column:1/-1; }
+.sr-standings ol { display:grid; gap:3px; align-content:center; }
+.sr-standings li a {
+  display:grid; grid-template-columns:1.55em auto minmax(0,1fr) max-content;
+  gap:.33em; min-height:clamp(33px,4.25dvh,44px); padding:2px .7em 2px .25em;
+  border-radius:17px 7px 17px 7px; align-items:center; background:linear-gradient(100deg,#003967de,#031e3ed4);
+  box-shadow:inset 0 1px #7fdaff55,0 1px 2px #00173566;
+  font:italic 740 clamp(.84rem,3.75vw,1.03rem)/1.15 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+}
+.sr-place { font-weight:890; text-align:center; color:var(--aero-cyan); }
+.sr-standings li:first-child .sr-place {color:#ffeb75}
+.sr-standings li a.sr-me { background:var(--aero-press); color:var(--aero-navy); text-shadow:none; }
+.sr-standings li .sr-me .sr-place { color:inherit; }
+.sr-racer {display:grid}
+.sr-racer .soc-badge {
+  width:1.7rem;height:1.7rem; border-radius:36%; font-size:.83rem;
+  background-color:#02264c;
+}
+.sr-standings li {min-width:0}
+.sr-standings li b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sr-standings ol + .sr-lights {
+  align-self:end; justify-self:end; border-radius:16px; margin:0;
+  flex-direction:column; justify-content:center; gap:3px; padding:4px .6em;
+  font-size:clamp(.8rem,3.4vw,1.02rem); text-transform:none;
+  line-height:1; overflow-wrap:anywhere; text-align:center;
+}
+.sr-standings ol + .sr-lights > svg {display:none}
+.sr-standings ol + .sr-lights .sr-lamps {font-size:.92em; padding:3px}
 .sr-standings p { font-size:.94rem; font-style:italic; text-wrap:balance; max-width:60%; font-weight:650; text-shadow:0 1px 3px #002448; }
 @media (max-width:620px) {
   .sr-action > *, .sr-distances button { flex-grow:1; }
@@ -291,9 +336,11 @@
   .sr-records strong { max-width:77%; }
   .sr-sprint.aero-glass { grid-column:1/3; grid-row:1/3; }
   .sr-dna,.sr-routes { min-height:156px; }
+  .sr-standings:has(ol) {grid-template-columns:1fr auto;grid-template-rows:auto auto}
   .sr-standings ol { display:flex; gap:12px; }
   .sr-standings li { flex:1; min-width:0; }
-  .sr-standings li+li { margin-top:0; }
+  .sr-standings:has(ol) .sr-board-title {grid-column:1}
+  .sr-standings ol + .sr-lights {grid-column:2;grid-row:1/3;}
   .sr-standings::before {background-size:360px auto;mask-image:linear-gradient(90deg,transparent 71%,black)}
 }
 
@@ -305,9 +352,6 @@
   }
   @keyframes sr-sunlight { from { transform:translateX(-70%); } to { transform:translateX(70%); } }
 }
-/* Preserve the complete name in the heading for assistive technology while
-   allowing a long nickname to take two lines in its visual slot. */
-.sr-welcome h1 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding-right:3px; }
 .sr-stage { container-type:inline-size; }
 @container (max-width:17rem) {
   .sr-panels { grid-template-columns:minmax(0,1fr); }
@@ -318,6 +362,10 @@
   .sr-rivals,.sr-records,.sr-dna,.sr-routes { min-height:6.7rem; }
   .sr-standings p { max-width:52%; }
   .sr-dna strong { margin-bottom:.1em; }
+  .sr-stage .sr-panels .sr-standings:has(ol) { grid-template-columns:minmax(0,1fr) }
+  .sr-stage .sr-standings ol + .sr-lights {
+    flex-direction:row; min-height:44px; margin-top:5px; justify-self:start;
+  }
 }
 /* Each distance occupies one fixed place on the race ticket. */
 .sr-speedtype {aspect-ratio:279/62}
@@ -334,11 +382,19 @@
   .sr-standings p {max-width:78%}
 }
 @media (max-width:619px) and (max-height:735px) {
-  .sr-home .sr-head {min-height:0}
+  .sr-home .sr-head {min-height:min(19dvh,39vw)}
   .sr-home .sr-wordmark {width:52%}
   .sr-orbit {width:60%}
-  .sr-head::before {background-position:107% -16vw}
+  .sr-head::before {background-position:105% -16vw}
   .sr-home .sr-portrait {height:48px;flex-basis:48px}
+  .sr-area {padding:.37em .55em;font-size:.81rem}
+  .sr-dna p {font-size:.8rem;margin-left:37%}
+  .sr-dna p span {display:inline}
+  .sr-dna small {font-size:.76rem;gap:3px}
+  .sr-dna:has(small)::before {width:40%;left:0;top:21%;bottom:18%}
+  .sr-dna:has(small) strong {white-space:nowrap;margin-left:auto}
+  .sr-home .sr-standings .sr-board-title {min-height:35px}
+  .sr-standings .sr-racer .soc-badge {width:1.4rem; height:1.4rem; font-size:.76rem}
   .sr-greeting {margin-bottom:5px}
   .sr-sprint .sr-discipline {font-size:.87rem}
   .sr-sprint .sr-event {width:47%}
@@ -347,8 +403,7 @@
   .sr-standings.aero-glass {min-height:88px}
   .sr-home .sr-standings p {font-size:.81rem}
   .sr-standings > .sr-lights {margin:0 0 5px; min-height:38px}
-  .sr-home .sr-standings li a {min-height:40px}
-  .sr-home .sr-standings {padding-bottom:0}
+  .sr-home .sr-standings:not(:has(ol)) {padding-bottom:0}
   .sr-home .sr-bar {padding-bottom:2px}
   .sr-home .sr-sprint {gap:1px}
   .sr-stage .sr-tile {padding-block:5px;gap:2px;min-height:68px}
@@ -356,28 +411,71 @@
   .sr-tile strong {font-size:1.03rem}
   .sr-routes strong {font-size:.76rem;gap:3px}
 }
-@media(max-width:619px) {
-  .sr-standings ol {width:100%;display:flex;gap:4px}
-  .sr-standings li {flex:1;min-width:0}
-  .sr-standings li+li {margin:0}
-  .sr-standings li a {grid-template-columns:auto minmax(0,1fr);column-gap:4px;padding:4px 6px;font-size:.84rem;text-align:center}
-  .sr-standings li a strong {grid-column:1/-1}
-  .sr-standings li a b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sr-standings li a span {font-weight:900;color:var(--aero-cyan)}
-  .sr-standings li a.sr-me span {color:inherit}
-}
-
 @media(max-height:590px) and (max-width:375px) {
   .sr-home .sr-head .sr-welcome h1 {font-size:1.04rem;line-height:1.04}
   .sr-home .sr-head .sr-welcome {gap:2px}
   .sr-home .sr-panels .sr-sprint {padding-block:5px}
   .sr-home .sr-tile {min-height:64px}
-  .sr-home .sr-head::before {background-position:118% -17vw}
-  .sr-home .sr-area {padding-inline:.5em}
-  .sr-stage:has(.sr-standings ol) {padding-bottom:calc(var(--dock-height) + 3px)}
-  .sr-home .sr-standings:has(ol) > a:first-child {min-height:32px}
-  .sr-home .sr-standings li a {min-height:36px;padding:1px 5px}
-  .sr-home .sr-standings:has(ol) .sr-lights {margin-bottom:2px}
+  .sr-home .sr-head::before {background-position:106% -18vw}
+  .sr-home .sr-head .sr-welcome h1[data-long] {font-size:.9rem}
+  .sr-home .sr-welcome {width:46%}
+  .sr-home .sr-area {padding-inline:.4em;max-width:30%;gap:.13em}
+  .sr-home .sr-area svg {width:13px}
+  .sr-home .sr-greeting {gap:6px}
+  .sr-home .sr-head {min-height:36vw}
   .sr-home .sr-stage :is(.sr-dna,.sr-routes) {min-height:73px}
-  .sr-home .sr-standings p {position:absolute;clip-path:inset(100%);height:1px;overflow:hidden}
+  .sr-home .sr-standings p {font-size:.79rem}
+  .sr-home .sr-standings .sr-board-title {min-height:32px}
+  .sr-home .sr-standings:not(:has(ol)) .sr-lights {margin-bottom:3px}
+}
+
+@media(max-width:355px) {
+  .sr-standings:has(ol) {grid-template-columns:minmax(0,1fr) 100px}
+  .sr-standings ol + .sr-lights {padding-inline:3px}
+  .sr-standings li a {gap:.22em;padding-inline:.15em .4em}
+  .sr-rivals h2 span {font-size:.83em}
+  .sr-rivals:has(h2 span) {padding-right:7px}
+}
+
+/* The demo has a second row in its dock. Keep the same actions above it. */
+@media(max-width:619px) and (min-height:736px) {
+  [data-city] .sr-home .sr-head {min-height:21dvh}
+  [data-city] .sr-home .sr-standings .sr-board-title {min-height:38px}
+  [data-city] .sr-standings li a {min-height:clamp(33px,4dvh,40px)}
+  [data-city] .sr-home .sr-tile {padding-block:6px}
+  [data-city] .sr-home :is(.sr-routes,.sr-dna) {min-height:13dvh}
+}
+
+@container (min-width:17.1rem) {
+  /* Short displays keep the three profile links in one row. The count,
+     runner and time remain a single touch target with an independent warm-up. */
+  @media(max-width:619px) and (max-height:735px) {
+    .sr-home .sr-standings:has(ol) {
+      grid-template-columns:minmax(0,1fr) auto; align-items:center;
+      padding-block:4px 6px; row-gap:3px;
+    }
+    .sr-standings:has(ol) .sr-board-title {grid-column:1; gap:0}
+    .sr-standings:has(ol) .sr-board-title > svg {width:17px}
+    .sr-standings:has(ol) .sr-board-title h2 {display:grid;grid-template-columns:auto auto;row-gap:0}
+    .sr-standings:has(ol) h2 span {grid-column:2}
+    .sr-standings:has(ol) h2 span::before {content:none}
+    .sr-standings ol + .sr-lights {
+      grid-column:2; grid-row:1; flex-direction:row; align-self:center;
+      min-height:36px; border-radius:14px; padding:3px 6px;
+    }
+    .sr-standings ol + .sr-lights .sr-lamps {gap:2px; font-size:.72em}
+    .sr-standings ol {grid-column:1/-1; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)}
+    .sr-home .sr-standings li a {
+      min-height:44px; column-gap:3px; padding:2px 4px; row-gap:0;
+      grid-template-columns:auto auto minmax(0,1fr); font-size:.82rem;
+      background-color:#032342c4;
+    }
+    .sr-standings li strong {grid-column:2/-1}
+    .sr-standings .sr-racer .soc-badge {width:18px;height:18px;font-size:.73rem}
+    .sr-standings:has(ol) .sr-board-title:has(b) {flex-wrap:wrap}
+  }
+  @media(max-width:355px) and (max-height:735px) {
+    .sr-standings:has(ol) .sr-board-title > svg {display:none}
+    .sr-standings ol + .sr-lights .sr-lamps {display:none}
+  }
 }
