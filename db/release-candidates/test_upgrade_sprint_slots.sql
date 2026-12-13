@@ -1,0 +1,199 @@
+-- Disposable PostGIS after test_fresh_schema.sql. Never use hosted function
+-- bodies or user data. The four inline RPCs below are synthetic guard probes,
+-- not implementations of ranking, performance validation or score storage.
+\set ON_ERROR_STOP on
+BEGIN ISOLATION LEVEL READ COMMITTED;
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
+ OR EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM public.users)
+ OR EXISTS(SELECT 1 FROM public.duels) OR EXISTS(SELECT 1 FROM public.ghost_run_sessions)
+ THEN RAISE EXCEPTION 'Fresh isolated sprint fixture required'; END IF;
+END
+$guard$;
+-- Remove dependent policies before rolling the two private functions back.
+DROP POLICY runnit_active_distance ON public.duels;
+DROP POLICY runnit_active_distance ON public.ghost_run_sessions;
+DROP POLICY runnit_compatible_read ON public.duels;
+DROP POLICY runnit_compatible_read ON public.ghost_run_sessions;
+ALTER TABLE public.ghost_run_sessions
+ DROP CONSTRAINT ghost_run_sessions_target_distance_m_check,
+ ADD CONSTRAINT ghost_run_sessions_target_distance_m_check CHECK (target_distance_m IN (50,75,100));
+
+-- Reverse only the documented changes to the checked-in Join and Ready
+-- candidates. The upgrade verifies their exact pre-sprint body digests.
+DO $previous$
+DECLARE ddl text; item record;
+BEGIN
+ ddl:=pg_get_functiondef('public.join_duel(uuid)'::regprocedure);
+ ddl:=replace(ddl,'clock_timestamp()', 'statement_timestamp()');
+ ddl:=replace(ddl,'
+     OR v_duel.target_distance_m IS NULL OR v_duel.target_distance_m NOT IN (50,60,100)','');
+ ddl:=regexp_replace(ddl,'  IF v_duel.target_distance_m = 60 AND NOT .*?  END IF;\n','');
+ ddl:=regexp_replace(ddl,'  IF NOT runnit_session_private.can_enter_duel.*?  END IF;\n','');
+ EXECUTE ddl;
+ ddl:=pg_get_functiondef('public.ready_for_duel(uuid)'::regprocedure);
+ ddl:=regexp_replace(ddl,'  if v_duel.target_distance_m = 60 and not .*?  end if;\n','');
+ ddl:=regexp_replace(ddl,'  if v_duel.target_distance_m is null or .*?  end if;\n','');
+ EXECUTE ddl;
+
+ FOR item IN SELECT * FROM (VALUES
+ ('submit_duel_result',$submit_duel_result$
+BEGIN
+ IF NOT runnit_session_private.has_live_session() THEN
+  RAISE EXCEPTION 'Login required' USING ERRCODE='42501';
+ END IF;
+ IF p_distance_m NOT IN (50,75,100) THEN RAISE EXCEPTION 'Distance' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END;
+$submit_duel_result$),
+ ('list_beta_duel_leaderboard',$list_beta_duel_leaderboard$
+BEGIN
+ IF p_target_distance_m NOT IN (50,75,100) THEN RAISE EXCEPTION 'Distance'; END IF;
+ IF p_target_distance_m IN (50,75,100) THEN RETURN; END IF;
+ RAISE EXCEPTION 'Eligibility';
+END;
+$list_beta_duel_leaderboard$),
+ ('list_beta_runnit_records',$list_beta_runnit_records$
+BEGIN
+ IF p_distance_m NOT IN (50, 75, 100) THEN RAISE EXCEPTION 'Distance'; END IF;
+ IF p_distance_m IN (50, 75, 100) THEN RETURN; END IF;
+ RAISE EXCEPTION 'Eligibility';
+END;
+$list_beta_runnit_records$),
+ ('list_beta_runnit_regional_records',$list_beta_runnit_regional_records$
+BEGIN
+ IF p_distance_m NOT IN (50, 75, 100) THEN RAISE EXCEPTION 'Distance'; END IF;
+ IF p_distance_m IN (50, 75, 100) THEN RETURN; END IF;
+ RAISE EXCEPTION 'Regional eligibility';
+END;
+$list_beta_runnit_regional_records$)
+ ) AS fixture(name,body) LOOP
+   SELECT replace(pg_get_functiondef(p.oid),p.prosrc,item.body) INTO STRICT ddl
+   FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=item.name;
+   EXECUTE ddl;
+ END LOOP;
+END
+$previous$;
+DROP FUNCTION runnit_session_private.can_enter_duel(), runnit_session_private.supports_sprint_60();
+DROP FUNCTION runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb),
+ runnit_private.beta_eligible_pairs(), runnit_private.beta_record_scores(integer);
+INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
+ ('00000000-0000-4000-8000-000000000071','slot-a@example.invalid','{"display_name":"SlotA"}'),
+ ('00000000-0000-4000-8000-000000000072','slot-b@example.invalid','{"display_name":"SlotB"}');
+INSERT INTO auth.sessions VALUES
+ ('10000000-0000-4000-8000-000000000071','00000000-0000-4000-8000-000000000071',NULL),
+ ('10000000-0000-4000-8000-000000000072','00000000-0000-4000-8000-000000000072',NULL);
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
+INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+ steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+ VALUES('20000000-0000-4000-8000-000000000075',auth.uid(),75,'finished',12340,75,36,13,0,300,0,'granted');
+RESET ROLE;
+CREATE TEMP VIEW sprint_snapshot AS
+SELECT
+ (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_proc p
+  WHERE pronamespace IN ('public'::regnamespace,'runnit_session_private'::regnamespace)
+  AND proname IN ('join_duel','ready_for_duel','submit_duel_result','list_beta_duel_leaderboard',
+  'list_beta_runnit_records','list_beta_runnit_regional_records','has_live_session','supports_sprint_60','can_enter_duel')) AS functions,
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY oid) FROM pg_trigger t WHERE tgrelid='public.duels'::regclass) AS triggers,
+ (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_policy p WHERE polrelid IN
+  ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)) AS policies,
+ (SELECT jsonb_agg(to_jsonb(c) ORDER BY oid) FROM pg_constraint c
+  WHERE conrelid='public.ghost_run_sessions'::regclass) AS constraints,
+ (SELECT jsonb_agg(to_jsonb(g) ORDER BY id) FROM public.ghost_run_sessions g) AS runs;
+CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
+SAVEPOINT before_upgrade;
+\ir upgrade_sprint_slots_fixture.sql
+DO $preserved$
+DECLARE prior record; upgraded record;
+BEGIN
+ SELECT * INTO STRICT prior FROM sprint_before;
+ SELECT * INTO STRICT upgraded FROM sprint_snapshot;
+ IF prior.triggers IS DISTINCT FROM upgraded.triggers OR prior.runs IS DISTINCT FROM upgraded.runs
+ OR NOT upgraded.policies @> prior.policies
+ OR jsonb_array_length(upgraded.policies)<>jsonb_array_length(prior.policies)+4
+ OR NOT upgraded.functions @> (SELECT jsonb_agg(f - 'prosrc') FROM jsonb_array_elements(prior.functions) f)
+ OR jsonb_array_length(upgraded.functions)<>jsonb_array_length(prior.functions)+2
+ OR has_function_privilege('anon','runnit_session_private.can_enter_duel()','EXECUTE')
+ OR has_function_privilege('anon','runnit_session_private.supports_sprint_60()','EXECUTE')
+ THEN RAISE EXCEPTION 'Unexpected upgrade side effects'; END IF;
+END
+$preserved$;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
+DO $owner$
+DECLARE distance integer;
+BEGIN
+ FOREACH distance IN ARRAY ARRAY[50,60,75,100] LOOP
+  PERFORM public.list_beta_duel_leaderboard(distance);
+  PERFORM public.list_beta_runnit_records('times',distance);
+  PERFORM public.list_beta_runnit_regional_records('times',distance);
+  PERFORM public.submit_duel_result(gen_random_uuid(),9000,p_distance_m=>distance);
+ END LOOP;
+ BEGIN
+  PERFORM public.submit_duel_result(gen_random_uuid(),9000,p_distance_m=>80);
+  RAISE EXCEPTION 'Non-sprint accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+   steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+   VALUES(auth.uid(),75,'finished',12340,75,36,13,0,300,0,'granted');
+  RAISE EXCEPTION 'New 75 m run accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+  steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+  VALUES(auth.uid(),60,'finished',9000,60,32,12,0,100,0,'granted');
+ IF (SELECT count(*) FROM public.ghost_run_sessions)<>2 THEN RAISE EXCEPTION 'Missing history'; END IF;
+END
+$owner$;
+INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,60,'open') RETURNING id AS race_id \gset
+SET LOCAL test.race=:'race_id';
+SET LOCAL request.headers='{}';
+DO $legacy$
+BEGIN
+ IF (SELECT count(*) FROM public.ghost_run_sessions)<>1
+ OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
+ OR EXISTS(SELECT 1 FROM public.duels)
+ THEN RAISE EXCEPTION 'Legacy device history or recovery mismatch'; END IF;
+END
+$legacy$;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000072';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000072';
+DO $join$
+DECLARE race uuid:=current_setting('test.race')::uuid;
+BEGIN
+ BEGIN
+  PERFORM public.join_duel(race);
+  RAISE EXCEPTION 'Legacy join accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ PERFORM set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);
+ PERFORM public.join_duel(race);
+ PERFORM public.ready_for_duel(race);
+ IF EXISTS(SELECT 1 FROM public.ghost_run_sessions) THEN RAISE EXCEPTION 'Cross-account history leak'; END IF;
+ BEGIN
+  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+   VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,50,'open');
+  RAISE EXCEPTION 'Occupied challenger hosted another duel';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('test.session','',true);
+ BEGIN
+  PERFORM public.submit_duel_result(race,9000,p_distance_m=>60);
+  RAISE EXCEPTION 'Stale session submitted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$join$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT before_upgrade;
+DO $restored$
+BEGIN
+ IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
+ OR EXISTS(SELECT 1 FROM public.duels)
+ THEN RAISE EXCEPTION 'Sprint rollback left catalog or data changes'; END IF;
+END
+$restored$;
+ROLLBACK;
+\echo [sprint-upgrade] synthetic inline RPCs, legacy history, compatibility and rollback verified
