@@ -118,17 +118,21 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     const deep=look.skin>=3;
     const bounce=deep?'#ef935f':'#ffd09b';
     airbrush(256,126,185,93,'#61152d60');
+    airbrush(251,184,80,68,bounce+(deep?'28':'16'));
+    airbrush(251,362,49,26,bounce+(deep?'1b':'15'));
     // The geometry already shades the underside of the tip. Use warm
     // reflected light between the nostrils, not a second cast shadow.
-    airbrush(256,339,23,20,bounce+(deep?'36':'72'));
-    airbrush(256,315,12,10,bounce+'51');
+    airbrush(256,338,10,10,bounce+(deep?'66':'84'));
+    airbrush(252,285,8,47,bounce+(deep?'4a':'39'));
+    airbrush(254,317,10,9,bounce+'67');
+    airbrush(261,347,22,10,bounce+'29');
     airbrush(256,414,29,14,'#47132841');
     airbrush(256,443,34,25,bounce+'42');
     for(const side of [-1,1]){
       ctx.save();ctx.translate(256,0);ctx.scale(side,1);
       airbrush(88,276,51,95,'#51172e65');
-      airbrush(48,301,43,37,'#ee63453e');
-      airbrush(40,290,27,11,bounce+'52');
+      airbrush(48,302,47,45,'#ee634531');
+      airbrush(42,292,40,22,bounce+'2b');
       airbrush(38,246,54,39,'#48122e63');
       // Lift just one arch. Keep the lower edge close to the eye on
       // the leading side so the expression reads even on a small badge.
@@ -138,8 +142,16 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
         ? 'M11 231C19 228 33 214 48 213Q59 211 72 224Q56 213 45 220C34 223 21 235 12 236Z'
         : 'M11 227Q27 223 47 211Q56 207 72 221L54 217C40 219 25 234 12 236Z';
       path(brow,hair);
-      path(brow,look.tint===2||look.tint===3?'#31152cac':'#2411264b');
-      path('M17 229Q31 223 43 216L27 226Z','#ffdfca45');
+      // Even with dyed hair the root of the brow is dark. Leave
+      // some reflected colour in the tail to follow the selected tint.
+      const root=ctx.createLinearGradient(13,220,67,220);
+      root.addColorStop(0,'#1c1028e5');
+      root.addColorStop(.64,'#21152bbf');
+      root.addColorStop(1,'#29162586');
+      ctx.fillStyle=root;
+      ctx.fill(new Path2D(brow));
+      path('M17 229Q31 223 43 216L27 226Z',deep?'#fbd2b676':'#ffdfca45');
+      if(deep)path('M14 234 Q36 226 48 218 L40 224Z','#ffb18a57');
       if(!female&&face===0&&side===1)path('M45 209L50 208 46 221 43 222Z',skin);
       ctx.restore();
 
@@ -157,7 +169,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       sclera.addColorStop(0,'#90819b');sclera.addColorStop(.58,'#fcf3ec');sclera.addColorStop(1,'#c7daee');
       ctx.fillStyle=sclera;ctx.fillRect(8,242,51,31);
       const iris=11+(female?1:0);
-      const x=32-side*1.35;
+      const x=32+side*.8;
       oval(x,254,iris,13,ink);
       oval(x,254,iris-1.6,11,face===1?'#287381':'#8c512c');
       oval(x,258,iris-3,6,face===1?'#48b3b9':'#ce8640');
@@ -173,9 +185,10 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       ctx.restore();
 
       path('M28 277Q45 275 54 266Q48 276 28 277Z','#91354d7a');
-      path('M33 285Q45 281 56 280L41 285Z','#ffdfb752');
+      path('M33 285Q45 281 56 280L41 285Z','#ffdfb72a');
       if(!female&&face===0)path('M45 291L67 278L61 286L53 291L60 292L47 301L52 294Z','#fff0d974');
-      path('M4 336Q11 333 16 335Q13 326 4 336Z','#361225cb');
+      airbrush(12,333,6.6,4.2,'#4e14218e');
+      path('M7 336Q11 332 16 335Q15 328 7 336Z','#381224be');
       airbrush(36,387,10,12,'#6320323e');
       ctx.restore();
     }
@@ -183,13 +196,19 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     // Two distinct expressions. The smile wraps around the cheek and
     // catches light on a small patch of enamel below the upper lip.
     if(female){
-      const corner=[378,382,377][face];
+      const corner=[375,380,374][face];
       const end=' 294 '+corner;
       path('M217 382Q236 384 248 380L256 382C267 378 271 385'+end+
         'Q280 404 260 406Q231 406 217 382Z',deep?'#89203ce2':'#b32c4bcb');
       path('M217 382Q258 394'+end+'C277 398 241 408 217 382Z','#410f21ed');
-      path('M232 386Q255 392 282 '+(corner+6)+'Q260 404 232 386Z','#fff2e4');
-      path('M237 397Q257 400 274 392Q259 405 237 397Z','#ffd0bcad');
+      const enamel=ctx.createLinearGradient(235,390,279,390);
+      enamel.addColorStop(0,'#ad6561');
+      enamel.addColorStop(.41,'#ffe9d0');
+      enamel.addColorStop(.66,'#ffecdb');
+      enamel.addColorStop(1,'#974d52');
+      ctx.fillStyle=enamel;
+      ctx.fill(new Path2D('M235 387Q254 391 279 '+(corner+8)+'Q260 400 235 387Z'));
+      path('M243 399Q257 400 268 395Q257 404 243 399Z','#ffc1b5b5');
       path('M287 '+(corner+5)+'Q294 '+(corner-1)+' 296 '+(corner-6)+'L295 '+(corner+1)+'Z','#651a2999');
     }else{
       const corner=[373,381,376][face];

@@ -192,7 +192,11 @@ void main(){
     // Warm bounce at the cheeks, softer transition under the brow.
     c+=base*vec3(.085,.04,.03)*smoothstep(0.,.86,N.z);
     c*=.93+.07*smoothstep(159.,164.,place.y);
-
+    // Warm bounce under the tip and across the near wing. Restrict its
+    // extent in face UVs so the nose still reads in profile on rotation.
+    vec2 nose=(uv-vec2(.5,.65))*vec2(22.,20.);
+    float bounce=(1.-smoothstep(.05,1.,dot(nose,nose)))*(1.-smoothstep(-.4,.28,k));
+    c=mix(c,base*vec3(1.09,.92,.89)+vec3(.039,.035,.044),.67*bounce);
   }
 
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;

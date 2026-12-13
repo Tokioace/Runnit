@@ -13,11 +13,43 @@ const ink='#070f22', rubber='#101730', ice='#e6f4ff', silver='#94a8c7';
 const face=1, chest=2, sleeve=3, trouser=4, visor=5, metallic=6, fibre=7, dermis=8, ground=9, footwear=10;
 const white='#ffffff';
 
+// Keep the original proportions and UV coordinates, but round the
+// transitions where straight bands would catch the key light. Interpolate
+// the width, depth and offset independently. At extrema use a flat tangent
+// so the resulting surface cannot overshoot the temple or chin.
+const skull:Ring[]=[[179,.1,.1,0,-1],[178,4.7,5.3,0,-1],[175,7.4,8.3,0,-1],[171,8.7,9.7,0,-.8],
+    [168,8.85,9.95,0,-.8],[166,8.72,9.9,0,-.85],[164,8.8,9.8,0,-.8],
+    [162.5,8.44,9.52,0,-.5],[161,8.05,9.44,0,-.36],[159.4,7.53,8.52,0,.46],
+    [158.3,7.08,7.76,0,1.08],[157.1,6.17,6.58,0,2.25],[156.2,5.25,5.47,0,3.55],
+    [155.48,4.16,4.16,0,4.68],[154.91,2.87,2.71,0,5.39],[154.52,.12,.1,0,5.96]];
+function headSection(height:number):Ring {
+  let i=1;
+  while(i<skull.length-1 && skull[i][0]>height)i++;
+  const span=skull[i-1][0]-skull[i][0], t=(skull[i-1][0]-height)/span;
+  function radius(k:1|2|4) {
+    const value=(j:number)=>skull[j][k]??0;
+    const slope=(j:number)=>(value(j+1)-value(j))/(skull[j][0]-skull[j+1][0]);
+    const tangent=(j:number)=>{
+      if(!j)return slope(0);
+      if(j===skull.length-1)return slope(j-1);
+      const a=slope(j-1),b=slope(j);
+      return a*b<=0?0:2*a*b/(a+b);
+    };
+    return value(i-1)+(value(i)-value(i-1))*t*t*(3-2*t)+
+      span*t*(1-t)*((1-t)*tangent(i-1)-t*tangent(i));
+  }
+  return [height,radius(1),radius(2),0,radius(4)];
+}
+// Resample once, shared by live looks, portraits and catalogue renders.
+const headSteps=72;
+const headRings=Array.from({length:headSteps+1},(_,i)=>
+  headSection(skull[0][0]+(skull[skull.length-1][0]-skull[0][0])*i/headSteps));
+
 function pattern(rows:Ring[], transform?:Shape):Surface{
   const start=rows[0][0], end=rows[rows.length-1][0];
   return (angle,v) => {
     const y=start+(end-start)*v;
-    let i=1;
+    let i=rows===headRings ? Math.max(1,Math.ceil(v*headSteps)) : 1;
     while(rows[i][0]>y && i<rows.length-1) i++;
     const [y0,w0,d0,x0=0,z0=0]=rows[i-1], [y1,w1,d1,x1=0,z1=0]=rows[i];
     const f=(y-y0)/(y1-y0);
@@ -133,12 +165,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
   joint=2;
   // Confident upward gaze, chin slightly forward over the collarbone.
   pose=([x,y,z])=>offset(rotate([x*1.015,y+.044*z,z-.044*(y-166)],.212),[-1.28,-.87,2.21]);
-  cut([[179,.1,.1,0,-1],[178,4.7,5.3,0,-1],[175,7.4,8.3,0,-1],[171,8.7,9.7,0,-.8],
-    [168,8.85,9.95,0,-.8],[166,8.72,9.9,0,-.85],[164,8.8,9.8,0,-.8],
-    [162.5,8.44,9.52,0,-.5],[161,8.05,9.44,0,-.36],[159.4,7.53,8.52,0,.46],
-    [158.3,7.08,7.76,0,1.08],[157.1,6.17,6.58,0,2.25],[156.2,5.25,5.47,0,3.55],
-    [155.48,4.16,4.16,0,4.68],[154.91,2.87,2.71,0,5.39],[154.52,.12,.1,0,5.96]],
-    white,face,112,72,([x,y,z],a)=>{
+  cut(headRings,
+    white,face,112,headSteps,([x,y,z],a)=>{
       // Pull the rear jaw up to the ear, keeping a continuous arch beneath
       // the chin. v still runs from crown to chin on the original atlas.
       const f=Math.min(1,Math.max(0,(164-y)/7.8));
@@ -152,14 +180,14 @@ export function tailor(kit:Look, sample?:Sample):Model {
       if(angle>0){
         const hill=(at:number,height:number,w:number,h:number)=>Math.exp(-pow((abs(x)-at)/w,2)-pow((y-height)/h,2));
         const orbital=hill(3.2,168.27,3,1.15)*.78-hill(3.3,166.4,2.5,1.5)*.62+
-          hill(3.1,166.55,1.8,.72)*.45+hill(4.12,163.9,2.56,1.56)*.58-hill(5.3,161.35,2.18,1.78)*.32;
+          hill(3.1,166.55,1.8,.72)*.45+hill(4.12,163.9,2.71,1.95)*.50-hill(5.3,161.35,2.18,1.87)*.24;
         // Narrow bridge, softly rounded tip and projecting alae. The
         // small indentation under each wing meets its painted nostril.
-        const nose=hill(0,165.17,1.14,3.25)*(femme?1.19:1.55)+
-          hill(0,163.75,1.16,1.12)*(femme?1.36:1.59)+hill(1.19,163.39,.79,.69)*.73
+        const nose=hill(0,165.17,1.27,3.52)*(femme?1.29:1.55)+
+          hill(0,163.75,1.16,1.12)*(femme?1.36:1.59)+hill(1.19,163.39,.83,.62)*.54
           -hill(.91,163.01,.57,.34)*.22+hill(0,163.04,.59,.56)*.34;
         const lip=hill(.54,161.63,.67,.91)*.19+hill(0,160.67,2.38,.49)*.84
-          +hill(0,159.91,2.09,.45)*.83-hill(0,160.31,2.27,.23)*.26
+          +hill(0,159.91,2.15,.58)*.76-hill(0,160.31,2.27,.23)*.26
           -hill(2.42,160.33,.81,.76)*.21-hill(0,159.07,2.48,.57)*.21;
         const chin=hill(0,157.21,3.52,1.30)*(femme?.40:.71);
         z+=Math.min(1,angle*2)*(orbital+nose+lip+chin-(femme?taper*.44:0));
