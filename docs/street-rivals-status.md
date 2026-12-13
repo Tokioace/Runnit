@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V101 · Code der Web-App `f51bde15` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V102 · Code der Web-App `3bfb6fcb` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V101
+## Aktueller Prüfstand V102
+
+- Bei der Rückkehr drei Sekunden vor GO blieb der erste GPS-Abruf stumm. Der bisherige Ablauf ließ die frische Einzelmessung aus. Nach der ersten Korrektur gab es bei früherer Rückkehr und verzögerter Antwort zwei parallele Anfragen. Beide Fehler reproduziert. Nur der sichtbare Countdown übernimmt nach bestätigter Sitzung die einmalige Nachmessung. Anforderungen an Alter und Genauigkeit bleiben gleich.
+- Chromium mit lokalen Konten und simuliertem GPS für sechs Fälle. Bei Rückkehr bei drei und acht Sekunden mit stummem Watch je ein neuer Watch und eine ungecachte Einzelabfrage, null im Hintergrund. Beide Konten mit Startpunkt und gespeicherter Spur. Weitere Kontrollen für verpassten Start im Hintergrund, verzögerte Sitzung, stationären Start und ungenauen Standort bestanden. Ohne ausreichenden Beleg entfällt der Vergleich weiterhin. TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung.
+- Nächster Schritt im isolierten Zweig ist die finale Kontrolle der Ärmel und des Armabstands beim Bandriss.
+
+## V101
 
 - Haarbüschel liegen auf gebogenen Strähnen am Kopf. Zak trägt markante Spitzen. Der Gast hat eine lockere Tolle und Zoe neun geflochtene Zöpfe. Nach Kontrolle der Rückansicht Hinterkopf und Fall der Zöpfe korrigiert, zuletzt den Ansatz am Visier. Die Zusatzgeometrie wird für die Rennvorschau nicht aufgebaut.
 - Lokale Browserläufe intro, intro-audio und preview, TypeScript, beide Builds und 1.745 Tests bestanden. Zwei neue Tests decken die Sieben-Frisuren-Auswahl, Gelenkgrenzen, gültige Indizes und die Trennung von Film und Ghost ab. Das Standardmodell des gesamten Intros hat 15.126 Vertices. Keine gemessene Framerate auf einem Mobilgerät.
-- Nächster Schritt im isolierten Zweig ist die Reproduktion einer stummen GPS-Überwachung nach Rückkehr kurz vor GO. Danach die Schulterübergänge des 3D-Trios überprüfen.
 
 ## V100
 
@@ -531,7 +536,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V101 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V102 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

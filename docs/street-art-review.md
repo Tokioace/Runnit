@@ -506,3 +506,7 @@ Identische Abfolge mit synthetischem GPS in 320 × 504. Vorher blieb im Erstellu
 ## V101 · Drei Silhouetten
 
 Die 3D-Köpfe des Intros unterscheiden sich in der Frontfahrt und in der Verfolgung. Im ersten Durchlauf lagen die Zöpfe zu parallel und hinter den seitlichen Locken fehlte Volumen. Unterschiedliche Längen und Radien, Rücklicht und ein an die Schrittphase gebundener Schwung trennen die Zöpfe. Freie Spitzen bei Zak und rundere Strähnen beim Gast. Die Gesichter und Schulteransätze bleiben gegenüber den Illustrationen einfacher.
+
+## V102 · Start nach Rückkehr
+
+Die bestehende Anzeige wechselt bei der simulierten Rückkehr von der Suche zur gemessenen Genauigkeit. Im Vorherbild fehlte trotz guter späterer GPS-Anzeige der Startpunkt. Im korrigierten Ablauf lag eine ausreichende Messung bereits vor GO vor. Reproduktion mit STREET_QA_HIDDEN=quiet und =early über street-qa-sprint-duel.mjs. Ein schlechter Standort muss weiterhin die Warnung auslösen.

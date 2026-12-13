@@ -9,7 +9,7 @@ GitHub Tokioace/Runnit: develop für Tests, main kontrollierte Produktion; Verce
 
 Bei jeder Änderung der Street-Oberfläche zuerst [Art Direction und Designsystem](docs/street-art-direction.md) und die [Referenzmatrix](docs/street-art-review.md) lesen. Für Figuren und Film gelten zusätzlich [3D-Studio](docs/street-studio.md), [Intro](docs/street-intro.md) und [Stimmen](docs/street-voices.md). Die freigegebenen Bilder geben Perspektive, Figurenidentität, Hierarchie, Material und Bewegung vor. Zak und Zoe tragen ihre Sportvisiere über den Augen. Die gemeinsame Gestaltung aus `src/street/ui/aero.css` und vorhandene Komponenten weiterverwenden. Vorher und nachher dieselben echten Browseransichten rendern, Abweichungen dokumentieren und nach Korrekturen erneut prüfen. Keine bestandenen Tests oder Konzeptbilder als visuelle Freigabe behandeln. Der Auftrag bleibt auf den isolierten Entwicklungszweig beschränkt. Keine Übernahme in die bisherige App, produktive Dienste oder Änderungen an der Renntechnik aus diesem Gestaltungsauftrag ableiten.
 
-Für Tests ab V101 den [integrierten Beta-Stand](docs/street-rivals-status.md) verwenden. Beim 1v1 mit street-qa-host.mjs auch Antwortverlust vor und nach Empfang der eigenen offenen Challenge prüfen.
+Für Tests ab V102 den [integrierten Beta-Stand](docs/street-rivals-status.md) verwenden. Beim 1v1 mit street-qa-host.mjs auch Antwortverlust vor und nach Empfang der eigenen offenen Challenge prüfen.
 
 - Für Frisuren auch beide Drehungen mit hair prüfen. Home samt Vergleich über home-distance prüfen. Im Verlauf auch ledger und rematch prüfen. Zeitkarten im Browser mit card und browser einschließlich Abbruch und PNG prüfen. Für Ergebnis und Replay mit result und replay auch 568 × 320 prüfen. Bei City-Revanchen die Zuordnung von Gegner und historischer Zielzeit aus dem Verlauf testen.
 
@@ -18,7 +18,7 @@ Für Tests ab V101 den [integrierten Beta-Stand](docs/street-rivals-status.md) v
 - Für die Routenauswahl im Chat nur öffentliche Kurzangaben anfordern und veraltete Streckenlinks mit street-qa-crew-route prüfen.
 - Nähe nur auf ausdrückliche Auswahl abfragen, temporär im Tab sortieren und spätestens nach 30 Sekunden verwerfen. Beim ersten Öffnen der Streckenliste mit street-qa-directory.mjs prüfen, dass die Kartenbibliothek erst in der Kartenansicht geladen wird.
 - Für fremde Konten nur den sichtbaren Namen im gemeinsamen RaceCrest verwenden. Keine fremden Outfits laden.
-- 1v1 bei gesperrtem Standort vor und nach Ready testen. GPS-Neustart darf kein Ready auslösen.
+- Countdown mit STREET_QA_HIDDEN=quiet und =early in street-qa-sprint-duel.mjs prüfen. 1v1 bei gesperrtem Standort vor und nach Ready testen. GPS-Neustart darf kein Ready auslösen.
 - Bei Änderungen an der Filmkamera auch die Fläche in allen neun Schnitten und den Abstand zur Überspringen-Taste kontrollieren. Nach Änderungen am Intro die Bewegung, den Wechsel der Ausrichtung und die Wiedergabe ohne WebGL mit intro und intro-audio prüfen.
 - Profil und Form mit history, form, targets und badges prüfen. Die Demo zeigt nur Zeiten des tatsächlich angezeigten fiktiven Verlaufs.
 - Mit crew-mic die Eingabespur beim Schließen, bei Hintergrundwechsel und nach verspäteter Freigabe prüfen. Lokale Tonquelle ersetzt keinen Mikrofontest auf iOS.
