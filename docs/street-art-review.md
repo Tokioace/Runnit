@@ -450,3 +450,7 @@ Die Streckenskizzen bleiben lokal aus der gespeicherten Linie berechnet. Beim er
 ## V87 · Street Routes auf kürzeren Displays
 
 Auf schmalen Geräten bekommt die Suche mehr Höhe. Im Querformat stehen das Cover und die Streckenwahl links, die Liste rechts. Vier Formate zwischen 320 × 504 und 844 × 390 mit vollständig sichtbarem erstem Treffer. Die Luftlinie zum Start bleibt klar von der Länge getrennt. RUNNIT-Vergleich-v87.pdf.
+
+## V88 · Teilen mit Vorschau
+
+Die Auswahl übernimmt das Motiv der Nachricht mit Name und Länge. Es handelt sich um eine thematische Illustration, die Vorschau führt zu den echten Streckendetails. Auf 320 × 504 bleiben Auswahl und Bestätigung oberhalb der Menüleiste. RUNNIT-Vergleich-v88.pdf.
