@@ -1,16 +1,22 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V21 · Code der Web-App `ac50ed85` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V22 · Code der Web-App `f030ec27` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V21
+## Aktueller Prüfstand V22
+
+- Creator mit überarbeiteten Gesichtsprofilen, Haaransatz, Locken, Brillenbügeln, Saumschatten und Schuhmustern. Die Detailansicht dreht den tatsächlichen Schuh. „Am Runner“ zeigt das Outfit. Speichern aus dieser Ansicht erzeugt weiterhin die Figur für das Profil. Kurze Displays behalten Platz für die Speicheraktion.
+- Beide Builds, TypeScript und 1.711 Tests bestanden. Lokale Chromium-Prüfungen mit WebGL 2 per Software, Kontextverlust und 2D-Rückfall. Creator auf sechs Größen von 320 × 504 bis 440 × 956. Synthetische Touch-Gesten in 320 × 504, 559, 568, 590 und 591 px Höhe erreichen den letzten Artikel und die letzte Kategorie ohne Verschiebung der Seite. Das kürzeste Display braucht teils zwei Wischgesten.
+- Stilisierte WebGL-Figur mit sichtbaren Grenzen bei Ohren, Haaren, Händen und Mimik. Keine reale Messung von Bildrate, Speicher, Laufzeit oder Wärme auf iPhones. Technische Entscheidungen und Produktionsbedarf im [3D-Studio](street-studio.md).
+- Nächster Schritt im isolierten Zweig ist der Zielkontakt des Introfilms in der Frontansicht. Die Musikfreigabe getrennt von stummen Rennsignalen unter unterbrochenem Audiokontext prüfen.
+
+## V21
 
 - Das 1v1 auf Street Routes prüft nach „Bereit“ eine frische Position bei A. Der separate GPS-Beleg bei GO bleibt erforderlich. Die Live-Ansicht gruppiert Genauigkeit, Zeit und die beiden Distanzen. Die gemeinsame Uhr rundet vor dem Minutenwechsel auf Hundertstel.
 - Bei unklarer Zielantwort einmal per Ticket den eigenen gespeicherten Lauf lesen. Keine automatische zweite Einsendung. Hat ein Läufer gespeichert, kann er das Ticket seines Gegners nicht mehr entwerten. Nur der jeweilige Teilnehmer sieht den eigenen Zielstatus vor dem Vergleich. Beim Seitenwechsel innerhalb der App darf der begonnene Upload bis zur Sitzungsgrenze oder zum Zeitlimit weiterlaufen. Schließen des Tabs und Systemabbruch bleiben ungesichert.
 - Lokale Chromium-Tests mit zwei Konten, simulierter Strecke und GPS. In street-qa-route-duel.mjs jeweils mit STREET_QA_DROP_FINISH=1 und separat STREET_QA_RETURN=1 pro Läufer genau ein Upload, kein Abbruch. Nur bei verlorener Antwort ein Nachlesen. Beide Ergebnisse gegensätzlich. street-qa-route-ready.mjs prüft u. a. verweigerte, verspätete und zu weit entfernte Positionen. Walk, GPS, Ergebnisse und Verlauf bestanden.
 - Beide Builds, TypeScript, 1.707 Regressionstests und neun API-Tests am gepackten Server bestanden. Vercel-Staging liefert das gebaute Einstiegsskript auf /routes, /map?distance=60 und /city/. Keine Abnahme von GPS, Display-Wachhalten oder Netzunterbrechung auf Geräten.
-- Nächster Schritt im isolierten Zweig ist die visuelle Prüfung der Gesichtsgeometrie, Materialübergänge und Schuhkamera des Creators mit denselben Looks in mehreren Größen.
 
 ## V20
 
@@ -113,7 +119,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V21 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V22 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
