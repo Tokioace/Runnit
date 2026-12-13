@@ -622,3 +622,7 @@ Den Lauf und die Zeit auch bei gestörter Verbindung im Bild belassen. Direkt un
 ## V130 · Licht und Stoff im Ziel
 
 Die gerichtete Beleuchtung hatte eine runde Silhouette angenommen. Die neue Berechnung berücksichtigt den Zuschnitt der Jacke, die Eigenabschattung bleibt auf höchstens 20 Prozent begrenzt. Im Vergleich bei 1.065 ms ist vor allem der Übergang vom Bund zum Oberschenkel verbessert, bei 610 ms ist der Unterschied klein. Die unabhängige Prüfung sieht weiterhin eine Kante an Zoes Knie.
+
+## V131 · Wiederaufnahme der Ansage
+
+Die Ziffernfolge bleibt an die Rennuhr gebunden. Bereits verstrichene Ansagen bei Rückkehr nicht wiederholen. Auf einen unsicheren akustischen Start reagiert weiterhin die bestehende visuelle Rückmeldung. Keine geänderte Bildkomposition.
