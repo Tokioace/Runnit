@@ -48,11 +48,18 @@ try{
     })){
       for(let i=0;i<choices[field].length;i++){
         const look={...initialLook,accessory:1,top:field==='build'?1:0,[field]:i}
+        if(field==='shoes'){
+          // Match the in-app product camera even when Live WebGL isn't
+          // available. The athlete's other foot must stay out of frame.
+          const image=await art.sample(field,look)
+          if(!image?.startsWith('data:image/webp;base64,'))throw Error('Missing shoe '+i)
+          saved[field+'-'+i]=image.split(',')[1]
+          continue
+        }
         if(field==='hair')look.tint=1
         const yaw=field==='hair'&&i===2?-1.27:angle
         art.fit(look)
-        const center=field==='shoes'?Math.cos(yaw)*20-Math.sin(yaw)*4:x
-        art.draw({x:center,y,width,height:width*1.25,distance:field==='shoes'?299:410},yaw,0)
+        art.draw({x,y,width,height:width*1.25,distance:410},yaw,0)
         const url=canvas.toDataURL('image/webp',.94)
         if(!url.startsWith('data:image/webp;base64,'))throw Error('WebP unavailable')
         saved[field+'-'+i]=url.split(',')[1]

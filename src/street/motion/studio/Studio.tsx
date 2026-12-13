@@ -10,21 +10,25 @@ export type Capture = { ready:()=>boolean; sample:(field:Sample,look:Look)=>Prom
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const viewAngle=(view:Frame)=>view==='shoes'?-1.48:view==='head'||view==='portrait'?-.39:-.55;
   let visible=true;
   let dragging=false, from=0, yaw=-.55, targetYaw=-.55, pending=0, previous=0;
   let frame:Frame='body', lens:Lens, target:Lens;
+  function render(time:number){
+    gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes');
+  }
   function paint(time:number) {
     pending=0;
     if(document.hidden||!visible||!target)return;
     const dt=Math.max(0,Math.min(50,time-previous));
     const moving=Math.abs(yaw-targetYaw)>.001 || Math.abs(target.height-lens.height)>.01 || Math.abs(target.y-lens.y)>.01;
-    if(!moving&&dt<32&&!reduced.matches){wake();return;}
+    if(frame!=='shoes'&&!moving&&dt<32&&!reduced.matches){wake();return;}
     previous=time;
     const ease=reduced.matches||!moving?1:1-Math.exp(-dt/(dragging?36:89));
     for(const prop of Object.keys(target) as (keyof Lens)[]) lens[prop]+=(target[prop]-lens[prop])*ease;
     yaw+=(targetYaw-yaw)*ease;
-    gpu.draw(lens,yaw,reduced.matches?0:time/1000);
-    if(!reduced.matches)wake();
+    render(time);
+    if(!reduced.matches&&(moving||frame!=='shoes'))wake();
   }
   function wake(){
     if(!pending&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
@@ -59,7 +63,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
       event.preventDefault();
       rotate(event.key==='ArrowRight'?1:-1);
     }
-    if(event.key==='Home'){targetYaw=-.55;wake();}
+    if(event.key==='Home'){targetYaw=viewAngle(frame);wake();}
   }
   canvas.addEventListener('pointerdown',down);
   canvas.addEventListener('pointermove',drag);
@@ -76,13 +80,15 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   return {
     wake,rotate,
     ready:()=>visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
-    restore(){gpu.draw(lens,yaw,reduced.matches?0:previous/1000);},
+    restore(){render(previous);},
     aim(next:Frame,center=false) {
       if(next!==frame||center){
+        const switchProduct=next==='shoes'||frame==='shoes';
         frame=next;
-        const yaw=frame==='shoes'?-1.37:-.55;
-        targetYaw=yaw+Math.round((targetYaw-yaw)/(2*Math.PI))*2*Math.PI;
+        const angle=viewAngle(frame);
+        targetYaw=angle+Math.round((targetYaw-angle)/(2*Math.PI))*2*Math.PI;
         target=fitted();
+        if(switchProduct){lens={...target};yaw=targetYaw-(frame==='shoes'?.57:0);}
       }
       wake();
     },
@@ -178,7 +184,7 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
   return <div className="kit-preview" data-frame={frame}>
     <div className="kit-shadow" aria-hidden/>
     <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
-      aria-label="Persönlicher Runner in 3D. Zum Drehen wischen oder Pfeiltasten verwenden." ref={canvas}/>
+      aria-label={(frame==='shoes'?'Schuh':'Persönlicher Runner')+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden.'} ref={canvas}/>
     {!active&&<Runner key={frame} look={look} frame={frame} className="kit-model"/>}
   </div>;
 });

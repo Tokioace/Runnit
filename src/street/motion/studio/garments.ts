@@ -1,8 +1,8 @@
 import { choices, type Look } from '../settings';
 
-// Four original 512 px patterns share one atlas. Each cut wraps at the spine
+// Five original patterns share a single atlas. Each cut wraps at the spine
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
-export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs') {
+export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes') {
   const {face, top, legs} = look;
   const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
@@ -40,6 +40,42 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   if(!sample||sample==='face')portrait();
   if(!sample||sample==='top')upper();
   if(!sample||sample==='legs')lower();
+  if(!sample||sample==='shoes')footwear();
+  // Reserve the bottom quarter of the trouser panel for a wrap-around
+  // shoe pattern. Toe at the centre, heel at the two matching edges.
+  function footwear(){
+    const scale=ctx.canvas.width/1024;
+    ctx.setTransform(scale,0,0,scale,512*scale,896*scale);
+    const high=[2,4,6].includes(look.shoes);
+    const shell=['#94abc6',white,fabric,white,ink,trim,white][look.shoes];
+    const dark=shell===ink||(shell===fabric&&look.fabric!==1);
+    const line=dark?white:ink;
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,512,128);ctx.clip();
+    ctx.fillStyle=shell;ctx.fillRect(0,0,512,128);
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(side===1?0:512,0);ctx.scale(side,1);
+      path('M0 0H82L57 41L32 54L59 94L91 117H0Z',ink);
+      path('M0 17H56L44 25H0Z M0 32H41L34 38H0Z',trim);
+      path('M0 50L48 109L146 77L127 99L69 126H0Z',fabric);
+      path('M0 57L47 109L98 94L60 112L36 113Z',trim);
+      path('M140 0H207L234 51L200 75L173 126H161L186 59Z',dark?'#82b2e14a':'#24375b4f');
+      path('M134 0L175 57L145 115L189 61L166 0Z',line);
+      path('M160 0L183 53L189 44Z',trim);
+      path('M161 128Q206 84 257 88V128Z',dark?'#00142aa6':'#41587255');
+      path('M162 126Q209 80 258 85',line,2);
+      ctx.setLineDash([3,3]);
+      path('M160 119Q205 75 258 80 M85 0L57 48L78 78 M55 96L111 82',line,1.3);
+      ctx.restore();
+    }
+    const y=high?53:43;
+    for(const x of [104,408]){
+      mark(x+1,y+3,.76,ink);
+      mark(x,y,.76,line);
+      path('M'+(x-30)+' '+(y+24)+'l42 -6 -10 7h-35Z',trim);
+    }
+    ctx.restore();
+  }
   function portrait(){
     panel(0,0,skin);
     // Paint bounce and occlusion into the albedo of the orbital ridge,
@@ -232,6 +268,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   function lower(){
     panel(512,512,[2,3,4,6].includes(legs)?fabric:'#0c1530');
+    ctx.scale(1,.75);
     if(legs>=3){
       for(const side of [-1,1]){
         ctx.save();ctx.translate(256,0);ctx.scale(side,1);

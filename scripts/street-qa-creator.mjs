@@ -20,7 +20,7 @@ try {
   const button = name => page.getByRole('button',{name,exact:true})
   const choose = name => button(name).click()
   const selected = async name => assert.equal(await button(name).getAttribute('aria-pressed'),'true',name)
-  for(const [width,height] of [[320,568],[375,667],[390,844],[440,956]]){
+  for(const [width,height] of [[320,504],[320,559],[320,568],[375,667],[390,844],[440,956]]){
     await page.setViewportSize({width,height})
     await page.goto('/runner')
     await button('Singlet').waitFor()
@@ -30,12 +30,12 @@ try {
       const r=button.getBoundingClientRect()
       return button.contains(document.elementFromPoint(r.left+r.width/2,r.bottom-3))
     }),'save must be clear of the dock on '+width)
-    await page.screenshot({path:join(output,'creator-'+width+'.png')})
+    await page.screenshot({path:join(output,'creator-'+width+'x'+height+'.png')})
     await choose('Haare')
     await choose('Locken')
     await choose('Haarfarbe')
     await choose('Blond')
-    await page.screenshot({path:join(output,'hair-'+width+'.png')})
+    await page.screenshot({path:join(output,'hair-'+width+'x'+height+'.png')})
     await choose('Oberteil')
     await choose('Singlet')
     await choose('Änderung rückgängig machen')
@@ -84,5 +84,5 @@ try {
   await choose('Farben')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320)
   assert.deepEqual(errors,[])
-  console.log('PASS Creator at four portrait sizes, 12 options, undo, reload and enlarged text.',output)
+  console.log('PASS Creator at six portrait sizes, 12 options, undo, reload and enlarged text.',output)
 } finally { await browser.close() }

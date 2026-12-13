@@ -140,8 +140,11 @@ function Editor({ userId }: Identity) {
           </button>)}
         </div>
         <Studio ref={studio} onAvailable={enable} userId={userId} look={look} frame={frame}/>
+        {frame==='shoes'&&canTurn&&<button className="kit-fit" aria-label="Am Runner – Ganzkörperansicht" onClick={()=>zoom(false)}>
+          <PersonStanding size={19}/> Am Runner
+        </button>}
         <div className="kit-gallery">
-          {field!=='build'&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
+          {field!=='build'&&!(frame==='shoes'&&canTurn)&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
           <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
             {options.map((value,i)=>{

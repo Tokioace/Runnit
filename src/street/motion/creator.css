@@ -249,7 +249,7 @@
 .kit-canvas:focus-visible {outline:2px solid white;outline-offset:-2px;border-radius:22px}
 .kit-preview:not([data-frame="body"]) .kit-canvas {mask-image:linear-gradient(transparent,black 7% 84%,transparent)}
 .kit-preview[data-frame="portrait"] .kit-canvas {mask-image:linear-gradient(black 80%,transparent)}
-.kit-preview[data-frame="shoes"] .kit-canvas {mask-image:linear-gradient(transparent,black 16%)}
+.kit-preview[data-frame="shoes"] .kit-canvas {mask-image:linear-gradient(transparent 8%,black 42%)}
 .run-atelier .kit-spin, .kit-static {
   flex-direction:column; gap:0;
   color:#e7fbff; font:italic 780 .76rem/1 var(--aero-font); text-shadow:0 1px 3px #001137;
@@ -398,3 +398,52 @@
 .run-atelier .kit-samples .kit-face>svg {top:0;bottom:auto;border-radius:0 0 0 8px}
 .run-atelier .kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece {aspect-ratio:1}
 .kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece img[src^="data:"] {object-fit:cover}
+
+/* Project the selected shoe above the same turntable. The athlete and
+   saved portraits continue to use the normal lighting and camera. */
+.kit-studio:has(.kit-spin) .kit-preview[data-frame="shoes"] .kit-shadow {
+  height:10%; bottom:0;
+  background:radial-gradient(closest-side,#00122efa,#063e78d9 61%,#3ad9ff82 88%,#a7faff 93%,transparent 99%);
+  box-shadow:0 0 14px #50eeff66;
+}
+.kit-studio:has(.kit-spin) .kit-preview[data-frame="shoes"] .kit-shadow::before {
+  content:""; position:absolute; inset:-230% 2% 48%;
+  clip-path:polygon(0 0,100% 0,86% 100%,14% 100%);
+  background:linear-gradient(transparent,#50eeff24 82%,#90f9ff88),
+    linear-gradient(90deg,transparent 11%,#4fe0ff63 13%,transparent 17% 83%,#4fe0ff63 87%,transparent 89%);
+  mask-image:linear-gradient(transparent,#000);
+}
+@media (max-height:590px) {
+  .run-atelier .kit-studio { min-height:354px; }
+  .run-atelier .kit-options,.run-atelier .kit-gallery {
+    top:52px;bottom:2px;max-height:none;transform:none;
+  }
+  .run-atelier .kit-options {
+    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+    scrollbar-color:#81e7ff transparent;
+  }
+  .run-atelier .kit-options button {flex-shrink:0}
+  .run-atelier .kit-selector {inset-inline:calc(var(--edge) + var(--rail) + 2px)}
+  .run-atelier .kit-current strong {font-size:clamp(14px,4.2vw,17px)}
+  .run-atelier .kit-tabs button {padding-inline:6px}
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:26%}
+}
+.run-atelier .kit-fit {
+  position:absolute; z-index:1; top:calc(16% + 24px); left:50%; transform:translateX(-50%);
+  display:flex; gap:4px; min-height:44px; padding:0 12px; white-space:nowrap;
+  border:1px solid #aff6ff; border-radius:24px;
+  background:var(--studio-blue); box-shadow:var(--studio-rim);
+  font:italic 780 .94rem var(--aero-font);
+}
+.run-atelier .kit-fit svg { color:var(--aero-lime); }
+@media (max-height:620px) {
+  .run-atelier .kit-fit {top:74px}
+}
+.run-atelier .kit-studio :is(.kit-options,.kit-samples) {
+  background:
+    linear-gradient(#023663 25%,transparent) top / 100% 32px local no-repeat,
+    linear-gradient(transparent,#012145 75%) bottom / 100% 32px local no-repeat,
+    radial-gradient(ellipse at 50% 0,#62eaffb5,transparent 71%) top / 100% 14px scroll no-repeat,
+    radial-gradient(ellipse at 50% 100%,#62eaffb5,transparent 71%) bottom / 100% 14px scroll no-repeat,
+    var(--studio-blue);
+}

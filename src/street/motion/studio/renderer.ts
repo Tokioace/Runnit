@@ -13,6 +13,7 @@ layout(location=3) in vec3 seam;
 uniform vec3 camera; // yaw, lens distance, height
 uniform vec3 crop;
 uniform vec3 idle;
+uniform vec3 pivot; // x, pitch, z
 out vec3 normal;
 out vec3 eye;
 out vec3 cloth;
@@ -24,6 +25,7 @@ void main(){
   int joint=int(seam.z)/16;
   finish=int(seam.z)%16;
   vec3 q=p;
+  q.xz-=pivot.xz;
   vec3 norm=n;
   if(joint==1){
     q.y+=idle.x*smoothstep(100.,140.,q.y);
@@ -44,6 +46,11 @@ void main(){
   q.xz=turn(camera.x)*q.xz;
   norm.xz=turn(camera.x)*norm.xz;
   q.xy-=crop.xy;
+  // Use a modest downward angle for inspection so the laces
+  // and outside of the shoes can both be inspected while rotating.
+  float tilt=pivot.y;
+  q.yz=turn(-tilt)*q.yz;
+  norm.yz=turn(-tilt)*norm.yz;
   eye=vec3(-q.x,-q.y,camera.y-q.z);
   normal=norm;
   cloth=color; uv=seam.xy;
@@ -60,6 +67,7 @@ in vec2 uv;
 in vec3 place;
 flat in int finish;
 uniform sampler2D atlas;
+uniform float hem;
 out vec4 pixel;
 void main(){
   if(finish==9){
@@ -75,7 +83,14 @@ void main(){
   vec3 base=cloth;
   if(finish>0&&finish<=4){
     vec2 cell=vec2((finish-1)%2,(finish-1)/2);
-    base=texture(atlas,(cell+clamp(uv,.004,.996))*.5,-.65).rgb;
+    vec2 st=clamp(uv,.004,.996);
+    if(finish==4)st.y*=.75;
+    base=texture(atlas,(cell+st)*.5,-.65).rgb;
+  }else if(finish==10){
+    base=texture(atlas,vec2(.5,.875)+clamp(uv,.014,.986)*vec2(.5,.125),-.55).rgb;
+    float weave=uv.x*193.+uv.y*34.;
+    float thread=1.-smoothstep(.08,.47,fwidth(weave));
+    base*=1.+thread*.085*sin(weave*6.28)*cos(uv.y*220.);
   }
   bool skin=finish==1||finish==8;
   bool gloss=finish==5||finish==6;
@@ -109,7 +124,7 @@ void main(){
     base*=1.+detail*.076*cos(weave.x*6.28)*sin(weave.y*6.28);
   }
   vec3 c=base*(shade+diffuse*vec3(.97,.98,.98))*occlusion;
-  if(finish==2||finish==3||finish==4){
+  if(finish==2||finish==3||finish==4||finish==10){
     // Woven nylon catches a broad strip light on forward creases.
     float fold=pow(max(0.,dot(N,normalize(vec3(-.27,.87,.42)))),5.);
     c+=vec3(.132,.176,.24)*fold*occlusion;
@@ -158,13 +173,13 @@ void main(){
     c+=vec3(.13,.14,.24)*(1.-smoothstep(.012,.13,abs(R.y-.33)))*max(0.,N.y);
     c+=vec3(.15,.16,.22)*(1.-smoothstep(0.,.17,abs(R.y-.55)))*max(0.,N.y);
   }
-  if(finish==8||finish==1) {
+  if(skin) {
     // Warm penumbra around skin and a cooler, thinner secondary bounce.
     c=mix(c,base*(.39+max(0.,k)*.58),.22);
     c*=mix(vec3(.87,.86,.9),vec3(1.),smoothstep(-.16,.14,k));
     c+=base*vec3(.095,.064,.045)*(1.-smoothstep(.02,.42,abs(k-.09)));
-    c+=vec3(.03,.055,.12)*max(0.,N.x);
-    c+=vec3(.06,.018,.02)*smoothstep(.41,.83,k);
+    c+=vec3(.024,.039,.078)*max(0.,N.x);
+    c+=vec3(.021,.017,.022)*smoothstep(.41,.83,k);
   }
   if(finish==1) {
     c*=1.-.11*smoothstep(0.,1.,N.y)*step(165.,place.y)*step(place.y,168.);
@@ -180,12 +195,20 @@ void main(){
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
   float rim=pow(1.-facing,3.8);
   c*=mix(1.,.89,float(finish==3));
-  c+=vec3(.49,.81,1.)*(pow(max(dot(N,fill),0.),4.)*.88+rim*.46);
-  c+=vec3(.12,.72,1.)*pow(max(dot(N,back),0.),4.);
-  c+=vec3(.91,.97,1.)*rim*max(0.,N.y);
-  c+=vec3(.025,.069,.145)*max(0.,-N.y);
-  c+=vec3(.74,.37,.21)*pow(max(0.,dot(N,normalize(vec3(.96,.18,-.21)))),6.)*.59;
-  c+=vec3(.11,.64,1.)*pow(max(0.,dot(N,normalize(vec3(-.95,.28,-.38)))),5.)*.74;
+  vec3 edge=vec3(.49,.81,1.)*(pow(max(dot(N,fill),0.),4.)*.88+rim*.46);
+  edge+=vec3(.12,.72,1.)*pow(max(dot(N,back),0.),4.);
+  edge+=vec3(.91,.97,1.)*rim*max(0.,N.y);
+  edge+=vec3(.025,.069,.145)*max(0.,-N.y);
+  edge+=vec3(.74,.37,.21)*pow(max(0.,dot(N,normalize(vec3(.96,.18,-.21)))),6.)*.59;
+  edge+=vec3(.11,.64,1.)*pow(max(0.,dot(N,normalize(vec3(-.95,.28,-.38)))),5.)*.74;
+  // Narrow the blue reflected light on skin. Preserve the atrium and
+  // textile highlights without turning the jaw and calves metallic.
+  c+=edge*(skin?.21+.48*rim:1.);
+  if(finish==8 && place.y<76.){
+    float light=smoothstep(-.5,6.5,hem-place.y);
+    c*=mix(vec3(.54,.49,.59),vec3(1.),light);
+    c*=.77+.23*smoothstep(23.,26.,place.y);
+  }
   c*=mix(.67,1.,smoothstep(.4,4.,place.y));
   c*=mix(.65,1.,smoothstep(.02,.16,facing));
   c=mix(c,vec3(.014,.047,.12),.46*(1.-smoothstep(.03,.13,facing)));
@@ -193,7 +216,7 @@ void main(){
   // Roll off bright spots before display clipping to retain sleeve detail.
   vec3 shoulder=max(c-.77,vec3(0.));
   c=min(c,vec3(.77))+.29*shoulder/(shoulder+.29);
-  vec3 graded=mix(vec3(dot(c,vec3(.22,.71,.07))),c,1.09);
+  vec3 graded=mix(vec3(dot(c,vec3(.22,.71,.07))),c,skin?.98:1.09);
   pixel=vec4(graded,1.);
 }`;
 
@@ -202,22 +225,24 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   // Fit each silhouette, independent of notch, orientation or text size.
   const cuts:Record<Frame,[number,number,number,number,number]>={
     body:[0,90,194,88,535], portrait:[0,162.6,49,51,149], head:[0,165,44,41,135],
-    shoes:[0,22,44,92,409], legs:[0,59,90,71,275], top:[0,132,90,95,277],
+    shoes:[0,9,29,46,106], legs:[0,59,90,71,275], top:[0,132,90,95,277],
   };
   const [x,y,h,w,distance]=cuts[frame];
   const height=Math.max(h,w/aspect);
-  return {x,y:!sample && (frame==='body'||frame==='shoes') ? height*(frame==='shoes'?.449:.462) : y,height,width:height*aspect,distance};
+  if(frame==='shoes')return {x,y:height*.212+3,height,width:height*aspect,distance};
+  return {x,y:!sample&&frame==='body'?height*.462:y,height,width:height*aspect,distance};
 }
 // All catalogue photographs use the same material shaders and pattern as
 // the athlete. Only the camera and garment visibility change. The offscreen
 // framebuffer is read bottom up, so flip the projection rather than pixels.
+const hems=[12,63,12,73,12,12,51,33];
 function productLens(field:Sample,look:Look):[Lens,number]{
   const fit=(x:number,y:number,width:number,angle:number,distance=300):[Lens,number]=>
     [{x,y,width,height:-width*1.25,distance},angle];
   if(field==='face')return fit(-1.64,165.7,23,-.21,191);
   if(field==='shoes')return fit(-5.4,look.shoes===0?6.6:8,34,-1.15,101);
   if(field==='legs'){
-    const hem=[12,63,12,73,12,12,51,33][look.legs];
+    const hem=hems[look.legs];
     return fit(1.7,(hem+99)*.5,Math.max(52,(105-hem)*.84),-.35);
   }
   const span=[.94,1,1.08][look.build]*(look.model?.94:1);
@@ -243,7 +268,10 @@ export function renderer(canvas:HTMLCanvasElement) {
   gl.enable(gl.DEPTH_TEST);
   const camera=gl.getUniformLocation(program,'camera'), crop=gl.getUniformLocation(program,'crop'), idle=gl.getUniformLocation(program,'idle');
 
+  const pivot=gl.getUniformLocation(program,'pivot');
+  const hem=gl.getUniformLocation(program,'hem');
   function layer(size:number) {
+    let edge=0;
     const vao=gl.createVertexArray(), buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
     const pattern=document.createElement('canvas');
     pattern.width=pattern.height=size;
@@ -257,6 +285,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     }
     if(!ctx||!vao||!buffer||!index||!atlas){dispose();return null;}
     function bind(){
+      gl.uniform1f(hem,edge);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bindTexture(gl.TEXTURE_2D,atlas);
@@ -270,36 +299,34 @@ export function renderer(canvas:HTMLCanvasElement) {
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
     }
     function upload(look:Look,sample?:Sample){
+      edge=hems[look.legs];
+      gl.uniform1f(hem,edge);
       const model=tailor(look,sample);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
-      // Footwear has only vertex materials. Initialise the sampler once.
-      if(sample!=='shoes'||!hasAtlas){
-        // Enough texels for the eyes, without uploading a large atlas
-        // for clothing. The live layer always keeps full resolution.
-        const side=sample==='face'?512:size;
-        if(pattern.width!==side)pattern.width=pattern.height=side;
-        if(sample!=='shoes')paint(ctx,look,sample);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        hasAtlas=true;
-      }
-      return model.indices.length;
+      const side=sample==='face'?512:size;
+      if(pattern.width!==side)pattern.width=pattern.height=side;
+      paint(ctx,look,sample);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return {elements:model.indices.length,shoe:model.shoe};
     }
-    let hasAtlas=false;
     return {bind,upload,dispose};
   }
   const live=layer(1024);
   if(!live){gl.deleteProgram(program);return null;}
-  let count=0;
-  function fit(look:Look){count=live.upload(look);}
-  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=count){
+  let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined};
+  function fit(look:Look){full=live.upload(look);}
+  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false){
     gl.viewport(0,0,width,height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
     gl.uniform3f(crop,lens.x,lens.y,lens.height);
     gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
-    gl.drawElements(gl.TRIANGLES,elements,gl.UNSIGNED_SHORT,0);
+    const shoe=inspect&&full.shoe;
+    if(shoe)gl.uniform3f(pivot,shoe.center[0],.21,shoe.center[2]);
+    else gl.uniform3f(pivot,0,0,0);
+    gl.drawElements(gl.TRIANGLES,shoe?shoe.count:elements,gl.UNSIGNED_SHORT,shoe?shoe.first*2:0);
   }
   function copy(target:HTMLCanvasElement,frame:Frame,angle:number) {
     const width=target.width, height=target.height;
@@ -346,7 +373,7 @@ export function renderer(canvas:HTMLCanvasElement) {
       cancel?.();
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
       product.bind();
-      const elements=product.upload(look,field);
+      const {elements}=product.upload(look,field);
       const [lens,angle]=productLens(field,look);
       draw(lens,angle,0,width,height,elements);
       // Do not wait on this frame or on earlier athlete draws. Transfer only
@@ -402,5 +429,8 @@ export function renderer(canvas:HTMLCanvasElement) {
     live.dispose();
     gl.deleteProgram(program);
   }
-  return {fit,draw,copy,dispose,sample};
+  function preview(lens:Lens,angle:number,t:number,shoe:boolean){
+    draw(lens,angle,t,canvas.width,canvas.height,full.elements,shoe);
+  }
+  return {fit,draw,copy,dispose,sample,preview};
 }
