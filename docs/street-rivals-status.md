@@ -1,16 +1,23 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V20 · Code der Web-App `fbb73b76` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V21 · Code der Web-App `ac50ed85` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V20
+## Aktueller Prüfstand V21
+
+- Das 1v1 auf Street Routes prüft nach „Bereit“ eine frische Position bei A. Der separate GPS-Beleg bei GO bleibt erforderlich. Die Live-Ansicht gruppiert Genauigkeit, Zeit und die beiden Distanzen. Die gemeinsame Uhr rundet vor dem Minutenwechsel auf Hundertstel.
+- Bei unklarer Zielantwort einmal per Ticket den eigenen gespeicherten Lauf lesen. Keine automatische zweite Einsendung. Hat ein Läufer gespeichert, kann er das Ticket seines Gegners nicht mehr entwerten. Nur der jeweilige Teilnehmer sieht den eigenen Zielstatus vor dem Vergleich. Beim Seitenwechsel innerhalb der App darf der begonnene Upload bis zur Sitzungsgrenze oder zum Zeitlimit weiterlaufen. Schließen des Tabs und Systemabbruch bleiben ungesichert.
+- Lokale Chromium-Tests mit zwei Konten, simulierter Strecke und GPS. In street-qa-route-duel.mjs jeweils mit STREET_QA_DROP_FINISH=1 und separat STREET_QA_RETURN=1 pro Läufer genau ein Upload, kein Abbruch. Nur bei verlorener Antwort ein Nachlesen. Beide Ergebnisse gegensätzlich. street-qa-route-ready.mjs prüft u. a. verweigerte, verspätete und zu weit entfernte Positionen. Walk, GPS, Ergebnisse und Verlauf bestanden.
+- Beide Builds, TypeScript, 1.707 Regressionstests und neun API-Tests am gepackten Server bestanden. Vercel-Staging liefert das gebaute Einstiegsskript auf /routes, /map?distance=60 und /city/. Keine Abnahme von GPS, Display-Wachhalten oder Netzunterbrechung auf Geräten.
+- Nächster Schritt im isolierten Zweig ist die visuelle Prüfung der Gesichtsgeometrie, Materialübergänge und Schuhkamera des Creators mit denselben Looks in mehreren Größen.
+
+## V20
 
 - Solo, Ghost und 1v1 unterscheiden fehlende Bewegungssignale von einem Schrittzähler auf null. Die GPS-Spitze ist erst nach einem messbaren Intervall sichtbar. Der Ghost vergleicht beide Balken am letzten GPS-Zeitpunkt. Die Rennzeit läuft weiter. Messverfahren und Schwellen sind unverändert.
 - Unvollständige Verläufe fallen aus dem Bestzeitvergleich. Für öffentliche Sprints mit Duell-ID muss das Paar belegt sein. Ältere öffentliche Einträge ohne Duell-ID behalten mit Spur ihren bisherigen Status. Die Demo trennt private Zeiten und öffentliche Duelle. Die frühere Bestzeit stammt jeweils aus der Zeit vor dem gewählten Lauf.
 - Der partielle Index der isolierten SQLite-Vorschau prüft die Spur beim Schreiben. Bei 100 synthetischen Strecken mit je 10.000 Punkten dauerte die Abfrage der Streckendetails mit vollständiger Prüfung im lokalen Median rund 1 ms statt 58 ms ohne Materialisierung. Zusätzliche Arbeit beim Schreiben und beim ersten Indexaufbau. Kein Leistungsnachweis für Produktionsdienste.
 - Beide Builds, TypeScript, 1.699 Tests und neun API-Tests am gebündelten Server bestanden. Chromium prüfte live, result, history, home-distance, rematch, city, preview, gps und route-duel. Lokal simulierte 60- und 100-m-Duelle lieferten gegensätzliche Ergebnisse. Bei 50 m ohne Startbeleg wurde der Vergleich unterdrückt. Die drei Vercel-Einstiege lieferten das erwartete Skript. Vercel-Konten bleiben instanzgebunden und flüchtig.
-- Nächster Schritt im isolierten Zweig ist die Absicherung des Street-Routes-Duells. Die Antwort nach Speicherung des ersten Zieleinlaufs abfangen, per Ticket den eigenen Lauf erneut lesen und das zweite Ergebnis prüfen. Parallel die GPS-Bereitschaft vor dem Countdown prüfen. Der frische Anker bei GO bleibt erforderlich.
 
 ## Vorheriger Prüfstand V19
 
@@ -106,7 +113,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V20 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V21 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
