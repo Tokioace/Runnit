@@ -738,3 +738,7 @@ Die Kombination aus blauem „Du“ und „Letzter Standort“ ist im Browserver
 ## V159 · Rennvorschau bei fehlender Ortung
 
 Die bestehende Stadionvorschau ist als eigener Weg mit Schuhmotiv unter dem Ortungshinweis erreichbar. Im Querformat stehen Anleitung und Aktionen nebeneinander. 568 × 320 vormals 45 Pixel Überlauf, mit der ersten Fassung 11, zuletzt 0. Auch bei 320 × 504 und 390 × 615 vollständig sichtbar. Chromium, lokale Konten und gesperrte Kacheln. Keine echte GPS-Abnahme.
+
+## V160 · Der private Treffpunkt bleibt auffindbar
+
+Bei 320 × 504 wechselte die Zusage zur Startzeit zur allgemeinen Rivalenkachel. Jetzt bleibt der persönliche Einstieg mit „Bis …“ sichtbar, wenn kein künftiger Termin Vorrang hat. Chat öffnet die bestätigte Uhrzeit samt Kartenaktion. Beim simulierten Zeitwechsel im Kalender fehlt noch die Zone der ersten Uhrzeit.

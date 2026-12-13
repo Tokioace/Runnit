@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V159 · Code der Web-App `d4c54d21` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V160 · Code der Web-App `b9c12631` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V159
+## Aktueller Prüfstand V160
+
+- Zum Startzeitpunkt verschwand ein vereinbartes 1v1 aus Home und Terminen. Im bestehenden Zeitfenster bis eine Stunde nach dem gewählten Termin bleibt der Chat erreichbar. Künftige Zusagen haben auf Home Vorrang. Kein Nachweis eines laufenden Rennens. Zeitgrenze mit Chat und Startprüfung geteilt. Stummschaltung, Rückzug, Berechtigungen und tatsächliche Gültigkeit des Kartenpunkts bleiben getrennt.
+- Chromium mit lokalen Konten vor und nach der Uhrzeit einschließlich Öffnen des ursprünglichen Beitrags. 15 Home-Layouts, privates Duell, synthetische Berliner Zeitumstellung und Ablauf ohne Netz geprüft. 1.784 lokale Tests, zehn paketierte API-Tests, TypeScript und beide Builds bestanden.
+- Nächster Schritt im isolierten Zweig ist die visuelle Trennung von Termin, zulässigem Start und offenem Vorschlag im Kalender. Bei der doppelten Stunde beide Zeitzonen ausschreiben.
+
+## V159
 
 - Bei fehlender Standortfreigabe erlaubt die öffentliche Karte eine GPS-freie Rennvorschau mit der gewählten Distanz. Rückweg zur Karte. Link erst nach erfolgreicher Prüfung des Kontos auf offene und laufende Duelle. Kein Link aus privaten Plänen. Keine zusätzlichen Abfragen oder Änderungen an der Messung.
 - Verspätete Antwort zuerst mit verfrühtem Link reproduziert. Der korrigierte Browserlauf mit künstlich angehaltener Abfrage zeigt keine vorzeitige Aktion. Kein Erstellen oder Übermitteln eines Laufes bei der Vorschau. Die isolierten Tests der Wiederherstellung benötigten die zusätzlichen Statusfelder. 24 gezielte und anschließend 1.781 lokale Tests, TypeScript, beide Builds, zehn paketierte API-Tests, gps und map-privacy bestanden.
-- Nächster Schritt im isolierten Zweig ist die Prüfung der privaten Zusage zum vereinbarten Zeitpunkt und während der noch zulässigen Startzeit.
 
 ## V158
 
@@ -832,7 +837,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V159 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V160 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
