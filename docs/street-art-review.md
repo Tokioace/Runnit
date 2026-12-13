@@ -262,3 +262,7 @@ In der alten Aufnahme landete die Crew-Kachel beim neuesten Text. Selbst der Ter
 ## V40 · A · Wiedererkennbare Mimik im Creator
 
 Der erste Durchgang ließ beide Figuren ähnlich breit grinsen. Im zweiten Durchgang hebt der männliche Runner einen Mundwinkel bei geschlossenen Lippen. Beim weiblichen Modell ist der Zahnreflex schmaler und der Haaransatz gleichmäßiger. An Schläfe und Kinn verläuft die Kontur runder. Der Blick bleibt auch im kleinen Katalogbild lesbar. Die Mimik ist statisch, die seitlich sichtbaren Zöpfe wirken weiterhin stärker segmentiert als in den Charakterzeichnungen.
+
+## V41 · A · Querformat im Studio
+
+Bei 667 × 375 war die Speichertaste hinter der Navigation. Der Regiebereich steht jetzt rechts, die Vorschau links mit dem vollständigen Podest. Die erste Fassung ließ das gewählte Gesichtsbild beim Drehen unten aus dem Katalog laufen. Seine neue Position wird mit der Höhe der Leiste abgeglichen. Der zweite Durchgang zeigte außerdem, dass die Artikelnummer einen eigenen Anker benötigt. Nach der Korrektur gehört sie direkt zum Titel des Kleidungsstücks.
