@@ -662,3 +662,7 @@ Die bestätigte Zeitkarte bleibt an die ID des gezeigten Laufs gebunden. Auch we
 ## V140 · Korrekte Rückmeldung
 
 RUNNIT-Vergleich-v140.pdf zeigt nach absichtlich verlorener Antwort den fälschlichen Verbindungsfehler im Chat und denselben Ablauf nach der Korrektur. Die Läufe stammen aus getrennten Browserprüfungen mit synthetischen Positionen.
+
+## V141 · Zielfoto unter dem Logo
+
+RUNNIT-Vergleich-v141.pdf vergleicht Solo, Ghost und das gedrehte Display in drei Browserpaaren. Neue Komposition nur beim abgeschlossenen Sprint. Die Aufnahmen zeigen getrennte Testläufe, keine Sportmessungen. Die kleine Replay-Ansicht bleibt im Verhältnis zum Zielfoto zu flach und kleinteilig.
