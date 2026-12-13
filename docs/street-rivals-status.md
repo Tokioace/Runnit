@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V47 · Code der Web-App `22a7493b` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V48 · Code der Web-App `9b99a43b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V47
+## Aktueller Prüfstand V48
+
+- Bei Abmeldung während eines 1v1-Countdowns über einen anderen Tab verwenden die Zustände für unterbrochene und fehlende Sitzungen dieselbe Ansicht. Der öffentliche Rennmodus und die Distanz bleiben erhalten, zusätzlich führt eine Aktion zur Startseite. Kontrolliert bei 320 × 504, 390 × 844, 568 × 320, 667 × 375 und 844 × 390. Authentifizierung, Browserabmeldung bei Countdown, TypeScript, 1.726 Tests und beide Builds bestanden.
+- Separater Browser-GPS-Lauf nach Berechtigungswechsel fehlgeschlagen. Chromium meldete zunächst einen Positionsfehler und lieferte vier Millisekunden später eine Messung mit einem eine Millisekunde älteren Zeitstempel. Sie geht nicht in die Rennvorbereitung ein. Die Karte blieb deshalb trotz Freigabe auf „Standort nicht verfügbar“. Dies ist ein reproduzierter Browserfall, keine Diagnose eines echten iPhone.
+- Nächster Schritt im isolierten Zweig ist ein Test dieser Reihenfolge bei GPS-Freigabe. Ausschließlich ein Standort aus der aktuellen Abfrage darf als letzter Kartenpunkt dienen. Startanker und Ready dürfen nicht von einem vor dem Fehler erfassten Punkt profitieren.
+
+## V47
 
 - Der Creator interpoliert das Kopfprofil zwischen vorhandenen Querschnitten mit stetiger Steigung und beibehaltener Zahl an Vertices. Überarbeitet sind Wangenform, Nasenflügel, Lichtreflexe, Brauen und Lächeln. Alle 50 WebP-Ansichten erneut aus dem Renderer exportiert, davon 35 geändert.
 - Drei gestalterische Durchgänge mit unabhängiger Kritik. Beide Modelle mit und ohne Visier in vier Bildschirmgrößen sowie Kontextverlust, identische gespeicherte Porträts, Katalog, sechs Farbwechsel, TypeScript, beide Builds und 1.726 Tests bestanden. Vorhandene lokale Vorschaubilder werden erst beim erneuten Speichern des Looks aktualisiert. Der stilisierte Kopf hat keine animierte Gesichtsmuskulatur.
-- Nächster Schritt im isolierten Zweig ist die quer unzugängliche Aktion „Konto prüfen“ bei Sitzungsverlust während des Countdowns.
 
 ## V46
 
@@ -255,7 +260,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V47 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V48 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

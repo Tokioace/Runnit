@@ -290,3 +290,7 @@ Im Wechsel zwischen offenen Angeboten wurde der zuletzt bekannte Name durch „h
 ## V47 · Ausdruck des eigenen Runners
 
 Der erste Versuch dämpfte nur Wangenlicht und Zahnreflex. Die zweite Fassung formte die Wangen und ersetzte die linearen Übergänge am Schädel durch geglättete Konturen. Die unabhängige Gegenprüfung sah im Schatten der Nasenspitze weiterhin einen Fleck. Der letzte Durchgang begrenzt das Aufhellen auf die Unterseite der Nase. RUNNIT-Vergleich-v47.pdf vergleicht dieselben Gesichtsausschnitte und die ganze Ansicht mit Visier.
+
+## V48 · Unterbrochene Sitzung
+
+Bei 568 × 320 px lag die Unterkante der Taste bei y = 360,33 px. Das überarbeitete Querformat stellt die beiden Maskottchen links neben die Meldung. Das Logo verdeckte im ersten Durchlauf bei 844 × 390 px einen Teil des Lächelns. Die Korrektur nutzt die Höhe als Größenbegrenzung. Siehe RUNNIT-Vergleich-v48.pdf.
