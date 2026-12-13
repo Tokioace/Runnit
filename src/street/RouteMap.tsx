@@ -370,10 +370,11 @@ export default function RouteMap(props: Props) {
 
   // Planning or switching alternatives can move both endpoints and add a
   // detour. Fit the entire returned geometry once, never during a manual drag.
-  const previousCount = useRef(stops.length)
+  const previousStops = useRef(stops)
   useEffect(() => {
-    const firstPair = previousCount.current === 1 && stops.length === 2
-    previousCount.current = stops.length
+    const changed = previousStops.current !== stops
+    const firstPair = previousStops.current.length === 1 && stops.length === 2
+    previousStops.current = stops
     if (!map.current || !change || !props.stops || points.length < 2) return
     if (points !== stops || firstPair) {
       // The action tray shortens the map when the first two pins are set.
@@ -382,7 +383,11 @@ export default function RouteMap(props: Props) {
       map.current.resize()
       fitted.current = true
       frame(map.current, props)
-    } else fitted.current = false
+    } else if (changed) {
+      // Opening an existing course is not a drag. Retain the initial
+      // bounds through rotation until the runner actually edits the path.
+      fitted.current = false
+    }
   }, [points, stops])
 
   const editable = Boolean(change)

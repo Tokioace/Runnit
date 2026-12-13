@@ -93,7 +93,11 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       <h1>{course?'Neue Version':'Neue Strecke'}</h1>
       {step===0?<Route size={26} aria-hidden/>:<button type="button" className="rt-jump aero-glass" aria-label={step===1?'Planen · zu den Streckenoptionen':'Prüfen · zu den Streckenoptionen'} onClick={()=>{
         summary.current?.focus({preventScroll:true})
-        summary.current?.scrollIntoView({block:'start'})
+        // At low heights start-aligning the whole panel can leave the
+        // confirmation behind the dock. Bring the actions into view instead.
+        const actions=summary.current?.querySelector('.rt-commit')
+        if(actions)actions.scrollIntoView({block:'nearest'})
+        else summary.current?.scrollIntoView({block:'start'})
       }}><span>{step===1?'Planen':'Prüfen'}</span><ChevronDown size={18}/></button>}
     </header>
     <ol className="rt-stage" aria-label="Streckenplanung">
@@ -139,13 +143,13 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
         </div>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
          visibility==='device'?<p>Beim Schließen des Tabs verfallen Strecke und Zeiten.</p>:
-         <p>Privat im Testkonto. Ein Serverneustart kann die Strecke löschen.</p>}
+         <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
         <div className="rt-commit">
-          <button disabled={busy||!!issue} onClick={()=>save(false)} className="aero-button">Strecke speichern</button>
+          <button disabled={busy||!!issue} onClick={()=>save(false)} className="aero-button" aria-label="Strecke speichern">Speichern</button>
           <button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>
         </div>
       </>}
