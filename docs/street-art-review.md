@@ -282,3 +282,7 @@ Die Meldung verdeckte die Startmarkierung, der bestehende alternative Bestätigu
 ## V45 · Farbe und Textur
 
 Sichtkontrolle mit konstanten Einstellungen in RUNNIT-Vergleich-v45.pdf. Beim Bearbeiten einer Farbe bleiben die unveränderten Bereiche des Materials erhalten. Die unabhängige Prüfung identifizierte noch zu harte Wangenreflexe, aufgemalt wirkende Zähne und zu helle Augenbrauen im silbernen Look.
+
+## V46 · Veranstaltername
+
+Im Wechsel zwischen offenen Angeboten wurde der zuletzt bekannte Name durch „host“ ersetzt. Das zweite Rennen zeigt im Vergleich mit V44 jetzt den aufgelösten Namen des lokalen Testkontos. Ist die Namensabfrage gestört, bleibt der bestätigte Eintrag nutzbar. Siehe RUNNIT-Vergleich-v46.pdf.
