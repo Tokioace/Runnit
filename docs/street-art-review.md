@@ -148,3 +148,10 @@ Bildpaare aus Chromium gegen V14 (`12bd16b6`). Die Aufnahmen zeigen die isoliert
 - Ziel C. Der Abstand steht direkt bei der Zeit. Bei 320 × 504 bleiben die Aktionen über der Navigation. Das Replay ist eine Illustration. Der Zieleinlauf zeigt weiterhin ein festes Motiv.
 - Strecken D. Auf 390 × 844 bleiben beide Speicheraktionen im Blick. Auf 320 × 504 führt „Prüfen“ zu den Aktionen. Die Offline-Ansicht belegt nur den Verlauf, keine Live-Kartenqualität.
 - Identität E und Creator K. Neue Visierreflexe, Haarformen, Bündchen, Schnürung und Kontaktschatten. Die Gesichtsvorschau zeigt die gewählte Kombination aus Frisur und Hautfarbe. Die Hände, Stoffe und Produktansichten sind noch unter der Referenzqualität. Am Podium steht das eigene Abzeichen über dem Namen. Nach einem zweiten Durchgang sind bei 390 × 844 auch lange Namen und die Abmeldung vollständig sichtbar. Unter Belohnungen entfällt die doppelte Levelanzeige.
+
+
+## Webversion 16 · Rücklauf, Karte und Ausrüstung
+
+- 320 × 504, Karte D. Vorher standen die Aktionen unter dem Dock. Jetzt bleiben bei der Demo beide Aktionen, alle fünf Marker und mindestens 44 px hohe Trefferflächen erreichbar. Die zehn Größen im Test decken keine Safari-Geräteprüfung ab.
+- Die Demo öffnete bei „Revanche“ die Karte oder die Moduswahl. Jetzt zeigt das Duellbild die beiden Ausgangszeiten und die zum Sieg nötige Fingerreaktion. Im ersten Renderdurchgang schnitt der Ergebnisbalken bei wenig Höhe die Gesichter an. Das breite Duellmotiv hält beide Visiere im Bild. Bei 320 × 504 wurden Sieg, Niederlage und Gleichstand gerendert.
+- Aufnahmen von Oberteilen, Hosen und Schuhen in Smaragd und Orange bestätigen die Farbübereinstimmung mit der gewählten Ausrüstung. Diese Änderung betrifft den Katalog. Die anatomischen und textilen Grenzen der Figur bleiben offen.

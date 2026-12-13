@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V15 · Code der Web-App `55b02de3` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V16 · Code der Web-App `038c3b14` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V15
+## Aktueller Prüfstand V16
+
+- Der eigene Verlauf liest Zeitvergleich, Rang und Kontaktfreigabe in einer Antwort. Bei abgeschlossenen, beidseitig belegten 1v1 erhalten Teilnehmer die bekannte Gegenzeit. Eine Blockierung unterdrückt den Vergleich. Nur ein sichtbarer Gegner mit aktivierten Anfragen bietet eine direkte Revanche an. Die Auswahl öffnet einen Vorschlag ohne automatischen Versand. „Neues 1v1“ führt zur Karte. SQLite nutzt für die Suche nach Duellen einen Teilindex statt eines vollständigen Tabellendurchlaufs.
+- Die Demo übernimmt für einen Rücklauf die fiktiven Zeiten des gewählten Duells. Ein Tipp bei 300 ms reproduziert die Ausgangszeit, jede Millisekunde Differenz verändert die simulierte Zielzeit entsprechend. Kein GPS, keine Übermittlung und keine Wertung. Auf der Demo-Karte behalten Profil und Rückweg den gewählten Marker.
+- 24 Kleidungsartikel im Creator zeigen die gewählte Palette. Bei fehlender WebGL-Unterstützung oder verzögerter GPU-Antwort bleiben Standardbilder. Der Software-Renderer zeigte unter Last einzelne Spitzen bis 107 ms pro Muster. Keine Zusage für flüssige Animation auf iPhones.
+- Geprüft mit TypeScript, beiden Builds und 1.680 bestandenen Tests der GPS-Suite. Alle neun API-Tests bestanden auch gegen das gebündelte Servermodul. Das lokale 60-m-Duell prüfte fehlende und erneuerte Freigabe am selben Lauf. Ein negativer 50-m-Test lieferte keinen Sieger. Gezielte Chromium-Tests umfassten zusätzlich Profil, Revanche, Karte, Katalog, Gesichtsauswahl, Ghost, Sitzungswechsel und Ergebnis. Die Prüfschritte erfolgten über mehrere Zwischenstände. Externe Freigabe nur auf Vercel Staging, drei Einstiegsadressen mit aktueller Skriptdatei geprüft.
+- Nächster Schritt im isolierten Zweig ist die Navigation von der persönlichen Sprintbestzeit zum passenden Verlauf. Bei 50 und 60 m darf die Auswahl nicht auf die vollständige Liste zurückfallen. Der Verlauf soll offene Vergleiche und rein persönliche Ergebnisse eindeutig unterscheiden.
+
+## Vorheriger Prüfstand V15
 
 - Bei Abmeldung oder Kontowechsel in einem zweiten Tab beendet Street die bisherige Ansicht und gibt die Sensoren frei. Beim erneuten Anmelden bleiben Modus und Distanz erhalten. Der Wechsel überträgt keine privaten Objektkennungen.
 - Wenn der letzte Standort bis Go zu alt wäre, fordert das 1v1 kurz vor dem Start eine aktuelle Position an. Die Bereitschaft zeigt Alter und Genauigkeit. Die bestehende Bewertung der Messdaten bleibt unverändert. Ohne ausreichenden Beleg gibt es keinen Sieger.
@@ -13,7 +21,6 @@ Stand 13. Dezember 2026 · V15 · Code der Web-App `55b02de3` · Branch `experim
 - Creator, Home und Ziellinie siehe [Bildprüfung](street-art-review.md). Die erste Weiterleitung zum Intro fordert die Menümusik nicht mehr an. Das Gastprofil lud im lokalen Chromium-Vergleich rund 442 statt 465 KiB entpacktes JavaScript. Keine Aussage zur Ladezeit auf iOS.
 - Lokal bestanden TypeScript, beide Builds, 1.680 Tests mit `npm run test:gps` und acht isolierte API-Prüfungen. Gezielte Chromium-Läufe über mehrere Zwischenstände umfassen u. a. session, host, gps, sprint-duel, walk, result, selection, rivalry, portraits, badges, opening, city, entry und preview. Im 60-m-Test mit einem frühen GPS-Punkt und zeitweise verdecktem Tab sowie im 100-m-Test kamen beide simulierten Läufe an. Im negativen 50-m-Test fehlte der Startbeleg absichtlich. Die Vercel-Staging-Prüfung bestätigte nur HTTP 200 und das passende Einstiegsskript für drei Adressen.
 - Offen bleiben der ursprüngliche iPhone-Fehler, dynamische Safari-Leisten, reale Positionsqualität und der Abgleich auf zwei Geräten. Der Vorschau-Server speichert lokal und flüchtig. Getrennte Instanzen können unterschiedliche Sitzungen sehen.
-- Als Nächstes aus dem Demo-Verlauf eine Revanche starten und die Übergabe von Distanz und Zielzeit überprüfen. Dann die Marker-Rückkehr und die Vorschau der gewählten Kleidungsfarben im Creator prüfen.
 
 ## In fünf Minuten ausprobieren
 
