@@ -1,0 +1,80 @@
+// Synthetic WebGL interruption while the runner is turned away from the default camera.
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
+assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+  const errors=[]
+  page.setDefaultTimeout(30000)
+  page.on('pageerror',err=>errors.push(err.message))
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+  const tap=name=>page.getByRole('button',{name,exact:true}).tap()
+  await page.addInitScript(()=>{
+    const names=new WeakMap()
+    const proto=WebGL2RenderingContext.prototype
+    const location=proto.getUniformLocation,set=proto.uniform3f
+    proto.getUniformLocation=function(program,key){
+      const uniform=location.apply(this,arguments)
+      if(uniform)names.set(uniform,key)
+      return uniform
+    }
+    proto.uniform3f=function(uniform,yaw){
+      if(names.get(uniform)==='camera'&&this.canvas.classList?.contains('kit-canvas')&&!this.getParameter(this.FRAMEBUFFER_BINDING))window.angle=yaw
+      return set.apply(this,arguments)
+    }
+    window.count=0
+    const draw=WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements=function(...args){
+      if(this.canvas.classList?.contains('kit-canvas'))window.count++
+      return draw.apply(this,args)
+    }
+  })
+  await page.goto('/runner')
+  await page.locator('.kit-spin').waitFor()
+  const capture=async name=>{
+    await page.waitForTimeout(300)
+    if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,name+'.jpg'),quality:95})
+  }
+
+  await tap('Frau')
+  const spin=page.locator('.kit-spin')
+  await spin.tap()
+  await spin.tap()
+  await page.waitForFunction(()=>window.angle>.9)
+  const angle=await page.evaluate(()=>window.angle)
+  await capture('rotated')
+  async function lose(){
+    await page.locator('.kit-canvas').evaluate(canvas=>{
+      window.extension=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+      window.angle=null
+      window.extension.loseContext()
+    })
+    await page.locator('.kit-model').waitFor()
+  }
+  async function recover(){
+    await page.evaluate(()=>window.extension.restoreContext())
+    await spin.waitFor()
+    await page.waitForFunction(()=>window.angle!=null)
+  }
+  await lose()
+  await capture('fallback')
+  await recover()
+  await capture('restored')
+  const restored=await page.evaluate(()=>window.angle)
+  console.log('Camera before and after context loss',angle,restored)
+  assert.ok(Math.abs(angle-restored)<.01)
+  await spin.tap()
+  await page.waitForFunction(a=>window.angle>a+.7,angle)
+  // A new choice while graphics are unavailable takes precedence.
+  await lose()
+  await tap('Schuhe')
+  await tap('Air Glide')
+  await recover()
+  await page.waitForFunction(()=>Math.cos(window.angle+1.48)>.99995)
+  assert.equal(await page.getByRole('button',{name:'Air Glide',exact:true}).getAttribute('aria-pressed'),'true')
+  await capture('shoe')
+  assert.deepEqual(errors,[])
+}finally{await browser.close()}

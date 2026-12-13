@@ -7,18 +7,19 @@ type Props = Identity & { look:Look; frame:Frame; covered:boolean; uncovered:boo
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
-function animate(canvas:HTMLCanvasElement,gpu:Device){
+type Viewpoint={frame:Frame,yaw:number};
+function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const viewAngle=(view:Frame)=>view==='shoes'?-1.48:view==='head'||view==='portrait'?-.39:-.55;
-  let visible=true,uncovered=false,covered=false;
-  let dragging=false, from=0, yaw=-.55, targetYaw=-.55, pending=0, previous=0;
-  let frame:Frame='body', lens:Lens, target:Lens;
+  let visible=true,uncovered=false,covered=false,stopped=false;
+  let frame:Frame=resume?.frame??'body', lens:Lens, target:Lens;
+  let dragging=false, from=0, yaw=resume?.yaw??viewAngle(frame), targetYaw=yaw, pending=0, previous=0;
   function render(time:number){
     gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes',uncovered);
   }
   function paint(time:number) {
     pending=0;
-    if(covered||document.hidden||!visible||!target)return;
+    if(stopped||covered||document.hidden||!visible||!target)return;
     const dt=Math.max(0,Math.min(50,time-previous));
     const moving=Math.abs(yaw-targetYaw)>.001 || Math.abs(target.height-lens.height)>.01 || Math.abs(target.y-lens.y)>.01;
     if(frame!=='shoes'&&!moving&&dt<32&&!reduced.matches){wake();return;}
@@ -30,10 +31,11 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
     if(!reduced.matches&&(moving||frame!=='shoes'))wake();
   }
   function wake(){
-    if(!pending&&!covered&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
+    if(!stopped&&!pending&&!covered&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
   }
   const fitted=()=>frameFor(frame,canvas.width/canvas.height);
   function resize() {
+    if(stopped)return;
     const {clientWidth:w,clientHeight:h}=canvas;
     if(!w||!h)return;
     // Reserve room for the portrait readback, scaling BOTH axes together.
@@ -78,6 +80,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   resize();
   return {
     wake,rotate,
+    viewpoint:():Viewpoint=>({frame,yaw:targetYaw}),
     cover(next:boolean){
       covered=next;
       if(covered && pending){cancelAnimationFrame(pending);pending=0;}
@@ -98,6 +101,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
       wake();
     },
     stop(){
+      stopped=true;
       size.disconnect();
       visibility.disconnect();
       document.removeEventListener('visibilitychange',wake);
@@ -116,11 +120,15 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
   const canvas=useRef<HTMLCanvasElement>(null);
   const device=useRef<Device>();
   const camera=useRef<ReturnType<typeof animate>>();
-  const [active,enable]=useState(false);
-  useEffect(()=>{if(active)camera.current?.cover(covered);},[active,covered]);
+  // A fast loss and restoration can be batched. Track the new device
+  // itself so fitting and framing run even if availability stays true.
+  const [rendererInUse,setRenderer]=useState<Device>();
+  const active=!!rendererInUse;
+  useEffect(()=>{if(rendererInUse)camera.current?.cover(covered);},[rendererInUse,covered]);
   useEffect(()=>{onAvailable(active);},[active,onAvailable]);
   useEffect(()=>{
     const surface=canvas.current;
+    let resume:Viewpoint|undefined;
     function stop(){
       camera.current?.stop();
       camera.current=undefined;
@@ -130,11 +138,16 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     function start(){
       try{
         device.current=renderer(surface);
-        if(device.current)camera.current=animate(surface,device.current);
-        enable(!!device.current);
-      }catch{stop();enable(false);}
+        if(device.current)camera.current=animate(surface,device.current,resume);
+        setRenderer(device.current);
+      }catch{stop();setRenderer(undefined);}
     }
-    function lost(event:Event){event.preventDefault();stop();enable(false);}
+    function lost(event:Event){
+      event.preventDefault();
+      resume=camera.current?.viewpoint();
+      stop();
+      setRenderer(undefined);
+    }
     surface.addEventListener('webglcontextlost',lost);
     surface.addEventListener('webglcontextrestored',start);
     start();
@@ -145,14 +158,14 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     };
   },[]);
   useEffect(()=>{
-    const gpu=device.current;
-    if(!active||!gpu)return;
+    const gpu=rendererInUse;
+    if(!gpu||gpu!==device.current)return;
     gpu.fit(look);
     camera.current.wake();
-  },[active,look]);
+  },[rendererInUse,look]);
   useEffect(()=>{
-    if(active)camera.current?.aim(frame,false,uncovered);
-  },[active,frame,uncovered]);
+    if(rendererInUse)camera.current?.aim(frame,false,uncovered);
+  },[rendererInUse,frame,uncovered]);
   function capture(frame:Frame,width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
