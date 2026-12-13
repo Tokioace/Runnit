@@ -11,6 +11,7 @@ try{
   page.setDefaultTimeout(7500)
   const issues=[]
   const run={id:'race',created:Date.UTC(2026,1,1),mode:'solo',distance:100,ms:10001,complete:true,eligible:true}
+  let review={complete:true,pb:10002}
   const course={id:'harbor',name:'Hafenrunde',public:1,owner:'zoe',meters:320,points:[[0,0],[.001,.001],[.002,0]],
     history:['Zoe','Zak','Du'].map((name,i)=>({name,id:'row'+i,user_id:i===2?'qa':name,ms:i===2?60001:59999,
       points:[],created:run.created,eligible:1}))}
@@ -22,7 +23,7 @@ try{
     const {action}=r.request().postDataJSON()
     if(action==='session')return r.fulfill({json:{id:'qa',name:'Du'}})
     if(action==='summary')return r.fulfill({json:{runs:[run]}})
-    if(action==='run.read')return r.fulfill({json:{...run,review:{complete:true,pb:10002}}})
+    if(action==='run.read')return r.fulfill({json:{...run,review}})
     if(action==='routes.detail')return r.fulfill({json:course})
     issues.push(action)
     return r.abort()
@@ -40,6 +41,37 @@ try{
   const finish=await page.locator('.st-verdict b,.st-standing dd').allTextContents()
   const selectedTime=await page.locator('.st-ledger button[aria-pressed=true] strong').innerText()
   await shot('sprint')
+  Object.assign(run,{mode:'duel',opponentMs:10020,speed:9.9,steps:44})
+  for(const [label,pb,expected] of [
+    ['debut',null,/Erste Zeit/i],['unconfirmed',undefined,null],['equal',10001,/Eingestellt/i],
+    ['chase',10000,/1 ms zur Bestzeit/i],['improved',10002,/10,002 s/i],
+  ]){
+    review={complete:pb!==undefined,pb}
+    await page.goto('/stats')
+    await page.locator('.st-ledger button').first().tap()
+    await page.locator('.st-verdict').waitFor()
+    const standing=page.locator('.st-standing')
+    if(expected)assert.match(await standing.innerText(),expected)
+    else assert.equal(await standing.count(),0)
+    assert.equal(await page.locator('.st-record').count(),Number(label==='improved'))
+    await shot('duel-'+label)
+    if(label==='equal'){
+      for(const [width,height] of [[320,504],[568,320],[390,844]]){
+        await page.setViewportSize({width,height})
+        await shot('tie-'+width)
+        assert.ok(await standing.locator('dd').evaluate(d=>d.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(d).lineHeight))&&d.scrollWidth<=d.clientWidth+1))
+      }
+    }
+  }
+  Object.assign(run,{mode:'ghost',opponentMs:10000})
+  review={complete:true,pb:10000}
+  await page.goto('/stats')
+  await page.locator('.st-ledger button').first().tap()
+  await page.locator('.st-verdict').waitFor()
+  assert.match(await page.locator('.st-race-pair small').textContent(),/Du vs. Bestzeit/)
+  assert.equal(await page.locator('.st-standing').count(),0)
+  assert.match(await page.locator('.st-gap').innerText(),/1 ms Rückstand/i)
+  await shot('ghost-pb')
   await page.goto('/routes?id=harbor')
   const board=page.locator('.rt-history')
   await board.waitFor()

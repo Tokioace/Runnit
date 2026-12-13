@@ -283,9 +283,15 @@ export default function Result(run:Run){
     ? delta===0?'Auf die Millisekunde gleich':margin(delta)+' Rückstand'
     :review?.complete&&pb===null?'Erste Zeit über '+Math.round(distance)+' m'
     :gap>0?margin(gap)+' bis zur Bestzeit':''
-  const hasBest=typeof pb==='number'&&!record
-  const soloRecord=historic&&!compared&&record&&!review.rank
-  const progress=hasBest||soloRecord||Boolean(review?.rank)
+  // A shared ghost can match your PB too. Label the comparison time,
+  // without claiming it was recorded by this runner.
+  const ghostAtBest=mode==='ghost'&&compared&&opponentMs===pb&&!review?.rank&&ms!==pb
+  const hasBest=typeof pb==='number'&&!record&&!ghostAtBest
+  const showPrevious=record&&!review.rank&&!ghostAtBest&&(historic||compared)
+  // Without a public rank, a confirmed first effort sets the personal
+  // benchmark. Missing evidence is distinct from a verified empty history.
+  const debut=compared&&!course&&review?.complete&&pb===null&&!review.rank
+  const progress=hasBest||showPrevious||debut||Boolean(review?.rank)
   const discipline=mode!=='route'&&isSprintDistance(distance)?'?distance='+distance:''
   const profile=run.userId&&run.userId!=='guest'?'/community-profile/'+encodeURIComponent(run.userId)+discipline:'/profile'
   const speed=run.speed>0?run.speed*3.6:review?.complete?distance*3600/ms:null
@@ -320,7 +326,7 @@ export default function Result(run:Run){
     <div className="st-classification">
       {compared&&<section className="st-race-pair aero-glass">
         <div className="st-readout">
-          <small><Timer size={16} aria-hidden/>{mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
+          <small><Timer size={16} aria-hidden/>{ghostAtBest?'Du vs. Bestzeit':mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
         </div>
         {/* Bar length is relative speed over this same course, never a rank. */}
         {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
@@ -339,13 +345,18 @@ export default function Result(run:Run){
           <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':routeId?'Streckenrang':Math.round(distance)+' m-Rangliste'}</dt>
           <dd>{review.previous&&review.previous!==review.rank?<span>#{review.previous} → </span>:null}#{review.rank}</dd>
         </div>}
-        {soloRecord&&<div>
+        {debut&&<div className="st-first-mark">
+          <dt><Timer size={15} aria-hidden/>Erste Zeit</dt>
+          <dd>{Math.round(distance)} m</dd>
+        </div>}
+        {showPrevious&&<div>
           <dt><Timer size={15} aria-hidden/>Vorherige Bestzeit</dt>
           <dd>{finishTime(pb)}</dd>
         </div>}
         {hasBest&&<div>
           <dt><Trophy size={14} aria-hidden/>{gap===0?'Bestzeit':'Bisherige Bestzeit'}</dt>
-          <dd>{gap===0?'Eingestellt':finishTime(pb)}</dd>
+          <dd className={gap===0?'st-level':undefined}>{gap===0?'Eingestellt':finishTime(pb)}</dd>
+          {compared&&gap>0&&!review.rank&&<small>+{margin(gap)} zur Bestzeit</small>}
         </div>}
       </dl>}
       <Link className="st-metrics aero-glass" to={profile}>

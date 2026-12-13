@@ -57,6 +57,7 @@ try{
   assert.match(await result.locator('.st-metrics').getAttribute('href'),/distance=60$/)
   assert.equal(await result.getByText('Demo-Rang').count(),0)
   assert.match(await result.locator('.st-record').innerText(),/0,09 s schneller/i)
+  assert.match(await result.locator('.st-standing').innerText(),/7,30 s/i)
   await shot('loss',390,844)
   await shot('loss',320,504)
   await landscape('loss')
