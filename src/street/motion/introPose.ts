@@ -70,3 +70,29 @@ export function victoryPose(phase:number) {
   const near=stride(phase,0,0,walk),far=stride(phase,1,0,walk);
   return {near,far,y:376-Math.max(near.reach,far.reach),tilt:3,nod:-4,shoulderX:5,shoulderY:-94};
 }
+
+// The one-second reveal is framed frontally. Zak draws a fist to his
+// chest, the runner punches the air, Zoe lifts a fist beside her visor.
+// Endpoints use the vertex shader's Z → X → Y order so a raised elbow
+// stays attached throughout the swing and in the wet track reflection.
+export function victoryArm(t:number,lane:number,side:number,limb:{shoulder:number;elbow:number}){
+  const active=side===(lane===2?1:-1);
+  const start=[.03,.12,.25][lane];
+  const phase=Math.min(1,Math.max(0,(t-start)/.46));
+  const wave=phase*phase*(3-2*phase);
+  const overshoot=Math.sin(Math.PI*phase);
+  const strength=active?wave:0;
+  // Let the fist fall back into the next step. Stagger the peaks so the
+  // two coaches respond to the winner instead of hitting the same pose.
+  const recoil=Math.sin(Math.min(1,Math.max(0,(t-start-.41)/.57))*Math.PI);
+  const upper=lerp(limb.shoulder,[-42,-148,-70][lane]+recoil*[7,19,21][lane],strength);
+  const lower=lerp(limb.elbow,[-100,-174,-159][lane]+recoil*[5,16,24][lane],strength)-overshoot*(active?19:0);
+  const yaw=-side*strength*[.01,1.04,.58][lane];
+  const bank=-side*(active?.19*(1-strength)+.16*overshoot:.115);
+  const wrist=side*(.31*Math.max(0,-Math.sin(lower*rad))*(1-strength)+strength*[.91,.12,.5][lane]);
+  const tilt=side*(active?strength*[.16,-.16,.13][lane]:.15);
+  const x=-61*Math.sin(upper*rad),y=-61*Math.cos(upper*rad);
+  const z=y*Math.sin(bank);
+  const end=[x*Math.cos(yaw)+z*Math.sin(yaw),y*Math.cos(bank),z*Math.cos(yaw)-x*Math.sin(yaw)];
+  return {upper,lower,yaw,bank,wrist,tilt,end};
+}

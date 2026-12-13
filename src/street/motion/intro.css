@@ -357,8 +357,13 @@
   animation:film-walk 1s both;
   background:#e4ffff;
 }
-.shot-6 .run-sun { opacity:.73; height:98%; top:1%; transform:scale(1.66); }
-.shot-6 .run-coast { animation:none;transform:scale(1.25) translateY(9%) }
+.shot-6 .run-sun {display:none}
+.shot-6 .run-coast { animation:none;transform:scale(1.12) translateY(-4%) }
+.shot-6 .run-coast::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 59%,#fff 4%,#e0fdffdc 14%,#96eaff61 32%,transparent 56%);
+}
+.shot-6 .run-frame:has(.run-camera[data-fallback=false]) {width:100%}
 @keyframes film-photo { from{opacity:0} }
 @keyframes film-white-out { from{opacity:0} to{opacity:1} }
 @keyframes film-walk { from,to{opacity:1} 20%,75%{opacity:.08} }
@@ -377,6 +382,9 @@
 .run-listen.aero-button {
   position:absolute;z-index:8;bottom:max(7%,env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;
   width:fit-content;background:var(--aero-glass);border-radius:26px;
+}
+@media (min-aspect-ratio:6/5) and (min-width:560px) {
+  .shot-6 .run-listen.aero-button {margin-left:max(12px,env(safe-area-inset-left))}
 }
 /* Final storyboard. Keep the mark above the new direct-entry controls,
    including the home indicator inset when launched standalone. */

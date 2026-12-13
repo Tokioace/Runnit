@@ -41,7 +41,7 @@ async function capture(page,file){
     await document.fonts.ready
     await Promise.all([...document.images].map(img=>img.decode()))
     // Sample the browser animations at the same edit time, preserving stagger.
-    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":245,"approach":610,"dip":820,"ribbon":948,"release":1065,"shot-5":1320,"shot-6":530})[file]??1390
+    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":245,"approach":610,"dip":820,"ribbon":948,"release":1065,"shot-5":1320,"shot-6":530,"salute-wide":704})[file]??1390
     for(const animation of document.getAnimations()){
       animation.pause()
       const end=animation.effect.getComputedTiming().endTime
@@ -101,6 +101,38 @@ try{
       }
     }
     await capture(page,'shot-'+i)
+    if(i===6){
+      const canvas=page.locator('.run-camera canvas')
+      // A redundant Safari resize must not reset either drawing buffer
+      // dimension. A rotation must resize together with a fresh draw.
+      await canvas.evaluate(el=>{
+        const pending=window.introProbe={writes:0,waiting:false}
+        for(const field of ['width','height']){
+          const prop=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,field)
+          Object.defineProperty(el,field,{get:()=>prop.get.call(el),set(n){
+            pending.writes++
+            pending.waiting=true
+            prop.set.call(el,n)
+          }})
+        }
+        const gl=el.getContext('webgl2')
+        const draw=gl.drawElements.bind(gl)
+        gl.drawElements=(...args)=>{draw(...args);pending.waiting=false}
+        window.dispatchEvent(new Event('resize'))
+      })
+      await advance(page,6,56)
+      assert.equal(await page.evaluate(()=>window.introProbe.writes),0)
+      await page.setViewportSize({width:568,height:320})
+      await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
+      await advance(page,6,118)
+      assert.deepEqual(await canvas.evaluate(el=>[el.width,el.height,window.introProbe.waiting]),[568,320,false])
+      await capture(page,'salute-wide')
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(()=>window.dispatchEvent(new Event('resize')))
+      await advance(page,6,82)
+      durations[i]-=256
+      assert.deepEqual(await canvas.evaluate(el=>[el.width,el.height,window.introProbe.waiting]),[390,844,false])
+    }
     if(i===0)assert.equal(await page.locator('.run-sigil image').count(),2)
     if(i===7)assert.equal(await page.locator('canvas').count(),0)
   }

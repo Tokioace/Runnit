@@ -92,12 +92,12 @@ function Sprint({shot,look,visible,elapsed}:{
     if(!visible||shot===4||(backup&&shot!==3))return;
     const start=performance.now()-elapsed.current;
     const canvas=surface.current!;
-    const resize=()=>{
-      const scale=Math.min(1.6,window.devicePixelRatio || 1,940/stage.current!.clientHeight);
-      canvas.width=Math.round(stage.current!.clientWidth*scale);
-      canvas.height=Math.round(stage.current!.clientHeight*scale);
-    };
-    resize();
+    // Assigning either canvas dimension clears the WebGL framebuffer,
+    // even if its value is unchanged. Resize only at the next actual draw.
+    let resizePending=true;
+    const resize=()=>{resizePending=true};
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);
+    observer?.observe(stage.current!);
     window.addEventListener('resize',resize);
     const rigs=stage.current!.querySelectorAll<Rig>('.stride');
     let frame=0,lastPaint=-Infinity;
@@ -107,7 +107,17 @@ function Sprint({shot,look,visible,elapsed}:{
       // between the start, aerial finish and the silhouettes in the flash.
       if(shot===5&&t>1.17)return;
       if((shot!==2||t>=1.49)&&now-lastPaint>=1000/30-1){
-        if(!backup)track.current?.paint(shot,t);
+        if(!backup){
+          if(resizePending){
+            const {clientWidth:w,clientHeight:h}=stage.current!;
+            const scale=Math.min(1.6,window.devicePixelRatio||1,940/h,1320/w);
+            const width=Math.round(w*scale),height=Math.round(h*scale);
+            if(canvas.width!==width)canvas.width=width;
+            if(canvas.height!==height)canvas.height=height;
+            resizePending=false;
+          }
+          track.current?.paint(shot,t);
+        }
         else rigs.forEach((rig,n)=>animateSprinter(rig,t/[.49,.51,.5][n]+[.09,.62,.22][n],0,Math.max(0,1-t*.7)));
         lastPaint=now;
       }
@@ -116,6 +126,7 @@ function Sprint({shot,look,visible,elapsed}:{
     paint(performance.now());
     return ()=>{
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener('resize',resize);
     };
   },[shot,visible,backup,elapsed]);

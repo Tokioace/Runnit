@@ -1,4 +1,4 @@
-import { filmPose, victoryPose } from './introPose';
+import { filmPose, victoryPose, victoryArm } from './introPose';
 import { choices, initialLook, type Look } from './settings';
 
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
@@ -68,6 +68,13 @@ void main(){
   rgb+=vec3(.32,.68,.99)*skyline*(.08+visor*.84);
   rgb=mix(rgb,vec3(.005,.03,.095)+tint*(.08+(.20+.25*skyline)*visor),silhouette);
   rgb+=rim*(edge+.24*pow(max(0.,1.-abs(dot(N,V))),2.));
+  if(take==6.){
+    // Backlit walk. Thin coloured piping and the curved visor pick up the
+    // horizon even when the sun is behind the middle runner.
+    float graze=pow(max(0.,dot(N,normalize(vec3(-.2,.7,-.64)))),3.);
+    rgb+=vec3(.12,.35,.55)*graze+team*(.21*luminous+.32*visor*skyline);
+    rgb+=vec3(.32,.68,.94)*pow(max(0.,1.-abs(dot(N,V))),3.)*smoothstep(.0,.49,N.y+.26);
+  }
   if(take==5.){
     // Retain colour on the silver shell in the frontal shot. Rake a cool
     // edge across the shoulders as the camera passes the two coaches.
@@ -593,10 +600,12 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     -41+47*easeBetween(t,.03,.38+surge)-114*easeBetween(t,.34+surge,1.1):
     Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
   const swing=Math.sin((phase+.04)*Math.PI*2)*(1-ready);
-  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready)*(1-.42*attack);
-  const roll=Math.cos(phase*Math.PI*2)*(walk?.078:.091)*(1-ready);
+  const salute=walk&&n===1?easeBetween(t,.14,.56)-.54*easeBetween(t,.57,.99):0;
+  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready)*(1-.42*attack)-.23*salute;
+  const roll=Math.cos(phase*Math.PI*2)*(walk?.056:.091)*(1-ready)+.075*salute;
   const y=376-p.y;
-  const z=(n-1)*(walk?112:172)+swing*(walk?5:3);
+  // Leave daylight between the inside wrists as the camera tracks left.
+  const z=(n-1)*(walk?(n===2?132:121):172)+swing*(walk?4:3);
   function joint(index:number,angle:number,dx=0,dy=0,dz=0,turn=0,bank=0){
     const j=base+index;
     joints[j*4]=x+dx;
@@ -610,7 +619,7 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
   const neckX=121*Math.sin(p.tilt*rad),neckY=121*Math.cos(p.tilt*rad);
   const neckZ=neckY*roll-neckX*yaw;
   const glance=walk?(n-1)*(.05+.67*Math.sin(t*Math.PI)):shot===3?(n-1)*.48*Math.max(0,t-1.22):0;
-  joint(1,p.nod,neckX,neckY,neckZ,glance,roll*.45);
+  joint(1,p.nod-6*salute,neckX,neckY,neckZ,glance,roll*.45);
   // Pivot the flowing braids at the crown rather than at the neck.
   const trail=Math.sin(phase*Math.PI*4)*7-(walk?39:0);
   const tieX=(angle:number)=>-18*Math.cos(angle*rad)+46*Math.sin(angle*rad);
@@ -636,9 +645,16 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     const elbowX=shoulder-61*Math.sin(arm*rad);
     const shoulderY=-p.shoulderY-37*side*roll;
     const shoulderZ=37*side-p.shoulderY*roll-p.shoulderX*yaw;
+    if(walk){
+      const gesture=victoryArm(t,n,side,limb);
+      joint(l+3,gesture.upper,shoulder,shoulderY,shoulderZ,gesture.yaw,gesture.bank);
+      const [dx,dy,dz]=gesture.end;
+      joint(l+4,gesture.lower,shoulder+dx,shoulderY+dy,shoulderZ+dz,gesture.wrist,gesture.tilt);
+      return;
+    }
     // The hand sweeps in towards the chin when the elbow is driven
     // forwards. A backward elbow swings away from the torso.
-    const spread=side*(walk?.175:.23+.23*draw+(.88+.096*side)*open)*(1-ready);
+    const spread=side*(.23+.23*draw+(.88+.096*side)*open)*(1-ready);
     const elbowY=-61*Math.cos(arm*rad);
     const inward=side*Math.max(0,-Math.sin(forearm*rad))*.36*(1-draw);
     joint(l+3,arm,shoulder,shoulderY,shoulderZ,0,-spread);
@@ -736,7 +752,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const tilt=action*action*(3-2*action)
     const here:Vector=photo?[875-480*tilt,495+285*tilt,305+565*tilt]:
       preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
-      walk?[738-165*t,78+65*t,108-212*t]:
+      walk?[788-132*t,82+56*t,107-199*t]:
       finish?[483+302*descend-119*push,1115-972*descend-26*push,289-237*descend-63*push]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
     // Widen the shot around the pair when a late start separates the lanes.
@@ -756,7 +772,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
         here[0]-=extra*.85
       }
     }
-    const aim=photo?229:preview?235:walk?187:finish?101+83*descend+39*push:171-39*crane;
+    const aim=photo?229:preview?235:walk?196+14*t:finish?101+83*descend+39*push:171-39*crane;
     const f=unit([(finish?24:44)+center-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
@@ -766,7 +782,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     // Reverse the frontal camera's screen axis across the portrait cut,
     // keeping Zak on the left and Zoe on the right without changing lanes.
-    const focus=finish?Math.min(1.58,3.54*canvas.width/canvas.height):photo?1.48:1.58;
+    const focus=walk?Math.min(1.76,3.28*canvas.width/canvas.height):finish?Math.min(1.58,3.54*canvas.width/canvas.height):photo?1.48:1.58;
     gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
