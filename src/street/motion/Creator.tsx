@@ -1,6 +1,7 @@
+import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
+import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
@@ -103,13 +104,59 @@ function Editor({ userId }: Identity) {
   }
   const [detail, zoom] = useState(false);
   const [showOptics,setOptics] = useState(false);
-  const inspectFace=detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
+  const [fitting,tryOn]=useState<{index:number; look:Look; newRunner?:boolean}|null>(null);
+  const [comparing,compare]=useState(false);
+  const present=fitting&&!comparing?fitting.look:look;
+  const fashion=useRef<HTMLButtonElement>(null);
+  const exit=useRef<HTMLButtonElement>(null);
+  const styling=!!fitting;
+  const previous=useRef(styling);
+  useLayoutEffect(()=>{
+    if(previous.current!==styling)(styling?exit:fashion).current?.focus({preventScroll:true});
+    previous.current=styling;
+  },[styling]);
+  useEffect(()=>{
+    if(!styling)return;
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){tryOn(null);compare(false);}
+    };
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[styling]);
+  function outfit(id:number){
+    const index=(id+collection.length)%collection.length;
+    tryOn({index,look:{...look,...collection[index].outfit}});
+    compare(false);
+  }
+  // The new Save and Undo targets sit under the two fitting actions.
+  // Ignore only a second pointer click in the same spot during the change.
+  const lastTap=useRef<{x:number;y:number;at:number}>();
+  function guard(event:MouseEvent){
+    if(!event.detail)return;
+    const tap={x:event.clientX,y:event.clientY,at:performance.now()};
+    const recent=lastTap.current;
+    lastTap.current=styling?tap:undefined;
+    if(!styling&&recent&&tap.at-recent.at<320&&Math.hypot(recent.x-tap.x,recent.y-tap.y)<14){
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+  function finish(apply=false){
+    if(apply&&fitting&&!comparing){
+      update(fitting.look);
+      zoom(false);
+      notify('Anprobiert · Mit „Look speichern“ übernehmen');
+    }
+    tryOn(null);
+    compare(false);
+  }
+  const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
-  const frame = detail ? closeup[field] : 'body';
+  const frame = !styling&&detail ? closeup[field] : 'body';
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
-  const samples=useCatalogue(field,look,canTurn,strip,studio);
+  const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio);
   const categories=useRef<HTMLDivElement>(null);
   useRailSelection(categories,sections.indexOf(section));
   useRailSelection(strip,look[field],field);
@@ -133,35 +180,47 @@ function Editor({ userId }: Identity) {
     const value=(index+options.length)%options.length;
     if(look[field] !== value) update({...look,[field]:value});
   }
-  function randomize() {
+  function randomize(newRunner:boolean) {
     const next = { ...look };
-    for (const [k] of parts) next[k] = Math.floor(Math.random() * choices[k].length);
-    update(next);
-    zoom(false);
+    const keys=newRunner?parts.map(([k])=>k):Object.keys(collection[0].outfit) as Option[];
+    for (const key of keys) next[key] = Math.floor(Math.random() * choices[key].length);
+    tryOn({index:-1,look:next,newRunner});
+    compare(false);
   }
   return <main className="aero-page run-kit run-atelier">
     <div className="aero-wrap">
-      <section className="kit-studio" aria-label="Vorschau"
-        style={{'--kit-accent':choices.accent[look.accent]} as CSSProperties}>
+      <section className="kit-studio" onKeyDown={event=>{
+        if(event.key==='Enter'&&event.repeat&&(event.target===fashion.current||event.target===exit.current))event.preventDefault();
+      }} data-styling={styling||undefined} aria-label="Vorschau"
+        style={{'--kit-accent':choices.accent[present.accent]} as CSSProperties}>
         <header>
-          <Link className="kit-glass" aria-label="Zurück zum Profil" to="/profile"><ArrowLeft /></Link>
+          {styling?<button ref={exit} className="kit-glass" aria-label="Anprobe abbrechen" onClick={()=>finish()}><X/></button>:<Link className="kit-glass" aria-label="Zurück zum Profil" to="/profile"><ArrowLeft /></Link>}
           <div className="kit-heading">
-            <h1>Runner Creator</h1>
+            {styling?<><h1>Street Collection</h1>
+              <button type="button" className="kit-compare" aria-pressed={comparing} onClick={()=>compare(!comparing)}>
+                <Columns2 size={17} aria-hidden/>Mein Look
+              </button></>:<><h1>Runner Creator</h1>
             <div className="kit-models" role="group" aria-label="Modell">
               {choices.model.map((model,id)=><button key={model}
                 aria-pressed={look.model===id}
                 onClick={()=>{if(look.model!==id)update(switchModel(look,id))}}>{model}</button>)}
-            </div>
+            </div></>}
           </div>
-          <button className="kit-glass" aria-label="Zufälliger Look" onClick={randomize}><Shuffle /></button>
+          {styling?<button className="kit-glass kit-collection" aria-label="Kleidung mischen" onClick={()=>randomize(false)}><Shuffle size={18}/>Mix</button>:
+            <button ref={fashion} className="kit-glass kit-collection" aria-label="Outfits anprobieren" disabled={syncing} onClick={()=>outfit(0)}><Sparkles size={18}/>Sets</button>}
         </header>
+        {fitting&&<div className="kit-sets" role="group" aria-label="Outfits">
+          {collection.map(({name,outfit:set},id)=><button key={name} aria-label={name} aria-pressed={!comparing&&fitting.index===id}
+            style={{'--cloth':choices.fabric[set.fabric],'--trim':choices.accent[set.accent]} as CSSProperties}
+            onClick={()=>outfit(id)}><img alt="" src={`/street/kit/set-${set.top}.webp`}/><span aria-hidden>{'0'+(id+1)}</span></button>)}
+        </div>}
         <div ref={categories} className="kit-options" role="group" aria-label="Kategorien">
           {sections.map(({title,icon:Icon,fields})=><button key={title} aria-pressed={fields.includes(field)}
             onClick={()=>openPart(fields[0])}>
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio ref={studio} onAvailable={enable} userId={userId} look={look} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Vorschau · {showOptics?'An':'Aus'}
@@ -187,7 +246,15 @@ function Editor({ userId }: Identity) {
           {canTurn?<button className="kit-glass kit-spin" type="button" onClick={()=>studio.current?.rotate()}
             aria-label="Runner um 45 Grad drehen"><Rotate3D aria-hidden size={19}/>360°</button>:<span className="kit-static">2D</span>}
         </div>
-        <div className="kit-selector">
+        {fitting?<div className="kit-selector kit-outfit">
+          <div className="kit-current">
+            <button aria-label="Voriges Outfit" onClick={()=>outfit(fitting.index<0?-1:fitting.index-1)}><ChevronLeft/></button>
+            <strong aria-live="polite">{comparing?'Mein Look':collection[fitting.index]?.name??(fitting.newRunner?'Neuer Runner':'Street Mix')}
+              <small>{choices.top[present.top]} · {choices.legs[present.legs]}</small>
+            </strong>
+            <button aria-label="Nächstes Outfit" onClick={()=>outfit(fitting.index+1)}><ChevronRight/></button>
+          </div>
+        </div>:<div className="kit-selector">
           <div role="group" aria-label="Kategorie" className="kit-tabs">
             {section.fields.length>1 ? section.fields.map(key=><button key={key} aria-pressed={key===field}
               onClick={()=>openPart(key)}>{labels[key]}</button>) : <span>{labels[field]} · {look[field]+1}/{options.length}</span>}
@@ -197,11 +264,14 @@ function Editor({ userId }: Identity) {
             <strong aria-live="polite">{swatch?.[look[field]]??options[look[field]]}</strong>
             <button aria-label="Nächste Variante" onClick={()=>pick(look[field]+1)}><ChevronRight/></button>
           </div>
-        </div>
+        </div>}
       </section>
-      <div className="kit-actions">
-        <button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
-        <Looks userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
+      <div className="kit-actions" onClickCapture={guard}>
+        {fitting?<><button className="kit-glass kit-cancel" onClick={()=>finish()}>Zurück</button>
+          <button className="aero-cta" disabled={comparing||parts.every(([key])=>present[key]===look[key])}
+            onClick={()=>finish(true)}>{fitting.newRunner?'Runner übernehmen':'Set übernehmen'}<Check size={20}/></button>
+        </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
+        <Looks shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
           update(next);
           zoom(false);
           studio.current?.center();
@@ -216,9 +286,9 @@ function Editor({ userId }: Identity) {
         </button>
         {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
           report('');backup.current?.showModal();
-        }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}
+        }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}</>}
       </div>
-      <p role="status">{message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
+      <p role="status">{fitting?(comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'):message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
       {userId&&!cityMode&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>

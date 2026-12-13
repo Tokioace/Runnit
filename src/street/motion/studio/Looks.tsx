@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { Check, Layers, Plus, Trash2, X } from 'lucide-react';
+import { Check, Shuffle, Layers, Plus, Trash2, X } from 'lucide-react';
 import Runner from '../Runner';
 import { choices, parseLook, readPref, writePref, type Identity, type Look } from '../settings';
 
 type Entry = {look: Look; art?: string};
-type Props = Identity & {look:Look; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
+type Props = Identity & {look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
 const slots=[1,2,3];
 const fields=Object.keys(choices) as (keyof Look)[];
 const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
@@ -23,7 +23,7 @@ function readSlot(userId:string|undefined,id:number):Entry|null {
   } catch {return null;}
 }
 
-export default function Looks({userId,look,thumbnail,apply}:Props){
+export default function Looks({userId,look,thumbnail,apply,shuffle}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const [items,set]=useState<(Entry|null)[]>([]);
   const [pending,remove]=useState<number>();
@@ -76,6 +76,9 @@ export default function Looks({userId,look,thumbnail,apply}:Props){
           </div>;
         })}
       </div>
+      {!pending&&<button className="kit-random" onClick={()=>{dialog.current?.close();shuffle()}}>
+        <Shuffle size={17} aria-hidden/>Zufalls-Runner mit neuer Identität
+      </button>}
       {pending?<div className="kit-confirm">
         <span>Look {pending} entfernen?</span>
         <button onClick={()=>remove(undefined)}>Nein</button>

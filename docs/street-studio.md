@@ -58,3 +58,11 @@ Die Live-Textur bleibt 1024 × 1024 Pixel groß. Eine Zeichenfläche mit 512 × 
 ## Haaransatz und Kurzhaar
 
 Die Kappe folgt den Querschnitten des Kopfes. An den Schläfen und im Nacken läuft sie schmal aus. Material 11 verbindet Haarfarbe und Hautton über die Seitenhöhe. Für den Buzz Cut wird das Stoppelmuster im Fragment-Shader für die Entfernung gefiltert. Bei jeder Änderung auch mit gedrehter Figur den Übergang von der Kappe zu den Strähnen prüfen. Mit `scripts/street-qa-hair.mjs` die fünf Ansichten im Creator aufnehmen und nach der Freigabe den Katalog über `scripts/street-studio-gallery.mjs` aus demselben Modell erzeugen.
+
+## Street Collection
+
+„Sets“ öffnet die Anprobe im vorhandenen Studio. Die fünf Kombinationen liegen in `src/street/motion/studio/collection.ts`. Die Oberteile kommen über `node scripts/street-studio-gallery.mjs --sets` aus demselben Modell mit der jeweiligen Stoff- und Akzentfarbe. Bei neuen Sets auf eindeutige Oberteile achten, da sie die Bildnamen bestimmen.
+
+„Mein Look“ zeigt den letzten Entwurf einschließlich ungespeicherter Änderungen. „Mix“ kombiniert nur Kleidung und Accessoires. Der vollständige Zufalls-Runner ist separat unter „Looks“ verfügbar. Die Anprobe schreibt weder ins Konto noch in den Speicher. Übernehmen erzeugt einen gemeinsamen Schritt für Rückgängig. „Look speichern“ aktualisiert wie bisher den lokalen Runner. Die Demo hält den Look nur im Speicher des offenen Tabs.
+
+Mit `scripts/street-qa-styling.mjs` die Kleidungswahl, Abbruch, Doppeltipp, Vergleich und Übernahme in sechs Formaten prüfen. Ein erneuter Aufruf des Editors darf erst nach explizitem Speichern ein anderes Outfit zeigen.
