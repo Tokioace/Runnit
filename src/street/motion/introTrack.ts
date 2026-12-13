@@ -1,5 +1,5 @@
-import { filmPose, victoryPose, victoryArm } from './introPose';
-import { choices, initialLook, type Look } from './settings';
+import { filmPose, victoryPose, victoryArm } from './introPose.ts';
+import { choices, initialLook, type Look } from './settings.ts';
 
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
 // mirrored track. The same gait drives the cutaway on non-WebGL devices.
@@ -35,7 +35,8 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  glass=fract(bone)>.1?1.:0.;
+  // Fractional indices mark fibre (-1) and glass (+1) without an extra attribute.
+  glass=fract(bone)==.25?-1.:fract(bone)>.4?1.:0.;
   vec4 j = joints[int(bone)];
   float c=cos(j.w), s=sin(j.w);
   mat3 turn=mat3(c,s,0., -s,c,0., 0.,0.,1.);
@@ -81,6 +82,16 @@ void main(){
     float turnLight=pow(max(0.,dot(N,normalize(vec3(-.69,.55,.49)))),3.);
     rgb=rgb*vec3(.69,.75,.84)+rim*.70*turnLight;
     rgb+=visor*vec3(.42,.79,.96)*(.12+skyline);
+  }
+  if(glass<0. && take<5.5){
+    // Cool sky rim, warm streaks in the twisted fibres.
+    float sunward=max(0.,dot(N,normalize(vec3(-.26,.76,-.55))));
+    rgb=tint*(.48+.85*diff+.69*sunward)+vec3(.09,.035,.02)*diff;
+    rgb+=vec3(.68,.4,.19)*pow(sunward,5.)+vec3(.39,.64,.92)*edge;
+    if(part==2){
+      float tip=smoothstep(26.,125.,-point.x);
+      p.z+=tip*(6.*sin(6.283*cadence[2]+point.x*.036)-3.);
+    }
   }
   local=p;
   surface=vec4(rgb,1.);
@@ -195,7 +206,7 @@ vec3 details(vec3 c){
   float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
-  if(part==1&&x>10.){
+  if(part==1&&x>10.&&glass>=0.){
     if(glass>.5){
       if(y<19.7+.033*w*w*.38||y>32.2+.22*w)return navy;
       float horizon=26.4+1.6*sin(z*.14);
@@ -383,7 +394,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-function kit(userLook:Look,ghost:boolean,opponent?:Look) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
   const vertices:number[]=[], indices:number[]=[];
   const sides=12;
   function form(bone:number,color:string,...rings:Ring[]){
@@ -401,6 +412,31 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
       }
     });
   }
+  // A tapered lock follows a cubic in head space. Use the same joint and
+  // index buffer as the skull. The quarter index selects the fibre finish.
+  function lock(bone:number,colour:string,a:Vector,b:Vector,c:Vector,d:Vector,width:number,braid=false){
+    const tint=pigment(colour);
+    const slices=braid?22:7, ring=7;
+    for(let k=0;k<=slices;k++){
+      const t=k/slices,v=1-t;
+      const center=a.map((x,i)=>v*v*v*x+3*v*v*t*b[i]+3*v*t*t*c[i]+t*t*t*d[i]) as Vector;
+      const axis=unit(a.map((x,i)=>v*v*(b[i]-x)+2*v*t*(c[i]-b[i])+t*t*(d[i]-c[i])) as Vector);
+      const side=unit(cross(axis,[0,0,1])),up=cross(side,axis);
+      const radius=width*(braid?1-.94*t**7:(1+.37*Math.sin(t*Math.PI))*(1-t*t));
+      const start=vertices.length/10;
+      for(let j=0;j<ring;j++){
+        const angle=j*2*Math.PI/ring;
+        const weave=braid?Math.sin(angle*3-k*1.94):0;
+        const normal=add(add([0,0,0],side,Math.cos(angle)),up,Math.sin(angle));
+        const point=add(center,normal,radius*(1+.23*weave));
+        vertices.push(...point,...unit(add(normal,axis,.34*t+.44*weave)),...tint,bone+.25);
+        if(k){
+          const l=start+j,r=start+(j+1)%ring;
+          indices.push(l,r,l-ring,r,r-ring,l-ring);
+        }
+      }
+    }
+  }
   const dark='#10172e',white='#eafaff';
   // Each runner is one contiguous range. First-person selects a range
   // from the same buffer, without rebuilding the kit or moving the athlete.
@@ -416,7 +452,7 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
     const cloth=player?choices.fabric[look.fabric]:dark;
     // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
     const shell=n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
-    const hair=player?choices.tint[look.tint]:'#23141f';
+    const hair=player?choices.tint[look.tint]:zoe&&!ghost?'#361b1a':'#23141f';
     const singlet=player&&look.top===1;
     const slim=zoe||player&&look.model===1;
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
@@ -457,18 +493,39 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
     }
     if(!ghost){
       if(zoe){
-        // The tied braid fans out above and behind the visor. A pair
-        // of short braids frames the face as the lens passes the tape.
+        // High swept roots sit above the pink glass. The tail uses a second
+        // joint so the plait ends lag the neck as she drives at the line.
         for(let i=-3;i<=3;i++){
-          const side=i*4;
-          form(b+1,hair,[34,4,4,0,side],[49,8,4,-3,side],[55,6,3,-11,side*.77],[62-Math.abs(i),3,3,-20,side*.39]);
+          const side=i*4.5;
+          const x=18.6-.39*Math.abs(side);
+          lock(b+1,hair,[x,34+1.4*Math.cos(i*2),side],[x+2,49,side*1.12],
+            [-14,66+2*Math.sin(i),side*.95],[-21,49,side*.36],4.8,true);
         }
         for(const side of [-1,1]){
-          form(b+1,hair,[10,1,1,10,side*18],[28,2,2,12,side*18],[39,3,3,8,side*16]);
+          lock(b+1,hair,[5,39,side*15],[0,30,side*23],[-4,13,side*24],[-6,6,side*20],2.7,true);
         }
-      }else if(!player||look.hair===0){
+      }else if(!player){
+        // Zak's short, sharp fan, asymmetric at the hairline.
         for(let i=-3;i<=3;i++){
-          form(b+1,hair,[35,5,5,10,i*4],[45,9,5,8,i*5],[54,8,3,-2,i*6],[65-2*Math.abs(i),.3,.3,-14,8*i-3]);
+          const z=i*5,h=64-3*Math.abs(i)+4*Math.cos(i*3);
+          lock(b+1,hair,[9,38,z],[18,48,z],[12,51,1.35*z],[-12+3*Math.sin(i),h,2.1*z-6],6.7);
+        }
+        for(let i=-3;i<=3;i++){
+          const z=i*5;
+          lock(b+1,hair,[3,43,z],[-12,54,z*1.14],[-20,51,z*1.24],[-37,63-4*Math.abs(i),z*1.98+5],6);
+          lock(b+1,hair,[-13,34,z],[-20,43,z*1.12],[-24,41,z*1.21],[-39,44-3*Math.abs(i),z*1.61+3],5.5);
+        }
+      }else if(look.hair===0||look.hair===1){
+        // The middle runner has a loose, side-swept forelock. Leave a
+        // clear silhouette between the tips and the upper visor rim.
+        const lift=look.hair===1?6:0;
+        for(let i=-2;i<=2;i++){
+          const z=i*7,h=lift+Math.cos(i*5)*5-3*Math.abs(i);
+          lock(b+1,hair,[-12,41,z],[4,64+h,z-8],[26,61+h,z+4],[20,36+Math.sin(i*2)*4,z+7],7.8);
+          lock(b+1,hair,[6,42,z],[-9,66+h,z-5],[-31,54+h,z-5],[-24,29,z+4],7.3);
+          for(const side of [-1,1]){
+            lock(b+1,hair,[z-3,41,11*side],[z-5,56+h,16*side],[z-12,44,24*side],[z-6,32,20*side],5.3);
+          }
         }
       }
       for(const side of [-1,1]){
@@ -490,6 +547,14 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
       form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
       form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
       form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
+    }else if(zoe&&!ghost){
+      form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
+      for(let i=-4;i<=4;i++){
+        const side=i*4, spread=side*2.35;
+        lock(b+2,i%2?hair:'#251520',[-18,48,side*.4],[-41,113-6*Math.abs(i)+6*Math.sin(i*9),side*1.12],
+          [-89,15+side,spread*1.17],[-120+15*Math.cos(i*9),-56+side+16*Math.sin(i*7.7),
+          spread-14+12*Math.cos(i*3)],4.7,true);
+      }
     }else if(zoe||player&&(look.hair===2||look.hair===5)){
       form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
       for(let i=-2;i<=2;i++){
@@ -501,7 +566,7 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
       form(b+1,hair,[48,10,10,-12],[54,15,14,-14],[62,14,13,-15],[67,10,10,-15],[69,0,0,-15]);
     }else if(player&&look.hair===6){
       form(b+1,hair,[46,12,12,-10],[56,13,13,-13],[70,0,0,-14]);
-    }else if(!player||look.hair<3){
+    }else if(ghost&&(!player||look.hair<3)){
       for(let i=-4;i<=4;i++){
         const x=i*3;
         form(b+1,hair,[35,9,10,x,i*3],[45,13,9,x-5,i*4],[67-Math.abs(i)*4,.3,.3,x-21,i*7]);
@@ -747,7 +812,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost,opponent);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
