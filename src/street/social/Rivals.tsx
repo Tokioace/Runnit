@@ -1,10 +1,11 @@
 import { km } from '../courseUnits';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from 'lucide-react';
+import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, noticeTime, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
+import RunnerLookup from './RunnerLookup';
 
 export default function Rivals({userId}:Account) {
   const [query]=useSearchParams();
@@ -17,9 +18,7 @@ function Mail({me}:{me:string}) {
   const to=query.get('to');
   const duel=query.has('duel');
   const [tab,setTab]=useState(to?'Runner':query.get('tab')==='privacy'?'Privat':query.get('tab')==='crew'?'Crew':'Inbox');
-  const [search,setSearch]=useState('');
   const [crew,setCrew]=useState('');
-  const [runner,setRunner]=useState<Person>();
   const nav=useNavigate();
   const {value,status,act,busy,setFeedback}=useSocial<Inbox>('inbox',{},5000);
   const target=(id:string)=>{
@@ -87,15 +86,11 @@ function Mail({me}:{me:string}) {
     </section>}
     {tab==='Runner'&&<section className="aero-glass">
       <h2><UserRoundPlus size={20}/>{duel?'Duell anfragen':'Runner finden'}</h2>
-      {!to&&<form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();act('lookup',{name:search},setRunner)}}>
-        <input aria-label="Runner-Name" placeholder="Exakter Runner-Name" required value={search} onChange={e=>{setSearch(e.target.value);setRunner(undefined)}}/>
-        <button disabled={busy} className="aero-button" aria-label="Suchen"><Search size={18}/></button>
-      </form>}
-      {to?<Recipient id={to} duel={duel} distance={socialDistance(query)} busy={busy} request={()=>act('create',{peer:to},open)}/>:runner&&<>
-        {runner&&<Link className="soc-line" to={profilePath(runner.id)}><Badge name={runner.name}/>{runner.name}<ChevronRight/></Link>}
-        <p>Nach der Annahme könnt ihr Nachrichten austauschen und euer Rennen planen.</p>
-        <button className="aero-cta" disabled={busy} onClick={()=>act('create',{peer:runner.id},open)}>Chat anfragen oder öffnen</button>
-      </>}
+      {to?<Recipient id={to} duel={duel} distance={socialDistance(query)} busy={busy} request={()=>act('create',{peer:to},open)}/>
+        :<RunnerLookup busy={busy}>{runner=><>
+          <p>Nach der Annahme könnt ihr euch schreiben und Rennen planen.</p>
+          <button className="aero-cta" disabled={busy} onClick={()=>act('create',{peer:runner.id},open)}>Chat anfragen oder öffnen</button>
+        </>}</RunnerLookup>}
     </section>}
     {tab==='Crew'&&<section className="aero-glass">
       <h2><UsersRound size={22}/>Deine Crew gründen</h2><p>Plant Läufe im privaten Chat. Neue Mitglieder können auch frühere Nachrichten lesen.</p>

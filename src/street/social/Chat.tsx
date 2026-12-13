@@ -6,6 +6,7 @@ import { api } from '../api';
 import { Badge, Screen, Tabs, socialDistance, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
 import Voice from './Voice';
+import RunnerLookup from './RunnerLookup';
 import Runner from '../motion/Runner';
 
 export default function Chat({me,room}:{me:string,room:string}) {
@@ -16,8 +17,6 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const [before,setBefore]=useState<number|undefined>(target ? target+1 : undefined);
   const {value:t,status,accessLost,act,busy,setFeedback}=useSocial<Thread>('thread',{room,before},before?15000:2500);
   const [message,setMessage]=useState('');
-  const [invite,setInvite]=useState('');
-  const [peer,setPeer]=useState<Person>();
   const [muted,setMuted]=useState<boolean>();
   const nav=useNavigate();
   const portrait=useId();
@@ -41,8 +40,6 @@ export default function Chat({me,room}:{me:string,room:string}) {
   useEffect(()=>{
     if(!accessLost)return;
     setMessage('');
-    setInvite('');
-    setPeer(undefined);
     setTab('Chat');
     seen.current=0;
     displayed.current=0;
@@ -188,11 +185,11 @@ export default function Chat({me,room}:{me:string,room:string}) {
         </div>)}
         {!t.direct&&t.owner===me&&<>
           <p>Neue Mitglieder sehen den bisherigen Verlauf.</p>
-          <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();control('lookup',{name:invite},setPeer)}}>
-            <input required placeholder="Exakter Runner-Name" aria-label="Runner-Name" value={invite} onChange={e=>{setInvite(e.target.value);setPeer(undefined)}}/>
-            <button className="aero-button">Suchen</button>
-          </form>
-          {peer&&<button className="aero-cta" onClick={()=>control('invite',{id:peer.id},()=>{setPeer(undefined);setInvite('')})}><UserPlus size={16}/> {peer.name} einladen</button>}
+          <RunnerLookup busy={busy}>{(peer,clear)=>
+            <button className="aero-cta" disabled={busy} onClick={()=>control('invite',{id:peer.id},clear)}>
+              <UserPlus size={16}/> <span>{peer.name} einladen</span>
+            </button>}
+          </RunnerLookup>
           <label className="soc-line"><input type="checkbox" checked={t.listed} disabled={busy}
             onChange={e=>control('team-listing',{listed:e.target.checked})}/> Crew-Name und Teamwertung veröffentlichen</label>
         </>}

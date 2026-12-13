@@ -432,7 +432,7 @@ async function routes(first, second, runner, suffix) {
 async function chat(first, second, recipient) {
   await first.goto('/rivals')
   await first.getByRole('button', { name: 'Runner', exact: true }).click()
-  await first.getByRole('textbox', { name: 'Runner-Name' }).fill(recipient.name)
+  await first.getByRole('searchbox', { name: 'Runner-Name' }).fill(recipient.name)
   await first.getByRole('button', { name: 'Suchen' }).click()
   await first.getByRole('button', { name: 'Chat anfragen oder öffnen' }).click()
   await first.getByText('Anfrage gesendet.', { exact: false }).waitFor()
@@ -463,7 +463,7 @@ async function chat(first, second, recipient) {
   await first.getByRole('textbox', { name: 'Crew-Name' }).fill('QA Crew')
   await first.getByRole('button', { name: 'Erstellen', exact: true }).click()
   await first.getByRole('button', { name: 'Freunde einladen' }).click()
-  await first.getByRole('textbox', { name: 'Runner-Name' }).fill(recipient.name)
+  await first.getByRole('searchbox', { name: 'Runner-Name' }).fill(recipient.name)
   await first.getByRole('button', { name: 'Suchen', exact: true }).click()
   await first.getByRole('button', { name: recipient.name + ' einladen' }).click()
   await first.getByText(recipient.name + ' · eingeladen', { exact: true }).waitFor()
@@ -564,6 +564,13 @@ async function runBrowserTests(){
   assert.ok((await alpha.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   assert.ok((await bravo.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   console.log(JSON.stringify({ kind: 'registered', accounts: 2 }))
+  if(process.env.STREET_QA_CHAT==='1'){
+    for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
+    await chat(first,second,runnerB)
+    assert.deepEqual(errors,[])
+    console.log('PASS chat, vote, cancellation, crew invitation and crew message')
+    return
+  }
   if(leaveFinish||recoverFinish){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await syntheticSprint(first,second)

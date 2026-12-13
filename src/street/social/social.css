@@ -825,3 +825,14 @@ svg.soc-badge { padding:2px; }
   .soc-proposal .soc-route-post b {font-size:1rem}
   .soc-proposal .soc-discover {font-size:.875rem}
 }
+
+.soc-lookup {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-block:8px}
+.soc-lookup .soc-compact button {min-width:46px}
+.soc-lookup .soc-line {
+  padding:6px 9px;border-radius:20px 6px;
+  background:linear-gradient(115deg,#024370bc,#006e9469 62%,#02264b85);
+  border:1px solid #78eaff99;font-size:1.13rem;font-style:italic;font-weight:840;
+}
+.soc-lookup>.soc-line+.aero-cta {margin-top:0}
+.soc-lookup .aero-cta span,.soc-lookup bdi {min-width:0;overflow-wrap:anywhere;white-space:normal}
+.soc-lookup p {margin:0}
