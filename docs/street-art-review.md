@@ -510,3 +510,7 @@ Die 3D-Köpfe des Intros unterscheiden sich in der Frontfahrt und in der Verfolg
 ## V102 · Start nach Rückkehr
 
 Die bestehende Anzeige wechselt bei der simulierten Rückkehr von der Suche zur gemessenen Genauigkeit. Im Vorherbild fehlte trotz guter späterer GPS-Anzeige der Startpunkt. Im korrigierten Ablauf lag eine ausreichende Messung bereits vor GO vor. Reproduktion mit STREET_QA_HIDDEN=quiet und =early über street-qa-sprint-duel.mjs. Ein schlechter Standort muss weiterhin die Warnung auslösen.
+
+## V103 · Ärmel und Zieleinlauf
+
+Der erste Entwurf zeigte hautfarbene Stellen an den Ärmelkappen. Nach der Korrektur berührte die Siegerfaust in der Projektion Zoes Hand und dann ihre Schulter. Beide Ellenbogen bleiben vor dem Bildwechsel leicht gebeugt, die Hände kommen nach vorn. Hochformat etwas weiter, damit die seitlichen Köpfe beim Anflug ins Bild passen. Die Figuren bleiben deutlich einfacher als im illustrierten Zielbild.

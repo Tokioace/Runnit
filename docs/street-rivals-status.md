@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V102 · Code der Web-App `3bfb6fcb` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V103 · Code der Web-App `15dbd889` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V102
+## Aktueller Prüfstand V103
+
+- In der 3D-Zielsequenz geformte Ärmel und Schultern, korrigierte Kieferlinie. Nach sichtbaren Durchdringungen unter den Jacken überdeckte Haut entfernt. Armbewegung des mittleren Läufers zur Kamera geführt und Zoes Schritt versetzt. Kein Eingriff in die reale Rennmessung.
+- Beim Bandriss zusätzlich 1.010 und 1.080 ms geprüft. Intro, Intro-Audio, Rennvorschau, TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung auf dem iPhone.
+- Nächster Schritt im isolierten Zweig ist die Anzeige des realen Gegners beziehungsweise der Ghost-Zeit beim Countdown.
+
+## V102
 
 - Bei der Rückkehr drei Sekunden vor GO blieb der erste GPS-Abruf stumm. Der bisherige Ablauf ließ die frische Einzelmessung aus. Nach der ersten Korrektur gab es bei früherer Rückkehr und verzögerter Antwort zwei parallele Anfragen. Beide Fehler reproduziert. Nur der sichtbare Countdown übernimmt nach bestätigter Sitzung die einmalige Nachmessung. Anforderungen an Alter und Genauigkeit bleiben gleich.
 - Chromium mit lokalen Konten und simuliertem GPS für sechs Fälle. Bei Rückkehr bei drei und acht Sekunden mit stummem Watch je ein neuer Watch und eine ungecachte Einzelabfrage, null im Hintergrund. Beide Konten mit Startpunkt und gespeicherter Spur. Weitere Kontrollen für verpassten Start im Hintergrund, verzögerte Sitzung, stationären Start und ungenauen Standort bestanden. Ohne ausreichenden Beleg entfällt der Vergleich weiterhin. TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung.
-- Nächster Schritt im isolierten Zweig ist die finale Kontrolle der Ärmel und des Armabstands beim Bandriss.
 
 ## V101
 
@@ -536,7 +541,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V102 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V103 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
