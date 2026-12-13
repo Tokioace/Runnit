@@ -29,6 +29,13 @@ function Trainer() {
     <path d="M3 8Q6 10 9 6L17 13 21 14Q23 15 22 19H2L2 13ZM2 15L12 16H22M12 9 10 11M15 11 13 13"/>
   </svg>;
 }
+// The collection reuses the same cameras as individual garments. Matching
+// an angle across two looks makes back prints and shoe panels comparable.
+const views = [
+  ['body', 'Ganz', PersonStanding], ['top', 'Top', Shirt],
+  ['legs', 'Hose', Bottoms], ['shoes', 'Schuh', Trainer],
+] as const;
+type View = typeof views[number][0];
 const sections:Section[]=[
   {title:'Gesicht',icon:Smile,fields:['face','skin']},
   {title:'Haare',icon:Scissors,fields:['hair','tint']},
@@ -105,6 +112,7 @@ function Editor({ userId }: Identity) {
   const [detail, zoom] = useState(false);
   const [showOptics,setOptics] = useState(false);
   const [fitting,tryOn]=useState<{index:number; look:Look; newRunner?:boolean}|null>(null);
+  const [view,viewFrom]=useState<View>('body');
   const [comparing,compare]=useState(false);
   const present=fitting&&!comparing?fitting.look:look;
   const fashion=useRef<HTMLButtonElement>(null);
@@ -112,6 +120,7 @@ function Editor({ userId }: Identity) {
   const styling=!!fitting;
   const previous=useRef(styling);
   useLayoutEffect(()=>{
+    if(!styling)viewFrom('body');
     if(previous.current!==styling)(styling?exit:fashion).current?.focus({preventScroll:true});
     previous.current=styling;
   },[styling]);
@@ -153,7 +162,7 @@ function Editor({ userId }: Identity) {
   const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
-  const frame = !styling&&detail ? closeup[field] : 'body';
+  const frame = styling ? view : detail ? closeup[field] : 'body';
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
   const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio);
@@ -225,10 +234,16 @@ function Editor({ userId }: Identity) {
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Vorschau · {showOptics?'An':'Aus'}
         </button>}
-        {frame==='shoes'&&canTurn&&<button className="kit-fit" aria-label="Am Runner – Ganzkörperansicht" onClick={()=>zoom(false)}>
+        {!styling&&frame==='shoes'&&canTurn&&<button className="kit-fit" aria-label="Am Runner – Ganzkörperansicht" onClick={()=>zoom(false)}>
           <PersonStanding size={19}/> Am Runner
         </button>}
         <div className="kit-gallery">
+          {styling&&<div className="kit-views" role="group" aria-label="Kamera">
+            {views.map(([id,label,Icon])=><button key={id} type="button" aria-label={'Ansicht '+label}
+              aria-pressed={view===id} onClick={()=>viewFrom(id)}>
+              <Icon aria-hidden/><span>{label}</span>
+            </button>)}
+          </div>}
           {field!=='build'&&!(frame==='shoes'&&canTurn)&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
           <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
@@ -250,7 +265,7 @@ function Editor({ userId }: Identity) {
           <div className="kit-current">
             <button aria-label="Voriges Outfit" onClick={()=>outfit(fitting.index<0?-1:fitting.index-1)}><ChevronLeft/></button>
             <strong aria-live="polite">{comparing?'Mein Look':collection[fitting.index]?.name??(fitting.newRunner?'Neuer Runner':'Street Mix')}
-              <small>{choices.top[present.top]} · {choices.legs[present.legs]}</small>
+              <small>{view==='body'?choices.top[present.top]+' · '+choices.legs[present.legs]:choices[view][present[view]]}</small>
             </strong>
             <button aria-label="Nächstes Outfit" onClick={()=>outfit(fitting.index+1)}><ChevronRight/></button>
           </div>

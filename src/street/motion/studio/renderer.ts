@@ -109,8 +109,14 @@ void main(){
   float diffuse=.57*max(k,0.)+.19*smoothstep(-.2,.25,k)+.22*max(0.,N.y);
   vec3 shade=mix(vec3(.18,.27,.39),vec3(.46,.29,.27),float(skin));
   float occlusion=1.;
-  if(finish==8&&place.y>140.)occlusion=.58+.21*smoothstep(0.,6.,abs(place.y-155.));
-  if(finish==8&&place.y<140.)occlusion=.70+.30*smoothstep(0.,9.,abs(place.y-127.));
+  if(finish==8){
+    // Keep the contact under the jaw local to the neck. A horizontal
+    // cut at shoulder height leaves a hard stripe on sleeveless outfits.
+    float neck=.58+.21*smoothstep(0.,6.,abs(place.y-155.));
+    float inner=1.-smoothstep(8.,16.,abs(place.x));
+    float arm=.70+.30*smoothstep(0.,9.,abs(place.y-127.));
+    occlusion=mix(arm,neck,inner*smoothstep(137.,145.,place.y));
+  }
   if(finish==2)occlusion*=.69+.31*smoothstep(0.,7.,abs(place.y-145.));
   if(finish==4)occlusion*=.53+.47*smoothstep(0.,11.,abs(place.x));
   if(finish==1)occlusion*=.64+.36*smoothstep(0.,5.4,175.-place.y);
@@ -242,7 +248,7 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   // Fit each silhouette, independent of notch, orientation or text size.
   const cuts:Record<Frame,[number,number,number,number,number]>={
     body:[0,90,194,88,535], portrait:[0,162.6,49,51,149], head:[0,165,44,41,135],
-    shoes:[0,9,29,46,106], legs:[0,59,90,71,275], top:[0,132,90,95,277],
+    shoes:[0,9,29,46,106], legs:[0,56,112,71,275], top:[0,132,115,95,277],
   };
   const [x,y,h,w,distance]=cuts[frame];
   const height=Math.max(h,w/aspect);
