@@ -46,7 +46,11 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const fixAge=fixAt===undefined ? null : Math.max(0,now-fixAt)
   const stale=fixAge!==null&&fixAge>MAX_LIVE_FIX_AGE_MS
   const liveFix=!!accuracy&&fixAge!==null&&!stale
-  const gap=ghost?step.m-atTime(ghost.points,step.ms):0
+  const ghostM=ghost?atTime(ghost.points,step.ms):undefined
+  const gap=ghostM===undefined?0:step.m-ghostM
+  const compare=ghost&&(!active||liveFix)
+  const resolved=Math.abs(gap)>2*MAX_ACCURACY_M
+  const ghostFinished=ghost&&step.ms>=ghost.ms
   const routeDistances=useMemo(()=>cumulative(course.points),[course.points])
   useRaceCoach({userId,remainingM:active?course.meters-step.m:null,active,route:true,finished:phase==='finished',
     ghostGapM:ghost && liveFix && step.ms<ghost.ms?gap:null,recordGhost:Boolean(ghost?.eligible&&course.history.find(h=>h.eligible)?.id===ghost.id),
@@ -320,14 +324,17 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           </div>
           <b className="rt-clock" role="timer" data-long={step.ms>=5_999_995||undefined}>{clock(step.ms)}</b>
           <div className="rt-live-trace" data-stale={active&&!liveFix||undefined}>
-            <RouteTrace path={course.points} progress={step.m}/>
+            <RouteTrace path={course.points} progress={step.m} ghost={compare&&resolved&&!ghostFinished?ghostM:undefined}/>
             <div className="rt-live-progress">
               <span><small>Distanz</small>{km(step.m)}</span>
               <progress value={step.m} max={course.meters} aria-label="Streckenfortschritt"/>
               <span><small>Noch</small>{km(course.meters-step.m)}</span>
             </div>
           </div>
-          {ghost&&(!active||liveFix)&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}
+          {compare&&<strong className="rt-gap">
+            <span>Ghost</span>
+            {ghostFinished?'im Ziel':!resolved?'Abstand unklar':gap<0?'Du liegst '+km(-gap)+' zurück':'Du liegst '+km(gap)+' vorn'}
+          </strong>}
         </>:<>
           {!inLobby&&<h2 className="rt-format">{duel?<Swords size={22}/>:ghost?<Ghost size={22}/>:<Play size={22}/>}{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>}
           {count>0?<div className="rt-countdown">

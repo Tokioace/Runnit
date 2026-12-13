@@ -214,7 +214,7 @@ function Session(){
         <Route path="/runner" element={<Creator {...account}/>}/>
         <Route path="/stats" element={auth.user?<HistoryView {...account}/>:login}/>
         <Route path="/races" element={<Sprint {...account}/>}/>
-        <Route path="/routes" element={cityMode?city:<Streets {...account}/>}/>
+        <Route path="/routes" element={cityMode?city:<Streets key={JSON.stringify([account.userId,search])} {...account}/>}/>
         <Route path="/rivals" element={cityMode?city:<Rivals {...account}/>}/>
         <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
         <Route path="/leaderboard" element={<Rankings {...account}/>}/>

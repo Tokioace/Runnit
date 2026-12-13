@@ -155,13 +155,23 @@ try{
     assert.deepEqual(await page.evaluate(()=>window.locks),{requested:1,released:1})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
   }))
-  for(const {call} of [a,b]){
+  for(const {call,page} of [a,b]){
     const {history}=await call('routes.detail',{id})
     assert.equal(history.length,1)
     assert.equal(history[0].eligible,0)
     assert.equal(history[0].points,undefined)
     const detail=await call('routes.detail',{id,ghost:history[0].id})
     assert.ok(detail.history[0].points.length>6)
+    // Repeat the UI hand-off with the real local receipt rather than injecting
+    // a ready-made trace into the directory row.
+    await page.goto('/routes?id='+id)
+    await page.locator('.rt-history').getByRole('button',{name:'Verlauf'}).click()
+    await page.locator('.rt-history .st-row').click()
+    await page.getByRole('link',{name:'Ghost herausfordern'}).click()
+    await page.locator('.rt-run .rt-format').filter({hasText:'Ghost'}).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('ghost'),history[0].id)
+    assert.equal(await page.getByLabel(/Strecke und Auslauf/).isChecked(),false)
+    await shot(page,'personal-ghost')
   }
   assert.deepEqual(errors,[])
   assert.deepEqual(submitted,[1,1])

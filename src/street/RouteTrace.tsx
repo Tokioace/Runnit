@@ -3,7 +3,7 @@ import { cumulative, type Point } from './geometry'
 
 // Use only the planned, versioned course and relative distance. Never render
 // raw user locations or request map tiles to play a recording.
-export default function RouteTrace({path,progress,preview=false}:{path:Point[],progress:number,preview?:boolean}){
+export default function RouteTrace({path,progress,ghost,preview=false}:{path:Point[],progress:number,ghost?:number,preview?:boolean}){
   const flag=useId()
   const graph=useMemo(()=>{
     const distances=cumulative(path)
@@ -52,11 +52,15 @@ export default function RouteTrace({path,progress,preview=false}:{path:Point[],p
       </g>}
     </svg>
   }
-  const i=distances.findIndex(d=>d>=progress)
-  const end=i<0?curve.length-1:i
-  const b=curve[end],a=curve[Math.max(0,end-1)]
-  const t=end?Math.min(1,(progress-distances[end-1])/(distances[end]-distances[end-1])):0
-  const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t
+  function position(m:number){
+    const i=distances.findIndex(d=>d>=m)
+    const end=i<0?curve.length-1:i
+    const b=curve[end],a=curve[Math.max(0,end-1)]
+    const t=end?Math.min(1,(m-distances[end-1])/(distances[end]-distances[end-1]||1)):0
+    return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,end}
+  }
+  const {x,y,end}=position(progress)
+  const rival=ghost===undefined?null:position(ghost)
   return <svg viewBox="0 0 300 116" width="100%" aria-label="Rekonstruktion auf dem gezeichneten Streckenverlauf" role="img">
     <defs>
       <pattern id={flag} patternUnits="userSpaceOnUse" width="6" height="6">
@@ -74,6 +78,11 @@ export default function RouteTrace({path,progress,preview=false}:{path:Point[],p
       <path d="M0 0V-11" stroke="white" strokeWidth="2"/>
       <rect x={0} y={-11} width="12" height="9" rx="1" fill={'url(#'+flag+')'} stroke="#fff"/>
     </g>
+    {rival&&<g className="rt-ghost-point" transform={'translate('+rival.x+' '+rival.y+')'}>
+      <circle r="13" fill="#00baff" opacity=".36"/>
+      <path d="M0 -11 11 0 0 11 -11 0Z" fill="#0072cf" stroke="#adfaff" strokeWidth="2"/>
+      <path d="M0 -6 6 0 0 6 -6 0Z" fill="white"/>
+    </g>}
     <circle cx={x} cy={y} r="12" fill="#d1ff0b" opacity=".25"/>
     <circle cx={x} cy={y} r="6" fill="#d1ff0b" stroke="white" strokeWidth="2"/>
   </svg>

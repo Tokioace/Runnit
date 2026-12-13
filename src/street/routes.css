@@ -619,3 +619,19 @@
   .rt-run:is([data-phase=running],[data-phase=saving]) .st-box>strong {grid-area:4/1}
   .rt-run[data-phase=saving] .st-box>p {grid-area:5/1/6/3}
 }
+
+.rt-run .st-box .rt-gap {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 10px;
+  padding:6px 10px;justify-self:center;line-height:1.13;
+  background:linear-gradient(160deg,#084170ed,#011f40ef);
+  color:white;box-shadow:inset 0 1px 0 #c6fbffad
+}
+.rt-gap span {display:flex;align-items:center;gap:6px;color:#99f4ff}
+.rt-gap span:before {
+  content:"";width:11px;height:11px;transform:rotate(45deg);background:white;
+  border:2px solid #006fae;box-shadow:0 0 0 1px #8dfaff
+}
+.rt-live-trace:has(.rt-ghost-point) .rt-live-progress span:first-child small:before {
+  display:inline-block;content:"";width:9px;height:9px;background:#d1ff0b;
+  border:1px solid white;border-radius:50%;margin-right:4px
+}

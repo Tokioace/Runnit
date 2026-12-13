@@ -99,10 +99,14 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
   useEffect(()=>{
     warn('');load(undefined)
     if(!ghost)return
-    if(local){load(c.history.find(r=>r.id===ghost));return}
+    function choose(row?:Entry){
+      if(!row||!Array.isArray(row.points)||row.points.length<2)warn('Dieser Ghost ist nicht mehr verfügbar.')
+      else load(row)
+    }
+    if(local){choose(c.history.find(r=>r.id===ghost));return}
     const request=new AbortController()
     api<Course>('routes.detail',{id:c.id,ghost},request.signal).then(result=>{
-      if(!request.signal.aborted)load(result.history.find(r=>r.id===ghost))
+      if(!request.signal.aborted)choose(result.history.find(r=>r.id===ghost))
     }).catch(e=>{if(!request.signal.aborted)warn(e.message)})
     return ()=>request.abort()
   },[ghost,c.id])
@@ -118,6 +122,11 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
   const board=c.history.filter((r,i,rows)=>r.eligible && rows.findIndex(x=>x.eligible&&x.user_id===r.user_id)===i)
   const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
   const selected=preview?.id===ghost?preview:undefined
+  const destination=(mode:string)=>{
+    const target='/routes?run='+encodeURIComponent(c.id)+mode
+    return userId||local?target:'/login?next='+encodeURIComponent(target)
+  }
+  const start=destination(selected?'&ghost='+encodeURIComponent(selected.id):'')
   return <>
     <header className="rt-route-title">
       <div className="rt-titlebar">
@@ -147,9 +156,11 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       </div>
     </div>
     <div className="st-duo rt-starts">
-      <Link className="aero-cta" to={userId||local?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
+      {ghost&&!selected
+        ? <button className="aero-cta" disabled>{error?'Ghost nicht verfügbar':'Ghost wird geladen …'}</button>
+        : <Link className="aero-cta" to={start}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>}
       {Boolean(c.public)&&<>
-        <Link className="aero-button" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}><Swords size={18}/>1v1 · Live-Duell</Link>
+        <Link className="aero-button" to={destination('&duel=1')}><Swords size={18}/>1v1 · Live-Duell</Link>
         <Link className="aero-button" aria-label="Teilen" to={'/rivals?route='+c.id}><Share2 size={18}/></Link>
       </>}
     </div>
@@ -162,7 +173,8 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}
       {error&&<p role="alert">{error}</p>}
       {selected&&<><h2>Ghost · {selected.name}</h2>
-      <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
+      <Link className="aero-cta" to={start}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}</>}
+      {ghost&&<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button>}
     </section>}
     {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
     {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
@@ -188,11 +200,18 @@ export default function Streets({userId}:Account){
     return ()=>c.abort()
   },[id,q.has('run'),q.get('ghost'),q.has('create'),q.has('edit'),userId])
   const active=course&&course.id===id?course:null
+  // The directory lists times only. Each new run must resolve the selected
+  // trace for this account before it can enter GPS preparation.
+  const challenge=q.has('run')&&!q.has('duel')&&q.has('ghost')
+  const selected=challenge?active?.history.find(r=>r.id===q.get('ghost')):undefined
+  const unavailable=challenge&&active&&(!Array.isArray(selected?.points)||selected.points.length<2)
   const layout=q.has('create')||q.has('edit')?'editor':q.has('run')?'run':id?'detail':'directory'
   return <main className="aero-page rt-page" data-route-view={layout}><div className="aero-wrap st-stack">
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
       q.has('create')||q.has('edit')?<RouteEditor key={id||'new'} userId={userId} course={active}/>:
-      q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={q.has('duel')?undefined:active.history.find(r=>r.id===q.get('ghost'))}/>:
+      unavailable?<><p role="alert">Dieser Ghost ist nicht mehr verfügbar.</p>
+        <Link className="aero-button" to={'/routes?id='+active.id}>Zur Strecke</Link></>:
+      q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={selected}/>:
       active?<Detail course={active} userId={userId}/>:<Directory userId={userId}/>}
   </div></main>
 }
