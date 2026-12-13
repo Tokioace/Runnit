@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V70 · Code der Web-App `a533bfa0` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V71 · Code der Web-App `d78e03be` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V70
+## Aktueller Prüfstand V71
+
+- Im 568 × 320 Test lagen Countdown-Abbruch und Laufabbruch außerhalb der Ansicht, beim ersten Umbau noch die Bestätigung für beide Duellpartner. Jetzt sitzt der Countdown rechts, während des Laufs bleibt die Zeit links über der Bahn, die Abbruchbestätigung liegt unter der Uhr. Bei Solo und Ghost weist ein Stoppsymbol auf das sofortige Laufende hin.
+- Browserprüfung mit synthetischem GPS und IMU, simulierten Solo- und Ghostläufen, Countdown-Bestätigung und Weiterlaufen. Zwei Konten im 60-m-Duell bei 568 × 320 und 844 × 390. Beide prüften den Abbruchdialog und liefen weiter, mit entgegengesetzten Ergebnissen und zwei gespeicherten Spuren. 1.736 Tests, TypeScript und beide Builds bestanden. Keine Änderung der Startzeit, Sensorverarbeitung oder Wertung.
+- Nächster Schritt im isolierten Zweig ist die Abbruchansicht. Die Zeit ohne Ziel, die englische Testmeldung und schlecht umbrochene GPS-Texte belegen den Platz für den Neustart.
+
+## V70
 
 - Vorher aus der Vorschau zurückgekehrt und aus 50 m ohne Ton und Kontospeicherung wurden 100 m mit Ton und Speicherung. Jetzt behält derselbe Browser-Verlaufseintrag Distanz und Modus beim Öffnen der Vorschau sowie die zwei Schalter beim Ändern. Beim Test mit verweigerter Verlaufsschreibberechtigung bleibt die Auswahl im Formular. Ein frischer Seitenaufruf hat weiterhin die ursprünglichen Standards.
 - Vor der Vorschau eine aktive synthetische GPS-Überwachung, während und nachher null. Keine frühere Startfreigabe wird übernommen. Geprüft mit Schließen, Zurück, Neuladen und erneutem Abwählen der Speicherung nach Rückkehr. Ohne Ghost führt die Aktion zur Solo-Vorbereitung ohne Sensorzugriff.
 - 18 lokale Ansichten, GPS-Fehler, Duellsperre, Countdown, Live-Solo und Ghost mit simulierten Sensoren, TypeScript, 1.736 Tests, neun gebündelte API-Tests und beide Builds bestanden. Die Sensoren echter iPhones bleiben ungeprüft.
-- Nächster Schritt im isolierten Zweig ist die Erreichbarkeit von Countdown-Abbruch und Laufabbruch im Querformat für alle drei Sprintarten.
 
 ## V69
 
@@ -375,7 +380,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V70 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V71 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

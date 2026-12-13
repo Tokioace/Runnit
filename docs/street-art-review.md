@@ -382,3 +382,7 @@ Die Kamera bleibt links sichtbar, rechts stehen Zeit und Bedienelemente vor eine
 ## V70 · Bereit für den ersten Sprint
 
 Die Startblöcke markieren den Modus, der Sensorstatus sitzt direkt über der Starttaste. Die Speicherentscheidung bleibt im Querformat links. Geprüft mit sechs Bildschirmgrößen vom kurzen 320er bis 844 × 390. Die wichtigsten Tasten sind in den getesteten Standardzuständen mindestens 44 × 44 Pixel groß. Längere Hinweise und Verlauf dürfen scrollen. Die ursprünglichen Aufnahmen zeigen am unteren Rand verdeckte oder nicht sichtbare Sensor- und Starttasten.
+
+## V71 · Startsignal und Live-Anzeige
+
+Die zweiteilige Anzeige im Querformat konzentriert die Werte rechts und lässt den Blick auf die Bahn frei. Im ersten Durchlauf reichte der Abbruchdialog bei 568 × 320 nicht ins Bild. Nach der Korrektur ist der Dialog vollständig sichtbar. Nach dem unabhängigen Review die Schaltflächen auf mindestens 50 Pixel Höhe gebracht und den Abstand auf zwölf Pixel vergrößert. Die Referenzbilder für V71 zeigen die tatsächlich gerenderte Oberfläche mit künstlich zugeführten Sensordaten.
