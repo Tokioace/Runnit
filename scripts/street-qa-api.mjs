@@ -105,6 +105,35 @@ test('private routes and saved runs are visible only to their owner', async t =>
   assert.deepEqual((await ask(other, 'sprint', { path: 'ghost_run_sessions' })).body, [])
 })
 
+test('crew route picker keeps an older public selection within 200 public summaries', async t => {
+  const { ask, register, db } = await fixture(t)
+  const me = await register('QA Alpha')
+  const other = await register('QA Bravo')
+  const old = (await ask(other, 'routes.save', { name: 'Old loop', points, public: true })).body
+  const list = async data => (await ask(me, 'routes.list', data)).body
+  const share = selected => list({ forShare: true, selected })
+  const [{ meters }] = await list()
+  const insert = db.prepare('INSERT INTO routes(id,owner,name,public,meters,points) VALUES(?,?,?,1,?,?)')
+  const newest = Array.from({ length: 200 }, (_, i) => {
+    const id = 'loop-' + i
+    insert.run(id, i % 2 ? me.id : other.id, id, meters, JSON.stringify(points))
+    return { id, name: id, meters, public: 1 }
+  }).reverse()
+  const mine = (await ask(me, 'routes.save', { name: 'My private route', points })).body
+  const theirs = (await ask(other, 'routes.save', { name: 'Other private route', points })).body
+  for (const selected of [undefined, mine.id, theirs.id]) {
+    assert.deepEqual(await share(selected), newest)
+  }
+  const picked = await share(old.id)
+  assert.equal(picked.length, 200)
+  assert.deepEqual(picked.filter(r => r.id === old.id), [{ id: old.id, name: 'Old loop', meters, public: 1 }])
+  assert.deepEqual(picked.filter(r => r.id !== old.id), newest.slice(0, 199))
+
+  const normal = await list()
+  assert.deepEqual(normal[0], { id: mine.id, name: 'My private route', meters, public: 0, mine: 1, points: JSON.stringify(points) })
+  assert.deepEqual(normal.slice(1).map(r => r.id), newest.slice(0, 199).map(r => r.id))
+})
+
 test('crew invitations and race plans honor membership and authorship', async t => {
   const { ask, register } = await fixture(t)
   const organizer = await register('QA Alpha')

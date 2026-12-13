@@ -41,6 +41,17 @@ export function routes(db, user, action, data) {
     }
     return {id}
   }
+  if(action==='routes.list' && data?.forShare===true){
+    // No geometry or private courses in the chat picker. Keep a linked
+    // public course selectable even if it is older than the newest 200.
+    const rows=db.prepare('SELECT id,name,meters,public FROM routes WHERE public=1 ORDER BY rowid DESC LIMIT 200').all()
+    const {selected}=data
+    if(typeof selected==='string' && selected.length>0 && selected.length<=64 && !rows.some(r=>r.id===selected)){
+      const linked=db.prepare('SELECT id,name,meters,public FROM routes WHERE public=1 AND id=?').get(selected)
+      if(linked)rows.unshift(linked)
+    }
+    return rows.slice(0,200)
+  }
   if(action==='routes.list') return db.prepare('SELECT id,name,public,meters,owner=? AS mine,points FROM routes WHERE owner=? OR public=1 ORDER BY rowid DESC LIMIT 200').all(user,user)
   const route=get(data.id)
   if(!route) throw Error('Strecke nicht verfügbar')

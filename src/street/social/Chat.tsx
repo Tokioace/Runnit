@@ -178,7 +178,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
           </details>
         </>}
       </section>}
-      {(tab==='Rennen'||tab==='Route')&&!t.pending&&<Proposal key={tab} sharing={tab==='Route'} routeId={query.get('route')} send={send} busy={busy} crew={!t.direct}/>}
+      {(tab==='Rennen'||tab==='Route')&&!t.pending&&<Proposal key={JSON.stringify([tab,query.get('route')])} sharing={tab==='Route'} routeId={query.get('route')} send={send} busy={busy} crew={!t.direct}/>}
       {tab==='Info'&&<section className="aero-glass">
         <h2><UsersRound size={22}/>{t.direct?'Privater Chat':'Mitglieder'}</h2>
         {t.people.map(m=><div key={m.id} className="soc-line">
@@ -244,7 +244,7 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
         </Link>
         {mine&&<button className="aero-button" onClick={()=>act('cancel',{post:p.id})}>Freigabe zurückziehen</button>}
       </>)}
-      {p.body.route&&(p.route?<Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(p.route.id)}><MapPin size={20}/><span>{p.route.name}<br/>{(p.route.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} km ›</span></Link>:'Strecke nicht verfügbar')}
+      {p.body.route&&(p.route?<SharedCourse course={p.route}/>:'Strecke nicht verfügbar')}
       {plan}
     </div>
     {!mine&&<button className="soc-report" aria-label="Nachricht melden" onClick={()=>{
@@ -253,28 +253,55 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
     }}><Flag size={14}/></button>}
   </article>;
 }
+type SharedRoute=Person & {meters:number}
+function SharedCourse({course}:{course:SharedRoute}) {
+  const distance=course.meters<1000?Math.round(course.meters)+' m':
+    (course.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km'
+  return <Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(course.id)}>
+    <MapPin size={20} aria-hidden/><span>{course.name}<br/><b>{distance} ›</b></span>
+  </Link>;
+}
 function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:string|null,send:(kind:string,data:object)=>void,busy:boolean,crew:boolean}) {
-  const [routes,setRoutes]=useState<Person[]>();
+  const [routes,setRoutes]=useState<SharedRoute[]>();
   const [route,setRoute]=useState(routeId||'');
   const [query]=useSearchParams();
   const [distance,setDistance]=useState<number>(()=>socialDistance(query));
   const [mode,setMode]=useState<Mode>('duel');
   const [times,setTimes]=useState(['']);
   const [failed,setFailed]=useState(false);
+  const [attempt,retry]=useState(0);
   useEffect(()=>{
     const c=new AbortController();
-    api<(Person&{public:number})[]>('routes.list',{},c.signal).then(rows=>setRoutes(rows.filter(r=>r.public))).catch(()=>{if(!c.signal.aborted)setFailed(true)});
+    api<(SharedRoute&{public:number})[]>('routes.list',{forShare:true,selected:routeId},c.signal)
+      .then(rows=>{if(!c.signal.aborted)setRoutes(rows.filter(r=>r.public===1))})
+      .catch(()=>{if(!c.signal.aborted)setFailed(true)});
     return ()=>c.abort();
-  },[]);
-  return <section className="aero-glass">
+  },[routeId,attempt]);
+  const selected=routes?.find(r=>r.id===route);
+  const missing=!!route&&!selected;
+  const loading=!routes&&!failed;
+  // A stale link must never turn into an implicit sprint or an invisible
+  // route submission. The server checks visibility again on send.
+  const disabled=busy||missing||(sharing&&!selected);
+  return <section className="aero-glass soc-proposal" data-share={sharing||undefined}>
     <h2>{sharing?<Route size={23}/>:<CalendarClock size={22}/>}{sharing?'Strecke teilen':crew?'Crew-Termin':'Rennanfrage'}</h2>
-    <form onSubmit={e=>{e.preventDefault();send(sharing?'route':'plan',{mode,distance,route,times:times.map(t=>Date.parse(t))})}}>
-      <label>Strecke<select value={route} onChange={e=>setRoute(e.target.value)}>
-        <option value="">{sharing?'Öffentliche Strecke wählen':'Sprint'}</option>
+    <form onSubmit={e=>{
+      e.preventDefault();
+      if(!disabled)send(sharing?'route':'plan',{mode,distance,route,times:times.map(t=>Date.parse(t))})
+    }}>
+      {sharing&&selected&&<SharedCourse course={selected}/>}
+      <label>{sharing?'Öffentliche Strecke':'Strecke'}<select value={route} onChange={e=>setRoute(e.target.value)}>
+        {missing&&<option disabled value={route}>{loading?'Strecke wird geprüft …':'Strecke nicht verfügbar'}</option>}
+        <option value="">{sharing?'Strecke auswählen':'Sprint'}</option>
         {routes?.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
       </select></label>
-      {failed&&<p>Strecken konnten nicht geladen werden.</p>}
-      <Link to="/routes">Öffentliche Strecken entdecken ›</Link>
+      {failed?<div role="alert"><p>Strecken konnten nicht geladen werden.</p>
+        <button type="button" className="aero-button" onClick={()=>{setFailed(false);retry(n=>n+1)}}>Erneut laden</button>
+      </div>:
+        loading?<p role="status">Öffentliche Strecken laden …</p>:
+        missing?<p role="alert">Die verlinkte Strecke ist nicht verfügbar. Wähle eine andere.</p>:
+        !routes?.length&&sharing&&<p role="status">Noch keine öffentlichen Strecken.</p>}
+      <Link className="soc-discover" to="/routes">Öffentliche Strecken entdecken ›</Link>
       {!sharing&&<>
         {!route&&<>
           <label>Modus<select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
@@ -288,7 +315,7 @@ function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:stri
       <div className="soc-tools">
         {!sharing&&times.length<4&&<button type="button" className="aero-button" onClick={()=>setTimes([...times,''])}>+ Termin</button>}
         {times.length>1&&<button type="button" onClick={()=>setTimes(times.slice(0,-1))}>Entfernen</button>}
-        <button className="aero-cta" disabled={busy||sharing&&!route}>{sharing?'Strecke teilen':'Anfrage senden'}</button>
+        <button className="aero-cta" disabled={disabled}>{sharing?'Strecke teilen':'Anfrage senden'}</button>
       </div>
     </form>
   </section>;
