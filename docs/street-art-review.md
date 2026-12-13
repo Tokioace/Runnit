@@ -670,3 +670,7 @@ RUNNIT-Vergleich-v141.pdf vergleicht Solo, Ghost und das gedrehte Display in dre
 ## V142 · Start bei abgelehnter Bildschirmsperre
 
 RUNNIT-Vergleich-v142.pdf. Der Hinweis verkürzt sich bei 375 × 667 von drei Zeilen auf eine. Der Start bleibt unabhängig von der Berechtigung möglich. Freie Fläche rund um den Startblock und die Countdown-Ziffer statt eines Gerätehinweises ohne Beleg.
+
+## V143 · Kamera auf der Geraden
+
+Links im Vergleich V143 steht die prägnantere 2D-Zeichnung. Nach zwei verworfenen Kameraeinstellungen bleiben Kopf und Fuß im Bild. Mit der dunklen Trainingsjacke und dem späten Schwenk ist die Brust besser sichtbar. Das illustrative Modell hat noch weniger Kontrast am angewinkelten Knie. Die Zwischenzeiten bleiben die verlässliche Information.
