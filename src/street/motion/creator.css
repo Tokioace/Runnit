@@ -459,7 +459,7 @@
 .run-atelier .kit-optics[aria-pressed=true] svg {color:currentColor}
 @media(max-height:640px) {
   .run-atelier .kit-optics {bottom:100px}
-  .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:21%}
+  .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:max(21%,100px)}
 }
 
 /* A landscape phone has room beside the turntable for the controls.

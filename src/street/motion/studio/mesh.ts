@@ -181,10 +181,17 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const taper=f*f*(3-2*f), angle=Math.max(0,cos(a));
       // Base the lift on physical depth. At the tiny last ring under
       // the jaw, angles still span 360° but the vertices nearly coincide.
-      const jawline=taper*(.56+.21*(8.91-z))+.37*Math.exp(-((y-154.52)**2)/.48);
+      // Lower the mandibular angle under the ear and flatten the forward
+      // chin on the angular cut. Work in physical coordinates so the rear
+      // seam, the closing ring and the face atlas remain continuous.
+      const angleWeight=kit.face===0?(femme?.56:.67):kit.face===1?-.12:0;
+      const corner=Math.exp(-((y-157.7)**2)/8.6);
+      const jawline=taper*(.56+.21*(8.91-z))+.37*Math.exp(-((y-154.52)**2)/.48)
+        -angleWeight*(.98*corner*Math.min(1,abs(x)/5.7)+.42*Math.exp(-((y-155.6)**2)/1.45));
       // The narrow head already reduces the entire skull. Keep enough
       // fullness at the mandibular angle for a continuous jaw to chin.
-      const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.65:1));
+      const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.65:1)
+        +angleWeight*(.094*corner+.18*Math.exp(-((y-155.4)**2)/1.25)));
       if(angle>0){
         const hill=(at:number,height:number,w:number,h:number)=>Math.exp(-pow((abs(x)-at)/w,2)-pow((y-height)/h,2));
         const orbital=hill(3.2,168.27,3,1.15)*.78-hill(3.3,166.4,2.5,1.5)*.62+
@@ -197,7 +204,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
         const lip=hill(.54,161.63,.67,.91)*.19+hill(0,160.67,2.38,.49)*.84
           +hill(0,159.91,2.15,.58)*.76-hill(0,160.31,2.27,.23)*.26
           -hill(2.42,160.33,.81,.76)*.21-hill(0,159.07,2.48,.57)*.21;
-        const chin=hill(0,157.21,3.52,1.30)*(femme?.40:.71);
+        const chin=hill(0,157.21,3.52,1.30)*(femme?.40:.71)
+          +angleWeight*hill(1.34,157.14,2.4,1.32)*.43;
         z+=Math.min(1,angle*2)*(orbital+nose+lip+chin-(femme?taper*.44:0));
       }
       return [x*width,y+jawline,z];

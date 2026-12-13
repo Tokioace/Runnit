@@ -50,6 +50,8 @@ try{
     await click('Hautton')
     await click('Tiefbraun')
     const bounds=await toggle.boundingBox()
+    const portrait=await page.locator('.kit-canvas').boundingBox()
+    assert.ok(bounds.y>=portrait.y+.71*portrait.height,'the jaw needs space above the visor control')
     assert.ok(bounds.height>=43&&bounds.y+bounds.height<=(await page.locator('.kit-selector').boundingBox()).y)
     await shot('tone-'+width)
     const [look,art]=await save()
@@ -87,4 +89,32 @@ try{
   await shot('fallback-with-glasses')
   assert.deepEqual(errors,[])
   console.log('PASS 4 sizes, two models and two visors, saved poses, focus and context loss')
+  if(process.env.STREET_QA_JAW==='1'){
+    await page.setViewportSize({width:390,height:844})
+    // Keep the same light, haircut and camera for each comparison.
+    // Wait for the rail before capture to avoid mixing neutral fallbacks.
+    for(const model of ['Frau','Mann']){
+      await page.goto('/runner')
+      await page.locator('.kit-spin').waitFor()
+      await click(model)
+      await click('Extras')
+      await click('Visier')
+      await click('Gesicht')
+      await page.waitForFunction(()=>[...document.querySelectorAll('.kit-samples img')].filter(
+        img=>img.complete&&img.src.startsWith('data:image/')).length===3)
+      const canvas=page.locator('.kit-canvas')
+      for(const face of ['Markant','Oval','Schmal']){
+        await click(face)
+        await shot(model+'-'+face)
+        await toggle.click()
+        await shot(model+'-'+face+'-visor')
+        await canvas.press('ArrowRight')
+        await shot(model+'-'+face+'-side')
+        await canvas.press('ArrowLeft')
+        await toggle.click()
+      }
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS face gallery, visor and profile for six heads')
+  }
 }finally{await browser.close()}
