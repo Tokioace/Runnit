@@ -686,3 +686,7 @@ Im Chat markieren Schloss und Zak/Zoe das private 1v1. Die erste Fassung zeigte 
 ## V146 · Letzte Position und neue GPS-Abfrage
 
 Der Vergleich zeigt dieselbe synthetische Signalfolge bei absichtlich gesperrten Kartenkacheln. Die neue Genauigkeit erscheint nur, wenn der Browser einen tatsächlich jüngeren Messwert liefert. Die Kachelwarnung bleibt eigenständig.
+
+## V147 · Privates Duell und Rückkehr zur Anmeldung
+
+In der lokal gerenderten Karte bleiben Privatname und Startwahl sichtbar. Bei einem bereits öffentlichen Angebot wechseln Überschrift und Unterzeile zu „Anderes Duell aktiv“ und „Startpunkt öffentlich“. Nach Absage ist ausschließlich die vereinbarte Distanz mit Beitritt zu sehen. Geprüft mit Testkonten und synthetischer Karte.
