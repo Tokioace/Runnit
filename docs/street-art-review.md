@@ -426,3 +426,7 @@ Chromium mit simulierten Daten bei 375 × 667, 320 × 504 und 568 × 320. Währe
 ## V81 · Profil neben dem Podest
 
 Die Zeiten sind auf der rechten Seite direkt erreichbar. Die erste Fassung ließ den Creator bei 568 × 320 unter die Navigation rutschen und überlagerte im Gastmodus Anmelden und Demo. Zwei getrennte Spalten ordnen nun die Inhalte an. Bei 320 × 504 liegen die drei Profilziele bis y = 434 oberhalb des Docks ab y = 439. Für die weiteren Einstellungen bleibt Scrollen möglich. Keine echte iPhone-Safe-Area geprüft.
+
+## V82 · Die letzten Schritte nach dem Band
+
+Drei Varianten und ein zusätzlicher Durchlauf für die Handgelenke. Das Licht lag zuerst über den Oberkörpern. Es scheint jetzt hinter der Gruppe. Die Anhebung und das Abfedern der Arme folgen abweichenden Zeitkurven. Die Konturen bleiben bei 360 × 900 und 390 × 844 unterscheidbar. An den inneren Armen gibt es in einzelnen Phasen noch Überdeckung. Die Szene verwendet die vorhandenen vereinfachten WebGL-Modelle.

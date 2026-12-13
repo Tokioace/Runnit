@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V81 · Code der Web-App `378ed629` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V82 · Code der Web-App `6e622d2f` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V81
+## Aktueller Prüfstand V82
+
+- Lichtblende bei Sekunde elf mit drei versetzten Armbewegungen, körpernaher Gegenbewegung und Perspektivwechsel. Der Canvas wechselt seine Größe erst beim Zeichnen. Eine überflüssige Neuzuweisung löschte zuvor kurzzeitig die Gruppe nach einer Drehung.
+- Lokal mit Chromium und Software-WebGL, simulierter Uhr und fünf Abtastungen des Schnitts geprüft. Neun Szenen, Querformatwechsel, 2D-Pfad und reduzierte Bewegung. 1.740 Tests und beide Builds bestanden. Nach den letzten Korrekturen an Handabstand und Größenbeobachtung zusätzlich TypeScript, vier Bewegungsprüfungen, Street-Build und Intro erneut bestanden. Keine echte iPhone-Leistungsmessung. Vercel V81 enthält diesen Abschnitt noch nicht.
+- Nächster Schritt im isolierten Zweig ist die Querkomposition der sechs vorherigen Einstellungen. Bei 844 × 390 belegen Startposition und Verfolgung bisher nur 265 Pixel Breite.
+
+## V81
 
 - Das Podest hat im Querformat eine eigene Spalte. Zwei letzte Rennen öffnen direkt ihren persönlichen Lauf nach Abgleich mit der eigenen Historie. Die Form bezieht sich auf dieselbe Sprintdistanz. Die Stadt-Demo leitet sie aus den sechs Beispielrennen ab. Bei zehn Werten wird der Ausschnitt benannt.
 - Lokale Browsertests mit Touch und sechs Profilgrößen, Gastzugang, langem Namen und angehefteter Medaille, zwei Ergebnislinks, 32 Touch-Auswahlen im Diagramm, 1 ms und leeren Reihen, crew-mic, TypeScript, 1.738 Tests, beide Builds und neun API-Tests bestanden. Nach der letzten CSS-Anpassung für den Gast die Web-Beta, history und badges erneut geprüft. Vercel-Staging dpl_LTC6SPvJBxrEtbfsXcmqys7d8DUV lieferte vier Einstiege mit passender Skriptversion. Keine iPhone-Messung.
-- Nächster Schritt im isolierten Zweig ist die Körperhaltung im Lichtschnitt des Intros zwischen dem Zieleinlauf und der Logoeinblendung.
 
 ## V80
 
@@ -430,7 +435,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V81 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V82 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
