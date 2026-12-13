@@ -650,3 +650,7 @@ Zwei Benachrichtigungen mit zwei identischen Abstimmungen waren nach einer verlo
 ## V137 · Brückenpanorama der Crew
 
 Ein vorhandenes Ufermotiv bleibt hinter der Unterhaltung stehen. Abdunkelung auf der Namensseite und eine weich auslaufende Spiegelung an der Eingabe. In der zweiten Variante lagen die Köpfe teilweise hinter der Ergebniszeit. Den Ausschnitt daher tiefer gesetzt. RUNNIT-Vergleich-v137.pdf mit identischem Testbestand und zusätzlich einem längeren Gespräch.
+
+## V138 · Sichtbare Einwilligung
+
+Zwei Browserstände desselben Dialogs in RUNNIT-Vergleich-v138.pdf. In der ersten Variante war vom Ghost nur ein Teil des Beins sichtbar. Die zweite setzt die komplette Figur auf die rechte Lichtkante und zeigt beide Aktionen nebeneinander. Vorschau und Bestätigung in 320 × 504, 390 × 844 und 568 × 320 ohne abgeschnittenen Inhalt geprüft.
