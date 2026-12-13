@@ -907,7 +907,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const suspend = () => {
       requireFresh = true;
       checking.close();
-      setSessionChecking(false);
+      // Keep GO audio and the start sampler suspended until the same
+      // account is confirmed on return, including a bfcache pagehide.
+      setSessionChecking(true);
       retrySession.current = retry;
       discoveryLifetime.current?.abort();
       liveUserCoordsRef.current = null;
@@ -1024,7 +1026,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const lastCandidate = useRef(candidate);
   React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
   useEffect(() => {
-    if (countdownDeadline === null || locating || locationError === 'denied') return;
+    if (countdownDeadline === null || sessionChecking || sessionProblem || locating || locationError === 'denied') return;
     // A stationary phone may stop reporting during the ten-second countdown.
     // Ask once per foreground stretch, and only if the existing sample cannot
     // qualify at GO. Never use the cached map pin across a visibility change.
@@ -1036,7 +1038,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       if (document.visibilityState !== 'visible') return;
       timer = window.setTimeout(() => {
         const remaining = countdownDeadline - performance.now();
-        if (remaining <= 0 ||
+        if (remaining <= 0 || retrySession.current || document.visibilityState !== 'visible' ||
             mapGpsQuality(lastCandidate.current, Date.now() + remaining).issue === 'ready') return;
         stop = sampleStart();
       }, Math.max(0, countdownDeadline - performance.now() - 2100));
@@ -1048,7 +1050,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       window.clearTimeout(timer);
       stop?.();
     };
-  }, [countdownDeadline, sampleStart, locating, locationError]);
+  }, [countdownDeadline, sampleStart, locating, locationError, sessionChecking, sessionProblem]);
   // The modal hides the map controls. Reuse the guarded fresh request here.
   // During countdown the start sampler owns acquisition, so only show status.
   const gpsProblem = sessionProblem ? 'GPS pausiert' : insecureContext ? 'HTTPS nötig'
@@ -2742,9 +2744,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
           monotonicDeadline={matchOverlay.monotonicDeadline}
           targetDistanceM={matchOverlay.targetDistanceM}
-          soundEnabled={raceSoundEnabled}
+          soundEnabled={raceSoundEnabled && !sessionChecking && !sessionProblem}
           onAbort={() => confirmAbortMatchedDuel(matchOverlay.duelId)}
           onDone={() => {
+            // Visibility events may reach the countdown before this parent
+            // has even begun checking the cookie. The ref closes that gap.
+            if (document.visibilityState !== 'visible') return 'defer';
+            const unconfirmed = street && Boolean(retrySession.current);
+            if (unconfirmed && (sessionChecking || !sessionProblem) &&
+                isDuelStartRecoverable(matchOverlay.monotonicDeadline, performance.now())) return 'defer';
             if (!authUser) {
               setMatchOverlay(null);
               setRace({ status: 'idle' });
@@ -2764,11 +2772,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               const handoffWall = Date.now();
               const handoffMono = performance.now();
               const clockChanged = duelClockDiscontinuous(matchOverlay.clockEpochOffsetMs, handoffWall, handoffMono);
-              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono)) {
+              if (clockChanged || !isDuelStartRecoverable(deadline, handoffMono) || unconfirmed) {
                 setRace({ status: 'idle' });
                 setMatchedDuel(matchOverlay.lobby ?? null);
                 setDismissedMatchId(null);
-                setRaceNotice(clockChanged ? 'Gerätezeit während Countdown verändert. Bitte das Duell abbrechen und neu starten.' : 'Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
+                setRaceNotice(unconfirmed && isDuelStartRecoverable(deadline, handoffMono) ? 'Sitzung zum Start nicht bestätigt. Bitte das Duell abbrechen und neu starten.' : clockChanged ? 'Gerätezeit während Countdown verändert. Bitte das Duell abbrechen und neu starten.' : 'Rennstart verpasst. Bitte das Duell abbrechen und neu starten.');
                 // Keep the confirmed match and handled-start key: no local
                 // abort, no automatic restart and no fabricated finish.
                 return false;
@@ -3203,7 +3211,9 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
               <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
             </div>
           </>}
-          <p className="race-arcade-wake">GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</p>
+          <p className="race-arcade-wake">{street && !observed.usedPrestartFix
+            ? <>Kein GPS-Punkt am Start · kein Ghost{gpsNotice ? ' · ' + gpsNotice : ''}</>
+            : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
         </div>
         {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
         {confirmAbort ? (

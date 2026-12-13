@@ -21,19 +21,20 @@ type ReadyLobbyProps = {
   onAbort: () => Promise<void>;
 };
 
-function RunnerCard({ name, role, ready, isMe, number, runnerId }: {
+function RunnerCard({ name, role, ready, isMe, number, runnerId, missed }: {
+  missed:boolean;
   runnerId?:string;
   name: string; role: string; ready: boolean; isMe: boolean; number: '01' | '02';
 }) {
   return (
-    <div className={'race-arcade-player ' + (ready ? 'is-ready' : '')}>
+    <div className={'race-arcade-player ' + (ready && !missed ? 'is-ready' : '')}>
       <div className="race-arcade-avatar" aria-hidden="true">{isMe&&runnerId?<Runner userId={runnerId} portrait/>:name.trim().slice(0, 1).toUpperCase() || 'R'}</div>
       <div className="race-arcade-player-info">
         <span className="race-arcade-eyebrow">{role}{isMe ? ' · DU' : ''}</span>
         <strong className="race-arcade-player-name">{name}</strong>
-        <span className={'race-arcade-status ' + (ready ? 'ready' : 'waiting')}>
+        {!missed && <span className={'race-arcade-status ' + (ready ? 'ready' : 'waiting')}>
           <span aria-hidden="true">{ready ? '✓ ' : '◌ '}</span>{ready ? 'READY' : runnerId ? 'NOCH OFFEN' : 'WARTET AUF READY'}
-        </span>
+        </span>}
       </div>
       <span className="race-arcade-player-number" aria-hidden="true">{number}</span>
     </div>
@@ -83,7 +84,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
   };
   return (
     <div className="race-arcade-screen race-arcade-lobby" role="dialog" aria-modal="true"
-      aria-labelledby="arcade-lobby-title">
+      data-missed={startMissed || undefined} aria-labelledby="arcade-lobby-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
@@ -97,7 +98,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
         <div className="race-arcade-headline">
           {props.runnerId ? (
             <h2 id="arcade-lobby-title" className="st-paired">
-              <span>Gegner gefunden!</span>
+              <span>{startMissed ? 'Zeit abgelaufen' : 'Gegner gefunden!'}</span>
               <b>1v1 · {targetDistanceM} m</b>
             </h2>
           ) : <>
@@ -107,9 +108,9 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
           </>}
         </div>
         <div className="race-arcade-versus">
-          <RunnerCard runnerId={props.runnerId} role="HOST" name={hostName} ready={hostReady} isMe={isHost} number="01" />
+          <RunnerCard missed={startMissed} runnerId={props.runnerId} role="HOST" name={hostName} ready={hostReady} isMe={isHost} number="01" />
           <div className="race-arcade-vs" aria-hidden="true">VS</div>
-          <RunnerCard runnerId={props.runnerId} role="CHALLENGER" name={challengerName} ready={challengerReady}
+          <RunnerCard missed={startMissed} runnerId={props.runnerId} role="CHALLENGER" name={challengerName} ready={challengerReady}
             isMe={!isHost} number="02" />
         </div>
         <div className="race-arcade-lobby-footer">

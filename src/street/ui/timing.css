@@ -287,6 +287,14 @@
   padding:.37em .62em;text-shadow:none;text-transform:uppercase;
   font:900 clamp(.83rem,3.8vw,1.05rem)/1.1 var(--aero-font);
 }
+.dark [data-street-map] [data-missed] .st-paired span {
+  background:linear-gradient(#fff5bf,#ffc04e);--aero-lime:#ffce6d;
+}
+.dark [data-street-map] [data-missed] .race-arcade-lobby-footer .race-arcade-primary:disabled {
+  opacity:1;filter:none;background:linear-gradient(180deg,#513c46,#172039 55%);
+  color:#ffe19c;box-shadow:inset 0 1px #ffefc488;border-color:#ffc75a99;
+  font-size:1.04rem;min-height:36px;padding:5px 10px;
+}
 .dark [data-street-map] .st-paired span::after {
   content:"";position:absolute;top:0;left:100%;height:100%;width:1.55em;
   background:repeating-conic-gradient(var(--aero-lime) 0 25%,#023568a1 0 50%) 0 0/100% 100%;

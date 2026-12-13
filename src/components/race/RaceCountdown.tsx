@@ -17,10 +17,11 @@ function countdownSecond(startsAt: number, now: number): number {
 }
 
 type Props = { gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
-  runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean; onAbort: () => Promise<void> };
+  runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
 
 export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
+  const [checking, setChecking] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [aborting, setAborting] = useState(false);
   const [abortError, setAbortError] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
     abortPendingRef.current = false;
     finishedRef.current = false;
     handedOffStart.current = null;
+    setChecking(false);
     setConfirmAbort(false);
     setAborting(false);
     setAbortError(null);
@@ -62,8 +64,13 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
       const next = countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now());
       setRemaining(value => value === next ? value : next);
       if (next === 0 && !finishedRef.current) {
+        const decision = doneRef.current();
+        if (decision === 'defer') {
+          setChecking(true);
+          return;
+        }
         finishedRef.current = true;
-        if (doneRef.current()) handedOffStart.current = startsAt;
+        if (decision) handedOffStart.current = startsAt;
       }
     };
     tick();
@@ -90,7 +97,7 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
   const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
   return (
     <div className="race-arcade-screen race-arcade-countdown" role="status"
-      aria-label={`Rennstart in ${remaining} Sekunden`}>
+      aria-label={checking ? 'Rennstart wird geprüft' : `Rennstart in ${remaining} Sekunden`}>
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
@@ -100,12 +107,12 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
           <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b>{gpsSignal}</div>
         </div>
         <div className="race-arcade-count-center">
-          <p className="race-arcade-caption">RENNEN STARTET IN</p>
+          <p className="race-arcade-caption">{checking ? 'SITZUNG PRÜFEN' : 'RENNEN STARTET IN'}</p>
           <div className="race-arcade-time-ring" style={{ '--count-glow': color } as React.CSSProperties}>
             {runnerId&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
-            <div className="race-arcade-number" key={remaining} style={{ color }}>{remaining || 'GO!'}</div>
+            <div className="race-arcade-number" key={remaining} style={{ color }}>{checking ? '…' : remaining || 'GO!'}</div>
           </div>
-          <div className="race-arcade-phase">{remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? (import.meta.env.MODE === 'street' ? 'SET' : 'STEADY') : 'GO!'}</div>
+          <div className="race-arcade-phase">{checking ? 'BITTE WARTEN' : remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? (import.meta.env.MODE === 'street' ? 'SET' : 'STEADY') : 'GO!'}</div>
           <div className="race-arcade-timer-track" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
         </div>
         <div className="race-arcade-count-footer">

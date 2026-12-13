@@ -14,6 +14,8 @@ const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSE
 const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
 const landscape=process.env.STREET_QA_WIDE==='1'
 const stationary=process.env.STREET_QA_STATIONARY==='1'
+const slowReturn=process.env.STREET_QA_HIDDEN==='slow'
+const hiddenStart=slowReturn||process.env.STREET_QA_HIDDEN==='1'
 const manualRetry=process.env.STREET_QA_RETRY_TRACE==='manual'
 const retryTrace=manualRetry||process.env.STREET_QA_RETRY_TRACE==='1'
 const spaTrace=process.env.STREET_QA_SPA_TRACE==='1'
@@ -141,7 +143,80 @@ async function runner(){
   runners.push(account)
   return account
 }
-try{
+async function checkHiddenStart(a,b){
+  const page=b.page
+  await page.locator('.race-arcade-number').filter({hasText:/^2$/}).waitFor()
+  await page.evaluate(()=>{
+    // Keep the timers running, as on a background tab that has not frozen.
+    // Count calls at dispatch, even if a callback never arrives.
+    const probe=window.hiddenProbe={watches:0,singles:0,entered:false}
+    for(const [method,key] of [['watchPosition','watches'],['getCurrentPosition','singles']]){
+      const read=navigator.geolocation[method]
+      navigator.geolocation[method]=function(...args){
+        if(document.visibilityState!=='visible')probe[key]++
+        return read.apply(this,args)
+      }
+    }
+    const live='.race-arcade-live'
+    new MutationObserver(records=>{
+      if(document.querySelector(live)||records.some(r=>Array.from(r.addedNodes)
+        .some(n=>n.nodeType===1&&(n.matches(live)||n.querySelector(live)))))probe.entered=true
+    }).observe(document.body,{childList:true,subtree:true})
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    Object.defineProperty(document,'hidden',{configurable:true,value:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await a.page.locator('.race-arcade-live').waitFor()
+  // The visible runner crossed the same GO. Return after the full ten
+  // second recovery window, without shifting either runner's start.
+  if(!slowReturn)await page.waitForTimeout(10500)
+  else await page.route('**/api/street',async route=>{
+    if(route.request().postDataJSON().action==='session')await holdResults
+    await route.fallback()
+  })
+  const expected={watches:0,singles:0,entered:false}
+  assert.deepEqual(await page.evaluate(()=>window.hiddenProbe),expected,'GPS or live race started in the background')
+  await page.evaluate(()=>{
+    delete document.visibilityState
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  if(slowReturn){
+    await page.getByText('BITTE WARTEN',{exact:true}).waitFor()
+    await page.waitForTimeout(420)
+    assert.deepEqual(await page.evaluate(()=>window.hiddenProbe),expected,'premature handoff')
+    await page.screenshot({path:join(folder,'check-session.jpg'),quality:90})
+    releaseResults()
+    await page.locator('.race-arcade-live').waitFor()
+    await page.getByText(/Kein GPS-Punkt am Start/).waitFor()
+    await page.screenshot({path:join(folder,'late-start.jpg'),quality:90})
+    assert.equal(b.audit.submits,0)
+    assert.deepEqual(errors,[])
+    console.log('PASS delayed session, synchronized late start without a prestart fix')
+    return
+  }
+  const missed=page.locator('.race-arcade-lobby').getByRole('button',{name:'START VERPASST',exact:true})
+  await missed.waitFor()
+  assert.ok(await missed.isDisabled(),'a missed duel cannot be readied again')
+  assert.deepEqual(await page.evaluate(()=>window.hiddenProbe),expected,'late return started a race')
+  assert.equal(await page.locator('.race-arcade-live').count(),0)
+  assert.equal(b.audit.submits,0)
+  assert.equal(b.audit.saves,0)
+  assert.deepEqual(errors,[])
+  await page.screenshot({path:join(folder,'missed-start.jpg'),quality:90})
+  assert.equal(await page.locator('.race-arcade-status.ready').count(),0)
+  for(const [width,height] of [[320,504],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(150)
+    await page.screenshot({path:join(folder,'missed-'+width+'.jpg'),quality:90})
+    await control(page,'DUELL FÜR BEIDE ABBRECHEN')
+    await page.getByText('DUELL FÜR BEIDE ABBRECHEN',{exact:true}).click()
+    await control(page,'JA, DUELL ABBRECHEN')
+    await page.getByText('NEIN, WEITER',{exact:true}).click()
+  }
+  console.log('PASS visible runner starts, hidden runner acquires no GPS and returns to a missed start')
+}
+async function exercise(){
   const distance=Number(process.env.STREET_QA_DISTANCE||(delayResults?100:60))
   assert.ok([50,60,100].includes(distance))
   if(retryTrace)assert.ok(distance===100&&!uncertain,'lost trace acknowledgement requires a regular 100 m duel')
@@ -159,6 +234,7 @@ try{
     if(!i)await page.screenshot({path:join(folder,'lobby.png')})
     await ready.click()
     await page.locator('.race-arcade-countdown').waitFor()
+    if(hiddenStart)return
     if(landscape){
       await page.setViewportSize(i?{width:844,height:390}:{width:568,height:320})
       await control(page,'COUNTDOWN ABBRECHEN')
@@ -284,6 +360,11 @@ try{
       'after acknowledgement the unload warning must be removed')
     await page.screenshot({path:join(folder,'result-'+i+'.png')})
   }))
+  if(hiddenStart){
+    await checkHiddenStart(a,b)
+    await sprint(b,'rpc/abort_duel',{p_duel_id:event.id})
+    return
+  }
   if(!uncertain&&process.env.STREET_QA_FINISH_NAV==='1'){
     for(const [index,runner] of runners.entries()){
       const page=runner.page
@@ -385,6 +466,9 @@ try{
   }
   assert.deepEqual(errors,[])
   console.log('PASS',distance,uncertain?'m, missing start evidence prevents comparison':'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
+}
+try{
+  await exercise()
 } catch(error){
   // Collect each account independently, even if the UI failed before the
   // verdict. Never dump a session, a request body, raw tracks or coordinates.

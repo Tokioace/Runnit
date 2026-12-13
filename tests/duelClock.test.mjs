@@ -369,7 +369,7 @@ test('calibrated, missing and stale server calibration keep a fixed GO across sm
  const goStart=source.indexOf('const deadline = matchOverlay.monotonicDeadline;');
  const goEnd=source.indexOf('return true;',goStart);
  assert.ok(goStart>=0&&goEnd>goStart);
- const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race',source.slice(goStart,goEnd)+'return true;');
+ const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race','unconfirmed',source.slice(goStart,goEnd)+'return true;');
  const server=1800000000000, mono=1000, wall=server-30000;
  const serverStart=server+10000;
  const matching={accountId:'u',duelId:'d',sample:estimateDuelClock(mono,mono,server)};
@@ -383,11 +383,11 @@ test('calibrated, missing and stale server calibration keep a fixed GO across sm
    assert.equal(projected.measurementStartedAt,wall+(deadline-initialMono));
    const overlay={monotonicDeadline:deadline,clockEpochOffsetMs:wall-initialMono,lobby:{id:'d'}};
    for(const delay of [0,250,9999,10000]){
-    for(const drift of [-251,-250,0,250,251]){
+    for(const unconfirmed of [false,true])for(const drift of [-251,-250,0,250,251]){
      let result=null,restored=null;
      const handoffMono=deadline+delay, handoffWall=wall+(handoffMono-initialMono)+drift;
-     const ok=go(overlay,{now:()=>handoffWall},{now:()=>handoffMono},duelClockDiscontinuous,isDuelStartRecoverable,v=>{result=v},v=>{restored=v},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:distance});
-     const accepted=delay<10000&&Math.abs(drift)<=250;
+     const ok=go(overlay,{now:()=>handoffWall},{now:()=>handoffMono},duelClockDiscontinuous,isDuelStartRecoverable,v=>{result=v},v=>{restored=v},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:distance},unconfirmed);
+     const accepted=!unconfirmed&&delay<10000&&Math.abs(drift)<=250;
      assert.equal(ok,accepted);
      if(accepted){
       assert.equal(result.startedAt,serverStart);
