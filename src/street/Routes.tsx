@@ -1,3 +1,4 @@
+import { formatRaceClock as clock } from '../lib/raceTimeDisplay'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, LockKeyhole, MapPin, Pencil, Plus, Share2, Zap, Trash2, Compass, Route, Navigation, LocateFixed, Search, Trophy, Timer, Swords, GitBranch, RouteOff } from 'lucide-react'
@@ -16,7 +17,7 @@ export type Entry={id:string,user_id:string,name:string,ms:number,points:Progres
 export type Course={id:string,owner:string,name:string,public:number,meters:number,points:Point[],history:Entry[],parent?:string}
 type Tile=Pick<Course,'id'|'name'|'meters'|'public'> & {mine:boolean,points:string}
 export const km=(m:number)=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2).replace('.',',')+' km'
-export const clock=(ms:number)=>Math.floor(ms/60000)+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0')+','+String(Math.floor(ms%1000/10)).padStart(2,'0')
+export { clock }
 
 function Path({json}:{json:string}){
   const points:Point[]=JSON.parse(json)

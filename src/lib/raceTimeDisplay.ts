@@ -11,3 +11,10 @@ export function formatRaceSeconds(ms: number): string {
   const absolute = Math.abs(cs);
   return (cs < 0 ? '-' : '') + Math.floor(absolute / 100) + '.' + String(absolute % 100).padStart(2, '0');
 }
+
+export function formatRaceClock(ms: number) {
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  const ticks = raceCentiseconds(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return Math.floor(ticks / 6000) + ':' + pad(Math.floor(ticks / 100) % 60) + ',' + pad(ticks % 100);
+}

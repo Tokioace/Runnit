@@ -1,5 +1,5 @@
 import { Flag, Footprints, Gauge, Milestone, Satellite, Signal } from 'lucide-react'
-import { raceCentiseconds, formatRaceSeconds } from '../../lib/raceTimeDisplay'
+import { formatRaceClock, formatRaceSeconds } from '../../lib/raceTimeDisplay'
 import { isFreshLiveGpsFix, type GpsSprintState } from '../../lib/sprintGps'
 import type { SprintGhost } from '../../lib/sprintGhost'
 import { atTime } from '../geometry'
@@ -19,12 +19,6 @@ type LiveSprintProps = {
 
 const decimal = (n: number) => n.toFixed(1).replace('.', ',')
 const time = (ms: number) => formatRaceSeconds(ms).replace('.', ',')
-function clock(ms: number) {
-  const ticks = raceCentiseconds(Math.max(0, ms))
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return Math.floor(ticks / 6000) + ':' + pad(Math.floor(ticks / 100) % 60) + ',' + pad(ticks % 100)
-}
-
 /** A readout of one runner's sensor stream. A recorded Ghost is the only
  * reference with a known position. A live duel has no opponent telemetry. */
 export default function LiveSprint({mode, elapsedMs, target, gps, gpsWarning, speedPeak,
@@ -46,7 +40,7 @@ export default function LiveSprint({mode, elapsedMs, target, gps, gpsWarning, sp
           recent ? 'GPS ungenau' : 'GPS wartet'}
       </span>
     </div>
-    <div className="st-sprint-time" data-long={elapsedMs >= 599995} role="timer" aria-label="Laufzeit">{clock(elapsedMs)}</div>
+    <div className="st-sprint-time" data-long={elapsedMs >= 599995} role="timer" aria-label="Laufzeit">{formatRaceClock(elapsedMs)}</div>
     <dl className="st-sprint-stats">
       <div><dt><Milestone aria-hidden />Distanz</dt><dd>{last ? decimal(distance) : '—'} <small>m</small></dd></div>
       <div><dt><Gauge aria-hidden />GPS-Max.</dt><dd>{speedPeak === null ? '—' : decimal(speedPeak * 3.6)} <small>km/h</small></dd></div>

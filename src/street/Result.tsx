@@ -25,7 +25,7 @@ type Run = {
   rival?:Person,review?:Review,
   userId:string,id:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
   speed?:number|null,accel?:number|null,steps?:number|null,opponentMs?:number|null,points?:Progress[],
-  path?:Point[], duelId?:string, routeId?:string, historic?:boolean
+  path?:Point[], duelId?:string, routeId?:string, historic?:boolean, pendingDuel?:boolean
 }
 type Stored = Run & {route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
 
@@ -241,14 +241,14 @@ export default function Result(run:Run){
   const [kind,celebrate]=useState<'win'|'record'|'finish'>()
   const complete=review?.complete
   useEffect(()=>{
-    if(kind||historic||complete===false)return
+    if(kind||historic||run.pendingDuel||complete===false)return
     if(win)return celebrate('win')
     if(record)return celebrate('record')
     if(compared||mode==='duel')return
     if(complete)return celebrate('finish')
     const timer=setTimeout(()=>celebrate('finish'),550)
     return ()=>clearTimeout(timer)
-  },[kind,historic,complete,win,record,compared,mode])
+  },[kind,historic,run.pendingDuel,complete,win,record,compared,mode])
   const sound=mode!=='route'||readPref(run.userId,'audio')==='on'
   useEffect(()=>{
     if(!sound||historic||!compared||win||kind||record||complete===false)return

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatRaceSeconds, raceCentiseconds } from '../src/lib/raceTimeDisplay.ts';
+import { formatRaceClock, formatRaceSeconds, raceCentiseconds } from '../src/lib/raceTimeDisplay.ts';
 import { formatRaceTime } from '../src/lib/runnerHistory.ts';
 import { formatStatsTime } from '../src/lib/statsDashboard.ts';
 
@@ -27,4 +27,11 @@ test('both race modes use the shared formatter in live and terminal displays',()
  assert.ok(ghost.includes('formatRaceSeconds(Math.max(0,elapsedMs ?? 0))'));
  assert.ok(read('src/components/race/DuelFinishScreen.tsx').includes('formatRaceSeconds(ms as number)'));
  assert.ok(read('src/screens/MapScreen.tsx').includes('formatRaceSeconds(elapsedMs)'));
+});
+
+test('route standings and live clocks round once at whole minute boundaries',()=>{
+ for(const [ms,expected] of [[0,'0:00,00'],[9995,'0:10,00'],[59994,'0:59,99'],[59995,'1:00,00'],
+   [599999,'10:00,00'],[5999995,'100:00,00'],[Infinity,'—'],[-1,'—']]){
+  assert.equal(formatRaceClock(ms),expected);
+ }
 });

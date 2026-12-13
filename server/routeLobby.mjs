@@ -53,6 +53,9 @@ function snapshot(db, row, user, now) {
     ready:Boolean(host ? row.hostReady : row.guestReady),
     opponentReady:Boolean(host ? row.guestReady : row.hostReady),
   };
+  // A returning finisher may know that their own upload succeeded.
+  // Never send the other runner's finish state or time while still racing.
+  if (state === 'running' && (host ? row.hostMs : row.guestMs)) view.finished = true;
   if (state === 'countdown') {
     view.epoch = row.epoch;
     view.ticket = host ? row.hostTicket : row.guestTicket;
@@ -96,10 +99,13 @@ function request(db, user, action, data, now) {
     return snapshot(db,participants(db,user,row.id),user,now);
   }
   const row = participants(db,user,data.lobby);
-  if (action === 'lobby.abort') cancel(db,row);
-  else if (action === 'lobby.status' || action === 'lobby.ready') {
+  const side = row.host === user ? 'host' : 'guest';
+  if (action === 'lobby.abort') {
+    // The finish may have committed even if the caller lost its reply.
+    // A finisher's late cleanup must not revoke the other runner's ticket.
+    if (!row[side+'Ms']) cancel(db,row);
+  } else if (action === 'lobby.status' || action === 'lobby.ready') {
     if (row.state === 'waiting' || row.state === 'started') {
-      const side = row.host === user ? 'host' : 'guest';
       db.prepare(`UPDATE route_lobbies SET ${side}Seen=? WHERE id=?`).run(now,row.id);
       if (action === 'lobby.ready' && row.state === 'waiting') {
         check(row.guest, 'Warte auf einen zweiten Runner.');

@@ -10,6 +10,9 @@ export class StreetError extends Error {
 let owner: string | undefined
 const lifetime = new AbortController()
 const pulse = 'runnit:street:auth-change'
+// A dispatched finish belongs to the account, even if the course view
+// unmounts. Retiring the account still cancels outstanding transfers.
+export const sessionSignal = lifetime.signal
 export const sessionEnded = () => lifetime.signal.aborted
 export const sessionOwner = () => sessionEnded() ? undefined : owner
 export function bindSession(id: string) {

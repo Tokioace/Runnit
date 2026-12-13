@@ -4,16 +4,43 @@
 .route-lobby button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .route-lobby button:disabled{opacity:.62}
 .route-lobby [role=status]{color:#fff}
-.route-ready{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.route-ready span{padding:9px 12px;border-left:3px solid var(--aero-cyan);background:#00254988}
-.route-ready b{display:block;color:var(--aero-lime)}
+.route-ready{display:flex;flex-wrap:wrap;gap:6px}
+.route-ready span{
+  display:flex;align-items:baseline;justify-content:space-between;gap:4px;
+  flex:1 1 auto;padding:7px 9px;border:1px solid #96dfff9c;
+  border-radius:15px;background:var(--aero-glass);font-weight:600;font-size:.85rem;
+}
+.route-ready b{color:var(--aero-lime);font:italic 830 1rem/1.3 var(--aero-font)}
 .rt-run .route-lobby {
-  padding:13px 10px 0;
+  padding:10px 0 0;gap:8px;
   border:0;border-radius:0;border-top:1px solid #96dfff74;
   background:none;box-shadow:none;
 }
 .route-lobby small svg {color:var(--aero-lime)}
-.route-lobby .route-ready span {border:1px solid #96dfff9c;border-radius:15px;background:var(--aero-glass);font-weight:600}
 .route-lobby .route-ready span:first-child {border-color:var(--aero-lime)}
-.route-ready b {font:italic 830 1.15rem/1.3 var(--aero-font)}
 .route-lobby .route-ready span:last-child b {color:var(--aero-cyan)}
+.route-lobby .route-probe {font-weight:600;font-variant-numeric:tabular-nums}
+.route-lobby .route-probe[data-gps=pass] {color:var(--aero-lime)}
+.route-lobby .route-probe[data-gps=error] {color:#ffe8b5}
+/* Returning after a save is read-only. The previous sharing choice has
+   already been recorded with that run. */
+.rt-run>.st-box:has(.route-lobby[data-stored])>:is(.rt-disclosure,.rt-verify,.rt-post-time){display:none}
+.rt-run .route-lobby[data-stored]{padding-top:0;border-top:none}
+.rt-run .route-lobby[data-stored] [role=status]{order:1}
+.rt-run .route-lobby[data-stored] a {order:2}
+.rt-run .route-lobby h2 {overflow-wrap:anywhere;font:italic 870 clamp(1.08rem,5.3vw,1.56rem)/1.15 var(--aero-font)}
+.rt-run .route-lobby:has(.route-ready) h2::after {
+  content:"";height:.55em;flex:1;
+  background:repeating-conic-gradient(#a6edffbf 0 25%,transparent 0 50%) 0 0/.55em .55em;
+  mask-image:linear-gradient(90deg,#000,transparent);transform:skewX(-20deg)
+}
+@media(min-height:760px) {
+  .rt-run .route-lobby:has(.route-ready),.rt-run .route-lobby[data-stored] {padding-top:0;border-top:none}
+  .rt-run .route-lobby:has(.route-ready)>small,.rt-run .route-lobby[data-stored]>small {
+    min-height:clamp(78px,calc(100dvh - 711px),175px);display:flex;align-items:flex-end;
+    border-radius:17px 9px;border:1px solid #a7eaffba;padding:6px 12px;
+    background:linear-gradient(0deg,#001638 1%,transparent 46%),url('/street/face-off.webp') center 43%/cover;
+    font:italic 840 .84rem/1.1 var(--aero-font);color:#fff;text-shadow:0 2px 3px #00112c;
+    box-shadow:inset 0 1px 5px #b6eaff66;
+  }
+}
