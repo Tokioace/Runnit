@@ -37,3 +37,16 @@ test('a participant follows just one active ID through its final update',()=>{
   }
   assert.deepEqual(changes,['open','matched','completed'])
 })
+test('a confirmed lobby can close before the feed sees it, even without location',()=>{
+  const watch=createOfferWatch('me')
+  const changes=[]
+  const apply=row=>watch.apply({rows:[row],retired:[],offersKey:'x'},e=>changes.push(e.new.status))
+  assert.deepEqual(watch.query([],'hosted'),{watch:'hosted',open:[]})
+  const own={...offer('hosted'),host_user_id:'me',challenger_user_id:'other',status:'abandoned'}
+  apply(own)
+  apply(own)
+  assert.deepEqual(changes,['abandoned'])
+  assert.equal(watch.query().watch,undefined)
+  apply({...own,id:'new',status:'matched'})
+  assert.equal(watch.query([],'hosted').watch,'new')
+})

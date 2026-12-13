@@ -41,6 +41,7 @@ async function getSession(){
 function channel(){
   const me=sessionOwner()
   let markers:()=>readonly string[]=()=>[]
+  let hosted:()=>string|undefined=()=>undefined
   let callback:(p:unknown)=>void
   let closed=false,away=false,timer:number|undefined
   let request:AbortController|undefined
@@ -57,7 +58,7 @@ function channel(){
     window.clearTimeout(timer)
     const controller=request=new AbortController()
     try {
-      const feed=await api<Feed>('sprint',{method:'POST',path:'rpc/street_duel_feed',body:offers.query(markers())},controller.signal)
+      const feed=await api<Feed>('sprint',{method:'POST',path:'rpc/street_duel_feed',body:offers.query(markers(),hosted())},controller.signal)
       if(!visible()||controller.signal.aborted)return
       offers.apply(feed,callback)
     }catch(error){
@@ -76,7 +77,7 @@ function channel(){
   const restore=()=>{if(away){away=false;resume()}}
   const change=()=>{if(document.visibilityState!=='visible')suspend()}
   return {
-    watchMarkers(get:typeof markers){markers=get},
+    watchMarkers(get:typeof markers,own:typeof hosted){markers=get;hosted=own},
     on(_event:string,_filter:unknown,cb:typeof callback){callback=cb;return this},
     subscribe(){
       unsubscribe=subscribeVisibleRefresh(resume,window,document)

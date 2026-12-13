@@ -26,6 +26,8 @@ async function run(distance,scenario){
   const {id}=await account.json()
   await page.addInitScript(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done'),id)
   let checks=0,posts=0
+  const watched=[]
+  const matched=Promise.withResolvers(),deliver=Promise.withResolvers(),abandoned=Promise.withResolvers()
   let releasePost,committed
   const holdPost=new Promise(resolve=>{releasePost=resolve})
   await page.route('**/*',async route=>{
@@ -34,7 +36,23 @@ async function run(distance,scenario){
     if(handled)return handled
     if(!req.url().endsWith('/api/street'))return route.continue()
     const {action,data}=req.postDataJSON()
+    if(scenario==='early-abort'&&action==='sprint'&&data.path==='rpc/street_duel_feed'&&posts){
+      watched.push(data.body.watch)
+      // No feed read can see an open or matched row in this interval.
+      await holdPost
+      const response=await route.fetch({maxRedirects:0})
+      if((await response.json()).rows?.some(row=>row.status==='abandoned'))abandoned.resolve()
+      return route.fulfill({response})
+    }
     if(action==='sprint'&&data.path==='duels'){
+      if(scenario==='early-abort'&&posts&&data.method==='GET'&&new URLSearchParams(data.search).get('status')==='eq.matched'){
+        const response=await route.fetch({maxRedirects:0})
+        if((await response.json()).some(row=>row.status==='matched')){
+          matched.resolve()
+          await deliver.promise
+        }
+        return route.fulfill({response})
+      }
       if(data.method==='GET'&&new URLSearchParams(data.search).get('status')==='in.(open,matched)'){
         checks++
         if(scenario==='expired'){
@@ -186,6 +204,46 @@ async function run(distance,scenario){
       assert.equal(rows[0].target_distance_m,distance)
       assert.equal(await timer.getAttribute('datetime'),rows[0].expires_at)
       assert.equal(posts,1)
+      if(scenario==='early-abort'){
+        const rival=await browser.newContext({baseURL:origin})
+        try{
+          const created=await rival.request.post('/api/street',{headers:{'X-Runner':'guest'},
+            data:{action:'register',data:{name:'Away'+randomUUID().slice(0,7),password:randomUUID()}}})
+          assert.equal(created.status(),200)
+          const peer=await created.json()
+          for(const [operation,status] of [['join_duel','matched'],['abort_duel','abandoned']]){
+            const reply=await rival.request.post('/api/street',{headers:{'X-Runner':peer.id},data:{action:'sprint',
+              data:{path:'rpc/'+operation,method:'POST',body:{p_duel_id:rows[0].id}}}})
+            assert.equal(reply.status(),200)
+            assert.equal((await reply.json()).status,status)
+            if(status==='matched'){
+              // The older recovery read is delivered AFTER the terminal feed.
+              await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+              await Promise.race([matched.promise,page.waitForTimeout(5500).then(()=>{throw Error('Missing matched response')})])
+            }
+          }
+        }finally{await rival.close()}
+        releasePost()
+        await card.waitFor({state:'detached',timeout:6500})
+        assert.ok(watched.includes(rows[0].id))
+        await Promise.race([abandoned.promise,page.waitForTimeout(5000).then(()=>{throw Error('Missing withdrawal')})])
+        const stale=page.waitForResponse(async response=>{
+          if(response.url()!==origin+'/api/street'||!response.ok())return false
+          const {action,data}=response.request().postDataJSON()
+          return action==='sprint'&&data.path==='duels'&&data.method==='GET'&&
+            new URLSearchParams(data.search).get('status')==='eq.matched'&&
+            (await response.json()).some(row=>row.id===rows[0].id&&row.status==='matched')
+        })
+        deliver.resolve()
+        await stale
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+        assert.equal(await page.locator('.race-arcade-lobby').count(),0,'an older match must never reopen the lobby')
+        await page.getByRole('button',{name:'KARTE',exact:true}).tap()
+        const choose=page.getByRole('button',{name:'Startpunkt wählen'})
+        await choose.tap()
+        await page.getByRole('button',{name:/Startpunkt übernehmen/}).waitFor()
+        await capture('ready-again')
+      }
       if(scenario==='normal'){
         await cancel.tap()
         await page.locator('.runnit-cancel-confirm').tap()
@@ -201,13 +259,16 @@ async function run(distance,scenario){
     await capture('failed-'+scenario)
     console.log((await page.locator('body').innerText()).slice(-470))
     throw e
-  }finally{releasePost();await page.close()}
+  }finally{releasePost();deliver.resolve();await page.close()}
 }
 try{
-  await run(50,'temporary')
-  await run(60,'lost')
-  await run(100,'expired')
-  await run(100,'normal')
-  await run(60,'delayed-loss')
+  await run(60,'early-abort')
+  if(!process.env.STREET_QA_EARLY_ABORT){
+    await run(50,'temporary')
+    await run(60,'lost')
+    await run(100,'expired')
+    await run(100,'normal')
+    await run(60,'delayed-loss')
+  }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

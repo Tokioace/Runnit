@@ -10,12 +10,14 @@ export function createOfferWatch(me:string){
   let key:string|undefined
   let offset=0
   let checked:string[]=[]
-  function query(rendered:readonly string[]=[]){
+  function query(rendered:readonly string[]=[],hosted?:string){
     // Check both local and regional markers without sending coordinates.
     const ids=[...new Set(rendered)]
     if(offset>=ids.length)offset=0
     checked=ids.slice(offset,offset+limit)
-    return {watch:active,open:checked}
+    // A rival may have joined and withdrawn between the insert and our
+    // first poll. Ask for the confirmed lobby even if no live row was seen.
+    return {watch:active??hosted,open:checked}
   }
   function apply(feed:Feed,emit:(change:unknown)=>void){
     const channel={schema:'public',table:'duels'}

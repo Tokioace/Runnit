@@ -913,16 +913,19 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const discoveryLoadedRef = useRef(false);
   const [discoveryCoords, setDiscoveryCoords] = useState<(Coordinates & { lifetime?: AbortSignal }) | null>(null);
+  const hostedMarker = useRef<string>();
   const markerIds = useRef<string[]>([]);
   const offerRevision = useRef(0);
   const nearbyFlight = useRef<AbortSignal | null>(null);
   useEffect(() => {
     if (!street) return;
+    hostedMarker.current = authUser ? hostedOpenDuels.find(run => run.hostUserId === authUser.id)?.id ??
+      openRuns.find(run => run.hostUserId === authUser.id)?.id : undefined;
     markerIds.current = authUser ? [
       ...openRuns.filter(run => run.hostUserId !== authUser.id).map(run => run.id),
       ...regionalRuns.map(run => run.id),
     ] : [];
-  }, [openRuns, regionalRuns, authUser?.id]);
+  }, [openRuns, regionalRuns, hostedOpenDuels, authUser?.id]);
   const discoveryLifetime = useRef<AbortController | null>(null);
   // Street's account may change in a different tab while this map sleeps.
   // Retire GPS and nearby work immediately, before any queued callbacks.
@@ -1932,6 +1935,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             applyMatchedDuel(row);
           }
           if (payload.eventType === 'UPDATE' && row.status === 'abandoned') {
+            // A withdrawal can arrive before an older recovery read opens
+            // the lobby. Retire only this participant's ID, never clear a
+            // different race or overwrite an unread result.
+            if (street && activeDuelIdRef.current !== row.id &&
+                (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
+                !completedDuelIdsRef.current.has(row.id)) {
+              endedDuelIdsRef.current.add(row.id);
+            }
             clearAbortedDuel(row.id, true);
           }
           if (payload.eventType === 'UPDATE' && row.status === 'completed') {
@@ -1992,7 +2003,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         }
       });
     if (street && 'watchMarkers' in channel && typeof channel.watchMarkers === 'function') {
-      channel.watchMarkers(() => mayDiscover() && liveUserCoordsRef.current ? markerIds.current : []);
+      channel.watchMarkers(
+        () => mayDiscover() && liveUserCoordsRef.current ? markerIds.current : [],
+        () => lifetime.isActive() && finishAccountRef.current === authUser.id ? hostedMarker.current : undefined,
+      );
     }
     return () => {
       window.clearTimeout(pending);
