@@ -63,14 +63,24 @@ try {
 
   // Simulate a silent watch, leaving the uncached one-shot API intact.
   await page.addInitScript(() => {
-    if (location.pathname === '/map' && location.search === '?silent')
-      navigator.geolocation.watchPosition = () => 101
+    if (location.pathname === '/map' && location.search === '?silent') {
+      window.mapWatchCount = 0
+      navigator.geolocation.watchPosition = () => 100 + ++window.mapWatchCount
+    }
   })
   await page.goto('/map?silent')
   await page.getByText('GPS wird gesucht …').waitFor()
-  await page.waitForTimeout(4000)
+  // Recentring while waiting for permission-granted GPS must not restart
+  // the watch or push its five-second fallback further into the future.
+  const recenter = page.getByRole('button', {name: 'Meinen Standort anzeigen'})
+  await page.waitForTimeout(1500)
+  await recenter.tap()
+  await page.waitForTimeout(1500)
+  await recenter.tap()
+  assert.equal(await page.evaluate(() => window.mapWatchCount), 1,
+    'two taps during acquisition must keep the original GPS watch')
   await locate(7)
-  await page.getByText('GPS ± 7 m', {exact: true}).waitFor()
+  await page.getByText('GPS ± 7 m', {exact: true}).waitFor({timeout: 4000})
   await page.getByRole('button', {name: 'LISTE', exact: true}).click()
   assert.equal(await page.getByText('GPS ± 7 m').count(), 0)
 

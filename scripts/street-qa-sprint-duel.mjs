@@ -279,6 +279,27 @@ async function exercise(){
       await control(page,'COUNTDOWN ABBRECHEN')
     }
     if(hiddenStart)return
+    if(process.env.STREET_QA_GRID==='1'){
+      const pair=page.locator('.st-start-pair')
+      const rival=i?a.name:b.name
+      await pair.locator('bdi').filter({hasText:rival}).waitFor({timeout:2700})
+      assert.equal(await pair.locator('bdi').textContent(),rival)
+      assert.equal(await pair.locator('.sr-crest').count(),1)
+      for(const [width,height] of i?[[568,320],[844,390]]:[[320,504],[390,844]]){
+        await page.setViewportSize({width,height})
+        await page.screenshot({path:join(folder,'grid-'+width+'.png')})
+        await control(page,'COUNTDOWN ABBRECHEN')
+        assert.ok(await pair.locator(':scope > b, :scope > i').evaluateAll(elements=>elements.length===2 &&
+          elements.every(el=>el.offsetHeight<2*parseFloat(getComputedStyle(el).lineHeight))), 'Du / VS should each fit on one line')
+        assert.ok(await pair.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          const clock=document.querySelector('.race-arcade-number').getBoundingClientRect()
+          return box.top>=0&&box.right<=innerWidth&&box.left>=0&&box.bottom<=innerHeight&&
+            (clock.bottom<=box.top||box.right<=clock.left)
+        }),'starting grid and clock overlap at '+width)
+      }
+      await page.setViewportSize({width:390,height:844})
+    }
     if(landscape){
       await page.setViewportSize(i?{width:844,height:390}:{width:568,height:320})
       await control(page,'COUNTDOWN ABBRECHEN')

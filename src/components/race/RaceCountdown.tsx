@@ -1,3 +1,5 @@
+import RaceCrest from '../../street/ui/RaceCrest';
+import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import Runner from '../../street/motion/Runner';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -17,9 +19,9 @@ function countdownSecond(startsAt: number, now: number): number {
 }
 
 type Props = { gpsUncertain?:boolean; gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
-  runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
+  rivalName?:string; ghostTimeMs?:number; runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ gpsUncertain, gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
+export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [checking, setChecking] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -93,13 +95,14 @@ export default function RaceCountdown({ gpsUncertain, gpsSignal, startsAt, monot
       session.close(handedOffStart.current === startsAt);
     };
   }, [startsAt, soundEnabled, monotonicDeadline]);
+  const paired = Boolean(runnerId && (rivalName || ghostTimeMs));
   const color = ARCADE_COUNTDOWN_COLORS[ARCADE_COUNTDOWN_SECONDS - Math.max(1, remaining)];
   const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
   return (
     <div className="race-arcade-screen race-arcade-countdown">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
-      <div className="race-arcade-shell">
+      <div className="race-arcade-shell" data-paired={paired || undefined}>
         <div className="race-arcade-topline"><span>RUNNIT // RACE CONTROL</span><span>{sprintMode === 'ghost' ? 'GHOST LIVE' : mode === 'ghost' ? 'SOLO LIVE' : '1V1 LIVE'}</span></div>
         <div className="race-arcade-headline">
           <h2>{runnerId?'AUF DIE PLÄTZE':'START YOUR ENGINES'}</h2>
@@ -112,12 +115,22 @@ export default function RaceCountdown({ gpsUncertain, gpsSignal, startsAt, monot
           <div className="race-arcade-time-ring" role="status"
             aria-label={checking ? 'Rennstart wird geprüft' : remaining ? `Rennstart in ${remaining} ${remaining === 1 ? 'Sekunde' : 'Sekunden'}` : 'Los!'}
             style={{ '--count-glow': color } as React.CSSProperties}>
-            {runnerId&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
+            {runnerId&&!paired&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
             <div className="race-arcade-number" key={remaining} style={{ color }}>{checking ? '…' : remaining || 'GO!'}</div>
           </div>
           <div className="race-arcade-phase">{checking ? 'BITTE WARTEN' : remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? (import.meta.env.MODE === 'street' ? 'SET' : 'STEADY') : 'GO!'}</div>
           <div className="race-arcade-timer-track" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
         </div>
+        {paired && <div className="st-start-pair">
+          <Runner userId={runnerId} className="st-start-self" portrait/>
+          <b>Du</b><i>VS</i>
+          <div className="st-start-rival">
+            <bdi dir={rivalName && /^Runner[a-zA-Z0-9]{5,}$/.test(rivalName) ? 'rtl' : 'auto'}>{rivalName || 'Dein Ghost'}</bdi>
+            {ghostTimeMs && <strong>{formatRaceSeconds(ghostTimeMs).replace('.',',')} s</strong>}
+          </div>
+          {rivalName ? <RaceCrest name={rivalName}/> :
+            <Runner userId={runnerId} className="st-start-ghost" portrait/>}
+        </div>}
         <div className="race-arcade-count-footer">
           <div className="race-arcade-color-strip" aria-hidden="true">
             {ARCADE_COUNTDOWN_COLORS.map((tone, index) => (

@@ -2703,10 +2703,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {/* Map-only controls must not float over scrollable race cards. */}
       {arcadeMapView === 'map' && <div className="runnit-map-locate-slot pointer-events-auto absolute z-[950]">
         <button
-          onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
+          onClick={() => {
+            // Recentring must neither restart the first-fix timeout nor
+            // discard the active watch's usable samples on repeated taps.
+            if (!street || (!locating && (!userCoords || locationProblem || oldPin))) requestOnce();
+            setRecenterTick(x => x + 1);
+          }}
+          aria-busy={street && locating || undefined}
           className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-300/70 bg-[#10254f]/90 text-cyan-100 shadow-[0_12px_35px_rgba(0,0,0,.4)] backdrop-blur-xl transition hover:bg-violet-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           aria-label="Meinen Standort anzeigen"
-          title="Standort suchen"
+          title={street && locating ? "GPS wird gesucht …" : "Standort suchen"}
         >
           <LocateFixed className="h-6 w-6" aria-hidden="true" />
         </button>
@@ -2767,6 +2773,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {/* Server-synchronized countdown, never triggered before both READY. */}
       {matchOverlay && (
         <RaceCountdown
+          rivalName={street && matchOverlay.lobby && authUser ?
+            matchedNames[matchOverlay.lobby.hostUserId === authUser.id
+              ? matchOverlay.lobby.challengerUserId : matchOverlay.lobby.hostUserId] || 'Rivale' : undefined}
           gpsSignal={matchOverlay.lobby ? gpsSignal : null}
           gpsUncertain={!!matchOverlay.lobby && gpsUncertain}
           runnerId={street ? authUser?.id : undefined}

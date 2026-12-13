@@ -31,8 +31,11 @@ async function start(mode){
   await page.getByRole('button',{name:new RegExp(mode+' STARTEN','i')}).click()
   const countdown=page.locator('.race-arcade-countdown')
   await countdown.waitFor()
+  assert.equal(await countdown.locator('.st-start-pair').count(),mode==='ghost'?1:0)
+  if(mode==='ghost')assert.match(await countdown.locator('.st-start-rival strong').innerText(),/^\d+,\d{2}\s*s$/)
   for(const [width,height] of [[568,320],[844,390]]){
     await page.setViewportSize({width,height})
+    if(mode==='ghost')assert.ok(await countdown.locator('.st-start-rival bdi').evaluate(el=>el.clientWidth>=el.scrollWidth))
     const stop=countdown.getByRole('button',{name:'COUNTDOWN ABBRECHEN'})
     await checkControl(stop)
     await page.screenshot({path:join(out,mode+'-clock-'+width+'.jpg'),quality:90})
@@ -41,7 +44,12 @@ async function start(mode){
     await checkControl(confirm.getByRole('button',{name:'JA, ABBRECHEN'}))
     await confirm.getByRole('button',{name:'NEIN'}).tap()
   }
-  await page.setViewportSize({width:390,height:844})
+  for(const [width,height] of [[320,504],[390,844]]){
+    await page.setViewportSize({width,height})
+    await checkControl(countdown.getByRole('button',{name:'COUNTDOWN ABBRECHEN'}))
+    if(width===390)await countdown.locator('.race-arcade-number').filter({hasText:/^3$/}).waitFor()
+    await page.screenshot({path:join(out,mode+'-clock-'+width+'.jpg'),quality:94})
+  }
   await running.waitFor({timeout:15000})
 }
 const metrics=running.locator('.st-sprint-stats dd')
