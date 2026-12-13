@@ -550,3 +550,7 @@ Im Vergleich bei 390 × 844 bleiben Position und Ausstattung des Runners gleich.
 ## V112 · Verfügbarkeit auf der Karte
 
 Bei 320 × 504 die gleiche simulierte Rückgabe mit und ohne Korrektur vergleichen. Der vorher anhaltende Fehlerzustand weicht nach dem frischen Fix dem eigenen Punkt und der Genauigkeit. Die unabhängige Kartenfehlermeldung bleibt erhalten, wenn der Kartenabruf fehlt.
+
+## V113 · Rivalen im Hauptmenü
+
+In der kleinen Rivalenfläche stand der Text auf Zoes Visier. Jetzt zeigt die rechte Seite Zoe mit sichtbarem Gesicht. Bei Rekordwechsel tritt an diese Stelle das echte Kürzel aus dem öffentlichen Namen. Das Profilbild eines anderen Kontos bleibt privat.
