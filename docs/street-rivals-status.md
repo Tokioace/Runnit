@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V147 · Code der Web-App `2e0d1bc3` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V148 · Code der Web-App `e0c499be` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V147
+## Aktueller Prüfstand V148
+
+- High Braids und Ponytail unterscheiden sich auch im bewegten Replay. Das vereinfachte Ghost-Modell bleibt leichtgewichtig. Neuer Prüflauf mit STREET_QA_REPLAY_GL=1 und STREET_QA_REPLAY_KIT=1 in street-qa-replay. Der Seitentest mit gespeichertem Look wird über den Creator und das Profil aufgerufen.
+- 1.775 Tests, zehn API-Tests am Paket, TypeScript und beide Builds bestanden. Neun Intro-Einstellungen, Vorschau ohne GPS, WebGL-Kamera für 50 und 100 m, Kontextverlust und reduzierte Bewegung im lokalen Chromium geprüft. Keine reale Messung.
+- Nächster Schritt im isolierten Zweig ist die Übernahme der Kopfhörer und Kreolen aus dem Creator. In den Bildern vor der Änderung fehlen beide.
+
+## V147
 
 - Bei abgelaufener Sitzung aus einer privaten Einladung führt die Anmeldung zurück zu Rivalen. Die Adresse enthält nur private=1 als Kennzeichen, keine Beitrags- oder Gesprächsnummer. Regionalabfragen pausieren in der privaten Karte.
 - Geprüft mit Node 24, TypeScript, beiden Builds, 1.774 Tests ohne Fehler oder Auslassungen und zehn API-Tests am gepackten Server. Lokale Browsertests für Anmeldung, Sitzungswechsel und private Einladungen bestanden. Drei isolierte Konten, eine reservierte Anfrage, kein Eintrag für das dritte Konto. Testkarte und kontinuierliche GPS-Fixes simuliert. Der sporadische GPS-Browserbefund aus V146 bleibt für Geräte offen.
-- Nächster Schritt im isolierten Zweig ist die Sichtprüfung eines gespeicherten weiblichen Looks mit High Braids im 100-m-Replay. Vergleich der fünf Kamerapositionen mit dem Creator und Kontrolle der Knieform.
 
 ## V146
 
@@ -771,7 +776,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V147 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V148 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

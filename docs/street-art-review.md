@@ -690,3 +690,7 @@ Der Vergleich zeigt dieselbe synthetische Signalfolge bei absichtlich gesperrten
 ## V147 · Privates Duell und Rückkehr zur Anmeldung
 
 In der lokal gerenderten Karte bleiben Privatname und Startwahl sichtbar. Bei einem bereits öffentlichen Angebot wechseln Überschrift und Unterzeile zu „Anderes Duell aktiv“ und „Startpunkt öffentlich“. Nach Absage ist ausschließlich die vereinbarte Distanz mit Beitritt zu sehen. Geprüft mit Testkonten und synthetischer Karte.
+
+## V148 · Geflochtene Zöpfe im Replay
+
+Die Kamera zeigt bei 50 und 100 Metern den Unterschied zwischen einer glatten Haarfläche und dem hohen geflochtenen Zopf. Nach Sichtprüfung wurde die seitliche Partie geschlossen, nach unabhängigem Review das kupferfarbene Licht zurückgenommen. Das Knie hat vorne etwas mehr Volumen. Bei engen Posen die Kontur weiter kontrollieren. Die aufgezeichneten Kamerabilder zeigen eine Illustration des Demo-Laufs.
