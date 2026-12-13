@@ -390,3 +390,7 @@ Die zweiteilige Anzeige im Querformat konzentriert die Werte rechts und lässt d
 ## V72 · Zurück an den Start
 
 Die Startblöcke lösen nach Abbruch das allgemeine Läufermotiv ab. Direkt unter dem Abbruchgrund steht die erfasste Strecke. Im Querformat bekommt der Messblock eine eigene Seite. Gegenprüfung führte zu größeren Werten ab 370 px Höhe und einer getrennten Anzeige für Stillstand und fehlende Messung. Vergleich V72 zeigt lokale Testdaten im Browser.
+
+## V73 · Zeitlupe im Stadion
+
+Bei 320 × 504 bleiben die Köpfe unter der Zeit sichtbar und das Siegermotiv frei von der Demo-Kennung. Ein verchromter Regler ersetzt im Hochformat die doppelten Balken. Das karierte Zielband ist an den Intro-Stoff angelehnt. Die Partikelmaske liegt auf dem tatsächlich außerhalb des Spiels montierten Canvas. Die Prüfung mit großem Rückstand zeigte abgeschnittene Figuren, daher dreht die Kamera bei großer Distanz entlang der Bahn. Bei extremen Abständen werden die Figuren weiterhin kleiner.

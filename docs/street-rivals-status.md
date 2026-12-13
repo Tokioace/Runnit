@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V72 · Code der Web-App `7b05e6a5` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V73 · Code der Web-App `df26a66f` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V72
+## Aktueller Prüfstand V73
+
+- Die pausierte Stadion-Zeitlupe reicht exakt bis zur Ziellinie. Uhr, Distanz, Fortschritt, gerundetes Unentschieden und räumlicher Vorsprung folgen demselben Ablauf. Eigene Reaktionszeit je Spur, durchgehender Asphalt und Kameraschwenk bei großem Abstand. Die Simulation bleibt von Messungen getrennt.
+- Chromium mit lokalem WebGL. Bei 8,089 s wurden 59 m und 99 % geprüft, bei 8,090 s 60 m und 100 %. Zeitlupe vor und zurück, Pausieren, Drehung, Kontextverlust, Revanche, City und 1.321 ms gegen Elite bestanden. 1.738 Tests und beide Builds bestanden vor der letzten Kamerakorrektur, danach 12 gezielte Tests, TypeScript, Street-Build, drei Browserläufe und 9 API-Prüfungen. Kein Test auf Hardware.
+- Nächster Schritt im isolierten Zweig ist die Korrektur von Countdown, Abbruchtaste und GPS-Frische beim Street-Routes-Duell.
+
+## V72
 
 - Nach einem Sprint-Abbruch bleiben Grund, erfasste Distanz ab zwei GPS-Fixes, Werte und Neustart im Bild. Kein Zeitplatzhalter, kein Sieg. Die Option zur Kontospeicherung erklärt zusätzlich die lokale Ghost-Ablage. Abbruch und erfolgreiches Ziel haben getrennte Aktionsreihenfolgen.
 - Chromium mit lokalen Konten und simulierten Sensoren. Solo mit und ohne Kontospeicherung, Ghost bei 15 von 50 m gestoppt, JSON ohne Rohposition laut Kennzeichnung heruntergeladen, Neustart im Ghost-Modus. Bedienelemente bei 320 × 504, 390 × 844, 568 × 320 und 844 × 390 geprüft. Live, GPS und Vorbereitung bestanden, ebenso TypeScript, beide Builds und 1.736 Tests. Kein Feldtest.
-- Nächster Schritt im isolierten Zweig ist die Korrektur des letzten Bildes der Stadion-Zeitlupe und der Position des Ghosts auf der Bahn.
 
 ## V71
 
@@ -385,7 +390,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V72 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V73 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
