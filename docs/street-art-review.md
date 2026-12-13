@@ -722,3 +722,7 @@ Das Logo rahmt den Coach von oben ein. Die Strecke bleibt bis zum unteren Fenste
 ## V155 · Abgelehnter privater Start
 
 Die Schaltfläche im Fehlerfall führt jetzt zum Termin. Die Ruhefläche unter dem Distanzmotiv bleibt der Fehlermeldung vorbehalten. Auf 320 × 504 passt der komplette Dialog, aber die bisherige Chatansicht positioniert die Karte zunächst zu weit oben im Verlauf.
+
+## V156 · Private Termine im Chat
+
+Bei 320 × 504 lag „Zur Karte“ zunächst 129 Pixel unter dem sichtbaren Chat, quer bei 568 × 320 sogar 142 Pixel. Browserbilder nach dem gezielten Scrollen zeigen bei der Zusage die Uhrzeit, Distanz und Aktion gemeinsam. Beim Rückzug bleibt der Grund sichtbar. Keine Seitenverschiebung. Testkonten, keine Geräteabnahme.
