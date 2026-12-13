@@ -12,6 +12,8 @@ assert.equal(target.href, target.origin + '/')
 const playwright = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const sprintDistance=Number(process.env.STREET_QA_DISTANCE||60)
 assert.ok([50,60,100].includes(sprintDistance))
+const retireSession = process.env.STREET_QA_SAVE_EXIT === 'retire'
+const leaveFinish = retireSession || process.env.STREET_QA_SAVE_EXIT === '1'
 const winGhost = process.env.STREET_QA_WIN_GHOST === '1'
 const abortGhost = process.env.STREET_QA_ABORT_GHOST === '1'
 const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
@@ -159,8 +161,25 @@ async function sprintEntries(page) {
 }
 
 async function syntheticSprint(first, second) {
-  await first.addInitScript(() => {
+  await first.addInitScript(leave => {
     if (location.pathname !== '/ghost-run') return
+    if(leave){
+      const send=window.fetch
+      const wait=new Promise(resolve=>window.releaseWrite=resolve)
+      window.reviewRequests=0
+      window.fetch=async (url,options)=>{
+        const request=typeof options?.body==='string'&&String(url).endsWith('/api/street')?JSON.parse(options.body):null
+        if(request?.action==='run.review')window.reviewRequests++
+        if(request?.action!=='run.save')return send(url,options)
+        window.writeId=request.data.id
+        await wait
+        try{
+          const answer=await send(url,options)
+          window.writeStatus=answer.status
+          return answer
+        }catch(error){window.writeStatus=error.name;throw error}
+      }
+    }
     window.streetQaLatitude = 10
     window.announcer=[]
     const start=AudioBufferSourceNode.prototype.start
@@ -193,7 +212,7 @@ async function syntheticSprint(first, second) {
         clearInterval(id)
       },
     } })
-  })
+  },leaveFinish)
   const solo = '/ghost-run?mode=solo&distance='+sprintDistance
   const ghost = '/ghost-run?mode=ghost&distance='+sprintDistance
   await first.goto(solo)
@@ -233,6 +252,33 @@ async function syntheticSprint(first, second) {
   }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
+  if(leaveFinish){
+    await first.waitForFunction(()=>window.writeId)
+    await first.getByRole('link',{name:'Nochmal'}).click()
+    await first.locator('.st-result').waitFor({state:'detached'})
+    if(retireSession){
+      // A real session lookup is required. The cross-tab notification alone
+      // does not invalidate the runner.
+      await first.route('**/api/street',route=>route.request().postDataJSON().action==='session'
+        ? route.fulfill({status:200,body:'null',contentType:'application/json'}) : route.fallback())
+      await first.evaluate(()=>dispatchEvent(new StorageEvent('storage',{key:'runnit:street:auth-change'})))
+      await first.getByRole('heading',{name:'Testsitzung unterbrochen'}).waitFor()
+    }
+    const id=await first.evaluate(()=>{window.releaseWrite();return window.writeId})
+    await first.waitForFunction(()=>window.writeStatus)
+    const result=await first.evaluate(()=>[window.writeStatus,window.reviewRequests])
+    if(retireSession)await first.unroute('**/api/street')
+    await first.goto('/stats')
+    await first.locator('.st-ledger .st-row,.st-debut').first().waitFor()
+    await first.evaluate(()=>document.fonts.ready)
+    await first.waitForTimeout(500)
+    await first.screenshot({path:join(output,'archive.png')})
+    console.log({result,recorded:await first.locator('[data-run="'+id+'"]').count()})
+    assert.deepEqual(result,[retireSession?'AbortError':200,0])
+    if(retireSession)assert.equal(await first.locator('[data-run="'+id+'"]').count(),0)
+    else await first.locator('[data-run="'+id+'"]').waitFor()
+    return
+  }
   await first.getByRole('button', { name: 'Replay starten' }).click()
   await first.waitForFunction(() => Number(document.querySelector('[aria-label="Zeit im Replay"]').value) > 0)
   await first.getByRole('button', { name: 'Pause', exact: true }).click()
@@ -455,7 +501,7 @@ async function inspect(page, path, width, height) {
   return metrics.scroll <= width + 1
 }
 
-try {
+async function runBrowserTests(){
   const alpha = await context(375, 667)
   const bravo = await context(440, 956)
   const first = await alpha.newPage()
@@ -467,6 +513,12 @@ try {
   assert.ok((await alpha.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   assert.ok((await bravo.cookies()).some(cookie => cookie.name === 'street' && cookie.httpOnly))
   console.log(JSON.stringify({ kind: 'registered', accounts: 2 }))
+  if(leaveFinish){
+    for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
+    await syntheticSprint(first,second)
+    assert.deepEqual(errors,[])
+    return
+  }
   const failures = []
   for (const [flow, run] of [
     ['tutorial', () => tutorial(first)],
@@ -514,6 +566,10 @@ try {
   console.log(JSON.stringify({ kind: 'external-blocked', origins: [...external].sort() }))
   console.log(JSON.stringify({ kind: 'screenshots', directory: output }))
   assert.deepEqual([...new Set([...failures, ...errors])], [])
+}
+
+try {
+  await runBrowserTests()
 } finally {
   await browser.close()
 }

@@ -2,7 +2,7 @@ import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
-import { api } from './api'
+import { api, sessionOwner, sessionSignal } from './api'
 import FormGraph from './social/FormGraph'
 import ResultCard from './ui/ResultCard'
 import Runner from './motion/Runner'
@@ -226,6 +226,7 @@ export default function Result(run:Run){
   const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
   const [note,setNote]=useState('')
   const [liveReview,update]=useState<Review>()
+  const writing=useRef<{id:string;receipt:Promise<{complete:boolean}>}>()
   const review=historic?run.review:liveReview
   const pb=review?.pb
   useEffect(()=>{
@@ -236,8 +237,14 @@ export default function Result(run:Run){
     async function record(){
       const signal=controller.signal
       if(!routeId&&!duelId){
-        const outcome=await api('run.save',run,signal)
-        if(!outcome.complete)return
+        // The private summary and history are separate writes. A tap on
+        // “Nochmal” retires only the review, not the account's history write.
+        if(sessionOwner()!==run.userId)return
+        if(writing.current?.id!==id){
+          writing.current={id,receipt:api('run.save',run,sessionSignal)}
+        }
+        const outcome=await writing.current.receipt
+        if(signal.aborted||sessionSignal.aborted||!outcome.complete)return
       }
       const evidence=await api('run.review',{id,duelId},signal)
       if(!signal.aborted)update(evidence)
