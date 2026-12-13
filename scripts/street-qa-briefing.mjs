@@ -87,6 +87,60 @@ try{
   assert.deepEqual(await page.locator('.rt-briefing text').allTextContents(),['A','B'])
   assert.equal(await page.locator('.rt-briefing line').count(),2)
   await shot('near')
+  assert.equal(await page.getByRole('button',{name:'Streckennamen anzeigen'}).count(),0)
+  const longName='Neckarhöhe – Große Panoramarunde am alten Bahndamm mit Zieleinlauf'.slice(0,64)
+  const long=await call('routes.save',{name:longName,points:[[10.241,48.762],[10.241,48.7645]],public:true})
+  await page.goto('/routes?run='+long.id)
+  await page.locator('.rt-verify').waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  const clipped=[]
+  for(const [width,height] of [[320,504],[390,844],[375,667],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>window.scrollTo(0,0))
+    await page.waitForTimeout(140)
+    await shot('name-'+width)
+    const gap=await page.evaluate(()=>document.querySelector('.rt-run .st-box>.aero-cta').getBoundingClientRect().bottom-
+      document.querySelector('.aero-base').getBoundingClientRect().top)
+    if(gap>1)clipped.push([width,Math.ceil(gap)])
+  }
+  console.log({clipped})
+  assert.deepEqual(clipped,[])
+  const title=page.getByRole('button',{name:'Streckennamen anzeigen'})
+  await title.tap()
+  const name=page.locator('.rt-run h1 span')
+  assert.equal(await name.textContent(),longName)
+  assert.ok(await name.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().height>35))
+  await page.getByRole('button',{name:'Streckennamen einklappen'}).tap()
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  await page.locator('.rt-verify').tap()
+  await page.getByRole('button',{name:/GPS aktivieren/}).tap()
+  await page.locator('.rt-run[data-phase=waiting]').waitFor()
+  await page.getByText('Privater Verlauf · Automatischer Start bei A').waitFor()
+  const stopGaps=[]
+  for(const [width,height] of [[390,844],[320,504],[568,320],[844,390],[375,667]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>window.scrollTo(0,0))
+    await page.waitForTimeout(140)
+    await shot('waiting-'+width)
+    const gap=await page.locator('.rt-stop').evaluate(el=>{
+      const dock=document.querySelector('.aero-base').getBoundingClientRect()
+      const box=el.getBoundingClientRect()
+      return box.bottom-(dock.height?dock.top:innerHeight)
+    })
+    if(gap>1)stopGaps.push([width,Math.ceil(gap)])
+  }
+  await page.getByText('Kein GPS-Signal.',{exact:false}).waitFor()
+  for(const [width,height] of [[320,504],[568,320]]){
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(140)
+    await shot('silent-'+width)
+    const stop=await page.locator('.rt-stop').boundingBox()
+    if(stop.y+stop.height>height+1)stopGaps.push([width,Math.ceil(stop.y+stop.height-height)])
+  }
+  console.log({stopGaps})
+  assert.deepEqual(stopGaps,[])
+  await page.getByRole('button',{name:'Abbrechen'}).tap()
+  await page.locator('.rt-run[data-phase=error]').waitFor()
   // The interruption notice must fit alongside the public sharing
   // choice, without obscuring a fresh start or touching the dock.
   await page.goto('/routes?run='+parent.id)

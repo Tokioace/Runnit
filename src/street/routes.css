@@ -50,15 +50,16 @@
   display:grid;place-content:center;grid-template-columns:minmax(0,1fr);gap:0;
   width:100%;min-width:0;min-height:44px;padding:0 6px;position:relative;
 }
-.rt-route-title .rt-venue h1 span {display:block;padding-inline:3px;line-height:1.2}
-.rt-venue:not([data-open]) h1 span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rt-route-title .rt-venue button {
+.rt-run .rt-caption {position:relative;min-height:44px;min-width:0;flex:1}
+.rt-caption h1 span {display:block;padding-inline:3px;line-height:1.2}
+.rt-caption:not([data-open]) h1 span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-caption button {
   position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:flex-start;
   padding:4px 0;color:var(--aero-lime);border-radius:8px;
 }
-.rt-route-title .rt-venue button svg {background:#052849;border-radius:50%}
-.rt-route-title .rt-venue[data-open] button svg {transform:rotate(180deg)}
-.rt-route-title .rt-venue:has(button) h1 {padding-right:14px}
+.rt-caption button svg {background:#052849;border-radius:50%}
+.rt-caption[data-open] button svg {transform:rotate(180deg)}
+.rt-caption:has(button) h1 {padding-right:14px}
 
 .rt-route-title .rt-venue h1 {font-size:clamp(1.38rem,6.1vw,1.9rem)}
 .rt-route-title .rt-venue p {font-size:.87rem}
@@ -297,6 +298,13 @@
 .rt-pregame>.sr-demo-link {grid-column:1/-1;align-self:end}
 .rt-run .rt-venue small {font-size:.86rem;color:#eeffff;font-style:italic;letter-spacing:.05em}
 .rt-run .rt-venue h1 {margin-top:5px}
+.rt-run .rt-caption:has(button)>small {display:block;padding-right:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-run[data-phase=waiting] .rt-format {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rt-run[data-phase=waiting] .rt-format svg {display:inline-block;vertical-align:middle;margin-right:8px;color:var(--aero-lime)}
+.rt-run .rt-consent {color:#dcf7ff}
+.rt-run[data-phase=waiting] .rt-gps b {flex-wrap:wrap}
+.rt-run[data-phase=waiting] .rt-gps small {margin-left:auto;font-variant-numeric:tabular-nums}
+.rt-run[data-phase=waiting] .rt-stop {min-height:46px}
 .rt-run h2 {display:flex;align-items:center;gap:9px}
 /* Shared start-line artwork, identical to the Sprint prestart. */
 .rt-page[data-route-view=run]:has(.rt-run[data-phase=countdown]) {
@@ -320,7 +328,7 @@
 .rt-gps p {margin:4px 0}
 .rt-gps.ready b {color:var(--aero-lime)}
 .rt-run:is([data-phase=waiting],[data-phase=countdown],[data-phase=running],[data-phase=saving])>.rt-venue {min-height:65px}
-.rt-run:is([data-phase=running],[data-phase=saving],[data-phase=countdown]) h1 {font-size:clamp(1.25rem,6.2vw,2rem);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-run:is([data-phase=waiting],[data-phase=running],[data-phase=saving],[data-phase=countdown]) h1 {font-size:clamp(1.25rem,6.2vw,2rem);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt-run progress {width:100%;height:13px;border-radius:20px;overflow:hidden;background:#011936;border:1px solid #9ed5ff;accent-color:var(--aero-lime);appearance:none}
 .rt-run progress::-webkit-progress-bar {background:#011936}
 .rt-run progress::-webkit-progress-value {background:var(--aero-press);border-radius:20px}
@@ -782,4 +790,25 @@
   .rt-run[data-phase=error] .rt-briefing {width:100%;background:#001d42bf;border-radius:12px}
   .rt-pregame>.rt-gps {width:100%}
   .rt-pregame>.rt-gps b {font-size:.84rem;gap:4px}
+}
+
+/* With the dock retired, give the course the spare height while keeping
+   the signal and cancel action together near the runner's thumb. */
+.rt-run[data-phase=waiting] .rt-gps b {font-size:clamp(1rem,5vw,1.35rem)}
+.rt-run[data-phase=waiting] .rt-gps small {font-size:.87rem}
+@media (orientation:portrait) {
+  .rt-run[data-phase=waiting] {
+    display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;
+    grid-template-columns:minmax(0,1fr);min-height:var(--rt-safe-height);
+  }
+  .rt-run[data-phase=waiting] .rt-pregame {
+    grid-template-rows:auto minmax(0,1fr);grid-template-columns:1fr;
+    background-position:65% center;
+  }
+  .rt-run[data-phase=waiting] .rt-briefing {width:61%;max-height:clamp(86px,26dvh,250px);background:none}
+  .rt-run[data-phase=waiting] .rt-brief-title {display:flex}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:520px) {
+  .rt-run[data-phase=waiting] .rt-pregame {height:calc(var(--rt-safe-height) - 65px)}
+  .rt-run[data-phase=waiting]>.st-box {align-self:center}
 }

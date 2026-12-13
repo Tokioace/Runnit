@@ -16,6 +16,7 @@ import { readPref } from './motion/settings'
 import Runner from './motion/Runner'
 import { CoursePreview } from './ui/RacePreview'
 import RouteTrace from './RouteTrace'
+import RouteTitle from './RouteTitle'
 import Result from './Result'
 import RouteLobby,{type RouteStart} from './live/RouteLobby'
 import { km,clock,type Course,type Entry } from './Routes'
@@ -311,24 +312,27 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const pendingDuel=duel && standing?.state!=='completed' && standing?.state!=='aborted'
   const inLobby=duel && ready && (phase==='idle'||phase==='error')
   const preparing=phase==='idle'||phase==='error'
+  const locating=phase==='waiting'&&count===0
   const modeName=duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'
   const waitSeconds=Math.max(0,Math.floor((now-waitingSince.current)/1000))
   return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
     <header className="rt-venue">
       {preparing&&<Link className="aero-glass rt-back" aria-label="Zur Strecke" to={'/routes?id='+course.id}><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
-      <div>
-        <small>{phase==='error'?modeName:'STREET ROUTES'}{(phase!=='idle'||duel&&ready)&&' · '+km(course.meters)}</small>
-        <h1>{course.name}</h1>
-      </div>
+      {preparing?<RouteTitle name={course.name}
+        kicker={phase==='error'?modeName+' · '+km(course.meters):inLobby?'STREET ROUTES · '+km(course.meters):'STREET ROUTES'}/>
+        :<div>
+          <small>STREET ROUTES · {km(course.meters)}</small>
+          <h1>{course.name}</h1>
+        </div>}
     </header>
-    {preparing&&!(duel&&ready)&&<div className="rt-pregame aero-glass">
+    {(locating||preparing&&!(duel&&ready))&&<div className="rt-pregame aero-glass">
       {phase==='error'?<div className="rt-gps">
         <b><Satellite size={18} aria-hidden/>Lauf gestoppt</b>
         <p role="status">{note}</p>
       </div>:<div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>}
       <RouteTrace path={course.points} progress={0} preview/>
-      <CoursePreview path={course.points} distance={course.meters} userId={userId}/>
+      {!locating&&<CoursePreview path={course.points} distance={course.meters} userId={userId}/>}
     </div>}
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
       {local&&<p role="status">{note||'Privates Training · nur in diesem Tab · keine Rangwertung'}</p>}
@@ -358,7 +362,10 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           {count>0?<div className="rt-countdown">
             <span>START IN</span><strong key={count}>{count}</strong>
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
-          </div>:<>
+          </div>:locating?<p className="rt-consent">
+            {local?'Nur in diesem Tab':share?'Zeit und Ghost öffentlich':duel?'Zeit für deinen Gegner sichtbar':'Privater Verlauf'}
+            {' · '}{duel?'Gemeinsamer Start bei A':'Automatischer Start bei A'}
+          </p>:<>
           {inLobby?<p className="rt-disclosure">GPS-Spur zur Prüfung an den Testserver. Dein Gegner sieht deine Zeit.</p>:<>
           <p className="rt-signal"><b>{duel?'Gemeinsamer Countdown bei A.':'Start mit genauem GPS bei A.'}</b> Display anlassen, Blick auf den Weg.</p>
           <p>{local?'Training in diesem Tab. GPS-Daten bleiben auf deinem Gerät.':'GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt im Verlauf.'}{duel&&' Dein Gegner sieht deine Zeit.'}</p>
