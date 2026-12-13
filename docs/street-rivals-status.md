@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V165 · Code der Web-App `83169b18` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V166 · Code der Web-App `bd36d6d5` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V165
+## Aktueller Prüfstand V166
+
+- Der direkte Vergleich richtet sich nach der Breite der Ranglistenspalte. Dreistellige Ränge bleiben zusammen. Ausgewählte Zeile in Blau, eigener Platz in Lime. Beide Vergleichszeiten haben dieselbe Genauigkeit im Kopf und in der Liste. Auch bei einer von 100 Einträgen abgeschnittenen Ranggleichheit bleibt die eigene Zeit sichtbar.
+- Lokale Browserprüfung mit 100 Testeinträgen über sieben Größen, Home über 15 Layouts, Rivalität, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Echte Geräte und Mehrgeräte-Rennen offen.
+- Nächster Schritt im isolierten Zweig ist die kompakte 1v1-Erstellung auf der Karte, insbesondere die Lesbarkeit der Freigabe und der letzten GPS-Position.
+
+## V165
 
 - Home zeigt außerhalb der ersten drei Zeilen die Führung, die nächstschnellere öffentliche Zeit und den eigenen Platz. Direkter Vergleich mit exakt demselben Ziel. Bei unvollständiger Liste kein erfundener Abstand. Die Kopf-an-Kopf-Zeiten erhalten bei Bedarf eine dritte Nachkommastelle.
 - Browserprüfung über 15 Layouts mit gleicher Zeit auf Platz 99, Rang 100, nach Review auch 101 und außerhalb der Daten auf 128. Distanzwechsel, Rivalität, Ergebnispräzision, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden.
-- Nächster Schritt im isolierten Zweig ist die Korrektur des umgebrochenen Rangs 100 und des schmalen Vergleichsfelds in der vollständigen Rangliste.
 
 ## V164
 
@@ -862,7 +867,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V165 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V166 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

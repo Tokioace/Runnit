@@ -762,3 +762,7 @@ Markant bleibt fokussiert, Oval öffnet die Augen, Schmal bekommt stärker anste
 ## V165 · Der nächste Platz
 
 Ein erreichbares Ziel in der bestehenden Dreiergruppe auf Home. Platz 1 bleibt sichtbar. Im lokalen Test mit Rang 100 beträgt der Abstand 43 ms. Die zugehörigen Zeiten werden mit drei Nachkommastellen angezeigt. Die Daten stammen ausschließlich aus der vorliegenden öffentlichen Wertung. Auf 320 × 504 px blieb die Navigation frei. Ein eigener Folgefehler im vollständigen Vergleich wurde dokumentiert.
+
+## V166 · Vergleich in der Rangliste
+
+Das VS sitzt in einer eigenen Metallplakette. Der herausgeforderte Runner ist mit einer blauen Bahn markiert. Im schmalen Querformat orientieren sich Schrift, Porträts und Bestätigungsfläche an der nutzbaren Spaltenbreite. Rang 100 wurde auf 320 × 504 px in zwei Zeilen getrennt und bleibt nun einzeilig. Geprüft mit Testzeiten und Demokader.
