@@ -1,3 +1,4 @@
+import { streetAuthPulse } from '../street/sessionPulse';
 import LiveSprint from '../street/ui/LiveSprint';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -163,6 +164,12 @@ function useUserLocation() {
 
   const onSuccess = React.useCallback((pos: GeolocationPosition) => {
     const receivedAtMs = Date.now();
+    // A malformed browser timestamp cannot prove acquisition after resume.
+    // Keep waiting for a real fix and disqualify any prior start evidence.
+    if (street && (!Number.isFinite(pos.timestamp) || pos.timestamp > receivedAtMs)) {
+      setRecentFixes([]);
+      return;
+    }
     const order = ghostFixOrder(latestFixMs.current, {timestampMs: pos.timestamp}, receivedAtMs);
     if (order.ignore) return;
     latestFixMs.current = order.timestampMs;
@@ -217,7 +224,7 @@ function useUserLocation() {
     setLocating(false);
   }, [stopWatch]);
 
-  const requestOnce = React.useCallback(() => {
+  const requestOnce = React.useCallback((fresh = false) => {
     if (typeof window === 'undefined') return;
     // Retire the old watch even when the new request cannot access geolocation.
     stopWatch();
@@ -237,6 +244,7 @@ function useUserLocation() {
     // ordering epoch. Otherwise keep the watermark across watch replacements.
     const nowMs = Date.now();
     if (latestFixMs.current !== null && latestFixMs.current > nowMs) latestFixMs.current = null;
+    if (fresh) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, nowMs - 1);
     locationLifetime.current.open();
     const isLive = locationLifetime.current.capture();
     setLocationError(null);
@@ -247,7 +255,7 @@ function useUserLocation() {
         pos => { if (isLive()) onSuccess(pos); },
         err => { if (isLive()) onError(err); }, {
         enableHighAccuracy: true,
-        maximumAge: 3000,
+        maximumAge: fresh ? 0 : 3000,
         timeout: 20000,
       });
       if (isLive()) watchIdRef.current = id;
@@ -265,9 +273,15 @@ function useUserLocation() {
 
   React.useLayoutEffect(() => () => locationLifetime.current.close(), []);
   useEffect(() => {
-    requestOnce();
+    if (!street) requestOnce();
     return stopWatch;
   }, [requestOnce, stopWatch]);
+  const suspendLocation = React.useCallback(() => {
+    stopWatch();
+    setCoords(null);
+    setRecentFixes([]);
+    setLocating(false);
+  }, [stopWatch]);
 
   // A stationary phone may send only the same cached position to a new
   // watch. Ask once for uncached data if no usable response arrives.
@@ -317,7 +331,7 @@ function useUserLocation() {
     return () => { active = false; };
   }, [onSuccess, onError]);
 
-  return { coords, recentFixes, sampleStart, locationError, locating, requestOnce, insecureContext, unsupported };
+  return { coords, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
 }
 
 // Utility: format seconds to 0.00s string
@@ -677,16 +691,20 @@ function DuelGpsSignal({ coords, denied }: {coords: Coordinates | null; denied: 
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords, recentFixes, sampleStart, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const { coords, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
+  const [sessionProblem, setSessionProblem] = useState(false);
+  const retrySession = useRef<VoidFunction | null>(null);
+  const requestOnce = () => retrySession.current ? retrySession.current() : locate();
   const userCoords = validMapPoint(coords) ? coords : null;
-  const locationProblem = insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
+  const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
+    : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
     : locationError === 'denied' ? 'Erlaube dieser Website den Standort. Aktiviere auf dem iPhone „Genauer Standort“ unter Ortungsdienste → Safari-Websites.'
     : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
     : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
     : null;
   const accuracy = userCoords?.accuracyMeters;
-  const gpsStatus = locating ? 'GPS wird gesucht …'
+  const gpsStatus = sessionProblem ? 'GPS pausiert' : locating ? 'GPS wird gesucht …'
     : locationProblem ? userCoords ? 'Letzter Standort' : 'GPS nicht verfügbar'
     : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
       ? 'GPS ± ' + Math.ceil(accuracy) + ' m' : 'Standort ermittelt')
@@ -757,7 +775,76 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [loadingDuels, setLoadingDuels] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const discoveryLoadedRef = useRef(false);
-  const [discoveryCoords, setDiscoveryCoords] = useState<Coordinates | null>(null);
+  const [discoveryCoords, setDiscoveryCoords] = useState<(Coordinates & { lifetime?: AbortSignal }) | null>(null);
+  const discoveryLifetime = useRef<AbortController | null>(null);
+  // Street's account may change in a different tab while this map sleeps.
+  // Retire GPS and nearby work immediately, before any queued callbacks.
+  // On return neither a cached fix nor a late account check may restart it.
+  useEffect(() => {
+    if (!street || !authUser) return;
+    let away = false;
+    const checking = createMeasurementLifetime();
+    let requireFresh = false;
+    const suspend = () => {
+      requireFresh = true;
+      checking.close();
+      retrySession.current = resume;
+      discoveryLifetime.current?.abort();
+      liveUserCoordsRef.current = null;
+      setDiscoveryCoords(null);
+      suspendLocation();
+    };
+    const activate = () => {
+      retrySession.current = null;
+      setSessionProblem(false);
+      discoveryLifetime.current = new AbortController();
+      locate(requireFresh);
+    };
+    const resume = async () => {
+      if (!retrySession.current || checking.isActive() || away || document.visibilityState !== 'visible') return;
+      checking.open();
+      const current = checking.capture();
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!current() || document.visibilityState !== 'visible') return;
+        if (error || data.session?.user.id !== authUser.id) setSessionProblem(true);
+        else activate();
+      } catch {
+        if (current()) setSessionProblem(true);
+      } finally {
+        if (current()) checking.close();
+      }
+    };
+    const onVisibility = () => document.visibilityState === 'visible' ? void resume() : suspend();
+    const hide = () => { away = true; suspend(); };
+    const restore = () => { away = false; void resume(); };
+    const accountChanged = (event: StorageEvent) => {
+      // Another visible window can log out without a visibility transition.
+      if (event.key !== streetAuthPulse) return;
+      suspend();
+      void resume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('online', resume);
+    window.addEventListener('storage', accountChanged);
+    // Returning via the dock can remount the map while the parent still
+    // has a runner from before an offline check. Verify the cookie again.
+    retrySession.current = resume;
+    if (document.visibilityState === 'visible') void resume();
+    else suspend();
+    return () => {
+      checking.close();
+      discoveryLifetime.current?.abort();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('storage', accountChanged);
+    };
+  }, [authUser?.id, locate, suspendLocation]);
+
   const [discoveryRefreshTick, setDiscoveryRefreshTick] = useState(0);
   const [finishSubmissionError, setFinishSubmissionError] = useState<string | null>(null);
   const latestFinishPayloadRef = useRef<PendingFinish | null>(null);
@@ -1239,10 +1326,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   // GPS can update every second. Nearby discovery should not flicker or
   // reload for ordinary sensor drift; Realtime handles urgent race changes.
   useEffect(() => {
-    if (!userCoords) { setDiscoveryCoords(null); return; }
+    const lifetime = discoveryLifetime.current?.signal;
+    if (!userCoords || lifetime?.aborted) { setDiscoveryCoords(null); return; }
     setDiscoveryCoords(previous => !previous ||
       haversineM(previous.lat, previous.lng, userCoords.lat, userCoords.lng) >= 100
-      ? { lat: userCoords.lat, lng: userCoords.lng } : previous);
+      ? { lat: userCoords.lat, lng: userCoords.lng, lifetime } : previous);
   }, [userCoords?.lat, userCoords?.lng]);
 
   useEffect(() => {
@@ -1262,12 +1350,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       setLoadingDuels(false);
       return;
     }
-    if (!discoveryCoords) {
+    if (!discoveryCoords || discoveryCoords.lifetime?.aborted) {
       setLoadingDuels(false);
       return;
     }
     let isActive = true;
     const controller = new AbortController();
+    discoveryCoords.lifetime?.addEventListener('abort', () => {
+      isActive = false;
+      controller.abort();
+    }, { once: true, signal: controller.signal });
     (async () => {
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
       try {
@@ -1331,7 +1423,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       }
     })();
     return () => { isActive = false; controller.abort(); };
-  }, [discoveryCoords?.lat, discoveryCoords?.lng, authUser?.id, discoveryRefreshTick]);
+  }, [discoveryCoords?.lat, discoveryCoords?.lng, discoveryCoords?.lifetime, authUser?.id, discoveryRefreshTick]);
 
   // A regional view must reflect real open challenges, not invented demo
   // accounts or private users. Existing authenticated RLS permits reading
@@ -2322,36 +2414,40 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               (locationProblem ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
             {gpsStatus}
           </span>
-          {locationProblem && (
-            <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
-              className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
-              <p>{locationProblem}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {!insecureContext && !unsupported && (
-                  <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }}
-                    className="min-h-11 rounded-xl bg-lime-300 px-4 text-xs font-extrabold text-[#092c55]">
-                    Standort erneut prüfen
-                  </button>
-                )}
-                {window.self !== window.top && (
-                  <a className="flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold" href={window.location.href}
-                    target="_blank" rel="noopener noreferrer">Direkt im Browser öffnen</a>
-                )}
-              </div>
-            </div>
-          )}
-          {mapTilesUnavailable && (
-            <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}
-              className="pointer-events-auto absolute inset-x-3 z-[940] mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-cyan-300/60 bg-[#092c55]/95 px-3 py-1 text-xs text-white shadow-lg">
-              <span>Kartendaten fehlen.</span>
-              <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount(count => count + 1); }}
-                className="min-h-11 px-2 font-bold text-lime-200">Karte neu laden</button>
+          {(locationProblem || mapTilesUnavailable) && (
+            <div className="contents runnit-map-alerts">
+              {locationProblem && (
+                <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
+                  className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
+                  <p>{locationProblem}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(sessionProblem || !insecureContext && !unsupported) && (
+                      <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }}
+                        className="min-h-11 rounded-xl bg-lime-300 px-4 text-xs font-extrabold text-[#092c55]">
+                        {sessionProblem ? 'Sitzung erneut prüfen' : 'Standort erneut prüfen'}
+                      </button>
+                    )}
+                    {window.self !== window.top && (
+                      <a className="flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold" href={window.location.href}
+                        target="_blank" rel="noopener noreferrer">Direkt im Browser öffnen</a>
+                    )}
+                  </div>
+                </div>
+              )}
+              {mapTilesUnavailable && (
+                <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}
+                  className="runnit-tile-alert pointer-events-auto absolute inset-x-3 z-[940] mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-cyan-300/60 bg-[#092c55]/95 px-3 py-1 text-xs text-white shadow-lg">
+                  <span>Kartendaten fehlen.</span>
+                  <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount(count => count + 1); }}
+                    className="min-h-11 px-2 font-bold text-lime-200">Karte neu laden</button>
+                </div>
+              )}
             </div>
           )}
         </>
       )}
       {/* Background updates are silent; a fixed LIVE chip never shifts content. */}
-      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && (
+      {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && !(street && (sessionProblem || mapTilesUnavailable)) && (
         <div className="runnit-community-map-legend" aria-label="Übersicht über echte offene Rennen">
           <span className="runnit-community-map-signal" aria-hidden="true" />
           {!authUser ? 'NETWORK · LIVE-RENNEN NACH ANMELDUNG'

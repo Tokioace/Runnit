@@ -1,5 +1,5 @@
 import {createClient} from '@supabase/supabase-js'
-import {api,bindSession,sessionOwner,StreetError} from './api'
+import {api,readSession,sessionOwner,StreetError} from './api'
 import {createOfferWatch,type Feed} from './duelFeed'
 import {subscribeVisibleRefresh} from '../lib/visibleRefresh'
 
@@ -33,8 +33,7 @@ const local = createClient(location.origin,'isolated-web-preview',{
   }}
 })
 async function getSession(){
-  const current=await api('session')
-  bindSession(current?.id||'')
+  const current=await readSession()
   return {data:{session:current ? {user:{id:current.id,user_metadata:{display_name:current.name}}}:null},error:null}
 }
 // This preview has no WebSocket connection. Only follow the active race

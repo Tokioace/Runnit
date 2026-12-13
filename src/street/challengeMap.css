@@ -28,8 +28,6 @@
 .dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}
 .dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) {background:transparent;border-color:transparent}
 .dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
-.dark [data-street-map]>div[role=alert] {background:var(--aero-glass);border-radius:18px;box-shadow:var(--aero-rim)}
-.dark [data-street-map]>div[role=alert] button {font-size:.89rem}
 .dark:has([data-street-map] .runnit-cancel-overlay) > .aero-base {display:none}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
@@ -107,12 +105,46 @@
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(176deg,#8feaffaa,transparent 41%,transparent 70%,#0024548f);
 }
-/* Avoid covering the tile retry on small phones when GPS is denied too. */
+/* Keep both actions in one flow. The Street map already excludes the dock
+   and safe area, so size this against the actual map, never the window. */
+.dark [data-street-map] .runnit-map-alerts {
+  position:absolute;z-index:950;inset:calc(var(--runnit-map-tools-top) + 56px) 12px auto;
+  display:flex;flex-direction:column;max-width:24rem;margin:auto;
+  max-height:calc(100% - var(--runnit-map-tools-top) - 72px);
+  overflow:auto;overscroll-behavior:contain;border:1px solid #aff1ff;
+  color:#fff;background:var(--aero-glass);border-radius:19px;box-shadow:var(--aero-rim),0 6px 14px #0123457d;
+}
+.dark [data-street-map] .runnit-map-alerts:has(> .runnit-tile-alert:only-child) {top:auto;bottom:10px}
+.dark [data-street-map] .runnit-map-alerts > div {
+  position:static;flex:none;width:100%;max-height:none;overflow:visible;
+  background:none;border:none;box-shadow:none;border-radius:0;font-size:.88rem;line-height:1.28;
+}
+.dark [data-street-map] .runnit-map-alerts > div + div {border-top:1px solid #90defe6e;background:#00132e66}
+.dark [data-street-map] .runnit-map-alerts button {font:italic 850 .94rem var(--aero-font)}
+.dark [data-street-map] .runnit-map-alerts p + div button {
+  width:100%;background:var(--aero-press);color:var(--aero-navy);box-shadow:var(--aero-rim);border-radius:22px 10px;
+}
+.dark [data-street-map] .runnit-map-alerts .runnit-tile-alert button {color:var(--aero-lime);flex:none;padding:0 3px}
 @media (max-height:620px) {
-  .dark [data-street-map]>div[role=alert]:has(+div[role=alert]) {
-    max-height:max(72px,calc(100dvh - var(--runnit-map-tools-top) - 252px - env(safe-area-inset-bottom,0px)));
-    padding:8px 11px;font-size:.81rem;line-height:1.26;overscroll-behavior:contain;
-  }
+  .dark [data-street-map] .runnit-map-alerts > div {padding:8px 11px;font-size:.84rem}
+  .dark [data-street-map] .runnit-map-alerts > .runnit-tile-alert {padding-block:3px}
+}
+
+/* Keep the selected start point anchored to the map. A retry stays
+   available again as soon as the runner closes the selection. */
+.dark [data-street-map]:has(.runnit-gl-host-popup,.runnit-gl-race-popup) .runnit-map-alerts:has(> .runnit-tile-alert:only-child) {display:none}
+.dark [data-street-map] .runnit-gl-host-popup .maplibregl-popup-content {
+  border-radius:17px 7px;border:1px solid #aff1ff;background:var(--aero-glass);
+  box-shadow:var(--aero-rim),0 4px 12px #00254ba8;
+}
+.dark [data-street-map] .runnit-gl-host-popup .maplibregl-popup-close-button {
+  top:0;right:0;width:44px;height:44px;font:700 23px/1 var(--aero-font);color:white;
+}
+.dark [data-street-map] .runnit-gl-host-details strong {font:italic 900 16px/1.1 var(--aero-font);color:var(--aero-lime);text-shadow:none}
+.dark [data-street-map] .runnit-gl-host-details p {margin:7px 0 10px;font:750 11px/1.2 var(--aero-font);letter-spacing:0}
+.dark [data-street-map] .runnit-gl-host-cta {
+  min-height:44px;border-radius:20px 9px;background:var(--aero-press);box-shadow:var(--aero-rim);
+  font:italic 900 16px var(--aero-font);color:var(--aero-navy);
 }
 
 /* The native top layer keeps the real map and its single dock inert.

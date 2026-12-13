@@ -37,7 +37,7 @@ test('a rejected abort only resumes measurement in its own live session',()=>{
  assert.match(abort,/await onAbort\(\);[^\n]*\n\s*\} catch \{\s*if \(!isLive\(\)\) return;\s*finishedRef.current = false;/);
 });
 
-test('map start-fix watch ignores older fixes, outage callbacks and retired watch generations',()=>{
+for (const street of [false,true]) test((street?'Street ':'')+'map start-fix watch ignores older fixes, outage callbacks and retired watch generations',()=>{
  const source=map.slice(map.indexOf('function useUserLocation()'),map.indexOf('// Utility: format seconds'));
  const js=source.replaceAll(/useState<[^>]+>/g,'useState').replaceAll(/useRef<[^>]+>/g,'useRef')
   .replaceAll('(pos: GeolocationPosition)','(pos)').replaceAll('(err: GeolocationPositionError)','(err)');
@@ -48,8 +48,8 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  const React={useCallback:fn=>fn,useLayoutEffect:fn=>{if(cleanup.length===0)cleanup.push(fn());}};
  const useEffect=()=>{}; // Explicitly drive request/cleanup; no real browser.
  const navigator={geolocation:{watchPosition(success,error,options){watches.push({success,error,options});return ++watchId;},clearWatch(id){cleared.push(id);}}};
- const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance',js+'return useUserLocation;')(
-  useRef,useState,React,useEffect,createMeasurementLifetime,ghostFixOrder,{now:()=>now},{isSecureContext:true},navigator,{now:()=>now-5000});
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance','street',js+'return useUserLocation;')(
+  useRef,useState,React,useEffect,createMeasurementLifetime,ghostFixOrder,{now:()=>now},{isSecureContext:true},navigator,{now:()=>now-5000},street);
  const render=()=>{cursor=0;return hook();};
  const pos=(timestamp,accuracy=4)=>({timestamp,coords:{latitude:48,longitude:9,accuracy}});
  render().requestOnce();
@@ -86,7 +86,10 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  assert.equal(render().locating,true);
  b.success(pos(10040));assert.equal(render().locating,true);
  b.success(pos(10100));assert.equal(render().locating,false);
- b.success(pos(12000));assert.equal(render().coords.sampledAtMs,undefined);
+ b.success(pos(12000));
+ // The Street preview never uses this position for nearby discovery.
+ // The original map may display it without a start timestamp.
+ assert.equal(render().coords.sampledAtMs,street?10100:undefined);
  assert.deepEqual(render().recentFixes,[]);
  now=12100;
  // Future fix did not advance watermark, but was never promoted to an anchor.
@@ -168,8 +171,8 @@ test('map location permission denial retires even a synchronously returned watch
  const React={useCallback:fn=>fn,useLayoutEffect:()=>{}};
  const geo={watchPosition(success,error,options){const id=++watchId;watches.push({success,error,options});if(denyImmediately)error({code:1});return id;},clearWatch(id){cleared.push(id);}};
  const navigator={geolocation:geo},window={isSecureContext:true};
- const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance',js+'return useUserLocation;')(
-  useRef,useState,React,()=>{},createMeasurementLifetime,ghostFixOrder,{now:()=>now},window,navigator,{now:()=>now-5000});
+ const hook=new Function('useRef','useState','React','useEffect','createMeasurementLifetime','ghostFixOrder','Date','window','navigator','performance','street',js+'return useUserLocation;')(
+  useRef,useState,React,()=>{},createMeasurementLifetime,ghostFixOrder,{now:()=>now},window,navigator,{now:()=>now-5000},false);
  const render=()=>{cursor=0;return hook();};
  const pos=timestamp=>({timestamp,coords:{latitude:48,longitude:9,accuracy:4}});
  render().requestOnce();

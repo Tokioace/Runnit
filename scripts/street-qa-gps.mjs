@@ -38,6 +38,18 @@ try {
   // A denied location must remain actionable, even when tiles also fail.
   await page.goto('/map')
   await page.getByText('GPS nicht verfügbar', {exact: true}).waitFor()
+  await page.getByRole('button',{name:'Karte neu laden'}).waitFor()
+  for (const height of [504,568]) {
+    await page.setViewportSize({width:320,height})
+    const alerts = page.getByRole('alert')
+    for (const name of ['Standort erneut prüfen','Karte neu laden']) {
+      const button = alerts.getByRole('button',{name})
+      assert.ok(await button.evaluate(el=>{
+        const {left,top,width,height}=el.getBoundingClientRect()
+        return height>=44 && el.contains(document.elementFromPoint(left+width/2,top+height/2))
+      }),name+' must remain tappable at 320 × '+height)
+    }
+  }
   await context.grantPermissions(['geolocation'], {origin: target.origin})
   await locate(4)
   await page.getByRole('button', {name: 'Standort erneut prüfen'}).click()

@@ -25,6 +25,7 @@ async function run(distance,scenario){
   let checks=0,posts=0
   await page.route('**/*',async route=>{
     const req=route.request()
+    if(scenario==='lost' && new URL(req.url()).origin!==origin)return route.abort()
     if(req.url()==='https://tiles.openfreemap.org/styles/liberty')
       return route.fulfill({json:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#265fa4'}}]}})
     if(new URL(req.url()).origin!==origin)return route.abort()
@@ -59,7 +60,11 @@ async function run(distance,scenario){
     await page.mouse.down()
     await page.waitForTimeout(850)
     await page.mouse.up()
-    await page.locator('.runnit-gl-host-cta').tap()
+    const next=page.locator('.runnit-gl-host-cta')
+    await next.waitFor()
+    if(scenario==='lost')await capture('target-offline')
+    assert.ok(await next.evaluate(el=>el.clientHeight+2>=44))
+    await next.tap()
     await modal.waitFor()
     assert.equal(await modal.locator('[aria-pressed=true] strong').textContent(),String(distance))
     const fits=()=>modal.evaluate(el=>el.matches(':modal')&&el.clientHeight>=el.scrollHeight-1&&
