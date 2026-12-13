@@ -6,7 +6,9 @@ import { resolve, sep } from 'node:path'
 import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
-const [previous, candidate, output] = process.argv.slice(2)
+const [previous, candidate, output, meters = '60'] = process.argv.slice(2)
+assert.ok(['50','60','100'].includes(meters), 'Select an active sprint distance')
+const distance = Number(meters)
 assert(previous && candidate && output, 'Expected 951 dist, candidate dist and screenshot directory')
 await mkdir(output, {recursive:true})
 const origin = 'http://127.0.0.1:4173'
@@ -110,10 +112,15 @@ try {
   await page.locator('.dashboard-archive').waitFor()
   for (const [width,height] of [[320,568],[440,956],[568,320],[390,844]]) {
     await page.setViewportSize({width,height})
-    await page.getByRole('button',{name:'60 Meter',exact:true}).click()
+    await page.getByRole('button',{name:meters+' Meter',exact:true}).click()
+    const [headerBottom,pickerTop] = await page.evaluate(()=>[
+      document.querySelector('.sr-greeting').getBoundingClientRect().bottom,
+      document.querySelector('.sr-sprint').getBoundingClientRect().top
+    ])
+    assert.ok(headerBottom<=pickerTop+1,'Home header overlaps sprint selection at '+width)
     await capture('home-'+width)
     await page.locator('.dashboard-ghost').click()
-    await page.getByText(/Noch kein Ghost für 60 m/).waitFor()
+    await page.getByText('Noch kein Ghost für '+meters+' m').waitFor()
     await capture('ghost-'+width)
     await page.getByRole('link',{name:'Zur Startseite'}).click()
     await page.locator('.dashboard-archive').waitFor()
@@ -129,15 +136,15 @@ try {
   })
   for (const mode of ['solo','ghost']) {
     await page.evaluate(()=>{window.meters=0})
-    await page.getByRole('button',{name:'60 Meter',exact:true}).click()
-    await page.locator('a[href="/ghost-run?mode='+mode+'&distance=60"]').click()
+    await page.getByRole('button',{name:meters+' Meter',exact:true}).click()
+    await page.locator('a[href="/ghost-run?mode='+mode+'&distance='+meters+'"]').click()
     if (mode === 'ghost') await page.getByText(/Dein schnellster Ghost/).waitFor()
     await page.getByRole('button',{name:/Sensoren freigeben/i}).click()
     await page.getByRole('button',{name:new RegExp(mode+' starten','i')}).click({timeout:11000})
     await page.locator('[data-sprint=countdown]').waitFor()
     await capture(mode+'-countdown')
     await page.locator('[data-sprint=running]').waitFor({timeout:15000})
-    for (let m=3; m<=78; m+=3) {
+    for (let m=3; m<=distance+18; m+=3) {
       await page.waitForTimeout(500)
       await page.evaluate(m=>{window.meters=m},m)
       if (m===30) await capture(mode+'-live')
@@ -147,14 +154,14 @@ try {
     await capture(mode+'-finish')
     const row = writes.at(-1)
     assert.equal(row.user_id,a.session.user.id)
-    assert.equal(row.target_distance_m,60)
+    assert.equal(row.target_distance_m,distance)
     assert.equal(row.run_state,'finished')
     assert.ok(row.elapsed_ms>0)
     assert.doesNotMatch(JSON.stringify(row),/latitude|longitude|gps_trace/)
     assert.equal(confirmed,1)
     await page.locator('.runnit-ghost-finish a[href="/profile"]').click()
     await page.locator('.rp-hub-name').filter({hasText:'AeroPilot'}).waitFor()
-    await page.locator('.profile-recent-sprint').filter({hasText:/Letzter Sprint.*60 m/}).waitFor()
+    await page.locator('.profile-recent-sprint').filter({hasText:'Letzter Sprint · '+meters+' m'}).waitFor()
     const expected = (Math.round(row.elapsed_ms/10)/100).toFixed(2).replace('.',',')
     assert.ok((await page.locator('.profile-recent-sprint').innerText()).includes(expected))
     await capture(mode+'-profile')
@@ -165,7 +172,7 @@ try {
   assert.equal(writes.length,2)
   assert.equal(new Set(writes.map(r=>r.id)).size,2)
   await switchSession(b)
-  await page.goto(origin+'/ghost-run?mode=ghost&distance=60')
-  await page.getByText(/Noch kein Ghost für 60 m/).waitFor()
+  await page.goto(origin+'/ghost-run?mode=ghost&distance='+meters)
+  await page.getByText('Noch kein Ghost für '+meters+' m').waitFor()
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

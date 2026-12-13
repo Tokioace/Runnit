@@ -90,9 +90,22 @@ ALTER TABLE public.ghost_run_sessions
 CREATE POLICY runnit_active_distance ON public.ghost_run_sessions
   AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (target_distance_m IN (50,60,100));
+-- Build 951 cannot construct a 60 m GPS sprint. This PostgREST hint is
+-- caller-controlled and ONLY negotiates compatibility. It cannot grant access,
+-- replace the live-session predicate or relax any existing ownership rules.
+CREATE OR REPLACE FUNCTION runnit_session_private.supports_sprint_60()
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $compat$
+ SELECT coalesce((nullif(current_setting('request.headers',true),'')::jsonb ->> 'x-client-info')
+                  = 'runnit/sprint-60-v1',false)
+$compat$;
+REVOKE ALL ON FUNCTION runnit_session_private.supports_sprint_60() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_session_private.supports_sprint_60() TO authenticated;
+
 CREATE POLICY runnit_active_distance ON public.duels
   AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK (target_distance_m IN (50,60,100));
+  WITH CHECK (target_distance_m IN (50,60,100)
+    AND (target_distance_m <> 60 OR runnit_session_private.supports_sprint_60()));
 
 -- Match the existing private History validator. Do not scan, alter or
 -- discard historical rows as part of this staged write-only restriction.
@@ -221,6 +234,9 @@ BEGIN
     RAISE EXCEPTION 'Challenge expired or unavailable'
       USING ERRCODE = '23514';
   END IF;
+  IF v_duel.target_distance_m = 60 AND NOT runnit_session_private.supports_sprint_60() THEN
+    RAISE EXCEPTION 'Update RUNNIT for 60 m' USING ERRCODE = '23514';
+  END IF;
   IF v_duel.host_user_id = auth.uid() THEN
     RAISE EXCEPTION 'Host cannot join own duel'
       USING ERRCODE = '42501';
@@ -266,6 +282,9 @@ begin
   if v_actor is distinct from v_duel.host_user_id
      and v_actor is distinct from v_duel.challenger_user_id then
     raise exception 'Not a participant' using errcode = '42501';
+  end if;
+  if v_duel.target_distance_m = 60 and not runnit_session_private.supports_sprint_60() then
+    raise exception 'Update RUNNIT for 60 m' using errcode = '23514';
   end if;
   -- Ready and the chosen start time are immutable once scheduled.
   if v_duel.start_at is not null then return v_duel; end if;

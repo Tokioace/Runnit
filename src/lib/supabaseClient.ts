@@ -34,6 +34,9 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 // Keep the SDK's default storage key so existing users remain signed in.
 // Browser storage is isolated between Safari, in-app browsers and URL origins.
 export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || '', {
+  // Compatibility hint for mixed TestFlight builds, never an identity or permission.
+  // Use the standard SDK header so existing PostgREST CORS rules still apply.
+  global: { headers: { 'X-Client-Info': 'runnit/sprint-60-v1' } },
   auth: {
     persistSession: true,
     ...(isNativeAuthRuntime() ? { storage: nativeAuthStorageForWindow() } : {}),

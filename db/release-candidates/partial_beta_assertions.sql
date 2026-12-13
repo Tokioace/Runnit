@@ -17,7 +17,9 @@ BEGIN
    AND p.polcmd='a' AND NOT p.polpermissive
    AND p.polroles=ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]
    AND regexp_replace(pg_get_expr(p.polwithcheck,p.polrelid),'[[:space:]]','','g')
-     ='(target_distance_m=ANY(ARRAY[50,60,100]))') <> 2
+     = CASE WHEN p.polrelid='public.duels'::regclass
+       THEN '((target_distance_m=ANY(ARRAY[50,60,100]))AND((target_distance_m<>60)ORrunnit_session_private.supports_sprint_60()))'
+       ELSE '(target_distance_m=ANY(ARRAY[50,60,100]))' END) <> 2
  OR (before_catalog->'triggers') IS DISTINCT FROM (after_catalog->'triggers')
  OR NOT ((after_catalog->'constraints') @> (SELECT jsonb_agg(c)
    FROM jsonb_array_elements(before_catalog->'constraints') c

@@ -33,6 +33,7 @@ BEGIN
    ('runnit_private.beta_record_scores(integer)',false,false),
    ('runnit_private.replay_beta_elo()',false,false),
    ('runnit_private.submit_duel_result_core(uuid,integer,integer,double precision,double precision,double precision,double precision,jsonb)',false,false),
+   ('runnit_session_private.supports_sprint_60()',false,true),
    ('runnit_session_private.has_live_session()',false,true)
  ) AS expected(signature,anon_execute,authenticated_execute) LOOP
    fn := to_regprocedure(entry.signature);
