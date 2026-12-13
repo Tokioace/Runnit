@@ -35,7 +35,7 @@ import { BottomSheet } from '../components/ui/BottomSheet';
 import { LeaderboardSheet } from '../components/leaderboard/Sheet';
 import { type LeaderboardSource } from '../lib/leaderboardProvenance';
 import ArcadeMapChrome, { type ArcadeMapEntry, type ArcadeMapView } from '../components/map/ArcadeMapChrome';
-import { parseGeographyPoint, toGeographyPoint } from '../lib/duelLocation';
+import { parseGeographyPoint } from '../lib/duelLocation';
 import { duelRealtimeRow, createDuelRealtimeLifetime } from '../lib/duelRealtime';
 import { createDuelRecoveryQueue, isCurrentRecovery } from '../lib/duelRecovery';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
@@ -338,11 +338,17 @@ function useUserLocation(startSamplerActive = false) {
     // A transient error can precede the very first fix. Give that watch
     // one more uncached read without promoting the provisional pin.
     if (mapPin || startSamplerActive) fallbackRead.current = null;
-    if (!locating && !mapPin) return;
+    // A watch can go silent after one valid fix followed by
+    // POSITION_UNAVAILABLE. Keep the last pin labelled as stale while
+    // asking once for a genuinely new acquisition. No new watch or loop.
+    const recoverLoss = street && locationError === 'unavailable' && coords !== null &&
+      !mapPin && !startSamplerActive && transientFailure.current && !fallbackRead.current;
+    if (!locating && !mapPin && !recoverLoss) return;
     const isLive = locationLifetime.current.capture();
     const watermark = latestFixMs.current;
     let active = true;
-    const pending = () => active && isLive() && latestFixMs.current === watermark;
+    const pending = () => active && isLive() && (latestFixMs.current === watermark ||
+      (recoverLoss && transientFailure.current));
     // During a Street countdown, sampleStart owns the one-shot. An
     // independent map fallback could overlap it after an early return.
     // Keep pin expiry and the watch timeout in force in either case.
@@ -372,7 +378,8 @@ function useUserLocation(startSamplerActive = false) {
       } catch {
         if (fallbackRead.current === read) fallbackRead.current = null;
       }
-    }, mapPin ? 1000 : 5000);
+    }, mapPin || recoverLoss ? 1000 : 5000);
+    if (recoverLoss) return () => { active = false; window.clearTimeout(retry); };
     if (mapPin) {
       const expiry = window.setTimeout(() => {
         fallbackRead.current = null;
@@ -392,7 +399,7 @@ function useUserLocation(startSamplerActive = false) {
       window.clearTimeout(retry);
       window.clearTimeout(deadline);
     };
-  }, [locating, lookup, mapPin, onSuccess, onError, startSamplerActive]);
+  }, [locating, lookup, mapPin, onSuccess, onError, startSamplerActive, locationError, coords]);
 
   // One uncached sample, still owned by the active watch. It cannot revive a
   // retired permission, and a late callback cannot change the measured origin.
@@ -2084,9 +2091,9 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current);
 
   const openHostRunAt = (point: Coordinates) => {
-    if (invited) return;
     if (!requireRaceAccount()) return;
     if (hostingRunPendingRef.current) return;
+    if (invited) return;
     setRaceNotice(null);
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       setRaceNotice('Du hast bereits ein aktives Duell. Schließe es zuerst ab.');
@@ -2165,26 +2172,23 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
       }
 
-      // GPS can change during the preflight. Do not submit a point that is
-      // outside the placement radius of the latest observed position.
-      const latestCoords = liveUserCoordsRef.current;
-      if (!latestCoords || !canHostAt(latestCoords, hostLocation)) {
-        throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
-      }
       // Never downgrade a private link to the public insert, even if a
       // previous client or a subsequent navigation lost its plan state.
       if (street && (new URLSearchParams(window.location.search).has('private') !== Boolean(plan) ||
         plan && (plan.host !== authUser.id || plan.distance !== distanceMeters))) {
         throw new Error('Ungültiger Termin.');
       }
-      const { data, error } = street && plan ? await withRequestDeadline(signal => supabase
-        .rpc('street_private_duel', {
-          host_user_id:authUser.id, location:toGeographyPoint(hostLocation), target_distance_m:distanceMeters,
-          plan:{room:plan.room,post:plan.post,slot:plan.slot,peer:plan.peer},
-        }).abortSignal(signal)) : await createDuel(supabase, {
+      // GPS can change during the preflight. Do not submit a point that is
+      // outside the placement radius of the latest observed position.
+      const latestCoords = liveUserCoordsRef.current;
+      if (!latestCoords || !canHostAt(latestCoords, hostLocation)) {
+        throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
+      }
+      const { data, error } = await createDuel(supabase, {
         hostUserId: authUser.id,
         location: hostLocation,
         distanceKm: 1,
+        plan: street ? plan : undefined,
         targetDistanceM: distanceMeters,
       });
       if (finishAccountRef.current !== authUser.id) return;
@@ -2214,7 +2218,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         id: data.id,
         hostUserId: authUser.id,
         hostUsername: currentUser.username,
-        reservedPost: plan?.post,
+        reservedPost: data.invitation?.post,
         distanceMeters,
         location: hostLocation,
         createdAt: data.created_at,
@@ -2560,13 +2564,20 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     hostedOpenDuels.some(item => item.hostUserId === authUser.id) ||
     openRuns.some(item => item.hostUserId === authUser.id)
   ));
+  // Never label a pre-existing public pin as the private appointment.
+  // Show only the blocking offer until it is cancelled or expires.
+  const conflict = plan && openRuns.find(run => run.hostUserId === authUser?.id &&
+    (run.reservedPost !== plan.post || run.hostUserId !== plan.host));
+  const shownRuns = useMemo(() => conflict ? [conflict] : plan ? openRuns.filter(run =>
+    run.reservedPost === plan.post && run.hostUserId === plan.host
+  ) : openRuns, [openRuns,plan,conflict]);
   const joinArcadeRun = (id: string) => {
     if (hasOpenOffer) {
       setArcadeMapView('list');
       return;
     }
-    const run = openRuns.find((item) => item.id === id);
-    if (run && (!plan || run.reservedPost === plan.post && run.hostUserId === plan.host)) { void handleJoinRun(run); }
+    const run = shownRuns.find((item) => item.id === id);
+    if (run) { void handleJoinRun(run); }
   };
   const cancelArcadeRun = (id: string) => {
     const run = openRuns.find((item) => item.id === id);
@@ -2588,13 +2599,6 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     source: player.source,
   })), [players]);
 
-  // Never label a pre-existing public pin as the private appointment.
-  // Show only the blocking offer until it is cancelled or expires.
-  const conflict = plan && openRuns.find(run => run.hostUserId === authUser?.id &&
-    (run.reservedPost !== plan.post || run.hostUserId !== plan.host));
-  const shownRuns = useMemo(() => conflict ? [conflict] : plan ? openRuns.filter(run =>
-    run.reservedPost === plan.post && run.hostUserId === plan.host
-  ) : openRuns, [openRuns,plan,conflict]);
   const arcadeRuns: ArcadeMapEntry[] = useMemo(() => shownRuns.map((run) => ({
     reserved: Boolean(run.reservedPost),
     id: run.id,

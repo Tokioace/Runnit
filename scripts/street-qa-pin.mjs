@@ -125,4 +125,29 @@ try{
     assert.deepEqual(await page.evaluate(()=>[watches.length,reads.length]),[scenario==='restart'?2:1,1])
   }
   console.log('PASS pending GPS read survives a transient watch error but not revocation, stale fixes, expiry or restart')
+  // The earlier tests start with a pending read or a provisional pin.
+  // A full fix followed by POSITION_UNAVAILABLE is a different state.
+  await page.goto('/map')
+  await page.waitForFunction(()=>watches.length===1)
+  await page.evaluate(()=>fix(Date.now()))
+  await page.getByText('GPS ± 4 m',{exact:true}).waitFor()
+  await page.clock.fastForward(300)
+  await page.evaluate(()=>watches[0].fail({code:2}))
+  await page.getByText('Letzter Standort',{exact:true}).waitFor()
+  await page.clock.fastForward(1400)
+  const count=await page.evaluate(()=>reads.length)
+  console.log('Uncached requests following loss after first fix',count)
+  if(count===1){
+    await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10,longitude:10,accuracy:2}}))
+    await page.getByText('GPS ± 2 m',{exact:true}).waitFor()
+  }
+  if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'loss.jpg')})
+  assert.equal(count,1)
+  await page.evaluate(()=>watches[0].fail({code:2}))
+  await page.clock.fastForward(1400)
+  await page.evaluate(()=>watches[0].fail({code:1}))
+  await page.evaluate(()=>reads[1].ok({timestamp:Date.now(),coords:{latitude:10,longitude:10,accuracy:3}}))
+  await page.getByText(/Erlaube dieser Website den Standort/).waitFor()
+  assert.equal(await marker.count(),0)
+  console.log('PASS watch recovery after successful first fix and subsequent permission denial')
 }finally{await browser.close()}
