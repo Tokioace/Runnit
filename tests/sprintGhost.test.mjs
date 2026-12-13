@@ -54,6 +54,10 @@ test('only fastest complete device ghost per runner and active distance, fail cl
   assert.equal(keepSprintGhost('one',60,{...run,points:[run.points[0],run.points.at(-1)]}),false);
   assert.equal(keepSprintGhost('one',60,{timeMs:run.timeMs*2,points:run.points.map(({ms,m})=>({ms:ms*2,m}))}),true);
   assert.deepEqual(getSprintGhost('one',60),run);
+  assert.equal(getSprintGhost('one',60,'account'),null);
+  assert.equal(keepSprintGhost('one',60,run,'account'),true);
+  assert.equal(getSprintGhost('two',60,'account'),null);
+  assert.deepEqual(getSprintGhost('one',60,'account'),run);
   assert.equal(getSprintGhost('two',60),null);
   assert.equal(getSprintGhost('one',50),null);
   const [key]=local.keys();

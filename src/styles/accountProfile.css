@@ -1,0 +1,30 @@
+.rp-hub[data-account] { font-family:var(--aero-font); }
+.rp-hub[data-account] .rp-background {
+  background-image:linear-gradient(#00347677,#00265c99 31%,#001631f0 74%),url('/street/skyline-sprint.webp');
+}
+.rp-hub[data-account] :is(.rp-hub-identity,.rp-hub-detail) {
+  background:var(--aero-glass);
+  box-shadow:var(--aero-rim);
+  border:0;
+  border-radius:17px 9px;
+}
+.rp-hub[data-account] .rp-hub-tabs [aria-selected=true] {
+  background:var(--aero-press);
+  color:var(--aero-navy);
+  text-shadow:none;
+}
+.rp-hub[data-account] .rp-hub-tabs [aria-selected=true] svg { color:inherit; }
+.profile-recent-sprint {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  margin-bottom:6px;
+  border-bottom:1px solid #ace4ff5c;
+  font:italic 780 clamp(.85rem,3.8vw,1.1rem)/1.2 var(--aero-font);
+}
+.profile-recent-sprint strong {
+  color:var(--aero-lime);
+  font-size:1.25em;
+  font-variant-numeric:tabular-nums;
+}

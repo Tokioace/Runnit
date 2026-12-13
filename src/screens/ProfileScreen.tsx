@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { formatRaceTime, personalBest50, hasUniqueOwnedHistoryRows } from '../lib/runnerHistory';
+import '../styles/accountProfile.css';
 import { runnerMedals } from '../lib/runnerMedals';
 
 /**
@@ -355,6 +356,9 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
     }
   };
   const historyAvailable = Boolean(user) && !history.loading && !history.error && (!completeMode || history.statisticsComplete);
+  const lastSprint = historyAvailable
+    ? history.ghostSessions.find(run => run.run_state === 'finished')
+    : null;
   const completedDuels = historyAvailable ? String(history.totals.completedDuels) : '—';
   const personalBest = historyAvailable ? personalBest50(history.totals) : {timeMs:null,mode:null};
   const best50 = formatRaceTime(personalBest.timeMs);
@@ -364,13 +368,13 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
   const strideLabel = formatMetric(displayedPerformance.stride, 'm', 2);
   const cadenceLabel = formatMetric(displayedPerformance.cadence, 'spm', 0);
   return (
-    <main className="rp-screen rp-hub">
+    <main className="rp-screen rp-hub" data-account={user ? "runner" : undefined}>
       <div className="rp-background" aria-hidden="true" />
       <div className="rp-stage rp-hub-layout">
 
         <header className="rp-hub-topbar" aria-label="RUNNIT Profil">
           <Link to="/home" className="rp-hub-top-action" aria-label="Zurück zu Home"><ArrowLeft aria-hidden="true" /></Link>
-          <img src="/runnit-metal-logo.svg" alt="RUNNIT" className="rp-hub-logo" />
+          <img src={user ? "/street/wordmark.svg" : "/runnit-metal-logo.svg"} alt="RUNNIT" className="rp-hub-logo" />
           <span className="rp-hub-heading">PROFIL</span>
           <button type="button" className="rp-hub-top-action" onClick={() => open('account')} aria-label="Kontoeinstellungen öffnen"><Settings aria-hidden="true" /></button>
         </header>
@@ -464,6 +468,10 @@ export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn })
               </Link>
             </div>
           ) : <>
+            {lastSprint && <Link className="profile-recent-sprint" to="/stats?history=1">
+              <span>{lastSprint.target_distance_m === 75 ? 'Archiv' : 'Letzter Sprint'} · {lastSprint.target_distance_m} m</span>
+              <strong>{formatRaceTime(lastSprint.elapsed_ms)} ›</strong>
+            </Link>}
             <div className="rp-hub-detail-head">
               <h2>RUNNER-ID</h2>
               <button type="button" onClick={() => open('account')}><Settings size={15} /> KONTO</button>

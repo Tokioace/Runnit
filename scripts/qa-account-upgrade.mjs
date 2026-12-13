@@ -26,7 +26,8 @@ const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROW
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
   let root = resolve(previous), current = a
-  const errors = []
+  const errors = [], writes = []
+  let confirmed = 0
   context.on('page', p => p.on('pageerror', e => errors.push(e.message)))
   await context.routeWebSocket('**/*', socket => socket.close())
   await context.route('**/*', async route => {
@@ -35,13 +36,28 @@ try {
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : '.'+path)
       if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(() => route.abort())
     }
+    if (url.origin === 'https://runnit-preview.invalid' && req.method() === 'POST' &&
+        path === '/rest/v1/ghost_run_sessions' && current === a && root === resolve(candidate) &&
+        req.headers().authorization === 'Bearer '+current.session.access_token) {
+      writes.push({...req.postDataJSON(),created_at:new Date().toISOString()})
+      // An accepted insert followed by a gateway failure must be read back once.
+      return writes.length === 1 ? route.fulfill({status:502,json:{message:'gateway'}}) : route.fulfill({status:201,body:''})
+    }
     if (url.origin === 'https://runnit-preview.invalid' && req.method() === 'GET' &&
         req.headers().authorization === 'Bearer '+current.session.access_token) {
+      if (path === '/rest/v1/duels' && url.searchParams.get('or')?.includes(current.session.user.id))
+        return route.fulfill({json:[]})
       if (path === '/auth/v1/user') return route.fulfill({json:current.session.user})
       if (path === '/rest/v1/users') return route.fulfill({json:[{id:current.session.user.id,leaderboard_opt_in:false}]})
       if (['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
           url.searchParams.get('user_id') === 'eq.'+current.session.user.id)
-        return route.fulfill({json:path.endsWith('sessions') ? [current.run] : []})
+      {
+        if (path.endsWith('results')) return route.fulfill({json:[]})
+        const id = url.searchParams.get('id')
+        const rows = [...writes.toReversed(),current.run].filter(row=>row.user_id === current.session.user.id)
+        if (id) confirmed++
+        return route.fulfill({json:id ? rows.filter(row=>'eq.'+row.id === id) : rows})
+      }
     }
     errors.push(req.method()+' '+path)
     return route.abort()
@@ -66,8 +82,15 @@ try {
     page.setDefaultTimeout(5000)
     await page.goto(origin+'/home')
     const name = current.session.user.user_metadata.display_name
-    await page.getByText(name,{exact:true}).first().waitFor()
+    await page.locator('h1').filter({hasText:name}).first().waitFor()
+    await page.locator('[aria-busy=false]').first().waitFor()
     await capture(phase+'-home')
+    if (phase === 'upgrade') {
+      await page.goto(origin+'/profile')
+      await page.locator('.rp-hub-name').filter({hasText:name}).waitFor()
+      await page.locator('.profile-recent-sprint').filter({hasText:/Archiv.*75 m/}).waitFor()
+      await capture('profile')
+    }
     await page.goto(origin+'/ghost-run')
     const rows = page.locator('.runnit-ghost-metric').filter({hasText:/75 M/i})
     await rows.first().waitFor()
@@ -83,4 +106,66 @@ try {
     assert.deepEqual(errors,[])
     console.log(phase,'ok')
   }
+  await page.goto(origin+'/home')
+  await page.locator('.dashboard-archive').waitFor()
+  for (const [width,height] of [[320,568],[440,956],[568,320],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await page.getByRole('button',{name:'60 Meter',exact:true}).click()
+    await capture('home-'+width)
+    await page.locator('.dashboard-ghost').click()
+    await page.getByText(/Noch kein Ghost für 60 m/).waitFor()
+    await capture('ghost-'+width)
+    await page.getByRole('link',{name:'Zur Startseite'}).click()
+    await page.locator('.dashboard-archive').waitFor()
+  }
+  await page.evaluate(() => {
+    const fix = () => ({timestamp:Date.now(),coords:{latitude:10+(window.meters||0)/111195, longitude:0,accuracy:3,
+      altitude:null,altitudeAccuracy:null,heading:null,speed:null}})
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(callback){setTimeout(()=>callback(fix()),0)},
+      watchPosition(callback){return setInterval(()=>callback(fix()),500)},
+      clearWatch(id){clearInterval(id)}
+    }})
+  })
+  for (const mode of ['solo','ghost']) {
+    await page.evaluate(()=>{window.meters=0})
+    await page.getByRole('button',{name:'60 Meter',exact:true}).click()
+    await page.locator('a[href="/ghost-run?mode='+mode+'&distance=60"]').click()
+    if (mode === 'ghost') await page.getByText(/Dein schnellster Ghost/).waitFor()
+    await page.getByRole('button',{name:/Sensoren freigeben/i}).click()
+    await page.getByRole('button',{name:new RegExp(mode+' starten','i')}).click({timeout:11000})
+    await page.locator('[data-sprint=countdown]').waitFor()
+    await capture(mode+'-countdown')
+    await page.locator('[data-sprint=running]').waitFor({timeout:15000})
+    for (let m=3; m<=78; m+=3) {
+      await page.waitForTimeout(500)
+      await page.evaluate(m=>{window.meters=m},m)
+      if (m===30) await capture(mode+'-live')
+      if (await page.locator('[data-sprint=finished]').count()) break
+    }
+    await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor()
+    await capture(mode+'-finish')
+    const row = writes.at(-1)
+    assert.equal(row.user_id,a.session.user.id)
+    assert.equal(row.target_distance_m,60)
+    assert.equal(row.run_state,'finished')
+    assert.ok(row.elapsed_ms>0)
+    assert.doesNotMatch(JSON.stringify(row),/latitude|longitude|gps_trace/)
+    assert.equal(confirmed,1)
+    await page.locator('.runnit-ghost-finish a[href="/profile"]').click()
+    await page.locator('.rp-hub-name').filter({hasText:'AeroPilot'}).waitFor()
+    await page.locator('.profile-recent-sprint').filter({hasText:/Letzter Sprint.*60 m/}).waitFor()
+    const expected = (Math.round(row.elapsed_ms/10)/100).toFixed(2).replace('.',',')
+    assert.ok((await page.locator('.profile-recent-sprint').innerText()).includes(expected))
+    await capture(mode+'-profile')
+    await page.locator('.rp-hub-topbar a').click()
+    await page.locator('.dashboard-archive').waitFor()
+    console.log(mode,'ok')
+  }
+  assert.equal(writes.length,2)
+  assert.equal(new Set(writes.map(r=>r.id)).size,2)
+  await switchSession(b)
+  await page.goto(origin+'/ghost-run?mode=ghost&distance=60')
+  await page.getByText(/Noch kein Ghost für 60 m/).waitFor()
+  assert.deepEqual(errors,[])
 } finally { await browser.close() }

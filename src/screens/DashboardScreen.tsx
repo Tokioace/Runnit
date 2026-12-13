@@ -171,7 +171,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
           <div className="sr-greeting">
             <div className="sr-welcome">
               <h1 title={name} data-long={name.length > 10 || undefined}>Hey, {name}!</h1>
-              <span>{ready ? wins + ' von ' + duels + ' gewonnen' : loading ? 'Lade Duelle …' : 'Duelle nicht verfügbar'}</span>
+              <span>{ready ? (duels ? wins + ' von ' + duels + ' gewonnen' : 'Bereit für deinen Sprint?') : loading ? 'Lade Duelle …' : 'Duelle nicht verfügbar'}</span>
             </div>
             <Link to={map} className="sr-area"><Swords size={16} aria-hidden /> Karte</Link>
           </div>
@@ -219,7 +219,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
                     <strong>{formatRaceTime(completed.timeMs)}</strong>
                   </> : <span>{loading ? 'Lade Duelle …' : 'Noch kein abgeschlossenes Duell.'}</span>}
                 </Link>
-                {hasArchive && <Link className="dashboard-archive" to="/stats">75 m · Archiv ansehen <ChevronRight aria-hidden /></Link>}
+                {hasArchive && <Link className="dashboard-archive" to="/stats">Laufarchiv ansehen <ChevronRight aria-hidden /></Link>}
                 <div className="dashboard-goal">
                   <h2><Target aria-hidden /> Nächstes Ziel</h2>
                   <span>{ready ? wins + ' / ' + milestone.target + ' Siege' : pending}</span>

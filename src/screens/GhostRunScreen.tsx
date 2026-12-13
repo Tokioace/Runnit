@@ -45,12 +45,19 @@ type SavedRun = {
   id: string; created_at: string; target_distance_m: number; run_state: 'finished' | 'stopped';
   elapsed_ms: number | null; steps_count: number; observed_distance_m: number;
 };
-const street = import.meta.env.MODE === 'street';
+import '../street/ui/timing.css';
+import '../styles/accountSprint.css';
+
+const preview = import.meta.env.MODE === 'street';
 const GPS_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
 const MAX_GPS_SAMPLES = 3000;
 
 export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number} }) {
   const { user, loading, beginAccountMutation } = auth;
+  // Only presentation and the local training trace are shared with the web preview.
+  // Never switch providers or replace a measurement while its URL is changing.
+  const [street] = useState(() => preview || new URLSearchParams(window.location.search).get('classic') !== '1');
+  const scope = preview ? 'street' : 'account';
   const [phase, setPhase] = useState<Phase>('idle');
   const [recovery, setRecovery] = useState<'session' | 'duel' | null>(null);
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
@@ -58,7 +65,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
   const [attempt, setAttempt] = useState(0);
   // Pin the original reference through the result, even if this run replaces it.
-  const rival = useMemo(() => street && user && mode === 'ghost' ? shared ?? getSprintGhost(user.id, target) : null,
+  const rival = useMemo(() => street && user && mode === 'ghost' ? shared ?? getSprintGhost(user.id, target, scope) : null,
     [user?.id, mode, target, attempt,shared]);
   const needsGhost = mode === 'ghost' && !rival;
   const [storageFailed, setStorageFailed] = useState(false);
@@ -550,7 +557,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     retryWatchRef.current = startWatch;
     // A motion dialog or a slow account check may consume the original tap.
     // In that case invoke the watch synchronously from a new gesture.
-    if (navigator.userActivation?.isActive === false || (street && !navigator.userActivation)) {
+    if (navigator.userActivation?.isActive === false || (preview && !navigator.userActivation)) {
       const checkedAt = performance.now();
       confirmGpsRef.current = () => {
         if (phaseRef.current !== 'confirm-gps' || !isLive()) return;
@@ -583,7 +590,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       if (cancelled || pending || !isGpsLive() || phaseRef.current !== 'acquiring' || document.visibilityState !== 'visible') return;
       pending = true;
       try {
-        const locate = street ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+        const locate = preview ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
         locate(
           pos => { pending = false; if (!cancelled && isGpsLive() && phaseRef.current === 'acquiring') onGps(pos); },
           err => {
@@ -640,7 +647,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const isGpsLive = gpsLifetime.current.capture();
     const timeout = window.setTimeout(() => {
       if (isGpsLive() && phaseRef.current === 'acquiring' && !document.hidden) {
-        failGpsPreparation('Kein GPS-Signal. Prüfe in Safari die Standortfreigabe und aktiviere „Genauer Standort“. Dann erneut versuchen.');
+        failGpsPreparation('Kein GPS-Signal. Prüfe die Standortfreigabe und aktiviere „Genauer Standort“. Dann erneut versuchen.');
       }
     }, 22000);
     return () => window.clearTimeout(timeout);
@@ -668,7 +675,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     };
     setNotice('Suche eine aktuelle GPS-Position …');
     try {
-      const locate = street ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      const locate = preview ? readPosition : navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
       locate(
         pos => {
           const current = stillPreparing();
@@ -902,7 +909,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       if (phaseRef.current === 'running') {
         interruptedRef.current = true;
         setInterrupted(true);
-        stopRun('stopped', 'Safari wurde in den Hintergrund versetzt. Lauf nicht als beendet gewertet.');
+        stopRun('stopped', 'App im Hintergrund. Lauf nicht als beendet gewertet.');
       } else if (phaseRef.current === 'countdown') {
         countdownAtRef.current = null;
         countdownClockRef.current = null;
@@ -1127,7 +1134,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     try {
       const assertAccount = beginAccountMutation();
       if (measurementAccountCurrent(lifetime.current.capture(), assertAccount)) {
-        setStorageFailed(!keepSprintGhost(user.id, target, recorded));
+        setStorageFailed(!keepSprintGhost(user.id, target, recorded, scope));
       }
     } catch { /* account retired */ }
   }, [recorded, saveStatus, user?.id, summary, target, beginAccountMutation]);
@@ -1169,7 +1176,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     </label>
   );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
-  const streetResult = street && finished && summary?.elapsed_ms !== null;
+  const streetResult = preview && finished && summary?.elapsed_ms !== null;
+  const accountResult = !preview && street && finished;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
     <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
@@ -1281,7 +1289,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   {phase === 'error' && !recovery && window.self !== window.top && (
                     <a className="runnit-ghost-secondary" target="_blank" rel="noopener noreferrer" href={window.location.href}>DIREKT IM BROWSER ÖFFNEN</a>
                   )}
-                  {street && <Link className="sr-demo-link" onClick={rememberSprint} to={'/demo?distance='+target+'&view=stadium'} state={{fromPicker:true}}>
+                  {preview && <Link className="sr-demo-link" onClick={rememberSprint} to={'/demo?distance='+target+'&view=stadium'} state={{fromPicker:true}}>
                     <Play size={16} aria-hidden /> Rennvorschau ohne GPS
                   </Link>}
                   <button type="button" className="runnit-ghost-secondary"
@@ -1337,7 +1345,16 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
                 {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
                 {!streetResult && <>
-                  {street ? <div className="st-stop-distance">
+                  {accountResult && showSummary.elapsed_ms !== null ? (
+                    <header className="account-finish">
+                      <p>Ziel erreicht · {label} · {target} m</p>
+                      <h1>{formatRaceSeconds(showSummary.elapsed_ms).replace('.', ',')} <small>s</small></h1>
+                      {rival && recorded && <p>{recorded.timeMs === rival.timeMs ? 'Gleichauf mit deinem Ghost' :
+                        (Math.abs(recorded.timeMs - rival.timeMs) < 10 ? '< 0,01' : formatRaceSeconds(Math.abs(recorded.timeMs - rival.timeMs)).replace('.', ',')) +
+                        (recorded.timeMs < rival.timeMs ? ' s vor deinem Ghost' : ' s hinter deinem Ghost')}</p>}
+                      {!recorded && <p>Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich.</p>}
+                    </header>
+                  ) : street ? <div className="st-stop-distance">
                     <span>Erfasste Distanz</span>
                     <strong>{showSummary.gps_accepted >= 2 ? showSummary.observed_distance_m.toFixed(1).replace('.', ',') : '—'} <small>/ {target} m</small></strong>
                   </div> : <>
@@ -1352,9 +1369,11 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <div><WifiOff size={19}/><strong>{showSummary.gps_rejected}</strong><small>{street ? 'GPS verworfen' : 'GPS VERWORFEN'}</small></div>
                   </div>
                 </>}
-                <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? (streetResult ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}</p>
-                {interrupted && <p className="runnit-ghost-alert">Safari-Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
+                <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? ((streetResult || accountResult) ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}</p>
+                {interrupted && <p className="runnit-ghost-alert">Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
+                {accountResult && saveStatus !== 'saving' &&
+                  <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}
                 {!stoppedReport && exportAction}
                 <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
                   onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>
@@ -1366,7 +1385,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
 
             {!isActive && !showSummary && savedRuns.length > 0 && (
               <section className="runnit-ghost-card">
-                <h2>DEINE LETZTEN SOLO-MESSUNGEN</h2>
+                <h2>DEINE LETZTEN MESSUNGEN</h2>
                 {savedRuns.map(run => (
                   <div key={run.id} className="runnit-ghost-metric">
                     <span><Timer size={15} className="inline mr-1" /> {run.target_distance_m} M{run.target_distance_m===75?' (Archiv)':''} · {run.run_state === 'finished' ? 'ZIEL' : 'ABGEBROCHEN'}</span>
@@ -1375,7 +1394,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 ))}
               </section>
             )}
-            {(!street || showSummary && !streetResult && phase !== 'stopped') && <p className="runnit-ghost-status" role="status">{notice}</p>}
+            {(!street || showSummary && !streetResult && !accountResult && phase !== 'stopped') && <p className="runnit-ghost-status" role="status">{notice}</p>}
             <details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise</summary>{street && <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>}<p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p></details>
           </>
         )}

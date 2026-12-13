@@ -1,0 +1,32 @@
+.account-finish {
+  text-align:center;
+  padding:clamp(28px,6vh,60px) 8px;
+  background:linear-gradient(#0024487f,#001836da),url('/street/live-track.webp') center 56%/cover;
+  border-radius:16px;
+  box-shadow:var(--run-stroke);
+  font:italic 750 1rem/1.3 var(--aero-font);
+}
+.account-finish h1 {
+  margin:6px 0;
+  color:var(--aero-lime);
+  font:italic 900 clamp(3rem,16vw,5rem)/1.1 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 3px 1px #00264f;
+}
+.account-finish small {font-size:.52em}
+.dark [data-sprint] .st-reception + .runnit-ghost-status ~ button.runnit-ghost-secondary:not(.sr-demo-link + button) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+.dark [data-sprint=finished] .runnit-ghost-finish a[href="/profile"] {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--aero-press);
+  color:var(--aero-navy);
+  font-size:1.04rem;
+  text-shadow:none;
+  min-height:48px;
+}

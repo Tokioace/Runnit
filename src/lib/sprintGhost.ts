@@ -51,23 +51,24 @@ export function recordedSprint(state: GpsSprintState, trace: readonly Fix[]): Sp
   return decodeGhost(state.targetMeters, { timeMs, points });
 }
 
-export const ghostKey = (userId: string, distance: number) => `runnit:street:sprint:v1:${userId}:${distance}`;
+type GhostScope = 'street' | 'account';
+export const ghostKey = (userId: string, distance: number, scope: GhostScope = 'street') => `runnit:${scope}:sprint:v1:${userId}:${distance}`;
 
-export function getSprintGhost(userId: string, distance: number): SprintGhost | null {
+export function getSprintGhost(userId: string, distance: number, scope: GhostScope = 'street'): SprintGhost | null {
   if (!userId || !isSprintDistance(distance)) return null;
   try {
-    const raw = localStorage.getItem(ghostKey(userId, distance));
+    const raw = localStorage.getItem(ghostKey(userId, distance, scope));
     return raw ? decodeGhost(distance, JSON.parse(raw)) : null;
   } catch { return null; }
 }
 
-export function keepSprintGhost(userId: string, distance: number, run: SprintGhost): boolean {
+export function keepSprintGhost(userId: string, distance: number, run: SprintGhost, scope: GhostScope = 'street'): boolean {
   const clean = decodeGhost(distance, run);
   if (!userId || !clean) return false;
   try {
-    const best = getSprintGhost(userId, distance);
+    const best = getSprintGhost(userId, distance, scope);
     if (!best || clean.timeMs < best.timeMs) {
-      localStorage.setItem(ghostKey(userId, distance), JSON.stringify(clean));
+      localStorage.setItem(ghostKey(userId, distance, scope), JSON.stringify(clean));
     }
     return true;
   } catch { return false; }

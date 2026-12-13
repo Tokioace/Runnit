@@ -103,3 +103,10 @@
   .street-dashboard .dashboard-results a { padding-block:6px; }
   .street-dashboard .dashboard-records div { margin-top:3px; }
 }
+/* The regular page has a longer results panel than the preview. Scroll the
+   stage instead of letting flex shrink the header under its controls. */
+.street-dashboard .sr-head { flex-shrink:0; }
+.street-dashboard .runnit-dock-active svg { color:var(--aero-navy); }
+@media (max-height:620px) and (max-width:559px) {
+  .dark .street-dashboard .sr-head { min-height:104px; }
+}
