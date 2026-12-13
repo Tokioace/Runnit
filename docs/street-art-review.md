@@ -498,3 +498,7 @@ Die ersten harten Glanzstreifen wurden weicher und schmaler. Erst die Drehungen 
 ## V99 · Zielbogen mit bewegter Kamera
 
 In der Frontansicht sind das gebogene kariert-silberne Tor und die Ziellinie gemeinsam im Raum verankert. Die Perspektive des Anflugs ist an Hoch- und Querformat angepasst. Beim ersten Muster traten die Buchstaben vor die Köpfe und lagen zeitweise unter den Bedienelementen. Nach Korrektur neun Zeitpunkte zwischen 245 und 1.065 ms im Hochformat und drei im Panorama geprüft. Die Figuren bleiben besonders an Schultern, Haar und Kiefer noch deutlich einfacher als im illustrierten Schnitt.
+
+## V100 · Bestätigtes Duell statt doppelter Aufforderung
+
+Identische Abfolge mit synthetischem GPS in 320 × 504. Vorher blieb im Erstellungsdialog eine Fehlermeldung samt erneut aktivem Erstellen sichtbar. Jetzt ist die vom lokalen Server bestätigte 60-m-Karte mit tatsächlicher Restzeit und vollständig erreichbarer Absage sichtbar. Kein zweiter Schreibversuch.
