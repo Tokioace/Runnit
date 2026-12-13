@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { cityMode } from '../city/mode';
 import Runner from '../motion/Runner';
 import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound, Flag, Landmark, LockKeyhole, ChevronRight } from 'lucide-react';
-import { boardMargin, boardClock, Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
+import { boardMargin, boardClock, Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, useSocial, type Account, type Person } from './shared';
 
 type Score = Person & {ms:number,rank:number,city:string,country:string};
 type Group = {id?:string,label:string,n:number,ms:number};
@@ -42,6 +42,7 @@ function Ranking({me}:{me:string}) {
   const places=new Map<number,number>()
   groups?.forEach((group,i)=>{if(!places.has(group.ms))places.set(group.ms,i+1)})
   const rival=chosen?value?.scores.find(s=>s.id===chosen&&s.id!==me):value?.similar;
+  const duelGap=value?.mine&&rival?Math.abs(value.mine.ms-rival.ms):0;
   return <Screen title="Street Rankings" scene="standings" caption={<>
     <button className="soc-season" title={season?'Ewige Bestenliste':'Aktueller Monat'} onClick={()=>switchBoard(tab,distance,!season)}>
       <CalendarDays size={16}/> {period} <span aria-hidden>⇄</span>
@@ -81,7 +82,7 @@ function Ranking({me}:{me:string}) {
             {s.id===me?<Runner userId={me} head className="soc-badge"/>:<Badge name={s.name}/>}
             <div className="soc-grow"><b>{s.name}</b>
               {(s.city||s.country)&&<small>{[s.city,s.country].filter(Boolean).join(', ')}</small>}
-            </div><strong>{clock(s.ms)}</strong></Link>
+            </div><strong>{clock(s.ms,s.id===me||s.id===rival?.id?duelGap:0)}</strong></Link>
             {value.mine&&s.id!==me&&<button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
               aria-pressed={s.id===rival?.id} onClick={e=>{
                 select(s.id);
@@ -95,7 +96,7 @@ function Ranking({me}:{me:string}) {
                 panel?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
               }}><Swords size={19}/></button>}
           </div>)}
-          {value.mine&&value.mine.rank>100&&<p>Deine Zeit · {sec(value.mine.ms)}</p>}
+          {value.mine&&!value.scores.some(s=>s.id===me)&&<p>Deine Zeit · {clock(value.mine.ms,duelGap)}</p>}
         </>}
       </section>
       {!cityMode&&!groups&&!status&&value.listed===false&&
@@ -119,7 +120,7 @@ function Match({mine,rival,distance,profile,board,clock}:{clock:ReturnType<typeo
       <Link {...profile(mine)}><Runner userId={mine.id} head className="soc-badge"/>
         <span>Du<strong>{clock(mine.ms,gap)}</strong></span></Link>
       <b aria-hidden>VS</b>
-      <Link {...profile(rival)}><span>{rival.name}<strong>{clock(rival.ms,gap)}</strong></span>
+      <Link {...profile(rival)}><span><span className="soc-duo-name">{rival.name}</span><strong>{clock(rival.ms,gap)}</strong></span>
         <Badge name={rival.name}/></Link>
     </div>
     <div className="soc-pressure">

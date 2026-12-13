@@ -112,6 +112,33 @@ try{
   assert.deepEqual(calls.find(c=>c.action==='social.create').data,{peer:chosen.id})
   assert.equal(calls.find(c=>c.action==='social.send'),undefined)
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('qa:sensor-read')),null)
+  // Three digits must never break into two rows. The comparison and list
+  // show the same precision, even in a split-screen landscape layout.
+  Object.assign(mine,{rank:100})
+  Object.assign(similar,{rank:99,ms:10817,name:'JonasMaximilian'})
+  fixtures['social.board'].scores=Array.from({length:98},(_,i)=>({
+    id:'runner'+i,name:'Leo'+i,ms:9600+i*10,rank:i+1
+  })).concat(similar,mine)
+  await page.goto('/leaderboard?distance=100&all=1')
+  await el('.soc-earned').waitFor({state:'attached'})
+  await page.evaluate(()=>document.fonts.ready)
+  const times=await el('.soc-duo strong').allTextContents()
+  assert.deepEqual(times,['10,860 s','10,817 s'])
+  assert.deepEqual(await el('.soc-row .soc-line strong').allTextContents().then(xs=>xs.slice(-2)),[...times].reverse())
+  for(const [width,height] of [[320,504],[360,740],[390,844],[430,932],[568,320],[667,375],[844,390]]){
+    await page.setViewportSize({width,height})
+    const fits=await page.evaluate(()=>{
+      const rank=document.querySelector('.soc-earned .soc-rank')
+      const range=document.createRange()
+      range.selectNodeContents(rank)
+      const [left,right]=[...document.querySelectorAll('.soc-duo strong')].map(e=>e.getBoundingClientRect())
+      const vs=document.querySelector('.soc-duo > b').getBoundingClientRect()
+      const rows=document.querySelector('.soc-results')
+      return range.getClientRects().length===1 && rank.scrollWidth<=rank.clientWidth+1 &&
+        left.right<vs.left && right.left>vs.right && rows.scrollWidth<=rows.clientWidth+1
+    })
+    assert(fits,'Rank and comparison at '+width+'×'+height)
+  }
   assert.deepEqual(errors,[])
   console.log('City 100 m → ElenaR → named Demo-Ghost → profile. Mock account 50 m → chosen recipient → 1v1 proposal. No sensor reads or send.')
 }finally{await browser.close()}
