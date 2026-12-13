@@ -1,9 +1,10 @@
-// Use only isolated test accounts, a synthetic GPS fix and a blank map style.
+// Use only isolated test accounts, a synthetic GPS fix and synthetic vector tiles.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {createDistrict} from './street-qa-district.mjs'
 
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
@@ -13,8 +14,10 @@ const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSE
 const errors=[]
 
 async function run(distance,scenario){
+  const geolocation={latitude:10+Math.random()*45,longitude:10,accuracy:4}
+  const district=createDistrict(origin,geolocation)
   const page=await browser.newPage({baseURL:origin,viewport:{width:320,height:504},isMobile:true,hasTouch:true,
-    geolocation:{latitude:10+Math.random()*45,longitude:10,accuracy:4},permissions:['geolocation']})
+    geolocation,permissions:['geolocation'],serviceWorkers:'block'})
   page.setDefaultTimeout(11000)
   page.on('pageerror',e=>errors.push(e.message))
   const account=await page.request.post('/api/street',{headers:{'X-Runner':'guest'},
@@ -25,13 +28,8 @@ async function run(distance,scenario){
   let checks=0,posts=0
   await page.route('**/*',async route=>{
     const req=route.request()
-    if(scenario==='lost' && new URL(req.url()).origin!==origin)return route.abort()
-    if(req.url()==='https://tiles.openfreemap.org/styles/liberty')
-      return route.fulfill({json:{version:8,sources:{
-        openmaptiles:{type:'vector',tiles:[origin+'/empty/{z}/{x}/{y}.pbf']}
-      },layers:[{id:'bg',type:'background',paint:{'background-color':'#265fa4'}}]}})
-    if(new URL(req.url()).origin!==origin)return route.abort()
-    if(req.url().startsWith(origin+'/empty/'))return route.fulfill({status:204})
+    const handled=district.handle(route)
+    if(handled)return handled
     if(!req.url().endsWith('/api/street'))return route.continue()
     const {action,data}=req.postDataJSON()
     if(action==='sprint'&&data.path==='duels'){
@@ -42,7 +40,7 @@ async function run(distance,scenario){
       if(data.method==='POST'){
         posts++
         if(scenario==='lost'){
-          const response=await route.fetch()
+          const response=await route.fetch({maxRedirects:0})
           assert.equal(response.status(),200)
           return route.abort('failed')
         }
@@ -57,6 +55,8 @@ async function run(distance,scenario){
     await page.getByText('GPS ± 4 m',{exact:true}).waitFor()
     await page.locator('.maplibregl-marker').first().waitFor()
     await page.waitForTimeout(1450)
+    assert.ok(district.buildings>0,'the host map must receive building footprints')
+    assert.equal(await page.locator('.runnit-tile-alert').count(),0)
     assert.equal(await page.locator('.aero-dock').count(),1)
     if(scenario==='normal'){
       const choose=page.getByRole('button',{name:'Startpunkt wählen'})
@@ -76,7 +76,7 @@ async function run(distance,scenario){
       await page.mouse.up()
       const next=page.locator('.runnit-gl-host-cta')
       await next.waitFor()
-      if(scenario==='lost')await capture('target-offline')
+      if(scenario==='lost')await capture('target-lost')
       assert.ok(await next.evaluate(el=>el.clientHeight+2>=44))
       await next.tap()
     }

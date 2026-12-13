@@ -90,9 +90,9 @@ test('host gesture and preview are retired on list navigation, GPS loss and repl
  const setTimeout=fn=>{timers.set(++timerId,fn);return timerId;};
  const clearTimeout=id=>timers.delete(id);
  const aiming={current:false};
- let preview=false;
- const create=new Function('aiming','setHostPreview','useEffect','mapRef','ready','view','latestViewRef','latestGpsRef','hostPopupRef','hostSelectionMarkerRef','activeRunPopupRef','ignoreMapClickUntilRef','callbacks','setPopupVisible','validMapPoint','canHostAt','mapDistanceMeters','Marker','Popup','document','window','Date','setTimeout','clearTimeout',body);
- const launch=view=>{let cleanup;viewRef.current=view;create(aiming,open=>preview=open,fn=>{cleanup=fn();},mapRef,true,view,viewRef,gps,hostPopupRef,hostSelectionMarkerRef,activeRunPopupRef,{current:0},callbacks,()=>{},validMapPoint,canHostAt,mapDistanceMeters,Marker,Popup,document,window,{now:()=>now},setTimeout,clearTimeout);return cleanup;};
+ let preview=false,covered=true;
+ const create=new Function('confirmPoint','aiming','setHostPreview','useEffect','mapRef','ready','view','latestViewRef','latestGpsRef','hostPopupRef','hostSelectionMarkerRef','activeRunPopupRef','ignoreMapClickUntilRef','callbacks','setPopupVisible','validMapPoint','canHostAt','mapDistanceMeters','Marker','Popup','document','window','Date','setTimeout','clearTimeout',body);
+ const launch=view=>{let cleanup;viewRef.current=view;create(()=>covered,aiming,open=>preview=open,fn=>{cleanup=fn();},mapRef,true,view,viewRef,gps,hostPopupRef,hostSelectionMarkerRef,activeRunPopupRef,{current:0},callbacks,()=>{},validMapPoint,canHostAt,mapDistanceMeters,Marker,Popup,document,window,{now:()=>now},setTimeout,clearTimeout);return cleanup;};
  const down=()=>handlers.get('canvas:pointerdown')({isPrimary:true,button:0,pointerType:'touch',pointerId:1,clientX:0,clientY:0});
  const click=popup=>popup.root.children.at(-1).click({stopPropagation(){}});
  const hold=()=>{now+=1000;down();const fn=[...timers.values()].at(-1);timers.clear();fn();return popups.at(-1);};
@@ -113,6 +113,8 @@ test('host gesture and preview are retired on list navigation, GPS loss and repl
  gps.current={lat:49,lng:9};gpsUpdate(hostSelectionMarkerRef,hostPopupRef,gps.current,canHostAt);assert.equal(newer.removed,true);
  gps.current=point;p=hold();gps.current={lat:48.0001,lng:9};gpsUpdate(hostSelectionMarkerRef,hostPopupRef,gps.current,canHostAt);assert.equal(p.removed,false);
  click(p);assert.equal(actions.length,1);assert.deepEqual(actions[0],point);assert.equal(hostPopupRef.current,null);
- p=hold();viewRef.current='list';click(p);assert.equal(actions.length,1);cleanup();assert.equal(p.removed,true);assert.equal(handlers.size,0);assert.equal(hostSelectionMarkerRef.current,null);
+ covered=false;hold();assert.equal(hostPopupRef.current,null);
+ covered=true;p=hold();covered=false;click(p);assert.equal(actions.length,1);assert.equal(hostPopupRef.current,null);
+ covered=true;p=hold();viewRef.current='list';click(p);assert.equal(actions.length,1);cleanup();assert.equal(p.removed,true);assert.equal(handlers.size,0);assert.equal(hostSelectionMarkerRef.current,null);
  assert.equal(notices.length,0);
 });

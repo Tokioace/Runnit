@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as GLMap, Marker, Popup, setWorkerUrl } from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { observeCoverage } from '../../street/mapCoverage';
 import MapStart from '../../street/MapStart';
 import type { ArcadeMapEntry, ArcadeMapView } from './ArcadeMapChrome';
 import { eventPopupLngLat } from '../../lib/mapPopupAnchor';
@@ -297,6 +298,16 @@ export default function ArcadeMapLibreView({
   const [ready, setReady] = useState(false);
   const [tilted, setTilted] = useState(true);
   const aiming = useRef(false);
+  const coverage = useRef<ReturnType<typeof observeCoverage> | null>(null);
+  const [mapped, setMapped] = useState(false);
+  const mapCanHost = useRef(false);
+  mapCanHost.current = mapped && !!canPickStart;
+  const confirmPoint = (position:MapCoordinate) => {
+    if (import.meta.env.MODE === 'street' && !mapCanHost.current) return false;
+    if (import.meta.env.MODE !== 'street' || coverage.current?.covers(position)) return true;
+    callbacks.current.onInvalidHostAt('Hier fehlen Kartendetails. Verschiebe die Karte zu einem sichtbaren Weg.');
+    return false;
+  };
   const [hostPreview, setHostPreview] = useState(false);
   const [popupVisible, setPopupVisible] = useState(false);
   const callbacks = useRef({ onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt, onTilesLoaded, onTilesError, onWideViewChange, onCameraChange });
@@ -326,8 +337,8 @@ export default function ArcadeMapLibreView({
         style: STYLE_URL,
         center: finiteCoords(initialCenter) ? [initialCenter.lng, initialCenter.lat] : [0, 22],
         zoom: initialZoom,
-        pitch: PITCH_DEGREES,
-        bearing: BEARING_DEGREES,
+        pitch: tilted ? PITCH_DEGREES : 0,
+        bearing: tilted ? BEARING_DEGREES : 0,
         maxPitch: 65,
         // Small, low-density displays benefit most from multisampling.
         canvasContextAttributes: {
@@ -342,6 +353,17 @@ export default function ArcadeMapLibreView({
       return;
     }
     mapRef.current = map;
+    if (import.meta.env.MODE === 'street') {
+      coverage.current = observeCoverage(map, available => {
+        if (mapRef.current !== map) return;
+        setMapped(available);
+        if (available) callbacks.current.onTilesLoaded();
+        else {
+          hostPopupRef.current?.remove();
+          callbacks.current.onTilesError();
+        }
+      });
+    }
     const onStyle = () => {
       if (mapRef.current !== map) return;
       try {
@@ -349,7 +371,8 @@ export default function ArcadeMapLibreView({
         syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);
-        if (!offline) callbacks.current.onTilesLoaded();
+        if (coverage.current) coverage.current.setup();
+        else if (!offline) callbacks.current.onTilesLoaded();
         callbacks.current.onWideViewChange(map.getZoom() <= 11.2);
         const camera = map.getCenter();
         callbacks.current.onCameraChange({ zoom: map.getZoom(), lat: camera.lat, lng: camera.lng });
@@ -360,6 +383,9 @@ export default function ArcadeMapLibreView({
     };
     const onFailure = () => {
       if (mapRef.current !== map) return;
+      // A sprite, label or individual tile error is not proof of an
+      // outage. Street checks visible geometry once the map settles.
+      if (coverage.current && (coverage.current.isLost() || map.getStyle())) return;
       callbacks.current.onTilesError();
       // Keep GPS and local layers usable even if the style itself is offline.
       // An individual tile failure should preserve the remaining streets.
@@ -435,6 +461,8 @@ export default function ArcadeMapLibreView({
     map.on('dragstart', retireHotspotClick);
     return () => {
       mapRef.current = null;
+      coverage.current?.dispose();
+      coverage.current = null;
       map.off('style.load', onStyle);
       map.off('error', onFailure);
       map.off('pitchend', onPitchEnd);
@@ -704,6 +732,7 @@ export default function ArcadeMapLibreView({
         callbacks.current.onInvalidHostAt('Der Punkt liegt außerhalb deines 500-m-Radars. Wähle eine Stelle innerhalb des cyanfarbenen Kreises.');
         return;
       }
+      if (!confirmPoint(position)) return;
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
       // A real geographic MapLibre marker, not a screen-fixed decoration.
@@ -728,7 +757,7 @@ export default function ArcadeMapLibreView({
       create.addEventListener('click', (event) => {
         event.stopPropagation();
         if (!current() || hostPopupRef.current !== popup) return;
-        if (!canHostAt(latestGpsRef.current, position)) {
+        if (!canHostAt(latestGpsRef.current, position) || !confirmPoint(position)) {
           closeHostPopup();
           return;
         }
@@ -1125,6 +1154,17 @@ export default function ArcadeMapLibreView({
     if (!map || retryTick <= 0) return;
     try {
       // An explicit retry must reload even when the style URL is unchanged.
+      if (coverage.current?.isLost()) {
+        // Fresh instance. Reattach the input and marker effects and
+        // recenter on the next fix even if its coordinates did not change.
+        setReady(false);
+        setPopupVisible(false);
+        firstGPS.current = firstIP.current = false;
+        setWebglRetry(retryTick);
+        return;
+      }
+      coverage.current?.loading();
+      setMapped(false);
       map.setStyle(STYLE_URL, { diff: false });
     } catch {
       if (mapRef.current === map) callbacks.current.onTilesError();
@@ -1135,9 +1175,9 @@ export default function ArcadeMapLibreView({
     <>
       <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label="Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten." />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
-      {import.meta.env.MODE === 'street' && view === 'map' && ready && canPickStart &&
+      {import.meta.env.MODE === 'street' && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&
-        <MapStart aiming={aiming} gps={userCoords} map={mapRef.current} onChoose={onHostAt} />}
+        <MapStart aiming={aiming} gps={userCoords} map={mapRef.current} onChoose={position => { if (confirmPoint(position)) onHostAt(position); }} />}
       {view === 'map' && <button
         type="button"
         className={'runnit-gl-tilt-button' + (popupVisible ? ' is-obscured-by-popup' : '')}

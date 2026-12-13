@@ -16,7 +16,7 @@ test('style retry restores current GPS radar after the new source exists, not be
  const retryEnd=source.indexOf('  }, [retryTick]);',retryStart)+'  }, [retryTick]);'.length;
  assert.ok(retryStart>=0&&retryEnd>retryStart);
  const retryBody=source.slice(retryStart,retryEnd);
- assert.match(source,/return \(\) => \{\s*mapRef.current = null;\s*map.off\('style.load', onStyle\)/);
+ assert.match(source,/return \(\) => \{\s*mapRef.current = null;\s*coverage.current\?\.dispose\(\);\s*coverage.current = null;\s*map.off\('style.load', onStyle\)/);
  assert.match(source,/syncRadar\(map, userCoords\);\s*\}, \[ready, userCoords\?\.lat, userCoords\?\.lng\]\)/);
  let radar=null,loaded=0,errors=0,ready=0,community=0,hotspots=0,styleCalls=0,throws=false;
  const point={lat:48,lng:9},next={lat:49,lng:10};
@@ -28,8 +28,9 @@ test('style retry restores current GPS radar after the new source exists, not be
  };
  const mapRef={current:map},callbacks={current:{onTilesLoaded:()=>{loaded++;assert.ok(radar);},onTilesError:()=>errors++,onWideViewChange:()=>{},onCameraChange:()=>{}}};
  const styleArcadeMap=m=>{assert.equal(m,map);radar={setData:data=>writes.push(data)};};
- const {onStyle,onFailure}=new Function('map','mapRef','styleArcadeMap','syncRadar','latestGpsRef','syncDistantDots','livePlayersRef','liveRunsRef','liveRegionalRef','syncHotspotTestLayers','hotspotEnabledRef','callbacks','setReady',onBody+'\nreturn {onStyle,onFailure};')(map,mapRef,styleArcadeMap,syncRadar,gps,()=>community++,{current:[]},{current:[]},{current:[]},()=>hotspots++,{current:false},callbacks,v=>{assert.equal(v,true);ready++;});
- const retry=n=>new Function('useEffect','mapRef','retryTick','STYLE_URL','callbacks',retryBody)(fn=>fn(),mapRef,n,'existing-style',callbacks);
+ const coverage={current:null};
+ const {onStyle,onFailure}=new Function('coverage','map','mapRef','styleArcadeMap','syncRadar','latestGpsRef','syncDistantDots','livePlayersRef','liveRunsRef','liveRegionalRef','syncHotspotTestLayers','hotspotEnabledRef','callbacks','setReady',onBody+'\nreturn {onStyle,onFailure};')(coverage,map,mapRef,styleArcadeMap,syncRadar,gps,()=>community++,{current:[]},{current:[]},{current:[]},()=>hotspots++,{current:false},callbacks,v=>{assert.equal(v,true);ready++;});
+ const retry=n=>new Function('coverage','setMapped','useEffect','mapRef','retryTick','STYLE_URL','callbacks',retryBody)(coverage,visible=>assert.equal(visible,false),fn=>fn(),mapRef,n,'existing-style',callbacks);
  retry(0);assert.equal(styleCalls,0);
  onStyle();assert.deepEqual(writes.at(-1),{type:'Feature',position:point});assert.equal(loaded,1);
  retry(1);assert.equal(styleCalls,1);assert.equal(radar,null);
@@ -39,5 +40,8 @@ test('style retry restores current GPS radar after the new source exists, not be
  assert.equal(loaded,3);assert.equal(ready,3);assert.equal(community,3);assert.equal(hotspots,3);
  retry(3);gps.current={lat:91,lng:9};onStyle();assert.deepEqual(writes.at(-1),{type:'FeatureCollection',features:[]});
  throws=true;retry(4);assert.equal(errors,1);onFailure();assert.equal(errors,2);
+ let checks=0;
+ coverage.current={setup:()=>checks++,isLost:()=>false};
+ onStyle();onFailure();assert.equal(checks,1);assert.equal(errors,2);assert.equal(loaded,4);
  const count=writes.length;mapRef.current=null;onStyle();onFailure();retry(5);assert.equal(writes.length,count);assert.equal(loaded,4);assert.equal(errors,2);assert.equal(styleCalls,4);
 });
