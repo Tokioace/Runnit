@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V76 · Code der Web-App `b20e5286` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V77 · Code der Web-App `e2d3b8bc` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V76
+## Aktueller Prüfstand V77
+
+- Der Start im Hintergrund ist mit simulierten Standortdaten bei zwei lokalen Konten reproduziert und behoben. Die Rückkehr prüft Tab, Sitzung und die ursprüngliche Frist. Die sichtbare Gegenseite startet regulär. Keine automatische Stornierung und keine künstliche Verlängerung. Bei kurzer Verzögerung zeigt die Rennansicht einen fehlenden Startpunkt an.
+- Chromium mit verborgenem Tab ab zwei Sekunden vor dem Start. Vorher ein neuer GPS-Watch und Live-Ansicht. Danach null neue Standortzugriffe im Hintergrund und gesperrter Start bei Rückkehr nach 10,5 s. Gesonderte verzögerte Kontoprüfung, normale 60 m quer mit zwei Spuren, Karten-Datenschutz, vier Host-Szenarien im Einzellauf, Vorbereitung, beide Builds, TypeScript und 9 API-Tests bestanden. Der isolierte Uhrentest benötigte den neuen Sitzungsparameter und prüft beide Zustände. Danach alle 1.738 Tests bestanden. Keine echte iOS-Sperre geprüft.
+- Nächster Schritt im isolierten Zweig ist die kompaktere Hauptnavigation mit direkt erkennbarem Demo-Status und sicheren Touch-Zielen.
+
+## V76
 
 - Die Murr Crew verwaltet drei fiktive Stimmen plus die eigene. Die gewählte Person und die Rekorde der drei Kartenpunkte führen in den passenden Arcade-Lauf und zurück. Beide Links im Direktchat öffnen die angekündigten 60 m. Keine Änderungen an echten Chats oder Konten.
 - Chromium mit Touch in sechs Größen. Abstimmen, Wechsel, Rücknahme, drei Direktchats und alle Rekordpunkte bestanden. Ebenso City, City-Pins und City-Ghost mit WebGL, beide Builds, TypeScript und 1.738 Tests. Die Chatbilder zeigen weiterhin gerenderte Creator-Porträts, keine eigens inszenierten Szenen.
-- Nächster Schritt im isolierten Zweig ist die Absicherung des Duellstarts beim Hintergrundwechsel. Vorher mit zwei Testkonten und simuliertem GPS einen unerlaubten Start eines Watches und der Rennansicht nachgewiesen.
 
 ## V75
 
@@ -405,7 +410,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V76 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V77 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

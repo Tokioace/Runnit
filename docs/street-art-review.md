@@ -406,3 +406,7 @@ Der eigene Punkt bleibt grün, die blaue Raute zeigt die aus der Aufzeichnung in
 ## V76 · Murr Crew
 
 Die vorgeschlagene Strecke liegt direkt in Elenas Nachricht. Der Crew-Kopf verbindet den Stand der Abstimmung mit dem Sprung zu den drei Zeiten. In 568 × 320 liegt er links neben dem Verlauf, der eigenständig scrollt. Im direkten Duell ersetzt das bekannte Gesicht die austauschbare Flusslandschaft. Die Abstimmung gehört nur zur lokalen Demo.
+
+## V77 · Verpasster Start
+
+Das erste Rendering zeigte nach abgelaufener Frist zwei grüne READY-Signale. Die zweite Fassung zeigt die Paarung in den Teamfarben, einen bernsteinfarbenen Hinweis und zwei bewusst getrennte Ausgänge. Bestätigung auch bei 320 × 504, 568 × 320 und 844 × 390 erreichbar. Bei ausstehender Kontoprüfung ersetzt eine Warteanzeige das Startsignal.
