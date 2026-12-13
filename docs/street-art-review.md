@@ -634,3 +634,7 @@ Die alte Querlinie sieht man am besten rechts an Zoe. Das Netz ist im Bereich de
 ## V133 · Eindeutige Empfänger
 
 In der Crew den gefundenen Runner wie im Einzelchat mit einem verlinkten Namen und Kürzel zeigen. Beim Bearbeiten darf keine Aktion für einen früheren Treffer stehen bleiben. 375 × 667, simulierte Suche und zwei lokale Konten.
+
+## V134 · Gesprächsverlauf
+
+Die Darstellung und die Reihenfolge der Nachrichten bleiben gleich. Bereits entzogene Streckentitel und ausgeblendete Stimmen dürfen auch bei gemeinsamem Abruf nicht erscheinen. Lokale Chatprüfung mit Abstimmung und Absage.
