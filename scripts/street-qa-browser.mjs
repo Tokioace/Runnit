@@ -547,9 +547,11 @@ async function challenge(first,second,runner){
     })
   }
   await first.getByText('Sprachnachricht, Profil oder Ergebnis').click()
-  first.once('dialog',dialog=>dialog.accept())
   await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
+  await first.getByRole('dialog').getByRole('button',{name:'Ghost freigeben'}).click()
   await second.getByRole('link',{name:new RegExp('Ghost · '+sprintDistance+' m')}).click({timeout:10000})
+  await first.locator('.soc-share-ghost').waitFor({timeout:10000})
+  assert.equal(await first.locator('.soc-conversation details[open]').count(),0)
   await first.screenshot({path:join(output,'crew-ghost.png'),fullPage:true})
   const url=second.url()
   await second.getByText('Ghost von '+runner.name,{exact:false}).waitFor()
@@ -559,8 +561,9 @@ async function challenge(first,second,runner){
   await second.goto(url)
   await second.getByText('Ghost nicht mehr verfügbar.').waitFor()
   if(interrupted){
-    first.once('dialog',dialog=>dialog.accept())
+    await first.getByText('Sprachnachricht, Profil oder Ergebnis').click()
     await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
+    await first.getByRole('dialog').getByRole('button',{name:'Ghost freigeben'}).click()
     await first.getByRole('button',{name:'Freigabe zurückziehen'}).waitFor()
     assert.equal(new Set(ids).size,2)
     await second.reload()

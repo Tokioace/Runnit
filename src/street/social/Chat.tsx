@@ -12,6 +12,103 @@ import Runner from '../motion/Runner';
 
 const resultTime=(run:Result)=>run.mode==='route'?formatRaceClock(run.ms):sec(run.ms);
 
+function FinishLabel({run}:{run:Result}){
+  return <span>
+    <b>{modeName[run.mode]} · {km(run.distance)}</b>
+    <strong>{resultTime(run)}</strong>
+    {(run.eligible===false||run.eligible===0)&&<small>Persönlich</small>}
+  </span>;
+}
+
+type ShareKind='result'|'challenge';
+type SprintRecord=Result & {route_id?:string,complete:boolean};
+function GhostLabel({run}:{run:{ms:number,distance:number}}){
+  return <b>Ghost · {km(run.distance)}<strong>{sec(run.ms)}</strong></b>;
+}
+
+function ShareRun({title,direct,busy,send}:{
+  title:string,direct:boolean,busy:boolean,send:(kind:ShareKind,data:{run:string})=>void
+}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const request=useRef<AbortController>();
+  const [kind,setKind]=useState<ShareKind>('result');
+  const [run,setRun]=useState<Result>();
+  const [error,setError]=useState('');
+  const heading=useId();
+  const description=useId();
+  const ghost=kind==='challenge';
+  function dismiss(){
+    request.current?.abort();
+    request.current=undefined;
+    dialog.current?.close();
+    setRun(undefined);
+  }
+  useLayoutEffect(()=>{
+    const modal=dialog.current!;
+    const tray=modal.closest('details')!;
+    const hide=()=>{if(document.hidden||!tray.open)dismiss()};
+    document.addEventListener('visibilitychange',hide);
+    tray.addEventListener('toggle',hide);
+    window.addEventListener('pagehide',dismiss);
+    return ()=>{
+      request.current?.abort();
+      modal.close();
+      document.removeEventListener('visibilitychange',hide);
+      tray.removeEventListener('toggle',hide);
+      window.removeEventListener('pagehide',dismiss);
+    };
+  },[]);
+  async function open(next:ShareKind){
+    const modal=dialog.current;
+    if(!modal||request.current||busy||document.hidden)return;
+    const c=new AbortController();
+    request.current=c;
+    setKind(next);
+    setRun(undefined);
+    setError('');
+    modal.showModal();
+    try{
+      const result=next==='challenge'
+        ? (await api<{runs:SprintRecord[]}>('summary',{},c.signal)).runs.find(r=>!r.route_id && r.mode!=='route' && r.complete && [50,60,100].includes(r.distance) && (r.mode!=='duel'||r.eligible))
+        : (await api<{recent:Result[]}>('social.profile',{},c.signal)).recent.find(r=>r.shareable);
+      if(c.signal.aborted)return;
+      if(result)setRun(result);
+      else setError(next==='challenge'?'Für einen Ghost fehlt ein vollständig aufgezeichneter Sprint.':'Noch kein teilbarer Lauf.');
+    }catch{
+      if(!c.signal.aborted)setError('Vorschau nicht verfügbar. Bitte versuche es erneut.');
+    }
+  }
+  return <>
+    <button className="aero-button" disabled={busy} onClick={()=>open('result')}>Letztes Ergebnis</button>
+    <button className="aero-button" disabled={busy} onClick={()=>open('challenge')}>Sprint-Ghost teilen</button>
+    <dialog className="soc-share aero-glass" ref={dialog} aria-labelledby={heading} aria-describedby={description}
+      onCancel={e=>{e.preventDefault();dismiss()}}>
+      <div className="soc-share-body">
+        <h2 id={heading}>{ghost?'Sprint-Ghost':'Ergebnis teilen'}</h2>
+        <p className="soc-share-to">{direct?<LockKeyhole size={17}/>:<UsersRound size={19}/>}An <bdi>{title}</bdi></p>
+        {run?ghost?<div className="soc-share-ghost"><GhostLabel run={run}/></div>:
+          <div className="soc-finish" data-mode={run.mode}><FinishLabel run={run}/></div>:
+          <p role="status">{error||'Vorschau wird geladen …'}</p>}
+        <p id={description}>{ghost?'Du teilst Zeit und Distanzverlauf ohne Standort. Andere können gegen deinen Ghost laufen.':
+          'Geteilt werden Zeit, Distanz und Modus. Dein Standort bleibt privat.'}</p>
+      </div>
+      <footer>
+        <button className="aero-button" onClick={dismiss}>Abbrechen</button>
+        <button className="aero-cta" disabled={busy||!run} onClick={()=>{
+          if(!run||!request.current||document.hidden||busy)return;
+          const tray=dialog.current?.closest('details');
+          dismiss();
+          if(tray){
+            tray.open=false;
+            tray.querySelector('summary')?.focus({preventScroll:true});
+          }
+          send(kind,{run:run.id});
+        }}>{ghost?'Ghost freigeben':'Ergebnis senden'}</button>
+      </footer>
+    </dialog>
+  </>;
+}
+
 export default function Chat({me,room}:{me:string,room:string}) {
   const [query]=useSearchParams();
   const [tab,setTab]=useState(query.has('duel')?'Rennen':query.has('route')?'Route':'Chat');
@@ -181,22 +278,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
           <details><summary>Sprachnachricht, Profil oder Ergebnis</summary>
             <Voice busy={busy} send={(voice,nonce,done)=>send('voice',{voice},done,nonce)}/>
             <div className="soc-tools"><button className="aero-button" disabled={busy} onClick={()=>send('profile')}>Mein Profil teilen</button>
-              <button className="aero-button" disabled={busy} onClick={async()=>{
-                try {
-                  const {recent}=await api<{recent:Result[]}>('social.profile');
-                  const run=recent.find(r=>r.shareable);
-                  if(!run) { setFeedback('Noch kein teilbarer Lauf.');return; }
-                  if(confirm(resultTime(run)+' über '+km(run.distance)+' teilen?'))send('result',{run:run.id});
-                } catch {setFeedback('Ergebnis nicht verfügbar.')}
-              }}>Letztes Ergebnis</button>
-              <button className="aero-button" disabled={busy} onClick={async()=>{
-                try{
-                  const {runs}=await api('summary')
-                  const run=runs.find(r=>!r.route_id && r.complete && [50,60,100].includes(r.distance) && (r.mode!=='duel'||r.eligible))
-                  if(!run){setFeedback('Für einen Ghost fehlt ein vollständig aufgezeichneter Sprint.');return}
-                  if(confirm('Ghost über '+run.distance+' m ('+sec(run.ms)+') in diesem Chat freigeben? Mitglieder sehen Zeit und Distanzverlauf ohne Standort.'))send('challenge',{run:run.id})
-                }catch{setFeedback('Ghost nicht verfügbar.')}
-              }}>Sprint-Ghost teilen</button></div>
+              <ShareRun key={t.title} title={t.title} direct={t.direct} busy={busy} send={send}/></div>
           </details>
         </>}
       </section>}
@@ -260,16 +342,12 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
         <audio controls aria-label={'Sprachnachricht von '+p.name} src={voice} onError={()=>setAudioFailed(true)}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
       {p.kind==='profile'&&<Link to={profilePath(p.author)}><Dna size={20}/>Runner DNA ansehen ›</Link>}
       {result&&<Link className="soc-finish" data-mode={result.mode} to={profilePath(p.author)}>
-        <span>
-          <b>{modeName[result.mode]} · {km(result.distance)}</b>
-          <strong>{resultTime(result)}</strong>
-          {(result.eligible===false||result.eligible===0)&&<small>Persönlich</small>}
-        </span>
+        <FinishLabel run={result}/>
         <ChevronRight size={20} aria-hidden/>
       </Link>}
       {p.body.challenge&&(p.cancelled?<small>Ghost zurückgezogen</small>:<>
-        <Link className="aero-cta" to={'/ghost-run?mode=ghost&distance='+p.body.challenge.distance+'&room='+encodeURIComponent(room)+'&post='+p.id}>
-          Ghost · {p.body.challenge.distance} m · {sec(p.body.challenge.ms)}
+        <Link className="soc-share-ghost" aria-label={'Ghost · '+km(p.body.challenge.distance)+' · '+sec(p.body.challenge.ms)+' öffnen'} to={'/ghost-run?mode=ghost&distance='+p.body.challenge.distance+'&room='+encodeURIComponent(room)+'&post='+p.id}>
+          <GhostLabel run={p.body.challenge}/>
         </Link>
         {mine&&<button className="aero-button" onClick={()=>act('cancel',{post:p.id})}>Freigabe zurückziehen</button>}
       </>)}

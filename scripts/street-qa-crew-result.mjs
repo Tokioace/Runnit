@@ -29,7 +29,7 @@ try{
     if(url.pathname!=='/api/street')return r.continue()
     const {action,data}=r.request().postDataJSON()
     if(action==='social.send')sends.push(data)
-    const result={session,'social.inbox':{rooms:[]},'social.thread':thread,'social.profile':{recent:[{...route,shareable:true}]}}
+    const result={session,summary:{runs:[{...sprint,complete:true}]},'social.inbox':{rooms:[]},'social.thread':data.room==='other'?{...thread,id:'other',title:'Zweite Crew'}:thread,'social.profile':{recent:[{...route,shareable:true}]}}
     return r.fulfill({json:result[action]??{}})
   })
   await page.goto('/rivals?room=crew')
@@ -45,15 +45,92 @@ try{
   }
   await page.setViewportSize({width:390,height:844})
   await page.getByText('Sprachnachricht, Profil oder Ergebnis').tap()
-  await page.getByRole('button',{name:'Letztes Ergebnis'}).tap()
-  await page.waitForFunction(()=>!document.hidden)
-  await page.waitForTimeout(300)
-  console.log({prompts,sends})
+  // Delay both reads while the user changes tools and then exits the tab.
+  const reads=[]
+  let resume
+  const pause=new Promise(resolve=>{resume=resolve})
+  const hold=async r=>{
+    const {action}=r.request().postDataJSON()
+    if(!['social.profile','summary'].includes(action))return r.fallback()
+    reads.push(action)
+    await pause
+    return r.fallback()
+  }
+  await page.route('**/api/street',hold)
+  await page.getByRole('button',{name:'Letztes Ergebnis'}).evaluate(el=>{
+    el.click()
+    el.click()
+    el.nextElementSibling.click()
+  })
+  await page.waitForTimeout(100)
+  await page.getByRole('button',{name:'Info',exact:true}).evaluate(el=>el.click())
+  resume()
+  await page.waitForTimeout(320)
+  console.log({reads,prompts,sends})
+  assert.equal(reads.length,1)
+  assert.deepEqual(prompts,[])
   assert.deepEqual(sends,[])
-  assert.match(prompts[0],/10:21,42.*2,84 km/)
+  assert.equal(await page.getByRole('dialog').count(),0)
+  await page.unroute('**/api/street',hold)
+  await page.getByRole('button',{name:'Chat',exact:true}).click()
+  await page.getByText('Sprachnachricht, Profil oder Ergebnis').tap()
+  const share=page.getByRole('dialog')
+  for(const [label,pattern] of [['Letztes Ergebnis',/10:21,42/],['Sprint-Ghost teilen',/10,74 s/]]){
+    await page.getByRole('button',{name:label}).tap()
+    await share.getByText(pattern).waitFor()
+    assert.match(await share.innerText(),/Murr Crew/)
+    assert.match(await share.innerText(),/Standort/)
+    for(const [width,height] of [[320,504],[390,844],[568,320]]){
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(100)
+      if(output)await page.screenshot({path:join(output,(label.startsWith('Sprint')?'ghost':'share')+width+'.jpg'),quality:94})
+      assert.ok(await share.evaluate(el=>el.querySelector('.soc-share-body').scrollHeight<=el.querySelector('.soc-share-body').clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>{
+        const r=b.getBoundingClientRect()
+        return r.height>=44&&r.top>=0&&r.bottom<=innerHeight+1
+      })))
+    }
+    await page.setViewportSize({width:390,height:844})
+    await share.getByRole('button',{name:'Abbrechen'}).tap()
+    await share.waitFor({state:'hidden'})
+  }
+  await page.getByRole('button',{name:'Letztes Ergebnis'}).tap()
+  await share.getByText(/10:21,42/).waitFor()
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+  await share.waitFor({state:'hidden'})
+  assert.deepEqual(prompts,[])
+  assert.deepEqual(sends,[])
+  await page.getByRole('button',{name:'Letztes Ergebnis'}).tap()
+  await share.getByText(/10:21,42/).waitFor()
+  await share.getByRole('button',{name:'Ergebnis senden'}).evaluate(el=>{el.click();el.click()})
+  await page.waitForTimeout(250)
+  assert.equal(sends.length,1)
+  assert.equal(sends[0].run,route.id)
+  assert.equal(sends[0].room,thread.id)
+  console.log('PASS cancellation, visibility, two cards, one confirmed send')
   assert.match(await log.innerText(),/10:21,42/)
   assert.match(await log.innerText(),/10,74 s/)
   assert.match(await log.innerText(),/Persönlich/i)
   assert.equal(await log.locator('article').last().locator('.soc-text a').getAttribute('href'),'/community-profile/qa')
+  await page.goto('/rivals?room=other')
+  await page.getByRole('heading',{name:'Zweite Crew',exact:true}).waitFor()
+  await page.getByText('Sprachnachricht, Profil oder Ergebnis').tap()
+  let release
+  const awaiting=new Promise(resolve=>{release=resolve})
+  await page.route('**/api/street',async r=>{
+    if(r.request().postDataJSON().action!=='summary')return r.fallback()
+    await awaiting
+    return r.fallback()
+  })
+  const pending=page.waitForRequest(r=>r.url().endsWith('/api/street')&&r.postDataJSON().action==='summary')
+  await page.getByRole('button',{name:'Sprint-Ghost teilen'}).tap()
+  await pending
+  await page.goBack()
+  release()
+  await page.getByRole('heading',{name:thread.title,exact:true}).waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await page.getByRole('dialog').count(),0)
+  assert.equal(sends.length,1)
+  assert.deepEqual(prompts,[])
   assert.deepEqual(errors,[])
+  console.log('PASS browser Back during Ghost lookup')
 }finally{await browser.close()}

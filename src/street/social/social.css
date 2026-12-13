@@ -815,8 +815,8 @@ svg.soc-badge { padding:2px; }
 .soc-voice[data-clip=true] audio {width:100%;height:44px}
 .soc-voice .aero-cta {flex:1}
 .soc-conversation .soc-voice + .soc-tools {display:grid;grid-template-columns:1fr 1fr}
-.soc-voice + .soc-tools button {font-size:.91rem;padding:5px}
-.soc-voice + .soc-tools button:last-child {grid-column:1/-1}
+.soc-voice + .soc-tools > button {font-size:.91rem;padding:5px}
+.soc-voice + .soc-tools > button:last-of-type {grid-column:1/-1}
 @media (max-height:590px) {
   .soc-chat .soc:has(details[open]) .soc-pair {display:none}
   .soc-conversation details[open] {flex:1 0 auto;max-height:calc(100% - 65px)}
@@ -861,7 +861,7 @@ svg.soc-badge { padding:2px; }
 /* A shared time is a result, not evidence of a win. The panorama contains
    no coordinates, route title or public rank. */
 .soc-text:has(.soc-finish) {padding:3px}
-.soc-text .soc-finish:not(.aero-cta) {
+.soc-share .soc-finish, .soc-text .soc-finish:not(.aero-cta) {
   --art:url('/street/spikes.webp');
   width:min(268px,67vw);max-width:100%;min-height:84px;
   justify-content:space-between;padding:8px 7px 8px 11px;
@@ -869,8 +869,8 @@ svg.soc-badge { padding:2px; }
   box-shadow:inset 0 1px 2px #c5f9ff9e;
   text-shadow:0 2px 3px #001736;
 }
-.soc-text .soc-finish[data-mode=route] {--art:url('/street/river.webp')}
-.soc-text .soc-finish[data-mode=ghost] {--art:url('/street/ghost-trace.webp')}
+.soc-finish[data-mode=route] {--art:url('/street/river.webp')}
+.soc-finish[data-mode=ghost] {--art:url('/street/ghost-trace.webp')}
 .soc-finish span {display:grid;min-width:0;gap:3px;font-style:italic}
 .soc-finish b {color:#ebffff;font-size:.92rem;font-weight:840}
 .soc-finish strong {color:#d5ff3e;font-weight:940;font-size:clamp(1.42rem,6.6vw,1.8rem);line-height:1.04;font-variant-numeric:tabular-nums}
@@ -878,4 +878,52 @@ svg.soc-badge { padding:2px; }
 @media (max-height:600px){
   .soc-text .soc-finish:not(.aero-cta) {min-height:65px;padding-block:5px}
   .soc-finish span {gap:1px}
+}
+
+/* Only the preview scrolls. A recipient and a cancellable action stay in
+   reach even in wide view or with a larger system font. */
+.soc-share {
+  width:min(390px,94vw);max-width:94vw;
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  margin:auto;padding:0;overflow:hidden;
+  color:white;line-height:1.28;
+  background:linear-gradient(170deg,#01355791,#02244c 46%,#032749),url('/street/bay-crew.webp') top center/100% auto no-repeat;
+}
+.soc-share[open] {display:flex;flex-direction:column}
+.soc-share::backdrop {background:#001029bd}
+.soc-share-body {overflow:auto;overscroll-behavior:contain;padding:16px}
+.soc .soc-share h2 {margin:0;font:italic 940 clamp(1.35rem,6.6vw,1.8rem)/1.1 var(--aero-font);text-shadow:0 2px 6px #00214b}
+.soc .soc-share p {margin:12px 0 0;font-size:.95rem;color:#deefff}
+.soc .soc-share .soc-share-to {display:flex;align-items:center;gap:6px;color:white;margin:6px 0 14px;text-shadow:0 1px 5px #00214b}
+.soc-share-to bdi {font-weight:850;overflow-wrap:anywhere}
+.soc-share-to svg {flex:none}
+.soc-share .soc-finish,.soc-share-ghost {
+  width:100%;display:flex;align-items:center;min-height:84px;
+  border-radius:16px 6px 16px 6px;border:1px solid #bcf6fe;
+}
+.soc-share-ghost,.soc-text a.soc-share-ghost:not(.aero-cta) {
+  background:url('/street/ghost-trace.webp') right 6px center/auto 96% no-repeat,
+    linear-gradient(165deg,#063568,#02132c 53%,#047da1 88%,#99fdeb 90%,#072c56);
+  background-blend-mode:screen,normal;
+  padding:9px 74px 9px 13px;font-style:italic;font-size:1rem;color:#fff;text-shadow:0 2px 5px #00112f;
+}
+.soc-share-ghost strong {display:block;color:#dbff41;font-size:1.6rem;line-height:1.1}
+.soc-text .soc-share-ghost {width:min(268px,65vw);max-width:100%}
+.soc-text:has(.soc-share-ghost) {padding:3px}
+.soc-text .soc-share-ghost + button {margin:4px;width:calc(100% - 8px);font-size:.92rem}
+@media (max-height:410px) {
+  .soc-share-ghost strong {font-size:1.25rem}
+
+}
+.soc-share footer {
+  display:grid;grid-template-columns:1fr 1.48fr;gap:7px;flex:none;
+  padding:11px;background:linear-gradient(#1254838a,#06224b);
+  border-top:1px solid #85dcff66;
+}
+.soc-share footer button {padding:8px 4px;min-height:46px;font-size:clamp(.89rem,3.8vw,1rem);text-transform:none}
+@media (max-height:410px) {
+  .soc-share-body {padding:10px 12px}
+  .soc-share .soc-finish,.soc-share-ghost {min-height:50px;padding-block:5px}
+  .soc .soc-share p,.soc .soc-share .soc-share-to {margin:5px 0;font-size:.88rem}
+  .soc-share footer {padding:6px 10px}
 }
