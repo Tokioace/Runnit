@@ -23,6 +23,7 @@ import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
 
+const StreetRoutesScreen = lazy(() => import('./screens/StreetRoutesScreen'));
 const MapScreen = lazy(() => import('./screens/MapScreen'));
 const GhostRunScreen = lazy(() => import('./screens/GhostRunScreen'));
 const GpsLabScreen = lazy(() => import('./screens/GpsLabScreen'));
@@ -168,6 +169,9 @@ export default function App() {
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />
           <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/routes" element={auth.user?.sessionSignal
+            ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal} />
+            : <Navigate to="/home" replace />} />
           <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />

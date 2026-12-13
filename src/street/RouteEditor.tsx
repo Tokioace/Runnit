@@ -1,23 +1,35 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useLayoutEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
-import { useRouteSave } from './useRouteSave'
 import { lengthOf, meters, type Point } from './geometry'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
 import { keepPractice, onDevice } from './deviceCourses'
-import { km, type Course } from './Routes'
+import { km } from './courseUnits'
+import type { Course } from './Routes'
 import RouteMap from './RouteMap'
 import Elevation from './ui/Elevation'
 
 const empty:Point[]=[]
-export default function RouteEditor({course,userId}:{course?:Course,userId?:string}){
-  const saveRoute=useRouteSave(userId)
+type EditorProps = {
+  course?:Pick<Course,'id'|'name'|'points'>
+  userId?:string
+  sessionSignal?:AbortSignal
+  saveRoute?:(draft:{name:string;points:Point[];public:boolean;parent?:string},signal:AbortSignal)=>Promise<{id:string}>
+  allowPublic?:boolean
+  allowStart?:boolean
+  preloadMap?:boolean
+}
+
+// The host supplies account persistence. Without it only a temporary,
+// account-scoped draft can be saved. Remount for each owner and course.
+export default function RouteEditor({course,userId,sessionSignal,saveRoute,allowPublic,allowStart,preloadMap}:EditorProps){
+  const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
   const [choices,setChoices]=useState<Walk[]>([])
   const [selected,select]=useState(0)
   const [name,rename]=useState(course?.name||'')
-  const [visibility,share]=useState<'device'|'private'|'public'>(!userId||onDevice(course?.id)?'device':'private')
+  const [visibility,share]=useState<'device'|'private'|'public'>(!userId||!saveRoute||onDevice(course?.id)?'device':'private')
   const [busy,lock]=useState(false)
   const [planning,wait]=useState(false)
   const [error,warn]=useState('')
@@ -25,7 +37,12 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
   const summary=useRef<HTMLDivElement>(null)
   const current=useRef<AbortController>()
   const saving=useRef<AbortController>()
-  useEffect(()=>()=>{current.current?.abort();saving.current?.abort()},[])
+  useLayoutEffect(()=>{
+    function cancel(){current.current?.abort();saving.current?.abort()}
+    function retire(){cancel();expire(true)}
+    sessionSignal?.addEventListener('abort',retire)
+    return ()=>{sessionSignal?.removeEventListener('abort',retire);cancel()}
+  },[sessionSignal])
   // Switching the drawing tool is a preview, never an edit. Keep the
   // requested waypoints and all returned alternatives until a real change.
   // Manual editing starts on the selected path, including snapped A and B.
@@ -43,6 +60,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
   const completed=stops.length>2 && meters(stops[0],stops[stops.length-1])<2
   const defaultName=(completed?'Rundkurs':'Street Run')+' · '+distance
   const step=stops.length<2?0:!manual&&!chosen?1:2
+  if(expired||sessionSignal?.aborted)return <p role="alert">Sitzung beendet. Bitte melde dich erneut an.</p>
   function cancelPlan(){
     current.current?.abort()
     current.current=undefined
@@ -63,7 +81,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     select(0);setChoices([]);move(next)
   }
   async function plan(){
-    if(planning||busy||manual)return
+    if(planning||busy||manual||sessionSignal?.aborted)return
     const c=current.current=new AbortController()
     wait(true);warn('')
     const alarm=setTimeout(()=>c.abort(),14000)
@@ -74,14 +92,16 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     finally{clearTimeout(alarm);if(current.current===c)wait(false)}
   }
   async function save(start:boolean){
-    if(busy||planning||saving.current)return
+    if(busy||planning||saving.current||sessionSignal?.aborted)return
     if(issue){warn(issue);return}
     const title=name.trim()||defaultName
     const c=saving.current=new AbortController()
     lock(true);warn('')
     try{
+      if(visibility!=='device'&&(!userId||!saveRoute||(visibility==='public'&&!allowPublic)))throw Error('Speicherort nicht verfügbar.')
       const data=visibility==='device'?keepPractice(userId,title,points,course?.id):
         await saveRoute({points,name:title,public:visibility==='public',parent:onDevice(course?.id)?undefined:course?.id},c.signal)
+      if(!data?.id)throw Error('Bestätigung fehlt.')
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
     }catch(e){
       if(!c.signal.aborted){warn(e.message);lock(false);saving.current=undefined}
@@ -108,7 +128,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       <button aria-pressed={!manual} onClick={()=>changeTool(false)} disabled={busy}><Route size={17}/>Fußwege</button>
       <button aria-pressed={manual} onClick={()=>changeTool(true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
     </div>
-    <RouteMap points={points} stops={stops} alternatives={alternatives} change={edit}/>
+    <RouteMap requireMapConsent={!preloadMap} sessionSignal={sessionSignal} points={points} stops={stops} alternatives={alternatives} change={edit}/>
     <div className="aero-glass st-box rt-summary" tabIndex={-1} ref={summary}>
       <div className="rt-waypoints">
         <h2>{step===0?<><Route size={21}/>{stops.length?'Ziel B setzen':'Start A setzen'}</>:<>
@@ -120,7 +140,8 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
           <button title="Rundkurs schließen" aria-label="Rundkurs schließen" disabled={busy||stops.length<3||completed} onClick={()=>edit([...stops,stops[0]])}><RotateCcw size={19}/></button>
         </div>}
       </div>
-      {step===0&&<p>{manual?'Gerade Linien. Tippe auf jede Kurve.':'Tippe auf die Karte oder nutze deinen Standort.'} Jeder neue Punkt wird zum Ziel.</p>}
+      {step===0&&<p>{preloadMap?(manual?'Gerade Linien. Tippe auf jede Kurve.':'Tippe auf die Karte oder nutze deinen Standort.'):'Nutze deinen Standort, gib Koordinaten ein oder lade die Karte.'} Jeder neue Punkt wird zum Ziel.</p>}
+      {manual&&!preloadMap&&<p>Skizze mit geraden Linien. Setze einen Punkt an jeder Kurve und prüfe den Weg vor Ort.</p>}
       {step===1&&<>
         {walkStops!==draft&&<p role="status">Für Fußwege sind {MAX_STOPS} von {draft.length} Punkten ausgewählt. Bis zur Bearbeitung oder Berechnung bleibt dein Entwurf unter „Manuell“ erhalten.</p>}
         <p>FOSSGIS erhält beim Suchen die Punkte und deine IP-Adresse. Prüfe den Weg vor Ort.</p>
@@ -136,21 +157,21 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       </>}
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
-        {userId&&<div className="rt-storage" role="group" aria-label="Speicherort">
+        {userId&&saveRoute&&<div className="rt-storage" role="group" aria-label="Speicherort">
           <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Dieser Tab</button>
           <button aria-pressed={visibility==='private'} disabled={busy} onClick={()=>{share('private');warn('')}}><LockKeyhole size={17}/>Privat</button>
-          <button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>
+          {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
-         visibility==='device'?<p>Beim Schließen des Tabs verfallen Strecke und Zeiten.</p>:
+         visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Bleibt nach Abmeldung lokal. Kann beim Schließen der App verloren gehen.'}</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
         <div className="rt-commit">
-          <button disabled={busy||!!issue} onClick={()=>save(false)} className="aero-button" aria-label="Strecke speichern">Speichern</button>
-          <button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>
+          <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'} aria-label="Strecke speichern">Speichern</button>
+          {allowStart&&<button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>}
         </div>
       </>}
     </div>

@@ -5,13 +5,17 @@ import type { Course } from './Routes'
 // Private practice is scoped to the current tab + runner. No public ranking,
 // background sync, raw GPS observations or route coordinates in URLs.
 export const onDevice=(id?:string)=>!!id?.startsWith('local-')
+export function draftOwner(origin:string,userId:string){
+  return 'account:'+JSON.stringify([origin,userId])
+}
 const key=(owner?:string)=>'runnit:practice:v1:'+(owner||'guest')
 export function practiceCourses(owner?:string):Course[]{
   try {
     const rows=JSON.parse(sessionStorage.getItem(key(owner))||'[]')
     if(!Array.isArray(rows))return []
-    return rows.filter(r=>r&&onDevice(r.id)&&r.owner===(owner||'guest')&&!r.public&&
-      Array.isArray(r.points)&&!routeIssue(r.points)&&Array.isArray(r.history)&&typeof r.name==='string')
+    return rows.filter(r=>r&&typeof r.id==='string'&&/^local-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.id)&&r.owner===(owner||'guest')&&!r.public&&
+      Array.isArray(r.points)&&!routeIssue(r.points)&&Array.isArray(r.history)&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=64)
+      .map(row=>({...row,meters:lengthOf(row.points)}))
   }catch{return []}
 }
 function persist(owner:string|undefined,rows:Course[]){

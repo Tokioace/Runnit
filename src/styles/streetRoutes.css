@@ -1,0 +1,29 @@
+.account-routes.aero-page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+.account-routes .rt-titlebar h1{font:italic 900 clamp(1.2rem,6vw,1.9rem)/1.1 var(--aero-font);text-align:center;overflow-wrap:anywhere;min-width:0}
+.account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
+.account-routes .rt-directory p{line-height:1.35}
+.account-routes .rt-titlebar>svg{margin:8px}
+.account-routes .rt-editor .rt-commit:has(>button:only-child){grid-template-columns:1fr}
+/* Local sketches need a discoverable coordinate action before map consent. */
+.account-routes .rt-view:has([data-map=sketch]) .rt-retry{padding:7px 10px;background:#011d3bd6;border-radius:12px;line-height:1.28}
+.account-routes .rt-retry button{border:1px solid #6cdfff99;padding:6px 9px;border-radius:12px;background:#005791}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-retry{grid-column:1/-1}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-manual{grid-area:3/1/4/-1}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) summary span{position:static;text-indent:0;white-space:normal}
+.account-routes .rt-editor .rt-view:has([data-map=sketch]) summary{min-height:44px}
+.account-routes :is(button,a,summary,input){scroll-margin-block:12px calc(88px + env(safe-area-inset-bottom,0px))}
+@media(min-width:650px) and (orientation:landscape) {
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(960px,100%);align-items:center}
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>*{grid-column:2}
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-view{display:flex;grid-area:1/1/7/2}
+  .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map{height:clamp(170px,48dvh,350px)}
+  .account-routes.rt-page[data-route-view=detail] .rt-titlebar{grid-template-columns:44px minmax(0,1fr) 44px}
+}
+
+.account-routes .rt-editor[data-step="2"] .rt-view:has([data-map=sketch]){grid-template-rows:minmax(160px,1fr)}
+.account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch]{height:clamp(170px,calc(100dvh - 475px),425px)}
+@media(orientation:landscape) and (max-height:530px) {
+  .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch],
+  .account-routes.rt-page .rt-editor .rt-view .rt-map[data-map=sketch]{height:clamp(145px,43dvh,225px)}
+  .account-routes.rt-page .rt-editor .rt-view:has([data-map=sketch]){grid-template-rows:auto;}
+}

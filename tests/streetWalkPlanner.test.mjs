@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {footURL, pedestrianChoices, routeIssue,planWalk} from '../src/street/footRoute.ts'
 import {lengthOf} from '../src/street/geometry.ts'
-import {practiceCourses,keepPractice,keepPracticeTime,deletePractice} from '../src/street/deviceCourses.ts'
+import {draftOwner,practiceCourses,keepPractice,keepPracticeTime,deletePractice} from '../src/street/deviceCourses.ts'
 
 const stops=[[9.4294,48.9460],[9.4310,48.9480]]
 const corner=[9.4294,48.9480]
@@ -59,4 +59,18 @@ test('tab training is isolated by account and removable, keeps only progress for
   assert.throws(()=>keepPracticeTime('another',id,[],10000))
   deletePractice(undefined,id)
   assert.deepEqual(practiceCourses(),[])
+})
+
+test('drafts isolate backend and runner, recompute length and reject malformed stored links',()=>{
+  const storage=new Map()
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}})
+  const owner=draftOwner('https://one.invalid','runner')
+  keepPractice(owner,'Loop',primary)
+  for(const other of ['runner',draftOwner('https://two.invalid','runner'),draftOwner('https://one.invalid','peer')]){
+    assert.deepEqual(practiceCourses(other),[])
+  }
+  const [key]=storage.keys()
+  const [valid]=practiceCourses(owner)
+  storage.set(key,JSON.stringify([{...valid,id:'local-not-an-id'},{...valid,meters:1}]))
+  assert.deepEqual(practiceCourses(owner),[valid])
 })

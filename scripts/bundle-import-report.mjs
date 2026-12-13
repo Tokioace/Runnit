@@ -77,7 +77,7 @@ export function assertRegularAppBundle(bundle) {
       code = output.code;
       for (const [id, module] of Object.entries(output.modules)) {
         const path = id.replaceAll('\\', '/').split('?')[0];
-        if (/\/src\/street\/(?:localClient\.ts|Street\.tsx|city\/data\.ts)$/.test(path)) {
+        if (/\/src\/street\/(?:localClient\.ts|Street\.tsx|Routes\.tsx|useRouteSave\.ts|city\/data\.ts)$/.test(path)) {
           throw new Error('Isolated Street preview module in regular build');
         }
         if (!module.renderedLength) continue;

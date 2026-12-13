@@ -20,11 +20,13 @@ type Props = {
   alternatives?: Point[][]
   change?: (stops: Point[]) => void
   showLocation?: boolean
+  requireMapConsent?: boolean
+  sessionSignal?: AbortSignal
   runout?: Point
   onReady?: (mapped: boolean) => void
 }
 type Position = { point: Point, accuracy: number, sampledAt: number }
-type Status = 'loading' | 'mapped' | 'partial' | 'empty' | 'offline' | 'unsupported'
+type Status = 'sketch' | 'loading' | 'mapped' | 'partial' | 'empty' | 'offline' | 'unsupported'
 const coursePitch = PITCH_DEGREES + 6
 const berlin: Point = [13.3822, 52.5175]
 
@@ -125,11 +127,12 @@ function updateLine(map: GLMap, id: string, coordinates: Point[]) {
 }
 
 export default function RouteMap(props: Props) {
-  const {points, stops = points, alternatives, change, showLocation = true, runout} = props
+  const {points, stops = points, alternatives, change, showLocation = true, runout, sessionSignal} = props
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<GLMap>()
   const latest = useRef(props)
-  const [status, setStatus] = useState<Status>('loading')
+  const [status, setStatus] = useState<Status>(props.requireMapConsent ? 'sketch' : 'loading')
+  const sketch = status === 'sketch'
   const [revision, reset] = useState(0)
   const [styleRevision, refresh] = useState(0)
   const [notice, warn] = useState('')
@@ -169,20 +172,25 @@ export default function RouteMap(props: Props) {
     if (!showLocation) {retire();return}
     const visibility = () => document.visibilityState === 'visible' ? boundary() : retire()
     const account = (event:StorageEvent) => {if (event.key === streetAuthPulse) retire()}
+    sessionSignal?.addEventListener('abort', retire)
     window.addEventListener('pagehide', retire)
     window.addEventListener('pageshow', boundary)
     window.addEventListener('storage', account)
     document.addEventListener('visibilitychange', visibility)
     return () => {
       request.current?.abort()
+      sessionSignal?.removeEventListener('abort', retire)
       window.removeEventListener('pagehide', retire)
       window.removeEventListener('pageshow', boundary)
       window.removeEventListener('storage', account)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [showLocation])
+  }, [showLocation, sessionSignal])
 
   useEffect(() => {
+    // No style or viewport tile request until the user opts in. GPS and
+    // coordinate entry can still draw the local SVG without a GL context.
+    if (sketch || sessionSignal?.aborted) return
     const node = host.current!
     const initial = latest.current
     const camera = savedCamera.current
@@ -353,7 +361,7 @@ export default function RouteMap(props: Props) {
       m.remove()
     }
     // Rebuild only on explicit retry. Edits and GPS fixes keep the user's camera.
-  }, [revision])
+  }, [revision, sketch, sessionSignal])
 
   useEffect(() => {
     const m = map.current
@@ -471,7 +479,7 @@ export default function RouteMap(props: Props) {
       m.off('moveend',syncPins)
       markers.forEach(marker => marker.remove())
     }
-  }, [pins, loop, stops, editable, revision, runout])
+  }, [pins, loop, stops, editable, revision, runout, sketch, sessionSignal])
 
   useEffect(() => {
     if (!position || !showLocation) return
@@ -486,10 +494,10 @@ export default function RouteMap(props: Props) {
       marker?.remove()
       window.clearTimeout(timer)
     }
-  }, [position, showLocation, revision])
+  }, [position, showLocation, revision, sketch, sessionSignal])
 
   function locate() {
-    if (document.visibilityState !== 'visible') return
+    if (document.visibilityState !== 'visible' || sessionSignal?.aborted) return
     if (!navigator.geolocation) {warn('Standort nicht verfügbar.');return}
     request.current?.abort()
     const c = request.current = new AbortController()
@@ -518,7 +526,7 @@ export default function RouteMap(props: Props) {
     }, fail, {timeout:10000, maximumAge:0, enableHighAccuracy:true},c.signal)
   }
 
-  const supported = status !== 'unsupported'
+  const supported = !sketch && status !== 'unsupported'
   return <section className="rt-view" data-position={position && showLocation ? true : undefined}>
     <div className="rt-map aero-glass" data-map={status}>
       <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
@@ -539,10 +547,13 @@ export default function RouteMap(props: Props) {
         <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+position.accuracy+' m' : 'Standort'}
       </button>}
       {status !== 'mapped' ? <div className="rt-state" role="status">
-        {status === 'loading' ? 'Karte lädt …' : status === 'partial' ? 'Karte lückenhaft' : status === 'empty' ? 'Keine Wege sichtbar' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}
+        {sketch ? 'Lokale Skizze' : status === 'loading' ? 'Karte lädt …' : status === 'partial' ? 'Karte lückenhaft' : status === 'empty' ? 'Keine Wege sichtbar' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}
       </div> : overview && !stops.length && <div className="rt-state">Ansicht Berlin</div>}
     </div>
-    {status === 'offline' || status === 'partial' || !supported ? <div className="rt-retry">
+    {sketch ? <div className="rt-retry">
+      <span>OpenFreeMap erhält IP-Adresse und Kartenausschnitt. Dein Standort kann erkennbar sein.</span>
+      <button type="button" onClick={()=>setStatus('loading')}>Karte laden</button>
+    </div> : status === 'offline' || status === 'partial' || !supported ? <div className="rt-retry">
       <span>{!supported ? 'Nur Skizze verfügbar.' : status === 'partial' ? 'Karte lückenhaft.' : 'Straßen fehlen.'} {editable ? 'Vor Ort prüfen.' : ''}</span>
       <button type="button" onClick={retry}><RefreshCw size={15}/>Erneut laden</button>
     </div> : null}

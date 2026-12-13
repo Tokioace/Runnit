@@ -1,7 +1,7 @@
 import { requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bell, ChevronRight, Flag, Play, RefreshCw, Swords, Target, Timer, Trophy, UserRound, X, Zap } from 'lucide-react';
+import { Bell, ChevronRight, Flag, Play, RefreshCw, Route, Swords, Target, Timer, Trophy, UserRound, X, Zap } from 'lucide-react';
 import BottomNav from '../components/ui/BottomNav';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { formatRaceTime } from '../lib/runnerHistory';
@@ -173,7 +173,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
               <h1 title={name} data-long={name.length > 10 || undefined}>Hey, {name}!</h1>
               <span>{ready ? (duels ? wins + ' von ' + duels + ' gewonnen' : 'Bereit für deinen Sprint?') : loading ? 'Lade Duelle …' : 'Duelle nicht verfügbar'}</span>
             </div>
-            <Link to={map} className="sr-area"><Swords size={16} aria-hidden /> Karte</Link>
+            <Link to="/routes" className="sr-area" aria-label="Street Routes"><Route size={16} aria-hidden /> Routes</Link>
           </div>
         </header>
         {messagesOpen &&

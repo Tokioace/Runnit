@@ -1,9 +1,11 @@
+import Path from './CoursePath'
 import { km } from './courseUnits'
 import { formatRaceClock as clock } from '../lib/raceTimeDisplay'
-import { lazy, memo, Suspense, useEffect, useState, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navigation, LocateFixed, Search, RouteOff } from 'lucide-react'
 import { api } from './api'
+import { useRouteSave } from './useRouteSave'
 import { onDevice, practiceCourses } from './deviceCourses'
 import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
@@ -26,22 +28,7 @@ type Card=Omit<Tile,'points'> & {start:Point,sketch:ReturnType<typeof courseSket
 function card({points,...route}:Omit<Tile,'points'> & {points:Point[]}):Card {
   return {...route,start:points[0],sketch:courseSketch(points)}
 }
-const Path=memo(function Path({sketch:{first,last,line}}:Pick<Card,'sketch'>){
-  return <svg viewBox="0 0 90 55" className="rt-sketch" aria-hidden>
-    <polyline stroke="var(--aero-lime)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill="none" points={line}/>
-    <g transform={'translate('+first+')'}>
-      <circle r="5" fill="#042346" stroke="#dcff48" strokeWidth="1.5"/>
-      <circle r="2" fill="#fff"/>
-    </g>
-    <g transform={'translate('+last+')'}>
-      {first!==last&&<circle r="3" fill="white" stroke="#011830" strokeWidth="1.5"/>}
-      <path d="M0 -3V-12H9V-6H0" stroke="#012049" strokeWidth="2.6" fill="none" strokeLinejoin="round"/>
-      <path d="M0 -3V-12" stroke="white" strokeWidth="1.2"/>
-      <path d="M0 -12H9V-6H0Z" fill="white"/>
-      <path d="M0 -12h3v3H0zm6 0h3v3H6zm-3 3h3v3H3z" fill="#011731"/>
-    </g>
-  </svg>
-})
+
 function Directory({userId}:Account){
   const [rows,set]=useState<Card[]>()
   const [filter,search]=useState('')
@@ -92,6 +79,10 @@ function Directory({userId}:Account){
 
   </>
 }
+function PreviewEditor({userId,course}:Account & {course?:Course}){
+  const saveRoute=useRouteSave(userId)
+  return <RouteEditor userId={userId} course={course} saveRoute={saveRoute} allowPublic allowStart preloadMap/>
+}
 export default function Streets({userId}:Account){
   const [q]=useSearchParams()
   const id=q.get('id')||q.get('run')||q.get('edit')
@@ -121,7 +112,7 @@ export default function Streets({userId}:Account){
   return <main className="aero-page rt-page" data-route-view={layout}><div className="aero-wrap st-stack">
     <Suspense fallback={<p role="status">{layout==='editor'?'Karte laden …':'Strecke laden …'}</p>}>
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
-      q.has('create')||q.has('edit')?<RouteEditor key={id||'new'} userId={userId} course={active}/>:
+      q.has('create')||q.has('edit')?<PreviewEditor key={JSON.stringify([userId,id])} userId={userId} course={active}/>:
       unavailable?<><p role="alert">Dieser Ghost ist nicht mehr verfügbar.</p>
         <Link className="aero-button" to={'/routes?id='+active.id}>Zur Strecke</Link></>:
       q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={selected}/>:

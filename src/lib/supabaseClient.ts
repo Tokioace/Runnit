@@ -47,4 +47,6 @@ export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || ''
   },
 });
 
+// Namespace local drafts without including credentials or session identifiers.
+export const accountOrigin = new URL(SUPABASE_URL!).origin;
 export type SupabaseClientType = typeof supabase;
