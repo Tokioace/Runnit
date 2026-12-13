@@ -642,3 +642,7 @@ Die Darstellung und die Reihenfolge der Nachrichten bleiben gleich. Bereits entz
 ## V135 · Ergebnis im Chat
 
 Zeit statt Pokal als Hauptinformation. Die bisherigen Kennzeichnungen für persönliche Ergebnisse bleiben erhalten. Im ersten Entwurf war der Kopf im Sprintmotiv verdeckt, daher Schuhdetail wie in der Rangliste. Die Illustration einer Street Route ist kein Ausschnitt der gelaufenen Route.
+
+## V136 · Eine Stimme pro Termin
+
+Zwei Benachrichtigungen mit zwei identischen Abstimmungen waren nach einer verlorenen Antwort in der Empfängeransicht sichtbar. Jetzt nur eine Abstimmung, danach erfolgreiche Wahl und Absage. RUNNIT-Vergleich-v136.pdf, Chromium 440 × 956, lokale Konten.
