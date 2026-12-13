@@ -206,3 +206,7 @@ Die Vorschau für eigene Strecken erbte die Schriftgröße eines übergeordneten
 ## V26 · C · Wiederholung auf der ganzen Bühne
 
 Der kleine Verlauf bot wenig Platz für den eigenen Läufer. In der Großansicht laufen dieselben Messpunkte über die volle Breite. Zunächst fehlten bei 320 × 504 px das Ende der vierten Zeile und ein Teil des Schuhs am Start. Nach der Korrektur stehen die Abschnitte auf kurzen Displays in zwei Spalten. Jeweils Start, Mitte und Ziel sowie zwei gespeicherte Outfits bei identischem Zeitstand in Chromium verglichen. Die Seitenansicht bleibt eine animierte Vektorgrafik. Der Vergleich V26 zeigt den ursprünglichen Einstieg, zwei Iterationen sowie die Grenzen der Darstellung.
+
+## V27 · E und F · Vom Profil zum Vergleich
+
+Direkter Vergleich mit JonasM bei 390 × 844 und 320 × 568 px. In der ersten Fassung schob der Kopfbereich bei 320 × 504 px die beiden Zeiten hinter die Navigation. Die Zurück-Taste steht jetzt neben dem Porträt. Bewegungsrichtung und Blick führen zur Identität und zum Platz im Lorbeerkranz. Das Profil trennt Gesamtwerte und 28 Tage, gestrichelte und volle Linien und ein unbesetztes Achsenpaar. Die 320er Porträts entstanden aus 640er Renderings derselben sieben City-Modelle. Die Gesichtsmimik bleibt stilisiert und statisch. Nachkontrolle mit den Abbildungen der tatsächlich gerenderten App im Vergleich V27.
