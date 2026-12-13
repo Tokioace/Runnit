@@ -758,3 +758,7 @@ Gerade Ansatzkante bei beiden Körpermodellen. Die erste Runde mit fünf ähnlic
 ## V164 · Persönliche Augenpartie
 
 Markant bleibt fokussiert, Oval öffnet die Augen, Schmal bekommt stärker ansteigende äußere Lidwinkel. Die Pupillen bleiben am Zentrum der Verformung und der Lichtreflex folgt der Studiobeleuchtung. Die Prüfung des ersten Entwurfs zeigte zu strenge Brauen bei zwei der lächelnden Gesichter. Die zweite Runde hebt sie zur Nasenwurzel hin an. Die Textur nutzt die bestehende Geometrie, die Vorschau und das Profilbild. Keine zusätzliche Texturdatei.
+
+## V165 · Der nächste Platz
+
+Ein erreichbares Ziel in der bestehenden Dreiergruppe auf Home. Platz 1 bleibt sichtbar. Im lokalen Test mit Rang 100 beträgt der Abstand 43 ms. Die zugehörigen Zeiten werden mit drei Nachkommastellen angezeigt. Die Daten stammen ausschließlich aus der vorliegenden öffentlichen Wertung. Auf 320 × 504 px blieb die Navigation frei. Ein eigener Folgefehler im vollständigen Vergleich wurde dokumentiert.
