@@ -515,8 +515,10 @@ void main(){
       silk=mix(silk,vec3(.76,1.,.06),smoothstep(15.-seam,15.+seam,abs(cut.y)));
       pixel.rgb=silk*surface.r+vec3(.09,.17,.23)*pow(max(0.,surface.r-.32),4.);
     }
-    // Only the front of the rival's head needs the photo-finish detail.
-    if(pass==2. && (take==5. || (rivalKit.a>.5 && centre<.5 && part==1 && cut.x>10.)))
+    // Both saved outfits use the same head materials. The anonymous
+    // ghost keeps its scan effect, including on the face.
+    bool head=part==1&&(cut.x>10.||finishKind>=.375);
+    if(pass==2. && (take==5. || (head&&((take==4.&&centre>.5)||(rivalKit.a>.5&&centre<.5)))))
       pixel.rgb=details(surface.rgb);
   }
 }`;
@@ -652,11 +654,12 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       indices.push(start,start+1,start+2,start,start+2,start+3);
     }
     // Head, visor and hair. The ponytail trails horizontally in the slipstream.
-    if(ghost)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
+    if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
     else form(b+1,skin,[-2,0,0,13],[0,7,7,12],[4,13,slim?10:12,7],[11,17,slim?14:16,4],
       [17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
     form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
-    if(rival&&look.hair===4){
+    const stadium=ghost&&player;
+    if(stadium&&look.hair===4){
       form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
     }else{
       form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
@@ -665,15 +668,15 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
       form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
     }else if(!player||look.accessory===0){
-      if(!ghost)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
-      form(b+(ghost&&!rival?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+      if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
+      form(b+(ghost&&!player?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
     }else if(player&&look.accessory===2){
       sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
     }
     for(const side of [-1,1]){
-      if(!ghost&&(zoe||player&&(look.accessory===4||slim&&look.accessory===0))){
+      if(player&&look.accessory===4||!ghost&&(zoe||player&&slim&&look.accessory===0)){
         hoop(b+1,side,zoe||look.accessory===4?7:5.8);
-      }else if(ghost&&(zoe||rival&&look.accessory===4)){
+      }else if(ghost&&zoe){
         finger(b+1,'#ffb326',[4,0,0,1,side*19],[6,4,2,1,side*19],[16,2,1,1,side*19]);
       }
       if(player&&look.accessory===3){
@@ -739,14 +742,14 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
         form(b,trim,[115,20,24,-3],[118,19,23,-4]);
       }
     }
-    if(rival&&look.hair===1){
+    if(stadium&&look.hair===1){
       // Low-poly curls, kept clear of the headband.
       for(let i=0;i<8;i++){
         const angle=i*Math.PI/4;
         const x=14*Math.sin(angle)-4,z=15*Math.cos(angle),y=48+4*(i%2);
         form(b+1,hair,[40,7,7,x,z],[y,12,11,x,z],[y+7,9,8,x-3,z],[y+11,0,0,x-3,z]);
       }
-    }else if(rival&&look.hair===2){
+    }else if(stadium&&look.hair===2){
       form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
       form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
       form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
@@ -758,13 +761,24 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
           [-89,15+side,spread*1.17],[-120+15*Math.cos(i*9),-56+side+16*Math.sin(i*7.7),
           spread-14+12*Math.cos(i*3)],4.7,true);
       }
+    }else if(stadium&&look.hair===5){
+      // Narrow separate plaits on the existing tail joint. The stadium
+      // uses the light rig, not the film's multilayer fibre shader.
+      form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
+      for(let i=-3;i<=3;i++){
+        const spread=i*11,offset=8*Math.sin(i*3.8);
+        finger(b+2,hair,[-45+offset,1,1,-112+offset,spread],
+          [-27+offset,5,4,-108+offset,spread],[3+offset,6,4,-94,spread*.93],
+          [30+offset,7,5,-72,spread*.78],[51+offset,8,5,-48,spread*.56],
+          [57+offset,7,5,-34,spread*.35],[48,4,3,-17,spread*.17]);
+      }
     }else if(zoe||player&&(look.hair===2||look.hair===5)){
       form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
       for(let i=-2;i<=2;i++){
         const tail=b+2;
         form(tail,hair,[-32+i*6,1,1,-116+Math.abs(i)*9,i*9],[-8+i*5,11,4,-108,i*7],[12+i*4,11,4,-91,i*7],[28+i*3,18,5,-66,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
       }
-    }else if(rival&&look.hair===6){
+    }else if(stadium&&look.hair===6){
       form(b+1,trim,[46,12,12,-10],[50,11,11,-11]);
       form(b+1,hair,[48,10,10,-12],[54,15,14,-14],[62,14,13,-15],[67,10,10,-15],[69,0,0,-15]);
     }else if(player&&look.hair===6){

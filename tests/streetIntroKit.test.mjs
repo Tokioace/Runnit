@@ -193,3 +193,26 @@ test('stadium shirt layers belong only to real outfits and follow their own tors
   assert.deepEqual(panels(introKit(initialLook,false,undefined,true)),[])
   assert.deepEqual(panels(introKit(initialLook,true,undefined,false,false)),[])
 })
+
+test('stadium runners share the selected head and hair mesh on both lanes',()=>{
+  for(const field of ['accessory','hair']){
+    const variants=new Set()
+    for(const id of choices[field].keys()){
+      const look={...initialLook,[field]:id}
+      const {vertices}=introKit(look,true,look)
+      const heads=[[],[]]
+      for(let i=0;i<vertices.length;i+=10){
+        const bone=vertices[i+9]
+        const lane=Math.floor(bone/14)-1
+        const part=bone%14
+        if((lane===0||lane===1)&&part>=1&&part<3)
+          heads[lane].push(...vertices.subarray(i,i+9),part)
+      }
+      assert.deepEqual(heads[0],heads[1])
+      variants.add(JSON.stringify(heads[0]))
+      if(field==='accessory'&&id===0)
+        assert.ok(vertices.some((v,i)=>i%10===9&&v===15.5),'visor needs its reflective material')
+    }
+    assert.equal(variants.size,choices[field].length)
+  }
+})
