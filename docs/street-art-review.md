@@ -474,3 +474,7 @@ Das eigene Bild, die abgesetzte Krone und die intensive neue Rangzahl orientiere
 ## V93 · Ziellinie in der Breite
 
 Das Foto steht neben der Wertung. Bestzeit und Revanche teilen eine gemeinsame Unterkante. Die Titelgröße des Vollbild-Replays richtet sich nach dem rechten Bereich. Die Kontrollpunkte im Stadion bleiben in der kleinsten geprüften Queransicht anwählbar. Auf einem iPhone mit großen seitlichen Sicherheitsabständen ist die Prüfung offen.
+
+## V94 · Persönliche Zeitkarte
+
+Ufer für Street Routes, Startbahn für Solo, Zieleinlauf und Duell für direkte Vergleiche. Uhr und Zielflagge liegen auf der unteren Chromleiste. Die Vorschau zeigt genau die lokale PNG-Datei. Geprüft bei 320 × 504, 390 × 844, 568 × 320 und 844 × 390. Änderungen der Gegnerzeit dürfen einen offenen Entwurf nicht austauschen.
