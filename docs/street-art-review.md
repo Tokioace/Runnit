@@ -602,3 +602,7 @@ Die einzige Zielzeit erhält eine eigene Fotofläche mit schrägem Schachbrettst
 ## V125 · Die Ferse in der Flugphase
 
 Von vorn verschwand die Wade hinter der Knieachse. Die Kniescheibe ist runder und der Wadenmuskel endet flacher. Das Fußgelenk folgt dem gedrehten Unterschenkel. Beim ersten Durchgang wirkte der Schuh auf Höhe der Shorts vom Knie gelöst. In der zweiten Fassung kehrt die Ferse am höchsten Punkt wieder stärker unter die Hüfte zurück. Die Silhouette zeigt weiterhin die Grenzen des stilisierten Gelenkmodells.
+
+## V126 · Unterbrechung statt Fehlstart
+
+Nach Rückkehr ins Dokument bleibt der gestoppte Lauf sichtbar. Beim Vergleich auf 390 × 844 ist die untere Aktion teilweise hinter dem Dock. Den Bereich für das Streckenbild im Fehlerzustand an den Platzbedarf der Meldung anpassen.
