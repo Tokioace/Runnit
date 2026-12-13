@@ -1,0 +1,105 @@
+/* The authenticated entry uses the Street art and the regular five-tab dock. */
+.street-dashboard {
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.street-dashboard .sr-stage {
+  width:100%;
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  padding-bottom:12px;
+}
+.street-dashboard .sr-stage .sr-panels { flex:none; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.street-dashboard .sr-area { min-height:44px; }
+.street-dashboard .sr-welcome { width:60%; }
+.street-dashboard #dashboard-messages {
+  padding:6px 6px 6px 14px;
+  margin-bottom:var(--gap);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.street-dashboard #dashboard-messages button { flex-shrink:0; }
+.street-dashboard .dashboard-distance {
+  font:italic 900 clamp(2.9rem,14vw,5.25rem)/1.1 var(--aero-font);
+  letter-spacing:-.05em;
+  padding:0 .12em;
+  margin-block:auto;
+  filter:drop-shadow(0 3px 1px #00234b);
+}
+@supports (background-clip:text) {
+  .street-dashboard .dashboard-distance {
+    background:var(--aero-silver);
+    background-clip:text;
+    color:transparent;
+    -webkit-text-stroke:1px white;
+  }
+}
+.street-dashboard .dashboard-ghost {
+  background:
+    url('/street/ghost-trace.webp') 97% center / auto 96% no-repeat,
+    linear-gradient(90deg,#001739ed,#00347655),url('/street/lanes.webp') center / cover;
+  background-blend-mode:screen,normal,normal;
+}
+.street-dashboard .dashboard-results {
+  grid-column:1/-1;
+  padding:7px 14px 12px;
+  font-variant-numeric:tabular-nums;
+}
+.street-dashboard .dashboard-results > * + * { border-top:1px solid #ace4ff5c; }
+.street-dashboard .dashboard-results a { min-height:44px; padding-block:8px; }
+.street-dashboard .dashboard-results h2 { color:#e7faff; }
+.street-dashboard .dashboard-results strong { font:italic 860 clamp(1.05rem,4.6vw,1.4rem)/1.25 var(--aero-font); color:var(--aero-lime); }
+.street-dashboard .dashboard-records { display:block; }
+.street-dashboard .dashboard-records h2 svg:last-child { margin-left:auto; }
+.street-dashboard .dashboard-records div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:7px; }
+.street-dashboard .dashboard-records span { display:grid; text-align:center; }
+.street-dashboard .dashboard-records span+span { border-left:1px solid #ace4ff5c; }
+.street-dashboard .dashboard-last,.street-dashboard .dashboard-goal {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:4px;
+  align-items:center;
+  overflow-wrap:anywhere;
+}
+.street-dashboard .dashboard-last span { grid-row:2; }
+.street-dashboard .dashboard-last strong { grid-row:1/3; grid-column:2; }
+.street-dashboard .dashboard-archive { display:flex; align-items:center; justify-content:space-between; color:var(--aero-cyan); }
+.street-dashboard .dashboard-goal { padding-top:10px; }
+.street-dashboard .dashboard-goal progress { grid-column:1/-1; width:100%; height:.75rem; accent-color:var(--aero-lime); }
+.street-dashboard > .runnit-game-dock {
+  position:relative;
+  flex:none;
+  background:linear-gradient(#164c70,#042041 47%,#02162e 92%);
+  box-shadow:0 -1px 0 #92ddff,0 -5px 13px #00132a63;
+  border:0;
+  border-radius:0;
+}
+.street-dashboard .runnit-game-dock [aria-current] {
+  background:var(--aero-press);
+  color:var(--aero-navy);
+  text-shadow:none;
+  box-shadow:inset 0 1px 2px white;
+}
+@media (min-width:560px) and (max-height:540px) and (orientation:landscape) {
+  .street-dashboard .sr-stage { grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,.5fr)); grid-template-rows:auto auto 1fr; }
+  .street-dashboard .sr-head { grid-area:1/1; }
+  .street-dashboard .sr-stage .sr-sprint { grid-area:2/1/4/2; align-self:start; }
+  .street-dashboard .dashboard-distance { font-size:2.5rem; }
+  .street-dashboard .dashboard-ghost { grid-area:1/2; }
+  .street-dashboard .sr-panels .sr-rivals { grid-area:1/3; }
+  .street-dashboard .dashboard-results { grid-area:2/2/4/4; }
+  .street-dashboard #dashboard-messages { grid-column:1/-1; grid-row:1; }
+  .street-dashboard .sr-stage:has(#dashboard-messages) { display:block; }
+  .street-dashboard .sr-stage:has(#dashboard-messages) .sr-panels { display:flex; flex-direction:column; }
+  .street-dashboard .sr-stage:has(#dashboard-messages) .sr-sprint { width:100%; }
+}
+@media (max-height:735px) {
+  .street-dashboard .dashboard-distance { font-size:2.55rem; }
+  .street-dashboard .dashboard-results { padding:3px 10px 8px; }
+  .street-dashboard .dashboard-results a { padding-block:6px; }
+  .street-dashboard .dashboard-records div { margin-top:3px; }
+}
