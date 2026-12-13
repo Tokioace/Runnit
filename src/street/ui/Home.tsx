@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
-import { Badge, eventPath, profilePath, stamp } from '../social/shared';
+import { Badge, boardClock, boardMargin, eventPath, profilePath, stamp } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -151,10 +151,18 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
     read();
     return ()=>{close();update.close();controller.abort();};
   },[userId,distance,attempt]);
+  const clock=boardClock(scores??[]);
+  const mine=board?.mine;
+  const podium=mine&&scores?.some(s=>s.id===userId);
+  const rival=podium?scores.find(s=>s.id!==userId):undefined;
+  const delta=rival?mine.ms-rival.ms:0;
+  const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #1':' vorn');
   return <section className="aero-glass sr-standings">
-    <Link className="sr-board-title" to={'/leaderboard?distance='+distance+'&all=1'}>
-      <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · Global</span></h2>
-      {board?.mine && !scores?.some(s => s.id===userId) && <b>Du #{board.mine.rank}</b>}
+    <Link className="sr-board-title" to={'/leaderboard?distance='+distance+'&all=1'}
+      state={rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
+      aria-label={rival?'Rangliste · '+distance+' m · Global · '+split+' · Mit '+rival.name+' vergleichen':undefined}>
+      <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · <em>Global</em>{rival&&<i className="sr-split">{split}</i>}</span></h2>
+      {mine&&!podium&&<b>Du #{mine.rank}</b>}
       <ChevronRight aria-hidden />
     </Link>
     <div className="sr-board-body" aria-busy={board === undefined}>
@@ -166,7 +174,7 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
               {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
             </span>
             <b>{entry.id===userId ? 'Du' : entry.name}</b>
-            <strong>{formatRaceTime(entry.ms)}</strong>
+            <strong>{clock(entry.ms)}</strong>
           </Link>
         </li>
       ))}</ol> : board === null

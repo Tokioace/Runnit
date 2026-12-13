@@ -1,5 +1,10 @@
 // Home → history, distance-specific boards and personal DNA. No live accounts.
 import assert from 'node:assert/strict'
+import {join} from 'node:path'
+async function shot(page,name){
+  const dir=process.env.STREET_QA_OUTPUT
+  if(dir)await page.screenshot({path:join(dir,name+'.jpg'),quality:92})
+}
 
 const origin = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173').origin
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
@@ -70,6 +75,7 @@ try {
       [guestRow(distance,'East',7100),guestRow(distance,'West',7100),guestRow(distance,'North',7350)]
     return {json:{leaders}}
   })
+  await shot(guest,'guest')
   const panel = await guest.locator('.sr-standings').elementHandle()
   const original = await layout(guest)
   await choose(guest,60)
@@ -94,6 +100,42 @@ try {
   assert(await panel.evaluate(el=>el.isConnected))
   await guest.close()
 
+  // The target comes from the current public sprint board, never the
+  // runner's private profile or a previous distance. Compare exact ties too.
+  let remove=false
+  const tight=await home('/',(action,{distance})=>{
+    if(action==='session')return {json:{id:'qa',name:'QA'}}
+    if(action==='social.inbox')return {json:{rooms:[],invites:[]}}
+    if(action==='social.profile')return {json:{level:1,xp:0,records:{100:8920},medals:[],dna:{},recent:[]}}
+    if(action==='social.board'){
+      const ms=distance===100?10860:distance===60?7120:6300
+      const mine={id:'qa',name:'QA',ms,rank:distance===100?2:1}
+      const lead={id:'light',name:'Light',ms:ms+(distance===100?-1:distance===50?60:0),rank:distance===50?2:1}
+      const tail={id:'bolt',name:'Bolt',ms:ms+90,rank:remove?2:3}
+      return {json:{mine,similar:tail,scores:remove?[{...mine,rank:1},tail]:[mine,lead,tail].sort((a,b)=>a.ms-b.ms)}}
+    }
+  })
+  await tight.getByRole('button',{name:'Tutorial überspringen'}).tap()
+  await tight.setViewportSize({width:320,height:504})
+  for(const [m,split] of [[50,'0,06 s vorn'],[60,'Gleichauf'],[100,'1 ms bis #1']]){
+    await choose(tight,m)
+    await ready(tight)
+    assert.equal(await tight.locator('.sr-split').innerText(),split)
+  }
+  assert.deepEqual(await tight.locator('.sr-standings li strong').allTextContents(),['10,859 s','10,860 s','10,95 s'])
+  await shot(tight,'close')
+  await tight.locator('.sr-board-title').tap()
+  await tight.locator('.soc-pressure').waitFor()
+  assert.match(await tight.locator('.soc-duo').innerText(),/Light/)
+  await tight.goBack()
+  await ready(tight)
+  remove=true
+  await tight.locator('.sr-board-title').tap()
+  await tight.getByText(/Vergleich ist nicht mehr verfügbar/).waitFor()
+  assert.equal(await tight.locator('.soc-pressure').count(),0)
+  assert.doesNotMatch(await tight.locator('.soc-results').innerText(),/Light/)
+  await tight.close()
+
   let profiles=0
   const runner = await home('/',action=>{
     if (action==='session') return {json:{id:'local',name:'Avery'}}
@@ -115,6 +157,7 @@ try {
   assert.deepEqual(await layout(runner),personalLayout)
   assert.equal(await runner.locator('.sr-dna strong').innerText(),'28,8 km/h')
   assert.equal(await runner.locator('.sr-records strong').innerText(),'7,23 s')
+  await shot(runner,'profile')
   await choose(runner,50)
   await ready(runner)
   assert.deepEqual(await layout(runner),personalLayout)
@@ -146,6 +189,7 @@ try {
       await choose(demo,m)
       await ready(demo)
       await verifyLinks(demo,m,'/city')
+      if(m===100)await shot(demo,width+'-'+height)
       assert.equal(await demo.locator('.sr-records').getAttribute('href'),'/city/stats?distance='+m)
       assert.equal(await demo.locator('.sr-dna p span').innerText(),m+' m')
       assert.deepEqual(await layout(demo),initial,'Distance layout at '+width+'×'+height+' on '+m+' m')
@@ -159,6 +203,13 @@ try {
       assert.deepEqual(covered,[], 'Home targets under the dock or another control at '+width+'×'+height+' on '+m+' m')
     }
   }
+  assert.equal(await demo.locator('.sr-split').innerText(),'0,12 s bis #1')
+  await demo.locator('.sr-board-title').tap()
+  await demo.locator('.soc-pressure').waitFor()
+  assert.match(await demo.locator('.soc-duo').innerText(),/JonasM/)
+  assert.equal(await demo.locator('.soc-pressure strong').innerText(),'0,12 s zurück')
+  await demo.goBack()
+  await ready(demo)
   await choose(demo,60)
   assert.deepEqual(artRequests,['/street/bay-crew.webp'],'only the selected crew image should load on the demo home')
   await demo.locator('.sr-records').click()

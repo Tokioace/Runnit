@@ -30,10 +30,22 @@ export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owne
 export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
 // Keep the decimal places consistent within a photo finish. This is
 // the stored difference, not a claim about sensor accuracy.
+const thousandths=(ms:number)=>(ms/1000).toFixed(3).replace('.',',')+' s';
 export function comparisonTime(ms:number,gap:number) {
-  return gap>0&&gap<10 ? (ms/1000).toFixed(3).replace('.',',')+' s' : sec(ms);
+  return gap>0&&gap<10 ? thousandths(ms) : sec(ms);
 }
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
+export const boardMargin=(gap:number)=>gap%10===0?sec(gap):gap+' ms';
+// A tie on the clock should never hide the reason for different places.
+// Check the two neighbours on the sorted board, including equal-time groups.
+export function boardClock(scores:{ms:number}[]){
+  const close=new Set<number>();
+  for(let i=1;i<scores.length;i++){
+    const a=scores[i-1].ms,b=scores[i].ms;
+    if(b>a&&b-a<10){close.add(a);close.add(b)}
+  }
+  return (ms:number,gap=0)=>close.has(ms)?thousandths(ms):comparisonTime(ms,gap);
+}
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 // Social views default to the 60 m table. Preserve a deliberate sprint choice
 // from that table through the profile, request and race proposal.
