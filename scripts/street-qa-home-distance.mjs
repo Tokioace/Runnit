@@ -174,6 +174,57 @@ try {
   assert.doesNotMatch(await tight.locator('.soc-results').innerText(),/Light/)
   await tight.close()
 
+  // Public snapshot only. The closest overall runner could be slower;
+  // the next rank must be the one immediately ahead, including ties.
+  let boundary=false
+  const chase=await home('/',(action,{distance})=>{
+    if(action==='session')return {json:{id:'qa',name:'Avery'}}
+    if(action==='social.inbox')return {json:{rooms:[],invites:[]}}
+    if(action==='social.profile')return {json:{level:1,xp:0,records:{100:8920},medals:[],dna:{},recent:[]}}
+    if(action==='social.board'){
+      const gap=distance===100?43:distance===60?0:85
+      const start=distance===100?10860:distance===60?7200:6020
+      const scores=Array.from({length:98},(_,i)=>({id:'c'+i,name:'Leo'+i,ms:start-1000+i*9,rank:i+1}))
+      const target={id:'target',name:'Zoe',ms:start-gap,rank:99}
+      const mine={id:'qa',name:'Avery',ms:start,rank:distance===100?100:distance===60?99:boundary?101:128}
+      const similar={id:'next',name:'Dax',ms:start+1,rank:101}
+      return {json:{mine,similar,scores:[...scores,target,distance===50?{id:'cut',name:'Kim',ms:start-24,rank:100}:mine]}}
+    }
+  })
+  await chase.getByRole('button',{name:'Tutorial überspringen'}).tap()
+  await ready(chase)
+  await inspectHome(chase,'chase')
+  const positions=()=>chase.locator('.sr-place').allTextContents()
+  assert.deepEqual(await positions(),['1','99','100'])
+  assert.equal(await chase.locator('.sr-split').innerText(),'43 ms bis #99')
+  assert.deepEqual(await chase.locator('.sr-standings li strong').allTextContents(),['9,86 s','10,817 s','10,860 s'])
+  const baseline=await layout(chase)
+  await choose(chase,60)
+  await ready(chase)
+  assert.deepEqual(await positions(),['1','98','99'])
+  assert.equal(await chase.locator('.sr-split').innerText(),'127 ms bis #98')
+  assert.deepEqual(await layout(chase),baseline)
+  await choose(chase,50)
+  await ready(chase)
+  assert.deepEqual(await positions(),['1','2','3'])
+  assert.equal(await chase.locator('.sr-board-title b').innerText(),'Du #128')
+  assert.equal(await chase.locator('.sr-split').count(),0)
+  assert.deepEqual(await layout(chase),baseline)
+  await choose(chase,100)
+  await ready(chase)
+  boundary=true
+  await choose(chase,50)
+  await ready(chase)
+  assert.deepEqual(await positions(),['1','100','101'])
+  assert.equal(await chase.locator('.sr-split').innerText(),'24 ms bis #100')
+  await choose(chase,100)
+  await ready(chase)
+  await chase.locator('.sr-board-title').tap()
+  await chase.locator('.soc-pressure').waitFor()
+  assert.match(await chase.locator('.soc-duo').innerText(),/Zoe/)
+  assert.deepEqual(await chase.locator('.soc-duo strong').allTextContents(),['10,860 s','10,817 s'])
+  await chase.close()
+
   // A 3.42 km record should never read as hundreds of sprint seconds.
   let readRecord=false
   const trail=await home('/',(action,data)=>{

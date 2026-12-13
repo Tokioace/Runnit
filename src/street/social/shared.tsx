@@ -45,7 +45,7 @@ export function boardClock(scores:{ms:number}[]){
     const a=scores[i-1].ms,b=scores[i].ms;
     if(b>a&&b-a<10){close.add(a);close.add(b)}
   }
-  return (ms:number,gap=0)=>close.has(ms)?thousandths(ms):comparisonTime(ms,gap);
+  return (ms:number,gap=0)=>close.has(ms)||gap%10!==0?thousandths(ms):sec(ms);
 }
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});

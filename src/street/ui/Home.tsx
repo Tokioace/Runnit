@@ -130,10 +130,23 @@ export function SprintNumber({ distance }: {distance:number}) {
   </div>;
 }
 
+// Keep the leader in view. Skip equal times when chasing a better rank.
+// The public list can end just before our row. Rank N proves that all N−1
+// faster scores are present only when the returned prefix is long enough.
+function homeStandings({scores,mine}:Board,userId?:string){
+  const first=scores.slice(0,3);
+  if(!mine || mine.id!==userId)return {scores:first};
+  if(first.some(s=>s.id===userId))return {scores:first,mine,rival:first.find(s=>s.id!==userId)};
+  if(scores.length<3 || mine.rank>scores.length+1)return {scores:first,mine};
+  const faster=scores[mine.rank-2];
+  const rival=faster ?? scores[0];
+  return {scores:[scores[0],rival===scores[0]?scores[1]:rival,mine],mine,rival};
+}
+
 function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
   // Keep the panel and its actions mounted, but never render a previous
   // distance's scores or error under the newly selected heading.
-  const [result, setResult] = useState<{distance:SprintDistance; board:Board|null}>();
+  const [result, setResult] = useState<{distance:SprintDistance; board:ReturnType<typeof homeStandings>|null}>();
   const [attempt, retry] = useState(0);
   const board = result?.distance === distance ? result.board : undefined;
   const scores = board?.scores;
@@ -148,7 +161,7 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
             name:row.name,ms:row.ms,id:row.user_id,rank:all.findIndex(s=>s.ms===row.ms)+1
           }))};
       if(!controller.signal.aborted){
-        setResult({distance,board:{scores:response.scores.slice(0,3), mine:response.mine}});
+        setResult({distance,board:homeStandings(response,userId)});
       }
     },()=>{ if(!controller.signal.aborted) setResult({distance, board:null}); });
     const read=()=>{ void update.refresh(true); };
@@ -158,16 +171,15 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
   },[userId,distance,attempt]);
   const clock=boardClock(scores??[]);
   const mine=board?.mine;
-  const podium=mine&&scores?.some(s=>s.id===userId);
-  const rival=podium?scores.find(s=>s.id!==userId):undefined;
-  const delta=rival?mine.ms-rival.ms:0;
-  const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #1':' vorn');
+  const rival=board?.rival;
+  const delta=rival&&mine?mine.ms-rival.ms:0;
+  const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #'+rival?.rank:' vorn');
   return <section className="aero-glass sr-standings">
     <Link className="sr-board-title" to={'/leaderboard?distance='+distance+'&all=1'}
       state={rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
       aria-label={rival?'Rangliste · '+distance+' m · Global · '+split+' · Mit '+rival.name+' vergleichen':undefined}>
       <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · <em>Global</em>{rival&&<i className="sr-split">{split}</i>}</span></h2>
-      {mine&&!podium&&<b>Du #{mine.rank}</b>}
+      {mine&&!scores?.some(s=>s.id===userId)&&<b>Du #{mine.rank}</b>}
       <ChevronRight aria-hidden />
     </Link>
     <div className="sr-board-body" aria-busy={board === undefined}>
@@ -179,7 +191,7 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
               {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
             </span>
             <b>{entry.id===userId ? 'Du' : entry.name}</b>
-            <strong>{clock(entry.ms)}</strong>
+            <strong>{clock(entry.ms,entry.id===userId||entry.id===rival?.id?Math.abs(delta):0)}</strong>
           </Link>
         </li>
       ))}</ol> : board === null
