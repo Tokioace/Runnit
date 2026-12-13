@@ -718,3 +718,7 @@ Nach dem Rückwechsel vom illustrierten Ersatzbild steht die Läuferin wieder se
 ## V154 · Coach im Querformat
 
 Das Logo rahmt den Coach von oben ein. Die Strecke bleibt bis zum unteren Fensterrand sichtbar. Verglichen bei 568 × 320 mit Zak und Zoe. Bei 390 × 615 und 390 × 633 ist die Sprechblase rechts neben dem Gesicht ohne inneres Scrollen bedienbar.
+
+## V155 · Abgelehnter privater Start
+
+Die Schaltfläche im Fehlerfall führt jetzt zum Termin. Die Ruhefläche unter dem Distanzmotiv bleibt der Fehlermeldung vorbehalten. Auf 320 × 504 passt der komplette Dialog, aber die bisherige Chatansicht positioniert die Karte zunächst zu weit oben im Verlauf.

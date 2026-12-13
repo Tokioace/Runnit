@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V154 · Code der Web-App `5eec0a7d` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V155 · Code der Web-App `18fbfd1e` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V154
+## Aktueller Prüfstand V155
+
+- Bei abgelehnter privater Einladung führt „Termin prüfen“ zum ursprünglichen Beitrag und ersetzt die alte Kartenseite im Verlauf. Der öffentliche und der private Ablauf benutzen weiterhin ihre bisherigen Schreibwege.
+- Mit STREET_QA_WITHDRAW=1 in reserved genau ein privater Versuch, keine Standorte bei drei Testkonten und kein Überlauf bei 320, 390 und 568 CSS-Pixeln. Normaler privater Ablauf, 1.781 Tests, zehn Paketprüfungen, beide Builds und TypeScript bestanden. Im öffentlichen host-Test fiel delayed-loss vor der Auswahl mit „Letzter Standort“ aus. Die übrigen fünf Fälle bestanden.
+- Nächster Schritt im isolierten Zweig ist die Sichtbarkeit der Zusage im verlinkten Chatbeitrag. Danach den GPS-Aussetzer im öffentlichen Test mit einer genauen Zeitfolge prüfen.
+
+## V154
 
 - Bei 568 × 320 blieben 20 Pixel der Audioreihe verdeckt. Die kleine Queransicht kombiniert die Coach- und Audioauswahl. Das Logo steht über dem Coach. Bei großer Schrift oder zusätzlicher Fehlermeldung bleibt der Inhalt scrollbar.
 - Street-Build, coach-modes und welcome mit beiden Coaches, aktivierter und deaktivierter Stimme über 20 Kombinationen bestanden. Kein Versatz am Dialogrand, keine abgeschnittenen Inhalte und alle Tasten mindestens 44 CSS-Pixel groß. Simulierte Fensterhöhen. Die Browserleisten selbst liegen außerhalb der App.
-- Nächster Schritt im isolierten Zweig ist die gezielte Überprüfung des privaten 1v1-Startdialogs bei wenig Höhe.
 
 ## V153
 
@@ -806,7 +811,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V154 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V155 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
