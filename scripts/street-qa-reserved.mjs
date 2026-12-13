@@ -16,7 +16,7 @@ const district=createDistrict(origin,geolocation)
 const issues=[],writes=[]
 async function runner(prefix){
   const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},isMobile:true,hasTouch:true,
-    geolocation,permissions:['geolocation'],serviceWorkers:'block'})
+    geolocation,permissions:['geolocation'],serviceWorkers:'block',timezoneId:'Europe/Berlin'})
   page.setDefaultTimeout(15000)
   page.on('pageerror',e=>issues.push(e.message))
   let id='guest'
@@ -192,6 +192,35 @@ try{
       await b.shot('joined')
       await a.shot('matched')
     }
+  }
+  if(process.env.STREET_QA_WINDOW==='1'){
+    // Synthetic inbox only. The Berlin autumn clock change is deliberately
+    // ambiguous: two different instants both display as 02:30.
+    const page=third.page
+    const time=Date.parse('2026-10-25T02:30:00+02:00')
+    const startUntil=time+3600000
+    const next={id:123,room:'clock-test',title:'ClockTest',time,startUntil,
+      voted:true,agreed:true,privateDuel:true,mode:'duel',distance:60}
+    await page.route('**/api/street',async r=>{
+      if(r.request().postDataJSON().action!=='social.inbox')return r.fallback()
+      const response=await r.fetch()
+      await r.fulfill({response,json:{...await response.json(),next,events:[next]}})
+    })
+    await page.bringToFront()
+    await page.clock.install({time:new Date(startUntil-60000)})
+    await page.goto('/rivals')
+    const reminder=page.getByRole('link',{name:/ClockTest/})
+    await reminder.waitFor()
+    assert.match(await reminder.innerText(),/02:30 (MEZ|GMT\+1)/)
+    await page.getByText('Termine',{exact:true}).tap()
+    await reminder.waitFor()
+    await third.shot('repeat-hour')
+    await page.context().setOffline(true)
+    await page.clock.fastForward(62000)
+    await reminder.waitFor({state:'detached'})
+    await page.getByText('Inbox',{exact:true}).tap()
+    assert.equal(await reminder.count(),0)
+    console.log('PASS repeated local hour and offline expiry of private invitation')
   }
   assert.deepEqual(issues,[])
 }finally{await browser.close()}

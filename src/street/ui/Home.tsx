@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
-import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, stamp } from '../social/shared';
+import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, planTime } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -22,7 +22,7 @@ type Inbox = {
   rooms: { name: string; unread: number; muted: boolean }[];
   invites: unknown[];
   notices?: {name:string,ms:number,distance:number,route?:string}[];
-  next?: { room: string; id?: number; privateDuel?: boolean; title: string; distance: number | null; time: number };
+  next?: { room: string; id?: number; privateDuel?: boolean; title: string; distance: number | null; time: number; startUntil?: number };
 };
 export type ProfileSnapshot = {
   medals: Award[];
@@ -57,8 +57,12 @@ export function useSnapshot(userId?: string, includeInbox = true) {
         window.clearTimeout(expiry);
         // Only refresh when this plan rolls over. A hidden tab already
         // refreshes on its return. Never ask again for an expired reminder.
-        const delay=(inbox?.next?.time ?? 0)-Date.now();
+        const delay=(inbox?.next?.startUntil ?? inbox?.next?.time ?? 0)-Date.now();
         if(delay>0 && delay<2147483647)expiry=window.setTimeout(()=>{
+          if (live && inbox?.next?.startUntil && Date.now() >= inbox.next.startUntil) {
+            setSnapshot(previous => previous?.inbox === inbox
+              ? { ...previous, inbox: { ...inbox, next: undefined } } : previous);
+          }
           if(live && !document.hidden)read();
         },delay+1);
       }
@@ -196,7 +200,7 @@ function Dashboard({ userId, name }: HomeProps) {
   const [{ distance, mode }, choose] = useState(() => sprintSelection(search));
   const race = 'distance='+distance+'&mode='+mode.id;
   useEffect(() => rememberSprint(race), [race]);
-  const next = inbox?.next && inbox.next.time > Date.now() ? inbox.next : null;
+  const next = inbox?.next && (inbox.next.startUntil ?? inbox.next.time) > Date.now() ? inbox.next : null;
   const pending = !!userId && !snapshot && !failed;
   const nickname = name?.trim() || 'Runner';
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
@@ -267,7 +271,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? stamp(next.time) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
             {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"

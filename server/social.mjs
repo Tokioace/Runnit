@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { determineDuelOutcome, validateDuelResultRows } from '../src/lib/duelOutcome.ts';
 import { profilePerformance } from '../src/lib/profilePerformance.ts';
 import { runnerMedals } from '../src/lib/runnerMedals.ts';
+import { PRIVATE_START_WINDOW_MS } from '../src/street/privatePlan.ts';
 import { SPRINT_DISTANCES as distances, RECORDED_DISTANCES } from '../src/lib/sprintDistance.ts';
 
 // Local beta only. No Supabase credentials, remote grants, service role or social
@@ -290,10 +291,16 @@ export async function social({db, userId, action, data = {}}) {
             if(agreed)choice=guest;
           }
           const time=choice===null ? body.times.find(t=>t>now) : body.times[choice];
-          if(time>now) events.push({id:row.id,room:row.room,title:entry.name,distance:body.distance || null,
+          // Keep the link to the agreement while a late start is allowed.
+          // This is a chat reminder, never evidence of a live match.
+          const startUntil=agreed && time<=now ? time+PRIVATE_START_WINDOW_MS : null;
+          if(time>now || startUntil>now) events.push({id:row.id,room:row.room,title:entry.name,distance:body.distance || null,
+            ...(startUntil?{startUntil}:{}),
             mode,time,voted:row.choice!==null,muted:entry.muted,...(privateDuel?{privateDuel,agreed}:{})});
         }
-        events.sort((a,b)=>a.time-b.time);
+        // Upcoming plans retain priority. Among past appointments the
+        // most recent is the most useful fallback for the home shortcut.
+        events.sort((a,b)=>a.startUntil ? b.startUntil ? b.time-a.time : 1 : b.startUntil ? -1 : a.time-b.time);
         const preferences=settings(me);
         return {events:events.slice(0,40),next:preferences.notices?events.find(e=>!e.muted&&(e.privateDuel?e.agreed:e.voted)):null,
           notices:preferences.listed&&preferences.notices?overtakes():[],rooms:entries.filter(e=>e.joined),invites:entries.filter(e=>!e.joined),

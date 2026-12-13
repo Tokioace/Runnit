@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {parseGeographyPoint} from '../src/lib/duelLocation.ts'
 import {meters} from '../src/street/geometry.ts'
+import {PRIVATE_START_WINDOW_MS} from '../src/street/privatePlan.ts'
 
 import {isSprintDistance as sprint} from '../src/lib/sprintDistance.ts'
 import {MAX_LIVE_FIX_AGE_MS} from '../src/lib/sprintGps.ts'
@@ -53,7 +54,7 @@ function filter(rows, query) {
 // recipient comes from the room and their vote, never from a URL alone.
 function reservation(db,user,plan,distance,now){
   if(!Number.isSafeInteger(plan?.post)||typeof plan.room!=='string'||
-    !Number.isSafeInteger(plan.slot)||Math.abs(plan.slot-now)>=3600000)reject()
+    !Number.isSafeInteger(plan.slot)||Math.abs(plan.slot-now)>=PRIVATE_START_WINDOW_MS)reject()
   const row=db.prepare(`SELECT p.body,b.user AS peer,v.choice,h.choice AS hostChoice
     FROM sr_posts p JOIN sr_rooms r ON r.id=p.room AND r.pair IS NOT NULL
     JOIN sr_members a ON a.room=r.id AND a.user=p.author AND a.joined IS NOT NULL

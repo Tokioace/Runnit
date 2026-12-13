@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {database} from '../server/street.mjs'
 import {social} from '../server/social.mjs'
@@ -45,6 +46,61 @@ test('direct duel reminders use the same agreed slot for both runners, including
   assert.equal((await inbox('red')).next.time,plan.slot)
   await vote(-1)
   for(const id of ['red','blue'])assert.equal((await inbox(id)).events.length,0)
+})
+
+test('an agreed appointment stays reachable on the selected minute and until the exact private start cutoff',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const {plan,call,vote,create}=await direct(t)
+  await vote(1)
+  const selected=plan.slot+30000
+  t.mock.timers.setTime(selected)
+  for(const user of ['red','blue']){
+    const {events,next}=await call(user,'inbox')
+    assert.equal(next?.id,plan.post)
+    assert.equal(next.time,selected)
+    assert.equal(next.startUntil,selected+3600000)
+    assert.deepEqual(events,[next])
+  }
+  assert.deepEqual((await call('other','inbox')).events,[])
+  await call('red','mute',{room:plan.room,muted:true})
+  t.mock.timers.setTime(selected+3599999)
+  assert.equal((await call('red','inbox')).next,undefined)
+  assert.equal((await call('blue','inbox')).next.id,plan.post)
+  t.mock.timers.setTime(selected+3600000)
+  assert.deepEqual((await call('blue','inbox')).events,[])
+  assert.throws(()=>create({plan:{...plan,slot:selected}}))
+})
+
+test('upcoming votes remain first, with the most recent past agreement as fallback',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const {plan,call,vote}=await direct(t)
+  await vote(0)
+  const add=async offset=>{
+    const {id:post}=await call('red','send',{room:plan.room,nonce:randomUUID(),kind:'plan',
+      times:[plan.slot+offset],mode:'duel',distance:60})
+    await call('blue','vote',{room:plan.room,post,choice:0})
+    return post
+  }
+  const later=await add(60000)
+  const future=await add(1800000)
+  t.mock.timers.setTime(plan.slot+61000)
+  const {events,next}=await call('blue','inbox')
+  assert.equal(next.id,future)
+  assert.deepEqual(events.map(e=>e.id),[future,later,plan.post])
+  await call('red','cancel',{post:future,room:plan.room})
+  assert.equal((await call('red','inbox')).next.id,later)
+  await call('blue','vote',{room:plan.room,post:later,choice:-1})
+  assert.equal((await call('red','inbox')).next.id,plan.post)
+})
+
+test('only agreed private appointments may remain after the scheduled time',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  for(const options of [{crew:true},{mode:'solo'},{}]){
+    const {call,plan,vote}=await direct(t,options)
+    if(options.crew||options.mode)await vote(0)
+    t.mock.timers.setTime(plan.slot+30001)
+    for(const id of ['red','blue'])assert.deepEqual((await call(id,'inbox')).events,[])
+  }
 })
 
 test('a muted invitation stays in the schedule but does not resurface as the next private duel',async t=>{

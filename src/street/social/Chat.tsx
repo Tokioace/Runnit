@@ -1,4 +1,4 @@
-import type { SprintPlan } from '../privatePlan'
+import { PRIVATE_START_WINDOW_MS, type SprintPlan } from '../privatePlan'
 import { km } from '../courseUnits';
 import { formatRaceClock } from '../../lib/raceTimeDisplay';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -345,11 +345,11 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
       {p.votes.map(v=><small key={v.id}>{v.name} · {v.choice===-1?'abgelehnt':stamp(times[v.choice])}</small>)}
       {privateDuel&&<div className="soc-private"><LockKeyhole size={17} aria-hidden/>
         <span>{legacy?'Dieser ältere Termin hat keinen Rennmodus. Plant ein neues Duell.':!slot?reply?.choice===-1?'Termin abgelehnt':reply?'Wählt dieselbe Startzeit.':mine?'Warte auf Zusage':'Tippe zur Zusage auf die Uhrzeit.':
-          wait<=-3600000?'Termin vorbei':wait>=3600000?'Privater Start ab '+stamp(slot-3600000):
+          wait<=-PRIVATE_START_WINDOW_MS?'Termin vorbei':wait>=PRIVATE_START_WINDOW_MS?'Privater Start ab '+stamp(slot-PRIVATE_START_WINDOW_MS):
           mine?distance+' m · Startpunkt nur für euch.':distance+' m · '+p.name+' legt den Startpunkt fest.'}</span></div>}
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
-        {privateDuel?invite&&Math.abs(wait)<3600000&&
+        {privateDuel?invite&&Math.abs(wait)<PRIVATE_START_WINDOW_MS&&
           <Link className="aero-cta" state={{plan:invite}} to={start+'&private=1'+(mine?'':'&view=list')}>
             {mine?'Zur Karte':'Zum Duell'}
           </Link>:start&&<Link className="aero-cta" to={start}>{mode==='duel'?'Offene Karte':mode==='route'?'Zur Streckenlobby':'Lauf öffnen'}</Link>}

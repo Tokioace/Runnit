@@ -1,8 +1,8 @@
 import { km } from '../courseUnits';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, UserRoundPlus, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, noticeTime, stamp, useSocial,
+import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, noticeTime, stamp, planTime, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 import RunnerLookup from './RunnerLookup';
@@ -21,6 +21,18 @@ function Mail({me}:{me:string}) {
   const [crew,setCrew]=useState('');
   const nav=useNavigate();
   const {value,status,act,busy,setFeedback}=useSocial<Inbox>('inbox',{},5000);
+  // The last inbox can remain visible offline. Expire reminders on the
+  // device even when the next server snapshot cannot be read.
+  const [wake,expire]=useState(0);
+  const now=Date.now();
+  const events=value?.events.filter(e=>(e.startUntil??e.time)>now)??[];
+  const next=value?.next && (value.next.startUntil??value.next.time)>now ? value.next : null;
+  const deadline=Math.min(...events.map(e=>e.startUntil??e.time),next?.startUntil??next?.time??Infinity);
+  useEffect(()=>{
+    if(!Number.isFinite(deadline))return;
+    const timer=window.setTimeout(()=>expire(n=>n+1),Math.min(2147483647,Math.max(0,deadline-Date.now()+1)));
+    return ()=>window.clearTimeout(timer);
+  },[deadline,wake]);
   const target=(id:string)=>{
     const params=new URLSearchParams(query);
     params.set('room',id);params.delete('to');
@@ -37,8 +49,8 @@ function Mail({me}:{me:string}) {
     {!value&&!status&&<p role="status">Posteingang wird geladen …</p>}
     {value && tab==='Inbox'&&<>
       {query.has('route')&&<p>Chat wählen, um deine öffentliche Strecke zu teilen.</p>}
-      {value.next&&<section className="aero-glass"><h2><CalendarClock size={20}/> {value.next.privateDuel?'Privates 1v1':'Nächster Termin'}</h2>
-        <Link className="soc-line" to={eventPath(value.next)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
+      {next&&<section className="aero-glass"><h2><CalendarClock size={20}/> {next.privateDuel?'Privates 1v1':'Nächster Termin'}</h2>
+        <Link className="soc-line" to={eventPath(next)}>{next.title} · {planTime(next)}<ChevronRight/></Link>
       </section>}
       {value.notices.length>0&&<section className="aero-glass"><h2><Crown size={20}/> Rekordwechsel</h2>
         {value.notices.map(n=><div className="soc-takeover" key={n.id}>
@@ -75,13 +87,13 @@ function Mail({me}:{me:string}) {
       </section></>}
     {tab==='Termine'&&value&&<section className="aero-glass">
       <h2><CalendarClock size={20}/> Geplante Läufe</h2>
-      {!value.events.length&&<>
+      {!events.length&&<>
         <p>Rennanfragen und Crew-Termine erscheinen hier.</p>
         <button className="aero-cta" onClick={()=>setTab('Inbox')}><MessageCircle size={19}/> Im Chat planen</button>
       </>}
-      {value.events.map(e=><Link className="soc-line" key={e.id} to={eventPath(e)}>
+      {events.map(e=><Link className="soc-line" key={e.id} to={eventPath(e)}>
         <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
-          <small>{stamp(e.time)} · {e.agreed?'Privat vereinbart':e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
+          <small>{stamp(e.time)} · {e.startUntil?planTime(e):e.agreed?'Privat vereinbart':e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
       </Link>)}
     </section>}
     {tab==='Runner'&&<section className="aero-glass">

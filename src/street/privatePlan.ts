@@ -1,5 +1,8 @@
 import { isSprintDistance } from '../lib/sprintDistance.ts'
 
+// The agreed slot authorizes a private start strictly inside ±1 hour.
+export const PRIVATE_START_WINDOW_MS = 60 * 60 * 1000
+
 // Routing context only. Room membership, the agreed time, recipient and
 // distance are checked against the direct conversation on the server.
 export type SprintPlan = {
