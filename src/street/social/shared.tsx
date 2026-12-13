@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Flag, MessageCircle, UserRoundPlus } from 'lucide-react';
 import { api } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -83,21 +83,45 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     feedback?<p role="alert">{feedback}</p>:null;
   return {value:snapshot?.key===key ? snapshot.value : undefined,status,act,busy,setFeedback};
 }
-export function Screen({title,back='/',children}:{title:string,back?:string,children:ReactNode}) {
-  return <main className="aero-page"><div className="aero-wrap soc">
-    <header className="soc-head"><Link to={back} aria-label="Zurück" className="aero-glass"><ChevronLeft/></Link>
-      <h1 className="aero-title">{title}</h1></header>
-    {children}
-  </div></main>;
+type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';
+type ScreenProps = {
+  title:string;
+  scene:Scene;
+  back?:string;
+  caption?:ReactNode;
+  children:ReactNode;
+};
+
+export function Screen({title,scene,back='/',caption,children}:ScreenProps) {
+  return <main className={'aero-page soc-scene soc-'+scene}>
+    <div className="aero-wrap soc">
+      {scene==='chat'&&<img className="soc-brand" src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>}
+      <header className="soc-head">
+        <Link to={back} aria-label="Zurück" className="aero-glass"><ArrowLeft/></Link>
+        <div>
+          <h1 className="aero-title">{title}</h1>
+          {caption&&<div className="soc-caption">{caption}</div>}
+        </div>
+      </header>
+      {children}
+    </div>
+  </main>;
 }
-export function Login() {
-  return <Screen title="Street Rivals"><section className="aero-glass">
-    <h2>Deine Crew wartet</h2><p>Melde dich für private Chats, Rennanfragen und den Vergleich deiner Zeiten an.</p>
-    <Link to="/login" className="aero-cta">Anmelden</Link>
-  </section></Screen>;
+
+export function Login({rankings=false}:{rankings?:boolean}) {
+  const next=rankings?'leaderboard':'rivals';
+  return <Screen title={rankings?'Street Rankings':'Rivals'} scene={rankings?'standings':'rivals'}>
+    <section className="aero-glass soc-gate">
+      <h2>{rankings?<Flag/>:<MessageCircle/>}{rankings?'Die Bestenliste':'Deine Crew wartet'}</h2>
+      <p>{rankings?'Vergleiche freigegebene Wettkampfzeiten in deiner Stadt, im Land und weltweit.':'Plane Rennen im privaten Chat, lade deine Crew ein und fordere andere Runner heraus.'}</p>
+      <Link to={'/login?next=%2F'+next} className="aero-cta">Anmelden <ChevronRight size={20}/></Link>
+      <Link to={'/login?register=1&next=%2F'+next} className="aero-button"><UserRoundPlus size={19}/> Neues Testkonto</Link>
+    </section>
+  </Screen>;
 }
 export function Badge({name}:{name:string}) {
-  return <span aria-hidden="true" className="soc-badge">{Array.from(name).slice(0,2).join('').toUpperCase()}</span>;
+  const initials=name.trim().split(/\s+/u).map(part=>Array.from(part)[0]).slice(0,2);
+  return <span aria-hidden="true" className="soc-badge">{initials.join('').toUpperCase()}</span>;
 }
 export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
   return <div className="soc-tabs aero-glass">{options.map(o=><button type="button" key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;

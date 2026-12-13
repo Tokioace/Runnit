@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarClock, Flag, Play, Send, UserPlus } from 'lucide-react';
+import { CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { Badge, Screen, Tabs, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
 import Voice from './Voice';
+import Runner from '../motion/Runner';
 
 export default function Chat({me,room}:{me:string,room:string}) {
   const [query]=useSearchParams();
@@ -19,6 +20,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const [peer,setPeer]=useState<Person>();
   const [muted,setMuted]=useState<boolean>();
   const nav=useNavigate();
+  const portrait=useId();
   const last=t?.posts[t.posts.length-1]?.id;
   const seen=useRef(0);
   const log=useRef<HTMLDivElement>(null);
@@ -49,23 +51,30 @@ export default function Chat({me,room}:{me:string,room:string}) {
     showLatest();
   });
   const control:Action=(name,data,done)=>act(name,{...data,room},done);
-  return <Screen title={t?.title || 'Chat'} back="/rivals">
+  return <Screen title={t?.title || 'Chat'} scene="chat" back="/rivals" caption={t&&(
+    t.direct ? <><LockKeyhole size={15}/> Privater Chat</> :
+      <><UsersRound size={17}/> {t.people.filter(m=>m.joined).length} in der Crew</>
+  )}>
     {status}
     {!t&&!status&&<p role="status">Chat wird geladen …</p>}
     {t&&<>
       <Tabs options={['Chat','Rennen','Route','Info']} current={tab} set={setTab}/>
       {t.pending&&<section className="aero-glass">Anfrage gesendet. Sobald sie angenommen wurde, könnt ihr euch schreiben.</section>}
-      {tab==='Chat'&&!t.pending&&<section className="aero-glass">
+      {tab==='Chat'&&!t.pending&&<section className="aero-glass soc-conversation">
+        {/* One shared portrait instance, even when the thread has 50 posts. */}
+        <svg width="0" height="0" aria-hidden="true" className="soc-symbols">
+          <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={me} head/></symbol></defs>
+        </svg>
         <div ref={log} className="soc-log" role="log" aria-label="Nachrichten">
           {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
-          {t.posts.map(p=><Bubble key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
-          {!last&&<p>Noch keine Nachrichten.</p>}
+          {t.posts.map(p=><Bubble portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
+          {!last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
         </div>
         {before?<button className="aero-button" onClick={showLatest}>Zum aktuellen Chat</button>:<>
-          <form className="soc-tools" onSubmit={e=>{e.preventDefault();send('text',{text:message})}}>
+          <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();send('text',{text:message})}}>
             <input maxLength={1000} value={message} disabled={busy} onChange={e=>setMessage(e.target.value)}
               placeholder="Nachricht schreiben …" aria-label="Nachricht"/>
-            <button disabled={busy||!message.trim()} className="aero-cta" aria-label="Senden"><Send size={18}/></button>
+            <button disabled={busy||!message.trim()} className="aero-cta" aria-label="Senden"><Send size={20} fill="currentColor"/></button>
           </form>
           <details><summary>Sprachnachricht, Profil oder Ergebnis</summary>
             <Voice busy={busy} send={(voice,done)=>send('voice',{voice},done)}/>
@@ -91,14 +100,14 @@ export default function Chat({me,room}:{me:string,room:string}) {
       </section>}
       {(tab==='Rennen'||tab==='Route')&&!t.pending&&<Proposal key={tab} sharing={tab==='Route'} routeId={query.get('route')} send={send} busy={busy} crew={!t.direct}/>}
       {tab==='Info'&&<section className="aero-glass">
-        <h2>{t.direct?'Privater Chat':'Mitglieder'}</h2>
+        <h2><UsersRound size={22}/>{t.direct?'Privater Chat':'Mitglieder'}</h2>
         {t.people.map(m=><div key={m.id} className="soc-line">
-          <Link className="soc-grow" to={profilePath(m.id)}>{m.name}{!m.joined?' · eingeladen':''}</Link>
+          <Badge name={m.name}/><Link className="soc-grow" to={profilePath(m.id)}>{m.name}{!m.joined?' · eingeladen':''}</Link>
           {t.owner===me&&m.id!==me&&!t.direct&&<button className="aero-button" onClick={()=>control('kick',{id:m.id})}>Entfernen</button>}
         </div>)}
         {!t.direct&&t.owner===me&&<>
           <p>Neue Mitglieder sehen den bisherigen Verlauf.</p>
-          <form className="soc-tools" onSubmit={e=>{e.preventDefault();control('lookup',{name:invite},setPeer)}}>
+          <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();control('lookup',{name:invite},setPeer)}}>
             <input required placeholder="Exakter Runner-Name" aria-label="Runner-Name" value={invite} onChange={e=>{setInvite(e.target.value);setPeer(undefined)}}/>
             <button className="aero-button">Suchen</button>
           </form>
@@ -111,21 +120,21 @@ export default function Chat({me,room}:{me:string,room:string}) {
           <button className="aero-button" onClick={()=>{if(confirm('Chat verlassen? Als Gründer löschst du diesen Chat für alle.')) control('leave',{},()=>nav('/rivals'))}}>Verlassen</button>
         </div>
       </section>}
-      {tab==='Chat'&&!t.pending&&<div className="soc-tools">
-        {!t.direct&&t.owner===me&&<button className="aero-button" onClick={()=>setTab('Info')}>Freunde einladen</button>}
+      {tab==='Chat'&&!t.pending&&<div className="soc-tools soc-pair">
+        {!t.direct&&t.owner===me&&<button className="aero-button" onClick={()=>setTab('Info')}><UserPlus size={19}/>Freunde einladen</button>}
         <button className="aero-cta" onClick={()=>setTab('Rennen')}><CalendarClock size={18}/> Rennen planen</button>
       </div>}
     </>}
   </Screen>;
 }
-function Bubble({p,room,me,act,report}:{p:Post,room:string,me:string,act:Action,report:()=>void}) {
+function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:string,me:string,act:Action,report:()=>void}) {
   const [voice,setVoice]=useState('');
   const mine=p.author===me;
   const {result,times,distance}=p.body;
   const mode=p.body.mode || (p.body.route?'route':'duel');
   const start=mode==='duel'?'/map?distance='+distance:mode==='route' ? p.route&&'/routes?run='+encodeURIComponent(p.route.id)+'&duel=1':'/ghost-run?mode='+mode+'&distance='+distance;
-  const plan=times&&<div>
-    <b>{modeName[mode]}{distance?' · '+distance+' m':''} · {p.cancelled?'Abgesagt':'Startzeit'}</b>
+  const plan=times&&<div className="soc-poll">
+    <b><CalendarClock size={18}/>{modeName[mode]}{distance?' · '+distance+' m':''} · {p.cancelled?'Abgesagt':'Startzeit'}</b>
     {!p.cancelled&&<>
       <div className="soc-tools">{times.map((time,i)=><button key={time} className="aero-button" disabled={time<=Date.now()}
         aria-pressed={p.votes.some(v=>v.id===me&&v.choice===i)} onClick={()=>act('vote',{post:p.id,choice:i})}>
@@ -138,19 +147,21 @@ function Bubble({p,room,me,act,report}:{p:Post,room:string,me:string,act:Action,
     </>}
   </div>;
   return <article className={mine?'soc-post own':'soc-post'}>
-    <Link to={profilePath(p.author)}><Badge name={p.name}/>{p.name} · {stamp(p.at)}</Link>
-    <div className="soc-text">
+    <Link to={profilePath(p.author)}>
+      {mine?<svg className="soc-badge" aria-hidden="true" viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>:<Badge name={p.name}/>}
+      <b>{p.name}</b> <time dateTime={new Date(p.at).toISOString()}>{stamp(p.at)}</time></Link>
+    <div className={'soc-text'+(p.kind==='text'?' soc-message':'')}>
       {p.body.text}
       {p.kind==='voice'&&(voice?<audio controls src={voice}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
-      {p.kind==='profile'&&<Link to={profilePath(p.author)}>Runner DNA ansehen ›</Link>}
-      {result&&<Link to={profilePath(p.author)}>{Math.round(result.distance)} m · {sec(result.ms)}{result.eligible===false||result.eligible===0?' · Persönlich':''} ›</Link>}
+      {p.kind==='profile'&&<Link to={profilePath(p.author)}><Dna size={20}/>Runner DNA ansehen ›</Link>}
+      {result&&<Link to={profilePath(p.author)}><Trophy size={18}/>{Math.round(result.distance)} m · {sec(result.ms)}{result.eligible===false||result.eligible===0?' · Persönlich':''} ›</Link>}
       {p.body.challenge&&(p.cancelled?<small>Ghost zurückgezogen</small>:<>
         <Link className="aero-cta" to={'/ghost-run?mode=ghost&distance='+p.body.challenge.distance+'&room='+encodeURIComponent(room)+'&post='+p.id}>
           Ghost · {p.body.challenge.distance} m · {sec(p.body.challenge.ms)}
         </Link>
         {mine&&<button className="aero-button" onClick={()=>act('cancel',{post:p.id})}>Freigabe zurückziehen</button>}
       </>)}
-      {p.body.route&&(p.route?<Link to={'/routes?id='+encodeURIComponent(p.route.id)}>{p.route.name} · {(p.route.meters/1000).toFixed(2)} km ›</Link>:'Strecke nicht verfügbar')}
+      {p.body.route&&(p.route?<Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(p.route.id)}><MapPin size={20}/>{p.route.name} · {(p.route.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} km ›</Link>:'Strecke nicht verfügbar')}
       {plan}
     </div>
     {!mine&&<button className="soc-report" aria-label="Nachricht melden" onClick={()=>{
@@ -172,7 +183,7 @@ function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:stri
     return ()=>c.abort();
   },[]);
   return <section className="aero-glass">
-    <h2>{sharing?'Strecke teilen':crew?'Crew-Termin':'Rennanfrage'}</h2>
+    <h2>{sharing?<Route size={23}/>:<CalendarClock size={22}/>}{sharing?'Strecke teilen':crew?'Crew-Termin':'Rennanfrage'}</h2>
     <form onSubmit={e=>{e.preventDefault();send(sharing?'route':'plan',{mode,distance,route,times:times.map(t=>Date.parse(t))})}}>
       <label>Strecke<select value={route} onChange={e=>setRoute(e.target.value)}>
         <option value="">{sharing?'Öffentliche Strecke wählen':'Sprint'}</option>

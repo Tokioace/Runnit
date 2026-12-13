@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, Flame, Medal, MessageCircle, Swords, Trophy } from 'lucide-react';
+import { Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, Login, Screen, Tabs, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
@@ -14,6 +14,10 @@ type Runner = Person & {
   medals:Award[], recent:(Result & {eligible:boolean,routeId?:string})[], comparison:Comparison,
 };
 const number = (value:number|null, unit:string, factor=1) => value===null ? 'Offen' : `${(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`;
+const awards: Record<string,typeof Medal> = {
+  'first-duel':Swords, 'first-ghost':Timer, 'triple-distance':Flag,
+  'first-win':Crown, record:Trophy, steady:Footprints, route:Route,
+};
 const modes:Record<string,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
 
 export default function CommunityProfile({userId}:Account) {
@@ -25,16 +29,23 @@ function Profile({id,me}:{id:string,me:string}) {
   const [distance,setDistance]=useState(60);
   const {value:p,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
   const own=id===me;
-  return <Screen title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}>
+  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}>
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
-      <section className={'soc-hero aero-glass'+(p.level>=3?' soc-award-rim':'')}>
-        <div className="soc-profile-head">{own?<RunnerAvatar userId={me} head className="soc-avatar"/>:<Badge name={p.name}/>}<div>
-          <h2 className="aero-title">{p.name}</h2>
-          <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
-        </div></div>
-        {own?<Link to="/rivals?tab=privacy" className="aero-button">Freigaben verwalten</Link>:<div className="soc-tools">
+      <section className={'soc-bio'+(p.level>=3?' soc-award-rim':'')}>
+        <div className="soc-profile-head">
+          {own?<RunnerAvatar userId={me} portrait className="soc-avatar"/>:<Badge name={p.name}/>}
+          <div className="aero-glass">
+            <h2>{p.name}</h2>
+            <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
+            {!p.private&&<div className="soc-progress">
+              <strong>Lvl {p.level}</strong><progress aria-label="Level-Fortschritt" value={p.xp%100} max="100"/>
+              <span>{p.xp} XP</span>
+            </div>}
+          </div>
+        </div>
+        {own?<Link to="/rivals?tab=privacy" className="soc-access"><ShieldCheck size={18}/> Freigaben verwalten</Link>:<div className="soc-tools soc-contact">
           <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
           <button disabled={busy} className="soc-plain" onClick={()=>{
@@ -45,14 +56,15 @@ function Profile({id,me}:{id:string,me:string}) {
       {!p.private&&<>
         <Tabs options={['Runner DNA','Verlauf','Belohnungen']} current={tab} set={setTab}/>
         {tab==='Runner DNA'&&<>
+          <DnaRadar comparison={p.comparison}>
+            <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
+          </DnaRadar>
           <section className="aero-glass">
             <h2><Activity size={21}/> Aktuelle Form</h2>
-            <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
             <FormGraph form={p.form}/>
             <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p>
           </section>
-          <DnaRadar comparison={p.comparison}/>
-          <section className="aero-glass"><h2>Leistungsprofil</h2>
+          <section className="aero-glass"><h2><Zap size={21}/>Leistungsprofil</h2>
             <dl className="soc-metrics"><div><dt>Tempo</dt><dd>{number(p.dna.speed,'km/h',3.6)}</dd></div>
               <div><dt>Beschleunigung</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
               <div><dt>Konstanz</dt><dd>{number(p.dna.spread,'s',.001)}</dd></div>
@@ -71,8 +83,8 @@ function Profile({id,me}:{id:string,me:string}) {
             <Link to={'/rivals?duel&to='+encodeURIComponent(id)} className="aero-cta">{p.h2h.n?'Revanche planen':'Rennen planen'}</Link>
           </section>}
         </>}
-        {tab==='Verlauf'&&<section className="aero-glass"><h2>Letzte Läufe</h2>
-          {!p.recent.length&&<p>Hier erscheinen deine abgeschlossenen Läufe.</p>}
+        {tab==='Verlauf'&&<section className="aero-glass"><h2><History size={21}/>Letzte Läufe</h2>
+          {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
           {p.recent.map(r=><div className="soc-line" key={r.id}>
             <div className="soc-grow"><b>{modes[r.mode]||'Sprint'} · {Math.round(r.distance)} m</b><small>{stamp(r.created)}{own&&!r.eligible?' · Persönlich':''}</small></div>
             <strong>{sec(r.ms)}</strong>
@@ -80,15 +92,19 @@ function Profile({id,me}:{id:string,me:string}) {
           </div>)}
           {own&&<Link className="aero-button" to="/stats">Laufstatistik öffnen</Link>}
         </section>}
-        {tab==='Belohnungen'&&<section className="aero-glass">
+        {tab==='Belohnungen'&&<section className="aero-glass soc-awards">
           <h2><Medal size={22}/> Level {p.level}</h2>
           <p>{p.xp} XP gesamt · {100-p.xp%100} XP bis Level {p.level+1}</p>
           <progress aria-label="XP bis zum nächsten Level" max={100} value={p.xp%100}/>
           <p className="soc-note">Jede Medaille vergibt ihre XP einmal. Deine Wettkampfwertung bleibt unabhängig.</p>
-          {p.medals.map(a=><div key={a.id} className={'soc-line'+(a.earned?' soc-earned':'')}>
-            <Medal size={23}/><div className="soc-grow"><b>{a.name}</b><small>{a.description}</small></div>
-            <small>{a.earned?'+':'Noch offen · '}{a.xp} XP</small>
-          </div>)}
+          {p.medals.map(a=>{
+            const Icon=awards[a.id] || Star;
+            return <div key={a.id} className={'soc-line'+(a.earned?' soc-earned':'')}>
+              <span className="soc-medal"><Icon size={22}/></span>
+              <div className="soc-grow"><b>{a.name}</b><small>{a.description}</small></div>
+              <strong>{a.earned?'+':<small>Offen</small>}{a.xp} XP</strong>
+            </div>;
+          })}
           {p.level>=3&&<p className="soc-award-rim">Cyan-Profilrahmen freigeschaltet</p>}
         </section>}
       </>}
@@ -99,8 +115,19 @@ function FormGraph({form}:{form:number[]}) {
   if(!form.length) return <p>In diesem Zeitraum gibt es keine Zeiten über diese Distanz.</p>;
   const slow=Math.max(...form),fast=Math.min(...form);
   const span=slow-fast||1;
-  return <div className="soc-form" aria-label={'Zeiten in chronologischer Reihenfolge: '+form.map(sec).join(', ')} role="img">
-    {form.map((ms,i)=><div key={i} style={{'--soc-bar-height':(32+68*(slow-ms)/span)+'%'} as React.CSSProperties}
-      title={sec(ms)}><span/><small>{sec(ms)}</small></div>)}
-  </div>;
+  const points=form.map((ms,i)=>[form.length===1 ? 150 : 8+284*i/(form.length-1), 82-72*(slow-ms)/span]);
+  return <figure className="soc-form">
+    <figcaption>{form.length} {form.length===1?'Lauf':'Läufe'} · Bestzeit <strong>{sec(fast)}</strong></figcaption>
+    <svg viewBox="0 0 300 96" role="img" aria-label={'Zeiten in chronologischer Reihenfolge: '+form.map(sec).join(', ')}>
+      <defs><linearGradient id="soc-form-fill" x2="0" y2="1">
+        <stop stopColor="#d0ff00" stopOpacity=".6"/><stop offset="1" stopColor="#82ff00" stopOpacity=".03"/>
+      </linearGradient></defs>
+      {points.length>1&&<>
+        <polygon points={'8,96 '+points.join(' ')+' 292,96'} fill="url(#soc-form-fill)"/>
+        <polyline points={points.join(' ')} stroke="var(--aero-lime)" strokeWidth="3" fill="none"/>
+      </>}
+      {points.map(([x,y],i)=><circle cx={x} cy={y} key={i} r="4" fill="white" stroke="var(--aero-lime)" strokeWidth="2"><title>{sec(form[i])}</title></circle>)}
+    </svg>
+    <details><summary>Alle Zeiten anzeigen</summary><ol>{form.map((ms,i)=><li key={i}>{sec(ms)}</li>)}</ol></details>
+  </figure>;
 }

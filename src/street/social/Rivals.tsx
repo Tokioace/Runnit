@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BellOff, CalendarClock, ChevronRight, Crown, Plus, Search, UsersRound } from 'lucide-react';
+import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Badge, Login, Screen, Tabs, modeName, profilePath, sec, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
@@ -27,11 +27,11 @@ function Mail({me}:{me:string}) {
     return '/rivals?'+params;
   };
   const open=({id}:Person)=>nav(target(id));
-  return <Screen title="Rivals">
-    <div className="soc-tools">
-      <Link to={profilePath(me)} className="aero-button">Meine DNA</Link>
-      <Link to="/leaderboard" className="aero-button"><Crown size={18}/> Ranglisten</Link>
-    </div>
+  return <Screen title={tab==='Crew'?'Crew':'Rivals'} scene={tab==='Crew'?'crew':'rivals'}
+    caption={<>
+      <Link to={profilePath(me)}><Dna size={19}/>Meine DNA</Link>
+      <Link to="/leaderboard"><Crown size={19}/>Ranglisten</Link>
+    </>}>
     <Tabs options={['Inbox','Termine','Runner','Crew','Privat']} current={tab} set={setTab}/>
     {status}
     {!value&&!status&&<p role="status">Posteingang wird geladen …</p>}
@@ -47,7 +47,7 @@ function Mail({me}:{me:string}) {
           <button disabled={busy} className="aero-button" onClick={()=>act('dismiss',{run:n.id})}>Gelesen</button>
         </div>)}
       </section>}
-      {value.invites.length>0&&<section className="aero-glass"><h2>Einladungen</h2>
+      {value.invites.length>0&&<section className="aero-glass"><h2><Envelope size={20}/>Einladungen</h2>
         {value.invites.map(r=><div key={r.id}>
           <p><b>{r.inviter}</b> · {r.direct?'Privater Chat':r.name}</p>
           <div className="soc-tools">
@@ -56,31 +56,34 @@ function Mail({me}:{me:string}) {
           </div>
         </div>)}
       </section>}
-      <section className="aero-glass">
-        <h2>Nachrichten</h2>
+      <section className="aero-glass soc-mail">
+        <h2><MessageCircle size={21}/>Nachrichten</h2>
         {value.rooms.map(r=><Link className="soc-line" key={r.id} to={target(r.id)}>
-          {r.direct?<Badge name={r.name}/>:<UsersRound/>}
+          {r.direct?<Badge name={r.name}/>:<span className="soc-crew-badge"><UsersRound size={23}/></span>}
           <div className="soc-grow"><b>{r.name}</b>
             <small>{r.pending?'Anfrage gesendet':stamp(r.activity)}</small></div>
           {r.muted?<BellOff size={16}/>:!!value.settings.notices&&r.unread>0&&<strong>{r.unread} neu</strong>}<ChevronRight size={16}/>
         </Link>)}
         {!value.rooms.length&&<p>Noch keine Chats. Finde einen Runner über seinen Namen oder lade Freunde in deine Crew ein.</p>}
-        <div className="soc-tools">
+        <div className="soc-tools soc-pair">
           <button className="aero-cta" onClick={()=>setTab('Runner')}><Plus size={18}/> Chat starten</button>
-          <button className="aero-button" onClick={()=>setTab('Crew')}>Neue Crew</button>
+          <button className="aero-button" onClick={()=>setTab('Crew')}><UsersRound size={18}/> Neue Crew</button>
         </div>
       </section></>}
     {tab==='Termine'&&value&&<section className="aero-glass">
       <h2><CalendarClock size={20}/> Geplante Läufe</h2>
-      {!value.events.length&&<p>Rennanfragen und Crew-Termine erscheinen hier.</p>}
+      {!value.events.length&&<>
+        <p>Rennanfragen und Crew-Termine erscheinen hier.</p>
+        <button className="aero-cta" onClick={()=>setTab('Inbox')}><MessageCircle size={19}/> Im Chat planen</button>
+      </>}
       {value.events.map(e=><Link className="soc-line" key={e.id} to={target(e.room)+'&post='+e.id}>
         <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
           <small>{stamp(e.time)} · {e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
       </Link>)}
     </section>}
     {tab==='Runner'&&<section className="aero-glass">
-      <h2>{duel?'Duell anfragen':'Runner finden'}</h2>
-      {!to&&<form className="soc-tools" onSubmit={e=>{e.preventDefault();act('lookup',{name:search},setRunner)}}>
+      <h2><UserRoundPlus size={20}/>{duel?'Duell anfragen':'Runner finden'}</h2>
+      {!to&&<form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();act('lookup',{name:search},setRunner)}}>
         <input aria-label="Runner-Name" placeholder="Exakter Runner-Name" required value={search} onChange={e=>{setSearch(e.target.value);setRunner(undefined)}}/>
         <button disabled={busy} className="aero-button" aria-label="Suchen"><Search size={18}/></button>
       </form>}
@@ -91,8 +94,8 @@ function Mail({me}:{me:string}) {
       </>}
     </section>}
     {tab==='Crew'&&<section className="aero-glass">
-      <h2>Deine Crew gründen</h2><p>Plant Läufe im privaten Chat. Neue Mitglieder können auch frühere Nachrichten lesen.</p>
-      <form className="soc-tools" onSubmit={e=>{e.preventDefault();act('create',{title:crew},open)}}>
+      <h2><UsersRound size={22}/>Deine Crew gründen</h2><p>Plant Läufe im privaten Chat. Neue Mitglieder können auch frühere Nachrichten lesen.</p>
+      <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();act('create',{title:crew},open)}}>
         <input required placeholder="Crew-Name" aria-label="Crew-Name" maxLength={48} value={crew} onChange={e=>setCrew(e.target.value)}/>
         <button className="aero-cta" disabled={busy}>Erstellen</button>
       </form>
@@ -104,10 +107,10 @@ function Mail({me}:{me:string}) {
 function Preferences({value,act,done}:{value:Inbox,act:Action,done:()=>void}) {
   const [prefs,setPrefs]=useState<Settings>(()=>({...value.settings,listed:!!value.settings.listed,notices:!!value.settings.notices,accepts:!!value.settings.accepts}));
   return <section className="aero-glass">
-    <h2>Freigaben</h2>
+    <h2><LockKeyhole size={21}/>Freigaben</h2>
     {([['accepts','Chat- und Crew-Anfragen erlauben'],['notices','Hinweise im Posteingang'],['listed','Runner-Profil und Zeiten veröffentlichen']] as const)
       .map(([key,title])=><label key={key} className="soc-line"><input type="checkbox" checked={prefs[key]} onChange={e=>setPrefs({...prefs,[key]:e.target.checked})}/>{title}</label>)}
-    <p>Die Freigabe zeigt Name, Zeiten, DNA, Verlauf und freiwillige Region in der Testumgebung. Keine GPS-Daten.</p>
+    <p className="soc-note">Die Freigabe zeigt Name, Zeiten, DNA, Verlauf und freiwillige Region in der Testumgebung. Keine GPS-Daten.</p>
     <div className="soc-tools">
       <input placeholder="Stadt (optional)" aria-label="Stadt" maxLength={40} value={prefs.city} onChange={e=>setPrefs({...prefs,city:e.target.value})}/>
       <input placeholder="Land (optional)" aria-label="Land" maxLength={40} value={prefs.country} onChange={e=>setPrefs({...prefs,country:e.target.value})}/>
