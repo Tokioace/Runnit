@@ -66,3 +66,7 @@ Die Kappe folgt den Querschnitten des Kopfes. An den Schläfen und im Nacken lä
 „Mein Look“ zeigt den letzten Entwurf einschließlich ungespeicherter Änderungen. „Mix“ kombiniert nur Kleidung und Accessoires. Der vollständige Zufalls-Runner ist separat unter „Looks“ verfügbar. Die Anprobe schreibt weder ins Konto noch in den Speicher. Übernehmen erzeugt einen gemeinsamen Schritt für Rückgängig. „Look speichern“ aktualisiert wie bisher den lokalen Runner. Die Demo hält den Look nur im Speicher des offenen Tabs.
 
 Mit `scripts/street-qa-styling.mjs` die Kleidungswahl, Abbruch, Doppeltipp, Vergleich und Übernahme in sechs Formaten prüfen. Ein erneuter Aufruf des Editors darf erst nach explizitem Speichern ein anderes Outfit zeigen.
+
+## V98 · Strähnen und Kammrichtung
+
+Für das Haar wird die Tangente aus den Ableitungen der bereits vorhandenen Augenraumposition und der U-Koordinate bestimmt. Das benötigt weder eine zusätzliche Textur noch einen weiteren Renderdurchgang. Unterhalb eines Pixels blendet die feine Struktur aus. Die gedrehten Strähnenpaare folgen der Tangente der Zopfkurve. Im Ausschnitt am Ohr sind die 22 schmalen Partien zwischen Nacken und Zopfband zu prüfen. Beim Undercut von hinten auf die Überlappung am Hinterkopf achten. Die umfangreichste stichprobenartig schichtweise aufgebaute Variante hatte 58.605 Vertices. Das ist keine obere Schranke für alle Outfits. Nach Änderungen Galerie, --city und --sets erzeugen und mit hair, studio, portraits, eyewear und catalogue prüfen.
