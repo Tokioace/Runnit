@@ -322,3 +322,7 @@ Die erste Rückenansicht verdeckte die Startblöcke und schnitt im Querformat de
 ## V55 · Rangliste und Freigabe
 
 In der vorherigen Queransicht war die Duellsuche unter der Navigation verborgen. Das neue geteilte Layout hält Filter und Auswahl nebeneinander, im Hochformat bleibt die Ziellinie am unteren Bildrand sichtbar. Leere Listen enthalten keine erfundenen Platzierungen. Nach dem ersten Test auf kleinen Displays die Regel für öffentliche Duellzeiten gekürzt und den Überlauf im Ergebnisbereich separat geprüft.
+
+## V56 · Haaransatz in Bewegung
+
+Der Buzz Cut folgte bisher grob der Haarkappe und glänzte wie Kunststoff. Das neue Material lässt an den Schläfen Haut durchscheinen. Beim Undercut liegen die Spitzen in drei Ebenen. Die unabhängige Prüfung der dritten Ansicht fand am Scheitel von Kurz eine offene Stelle. Nach zwei weiteren Durchgängen schließen fünf überlappende Strähnen die Lücke. Die Frisuren bleiben stilisierte Geometrie, einzelne Haare und die Lichtqualität des Charakterbogens fehlen. Vorher und nachher in der laufenden App bei 390 × 844 verglichen.
