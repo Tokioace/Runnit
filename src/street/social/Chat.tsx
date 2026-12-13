@@ -51,7 +51,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
     showLatest();
   });
   const control:Action=(name,data,done)=>act(name,{...data,room},done);
-  return <Screen title={t?.title || 'Chat'} scene="chat" back="/rivals" caption={t&&(
+  return <Screen title={t?.title || 'Chat'} scene="chat" team={!!t&&!t.direct} back="/rivals" caption={t&&(
     t.direct ? <><LockKeyhole size={15}/> Privater Chat</> :
       <><UsersRound size={17}/> {t.people.filter(m=>m.joined).length} in der Crew</>
   )}>

@@ -130,7 +130,7 @@ function Standings({userId,distance}:{userId?:string;distance:number}){
   },[userId,distance,attempt]);
   return <section className="aero-glass sr-standings">
 
-    <Link to="/leaderboard"><h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>· {distance} m · Global</span></h2><ChevronRight aria-hidden /></Link>
+    <Link to={'/leaderboard?distance='+distance+'&all=1'}><h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>· {distance} m · Global</span></h2><ChevronRight aria-hidden /></Link>
     {scores?.length ? <ol>{scores.map(entry => (
       <li key={entry.id}>
         <Link to={'/community-profile/'+encodeURIComponent(entry.id)} className={entry.id===userId ? 'sr-me' : ''}>
@@ -166,6 +166,15 @@ function Dashboard({ userId, name }: HomeProps) {
             <Link to="/rivals" className="aero-glass sr-icon" aria-label={alerts ? alerts + ' neue Meldungen' : 'Meldungen'}>
               <Bell aria-hidden />{alerts > 0 && <span>{Math.min(99,alerts)}</span>}
             </Link>
+            <svg className="sr-orbit" aria-hidden viewBox="0 0 310 94">
+              <g transform="translate(49 43) rotate(21)" fill="none" stroke="#bce9ff" strokeWidth=".92">
+                <circle r="39" fill="#115fb455"/>
+                {[12,25,34].map(w=><ellipse key={w} rx={w} ry="39"/>)}
+                <path d="M-39 0H39M-36 -15Q0 -7 36 -15M-27 -28Q0 -20 27 -28M-36 15Q0 21 36 15M-27 28Q0 34 27 28"/>
+              </g>
+              <path d="M199 5C124 16 6 79 27 86Q49 93 117 67Q60 89 40 83C13 79 132 18 199 5" fill="#caff17"/>
+              <path fill="#fff" d="M29 70 31 79 47 80 31 82 29 92 27 82 12 80 27 79Z"/>
+            </svg>
             <Wordmark />
             <Link to={userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon" aria-label={userId ? 'Crew finden' : 'Anmelden'}>
               <UserRoundPlus aria-hidden />
@@ -204,7 +213,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <p>{next ? new Date(next.time).toLocaleString('de-DE',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
             <ChevronRight aria-hidden />
           </Link>
-          <Link className="aero-glass sr-tile sr-records" to={userId ? '/stats' : '/leaderboard'}>
+          <Link className="aero-glass sr-tile sr-records" to={userId ? '/stats' : '/leaderboard?distance='+distance+'&all=1'}>
             <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
             <strong>{best ? formatRaceTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Zeit aufstellen' : 'Zur Rangliste'}</p>

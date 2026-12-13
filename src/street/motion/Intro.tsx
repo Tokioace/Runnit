@@ -32,6 +32,25 @@ function Wordmark() {
   </div>;
 }
 
+// Both pieces of the compact start monogram use the same artwork as the
+// title. A silhouette mask isolates the R and star from the full lockup.
+function Monogram(){
+  return <svg className="run-sigil" viewBox="0 0 347 228" fill="none">
+    <defs>
+      <clipPath id="intro-r">
+        <path d="M0 49L155 37L183 34L193 16L192 34L210 34L227 52L195 107L132 117L298 216V222H0Z"/>
+      </clipPath>
+      <clipPath id="intro-star">
+        <path d="M691 60H748L796 1L791 61L840 62L786 102L774 172L738 133L668 172L719 101L694 66Z"/>
+      </clipPath>
+    </defs>
+    <image href="/street/wordmark.svg" width="840" height="216" clipPath="url(#intro-r)" />
+    <g transform="translate(-290 20) scale(.75)">
+      <image href="/street/wordmark.svg" width="840" height="216" clipPath="url(#intro-star)" />
+    </g>
+  </svg>
+}
+
 function Sprint({shot,look,visible,elapsed}:{
   shot:number;look:Look;visible:boolean;elapsed:React.MutableRefObject<number>;
 }) {
@@ -159,10 +178,10 @@ export default function Intro({ userId }: Identity) {
       {shot===0 && <>
         <div className="run-avenue"/>
         <div className="run-scan"/>
-        <Wordmark/>
+        <Monogram/>
         <svg className="run-orbit" viewBox="0 0 400 240" fill="none">
-          <path pathLength="1" d="M296 42C174 30 3 133 11 179Q17 225 233 170T383 64" />
-          <path pathLength="1" d="M44 145Q171 25 366 37" />
+          <path pathLength="1" d="M298 29C177 13 3 125 15 166Q27 208 193 185" />
+          <path pathLength="1" d="M47 135C191 2 423 6 355 81" />
         </svg>
       </>}
       {shot===1 && <><div className="run-print"/><div className="run-cast"><b>Zak</b><b>Zoe</b></div></>}

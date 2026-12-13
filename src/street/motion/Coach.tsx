@@ -117,35 +117,54 @@ function Guide({ userId }: Identity) {
   return <dialog ref={dialog} className="run-coach" data-welcome={step===0} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
     {step===0 && <img className="tour-logo" src="/street/wordmark.svg" alt="RUNNIT"/>}
     <div className="tour-stage">
-      <Mascot key={coach} name={coach} className="run-guide" pointing={step!==0}/>
+      <div className="tour-cast" aria-hidden="true">
+        <Mascot key={coach} name={coach} className="run-guide" pointing={step!==0}/>
+        <i className="tour-trail"/>
+      </div>
+      {step===0 && <svg className="tour-lane" viewBox="0 0 560 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="tour-shine" x2="1" y2=".2">
+            <stop stopColor="#0d97ff" stopOpacity=".4"/>
+            <stop offset=".23" stopColor="#dfffff"/>
+            <stop offset=".5" stopColor="#45edff"/>
+            <stop offset=".85" stopColor="#238afb" stopOpacity=".1"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#tour-shine)" d="M-20 174 Q115 46 434 33 Q145 41 -20 137Z"/>
+        <path stroke="#bcfaff" fill="none" strokeWidth="2" d="M-20 121 Q109 47 379 35"/>
+        <path fill="#cbff16" d="M-20 179 Q80 107 203 73 Q78 117 -20 196Z"/>
+        <path fill="white" d="M109 56l3 28 31 3-31 3-3 28-3-28-30-3 30-3Z"/>
+      </svg>}
       <section className="aero-glass">
         <i aria-hidden className="tour-spark"/>
         <header>
           <strong>{coach}</strong>
-          <button aria-pressed={audio} aria-label="Audio-Coach" onClick={() => { if (!audio) void unlockRaceAudio(); toggleAudio(); }}>{audio?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
-          {typeof navigator.vibrate === 'function' && <button aria-pressed={haptic} aria-label="Haptik beim Rennen"
-            onClick={toggleHaptics}><Vibrate size={20}/></button>}
           <button aria-label="Tutorial überspringen" onClick={() => move(-1)}><X/></button>
         </header>
         <div ref={content} aria-live="polite" aria-atomic="true" tabIndex={0}>
           <h2 tabIndex={-1}>{title}</h2>
           <p>{step===0?greeting:text}</p>
-          {step === 0 && <>
+          {step === 0 && (
             <div className="run-names">
               {(['Zak','Zoe'] as const).map(name => <button key={name} aria-pressed={name === coach} onClick={() => {
                 if (audio) { void unlockRaceAudio(); replay(n => n+1); }
                 chooseCoach(name);
               }}>{name}</button>)}
             </div>
-          </>}
-          <button className="tour-listen" onClick={() => {
-            void unlockRaceAudio();
-            if (!audio) toggleAudio();
-            else replay(n => n+1);
-          }}>
-            {audio ? <RotateCcw size={16}/> : <Volume2 size={17}/>}
-            {audio ? 'Wiederholen' : 'Stimme an'}
-          </button>
+          )}
+          <div className="tour-audio">
+            <button className="tour-listen" aria-label={audio ? 'Nochmal' : 'Stimme an'} onClick={() => {
+              void unlockRaceAudio();
+              if (!audio) toggleAudio();
+              else replay(n => n+1);
+            }}>
+              {audio ? <RotateCcw size={18}/> : <Volume2 size={20}/>}
+              {audio ? 'Nochmal' : 'Stimme an'}
+            </button>
+            {audio && <button aria-label="Audio-Coach" title="Stimme ausschalten" onClick={toggleAudio}><VolumeX size={20}/></button>}
+            {typeof navigator.vibrate === 'function' && <button aria-pressed={haptic} aria-label="Haptik beim Rennen"
+              onClick={toggleHaptics}><Vibrate size={20}/></button>}
+          </div>
           {(notice || voiceNotice) && <small>{notice || voiceNotice}</small>}
         </div>
         <div className="tour-progress" aria-label={`Schritt ${step+1} von ${steps.length}`} role="img">

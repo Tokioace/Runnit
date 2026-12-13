@@ -35,3 +35,48 @@ body:has(.demo-dialog[open]) {overflow:hidden}
  .sr-preview[data-paused=true] .demo-road i{animation-play-state:paused}
  @keyframes demo-lane {0%{opacity:0;transform:scale(.06)}42%{opacity:.74}100%{opacity:0;transform:translateY(730%) scale(2.7)}}
 }
+/* One legible split strip above the horizon. Keep the centre of the lane clear. */
+.sr-preview .runnit-ghost-distance {width:min(100%,460px)}
+.sr-preview .demo-splits,.sr-preview .demo-board {
+  display:flex;align-items:center;font-size:clamp(1.05rem,4.7vw,1.42rem);
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:white;
+}
+.demo-splits {
+  padding:9px 0 11px;background:var(--run-pane);box-shadow:var(--run-stroke);
+  border:1px solid #9ed5ff9e;border-radius:22px 12px;transform:skewX(-6deg);
+}
+.demo-splits div,.demo-board div {flex:1}
+.demo-splits div:nth-child(2) {flex:1.28}
+.demo-splits div+div,.demo-board div+div {border-left:1px solid #abdcff66}
+.demo-splits span,.demo-board span {display:block;font:650 .83rem/1.5 var(--aero-font);color:#ccf2ff;letter-spacing:.015em}
+.demo-splits b {color:#ffb7ca}
+.demo-splits b[data-lead=true],.demo-board div:first-child strong {color:var(--aero-lime)}
+.sr-preview .demo-ends {display:flex;justify-content:space-between;width:min(100%,450px);font-size:.87rem;margin-bottom:-6px}
+.sr-preview .demo-finish {width:min(100%,414px)}
+.sr-preview .demo-board {padding:10px 0;margin-top:16px}
+.demo-pacer {
+  pointer-events:none;position:absolute;z-index:-1;left:54%;top:37%;
+  height:min(25dvh,54vw,264px);aspect-ratio:26/43;transform-origin:50% 40%;
+  filter:drop-shadow(0 0 4px #91e8ff) drop-shadow(0 0 6px #00aaff);
+}
+.demo-pacer::before {content:"";position:absolute;inset:auto 21% 6%;height:4%;background:radial-gradient(ellipse,#c3fcffdd,transparent 71%)}
+.demo-pacer canvas {width:100%;height:100%;opacity:.9}
+.demo-pacer canvas:not([data-live]) {background:url('/street/ghost-trace.webp') center/contain no-repeat;mix-blend-mode:screen}
+@media (max-height:700px) {
+  .sr-preview .demo-pacer {top:42%;height:22dvh}
+  .dark .sr-preview[data-sprint=running] {gap:6px}
+  .dark .sr-preview[data-sprint=running] .runnit-ghost-timer {font-size:clamp(2.5rem,9dvh,4rem)}
+  .sr-preview .demo-splits {padding-block:5px}
+  .demo-splits span {font-size:.75rem}
+  .sr-preview .demo-ends {margin-bottom:0}
+}
+@media (max-height:500px) { .sr-preview .demo-pacer {display:none} }
+@media (prefers-reduced-motion:reduce) { .demo-pacer {transform:none!important} }
+/* Keep the split and time together when the system text size is increased. */
+.demo-splits div {min-width:0;overflow-wrap:anywhere}
+.demo-splits,.demo-board {text-shadow:0 2px 3px #011525}
+.sr-preview[data-paused=true] .demo-count * {animation-play-state:paused}
+@media(min-height:701px) {
+  .sr-preview .demo-board {margin-top:24px}
+  .sr-preview .demo-finish {margin-bottom:clamp(26px,6svh,60px)}
+}

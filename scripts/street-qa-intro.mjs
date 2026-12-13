@@ -41,7 +41,7 @@ async function capture(page,file){
     await document.fonts.ready
     await Promise.all([...document.images].map(img=>img.decode()))
     // Sample the browser animations at the same edit time, preserving stagger.
-    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":610,"shot-5":1320,"shot-6":530})[file]??1390
+    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":610,"ribbon":925,"shot-5":1320,"shot-6":530})[file]??1390
     for(const animation of document.getAnimations()){
       animation.pause()
       const end=animation.effect.getComputedTiming().endTime
@@ -87,11 +87,14 @@ try{
       assert.equal(await page.locator('.run-camera[data-fallback="false"] canvas').count(),1)
       if(i===5){
         await capture(page,'aerial')
-        await advance(page,i,710)
+        await advance(page,i,315)
+        await capture(page,'ribbon')
+        await advance(page,i,395)
         durations[i]-=710
       }
     }
     await capture(page,'shot-'+i)
+    if(i===0)assert.equal(await page.locator('.run-sigil image').count(),2)
     if(i===7)assert.equal(await page.locator('canvas').count(),0)
   }
   await page.getByRole('button',{name:'Intro wiederholen'}).dispatchEvent('click')
@@ -104,6 +107,9 @@ try{
   assert.equal(await fallback.locator('.stride').count(),3)
   await advance(fallback,3,600)
   await capture(fallback,'fallback')
+  await advance(fallback,4,1400)
+  await advance(fallback,5,1000)
+  assert(await fallback.locator('.run-tape').isVisible())
   await fallback.emulateMedia({reducedMotion:'reduce'})
   await fallback.locator('.shot-8').waitFor()
   assert.equal(await fallback.locator('canvas').count(),0)
@@ -121,7 +127,7 @@ try{
     await small.close()
   }
   assert.deepEqual(errors,[])
-  console.log('PASS nine cuts, music, replay, skip, WebGL, articulated fallback, reduced motion and CTA',output)
+  console.log('PASS nine cuts, monogram, music, replay, skip, WebGL, finish tape, articulated fallback, reduced motion and CTA',output)
 }finally{
   await browser.close()
 }

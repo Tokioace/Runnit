@@ -3,12 +3,59 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Pause, Play, RotateCcw, X } from 'lucide-react'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
+import { getLook } from '../motion/settings'
+import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
 import { Wordmark } from './Home'
 import './preview.css'
 
 type PreviewProps = { distance:number, path?:Point[], userId?:string }
+
+// The local demo reuses the film rig. Its clock only advances while the
+// preview is running. Context loss and reduced motion keep a still reference.
+function Pacer({elapsed, userId, gap}:{elapsed:number, userId?:string, gap:number}) {
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const track=useRef<ReturnType<typeof openTrack>>(null)
+  const frameTime=useRef(elapsed)
+  useEffect(()=>{
+    const node=canvas.current!
+    const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    function close(){
+      delete node.dataset.live
+      track.current?.close()
+      track.current=null
+    }
+    function prepare(){
+      close()
+      if(media.matches)return
+      node.width=260
+      node.height=430
+      track.current=openTrack(node,getLook(userId),true)
+      if(track.current){
+        node.dataset.live='true'
+        track.current.paintGhost(frameTime.current)
+      }
+    }
+    prepare()
+    media.addEventListener('change',prepare)
+    node.addEventListener('webglcontextlost',close)
+    return ()=>{
+      media.removeEventListener('change',prepare)
+      node.removeEventListener('webglcontextlost',close)
+      close()
+    }
+  },[userId])
+  useEffect(()=>{
+    if(frameTime.current===elapsed)return
+    frameTime.current=elapsed
+    track.current?.paintGhost(elapsed)
+  },[elapsed])
+  const approach=Math.min(1,Math.max(0,1-gap/.52))
+  return <div className="demo-pacer" aria-hidden style={{
+    transform:'translateX('+Math.round(approach*65)+'%) scale('+(1+.48*approach)+')',
+  }}><canvas ref={canvas}/></div>
+}
 
 // Cosmetic clock only. The preview has no sensor, race, ticket or persistence API.
 function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
@@ -38,9 +85,15 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   },[paused,finished,end])
   const phase=counting?'countdown':finished?'finished':'running'
   const fraction=Math.max(0,(time-3000)/runMs)
-  const progress=fraction*(1-.38*(1-fraction)**5)
+  const progress=fraction*(1-(1-fraction)**5)
   const count=3-Math.floor(time/1000)
   const total=Math.round(distance)
+  const seconds=Math.max(0,time-3000)/1000
+  // Synthetic split at the same progress. The ghost pulls ahead, then tires.
+  const gap=.59*Math.sin(Math.PI*progress)-.23*progress
+  const gapLabel=(gap>0?'−':'+')+Math.abs(gap).toFixed(2).replace('.',',')+' s'
+  const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
+  const clock=seconds.toFixed(2).replace('.',',')
   return <section className="sr-preview" data-sprint={phase} data-paused={paused} aria-label="Rennvorschau">
     <header>
       <Wordmark/>
@@ -56,11 +109,25 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     </div>:finished?<div className="demo-finish">
       <h1 className="aero-title">Im Ziel!</h1>
       <p>Vorschau beendet · {total} m</p>
+      {!path&&<div className="demo-board aero-glass">
+        <div><span>Deine Demozeit</span><strong>{clock} s</strong></div>
+        <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong></div>
+      </div>}
     </div>:<>
-      <div className="runnit-ghost-timer">{((time-3000)/1000).toFixed(2).replace('.',',')}<small> s</small></div>
-      <div className="runnit-ghost-distance">{Math.floor(total*progress)} / {total} m</div>
+      <div className="runnit-ghost-timer">{clock}<small> s</small></div>
+      <div className="runnit-ghost-distance">
+        {path ? <>{Math.floor(total*progress)} / {total} m</> :
+          <div className="demo-splits">
+            <div><span>Distanz</span>{Math.floor(total*progress)} m</div>
+            <div><span>Tempo</span>{speed.toFixed(1).replace('.',',')} km/h</div>
+            <div><span>Zum Ghost</span><b data-lead={gap<=0}>{gapLabel}</b></div>
+          </div>}
+      </div>
+      {!path&&<Pacer elapsed={seconds} gap={gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
+      <div className="demo-ends"><span>{path?'Start':'0 m'}</span>
+        <span>{path?'Ziel':total+' m'}</span></div>
       <div className="runnit-ghost-progress" role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
         <span style={{width:progress*100+'%'}}/>
       </div>

@@ -31,7 +31,9 @@
   background:linear-gradient(180deg,#01204866,transparent 25%),
     radial-gradient(ellipse at 18% 45%,#021c39e0 0,#073466a8 24%,transparent 49%);
 }
-.sr-bar { display:flex; justify-content:space-between; align-items:center; }
+.sr-bar { position:relative;display:flex; justify-content:space-between; align-items:center; }
+.sr-orbit {position:absolute;width:min(69%,334px);left:50%;top:1%;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 0 4px #5feaffaa)}
+.sr-bar .sr-wordmark {transform:translateX(4%);width:min(60%,292px)}
 .sr-icon { width:clamp(44px,12vw,56px); height:44px; border-radius:38% / 35%; position:relative; display:grid;place-items:center; color:#d5fbff; }
 .sr-icon span {
   position:absolute; border-radius:20px; font-size:.75rem; min-width:17px; padding:1px 3px;
@@ -275,13 +277,14 @@
   .sr-stage .sr-sprint {min-height:min(20dvh,43vw);padding:clamp(7px,1.15dvh,12px);gap:3px}
   .sr-stage .sr-tile {min-height:clamp(77px,10dvh,100px);padding-block:8px}
   .sr-stage :is(.sr-routes,.sr-dna) {min-height:clamp(89px,14dvh,136px)}
-  .sr-standings.aero-glass {min-height:clamp(97px,13dvh,128px)}
+  .sr-standings.aero-glass {min-height:clamp(100px,13dvh,128px)}
   .sr-standings p {max-width:78%}
   .sr-standings .sr-first {margin-top:-1px}
 }
 @media (max-width:619px) and (max-height:735px) {
   .sr-home .sr-head {min-height:0}
   .sr-home .sr-wordmark {width:52%}
+  .sr-orbit {width:60%}
   .sr-head::before {background-position:92% -16vw}
   .sr-home .sr-portrait {height:48px;flex-basis:48px}
   .sr-greeting {margin-bottom:5px}
@@ -289,8 +292,12 @@
   .sr-standings > a {min-height:38px}
   .sr-stage .sr-sprint {padding-block:6px}
   .sr-home .sr-speedtype {width:43%}
-  .sr-standings.aero-glass:not(:has(ol)) {min-height:80px}
+  .sr-standings.aero-glass {min-height:88px}
   .sr-standings:has(.sr-first) p {display:none}
+  .sr-home .sr-standings li a {min-height:40px}
+  .sr-home .sr-standings {padding-bottom:0}
+  .sr-home .sr-bar {padding-bottom:2px}
+  .sr-home .sr-sprint {gap:1px}
   .sr-stage .sr-tile {padding-block:5px;gap:2px;min-height:68px}
   .sr-stage :is(.sr-routes,.sr-dna) {min-height:80px}
   .sr-tile strong {font-size:1.03rem}
@@ -305,4 +312,11 @@
   .sr-standings li a b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sr-standings li a span {font-weight:900;color:var(--aero-cyan)}
   .sr-standings li a.sr-me span {color:inherit}
+}
+
+@media(max-height:590px) and (max-width:375px) {
+  .sr-home .sr-head .sr-welcome h1 {font-size:1.04rem;line-height:1.04}
+  .sr-home .sr-head .sr-welcome {gap:2px}
+  .sr-home .sr-panels .sr-sprint {padding-block:5px}
+  .sr-home .sr-tile {min-height:64px}
 }

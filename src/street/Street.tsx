@@ -6,8 +6,9 @@ import { mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
 import { api } from './api'
-import { shouldPlayIntro } from './motion/settings'
+import { getCoach, shouldPlayIntro } from './motion/settings'
 import Runner from './motion/Runner'
+import Mascot from './motion/Mascot'
 import Coach from './motion/Coach'
 import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
 import { formatRaceTime } from '../lib/runnerHistory'
@@ -98,6 +99,7 @@ function Profile({userId,name}:Account){
   const {snapshot, failed, refresh} = useSnapshot(userId, false)
   const data = snapshot?.profile
   const best = data?.records[data.distance]
+  const coach=getCoach(userId)
   return <main className="aero-page st-club"><div className="aero-wrap st-stack">
     <header className="st-sign"><Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link><Wordmark/></header>
     <section className="st-identity">
@@ -119,13 +121,17 @@ function Profile({userId,name}:Account){
       <Link to="/routes"><PlayCircle/>Street Routes</Link>
     </nav>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
     <nav className="st-options" aria-label="Profiloptionen">
-      <Link to="/settings" className="aero-button"><Settings size={19}/>Coach und Sound</Link>
-      <Link to="/coach" className="aero-button"><GraduationCap size={19}/>Tutorial</Link>
-      <Link to="/intro" className="aero-button"><Clapperboard size={19}/>Intro</Link>
+      <Link to="/settings" className="aero-glass st-sound" aria-label="Coach und Sound">
+        <Mascot name={coach} pointing className="st-trainer"/>
+        <div><small>{coach}</small>Coach und Sound</div><Settings size={22}/>
+      </Link>
+      <Link to="/coach" className="aero-glass st-lesson"><GraduationCap size={19}/>Tutorial</Link>
+      <Link to="/intro" className="aero-glass st-cinema"><Clapperboard size={19}/>Intro</Link>
     </nav>
-    {userId&&<button className="aero-button" onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
+    <footer className="st-session"><small>Web-Beta · Testkonto ohne amtliche Wertung</small>
+    {userId&&<button onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
-    <small>Web-Beta · Testkonto ohne amtliche Wertung</small>
+    </footer>
   </div></main>
 }
 

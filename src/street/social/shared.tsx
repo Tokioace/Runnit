@@ -85,6 +85,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
 }
 type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';
 type ScreenProps = {
+  team?:boolean;
   title:string;
   scene:Scene;
   back?:string;
@@ -92,12 +93,13 @@ type ScreenProps = {
   children:ReactNode;
 };
 
-export function Screen({title,scene,back='/',caption,children}:ScreenProps) {
+export function Screen({title,scene,back='/',caption,team,children}:ScreenProps) {
   return <main className={'aero-page soc-scene soc-'+scene}>
     <div className="aero-wrap soc">
       {scene==='chat'&&<img className="soc-brand" src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>}
       <header className="soc-head">
         <Link to={back} aria-label="Zurück" className="aero-glass"><ArrowLeft/></Link>
+        {team&&<span className="soc-team-emblem" aria-hidden="true"/>}
         <div>
           <h1 className="aero-title">{title}</h1>
           {caption&&<div className="soc-caption">{caption}</div>}
@@ -121,7 +123,8 @@ export function Login({rankings=false}:{rankings?:boolean}) {
 }
 export function Badge({name}:{name:string}) {
   const initials=name.trim().split(/\s+/u).map(part=>Array.from(part)[0]).slice(0,2);
-  return <span aria-hidden="true" className="soc-badge">{initials.join('').toUpperCase()}</span>;
+  const tone=Array.from(name).reduce((sum,c)=>sum+c.charCodeAt(0),0)%5;
+  return <span aria-hidden="true" className="soc-badge" data-tone={tone}>{initials.join('').toUpperCase()}</span>;
 }
 export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
   return <div className="soc-tabs aero-glass">{options.map(o=><button type="button" key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;

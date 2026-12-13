@@ -41,3 +41,16 @@ A Home mit Läufer in Untersicht, Glas über nassem Asphalt und Startblock. B Sp
 2. Fünf isolierte Arbeitskopien für Creator, Intro, Rennpräsentation, Social und Strecken. Integration mit zentraler Gestaltung, Startmenü, Coach und Profil. Bestehende Rennkomponenten und Datenverträge bleiben maßgeblich.
 3. Pro Zentralansicht tatsächliche Browserbilder prüfen, Komposition, Anschnitt, Lesbarkeit, Bedienung und Konsistenz korrigieren, erneut aufnehmen. 320 bis 440 px, Reduced Motion, Anmeldung, Fehler und echte leere Konten. Keine erfundenen Bestenlisten.
 4. Integration ausschließlich im Experiment. Funktionsabläufe mit synthetischen Testkonten und isoliertem Dienst, TypeScript, beide Builds und Regressionstests. Vergleichsmappe mit belegten Lücken, keine Freigabe durch automatische Tests.
+
+## Vergleich mit der Webversion 480d0198
+
+| Vorlage | Befund im gerenderten Ausgangsbild | Korrektur und verbleibende Grenze |
+|---|---|---|
+| A und E | Ein Profil mit vier fast gleichen blauen Knöpfen und ungenutztem Platz. Die Rangliste öffnete mit einer anderen Distanz. | Größere Figur über dem Sockel, ausgewählter Coach am Einstieg in die Audioeinstellungen, zwei Bildmotive für Tutorial und Intro. Die Rangliste übernimmt die angezeigte Strecke und den Gesamtzeitraum. |
+| B und C | Die Sprintdemo zeigte einen menschenleeren Weg zwischen Stoppuhr und Fortschrittsbalken. | Die Lauffigur nutzt das Skelett aus der Filmsequenz und die lokale Farb- und Haarwahl in der Silhouette. Der Zeitunterschied gehört zu einem rein simulierten Trainingspartner. Die Zwischenwerte und beide Zielzeiten sind Teil der Demo. Die Streckenvorschau bleibt eine separate Zeitrafferansicht ohne diese Werte. |
+| E bis G | Wenig Platz für Leistungsdaten, kaum Unterschied zwischen eigener und öffentlicher Identität. | Radar mit einzeln beschrifteten Achsen, eigene Figur bei eigenen Ergebnissen, Monogramm für andere Personen. Prüfung mit synthetischen Testkonten. Freigaben bleiben unverändert. |
+| J | Starre Schultern, gleichförmige Laufbewegung, wenig räumliche Interaktion mit dem Ziel. | Gegenrotation der Gelenke, Antritt und Bandriss. Nahaufnahmen bleiben illustrativ. |
+| K | Viel leerer Himmel. Text und Tasten nahmen mehr Raum ein als die sprechende Person. | Größere Gesichter, Stadionhintergrund und schimmernde Blase. Die Steuerung bleibt innerhalb der Blase. Die Erklärpose gibt die aktive Ansicht frei. |
+| K und L | Glatte, kantige Gesichter und sehr einheitliche Stoffflächen in der Nahaufnahme. | Ausgearbeitete Nasen, Augen, Hände und Nähte sowie neue Reflexe an Visier und Textilien. Die Geometrie ist weiterhin vereinfacht. |
+
+Für den Vergleich dieselben Browseransichten vor und nach der Anpassung fotografieren. Die Vorschau muss nach Pause, reduzierter Bewegung und Verlust des WebGL-Kontexts bedienbar bleiben. Wer in der App ein echtes Rennen beginnt, sieht keine fiktiven Vergleichszeiten aus der Vorschau. Die isolierten Browserprüfungen ersetzen weder eine GPS-Feldmessung noch die Kontrolle von Animation, Audio und Wärme auf einem iPhone.

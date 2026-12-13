@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Ban, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
+import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, Login, Screen, Tabs, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
@@ -33,6 +33,13 @@ function Profile({id,me}:{id:string,me:string}) {
   const p=value || (!status ? lastValue : undefined);
   const own=id===me;
   const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>;
+  const contact=p&&!own&&<div className="soc-tools soc-contact">
+          <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
+          <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
+          <button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
+            if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
+          }}><Ban size={17}/></button>
+        </div>;
   return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}
     caption={own&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
     {status}
@@ -40,7 +47,7 @@ function Profile({id,me}:{id:string,me:string}) {
     {p&&<>
       <section className={'soc-bio'+(p.level>=3?' soc-award-rim':'')}>
         <div className="soc-profile-head">
-          {own?<RunnerAvatar userId={me} portrait className="soc-avatar"/>:<Badge name={p.name}/>}
+          {own?<RunnerAvatar userId={me} portrait className="soc-avatar"/>:<div className="soc-public-mark"><Badge name={p.name}/></div>}
           <div className="aero-glass">
             <h2>{p.name}</h2>
             <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
@@ -50,33 +57,35 @@ function Profile({id,me}:{id:string,me:string}) {
             </div>}
           </div>
         </div>
-        {!own&&<div className="soc-tools soc-contact">
-          <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
-          <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
-          <button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
-            if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
-          }}><Ban size={17}/></button>
-        </div>}
+        {!p.private&&tab==='Runner DNA'&&<dl className="soc-records">
+          <div><dt><Timer/>Bestzeit · {distance} m</dt><dd>{sec(p.records[distance])}</dd></div>
+          <div><dt><Gauge/>Top-Speed</dt><dd>{value?number(value.dna.speed,'km/h',3.6):'–'}</dd></div>
+          <div><dt><Zap/>Antritt</dt><dd>{value?number(value.dna.acceleration,'m/s²'):'–'}</dd></div>
+        </dl>}
+        {(p.private||tab!=='Runner DNA')&&contact}
       </section>
       {!p.private&&<>
         <Tabs options={['Runner DNA','Form','Verlauf','Belohnungen']} current={tab} set={setTab}/>
-        {tab==='Runner DNA'&&<DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>}
+        {tab==='Runner DNA'&&<>
+          <DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>
+          {contact}
+        </>}
         {tab==='Form'&&<>
           <section className="aero-glass soc-review">
             <div className="soc-lens"><h2><Activity size={21}/> Aktuelle Form</h2>{distances}</div>
             {!value?<p role="status">Form wird geladen …</p>:<>
             <FormGraph form={p.form}/>
-            <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p></>}
+            <p className="soc-note">{distance} m · Letzte 28 Tage · Bis zu zehn Läufe</p></>}
           </section>
-          {value&&<section className="aero-glass"><h2><Zap size={21}/>Leistungsprofil</h2>
+          {value&&<section className="aero-glass soc-power"><h2><Zap size={21}/>Leistungsprofil</h2>
             <dl className="soc-metrics"><div><dt>Tempo</dt><dd>{number(p.dna.speed,'km/h',3.6)}</dd></div>
-              <div><dt>Beschleunigung</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
+              <div><dt>Antritt</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
               <div><dt>Konstanz</dt><dd>{number(p.dna.spread,'s',.001)}</dd></div>
               <div><dt>Längste Route</dt><dd>{number(p.dna.endurance,'km',.001)}</dd></div>
               <div><dt>Reaktion</dt><dd>Offen</dd></div>
               <div><dt>Duellsiege</dt><dd>{p.dna.duels?`${p.dna.wins}/${p.dna.duels}`:'Offen'}</dd></div>
             </dl>
-            <p className="soc-note">Konstanz misst die Streuung ab drei Läufen. Für Reaktion fehlen bestätigte Messwerte.</p>
+            <p className="soc-note">Konstanz ab 3 Läufen. Reaktion noch ohne Messung.</p>
           </section>}
         </>}
         {tab==='Verlauf'&&<>

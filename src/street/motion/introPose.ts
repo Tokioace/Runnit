@@ -23,8 +23,16 @@ const lerp = (a:number,b:number,t:number) => a+(b-a)*t;
 function stride(phase:number, far:number, ready:number, cycle:typeof gait | typeof walk = gait) {
   const pos = ((phase + far*.5) % 1) * cycle.length;
   const i = Math.floor(pos);
-  const a = cycle[i], b = cycle[(i+1)%cycle.length];
-  const [hip,knee,foot,shoulder,elbow] = a.map((v,j) => lerp(lerp(v,b[j],pos-i),grounded[far][j],ready));
+  // Cyclic cubic Hermite. Matching angular velocity at the loop seam keeps
+  // the elbows and heel recovery smooth even through a slow-motion cut.
+  const k=pos-i;
+  const before=cycle[(i+cycle.length-1)%cycle.length];
+  const a=cycle[i],b=cycle[(i+1)%cycle.length],after=cycle[(i+2)%cycle.length];
+  const [hip,knee,foot,shoulder,elbow] = a.map((v,j) => {
+    const m=(b[j]-before[j])*.5, n=(after[j]-v)*.5;
+    const value=lerp(v,b[j],k*k*(3-2*k)) + k*(1-k)*((1-k)*m-k*n);
+    return lerp(value,grounded[far][j],ready);
+  });
   const reach = 91*Math.cos(hip*rad) + 86*Math.cos(knee*rad) +
     Math.max(43*Math.sin(foot*rad)+12*Math.cos(foot*rad), -11*Math.sin(foot*rad)+16*Math.cos(foot*rad));
   return { hip,knee,foot,shoulder,elbow,reach };
@@ -33,11 +41,11 @@ export function filmPose(phase:number, ready:number, lean:number) {
   const near = stride(phase,0,ready), far = stride(phase,1,ready);
   const lift = Math.sin((phase*2-.45)*2*Math.PI);
   const rise = Math.max(near.reach, far.reach, lerp(184+8*lift,148,ready));
-  const tilt = lerp(20+lean*12+lift*1.8,99,ready);
+  const tilt = lerp(14+lean*16+lift*2.7,99,ready);
   return {
     y:376-rise,
     tilt,
-    nod:lerp(22+lift*1.4+lean*8,45,ready),
+    nod:lerp(12+lift*1.4+lean*10,44,ready),
     shoulderX:94*Math.sin(tilt*rad),
     shoulderY:-94*Math.cos(tilt*rad),
     near,far,

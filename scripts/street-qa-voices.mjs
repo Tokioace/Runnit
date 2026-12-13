@@ -34,7 +34,7 @@ try {
   await next('Stimme an','Zoe-0',1)
   await next('Zak','Zak-0',2)
   await next('Los geht’s','Zak-1',3)
-  await next('Wiederholen','Zak-1',4)
+  await next('Nochmal','Zak-1',4)
   await button('Audio-Coach').click()
   await button('Zurück').click()
   assert.equal(await page.evaluate(()=>window.clips.length),4)
@@ -47,8 +47,19 @@ try {
         await dialog.getByRole('heading',{name:pose==='welcome'?'Willkommen':'Sprint'}).waitFor()
         const fits=await dialog.evaluate(el=>{
           const section=el.querySelector('section'),bounds=section.getBoundingClientRect()
-          return bounds.left>innerWidth*.3 && bounds.right<=innerWidth && bounds.bottom<=innerHeight &&
-            section.scrollWidth<=section.clientWidth+1
+          const content=section.querySelector('[tabindex]')
+          const guide=el.querySelector('.run-guide').getBoundingClientRect()
+          // The visor is inside the upper central half of the source artwork.
+          // It must be visible beside (or above) the bubble on both gestures.
+          const faceX=guide.left+guide.width*.54, faceY=guide.top+guide.height*.24
+          const clear=faceX>0 && faceY>0 && (faceX<bounds.left || faceY<bounds.top)
+          const taps=Array.from(section.querySelectorAll('button')).every(control=>{
+            const b=control.getBoundingClientRect()
+            return b.width>=44 && b.height>=44 && b.left>=bounds.left && b.right<=bounds.right
+          })
+          return clear && taps && bounds.left>innerWidth*.3 && bounds.right<=innerWidth &&
+            bounds.top>=0 && bounds.bottom<=innerHeight && section.scrollWidth<=section.clientWidth+1 &&
+            content.scrollHeight<=content.clientHeight+1
         })
         assert(fits,coach+pose+width)
         if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,coach+pose+width+'.png')})

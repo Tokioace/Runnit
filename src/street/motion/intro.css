@@ -66,15 +66,38 @@
   background:radial-gradient(ellipse,#fff 6%,#72eaff99 32%,transparent 67%);
 }
 .run-spark:after { transform:rotate(-72deg) scaleX(.55); }
-.shot-0 .run-brand { bottom:43%; animation:film-laser 2s both; }
-.run-scan { inset:43% 0; animation:film-scan 1.65s both; }
-@keyframes film-scan { from{transform:translateX(-96%)} to{transform:translateX(96%)} }
-@keyframes film-wordmark { from{transform:translateX(140%) rotate(-12deg);opacity:0} }
+.run-sigil {
+  position:absolute; width:70%; top:50%; left:15%;
+  transform:translateY(-56%) rotate(-5deg);
+  filter:drop-shadow(0 6px 0 #05275e) drop-shadow(0 0 8px #2ce5ff);
+  animation:film-laser 2s both;
+}
+.run-scan {
+  inset:53% -45% 34%;
+  animation:film-scan 1.86s both; z-index:1; mix-blend-mode:screen;
+}
+.run-brand:before {
+  content:""; position:absolute; inset:0; z-index:1;
+  background:linear-gradient(112deg,transparent 41%,#c6fbff99 48%,white 50%,transparent 54%) 110% 0 / 230% 100% no-repeat;
+  mask:url('/street/wordmark.svg') top center / 100% auto no-repeat;
+  animation:film-polish .97s .87s both;
+}
+@keyframes film-polish { to{background-position:-10% 0} }
+@keyframes film-scan {
+  from{transform:translate(-78%,38%) scale(.25)}
+  39%{transform:translate(-16%,-14%) scale(1.24)}
+  85%{transform:translate(28%,-35%) scale(.8)}
+  to{transform:translate(100%,14%) scale(.3)}
+}
+@keyframes film-wordmark {
+  from{transform:perspective(68cqw) translate3d(12%,-90%,16cqw) rotateX(-68deg) rotateZ(-19deg);opacity:0}
+  68%{transform:perspective(68cqw) translate3d(0,5%,-3cqw) rotateX(7deg) rotateZ(-4deg);opacity:1}
+}
 @keyframes film-laser {
-  from{clip-path:inset(0 100% 0 0);opacity:0}
-  55%{clip-path:inset(-50% -10%);opacity:1}
-  88%{transform:scale(1.02) rotate(-4deg);opacity:1}
-  to{transform:scale(1.55) rotate(-4deg);opacity:0}
+  from{clip-path:inset(0 100% 0 0);opacity:0;transform:translateY(-43%) rotate(9deg) scale(.74)}
+  39%{clip-path:inset(-50% -10%);opacity:1}
+  87%{transform:translateY(-56%) scale(1.05) rotate(-5deg);opacity:1}
+  to{transform:translateY(-56%) scale(2.34) rotate(-8deg);opacity:0}
 }
 @keyframes film-spark { from{opacity:0;transform:translate(-340%,-15%) scale(.3)} 64%{opacity:1} }
 
@@ -118,9 +141,9 @@
 .run-lights i+i+i { animation-delay:1.38s; }
 @keyframes film-light { from{background:#05336c; box-shadow:none} }
 @keyframes film-on-line {
-  from{transform:scale(1.94);transform-origin:50% 78%}
-  58%,85%{transform:scale(1)}
-  to{transform:scale(1.55); transform-origin:50% 37%}
+  from{transform:scale(1.8);transform-origin:50% 78%}
+  58%,92%{transform:scale(1)}
+  to{transform:scale(1.16); transform-origin:50% 37%}
 }
 
 /* Orbit from track level into a broadside follow. */
@@ -160,7 +183,26 @@
 
 .shot-4 .run-print { background-image:url('/street/intro-duel.webp'); animation:film-duel 1s both }
 .shot-4 .run-spark { left:51%; top:34%; width:36%; animation:film-duel-spark .9s both }
-@keyframes film-duel { from{transform:scale(1.24) rotate(-5deg)} 43%{transform:scale(1)} to{transform:scale(1.05)} }
+@keyframes film-duel {
+  from{transform:scale(1.24) rotate(-5deg)}
+  43%{transform:scale(1)}
+  86%{transform:scale(1.05)}
+  to{transform:scale(1.38) rotate(-9deg)}
+}
+.shot-4 .run-print:after {
+  content:""; position:absolute; inset:-10% -30%;
+  transform:rotate(14deg);
+  background:linear-gradient(90deg,transparent 49%,#fff 49.9% 50.1%,transparent 51%),
+    linear-gradient(90deg,transparent 46%,#54dfff88 49%,#fff 50%,#e15bffa6 51%,transparent 54%);
+  mix-blend-mode:screen;
+  animation:film-split 1s both;
+}
+@keyframes film-split {
+  from{opacity:0;clip-path:inset(0 0 100%)}
+  31%{opacity:1;clip-path:inset(0)}
+  73%{opacity:.5}
+  to{opacity:0;clip-path:inset(100% 0 0)}
+}
 @keyframes film-duel-spark { from{transform:translate(-212%,-130%);opacity:0} 35%{opacity:1} to{transform:translate(176%,-87%);opacity:0} }
 
 /* The two halves of the ribbon tear apart at the apex of the push-in. */
@@ -183,7 +225,11 @@
   animation:film-confetti 1.36s calc(var(--burst,.49s) + var(--stagger)) both;
 }
 .run-confetti i:nth-child(odd) { background:#7befff }
-@keyframes film-finish { from{transform:scale(1.03)} 22%{transform:scale(1.13) translateY(3%)} to{transform:scale(1.02)} }
+@keyframes film-finish {
+  from{transform:scale(1.22) rotate(-4deg) translateY(4%)}
+  26%{transform:scale(1)}
+  to{transform:scale(1.08) translateY(2%)}
+}
 @keyframes film-tape { from{transform:scale(1.7) rotate(5deg) translateY(66%)} }
 @keyframes film-snap { to{transform:translate(-130%,120%) rotate(-26deg)} }
 @keyframes film-snap2 { to{transform:translate(130%,-200%) rotate(-30deg) scaleX(-1)} }
@@ -229,20 +275,25 @@
 /* The scan traces a long-exposure orbit above the empty coastal boulevard. */
 .run-avenue {
   position:absolute; inset:0;
-  background:linear-gradient(180deg,#010b21 8%,#00316bc9 41%,#0029589c 55%,#03285ed6 69%,#02091e 98%),
+  background:linear-gradient(180deg,#00030c 12%,#011635e6 41%,#001742cf 55%,#011032e6 69%,#000819 94%),
     url('/street/intro-flight.webp') center /cover;
   animation:film-avenue 2s both;
 }
 .run-orbit {
   position:absolute; width:100%; top:50%; transform:translateY(-56%);
-  stroke:#d4ff25; stroke-width:2; stroke-linecap:round;
-  scale:1 1.24;
+  stroke:#c5ff36; stroke-width:2.5; stroke-linecap:round;
+  scale:1 1.13;
   filter:drop-shadow(0 1px 5px #b6ff23);
 }
-.run-orbit path { stroke-dasharray:.46 1; animation:film-trace 1.63s ease-in-out both; }
-.run-orbit path+path { stroke:#98f9ff; animation-delay:.16s; stroke-width:1; }
+.run-orbit path { stroke-dasharray:.84 1.1; animation:film-trace 1.86s ease-in-out both; }
+.run-orbit path+path { stroke:#98f9ff; animation-delay:.12s; stroke-width:1.75; }
 @keyframes film-avenue { from{opacity:0} 35%{opacity:.55} to{opacity:.8;transform:scale(1.33)} }
-@keyframes film-trace { from{stroke-dashoffset:.48} to{stroke-dashoffset:-1} }
+@keyframes film-trace {
+  from{stroke-dashoffset:.85;opacity:.1}
+  47%{stroke-dashoffset:.04;opacity:1}
+  80%{stroke-dashoffset:-.25;opacity:.88}
+  to{stroke-dashoffset:-1;opacity:0}
+}
 
 /* Cut from the outstretched hand into the low tracking shot of the shoes. */
 .shot-2 .run-camera[data-fallback=false]~.run-print { animation:film-on-line 1.66s both,film-cutaway .10s 1.53s both }
@@ -265,13 +316,11 @@
 /* From the judges' overhead camera down to the tape, then a short walk
    towards the lens in backlight. The no-GPU path retains the keyframes. */
 .shot-5 .run-camera[data-fallback=false]~.run-print {
-  animation:film-finish 1.3s .94s both,film-photo .11s .94s both;
+  animation:film-finish 1.3s .99s both,film-photo .08s .99s both;
 }
-.shot-5 .run-camera[data-fallback=false]~.run-tape {
-  animation:film-tape .36s .98s ease-in both,film-photo .10s .98s both;
-}
-.shot-5 .run-camera[data-fallback=false]~.run-tape i { animation-delay:1.24s; animation-duration:.38s }
-.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:1.20s }
+/* WebGL tears the real ribbon. Keep the 2D ribbon exclusively for fallback. */
+.shot-5 .run-camera[data-fallback=false]~.run-tape { display:none }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:.92s }
 .shot-5 .run-camera[data-fallback=false]~.run-confetti i { animation-duration:.86s }
 .shot-5 .run-camera[data-fallback=false] .run-sun,
 .shot-5 .run-camera[data-fallback=false] .run-streaks { display:none }

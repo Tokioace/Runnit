@@ -10,6 +10,8 @@ layout(location=2) in vec3 tint;
 layout(location=3) in float bone;
 uniform vec4 joints[42];
 uniform float distanceM;
+uniform vec2 twist[42];
+uniform vec3 cadence;
 uniform vec3 eye;
 uniform mat3 camera;
 uniform vec2 focal;
@@ -21,10 +23,16 @@ void main(){
   vec4 j = joints[int(bone)];
   float c=cos(j.w), s=sin(j.w);
   mat3 turn=mat3(c,s,0., -s,c,0., 0.,0.,1.);
+  // Axial shoulder and hip rotation plus inward swing of the forearms.
+  // Both normals and joint origins follow these rotations.
+  vec2 heading=twist[int(bone)];
+  vec2 a=cos(heading), b=sin(heading);
+  turn=mat3(a.x,0.,-b.x, 0.,1.,0., b.x,0.,a.x)
+      *mat3(1.,0.,0., 0.,a.y,b.y, 0.,-b.y,a.y)*turn;
   vec3 p=j.xyz+turn*point;
   vec3 N=turn*normal;
   vec3 V=normalize(eye-p);
-  float edge=pow(1.-abs(dot(N,V)),5.);
+  float edge=pow(max(0.,1.-abs(dot(N,V))),5.);
   vec3 sun=normalize(vec3(.72,.57,-.44));
   float diff=max(0.,dot(N,sun));
   float gloss=pow(max(0.,dot(N,normalize(V+sun))),16.);
@@ -37,10 +45,23 @@ void main(){
   vec3 rgb=tint*(.40+.40*diff+.27*soft+.53*luminous);
   rgb+=vec3(.008,.04,.12)+.20*diff*vec3(.59,.87,1.);
   rgb+=catchLight*vec3(.12,.21,.33)+.45*gloss;
-  rgb=mix(rgb,vec3(.01,.05,.13)+tint*.11,silhouette);
-  rgb+=rim*(edge+.24*pow(1.-abs(dot(N,V)),2.));
+  // Sky bounce and grazing highlights on the glossy visor and jacket.
+  vec3 reflected=reflect(-V,N);
+  float skyline=1.-smoothstep(.0,.13,abs(reflected.y-.11));
+  float visor=step(.01,luminous)*float(int(bone)%14==1);
+  rgb+=vec3(.32,.68,.99)*skyline*(.08+visor*.84);
+  rgb=mix(rgb,vec3(.005,.03,.095)+tint*(.08+(.20+.25*skyline)*visor),silhouette);
+  rgb+=rim*(edge+.24*pow(max(0.,1.-abs(dot(N,V))),2.));
   local=p;
   surface=vec4(rgb,1.);
+  if(take<0.){
+    // Isolate the middle runner for the local demo. The same skeleton and
+    // joint palette drive both shots, with no background or track pass.
+    float rimLight=max(0.,1.-abs(dot(N,V)));
+    float line=.12*max(0.,sin(p.y*1.12+distanceM*20.));
+    vec3 cyan=mix(vec3(.015,.19,.61),vec3(.11,.84,1.),diff*.6+soft*.33+line);
+    surface=vec4(cyan+vec3(.31,.41,.42)*tint+vec3(.89,1.,1.)*pow(rimLight,1.8),1.);
+  }
   if(pass==1.){
     p.y=-p.y;
     surface=vec4(rgb,.53*(1.-smoothstep(0.,177.,local.y)));
@@ -55,11 +76,35 @@ void main(){
   }
   if(pass==4.){
     // Parametric splashes of water kicked up from the wet asphalt.
-    float age=fract(point.x-distanceM*.003);
-    p=j.xyz+vec3(-age*490.,-182.+age*(1.-age)*point.z,
-                 (age*122.+18.)*point.y);
-    surface=vec4(.71,.95,1.,.92*(1.-age));
-    p+=normal*vec3(1.+age*6.,1.5,1.3);
+    // Each plume is emitted by one shoe. Its origin stays on the track
+    // while the camera travels, then gravity returns droplets to the road.
+    float phase=cadence[int(bone)/14];
+    float age=fract(phase-step(.5,point.x)*.5-.04-fract(point.x*2.)*.085);
+    float side=point.x<.5?1.:-1.;
+    p=vec3(j.x+24.-age*676.,max(0.,age*(.57-age)*point.z*2.5),
+           j.z+side*13.+age*146.*point.y);
+    surface=vec4(.78,.97,1.,.99*(1.-smoothstep(.09,.54,age)));
+    p+=normal*vec3(1.+age*9.,1.8,1.4);
+  }
+  if(pass==5.){
+    // Finish tape. Stretch around the lead shoulder, then release the two
+    // halves under tension. The posts remain fixed at the outside lanes.
+    float d=915.-distanceM;
+    float pull=clamp(62.-d,0.,54.);
+    float snap=clamp((8.-d)/146.,0.,1.);
+    float freeEnd=1.-abs(point.z)/283.;
+    float wave=sin(point.z*.041+snap*6.)*freeEnd;
+    float bow=pull*pow(max(0.,freeEnd),4.)+wave*6.;
+    p=vec3(d+bow+point.y*.67+snap*wave*97.,
+           246.+point.y+freeEnd*(snap*normal.z*144.-13.)+snap*wave*28.,
+           point.z+snap*freeEnd*normal.z*270.);
+    surface=vec4(tint*(.76+.18*wave+.15*point.y/16.)+.13,1.-snap*snap);
+  }
+  if(pass==6.){
+    // Near timing rails. Longitudinal UVs follow the moving course.
+    p=point;
+    local=point;
+    surface=vec4(tint,1.);
   }
   vec3 view=camera*(p-eye);
   gl_Position=vec4(view.xy*focal,view.z-14.,view.z);
@@ -76,7 +121,17 @@ uniform vec4 joints[42];
 out vec4 pixel;
 float shadow(vec2 v){return 1.-smoothstep(.0,1.,length(v*vec2(.006,.021)));}
 void main(){
-  if(pass==0.){
+  if(pass==6.){
+    float x=local.x+distanceM;
+    float v=local.y/84.;
+    float frame=1.-smoothstep(.01,.028,abs(fract(x/278.)-.5));
+    float led=step(.59,fract((x+abs(local.y-42.))*.012));
+    float panel=smoothstep(.04,.18,v)*(1.-smoothstep(.76,.97,v));
+    vec3 glass=mix(vec3(.026,.13,.32),vec3(.04,.32,.49),v);
+    vec3 trim=mix(vec3(.25,.94,1.),vec3(.76,1.,.04),step(.5,fract(x/833.)));
+    vec3 rgb=mix(trim,glass,panel)+led*panel*trim*.58+frame*.3;
+    pixel=vec4(rgb,1.-smoothstep(600.,1350.,abs(local.x)));
+  }else if(pass==0.){
     // Asphalt, lane separators and reflecting strips in world space.
     vec2 t=local.xz;
     float lane=abs(fract(t.y/172.)-.5);
@@ -96,13 +151,26 @@ void main(){
       step(.58,arrow)*step(track,362.)*step(270.,track)),curb*.88);
     rgb+=vec3(.24,.95,1.)*(1.-smoothstep(2.,6.,abs(track-366.)));
     float seam=m-915.;
-    if (take==5. && abs(seam)<66.) {
-      rgb=mix(rgb,mix(vec3(.02,.07,.19),vec3(1.),mod(floor(t.y/33.)+floor(seam/33.),2.)),.93);
+    if (take==5. && abs(seam)<51.) {
+      float square=mod(floor(t.y/25.)+floor(seam/25.),2.);
+      rgb=mix(vec3(.025,.08,.23),vec3(.39,.66,.97),square);
+      rgb=mix(rgb,vec3(.87,.98,1.),step(44.,abs(seam)));
     }
     float shade=shadow(t-joints[0].xz)+shadow(t-joints[14].xz)+shadow(t-joints[28].xz);
-    rgb*=1.-.84*shade;
+    // Strong contact darkening is local to the planted foot. The airborne
+    // shoe contributes only a soft shadow.
+    float contact=0.;
+    for(int i=0;i<3;i++){
+      for(int foot=0;foot<2;foot++){
+        vec3 sole=joints[i*14+5+5*foot].xyz;
+        contact+=shadow((t-sole.xz-vec2(12.,0.))*vec2(3.2,2.1))
+          *(1.-smoothstep(18.,68.,sole.y));
+      }
+    }
+    rgb*=max(.08,1.-.60*shade-.66*contact);
     rgb+=vec3(.38,.66,.85)*pow(grit,8.)*pow(light,5.)*.46;
-    pixel=take==5.?vec4(rgb,1.):
+    float horizon=smoothstep(1030.,2370.,-t.x);
+    pixel=take==5.?vec4(mix(rgb,vec3(.62,.87,1.),horizon),1.-horizon):
       vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,length(t))),
                 1.-smoothstep(590.,1060.,length(t)));
   }else{
@@ -123,7 +191,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-function kit(look: Look) {
+function kit(look: Look, ghost:boolean) {
   const vertices:number[]=[], indices:number[]=[];
   const sides=12;
   function form(bone:number,color:string,...rings:Ring[]){
@@ -143,6 +211,7 @@ function kit(look: Look) {
   }
   const dark='#10172e',white='#eafaff';
   for(let n=0;n<3;n++){
+    if(ghost&&n!==1)continue;
     const player=n===1,zoe=n===2;
     const skin=player?choices.skin[look.skin]:zoe?'#b86536':'#d68446';
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
@@ -228,6 +297,8 @@ function kit(look: Look) {
     }
   }
   const trailStart=indices.length;
+  if(ghost)return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),
+    roadStart:0,railStart:0,ribbonStart:0,splashStart:0,trailStart};
   for(let n=0;n<3;n++)for(const side of [-1,1]){
     const tint=pigment(['#01cfff',choices.accent[look.accent],'#f330bf'][n]);
     for(let i=0;i<=36;i++){
@@ -240,58 +311,105 @@ function kit(look: Look) {
   const splashStart=indices.length;
   for(let n=0;n<3;n++)for(let i=0;i<78;i++){
     const a=vertices.length/10;
-    const phase=i*.618+n*.081;
+    const phase=(i*.618+n*.081)%1;
     const side=Math.sin(i*37+n),rise=160+Math.cos(i*13.8)*120;
     for(const [x,y,z] of [[-1,0,0],[1,.55,-1],[1,-.55,1]]){
       vertices.push(phase,side,rise,x,y,z,1,1,1,n*14);
     }
     indices.push(a,a+1,a+2);
   }
+  const ribbonStart=indices.length;
+  for(const side of [-1,1])for(let i=0;i<28;i++){
+    const a=vertices.length/10;
+    const tint=pigment(i%2?'#bbff00':'#f1ffff');
+    for(const [dy,dz] of [[-19,0],[19,0],[19,1],[-19,1]]){
+      vertices.push(0,dy,side*(i+dz)*283/28,1,1,side,...tint,0);
+    }
+    indices.push(a,a+1,a+2,a,a+2,a+3);
+  }
+  const railStart=indices.length;
+  for(const sign of [-1,1]){
+    const a=vertices.length/10;
+    for(const [x,y] of [[-1480,0],[1480,0],[1480,84],[-1480,84]]){
+      vertices.push(x,y,sign*390,0,1,0,1,1,1,0);
+    }
+    indices.push(a,a+1,a+2,a,a+2,a+3);
+  }
   const base=vertices.length/10;
   for(const [x,z] of [[-3000,-3000],[3000,-3000],[3000,3000],[-3000,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
-  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,splashStart,trailStart};
+  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
 }
 
-function pose(joints:Float32Array,n:number,t:number,shot:number) {
+// The common animation clock drives both footfalls and track travel.
+// The opening acceleration is a continuous integral of a linear ramp.
+function motionTime(t:number) {
+  const x=Math.max(0,t+.34);
+  return x<.67?x*x/1.34:x-.335;
+}
+
+function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number) {
   const walk=shot===6;
+  const elapsed=motionTime(t);
   const phase=walk?t*.71+[.35,.81,.07][n]:
-    (t+.58)/[.495,.489,.503][n]+[.14,.66,.29][n];
-  const accel=.12+Math.max(0,1-t*.76);
-  const p=walk?victoryPose(phase):filmPose(phase,Math.min(1,Math.max(0,-t*3.1)),accel);
+    elapsed/[.495,.489,.503][n]+[.09,.61,.32][n];
+  const accel=.10+Math.max(0,1-t*.87);
+  const ready=Math.min(1,Math.max(0,-t*3.1));
+  const p=walk?victoryPose(phase):filmPose(phase,ready,accel);
   const base=14*n;
   const x=n===1?0:walk?-87:shot===5?-75-t*60:
     Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
+  const swing=Math.sin((phase+.04)*Math.PI*2)*(1-ready);
+  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready);
+  const roll=Math.cos(phase*Math.PI*2)*(walk?.078:.091)*(1-ready);
   const y=376-p.y;
-  const z=(n-1)*(walk?112:172);
-  function joint(index:number,angle:number,dx=0,dy=0,dz=0){
-    joints.set([x+dx,y+dy,z+dz,-angle*rad],(base+index)*4);
+  const z=(n-1)*(walk?112:172)+swing*(walk?5:3);
+  function joint(index:number,angle:number,dx=0,dy=0,dz=0,turn=0,bank=0){
+    const j=base+index;
+    joints[j*4]=x+dx;
+    joints[j*4+1]=y+dy;
+    joints[j*4+2]=z+dz;
+    joints[j*4+3]=-angle*rad;
+    twist[j*2]=turn;
+    twist[j*2+1]=bank;
   }
-  joint(0,p.tilt);
+  joint(0,p.tilt,0,0,0,yaw,roll);
   const neckX=121*Math.sin(p.tilt*rad),neckY=121*Math.cos(p.tilt*rad);
-  joint(1,p.nod,neckX,neckY);
+  const neckZ=neckY*roll-neckX*yaw;
+  const glance=walk?(n-1)*(.05+.67*Math.sin(t*Math.PI)):shot===3?(n-1)*.48*Math.max(0,t-1.22):0;
+  joint(1,p.nod,neckX,neckY,neckZ,glance,roll*.45);
   // Pivot the flowing braids at the crown rather than at the neck.
-  const trail=Math.sin(phase*Math.PI*4)*4-(walk?39:0);
+  const trail=Math.sin(phase*Math.PI*4)*7-(walk?39:0);
   const tieX=(angle:number)=>-18*Math.cos(angle*rad)+46*Math.sin(angle*rad);
   const tieY=(angle:number)=>18*Math.sin(angle*rad)+46*Math.cos(angle*rad);
-  joint(2,trail,neckX+tieX(p.nod)-tieX(trail),neckY+tieY(p.nod)-tieY(trail));
+  joint(2,trail,neckX+tieX(p.nod)-tieX(trail),neckY+tieY(p.nod)-tieY(trail),neckZ+45*roll*.45,.09*swing);
   [p.near,p.far].forEach((limb,i)=>{
     const l=3+5*i;
     const side=i?-1:1;
-    const kneeX=-91*Math.sin(limb.hip*rad),kneeY=-91*Math.cos(limb.hip*rad);
-    joint(l,limb.hip,0,0,16*side);
+    const hip=-yaw*side*15;
+    const kneeX=hip-91*Math.sin(limb.hip*rad),kneeY=-91*Math.cos(limb.hip*rad);
+    joint(l,limb.hip,hip,0,16*side);
     joint(l+1,limb.knee,kneeX,kneeY,16*side);
     joint(l+2,limb.foot,kneeX-86*Math.sin(limb.knee*rad),kneeY-86*Math.cos(limb.knee*rad),16*side);
-    const shoulder=p.shoulderX-11*Math.sin(limb.shoulder*rad);
-    joint(l+3,limb.shoulder,shoulder,-p.shoulderY,37*side);
-    joint(l+4,limb.elbow,shoulder-61*Math.sin(limb.shoulder*rad),-p.shoulderY-61*Math.cos(limb.shoulder*rad),37*side);
+    const shoulder=p.shoulderX+37*side*yaw;
+    const elbowX=shoulder-61*Math.sin(limb.shoulder*rad);
+    const shoulderY=-p.shoulderY-37*side*roll;
+    const shoulderZ=37*side-p.shoulderY*roll-p.shoulderX*yaw;
+    // The hand sweeps in towards the chin when the elbow is driven
+    // forwards. A backward elbow swings away from the torso.
+    const spread=side*(walk?.175:.23)*(1-ready);
+    const elbowY=-61*Math.cos(limb.shoulder*rad);
+    const inward=side*Math.max(0,-Math.sin(limb.elbow*rad))*.36;
+    joint(l+3,limb.shoulder,shoulder,shoulderY,shoulderZ,0,-spread);
+    joint(l+4,limb.elbow,elbowX,shoulderY+elbowY*Math.cos(spread),shoulderZ-elbowY*Math.sin(spread),inward);
   });
+  return phase;
 }
 
 // No scene graph or persistent renderer. Each pass is one draw call and the
 // only streamed geometry is a palette of joint transforms.
-export function openTrack(canvas:HTMLCanvasElement,look:Look){
+export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
   const program=gl.createProgram();
@@ -310,7 +428,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
     return null;
   }
   gl.useProgram(program);
-  const {vertices,indices,roadStart,splashStart,trailStart}=kit(look);
+  const {vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -333,29 +451,39 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
   const pass=uniform('pass'),distance=uniform('distanceM'),eye=uniform('eye');
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
   const joints=new Float32Array(4*42);
-  const take=uniform('take');
+  const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
+  const twist=new Float32Array(2*42),phases=new Float32Array(3);
   const paint=(shot:number,seconds:number)=>{
     const t=shot===2?seconds-2:seconds;
     const walk=shot===6, overhead=shot===5;
-    for(let i=0;i<3;i++)pose(joints,i,t,shot);
+    for(let i=0;i<3;i++)phases[i]=pose(joints,twist,i,t,shot);
+    gl.uniform2fv(angles,twist);
+    gl.uniform3fv(cadence,phases);
+    // Continuous crane drop into a shoulder-height pursuit. Ramp the
+    // orbit to catch the three runners in profile at the last stride.
     const sweep=Math.max(0,Math.min(1,t/2));
-    const launch=Math.max(0,1-(t+.46)/.55);
-    const theta=-1.76+1.35*sweep*sweep+.70*launch;
-    const dist=648+230*(1-(1-sweep)**2)-30*launch;
-    const here:Vector=walk?[722-154*t,96,0]:overhead?[510-274*t,1170-118*t,-32]:
-      [4+dist*Math.sin(theta),75+98*sweep+390*launch,dist*Math.cos(theta)];
-    const aim=walk?181:overhead?65:168-42*launch;
-    const f=unit([(overhead?24:44)-here[0],aim-here[1],-here[2]]);
+    const launch=Math.max(0,Math.min(1,(.11-t)/.57));
+    const crane=launch*launch*(3-2*launch);
+    const pan=sweep*sweep*(3-2*sweep);
+    const theta=-1.74+1.17*pan+.64*crane;
+    const dist=733+153*pan-80*crane+22*Math.sin(2*sweep*Math.PI);
+    const rush=Math.max(0,Math.min(1,(t-.23)/.77));
+    const dive=rush*rush*(3-2*rush);
+    const here:Vector=walk?[738-165*t,78+65*t,108-212*t]:
+      overhead?[469+226*dive,1230-537*dive,111-182*dive]:
+      [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
+    const aim=walk?187:overhead?83+64*dive:171-39*crane;
+    const f=unit([(overhead?26:44)-here[0],aim-here[1],-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
-    const bank=walk?0:overhead?-.19+.34*t:-.13*Math.sin(sweep*Math.PI)+launch*.05;
+    const bank=walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     gl.uniform2f(focal,1.58*canvas.height/canvas.width,1.58);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
-    gl.uniform1f(distance,t*(walk?204:overhead?1040:1200));
+    gl.uniform1f(distance,walk?t*204:overhead?t*1040:motionTime(t)*1370);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
@@ -364,21 +492,47 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
     gl.uniform1f(pass,1);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    if(!walk){
+      gl.uniform1f(pass,6);
+      gl.drawElements(gl.TRIANGLES,roadStart-railStart,gl.UNSIGNED_SHORT,railStart*2);
+    }
     gl.uniform1f(pass,2);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+    if(overhead){
+      gl.uniform1f(pass,5);
+      gl.drawElements(gl.TRIANGLES,railStart-ribbonStart,gl.UNSIGNED_SHORT,ribbonStart*2);
+    }
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE);
     gl.uniform1f(pass,3);
     if(shot===3||overhead)
       gl.drawElements(gl.TRIANGLES,splashStart-trailStart,gl.UNSIGNED_SHORT,trailStart*2);
-    if(!walk){
+    if(!walk&&t>=-.26){
       gl.uniform1f(pass,4);
-      gl.drawElements(gl.TRIANGLES,roadStart-splashStart,gl.UNSIGNED_SHORT,splashStart*2);
+      gl.drawElements(gl.TRIANGLES,ribbonStart-splashStart,gl.UNSIGNED_SHORT,splashStart*2);
     }
     gl.depthMask(true);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   };
-  return {paint,close(){
+  // A cutout for the local ghost preview. No per-frame reads or extra clock.
+  const paintGhost=(seconds:number)=>{
+    pose(joints,twist,1,seconds,3);
+    gl.uniform2fv(angles,twist);
+    const here:Vector=[-630,232,-158];
+    const f=unit([-here[0],162-here[1],-here[2]]);
+    const right=unit(cross(f,[0,1,0])),up=cross(right,f);
+    gl.uniform3fv(eye,here);
+    gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
+    gl.uniform2f(focal,3.04*canvas.height/canvas.width,3.04);
+    gl.uniform4fv(bones,joints);
+    gl.uniform1f(take,-1);
+    gl.uniform1f(distance,seconds);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(pass,2);
+    gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+  };
+  return {paint,paintGhost,close(){
     gl.deleteBuffer(data);
     gl.deleteBuffer(elements);
     gl.useProgram(null);

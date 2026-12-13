@@ -33,6 +33,27 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     ctx.restore();
   }
   panel(0,0,skin);
+  // Paint bounce and occlusion into the albedo of the orbital ridge,
+  // nostrils, lips, temples and cheekbones. No screen-space filters.
+  function airbrush(x:number,y:number,rx:number,ry:number,hue:string){
+    ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+    const color=ctx.createRadialGradient(0,0,0,0,0,1);
+    color.addColorStop(0,hue);color.addColorStop(1,hue.slice(0,7)+'00');
+    ctx.fillStyle=color;ctx.fillRect(-1,-1,2,2);
+    ctx.restore();
+  }
+  airbrush(256,126,185,93,'#61152d70');
+  airbrush(256,346,26,18,'#4510227d');
+  airbrush(256,312,17,11,'#ffd1a65c');
+  airbrush(256,414,32,19,'#4713286b');
+  airbrush(256,444,31,20,'#ffcbae61');
+  for(const s of [-1,1]){
+    airbrush(256+87*s,279,45,95,'#51172e80');
+    airbrush(256+44*s,302,41,39,'#ee634558');
+    airbrush(256+39*s,290,27,9,'#ffdea86e');
+    airbrush(256+18*s,334,13,16,'#6e122c42');
+    airbrush(256+45*s,243,57,51,'#53223f3d');
+  }
   // Eye sockets, brow, highlights, cheek contour. The mesh models brow,
   // bridge, philtrum, malar plane and chin independently of these features.
   for(const side of [-1,1]){
@@ -59,6 +80,9 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     path('M18 254 Q35 266 50 248 Q40 269 18 254','#371622');
     ctx.restore();ctx.save();ctx.translate(256,10);ctx.scale(side,1);
     path('M17 269 L41 265 L30 270','#7b304658');
+    path('M15 300Q23 317 16 328L20 320Z','#72152b73');
+    path('M32 278L61 269L49 276Z','#ffdfb777');
+    if(!female&&face===0)path('M45 291L67 278L61 286L53 291L60 292L47 301L52 294Z','#fff0d981');
     path('M2 326 Q8 318 17 321 Q15 313 9 315Z','#321020ad');
     path('M59 276 L80 254 L63 317 L30 366Z','#f8645624');
     ctx.restore();
@@ -70,6 +94,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     path('M223 355 Q248 360 265 357 L287 352 Q271 361 255 364Z','#481127');
     path('M240 366 Q252 367 267 365 L259 370 L249 370Z','#ffc1b3');
   }else{
+    path('M221 354Q248 350 255 355Q272 349 287 353Q252 379 221 354','#7f282c83');
     path('M241 360 Q253 353 257 357 Q266 352 283 357 Q269 376 252 369Z','#7c253572');
   path('M222 356 Q254 359 271 357 L289 348 L275 360 Q247 365 222 356','#390f1be6');
   path('M245 380 Q262 384 272 377 L269 383 L251 385Z','#7d172c60');
