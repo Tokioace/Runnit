@@ -1,5 +1,5 @@
 import { cityMode } from '../city/mode';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -82,6 +82,19 @@ function Editor({ userId }: Identity) {
   const frame = detail ? closeup[field] : 'body';
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
+  const faceKey=[look.model,look.hair,look.tint,look.skin].join('-');
+  const [portraits,setPortraits]=useState<{key:string;images:string[]}>();
+  const samples=portraits?.key===faceKey?portraits.images:undefined;
+  useEffect(()=>{
+    // Defer work until the category is on screen. Changing only the chosen
+    // face never recomputes the three samples or creates another GL context.
+    if(!canTurn||field!=='face'||samples)return;
+    const task=requestAnimationFrame(()=>{
+      const images=studio.current?.portraits();
+      if(images?.length)setPortraits({key:faceKey,images});
+    });
+    return ()=>cancelAnimationFrame(task);
+  },[canTurn,field,faceKey,samples]);
   useLayoutEffect(()=>{
     // Center selected thumbnails inside this rail only. scrollIntoView would
     // also move the page on mobile when the keyboard or safe area changes.
@@ -145,9 +158,10 @@ function Editor({ userId }: Identity) {
             {options.map((value,i)=>{
               const active=look[field]===i;
               return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
-                className={swatch?'kit-colour':'kit-piece'} aria-label={swatch?.[i]??value}>
+                className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
                 {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
-                  <span aria-hidden><img src={`/street/kit/${field}-${i}.webp`} alt=""/></span>}
+                  <span aria-hidden><img src={(field==='face'&&samples?.[i])||`/street/kit/${field}-${i}.webp`} alt=""/>
+                    {field==='face'&&<b>{value}</b>}</span>}
                 {active&&<Check size={16} aria-hidden/>}
               </button>;
             })}

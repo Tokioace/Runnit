@@ -2,7 +2,7 @@ import { choices, type Look } from '../settings';
 
 // Four original 512 px patterns share one atlas. Each cut wraps at the spine
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
-export function paint(ctx: CanvasRenderingContext2D, look: Look) {
+export function paint(ctx: CanvasRenderingContext2D, look: Look, portraitOnly=false) {
   const {face, top, legs} = look;
   const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
@@ -101,6 +101,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
   path('M250 369 Q260 367 267 368 L254 372Z','#fff8');
   }
   ctx.restore();
+  if(portraitOnly)return;
   panel(512,0,fabric);
   if(top===0) {
     // Zip-up shell. Cut on the bias with reflective taped seams.
@@ -121,7 +122,14 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     path('M255 73L255 512',ink,9);
     path('M255 73L255 512',white,2);
     ctx.setLineDash([3,5]);path('M255 73L255 512',ink,3);ctx.setLineDash([]);
-    mark(298,128,.48,print);
+    // Bias-cut shoulder inserts and a reflective chest print.
+    path('M198 0H314L290 58L257 103L224 58Z',white);
+    path('M211 0H301L271 39L257 80L243 39Z',ink);
+    path('M210 75L235 121L202 112L168 60L201 90Z',trim);
+    path('M256 86V148',ink,12);
+    path('M256 87V134',white,6);
+    path('M256 93V119',trim,2);
+    mark(301,140,.63,print);
   } else if(top===1) {
     mark(256,182,1.12,print);
     path('M211 231L305 208L294 230Z',trim);
@@ -193,7 +201,13 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     }
     if(top===0) {
       path('M75 0L114 29L159 212L108 298L89 411L33 442L122 179Z','#57739c55');
+      path('M32 29L190 29L98 91L75 86L128 53L64 68Z',fabric);
       path('M142 66L128 83L74 266L132 150Z',trim);
+      path('M110 149L153 110L120 188L101 187L68 251Z',ink);
+      path('M56 302L208 235L174 268L52 326Z',fabric);
+      path('M61 333L200 272L181 291L67 350Z',trim);
+      path('M52 468L213 442L256 512H0Z',ink);
+      mark(132,202,.62,ink);
       path('M37 185L93 241L36 207 M142 418L191 451L52 481Z','#0017384a');
       ctx.restore();continue;
     }

@@ -5,7 +5,7 @@ import { frameFor, renderer, type Lens } from './renderer';
 
 type Props = Identity & { look:Look; frame:Frame; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
-export type Capture = { remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
+export type Capture = { portraits:()=>string[]; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -146,6 +146,12 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     return target.toDataURL('image/webp',.94);
   }
   useImperativeHandle(ref,()=>({
+    portraits(){
+      if(!device.current||!active)return [];
+      try { return device.current.portraits(look); }
+      catch { return []; }
+      finally { camera.current?.restore(); }
+    },
     center:()=>camera.current?.aim('body',true),
     thumbnail(){
       if(!device.current||!active)return;

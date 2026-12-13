@@ -387,3 +387,12 @@
 @media (max-height:590px) {
   .run-atelier .kit-options {top:55%}
 }
+.run-atelier .kit-gallery .kit-face {aspect-ratio:3/4.5;max-height:none}
+.kit-gallery .kit-face img {height:85%;align-self:start}
+.kit-face b {
+  position:absolute;bottom:0;left:0;right:0;
+  background:#00183cde;color:white;
+  font:italic 730 clamp(10px,2.95vw,13px)/1.55 var(--aero-font);
+}
+.kit-face[aria-pressed=true] b {color:var(--aero-lime)}
+.run-atelier .kit-samples .kit-face>svg {top:0;bottom:auto;border-radius:0 0 0 8px}
