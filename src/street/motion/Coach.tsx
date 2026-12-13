@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Ghost, Route, UserRound, UsersRound, Zap, RotateCcw, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Mascot from './Mascot';
 import { readPref, writePref, type Identity } from './settings';
@@ -9,8 +9,12 @@ import { narrate } from './voice';
 import { unlockRaceAudio } from '../../lib/arcadeRaceAudio';
 import './motion.css';
 
+const TourSocial = lazy(() => import('./TourSocial').catch(() => ({
+  default: () => <div role="status">Beispiel nicht geladen. Du kannst mit „Weiter“ fortfahren.</div>
+})));
+
 const steps = [
-  ['/', 'Willkommen', ''],
+  ['/coach', 'Willkommen', ''],
   ['/races', 'Sprint', 'Wähle 50, 60 oder 100 Meter. Prüfe vor Ort die freie Strecke und plane genug Platz zum Bremsen ein.'],
   ['/routes', 'Street Routes', 'Lege Start, Wegpunkte und Ziel fest. Speichere sensible Strecken privat.'],
   ['/races?mode=solo', 'Solo', 'Im Solo-Modus läufst du ohne Gegner. Warte vor dem Start auf guten GPS-Empfang.'],
@@ -84,6 +88,7 @@ function Guide({ userId }: Identity) {
     inTour.current = !done;
     setStep(done ? null : index);
     if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
+    else if (pathname==='/coach') go('/',{replace:true});
     else if (pathname==='/races') go('/races',{replace:true});
   }
   useEffect(() => {
@@ -149,9 +154,13 @@ function Guide({ userId }: Identity) {
       <button aria-label="Hinweis schließen" onClick={()=>{writePref(userId,'tip:'+hint,'seen');showHint('')}}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];
-  return <dialog ref={dialog} className="run-coach" data-welcome={step===0} data-modes={step===1||undefined} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
+  const example = !userId && (step===6 || step===7);
+  return <dialog ref={dialog} className="run-coach" data-welcome={step===0} data-modes={step===1||example||undefined} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
     {step===0 && <img className="tour-logo" src="/street/wordmark.svg" alt="RUNNIT"/>}
     <div className="tour-stage">
+      {example && <Suspense fallback={<div role="status">Beispiel wird geladen …</div>}>
+        <TourSocial ranking={step===7}/>
+      </Suspense>}
       {step===1&&<ModeMenu jump={index=>move(index,true)}/>}
       <div className="tour-cast" aria-hidden="true">
         <Mascot key={coach} name={coach} className="run-guide" pointing={step!==0}/>

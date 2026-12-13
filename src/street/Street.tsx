@@ -202,7 +202,7 @@ function Session(){
       <Routes>
         <Route path="/" element={<Home {...account}/>}/>
         <Route path="/intro" element={<Intro {...account}/>}/>
-        <Route path="/coach" element={<Home {...account}/>}/>
+        <Route path="/coach" element={cityMode?<Home {...account}/>:<Loading/>}/>
         <Route path="/login" element={auth.user?<Navigate to="/" replace/>:<Login/>}/>
         <Route path="/demo" element={<Preview {...account}/>}/>
         <Route path="/start" element={<Reaction {...account}/>}/>

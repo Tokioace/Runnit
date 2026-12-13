@@ -382,3 +382,9 @@ body:has(.run-coach[data-welcome=true][open]) {
   .run-coach[data-modes] .tour-stage {padding-block:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-bottom));gap:4px}
   .run-coach[data-modes] section {max-height:calc(100dvh - 185px)}
 }
+
+@media (min-width:540px) and (max-height:350px) {
+  .run-coach[data-modes] section {padding-block:4px 8px}
+  .run-coach[data-modes] .tour-audio {margin:3px 0 0}
+  .run-coach[data-modes] .tour-progress {margin-bottom:5px}
+}

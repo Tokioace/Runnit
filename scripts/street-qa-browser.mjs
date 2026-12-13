@@ -148,9 +148,12 @@ async function sprintEntries(page) {
     await distancePicker.getByRole('button', { name: distance + ' m', exact: true }).click()
     for (const [label, mode] of [['Solo', 'solo'], ['Ghost', 'ghost'], ['1v1', 'live']]) {
       await modePicker.getByRole('button', { name: label, exact: true }).click()
-      const link = page.getByRole('link', { name: label + ' starten' })
+      // These are fresh accounts without a local ghost trace.
+      const action = mode === 'live' ? 'Zur Duellkarte' : mode === 'ghost' ? 'Solo für Ghost starten' : 'Solo starten'
+      const link = page.getByRole('link', { name: action, exact: true })
+      if (mode === 'ghost') await page.getByText('Speichere zuerst einen Solo-Lauf als Ghost.').waitFor()
       assert.equal(await link.getAttribute('href'), mode === 'live' ?
-        '/map?distance=' + distance : '/ghost-run?mode=' + mode + '&distance=' + distance)
+        '/map?distance=' + distance : '/ghost-run?mode=solo&distance=' + distance)
     }
   }
 }
@@ -349,7 +352,9 @@ async function chat(first, second, recipient) {
   await first.getByLabel('Startzeit 1').fill(time)
   await first.getByRole('button', { name: 'Anfrage senden' }).click()
   const plan = second.getByRole('article').filter({ hasText: '60 m' })
-  await plan.getByRole('button', { name: /· 0/ }).click({ timeout: 10000 })
+  const slot = plan.getByRole('button', { pressed: false }).filter({ has: second.locator('time') })
+  await slot.click({ timeout: 10000 })
+  await plan.getByRole('button', { pressed: true }).filter({ has: second.locator('time') }).waitFor()
   await first.getByText(recipient.name + ' · ', { exact: false }).first().waitFor()
   await first.screenshot({path:join(output,'chat-plan.png')})
   await first.getByRole('button', { name: 'Absagen', exact: true }).click()
