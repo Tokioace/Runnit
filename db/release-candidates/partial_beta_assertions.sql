@@ -11,7 +11,15 @@ BEGIN
     IS DISTINCT FROM
     (SELECT jsonb_agg(r->'oid' ORDER BY r->'oid') FROM jsonb_array_elements(after_catalog->'relations') r)
  OR NOT ((after_catalog->'policies') @> (before_catalog->'policies'))
- OR jsonb_array_length(after_catalog->'policies') <> jsonb_array_length(before_catalog->'policies')+2
+ OR jsonb_array_length(after_catalog->'policies') <> jsonb_array_length(before_catalog->'policies')+4
+ OR (SELECT count(*) FROM pg_policy p WHERE p.polname='runnit_compatible_read'
+   AND p.polrelid IN ('public.ghost_run_sessions'::regclass,'public.duels'::regclass)
+   AND p.polcmd='r' AND NOT p.polpermissive
+   AND p.polroles=ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]
+   AND regexp_replace(pg_get_expr(p.polqual,p.polrelid),'[[:space:]]','','g')
+     = CASE WHEN p.polrelid='public.duels'::regclass
+       THEN '((target_distance_mISDISTINCTFROM60)OR(status<>ALL(ARRAY[''open''::text,''matched''::text]))OR(SELECTrunnit_session_private.supports_sprint_60()ASsupports_sprint_60))'
+       ELSE '((target_distance_mISDISTINCTFROM60)OR(SELECTrunnit_session_private.supports_sprint_60()ASsupports_sprint_60))' END) <> 2
  OR (SELECT count(*) FROM pg_policy p WHERE p.polname='runnit_active_distance'
    AND p.polrelid IN ('public.ghost_run_sessions'::regclass,'public.duels'::regclass)
    AND p.polcmd='a' AND NOT p.polpermissive

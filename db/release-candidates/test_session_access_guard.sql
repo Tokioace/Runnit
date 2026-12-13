@@ -98,6 +98,8 @@ DO $mixed$
 DECLARE race uuid:=current_setting('test.mixed')::uuid; result public.duels;
 BEGIN
  PERFORM set_config('request.headers','{"x-client-info":"supabase-js-web/legacy"}',true);
+ IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
+  RAISE EXCEPTION 'Legacy client discovered 60 m'; END IF;
  BEGIN
   PERFORM public.join_duel(race);
   RAISE EXCEPTION 'Legacy client joined 60 m';
@@ -118,10 +120,16 @@ BEGIN
  result:=public.ready_for_duel(race);
  IF result.start_at IS DISTINCT FROM statement_timestamp()+interval '10 seconds' THEN
   RAISE EXCEPTION 'Compatible clients missing canonical start'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.duels WHERE id=race AND start_at=result.start_at) THEN
+  RAISE EXCEPTION 'Compatible client cannot recover its own start'; END IF;
+ PERFORM set_config('request.headers','{}',true);
+ IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
+  RAISE EXCEPTION 'Legacy device can auto-start a 60 m duel'; END IF;
 END
 $mixed$;
 ROLLBACK TO mixed_clients;
 RELEASE SAVEPOINT mixed_clients;
+SELECT set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);
 DO $upgrade$
 DECLARE distance integer; saved uuid;
 BEGIN
@@ -134,6 +142,10 @@ BEGIN
     AND target_distance_m=distance AND elapsed_ms=distance*150 AND run_state='finished')
    THEN RAISE EXCEPTION 'Missing private finish for % m',distance; END IF;
  END LOOP;
+ PERFORM set_config('request.headers','{}',true);
+ IF EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE target_distance_m=60)
+    OR (SELECT count(*) FROM public.ghost_run_sessions WHERE target_distance_m IN (50,100))<>2 THEN
+  RAISE EXCEPTION 'Incompatible history page on a legacy device'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE id='20000000-0000-4000-8000-000000000075'
     AND user_id=auth.uid() AND target_distance_m=75 AND elapsed_ms=12340 AND run_state='finished')
   THEN RAISE EXCEPTION 'Timed legacy run changed or lost'; END IF;
@@ -147,6 +159,7 @@ END
 $upgrade$;
 SELECT set_config('test.actor','00000000-0000-4000-8000-000000000012',true);
 SELECT set_config('test.session','10000000-0000-4000-8000-000000000012',true);
+SELECT set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);
 DO $switch$
 BEGIN
  IF NOT runnit_session_private.has_live_session() OR EXISTS(SELECT 1 FROM public.ghost_run_sessions) THEN

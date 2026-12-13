@@ -73,6 +73,7 @@ INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapse
  VALUES(auth.uid(),50,'finished',6500,50,27,8,0,300,0,'granted');
 -- Same run-state contract as the private history validator, plus immutable
 -- storage timestamps. No sports plausibility threshold on diagnostics.
+SELECT set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',false);
 DO $ghost_write_contract$
 DECLARE bad record; saved_id uuid; stamp timestamptz;
 BEGIN

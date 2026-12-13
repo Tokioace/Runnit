@@ -107,6 +107,20 @@ CREATE POLICY runnit_active_distance ON public.duels
   WITH CHECK (target_distance_m IN (50,60,100)
     AND (target_distance_m <> 60 OR runnit_session_private.supports_sprint_60()));
 
+-- Older devices sharing the same account can recover a match without
+-- calling Join/Ready. Their history validator rejects an entire page if it
+-- contains even one 60 m training session. Never rewrite historical data.
+-- Headerless Realtime reads also fail closed for active 60 m events. The
+-- supported client has an independent, authenticated REST recovery poll.
+CREATE POLICY runnit_compatible_read ON public.duels
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (target_distance_m IS DISTINCT FROM 60 OR status NOT IN ('open','matched')
+    OR (SELECT runnit_session_private.supports_sprint_60()));
+CREATE POLICY runnit_compatible_read ON public.ghost_run_sessions
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (target_distance_m IS DISTINCT FROM 60
+    OR (SELECT runnit_session_private.supports_sprint_60()));
+
 -- Match the existing private History validator. Do not scan, alter or
 -- discard historical rows as part of this staged write-only restriction.
 ALTER TABLE public.ghost_run_sessions
