@@ -482,3 +482,7 @@ Ufer für Street Routes, Startbahn für Solo, Zieleinlauf und Duell für direkte
 ## V95 · Rückweg zum Lauf
 
 Sonnenlicht im oberen Motiv, definierte Abdunklung und gleichmäßiger Kontrast bis zum 200. Eintrag. Grüne Markierung und Fokus kennzeichnen den zuletzt geöffneten Lauf. Bei 320 × 504 passt die Strecke samt Zeit in den gleichen Zeilenaufbau wie ein Sprint. Bei 568 × 320 begrenzt die Miniaturhöhe den Platzbedarf.
+
+## V96 · Vom Podium zum Zeitvergleich
+
+Der Abstand ist Teil der Ranglistenüberschrift. Das erste separate Feld verschob bei 375 × 667 die Sprintwahl um rund drei Pixel. Der zweite Entwurf nutzt die Distanzzeile und bleibt im Test über alle drei Distanzen stabil.
