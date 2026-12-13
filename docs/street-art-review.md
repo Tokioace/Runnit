@@ -422,3 +422,7 @@ Eine eigene Leiste für neue Nachrichten verkleinerte den Textbereich und verdec
 ## V80 · Mikrofon in der Crew
 
 Chromium mit simulierten Daten bei 375 × 667, 320 × 504 und 568 × 320. Während der Aufnahme ersetzen Laufzeit und Stopp die übrigen Freigaben. Der Entwurf bleibt erhalten. Der rote Stopp hebt sich von der grünen Aktion zum Planen ab. Die endgültige Prüfung auf einem iPhone mit echtem Audiowechsel fehlt.
+
+## V81 · Profil neben dem Podest
+
+Die Zeiten sind auf der rechten Seite direkt erreichbar. Die erste Fassung ließ den Creator bei 568 × 320 unter die Navigation rutschen und überlagerte im Gastmodus Anmelden und Demo. Zwei getrennte Spalten ordnen nun die Inhalte an. Bei 320 × 504 liegen die drei Profilziele bis y = 434 oberhalb des Docks ab y = 439. Für die weiteren Einstellungen bleibt Scrollen möglich. Keine echte iPhone-Safe-Area geprüft.
