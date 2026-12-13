@@ -570,3 +570,7 @@ Im Blick entlang des Unterarms wirkten die Fäuste wie Kugeln. Im Bildvergleich 
 ## V117 · Die zweite Figur
 
 Die Porträts am rechten Rand zeigten beim Laden und bei Kontextverlust das falsche Modell. Die neutrale Galerie folgt jetzt der gewählten Silhouette. Halsansatz bei beiden Figuren überarbeitet. Bei 45° sind die ersten beiden Kinnformen noch zu ähnlich.
+
+## V118 · Das Gesicht hinter dem Visier
+
+Die Kinnkante ist bei Markant jetzt unabhängig von der Augenfarbe erkennbar. Jeweils dieselbe Kamera, Optik und Frisur für den Blick auf alle sechs Köpfe verwenden. Bei 320 × 504 mehr Abstand zum Schalter. Bei einem Kontextverlust bleibt das vereinfachte 2D-Porträt.
