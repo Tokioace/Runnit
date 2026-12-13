@@ -207,13 +207,59 @@
   width:44px;height:44px;border-radius:50%;background:#06335e;
 }
 .dark [data-street-map] .runnit-host-setup-top {padding-right:46px;line-height:1.04}
-.dark [data-street-map] .runnit-host-setup-eyebrow {letter-spacing:.11em;font-size:.66rem}
+.dark [data-street-map] .runnit-host-setup-eyebrow {
+  display:flex;align-items:center;gap:5px;text-transform:uppercase;
+  color:#b5efff;letter-spacing:.06em;font-size:.77rem;
+}
+.dark [data-street-map] .runnit-host-setup-eyebrow[data-private=true] {color:var(--aero-lime)}
+.dark [data-street-map] .runnit-host-setup-top h2 {text-shadow:0 2px 3px #001c3d}
+.dark [data-street-map] .runnit-host-setup-top h2 span {text-shadow:inherit}
+@media (min-height:475px) {
+  /* Priority goes to the recovery action when GPS or saving fails. */
+  .dark [data-street-map] .runnit-host-setup-top[data-match] {
+    display:flex;align-items:center;justify-content:end;flex-direction:column;
+    margin:-14px calc(1px - clamp(13px,4vw,20px)) 0;
+    min-height:clamp(142px,22dvh,190px);padding:0 8px 6px;
+    background:linear-gradient(180deg,transparent 33%,#001f4399 65%,#03284af7),
+      url('/street/face-off.webp') center 37% / cover;
+    border-radius:23px 23px 0 0;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] h2 {
+    margin-top:3px;font-size:clamp(2rem,10vw,2.7rem);word-spacing:.06em;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] .runnit-host-setup-close {
+    top:7px;right:9px;background:#011d3bd9;
+  }
+  .dark [data-street-map] .runnit-host-setup-top[data-match] .runnit-host-setup-eyebrow {
+    text-shadow:0 1px 3px #001333; color:white;
+  }
+}
 .dark [data-street-map] .runnit-host-setup-location {
   margin:13px 0;flex-wrap:wrap;row-gap:2px;white-space:normal;
-  font-size:.68rem;letter-spacing:0;border-radius:12px;padding:8px;
+  font-size:.75rem;letter-spacing:0;border-radius:12px;padding:8px;justify-content:center;column-gap:5px;
+}
+.dark [data-street-map] .runnit-host-setup-location:has(.st-pin-detail) {
+  min-height:48px;padding:1px 5px 1px 8px;justify-content:start;line-height:1.2;
+  background:linear-gradient(105deg,#042047,#0b3f68);
+}
+.dark [data-street-map] .st-pin-detail {display:block;font-weight:650;font-size:.81rem}
+.dark [data-street-map] .runnit-host-setup-location b {
+  margin-left:auto;max-width:38%;padding-right:4px;text-align:right;color:white;
+}
+.dark [data-street-map] .st-pin-refresh {
+  display:flex;align-items:center;justify-content:center;gap:4px;margin-left:auto;
+  min-height:44px;min-width:60px;border-radius:12px 6px;
+  color:#e4ffff;font:italic 850 .82rem var(--aero-font);
+  background:linear-gradient(160deg,#2479a7,#052c59 61%,#105688);
+  box-shadow:inset 0 1px #beffff,inset 0 -1px #52cfee;
+}
+.dark [data-street-map] .st-pin-refresh:active {
+  background:var(--aero-press);color:var(--aero-navy);
 }
 .dark [data-street-map] .runnit-host-setup-distances button {
   align-items:center;border-radius:17px 7px;min-height:60px;
+  background:linear-gradient(162deg,#4795c2,#094577 23%,#032654 61%,#031a40 64%,#095485);
+  box-shadow:inset 0 1px 1px #bdefff,inset 0 -2px 4px #4ccaff66;color:#edfcff;
 }
 .dark [data-street-map] .runnit-host-setup-distances button span {margin-top:9px}
 .dark [data-street-map] .runnit-host-setup-distances button.is-selected,
@@ -395,7 +441,9 @@
   }
   .dark [data-street-map] .runnit-host-setup-top h2 {margin-top:1px;font-size:30px}
   .dark [data-street-map] .runnit-host-setup-panel .runnit-host-setup-location {
-    grid-area:1 / 1 / 2 / -1;justify-self:end;align-self:center;
+    /* The positioned heading spans this same row. Its transparent
+       right side must not intercept taps on the GPS refresh control. */
+    position:relative;grid-area:1 / 1 / 2 / -1;justify-self:end;align-self:center;
     width:48%;margin:0 52px 0 0;line-height:1.26;
   }
   .dark [data-street-map] .runnit-host-setup-section {grid-area:2 / 1 / 3 / -1}

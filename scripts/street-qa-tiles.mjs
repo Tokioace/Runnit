@@ -45,6 +45,7 @@ try{
     const fix=ok=>{if(!window.silenceGps)ok({timestamp:Date.now(),coords:center})}
     window.locations=[]
     navigator.geolocation.watchPosition=(ok,fail,options)=>{
+      window.failWatch=fail
       window.locations.push(options.maximumAge)
       if(window.denyLocation)return setTimeout(()=>fail({code:1}),20)
       setTimeout(fix,20,ok)
@@ -161,8 +162,41 @@ try{
   await page.screenshot({path:join(output,'recovered.jpg'),quality:95})
   await page.evaluate(()=>window.silenceGps=true)
   await modal.getByText(/LETZTER GPS-PUNKT/).waitFor()
+  const refresh=modal.getByRole('button',{name:/GPS aktualisieren/})
+  assert.ok(await refresh.evaluate(el=>el.clientHeight>=44))
+  assert.doesNotMatch(await modal.innerText(),/GPS ±/)
   await page.screenshot({path:join(output,'old-form.jpg')})
   await page.evaluate(()=>window.silenceGps=false)
+  await page.setViewportSize({width:568,height:320})
+  assert.ok(await refresh.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }),'landscape title must not cover the pin refresh control')
+  await refresh.tap()
+  await modal.getByText('GPS ± 3 m',{exact:true}).waitFor()
+  assert.deepEqual(await watches(),[...original,0,0,0])
+  assert.equal(await modal.locator('.runnit-host-setup-location').evaluate(el=>el===document.activeElement),true)
+  assert.equal(await modal.locator('[aria-pressed=true] strong').textContent(),'100')
+  assert.match(await modal.innerText(),new RegExp(meters+' m entfernt'))
+  assert.equal(writes,0,'refreshing a stale pin must never publish an offer')
+  // A watch timeout (3) and temporary provider failure (2) keep the
+  // previous pin. Both must still allow a new reading in the same dialog.
+  for(const [index,code] of [3,2].entries()){
+    await page.evaluate(code=>{
+      window.silenceGps=true
+      window.failWatch({code})
+    },code)
+    await modal.getByText('LETZTER GPS-PUNKT').waitFor()
+    assert.equal(await refresh.count(),1,'GPS retry after error '+code)
+    assert.doesNotMatch(await modal.innerText(),/GPS ±/)
+    await page.evaluate(()=>window.silenceGps=false)
+    if(index===0)await page.setViewportSize({width:320,height:504})
+    await refresh.press('Enter')
+    await modal.getByText('GPS ± 3 m',{exact:true}).waitFor()
+    assert.equal((await watches()).length,original.length+4+index)
+    assert.match(await modal.innerText(),new RegExp(meters+' m entfernt'))
+    assert.equal(writes,0)
+  }
   await page.keyboard.press('Escape')
   await modal.waitFor({state:'detached'})
   await pick.tap()

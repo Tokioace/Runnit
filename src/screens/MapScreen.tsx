@@ -19,7 +19,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
-import { LocateFixed, Play, RefreshCw } from 'lucide-react';
+import { Globe2, LocateFixed, LockKeyhole, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -478,6 +478,8 @@ function HostRunDialog({
   onReviewPlan,
   selectedLocationDistance,
   lastPosition,
+  gpsStatus,
+  refreshGps,
   recovery,
 }: {
   open: boolean;
@@ -489,6 +491,8 @@ function HostRunDialog({
   onReviewPlan?: VoidFunction;
   selectedLocationDistance?: number;
   lastPosition?: boolean;
+  gpsStatus?: string;
+  refreshGps?: VoidFunction;
   recovery?: { status: string; label: string; retry?: VoidFunction };
 }) {
   const { t } = useI18n();
@@ -566,8 +570,12 @@ function HostRunDialog({
         event.preventDefault();
         if (!submittingRef.current) onClose();
       }} className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
-        <header className="runnit-host-setup-top">
-          <span className="runnit-host-setup-eyebrow">{plannedPeer?'RUNNIT // PRIVAT':'RUNNIT // STREET CHALLENGE'}</span>
+        <header className="runnit-host-setup-top" data-match={(street && !plannedPeer && !hostError && !recovery) || undefined}>
+          <span className="runnit-host-setup-eyebrow" data-private={Boolean(plannedPeer)}>
+            {!street ? 'RUNNIT // STREET CHALLENGE' : plannedPeer
+              ? <><LockKeyhole size={14} aria-hidden/> Privat</>
+              : <><Globe2 size={14} aria-hidden/> Öffentlich</>}
+          </span>
           <button type="button" onClick={onClose} disabled={submitting}
             className="runnit-host-setup-close" aria-label="Rennen-Dialog schließen">✕</button>
           <h2 id="runnit-host-setup-title">1V1 <span>DUELL</span></h2>
@@ -579,9 +587,23 @@ function HostRunDialog({
             {recovery.status}
           </div>
         ) : selectedLocationDistance !== undefined && (
-          <div className="runnit-host-setup-location" data-last={lastPosition || undefined}>
+          <div className="runnit-host-setup-location" data-last={lastPosition || undefined}
+            tabIndex={street ? -1 : undefined}>
             <span className="runnit-host-setup-beacon" aria-hidden="true" />
-            {lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'} <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span>
+            {street ? <>
+              <div>{lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'}
+                <span className="st-pin-detail">{Math.round(selectedLocationDistance)} m entfernt</span>
+              </div>
+              {refreshGps && !checkSession && !checkPlan ?
+                <button type="button" className="st-pin-refresh" disabled={submitting}
+                  aria-label={gpsStatus+' · GPS aktualisieren'} onClick={event => {
+                    event.currentTarget.parentElement?.focus({preventScroll:true});
+                    setRetryAt(performance.now());
+                    refreshGps();
+                  }}>
+                  <RefreshCw size={16} aria-hidden/> GPS
+                </button> : <b role="status">{gpsStatus}</b>}
+            </> : <>STARTPUNKT FIXIERT <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span></>}
           </div>
         )}
         <div className="runnit-host-setup-section">
@@ -591,7 +613,7 @@ function HostRunDialog({
           </div> : <>
           <div className="runnit-host-setup-heading">
             <label id="runnit-host-distance-label">{t('host.distanceLabel').toUpperCase()}</label>
-            <small>01 / DISTANZ</small>
+            {!street && <small>01 / DISTANZ</small>}
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
             {SPRINT_DISTANCES.map(value => (
@@ -2632,8 +2654,12 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     location: run.location,
   })), [shownRuns, arcadeRuns]);
 
-  const canRefreshPin = oldPin && !locationProblem && !locating && !matchOverlay && !raceNotice &&
-    !matchedDuel && race.status === 'idle';
+  const idlePin = oldPin && !locating && !matchOverlay && !raceNotice && !matchedDuel && race.status === 'idle';
+  const canRefreshPin = idlePin && !locationProblem;
+  // The dialog covers the map's recovery action. A transient GPS error
+  // can leave the last pin in place without triggering hostRecovery.
+  const canRefreshDraft = idlePin && !sessionChecking && !sessionProblem && !insecureContext &&
+    !unsupported && locationError !== 'denied';
   // This is a separate, unranked playback. Never take a runner away
   // from a private plan, open offer, lobby or interrupted session.
   const previewDistance = street && locationProblem && !provisional && !sessionProblem &&
@@ -3091,6 +3117,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
         lastPosition={oldPin}
+        gpsStatus={street ? gpsStatus : undefined}
+        refreshGps={canRefreshDraft ? requestOnce : undefined}
         recovery={hostRecovery}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
