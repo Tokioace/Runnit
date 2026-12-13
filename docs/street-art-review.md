@@ -310,3 +310,7 @@ Die Fahne in der Kartenmitte reagiert auf die bestehende Grenze von 500 Metern m
 ## V52 · Gast-Tutorial für Crew und Rangliste
 
 Die Wahl einer Startzeit bleibt lokal und meldet das direkt unter den Uhrzeiten zurück. Zak und Zoe flankieren im Hochformat die Steuerung unter dem Beispiel, quer daneben. Unabhängige Sichtprüfung ergab einen Anschnitt der Tonauswahl auf 568 × 320 und eine zu helle Fläche unter der Crew-Überschrift bei 320 × 504. Innenabstände und Lichtverlauf korrigiert, ohne die Tastengröße zu reduzieren. Nachkontrolle inklusive der Begrenzung des inneren Scrollbereichs.
+
+## V53 · Sichtbare Kartengrundlage beim 1v1
+
+Vorher blieb auf einem blaugrünen Hintergrund trotz komplettem Kachelausfall „Rennen hier“ möglich. Im Kontrollfall mit fehlenden Symbolen waren echte Straßen sichtbar, die Taste fehlte. Jetzt gibt es bei fehlendem Untergrund eine eindeutige Wiederholung und bei sichtbaren Straßendaten beide Interaktionen. Ausfall und Rückkehr in Chromium mit einer lokal erzeugten Umgebung geprüft. Keine Abnahme am physischen Telefon.
