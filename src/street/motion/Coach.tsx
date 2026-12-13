@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, RotateCcw, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, Ghost, Route, UserRound, UsersRound, Zap, RotateCcw, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Mascot from './Mascot';
@@ -21,6 +21,28 @@ const steps = [
   ['/profile', 'Profil', 'Deine Läufe, Einstellungen und dein Profil findest du hier.'],
   ['/runner', 'Runner Creator', 'Gestalte deinen Runner. Speichere dein Outfit, damit es dich auf diesem Gerät begleitet.'],
 ];
+const disciplines = [
+  {step:1, name:'Sprint', detail:'50 · 60 · 100 m', Icon:Zap},
+  {step:2, name:'Street Routes', detail:'Eigene Strecken', Icon:Route},
+  {step:3, name:'Solo Run', detail:'Gegen die Uhr', Icon:UserRound},
+  {step:4, name:'Ghost Run', detail:'Deine Bestzeit', Icon:Ghost},
+  {step:5, name:'1v1-Duell', detail:'Gegen Rivalen', Icon:UsersRound},
+] as const;
+
+function ModeMenu({jump}:{jump:(index:number)=>void}) {
+  return <nav className="tour-modes" aria-label="Kapitel zu den Rennmodi">
+    <div><img src="/street/wordmark.svg" alt="RUNNIT"/><strong>Die Rennmodi</strong></div>
+    {disciplines.map(({step,name,detail,Icon})=>{
+      const label=<><Icon size={28} aria-hidden/><span>{name}<small>{detail}</small></span></>;
+      if(step===1)return <div key={step} className="tour-discipline" data-lesson={step} aria-current="step">{label}</div>;
+      return <button key={step} className="tour-discipline" data-lesson={step}
+        aria-label={name+' erklären'} onClick={()=>jump(step)}>
+        {label}<ChevronRight aria-hidden/>
+      </button>;
+    })}
+  </nav>;
+}
+
 const contextual: Record<string, string> = {
   '/races':'Wähle eine Distanz und prüfe die Strecke vor Ort.',
   '/routes':'Prüfe die Wege und halte private Startorte geheim.',
@@ -51,13 +73,18 @@ function Guide({ userId }: Identity) {
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
-  function move(index: number) {
+  const jumped = useRef(false);
+  const returnTo = useRef<number>();
+  function move(index: number, fromMenu=false) {
+    returnTo.current=index===1&&jumped.current?step:undefined;
+    jumped.current=fromMenu;
     const done = index < 0 || index >= steps.length;
     if (audio && !done) void unlockRaceAudio();
     store('tour', done ? 'done' : String(index));
     inTour.current = !done;
     setStep(done ? null : index);
-    if (!done) go(steps[index][0], {replace:true});
+    if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
+    else if (pathname==='/races') go('/races',{replace:true});
   }
   useEffect(() => {
     showHint('');
@@ -101,6 +128,9 @@ function Guide({ userId }: Identity) {
     ? hint.replace(/^\/races\?mode=|^\//, '') : '';
   useEffect(() => {
     if (content.current) content.current.scrollTop = 0;
+    if (jumped.current) content.current?.querySelector('h2')?.focus({preventScroll:true});
+    else if (returnTo.current) dialog.current?.querySelector<HTMLButtonElement>(
+      'button[data-lesson="'+returnTo.current+'"]')?.focus({preventScroll:true});
   }, [step]);
   useEffect(() => {
     voiceError('');
@@ -119,9 +149,10 @@ function Guide({ userId }: Identity) {
       <button aria-label="Hinweis schließen" onClick={()=>{writePref(userId,'tip:'+hint,'seen');showHint('')}}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];
-  return <dialog ref={dialog} className="run-coach" data-welcome={step===0} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
+  return <dialog ref={dialog} className="run-coach" data-welcome={step===0} data-modes={step===1||undefined} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
     {step===0 && <img className="tour-logo" src="/street/wordmark.svg" alt="RUNNIT"/>}
     <div className="tour-stage">
+      {step===1&&<ModeMenu jump={index=>move(index,true)}/>}
       <div className="tour-cast" aria-hidden="true">
         <Mascot key={coach} name={coach} className="run-guide" pointing={step!==0}/>
         <i className="tour-trail"/>
@@ -177,7 +208,7 @@ function Guide({ userId }: Identity) {
           <span>{step+1} / {steps.length}</span>
         </div>
         <footer>
-          {step > 0 && <button aria-label="Zurück" onClick={() => move(step - 1)}><ArrowLeft/></button>}
+          {step > 0 && <button aria-label="Zurück" onClick={() => move(jumped.current ? 1 : step - 1)}><ArrowLeft/></button>}
           <button className="aero-cta" onClick={() => move(step + 1)}>
             {!step ? 'Los geht’s' : step === steps.length - 1 ? 'Loslegen' : 'Weiter'} <ArrowRight size={18}/>
           </button>

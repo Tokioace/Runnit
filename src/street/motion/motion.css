@@ -296,3 +296,89 @@ body:has(.run-coach[data-welcome=true][open]) {
 
 .run-timbres {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:2px 0 7px}
 .run-timbres .aero-button {min-width:0;font-size:.95rem;padding:4px}
+
+/* The second shot is the chapter selector. The cast stays anchored to the
+   speech bubble while the rows share the space left above it. */
+.run-coach[data-modes] {
+  margin:0;inset:0;width:100%;height:100dvh;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,#001328e8 0%,#014a73c4 41%,#003a6166 73%,#001f47d1),
+    url('/street/intro-arena.webp') center / cover no-repeat,#00254b;
+}
+.run-coach[data-modes] .tour-stage {
+  display:grid;grid-template-rows:minmax(170px,1fr) auto;gap:8px;
+  height:100%;padding:max(9px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+    max(9px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+}
+.run-coach[data-modes] .tour-cast {grid-row:2;overflow:clip}
+.run-coach[data-modes] .run-guide {bottom:0}
+.run-coach[data-modes] section {grid-row:2}
+.tour-modes {
+  position:relative;z-index:1;align-self:center;max-height:510px;
+  display:grid;height:100%;grid-template-rows:48px repeat(5,minmax(44px,1fr));
+  gap:clamp(4px,.9dvh,9px);padding-inline:3%;
+}
+.tour-modes>div:first-child {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font:italic 940 clamp(1.02rem,5vw,1.56rem)/1 var(--aero-font);
+  text-transform:uppercase; text-shadow:0 2px 3px #001c3d;
+}
+.tour-modes img {width:43%;max-height:100%}
+.run-coach .tour-discipline {
+  --signal:#aeff23;--image:url('/street/spikes.webp');--optics:75% 62%;
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;justify-content:start;gap:3%;
+  padding:0 2% 0 5%;border-radius:26px 13px 26px 13px;
+  font:italic 870 clamp(1.08rem,5.1vw,1.55rem)/1.1 var(--aero-font);
+  border:1px solid #bcefff;text-shadow:0 2px 3px #00162d;
+  background:linear-gradient(105deg,#09417a,#001a3b 52%,#1687ba);
+  box-shadow:inset 0 1px 5px #fff5,0 4px 8px #001429aa;
+}
+.run-coach .tour-discipline::before,.run-coach .tour-discipline::after {
+  content:"";position:absolute;inset:0;z-index:-1;
+}
+.run-coach .tour-discipline::before {
+  left:34%;background:var(--image) var(--optics)/cover no-repeat;
+  mask-image:linear-gradient(100deg,transparent 1%,black 58%);
+}
+.run-coach .tour-discipline::after {
+  background:linear-gradient(175deg,#defaff63,transparent 25%,transparent 80%,#5ed2ff38),
+    linear-gradient(90deg,transparent 82%,#01162da8);
+  box-shadow:inset 0 1px 1px white,inset 0 -2px 5px #aee4fc70;
+}
+.tour-discipline>svg:first-child {color:var(--signal);filter:drop-shadow(0 1px 4px #001633)}
+.tour-discipline>svg:last-child {margin-left:auto;filter:drop-shadow(0 1px 3px #001c35)}
+.tour-discipline span {text-align:left}
+.run-coach .tour-discipline small {font:italic 600 .87rem/1.1 var(--aero-font);margin-top:3px;color:#dcfcff}
+.run-coach .tour-discipline[aria-current] {border-color:var(--signal);color:var(--signal);box-shadow:0 0 8px #9ffd565e,inset 2px 0 0 var(--signal)}
+.run-coach .tour-discipline[data-lesson="2"] {--signal:#6fffa0;--image:url('/street/courses.webp');--optics:80% 14%}
+.run-coach .tour-discipline[data-lesson="3"] {--signal:#77eaff;--image:url('/street/skyline-sprint.webp');--optics:80% 2%}
+.run-coach .tour-discipline[data-lesson="4"] {--signal:#66cfff;--image:url('/street/ghost-trace.webp');--optics:60% 0%}
+.run-coach .tour-discipline[data-lesson="5"] {--signal:#ff91ed;--image:url('/street/face-off.webp');--optics:60% 47%}
+@media (max-height:695px) and (max-width:539px), (min-height:461px) and (max-height:695px) {
+  .tour-modes {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(26px,36px) repeat(3,minmax(44px,1fr));padding-inline:1%;gap:4px}
+  .tour-modes>:is(div:first-child,[aria-current]) {grid-column:1/-1}
+  .run-coach .tour-discipline {font-size:clamp(.9rem,4.2vw,1.1rem);padding-left:6px;border-radius:17px 8px}
+  .tour-discipline>svg {width:19px}
+  .run-coach .tour-discipline small,.tour-discipline>svg:last-child {display:none}
+  .run-coach .tour-discipline::before {opacity:.55}
+}
+@media (max-height:460px) and (min-width:540px) {
+  .run-coach[data-modes] .tour-stage {
+    width:min(100%,925px);grid-template-columns:17% minmax(0,1.1fr) minmax(232px,1fr);
+    gap:4px;grid-template-rows:minmax(0,1fr);align-items:center;
+  }
+  .run-coach[data-modes] .tour-cast {position:relative;grid-area:1 / 1;align-self:stretch;overflow:visible}
+  .run-coach[data-modes] .run-guide {height:auto;max-width:none;bottom:0;left:-42%;width:min(157%,69dvh)}
+  .run-coach[data-modes] .tour-trail {display:none}
+  .run-coach[data-modes] section {grid-area:1 / 3;margin:0;max-height:100%}
+  .tour-modes {grid-area:1 / 2;grid-template-rows:35px repeat(5,minmax(44px,1fr));gap:4px;padding-inline:0}
+  .tour-modes>div:first-child {font-size:clamp(.85rem,2.4vw,1.15rem)}
+  .tour-modes img {width:39%}
+  .run-coach .tour-discipline {font-size:1rem}
+  .run-coach .tour-discipline small,.tour-discipline>svg:last-child {display:none}
+  .tour-discipline>svg:first-child {width:21px}
+}
+@media (max-height:530px) and (max-width:539px) {
+  .run-coach[data-modes] .tour-stage {padding-block:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-bottom));gap:4px}
+  .run-coach[data-modes] section {max-height:calc(100dvh - 185px)}
+}

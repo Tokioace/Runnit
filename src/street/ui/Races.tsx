@@ -1,7 +1,7 @@
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint } from './sprintSelection';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
@@ -160,7 +160,12 @@ export default function Races({ userId }: { userId?:string }) {
   const [params, setParams] = useSearchParams();
   const {distance,mode:selected}=sprintSelection(params.toString(),60)
   const mode = modes.find(item => item.id === selected.id) ?? modes[0];
-  useEffect(()=>rememberSprint('distance='+distance+'&mode='+mode.id),[distance,mode.id]);
+  // A tour visit previews each discipline. Only the runner's own selections
+  // should affect Home. A manual selection replaces this history state.
+  const previewOnly=useLocation().state?.tourPreview===true;
+  useEffect(()=>{
+    if(!previewOnly)rememberSprint('distance='+distance+'&mode='+mode.id);
+  },[distance,mode.id,previewOnly]);
   const map = '/map?distance='+distance;
   const localTime = useGhostTime(userId,distance)
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime
