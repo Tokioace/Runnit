@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V17 · Code der Web-App `bdb92e31` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V18 · Code der Web-App `2e5d4ef4` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V17
+## Aktueller Prüfstand V18
+
+- Bei Entzug des Chat-Zugriffs verwirft der Client die zuletzt angezeigten Daten und den Entwurf nach bestätigter Ablehnung. Kurze Netzausfälle behalten den Entwurf. Die Inbox blendet blockierte Autoren bei Plänen, Erinnerungen, ungelesenen Beiträgen und der letzten Aktivität aus. Bereits geöffnete Ansichten erfahren von Änderungen durch Aktualisierung, nicht in Echtzeit.
+- Eigene Profilzeilen öffnen die gespeicherten Läufe. Der Rückweg führt zur ursprünglichen Distanz. Zurückgezogene fremde Strecken behalten die eigene Zeit ohne Kartenlink und fremde Profile haben keine Links auf Laufspuren. Der Server liefert zu den letzten 200 Laufzeilen die persönliche Bestzeit jeder Distanz separat, mit dem 75-m-Archiv. Ungepaarte Duelle fallen aus dem persönlichen Vergleich. Legacy-Duelle mit zwei belegten Spuren behalten ihre persönliche Wertung ohne Kontaktfreigabe.
+- TypeScript, beide Builds, 1.686 Tests und neun API-Tests am ausgelieferten Servermodul bestanden. Nach Abgleich der lokalen HTML-Einstiegsdatei mit dem Build bestanden in Chromium radar (dreimal), revocation, history, badges, selection, rivalry, city, rematch, home-distance und result. Ein lokaler 60-m-Lauf mit zwei simulierten Geräten speicherte beide Spuren. Ein Lauf gegen eine ältere Vorschau auf einem belegten Port ist verworfen. Vercel Staging lieferte auf vier Einstiegsadressen HTTP 200 und das aktuelle Skript. Kein Geräte- oder Multiplayernachweis für Vercel.
+- Nächster Schritt im isolierten Zweig ist die Prüfung des lokalen 1v1-Abgleichs beim Wechsel zwischen aktiver Karte und Hintergrund. Anfragezahl, Aktualisierung bei Rückkehr und Abbau offener Abfragen messen. Keine Änderung der Unified Race Engine oder ihrer Grenzwerte.
+
+## Vorheriger Prüfstand V17
 
 - Home übergibt die gewählte Sprintdistanz an den Verlauf. Dort sind 50, 60 und 100 Meter, das 75-m-Archiv und Strecken getrennt. Die beste Zeit der Liste und die letzten zehn vergleichbaren Zeiten schließen fehlende Spuren und offene Duelle aus. Aus dem Archiv führt die Aktion zur Distanzwahl.
 - Beim Test mit 96 abgeschlossenen Duellen sank die Zahl der mit SQLite vorbereiteten Anweisungen pro Profil von 100 auf 5. Keine Aussage über die Netzlaufzeit. Der Gastzugriff auf Platzierungen beachtet die öffentliche Freigabe.
 - TypeScript, beide Builds, 1.682 Tests und neun API-Tests am gebündelten Server bestanden. Chromium prüfte history, home-distance, selection, badges, rivalry, result, rematch und city. Zwei lokale Konten beendeten ein simuliertes 100-m-Duell mit gespeicherten Spuren. Geräteabnahme bleibt offen.
-- Nächster Schritt im isolierten Zweig ist ein Regressionstest für einen blockierten Veranstalter in der Crew-Übersicht. Anschließend die eigenen Profilzeilen mit dem Lauf verbinden und ältere persönliche Bestzeiten außerhalb der 200 Einträge auffindbar machen.
 
 ## Vorheriger Prüfstand V16
 
@@ -86,7 +92,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Basis des inkrementellen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V18 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

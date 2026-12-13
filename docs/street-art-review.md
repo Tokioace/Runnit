@@ -160,3 +160,9 @@ Bildpaare aus Chromium gegen V14 (`12bd16b6`). Die Aufnahmen zeigen die isoliert
 
 - Bei 390 × 844 zeigte Home für 60 m noch das 100-m-Tempo. Die Demo zeigt jetzt 34,5 km/h für 60 m. Beim Gast folgt auch die Rangliste der Auswahl. Die Position der Tasten blieb in neun Chromium-Größen beim Wechsel gleich. Bei 320 × 568 sind in der Demo für die vollständige Rangliste noch 65 px Scrollen nötig.
 - Der Verlauf öffnet die zwei passenden Demozeiten statt aller sechs. Der Vergleich hebt 0,09 s Verbesserung hervor. Bei 320 × 504 erscheinen beide Zeiten vor der Kurve. Ohne ausreichende Daten gibt es keine Kurve. Der aktive Filter ist sowohl farblich als auch für Assistenztechnik markiert.
+
+## Webversion 18 · Profil, Vergleich und Zugriffsentzug
+
+- Das Visier bleibt frei vor der Skyline. Bei der Demo zeigt der Verlauf bei 390 × 844 fünf vollständige Zeilen statt zwei. In vier Größen blieb die Tabposition zwischen DNA und Verlauf pixelgleich. Der Spielstand steht zwischen den Porträts. Eigene Zeiten sind über ein Abspielsymbol anwählbar. Auf 320 × 568 ist der erste Eintrag lesbar, sein unterer Rand stößt noch an die Navigation.
+- Das Radar hat sechs getrennte Tastatur- und Touchziele von mindestens 44 px. Farbe, Linienart und Legende trennen die letzten 28 Tage vom Zeitraum davor. Alle Achsen passen bei 320 × 568 über das Dock. Legende und zusätzliche Messwerte erfordern auf kurzen Displays weiter Scrollen.
+- Auf 375 × 667 zeigte das erste Rendering trotz „Kein Zugriff“ den Beitrag samt Entwurf. Im korrigierten Entwurf bietet der gesperrte Chat eine erneute Prüfung und den Weg zur Inbox. Der Test unterscheidet den Zugriffsverlust von einem Verbindungsfehler.
