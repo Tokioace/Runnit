@@ -6,6 +6,20 @@ export const ghosts=[
   {name:'Elite',ms:210},
 ] as const
 export const cutoff=1600
+
+// Only City demo times enter this challenge. At the Pro reference latency
+// the simulated run reproduces the previous time. Each millisecond gained
+// on the tap saves exactly one millisecond at the finish.
+const reference=ghosts[1].ms
+export function arcadeRematch(seed?:{previous:number;target:number}){
+  if(!seed || ![seed.previous,seed.target].every(t=>Number.isSafeInteger(t)&&t>=3000&&t<=60000))return
+  const runMs=seed.previous-reference
+  const threshold=seed.target-runMs
+  if(threshold<=1||threshold>=cutoff)return
+  return {runMs,reference,target:seed.target,previous:seed.previous,ghost:{name:'Revanche',ms:threshold}}
+}
+export type Rematch=ReturnType<typeof arcadeRematch>
+
 export function reactionAt(stamp:number,line:number){
   const at=stamp>1e12?stamp-performance.timeOrigin:stamp
   if(!Number.isFinite(at)||!Number.isFinite(line)||at<=line)return 'early'

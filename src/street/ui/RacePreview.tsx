@@ -11,7 +11,8 @@ import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
-import { duelFrame } from './ghostTrial'
+import { cityMode } from '../city/mode'
+import { arcadeRematch, duelFrame } from './ghostTrial'
 import { Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
@@ -85,7 +86,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const reaction=trial?.ms??0
   const [time,draw]=useState(trial?3000+reaction:0)
   const position=useRef(time)
-  const runMs=path?10000:1250+distance*114
+  const runMs=trial?.rematch?.runMs??(path?10000:1250+distance*114)
   const end=3000+runMs+reaction
   const finished=time>=end
   const counting=time<3000
@@ -192,7 +193,10 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
             :'Ghost geschlagen · '+Math.abs(gap).toFixed(2).replace('.',',')+' s vorn'}
         </p>
       </>}
-      {trial?<div className="demo-board aero-glass">
+      {trial?.rematch?<div className="demo-board aero-glass">
+        <div><span>Deine Demozeit</span><strong>{seconds.toFixed(3).replace('.',',')} s</strong></div>
+        <div><span>Ghost-Zeit</span><strong>{(trial.rematch.target/1000).toFixed(3).replace('.',',')} s</strong></div>
+      </div>:trial?<div className="demo-board aero-glass">
         <div><span>Dein Start</span><strong>{reaction} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/reaction+'%'}}/></div>
         <div><span>{trial.ghost.name} · Ghost</span><strong>{trial.ghost.ms} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/trial.ghost.ms+'%'}}/></div>
       </div>:!path&&<div className="demo-board aero-glass">
@@ -228,7 +232,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </div>
     </>}
     <footer>
-      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {trial.crowns}/3 · Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
+      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {!trial.rematch&&trial.crowns+'/3 · '}Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
         (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
       {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
       {finished&&!path&&<button className={trial?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
@@ -238,7 +242,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         :<button className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial?trial.choose:exit}>{trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!trial.rematch?trial.choose:exit}>{trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }
@@ -249,8 +253,9 @@ export default function RacePreview({userId}:{userId?:string}){
   const distance=requestedSprint(search)
   const exit=()=>state?.fromPicker?go(-1):go('/races?distance='+distance,{replace:true})
   const props={distance,userId,exit}
+  const rematch=cityMode?arcadeRematch(state?.rematch):undefined
   if(new URLSearchParams(search).get('duel')==='1')return <main>
-    <GhostStart key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</GhostStart>
+    <GhostStart rematch={rematch} key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</GhostStart>
   </main>
   return <main><Playback key={distance} {...props}/></main>
 }

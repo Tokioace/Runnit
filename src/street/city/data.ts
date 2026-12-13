@@ -69,10 +69,13 @@ export function localRead(action:string,{id=me,distance=100,scope,season}:Reques
     case 'social.inbox':return {rooms:[{name:'Murr Crew',unread:3,muted:false}],invites:[],
       notices:[{name:'JonasM',ms:10740,distance:100}],next:{...events[0],room:'crew'}}
     case 'summary':return {runs:history()}
-    case 'run.read':return history().find(r=>r.id===id)
+    case 'run.read':
     case 'run.review':{
       const run=history().find(r=>r.id===id)
-      if(run)return {complete:true,pb:person(me).records[run.distance],rank:board(run.distance).mine.rank}
+      if(run){
+        const review={complete:true,pb:person(me).records[run.distance],rank:board(run.distance).mine.rank}
+        return action==='run.read'?{...run,review}:review
+      }
       break
     }
   }

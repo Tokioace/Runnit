@@ -3,6 +3,7 @@ import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
+import { duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
@@ -18,7 +19,9 @@ import './street.css'
 import './ui/timing.css'
 import './ui/finish.css'
 
+type Review = {complete:boolean,pb?:number|null,rank?:number,previous?:number|null,rival?:Person}
 type Run = {
+  rival?:Person,review?:Review,
   userId:string,id:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
   speed?:number|null,accel?:number|null,steps?:number|null,opponentMs?:number|null,points?:Progress[],
   path?:Point[], duelId?:string, routeId?:string, historic?:boolean
@@ -209,14 +212,15 @@ const margin=(ms:number)=>raceCentiseconds(ms)===0?'< 0,01 s':formatRaceTime(ms)
 export default function Result(run:Run){
   const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
   const [note,setNote]=useState('')
-  const [review,update]=useState<{complete:boolean,pb?:number|null,rank?:number,previous?:number|null}>()
+  const [liveReview,update]=useState<Review>()
+  const review=historic?run.review:liveReview
   const pb=review?.pb
   useEffect(()=>{
-    if(!id&&!duelId)return
+    if(historic||(!id&&!duelId))return
     const controller=new AbortController()
     async function record(){
       const signal=controller.signal
-      if(!routeId&&!historic){
+      if(!routeId){
         const outcome=await api('run.save',run,signal)
         if(!outcome.complete)return
       }
@@ -257,7 +261,7 @@ export default function Result(run:Run){
   },[sound,historic,compared,win,kind,record,complete,delta])
   const gap=typeof pb==='number'?ms-pb:null
   const focus=win?margin(delta)+' Vorsprung':compared
-    ? delta===0?'Gleiche Zeit. Wer holt die Revanche?':margin(delta)+' bis zum Gleichstand'
+    ? delta===0?'Auf die Millisekunde gleich':margin(delta)+' bis zum Gleichstand'
     :review?.complete&&pb===null?'Erste Zeit über '+Math.round(distance)+' m'
     :gap>0?margin(gap)+' bis zur Bestzeit':''
   const hasBest=typeof pb==='number'&&!record
@@ -265,6 +269,16 @@ export default function Result(run:Run){
   const discipline=mode!=='route'&&isSprintDistance(distance)?'?distance='+distance:''
   const profile=run.userId&&run.userId!=='guest'?'/community-profile/'+encodeURIComponent(run.userId)+discipline:'/profile'
   const speed=run.speed>0?run.speed*3.6:review?.complete?distance*3600/ms:null
+  // The server rechecks the other runner's current sharing and contact
+  // choices. A public map cannot promise a rematch with the same person.
+  const rival=!cityMode&&compared&&mode==='duel'&&review?.complete ? (historic?run.rival:review.rival) : undefined
+  const rematch=cityMode&&compared&&discipline ? {previous:ms,target:opponentMs} : undefined
+  const next=rematch ? '/demo?duel=1&distance='+distance
+    :rival ? duelRequestPath(rival.id,distance)
+    :routeId ? '/routes?id='+routeId
+    :mode==='duel' ? '/map?distance='+distance
+    :'/races?distance='+distance+'&mode='+mode
+  const nextLabel=rematch||rival?'Revanche':mode==='duel'?'Neues 1v1':'Nochmal'
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header className={win||!compared?'st-victory':'st-chase'}>
@@ -285,7 +299,7 @@ export default function Result(run:Run){
         </div>
         {/* Bar length is relative speed over this same course, never a rank. */}
         {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
-          <strong>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich'}
+          <strong><span>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?rival?.name??'Rivale':'Vergleich'}</span>
             {delta>0&&time===Math.min(ms,opponentMs)&&<Crown size={14} fill="currentColor" aria-hidden/>}
           </strong>
           <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
@@ -312,7 +326,8 @@ export default function Result(run:Run){
     <Replay {...run}/>
     <div className="st-duo">
       {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>}
-      <Link className="aero-cta" to={routeId?'/routes?id='+routeId:mode==='duel'?'/map?distance='+distance:'/races?distance='+distance+'&mode='+mode}><RotateCcw size={16}/>{compared?'Revanche':'Nochmal'}</Link>
+      <Link className="aero-cta" to={next} state={rematch?{rematch,fromPicker:true}:undefined}
+        aria-label={rival?'Revanche mit '+rival.name+' anfragen':undefined}><RotateCcw size={16}/>{nextLabel}</Link>
     </div>
     {note&&<p role="status">{note}</p>}
   </section>
@@ -347,7 +362,7 @@ export function HistoryView({userId}:Account){
         try{
           const data=await api('run.read',{id:r.id},c.signal)
           if(!c.signal.aborted){open(data);warn('');window.scrollTo(0,0)}
-        }catch{if(!c.signal.aborted)warn('Lauf nicht abrufbar.')}
+        }catch{if(!c.signal.aborted){open(undefined);warn('Lauf nicht abrufbar.')}}
       }}>
         <i data-mode={r.mode} aria-hidden/>
         <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}

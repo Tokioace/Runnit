@@ -54,7 +54,7 @@ async function fixture(t) {
     return { ...body, cookie: cookie.split(';')[0] }
   }
 
-  return { ask, register }
+  return { ask, register, db }
 }
 
 test('sessions are cookie-bound, origin-checked and revoked by logout', async t => {
@@ -175,6 +175,101 @@ test('a 60 m duel opens, joins, schedules one start and retires on abort', async
   const { body: aborted } = await sprint(host, 'rpc/abort_duel', { p_duel_id: open.id })
   assert.equal(aborted.status, 'abandoned')
   assert.deepEqual((await sprint(challenger, 'rpc/get_duel_results', { p_duel_id: open.id })).body, [])
+})
+
+test('duel history and finish review require a complete pair and current social permission', async t => {
+  const { ask, register, db } = await fixture(t)
+  const host = await register('QA Host')
+  const peer = await register('QA Peer')
+  const spectator = await register('QA Spectator')
+  const sprint = (account, path, body) => ask(account, 'sprint', { path, method: 'POST', body })
+  const { body: [{ id: duelId }] } = await sprint(host, 'duels', {
+    host_user_id: host.id, target_distance_m: 60, location: 'SRID=4326;POINT(0 10)',
+  })
+  const rpc = (who, action, fields) => sprint(who, 'rpc/' + action, { p_duel_id: duelId, ...fields })
+  await rpc(peer, 'join_duel')
+  await rpc(host, 'ready_for_duel')
+  await rpc(peer, 'ready_for_duel')
+  // Move only this fixture's start into the past so both submissions can finish.
+  db.prepare("UPDATE matches SET payload=json_set(payload,'$.start_at',?) WHERE id=?")
+    .run(new Date(Date.now() - 15000).toISOString(), duelId)
+  const evidence = ms => ({
+    duelId, distance: 60, ms,
+    points: Array.from({ length: 5 }, (_, i) => ({ ms: ms * i / 4, m: i * 15 })),
+  })
+  await rpc(host, 'submit_duel_result', { p_time_ms: 8000 })
+  await ask(host, 'run.save', evidence(8000))
+  const ownId = (await ask(host, 'summary')).body.runs[0].id
+  const inspect = async (viewer, id, opponentMs, rival) => {
+    const { body: read } = await ask(viewer, 'run.read', { id })
+    const { body: review } = await ask(viewer, 'run.review', { duelId })
+    for (const result of [read, review]) {
+      assert.equal(result.opponentMs, opponentMs)
+      assert.deepEqual(result.rival, rival)
+    }
+    return { read, review }
+  }
+  await inspect(host, ownId)
+  await rpc(peer, 'submit_duel_result', { p_time_ms: 9000 })
+  await inspect(host, ownId)
+  await ask(peer, 'run.save', evidence(9000))
+  const peerId = (await ask(peer, 'summary')).body.runs[0].id
+  await ask(spectator, 'run.read', { id: ownId }, 404)
+  await ask(peer, 'run.read', { id: ownId }, 404)
+  await ask(guest, 'run.read', { id: ownId }, 401)
+  await ask(spectator, 'run.review', { duelId }, 400)
+  const own = await inspect(host, ownId, 9000)
+  assert.deepEqual(own.read.points, evidence(8000).points)
+  for (const secret of [peer.id,peer.name,peerId]) assert.ok(!JSON.stringify(own).includes(secret))
+  assert.deepEqual(own.review, { complete: true, pb: null, opponentMs: 9000 })
+  await inspect(peer, peerId, 8000)
+  const prefs = (account, listed, accepts) => ask(account, 'social.settings',
+    { listed, accepts, notices: false, city: '', country: '' })
+  await prefs(peer, false, true)
+  await inspect(host, ownId, 9000)
+  await prefs(peer, true, false)
+  await inspect(host, ownId, 9000)
+  await prefs(peer, true, true)
+  const rival = { id: peer.id, name: peer.name }
+  const visible = await inspect(host, ownId, 9000, rival)
+  assert.deepEqual(visible.read, { ...own.read, rival })
+  assert.deepEqual(visible.review, { ...own.review, rival })
+  assert.deepEqual((await ask(host, 'run.review', { id: ownId })).body, visible.review)
+  const summary = (await ask(host, 'summary')).body.runs[0]
+  assert.ok(!('opponentMs' in summary || 'rival' in summary))
+  await inspect(peer, peerId, 8000)
+  await prefs(host, true, true)
+  await inspect(peer, peerId, 8000, { id: host.id, name: host.name })
+  for (const [actor, target] of [[host, peer], [peer, host]]) {
+    await ask(actor, 'social.block', { id: target.id })
+    await inspect(host, ownId)
+    await inspect(peer, peerId)
+    await ask(actor, 'social.unblock', { id: target.id })
+  }
+  await inspect(host, ownId, 9000, rival)
+  await prefs(peer, false, true)
+  await inspect(host, ownId, 9000)
+  await prefs(peer, true, true)
+  // Corrupt, stale, mixed or incomplete evidence must not disclose a rival
+  // even when an older eligibility flag remains set on the viewer's run.
+  for (const [query, args] of [
+    ["UPDATE matches SET payload=json_set(payload,'$.status','abandoned')", []],
+    ["UPDATE matches SET payload=json_set(payload,'$.host_user_id',?)", [spectator.id]],
+    ['UPDATE runs SET eligible=0 WHERE id=?', [peerId]],
+    ['UPDATE runs SET distance=100 WHERE id=?', [peerId]],
+    ["UPDATE runs SET points='[]' WHERE id=?", [peerId]],
+    ["UPDATE runs SET points='malformed' WHERE id=?", [peerId]],
+    ["UPDATE runs SET points=json_set(points,'$[#-1].ms',1) WHERE id=?", [peerId]],
+    ["UPDATE runs SET route_id='private' WHERE id=?", [peerId]],
+    ["UPDATE runs SET mode='solo' WHERE id=?", [peerId]],
+    ['DELETE FROM runs WHERE id=?', [peerId]],
+    ["INSERT INTO runs(id,user_id,duel_id,distance,ms,mode,eligible) VALUES('extra',?,?,60,9000,'duel',1)", [spectator.id, duelId]],
+  ]) {
+    db.exec('SAVEPOINT invalid_pair')
+    db.prepare(query).run(...args)
+    await inspect(host, ownId)
+    db.exec('ROLLBACK TO invalid_pair; RELEASE invalid_pair')
+  }
 })
 
 test('chat requests require acceptance, membership and unique sends', async t => {

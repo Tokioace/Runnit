@@ -77,6 +77,7 @@
 .dark .st-readout span { color:var(--aero-lime); }
 .dark .st-split { display:grid; grid-template-columns:1fr auto; gap:3px; }
 .dark .st-split strong { display:flex; align-items:center; gap:4px; min-width:0; }
+.dark .st-split strong span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dark .st-split svg { color:var(--aero-lime); flex-shrink:0; }
 .dark .st-split div { grid-column:1/-1; grid-row:2; height:5px; border-radius:8px; background:#001734; }
 .dark .st-split i { display:block; height:100%; border-radius:inherit; background:var(--aero-press); }

@@ -1,5 +1,5 @@
 import {parseLook,choices} from '../src/street/motion/settings.ts'
-import {review} from './review.mjs'
+import {review, reviewRun} from './review.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -20,6 +20,7 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS routes(id TEXT PRIMARY KEY,owner TEXT,name TEXT,public INTEGER,meters REAL,points TEXT,parent TEXT);
     CREATE TABLE IF NOT EXISTS starts(id TEXT PRIMARY KEY,owner TEXT,route TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,speed REAL,accel REAL,steps INTEGER,mode TEXT,created INTEGER,points TEXT,eligible INTEGER,UNIQUE(user_id,duel_id));
+    CREATE INDEX IF NOT EXISTS sr_duels ON runs(duel_id) WHERE duel_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS outfits(owner TEXT PRIMARY KEY,look TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
     CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);
@@ -104,10 +105,12 @@ export function handler(db,portal){
       if(action==='run.save') return send(200,attachRun(db,user,data))
       if(action==='run.review') return send(200,review(db,user,data))
       if(action==='run.read'){
-        const row=db.prepare('SELECT * FROM runs WHERE id=? AND user_id=?').get(data.id,user)
+        const row=db.prepare('SELECT rowid, * FROM runs WHERE id=? AND user_id=?').get(data.id,user)
         if(row){
           const route=row.route_id&&db.prepare('SELECT points FROM routes WHERE id=? AND (owner=? OR public=1)').get(row.route_id,user)
-          return send(200,{...row,path:route?JSON.parse(route.points):undefined,points:JSON.parse(row.points||'[]')})
+          const {rowid,...details}=row
+          const {opponentMs,rival,...review}=reviewRun(db,user,row)
+          return send(200,{...details,opponentMs,rival,review,path:route?JSON.parse(route.points):undefined,points:JSON.parse(row.points||'[]')})
         }
       }
       send(404,{error:'Nicht verfügbar'})

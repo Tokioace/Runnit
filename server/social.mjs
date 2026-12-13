@@ -1,6 +1,6 @@
 import { decodeGhost } from '../src/lib/sprintGhost.ts';
 import { randomUUID } from 'node:crypto';
-import { determineDuelOutcome } from '../src/lib/duelOutcome.ts';
+import { determineDuelOutcome, validateDuelResultRows } from '../src/lib/duelOutcome.ts';
 import { profilePerformance } from '../src/lib/profilePerformance.ts';
 import { runnerMedals } from '../src/lib/runnerMedals.ts';
 import { SPRINT_DISTANCES as distances, RECORDED_DISTANCES } from '../src/lib/sprintDistance.ts';
@@ -64,6 +64,38 @@ const finishedRun = 'ms>0 AND distance>0';
 const knownRun = `eligible=1 AND ${finishedRun}`;
 const completeTraining = `r.mode IN ('solo','ghost') AND CASE WHEN json_valid(r.points) THEN json_array_length(r.points)>=2 ELSE 0 END`;
 const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
+
+// Only used for a participant's own run.read / run.review. The time was
+// already shared at the finish. Identity requires current permission, and
+// a block in either direction removes both fields on the next read.
+export function duelComparison(db, me, run) {
+  if (run.user_id !== me || run.mode !== 'duel' || !run.duel_id || run.route_id !== null ||
+      run.eligible !== 1 || !RECORDED_DISTANCES.includes(run.distance)) return {};
+  const match = db.prepare(`SELECT json_extract(payload,'$.host_user_id') AS host,
+      json_extract(payload,'$.challenger_user_id') AS challenger
+    FROM matches WHERE id=? AND json_valid(payload) AND json_extract(payload,'$.id')=id
+      AND json_extract(payload,'$.status')='completed' AND json_extract(payload,'$.target_distance_m')=?`)
+    .get(run.duel_id, run.distance);
+  if (!match || (match.host !== me && match.challenger !== me)) return {};
+  // Never project the other runner's samples or metrics. Check the entire
+  // result set, rather than filtering a contradictory third row out of it.
+  const pair = db.prepare(`SELECT user_id, ms AS time_ms,
+      CASE WHEN mode='duel' AND route_id IS NULL AND distance=? AND eligible=1 AND json_valid(points)
+        THEN json_array_length(points)>=3 AND json_extract(points,'$[0].ms')=0
+          AND json_extract(points,'$[0].m')=0 AND json_extract(points,'$[#-1].ms')=ms
+          AND json_extract(points,'$[#-1].m')=distance END AS complete
+    FROM runs WHERE duel_id=? LIMIT 3`).all(run.distance, run.duel_id);
+  if (pair.length !== 2 || !validateDuelResultRows(pair, match.host, match.challenger) ||
+      !pair.every(r => r.complete && Number.isSafeInteger(r.time_ms))) return {};
+  const opponent = pair.find(r => r.user_id !== me);
+  const peer = db.prepare(`SELECT u.id, CASE WHEN s.listed=1 AND s.accepts=1 THEN u.name END AS name
+    FROM users u LEFT JOIN sr_settings s ON s.user=u.id WHERE u.id=? AND ${noBlock}`)
+    .get(opponent.user_id, me, me);
+  if (!peer) return {};
+  const result = { opponentMs: opponent.time_ms };
+  if (peer.name && distances.includes(run.distance)) result.rival = { id: peer.id, name: peer.name };
+  return result;
+}
 
 export async function social({db, userId, action, data = {}}) {
   init(db);

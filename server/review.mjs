@@ -1,15 +1,23 @@
+import {duelComparison} from './social.mjs'
+
 // Reconstruct standings at the finish against the other best times visible now.
-// Never return another player's private performance or an exact location.
+// Only the already shared duel time is comparable without a public profile.
 export function review(db,user,{id,duelId}){
   const run=db.prepare('SELECT rowid, * FROM runs WHERE user_id=? AND (id=? OR duel_id=?)').get(user,id||null,duelId||null)
-  if(!run)throw Error('Kein eigener Lauf')
+  return reviewRun(db,user,run)
+}
+
+// A history read already owns the row. Compute times, placement and contact
+// permission together so a refresh cannot mix two different snapshots.
+export function reviewRun(db,user,run){
+  if(!run || run.user_id!==user)throw Error('Kein eigener Lauf')
   if(!run.points||run.points==='[]'||(run.mode==='duel'&&!run.eligible))return {complete:false}
   const scope=[run.route_id,run.distance,run.created,run.created,run.rowid]
   const before='route_id IS ? AND distance=? AND (created<? OR (created=? AND rowid<?))'
   const {pb,posted}=db.prepare(`SELECT MIN(ms) AS pb, MIN(CASE WHEN eligible=1 THEN ms END) AS posted
     FROM runs WHERE ${before} AND user_id=? AND points IS NOT NULL AND points<>'[]'
     AND (mode<>'duel' OR eligible=1)`).get(...scope,user)
-  const result={complete:true,pb}
+  const result={complete:true,pb,...duelComparison(db,user,run)}
   if(!run.eligible||(!run.route_id&&!db.prepare('SELECT listed FROM sr_settings WHERE user=?').get(user)?.listed))return result
   const others=db.prepare(`SELECT user_id, MIN(ms) AS ms FROM runs r WHERE ${before}
     AND eligible=1 AND user_id<>? AND (route_id IS NOT NULL OR EXISTS(

@@ -60,6 +60,8 @@ try{
   const distance=Number(process.env.STREET_QA_DISTANCE||60)
   assert.ok([50,60,100].includes(distance))
   const sprint=(a,path,body)=>a.call('sprint',{method:'POST',path,body})
+  // Only runner B opts into public rematches. Both may review the time.
+  await b.call('social.settings',{listed:true,accepts:true,notices:false,city:'',country:''})
   const [event]=await sprint(a,'duels',{host_user_id:a.id,target_distance_m:distance,location:'SRID=4326;POINT(0 10)'})
   await sprint(b,'rpc/join_duel',{p_duel_id:event.id})
   await Promise.all(pages.map(async (page,i)=>{
@@ -113,6 +115,40 @@ try{
     assert.equal(runs[0].distance,distance)
     assert.equal(runs[0].eligible,uncertain?0:1)
     assert.equal(runs[0].complete,uncertain?0:1)
+  }
+  for(const runner of [a,b]){
+    const page=runner.page
+    await page.goto('/stats')
+    await page.locator('.st-ledger button').first().click()
+    const result=page.locator('.st-result')
+    await result.waitFor()
+    if(uncertain){
+      assert.equal(await result.locator('.st-race-pair').count(),0)
+      assert.equal(await result.getByRole('link',{name:/Revanche/}).count(),0)
+      continue
+    }
+    await result.getByText(runner===a?'Sieg!':'Niederlage',{exact:true}).waitFor()
+    if(runner===a){
+      const request=result.getByRole('link',{name:'Revanche mit '+b.name+' anfragen'})
+      await request.waitFor()
+      await page.screenshot({path:join(folder,'history-public.jpg')})
+      // A repeated tap on the same row must not retain an old identity or
+      // invitation if the other runner has changed their mind.
+      for(const accepts of [false,true]){
+        await b.call('social.settings',{listed:true,accepts,notices:false,city:'',country:''})
+        await page.locator('.st-ledger button').first().click()
+        await request.waitFor({state:accepts?'visible':'detached'})
+        assert.equal((await result.innerText()).includes(b.name),accepts)
+      }
+      await request.click()
+      await page.locator('.soc-rivals .soc-line').getByText(b.name,{exact:true}).waitFor()
+      assert.equal(new URL(page.url()).searchParams.get('distance'),String(distance))
+      assert.equal((await runner.call('social.inbox',{})).rooms.length,0)
+    }else{
+      await result.getByRole('link',{name:/Neues 1v1/i}).waitFor()
+      assert.equal((await result.innerText()).includes(a.name),false)
+      await page.screenshot({path:join(folder,'history-private.jpg')})
+    }
   }
   assert.deepEqual(errors,[])
   console.log('PASS',distance,uncertain?'m, missing start evidence prevents comparison':'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
