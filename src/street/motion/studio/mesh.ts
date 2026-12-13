@@ -127,16 +127,18 @@ export function tailor(kit:Look, sample?:Sample):Model {
       // Base the lift on physical depth. At the tiny last ring under
       // the jaw, angles still span 360° but the vertices nearly coincide.
       const jawline=taper*(.56+.21*(8.91-z))+.37*Math.exp(-((y-154.52)**2)/.48);
-      const width=cranium*(1+(jaw-1)*taper);
+      // The narrow head already reduces the entire skull. Keep enough
+      // fullness at the mandibular angle for a continuous jaw to chin.
+      const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.65:1));
       if(angle>0){
         const hill=(at:number,height:number,w:number,h:number)=>Math.exp(-pow((abs(x)-at)/w,2)-pow((y-height)/h,2));
         const orbital=hill(3.2,168.27,3,1.15)*.78-hill(3.3,166.4,2.5,1.5)*.62+
           hill(3.1,166.55,1.8,.72)*.45+hill(4.12,163.9,2.56,1.56)*.58-hill(5.3,161.35,2.18,1.78)*.32;
         // Narrow bridge, softly rounded tip and projecting alae. The
         // small indentation under each wing meets its painted nostril.
-        const nose=hill(0,165.17,1.16,3.25)*(femme?1.19:1.55)+
-          hill(0,163.75,1.28,1.09)*(femme?1.28:1.53)+hill(1.19,163.39,.79,.69)*.73
-          -hill(.91,163.01,.57,.34)*.33+hill(0,163.04,.59,.56)*.34;
+        const nose=hill(0,165.17,1.14,3.25)*(femme?1.19:1.55)+
+          hill(0,163.75,1.16,1.12)*(femme?1.36:1.59)+hill(1.19,163.39,.79,.69)*.73
+          -hill(.91,163.01,.57,.34)*.22+hill(0,163.04,.59,.56)*.34;
         const lip=hill(.54,161.63,.67,.91)*.19+hill(0,160.67,2.38,.49)*.84
           +hill(0,159.91,2.09,.45)*.83-hill(0,160.31,2.27,.23)*.26
           -hill(2.42,160.33,.81,.76)*.21-hill(0,159.07,2.48,.57)*.21;
@@ -168,8 +170,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
   const braids=kit.hair===5, knot=kit.hair===6;
   const short=kit.hair===3, buzz=kit.hair===4, tail=kit.hair===2||braids||knot, curls=kit.hair===1;
   surface((a,v)=>{
-    const fade=.5-.5*cos(a),edge=1.09+1.46*fade+.053*cos(4*a)+.027*sin(7*a)+.018*cos(27*a);
-    const groove=tail?.019*sin(21*a+v*2):.009*sin(18*a);
+    const fade=.5-.5*cos(a),edge=1.09+1.46*fade+.053*cos(4*a)+.027*sin(7*a)+.009*cos(16*a);
+    const groove=tail?.009*sin(18*a+v*2):.009*sin(18*a);
     // Tuck the lower edge beneath the scalp instead of ending in an open rim.
     const h=.01+v*edge, size=(buzz?1.005:1.04)+groove-.15*v**28;
     return [cranium*9.31*sin(a)*sin(h)*size,168.5+11.35*cos(h)*size,-1.1+11.2*cos(a)*sin(h)*size];
@@ -181,22 +183,26 @@ export function tailor(kit:Look, sample?:Sample):Model {
     // Start the tied sections under the hairline, then arc them over the
     // skull into the cuff. A smooth radius avoids blunt cut tube ends.
     for(let i=0;i<20;i++){
-      const a=i/19*2.67-1.335;
-      const edge=1.13+.59*(1-cos(a))+.031*sin(i*2.23);
+      // Offset neighbouring roots and gather in a sweep away from a
+      // side part. A fixed phase keeps portrait and live mesh identical.
+      const phase=i*2.39, a=i/19*2.67-1.335+.024*sin(phase);
+      const sweep=2.7*Math.tanh((a+.34)*4)+.27*cos(phase);
+      const edge=1.08+.61*(1-cos(a))+.061*sin(phase)+.055*cos(a*6.1);
       const x=8.06*cranium*sin(a)*sin(edge), y=168.5+9.71*cos(edge), z=-1.24+9.36*cos(a)*sin(edge);
       surface((u,v)=>{
-        const lift=sin(PI*v), w=.31+.89*sin(v**.6*PI);
+        const lift=sin(PI*v), w=.18+(1.01+.19*cos(phase))*sin(v**.69*PI);
         const lateral=(x+sin(a)*.95)*(1-v)+sin(a)*3.46*v;
-        return [lateral+2.44*lift*sin(a)+w*sin(u),y+(179.85-y)*v+
-          lift*(4.04+.26*cos(5.1*a)-1.21*a*a)+w*cos(u)*v,
-          z+(-10-z)*v+lift*(3.74+1.67*cos(a))+w*cos(u)*(1-v)];
+        return [lateral+lift*(2.08*sin(a)+sweep*(1-v))+w*sin(u),y+(179.85-y)*v+
+          lift*(4.16+.63*cos(5.1*a)+.46*sin(phase)-1.21*a*a)+w*cos(u)*v,
+          z+(-10-z)*v+lift*(3.52+1.49*cos(a)+.43*cos(phase))+w*cos(u)*(.58+.42*v)*(1-v)];
       },hair,fibre,7,12);
     }
   }
   if(braids){
     for(const s of [-1,1]){
-      strand([6.9*s,173,5],[8.65*s,160,4.01],.54,hair,fibre,[1.34*s,.71,.76],.07,12);
-      strand([7.21*s,172,4.03],[8.89*s,164.31,4.01],.36,hair,fibre,[.77*s,.53,1.94],.09,12);
+      const temple=s*cranium;
+      strand([6.9*temple,173,5],[8.45*temple,161+s,4.32],.53,hair,fibre,[1.51*temple,.71,1.18],.05,12);
+      strand([7.21*temple,172,4.03],[8.89*temple,164.31-s,4.01],.36,hair,fibre,[.77*temple,.53,1.94],.06,12);
     }
     // Raised ponytail gathered by a metallic cuff. Two intertwined strands
     // per lock create a visible rope pattern even from the rear.
