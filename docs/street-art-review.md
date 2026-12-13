@@ -278,3 +278,7 @@ Bei der simulierten fehlenden Folgesitzung kam vor der Korrektur das leere Anmel
 ## V44 · 1v1 nach dem Speichern
 
 Die Meldung verdeckte die Startmarkierung, der bestehende alternative Bestätigungsweg machte keine klare Aussage zur nächsten Aktion. Die eigene Challenge zeigt das Startmotiv, Distanz, freien Platz und die tatsächliche Restzeit. Wenn nur das eigene Rennen offen ist, erklärt die Fläche darunter den automatischen Lobbywechsel. Zweiter Durchgang nach unabhängiger Kritik an Leerraum und nicht ausführbarem Beitritt. Vergleich in RUNNIT-Vergleich-v44.pdf mit echten Browservorschauen und simuliertem GPS.
+
+## V45 · Farbe und Textur
+
+Sichtkontrolle mit konstanten Einstellungen in RUNNIT-Vergleich-v45.pdf. Beim Bearbeiten einer Farbe bleiben die unveränderten Bereiche des Materials erhalten. Die unabhängige Prüfung identifizierte noch zu harte Wangenreflexe, aufgemalt wirkende Zähne und zu helle Augenbrauen im silbernen Look.

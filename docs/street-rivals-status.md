@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V44 · Code der Web-App `35cfe0d7` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V45 · Code der Web-App `0174dbf1` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V44
+## Aktueller Prüfstand V45
+
+- Die Live-Textur des Creators wird in vier Felder unterteilt. Sechs Farbwechsel übertragen über WebGL für die RGBA8-Basisebene 3, 3, 3, 4, 1 und 1 MiB. Zuvor waren es pro Wechsel 4 MiB. Kein Transfer der Geometrie bei diesen Farbwechseln. Mipmaps weiterhin neu erzeugt. Die Messung betrifft weder Treiberaufwand noch Bildrate.
+- Von sechs gemeinsamen Browseraufnahmen fünf bytegleich, beim Wechsel zu Silber Unterschiede nur in der linken Auswahlliste. Im separaten Rendervergleich 50 exportierte WebPs unverändert. An verdeckten UV-Kanten des rohen Atlas geringe Unterschiede der Kantenglättung möglich. Katalog, gespeicherte Porträts, beide Visiere und Modelle, Kontextverlust, vier Größen, TypeScript, beide Builds und 1.725 Tests bestanden. Keine echte iOS-Messung.
+- Nächster Schritt im isolierten Zweig ist die Einschränkung des regelmäßigen 1v1-Abrufs auf eigene Duelle, Rücknahmen und eine Änderungskennung. Danach Gesichtsausleuchtung und Mimik im Creator.
+
+## V44
 
 - Nach einem bestätigten Einsatz oder Wiederfinden nach Antwortverlust öffnet sich die eigene Challenge in der Liste. Timer aus der bestätigten Ablaufzeit, Hinweis zum Lobbywechsel, kein fremder Beitritt bei eigenem offenem Duell. Absage mit nativem Dialog, erster Fokus auf Behalten.
 - Lokale Browserläufe mit synthetischem GPS für 50 m bei gestörter Vorabfrage, 60 m mit verlorener Antwort und 100 m mit oder ohne gültige Sitzung. Pro Bestätigung genau ein Eintrag, bei verlorener Sitzung null. Zusätzlich Touch und Escape bei 320 × 504, 568 × 320, Absage und erneute Abfrage bei 390 × 844. Drei Konten mit Blockieren, Wiederfreigeben, Fremdbeitritt und eigenem Angebot. Der Browser bietet nach Absage den Beitritt wieder an. Vier fehlerhafte Quelltextprüfungen und Testumgebungen an den gemeinsamen Dialog und beide Betriebsarten angepasst und Prüfung des Zielwechsels ergänzt. 1.725 Tests, TypeScript, beide Builds und neun gebündelte API-Prüfungen bestanden.
-- Nächster Schritt im isolierten Zweig ist die Prüfung der Texturübertragung im Creator. Danach die unnötige Übertragung entfernter offener Angebote im lokalen Testdienst und die fehlenden Veranstalternamen bei Live-Änderungen korrigieren.
 
 ## V43
 
@@ -239,7 +244,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V44 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V45 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
