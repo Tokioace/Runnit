@@ -75,6 +75,31 @@ try{
     else assert.equal(solo.y,duel.y)
   }
   assert.deepEqual(problems,[])
+  // The host has an additional edit control, making their title narrower.
+  course.owner='qa'
+  course.name='Neckarhöhe – Große Panoramarunde am alten Bahndamm mit Zieleinlauf'.slice(0,64)
+  await page.goto('/routes?id=harbor')
+  await page.locator('.rt-map[data-map=offline]').waitFor()
+  const exposed=[]
+  for(const [width,height] of [[320,504],[390,680],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>window.scrollTo(0,0))
+    await page.waitForTimeout(500)
+    await shot('host-'+width)
+    const end=await page.locator('.aero-base').boundingBox()
+    for(const action of await page.locator('.rt-starts a,.rt-retry button,.rt-titlebar a').all()){
+      const r=await action.boundingBox()
+      if(r.y+r.height>end.y+1)exposed.push([width,await action.innerText()])
+    }
+  }
+  assert.deepEqual(exposed,[])
+  const title=page.locator('.rt-venue h1 span')
+  await page.getByRole('button',{name:'Streckennamen anzeigen'}).tap()
+  assert.equal(await title.textContent(),course.name)
+  await shot("expanded")
+  assert.ok(await title.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1))
+  await page.getByRole('button',{name:'Streckennamen einklappen'}).tap()
+  await page.getByRole('button',{name:'Streckennamen anzeigen'}).waitFor()
   console.log({finish,ranks,times,best})
   assert.deepEqual(issues,[])
   assert.match(selectedTime,/10,001 s/)

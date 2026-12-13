@@ -46,7 +46,20 @@
 .rt-titlebar img {width:min(60%,209px);aspect-ratio:3.89;filter:var(--rt-shadow)}
 .rt-titlebar>svg,.rt-heading svg,.rt-summary h2 svg,.rt-format svg {color:var(--aero-lime);flex-shrink:0}
 .rt-route-title {display:grid;gap:7px}
-.rt-route-title .rt-venue {display:block;min-width:0;padding:0 6px}
+.rt-route-title .rt-venue {
+  display:grid;place-content:center;grid-template-columns:minmax(0,1fr);gap:0;
+  width:100%;min-width:0;min-height:44px;padding:0 6px;position:relative;
+}
+.rt-route-title .rt-venue h1 span {display:block;padding-inline:3px;line-height:1.2}
+.rt-venue:not([data-open]) h1 span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-route-title .rt-venue button {
+  position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:flex-start;
+  padding:4px 0;color:var(--aero-lime);border-radius:8px;
+}
+.rt-route-title .rt-venue button svg {background:#052849;border-radius:50%}
+.rt-route-title .rt-venue[data-open] button svg {transform:rotate(180deg)}
+.rt-route-title .rt-venue:has(button) h1 {padding-right:14px}
+
 .rt-route-title .rt-venue h1 {font-size:clamp(1.38rem,6.1vw,1.9rem)}
 .rt-route-title .rt-venue p {font-size:.87rem}
 .rt-hero {min-height:min(54vw,316px)}
