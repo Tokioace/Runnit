@@ -726,3 +726,7 @@ Die Schaltfläche im Fehlerfall führt jetzt zum Termin. Die Ruhefläche unter d
 ## V156 · Private Termine im Chat
 
 Bei 320 × 504 lag „Zur Karte“ zunächst 129 Pixel unter dem sichtbaren Chat, quer bei 568 × 320 sogar 142 Pixel. Browserbilder nach dem gezielten Scrollen zeigen bei der Zusage die Uhrzeit, Distanz und Aktion gemeinsam. Beim Rückzug bleibt der Grund sichtbar. Keine Seitenverschiebung. Testkonten, keine Geräteabnahme.
+
+## V157 · GPS beim ersten Signalverlust
+
+Die Aufnahme am kleinen Testfenster zeigt bei einem veralteten Signal den orangefarbenen Kartenpunkt. Erst nach gültiger neuer Position wird der blaue Marker samt Genauigkeit angezeigt. Browser-Simulation mit gesperrten externen Kacheln. Bei schweigender Ortung nach einer ersten Messung fehlt am Status selbst noch eine klare Handlung.
