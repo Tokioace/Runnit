@@ -10,7 +10,14 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .dark .sr-preview[data-sprint=finished] {background:linear-gradient(#01152a99,transparent 35%,#011b3d5a 53%,#001631 82%),url('/street/finish.webp') center top/cover}
 .sr-preview>header {display:flex;align-items:center;width:min(100%,520px);justify-content:space-between}
 .sr-preview>header button {width:44px;padding:0;background:var(--aero-glass)}
-.sr-preview .sr-wordmark {width:min(50%,180px)}
+.sr-preview .sr-wordmark {width:min(50%,180px);container-type:inline-size;aspect-ratio:auto}
+/* A route dialog also inherits .rt-pregame span. Keep the strapline in
+   flow and scale it with the logo, even when the camera button is visible. */
+.sr-preview .sr-wordmark span {
+  display:block;position:static;padding-left:9%;white-space:nowrap;
+  font:italic 730 clamp(7px,2vw,9px)/1 var(--aero-font);
+  font-size:clamp(7px,5.8cqi,10px);letter-spacing:.2em;
+}
 .sr-preview .demo-label {background:#072142e8;border:1px solid #9edfff;color:var(--aero-lime);box-shadow:var(--aero-rim);padding:8px 18px;border-radius:20px;letter-spacing:.03em}
 .sr-preview .demo-count,.sr-preview .demo-finish {margin-top:auto;margin-bottom:clamp(12px,4dvh,48px)}
 .sr-preview .demo-count {display:grid;justify-items:center;gap:6px}
@@ -173,7 +180,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview .demo-entry {margin-bottom:4px}
 }
 @media(max-width:360px) {
- .sr-preview .sr-wordmark {width:39%}
+ .sr-preview .sr-wordmark {width:42%}
  .sr-preview>header .demo-camera {width:59px}
 }
 @media(prefers-reduced-motion:no-preference){

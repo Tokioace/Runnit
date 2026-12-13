@@ -23,6 +23,22 @@ await page.addInitScript(()=>{
 })
 const btn=name=>page.getByRole('button',{name,exact:true})
 const shot=async label=>page.screenshot({path:join(output,label+'.jpg'),quality:92})
+async function checkWordmark(mode){
+  await page.evaluate(()=>document.fonts.ready)
+  for(const [width,height] of [[320,504],[360,580],[361,580],[375,667],[440,956],[744,1133],[844,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    const layout=await page.locator('.sr-preview').evaluate(preview=>{
+      const range=document.createRange()
+      range.selectNodeContents(preview.querySelector('.sr-wordmark span'))
+      const text=range.getBoundingClientRect()
+      const label=preview.querySelector('.demo-label').getBoundingClientRect()
+      const sound=preview.querySelector('.demo-sound').getBoundingClientRect()
+      return {oneLine:range.getClientRects().length===1,clear:text.bottom+3<=label.top,
+        fits:text.left>=0 && text.right<sound.left}
+    })
+    assert.deepEqual(layout,{oneLine:true,clear:true,fits:true},mode+' logo at '+width+'×'+height)
+  }
+}
 try {
   await page.goto('/races')
   await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).waitFor()
@@ -46,6 +62,7 @@ try {
   await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).click()
   await page.locator('[data-sprint=countdown]').waitFor()
   await btn('Pause').click()
+  await checkWordmark('sprint')
   await shot('countdown')
   await btn('Fortsetzen').click()
   await page.locator('[data-sprint=running]').waitFor()
@@ -94,8 +111,20 @@ try {
   await btn('Vorschau schließen').click()
   await page.waitForURL(/\/races\?/)
   assert.equal(new URL(page.url()).searchParams.get('distance'),'60')
-  assert.equal(await page.evaluate(()=>window.reads),0)
   assert.deepEqual(requests.slice(apiCount),[])
+  assert.equal(await page.evaluate(()=>window.reads),0)
+
+  // The dialog is nested in route preparation and inherits its typography.
+  await page.evaluate(()=>sessionStorage.setItem('runnit:practice:v1:guest',JSON.stringify([{
+    id:'local-test',name:'QA Loop',points:[[9.4274,48.948],[9.4294,48.948],[9.4294,48.9497]],
+    meters:339,history:[],public:0,owner:'guest',
+  }])))
+  await page.goto('/routes?run=local-test')
+  await btn('Rennvorschau ohne GPS').click()
+  await btn('Pause').click()
+  await checkWordmark('course')
+  await btn('Vorschau schließen').click()
+  assert.equal(await page.evaluate(()=>window.reads),0)
   assert.deepEqual(errors,[])
   console.log('PASS stable scroll and dock, no reload, preview, pause, replay, exit, no location reads or backend requests')
 }finally{await browser.close()}
