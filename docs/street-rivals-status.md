@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V92 · Code der Web-App `4896d931` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V93 · Code der Web-App `3ac8da05` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V92
+## Aktueller Prüfstand V93
+
+- Zweispaltige historische Ergebnisse im Querformat mit separater vorheriger Solo-Bestzeit. Bei 844 × 390 endet der Revancheknopf bei y 309 statt y 441. Die Navigation beginnt bei y 334. Der geteilte Bildschirm gilt für den Verlauf, der Live-Zieleinlauf bleibt eigenständig.
+- Nach dem ersten Entwurf auch im Vollbild-Replay 5 Pixel Überlauf. Korrektur am eingebetteten Replay und Anpassung der Vollbildansicht für 568, 667 und 740 px. Test prüft fünf Querformate, Zeit, Fokus, Tempo, Wechsel, Sprünge und Steuerflächen. Verlauf, Ergebnis, Replay, TypeScript, 1.743 Tests, Standard- und Street-Build und 10 API-Tests bestanden. Abschließende CSS-Änderungen in Street und mit den drei Browserprüfungen kontrolliert.
+- Nächster Schritt im isolierten Zweig ist die visuelle und technische Prüfung der persönlichen Zeitkarte bei einem abgebrochenen oder nicht erlaubten Systemdialog.
+
+## V92
 
 - Im Zeitvergleich stehen das eigene Bild und bei Freigabe das Monogramm des Rivalen. Die lokale Demo ordnet den fünf fiktiven Vergleichsläufen eine bekannte Person zu. Die Revanche verwendet die ursprüngliche Demozeit und dasselbe Outfit. Alte Verlaufseinträge werden nur bei exakt passender Zeitpaarung und Distanz erkannt.
 - Fiktive 60- und 100-m-Revanche bei 320 × 504, Gleichstand, Sieg und Niederlage ohne API oder Sensoren. Zeitvergleich in zehn Größen, Verlauf, Ghost-Start, City-Ghost, TypeScript, beide Builds, 1.743 Tests und 10 API-Tests am Paket bestanden.
-- Nächster Schritt im isolierten Zweig ist die quer gehaltene Ergebnisansicht. Dort liegen die Aktionen im Verlauf unter dem Dock.
 
 ## V91
 
@@ -486,7 +491,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V92 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V93 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

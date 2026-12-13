@@ -470,3 +470,7 @@ Im Querformat stehen Anleitung und Aktionen neben den drei Läufern. Die erste F
 ## V92 · Das Gesicht der Revanche
 
 Das eigene Bild, die abgesetzte Krone und die intensive neue Rangzahl orientieren sich an der Ergebnisreferenz. Die Krone lag zunächst neben dem Namen. Auf 320 px war von JonasM nur der Anfang sichtbar. Sie sitzt jetzt am Porträt. Der Wechsel zwischen Rückstand und Bestzeit bleibt möglich, beides wird getrennt ausgewiesen.
+
+## V93 · Ziellinie in der Breite
+
+Das Foto steht neben der Wertung. Bestzeit und Revanche teilen eine gemeinsame Unterkante. Die Titelgröße des Vollbild-Replays richtet sich nach dem rechten Bereich. Die Kontrollpunkte im Stadion bleiben in der kleinsten geprüften Queransicht anwählbar. Auf einem iPhone mit großen seitlichen Sicherheitsabständen ist die Prüfung offen.
