@@ -318,14 +318,38 @@
 /* From the judges' overhead camera down to the tape, then a short walk
    towards the lens in backlight. The no-GPU path retains the keyframes. */
 .shot-5 .run-camera[data-fallback=false]~.run-print {
-  animation:film-finish 1.3s .99s both,film-photo .08s .99s both;
+  animation:film-winning-dip .89s 1.08s both,film-photo .078s 1.08s both;
 }
 /* WebGL tears the real ribbon. Keep the 2D ribbon exclusively for fallback. */
 .shot-5 .run-camera[data-fallback=false]~.run-tape { display:none }
-.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:.92s }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:.965s }
 .shot-5 .run-camera[data-fallback=false]~.run-confetti i { animation-duration:.86s }
-.shot-5 .run-camera[data-fallback=false] .run-sun,
+/* Let the lens follow the vanishing point as the crane dives, then catch
+   a thin horizontal glint off the tape. No additional flash frame. */
+.shot-5 .run-camera[data-fallback=false] .run-coast {
+  animation:film-dolly 1.17s both;
+}
+.shot-5 .run-camera[data-fallback=false] .run-sun {
+  top:39%;height:13%;opacity:0;
+  background:radial-gradient(ellipse,#efffff 2%,#70e8ff99 11%,transparent 62%);
+  animation:film-tape-light .34s .82s both;
+}
 .shot-5 .run-camera[data-fallback=false] .run-streaks { display:none }
+@keyframes film-dolly {
+  from{transform:translateY(-13%) rotate(-7deg) scale(1.48)}
+  64%{transform:translateY(3%) scale(1.12)}
+  to{transform:translateY(7%) scale(1.24)}
+}
+@keyframes film-tape-light {
+  from{transform:scale(.12,.2);opacity:0}
+  54%{transform:scale(.96,.25);opacity:.48}
+  to{transform:scale(1.6,.6);opacity:0}
+}
+@keyframes film-winning-dip {
+  from{transform:scale(1.065) translateY(3%)}
+  42%{transform:scale(1.09) translateY(2%) rotate(-2deg)}
+  to{transform:scale(1.13) rotate(1deg)}
+}
 .shot-5 .run-camera[data-fallback=false]~.run-flare { animation:film-white-out .21s 1.79s both }
 .shot-6 .run-camera[data-fallback=false]~:is(.run-print,.run-confetti,.run-tape),
 .shot-6 .run-streaks { display:none }

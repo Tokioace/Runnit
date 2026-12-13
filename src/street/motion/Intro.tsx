@@ -3,7 +3,7 @@ import { letsRace } from '../motion/announcer'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
-import { unlockRaceAudio } from '../../lib/arcadeRaceAudio';
+import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMusic';
 import Sprinter, { animateSprinter, type Rig } from './Sprinter';
 import { getLook, writePref, type Identity, type Look } from './settings';
@@ -29,6 +29,16 @@ const cutTimes=shots.map((_,i)=>shots.slice(0,i).reduce((sum,shot)=>sum+shot[0],
 const finalShot = shots.length - 1;
 const reduced = '(prefers-reduced-motion: reduce)';
 const motionOff = () => window.matchMedia?.(reduced).matches ?? false;
+
+// Safari requires resume() within the tap. The score shares the race audio
+// context, but its volume is independent of the effects slider.
+function unlockScore() {
+  if (document.hidden) return;
+  const ctx = sharedRaceAudioContext();
+  try {
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
+  } catch { /* The next gesture can retry. */ }
+}
 
 function Wordmark() {
   return <div className="run-brand">
@@ -141,7 +151,7 @@ export default function Intro({ userId }: Identity) {
   const [music, setMusic] = useState(getMusicPreferences);
   const track=useMemo(openingTrack,[]);
   useEffect(()=>{
-    prepareFans();
+    if (raceSoundAllowed()) prepareFans();
     return track.stop;
   },[track]);
   const elapsed = useRef(0);
@@ -198,7 +208,9 @@ export default function Intro({ userId }: Identity) {
   },[shot,visible,reduce,music,track]);
   const home = () => go('/', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}
-    onClickCapture={()=>{if(music.enabled&&music.volume&&blocked)void unlockRaceAudio()}}>
+    onClickCapture={event=>{
+      if (music.enabled && music.volume && blocked && !(event.target as Element).closest('.run-music')) unlockScore();
+    }}>
     <div className="run-frame" aria-hidden="true">
       {shot===0 && <>
         <div className="run-avenue"/>
@@ -226,7 +238,7 @@ export default function Intro({ userId }: Identity) {
     <button className="aero-button run-music" aria-label="Hintergrundmusik" aria-pressed={music.enabled}
       onClick={() => {
         const next = { ...music, enabled: !music.enabled };
-        if(next.enabled)void unlockRaceAudio();
+        if(next.enabled && next.volume) unlockScore();
         setMusicPreferences(next);
         setMusic(next);
       }}>{music.enabled ? <Volume2 size={20}/> : <VolumeX size={20}/>}</button>

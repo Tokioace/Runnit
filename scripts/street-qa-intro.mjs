@@ -41,7 +41,7 @@ async function capture(page,file){
     await document.fonts.ready
     await Promise.all([...document.images].map(img=>img.decode()))
     // Sample the browser animations at the same edit time, preserving stagger.
-    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":610,"ribbon":925,"shot-5":1320,"shot-6":530})[file]??1390
+    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":245,"approach":610,"dip":820,"ribbon":948,"release":1065,"shot-5":1320,"shot-6":530})[file]??1390
     for(const animation of document.getAnimations()){
       animation.pause()
       const end=animation.effect.getComputedTiming().endTime
@@ -81,16 +81,23 @@ try{
       durations[i]-=480
     }
     if(i===5||i===6){
-      const offset=i===5?610:530
+      const offset=i===5?245:530
       await advance(page,i,offset)
       durations[i]-=offset
       assert.equal(await page.locator('.run-camera[data-fallback="false"] canvas').count(),1)
       if(i===5){
         await capture(page,'aerial')
-        await advance(page,i,315)
-        await capture(page,'ribbon')
-        await advance(page,i,395)
-        durations[i]-=710
+        // Inspect the perspective, dip, tearing tape and the arm release
+        // separately before the illustrated victory takes over.
+        let current=offset
+        for(const [ms,label] of [[610,'approach'],[820,'dip'],[948,'ribbon'],[1065,'release']]){
+          await advance(page,i,ms-current)
+          await capture(page,label)
+          assert.equal(await page.locator('.run-print').evaluate(el=>getComputedStyle(el).opacity),'0')
+          current=ms
+        }
+        await advance(page,i,1320-current)
+        durations[i]-=1320-offset
       }
     }
     await capture(page,'shot-'+i)

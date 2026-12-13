@@ -17,9 +17,23 @@ uniform mat3 camera;
 uniform vec2 focal;
 uniform float pass;
 uniform float take;
+out vec3 cut;
+out vec3 team;
+out vec3 complexion;
+out float glass;
+out float centre;
+flat out highp int part;
+uniform vec3 accent;
+uniform vec3 skinTone;
 out vec3 local;
 out vec4 surface;
 void main(){
+  part=int(bone)%14;
+  cut=point;
+  centre=float(bone>=14.&&bone<28.);
+  team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
+  complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
+  glass=fract(bone)>.1?1.:0.;
   vec4 j = joints[int(bone)];
   float c=cos(j.w), s=sin(j.w);
   mat3 turn=mat3(c,s,0., -s,c,0., 0.,0.,1.);
@@ -52,6 +66,13 @@ void main(){
   rgb+=vec3(.32,.68,.99)*skyline*(.08+visor*.84);
   rgb=mix(rgb,vec3(.005,.03,.095)+tint*(.08+(.20+.25*skyline)*visor),silhouette);
   rgb+=rim*(edge+.24*pow(max(0.,1.-abs(dot(N,V))),2.));
+  if(take==5.){
+    // Retain colour on the silver shell in the frontal shot. Rake a cool
+    // edge across the shoulders as the camera passes the two coaches.
+    float turnLight=pow(max(0.,dot(N,normalize(vec3(-.69,.55,.49)))),3.);
+    rgb=rgb*vec3(.69,.75,.84)+rim*.70*turnLight;
+    rgb+=visor*vec3(.42,.79,.96)*(.12+skyline);
+  }
   local=p;
   surface=vec4(rgb,1.);
   if(take<0. || (take==4. && bone>=28. && pass==2.)){
@@ -83,6 +104,13 @@ void main(){
     float side=point.x<.5?1.:-1.;
     p=vec3(j.x+24.-age*676.,max(0.,age*(.57-age)*point.z*2.5),
            j.z+side*13.+age*146.*point.y);
+    if(take==5.){
+      // Wider spray on the wet painted stripe, driven by the very same
+      // footfall phases as the reflection, not a second animation clock.
+      float impact=smoothstep(710.,845.,distanceM);
+      p.y*=1.+.84*impact;
+      p.z+=age*183.*point.y*impact;
+    }
     surface=vec4(.78,.97,1.,.99*(1.-smoothstep(.09,.54,age)));
     p+=normal*vec3(1.+age*9.,1.8,1.4);
   }
@@ -98,7 +126,20 @@ void main(){
     p=vec3(d+bow+point.y*.67+snap*wave*97.,
            246.+point.y+freeEnd*(snap*normal.z*144.-13.)+snap*wave*28.,
            point.z+snap*freeEnd*normal.z*270.);
-    surface=vec4(tint*(.76+.18*wave+.15*point.y/16.)+.13,1.-snap*snap);
+    if(take==5.){
+      // Draped across the dipped chest, with taut ends fastened at the rails.
+      float stretch=clamp(77.-d,0.,65.);
+      float tear=clamp((12.-d)/102.,0.,1.);
+      float curl=sin(point.z*.043+tear*7.)*freeEnd;
+      float flap=tear*freeEnd;
+      p=vec3(d+stretch*pow(freeEnd,3.)+point.y*.39+curl*(3.+flap*97.),
+             263.+point.y*.64+curl*(5.+flap*27.)+flap*normal.z*115.,
+             point.z+flap*normal.z*272.);
+      surface=vec4(mix(vec3(.015,.096,.19),vec3(.78,1.,.04),step(.88,tint.r))
+        +vec3(.21,.30,.34)*(.34*curl+.5+point.y*.022),1.-tear*tear);
+    }else{
+      surface=vec4(tint*(.76+.18*wave+.15*point.y/16.)+.13,1.-snap*snap);
+    }
   }
   if(pass==6.){
     // Near timing rails. Longitudinal UVs follow the moving course.
@@ -112,6 +153,12 @@ void main(){
 
 const fragment = `#version 300 es
 precision highp float;
+in vec3 cut;
+in vec3 team;
+in vec3 complexion;
+in float glass;
+in float centre;
+flat in highp int part;
 in vec3 local;
 in vec4 surface;
 uniform float pass;
@@ -119,6 +166,89 @@ uniform float take;
 uniform float distanceM;
 uniform vec4 joints[42];
 out vec4 pixel;
+// The front dolly shows the torso and face at close range. Patterns live in
+// joint coordinates so they follow the chest dip without a texture upload.
+vec3 details(vec3 c){
+  float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
+  vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
+  float aa=clamp(fwidth(y)*.63,.32,1.9);
+  if(part==1&&x>10.){
+    if(glass>.5){
+      if(y<19.7+.033*w*w*.38||y>32.2+.22*w)return navy;
+      float horizon=26.4+1.6*sin(z*.14);
+      vec3 lens=mix(navy,team,.4+.5*smoothstep(18.,34.,y));
+      lens*=.54+.46*smoothstep(horizon-2.,horizon+.5,y);
+      lens+=ice*.68*(1.-smoothstep(.15,1.6,abs(y-horizon)));
+      lens+=vec3(.62,.85,1.)*.85*(1.-smoothstep(.1,2.4,abs(z+6.-(y-22.)*.61)));
+      return mix(lens,c,.19);
+    }
+    if(y<34.){
+      // A warm bounce from the lane, a softer cheek plane below the glass.
+      c=mix(c,complexion*(.54+.37*smoothstep(9.,19.,x)),.7);
+      c*=.81+.19*smoothstep(1.,6.,abs(19.-y));
+      c+=vec3(.12,.059,.013)*smoothstep(14.,21.,x);
+      // Hold the effort through contact. The lead opens into a shout
+      // during the cut to the illustrated celebration, the rivals run on.
+      float jubilation=centre*smoothstep(910.,994.,distanceM);
+      float mouth=y-(9.5+mix(-.009,.024,jubilation)*w*w);
+      float halfWidth=5.1+2.4*jubilation;
+      float aperture=.55+2.1*jubilation;
+      float outline=length(vec2(w/halfWidth,mouth/aperture));
+      c=mix(c,vec3(.17,.032,.039),1.-smoothstep(.76,1.34,outline));
+      float tooth=length(vec2(w/(.88*halfWidth),(mouth-.94)/.96));
+      c=mix(c,vec3(1.,.88,.74),jubilation*(1.-smoothstep(.63,1.2,tooth)));
+      float nasal=length(vec2((w-2.)*.43,(y-14.9)*.74));
+      c*=.77+.23*smoothstep(.22,1.,nasal);
+      float brow=abs(y-29.-w*.23);
+      float gaze=abs(y-24.-w*.16);
+      float eye=smoothstep(2.,5.,w)*(1.-smoothstep(10.,13.,w));
+      c=mix(c,navy,(1.-smoothstep(.63,1.84,brow))*eye);
+      c=mix(c,ice,eye*(1.-smoothstep(.45,1.95,gaze)));
+      c=mix(c,navy,(1.-smoothstep(.8,2.35,length(vec2(w-7.,gaze)))));
+    }
+  }else if(part==0&&x>4.&&y>20.&&y<111.){
+    // Contrasting shoulder inserts, piping, elastic seams and zip.
+    float flank=w-.18*(y-36.);
+    float panel=abs(flank-17.5);
+    float seam=y-49.-.53*w;
+    float fold=sin(y*.43-w*.23)*.5+.5;
+    float crease=abs(y-34.-.31*w);
+    c+=ice*(1.-smoothstep(.4,2.,crease))*.24;
+    c*=.82+.18*fold;
+    c=mix(c,navy,.76*smoothstep(12.,17.,flank));
+    c=mix(c,team,.78*(1.-smoothstep(1.,3.,panel)));
+    c=mix(c,navy,.85*(1.-smoothstep(6.,9.,abs(seam))));
+    c=mix(c,team,.93*(1.-smoothstep(1.,3.,abs(seam+2.))));
+    c+=ice*.83*(1.-smoothstep(0.,2.1,abs(seam-4.)));
+    float hood=y-95.-.71*w;
+    c=mix(c,navy,smoothstep(-1.,1.,hood));
+    if(centre>.5){
+      c=mix(c,navy,1.-smoothstep(1.,2.,w));
+      c+=ice*.78*(1.-smoothstep(.25,1.2,w));
+    }
+    // RUNNIT's slanted R on the chest.
+    vec2 p=vec2(z-(centre>.5?12.:0.),y-80.)/(centre>.5?.77:1.);
+    p.x-=p.y*.35;
+    float top=max(abs(p.y-6.)-2.,abs(p.x)-12.);
+    float stem=max(abs(p.x+8.)-2.,abs(p.y)-7.);
+    float loop=max(abs(p.x-9.-p.y*.45)-2.5,abs(p.y-2.)-4.);
+    float crossbar=max(abs(p.y)-1.9,abs(p.x-2.)-7.);
+    float kick=max(abs(p.x+1.18*p.y-1.)-2.7,abs(p.y+4.)-3.5);
+    float d=min(min(top,stem),min(loop,min(crossbar,kick)));
+    c=mix(c,navy,1.-smoothstep(0.,aa,d-1.6));
+    c=mix(c,ice,1.-smoothstep(-aa,aa,d));
+  }else if(part==3||part==8){
+    float side=smoothstep(8.,14.,w);
+    if(y> -45.)c=mix(c,team,.8*side*(1.-smoothstep(1.,3.,abs(z-(part==3?1.:-1.)*(11.-y*.11)))));
+    if(y< -51.)c*=.73+.27*smoothstep(54.,63.,-y);
+  }else if(part==5||part==10){
+    float lace=abs(fract(x*.19+z*.035)-.5);
+    float tongue=step(7.,x)*step(x,32.)*step(-4.,y)*step(w,6.);
+    c=mix(c,navy,(1.-smoothstep(.08,.27,lace))*tongue);
+    c=mix(c,team,.85*(1.-smoothstep(.39,1.7,abs(y+6.+.15*x)))*step(7.,w));
+  }
+  return c;
+}
 float shadow(vec2 v){return 1.-smoothstep(.0,1.,length(v*vec2(.006,.021)));}
 void main(){
   if(pass==6.){
@@ -175,6 +305,7 @@ void main(){
                 1.-smoothstep(590.,1060.,length(t)));
   }else{
     pixel=surface;
+    if(take==5. && pass==2.)pixel.rgb=details(surface.rgb);
   }
 }`;
 
@@ -248,7 +379,34 @@ function kit(look: Look, ghost:boolean) {
     form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
     form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
-    if(!player||look.accessory===0)form(b+1,trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+    if(!player||look.accessory===0||(!ghost&&look.accessory===5)){
+      if(!ghost)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
+      form(b+(ghost?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+    }
+    if(!ghost){
+      if(zoe){
+        // The tied braid fans out above and behind the visor. A pair
+        // of short braids frames the face as the lens passes the tape.
+        for(let i=-3;i<=3;i++){
+          const side=i*4;
+          form(b+1,hair,[34,4,4,0,side],[49,8,4,-3,side],[55,6,3,-11,side*.77],[62-Math.abs(i),3,3,-20,side*.39]);
+        }
+        for(const side of [-1,1]){
+          form(b+1,hair,[10,1,1,10,side*18],[28,2,2,12,side*18],[39,3,3,8,side*16]);
+        }
+      }else if(!player||look.hair===0){
+        for(let i=-3;i<=3;i++){
+          form(b+1,hair,[35,5,5,10,i*4],[45,9,5,8,i*5],[54,8,3,-2,i*6],[65-2*Math.abs(i),.3,.3,-14,8*i-3]);
+        }
+      }
+      for(const side of [-1,1]){
+        form(b+1,skin,[12,0,0,0,17*side],[17,3,2,1,18*side],[24,3,3,0,18*side],[26,0,0,0,17*side]);
+      }
+      if(!singlet){
+        form(b,shell,[96,22,30,1],[105,23,29,0],[112,21,26,-3],[119,18,21,-4]);
+        form(b,trim,[115,20,24,-3],[118,19,23,-4]);
+      }
+    }
     if(zoe||player&&(look.hair===2||look.hair===5)){
       form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
       for(let i=-2;i<=2;i++){
@@ -341,6 +499,7 @@ function kit(look: Look, ghost:boolean) {
   for(const [x,z] of [[-3000,-3000],[3000,-3000],[3000,3000],[-3000,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
+  if(base+4>65536)throw Error('Intro geometry exceeds the 16-bit index buffer');
   return {pacerCount,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
 }
 
@@ -351,19 +510,38 @@ function motionTime(t:number) {
   return x<.67?x*x/1.34:x-.335;
 }
 
+function easeBetween(value:number,a:number,b:number) {
+  const x=Math.max(0,Math.min(1,(value-a)/(b-a)));
+  return x*x*(3-2*x);
+}
+
+// Shot six. Coast into a brief slow-motion chest dip, then release the
+// shutter. The strip, tape, gait and spray all use the same travelled length.
+function finishTravel(t:number){
+  return 1180*t-780*Math.max(0,t-.425)**2+1200*Math.max(0,t-.866)**2;
+}
+
 function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number,lead?:number) {
   const walk=shot===6;
-  const elapsed=motionTime(t);
+  const finish=shot===5;
+  const leader=finish&&n===1;
+  const elapsed=finish?finishTravel(t)/1370:motionTime(t);
   const phase=walk?t*.71+[.35,.81,.07][n]:
-    elapsed/[.495,.489,.503][n]+[.09,.61,.32][n];
+    elapsed/[.495,.489,.503][n]+(finish?[.17,.52,.35][n]:[.09,.61,.32][n]);
   const accel=.10+Math.max(0,1-t*.87);
   const ready=Math.min(1,Math.max(0,-t*3.1));
-  const p=walk?victoryPose(phase):filmPose(phase,ready,accel);
+  // The coaches each have a shot at the line. Their lean comes a little
+  // later, so all three are still attacking when the silver jacket breaks it.
+  const attack=finish?easeBetween(t,leader?.54:.64,leader?.81:.94):0;
+  const release=leader?easeBetween(t,.857,1.11):0;
+  const p=walk?victoryPose(phase):filmPose(phase,ready,finish?.21+attack*.94-release*1.98:accel);
   const base=14*n;
-  const x=lead!==undefined?lead:n===1?0:walk?-87:shot===5?-75-t*60:
+  const surge=n===0?-.03:.04;
+  const x=lead!==undefined?lead:n===1?0:walk?-87:finish?
+    -41+47*easeBetween(t,.03,.38+surge)-114*easeBetween(t,.34+surge,1.1):
     Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
   const swing=Math.sin((phase+.04)*Math.PI*2)*(1-ready);
-  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready);
+  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready)*(1-.42*attack);
   const roll=Math.cos(phase*Math.PI*2)*(walk?.078:.091)*(1-ready);
   const y=376-p.y;
   const z=(n-1)*(walk?112:172)+swing*(walk?5:3);
@@ -395,16 +573,25 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     joint(l+1,limb.knee,kneeX,kneeY,16*side);
     joint(l+2,limb.foot,kneeX-86*Math.sin(limb.knee*rad),kneeY-86*Math.cos(limb.knee*rad),16*side);
     const shoulder=p.shoulderX+37*side*yaw;
-    const elbowX=shoulder-61*Math.sin(limb.shoulder*rad);
+    // Drive both elbows back on the dip. The upper arm and forearm open
+    // around the same moving elbow. Reach forward a little to keep both
+    // coaches’ visors above the fists as the front camera pushes in.
+    const delay=i*.051;
+    const open=leader?easeBetween(t,.847+delay,1.09+delay):0;
+    const draw=leader?.58*attack+.42*open:0;
+    const arm=limb.shoulder*(1-draw)+draw*(39-32*open);
+    const forearm=limb.elbow*(1-draw)+draw*(-57+17*open);
+    const elbowX=shoulder-61*Math.sin(arm*rad);
     const shoulderY=-p.shoulderY-37*side*roll;
     const shoulderZ=37*side-p.shoulderY*roll-p.shoulderX*yaw;
     // The hand sweeps in towards the chin when the elbow is driven
     // forwards. A backward elbow swings away from the torso.
-    const spread=side*(walk?.175:.23)*(1-ready);
-    const elbowY=-61*Math.cos(limb.shoulder*rad);
-    const inward=side*Math.max(0,-Math.sin(limb.elbow*rad))*.36;
-    joint(l+3,limb.shoulder,shoulder,shoulderY,shoulderZ,0,-spread);
-    joint(l+4,limb.elbow,elbowX,shoulderY+elbowY*Math.cos(spread),shoulderZ-elbowY*Math.sin(spread),inward);
+    const spread=side*(walk?.175:.23+.23*draw+(.88+.096*side)*open)*(1-ready);
+    const elbowY=-61*Math.cos(arm*rad);
+    const inward=side*Math.max(0,-Math.sin(forearm*rad))*.36*(1-draw);
+    joint(l+3,arm,shoulder,shoulderY,shoulderZ,0,-spread);
+    joint(l+4,forearm,elbowX,shoulderY+elbowY*Math.cos(spread),shoulderZ-elbowY*Math.sin(spread),inward,
+      -side*(.35*draw+(.93+.12*side)*open));
   });
   return phase;
 }
@@ -450,6 +637,8 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   const uniform=(name:string)=>gl.getUniformLocation(program,name);
+  gl.uniform3fv(uniform('accent'),pigment(choices.accent[look.accent]));
+  gl.uniform3fv(uniform('skinTone'),pigment(choices.skin[look.skin]));
   const pass=uniform('pass'),distance=uniform('distanceM'),eye=uniform('eye');
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
   const joints=new Float32Array(4*42);
@@ -457,7 +646,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
   const paint=(shot:number,seconds:number,preview?:{gap:number;remaining:number;photo:boolean})=>{
     const t=shot===2?seconds-2:seconds;
-    const walk=shot===6, overhead=shot===5;
+    const walk=shot===6, finish=shot===5;
     for(let i=0;i<3;i++){
       // Keep the unused lane (including its projected shadow) off the track.
       const lead=preview?[-5000,0,preview.gap*760][i]:undefined;
@@ -477,26 +666,33 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     const dive=rush*rush*(3-2*rush);
     // Separate finish camera for the simulated last strides. Tie the crane
     // motion to remaining distance so seeking cannot desync it from the feet.
+    // Take the final turn from a high diagonal into a low front dolly.
+    // The lens closes on the chest only after all three lanes are readable.
+    const descend=finish?easeBetween(t,.015,.805):0;
+    const push=finish?easeBetween(t,.76,1.14):0;
     const photo=preview?.photo
     const action=photo?Math.max(0,1-preview.remaining/12):0
     const tilt=action*action*(3-2*action)
     const here:Vector=photo?[875-480*tilt,495+285*tilt,305+565*tilt]:
       preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
       walk?[738-165*t,78+65*t,108-212*t]:
-      overhead?[469+226*dive,1230-537*dive,111-182*dive]:
+      finish?[483+302*descend-119*push,1115-972*descend-26*push,289-237*descend-63*push]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
-    const aim=photo?229:preview?235:walk?187:overhead?83+64*dive:171-39*crane;
-    const f=unit([(overhead?26:44)-here[0],aim-here[1],(preview?78:0)-here[2]]);
+    const aim=photo?229:preview?235:walk?187:finish?101+83*descend+39*push:171-39*crane;
+    const f=unit([(finish?24:44)-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
-    const bank=photo?-.089+.11*tilt:preview?.023*Math.sin(t*.66):walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
+    const bank=photo?-.089+.11*tilt:preview?.023*Math.sin(t*.66):walk?.036-.06*t:finish?-.17+.195*descend-.055*push:-.11*Math.sin(sweep*Math.PI)+crane*.055;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
-    gl.uniform2f(focal,1.58*canvas.height/canvas.width,1.58);
+    // Reverse the frontal camera's screen axis across the portrait cut,
+    // keeping Zak on the left and Zoe on the right without changing lanes.
+    const focus=finish?Math.min(1.58,3.54*canvas.width/canvas.height):1.58;
+    gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
-    gl.uniform1f(distance,preview?915-preview.remaining*190:walk?t*204:overhead?t*1040:motionTime(t)*1370);
+    gl.uniform1f(distance,preview?915-preview.remaining*190:walk?t*204:finish?finishTravel(t):motionTime(t)*1370);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
@@ -511,14 +707,14 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     }
     gl.uniform1f(pass,2);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
-    if(overhead||(preview&&preview.remaining<9)){
+    if(finish||(preview&&preview.remaining<9)){
       gl.uniform1f(pass,5);
       gl.drawElements(gl.TRIANGLES,railStart-ribbonStart,gl.UNSIGNED_SHORT,ribbonStart*2);
     }
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE);
     gl.uniform1f(pass,3);
-    if(shot===3||overhead)
+    if(shot===3||finish)
       gl.drawElements(gl.TRIANGLES,splashStart-trailStart,gl.UNSIGNED_SHORT,trailStart*2);
     if(!walk&&t>=-.26){
       gl.uniform1f(pass,4);

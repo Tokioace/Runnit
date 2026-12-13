@@ -1,6 +1,6 @@
 import type { openingTrack } from './openingAudio'
 import { announce } from './announcer'
-import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
+import { getEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getMusicPreferences } from '../../lib/backgroundMusic';
 
 // One second of mono noise supplies the wind, track grit and the torn ribbon.
@@ -119,12 +119,13 @@ export function hearCut(shot:number, started:number, blocked:(value:boolean)=>vo
     if (document.hidden || ctx.state!=='running') {
       stop();
       track.stop();
-      blocked(ctx.state==='suspended');
+      // WebKit can also report an interrupted session after a call.
+      blocked(ctx.state!=='closed');
       return;
     }
     blocked(false);
     track.sync(ctx,started-offset,music.volume);
-    if(!cancel) {
+    if(!cancel && level>0 && raceSoundAllowed()) {
       try {
         const elapsed=(performance.now()-started)/1000;
         const stopScore=score(ctx,shot,elapsed,level);
