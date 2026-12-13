@@ -196,11 +196,14 @@ try{
     await page.waitForFunction(count=>watches.length>count,previous)
     assert.deepEqual(await watches(),[...Array(previous).fill(false),true],'retry must replace the old watch')
     assert.equal(await page.evaluate(()=>watches.at(-1).options.maximumAge),0)
+    const primary=lobby.locator('.race-arcade-primary')
+    assert.ok(await primary.isDisabled(),'Pending GPS cannot send Ready')
     await page.evaluate(()=>fix(23,-2))
     await settle()
     assert.equal(await fresh.count(),0,'a late fix from the retired watch must not restore GPS')
     await page.evaluate(()=>fix(24))
     await fresh.waitFor()
+    assert.ok(await primary.isEnabled())
     assert.match(await fresh.innerText(),/±\s*4\s*m/)
   }
   await page.evaluate(()=>watches.at(-1).fail({code:2}))
@@ -211,6 +214,14 @@ try{
   await recover()
   for(const code of [3,1]){
     await page.evaluate(code=>watches.at(-1).fail({code}),code)
+    if(code===1){
+      const primary=lobby.locator('.race-arcade-primary')
+      await primary.filter({hasText:'Standort gesperrt'}).waitFor()
+      assert.ok(await primary.isDisabled())
+      await primary.evaluate(button=>button.click())
+      await settle()
+      assert.equal(readyRequests,0)
+    }
     await recover()
   }
   assert.equal(readyRequests,0)

@@ -21,7 +21,8 @@ async function account(){
     const position=()=>({timestamp:Date.now(),coords:{latitude:10,longitude:0,accuracy:2}})
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(cb){cb(position())},
-      watchPosition(cb){
+      watchPosition(cb,fail){
+        window.revokeGps=()=>fail({code:1})
         const timer=setInterval(()=>cb(position()),300)
         window.watches.add(timer)
         return timer
@@ -53,6 +54,14 @@ try{
   await map.locator('.race-arcade-countdown').waitFor()
   assert.ok(await map.evaluate(()=>window.watches.size))
   if(process.env.STREET_QA_OUTPUT)await map.screenshot({path:join(process.env.STREET_QA_OUTPUT,'countdown.jpg')})
+  if(process.env.STREET_QA_REVOKE==='1'){
+    await map.locator('.race-arcade-time-ring[role=status]').waitFor()
+    await map.evaluate(()=>window.revokeGps())
+    await map.locator('.race-arcade-caption[role=status][data-caution]').filter({hasText:'kein Vergleich'}).waitFor()
+    await map.getByRole('button',{name:'COUNTDOWN ABBRECHEN'}).click({trial:true})
+    await map.waitForFunction(()=>window.watches.size===0)
+    if(process.env.STREET_QA_OUTPUT)await map.screenshot({path:join(process.env.STREET_QA_OUTPUT,'revoked.jpg')})
+  }
   await profile.getByRole('button',{name:'Abmelden'}).click()
   await profile.waitForURL(url.origin+'/')
   await map.getByRole('heading',{name:'Testsitzung unterbrochen'}).waitFor({timeout:3800})

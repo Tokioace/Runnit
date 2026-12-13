@@ -715,3 +715,13 @@
   .dark [data-sprint=stopped] .runnit-ghost-grid small {font-size:.875rem}
   .dark [data-sprint=stopped] .runnit-ghost-finish .runnit-ghost-small {font-size:.94rem}
 }
+
+.dark [data-street-map] .race-arcade-help[data-caution] {
+  color:#ffe5a0;gap:4px 6px;font-size:clamp(.81rem,3.55vw,.98rem)
+}
+.dark [data-street-map] .race-arcade-countdown .race-arcade-caption[data-caution] {
+  font:italic 780 clamp(.85rem,3.8vw,1.05rem)/1.15 var(--aero-font);
+  color:#ffe5a0;text-transform:none;letter-spacing:0;padding:7px 10px;
+  background:linear-gradient(155deg,#14446d,#011933);border-radius:16px 5px;
+  box-shadow:inset 0 1px #ffecad,0 3px 11px #06224475
+}

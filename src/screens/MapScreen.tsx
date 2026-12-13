@@ -1057,6 +1057,22 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     : unsupported ? 'Kein GPS' : locating ? 'GPS-Suche …'
     : locationError === 'denied' ? 'GPS gesperrt' : locationError === 'timeout' ? 'GPS-Zeitlimit'
     : locationError ? 'Kein Signal' : null;
+  // Readiness is still an explicit server operation. While a fix can
+  // improve during countdown, a denied permission cannot be sampled at GO.
+  const readyHold = !street ? undefined
+    : sessionChecking || sessionProblem ? 'Sitzung prüfen'
+    : insecureContext ? 'HTTPS erforderlich'
+    : unsupported ? 'Standort nicht verfügbar'
+    : locationError === 'denied' ? 'Standort gesperrt'
+    : locating ? 'GPS wird gesucht …' : undefined;
+  const gpsUncertain = street && (!!gpsProblem || displayedGps.issue !== 'ready');
+  const readyHint = !street ? undefined
+    : sessionChecking ? 'Sitzung wird geprüft.'
+    : sessionProblem ? 'Oben erneut prüfen.'
+    : locationError === 'denied' ? 'Standort im Browser erlauben.'
+    : insecureContext || unsupported ? 'Browser mit GPS nötig.'
+    : locating ? 'Warte auf GPS.'
+    : gpsUncertain ? 'Ohne gutes GPS kein Vergleich.' : undefined;
   const gpsSignal = street ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
@@ -2692,6 +2708,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         <ReadyLobby
           key={matchedDuel.id}
           gpsSignal={gpsSignal}
+          readyHold={readyHold}
+          readyHint={readyHint}
           runnerId={street ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
@@ -2710,6 +2728,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           onReady={() => {
             // A restored lobby with a confirmed start cannot be made Ready again.
             if (matchedDuel.startAt !== null) return;
+            if (readyHold || (street && (retrySession.current || document.hidden))) return;
             // Unlock audio before the async Ready RPC (iOS user-gesture rule).
             if (raceSoundEnabled) unlockRaceAudio();
             // iOS requires the permission request to begin in this user gesture.
@@ -2738,6 +2757,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       {matchOverlay && (
         <RaceCountdown
           gpsSignal={matchOverlay.lobby ? gpsSignal : null}
+          gpsUncertain={!!matchOverlay.lobby && gpsUncertain}
           runnerId={street ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
@@ -3212,7 +3232,7 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
             </div>
           </>}
           <p className="race-arcade-wake">{street && !observed.usedPrestartFix
-            ? <>Kein GPS-Punkt am Start · kein Ghost{gpsNotice ? ' · ' + gpsNotice : ''}</>
+            ? <>Kein GPS-Punkt am Start · kein Vergleich oder Ghost{gpsNotice ? ' · ' + gpsNotice : ''}</>
             : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
         </div>
         {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}

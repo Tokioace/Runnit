@@ -231,9 +231,14 @@ async function exercise(){
     await page.goto('/map?distance='+distance)
     const ready=page.getByRole('button',{name:/ICH BIN READY/})
     await ready.waitFor()
+    if(uncertain)await page.locator('.race-arcade-help[data-caution]').filter({hasText:'kein Vergleich'}).waitFor()
     if(!i)await page.screenshot({path:join(folder,'lobby.png')})
     await ready.click()
     await page.locator('.race-arcade-countdown').waitFor()
+    if(uncertain){
+      await page.locator('.race-arcade-caption[data-caution]').filter({hasText:'kein Vergleich'}).waitFor()
+      await control(page,'COUNTDOWN ABBRECHEN')
+    }
     if(hiddenStart)return
     if(landscape){
       await page.setViewportSize(i?{width:844,height:390}:{width:568,height:320})

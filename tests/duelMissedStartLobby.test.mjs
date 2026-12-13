@@ -6,7 +6,7 @@ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'
 test('missed start is shown in the existing lobby status and disables readiness regardless of previous flags',()=>{
  assert.match(lobby,/startMissed = false/);
  assert.match(lobby,/startMissed\s*\? 'RENNSTART VERPASST\. DUELL ABBRECHEN UND EIN NEUES RENNEN STARTEN\.'/);
- assert.match(lobby,/disabled=\{startMissed \|\| mineReady \|\| readyBusy \|\| confirmAbort \|\| aborting\}/);
+ assert.match(lobby,/disabled=\{startMissed \|\| mineReady \|\| readyBusy \|\| confirmAbort \|\| aborting \|\| !!props\.readyHold\}/);
  assert.match(lobby,/startMissed \? 'START VERPASST' : readyBusy \?/);
  assert.match(lobby,/readyError && !startMissed &&/);
 });
@@ -31,7 +31,7 @@ test('missed-start lobby retains the explicit server-confirmed abort and return-
 });
 
 test('abort confirmation locks competing lobby actions until cancelled or resolved',()=>{
- assert.match(lobby,/disabled=\{startMissed \|\| mineReady \|\| readyBusy \|\| confirmAbort \|\| aborting\}/);
+ assert.match(lobby,/disabled=\{startMissed \|\| mineReady \|\| readyBusy \|\| confirmAbort \|\| aborting \|\| !!props\.readyHold\}/);
  assert.match(lobby,/disabled=\{confirmAbort \|\| aborting\} onClick=\{onBack\}/);
  const ready=lobby.slice(lobby.indexOf('const onReady ='),lobby.indexOf('const onBack ='));
  const back=lobby.slice(lobby.indexOf('const onBack ='),lobby.indexOf('  return (',lobby.indexOf('const onBack =')));

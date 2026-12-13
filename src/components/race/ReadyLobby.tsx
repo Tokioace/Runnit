@@ -4,6 +4,8 @@ import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type ReadyLobbyProps = {
   gpsSignal?: React.ReactNode;
+  readyHold?: string;
+  readyHint?: string;
   runnerId?:string;
   hostName: string;
   challengerName: string;
@@ -76,7 +78,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
   const mineReady = isHost ? hostReady : challengerReady;
   const onReady = () => {
     if (!lifetime.current.isActive() || startMissed || mineReady || readyBusy || confirmAbort || abortPendingRef.current) return;
-    requestReady();
+    if (!props.readyHold) requestReady();
   };
   const onBack = () => {
     if (!lifetime.current.isActive() || confirmAbort || abortPendingRef.current) return;
@@ -114,17 +116,17 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
             isMe={!isHost} number="02" />
         </div>
         <div className="race-arcade-lobby-footer">
-          <p className="race-arcade-help" role={props.runnerId ? 'status' : undefined}>
+          <p className="race-arcade-help" data-caution={!startMissed && !!props.readyHint || undefined} role={props.runnerId ? 'status' : undefined}>
             {!props.runnerId && <span aria-hidden="true">◆</span>} {startMissed
               ? 'RENNSTART VERPASST. DUELL ABBRECHEN UND EIN NEUES RENNEN STARTEN.'
               : props.runnerId
                 ? <><strong>{Number(hostReady) + Number(challengerReady)} / 2 bereit</strong>
-                    {hostReady && challengerReady ? 'Start wird vorbereitet' : 'Start, sobald beide bereit sind.'}</>
+                    {props.readyHint ?? (hostReady && challengerReady ? 'Start wird vorbereitet' : 'Start, sobald beide bereit sind.')}</>
                 : <>START ERST WENN <strong>BEIDE</strong> READY SIND</>}
           </p>
           <button type="button" className="race-arcade-primary" onClick={onReady}
-            disabled={startMissed || mineReady || readyBusy || confirmAbort || aborting}>
-            {startMissed ? 'START VERPASST' : readyBusy ? 'READY WIRD BESTÄTIGT…' : mineReady && props.runnerId ? '✓ DU BIST READY' : mineReady ? '✓ DU BIST READY — WARTE AUF GEGNER' : 'ICH BIN READY »'}
+            disabled={startMissed || mineReady || readyBusy || confirmAbort || aborting || !!props.readyHold}>
+            {startMissed ? 'START VERPASST' : readyBusy ? 'READY WIRD BESTÄTIGT…' : mineReady && props.runnerId ? '✓ DU BIST READY' : mineReady ? '✓ DU BIST READY — WARTE AUF GEGNER' : props.readyHold ?? 'ICH BIN READY »'}
           </button>
           {readyError && !startMissed && <p className="race-arcade-error" role="alert">{readyError}</p>}
           {confirmAbort ? (

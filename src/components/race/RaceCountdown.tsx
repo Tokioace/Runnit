@@ -16,10 +16,10 @@ function countdownSecond(startsAt: number, now: number): number {
   return Math.max(0, Math.min(ARCADE_COUNTDOWN_SECONDS, Math.ceil((startsAt - now) / 1000)));
 }
 
-type Props = { gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
+type Props = { gpsUncertain?:boolean; gpsSignal?: React.ReactNode; startsAt: number; monotonicDeadline?: number; targetDistanceM: number; soundEnabled: boolean;
   runnerId?:string; sprintMode?: 'solo' | 'ghost'; mode?: 'duel' | 'ghost'; wakeStatus: ScreenWakeLockStatus | 'idle'; onDone: () => boolean | 'defer'; onAbort: () => Promise<void> };
 
-export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
+export default function RaceCountdown({ gpsUncertain, gpsSignal, startsAt, monotonicDeadline, targetDistanceM, soundEnabled, wakeStatus, onDone, onAbort, runnerId, sprintMode, mode = 'duel' }: Props) {
   const [remaining, setRemaining] = useState(() => countdownSecond(monotonicDeadline ?? startsAt, monotonicDeadline === undefined ? Date.now() : performance.now()));
   const [checking, setChecking] = useState(false);
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -96,8 +96,7 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
   const color = ARCADE_COUNTDOWN_COLORS[ARCADE_COUNTDOWN_SECONDS - Math.max(1, remaining)];
   const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
   return (
-    <div className="race-arcade-screen race-arcade-countdown" role="status"
-      aria-label={checking ? 'Rennstart wird geprüft' : `Rennstart in ${remaining} Sekunden`}>
+    <div className="race-arcade-screen race-arcade-countdown">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
@@ -107,8 +106,12 @@ export default function RaceCountdown({ gpsSignal, startsAt, monotonicDeadline, 
           <div className="race-arcade-duel-tag">{sprintMode === 'solo' ? 'SOLO' : mode === 'ghost' ? 'GHOST RUN' : '1V1 DUELL'} <b>· {targetDistanceM} M</b>{gpsSignal}</div>
         </div>
         <div className="race-arcade-count-center">
-          <p className="race-arcade-caption">{checking ? 'SITZUNG PRÜFEN' : 'RENNEN STARTET IN'}</p>
-          <div className="race-arcade-time-ring" style={{ '--count-glow': color } as React.CSSProperties}>
+          <p className="race-arcade-caption" role="status" data-caution={!checking && gpsUncertain || undefined}>
+            {checking ? 'SITZUNG PRÜFEN' : gpsUncertain ? 'Ohne GPS am Start kein Vergleich' : 'RENNEN STARTET IN'}
+          </p>
+          <div className="race-arcade-time-ring" role="status"
+            aria-label={checking ? 'Rennstart wird geprüft' : remaining ? `Rennstart in ${remaining} ${remaining === 1 ? 'Sekunde' : 'Sekunden'}` : 'Los!'}
+            style={{ '--count-glow': color } as React.CSSProperties}>
             {runnerId&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
             <div className="race-arcade-number" key={remaining} style={{ color }}>{checking ? '…' : remaining || 'GO!'}</div>
           </div>
