@@ -494,3 +494,7 @@ Ab 568 px Höhe bleibt die karierte Rennüberschrift auf den geprüften schmalen
 ## V98 · Kammrichtung und Drehung
 
 Die ersten harten Glanzstreifen wurden weicher und schmaler. Erst die Drehungen zeigten Lücken an der Hinterseite des Undercuts und am seitlichen Zopfansatz. Zwei versetzte Lagen und zusätzliche Strähnen vom Nacken zum Band schließen sie. Die Gestalt bleibt stilisiert, einzelne Spitzen sind in der Nahaufnahme noch kantig.
+
+## V99 · Zielbogen mit bewegter Kamera
+
+In der Frontansicht sind das gebogene kariert-silberne Tor und die Ziellinie gemeinsam im Raum verankert. Die Perspektive des Anflugs ist an Hoch- und Querformat angepasst. Beim ersten Muster traten die Buchstaben vor die Köpfe und lagen zeitweise unter den Bedienelementen. Nach Korrektur neun Zeitpunkte zwischen 245 und 1.065 ms im Hochformat und drei im Panorama geprüft. Die Figuren bleiben besonders an Schultern, Haar und Kiefer noch deutlich einfacher als im illustrierten Schnitt.
