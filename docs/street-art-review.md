@@ -490,3 +490,7 @@ Der Abstand ist Teil der Ranglistenüberschrift. Das erste separate Feld verscho
 ## V97 · Kleine Browserfenster
 
 Ab 568 px Höhe bleibt die karierte Rennüberschrift auf den geprüften schmalen Displays sichtbar. Bei 504 px nutzt der Modus den Platz. Gegenüber dem ersten Entwurf stehen XP-Balken und Rennfläche weiter auseinander. Die Auswahl der Distanz und alle Ranglistenzeilen liegen in den Tests oberhalb des Docks.
+
+## V98 · Kammrichtung und Drehung
+
+Die ersten harten Glanzstreifen wurden weicher und schmaler. Erst die Drehungen zeigten Lücken an der Hinterseite des Undercuts und am seitlichen Zopfansatz. Zwei versetzte Lagen und zusätzliche Strähnen vom Nacken zum Band schließen sie. Die Gestalt bleibt stilisiert, einzelne Spitzen sind in der Nahaufnahme noch kantig.
