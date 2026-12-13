@@ -67,3 +67,19 @@ test('heel recovery mirrors both legs without stretching a shin or sliding at co
   }
   assert.ok(max>14&&max<21)
 })
+
+test('film jacket normals follow both the elliptical rib cage and its forward offset',()=>{
+  const {vertices}=introKit(initialLook,false)
+  let checked=0
+  for(let i=0;i<vertices.length;i+=10){
+    if(vertices[i+9]!==0||vertices[i+1]!==76)continue
+    const c=(vertices[i]-1)/27,s=vertices[i+2]/38
+    const [nx,ny,nz]=vertices.subarray(i+3,i+6)
+    assert.ok(Math.abs(Math.hypot(nx,ny,nz)-1)<1e-5)
+    assert.ok(Math.abs(nx*(-27*s)+nz*38*c)<1e-4)
+    // Neighbouring rings at 49 and 93, widths 28 and 45.
+    assert.ok(Math.abs(nx*3*c+ny*44+nz*17*s)<1e-4)
+    checked++
+  }
+  assert.equal(checked,12)
+})

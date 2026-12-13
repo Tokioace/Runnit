@@ -29,6 +29,14 @@ uniform vec4 rivalKit;
 uniform vec3 rivalSkin;
 out vec3 local;
 out vec4 surface;
+// Approximate the neighbouring limb as a capsule. A surface facing
+// away stays lit even when its vertex happens to be near the joint.
+float shelter(vec3 p,vec3 n,vec3 a,vec3 b,float radius){
+  vec3 axis=b-a;
+  vec3 offset=a+axis*clamp(dot(p-a,axis)/max(1.,dot(axis,axis)),0.,1.)-p;
+  float d=length(offset);
+  return (1.-smoothstep(radius-3.,radius+25.,d))*smoothstep(-.28,.6,dot(n,offset)/max(1.,d));
+}
 void main(){
   part=int(bone)%14;
   cut=point;
@@ -96,6 +104,24 @@ void main(){
     float turnLight=pow(max(0.,dot(N,normalize(vec3(-.69,.55,.49)))),3.);
     rgb=rgb*vec3(.69,.75,.84)+rim*.70*turnLight;
     rgb+=visor*vec3(.42,.79,.96)*(.12+skyline);
+    if(pass==1.||pass==2.){
+      // Contact on the inside of sleeves, at the collar and between
+      // the moving thighs. Reuse this runner's existing joint palette.
+      int root=int(bone)-part;
+      float shade=0.;
+      if(part==0){
+        shade=max(shelter(p,N,joints[root+6].xyz,joints[root+7].xyz,16.),
+                  shelter(p,N,joints[root+11].xyz,joints[root+12].xyz,16.));
+        vec3 chin=joints[root+1].xyz;
+        shade=max(shade,shelter(p,N,chin,chin+vec3(3.,22.,0.),18.));
+      }else if(part==6||part==7||part==11||part==12){
+        shade=shelter(p,N,joints[root].xyz,joints[root+1].xyz,28.);
+      }else if(part==3||part==8){
+        int opposite=root+(part==3?8:3);
+        shade=shelter(p,N,joints[opposite].xyz,joints[opposite+1].xyz,18.);
+      }
+      rgb*=1.-.20*shade;
+    }
     // Let the folded fabric absorb the flare where the glove meets the cuff.
     if(part==7||part==12)rgb*=.62+.38*smoothstep(-54.,-32.,point.y);
   }
@@ -430,12 +456,18 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
   function sweep(sides:number,bone:number,color:string,rings:Ring[]){
     const tint=pigment(color);
     rings.forEach(([y,x,z,dx=0,dz=0],r)=>{
-      const [y0,x0,z0]=rings[Math.max(0,r-1)], [y1,x1,z1]=rings[Math.min(r+1,rings.length-1)];
-      const slope=(x0+z0-x1-z1)/2/(y1-y0||1);
+      const [y0,x0,z0,ax=0,az=0]=rings[Math.max(0,r-1)];
+      const [y1,x1,z1,bx=0,bz=0]=rings[Math.min(r+1,rings.length-1)];
+      // Cross the tangent around this ellipse with the seam that runs
+      // between its neighbours. Rounded caps borrow the adjacent radius.
+      const rx=x||x1||x0||1, rz=z||z1||z0||1;
+      const dy=y1-y0;
       const start=vertices.length/10;
       for(let i=0;i<sides;i++){
         const c=Math.cos(i*2*Math.PI/sides),s=Math.sin(i*2*Math.PI/sides);
-        vertices.push(c*x+dx,y,s*z+dz,...unit([c,slope,s]),...tint,bone);
+        const nx=c*rz, nz=s*rx;
+        const ny=-nx*(c*(x1-x0)+bx-ax)-nz*(s*(z1-z0)+bz-az);
+        vertices.push(c*x+dx,y,s*z+dz,...unit([nx*dy,ny,nz*dy]),...tint,bone);
         if(!r)continue;
         const a=start+i,b=start+(i+1)%sides;
         indices.push(a,b,a-sides,b,b-sides,a-sides);
@@ -488,7 +520,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
     // Pelvis, waist, rib cage, collar and rolled hood.
-    form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
+    if(ghost)form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
+    else form(b,cloth,[-18,0,0,-6],[-8,18,30,-3],[3,22,33,-1],[17,24,33],[21,19,29]);
     const shoulderWidth=ghost?42*w:32+13*w;
     form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
       [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
