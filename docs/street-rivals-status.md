@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V84 · Code der Web-App `e9603bf5` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V85 · Code der Web-App `14a5ae14` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V84
+## Aktueller Prüfstand V85
+
+- Gemeinsames Erkennungszeichen in Lobby, Chat, Rangliste und öffentlichen Profilen ohne Anforderung von Kontodaten. Nur der sichtbare Spitzname liefert Kürzel und Farbe. Die Demo behält ihre illustrierten Porträts. Gleiche Kürzel sind möglich und kein Identitätsnachweis.
+- Die zweite Sichtprüfung fand ungleichmäßige Umbrüche. Jetzt bleiben Namensbestandteile lesbarer und beide Bereitschaftsanzeigen auf gleicher Höhe. 19 Ansichten der lokalen Zweikonto-Lobby, zusätzlich neun Fälle mit kurzen, langen und sehr breiten Zeichenfolgen, Crew-Chat, TypeScript, beide Builds und 1.740 Tests bestanden.
+- Nächster Schritt im isolierten Zweig ist die Messung der beim Öffnen der Streckenliste geladenen Kartendaten und das Trennen ungenutzter 3D-Abhängigkeiten.
+
+## V84
 
 - 1v1 meldet keine Bereitschaft bei verweigertem, nicht unterstütztem oder gerade angefragtem Standort. Manuelles erneutes Prüfen bleibt möglich. Warnung bei schlechter Qualität und beim Entzug während des Countdowns, eigener Status getrennt von der Sekundenanzeige. Keine Änderung der Startzeit oder Messgrenzen.
 - Vorher ein Ready-Aufruf trotz Sperre, jetzt null. Simulierte Verweigerung, Wiederfreigabe, Kontowechsel durch Abmeldung, 19 Lobbyansichten, vollständiges lokales 60-m-Duell mit und ohne brauchbaren Startpunkt. TypeScript, 1.740 Tests, beide Builds und neun API-Tests am Paket bestanden. Keine echte iPhone- oder VoiceOver-Abnahme.
-- Nächster Schritt im isolierten Zweig ist ein gemeinsames Erkennungszeichen für Gegner in Lobby und Crew, ohne fremde private Outfits abzurufen.
 
 ## V83
 
@@ -445,7 +450,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V84 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V85 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

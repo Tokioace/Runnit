@@ -438,3 +438,7 @@ Bei 844 × 390 hatte die Verfolgung 265 px Bildbreite. Die Kamera und die Lichts
 ## V84 · 1v1 vor dem Start
 
 Der blockierte Start erklärt die nötige Freigabe. Bei schwachem Empfang ersetzt ein kurzer Hinweis die Einleitung über der Zahl. In 320 × 504 bleiben Zeit, Signal, Ton und Abbruch gleichzeitig sichtbar. Im breiten Format ab 568 × 320 sitzt die Korrektur direkt bei der Bestätigung. Siehe RUNNIT-Vergleich-v84.pdf.
+
+## V85 · Rivalen im Duell und im Chat
+
+Freigegebene Spitznamen erscheinen mit einer schrägen Wortmarke, Bogenlicht und Zielflagge. Farbwahl bleibt über die Ansichten stabil. Bis zu 24 Zeichen auf beiden Seiten geprüft. Auf kleinem Bildschirm dürfen Namen drei Zeilen belegen. Vorher und nachher in RUNNIT-Vergleich-v85.pdf.
