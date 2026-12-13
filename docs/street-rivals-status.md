@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V53 · Code der Web-App `2556747b` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V54 · Code der Web-App `d634b4ce` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V53
+## Aktueller Prüfstand V54
+
+- „Meine Rennen“ führt leere Testkonten mit gemeinsamer Distanzwahl zur Solo-Lobby oder zur ausdrücklich getrennten Stadion-Demo. Die Routenansicht und das 75-m-Archiv bleiben separat. Beim automatischen Willkommen bleibt die vorhandene Startseite montiert, damit das Profil nur einmal geladen wird. Das Überspringen funktioniert in derselben Sitzung auch bei gesperrtem lokalem Speicher.
+- 24 Distanzwechsel auf acht Größen ohne Scrollsprung und mit erreichbaren Tasten. Testkonto mit leeren Antworten, kein GPS oder Testeintrag. Verlauf, 13 Home-Layouts, Gastbeispiele, Kapitelwechsel, Anmeldung und Distanzübergabe bestanden. TypeScript, 1.728 Tests, beide Builds und neun API-Tests bestanden.
+- Nächster Schritt im isolierten Zweig ist die Verständlichkeit der Rangliste ohne veröffentlichte Zeiten und die Konsistenz der Monatswerte.
+
+## V53
 
 - Langer Druck und Starttaste benötigen auf der Street-Karte sichtbare Basisgeometrie in der Zielkachel. Ein fehlendes Symbolpaket sperrt eine sonst intakte Karte nicht. Bei einer leeren Karte bleibt GPS sichtbar, ein direktes Platzieren ist gesperrt. Flächen ohne erkennbare Kartendetails können daher auch bei intakter Verbindung einen Ausschnittwechsel verlangen. Die Prüfung trifft keine Aussage über die Sicherheit eines Ortes.
 - Neue lokale WebGL-Prüfung mit fehlenden Kacheln einschließlich Grenzfall, Symbolfehler, Kontextverlust und automatischem sowie manuellem Wiederaufbau. Manuelle Rückkehr auch in 2D wiederholt. Kamera, Privatsphäre, Standort und Challenge mit simulierten Standorten und lokalen Testkonten geprüft. 1.728 Tests nach Ergänzung der beiden isolierten Kartenprüfungen, TypeScript und beide Builds bestanden. Die abschließende Kamerakorrektur mit Street-Build und Wiederherstellungstest geprüft. Die Kachelprüfung nutzt die in MapLibre 6 typisierten Felder _x, _y und _z und muss beim nächsten Bibliothekswechsel geprüft werden.
-- Nächster Schritt im isolierten Zweig ist ein direkter Einstieg für Konten ohne Zeiten in „Meine Rennen“.
 
 ## V52
 
@@ -285,7 +290,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V53 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V54 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

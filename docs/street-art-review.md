@@ -314,3 +314,7 @@ Die Wahl einer Startzeit bleibt lokal und meldet das direkt unter den Uhrzeiten 
 ## V53 · Sichtbare Kartengrundlage beim 1v1
 
 Vorher blieb auf einem blaugrünen Hintergrund trotz komplettem Kachelausfall „Rennen hier“ möglich. Im Kontrollfall mit fehlenden Symbolen waren echte Straßen sichtbar, die Taste fehlte. Jetzt gibt es bei fehlendem Untergrund eine eindeutige Wiederholung und bei sichtbaren Straßendaten beide Interaktionen. Ausfall und Rückkehr in Chromium mit einer lokal erzeugten Umgebung geprüft. Keine Abnahme am physischen Telefon.
+
+## V54 · Erster Sprint aus dem persönlichen Verlauf
+
+Die erste Rückenansicht verdeckte die Startblöcke und schnitt im Querformat den Kopf an. Im Hochformat läuft der Athlet jetzt in einer seitlichen Einstellung nach rechts. Gesicht und Faust bleiben über dem Text. Die Startblöcke stehen im Querformat in einem eigenen Panorama. Chromdistanz, Zielflaggenband und Bedienelemente verwenden dieselben Bausteine wie die Rennauswahl. Überprüft auf 320 × 504 bis 440 × 956 und im Querformat bis hinunter zu 568 × 320.
