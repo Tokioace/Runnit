@@ -318,3 +318,7 @@ Vorher blieb auf einem blaugrünen Hintergrund trotz komplettem Kachelausfall �
 ## V54 · Erster Sprint aus dem persönlichen Verlauf
 
 Die erste Rückenansicht verdeckte die Startblöcke und schnitt im Querformat den Kopf an. Im Hochformat läuft der Athlet jetzt in einer seitlichen Einstellung nach rechts. Gesicht und Faust bleiben über dem Text. Die Startblöcke stehen im Querformat in einem eigenen Panorama. Chromdistanz, Zielflaggenband und Bedienelemente verwenden dieselben Bausteine wie die Rennauswahl. Überprüft auf 320 × 504 bis 440 × 956 und im Querformat bis hinunter zu 568 × 320.
+
+## V55 · Rangliste und Freigabe
+
+In der vorherigen Queransicht war die Duellsuche unter der Navigation verborgen. Das neue geteilte Layout hält Filter und Auswahl nebeneinander, im Hochformat bleibt die Ziellinie am unteren Bildrand sichtbar. Leere Listen enthalten keine erfundenen Platzierungen. Nach dem ersten Test auf kleinen Displays die Regel für öffentliche Duellzeiten gekürzt und den Überlauf im Ergebnisbereich separat geprüft.

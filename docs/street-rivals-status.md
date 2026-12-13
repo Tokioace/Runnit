@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V54 · Code der Web-App `d634b4ce` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V55 · Code der Web-App `b230de1b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V54
+## Aktueller Prüfstand V55
+
+- Die Freigabe auf der Rangliste bezieht sich nur auf das eigene Testkonto. Der Link öffnet die bestehenden Einstellungen ohne Speicherung. Gleiche Team- und Städtezeiten haben gleiche Ränge. Die Abfrage nutzt eine ID-Zuordnung für Teams und ermittelt die nächste Vergleichszeit ohne zweite Sortierung. Keine Datenbankmigration.
+- In der lokalen Demo waren Monatszeiten vom Index nach der Regionsauswahl abhängig. Sie bleiben jetzt über alle Regionen gleich und fließen auch in die Durchschnittswerte ein. Vergleichspartner werden nach Zeitabstand gewählt.
+- Lokale Rangliste in sieben Größen mit öffentlichen und privaten Testkonten sowie Gleichstand geprüft. Demo-Welt, DNA und Ghost-Browserlauf bestanden. 1.730 Tests, beide Builds, TypeScript und neun API-Tests bestanden. Keine reale Messung der Serverlast.
+- Nächster Schritt im isolierten Zweig ist die visuelle Differenzierung der Kurzhaarfrisuren und des Haaransatzes im Creator.
+
+## V54
 
 - „Meine Rennen“ führt leere Testkonten mit gemeinsamer Distanzwahl zur Solo-Lobby oder zur ausdrücklich getrennten Stadion-Demo. Die Routenansicht und das 75-m-Archiv bleiben separat. Beim automatischen Willkommen bleibt die vorhandene Startseite montiert, damit das Profil nur einmal geladen wird. Das Überspringen funktioniert in derselben Sitzung auch bei gesperrtem lokalem Speicher.
 - 24 Distanzwechsel auf acht Größen ohne Scrollsprung und mit erreichbaren Tasten. Testkonto mit leeren Antworten, kein GPS oder Testeintrag. Verlauf, 13 Home-Layouts, Gastbeispiele, Kapitelwechsel, Anmeldung und Distanzübergabe bestanden. TypeScript, 1.728 Tests, beide Builds und neun API-Tests bestanden.
-- Nächster Schritt im isolierten Zweig ist die Verständlichkeit der Rangliste ohne veröffentlichte Zeiten und die Konsistenz der Monatswerte.
 
 ## V53
 
@@ -290,7 +296,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V54 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V55 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
