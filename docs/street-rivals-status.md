@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V152 · Code der Web-App `6848251d` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V153 · Code der Web-App `98c121f9` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V152
+## Aktueller Prüfstand V153
+
+- Der Creator merkt sich die angeforderte Drehung bis zur Wiederkehr des Grafikgeräts. Ausgemusterte Animations- und Größenänderungsrückrufe beenden sich sofort. Eine neue Kategorie hat Vorrang.
+- Zweimal erzwungener WebGL-Kontextverlust in Chromium, keine Geräteabnahme. Nach zwei Drehungen vorher 1,021 auf −0,55 Radiant, jetzt 1,021 auf 1,021. Weiterdrehen funktionierte. Beim zweiten Ausfall die Schuhe gewählt, danach korrekte Schuhansicht mit Air Glide. restore, closet, shelf, TypeScript, Street-Build und 26 gezielte Tests bestanden.
+- Nächster Schritt im isolierten Zweig ist die Sichtprüfung des Tutorial-Einstiegs bei wechselnder Safari-Höhe, mit beiden Coaches und im Querformat.
+
+## V152
 
 - Bei simulierter Autoplay-Sperre im lokalen Chromium vor der ersten Berührung eine statt null Anfragen im alten Build, jetzt null und nach dem Tippen eine mit laufender Abspieluhr. Im separaten Aufruf der Demo-Stadt wurden 1.753.383 statt 2.714.348 Bytes dekodierter Ressourcen ermittelt. Das ist keine Messung über Mobilfunk. Autoplay-Versuch, gemeinsamer Audiokontext und Lautstärke bleiben erhalten.
 - Beim Überspringen konnte ein bereits eingeplantes Intro-Bild auf eine entfernte Bühne zugreifen. Der gezielte Browsertest löste vor der Änderung denselben Fehler wie intro-audio aus. Jetzt enden beide ohne Fehler. City, Lobby-Musik, 1.781 Tests, TypeScript und beide Builds bestanden. Physische Safari-Wiedergabe bleibt offen.
-- Nächster Schritt im isolierten Zweig ist die Wiederherstellung der Creator-Kamera nach dem Verlust des WebGL-Kontexts. Die erste Messung zeigt nach zwei Drehungen eine Rückstellung um 90 Grad.
 
 ## V151
 
@@ -796,7 +801,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V152 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V153 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

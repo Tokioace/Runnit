@@ -710,3 +710,7 @@ Die Terminkarte zeigt den Namen des Gegenübers, Zeit, Distanz und ein Schloss. 
 ## V152 · Ende einer Kameraeinstellung
 
 Beim Wechsel aus dem Startblock zur Startseite muss die letzte Kamera sofort ruhen. Der Test hält ein bereits geplantes Bild an, überspringt das Intro und gibt das Bild danach wieder frei. Es darf keine weitere Zeichnung anfordern.
+
+## V153 · Creator nach Grafikverlust
+
+Nach dem Rückwechsel vom illustrierten Ersatzbild steht die Läuferin wieder seitlich auf dem Podest. Die Darstellung bleibt drehbar. Wird während des Ausfalls ein Schuh ausgewählt, wechselt die Kamera zur Produktansicht.
