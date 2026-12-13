@@ -335,13 +335,14 @@ function useUserLocation(startSamplerActive = false) {
   // A stationary phone may send only the same cached position to a new
   // watch. Ask once for uncached data if no usable response arrives.
   useEffect(() => {
-    // A transient error can precede the very first fix. Give that watch
-    // one more uncached read without promoting the provisional pin.
-    if (mapPin || startSamplerActive) fallbackRead.current = null;
-    // A watch can go silent after one valid fix followed by
-    // POSITION_UNAVAILABLE. Keep the last pin labelled as stale while
-    // asking once for a genuinely new acquisition. No new watch or loop.
-    const recoverLoss = street && locationError === 'unavailable' && coords !== null &&
+    // A provisional pin can arrive while a cold-start read is pending.
+    // Keep that read alive. Only the start sampler takes ownership away.
+    if (startSamplerActive) fallbackRead.current = null;
+    // POSITION_UNAVAILABLE can be the only callback, even on a cold
+    // start. Retry once with the same watch. A provisional pin already
+    // owns a read and clears firstSampleAfter, so expiry isn't a retry.
+    const recoverLoss = street && locationError === 'unavailable' &&
+      (coords !== null || firstSampleAfter.current !== null) &&
       !mapPin && !startSamplerActive && transientFailure.current && !fallbackRead.current;
     if (!locating && !mapPin && !recoverLoss) return;
     const isLive = locationLifetime.current.capture();
@@ -352,7 +353,7 @@ function useUserLocation(startSamplerActive = false) {
     // During a Street countdown, sampleStart owns the one-shot. An
     // independent map fallback could overlap it after an early return.
     // Keep pin expiry and the watch timeout in force in either case.
-    const retry = startSamplerActive ? undefined : window.setTimeout(() => {
+    const retry = startSamplerActive || fallbackRead.current ? undefined : window.setTimeout(() => {
       if (!pending() || document.visibilityState !== 'visible') return;
       // A watch can report POSITION_UNAVAILABLE *during* the read. That
       // updates the watermark and ends locating, but the same watch may

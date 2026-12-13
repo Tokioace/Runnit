@@ -78,6 +78,8 @@ try{
   await page.waitForFunction(()=>reads.length===1)
   await page.clock.fastForward(20000)
   await page.getByText('GPS nicht verfügbar',{exact:true}).waitFor()
+  await page.clock.fastForward(1600)
+  assert.equal(await page.evaluate(()=>reads.length),1,'no repeat read after provisional expiry')
   await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10,longitude:10,accuracy:2}}))
   assert.equal(await marker.count(),0)
   assert.equal(nearby,1)
@@ -150,4 +152,36 @@ try{
   await page.getByText(/Erlaube dieser Website den Standort/).waitFor()
   assert.equal(await marker.count(),0)
   console.log('PASS watch recovery after successful first fix and subsequent permission denial')
+  // Cold start: the first watch callback is an error. No cached pin,
+  // no active one-shot, no reason to trust anything predating that error.
+  for(const scenario of ['cold','denied','timeout','provisional']){
+    const initial=scenario==='denied'?1:scenario==='timeout'?3:2
+    await page.goto('/map')
+    await page.waitForFunction(()=>watches.length===1)
+    const previous=nearby
+    await page.evaluate(code=>watches[0].fail({code}),initial)
+    await page.getByRole('button',{name:'Standort erneut prüfen'}).waitFor()
+    await page.clock.fastForward(1400)
+    assert.equal(await marker.count(),0)
+    assert.equal(nearby,previous)
+    const actual=await page.evaluate(()=>reads.length)
+    console.log('Cold start error',initial,'uncached requests',actual)
+    assert.equal(actual,initial===2?1:0)
+    if(initial!==2)continue
+    assert.equal(await page.evaluate(()=>reads[0].opts.maximumAge),0)
+    await page.evaluate(()=>watches[0].fail({code:2}))
+    if(scenario==='provisional'){
+      await page.evaluate(()=>fix(Date.now()-250))
+      await page.locator('.runnit-gl-gps.is-provisional').waitFor()
+      assert.equal(nearby,previous)
+    }
+    await page.clock.fastForward(1400)
+    assert.deepEqual(await page.evaluate(()=>[watches.length,reads.length]),[1,1])
+    await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10,longitude:10,accuracy:3}}))
+    await page.getByText('GPS ± 3 m',{exact:true}).waitFor()
+    await page.clock.fastForward(1500)
+    await page.waitForTimeout(300)
+    assert.equal(nearby,previous+1)
+    if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'cold.jpg')})
+  }
 }finally{await browser.close()}

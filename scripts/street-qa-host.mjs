@@ -83,11 +83,13 @@ async function run(distance,scenario){
   const modal=page.locator('.runnit-host-setup-panel')
   const capture=name=>page.screenshot({path:join(output,name+'.jpg')})
   try{
-    await page.goto('/map?distance='+distance)
-    // Registration and software map startup can outlive the browser's
-    // initial mock fix. Publish another sample once the map has mounted.
-    await page.locator('.runnit-map').waitFor()
+    // Refresh the synthetic fix after registration but before starting
+    // the watch. Changing Chromium's override on a live watch can emit
+    // POSITION_UNAVAILABLE and a fix with the same timestamp. The pin
+    // tests exercise that ordering separately, including rejection.
     await page.context().setGeolocation(geolocation)
+    await page.goto('/map?distance='+distance)
+    await page.locator('.runnit-map').waitFor()
     await page.getByText('GPS ± 4 m',{exact:true}).waitFor()
     await page.locator('.maplibregl-marker').first().waitFor()
     await page.waitForTimeout(1450)
