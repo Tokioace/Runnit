@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V96 · Code der Web-App `c00dea67` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V97 · Code der Web-App `4ca42857` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V96
+## Aktueller Prüfstand V97
+
+- Bei 320 × 504 standen in der ersten Fassung für Gäste bis zu 61 Pixel und für angemeldete Konten bis zu 76 Pixel unter dem Dock. Kompakte Regeln vereinheitlicht. Im Querformat bekommt der Name mehr Platz. Der Test prüft nun neben City auch Gast, privates Profil und Podiumsvergleich in jeweils 15 Größen. Modusfläche bis zum unteren Rand kontrolliert.
+- home-distance und city bestanden. Der alte City-Test erkannte den Verlauf nach Einführung mehrerer Profilverweise nicht mehr eindeutig und adressiert nun „Meine Rennen“. TypeScript, beide Builds, public-board, 1.743 Tests sowie 10 API-Tests am Paket bestanden. Abschließende CSS-Abstände im Street-Build geprüft. Vercel Staging dpl_94xxcG7MvnS5KdFUBbk5C7RrqpHY mit fünf erfolgreichen Einstiegen und Skriptvergleich. Keine Geräteabnahme oder persistente Serverdaten.
+- Nächster Schritt im isolierten Zweig ist die materialgerechte Ausleuchtung der Frisuren in der 3D-Anprobe.
+
+## V96
 
 - Podiumsabstand auf der Startseite aus der aktuellen öffentlichen Distanzwertung. Bei geteilter Spitze Gleichstand. Ein Tipp auf die Überschrift vergleicht den führenden Runner bzw. den schnellsten Verfolger. Keine neue Abfrage im Menü. Veraltete Auswahl nicht still durch andere Person ersetzen. Bei unter 10 ms Differenz zeigen betroffene Zeilen und Vergleich die gespeicherten Millisekunden. Das belegt keine Sensorgenauigkeit.
 - 15 City-Layouts, Testkonto mit 1 ms Abstand, Führung, Gleichstand und Rückzug aus der Wertung. home-distance, rivalry, public-board, TypeScript und Street-Build bestanden. Standard-Build und 1.743 Tests am Zwischenstand bestanden. Im kurzen 320er-Kontofenster steht die Tabelle noch teilweise unter der Leiste.
-- Nächster Schritt im isolierten Zweig ist die kompakte Ansicht außerhalb der City-Demo.
 
 ## V95
 
@@ -506,7 +511,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V96 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V97 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

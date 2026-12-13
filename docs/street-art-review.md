@@ -486,3 +486,7 @@ Sonnenlicht im oberen Motiv, definierte Abdunklung und gleichmäßiger Kontrast 
 ## V96 · Vom Podium zum Zeitvergleich
 
 Der Abstand ist Teil der Ranglistenüberschrift. Das erste separate Feld verschob bei 375 × 667 die Sprintwahl um rund drei Pixel. Der zweite Entwurf nutzt die Distanzzeile und bleibt im Test über alle drei Distanzen stabil.
+
+## V97 · Kleine Browserfenster
+
+Ab 568 px Höhe bleibt die karierte Rennüberschrift auf den geprüften schmalen Displays sichtbar. Bei 504 px nutzt der Modus den Platz. Gegenüber dem ersten Entwurf stehen XP-Balken und Rennfläche weiter auseinander. Die Auswahl der Distanz und alle Ranglistenzeilen liegen in den Tests oberhalb des Docks.
