@@ -2,7 +2,7 @@ import { sharedRaceAudioContext } from './arcadeRaceAudio';
 
 type RaceMusicPhase = 'menu' | 'countdown' | 'running';
 const owners = new Map<symbol, RaceMusicPhase>();
-const SOURCE = '/system-rock.mp3';
+let source = '/system-rock.mp3';
 const FADE_OUT_SECONDS = 2;
 const FADE_IN_SECONDS = 3;
 let enabled = true;
@@ -103,7 +103,7 @@ function activate() {
       // A closed shared context cannot be resumed. Rebuild only its retired
       // media graph, leaving exactly one current looping element.
       stopNow();
-      const element = new Audio(SOURCE);
+      const element = new Audio(source);
       element.loop = true;
       element.preload = 'auto';
       const node = ctx.createGain();
@@ -119,6 +119,13 @@ function activate() {
     unlocked = true;
     reconcile();
   } catch { stopNow(); }
+}
+// The Street experiment supplies its own composition before the first mount.
+export function configureLobby(track = source, defaultLevel = volume) {
+  if (active || player) return;
+  source = track;
+  try { if (localStorage.getItem(VOLUME_KEY) === null) volume = defaultLevel; }
+  catch { volume = defaultLevel; }
 }
 export function mountBackgroundMusic() {
   active = true;
@@ -143,6 +150,7 @@ export function mountBackgroundMusic() {
 export function setRaceMusicPhase(owner: symbol, next: RaceMusicPhase) {
   if (owners.get(owner) === next) return;
   owners.set(owner, next);
+  if (active && !player && next === 'menu') { activate(); return; }
   reconcile();
 }
 export function releaseRaceMusic(owner: symbol) {
@@ -159,4 +167,9 @@ export function setMusicPreferences(next: { enabled: boolean; volume: number }) 
   } catch {}
   if (enabled && !unlocked) activate();
   else reconcile();
+}
+
+export function lobbyPosition() {
+  const running = !!player && !player.paused && context?.state === 'running' && mayPlay();
+  return { running, second: Math.floor(player?.currentTime || 0) };
 }

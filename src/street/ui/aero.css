@@ -237,3 +237,12 @@
   }
   @keyframes aero-enter { from{opacity:.42;transform:translateY(7px)} }
 }
+
+.dark[data-city] {
+  --dock-height:calc(106px + env(safe-area-inset-bottom,0px));
+  --aero-bottom:calc(var(--dock-height) + 8px);
+}
+.city-switch {display:flex;align-items:center;justify-content:space-evenly;max-width:560px;margin:auto;font:italic 780 .91rem/1 var(--aero-font)}
+.city-switch a {display:flex;align-items:center;gap:4px;height:40px;padding:0 6px;color:#c1efff}
+.city-switch a:last-child {color:var(--aero-lime)}
+[data-city] img.soc-badge {object-fit:cover;background:linear-gradient(155deg,#62dcff,#083470 58%,#01172e);border:1px solid #8ce2ff}

@@ -1,3 +1,4 @@
+import { cityMode } from './city/mode'
 export class StreetError extends Error {
   status:number
   constructor(status:number,message:string) {super(message);this.status=status}
@@ -5,6 +6,11 @@ export class StreetError extends Error {
 let owner = ''
 export function bindSession(id: string) { owner = id }
 export async function api<T = any>(action: string, data: object = {}, signal?: AbortSignal): Promise<T> {
+  if (cityMode) {
+    const {localRead}=await import('./city/data')
+    signal?.throwIfAborted()
+    return localRead(action,data) as T
+  }
   const request = new AbortController()
   const cancel = () => request.abort()
   if (signal?.aborted) cancel()

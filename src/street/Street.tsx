@@ -1,9 +1,12 @@
+import { cityMode } from './city/mode'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './motion/announcer'
-import { mountBackgroundMusic } from '../lib/backgroundMusic'
+import { mountButtonSounds } from './motion/interfaceSound'
+import { useRaceMusic } from '../hooks/useRaceMusic'
+import { configureLobby, mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
 import { api } from './api'
@@ -24,6 +27,8 @@ import './street.css'
 import './challengeMap.css'
 import { HistoryView } from './Result'
 
+configureLobby('/street/murr-rush.mp3',.21)
+const City=lazy(()=>import('./city/City'))
 const Reaction=lazy(()=>import('./ui/Reaction'))
 const Preview=lazy(()=>import('./ui/RacePreview'))
 const Intro=lazy(()=>import('./motion/Intro'))
@@ -140,11 +145,12 @@ function Profile({userId,name}:Account){
         <Mascot name={coach} pointing className="st-trainer"/>
         <div><small>{coach}</small>Coach und Sound</div><Settings size={22}/>
       </Link>
-      <Link to="/coach" className="aero-glass st-lesson"><GraduationCap size={19}/>Tutorial</Link>
+      {cityMode?<Link to="/map" className="aero-glass st-lesson">Demo-Karte</Link>:<Link to="/coach" className="aero-glass st-lesson"><GraduationCap size={19}/>Tutorial</Link>}
       <Link to="/intro" className="aero-glass st-cinema"><Clapperboard size={19}/>Intro</Link>
     </nav>
+    {!cityMode&&<a href="/city" className="aero-cta">Demo-Welt öffnen · Backnang</a>}
     <footer className="st-session"><small>Web-Beta · Testkonto ohne amtliche Wertung</small>
-    {userId&&<button onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
+    {userId&&!cityMode&&<button onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
     </footer>
   </div></main>
@@ -153,10 +159,18 @@ function Profile({userId,name}:Account){
 export default function Street(){
   const auth=useSupabaseUser()
   const {pathname,search}=useLocation()
-  const [launch]=useState(()=>pathname==='/'&&shouldPlayIntro())
+  const [launch]=useState(()=>!cityMode&&pathname==='/'&&shouldPlayIntro())
   const [first,mark]=useState(launch)
   useEffect(()=>mountBackgroundMusic(),[])
   useEffect(mountAnnouncer,[])
+  useEffect(mountButtonSounds,[])
+  useEffect(()=>{
+    if(!cityMode)return
+    const reset=(e:PageTransitionEvent)=>{if(e.persisted)window.location.reload()}
+    window.addEventListener('pageshow',reset)
+    return ()=>window.removeEventListener('pageshow',reset)
+  },[])
+  useRaceMusic(['/intro','/demo','/start'].includes(pathname)?'running':'menu')
   useEffect(()=>{
     if(pathname!=='/races')leaveRaceMenu()
     if(['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(pathname))warmAnnouncer()
@@ -168,7 +182,8 @@ export default function Street(){
   const account={userId:auth.user?.id,name:auth.user?.displayName}
   const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
   const fullscreen=['/intro','/login','/demo','/start'].includes(pathname)
-  return <div className="dark" key={account.userId||'guest'}>
+  const city=<City key={pathname}/>
+  return <div className="dark" data-city={cityMode||undefined} key={account.userId||'guest'}>
     <Suspense fallback={<Loading/>}>
       <Routes>
         <Route path="/" element={<Home {...account}/>}/>
@@ -185,16 +200,16 @@ export default function Street(){
         <Route path="/runner" element={<Creator {...account}/>}/>
         <Route path="/stats" element={auth.user?<HistoryView {...account}/>:login}/>
         <Route path="/races" element={<Sprint {...account}/>}/>
-        <Route path="/routes" element={<Streets {...account}/>}/>
-        <Route path="/rivals" element={<Rivals {...account}/>}/>
+        <Route path="/routes" element={cityMode?city:<Streets {...account}/>}/>
+        <Route path="/rivals" element={cityMode?city:<Rivals {...account}/>}/>
         <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
         <Route path="/leaderboard" element={<Rankings {...account}/>}/>
-        <Route path="/map" element={auth.user?<MapScreen auth={auth}/>:login}/>
-        <Route path="/ghost-run" element={auth.user?new URLSearchParams(search).has('post')?<Invitation key={search} auth={auth}/>:<Ghost key={search} auth={auth}/>:login}/>
+        <Route path="/map" element={cityMode?city:auth.user?<MapScreen auth={auth}/>:login}/>
+        <Route path="/ghost-run" element={cityMode?<Navigate replace to={'/demo?duel=1&distance='+requestedSprint(search)}/>:auth.user?new URLSearchParams(search).has('post')?<Invitation key={search} auth={auth}/>:<Ghost key={search} auth={auth}/>:login}/>
         <Route path="*" element={<Navigate to="/" replace/>}/>
       </Routes>
     </Suspense>
     {!fullscreen && <Nav/>}
-    <Coach userId={account.userId}/>
+    {!cityMode&&<Coach userId={account.userId}/>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, History, Pause, Play, RotateCcw, Share2, Trophy } from 'lucide-react'
@@ -291,7 +292,7 @@ export default function Result(run:Run){
     </div>
     <Replay {...run}/>
     <div className="st-duo">
-      <button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>
+      {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>}
       <Link className="aero-cta" to={routeId?'/routes?id='+routeId:mode==='duel'?'/map?distance='+distance:'/races?distance='+distance+'&mode='+mode}><RotateCcw size={16}/>{compared?'Revanche':'Nochmal'}</Link>
     </div>
     {note&&<p role="status">{note}</p>}

@@ -1,7 +1,9 @@
+import { cityMode } from '../city/mode'
 import { letsRace } from '../motion/announcer'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { unlockRaceAudio } from '../../lib/arcadeRaceAudio';
 import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMusic';
 import Sprinter, { animateSprinter, type Rig } from './Sprinter';
 import { getLook, writePref, type Identity, type Look } from './settings';
@@ -140,7 +142,7 @@ export default function Intro({ userId }: Identity) {
   const [blocked, setBlocked] = useState(false);
   const look = useMemo(() => getLook(userId), [userId]);
   useEffect(() => {
-    writePref(undefined, 'intro', 'seen');
+    if(!cityMode)writePref(undefined, 'intro', 'seen');
     const onVisibility = () => show(!document.hidden);
     const media = window.matchMedia?.(reduced);
     const onMotion = () => {
@@ -182,7 +184,8 @@ export default function Intro({ userId }: Identity) {
     return hearCut(shot,started.current,setBlocked);
   },[shot,visible,reduce,music]);
   const home = () => go('/', {replace:true});
-  return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}>
+  return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}
+    onClickCapture={()=>{if(music.enabled&&music.volume&&blocked)void unlockRaceAudio()}}>
     <div className="run-frame" aria-hidden="true">
       {shot===0 && <>
         <div className="run-avenue"/>
@@ -210,6 +213,7 @@ export default function Intro({ userId }: Identity) {
     <button className="aero-button run-music" aria-label="Hintergrundmusik" aria-pressed={music.enabled}
       onClick={() => {
         const next = { ...music, enabled: !music.enabled };
+        if(next.enabled)void unlockRaceAudio();
         setMusicPreferences(next);
         setMusic(next);
       }}>{music.enabled ? <Volume2 size={20}/> : <VolumeX size={20}/>}</button>

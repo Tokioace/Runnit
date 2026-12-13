@@ -6,6 +6,7 @@ import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as Map
 import { SprintNumber, Wordmark } from './Home';
 import { api } from '../api';
 import { SPRINT_DISTANCES, type SprintDistance as Distance } from '../../lib/sprintDistance';
+import { cityMode } from '../city/mode'
 import { nearbyTracks, sprintFinish, type Track } from './sprintLocations';
 import './races.css';
 
@@ -136,9 +137,9 @@ export default function Races({ userId }: { userId?:string }) {
   const mode = modes.find(item => item.id === selected.id) ?? modes[0];
   useEffect(()=>rememberSprint('distance='+distance+'&mode='+mode.id),[distance,mode.id]);
   const map = '/map?distance='+distance;
-  const href = mode.id === 'live' ? '/map?distance='+distance : '/ghost-run?mode='+mode.id+'&distance='+distance;
+  const href = cityMode&&mode.id!=='live'?'/demo?distance='+distance+(mode.id==='solo'?'&view=stadium&start=1':'&duel=1'):mode.id === 'live' ? '/map?distance='+distance : '/ghost-run?mode='+mode.id+'&distance='+distance;
   const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
-    <Play size={18} fill="currentColor" aria-hidden /> {userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
+    <Play size={18} fill="currentColor" aria-hidden /> {cityMode?'Demo · '+(mode.id==='live'?'Duellkarte':mode.id==='solo'?'Sprint starten':'Ghost-Duell'):userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   const preview = <div className="sr-practice">
     <Link className={userId?'sr-demo-link':'aero-cta'} to={'/demo?distance='+distance+'&duel=1'} state={{fromPicker:true}}>
@@ -179,11 +180,11 @@ export default function Races({ userId }: { userId?:string }) {
               </button>)}
             </div>
             <p aria-live="polite">{mode.hint}</p>
-            {userId?<>{start}{preview}</>:<>{preview}{start}</>}
-            <p><ShieldCheck size={18} aria-hidden /> Prüfe Bahn und Auslauf vor dem Start.</p>
+            {cityMode?<>{start}<Link className="sr-demo-link" to={'/start?distance='+distance}>Reaktionsstart trainieren</Link></>:userId?<>{start}{preview}</>:<>{preview}{start}</>}
+            <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
           </div>
         </section>
-        <Locations key={userId ?? 'guest'} userId={userId} distance={distance} />
+        {cityMode?<Link className="aero-button" to={map}><MapIcon/>Rekorde &amp; Events in Backnang</Link>:<Locations key={userId ?? 'guest'} userId={userId} distance={distance} />}
       </div>
     </div>
   </main>;

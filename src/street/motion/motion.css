@@ -251,3 +251,23 @@
 .run-soundcheck summary {padding:12px 4px;cursor:pointer;color:var(--aero-lime);font-style:italic}
 .run-soundcheck>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:8px}
 .run-soundcheck button.aero-button {min-height:44px;font-size:.92rem;padding:6px;line-height:1.15;text-wrap:balance}
+
+.run-prefs .rp-privacy-switch:has(.run-disc) {
+  padding:6px 11px 6px 7px;border-radius:20px;margin-block:6px;
+  background:linear-gradient(103deg,#00163885,#012240f2 54%,#01609b88),url('/street/bay-crew.webp') center 40%/cover;
+  box-shadow:var(--aero-rim);border:1px solid #78ccf6;
+}
+.run-disc {display:flex;align-items:center;gap:10px;font:italic 780 1rem/1.1 var(--aero-font)}
+.run-disc b,.run-disc small {display:block}
+.run-disc small {font-size:.77rem;letter-spacing:.02em;color:#acf4ff;margin-top:3px;font-variant-numeric:tabular-nums}
+.run-disc i {
+  display:block;flex:none;width:46px;aspect-ratio:1;border:1px solid white;border-radius:50%;
+  box-shadow:0 2px 6px #0007,inset 0 0 5px white;
+  background:radial-gradient(circle,#092a52 10%,#b4e8fb 11% 14%,#baff16 15% 28%,#032a54 30% 36%,transparent 38%),
+    repeating-radial-gradient(circle,transparent 0 2px,#ffffff59 3px),
+    conic-gradient(#479ada,#fff,#84f5ff,#3969a0,#96a6fa,#fff,#a9fef8,#448dd3,#479ada);
+}
+@media(prefers-reduced-motion:no-preference) {
+ .run-disc[data-spinning=true] i {animation:disc-play 1.875s linear infinite}
+ @keyframes disc-play {to{transform:rotate(360deg)}}
+}

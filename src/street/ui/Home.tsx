@@ -222,7 +222,7 @@ function Dashboard({ userId, name }: HomeProps) {
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>
-            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Nächstes Rennen' : takeover?'Rekord geknackt':'Rivalen'}</h2>
+            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord geknackt':'Rivalen'}</h2>
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
             <p>{next ? new Date(next.time).toLocaleString('de-DE',{ day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
             <ChevronRight aria-hidden />

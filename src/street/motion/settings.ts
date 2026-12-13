@@ -38,14 +38,18 @@ export function parseLook(data: unknown): Look {
 }
 
 export type Identity = { userId?: string };
+// Discard demo outfits and coach choices together with the fictional runner.
+const previewPrefs=new Map<string,string>()
 export function readPref(userId: string | undefined, field: string) {
+  if(userId==='street-luca')return previewPrefs.get(field)??null
   try {
     return localStorage.getItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]));
   } catch { return null; }
 }
 export function writePref(userId: string | undefined, field: string, value: string) {
   try {
-    localStorage.setItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]), value);
+    if(userId==='street-luca')previewPrefs.set(field,value)
+    else localStorage.setItem('runnit:street:v1:' + JSON.stringify([userId ?? null, field]), value);
     if (field === 'audio' || field === 'pulse' || field === 'coach') {
       window.dispatchEvent(new Event('runnit:coach'));
     }

@@ -1,3 +1,5 @@
+import { cityMode } from '../city/mode'
+import { MapPin, X, Headphones } from 'lucide-react'
 import { letsRace } from '../motion/announcer'
 import { House, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
@@ -24,7 +26,13 @@ export default function Nav() {
   const { pathname } = useLocation();
   const base = '/' + pathname.split('/')[1];
   return (
-    <div className="aero-base"><nav className="aero-dock" aria-label="Hauptnavigation">
+    <div className="aero-base">
+      {cityMode&&<div className="city-switch">
+        <Link to="/map"><MapPin size={16}/>Karte</Link>
+        <Link to="/settings" aria-label="Sound einstellen"><Headphones size={17}/>Sound</Link>
+        <a href="/" onClick={e=>{e.preventDefault();window.location.replace('/')}}>Demo beenden <X size={15}/></a>
+      </div>}
+      <nav className="aero-dock" aria-label="Hauptnavigation">
       {tabs.map(({ href, label, icon: Icon, also }) => {
         const active = href === base || also.includes(base);
         return (

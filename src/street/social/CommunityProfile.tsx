@@ -1,3 +1,4 @@
+import { cityMode } from '../city/mode'
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
@@ -36,12 +37,12 @@ function Profile({id,me}:{id:string,me:string}) {
   const contact=p&&!own&&<div className="soc-tools soc-contact">
           <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
-          <button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
+          {!cityMode&&<button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
             if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
-          }}><Ban size={17}/></button>
+          }}><Ban size={17}/></button>}
         </div>;
   return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}
-    caption={own&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
+    caption={own&&!cityMode&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
@@ -82,10 +83,10 @@ function Profile({id,me}:{id:string,me:string}) {
               <div><dt>Antritt</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
               <div><dt>Konstanz</dt><dd>{number(p.dna.spread,'s',.001)}</dd></div>
               <div><dt>Längste Route</dt><dd>{number(p.dna.endurance,'km',.001)}</dd></div>
-              <div><dt>Reaktion</dt><dd>Offen</dd></div>
+              <div><dt>Reaktion</dt><dd>{cityMode?number(p.comparison.current.reaction,'ms'):'Offen'}</dd></div>
               <div><dt>Duellsiege</dt><dd>{p.dna.duels?`${p.dna.wins}/${p.dna.duels}`:'Offen'}</dd></div>
             </dl>
-            <p className="soc-note">Konstanz ab 3 Läufen. Reaktion noch ohne Messung.</p>
+            <p className="soc-note">{cityMode?'Demo · Fiktive Werte':'Konstanz ab 3 Läufen. Reaktion noch ohne Messung.'}</p>
           </section>}
         </>}
         {tab==='Verlauf'&&<>

@@ -1,0 +1,80 @@
+// Fictional local showcase. Never used by the race engine or written to storage.
+export const me='street-luca'
+const now=Date.now()
+const evening=new Date(now)
+evening.setHours(18,30,0,0)
+if(+evening-now<30*60000)evening.setDate(evening.getDate()+1)
+const night=new Date(evening)
+night.setDate(night.getDate()+1)
+night.setHours(21,0)
+export const day=(time:number)=>new Date(time).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})
+const roster:[string,string,string,string,number,number,number][]=[
+  ['jonas','JonasM','Backnang','DE',6140,7170,10740],
+  [me,'Luca','Backnang','DE',6160,7210,10860],
+  ['elena','ElenaR','Backnang','DE',6230,7120,10920],
+  ['tim','TimK','Backnang','DE',6090,7260,11020],
+  ['mai','MaiS','Tokyo','JP',6330,7420,11110],
+  ['leo','LeoB','Stuttgart','DE',6490,7580,11320],
+  ['nia','NiaK','Zürich','CH',6530,7670,11480],
+  ['alex','AlexJ','Stuttgart','DE',6700,7770,11740],
+]
+export const runners=roster.map(([id,name,city,country,a,b,c])=>({
+  id,name,city,country,records:{50:a,60:b,100:c} as Record<number,number>
+}))
+export const events=[
+  {id:'sunset',title:'Sunset Cup',site:'Bleichwiese',distance:60,time:+evening,joined:7,max:12},
+  {id:'night',title:'Night Dash',site:'Murrbrücke',distance:100,time:+night,joined:11,max:16},
+]
+export const clock=(time:number)=>new Date(time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
+export const person=(id?:string)=>runners.find(p=>p.id===id)??runners[1]
+export const stamp=(n:number)=>(n/1000).toFixed(2).replace('.',',')+' s'
+export function board(distance:number,scope='global',season=false){
+  const scores=runners.filter(p=>scope==='country'?p.country==='DE':scope==='city'?p.city==='Backnang':true)
+    .map((p,i)=>({...p,ms:p.records[distance]+(season&&i>3?60*i:0)}))
+    .sort((a,b)=>a.ms-b.ms).map((p,i)=>({...p,rank:i+1}))
+  function group(label:string,indices:number[]){
+    return {label,n:indices.length,ms:Math.round(indices.reduce((sum,i)=>sum+runners[i].records[distance],0)/indices.length)}
+  }
+  return {scores,mine:scores.find(p=>p.id===me),similar:scores.find(p=>p.id!==me),
+    cities:[group('Backnang',[0,1,2,3]),group('Stuttgart',[5,7])],
+    teams:[group('Murr Crew',[0,1,2,3]),group('Jetstream',[4,6]),group('Neckar Club',[5,7])]}
+}
+function history(id=me){
+  return [100,60,50,100,60,100].map((distance,i)=>{
+    const ms=person(id).records[distance]+[0,0,0,180,90,280][i]
+    return {id:'sprint-'+i,distance,ms,mode:['duel','ghost','duel','solo','duel','duel'][i],complete:true,eligible:i!==1&&i!==3,
+      created:now-[1,5,21,54,93,164][i]*3600000,opponentMs:i===3?undefined:ms+[60,-40,70,0,-80,120][i],
+      speed:distance*1200/ms,steps:Math.round(distance/2.1),
+      points:Array.from({length:41},(_,k)=>({ms:Math.round(ms*k/40),m:distance*(k/40)**1.17}))}
+  })
+}
+function profile(id:string,distance:number){
+  const p=person(id)
+  const speed=distance*1150/p.records[distance]
+  const current={speed,acceleration:4.92,reaction:224,endurance:3420,consistency:95,competition:.75}
+  const baseline={speed:speed*.91,acceleration:3.72,reaction:270,endurance:2650,consistency:176,competition:.54}
+  return {...p,distance,listed:true,xp:2640,level:27,recent:history(id),h2h:{wins:3,losses:2,n:5},
+    dna:{...current,spread:95,wins:18,duels:24,streak:3},comparison:{current,baseline},
+    form:[540,370,400,260,290,120,190,0].map(n=>n+p.records[distance]),
+    medals:[['first-duel','Startklar','Erstes Duell gelaufen'],['record','Blitzstart','Neue persönliche Bestzeit'],
+      ['triple-distance','Allrounder','Alle drei Distanzen geschafft'],['steady','Unbesiegt','Fünf Siege in Reihe']]
+      .map(([id,name,description],i)=>({id,name,description,earned:i!==3,xp:(i+1)*25}))}
+}
+type Request={id?:string,distance?:number,scope?:string,season?:boolean}
+export function localRead(action:string,{id=me,distance=100,scope,season}:Request){
+  switch(action){
+    case 'session':return {id:me,name:person(me).name}
+    case 'social.profile':return profile(id,distance)
+    case 'social.board':return board(distance,scope,season)
+    case 'social.inbox':return {rooms:[{name:'Murr Crew',unread:3,muted:false}],invites:[],
+      notices:[{name:'JonasM',ms:10740,distance:100}],next:{...events[0],room:'crew'}}
+    case 'summary':return {runs:history()}
+    case 'run.read':return history().find(r=>r.id===id)
+    case 'run.review':{
+      const run=history().find(r=>r.id===id)
+      if(run)return {complete:true,pb:person(me).records[run.distance],rank:board(run.distance).mine.rank}
+      break
+    }
+  }
+  throw Error('Nur in der Web-Beta verfügbar.')
+}

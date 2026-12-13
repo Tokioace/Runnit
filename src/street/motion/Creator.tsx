@@ -1,3 +1,4 @@
+import { cityMode } from '../city/mode';
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
@@ -177,16 +178,16 @@ function Editor({ userId }: Identity) {
         <button className="aero-cta" onClick={() => {
           if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}
           studio.current?.remember();
-          notify('Auf diesem Gerät gespeichert.');
+          notify(cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.');
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
-        {userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
+        {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
           report('');backup.current?.showModal();
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}
       </div>
-      <p role="status">{message || 'Auf diesem Gerät · Keine Änderung der Rennwerte'}</p>
-      {userId&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
+      <p role="status">{message || (cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
+      {userId&&!cityMode&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>
         <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. Die Sicherung gilt bis zum Neustart des Testservers.</p>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Flag, MessageCircle, UserRoundPlus } from 'lucide-react';
+import { cityMode } from '../city/mode';
 import { api } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -123,6 +124,8 @@ export function Login({rankings=false}:{rankings?:boolean}) {
   </Screen>;
 }
 export function Badge({name}:{name:string}) {
+  if(cityMode&&/^(JonasM|TimK|ElenaR|MaiS|LeoB|NiaK|AlexJ)$/.test(name))
+    return <img alt="" className="soc-badge" src={'/street/kit/city-'+name+'.webp'}/>;
   const initials=name.trim().split(/\s+/u).map(part=>Array.from(part)[0]).slice(0,2);
   const tone=Array.from(name).reduce((sum,c)=>sum+c.charCodeAt(0),0)%5;
   return <span aria-hidden="true" className="soc-badge" data-tone={tone}>{initials.join('').toUpperCase()}</span>;
