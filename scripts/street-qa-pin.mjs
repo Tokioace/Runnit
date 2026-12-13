@@ -1,0 +1,81 @@
+// Isolated preview only. Reproduce the ordering of a transient browser
+// error and a successful position acquired just before that callback.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {join} from 'node:path'
+
+const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
+assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({baseURL:origin,viewport:{width:320,height:504},isMobile:true,hasTouch:true})
+  const result=await page.request.post('/api/street',{headers:{'X-Runner':'guest'},data:{action:'register',
+    data:{name:'GPS'+randomUUID().slice(0,7),password:randomUUID()}}})
+  assert.equal(result.status(),200)
+  const {id}=await result.json()
+  let nearby=0
+  await page.route('**/*',r=>{
+    const url=new URL(r.request().url())
+    if(url.origin!==origin)return r.abort()
+    if(url.pathname==='/api/street'&&r.request().postDataJSON().data?.path==='rpc/get_duels_nearby')nearby++
+    return r.continue()
+  })
+  await page.addInitScript(id=>{
+    localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
+    window.watches=[]
+    navigator.geolocation.watchPosition=(ok,fail)=>watches.push({ok,fail})
+    navigator.geolocation.clearWatch=()=>{}
+    window.reads=[]
+    navigator.geolocation.getCurrentPosition=(ok,fail,opts)=>reads.push({ok,fail,opts})
+    window.fix=(timestamp,accuracy=4)=>watches.at(-1).ok({timestamp,coords:{latitude:10,longitude:10,accuracy}})
+  },id)
+  page.setDefaultTimeout(7500)
+  await page.goto('/map')
+  await page.waitForFunction(()=>watches.length===1)
+  await page.evaluate(()=>watches[0].fail({code:1}))
+  await page.getByRole('button',{name:'Standort erneut prüfen'}).tap()
+  await page.waitForFunction(()=>watches.length===2)
+  await page.waitForTimeout(100)
+  await page.evaluate(()=>{
+    const at=Date.now()
+    watches[1].fail({code:2})
+    fix(at-1500)
+    window.sample=at-1
+  })
+  await page.getByText('GPS nicht verfügbar',{exact:true}).waitFor()
+  await page.evaluate(()=>fix(window.sample))
+  await page.waitForTimeout(550)
+  if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'pin.jpg')})
+  assert.equal(nearby,0,'a map-only pin must not be sent for discovery')
+  assert.equal(await page.getByText('Kartenpunkt ± 4 m',{exact:true}).count(),1)
+  const marker=page.locator('.runnit-gl-gps')
+  await page.locator('.runnit-gl-gps.is-provisional').waitFor()
+  const before=await marker.boundingBox()
+  assert.ok(before.y+48 < (await page.getByRole('alert').first().boundingBox()).y)
+  await page.waitForFunction(()=>reads.length===1)
+  assert.equal(await page.evaluate(()=>reads[0].opts.maximumAge),0)
+  await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10.01,longitude:10,accuracy:3}}))
+  await page.getByText('GPS ± 3 m',{exact:true}).waitFor()
+  await page.waitForTimeout(500)
+  assert.equal(nearby,1)
+  await page.waitForFunction(y=>Math.abs(document.querySelector('.runnit-gl-gps').getBoundingClientRect().y - y)<4,
+    before.y)
+  assert.equal(await page.locator('.is-provisional').count(),0)
+  if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'fresh.jpg')})
+  // A silent watch must not leave the provisional accuracy on screen.
+  await page.clock.install()
+  await page.goto('/map')
+  await page.waitForFunction(()=>watches.length===1)
+  await page.waitForTimeout(100)
+  await page.evaluate(()=>{const now=Date.now();watches[0].fail({code:2});fix(now-1)})
+  await page.locator('.runnit-gl-gps.is-provisional').waitFor()
+  await page.clock.fastForward(1100)
+  await page.waitForFunction(()=>reads.length===1)
+  await page.clock.fastForward(20000)
+  await page.getByText('GPS nicht verfügbar',{exact:true}).waitFor()
+  await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10,longitude:10,accuracy:2}}))
+  assert.equal(await marker.count(),0)
+  assert.equal(nearby,1)
+  console.log('PASS denied, retry, old sample, transient error, provisional expiry, camera and fresh discovery')
+}finally{await browser.close()}

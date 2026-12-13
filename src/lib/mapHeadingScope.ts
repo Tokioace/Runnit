@@ -15,10 +15,11 @@ export function mapHeadingForCamera(
   hasGps: boolean,
   view: 'map' | 'list',
   lastPosition = false,
+  awaitingGps = false,
 ): MapHeading {
   const nearby = {
     title: 'RENNEN IN DEINER NÄHE',
-    subtitle: lastPosition ? 'Entfernungen vom letzten Standort' : hasGps
+    subtitle: awaitingGps ? 'Warte auf aktuelles GPS' : lastPosition ? 'Entfernungen vom letzten Standort' : hasGps
       ? cityName || 'GPS-Standort ermittelt'
       : 'Standort für genaue Entfernungen aktivieren',
   };

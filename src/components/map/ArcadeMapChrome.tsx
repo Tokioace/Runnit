@@ -22,6 +22,7 @@ type Props = {
   cityName: string | null;
   hasGps: boolean;
   lastPosition?: boolean;
+  awaitingGps?: boolean;
   camera: MapCameraScope;
   entries: readonly ArcadeMapEntry[];
   selectedId: string | null;
@@ -70,14 +71,14 @@ function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'l
   );
 }
 export default function ArcadeMapChrome({
-  view, onViewChange, cityName, hasGps, lastPosition, camera, entries, selectedId, onJoin, onCancel, loading, live = false,
+  view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false,
 }: Props) {
   // Never reorder the list on an event tap: that moves the reader's scroll position.
   const ownIndex = street ? entries.findIndex(entry => entry.isOwn) : -1;
   const orderedEntries = entries.length > 1 && ownIndex > 0
     ? [entries[ownIndex], ...entries.filter((_,index) => index !== ownIndex)]
     : entries;
-  const heading = mapHeadingForCamera(camera, cityName, hasGps, view, lastPosition);
+  const heading = mapHeadingForCamera(camera, cityName, hasGps, view, lastPosition, awaitingGps);
   return (
     <>
       <header className="runnit-arcade-map-header" aria-label={heading.title}>

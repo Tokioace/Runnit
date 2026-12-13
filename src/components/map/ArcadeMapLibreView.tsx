@@ -33,6 +33,7 @@ type ArcadeMapLibreProps = {
   initialCenter: MapCoordinate;
   initialZoom: number;
   userCoords: MapCoordinate | null;
+  displayPin?: MapCoordinate | null;
   ipCoords: MapCoordinate | null;
   recenterTick: number;
   retryTick: number;
@@ -257,7 +258,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  initialCenter, initialZoom, userCoords, ipCoords, recenterTick, retryTick, view,
+  initialCenter, initialZoom, userCoords, displayPin, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
@@ -451,6 +452,9 @@ export default function ArcadeMapLibreView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webglRetry]);
 
+  // Camera and marker only. Hosting, radar, and community layers must
+  // never infer live GPS from this provisional point.
+  const pin = userCoords ?? displayPin;
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
@@ -459,10 +463,12 @@ export default function ArcadeMapLibreView({
     // and follow the first incoming fix once, unless the user has panned.
     const followFix = !requested && performance.now() < recenterDeadline.current;
     if (requested) recenterDeadline.current = performance.now() + 20000;
-    if (userCoords && finiteCoords(userCoords)) {
+    if (pin && finiteCoords(pin)) {
       if (!firstGPS.current || requested || followFix) {
-        if (followFix) recenterDeadline.current = 0;
-        map.easeTo({ center: [userCoords.lng, userCoords.lat], zoom: Math.max(map.getZoom(), 16), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
+        // Follow the first confirmed fix, unless a drag has cancelled it.
+        if (displayPin) recenterDeadline.current = performance.now() + 20000;
+        else if (followFix) recenterDeadline.current = 0;
+        map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
         firstGPS.current = true;
       }
     } else if (ipCoords && finiteCoords(ipCoords) && !firstIP.current) {
@@ -470,7 +476,7 @@ export default function ArcadeMapLibreView({
       firstIP.current = true;
     }
     previousRecenter.current = recenterTick;
-  }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.sampledAtMs, ipCoords?.lat, ipCoords?.lng, recenterTick]);
+  }, [ready, pin?.lat, pin?.lng, pin?.sampledAtMs, displayPin, ipCoords?.lat, ipCoords?.lng, recenterTick]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -482,15 +488,18 @@ export default function ArcadeMapLibreView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    if (userCoords && finiteCoords(userCoords)) {
+    if (pin && finiteCoords(pin)) {
       if (!gpsMarkerRef.current) {
         gpsMarkerRef.current = new Marker({
           element: markerShell(markerElement('gps', '#1b80ff')),
           anchor: 'center',
-        }).setLngLat([userCoords.lng, userCoords.lat]).addTo(map);
+        }).setLngLat([pin.lng, pin.lat]).addTo(map);
       } else {
-        gpsMarkerRef.current.setLngLat([userCoords.lng, userCoords.lat]);
+        gpsMarkerRef.current.setLngLat([pin.lng, pin.lat]);
       }
+      const marker = gpsMarkerRef.current.getElement().querySelector('button');
+      marker?.classList.toggle('is-provisional', Boolean(displayPin));
+      marker?.setAttribute('aria-label', displayPin ? 'Letzter Kartenpunkt' : 'Dein GPS-Standort');
     } else {
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
@@ -500,7 +509,7 @@ export default function ArcadeMapLibreView({
     if (hostPoint && !canHostAt(userCoords, hostPoint)) hostPopupRef.current?.remove();
     syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, userCoords, liveRegionalRef.current);
     refreshVisiblePins();
-  }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.accuracyMeters, userCoords?.sampledAtMs]);
+  }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.accuracyMeters, userCoords?.sampledAtMs, displayPin]);
 
   // GPS geolocation watches can pause while iOS Safari is stationary.
   // Re-evaluate the device-only badge timestamps while the map is visible;

@@ -40,6 +40,11 @@ test('a silent watch keeps the last known map position distinct from a current f
   assert.equal(mapHeadingForCamera(camera(2),'Backnang',true,'map',true).subtitle,'Weltübersicht');
 });
 
+test('a provisional location preserves the scale of the heading during a pan', () => {
+  assert.equal(mapHeadingForCamera(camera(16),null,false,'map',false,true).subtitle,'Warte auf aktuelles GPS');
+  assert.equal(mapHeadingForCamera(camera(2),null,false,'map',false,true).subtitle,'Weltübersicht');
+});
+
 test('camera events update the heading without reinitializing MapLibre on every gesture', () => {
   const map = read('src/components/map/ArcadeMapLibreView.tsx');
   const screen = read('src/screens/MapScreen.tsx');
@@ -49,7 +54,7 @@ test('camera events update the heading without reinitializing MapLibre on every 
   assert.match(map, /callbacks\.current\.onCameraChange\(\{ zoom: map\.getZoom\(\), lat: center\.lat, lng: center\.lng \}\)/);
   assert.match(screen, /onCameraChange=\{setMapCamera\}/);
   assert.match(screen, /camera=\{mapCamera\}/);
-  assert.match(chrome, /const heading = mapHeadingForCamera\(camera, cityName, hasGps, view, lastPosition\)/);
+  assert.match(chrome, /const heading = mapHeadingForCamera\(camera, cityName, hasGps, view, lastPosition, awaitingGps\)/);
   assert.match(chrome, /<h1>\{heading\.title\}<\/h1>/);
   assert.match(chrome, /<p>\{heading\.subtitle\}<\/p>/);
 });

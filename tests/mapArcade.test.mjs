@@ -55,8 +55,10 @@ test('GPS radar and pins are based on actual geometry, not fake centroids', () =
   const ml = read('src/components/map/ArcadeMapLibreView.tsx');
   assert.match(ml, /radarPolygon\(userCoords\)/);
   assert.match(ml, /radiusMeters = 500/);
-  assert.match(ml, /userCoords && finiteCoords\(userCoords\)/);
-  assert.match(ml, /gpsMarkerRef\.current\.setLngLat\(\[userCoords\.lng, userCoords\.lat\]\)/);
+  assert.ok(ml.includes("const pin = userCoords ?? displayPin;"));
+  assert.ok(ml.includes("latestGpsRef.current = userCoords;"));
+  assert.match(ml, /pin && finiteCoords\(pin\)/);
+  assert.match(ml, /gpsMarkerRef\.current\.setLngLat\(\[pin\.lng, pin\.lat\]\)/);
   assert.match(ml, /person\.source === 'server-unverified'/);
   assert.match(ml, /if \(run\.isDemo\) addLine\('DEMO/);
   assert.match(ml, /document\.createElement\('div'\)/);

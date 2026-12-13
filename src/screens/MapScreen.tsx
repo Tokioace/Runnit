@@ -168,6 +168,9 @@ function useUserLocation() {
   const watchIdRef = useRef<number | null>(null);
   const locationLifetime = useRef(createMeasurementLifetime());
   const latestFixMs = useRef<number | null>(null);
+  const [mapPin, setMapPin] = useState<Coordinates | null>(null);
+  const firstSampleAfter = useRef<number | null>(null);
+  const transientFailure = useRef(false);
   // A GPS update can land between the countdown deadline and the first live
   // render. Keep a short, newest-first window from this watch only.
   const [recentFixes, setRecentFixes] = useState<Coordinates[]>([]);
@@ -186,7 +189,24 @@ function useUserLocation() {
       return;
     }
     const order = ghostFixOrder(latestFixMs.current, {timestampMs: pos.timestamp}, receivedAtMs);
-    if (order.ignore) return;
+    if (order.ignore) {
+      // Chromium can deliver POSITION_UNAVAILABLE just before a successful
+      // callback whose acquisition predates that error by milliseconds.
+      // Only show a pin from this watch. Never advance the measurement
+      // watermark, refresh nearby offers, enable Ready or seed a start.
+      if (street && transientFailure.current && firstSampleAfter.current !== null &&
+          pos.timestamp >= firstSampleAfter.current && receivedAtMs - pos.timestamp <= 1000 &&
+          Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy >= 0) {
+        setMapPin({
+          lat: pos.coords.latitude, lng: pos.coords.longitude,
+          accuracyMeters: pos.coords.accuracy, sampledAtMs: pos.timestamp,
+        });
+        firstSampleAfter.current = null;
+      }
+      return;
+    }
+    firstSampleAfter.current = null;
+    setMapPin(null);
     latestFixMs.current = order.timestampMs;
     const fix = {
       lat: pos.coords.latitude,
@@ -207,6 +227,9 @@ function useUserLocation() {
 
   const stopWatch = React.useCallback(() => {
     locationLifetime.current.close();
+    firstSampleAfter.current = null;
+    transientFailure.current = false;
+    setMapPin(null);
     const id = watchIdRef.current;
     watchIdRef.current = null;
     if (id !== null && navigator.geolocation) {
@@ -216,6 +239,8 @@ function useUserLocation() {
 
   const onError = React.useCallback((err: GeolocationPositionError) => {
     setRecentFixes([]);
+    transientFailure.current = err.code === 2;
+    if (!transientFailure.current) setMapPin(null);
     const errorAtMs = Date.now();
     if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
     // Use numeric error codes documented by the Geolocation API; relying on
@@ -259,6 +284,7 @@ function useUserLocation() {
     // ordering epoch. Otherwise keep the watermark across watch replacements.
     const nowMs = Date.now();
     if (latestFixMs.current !== null && latestFixMs.current > nowMs) latestFixMs.current = null;
+    if (street) firstSampleAfter.current = Math.max(nowMs, (latestFixMs.current ?? -Infinity) + 1);
     if (fresh) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, nowMs - 1);
     locationLifetime.current.open();
     const isLive = locationLifetime.current.capture();
@@ -301,7 +327,9 @@ function useUserLocation() {
   // A stationary phone may send only the same cached position to a new
   // watch. Ask once for uncached data if no usable response arrives.
   useEffect(() => {
-    if (!locating) return;
+    // A transient error can precede the very first fix. Give that watch
+    // one more uncached read without promoting the provisional pin.
+    if (!locating && !mapPin) return;
     const isLive = locationLifetime.current.capture();
     const watermark = latestFixMs.current;
     let active = true;
@@ -315,7 +343,12 @@ function useUserLocation() {
           { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 },
         );
       } catch { /* The original watch remains active. */ }
-    }, 5000);
+    }, mapPin ? 1000 : 5000);
+    if (mapPin) {
+      const expiry = window.setTimeout(() => setMapPin(null),
+        Math.max(0, (mapPin.sampledAtMs ?? 0) + 20000 - Date.now()));
+      return () => { active = false; window.clearTimeout(retry); window.clearTimeout(expiry); };
+    }
     // A cached duplicate counts as a browser response but cannot clear
     // the ordering guard. Keep retry available even if the watch falls silent.
     const deadline = window.setTimeout(() => {
@@ -328,7 +361,7 @@ function useUserLocation() {
       window.clearTimeout(retry);
       window.clearTimeout(deadline);
     };
-  }, [locating, lookup, onSuccess, onError]);
+  }, [locating, lookup, mapPin, onSuccess, onError]);
 
   // One uncached sample, still owned by the active watch. It cannot revive a
   // retired permission, and a late callback cannot change the measured origin.
@@ -346,7 +379,7 @@ function useUserLocation() {
     return () => { active = false; };
   }, [onSuccess, onError]);
 
-  return { coords, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
+  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
 }
 
 // Utility: format seconds to 0.00s string
@@ -725,11 +758,12 @@ function DuelGpsSignal({ fix, problem, retry }: {
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
   const [sessionProblem, setSessionProblem] = useState(false);
   const retrySession = useRef<VoidFunction | null>(null);
   const requestOnce = () => retrySession.current ? retrySession.current() : locate(street);
   const userCoords = validMapPoint(coords) ? coords : null;
+  const provisional = street && !userCoords && locationError === 'unavailable' && validMapPoint(mapPin) ? mapPin : null;
   const candidate = locationError || locating ? null : recentFixes[0] ?? null;
   const displayedGps = useDisplayedGps(street ? candidate : null);
   const oldPin = Boolean(street && userCoords && displayedGps.issue !== 'ready');
@@ -738,10 +772,12 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
     : locationError === 'denied' ? 'Erlaube dieser Website den Standort. Aktiviere auf dem iPhone „Genauer Standort“ unter Ortungsdienste → Safari-Websites.'
     : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
+    : provisional ? 'Start wartet auf aktuelles GPS.'
     : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
     : null;
   const accuracy = userCoords?.accuracyMeters;
   const gpsStatus = sessionProblem ? 'GPS pausiert' : locating ? 'GPS wird gesucht …'
+    : provisional ? 'Kartenpunkt ± ' + Math.ceil(provisional.accuracyMeters!) + ' m'
     : locationProblem ? userCoords ? 'Letzter Standort' : 'GPS nicht verfügbar'
     : oldPin ? displayedGps.issue === 'poor-accuracy' ? 'GPS ungenau' : 'Letzter Standort'
     : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
@@ -2437,6 +2473,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         initialCenter={center}
         initialZoom={initialZoom}
         userCoords={userCoords}
+        displayPin={provisional}
         ipCoords={ipCoords}
         recenterTick={recenterTick}
         retryTick={tileRetryCount}
@@ -2534,7 +2571,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             {gpsStatus}
           </span>
           {(locationProblem || mapTilesUnavailable) && (
-            <div className="contents runnit-map-alerts">
+            <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}>
               {locationProblem && (
                 <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
                   className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
@@ -2543,7 +2580,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                     {(sessionProblem || !insecureContext && !unsupported) && (
                       <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }}
                         className="min-h-11 rounded-xl bg-lime-300 px-4 text-xs font-extrabold text-[#092c55]">
-                        {sessionProblem ? 'Sitzung erneut prüfen' : 'Standort erneut prüfen'}
+                        {sessionProblem ? 'Sitzung erneut prüfen' : provisional ? 'GPS prüfen' : 'Standort erneut prüfen'}
                       </button>
                     )}
                     {window.self !== window.top && (
@@ -2583,6 +2620,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         cityName={cityName}
         hasGps={Boolean(userCoords && !locationProblem && !locating)}
         lastPosition={oldPin}
+        awaitingGps={Boolean(provisional)}
         camera={mapCamera}
         entries={arcadeRuns}
         selectedId={selectedRunId}

@@ -51,9 +51,15 @@ try {
     }
   }
   await context.grantPermissions(['geolocation'], {origin: target.origin})
-  await locate(4)
   await page.getByRole('button', {name: 'Standort erneut prüfen'}).click()
-  await page.getByText('GPS ± 4 m', {exact: true}).waitFor()
+  // The retry requires a sample acquired after the tap. Chromium retains
+  // the timestamp of a fix injected before the watch began.
+  // Browser emulation may send POSITION_UNAVAILABLE just prior to a
+  // successful callback. Either show that pin as provisional or use a
+  // fresh fix. street-qa-pin exercises the subsequent confirmed read.
+  await page.waitForTimeout(300)
+  await locate(4)
+  await page.getByText(/^(GPS|Kartenpunkt) ± 4 m$/).waitFor()
 
   // Simulate a silent watch, leaving the uncached one-shot API intact.
   await page.addInitScript(() => {
@@ -62,6 +68,7 @@ try {
   })
   await page.goto('/map?silent')
   await page.getByText('GPS wird gesucht …').waitFor()
+  await page.waitForTimeout(4000)
   await locate(7)
   await page.getByText('GPS ± 7 m', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'LISTE', exact: true}).click()
