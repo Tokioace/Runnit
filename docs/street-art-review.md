@@ -730,3 +730,7 @@ Bei 320 × 504 lag „Zur Karte“ zunächst 129 Pixel unter dem sichtbaren Chat
 ## V157 · GPS beim ersten Signalverlust
 
 Die Aufnahme am kleinen Testfenster zeigt bei einem veralteten Signal den orangefarbenen Kartenpunkt. Erst nach gültiger neuer Position wird der blaue Marker samt Genauigkeit angezeigt. Browser-Simulation mit gesperrten externen Kacheln. Bei schweigender Ortung nach einer ersten Messung fehlt am Status selbst noch eine klare Handlung.
+
+## V158 · Karte und Messstatus
+
+Die Kombination aus blauem „Du“ und „Letzter Standort“ ist im Browservergleich durch ein orangefarbenes „Letzter Punkt“ und eine passende Aktualisierungsaktion ersetzt. Getrennte Beschriftung „Ungenau“ für unpräzise Live-Ortung. Geprüft in drei Fenstergrößen mit synthetischen Vektorkacheln. Kein Nachweis realer Messgenauigkeit.
