@@ -546,3 +546,7 @@ Kopfhörer und Kreolen zeigen die Seite des eigenen Kopfs. Die beiden Visiere un
 ## V111 · Rückkehr in den Creator
 
 Im Vergleich bei 390 × 844 bleiben Position und Ausstattung des Runners gleich. Bei der Rückkehr erscheinen die korrekten Bilder in der Leiste nach erneuter Aufnahme. Die Simulation prüft eine mögliche Reihenfolge von Ereignissen. Der reale Wechsel auf iOS bleibt zu prüfen.
+
+## V112 · Verfügbarkeit auf der Karte
+
+Bei 320 × 504 die gleiche simulierte Rückgabe mit und ohne Korrektur vergleichen. Der vorher anhaltende Fehlerzustand weicht nach dem frischen Fix dem eigenen Punkt und der Genauigkeit. Die unabhängige Kartenfehlermeldung bleibt erhalten, wenn der Kartenabruf fehlt.
