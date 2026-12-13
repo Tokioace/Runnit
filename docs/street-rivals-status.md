@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V32 · Code der Web-App `0fdf5e0f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V33 · Code der Web-App `278d7f98` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V32
+## Aktueller Prüfstand V33
+
+- Nach einem internen Seitenwechsel lässt sich eine unbestätigte 1v1-Spur in demselben Dokument bis zu fünf Minuten lang wieder zuordnen. Das funktioniert auch bei gesperrten lokalen Schreibzugriffen auf die Duellschlüssel. Nur die geprüften Aggregate, verstrichene Zeit und Meter bleiben dafür im Arbeitsspeicher. Kontowechsel, Abbruch, Schließen oder bestätigter Empfang beenden die Übergabe. Ein laufender Versand wird gemeinsam genutzt. Vor dem Verlassen kann der Browser warnen. Neuladen und Beenden des iOS-Prozesses bleiben Grenzen.
+- Vor der Korrektur lokal reproduziert. Zwei Chromium-Konten mit simuliertem GPS über 100 m, verkürzter Lebensdauer der Ansicht, verzögertem Ergebnis, verlorener Empfangsbestätigung und verweigerten Speicherzugriffen. Genau eine Zeit und eine Spur je Konto, beide Ergebnisse bestätigt. 50 m ohne Startbeleg weiterhin ohne Vergleich. TypeScript, beide Builds und 1.723 Tests bestanden. Keine echte Geräteprüfung.
+- Nächster Schritt im isolierten Zweig ist die Navigation aus dem Duellergebnis. Der Rückweg liegt auf dem Screenshot unterhalb des sichtbaren Bereichs. „Neues 1v1“ kann auf dieselbe Karte führen, ohne das abgeschlossene Duell zu schließen.
+
+## V32
 
 - Im Creator legt die Nahaufnahme bei Gesicht und Hautton die Augen frei. Die Brille bleibt am gespeicherten Modell. Kopf, Porträt und Körper sind nach dem Speichern mit beiden Vorschauvarianten bytegleich. Schattierung, Brauen und Augen korrigiert, 35 Katalogbilder und City-Porträts aus demselben Modell aktualisiert. Eine ältere lokale Aufnahme bleibt bis zum erneuten Speichern erhalten.
 - Beide Builds, TypeScript, 1.718 Tests und neun gebündelte API-Prüfungen. Lokales Chromium mit WebGL 2 und simulierter Kontextunterbrechung, vier Formate für den Brillenwechsel, sechs Creator- und neun Porträtformate. Katalog mit 24 Produkten, gespeichertes Profil und 2D-Ausweichansicht geprüft. Vier Vercel-Einstiege mit aktuellem Skript. Keine Geräteabnahme.
-- Nächster Schritt im isolierten Zweig ist die Absicherung des 1v1 nach dem Zieleinlauf. Im lokalen 100-m-Test ging bei einem Wechsel zu den Einstellungen vor Bestätigung des zweiten Laufs die Spur verloren.
 
 ## V31
 
@@ -178,7 +183,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V32 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V33 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
