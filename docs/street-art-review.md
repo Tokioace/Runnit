@@ -210,3 +210,7 @@ Der kleine Verlauf bot wenig Platz für den eigenen Läufer. In der Großansicht
 ## V27 · E und F · Vom Profil zum Vergleich
 
 Direkter Vergleich mit JonasM bei 390 × 844 und 320 × 568 px. In der ersten Fassung schob der Kopfbereich bei 320 × 504 px die beiden Zeiten hinter die Navigation. Die Zurück-Taste steht jetzt neben dem Porträt. Bewegungsrichtung und Blick führen zur Identität und zum Platz im Lorbeerkranz. Das Profil trennt Gesamtwerte und 28 Tage, gestrichelte und volle Linien und ein unbesetztes Achsenpaar. Die 320er Porträts entstanden aus 640er Renderings derselben sieben City-Modelle. Die Gesichtsmimik bleibt stilisiert und statisch. Nachkontrolle mit den Abbildungen der tatsächlich gerenderten App im Vergleich V27.
+
+## V28 · B und F · Persönlicher City-Ghost
+
+Das gewählte Profil führte zu einem anonymen Rookie. Die Startansicht zeigt jetzt Porträt und Ziel aus der Auswahl. Beim Wechsel in die Egoperspektive war der eigene Läufer blau eingefärbt und am rechten Rand angeschnitten. Beide Kameras zeigen nun denselben Rivalen. Vergleich bei 4,27 s im 100-m-Beispiel sowie Kontrolle der Haare und Hosennaht bei JonasM und MaiS. Im Querformat liegen Trainer und Bedienung nebeneinander. In der ruhigen Ansicht verschwindet das Rechteck um die Leuchtfigur. Fünf Formate einschließlich 320 × 504 und 844 × 390 px ohne Überlauf am Ziel. Die Ergebnisgrafik bleibt ein allgemeines Motiv, die Animation keine Aufnahme eines echten Rennens.

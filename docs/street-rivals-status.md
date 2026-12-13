@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V27 · Code der Web-App `9b90e25c` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V28 · Code der Web-App `a5053d81` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V27
+## Aktueller Prüfstand V28
+
+- Ein Demo-Ghost behält den im Profil oder in der Rangliste gewählten City-Runner inklusive Reaktion und Zielzeit. Die Rangliste liefert je nach Filter Monatszeit oder Gesamtzeit. Beide simulierten Bahnen folgen nach dem Start der gleichen Kurve. Keine Übernahme ins Konto oder in die Rangliste.
+- Porträts und beide WebGL-Kameras nutzen die gleichen sieben Outfit-Definitionen. Das Sprintmodell ist gegenüber dem Creator vereinfacht. Der Wechsel zwischen beiden Perspektiven übernimmt die Zeit und nutzt denselben Kontext. Ohne WebGL oder bei reduzierter Bewegung bleibt die allgemeine Illustration.
+- TypeScript, beide Builds, 1.715 Tests, neun gebündelte API-Prüfungen. Nach der letzten Korrektur an Haaren und Nähten zusätzlich Street-Build, TypeScript, vier City-Gegner in beiden Kameras und neun Introeinstellungen. Profil, Monatsliste, Rückkehr, ein echtes Anfrageformular mit Testdaten ohne Versand sowie anonyme Ghosts und Revanchen getrennt in Chromium geprüft. Die Fingerzeiten im Bildvergleich sind Testeingaben. Keine Geräte- oder Leistungsfreigabe.
+- Nächster Schritt im isolierten Zweig ist die Diagnose des ausstehenden 100-m-Falls bei zwei fehlenden Spuren. Ankunft beider Zeiten, ausreichende Messpunkte und Zugriff auf die Daten getrennt prüfen. Keine Schwellen oder Rennregeln verändern.
+
+## V27
 
 - Unter „Runner DNA“ schaltet „Mit mir“ zwischen dem bisherigen Zeitvergleich und einem Vergleich zweier Profile über die letzten 28 Tage um. Gleiche Evidenzregeln für beide Seiten. Kein Zugriff auf blockierte Profile, keine persönlichen Strecken im Vergleich. Nur ein zusätzlicher Abruf der Belege für beide Seiten. Ein Einzelwert bleibt als Zahl sichtbar und ergibt keine belegte Führung.
 - Die sieben City-Porträts sind aus dem Creator mit neuer Perspektive und Kleidung gerendert. Das Kompaktlayout hält bei 320 × 504 px das Radar über der Navigation. Chat und Duell folgen bei dieser Höhe darunter.
 - TypeScript, beide Builds, 1.714 Tests und neun API-Tests des gepackten Servers bestanden. Chromium mit lokalem City-Szenario, Widerruf, Rangliste, Kontaktvorschlag, Abzeichen, Verlauf und zehn Kartenformaten. Nach Review weitere Prüfung des Radars, der Sichtbarkeit, der Kontaktfreigabe und City sowie Street-Build und TypeScript. Keine Abnahme auf iOS.
-- Nächster Schritt im isolierten Zweig ist ein Arcade-Duell im Stadtmodell mit der gewählten fiktiven Person und ihrer Zielzeit. Das reale Anfragen einer Begegnung bleibt unabhängig.
 
 ## V26
 
@@ -149,7 +155,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V27 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V28 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
