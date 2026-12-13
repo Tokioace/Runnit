@@ -27,6 +27,13 @@ export function useCatalogue(
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
+    let resumed=false;
+    function onVisibilityChange(){
+      // A suspended frame can time out immediately after the tab resumes.
+      // Remember that wakeup only for the in-flight transfer.
+      if(pending&&!document.hidden)resumed=true;
+      schedule();
+    }
     function schedule(){
       if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
       timer=window.setTimeout(()=>{
@@ -54,12 +61,17 @@ export function useCatalogue(
         }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current))[0];
       if(!next)return;
       pending=true;
+      resumed=false;
       const item={...look,[part]:next.index};
       // Make the facial geometry readable without removing the athlete's visor.
       if(part==='face')item.accessory=1;
       const image=await studio.current.sample(part,item);
       pending=false;
-      if(stopped||!image)return;
+      if(stopped)return;
+      if(!image){
+        if(resumed)schedule();
+        return;
+      }
       if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
       loaded.set(photoKey(part,look,next.index),image);
       refresh(n=>n+1);
@@ -73,13 +85,13 @@ export function useCatalogue(
     const size=new ResizeObserver(schedule);
     size.observe(rail);
     rail.addEventListener('scroll',schedule);
-    document.addEventListener('visibilitychange',schedule);
+    document.addEventListener('visibilitychange',onVisibilityChange);
     return ()=>{
       stopped=true;
       visibility.disconnect();
       size.disconnect();
       rail.removeEventListener('scroll',schedule);
-      document.removeEventListener('visibilitychange',schedule);
+      document.removeEventListener('visibilitychange',onVisibilityChange);
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
