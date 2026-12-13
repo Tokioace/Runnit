@@ -171,6 +171,7 @@ function useUserLocation(startSamplerActive = false) {
   const [mapPin, setMapPin] = useState<Coordinates | null>(null);
   const firstSampleAfter = useRef<number | null>(null);
   const transientFailure = useRef(false);
+  const fallbackRead = useRef<symbol | null>(null);
   // A GPS update can land between the countdown deadline and the first live
   // render. Keep a short, newest-first window from this watch only.
   const [recentFixes, setRecentFixes] = useState<Coordinates[]>([]);
@@ -206,6 +207,7 @@ function useUserLocation(startSamplerActive = false) {
       return;
     }
     firstSampleAfter.current = null;
+    fallbackRead.current = null;
     setMapPin(null);
     latestFixMs.current = order.timestampMs;
     const fix = {
@@ -227,6 +229,7 @@ function useUserLocation(startSamplerActive = false) {
 
   const stopWatch = React.useCallback(() => {
     locationLifetime.current.close();
+    fallbackRead.current = null;
     firstSampleAfter.current = null;
     transientFailure.current = false;
     setMapPin(null);
@@ -240,7 +243,10 @@ function useUserLocation(startSamplerActive = false) {
   const onError = React.useCallback((err: GeolocationPositionError) => {
     setRecentFixes([]);
     transientFailure.current = err.code === 2;
-    if (!transientFailure.current) setMapPin(null);
+    if (!transientFailure.current) {
+      fallbackRead.current = null;
+      setMapPin(null);
+    }
     const errorAtMs = Date.now();
     if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
     // Use numeric error codes documented by the Geolocation API; relying on
@@ -329,6 +335,7 @@ function useUserLocation(startSamplerActive = false) {
   useEffect(() => {
     // A transient error can precede the very first fix. Give that watch
     // one more uncached read without promoting the provisional pin.
+    if (mapPin || startSamplerActive) fallbackRead.current = null;
     if (!locating && !mapPin) return;
     const isLive = locationLifetime.current.capture();
     const watermark = latestFixMs.current;
@@ -339,17 +346,36 @@ function useUserLocation(startSamplerActive = false) {
     // Keep pin expiry and the watch timeout in force in either case.
     const retry = startSamplerActive ? undefined : window.setTimeout(() => {
       if (!pending() || document.visibilityState !== 'visible') return;
+      // A watch can report POSITION_UNAVAILABLE *during* the read. That
+      // updates the watermark and ends locating, but the same watch may
+      // still deliver an uncached fix acquired strictly after the error.
+      const read = Symbol();
+      const timeout = 7000;
+      const until = performance.now() + timeout;
+      if (street) fallbackRead.current = read;
+      const take = (acquiredAt?: number) => {
+        if (!street) return pending();
+        if (fallbackRead.current !== read) return false;
+        fallbackRead.current = null;
+        if (!isLive() || document.visibilityState !== 'visible' || performance.now() >= until) return false;
+        return pending() || (transientFailure.current &&
+          (acquiredAt === undefined || acquiredAt > (latestFixMs.current ?? Infinity)));
+      };
       try {
         navigator.geolocation.getCurrentPosition(
-          pos => { if (pending()) onSuccess(pos); },
-          err => { if (pending() && err.code === 1) onError(err); },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 },
+          pos => { if (take(pos.timestamp)) onSuccess(pos); },
+          err => { if (take() && err.code === 1) onError(err); },
+          { enableHighAccuracy: true, maximumAge: 0, timeout },
         );
-      } catch { /* The original watch remains active. */ }
+      } catch {
+        if (fallbackRead.current === read) fallbackRead.current = null;
+      }
     }, mapPin ? 1000 : 5000);
     if (mapPin) {
-      const expiry = window.setTimeout(() => setMapPin(null),
-        Math.max(0, (mapPin.sampledAtMs ?? 0) + 20000 - Date.now()));
+      const expiry = window.setTimeout(() => {
+        fallbackRead.current = null;
+        setMapPin(null);
+      }, Math.max(0, (mapPin.sampledAtMs ?? 0) + 20000 - Date.now()));
       return () => { active = false; window.clearTimeout(retry); window.clearTimeout(expiry); };
     }
     // A cached duplicate counts as a browser response but cannot clear

@@ -55,6 +55,10 @@ try{
   assert.ok(before.y+48 < (await page.getByRole('alert').first().boundingBox()).y)
   await page.waitForFunction(()=>reads.length===1)
   assert.equal(await page.evaluate(()=>reads[0].opts.maximumAge),0)
+  // A second signal loss during the provisional pin's read must not
+  // discard a later acquisition either.
+  await page.evaluate(()=>watches[1].fail({code:2}))
+  await page.waitForTimeout(100)
   await page.evaluate(()=>reads[0].ok({timestamp:Date.now(),coords:{latitude:10.01,longitude:10,accuracy:3}}))
   await page.getByText('GPS ± 3 m',{exact:true}).waitFor()
   await page.waitForTimeout(500)
@@ -78,4 +82,47 @@ try{
   assert.equal(await marker.count(),0)
   assert.equal(nearby,1)
   console.log('PASS denied, retry, old sample, transient error, provisional expiry, camera and fresh discovery')
+
+  // The watch can report an error while the fallback read is in flight.
+  // Only an actual revocation must retire that otherwise fresh result.
+  for(const scenario of ['denied','stale','late','restart','fresh']){
+    const code=scenario==='denied'?1:2
+    await page.goto('/map')
+    await page.getByText('GPS wird gesucht …',{exact:true}).waitFor()
+    await page.clock.fastForward(5100)
+    await page.waitForFunction(()=>reads.length===1)
+    assert.equal(await page.evaluate(()=>reads[0].opts.maximumAge),0)
+    const previous=nearby
+    const beforeError=await page.evaluate(code=>{
+      const at=Date.now()
+      watches[0].fail({code})
+      return at
+    },code)
+    await page.clock.fastForward(scenario==='late'?7200:100)
+    if(scenario==='restart'){
+      await page.getByRole('button',{name:'Standort erneut prüfen'}).tap()
+      await page.waitForFunction(()=>watches.length===2)
+    }
+    await page.evaluate(timestamp=>reads[0].ok({timestamp:timestamp??Date.now(),coords:{latitude:10,longitude:10,accuracy:3}}),
+      scenario==='stale'?beforeError-1:null)
+    if(code===1){
+      await page.getByText(/Erlaube dieser Website den Standort/).waitFor()
+      await page.waitForTimeout(500)
+      assert.equal(await marker.count(),0)
+      assert.equal(nearby,previous,'revocation must prevent discovery from an in-flight read')
+    }else if(scenario!=='fresh'){
+      await page.waitForTimeout(500)
+      assert.equal(await marker.count(),0,scenario)
+      assert.equal(nearby,previous,scenario)
+    }else{
+      await page.waitForTimeout(600)
+      if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'recovered.jpg')})
+      await page.getByText('GPS ± 3 m',{exact:true}).waitFor()
+      await page.locator('.runnit-gl-gps:not(.is-provisional)').waitFor()
+      await page.waitForTimeout(500)
+      assert.equal(nearby,previous+1,'a fresh read after temporary signal loss must trigger one search')
+    }
+    assert.deepEqual(await page.evaluate(()=>[watches.length,reads.length]),[scenario==='restart'?2:1,1])
+  }
+  console.log('PASS pending GPS read survives a transient watch error but not revocation, stale fixes, expiry or restart')
 }finally{await browser.close()}
