@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V36 · Code der Web-App `e2ed3e11` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V37 · Code der Web-App `214a354d` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V36
+## Aktueller Prüfstand V37
+
+- Nach einem GPS-Fehler, einer verweigerten Berechtigung und bei veralteten Abtastungen gibt es die erneute Prüfung im offenen Dialog. Während des Countdowns bleibt die Anzeige passiv. Für eine manuelle Abfrage nach dem Offline-Neuladen einer Karte gilt jetzt ebenfalls maximumAge 0. Die Karte unterscheidet die letzte Position von einer aktuell nutzbaren. Keine Änderungen an der Messung oder Serverbereitschaft.
+- Zwei lokale Browser mit Testkonten und synthetischer Position. 60 m mit zunächst ruhendem GPS, Wechsel in den Hintergrund vor dem Start, Messung im Test, beide Zeiten und Spuren bestätigt. GPS-Zeitlimit, Ausfall, Ablehnung, Stille nach einer Position, Sitzungswechsel, veraltete Antworten und erneute Freigabe im lokalen Browser nachgestellt. 14 Lobbyformate mit langen Namen und mindestens 44 px hohen Tasten, Bestätigung und Abbruch, verlorene Erstellantwort, 50/60/100 m, Beitritt und Rücknahme. TypeScript, beide Builds, 1.724 Tests und neun gebündelte API-Prüfungen bestanden. Kein Test mit realen iPhones oder produktiven Daten.
+- Nächster Schritt im isolierten Zweig ist die kompakte Startseite. In der Demo reichen die Ranglistenplätze bei 320 × 568 px bis unter die Navigation.
+
+## V36
 
 - Das WebGL-Band im Intro trägt zwei Reihen in Silberblau mit einer Limettenkante, gibt die Gesichter frei und flattert nach dem Durchbruch nach außen. Es nutzt den bestehenden Zeichenaufruf. Kein Eingriff in die Rennvorschau oder in die Messung.
 - Drei Durchgänge in Chromium, pro Durchgang neun Schnitte, Ton, Überspringen, Wiederholen, Bewegungsreduktion und Start sowie fünf Zeitpunkte im Ziel. Unabhängige Sichtprüfung der korrigierten Frontfahrt. Audiogesten, vier City-Ghosts in zwei Kameras, TypeScript, beide Builds, 1.723 Tests und neun gebündelte API-Prüfungen bestanden. Bildrate auf dem iPhone und Filmproduktion bleiben offen.
-- Nächster Schritt im isolierten Zweig ist die Neubestimmung des Standorts in der 1v1-Lobby. Im Test mit Fehlercode 2 war die Aktion hinter dem Dialog verborgen.
 
 ## V35
 
@@ -198,7 +203,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V36 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V37 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

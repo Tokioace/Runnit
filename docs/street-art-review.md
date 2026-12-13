@@ -246,3 +246,7 @@ Zoe und Zak führen nach der Begrüßung direkt durch die Rennmodi. Wie in der R
 ## V36 · A · Zieleinlauf im Intro
 
 Die bisherige gelb-schwarze Fläche verdeckte die Trikots. Ein niedrigeres, schmaleres Band nimmt jetzt das Muster der Ziellinie auf. Bei der ersten Korrektur berührte das rechte Ende Zoes Visier. Nach Anpassung des Bogens bleiben beide Teile bei 1.065 ms im Bild und die Gesichter frei. Der Vergleich enthält die echte Browseraufnahme bei 610, 948 und 1.065 ms. Die Gesichter der bewegten Figuren sind weiterhin deutlich einfacher als in den illustrierten Nahaufnahmen.
+
+## V37 · A · Ortung in der Lobby
+
+In der alten Ansicht blieb bei einem abgebrochenen GPS-Empfang die Anzeige „GPS ausstehend“ stehen. Die Taste war nur auf der Karte hinter der Lobby verfügbar. Der neue zweizeilige Schalter zeigt den Grund an. Nach der Messung wechselt er zur grünen Genauigkeitsangabe. In der ersten Queransicht fehlten die unteren Ausstiege. Jetzt stehen sich Zak und Zoe auf der linken Seite gegenüber, die Spieler und Aktionen belegen die rechte Seite. Das zweite Motiv wurde nach dem Vergleich auf volle Höhe gebracht.
