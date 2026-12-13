@@ -462,3 +462,7 @@ Eine karierte Fahne markiert das Ziel, ein Ring den Start. Bei Runden liegen bei
 ## V90 · Vier Ansichten in der Anprobe
 
 Der erste Entwurf schnitt im Querformat Haare und Hosenbeine ab. Die Kamera lässt jetzt genügend Platz für die Silhouette. Sichtkontrolle vorn und seitlich mit Polar Drift und fünf Sets im Wechsel. Die frühere Lichtkante bei 140 cm am Arm war in der Seitenansicht besonders deutlich. Der Schatten des Kinns reicht jetzt nur über den Hals.
+
+## V91 · Der Kleiderschrank dreht sich mit
+
+Im Querformat stehen Anleitung und Aktionen neben den drei Läufern. Die erste Fassung platzierte die Schuhe vor der Plattform. Jetzt folgt die Höhe der Bühne dem Bild der Figur auch bei Umbruch des Namens. Kontrolliert bei 320, 390, 568 und 844 Pixeln Breite.
