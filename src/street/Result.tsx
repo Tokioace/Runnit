@@ -1,13 +1,14 @@
 import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
+import FormGraph from './social/FormGraph'
 import { duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
-import { isSprintDistance } from '../lib/sprintDistance'
+import { isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
 import { raceCentiseconds } from '../lib/raceTimeDisplay'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
@@ -276,9 +277,10 @@ export default function Result(run:Run){
   const next=rematch ? '/demo?duel=1&distance='+distance
     :rival ? duelRequestPath(rival.id,distance)
     :routeId ? '/routes?id='+routeId
+    :!discipline ? '/races'
     :mode==='duel' ? '/map?distance='+distance
     :'/races?distance='+distance+'&mode='+mode
-  const nextLabel=rematch||rival?'Revanche':mode==='duel'?'Neues 1v1':'Nochmal'
+  const nextLabel=rematch||rival?'Revanche':!routeId&&!discipline?'Sprint wählen':mode==='duel'?'Neues 1v1':'Nochmal'
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header className={win||!compared?'st-victory':'st-chase'}>
@@ -333,39 +335,101 @@ export default function Result(run:Run){
   </section>
 }
 
+const isCourse=(run:Stored)=>Boolean(run.route_id)||run.mode==='route'
+const historyState=(run:Stored)=>{
+  if(!run.complete)return 'Spur fehlt'
+  if(run.mode==='duel'&&!run.eligible)return 'Ohne Vergleich'
+  if(cityMode)return 'Demo'
+  return run.eligible?'Testlauf':'Persönlich'
+}
+
 export function HistoryView({userId}:Account){
+  const [query,change]=useSearchParams()
+  const {state}=useLocation()
   const [runs,set]=useState<Stored[]>()
   const [selected,open]=useState<Stored>()
   const [error,warn]=useState('')
+  const [attempt,retry]=useState(0)
+  const [loading,load]=useState<string>()
   const request=useRef<AbortController>()
+  const distance=RECORDED_DISTANCES.find(m=>String(m)===query.get('distance'))
+  const routes=!distance&&query.has('routes')
+  const archive=distance===75||runs?.some(r=>!isCourse(r)&&r.distance===75)
+  const options=['Alle',...SPRINT_DISTANCES.map(m=>m+' m'),...(archive?['75 m']:[]),'Routen']
+  const choice=distance?distance+' m':routes?'Routen':'Alle'
+  const visible=runs?.filter(r=>distance?!isCourse(r)&&r.distance===distance:!routes||isCourse(r))
+  // The list is capped. Never imply that its quickest complete time is an
+  // all-time PB, or compare unrelated routes which happen to be as long.
+  const comparable=distance && visible ? visible.filter(r=>r.complete && (r.mode!=='duel'||r.eligible) && r.ms>0) : []
+  const fastest=comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
+  const trend=comparable.slice(0,10).map(r=>r.ms).reverse()
+  const delta=trend.length>1 ? comparable[0].ms-comparable[1].ms : null
+  function close(){
+    request.current?.abort()
+    open(undefined)
+    load(undefined)
+    warn('')
+  }
+  function filter(label:string){
+    if(label===choice)return
+    close()
+    const next=new URLSearchParams()
+    if(label==='Routen')next.set('routes','1')
+    else if(label!=='Alle')next.set('distance',String(parseInt(label)))
+    change(next,{replace:true,state,preventScrollReset:true})
+    if(selected)window.scrollTo(0,0)
+  }
   useEffect(()=>{
     const c=new AbortController()
-    api('summary',{},c.signal).then(r=>set(r.runs)).catch(()=>{if(!c.signal.aborted)warn('Verlauf nicht erreichbar.')})
+    api('summary',{historyOnly:true},c.signal).then(r=>{if(!c.signal.aborted)set(r.runs)})
+      .catch(()=>{if(!c.signal.aborted)warn('Verlauf nicht erreichbar.')})
     return ()=>{c.abort();request.current?.abort()}
-  },[])
+  },[attempt])
+  async function inspect(row:Stored){
+    request.current?.abort()
+    const c=request.current=new AbortController()
+    load(row.id)
+    try{
+      const data=await api<Stored>('run.read',{id:row.id},c.signal)
+      if(!c.signal.aborted){open(data);warn('');window.scrollTo(0,0)}
+    }catch{if(!c.signal.aborted){open(undefined);warn('Lauf nicht abrufbar.')}}
+    finally{if(!c.signal.aborted)load(undefined)}
+  }
   return <main className="aero-page st-history"><div className="aero-wrap st-stack">
     <header className="st-history-head">
-      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" onClick={()=>{request.current?.abort();open(undefined)}}><ArrowLeft/></button>:<Link className="aero-glass" to="/profile" aria-label="Profil"><ArrowLeft/></Link>}
-      <div><small><History size={17} aria-hidden/>Verlauf</small><h1>Meine Rennen</h1></div>
-      {selected&&<time dateTime={new Date(selected.created).toISOString()}>
+      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" onClick={close}><ArrowLeft/></button>
+        :<Link className="aero-glass" to={state?.fromHome?'/':'/profile'} aria-label={state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
+      <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
+      {selected?<time dateTime={new Date(selected.created).toISOString()}>
         {new Date(selected.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
-      </time>}
+      </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={'Schnellsten Lauf der Liste öffnen, '+formatRaceTime(fastest.ms)}>
+        <span><Crown size={16}/>Beste Zeit der Liste</span>
+        <strong>{formatRaceTime(fastest.ms)}<Play size={16} fill="currentColor"/></strong>
+      </button>}
     </header>
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{error} {!runs&&<button className="aero-button" onClick={()=>{warn('');retry(n=>n+1)}}>Erneut laden</button>}</p>}
     {selected&&<Result key={selected.id} {...selected} userId={userId} routeId={selected.route_id} historic/>}
-    <section className="aero-glass st-box st-ledger">
-      <small>LETZTE 200 LÄUFE · UNGEPRÜFTE TESTWERTE</small>
-      {!runs&&!error && <p>Läufe werden geladen …</p>}
-      {runs?.length===0&&<><h2>Dein erster Lauf wartet.</h2><Link to="/races" className="aero-cta"><Flag/>Zum Start</Link></>}
-      {runs?.map(r=><button key={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={async()=>{
-        request.current?.abort();const c=request.current=new AbortController()
-        try{
-          const data=await api('run.read',{id:r.id},c.signal)
-          if(!c.signal.aborted){open(data);warn('');window.scrollTo(0,0)}
-        }catch{if(!c.signal.aborted){open(undefined);warn('Lauf nicht abrufbar.')}}
-      }}>
+    {runs&&runs.length>0&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
+      {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
+    </div>}
+    {!selected&&delta!==null&&<section className="aero-glass st-trend">
+      <FormGraph form={trend} caption={<>
+        <span>Letzter Vergleich<small>{distance} m · {trend.length} Zeiten</small></span>
+        <strong>{delta===0?'Gleich schnell':margin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
+      </>}/>
+    </section>}
+    <section className="aero-glass st-box st-ledger" aria-busy={!!loading}>
+      {visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
+      {!runs&&!error && <p role="status">Läufe werden geladen …</p>}
+      {visible?.length===0&&<>
+        <h2>{runs.length===200?'Kein Treffer in den letzten 200 Läufen':distance?'Noch kein Lauf über '+distance+' m':routes?'Noch keine Street Route':'Dein erster Lauf wartet.'}</h2>
+        {distance===75||(runs.length===200&&choice!=='Alle')?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>
+          :<Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta"><Flag/>{routes?'Strecken entdecken':'Zum Start'}</Link>}
+      </>}
+      {visible?.map(r=><button key={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={()=>inspect(r)}>
         <i data-mode={r.mode} aria-hidden/>
-        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}
+        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
+        <strong>{r===fastest&&<Crown size={15} aria-label="Beste Zeit der Liste"/>}{formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
     </section>
   </div></main>
 }

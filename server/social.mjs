@@ -408,12 +408,13 @@ function cleanPost(n) {
   return n;
 }
 
-export function leaders(db) {
+export function leaders(db,distance=100,viewer=null) {
   init(db);
   return db.prepare(`SELECT u.name,r.user_id,MIN(r.ms) AS ms,r.distance FROM runs r
     JOIN users u ON r.user_id=u.id JOIN sr_settings s ON s.user=u.id AND s.listed=1
-    WHERE ${knownRun} AND r.distance=100 AND r.route_id IS NULL
-    GROUP BY r.user_id ORDER BY ms,r.user_id LIMIT 3`).all();
+    WHERE ${knownRun} AND r.distance=? AND r.route_id IS NULL
+      AND r.created BETWEEN 0 AND ? AND ${noBlock}
+    GROUP BY r.user_id ORDER BY ms,r.user_id LIMIT 3`).all(sprint(distance),Date.now(),viewer,viewer);
 }
 function board({all,me,now,settings},data) {
   const distance=sprint(data.distance);
@@ -475,6 +476,20 @@ function profile({all,person,settings,me,now},data) {
     AND (r.route_id IS NULL OR t.public=1 OR ?)
     ORDER BY r.created DESC,r.id`,id,now,Number(own),Number(own));
   const sprints=rows.filter(r=>!r.route_id && distances.includes(r.distance));
+  // Read only pairs referenced by already visible results. A single bound
+  // JSON array avoids a query per race and SQLite's variable-count limit.
+  const duelsById=new Map();
+  const ids=rows.filter(r=>r.mode==='duel' && r.duel_id && !r.route_id).map(r=>r.duel_id);
+  if(ids.length){
+    const peers=all(`SELECT duel_id,distance,user_id,ms AS time_ms FROM runs
+      WHERE duel_id IN (SELECT value FROM json_each(?)) AND mode='duel'
+        AND route_id IS NULL AND ${knownRun}`,JSON.stringify(ids));
+    for(const entry of peers){
+      const pair=duelsById.get(entry.duel_id) || [];
+      pair.push(entry);
+      duelsById.set(entry.duel_id,pair);
+    }
+  }
   const records={},duels=[],solo=[];
   let improved=false, endurance=0;
   for(const row of [...rows].reverse()) {
@@ -483,16 +498,16 @@ function profile({all,person,settings,me,now},data) {
     const date=new Date(row.created).toISOString();
     if(row.mode==='duel') {
       if(!row.duel_id) continue;
-      const pair=all(`SELECT user_id,ms AS time_ms FROM runs WHERE duel_id=? AND mode='duel' AND distance=?
-        AND route_id IS NULL AND ${knownRun}`,row.duel_id,row.distance);
+      const pair=(duelsById.get(row.duel_id)||[]).filter(r=>r.distance===row.distance);
       const outcome=determineDuelOutcome(pair,id,'completed');
       if(outcome==='pending') continue;
-      duels.unshift({completed:true,timeMs:row.ms,occurredAt:date,outcome,versusMe:id!==me&&pair.some(r=>r.user_id===me)});
+      duels.push({completed:true,timeMs:row.ms,occurredAt:date,outcome,versusMe:id!==me&&pair.some(r=>r.user_id===me)});
     } else solo.push({run_state:'finished',elapsed_ms:row.ms,created_at:date,target_distance_m:row.distance});
     const last=records[row.distance];
     if(last && row.ms<last) improved=true;
     records[row.distance]=Math.min(last || Infinity,row.ms);
   }
+  duels.reverse(); // Current streak starts with the most recent duel.
   // Derived, deterministic awards: refreshing, retrying or viewing a profile
   // never increments a counter. One award per condition, not per attempt.
   const medals=runnerMedals(duels,solo,now).map(m=>({...m,xp:50}));
@@ -513,10 +528,13 @@ function profile({all,person,settings,me,now},data) {
   const avg=form.reduce((sum,t)=>sum+t,0)/form.length;
   const spread=form.length>=3 ? Math.sqrt(form.reduce((sum,t)=>sum+(t-avg)**2,0)/form.length) : null;
   const {speed,acceleration}=profilePerformance([],sprints.filter(r=>r.distance===distance));
+  const speeds=own && !data.distance ? Object.fromEntries(distances.map(d=>[
+    d,d===distance ? speed : profilePerformance([],sprints.filter(r=>r.distance===d)).speed
+  ])) : undefined;
   const wins=duels.filter(d=>d.outcome==='won').length;
   const streak=duels.findIndex(d=>d.outcome!=='won');
   const h2h=duels.filter(d=>d.versusMe);
-  return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,
+  return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,speeds,
     dna:{speed,acceleration,spread,endurance:endurance || null,wins,duels:duels.length,streak:streak===-1?duels.length:streak},
     comparison:{
       current:measuredDna(rows,duels,distance,now-28*86400000,now),

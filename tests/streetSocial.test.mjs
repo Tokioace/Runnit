@@ -173,3 +173,40 @@ test('private sprint ghost requires an explicit challenge, accepted members, mat
   await request('a','cancel',ticket)
   await assert.rejects(request('b','challenge',ticket))
 })
+
+test('home distances isolate public standings, own speed samples, routes and the 75 m archive',async t=>{
+  const {db,run,request,settings,now}=fixture(t);
+  await settings('a');
+  await settings('b');
+  run({id:'s50',user:'a',mode:'solo',distance:50,ms:7000,eligible:0});
+  run({id:'s60',user:'a',mode:'solo',distance:60,ms:8120,eligible:0});
+  run({id:'s75',user:'a',mode:'solo',distance:75,ms:10000,eligible:0});
+  run({id:'trail',user:'a',route:'open',mode:'route',distance:100,ms:13000});
+  run({id:'public',user:'b',distance:50,ms:7140});
+  run({id:'future',user:'a',distance:50,ms:6400,created:now+86400000});
+  db.exec("UPDATE runs SET speed=8.1 WHERE id='s50'");
+  assert.deepEqual(leaders(db,50).map(r=>r.user_id),['b']);
+  assert.deepEqual(leaders(db,60),[]);
+  assert.throws(()=>leaders(db,75));
+  assert.deepEqual((await request('a','profile')).speeds,{50:8.1,60:9.3,100:null});
+  assert.equal((await request('b','profile',{id:'a'})).speeds,undefined);
+  await request('b','block',{id:'a'});
+  assert.deepEqual(leaders(db,50,'a'),[]);
+});
+
+test('one profile uses bounded queries for long duel histories and keeps the most recent streak',async t=>{
+  const {db,run,request,now}=fixture(t);
+  for(let i=0;i<96;i++){
+    const duel='pair'+i,created=now-100000+i*1000;
+    run({id:'a'+i,user:'a',duel,ms:8000,created});
+    run({id:'b'+i,user:'b',duel,ms:i===92?7900:8200,created});
+  }
+  const prepare=db.prepare.bind(db);
+  let queries=0;
+  db.prepare=(sql)=>{queries++;return prepare(sql)};
+  const p=await request('a','profile');
+  assert.equal(p.dna.duels,96);
+  assert.equal(p.dna.wins,95);
+  assert.equal(p.dna.streak,3);
+  assert.ok(queries<12,'96 duels required '+queries+' prepared queries');
+});

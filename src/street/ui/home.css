@@ -124,7 +124,9 @@
   display:block; position:relative; width:min(53%,290px); margin-block:auto;
   border-radius:12px; min-height:44px;
 }
-.sr-event .sr-speedtype { width:100%; }
+/* Let the ticket size the SVG, not the changing two- or three-digit viewBox. */
+.sr-event .sr-speedtype { position:relative; width:100%; }
+.sr-home .sr-event .sr-speedtype svg {position:absolute;inset:0 auto auto 0;width:auto;height:100%}
 .sr-event select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
 .sr-event:focus-within { outline:2px solid white; outline-offset:3px; }
 .sr-discipline {
@@ -186,9 +188,9 @@
   background:url('/street/medal.webp') right center / auto 90% no-repeat;
   mask-image:linear-gradient(90deg,transparent 44%,black 75%);
 }
-.sr-records strong { color:white; }
+.sr-records strong { color:white; font-size:clamp(1.2rem,5.6vw,1.78rem); font-variant-numeric:tabular-nums; }
 .sr-records strong[data-record=true] {
-  color:var(--aero-lime); font-size:clamp(1.2rem,5.6vw,1.78rem); font-variant-numeric:tabular-nums;
+  color:var(--aero-lime);
 }
 .sr-records strong[data-record=true] + p { color:white; }
 .sr-records p { color:var(--aero-lime); font-weight:750; max-width:76%; }
@@ -230,11 +232,12 @@
   width:fit-content;
 }
 .sr-standings.aero-glass {
+  --board-row:clamp(33px,4.25dvh,44px);
   grid-column:1/-1; overflow:hidden;
   background:
     linear-gradient(100deg,#051d37e3 3%,#073654b8 43%,#07438135 70%,transparent 90%),var(--aero-glass);
   min-height:clamp(104px,28vw,142px); text-shadow:0 2px 3px #001c3d;
-  border:1px solid #d6f7ff; padding:0 var(--pad) .27em;
+  border:1px solid #d6f7ff; padding:0 var(--pad) 7px;
 }
 .sr-standings::before {
   background:url('/street/spikes.webp') right 61% / 61% auto no-repeat;
@@ -244,17 +247,18 @@
 .sr-standings > a > svg { filter:drop-shadow(0 1px 2px #01315f); }
 .sr-standings > a { display:flex; align-items:center; gap:5px; justify-content:space-between; min-height:44px; }
 .sr-standings > .sr-lights {
-  margin-top:4px; padding:0 .7em 0 .45em; gap:.5em; border-radius:1.5em;
-  width:fit-content; position:relative; isolation:isolate; text-transform:uppercase;
-  font:italic 850 clamp(.85rem,3.8vw,1.03rem)/1.12 var(--aero-font);
+  align-self:end; justify-self:end; border-radius:16px;
+  flex-direction:column; justify-content:center; gap:3px; padding:4px .6em;
+  width:fit-content; position:relative; isolation:isolate;
+  font:italic 850 clamp(.8rem,3.4vw,1.02rem)/1 var(--aero-font);
+  overflow-wrap:anywhere; text-align:center;
   text-shadow:0 1px 3px #022143; color:white; border:1px solid #86eaff;
   background:linear-gradient(174deg,#9eefff68,transparent 41%,#08245e5e 45%,transparent),
     linear-gradient(#0b739e,#00528f 48%,#023665 52%,#067cad);
   box-shadow:inset 0 1px 2px #efffff, inset 0 -1px 3px #63ffffba,0 2px 3px #00203b,0 0 8px #41e1ff80;
 }
-.sr-lights > svg {color:var(--aero-lime);stroke-width:3}
 .sr-lamps {
-  display:flex; gap:4px; padding:5px; background:#001632; border-radius:20px;
+  display:flex; gap:4px; padding:3px; font-size:.92em; background:#001632; border-radius:20px;
   box-shadow:inset 0 2px 2px black,0 1px 1px #7bb7f4;
 }
 .sr-lamps i {
@@ -268,15 +272,22 @@
 .sr-board-title h2 {flex-wrap:wrap}
 .sr-board-title b { margin-left:auto; color:var(--aero-lime); font-style:italic; white-space:nowrap; }
 .sr-board-title > svg {flex:none}
-.sr-standings:has(ol) {
+.sr-standings {
   display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);
-  grid-template-rows:auto 1fr; column-gap:var(--gap); padding-bottom:7px;
+  grid-template-rows:auto 1fr; column-gap:var(--gap);
 }
 .sr-standings .sr-board-title { grid-column:1/-1; }
+/* Loading, empty, retry and ranked states all reserve the same three rows.
+   Changing distance must not move the controls under the runner's finger. */
+.sr-board-body {
+  display:grid; align-items:center; min-width:0;
+  min-height:calc(3 * var(--board-row) + 6px);
+}
+.sr-board-body .aero-button {width:fit-content; padding:.35em .6em; font-size:.91rem}
 .sr-standings ol { display:grid; gap:3px; align-content:center; }
 .sr-standings li a {
   display:grid; grid-template-columns:1.55em auto minmax(0,1fr) max-content;
-  gap:.33em; min-height:clamp(33px,4.25dvh,44px); padding:2px .7em 2px .25em;
+  gap:.33em; min-height:var(--board-row); padding:2px .7em 2px .25em;
   border-radius:17px 7px 17px 7px; align-items:center; background:linear-gradient(100deg,#003967de,#031e3ed4);
   box-shadow:inset 0 1px #7fdaff55,0 1px 2px #00173566;
   font:italic 740 clamp(.84rem,3.75vw,1.03rem)/1.15 var(--aero-font);
@@ -293,15 +304,7 @@
 }
 .sr-standings li {min-width:0}
 .sr-standings li b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.sr-standings ol + .sr-lights {
-  align-self:end; justify-self:end; border-radius:16px; margin:0;
-  flex-direction:column; justify-content:center; gap:3px; padding:4px .6em;
-  font-size:clamp(.8rem,3.4vw,1.02rem); text-transform:none;
-  line-height:1; overflow-wrap:anywhere; text-align:center;
-}
-.sr-standings ol + .sr-lights > svg {display:none}
-.sr-standings ol + .sr-lights .sr-lamps {font-size:.92em; padding:3px}
-.sr-standings p { font-size:.94rem; font-style:italic; text-wrap:balance; max-width:60%; font-weight:650; text-shadow:0 1px 3px #002448; }
+.sr-standings p { font-size:.94rem; font-style:italic; text-wrap:balance; max-width:18ch; font-weight:650; text-shadow:0 1px 3px #002448; }
 @media (max-width:620px) {
   .sr-action > *, .sr-distances button { flex-grow:1; }
 }
@@ -336,11 +339,12 @@
   .sr-records strong { max-width:77%; }
   .sr-sprint.aero-glass { grid-column:1/3; grid-row:1/3; }
   .sr-dna,.sr-routes { min-height:156px; }
-  .sr-standings:has(ol) {grid-template-columns:1fr auto;grid-template-rows:auto auto}
+  .sr-standings {grid-template-columns:1fr auto;grid-template-rows:auto auto}
+  .sr-board-body { min-height:var(--board-row) }
   .sr-standings ol { display:flex; gap:12px; }
   .sr-standings li { flex:1; min-width:0; }
-  .sr-standings:has(ol) .sr-board-title {grid-column:1}
-  .sr-standings ol + .sr-lights {grid-column:2;grid-row:1/3;}
+  .sr-standings .sr-board-title {grid-column:1}
+  .sr-standings > .sr-lights {grid-column:2;grid-row:1/3;}
   .sr-standings::before {background-size:360px auto;mask-image:linear-gradient(90deg,transparent 71%,black)}
 }
 
@@ -362,8 +366,8 @@
   .sr-rivals,.sr-records,.sr-dna,.sr-routes { min-height:6.7rem; }
   .sr-standings p { max-width:52%; }
   .sr-dna strong { margin-bottom:.1em; }
-  .sr-stage .sr-panels .sr-standings:has(ol) { grid-template-columns:minmax(0,1fr) }
-  .sr-stage .sr-standings ol + .sr-lights {
+  .sr-stage .sr-panels .sr-standings { grid-template-columns:minmax(0,1fr) }
+  .sr-stage .sr-standings > .sr-lights {
     flex-direction:row; min-height:44px; margin-top:5px; justify-self:start;
   }
 }
@@ -379,7 +383,6 @@
   .sr-stage .sr-tile {min-height:clamp(77px,10dvh,100px);padding-block:8px}
   .sr-stage :is(.sr-routes,.sr-dna) {min-height:clamp(89px,14dvh,136px)}
   .sr-standings.aero-glass {min-height:clamp(100px,13dvh,128px)}
-  .sr-standings p {max-width:78%}
 }
 @media (max-width:619px) and (max-height:735px) {
   .sr-home .sr-head {min-height:min(19dvh,39vw)}
@@ -390,6 +393,7 @@
   .sr-area {padding:.37em .55em;font-size:.81rem}
   .sr-dna p {font-size:.8rem;margin-left:37%}
   .sr-dna p span {display:inline}
+  .sr-dna p:has(span) {min-height:2lh}
   .sr-dna small {font-size:.76rem;gap:3px}
   .sr-dna:has(small)::before {width:40%;left:0;top:21%;bottom:18%}
   .sr-dna:has(small) strong {white-space:nowrap;margin-left:auto}
@@ -401,9 +405,7 @@
   .sr-standings > a {min-height:38px}
   .sr-stage .sr-sprint {padding-block:6px}
   .sr-standings.aero-glass {min-height:88px}
-  .sr-home .sr-standings p {font-size:.81rem}
-  .sr-standings > .sr-lights {margin:0 0 5px; min-height:38px}
-  .sr-home .sr-standings:not(:has(ol)) {padding-bottom:0}
+  .sr-home .sr-standings p {font-size:.86rem;max-width:none}
   .sr-home .sr-bar {padding-bottom:2px}
   .sr-home .sr-sprint {gap:1px}
   .sr-stage .sr-tile {padding-block:5px;gap:2px;min-height:68px}
@@ -424,14 +426,12 @@
   .sr-home .sr-greeting {gap:6px}
   .sr-home .sr-head {min-height:36vw}
   .sr-home .sr-stage :is(.sr-dna,.sr-routes) {min-height:73px}
-  .sr-home .sr-standings p {font-size:.79rem}
   .sr-home .sr-standings .sr-board-title {min-height:32px}
-  .sr-home .sr-standings:not(:has(ol)) .sr-lights {margin-bottom:3px}
 }
 
 @media(max-width:355px) {
-  .sr-standings:has(ol) {grid-template-columns:minmax(0,1fr) 100px}
-  .sr-standings ol + .sr-lights {padding-inline:3px}
+  .sr-standings {grid-template-columns:minmax(0,1fr) 100px}
+  .sr-standings > .sr-lights {padding-inline:3px}
   .sr-standings li a {gap:.22em;padding-inline:.15em .4em}
   .sr-rivals h2 span {font-size:.83em}
   .sr-rivals:has(h2 span) {padding-right:7px}
@@ -439,9 +439,9 @@
 
 /* The demo has a second row in its dock. Keep the same actions above it. */
 @media(max-width:619px) and (min-height:736px) {
-  [data-city] .sr-home .sr-head {min-height:21dvh}
+  [data-city] .sr-home .sr-head {min-height:20.8dvh}
   [data-city] .sr-home .sr-standings .sr-board-title {min-height:38px}
-  [data-city] .sr-standings li a {min-height:clamp(33px,4dvh,40px)}
+  [data-city] .sr-standings {--board-row:clamp(33px,4dvh,40px)}
   [data-city] .sr-home .sr-tile {padding-block:6px}
   [data-city] .sr-home :is(.sr-routes,.sr-dna) {min-height:13dvh}
 }
@@ -450,21 +450,22 @@
   /* Short displays keep the three profile links in one row. The count,
      runner and time remain a single touch target with an independent warm-up. */
   @media(max-width:619px) and (max-height:735px) {
-    .sr-home .sr-standings:has(ol) {
+    .sr-home .sr-standings {
       grid-template-columns:minmax(0,1fr) auto; align-items:center;
-      padding-block:4px 6px; row-gap:3px;
+      padding-block:3px 4px; row-gap:3px;
     }
-    .sr-standings:has(ol) .sr-board-title {grid-column:1; gap:0}
-    .sr-standings:has(ol) .sr-board-title > svg {width:17px}
-    .sr-standings:has(ol) .sr-board-title h2 {display:grid;grid-template-columns:auto auto;row-gap:0}
-    .sr-standings:has(ol) h2 span {grid-column:2}
-    .sr-standings:has(ol) h2 span::before {content:none}
-    .sr-standings ol + .sr-lights {
+    .sr-standings .sr-board-title {grid-column:1; gap:0}
+    .sr-standings .sr-board-title > svg {width:17px}
+    .sr-standings .sr-board-title h2 {display:grid;grid-template-columns:auto auto;row-gap:0}
+    .sr-standings h2 span {grid-column:2}
+    .sr-standings h2 span::before {content:none}
+    .sr-standings > .sr-lights {
       grid-column:2; grid-row:1; flex-direction:row; align-self:center;
       min-height:36px; border-radius:14px; padding:3px 6px;
     }
-    .sr-standings ol + .sr-lights .sr-lamps {gap:2px; font-size:.72em}
-    .sr-standings ol {grid-column:1/-1; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)}
+    .sr-standings > .sr-lights .sr-lamps {gap:2px; font-size:.72em}
+    .sr-board-body {grid-column:1/-1; min-height:44px}
+    .sr-standings ol {grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)}
     .sr-home .sr-standings li a {
       min-height:44px; column-gap:3px; padding:2px 4px; row-gap:0;
       grid-template-columns:auto auto minmax(0,1fr); font-size:.82rem;
@@ -472,10 +473,10 @@
     }
     .sr-standings li strong {grid-column:2/-1}
     .sr-standings .sr-racer .soc-badge {width:18px;height:18px;font-size:.73rem}
-    .sr-standings:has(ol) .sr-board-title:has(b) {flex-wrap:wrap}
+    .sr-standings .sr-board-title:has(b) {flex-wrap:wrap}
   }
   @media(max-width:355px) and (max-height:735px) {
-    .sr-standings:has(ol) .sr-board-title > svg {display:none}
-    .sr-standings ol + .sr-lights .sr-lamps {display:none}
+    .sr-standings .sr-board-title > svg {display:none}
+    .sr-standings > .sr-lights .sr-lamps {display:none}
   }
 }

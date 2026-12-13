@@ -50,10 +50,11 @@ function history(id=me){
 }
 function profile(id:string,distance:number){
   const p=person(id)
-  const speed=distance*1150/p.records[distance]
+  const speeds=Object.fromEntries(Object.entries(p.records).map(([m,time])=>[m,Number(m)*1150/time]))
+  const speed=speeds[distance]
   const current={speed,acceleration:4.92,reaction:224,endurance:3420,consistency:95,competition:.75}
   const baseline={speed:speed*.91,acceleration:3.72,reaction:270,endurance:2650,consistency:176,competition:.54}
-  return {...p,distance,listed:true,xp:2640,level:27,recent:history(id),h2h:{wins:3,losses:2,n:5},
+  return {...p,distance,speeds,listed:true,xp:2640,level:27,recent:history(id),h2h:{wins:3,losses:2,n:5},
     dna:{...current,spread:95,wins:18,duels:24,streak:3},comparison:{current,baseline},
     form:[540,370,400,260,290,120,190,0].map(n=>n+p.records[distance]),
     medals:[['first-duel','Startklar','Erstes Duell gelaufen'],['record','Blitzstart','Neue persönliche Bestzeit'],

@@ -1,0 +1,93 @@
+// Filter the existing City demo and a mixed, local-only archive. No real records.
+import assert from 'node:assert/strict'
+import {mkdir,mkdtemp} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
+assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+const output=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'log-'))
+await mkdir(output,{recursive:true})
+const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const page=await browser.newPage({baseURL:origin,viewport:{width:320,height:504},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'})
+page.setDefaultTimeout(7500)
+const errors=[]
+page.on('pageerror',err=>errors.push(err.message))
+const rows=[
+  ['open',60,'duel',6540,true,false],
+  ['missing',60,'solo',7200,false,false],
+  ['road',60,'route',6250,true,false],
+  ['archived',75,'ghost',9900,true,false],
+  ['fast',60,'solo',8030,true,false],
+  ['prior',60,'duel',8040,true,true],
+].map(([id,distance,mode,ms,complete,eligible],i)=>({id,distance,mode,ms,complete,eligible,created:Date.UTC(2026,1,1)-i*60000}))
+let summaries=0
+await page.route('**/*',r=>{
+  const url=new URL(r.request().url())
+  if(url.origin!==origin)return r.abort()
+  if(!url.pathname.startsWith('/api/'))return r.continue()
+  const {action,data}=r.request().postDataJSON()
+  if(action==='session')return r.fulfill({json:{id:'qa',name:'QA'}})
+  if(action==='summary'){
+    summaries++
+    if(!data.historyOnly)errors.push('unnecessary leaderboard')
+    if(summaries===1)return r.fulfill({status:503,json:{error:'Test outage'}})
+    return r.fulfill({json:{runs:rows}})
+  }
+  if(action==='run.read')return r.fulfill({json:{...rows.find(r=>r.id===data.id),review:{complete:true,pb:null}}})
+  errors.push(action)
+  return r.abort()
+})
+const el=s=>page.locator(s)
+async function filter(name){
+  const group=el('.st-filters')
+  await group.getByRole('button',{name,exact:true}).tap()
+  await group.getByRole('button',{name,exact:true,pressed:true}).waitFor()
+}
+async function shot(name){
+  await page.evaluate(()=>document.fonts.ready)
+  await page.screenshot({path:join(output,name+'.jpg'),quality:90})
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
+}
+try{
+  await page.goto('/city/?distance=60')
+  await el('.sr-records strong[data-record=true]').waitFor()
+  await el('.sr-records').tap()
+  await el('.st-trend').waitFor()
+  assert.equal(await el('.st-ledger button').count(),2)
+  assert.match(await el('.st-trend strong').innerText(),/0,09 s schneller/i)
+  await el('.st-quickest').tap()
+  await el('.st-verdict').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/7,21 s/i)
+  await el('.st-history-head button').tap()
+  assert.equal(await el('.st-history-head a').getAttribute('href'),'/city')
+  await filter('50 m')
+  assert.equal(await el('.st-ledger button').count(),1)
+  await filter('Alle')
+  assert.equal(await el('.st-ledger button').count(),6)
+  assert.equal(await el('.st-trend').count(),0)
+  assert.equal(summaries,0)
+  await page.addInitScript(()=>localStorage.setItem('runnit:street:v1:'+JSON.stringify(['qa','tour']),'done'))
+  await page.goto('/stats?distance=60')
+  await page.getByRole('button',{name:'Erneut laden'}).tap()
+  await el('.st-trend').waitFor()
+  assert.equal(await el('.st-ledger button').count(),4)
+  assert.match(await el('.st-ledger').innerText(),/Ohne Vergleich/)
+  assert.match(await el('.st-quickest').innerText(),/8,03 s/i)
+  assert.match(await el('.st-trend strong').innerText(),/0,01 s schneller/i)
+  await shot('mixed')
+  await filter('75 m')
+  await el('.st-quickest').tap()
+  await el('.st-verdict').waitFor()
+  assert.equal(await el('.st-duo a').getAttribute('href'),'/races')
+  await el('.st-history-head button').tap()
+  await filter('Routen')
+  assert.equal(await el('.st-ledger button').count(),1)
+  assert.equal(await el('.st-quickest').count(),0)
+  await filter('100 m')
+  assert.equal(await el('.st-ledger a').getAttribute('href'),'/races?distance=100')
+  await shot('empty')
+  assert.equal(summaries,2)
+  assert.deepEqual(errors,[])
+  console.log('PASS City personal best, incomplete duels, missing traces, equal-length route, archive, empty state and retry')
+}finally{await browser.close()}

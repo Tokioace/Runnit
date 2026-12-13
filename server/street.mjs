@@ -78,8 +78,8 @@ export function handler(db,portal){
         return send(200,{ok:true})
       }
       if(action==='summary'){
-        const runs=db.prepare(`SELECT id,user_id,distance,route_id,duel_id,ms,speed,accel,steps,created,mode,eligible,CASE WHEN points IS NOT NULL AND points<>'[]' THEN 1 ELSE 0 END AS complete FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200`).all(user)
-        return send(200,{runs,leaders:leaders(db)})
+        const runs=user?db.prepare(`SELECT id,user_id,distance,route_id,duel_id,ms,speed,accel,steps,created,mode,eligible,CASE WHEN points IS NOT NULL AND points<>'[]' THEN 1 ELSE 0 END AS complete FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200`).all(user):[]
+        return send(200,data.historyOnly===true?{runs}:{runs,leaders:leaders(db,data.distance,user)})
       }
       if(action==='routes.list'||action==='routes.detail') return send(200,routes(db,user,action,data))
       if(!user) return send(401,{error:'Bitte anmelden'})

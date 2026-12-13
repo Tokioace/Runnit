@@ -313,3 +313,52 @@
  .dark .st-result .st-gap {animation:st-cross-line .38s .17s ease-out backwards}
  @keyframes st-glitter {from{transform:translateX(-95%)}to{transform:translateX(95%)}}
 }
+
+/* Sprint log. The podium time belongs to this distance and this list. */
+.dark .st-history-head {position:relative}
+.dark .st-history-head .st-quickest {
+  position:absolute;right:0;top:0;width:auto;height:auto;min-height:54px;
+  padding:7px 12px;display:grid;justify-items:end;gap:3px;
+  color:#fff;font:italic 780 .8rem/1.1 var(--aero-font);
+  background:linear-gradient(159deg,#478bbfc9,#032446ed 42%,#041930db 83%,#1280abcf);
+  box-shadow:var(--aero-rim);border-radius:26px 12px 26px 12px;
+}
+.dark .st-quickest :is(span,strong){display:flex;align-items:center;gap:6px}
+.dark .st-quickest :is(span svg,strong){color:var(--aero-lime)}
+.dark .st-quickest strong {font-size:clamp(1.3rem,6vw,1.75rem);letter-spacing:-.03em}
+.dark .st-filters {display:flex;gap:2px;padding:4px;border-radius:26px}
+.dark .st-filters button {flex:1;min-width:0;min-height:44px;font:italic 830 clamp(.84rem,3.8vw,1rem)/1.1 var(--aero-font);border-radius:23px}
+.dark .st-filters button:last-child {flex:1.28}
+.dark .st-filters [aria-pressed=true] {background:var(--aero-press);color:var(--aero-navy)}
+.dark .st-ledger {gap:5px}
+.dark .st-ledger .st-row {padding:5px 0}
+.dark .st-ledger .st-row span {flex:1}
+.dark .st-ledger .st-row strong {text-align:right;color:var(--aero-lime);font-size:1.27rem}
+.dark .st-ledger .st-row strong small {display:block;color:#b9e8ff;font-style:normal}
+.dark .st-ledger .st-row svg {flex:none}
+@media (max-width:360px) {
+  .dark .st-ledger {padding:9px}
+  .dark .st-ledger .st-row {font-size:.92rem;gap:5px}
+  .dark .st-ledger .st-row i {width:15%}
+  .dark .st-filters:has(button:nth-child(6)) button {font-size:.78rem}
+}
+@media (max-height:680px) {
+  .dark .st-history .st-history-head {gap:1.3rem}
+  .dark .st-history:not(:has(.st-result)) .st-history-head {min-height:123px}
+  .dark .st-history .st-stack {gap:6px}
+  .dark .st-history:not(:has(.st-result)) .st-history-head h1 {font-size:1.75rem}
+}
+.dark .st-ledger .st-row strong svg {display:inline;margin-right:4px;vertical-align:baseline;fill:currentColor}
+.dark .st-trend {
+  padding:10px 14px;
+  background:linear-gradient(130deg,#032650e6,#021a36e3 75%,#006583a6),url('/street/live-track.webp') center / cover;
+}
+.dark .st-trend .soc-form {margin:0}
+.dark .st-trend figcaption {font:italic 780 .98rem/1.1 var(--aero-font);gap:8px}
+.dark .st-trend .soc-form strong {font-size:clamp(.99rem,4.7vw,1.28rem);text-align:right}
+.dark .st-trend small {display:block;letter-spacing:0;font:normal 680 .8rem/1.3 var(--aero-font);margin-top:3px}
+.dark .st-trend svg {height:clamp(62px,11svh,108px);width:100%;margin:5px 0 0}
+@media (max-height:680px) {
+  .dark .st-trend {order:1}
+  .dark .st-trend svg {height:62px}
+}
