@@ -47,9 +47,10 @@ test('full-size runner and catalogue keep the same face landmarks and atlas edge
 });
 
 test('the most detailed clothing and hair fit the shared 16-bit index buffer', () => {
-  const outfit = {...switchModel(initialLook,1), top:3, legs:0, shoes:3, accessory:0};
-  for (const hair of choices.hair.keys()) {
-    const {vertices,indices} = tailor({...outfit, hair});
+  // Include the wide-leg outfit and both heads. Braids, earrings and
+  // undercut layers do not all reach their largest size on the same model.
+  for (const [model,legs] of [[1,0],[1,4],[0,4]]) for (const hair of choices.hair.keys()) {
+    const {vertices,indices} = tailor({...switchModel(initialLook,model), top:3, legs, shoes:3, accessory:0, hair});
     const count = vertices.length / stride;
     assert.ok(count>0 && count<=65535 && Number.isInteger(count));
     assert.ok(indices instanceof Uint16Array && indices.length%3===0);

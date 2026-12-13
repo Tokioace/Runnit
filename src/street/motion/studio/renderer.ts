@@ -182,15 +182,30 @@ void main(){
     c*=.88+(speck-.5)*.32*(1.-smoothstep(.002,.011,fwidth(uv.x)));
   }
   if(hair){
-    float strand=uv.x*166.+uv.y*5.+sin(uv.y*8.);
-    c*=.89+.10*sin(strand)*(1.-smoothstep(.0021,.021,abs(dFdx(uv.x))));
-    c+=vec3(.15,.21,.33)*pow(max(0.,dot(N,normalize(vec3(.08,.38,.82)))),9.);
-    c+=vec3(.19,.084,.093)*smoothstep(.47,.59,k)*max(0.,N.y);
-    c*=.55+.37*smoothstep(-.18,.18,k);
-    float edge=pow(1.-facing,2.);
-    c+=edge*vec3(.12,.22,.33)*smoothstep(.2,.61,N.y);
-    c+=vec3(.13,.14,.24)*(1.-smoothstep(.012,.13,abs(R.y-.33)))*max(0.,N.y);
-    c+=vec3(.15,.16,.22)*(1.-smoothstep(0.,.17,abs(R.y-.55)))*max(0.,N.y);
+    // A fibre follows the length (v) of its own lock, not the screen.
+    // Reconstruct its tangent from the existing geometry; the sign is
+    // irrelevant to the cylindrical lobe. Guard the poles of tight curls.
+    vec3 T=dFdy(eye)*dFdx(uv.x)-dFdx(eye)*dFdy(uv.x);
+    T-=N*dot(T,N);
+    float t2=dot(T,T);
+    T*=inversesqrt(max(t2,1.e-14));
+    float across=uv.x*6.2831853;
+    float wave=sin(across*3.+uv.y*4.)+.24*sin(across*8.-uv.y*6.);
+    // Use whole revolutions at the UV seam. Fade out sub-pixel grain
+    // in the catalogue and during the pull back to a full body shot.
+    float grain=uv.x*8.+.16*wave;
+    float detail=1.-smoothstep(.15,.55,fwidth(grain));
+    float fibre=sin(grain*6.2831853)*detail;
+    vec3 H=normalize(V+key);
+    float along=dot(T,H);
+    float band=1.-smoothstep(.015,.36,abs(along));
+    float edgeLight=1.-smoothstep(.02,.15,abs(abs(along)-.36));
+    float light=smoothstep(-.18,.54,k);
+    float sheen=smoothstep(0.,1.e-12,t2)*light*smoothstep(.04,.44,facing);
+    c*=(.55+.33*light)*(.91+.074*wave+.15*fibre);
+    c+=sheen*(band*vec3(.145,.16,.205)+edgeLight*vec3(.084,.05,.042))*(.92+.18*wave+.47*fibre);
+    c+=vec3(.08,.14,.26)*pow(max(0.,dot(N,normalize(vec3(.08,.38,.82)))),9.);
+    c+=vec3(.21,.092,.057)*smoothstep(.58,.8,k)*max(0.,N.y);
   }
   if(skin) {
     // Warm penumbra around skin and a cooler, thinner secondary bounce.
@@ -226,7 +241,7 @@ void main(){
   edge+=vec3(.11,.64,1.)*pow(max(0.,dot(N,normalize(vec3(-.95,.28,-.38)))),5.)*.74;
   // Narrow the blue reflected light on skin. Preserve the atrium and
   // textile highlights without turning the jaw and calves metallic.
-  c+=edge*(skin?.21+.48*rim:1.);
+  c+=edge*(skin?.21+.48*rim:hair?.68+.32*rim:1.);
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);

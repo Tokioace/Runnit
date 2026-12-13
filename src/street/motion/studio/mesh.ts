@@ -227,7 +227,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
   // Fit the fade to the same skull sections as the face. The temples
   // recede before the sideburn, and the back follows the nape.
   const cropped=buzz||short||kit.hair===0;
-  surface((a,v)=>{
+  function scalp(a:number,v:number):Point{
     const fade=.5-.5*cos(a);
     const temple=Math.exp(-(((abs(a)-.86)/.32)**2));
     const sideburn=Math.exp(-(((abs(a)-1.31)/.11)**2));
@@ -246,7 +246,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
     const width=capX+(w+radius-capX)*blend;
     const depth=capZ+(d+radius-capZ)*blend;
     return [cranium*width*sin(a),capY+(y-capY)*blend,-1.1+(z+1.1)*blend+depth*cos(a)];
-  },hair,cropped?crop:fibre,80,24);
+  }
+  surface(scalp,hair,cropped?crop:fibre,80,24);
   if(!buzz)for(const s of [-1,1]){
     strand([s*7.9*cranium,172,3.5],[s*8.46*cranium,165.38,2.31],.94,hair,fibre,[s*.31,0,.42],.09);
   }
@@ -260,13 +261,52 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const sweep=2.7*Math.tanh((a+.34)*4)+.27*cos(phase);
       const edge=1.08+.61*(1-cos(a))+.061*sin(phase)+.055*cos(a*6.1);
       const x=8.06*cranium*sin(a)*sin(edge), y=168.5+9.71*cos(edge), z=-1.24+9.36*cos(a)*sin(edge);
+      let previousV=-1, root:Point;
       surface((u,v)=>{
         const lift=sin(PI*v), w=.13+(.93+.24*cos(phase))*sin(v**.76*PI);
         const lateral=(x+sin(a)*.95)*(1-v)+sin(a)*3.46*v;
-        return [lateral+lift*(2.08*sin(a)+sweep*(1-v))+w*sin(u),y+(179.85-y)*v+
+        const high:Point=[lateral+lift*(2.08*sin(a)+sweep*(1-v))+w*sin(u),y+(179.85-y)*v+
           lift*(3.91+.67*cos(5.1*a)+.54*sin(phase)-1.08*a*a)+w*cos(u)*v,
           z+(-10-z)*v+lift*(3.49+1.44*cos(a)+.46*cos(phase))+w*cos(u)*(.58+.42*v)*(1-v)];
-      },hair,fibre,7,12);
+        // Carry the actual fringe around the forehead. Even the narrow face
+        // should have a tapered, buried root rather than a shelf of blunt ends.
+        if(v>=.53)return high;
+        const t=Math.max(0,(v-.21)/.32), blend=t*t*(3-2*t);
+        const turn=a+v*(.26*sweep+.45*sin(a));
+        if(previousV!==v){
+          root=scalp(turn,.986-v*(1.44+.09*sin(phase)));
+          previousV=v;
+        }
+        const [rx,ry,rz]=root;
+        const tip=Math.min(1,v*6), width=tip*(.82+.14*cos(phase));
+        const out=width*(.32+.59*cos(u))-.24*(1-tip);
+        const across=width*sin(u);
+        return [(rx+cos(turn)*across+out*sin(turn))*(1-blend)+high[0]*blend,
+          (ry+out*(.29+v))*(1-blend)+high[1]*blend,
+          (rz-sin(turn)*across+out*cos(turn))*(1-blend)+high[2]*blend];
+      },hair,fibre,7,16);
+    }
+    // Pull narrow combed sections from the nape into the same tie. Each
+    // profile follows the scalp up to the crown, then tucks under the cuff.
+    for(let i=0;i<22;i++){
+      const side=i<11?-1:1, root=1.18+i%11*.183;
+      const radius=.91+.17*cos(i*2.37);
+      let previousV=-1, center:Point;
+      surface((u,v)=>{
+        const theta=side*(root+(PI-root)*v*.49);
+        if(previousV!==v){
+          center=scalp(theta,.955-.69*v);
+          previousV=v;
+        }
+        const t=Math.max(0,(v-.48)/.52), blend=t*t*(3-2*t);
+        const w=radius*Math.min(1,v*6)*(1-.59*v);
+        const out=w*(.16+.38*cos(u))-.24*(1-Math.min(1,v*6));
+        const x=center[0]+sin(theta)*out+cos(theta)*sin(u)*w;
+        const z=center[2]+cos(theta)*out-sin(theta)*sin(u)*w;
+        return [x*(1-blend)+side*(2.65-.22*(i%11))*blend,
+          (center[1]+out*(.08+v))*(1-blend)+179*blend,
+          z*(1-blend)-10*blend];
+      },hair,fibre,5,11);
     }
   }
   if(braids){
@@ -283,18 +323,20 @@ export function tailor(kit:Look, sample?:Sample):Model {
     for(let i=0;i<13;i++){
       const u=i*tau/13;
       const reach=51+9*cos(u*3)+5*sin(u*7);
-      const braid=(v:number,phase:number,r:number):Point=>{
-        const turn=phase+v*17*PI, spread=sin(v*PI*.72)*14;
-        return [sin(u)*(3+spread)+sin(v*5.86+u*5)*1.8+r*cos(turn),
-          179+2.7*cos(u)+9*sin(v*1.71*PI)-reach*v*v+.4*sin(turn),
-          -10-13*sin(v*1.25*PI)-18*v+4.4*cos(u)+r*sin(turn)];
+      // Orient both ropes normal to the downward curve. Slow the twist
+      // at the crown so the two strands flow over the bend without kinks.
+      const rise=8.24+1.16*sin(u*3.1), arc=1.73+.16*cos(u*4);
+      const braid=(v:number,j:number,r:number,a=0,width=0):Point=>{
+        const turn=u*2+j*PI+v**1.29*16*PI;
+        const tilt=Math.atan2(2*reach*v-rise*arc*PI*cos(v*arc*PI),18+16.25*PI*cos(v*1.25*PI));
+        const spread=sin(v*PI*.72)*14;
+        const side=r*cos(turn)+width*sin(a), across=r*sin(turn)+width*cos(a);
+        return [sin(u)*(3+spread)+sin(v*5.86+u*5)*1.8+side,
+          179+2.7*cos(u)+rise*sin(v*arc*PI)-reach*v*v-cos(tilt)*across,
+          -10-13*sin(v*1.25*PI)-18*v+4.4*cos(u)+sin(tilt)*across];
       };
       for(let j=0;j<2;j++) {
-        surface((a,v)=>{
-          const center=braid(v,j*PI,.71), width=1.04*(1-v**9*.62);
-          const tilt=Math.min(1,Math.max(0,(v-.16)*2.6))*PI*.5;
-          return [center[0]+width*sin(a), center[1]-cos(tilt)*width*cos(a), center[2]+sin(tilt)*width*cos(a)];
-        },hair,fibre,5,50);
+        surface((a,v)=>braid(v,j,.65,a,1.04*(1-v**9*.62)),hair,fibre,5,50);
       }
       if(i%3===0)strand(braid(.876,0,0),braid(.907,0,0),1.46,'#ffc450',metallic);
     }
@@ -389,6 +431,19 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const tip:Point=[a*8.46+1.63,176.33+1.53*sin(i*3.47)+length*3.23,-5.27-length*3.68-a*a];
       blade(root,tip,2.82,[2.08,2.6,.89],1.26);
     }
+    // The rear view needs a continuous fan between the two temple
+    // sweeps. Offset the tips so the part does not end on a straight line.
+    if(!short)for(let i=-5;i<=5;i++){
+      const x=i*1.23, outer=abs(i)*.2;
+      if(outer<.95)blade([x*cranium,175.21-outer,-6.76+outer*1.8],
+        [x*1.36+1.94,174.37+1.5*sin(i*3+.4),-16+1.64*outer+.74*cos(3*i)],
+        2.64-.19*outer,[-.62,2.38+.72*sin(i),-.78],.61+.62*sin(i));
+      blade([x*cranium,172.36-outer*.97,-6.14+outer*2.1],
+        [x*1.34+.87*sin(i*3.17),173.65+1.65*cos(i*2.4)-outer,-14.83+outer*2.2+1.38*sin(i*2.2)],
+        2.29-.33*outer,[x*.09,2.52+.49*cos(i*4.27),-.6],.97*sin(i+.3));
+    }
+    // Cover the central part of the fade under the lifted fringe.
+    if(!short)blade([1.37,172.44,7.27],[3.28,180.12,2.39],2.25,[-.52,.95,3.68],1.16);
     // Front locks frame the brow and lift into one asymmetrical crest.
     for(let i=0;i<13;i++){
       const a=i/6-1;
