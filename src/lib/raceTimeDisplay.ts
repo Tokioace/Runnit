@@ -18,3 +18,15 @@ export function formatRaceClock(ms: number) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return Math.floor(ticks / 6000) + ':' + pad(Math.floor(ticks / 100) % 60) + ',' + pad(ticks % 100);
 }
+
+/** Duo displays share a precision. A photo finish must not look like a tie.
+ * The gap is computed from stored times, never rounded string differences. */
+export function duelComparison(mine: number, rival: number) {
+  const gap = Math.abs(mine - rival);
+  const close = gap > 0 && gap < 10;
+  const seconds = (ms: number) => (close ? (ms / 1000).toFixed(3) : formatRaceSeconds(ms)).replace('.', ',') + ' s';
+  return {
+    mine: seconds(mine), rival: seconds(rival),
+    gap: gap === 0 ? null : gap < 1000 ? gap + ' ms' : seconds(gap)
+  };
+}

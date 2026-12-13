@@ -35,3 +35,11 @@ test('route standings and live clocks round once at whole minute boundaries',()=
   assert.equal(formatRaceClock(ms),expected);
  }
 });
+
+test('duel photo finishes remain distinguishable on both screens', async () => {
+  const { duelComparison } = await import('../src/lib/raceTimeDisplay.ts');
+  assert.deepEqual(duelComparison(9999,10000), {mine:'9,999 s',rival:'10,000 s',gap:'1 ms'});
+  assert.deepEqual(duelComparison(10009,10000), {mine:'10,009 s',rival:'10,000 s',gap:'9 ms'});
+  assert.deepEqual(duelComparison(10000,10000), {mine:'10,00 s',rival:'10,00 s',gap:null});
+  assert.deepEqual(duelComparison(12235,10000), {mine:'12,24 s',rival:'10,00 s',gap:'2,24 s'});
+});

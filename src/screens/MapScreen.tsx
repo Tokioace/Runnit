@@ -2592,6 +2592,11 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         setRaceNotice('Dieses Rennen ist bereits besetzt oder nicht mehr verfügbar.');
       } else if (kind === 'permission') {
         setRaceNotice('Beitritt nicht erlaubt. Bitte prüfe deine Anmeldung.');
+      } else if (kind === 'active') {
+        setDiscoveryRefreshTick(tick => tick + 1);
+        setRaceNotice('Du hast schon ein offenes Rennen oder ein aktives Duell. Prüfe deine Rennen, auch auf anderen Geräten.');
+      } else if (kind === 'upgrade') {
+        setRaceNotice('Deine App wurde für 60-m-Duelle nicht erkannt. Prüfe, ob ein Update verfügbar ist.');
       } else {
         setDiscoveryRefreshTick(tick => tick + 1);
         setRaceNotice('Beitritt nicht bestätigt. Bitte überprüfe die Verbindung und den Rennstatus.');
@@ -2677,7 +2682,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   return (
     <div data-street-map={street || (streetRace && (
       (matchedDuel && dismissedMatchId !== matchedDuel.id && race.status === 'idle') ||
-      matchOverlay || (race.status === 'running' && !race.duelId.startsWith('demo-run-'))
+      matchOverlay || ((race.status === 'running' || race.status === 'finished') && !race.duelId.startsWith('demo-run-'))
     )) ? true : undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
         initialCenter={center}
@@ -3053,6 +3058,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
           userId={authUser.id}
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}
+          streetRace={streetRace && !street}
+          audioEnabled={raceSoundEnabled}
           submissionError={finishSubmissionError}
           startedAt={race.startedAt}
           replay={replay?.result}

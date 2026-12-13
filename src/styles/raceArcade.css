@@ -210,3 +210,56 @@
   :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-topline{display:none}
   [data-street-map] .race-arcade-live .race-arcade-headline h2{display:none}
 }
+
+/* Signed-in 1v1. The authoritative verdict is also the visual state.
+   Keep the waiting controls in flow for long names and dynamic text. */
+[data-street-map] .race-arcade-finish[data-verdict]{
+  --photo:url('/street/finish.webp');
+  background:linear-gradient(#06285500,#02163c 78%),url('/street/podium.webp') center / cover #032a56
+}
+[data-verdict=won]{--trophy:url('/street/cup.webp')}
+[data-verdict=lost]{--trophy:url('/street/duel.webp')}
+[data-verdict] .race-arcade-light,[data-verdict].race-arcade-screen:after{display:none}
+[data-verdict] .race-arcade-shell{gap:12px;min-height:0}
+.duel-finish-brand{display:flex;align-items:center;justify-content:space-between}
+.duel-finish-brand img{width:min(36vw,135px);filter:drop-shadow(0 2px 3px #01375c)}
+.duel-finish-brand span,.duel-finish-hero p{
+  background:#002655ed;border:1px solid #a6efff;border-radius:20px;
+  padding:7px 15px;font:italic 950 1rem/1.1 var(--aero-font,system-ui);color:#fff
+}
+.duel-finish-hero{
+  min-height:clamp(170px,41dvh,385px);display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-end;gap:12px;padding:12px 5px 16px;
+  background:linear-gradient(transparent 40%,#002756ac 72%,#001f49),var(--trophy,var(--photo)) center / cover;
+  border:1px solid #bbf7ff;border-radius:26px 8px;box-shadow:inset 0 2px 2px #fff9,0 6px 12px #00234e75
+}
+.duel-finish-hero h2{
+  text-align:center;font:italic 1000 clamp(2rem,10vw,3rem)/.97 var(--aero-font,system-ui);
+  letter-spacing:-.055em;color:white;text-shadow:0 3px #00356a,0 5px 9px #001539;transform:rotate(-3deg)
+}
+.duel-finish-hero p{color:#002755;background:linear-gradient(170deg,#f6ffa6,#bbff00 60%);border-color:#f7ffd0;transform:skew(-6deg)}
+[data-verdict] .race-arcade-result-runner{background:var(--aero-glass);padding:16px 9px}
+[data-verdict] .race-arcade-result-runner.winner{background:linear-gradient(155deg,#1c6892,#012950 66%);border-color:#ceff37}
+[data-verdict] .race-arcade-result-runner span,[data-verdict] .race-arcade-result-runner small{font-size:.76rem;color:white}
+[data-verdict] .race-arcade-result-runner strong{font-size:clamp(1.16rem,6.6vw,2rem);letter-spacing:-.04em}
+[data-verdict] .race-arcade-finish-note{color:#edfcff;font-size:.81rem;text-shadow:0 1px 3px #001e48}
+[data-verdict] .race-arcade-link{color:#caf4ff}
+@media(max-height:740px){[data-verdict] .race-arcade-shell{gap:8px}.duel-finish-hero{min-height:31dvh}}
+[data-verdict] .race-arcade-result-vs{white-space:nowrap;font-size:clamp(16px,5vw,20px)}
+[data-verdict] .race-arcade-result-versus{align-items:stretch}
+[data-verdict] .race-arcade-result-vs{align-self:center}
+[data-verdict] .race-arcade-result-runner span{flex:1}
+[data-verdict=lost] .duel-finish-hero{background-position:78% center}
+[data-verdict=won] .duel-finish-hero{background-position:80% center}
+@media(min-width:650px) and (orientation:landscape) {
+  .race-arcade-finish[data-verdict] .race-arcade-shell {
+    width:min(940px,100%);display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.14fr);
+    gap:10px 18px;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)
+  }
+  [data-verdict] .race-arcade-shell>*{grid-column:2}
+  [data-verdict] .race-arcade-shell>.duel-finish-brand{grid-area:1/1}
+  [data-verdict] .race-arcade-shell>.duel-finish-hero{grid-area:2/1/9/2;min-height:180px}
+  [data-verdict] .duel-finish-hero h2{font-size:clamp(1.7rem,4vw,2.4rem)}
+  [data-verdict] .race-arcade-result-runner strong{font-size:clamp(1.125rem,3vw,1.65rem)}
+  [data-verdict] .race-arcade-result-runner{padding:10px 6px}
+}
