@@ -24,6 +24,8 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS outfits(owner TEXT PRIMARY KEY,look TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ghosts(id TEXT PRIMARY KEY,owner TEXT,payload TEXT);
     CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY,payload TEXT);
+    CREATE INDEX IF NOT EXISTS sr_live_matches ON matches(json_extract(payload,'$.status'))
+      WHERE json_extract(payload,'$.status') IN ('open','matched');
   `)
   leaders(db) // Initialize shared social visibility policies before map lookups.
   return db

@@ -1,5 +1,7 @@
 import {createClient} from '@supabase/supabase-js'
-import {api,bindSession,StreetError} from './api'
+import {api,bindSession,sessionOwner,StreetError} from './api'
+import {createOfferWatch,type Feed} from './duelFeed'
+import {subscribeVisibleRefresh} from '../lib/visibleRefresh'
 
 // Reuse PostgREST query serialization for the existing screens. This local
 // transport explicitly implements only their sprint and recovery operations.
@@ -35,29 +37,64 @@ async function getSession(){
   bindSession(current?.id||'')
   return {data:{session:current ? {user:{id:current.id,user_metadata:{display_name:current.name}}}:null},error:null}
 }
-// Owner-filtered polling for the experimental service, single flight and
-// visibility scoped. No fabricated WebSocket connectivity signal.
+// This preview has no WebSocket connection. Only follow the active race
+// through its last transition. Never replay historical results on mounting.
 function channel(){
-  let callback:(p:unknown)=>void, closed=false, timer:number
-  const seen=new Map<string,string>()
-  const poll=async()=>{
-    try {
-      if(!document.hidden){
-        const {data}=await local.from('duels').select('*')
-        if(!closed && data) for(const row of data){
-          const json=JSON.stringify(row)
-          if(seen.get(row.id)!==json){
-            seen.set(row.id,json)
-            callback({schema:'public',table:'duels',eventType:'UPDATE',new:row})
-          }
-        }
-      }
-    }finally{if(!closed) timer=window.setTimeout(poll,1500)}
+  const me=sessionOwner()
+  let callback:(p:unknown)=>void
+  let closed=false,away=false,timer:number|undefined
+  let request:AbortController|undefined
+  const offers=createOfferWatch(me??'')
+  let unsubscribe:()=>void
+  const visible=()=>!closed&&!away&&!!me&&sessionOwner()===me&&document.visibilityState==='visible'&&navigator.onLine
+  const suspend=()=>{
+    window.clearTimeout(timer)
+    request?.abort()
+    request=undefined
   }
+  const poll=async()=>{
+    if(!visible()||request)return
+    window.clearTimeout(timer)
+    const controller=request=new AbortController()
+    try {
+      const feed=await api<Feed>('sprint',{method:'POST',path:'rpc/street_duel_feed',body:offers.query()},controller.signal)
+      if(!visible()||controller.signal.aborted)return
+      offers.apply(feed,callback)
+    }catch(error){
+      // A failed read is not proof of a withdrawal. The independent map
+      // recovery path remains authoritative for missed match transitions.
+      if(!controller.signal.aborted&&!(error instanceof StreetError))throw error
+    }finally{
+      if(request===controller){
+        request=undefined
+        if(visible())timer=window.setTimeout(poll,1500)
+      }
+    }
+  }
+  const resume=()=>{void poll()}
+  const hide=()=>{away=true;suspend()}
+  const restore=()=>{if(away){away=false;resume()}}
+  const change=()=>{if(document.visibilityState!=='visible')suspend()}
   return {
     on(_event:string,_filter:unknown,cb:typeof callback){callback=cb;return this},
-    subscribe(){void poll();return this},
-    stop(){closed=true;clearTimeout(timer)}
+    subscribe(){
+      unsubscribe=subscribeVisibleRefresh(resume,window,document)
+      window.addEventListener('offline',suspend)
+      window.addEventListener('pagehide',hide)
+      window.addEventListener('pageshow',restore)
+      document.addEventListener('visibilitychange',change)
+      resume()
+      return this
+    },
+    stop(){
+      closed=true
+      suspend()
+      unsubscribe?.()
+      window.removeEventListener('offline',suspend)
+      window.removeEventListener('pagehide',hide)
+      window.removeEventListener('pageshow',restore)
+      document.removeEventListener('visibilitychange',change)
+    }
   }
 }
 export const supabase = {

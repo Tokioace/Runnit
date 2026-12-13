@@ -31,7 +31,6 @@
 .dark [data-street-map]>div[role=alert] {background:var(--aero-glass);border-radius:18px;box-shadow:var(--aero-rim)}
 .dark [data-street-map]>div[role=alert] button {font-size:.89rem}
 .dark:has([data-street-map] .runnit-cancel-overlay) > .aero-base {display:none}
-.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-own-tag) .runnit-arcade-map-list-hint:not([role]) {display:none}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
   bottom:8px;
@@ -46,17 +45,63 @@
   font-size:.94rem;line-height:1.32;color:#e3f7ff;
 }
 .dark [data-street-map] .runnit-arcade-map-empty {
-  padding:clamp(105px,22vh,173px) 20px 20px;border:1px solid #95d7f0;border-radius:20px;
+  padding:clamp(98px,20dvh,170px) 15px 14px;gap:7px;border:1px solid #95d7f0;border-radius:20px;
   background:linear-gradient(transparent 15%,#022344ad 45%,#00203ee8 72%),url('/street/blocks.webp') 70% top/cover;
 }
 .dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 840 1.24rem/1.1 var(--aero-font)}
-.dark [data-street-map] .runnit-arcade-map-empty svg {color:var(--aero-lime)}
-.dark [data-street-map] .runnit-arcade-map-race-thumb {
-  border-radius:14px;background:linear-gradient(#0027456e,#00204fc4),url('/street/courses.webp') 77% center/cover;
+.dark [data-street-map] .runnit-arcade-map-empty > svg {color:var(--aero-lime)}
+.dark [data-street-map] .runnit-arcade-map-empty .aero-cta {width:100%;margin-top:5px}
+.dark [data-street-map] .is-list-card {
+  position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px;
+  padding:13px;border-radius:21px 8px;isolation:isolate;
+  background:linear-gradient(175deg,transparent 35%,#011730c9 65%,#032449 88%),
+    linear-gradient(103deg,#052e5c 4%,#013865e3 32%,#0835562e 75%),url('/street/blocks.webp') right 58%/cover;
 }
-.dark [data-street-map] .runnit-arcade-map-race-info p {font-size:.78rem;white-space:normal;overflow-wrap:anywhere}
-.dark [data-street-map] .runnit-arcade-map-action {border-radius:17px;font-size:.81rem}
-.dark [data-street-map] .runnit-arcade-map-action:not(.is-cancel) {background:var(--aero-press)}
+.dark [data-street-map] .is-list-card.is-selected {border-color:var(--aero-lime)}
+.dark [data-street-map] .runnit-arcade-map-race-info {grid-column:1/-1}
+.dark [data-street-map] .runnit-arcade-map-race-title {
+  color:var(--aero-lime);font:italic 910 1rem/1.08 var(--aero-font);letter-spacing:.01em;text-shadow:0 2px 6px #002343;
+}
+.dark [data-street-map] .runnit-arcade-map-race-title strong {
+  display:block;color:white;font-size:clamp(2.35rem,11vw,3.8rem);letter-spacing:-.05em;line-height:1;
+}
+.dark [data-street-map] .runnit-arcade-map-race-title small {font-size:.66em}
+.dark [data-street-map] .runnit-arcade-map-race-info p {
+  margin-top:4px;font-size:.92rem;white-space:normal;overflow-wrap:anywhere;line-height:1.24;text-shadow:0 2px 3px #011525;
+}
+.dark [data-street-map] .runnit-arcade-map-race-info p svg {color:var(--aero-cyan);width:15px;height:15px}
+.dark [data-street-map] .is-list-card .runnit-open-countdown-list {
+  margin-top:10px;display:grid;justify-items:start;gap:1px!important;width:48%;min-height:44px;
+}
+.dark [data-street-map] .runnit-open-countdown-list > span {font:italic 720 .78rem var(--aero-font)}
+.dark [data-street-map] .runnit-open-countdown-list .runnit-open-countdown-inline {
+  font:italic 870 1.27rem/1.05 var(--aero-font);font-variant-numeric:tabular-nums;letter-spacing:0;
+}
+.dark [data-street-map] .is-list-card .runnit-arcade-own-tag {
+  position:absolute;right:9px;top:8px;max-width:48%;margin:0;padding:5px 8px;
+  border-radius:12px 4px;background:#021e40ed;color:var(--aero-lime);font-size:.72rem;
+}
+.dark [data-street-map] .is-list-card:has(.runnit-open-countdown-list) .runnit-arcade-map-race-actions {
+  position:absolute;bottom:12px;right:12px;width:47%;
+}
+.dark [data-street-map] .runnit-arcade-map-action {border-radius:18px 7px;font:italic 900 clamp(.87rem,4vw,1.15rem) var(--aero-font)}
+.dark [data-street-map] .runnit-arcade-map-action:not(.is-cancel) {background:var(--aero-press);box-shadow:0 1px 5px #002749,var(--aero-rim)}
+.dark [data-street-map] .runnit-arcade-map-action.is-cancel {
+  background:linear-gradient(170deg,#7c395e,#401d3d 58%,#7c2846);color:#fff3f5;box-shadow:inset 0 1px 4px #fbb6c69c;
+}
+.dark [data-street-map] .st-offer-guide {
+  display:flex;gap:9px;align-items:center;text-align:left;width:100%;padding:8px;
+  color:#d5efff;font-size:.86rem;line-height:1.25;
+}
+.dark [data-street-map] .st-offer-guide svg {color:var(--aero-lime);flex:none}
+.dark [data-street-map] .st-offer-guide b {display:block;color:white;font:italic 850 1rem var(--aero-font)}
+.dark [data-street-map] .st-offer-guide span {flex:1}
+@media(max-height:610px){
+  .dark [data-street-map] .runnit-arcade-map-list {padding:10px 8px}
+  .dark [data-street-map] .runnit-arcade-map-empty {padding:65px 10px 10px;gap:5px}
+  .dark [data-street-map] .runnit-arcade-map-empty > svg {display:none}
+  .dark [data-street-map] .is-list-card {padding:9px}
+}
 .dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}
 .dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {
   content:"";position:absolute;inset:0;pointer-events:none;

@@ -213,46 +213,133 @@
 .dark [data-street-map] .race-arcade-live .race-arcade-eyebrow { display:none; }
 .dark [data-street-map] .race-arcade-live-panel { flex:1; }
 
-/* Shared duel view. Do not mix role/readiness with live steps or rank. */
+/* The face-off is the event illustration. Personal kit and the opponent's
+   initial sit separately on their real, server-backed start plates. */
 .dark [data-street-map] .race-arcade-lobby {
-  --poster:min(72vw,330px);
-  background:linear-gradient(#001831 30px,transparent 68px,transparent calc(var(--poster) * .54),#001831 calc(var(--poster) + 32px),transparent calc(var(--poster) + 180px)),
-    url('/street/duel.webp') right 40px / auto var(--poster) no-repeat,
-    linear-gradient(#001831 35%,#064067aa,#02182e 85%),
-    url('/street/blocks.webp') center bottom / max(100%,900px) auto no-repeat #001831;
+  --pair-gap:clamp(5px,1.3dvh,12px);
+  --portrait:clamp(44px,10dvh,94px);
+  background:linear-gradient(#001934 30%,#0135617d 60%,#001630de 84%,#001831),
+    url('/street/blocks.webp') 66% bottom / auto 64% no-repeat #001831;
 }
 .dark [data-street-map] .race-arcade-lobby .race-arcade-shell {
-  min-height:var(--run-height); gap:8px;
+  min-height:var(--run-height);gap:var(--pair-gap);
 }
-.dark [data-street-map] .race-arcade-lobby .race-arcade-flag { display:none; }
+.dark [data-street-map] .race-arcade-lobby .race-arcade-topline {position:relative;z-index:1}
 .dark [data-street-map] .race-arcade-lobby .race-arcade-headline {
-  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
-  min-height:var(--poster);gap:10px;text-align:left;
+  display:flex;align-items:flex-end;justify-content:center;isolation:isolate;
+  flex:1 0 clamp(126px,27dvh,290px);padding:0;
 }
-.dark [data-street-map] .race-arcade-lobby h2 {
-  text-shadow:0 3px 4px #00162e,0 0 12px #002452; letter-spacing:-.02em;
+.dark [data-street-map] .race-arcade-lobby .race-arcade-headline::before {
+  content:"";position:absolute;inset:-14px -12px -40px;z-index:-1;
+  background:linear-gradient(#001934 0,transparent 16%,transparent 51%,#00163196 76%,#001831),
+    url('/street/face-off.webp') center 43% / cover no-repeat;
+}
+.dark [data-street-map] .st-paired {
+  width:100%;margin:0;display:flex;justify-content:space-between;align-items:center;
+  text-shadow:0 2px 3px #00112c;letter-spacing:0;
+}
+.dark [data-street-map] .st-paired span {
+  position:relative;transform:skewX(-11deg);background:var(--aero-press);color:var(--aero-navy);
+  padding:.37em .62em;text-shadow:none;text-transform:uppercase;
+  font:900 clamp(.83rem,3.8vw,1.05rem)/1.1 var(--aero-font);
+}
+.dark [data-street-map] .st-paired span::after {
+  content:"";position:absolute;top:0;left:100%;height:100%;width:1.55em;
+  background:repeating-conic-gradient(var(--aero-lime) 0 25%,#023568a1 0 50%) 0 0/100% 100%;
+}
+.dark [data-street-map] .st-paired b,.dark [data-street-map] .race-arcade-vs {
+  border:none;box-shadow:none;background:var(--aero-silver);background-clip:text;color:transparent;
+  font:italic 900 clamp(1.47rem,7.65vw,2.32rem)/1.15 var(--aero-font);letter-spacing:-.03em;
+  padding:0 .14em;text-shadow:none;filter:drop-shadow(0 2px #235381) drop-shadow(0 3px 4px #001127);
 }
 .dark [data-street-map] .race-arcade-versus {
-  display:grid;grid-template-columns:1fr 1fr;position:relative;
-  gap:5px;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;gap:4px;
+  margin:0;isolation:isolate;
 }
-.dark [data-street-map] .race-arcade-vs { position:absolute; top:26%; left:50%; transform:translateX(-50%) skewX(-10deg); width:43px; height:29px; box-shadow:0 2px 6px #002048; }
+.dark [data-street-map] .race-arcade-vs {
+  position:absolute;top:calc(var(--pair-gap) + var(--portrait) / 2);left:50%;
+  width:auto;height:auto;transform:translate(-50%,-50%) rotate(-6deg);
+  margin:0;font-size:clamp(2rem,10vw,3rem);letter-spacing:-.08em;
+  -webkit-text-stroke:.6px white;
+}
 .dark [data-street-map] .race-arcade-player {
-  background:var(--run-pane); border:1px solid #b5edff; border-radius:22px; box-shadow:var(--run-stroke);
-  padding:12px 6px; flex-direction:column; text-align:center; gap:6px; position:relative;
+  --team:#8ff5ff;
+  background:radial-gradient(ellipse at 42% -20%,#039bdba3,transparent 65%),var(--run-pane);
+  border:1px solid var(--team);border-radius:26px 12px 26px 12px;box-shadow:var(--run-stroke);
+  padding:var(--pair-gap) 5px;flex-direction:column;text-align:center;gap:var(--pair-gap);position:relative;
 }
-.dark [data-street-map] .race-arcade-player.is-ready { border-color:var(--aero-lime); }
-.dark [data-street-map] .race-arcade-player-info { width:100%; overflow-wrap:anywhere; }
+.dark [data-street-map] .race-arcade-player:last-child {
+  --team:#d9c8ff;border-radius:12px 26px 12px 26px;
+  background:radial-gradient(ellipse at 58% -20%,#7d55e4aa,transparent 65%),var(--run-pane);
+}
+.dark [data-street-map] .race-arcade-player.is-ready {
+  --team:var(--aero-lime);
+  box-shadow:inset 0 -12px 24px -16px var(--aero-lime),var(--run-stroke);
+}
+.dark [data-street-map] .race-arcade-player-info {
+  width:100%;display:flex;flex-direction:column;align-items:center;
+}
+.dark [data-street-map] .race-arcade-player .race-arcade-eyebrow {
+  color:var(--team);letter-spacing:.1em;font-size:clamp(.72rem,3.1vw,.84rem);line-height:1.15;
+}
 .dark [data-street-map] .race-arcade-player-name {
-  line-height:1.04; white-space:normal; margin:4px 0 8px; font-size:clamp(1.03rem,4.7vw,1.26rem);
+  line-height:1.13;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+  width:100%;margin:4px 0 var(--pair-gap);font-size:clamp(.97rem,4.55vw,1.26rem);text-wrap:balance;
 }
 .dark [data-street-map] .race-arcade-avatar {
-  width:clamp(44px,9dvh,82px); height:clamp(44px,9dvh,82px); min-width:0; border-radius:50%;
-  box-shadow:var(--run-stroke); border:1px solid white; overflow:hidden;
+  width:var(--portrait);height:var(--portrait);min-width:0;border-radius:50%;
+  box-shadow:0 0 0 3px #002745ac,var(--run-stroke);border:1px solid white;overflow:hidden;
 }
-.dark [data-street-map] .race-arcade-player-number { position:absolute; left:9px; top:8px; font-size:18px; opacity:.65; }
-.dark [data-street-map] .race-arcade-lobby-footer { gap:8px; }
-.dark [data-street-map] .race-arcade-help { background:none; border:none; box-shadow:none; font-size:.84rem; padding:6px 2px; }
+.dark [data-street-map] .race-arcade-player-number {
+  position:absolute;left:9px;top:8px;font-size:18px;opacity:.85;color:var(--team);
+}
+.dark [data-street-map] .race-arcade-player:last-child .race-arcade-player-number {left:auto;right:9px}
+.dark [data-street-map] .race-arcade-status {
+  min-width:84%;justify-content:center;margin-top:auto;padding:5px;border-radius:20px;
+  line-height:1.15;letter-spacing:.02em;font-size:clamp(.8rem,3.55vw,.93rem);
+}
+.dark [data-street-map] .race-arcade-status.waiting {background:#001733b3;color:#e3f2ff;border-color:#76bfe889}
+.dark [data-street-map] .race-arcade-status.ready {background:var(--aero-press);box-shadow:none}
+.dark [data-street-map] .race-arcade-lobby-footer {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:0;gap:var(--pair-gap);
+}
+.dark [data-street-map] .race-arcade-lobby-footer > :not(.race-arcade-link,.race-arcade-danger-link),
+.dark [data-street-map] .race-arcade-confirm + .race-arcade-link {grid-column:1/-1}
+.dark [data-street-map] .race-arcade-lobby-footer :is(.race-arcade-link,.race-arcade-danger-link) {
+  padding:7px;letter-spacing:0;min-height:46px;font-size:clamp(.82rem,3.6vw,.98rem);
+}
+.dark [data-street-map] .race-arcade-lobby-footer .race-arcade-primary {
+  min-height:clamp(46px,7dvh,64px);padding:9px;font-size:clamp(1.1rem,5.4vw,1.45rem);
+}
+.dark [data-street-map] .race-arcade-help {
+  display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;
+  background:none;border:none;box-shadow:none;padding:4px 0;
+  font:660 clamp(.87rem,3.8vw,1.05rem)/1.23 var(--aero-font);letter-spacing:0;
+}
+.dark [data-street-map] .race-arcade-help strong {
+  font-style:italic;font-weight:900;border-right:1px solid #73d7fc;padding-right:8px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dark [data-street-map] .race-arcade-status.ready {animation:st-locked-in .32s ease-out}
+}
+@keyframes st-locked-in {0%{transform:scale(.92)}52%{transform:scale(1.04)}}
+@media (max-height:760px) {
+  /* During confirmation use the room of the two locked actions for the
+     choice. Neither the real confirm buttons nor errors may be clipped. */
+  .dark [data-street-map] .race-arcade-lobby-footer:has(.race-arcade-confirm)
+    :is(.race-arcade-link,.race-arcade-primary):disabled {display:none}
+}
+@media (max-height:590px) {
+  .dark [data-street-map] .race-arcade-lobby {--pair-gap:5px;--portrait:44px}
+  .dark [data-street-map] .race-arcade-lobby .race-arcade-headline {flex-basis:112px}
+  .dark [data-street-map] .race-arcade-status {padding:3px}
+  .dark [data-street-map] .race-arcade-lobby .race-arcade-confirm {padding:9px;gap:6px}
+}
+@media (forced-colors:active) {
+  .dark [data-street-map] .st-paired b,.dark [data-street-map] .race-arcade-vs {
+    color:CanvasText;filter:none;-webkit-text-stroke:0;
+  }
+}
 .dark [data-street-map] .race-arcade-finish,
 .dark [data-sprint=finished].runnit-ghost-page {
   background:linear-gradient(#001326ec,#044371b0 45%,#011730f0),url('/street/blocks.webp') center / cover #01142d;
@@ -266,11 +353,6 @@
   .dark [data-sprint=running] .runnit-ghost-running { padding:0; }
   .dark [data-sprint] .runnit-ghost-hero { min-height:105px; }
   .dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer { gap:5px; }
-  .dark [data-street-map] .race-arcade-lobby { --poster:min(53vw,210px); }
-  .dark [data-street-map] .race-arcade-lobby .race-arcade-headline { min-height:18dvh; gap:5px; }
-  .dark [data-street-map] .race-arcade-lobby h2 { font-size:1.55rem; }
-  .dark [data-street-map] .race-arcade-player { padding:6px 3px; }
-  .dark [data-street-map] .race-arcade-lobby-footer,.dark [data-street-map] .race-arcade-lobby .race-arcade-shell { gap:4px; padding-top:0; }
 }
 @media(forced-colors:active) {
   .dark :is([data-sprint],[data-street-map]) .race-arcade-time-ring .race-arcade-number { -webkit-text-fill-color:CanvasText; filter:none; }

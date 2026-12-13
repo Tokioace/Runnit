@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { mapHeadingForCamera, type MapCameraScope } from '../../lib/mapHeadingScope';
 import OpenEventCountdown from './OpenEventCountdown';
 
+const street = import.meta.env.MODE === 'street';
+
 export type ArcadeMapView = 'map' | 'list';
 export type ArcadeMapEntry = {
   id: string;
@@ -40,11 +42,13 @@ function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'l
 }) {
   return (
     <article className={'runnit-arcade-map-race ' + (variant === 'popup' ? 'is-popup-card' : 'is-list-card') + (selected ? ' is-selected' : '')} aria-label={'1v1-Duell, ' + entry.distanceMeters + ' Meter'}>
-      <div className="runnit-arcade-map-race-thumb" aria-hidden="true"><Swords /></div>
+      {!street && <div className="runnit-arcade-map-race-thumb" aria-hidden="true"><Swords /></div>}
       <div className="runnit-arcade-map-race-info">
-        <div className="runnit-arcade-map-race-title">1v1 <span>DUELL</span></div>
+        <div className="runnit-arcade-map-race-title">
+          {street && <strong>{entry.distanceMeters}<small> m</small></strong>}1v1 <span>DUELL</span>
+        </div>
         <p><MapPin aria-hidden="true" /> {distanceLabel(entry.distanceAwayMeters)}</p>
-        <p><Users aria-hidden="true" /> 1/2 · {entry.distanceMeters} m · @{entry.hostUsername}</p>
+        <p><Users aria-hidden="true" /> 1/2 · {!street && <>{entry.distanceMeters} m · </>}@{entry.hostUsername}</p>
         {entry.expiresAt && <p className="runnit-open-countdown-list"><span>ENDET IN</span><OpenEventCountdown expiresAt={entry.expiresAt} /></p>}
         {entry.isDemo && <strong className="runnit-arcade-demo-tag">DEMO · FIKTIVER GEGNER</strong>}
         {entry.isOwn && <strong className="runnit-arcade-own-tag">DEIN OFFENES RENNEN</strong>}
@@ -86,19 +90,26 @@ export default function ArcadeMapChrome({
       {view === 'list' && (
         <section aria-label="Rennen als Liste" className="runnit-arcade-map-list">
           <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> OFFENE HERAUSFORDERUNGEN <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{entries.length} angezeigt</small></div>
-          <p className="runnit-arcade-map-list-hint">Neues Rennen? Halte einen Punkt innerhalb deines 500-m-Radars in der Karte gedrückt.</p>
+          {!street && <p className="runnit-arcade-map-list-hint">Neues Rennen? Halte einen Punkt innerhalb deines 500-m-Radars in der Karte gedrückt.</p>}
           {import.meta.env.MODE !== 'street' && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
           {loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden erstmalig geladen …</p>}
           {!loading && entries.length === 0 && (
             <div className="runnit-arcade-map-empty">
               <Footprints aria-hidden="true" />
               <h2>NOCH KEINE RENNEN</h2>
-              <p>In der aktuellen Ansicht sind keine offenen Herausforderungen verfügbar.</p>
+              {street ? <>
+                <p>{hasGps?'Halte auf der Karte einen Startpunkt im Umkreis von 500 m gedrückt.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
+                <button type="button" className="aero-cta" onClick={()=>onViewChange('map')}><MapPin size={18}/> Zur Karte</button>
+              </> : <p>In der aktuellen Ansicht sind keine offenen Herausforderungen verfügbar.</p>}
             </div>
           )}
           {orderedEntries.map((entry) => (
             <ArcadeRunCard key={entry.id} entry={entry} selected={entry.id === selectedId} onJoin={onJoin} onCancel={onCancel} />
           ))}
+          {street&&entries.length>0&&!entries.some(entry=>entry.isOwn)&&
+            <button type="button" className="st-offer-guide" onClick={()=>onViewChange('map')}>
+              <MapPin size={21}/><span><b>Eigenes 1v1 starten</b>{hasGps?'Startpunkt auf der Karte gedrückt halten':'Auf der Karte GPS aktivieren'}</span><ChevronRight size={22}/>
+            </button>}
         </section>
       )}
     </>

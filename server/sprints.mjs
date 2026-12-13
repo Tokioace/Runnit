@@ -8,6 +8,13 @@ const time = (ms,d)=>Number.isSafeInteger(ms) && ms>0 && ms<14400000 && ms*0.012
 const iso=ms=>new Date(ms).toISOString()
 const reject=()=>{throw Error('Aktion nicht zulässig oder veraltet')}
 const metric=(x,max)=>Number.isFinite(x) && x>=0 && x<=max?x:null
+// Only narrow the SQLite candidate set for predicates also understood by
+// filter(). It remains authoritative for combinations, order and limits.
+function values(value){
+  if(value?.startsWith('eq.'))return [value.slice(3)]
+  if(value?.startsWith('in.('))return value.slice(4,-1).split(',')
+}
+const live=status=>status==='open'||status==='matched'
 function filter(rows, query) {
   for(const [key,value] of query){
     if(['select','order','limit'].includes(key)) continue
@@ -42,25 +49,78 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
     run('INSERT OR REPLACE INTO matches VALUES(?,?)',d.id,JSON.stringify(d))
     return d
   }
-  const allMatches=all('SELECT payload FROM matches ORDER BY rowid DESC').map(r=>JSON.parse(r.payload))
+  const feed=path==='rpc/street_duel_feed'
+  if(feed){
+    const validId=id=>typeof id==='string'&&id.length>0&&id.length<=128
+    if(method!=='POST'||!Array.isArray(body?.open)||body.open.length>500||
+        !body.open.every(validId)||(body.watch!==undefined&&!validId(body.watch)))reject()
+  }
+  // Always sweep ALL live rows, even for an ID lookup. Keep the pre-sweep
+  // rowid order: replacing a row during expiry changes its rowid.
+  const activeRows=`SELECT rowid,payload FROM matches WHERE json_extract(payload,'$.status') IN ('open','matched')`
+  let history=[]
+  if(path==='duels' && (read||method==='PATCH') && !values(q.get('status'))?.every(live)){
+    history=values(q.get('id')) // undefined = legacy unrestricted read of own history
+  }else if(feed && body.watch){
+    history=[body.watch]
+  }else if(path==='rpc/get_duel_results'||path==='rpc/submit_duel_result'){
+    history=[body.p_duel_id||body.duel_id]
+  }
+  // UNION handles a watched ID that is still active, without sweeping it twice.
+  const rows=history?.length===0 ? all(activeRows+' ORDER BY rowid DESC') :
+    all(`${activeRows} UNION SELECT rowid,payload FROM matches
+      WHERE ${history?'id IN (SELECT value FROM json_each(?)) AND ':''}
+        ? IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))
+      ORDER BY rowid DESC`,...(history?[JSON.stringify(history)]:[]),user)
+  const allMatches=rows.map(r=>JSON.parse(r.payload))
   const own=d=>[d.host_user_id,d.challenger_user_id].includes(user)
   for(const d of allMatches){
     if(d.status==='open' && Date.parse(d.expires_at)<=now) store(Object.assign(d,{status:'expired',location:null}))
     if(d.status==='matched' && Date.parse(d.start_at||d.created_at)+14400000<=now) store(Object.assign(d,{status:'abandoned',location:null}))
   }
-  const active=()=>allMatches.some(d=>own(d) && ['open','matched'].includes(d.status))
+  const active=()=>allMatches.some(d=>own(d) && live(d.status))
   const blocked=new Set(all('SELECT actor,target FROM sr_blocks WHERE actor=? OR target=?',user,user)
     .map(r=>r.actor===user?r.target:r.actor))
   const visible=allMatches.filter(d=>own(d)||(d.status==='open'&&!blocked.has(d.host_user_id)))
+  if(feed){
+    const retired=new Set(body.open), mine=[], offers=[]
+    let terminal
+    for(const d of visible){
+      if(own(d)){
+        if(live(d.status))mine.push(d)
+        else if(d.id===body.watch)terminal=d
+        else continue
+      }else offers.push(d)
+      // Check the whole visible set, not just this page. Never distinguish
+      // a blocked, joined or withdrawn offer from a nonexistent ID.
+      retired.delete(d.id)
+    }
+    const page=mine.concat(offers).slice(0,500)
+    if(terminal)page.push(terminal)
+    return {rows:page,retired:[...retired]}
+  }
   if(path==='users' && read) {
     // Limit map lookup to explicit participants. No global user-directory endpoint.
+    if(!q.has('id'))return []
+    const requested=values(q.get('id'))
     const ids=new Set([user])
     for(const d of visible){
       ids.add(d.host_user_id)
       if(own(d))ids.add(d.challenger_user_id)
     }
-    if(!q.has('id'))return []
-    return filter(all('SELECT id,name AS username FROM users').filter(u=>ids.has(u.id)&&!blocked.has(u.id)),q)
+    // Historical opponents remain eligible. Only consult the archive when
+    // the live rows cannot answer this lookup; never return its payloads.
+    const missing=requested?.filter(id=>!ids.has(id)&&!blocked.has(id))
+    if(missing?.length!==0){
+      const past=all(`SELECT DISTINCT CASE WHEN json_extract(payload,'$.host_user_id')=?
+        THEN json_extract(payload,'$.challenger_user_id') ELSE json_extract(payload,'$.host_user_id') END AS peer
+        FROM matches WHERE ? IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))
+        ${missing?'AND peer IN (SELECT value FROM json_each(?))':''}`,user,user,...(missing?[JSON.stringify(missing)]:[]))
+      for(const row of past)ids.add(row.peer)
+    }
+    const allowed=(requested??[...ids]).filter(id=>id&&ids.has(id)&&!blocked.has(id))
+    return filter(all(`SELECT id,name AS username FROM users
+      WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid`,JSON.stringify(allowed)),q)
   }
   if(path==='duels'){
     if(read) return filter(visible,q)

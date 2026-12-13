@@ -1546,6 +1546,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
   useEffect(() => {
+    // In the isolated preview a marker may disappear after blocking a
+    // runner. Only its serialized local feed can later confirm it is visible.
+    const hiddenOffers = street && authUser ? new Set<string>() : null;
     if (!authUser) { setRealtimeConnected(false); return; }
     setRealtimeConnected(false);
     const lifetime = createDuelRealtimeLifetime();
@@ -1560,6 +1563,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (finishAccountRef.current !== authUser.id) return;
           if (!row) return;
 
+          if (hiddenOffers && payload.streetOffer === true) {
+            if (payload.eventType === 'DELETE') {
+              if (!knownNonOpenRunIdsRef.current.has(row.id)) hiddenOffers.add(row.id);
+            } else if (hiddenOffers.delete(row.id) && row.status === 'open' && row.host_user_id !== authUser.id) {
+              knownNonOpenRunIdsRef.current.delete(row.id);
+            }
+          }
           if (payload.eventType === 'DELETE' || row.status !== 'open') {
             knownNonOpenRunIdsRef.current.add(row.id);
             setRegionalRuns(previous => removeRaceById(previous, row.id));

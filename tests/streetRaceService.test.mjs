@@ -80,6 +80,107 @@ for(const distance of [50,60,100])test('local duel '+distance+' m requires two r
   assert.deepEqual(check(),[1,1])
 })
 
+const feed=(db,user,open=[],watch)=>sprintRequest(db,user,{path:'rpc/street_duel_feed',method:'POST',body:{open,watch}})
+const offer=(db,user)=>sprintRequest(db,user,{path:'duels',method:'POST',
+  body:{host_user_id:user,target_distance_m:60,location:'POINT(1 1)'}})[0]
+test('street feed retires unseen IDs alike and sends only a participant their watched final state',t=>{
+  const db=accounts(t)
+  const {id}=offer(db,'red')
+  assert.equal(feed(db,'other').rows[0].id,id)
+  sprintRequest(db,'blue',{path:'rpc/join_duel',method:'POST',body:{duel_id:id}})
+  const missing={rows:[],retired:[id,'unknown']}
+  assert.deepEqual(feed(db,'other',[id,id,'unknown'],id),missing)
+  const joined=feed(db,'blue',[id])
+  assert.deepEqual(joined.retired,[])
+  assert.equal(joined.rows[0].status,'matched')
+  assert.equal(joined.rows[0].location,null)
+  sprintRequest(db,'blue',{path:'rpc/abort_duel',method:'POST',body:{p_duel_id:id}})
+  assert.deepEqual(feed(db,'other',[id,'unknown'],id),missing)
+  for(const user of ['blue','red']){
+    assert.equal(feed(db,user,[],id).rows[0].status,'abandoned')
+    assert.deepEqual(feed(db,user),{rows:[],retired:[]})
+  }
+  const second=offer(db,'red')
+  for(const pair of [['red','blue'],['blue','red']]){
+    db.prepare('INSERT INTO sr_blocks VALUES(?,?)').run(...pair)
+    assert.deepEqual(feed(db,'blue',[second.id],second.id),{rows:[],retired:[second.id]})
+    assert.deepEqual(sprintRequest(db,'blue',{path:'users',search:'?id=eq.red'}),[])
+    db.exec('DELETE FROM sr_blocks')
+  }
+  const cancelled=sprintRequest(db,'red',{path:'duels',method:'PATCH',
+    search:'?id=eq.'+second.id+'&host_user_id=eq.red&status=eq.open&challenger_user_id=is.null',
+    body:{status:'cancelled'}})
+  assert.deepEqual(feed(db,'red',[],second.id).rows,cancelled)
+  assert.deepEqual(feed(db,'other',[second.id]),{rows:[],retired:[second.id]})
+})
+
+test('feed protects own races on a crowded map and does not retire still-visible offers outside the page',t=>{
+  const db=accounts(t), mine=offer(db,'red')
+  const add=db.prepare('INSERT INTO matches VALUES(?,?)')
+  add.run('prior',JSON.stringify({...mine,id:'prior',status:'completed',location:null,challenger_user_id:'blue'}))
+  for(let i=0;i<502;i++)add.run('event-'+i,JSON.stringify({...mine,id:'event-'+i,host_user_id:'runner-'+i}))
+  const result=feed(db,'red',['event-0','event-501','missing'],'prior')
+  assert.equal(result.rows.length,501)
+  assert.deepEqual(result.rows.slice(0,2).map(d=>d.id),[mine.id,'event-501'])
+  assert.deepEqual(result.rows.slice(-2).map(d=>d.id),['event-3','prior'])
+  assert.deepEqual(result.retired,['missing'])
+  assert.equal(feed(db,'red',[],mine.id).rows.length,500)
+  assert.throws(()=>feed(db,'red',Array(501).fill('unknown')))
+  assert.throws(()=>feed(db,'red',[null]))
+  assert.throws(()=>feed(db,'red',[],{}))
+  assert.throws(()=>feed(db,null))
+})
+
+test('a narrow poll still expires every stale offer and match without exposing their locations',t=>{
+  t.mock.timers.enable({apis:['Date'],now:1700000000000})
+  const db=accounts(t), mine=offer(db,'red')
+  sprintRequest(db,'blue',{path:'rpc/join_duel',method:'POST',body:{duel_id:mine.id}})
+  const theirs=offer(db,'other')
+  t.mock.timers.tick(14400000)
+  const result=feed(db,'red',[theirs.id],mine.id)
+  assert.deepEqual(result.retired,[theirs.id])
+  assert.deepEqual(result.rows.map(d=>[d.id,d.status,d.location]),[[mine.id,'abandoned',null]])
+  const stored=JSON.parse(db.prepare('SELECT payload FROM matches WHERE id=?').get(theirs.id).payload)
+  assert.equal(stored.status,'expired')
+  assert.equal(stored.location,null)
+  assert.deepEqual(feed(db,'other',[],theirs.id).rows,[stored])
+})
+
+test('legacy duel queries retain history, order and scope without loading unrelated players or matches',t=>{
+  const db=accounts(t), mine=offer(db,'red')
+  const add=db.prepare('INSERT INTO matches VALUES(?,?)')
+  for(let i=0;i<600;i++){
+    const id='old-'+i
+    add.run(id,JSON.stringify({...mine,id,status:'completed',location:null,
+      host_user_id:i%2?'red':'other',challenger_user_id:'blue'}))
+  }
+  const players=db.prepare('INSERT INTO users VALUES(?,?,?)')
+  for(let i=0;i<100;i++)players.run('runner-'+i,'runner-'+i,'synthetic')
+  // Observe the rows crossing the SQLite boundary. A result-only or timing
+  // assertion would not catch reloading and filtering the entire archive.
+  let payloads=0,names=0
+  const reader={prepare:sql=>({all(...args){
+    const rows=db.prepare(sql).all(...args)
+    for(const row of rows){
+      if('payload' in row)payloads++
+      if('username' in row)names++
+    }
+    return rows
+  }})}
+  const get=(search,path='duels',user='red')=>sprintRequest(reader,user,{path,search}).map(d=>d.id)
+  assert.deepEqual(get('?or=(host_user_id.eq.red,challenger_user_id.eq.red)&status=in.(open,matched)&limit=1'),[mine.id])
+  assert.equal(payloads,1)
+  assert.deepEqual(get('?id=in.(old-1,old-2,old-3)'),['old-3','old-1'])
+  assert.equal(payloads,4)
+  assert.deepEqual(get('?id=in.(other,blue,red,runner-1)','users'),['red','blue'])
+  assert.deepEqual(get('?id=eq.other','users','blue'),['other'])
+  assert.equal(names,3)
+  assert.equal(payloads,6)
+  assert.deepEqual(get('?status=eq.completed&limit=2'),['old-599','old-597'])
+  assert.equal(get('').length,301)
+  assert.throws(()=>get('?status=unsupported'))
+})
+
 import {lobby} from '../server/routeLobby.mjs'
 test('route version, server starts and validated in-memory route finishes', t=>{
   t.mock.timers.enable({apis:['Date'],now:1700000000000})

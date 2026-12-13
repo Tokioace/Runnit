@@ -11,6 +11,7 @@ let owner: string | undefined
 const lifetime = new AbortController()
 const pulse = 'runnit:street:auth-change'
 export const sessionEnded = () => lifetime.signal.aborted
+export const sessionOwner = () => sessionEnded() ? undefined : owner
 export function bindSession(id: string) {
   if (owner === undefined) owner = id
   else if (owner !== id) lifetime.abort()
