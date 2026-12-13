@@ -266,3 +266,7 @@ Der erste Durchgang ließ beide Figuren ähnlich breit grinsen. Im zweiten Durch
 ## V41 · A · Querformat im Studio
 
 Bei 667 × 375 war die Speichertaste hinter der Navigation. Der Regiebereich steht jetzt rechts, die Vorschau links mit dem vollständigen Podest. Die erste Fassung ließ das gewählte Gesichtsbild beim Drehen unten aus dem Katalog laufen. Seine neue Position wird mit der Höhe der Leiste abgeglichen. Der zweite Durchgang zeigte außerdem, dass die Artikelnummer einen eigenen Anker benötigt. Nach der Korrektur gehört sie direkt zum Titel des Kleidungsstücks.
+
+## V42 · A · Farbwechsel ohne neue Geometrie
+
+Die Aufnahmen der Akzentfarbe Pink, der Stofffarbe Eisweiß und der Nahansicht mit Tiefbraun sind bei reduzierter Bewegung pixelgleich. Der Vergleich bezieht sich auf lokales Chromium. Im Fall Silber änderten sich Pixel am unteren Rand der Kategorienleiste, beim Katalog in einer Produktvorschau. Keiner der beiden Bereiche überlappt den Körper. Die Aufnahmen belegen die optische Kontrolle, keine Bildrate.

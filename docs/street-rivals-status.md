@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V41 · Code der Web-App `4069e09c` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V42 · Code der Web-App `c9a548dc` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V41
+## Aktueller Prüfstand V42
+
+- Änderungen an Akzent, Stoff, Haar- oder Hautfarbe nutzen die bestehende Geometrie im 3D-Studio. Das Materialbild wird neu gezeichnet. Vorher 2.834.172 Byte Geometriedaten je Farbwechsel des zweiten Startlooks, danach null für diese fünf Wechsel. Kontrollwechsel des Oberteils mit neuem Upload. Kein Wert für den gesamten Grafiktransfer oder eine Gerätebildrate.
+- Alle 50 WebP-Ansichten der Galerie und Stadtrunner bytegleich. Sechs Browseraufnahmen verglichen. Bei zwei Aufnahmen gab es Unterschiede ausschließlich in den Bedienleisten. Zusätzlich anderer Farbwert im Katalog, erneute Profilaufnahme, Wiederherstellung der Brille, Verlust des Grafikkontexts, Rückdrehung, TypeScript, beide Builds, 1.725 Tests und neun gebündelte API-Prüfungen bestanden.
+- Nächster Schritt im isolierten Zweig ist ein gezielter Anmeldetest beim Übergang zum 1v1, wenn nach bestätigter Anmeldung die Folgesitzung fehlt. Serverinstanzen haben weiterhin keinen gemeinsamen Speicher.
+
+## V41
 
 - Im Smartphone-Querformat ab 550 px Breite bis 590 px Höhe stehen die Modellsteuerung, die Variantenwahl und die Speichertaste neben der 3D-Bühne. Die Kategorie bleibt sichtbar, der Katalog folgt der aktuellen Auswahl, beide bleiben unabhängig wischbar. Der Titel räumt auf sehr niedrigen Bildschirmen Platz für die Modellwahl ein.
 - Neuer lokaler Chromium-Test mit Koordinateneingaben für 568 × 320, 667 × 375 und 844 × 390, je mit und ohne Demo-Leiste. Sechs Drehungen hin und zurück, Auswahl, Brille und Speichern, sowie sechs Hochformate, Katalog, TypeScript, beide Builds und 1.724 Tests bestanden. Bei noch geringerer Höhe oder sehr großer Schrift kann Scrollen erforderlich bleiben. Die Bildschirmränder auf physischen Geräten sind offen.
-- Nächster Schritt im isolierten Zweig ist die Wiederverwendung des 3D-Netzes bei Farbwechseln. Pro Wechsel wurden im Kontrollfall 2.834.172 Byte Geometriedaten an WebGL übergeben.
 
 ## V40
 
@@ -224,7 +229,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V41 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V42 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
