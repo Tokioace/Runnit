@@ -334,3 +334,7 @@ Die erste Ansicht zeigte fünf Nummern und Farbstreifen. Die unabhängige Prüfu
 ## V58 · Ton beim Logo
 
 Die Logoansage beginnt im achten Bild. Im lokalen Browsertest kam sie bei ausgeschalteter Musik einmal und ohne Anforderung der Musikdatei. Der Regler darf die Stimme im laufenden Wort nicht neu starten. Der Soundcheck prüft auch den Abbruch bereits geplanter Wörter. Keine neuen Bildmotive oder Stimmen, die Hörabnahme auf dem iPhone bleibt offen.
+
+## V59 · Stoffverlauf an Knie und Bund
+
+Vorher liefen gleichmäßige Ringe über beide Beine. Nach der ersten Änderung bildete sich am Bund eine sichtbare abgesetzte Fläche. Die beiden Hosenbeine gehen jetzt am Bund in dieselbe Form über. Bei der unabhängigen Kontrolle fiel hinten noch eine helle Linie auf. Nach der Änderung der Texturkoordinaten waren Naht und R-Signet in der sechsten Variante korrekt. Die Bügelfalten bleiben modelliert. Der Vergleich nutzt die Nahaufnahme des Creators auf 390 × 844 mit den Sets Polar Drift und Sunset Club.
