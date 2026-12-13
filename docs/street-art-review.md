@@ -542,3 +542,7 @@ Die Haarfarbe der zentralen Figur und der Auswahl rechts gemeinsam prüfen. Die 
 ## V110 · Extras
 
 Kopfhörer und Kreolen zeigen die Seite des eigenen Kopfs. Die beiden Visiere und das Stirnband stehen frontal zur Kamera. Der Kontrollblick auf 320 × 568 zeigt die Ohrmuschel im kleinen Bild und die silbernen Haare auf dem gleichen Modell wie in der Hauptansicht.
+
+## V111 · Rückkehr in den Creator
+
+Im Vergleich bei 390 × 844 bleiben Position und Ausstattung des Runners gleich. Bei der Rückkehr erscheinen die korrekten Bilder in der Leiste nach erneuter Aufnahme. Die Simulation prüft eine mögliche Reihenfolge von Ereignissen. Der reale Wechsel auf iOS bleibt zu prüfen.
