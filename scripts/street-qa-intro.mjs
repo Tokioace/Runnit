@@ -121,14 +121,34 @@ try{
   await fallback.locator('.shot-8').waitFor()
   assert.equal(await fallback.locator('canvas').count(),0)
   await fallback.close()
-  for(const [w,h] of [[320,568],[375,667],[440,956]]){
+  for(const [w,h] of [[320,504],[320,568],[375,667],[440,956],[568,320],[640,560],[720,600],[844,390],[1024,1024],[1366,760]]){
     const small=await open(w,h,'reduce')
     await small.locator('.shot-8').waitFor()
     const cta=small.getByRole('button',{name:/Start your run/i})
     const {x,y,width,height}=await cta.boundingBox()
     assert(x>=0&&y>=0&&x+width<=w&&y+height<=h&&height>=44)
     assert.equal(await small.locator('canvas').count(),0)
-    await capture(small,'static-'+w)
+    await capture(small,'static-'+w+'x'+h)
+    const problems=await small.evaluate(()=>{
+      const issues=[]
+      const rect=el=>el.getBoundingClientRect()
+      const brand=rect(document.querySelector('.run-logo'))
+      const start=rect(document.querySelector('.run-start'))
+      if(brand.x<0||brand.right>innerWidth||brand.y<0||brand.bottom>start.y)issues.push('logo')
+      for(const el of document.querySelectorAll('.run-start,.run-shortcuts a,.run-music')){
+        const box=rect(el)
+        if(box.x<0||box.right>innerWidth||box.bottom>innerHeight||box.height<44||
+            !el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))issues.push(el.textContent+' hit area')
+        if(el.matches('.run-music'))continue
+        const caption=Array.from(el.childNodes).find(n=>n.nodeType===3&&n.textContent.trim())
+        const range=document.createRange()
+        range.selectNodeContents(caption)
+        if(range.getClientRects().length!==1)issues.push(el.textContent+' wrapped')
+        if(el.matches('a')&&box.y<start.bottom)issues.push('targets overlap')
+      }
+      return issues
+    })
+    assert.deepEqual(problems,[],w+'x'+h+' '+problems.join(', '))
     await cta.dispatchEvent('click')
     await small.waitForURL(target.origin+'/')
     await small.close()

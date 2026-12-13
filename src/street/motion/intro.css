@@ -406,12 +406,43 @@
 }
 .run-shortcuts a:is(:active,:focus-visible,:hover) svg {color:var(--aero-navy);background:var(--aero-press)}
 @media(max-height:520px) {
-  .run-shortcuts {width:min(95%,480px);grid-template-columns:1fr 1.6fr 1fr 1fr}
-  .run-shortcuts a {flex-direction:row;font-size:.73rem}
-  .run-shortcuts a svg {width:23px;padding:2px}
-  .run-film {--run-jump:44px;--run-action:calc(var(--run-foot) + 55px)}
   .run-brand span {display:none}
 }
+/* The final lockup has its own composition on square and compact screens.
+   Keep the faces above the action and blend the edges into the same arena. */
+@media (min-aspect-ratio:68/100) and (max-aspect-ratio:6/5) {
+  :is(.shot-7,.shot-8) .run-frame {
+    width:100%;background:transparent;box-shadow:none;
+  }
+  :is(.shot-7,.shot-8) .run-print {
+    margin:auto;width:min(100%,99dvh);background-position:50% 2%;
+    mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent);
+  }
+  .run-brand {
+    width:min(92%,65dvh);left:50%;translate:-50% 0;
+    bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 3.8dvh);
+  }
+  .run-brand span {font-size:clamp(11px,2.2dvh,19px)}
+  .run-arc {width:125%;left:-10%;bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 11.6dvh);opacity:.72}
+  .run-start.aero-cta {width:min(80%,60dvh,540px);font-size:clamp(16px,3.78dvh,32px);white-space:nowrap}
+  .run-shortcuts {width:min(95%,max(305px,76dvh),560px)}
+  .run-shortcuts a {font-size:clamp(11px,2.1dvh,15px)}
+}
+@media (max-height:520px) and (max-aspect-ratio:6/5) {
+  .run-film {--run-jump:48px;--run-action:calc(var(--run-foot) + 63px)}
+  .run-shortcuts {width:min(95%,max(305px,76dvh),480px)}
+  .run-shortcuts a {flex-direction:column;font-size:clamp(10.5px,3.06vw,12px);white-space:nowrap}
+  .run-shortcuts a svg {width:29px;padding:4px}
+  .run-brand {width:min(91%,59dvh);left:50%;translate:-50% 0}
+}
+@media(max-height:520px) and (max-width:559px) and (min-aspect-ratio:6/5) {
+  .run-brand {width:min(80%,58dvh);left:50%;translate:-50% 0}
+  .run-shortcuts {width:min(95%,480px);grid-template-columns:1fr 1.6fr 1fr 1fr}
+  .run-shortcuts a {flex-direction:row;font-size:.72rem}
+  .run-shortcuts a svg {width:23px;padding:2px}
+  .run-film {--run-jump:44px;--run-action:calc(var(--run-foot) + 55px)}
+}
+
 /* A portrait crop becomes a shoulder shot in landscape. The race ends at
    the left edge of the lockup and the controls keep the right-hand lane. */
 @media(min-aspect-ratio:6/5) and (min-width:560px) {
@@ -419,10 +450,10 @@
     width:100%;background:linear-gradient(167deg,transparent 35%,#0154a840 56%,#00173c99);
   }
   :is(.shot-7,.shot-8) .run-print {
-    width:51%;background-position:50% 16%;
+    margin:0;width:51%;background-position:50% 16%;
     mask-image:linear-gradient(91deg,#000 78%,transparent 97%);
   }
-  .run-brand {left:46%;width:51%;bottom:46%}
+  .run-brand {left:46%;width:51%;bottom:46%;translate:none}
   .run-brand span {display:block;font-size:clamp(10px,1.7vw,21px)}
   .run-start.aero-cta {
     left:43%;width:min(40vw,590px);bottom:26%;min-height:clamp(46px,12dvh,82px);
@@ -434,5 +465,8 @@
   }
   .run-shortcuts a {flex-direction:column;font-size:clamp(.65rem,1.6vw,1.05rem)}
   .run-shortcuts a svg {width:clamp(28px,8.6dvh,52px);padding:5px}
-  .run-arc {width:113%;left:-2%;bottom:48%;transform:rotate(-14deg);opacity:.65}
+  .run-arc {
+    width:88%;left:5%;bottom:47%;transform:rotate(-14deg);opacity:.65;
+    mask-image:linear-gradient(90deg,transparent 33%,#000 47%,#000 76%,transparent 99%);
+  }
 }
