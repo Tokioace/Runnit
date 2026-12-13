@@ -22,7 +22,7 @@ async function shot(name,width,height,save=true){
   await page.waitForTimeout(120)
   const metrics=await page.evaluate(()=>{
     const box=sel=>document.querySelector(sel)?.getBoundingClientRect()
-    return [document.body.scrollWidth,box('.st-result')?.top,box('.st-result .st-duo')?.bottom,box('.city-switch')?.top??box('.aero-dock')?.top]
+    return [document.body.scrollWidth,box('.st-result')?.top,box('.st-result .st-duo')?.bottom,box('.aero-base')?.top]
   })
   console.log(name,width,height,metrics)
   assert.equal(metrics[0],width)

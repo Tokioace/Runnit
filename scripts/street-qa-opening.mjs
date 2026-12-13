@@ -60,6 +60,7 @@ try{
   const entered=await read()
   assert.deepEqual(entered.slice(first.length).map(s=>s.type),['crowd'])
   assert.ok(entered.find(s=>s.type==='music').stopped)
+  await page.locator('.city-toggle').tap()
   await page.locator('.city-switch a').nth(1).tap()
   await page.locator('.run-timbres').waitFor()
   const before=(await read()).length

@@ -6,7 +6,7 @@ assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
 const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const errors = []
-const sizes = [[320,568],[375,667],[375,812],[390,664],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956],
+const sizes = [[320,504],[568,320],[320,568],[375,667],[375,812],[390,664],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956],
   [667,375],[844,390],[932,430]]
 const guestRow = (distance,id,ms) => ({distance,user_id:id,name:id,ms})
 const artRequests = []

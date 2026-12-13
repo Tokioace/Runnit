@@ -10,13 +10,13 @@ export const disciplines = [
 // Retain only the non-personal race choices within this tab. The URL wins
 // when returning via an explicit distance link, including on shared devices.
 const selectionKey = 'runnit.home.sprint';
-let demoSelection='';
+let tabSelection='';
 
 export function sprintSelection(search:string, fallback:SprintDistance=100) {
   const params = new URLSearchParams(search);
   let saved = new URLSearchParams();
-  try { saved = new URLSearchParams(cityMode?demoSelection:sessionStorage.getItem(selectionKey) ?? ''); }
-  catch { /* Session storage may be disabled. */ }
+  try { saved = new URLSearchParams(cityMode ? tabSelection : sessionStorage.getItem(selectionKey) ?? tabSelection); }
+  catch { saved = new URLSearchParams(tabSelection); }
   const value = (key: string) => params.get(key) ?? saved.get(key);
   return {
     distance: SPRINT_DISTANCES.find(m => String(m) === value('distance')) ?? fallback,
@@ -24,8 +24,17 @@ export function sprintSelection(search:string, fallback:SprintDistance=100) {
   };
 }
 
+const listeners=new Set<()=>void>();
+export function watchSprint(fn:()=>void) {
+  listeners.add(fn);
+  return ()=>{listeners.delete(fn)};
+}
+
 export function rememberSprint(race:string) {
-  if(cityMode){demoSelection=race;return}
-  try { sessionStorage.setItem(selectionKey,race); }
-  catch { /* The choices still work without storage. */ }
+  tabSelection = race;
+  if (!cityMode) {
+    try { sessionStorage.setItem(selectionKey,race); }
+    catch { /* The choices still work without storage. */ }
+  }
+  listeners.forEach(fn=>fn());
 }

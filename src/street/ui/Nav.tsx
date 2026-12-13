@@ -1,7 +1,8 @@
 import { cityMode } from '../city/mode'
-import { MapPin, X, Headphones } from 'lucide-react'
+import { sprintSelection, watchSprint } from './sprintSelection'
+import { useRef, useSyncExternalStore } from 'react'
 import { letsRace } from '../motion/announcer'
-import { House, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { House, Trophy, UserRound, UsersRound, MapPin, X, Headphones, Gamepad2, LogOut } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 function RaceFlag({size}:{size:number}){
@@ -16,33 +17,52 @@ function RaceFlag({size}:{size:number}){
 
 const tabs = [
   { href: '/', label: 'Home', icon: House, also: ['/home', '/dashboard'] },
-  { href: '/races', label: 'Rennen', icon: RaceFlag, also: ['/routes', '/map', '/ghost-run'] },
+  { href: '/map', label: 'Karte', icon: MapPin, also: [] },
+  { href: '/races', label: 'Rennen', icon: RaceFlag, also: ['/routes', '/ghost-run'] },
   { href: '/leaderboard', label: 'Rangliste', icon: Trophy, also: [] },
   { href: '/rivals', label: 'Rivalen', icon: UsersRound, also: ['/community-profile'] },
   { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/stats', '/coach', '/settings'] },
 ];
 
 export default function Nav({userId}:{userId?:string}) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Home changes its selection in place. Keep the link current without scrolling.
+  const distance = useSyncExternalStore(watchSprint, () => sprintSelection(pathname === '/' ? '' : search).distance);
+  const map = '/map?distance='+distance;
+  const mapHref = userId || cityMode ? map : '/login?next='+encodeURIComponent(map);
+  const panel = useRef<HTMLDialogElement>(null);
+  const close = () => panel.current?.close();
   const ownProfile = userId && pathname==='/community-profile/'+encodeURIComponent(userId);
   const base = ownProfile ? '/profile' : '/' + pathname.split('/')[1];
   return (
     <div className="aero-base">
-      {cityMode&&<div className="city-switch">
-        <Link to="/map"><MapPin size={16}/>Karte</Link>
-        <Link to="/settings" aria-label="Sound einstellen"><Headphones size={17}/>Sound</Link>
-        <a href="/" onClick={e=>{e.preventDefault();window.location.replace('/')}}>Demo beenden <X size={15}/></a>
-      </div>}
       <nav className="aero-dock" aria-label="Hauptnavigation">
-      {tabs.map(({ href, label, icon: Icon, also }) => {
-        const active = href === base || also.includes(base);
-        return (
-          <Link key={href} onClick={href==='/races'?letsRace:undefined} to={href} aria-current={active ? 'page' : undefined}>
-            <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
-            <span>{label}</span>
-          </Link>
-        );
-      })}
-    </nav></div>
+        {tabs.map(({ href, label, icon: Icon, also }) => {
+          const active = href === base || also.includes(base);
+          return (
+            <Link key={href} onClick={href==='/races'?letsRace:undefined} to={href==='/map'?mapHref:href} aria-label={label} aria-current={active ? 'page' : undefined}>
+              <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
+              <span>{label==='Rangliste'?<>Rang<span className="dock-suffix">liste</span></>:label}</span>
+            </Link>
+          );
+        })}
+        {cityMode && <button className="city-toggle" type="button" aria-haspopup="dialog"
+          aria-label="Demo-Menü" onClick={()=>panel.current?.showModal()}>
+          <Gamepad2 size={22} aria-hidden/><span>Demo</span>
+        </button>}
+      </nav>
+      {cityMode && <dialog key={pathname} ref={panel} className="city-switch" aria-labelledby="city-title"
+        onClick={e=>{if(e.target===e.currentTarget) close()}}>
+        <div>
+          <header><h2 id="city-title">City Demo</h2>
+            <button type="button" aria-label="Menü schließen" onClick={close}><X size={23}/></button>
+          </header>
+          <p>Alle Zeiten, Chats und Events sind fiktiv.</p>
+          <Link to="/intro" onClick={close}><Gamepad2 size={22} aria-hidden/>Intro abspielen</Link>
+          <Link to="/settings" onClick={close}><Headphones size={22} aria-hidden/>Sound einstellen</Link>
+          <a href="/" onClick={e=>{e.preventDefault();window.location.replace('/')}}><LogOut size={21} aria-hidden/>Demo beenden</a>
+        </div>
+      </dialog>}
+    </div>
   );
 }

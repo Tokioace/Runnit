@@ -134,7 +134,7 @@
 .aero-dock {
   position:relative;
   display:grid;
-  grid-template-columns: repeat(5,minmax(0,1fr));
+  grid-template-columns:1fr .94fr 1.07fr 1.2fr 1fr 1fr;
   width:min(580px,calc(100% - 14px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
   margin:auto;
   padding:3px;
@@ -147,34 +147,56 @@
   box-shadow:inset 0 2px 2px #fff9,inset 0 4px 6px #bbedff61,inset 0 -1px 1px #fff9,
     inset 0 -3px 5px #3ec9ff7d,0 1px 0 #031225,0 2px 0 #688ead,0 5px 5px #001537ee,0 5px 21px #001a34cc;
 }
-.aero-dock a {
+.aero-dock :is(a,.city-toggle) {
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
   min-height:53px;
-  padding:.27em 0;
-  gap:.31em;
+  min-width:0;
+  padding:0;
+  gap:.28em;
   text-align:center;
   color:#e7faff;
-  border-radius:28px;
   text-shadow:0 2px 3px #001b35;
+  position:relative;
+  isolation:isolate;
+}
+.aero-dock :is(a,.city-toggle)+:is(a,.city-toggle)::after {
+  content:"";position:absolute;left:0;top:15%;bottom:15%;width:1px;
+  transform:skewX(-11deg);background:linear-gradient(transparent,#85dfff77,transparent)
 }
 .aero-dock a[aria-current] {
-  background:radial-gradient(ellipse at 50% 50%, #dcff27 26%,#affc00a6 55%,#efff5b1a 78%),linear-gradient(174deg,#c8ff7685,#afff0059 50%,#cfff0a 92%,white);
-  font-weight:830;
-  color:var(--aero-navy);
-  text-shadow:none;
-  box-shadow:inset 0 1px 4px #fff9,inset 0 -3px 6px #dcff69,0 0 15px #b6ff178a;
+  font-weight:850;color:var(--aero-navy);text-shadow:none
 }
-.aero-dock a[aria-current][href="/"] svg path:first-child { fill:currentColor; }
-.aero-dock a span { max-width:100%; overflow-wrap:anywhere; }
+.aero-dock a[aria-current]::before {
+  content:"";position:absolute;inset:0 -1px;z-index:-1;
+  background:linear-gradient(171deg,#fff8,transparent 36% 63%,#bafa2466),
+    radial-gradient(ellipse at 38% 38%,#eaff66,#c6ff12 50%,#97dc03 80%,#e8ff7c);
+  transform:skewX(-10deg);
+  border-radius:13px;
+  box-shadow:inset 0 2px 3px #ffffc9,inset 0 -3px 4px #efff8d,0 1px 9px #c7ff38b0;
+}
+.aero-dock a[aria-current]:first-child::before {
+  transform:none;border-radius:27px 12px 19px 27px
+}
+.aero-dock a[aria-current]:last-child::before {
+  transform:none;border-radius:19px 27px 27px 12px
+}
+.aero-dock a[aria-current][href$="/"] svg path:first-child {fill:currentColor}
+.aero-dock :is(a,.city-toggle) span {max-width:100%;overflow-wrap:anywhere}
+.aero-dock .city-toggle {color:#bffaff;font:inherit}
+.aero-dock .city-toggle svg {stroke:var(--aero-cyan)}
+@media (prefers-reduced-motion:no-preference) {
+  .aero-dock :is(a,.city-toggle) svg {transition:transform .19s ease-out}
+  .aero-dock :is(a,.city-toggle):active svg {transform:translateY(2px) scale(.92)}
+}
 @media (max-height:460px) and (orientation:landscape) {
-  .aero-dock a { min-height:44px; flex-direction:row; }
+  .aero-dock :is(a,.city-toggle) {min-height:44px;flex-direction:row}
   :root { --dock-height:calc(56px + env(safe-area-inset-bottom,0px)); }
 }
 @media (max-width:530px) and (orientation:landscape) {
-  .aero-dock a { flex-direction:column; }
+  .aero-dock :is(a,.city-toggle) {flex-direction:column}
 }
 /* Active runs and pending finishes must keep the guarded exit paths. */
 .dark:has(> .runnit-ghost-page:is([data-sprint=countdown],[data-sprint=running],.runnit-ghost-result),
@@ -238,11 +260,40 @@
   @keyframes aero-enter { from{opacity:.42;transform:translateY(7px)} }
 }
 
-.dark[data-city] {
-  --dock-height:calc(106px + env(safe-area-inset-bottom,0px));
-  --aero-bottom:calc(var(--dock-height) + 8px);
+[data-city] .aero-dock {
+  grid-template-columns:repeat(7,minmax(44px,1fr));
+  width:min(660px,calc(100% - 4px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  font-size:clamp(.69rem,3.1vw,.91rem)
 }
-.city-switch {display:flex;align-items:center;justify-content:space-evenly;max-width:560px;margin:auto;font:italic 780 .91rem/1 var(--aero-font)}
-.city-switch a {display:flex;align-items:center;gap:4px;height:40px;padding:0 6px;color:#c1efff}
-.city-switch a:last-child {color:var(--aero-lime)}
+@media (max-width:390px) {
+  [data-city] .aero-dock .dock-suffix {display:none}
+}
+@media (min-width:391px) {
+  [data-city] .aero-dock {grid-template-columns:1fr .92fr 1.06fr 1.22fr 1.01fr .94fr .98fr}
+}
+@media (max-width:735px) and (orientation:landscape) {
+  .aero-dock :is(a,.city-toggle) {flex-direction:column;gap:2px;font-size:.81rem}
+}
+.city-switch {
+  margin:auto auto calc(env(safe-area-inset-bottom,0px) + 10px);
+  width:min(430px,calc(100% - 20px));max-height:calc(100dvh - 20px - env(safe-area-inset-bottom,0px));
+  border-radius:29px 13px;border:1px solid #bdedff;box-shadow:var(--aero-rim);padding:0;
+  color:white;background:linear-gradient(125deg,#00345a55,#053256bd 51%,#001731ee),
+    url('/street/bay-crew.webp') top center/cover #042a49;
+  font:italic 790 1rem/1.15 var(--aero-font)
+}
+.city-switch::backdrop {background:#001125aa}
+.city-switch>div {display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.city-switch :is(header,p,a:last-child) {grid-column:1/-1}
+.city-switch header {display:flex;justify-content:space-between;align-items:center}
+.city-switch h2 {font-size:1.75rem;text-transform:uppercase;font-weight:940;text-shadow:0 3px 5px #024}
+.city-switch p {font:600 .94rem/1.3 var(--aero-font);text-shadow:0 1px 4px #001a38}
+.city-switch :is(a,button) {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:7px;
+  background:var(--aero-glass);border-radius:16px;box-shadow:var(--aero-rim)
+}
+.city-switch button {width:46px}
+.city-switch a {flex-direction:column;text-align:center}
+.city-switch a:first-of-type {color:var(--aero-navy);background:var(--aero-press)}
+.city-switch a:last-child {flex-direction:row}
 [data-city] img.soc-badge {object-fit:cover;background:linear-gradient(155deg,#62dcff,#083470 58%,#01172e);border:1px solid #8ce2ff}
