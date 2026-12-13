@@ -110,3 +110,15 @@ Für die Abnahme lokal `scripts/street-qa-celebration.mjs` gegen die kompilierte
 Der Street-Build schließt den früheren Beta-Song aus. Der Audiokontext, die Nutzerlautstärke und der Lebenszyklus für die Rennmusik bleiben gemeinsam. Für die Menüs entstehen drei kurze Klangvarianten in Web Audio. Aktivierungen zählen einmal, abgebrochene Scrollbewegungen nicht. Die zeitkritischen Reaktionsflächen und die aktive Rennanzeige behalten ihre eigenen Signale. „Menüsounds“ schaltet die Bestätigung unabhängig von der Arcade-Stimme ab. Die Scheibe in den Sound-Einstellungen folgt der Medienwiedergabe und respektiert reduzierte Bewegung.
 
 **Kontrolle.** `scripts/street-qa-city.mjs` prüft das Navigieren zwischen Karte, Abstimmung, Chat, Rangliste, DNA und Historie, die Musikpause, das Zurücksetzen und die Isolation von GPS und Server im lokalen Chromium. Zusätzlich Titelruf, Intro, Reaktionsstart und Ghost-Duell separat prüfen. Physischer Stummschalter, Lautsprecher und Audiofreigabe in Safari auf dem iPhone bleiben Geräteprüfungen.
+
+## Webversion 12 · Intro und Menüklang
+
+„Slipstream“ folgt den neun Bildern des Intro-Storyboards. Acht Takte bei 120 BPM geben dem Scan, Zak und Zoe und der Startaufstellung jeweils zwei Sekunden. Bei Sekunde sechs setzen Bass und Beat zum Sprint ein. Die Musik lässt beim Logo Platz für den RUNNIT-Ruf. Ab Sekunde 14 bleibt der Startknopf stehen, während der Schlussakkord ausklingt. Eine einzige Tonspur gibt den Takt vor. Die Bilder holen kleinere Verzögerungen beim Rendern auf.
+
+„Start your run“ spielt ausschließlich den synthetischen Jubel mit Stimmen, Pfiffen und Applaus. Er klingt im Hauptmenü weiter und endet beim Verlassen. Seine Lautstärke folgt den Rennsignalen. Die Hintergrundmusik lässt sich separat abschalten. Die Reaktionsflächen im Rennen behalten ihre eigenen Signale.
+
+Unter „Coach und Sound“ kann man Aero, Orbit und Prism antippen und vorhören. Aero kombiniert einen kurzen Bassimpuls mit einem hellen Nachklang. Orbit zieht die Tonhöhe nach unten. Prism betont die gläsernen Obertöne. Zurück, Auswahl und Bestätigung haben je eine eigene Kontur. Die Wahl bleibt lokal gespeichert.
+
+Für die Stereomaster mit 44,1 kHz das Skript `python3 scripts/street-opening.py /tmp` mit NumPy, SciPy und FFmpeg ausführen. Es erstellt die WAV-Dateien in /tmp und ersetzt die beiden MP3-Dateien in public/street. Der Generator benötigt keine fremden Aufnahmen, Samples oder Melodien. Das bestehende Sprachpaket bleibt separat.
+
+Für die Kontrolle den gebauten Street-Client lokal starten. `scripts/street-qa-opening.mjs` prüft mit echter Abspielzeit die durchgehende Musik, den Logo-Einsatz, den Start ohne Menüton, die drei Klangfarben und das Verhalten bei stummer Musik, deaktivierten Effekten und reduzierter Bewegung. Zusätzlich die Aufnahme aus dem Browser auf unbeabsichtigte Dopplungen abhören. Die Freigabe und die Wiedergabe über den iPhone-Lautsprecher sind gesondert auf dem Gerät zu prüfen.

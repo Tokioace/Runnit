@@ -22,7 +22,7 @@ await page.addInitScript(()=>{
   window.hits=[]
   AudioBufferSourceNode.prototype.start=function(...args){
     const len=this.buffer?.duration
-    if(len>.11&&len<.16){
+    if([214,287].includes(Math.round(len*1000))&&this.buffer.numberOfChannels===2){
       const samples=this.buffer.getChannelData(0)
       window.hits.push([len,Math.max(...samples),this.context.state])
     }
@@ -82,11 +82,11 @@ try{
   await select('.soc-radar').waitFor()
   await shot('dna')
   await select('.city-switch a').nth(1).tap()
-  await select('[data-quiet]').uncheck()
+  await select('input[data-quiet]').uncheck()
   const quiet=await hits()
   await select('.run-soundcheck summary').click()
   assert.equal(await hits(),quiet)
-  await select('[data-quiet]').check()
+  await select('input[data-quiet]').check()
   assert.equal(await hits(),quiet+1)
   await page.getByLabel('Hintergrundmusik',{exact:true}).uncheck()
   assert.equal(await page.evaluate(()=>window.players[0].paused),true)

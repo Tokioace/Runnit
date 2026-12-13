@@ -271,3 +271,6 @@
  .run-disc[data-spinning=true] i {animation:disc-play 1.875s linear infinite}
  @keyframes disc-play {to{transform:rotate(360deg)}}
 }
+
+.run-timbres {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:2px 0 7px}
+.run-timbres .aero-button {min-width:0;font-size:.95rem;padding:4px}

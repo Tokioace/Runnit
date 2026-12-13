@@ -8,6 +8,7 @@ import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMu
 import Sprinter, { animateSprinter, type Rig } from './Sprinter';
 import { getLook, writePref, type Identity, type Look } from './settings';
 import { openTrack } from './introTrack';
+import { openingTrack, prepareFans, entrance } from './openingAudio'
 import { hearCut } from './introSound';
 import './intro.css';
 
@@ -24,6 +25,7 @@ const shots = [
   [2000, 'RUNNIT'],
   [0, 'Start your run'],
 ] as const;
+const cutTimes=shots.map((_,i)=>shots.slice(0,i).reduce((sum,shot)=>sum+shot[0],0));
 const finalShot = shots.length - 1;
 const reduced = '(prefers-reduced-motion: reduce)';
 const motionOff = () => window.matchMedia?.(reduced).matches ?? false;
@@ -137,6 +139,11 @@ export default function Intro({ userId }: Identity) {
   const [shot, cut] = useState(() => reduce ? finalShot : 0);
   const [visible, show] = useState(() => !document.hidden);
   const [music, setMusic] = useState(getMusicPreferences);
+  const track=useMemo(openingTrack,[]);
+  useEffect(()=>{
+    prepareFans();
+    return track.stop;
+  },[track]);
   const elapsed = useRef(0);
   const started = useRef(0);
   const [blocked, setBlocked] = useState(false);
@@ -170,19 +177,25 @@ export default function Intro({ userId }: Identity) {
     const duration=shots[shot][0];
     if (!visible || !duration) return;
     const start=started.current;
+    const playing=track.position();
+    const drift=playing===undefined?0:playing-cutTimes[shot]-elapsed.current;
+    const compensation=Math.min(duration*.5,Math.max(-duration*.2,drift));
     const timeout = window.setTimeout(() => {
       elapsed.current=0;
       cut(shot + 1);
-    }, Math.max(0,duration-elapsed.current));
+    }, Math.max(0,duration-elapsed.current-compensation));
     return () => {
       window.clearTimeout(timeout);
       if(document.hidden)elapsed.current=Math.max(0,performance.now()-start);
     };
-  }, [shot, visible]);
+  }, [shot, visible, track]);
   useEffect(()=>{
-    if(!visible || reduce || !music.enabled || !music.volume) return;
-    return hearCut(shot,started.current,setBlocked);
-  },[shot,visible,reduce,music]);
+    if(!visible || reduce || !music.enabled || !music.volume){
+      track.stop();
+      return;
+    }
+    return hearCut(shot,started.current,setBlocked,track,cutTimes[shot]);
+  },[shot,visible,reduce,music,track]);
   const home = () => go('/', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}
     onClickCapture={()=>{if(music.enabled&&music.volume&&blocked)void unlockRaceAudio()}}>
@@ -223,8 +236,12 @@ export default function Intro({ userId }: Identity) {
       </button>}
     {shot < finalShot ? <button className="aero-button run-skip" onClick={home}>Überspringen <SkipForward size={15}/></button> :
       <>
-        {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{elapsed.current=0;cut(0)}}><RotateCcw size={16}/> Intro</button>}
-        <button className="aero-cta run-start" onClick={home}>Start your run <ChevronsRight /></button>
+        {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{track.stop();elapsed.current=0;cut(0)}}><RotateCcw size={16}/> Intro</button>}
+        <button className="aero-cta run-start" data-quiet onClick={()=>{
+          track.stop();
+          try { entrance(); } catch { /* Audio must never block the entrance. */ }
+          home();
+        }}>Start your run <ChevronsRight /></button>
         <nav className="run-shortcuts" aria-label="Direkteinstieg">
           <Link to="/races" onClick={letsRace} replace><Zap aria-hidden/>Sprint</Link>
           <Link to="/routes" replace><Route aria-hidden/>Street Routes</Link>

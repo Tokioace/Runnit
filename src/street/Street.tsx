@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'rea
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './motion/announcer'
+import { stopFans } from './motion/openingAudio'
 import { mountButtonSounds } from './motion/interfaceSound'
 import { useRaceMusic } from '../hooks/useRaceMusic'
 import { configureLobby, mountBackgroundMusic } from '../lib/backgroundMusic'
@@ -172,6 +173,7 @@ export default function Street(){
   },[])
   useRaceMusic(['/intro','/demo','/start'].includes(pathname)?'running':'menu')
   useEffect(()=>{
+    if(pathname!=='/')stopFans()
     if(pathname!=='/races')leaveRaceMenu()
     if(['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(pathname))warmAnnouncer()
   },[pathname])

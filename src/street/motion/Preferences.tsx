@@ -1,5 +1,5 @@
 import { cityMode } from '../city/mode';
-import { toggleButtons, buttonsEnabled } from './interfaceSound';
+import { toggleButtons, buttonsEnabled, timbres, chooseStyle, buttonStyle } from './interfaceSound';
 import { Clapperboard, GraduationCap, Headphones } from 'lucide-react';
 import { announcerEnabled, audition, toggleAnnouncer, type Call } from './announcer';
 import { lobbyPosition } from '../../lib/backgroundMusic';
@@ -55,6 +55,7 @@ function Deck(){
 }
 
 function Controls({ userId }: Identity) {
+  const [style,select]=useState(buttonStyle);
   const [buttons,setButtons]=useState(buttonsEnabled);
   const [bends, enableBends] = useState(() => readPref(userId, 'bends') === 'on');
   const { coach, audio, haptic, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
@@ -82,11 +83,17 @@ function Controls({ userId }: Identity) {
       <label>Haptik beim Rennen<input type="checkbox" checked={haptic} onChange={toggleHaptics}/></label>}
     {notice && <p role="alert">{notice}</p>}
     <AudioSettings track={<Deck/>} />
-    <label>Menüsounds · Tschk
+    <label>Menüsounds
       <input type="checkbox" data-quiet checked={buttons} onChange={event=>{
         setButtons(event.currentTarget.checked);toggleButtons(event.currentTarget.checked);
       }}/>
     </label>
+    {buttons&&<div className="run-timbres" role="group" aria-label="Menüklang">
+      {timbres.map(name=><button type="button" className="aero-button" key={name}
+        aria-pressed={name===style} data-quiet onClick={()=>{chooseStyle(name);select(name)}}>
+        {name}
+      </button>)}
+    </div>}
     <Announcer />
     <div className="run-replay">
       {cityMode?<Link to="/map" className="aero-button">Demo-Karte</Link>:<Link to="/coach" className="aero-button"><GraduationCap size={19} aria-hidden/> Tutorial</Link>}
