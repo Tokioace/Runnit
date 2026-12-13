@@ -5,7 +5,7 @@ import { frameFor, renderer, type Lens } from './renderer';
 
 type Props = Identity & { look:Look; frame:Frame; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
-export type Capture = { remember:()=>void; rotate:()=>void };
+export type Capture = { remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,8 +75,8 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   return {
     wake,rotate,
     restore(){gpu.draw(lens,yaw,reduced.matches?0:previous/1000);},
-    aim(next:Frame) {
-      if(next!==frame){
+    aim(next:Frame,center=false) {
+      if(next!==frame||center){
         frame=next;
         const yaw=frame==='shoes'?-1.37:-.55;
         targetYaw=yaw+Math.round((targetYaw-yaw)/(2*Math.PI))*2*Math.PI;
@@ -139,7 +139,20 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
   useEffect(()=>{
     if(active)camera.current?.aim(frame);
   },[active,frame]);
+  function capture(frame:Frame,width:number,height:number){
+    const target=document.createElement('canvas');
+    target.width=width;target.height=height;
+    device.current.copy(target,frame,-.44);
+    return target.toDataURL('image/webp',.94);
+  }
   useImperativeHandle(ref,()=>({
+    center:()=>camera.current?.aim('body',true),
+    thumbnail(){
+      if(!device.current||!active)return;
+      try { return capture('body',176,376); }
+      catch { return undefined; }
+      finally { camera.current?.restore(); }
+    },
     rotate:()=>camera.current?.rotate(),
     remember(){
       const gpu=device.current;
@@ -147,12 +160,6 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
       // Cache art locally, keyed to this exact appearance. Lists and races
       // consume only the resulting portrait, with no extra WebGL context.
       try {
-        const target=document.createElement('canvas');
-        function capture(frame:Frame,width:number,height:number){
-          target.width=width;target.height=height;
-          gpu.copy(target,frame,-.44);
-          return target.toDataURL('image/webp',.94);
-        }
         const body=capture('body',176,376);
         const portrait=capture('portrait',160,160);
         const head=capture('head',144,144);

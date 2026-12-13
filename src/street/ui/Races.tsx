@@ -1,9 +1,10 @@
+import { sprintSelection, rememberSprint } from './sprintSelection';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { api } from '../api';
-import { SPRINT_DISTANCES, requestedSprint, type SprintDistance as Distance } from '../../lib/sprintDistance';
+import { SPRINT_DISTANCES, type SprintDistance as Distance } from '../../lib/sprintDistance';
 import { nearbyTracks, sprintFinish, type Track } from './sprintLocations';
 import './races.css';
 
@@ -130,8 +131,9 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
 
 export default function Races({ userId }: { userId?:string }) {
   const [params, setParams] = useSearchParams();
-  const distance = params.has('distance') ? requestedSprint(params.toString()) : 60;
-  const mode = modes.find(item => item.id === params.get('mode')) ?? modes[0];
+  const {distance,mode:selected}=sprintSelection(params.toString(),60)
+  const mode = modes.find(item => item.id === selected.id) ?? modes[0];
+  useEffect(()=>rememberSprint('distance='+distance+'&mode='+mode.id),[distance,mode.id]);
   const map = '/map?distance='+distance;
   const href = mode.id === 'live' ? '/map?distance='+distance : '/ghost-run?mode='+mode.id+'&distance='+distance;
   const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>

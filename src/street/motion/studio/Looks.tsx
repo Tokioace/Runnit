@@ -1,0 +1,86 @@
+import { useRef, useState } from 'react';
+import { Check, Layers, Plus, Trash2, X } from 'lucide-react';
+import Runner from '../Runner';
+import { choices, parseLook, readPref, writePref, type Identity, type Look } from '../settings';
+
+type Entry = {look: Look; art?: string};
+type Props = Identity & {look:Look; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
+const slots=[1,2,3];
+const fields=Object.keys(choices) as (keyof Look)[];
+const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
+
+// A slot is one atomic local preference. The small body render is optional,
+// and is never written to the active portrait cache or account backup.
+function readSlot(userId:string|undefined,id:number):Entry|null {
+  try {
+    const data=JSON.parse(readPref(userId,'locker-'+id)||'null');
+    if(!data?.look)return null;
+    const look=parseLook(data.look);
+    if(!same(look,data.look))return null;
+    const art=data.art;
+    return typeof art==='string' && art.length<300000 && /^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(art)
+      ? {look,art} : {look};
+  } catch {return null;}
+}
+
+export default function Looks({userId,look,thumbnail,apply}:Props){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [items,set]=useState<(Entry|null)[]>([]);
+  const [pending,remove]=useState<number>();
+  const [status,notify]=useState('');
+  function refresh(){set(slots.map(id=>readSlot(userId,id)));}
+  function store(id:number,clear=false){
+    const name='locker-'+id;
+    const value=clear?'':JSON.stringify({look,art:thumbnail()});
+    const ok=writePref(userId,name,value)||(!clear&&writePref(userId,name,JSON.stringify({look})));
+    remove(undefined);
+    refresh();
+    notify(ok?'Look '+id+(clear?' entfernt.':' auf diesem Gerät abgelegt.'):'Kein Zugriff auf den Gerätespeicher.');
+  }
+  return <>
+    <button className="kit-glass kit-closet" aria-label="Meine Looks" aria-haspopup="dialog"
+      onClick={()=>{refresh();remove(undefined);notify('');dialog.current?.showModal();}}>
+      <Layers size={19}/>Looks
+    </button>
+    <dialog ref={dialog} className="kit-looks aero-glass" aria-label="Meine Looks">
+      <div className="kit-title">
+        <h2 className="aero-title">Meine Looks</h2>
+        <button className="kit-glass" aria-label="Looks schließen" onClick={()=>dialog.current?.close()}><X/></button>
+      </div>
+      <p>Speichere bis zu drei Looks auf diesem Gerät. Tippe zum Anprobieren auf einen Runner.</p>
+      <div className="kit-slots">
+        {items.map((item,index)=>{
+          const id=slots[index];
+          const current=item&&same(look,item.look);
+          const title='Look '+id;
+          return <div key={id}>
+            <button className="kit-slot" aria-current={current||undefined}
+              aria-label={title+(item?' anprobieren':' ablegen')}
+              onClick={()=>{
+                if(!item){store(id);return;}
+                dialog.current?.close();
+                if(!current)apply(item.look,id);
+              }}>
+              <b>0{id} {current&&<Check size={17} strokeWidth={3}/>}</b>
+              <span className="kit-stage" aria-hidden>
+                {item?item.art?<img src={item.art} alt=""/>:<Runner look={item.look} frame="body"/>:<Plus size={32}/>}
+              </span>
+              <strong>{item?choices.top[item.look.top]:'Ablegen'}</strong>
+              {item&&<span className="kit-stripes" style={{backgroundColor:choices.fabric[item.look.fabric],
+                borderColor:choices.accent[item.look.accent]}}/>}
+              {!item&&<span className="kit-stripes" aria-hidden/>}
+            </button>
+            {item&&<button className="kit-remove" aria-label={title+' entfernen'} onClick={()=>remove(id)}>
+              <Trash2 size={17}/>
+            </button>}
+          </div>;
+        })}
+      </div>
+      {pending?<div className="kit-confirm">
+        <span>Look {pending} entfernen?</span>
+        <button onClick={()=>remove(undefined)}>Nein</button>
+        <button onClick={()=>store(pending,true)}>Ja</button>
+      </div>:<p role="status">{status||'Dein Profil ändert sich erst mit „Look speichern“.'}</p>}
+    </dialog>
+  </>;
+}

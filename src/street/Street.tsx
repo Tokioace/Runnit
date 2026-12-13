@@ -23,6 +23,7 @@ import './street.css'
 import './challengeMap.css'
 import { HistoryView } from './Result'
 
+const Reaction=lazy(()=>import('./ui/Reaction'))
 const Preview=lazy(()=>import('./ui/RacePreview'))
 const Intro=lazy(()=>import('./motion/Intro'))
 const Creator=lazy(()=>import('./motion/Creator'))
@@ -160,7 +161,7 @@ export default function Street(){
   if(first && pathname==='/')return <Navigate replace to="/intro"/>
   const account={userId:auth.user?.id,name:auth.user?.displayName}
   const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
-  const fullscreen=['/intro','/login','/demo'].includes(pathname)
+  const fullscreen=['/intro','/login','/demo','/start'].includes(pathname)
   return <div className="dark" key={account.userId||'guest'}>
     <Suspense fallback={<Loading/>}>
       <Routes>
@@ -169,6 +170,7 @@ export default function Street(){
         <Route path="/coach" element={<Home {...account}/>}/>
         <Route path="/login" element={auth.user?<Navigate to="/" replace/>:<Login/>}/>
         <Route path="/demo" element={<Preview {...account}/>}/>
+        <Route path="/start" element={<Reaction {...account}/>}/>
         <Route path="/settings" element={<main className="aero-page st-settings"><div className="aero-wrap st-stack">
           <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>
           <Preferences {...account}/>

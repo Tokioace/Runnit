@@ -6,7 +6,7 @@
   font:italic 900 1.1rem var(--aero-font); text-transform:uppercase;
 }
 .run-frame {
-  position:absolute; inset:0; width:min(100%,760px,68dvh); margin:auto; overflow:hidden;
+  position:absolute; inset:0; z-index:0; width:min(100%,760px,68dvh); margin:auto; overflow:hidden;
   container-type:size; background:radial-gradient(ellipse at 32% 54%,#016db7,#001432 60%,#000913);
   box-shadow:0 0 80px #0111329c;
 }
@@ -16,7 +16,7 @@
 }
 .run-film[data-paused=true] :is(*,*:before,*:after) { animation-play-state:paused!important }
 .run-skip.aero-button,.run-start.aero-cta,.run-music.aero-button {
-  position:absolute; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top));
+  position:absolute; z-index:8; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top));
   width:auto; gap:7px; padding:6px 14px; display:flex;
   border-radius:30px; background:linear-gradient(170deg,#7ccff9b0,#033981e6 50%,#024995af);
   box-shadow:0 3px 14px #00266e85,inset 0 1px 5px #edffffce;
@@ -249,7 +249,7 @@
   animation:film-hero 1.2s both;
 }
 .run-arc {
-  position:absolute; width:156%; left:-32%; height:37%; top:36%;
+  position:absolute; width:156%; left:-32%; height:37%; bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 7dvh);
   border-bottom:1.2cqw solid #ceff35; border-radius:50%; transform:rotate(-14deg);
   box-shadow:0 1cqw 2cqw #08bbff,inset 0 -1cqw 1cqw #fff;
   mask-image:linear-gradient(transparent 66%,black 90%);
@@ -346,4 +346,67 @@
   from{opacity:0;transform:translate(-45%,95%) scale(.1)}
   30%{opacity:.97}
   to{opacity:0;transform:translate(24%,-180%) rotate(71deg)}
+}
+
+.run-listen.aero-button {
+  position:absolute;z-index:8;bottom:max(7%,env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;
+  width:fit-content;background:var(--aero-glass);border-radius:26px;
+}
+/* Final storyboard. Keep the mark above the new direct-entry controls,
+   including the home indicator inset when launched standalone. */
+.run-film {
+  --run-foot:max(1dvh,env(safe-area-inset-bottom));
+  --run-jump:clamp(54px,7.8dvh,78px);
+  --run-action:calc(var(--run-foot) + var(--run-jump) + 22px);
+}
+.run-start.aero-cta {bottom:var(--run-action)}
+.run-brand {bottom:calc(var(--run-action) + clamp(50px,7dvh,74px) + 2.8dvh)}
+.shot-8 .run-frame:after {
+  background:linear-gradient(180deg,#01276f66,transparent 11%,transparent 73%,#00368680 84%,#001839ef);
+}
+.run-shortcuts {
+  position:absolute;z-index:8;bottom:var(--run-foot);inset-inline:0;margin:auto;display:grid;
+  grid-template-columns:1fr 1.32fr 1fr 1fr;width:min(96%,510px,64dvh);
+}
+.run-shortcuts a {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:4px;min-height:var(--run-jump);color:white;
+  font:italic 780 clamp(.68rem,3.2vw,.91rem)/1.08 var(--aero-font);
+  text-shadow:0 2px 3px #00132d;
+}
+.run-shortcuts a svg {
+  background:var(--aero-glass);border:1px solid #d5faff;border-radius:50%;
+  box-shadow:var(--aero-rim);width:clamp(34px,5.3dvh,52px);height:auto;padding:7px;
+}
+.run-shortcuts a:is(:active,:focus-visible,:hover) svg {color:var(--aero-navy);background:var(--aero-press)}
+@media(max-height:520px) {
+  .run-shortcuts {width:min(95%,480px);grid-template-columns:1fr 1.6fr 1fr 1fr}
+  .run-shortcuts a {flex-direction:row;font-size:.73rem}
+  .run-shortcuts a svg {width:23px;padding:2px}
+  .run-film {--run-jump:44px;--run-action:calc(var(--run-foot) + 55px)}
+  .run-brand span {display:none}
+}
+/* A portrait crop becomes a shoulder shot in landscape. The race ends at
+   the left edge of the lockup and the controls keep the right-hand lane. */
+@media(min-aspect-ratio:6/5) and (min-width:560px) {
+  :is(.shot-7,.shot-8) .run-frame {
+    width:100%;background:linear-gradient(167deg,transparent 35%,#0154a840 56%,#00173c99);
+  }
+  :is(.shot-7,.shot-8) .run-print {
+    width:51%;background-position:50% 16%;
+    mask-image:linear-gradient(91deg,#000 78%,transparent 97%);
+  }
+  .run-brand {left:46%;width:51%;bottom:46%}
+  .run-brand span {display:block;font-size:clamp(10px,1.7vw,21px)}
+  .run-start.aero-cta {
+    left:43%;width:min(40vw,590px);bottom:26%;min-height:clamp(46px,12dvh,82px);
+    font-size:clamp(16px,min(3vw,6.3dvh),34px);white-space:nowrap;
+  }
+  .run-shortcuts {
+    left:43%;width:min(50%,610px);bottom:max(4%,env(safe-area-inset-bottom));
+    grid-template-columns:1fr 1.4fr 1fr 1fr;
+  }
+  .run-shortcuts a {flex-direction:column;font-size:clamp(.65rem,1.6vw,1.05rem)}
+  .run-shortcuts a svg {width:clamp(28px,8.6dvh,52px);padding:5px}
+  .run-arc {width:113%;left:-2%;bottom:48%;transform:rotate(-14deg);opacity:.65}
 }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronsRight, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { getMusicPreferences, setMusicPreferences } from '../../lib/backgroundMusic';
 import Sprinter, { animateSprinter, type Rig } from './Sprinter';
 import { getLook, writePref, type Identity, type Look } from './settings';
 import { openTrack } from './introTrack';
+import { hearCut } from './introSound';
 import './intro.css';
 
 // The ninth shot holds until the player taps. The first eight follow the
@@ -134,6 +135,8 @@ export default function Intro({ userId }: Identity) {
   const [visible, show] = useState(() => !document.hidden);
   const [music, setMusic] = useState(getMusicPreferences);
   const elapsed = useRef(0);
+  const started = useRef(0);
+  const [blocked, setBlocked] = useState(false);
   const look = useMemo(() => getLook(userId), [userId]);
   useEffect(() => {
     writePref(undefined, 'intro', 'seen');
@@ -160,9 +163,10 @@ export default function Intro({ userId }: Identity) {
     }
   },[shot,visible]);
   useEffect(() => {
+    started.current=performance.now()-elapsed.current;
     const duration=shots[shot][0];
     if (!visible || !duration) return;
-    const start=performance.now()-elapsed.current;
+    const start=started.current;
     const timeout = window.setTimeout(() => {
       elapsed.current=0;
       cut(shot + 1);
@@ -172,6 +176,10 @@ export default function Intro({ userId }: Identity) {
       if(document.hidden)elapsed.current=Math.max(0,performance.now()-start);
     };
   }, [shot, visible]);
+  useEffect(()=>{
+    if(!visible || reduce || !music.enabled || !music.volume) return;
+    return hearCut(shot,started.current,setBlocked);
+  },[shot,visible,reduce,music]);
   const home = () => go('/', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}>
     <div className="run-frame" aria-hidden="true">
@@ -204,10 +212,20 @@ export default function Intro({ userId }: Identity) {
         setMusicPreferences(next);
         setMusic(next);
       }}>{music.enabled ? <Volume2 size={20}/> : <VolumeX size={20}/>}</button>
+    {shot < finalShot && blocked && music.enabled && music.volume>0 &&
+      <button className="aero-button run-listen" onClick={()=>setMusicPreferences(music)}>
+        <Volume2 size={18} aria-hidden/> Ton aktivieren
+      </button>}
     {shot < finalShot ? <button className="aero-button run-skip" onClick={home}>Überspringen <SkipForward size={15}/></button> :
       <>
         {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{elapsed.current=0;cut(0)}}><RotateCcw size={16}/> Intro</button>}
         <button className="aero-cta run-start" onClick={home}>Start your run <ChevronsRight /></button>
+        <nav className="run-shortcuts" aria-label="Direkteinstieg">
+          <Link to="/races" replace><Zap aria-hidden/>Sprint</Link>
+          <Link to="/routes" replace><Route aria-hidden/>Street Routes</Link>
+          <Link to="/rivals" replace><Trophy aria-hidden/>Rivals</Link>
+          <Link to="/leaderboard" replace><ChartNoAxesColumn aria-hidden/>Rankings</Link>
+        </nav>
       </>}
   </main>;
 }

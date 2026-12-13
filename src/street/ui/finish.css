@@ -109,21 +109,73 @@
   .dark .st-result .st-verdict b { font-size:1.65rem; }
 }
 .dark .st-readout small em { font:500 .78rem/1.1 var(--aero-font); color:#d5faff; text-transform:none; letter-spacing:0; }
-.dark .st-lane { position:relative; height:2px; margin:4px 23px 0 0; z-index:1; }
-.dark .st-lane div { position:absolute; top:4px; width:100%; pointer-events:none; }
-.dark .st-lane :is(svg,img) { display:block; width:23px; height:23px; border-radius:50%; border:1px solid #cef7ff; background:#0b3966; }
-.dark .st-cuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
-.dark .st-cuts button {
-  min-height:58px; min-width:0; font:italic 780 .84rem/1.2 var(--aero-font);
-  color:white; background:#092648ba; border-radius:9px; border:1px solid #86d5f377; overflow:hidden;
+.dark .st-lane {
+  --frame:clamp(64px,9.75dvh,108px); position:relative; isolation:isolate; overflow:hidden;
+  height:var(--frame); margin:5px 0 2px; border:1px solid #c6f7ffcc; border-radius:12px;
+  background:linear-gradient(#1068ab,#051d4c); box-shadow:0 1px 5px #00234e;
 }
-.dark .st-cuts i { display:block; height:clamp(27px,4.7dvh,60px); background:center 46% / cover no-repeat; }
-.dark .st-cuts button:nth-child(1) i { background-image:url('/street/start-line.webp'); background-position:center 73%; }
-.dark .st-cuts button:nth-child(2) i { background-image:url('/street/skyline-sprint.webp'); background-position:center 29%; }
-.dark .st-cuts button:nth-child(3) i { background-image:url('/street/duel.webp'); background-position:right center; }
-.dark .st-cuts button:nth-child(4) i { background-image:url('/street/finish.webp'); }
-.dark .st-cuts button[aria-current] { border-color:var(--aero-lime); color:var(--aero-lime); box-shadow:0 0 9px #baff1375; }
-.dark .st-cuts button small { display:block; font-size:.75rem; color:#d5eeff; letter-spacing:0; padding-bottom:2px; }
+.dark .st-stadium {
+  position:absolute; inset:0 -22% 0 0;
+  background:linear-gradient(#0053a545,transparent 58%,#002453aa 95%),url('/street/intro-arena.webp') center 69% / 100% 216% no-repeat;
+}
+.dark .st-hashmarks {
+  position:absolute; inset:76% -90px 8% 0;
+  background:repeating-linear-gradient(90deg,transparent 0 86px,#9edfffbd 86px 88px);
+  transform-origin:center;
+  border-radius:2px;
+  border-block:1px solid #dbffffaf;
+}
+.dark .st-straight { position:absolute; inset:0 calc(var(--frame)*.42); }
+.dark .st-straight input[type=range] {
+  position:absolute; inset:0 -8px; width:calc(100% + 16px); height:100%; margin:0; padding:0;
+  cursor:ew-resize; opacity:0;
+}
+.dark .st-lane:has(:focus-visible) { outline:2px solid var(--aero-lime); }
+.dark .st-lane[data-photo=true] .st-finish-post { opacity:.28; }
+.dark .st-lane[data-photo=true]::after {
+  content:""; position:absolute; left:0; top:3px; width:28%; height:24px;
+  pointer-events:none; transform:skewX(-18deg); mask-image:linear-gradient(to right,#000,transparent);
+  background:repeating-conic-gradient(#fff 0 25%,#001737 25% 50%) 0 0/24px 24px;
+}
+.dark .st-finish-post {
+  position:absolute; left:100%; bottom:10%; height:86%; width:3px;
+  background:linear-gradient(90deg,#011334,#cbefff,#a9ffff);
+}
+.dark .st-finish-post::before {
+  content:""; position:absolute; top:0; left:2px; width:24px; height:18px;
+  background:repeating-conic-gradient(#fff 0 25%,#001737 25% 50%) 0 0/12px 12px;
+  border:1px solid white; box-shadow:0 2px 6px #002c57;
+}
+.dark .st-gates,.dark .st-progress {
+  position:absolute; bottom:5%; width:100%; height:3px; border-radius:6px; background:#074372;
+}
+.dark .st-gates { display:flex; align-items:center; justify-content:space-between; }
+.dark .st-gates i { width:7px; height:7px; border:1px solid #041c43; border-radius:50%; background:#dbfaff; }
+.dark .st-gates i[data-cleared=true],.dark .st-progress { background:var(--aero-lime); box-shadow:0 0 6px #83f51888; transform-origin:left; }
+.dark .st-pacer { position:absolute; inset:0; }
+.dark .st-pacer::before {
+  content:""; position:absolute; height:10%; width:65px; left:-33px; bottom:8%;
+  background:radial-gradient(ellipse,#000828c2,transparent 68%);
+}
+.dark .st-pacer[data-moving=true]::after {
+  content:""; position:absolute; width:110px; height:16%; left:-112px; top:39%; z-index:-1;
+  background:linear-gradient(to left,#eeffac,#bfff00a6 35%,transparent);
+  clip-path:polygon(0 10%,100% 23%,100% 65%,42% 100%,81% 65%,15% 54%,89% 45%);
+}
+.dark .st-pacer .stride {
+  position:absolute; bottom:4%; left:0; height:94%; width:auto; overflow:visible; transform:translateX(-45%);
+  filter:drop-shadow(0 0 1px #fff) drop-shadow(1px 2px 1px #01254c8c);
+}
+@media (prefers-reduced-motion:reduce) {
+  .dark .st-lane :is(.st-stadium,.st-hashmarks) { transform:none!important; }
+}
+.dark .st-cuts { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
+.dark .st-cuts button {
+  min-height:44px; min-width:0; font:italic 780 .84rem/1.2 var(--aero-font);
+  color:white; background:#092648ba; border-radius:9px; border:1px solid #86d5f377;
+}
+.dark .st-cuts button[aria-current] { border-color:var(--aero-lime); color:var(--aero-lime); background:#244f42c9; }
+.dark .st-cuts button small { display:block; font-size:.78rem; color:#d5eeff; letter-spacing:0; padding-bottom:2px; }
 .dark .st-transport { display:flex; align-items:center; gap:9px; }
 .dark .st-transport button { min-width:44px; min-height:44px; display:grid; place-items:center; font-weight:800; position:relative; isolation:isolate; }
 .dark .st-transport button::before {
@@ -173,4 +225,21 @@
 }
 @media(forced-colors:active) {
   .dark .st-verdict b { -webkit-text-fill-color:CanvasText; filter:none; }
+}
+
+/* Keep export on its own row and the two secondary destinations together.
+   Save status, sensor warnings and retry actions retain the full width. */
+.dark [data-sprint=finished]:has(.st-result) .runnit-ghost-finish {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:9px 10px;
+}
+.dark [data-sprint=finished]:has(.st-result) .runnit-ghost-finish>:not(.runnit-ghost-secondary) {
+  grid-column:1/-1;
+}
+.dark [data-sprint=finished]:has(.st-result) .runnit-ghost-finish>.runnit-ghost-secondary {
+  display:grid; place-items:center; padding:6px; letter-spacing:0;
+}
+@media (max-height:730px) {
+  .dark .st-result { gap:5px; }
+  .dark .st-result header { min-height:clamp(142px,22dvh,160px); }
+  .dark .st-result .st-timeline { padding-block:5px; }
 }

@@ -8,6 +8,13 @@ export default defineConfig({
   envDir:false, envPrefix:'STREET_PREVIEW_',
   plugins:[react(),{
     name:'street-only',enforce:'pre',
+    transformIndexHtml(html) {
+      return html.replace('/manifest.webmanifest','/street/app.webmanifest')
+        .replace('<title>Runnit</title>',`
+          <link rel="icon" type="image/svg+xml" href="/street/mark.svg" />
+          <link rel="apple-touch-icon" sizes="180x180" href="/street/mark-180.png" />
+          <title>RUNNIT · Street Rivals</title>`)
+    },
     resolveId(id,importer){
       if(importer?.endsWith('/src/main.tsx') && id==='./App') return resolve('src/street/Street.tsx')
       if(/\/supabaseClient(?:\.ts)?$/.test(id)) return resolve('src/street/localClient.ts')

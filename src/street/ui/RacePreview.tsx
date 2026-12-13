@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import { getLook } from '../motion/settings'
@@ -14,7 +14,7 @@ type PreviewProps = { distance:number, path?:Point[], userId?:string }
 
 // The local demo reuses the film rig. Its clock only advances while the
 // preview is running. Context loss and reduced motion keep a still reference.
-type DemoFrame={elapsed:number, gap:number, remaining:number, stadium:boolean}
+type DemoFrame={elapsed:number, gap:number, remaining:number, stadium:boolean, photo:boolean}
 function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame) {
   const {stadium,elapsed}=frame
   const w=stadium?480:260
@@ -59,7 +59,7 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
   useEffect(()=>{
     latest.current=frame
     if(track.current && canvas.current)render(track.current,canvas.current,frame)
-  },[frame.elapsed,frame.stadium,frame.gap,frame.remaining])
+  },[frame.elapsed,frame.stadium,frame.gap,frame.remaining,frame.photo])
   const approach=Math.min(1,Math.max(0,1-gap/.52))
   return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
     transform:'translateX('+Math.round(approach*65)+'%) scale('+(1+.48*approach)+')',
@@ -70,6 +70,7 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
 function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const {search}=useLocation()
   const [stadium,setStadium]=useState(()=>new URLSearchParams(search).get('view')==='stadium')
+  const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)
   const [time,draw]=useState(0)
   const position=useRef(0)
@@ -77,13 +78,16 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const end=3000+runMs
   const finished=time>=end
   const counting=time<3000
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(paused||finished)return
     let frame=0
-    const start=performance.now()-position.current
+    const start=performance.now()
+    const offset=position.current
+    let last=start
     const tick=(now:number)=>{
-      const next=Math.min(end,now-start)
-      if(next-position.current>=32||next===end){
+      const next=Math.min(end,offset+Math.max(0,now-start)*(photo?.25:1))
+      if(now-last>=31||next===end){
+        last=now
         position.current=next
         draw(next)
       }
@@ -93,7 +97,14 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     document.addEventListener('visibilitychange',hide)
     frame=requestAnimationFrame(tick)
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide)}
-  },[paused,finished,end])
+  },[paused,finished,end,photo])
+  const finishClip=end-1500
+  function seek(ms:number,slow:boolean,freeze=false){
+    position.current=ms
+    draw(ms)
+    closeUp(slow)
+    pause(freeze)
+  }
   const phase=counting?'countdown':finished?'finished':'running'
   const fraction=Math.max(0,(time-3000)/runMs)
   const progress=fraction*(1-(1-fraction)**5)
@@ -105,14 +116,14 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const gapLabel=(gap>0?'−':'+')+Math.abs(gap).toFixed(2).replace('.',',')+' s'
   const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
   const clock=seconds.toFixed(2).replace('.',',')
-  return <section className="sr-preview" data-sprint={phase} data-paused={paused} aria-label="Rennvorschau">
+  return <section className="sr-preview" data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label="Rennvorschau">
     <header>
       <Wordmark/>
       {!path&&!finished&&<button className="aero-button demo-camera" aria-label="3D-Kamera" aria-pressed={stadium}
         onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
       <button className="aero-button" aria-label="Vorschau schließen" onClick={exit}><X/></button>
     </header>
-    <div className="demo-label">DEMO · {path?'STREET ROUTES':'SPRINT'} · {total} m</div>
+    <div className="demo-label">DEMO · {path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT'} · {total} m</div>
     {counting?<div className="demo-count">
       <div className="race-arcade-caption">Start in</div>
       <div className="race-arcade-time-ring">
@@ -136,9 +147,14 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
             <div><span>Zum Ghost</span><b data-lead={gap<=0}>{gapLabel}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds} gap={gap} userId={userId}/>}
+      {!path&&<Pacer photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds} gap={gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
+      {photo&&paused&&<label className="demo-jog">
+        <span>Zielsprint</span>
+        <input aria-label="Zeitlupe spulen" type="range" min={finishClip} max={end-1} step={1}
+          value={Math.round(time)} aria-valuetext={clock+' Sekunden'} onChange={e=>seek(e.currentTarget.valueAsNumber,true,true)}/>
+      </label>}
       <div className="demo-ends"><span>{path?'Start':'0 m'}</span>
         <span>{path?'Ziel':total+' m'}</span></div>
       <div className="runnit-ghost-progress" role="progressbar" aria-label="Vorschau" aria-valuenow={Math.floor(progress*100)}>
@@ -147,7 +163,10 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     </>}
     <footer>
       <p>{path?'Zeitraffer · ':''}Ohne GPS · Keine Wertung oder Speicherung</p>
-      {finished?<button className="aero-cta" onClick={()=>{position.current=0;draw(0);pause(false)}}><RotateCcw/>Nochmal ansehen</button>
+      {finished&&!path&&<button className="aero-cta demo-slow" onClick={()=>{setStadium(true);seek(finishClip,true)}}>
+        <Clapperboard/> Zielsprint in Zeitlupe
+      </button>}
+      {finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
         :<button className="aero-button" onClick={()=>pause(!paused)}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>}
       <button className="aero-button" onClick={exit}>Zurück zur Auswahl</button>
     </footer>

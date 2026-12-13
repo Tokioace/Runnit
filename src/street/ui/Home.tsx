@@ -1,6 +1,7 @@
+import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
 import { useEffect, useId, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, ChartNoAxesColumnIncreasing, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
 import { createFinishRefresh } from '../../lib/finishRefresh';
@@ -109,7 +110,7 @@ export function SprintNumber({ distance }: {distance:number}) {
   </div>;
 }
 
-function Standings({userId,distance}:{userId?:string;distance:number}){
+function Standings({userId,distance,sprint}:{userId?:string;distance:number;sprint:number}){
   const [scores, setScores] = useState<Board['scores']>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -129,7 +130,6 @@ function Standings({userId,distance}:{userId?:string;distance:number}){
     return ()=>{close();update.close();controller.abort();};
   },[userId,distance,attempt]);
   return <section className="aero-glass sr-standings">
-
     <Link to={'/leaderboard?distance='+distance+'&all=1'}><h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>· {distance} m · Global</span></h2><ChevronRight aria-hidden /></Link>
     {scores?.length ? <ol>{scores.map(entry => (
       <li key={entry.id}>
@@ -141,14 +141,20 @@ function Standings({userId,distance}:{userId?:string;distance:number}){
     ))}</ol> : failed
       ? <button className="aero-button" onClick={()=>retry(i=>i+1)}>Rangliste neu laden</button>
       : <p role="status">{scores ? 'Der erste Platz ist noch frei.' : 'Lade Rangliste …'}</p>}
-    {scores?.length===0 && userId && <Link className="sr-first" to={'/map?distance='+distance}>Zum Duell <ChevronsRight size={17} aria-hidden /></Link>}
+    <Link className="sr-lights" to={'/start?distance='+sprint}>
+      <span className="sr-lamps" aria-hidden><i/><i/><i/></span>
+      Reaktionsstart <ChevronsRight size={18} aria-hidden />
+    </Link>
   </section>;
 }
 
 function Dashboard({ userId, name }: HomeProps) {
   const { snapshot, failed, refresh } = useSnapshot(userId);
   const { profile, inbox } = snapshot ?? {};
-  const [distance, setDistance] = useState<number>(100);
+  const { search } = useLocation();
+  const [{ distance, mode }, choose] = useState(() => sprintSelection(search));
+  const race = 'distance='+distance+'&mode='+mode.id;
+  useEffect(() => rememberSprint(race), [race]);
   const next = inbox?.next && inbox.next.time > Date.now() ? inbox.next : null;
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
   const takeover = inbox?.notices?.[0];
@@ -156,6 +162,7 @@ function Dashboard({ userId, name }: HomeProps) {
   const best = profile?.records[distance];
   const speed = profile?.dna?.speed;
   const last = profile?.recent?.[0];
+  // Guest summary is a fixed 100 m board. Warm-up follows the selected sprint.
   const rankingDistance=userId?distance:100;
   const map='/map?distance='+distance;
   return (
@@ -195,16 +202,22 @@ function Dashboard({ userId, name }: HomeProps) {
         </header>
         {failed && <div role="alert" className="aero-glass sr-error">Daten nicht verfügbar. <button className="aero-button" onClick={refresh}>Erneut laden</button></div>}
         <div className="sr-panels">
-          <section aria-label="Sprint" className="aero-glass sr-sprint">
+          <section aria-label="Sprint" className="aero-glass sr-sprint" data-discipline={mode.id}>
             <h2 className="aero-title">Nächstes Rennen</h2>
-            <SprintNumber distance={distance}/>
-            <span className="sr-discipline">Sprint</span>
+            <div className="sr-event">
+              <SprintNumber key={race} distance={distance}/>
+              <span aria-hidden className="sr-discipline">{mode.name} <ChevronDown size={17} aria-hidden /></span>
+              <select aria-label="Rennmodus" value={mode.id}
+                onChange={event => choose({ distance, mode: disciplines.find(m => m.id === event.target.value) ?? mode })}>
+                {disciplines.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </div>
             <div className="sr-action">
               <div role="group" aria-label="Sprintdistanz" className="sr-distances">
                 {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
-                  onClick={() => setDistance(m)}>{m}</button>)}
+                  onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>)}
               </div>
-              <Link to={'/races?distance='+distance} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
+              <Link to={'/races?'+race} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>
@@ -234,7 +247,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <h2><MapPin aria-hidden />Street Routes</h2>
             <strong><Route size={16} aria-hidden /> Strecken finden</strong>
           </Link>
-          <Standings key={rankingDistance} userId={userId} distance={rankingDistance}/>
+          <Standings key={rankingDistance} userId={userId} distance={rankingDistance} sprint={distance}/>
         </div>
       </div>
     </main>

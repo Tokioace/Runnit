@@ -315,3 +315,75 @@
 @media(max-height:610px){
   .run-atelier .kit-gallery {top:52%;max-height:78%}
 }
+
+/* Each local look shares the studio's rim light and platform perspective. */
+.run-atelier .kit-closet {flex-direction:column;gap:1px;color:#dcf7ff;font:italic 780 11px/1 var(--aero-font)}
+.run-atelier .kit-closet svg {color:var(--aero-lime)}
+.run-atelier .kit-actions {gap:clamp(4px,1.5vw,9px);margin-inline:2%}
+.run-atelier .kit-actions>.kit-glass {flex-shrink:0}
+@media(max-width:350px){
+  .run-atelier .kit-actions button.aero-cta {font-size:14px;gap:3px}
+  .run-atelier .kit-actions .aero-cta svg {display:none}
+}
+.run-atelier .kit-looks {
+  overflow:auto;position:fixed;inset:0;margin:auto;max-height:92dvh;
+  width:min(95vw,490px);padding:clamp(10px,3vw,16px);
+  color:white;text-align:left;
+  background:linear-gradient(163deg,#177fbe,#031c41 18%,#06487c 66%,#02142c);
+  border:1px solid #d5faff;border-radius:26px;box-shadow:var(--studio-rim);
+}
+.kit-looks::backdrop {background:#001125c9;backdrop-filter:blur(5px)}
+.kit-title,.kit-confirm {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.run-atelier .kit-title h2 {margin:0}
+.run-atelier .kit-looks p {font:500 .9rem/1.35 var(--aero-font);margin:10px 0}
+.kit-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.run-atelier .kit-slot {
+  width:100%;min-width:0;padding:4px;
+  flex-direction:column;gap:4px;
+  border-radius:17px;border:1px solid #7ccbf5;
+  background:linear-gradient(150deg,#336f99ce,transparent 30%),linear-gradient(#011933,#1678b9 59%,#012652 83%);
+  box-shadow:var(--studio-rim);
+}
+.run-atelier .kit-slot[aria-current] {border-color:var(--aero-lime);box-shadow:inset 0 0 0 1px var(--aero-lime),0 0 12px #baff004d}
+.kit-slot b {
+  font:italic 880 1rem/1 var(--aero-font);padding:4px 11px 4px 6px;align-self:start;display:flex;gap:6px;
+  background:linear-gradient(115deg,#abedff 80%,transparent 82%);border-radius:11px 0;color:#001c38
+}
+.kit-slot[aria-current] b {background:linear-gradient(115deg,var(--aero-lime) 85%,transparent 87%)}
+.kit-stage {
+  position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:min(42vw,31dvh,240px);
+  background:radial-gradient(ellipse,#8eddffab,transparent 74%);
+}
+.kit-stage:after {
+  content:"";position:absolute;inset:auto 0 0;z-index:-1;height:9%;border-radius:100%;
+  border:1px solid #aeffff;box-shadow:0 2px 0 #147aa4,0 4px 0 #99eafa,0 2px 8px #2ce3ff;
+  background:radial-gradient(ellipse,#032545,#00bcff);
+}
+.kit-stage img,.kit-stage .runner,.kit-stage svg:not(.lucide) {position:absolute;width:100%;height:100%;object-fit:contain}
+.run-atelier .kit-slot strong {font:italic 800 clamp(12px,3.55vw,16px)/1.1 var(--aero-font);margin-top:7px;min-height:2.2em;display:grid;align-content:center}
+.kit-stripes {width:56%;height:6px;transform:skew(-32deg);border-right:12px solid;box-shadow:0 0 0 1px #fff7;margin-bottom:5px}
+.run-atelier .kit-remove {width:100%;color:#dbf4ff}
+.run-atelier .kit-confirm {font:700 .88rem var(--aero-font)}
+.run-atelier .kit-confirm button {background:var(--studio-blue);box-shadow:var(--studio-rim);border-radius:16px}
+.run-atelier .kit-looks p[role=status]{font-size:.82rem;margin-bottom:0}
+.run-atelier .kit-title h2 {
+  font:italic 900 clamp(19px,5.4vw,27px)/1.2 var(--aero-font);
+  text-shadow:0 2px 0 #04477c;
+}
+.kit-title:before {
+  content:"";width:21px;height:20px;margin-left:4px;
+  transform:skew(-25deg);
+  background:linear-gradient(to right,#01cbff 15%,transparent 15% 28%,#7efcff 28% 52%,transparent 52% 64%,var(--aero-lime) 64%);
+}
+.kit-title .kit-glass {margin-left:auto}
+.kit-stripes:not([style]) {border-color:#5bd9ff;background:#05376d}
+.kit-preview[data-frame="body"] .kit-shadow:before {
+  content:"";position:absolute;inset:-10% -3% -37%;border-radius:100%;
+  border-bottom:2px solid var(--kit-accent);
+  border-top:1px solid var(--kit-accent);
+  filter:drop-shadow(0 1px 3px var(--kit-accent));
+  mask-image:linear-gradient(115deg,#000 22%,transparent 23% 26%,#000 27% 68%,transparent 69% 73%,#000 74%);
+}
+@media (max-height:590px) {
+  .run-atelier .kit-options {top:55%}
+}

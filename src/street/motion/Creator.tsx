@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { api } from '../api';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
+import Looks from './studio/Looks';
 import Studio, {type Capture} from './studio/Studio';
 
 const parts: [keyof Look, string][] = [
@@ -115,7 +116,8 @@ function Editor({ userId }: Identity) {
   }
   return <main className="aero-page run-kit run-atelier">
     <div className="aero-wrap">
-      <section className="kit-studio" aria-label="Vorschau">
+      <section className="kit-studio" aria-label="Vorschau"
+        style={{'--kit-accent':choices.accent[look.accent]} as CSSProperties}>
         <header>
           <Link className="kit-glass" aria-label="Zurück zum Profil" to="/profile"><ArrowLeft /></Link>
           <div className="kit-heading">
@@ -166,6 +168,12 @@ function Editor({ userId }: Identity) {
       </section>
       <div className="kit-actions">
         <button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
+        <Looks userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
+          update(next);
+          zoom(false);
+          studio.current?.center();
+          notify('Look '+id+' anprobiert · Mit „Look speichern“ übernehmen');
+        }}/>
         <button className="aero-cta" onClick={() => {
           if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}
           studio.current?.remember();

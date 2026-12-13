@@ -455,7 +455,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
-  const paint=(shot:number,seconds:number,preview?:{gap:number;remaining:number})=>{
+  const paint=(shot:number,seconds:number,preview?:{gap:number;remaining:number;photo:boolean})=>{
     const t=shot===2?seconds-2:seconds;
     const walk=shot===6, overhead=shot===5;
     for(let i=0;i<3;i++){
@@ -475,15 +475,21 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     const dist=733+153*pan-80*crane+22*Math.sin(2*sweep*Math.PI);
     const rush=Math.max(0,Math.min(1,(t-.23)/.77));
     const dive=rush*rush*(3-2*rush);
-    const here:Vector=preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
+    // Separate finish camera for the simulated last strides. Tie the crane
+    // motion to remaining distance so seeking cannot desync it from the feet.
+    const photo=preview?.photo
+    const action=photo?Math.max(0,1-preview.remaining/12):0
+    const tilt=action*action*(3-2*action)
+    const here:Vector=photo?[875-480*tilt,495+285*tilt,305+565*tilt]:
+      preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
       walk?[738-165*t,78+65*t,108-212*t]:
       overhead?[469+226*dive,1230-537*dive,111-182*dive]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
-    const aim=preview?235:walk?187:overhead?83+64*dive:171-39*crane;
+    const aim=photo?229:preview?235:walk?187:overhead?83+64*dive:171-39*crane;
     const f=unit([(overhead?26:44)-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
-    const bank=preview?.023*Math.sin(t*.66):walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
+    const bank=photo?-.089+.11*tilt:preview?.023*Math.sin(t*.66):walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);

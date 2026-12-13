@@ -1,11 +1,12 @@
-import { memo,useState,useEffect,useRef } from 'react'
+import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, History, Pause, Play, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { api } from './api'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
-import Runner from './motion/Runner'
+import Sprinter, { animateSprinter } from './motion/Sprinter'
+import { getLook } from './motion/settings'
 import type { Account } from './Street'
 import './street.css'
 import './ui/timing.css'
@@ -18,22 +19,76 @@ type Run = {
 }
 type Stored = Run & {route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
 
-// Scrubbing and playback move the same portrait. Leave wardrobe changes to
-// Runner’s own subscription instead of rebuilding its SVG on every frame.
-const ReplayPortrait=memo(Runner)
+// Sprint traces can pause or move backwards. A distance jump seeks its
+// first crossing, while time scrubbing preserves every reversal and hold.
+function crossing(points:Progress[],distance:number,ms:number,m:number){
+  if(m<=0)return 0
+  if(m>=distance)return ms
+  const i=points.findIndex(p=>p.m>=m)
+  if(i<=0)return null
+  const a=points[i-1],b=points[i]
+  return Math.round(a.ms+(m-a.m)/(b.m-a.m)*(b.ms-a.ms))
+}
+
+const Athlete=memo(Sprinter)
+const replayTime=(t:number)=>t?formatRaceTime(t):'0,00 s'
+const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
+
+function SprintLane({userId,m,distance,goTo}:{userId:string,m:number,distance:number,goTo:(m:number)=>void}){
+  const rig=useRef<HTMLDivElement>(null)
+  const outfit=useMemo(()=>getLook(userId),[userId])
+  // Horizontal position is trace data. The joint cycle is an illustration,
+  // locked to displacement so a stationary sample holds the exact same pose.
+  const fraction=Math.min(1,Math.max(0,m/distance))
+  useLayoutEffect(()=>{
+    const svg=rig.current?.querySelector('svg')
+    if(!svg)return
+    const launch=Math.max(0,1-m/2)
+    animateSprinter(svg,.08+m/3.8,launch*launch,Math.max(0,1-m/16))
+  },[m])
+  return <div className="st-lane" data-photo={fraction>.9}>
+    <div className="st-stadium" style={{transform:'translateX('+(-fraction*18)+'%)'}}/>
+    <div className="st-hashmarks" style={{transform:'translateX('+(-m*31%88)+'px)'}}/>
+    <div className="st-straight">
+      <div className="st-finish-post"/>
+      <div className="st-gates">
+        {[0,.25,.5,.75,1].map(gate=><i key={gate} data-cleared={m+.01>=distance*gate}/>)}
+      </div>
+      <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
+      <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+fraction*100+'%)'}} ref={rig}>
+        <Athlete athlete={outfit}/>
+      </div>
+      <input type="range" min={0} max={distance} step={.1} value={m}
+        aria-label="Streckenposition im Replay" aria-valuetext={replayDistance(m)}
+        title="Zur ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>
+    </div>
+  </div>
+}
 
 export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'|'distance'|'ms'|'userId'>){
   const [elapsed,seek]=useState(0)
   const [playing,toggle]=useState(false)
   const [rate,speed]=useState(1)
   const pos=useRef(0)
+  const onCourse=path?.length>1
+  const splits=useMemo(()=>{
+    if(onCourse||!points||points.length<2)return []
+    return [0,1,2,3,4].flatMap(index=>{
+      const m=distance*index/4
+      const time=crossing(points,distance,ms,m)
+      return time===null?[]:[{m,time}]
+    })
+  },[points,distance,ms,onCourse])
   useEffect(()=>{
     if(!playing)return
-    let frame:number
+    let frame:number, last=0
     const start=performance.now(), initial=pos.current
     function render(now:number){
       pos.current=Math.min(ms,initial+Math.max(0,now-start)*rate)
-      seek(pos.current)
+      if(pos.current===ms||now-last>=30){
+        seek(pos.current)
+        last=now
+      }
       if(pos.current<ms)frame=requestAnimationFrame(render)
       else toggle(false)
     }
@@ -45,29 +100,31 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
   const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}
+  const jumpDistance=(target:number)=>{
+    const time=crossing(points,distance,ms,target)
+    if(time!==null)jump(time)
+  }
   return <section className="st-timeline aero-glass">
     <div className="st-readout">
-      <small><Play size={14} fill="currentColor" aria-hidden/>Replay{!(path?.length>1)&&<em>Illustration</em>}</small>
-      <span>{elapsed?formatRaceTime(elapsed):'0,00 s'} · {m.toFixed(1).replace('.',',')} m</span>
+      <small><Play size={14} fill="currentColor" aria-hidden/>Replay{!onCourse&&<em>Illustration</em>}</small>
+      <span>{replayTime(elapsed)} · {replayDistance(m)}</span>
     </div>
-    {path?.length>1?<RouteTrace path={path} progress={m}/>:<>
-      <div className="st-lane" aria-hidden>
-        <div style={{transform:'translateX('+Math.min(100,m/distance*100)+'%)'}}><ReplayPortrait userId={userId} portrait/></div>
-      </div>
-      <div className="st-cuts" aria-label="Zeitmarken im Replay mit Symbolbildern" role="group">
-        {[0,1,2,3].map(index=>{
-          const t=Math.round(index*ms/3)
-          return <button key={index} onClick={()=>jump(t)}
-            aria-current={elapsed>=t&&(index===3||elapsed<Math.round((index+1)*ms/3))?'step':undefined}>
-            <i aria-hidden/><span>{t?formatRaceTime(t):'0,00 s'}</span>
-            <small>{atTime(points,t).toFixed(1).replace('.',',')} m</small>
+    {onCourse?<RouteTrace path={path} progress={m}/>:<>
+      <SprintLane userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
+      <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
+        {splits.map((split,index)=>{
+          const next=splits[index+1]
+          return <button key={index} onClick={()=>jump(split.time)}
+            aria-current={elapsed>=split.time&&(!next||elapsed<next.time)?'step':undefined}>
+            <small>{String(split.m).replace('.',',')} m</small>
+            <span>{replayTime(split.time)}</span>
           </button>
         })}
       </div>
     </>}
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
-      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" aria-valuetext={elapsed?formatRaceTime(elapsed):'0,00 s'} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{rate}×</button>
     </div>
     <span className="st-reconstruction">Rekonstruktion · Zwischenwerte interpoliert</span>

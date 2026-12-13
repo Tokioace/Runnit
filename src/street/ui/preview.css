@@ -103,3 +103,13 @@ body:has(.demo-dialog[open]) {overflow:hidden}
     background:linear-gradient(#00142dde,transparent 39%,transparent 69%,#021634ef 91%),url('/street/intro-flight.webp') center/cover
   }
 }
+.sr-preview .demo-slow {flex-basis:100%;font-size:1.08rem;min-height:48px;text-transform:uppercase}
+.sr-preview .demo-jog {width:min(100%,454px);display:flex;align-items:center;
+  padding-inline:12px;gap:12px;border-radius:20px;box-shadow:var(--aero-rim);background:var(--aero-glass)}
+.demo-jog input {flex:1;min-width:0;height:44px;accent-color:var(--aero-lime);touch-action:pan-y}
+.sr-preview[data-photo=true] .demo-label {color:#052140;background:var(--aero-press)}
+@media(max-height:700px) {
+  .sr-preview .demo-jog {position:absolute;bottom:calc(132px + env(safe-area-inset-bottom,0px));width:94%}
+  .sr-preview[data-sprint=finished] {gap:5px}
+  .sr-preview .demo-finish {margin-bottom:6px}
+}
