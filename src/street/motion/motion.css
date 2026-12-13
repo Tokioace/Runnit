@@ -207,11 +207,29 @@ body:has(.run-coach[data-welcome=true][open]) {
 }
 @media(max-height:460px) {
   .run-coach section,.run-coach[data-welcome=true] section {margin-inline:38% 1%;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))}
-  .run-coach[data-welcome=true] .run-guide[aria-label] {left:-7%;top:4%;width:min(45%,64dvh)}
   .run-coach[data-welcome=true] .tour-stage {display:block;height:auto;top:50%;transform:translateY(-50%)}
   .run-coach[data-welcome=true] .tour-cast {position:absolute}
   .run-coach[data-welcome=true] .tour-trail {left:35%;bottom:58%;width:20px}
-  .tour-logo,.tour-lane {display:none}
+  .tour-lane {display:none}
+  .run-coach[data-welcome=true] .tour-logo {
+    left:calc(env(safe-area-inset-left) + 2vw);top:3dvh;transform:none;
+    width:min(32vw,48dvh);
+  }
+  .run-coach[data-welcome=true] .run-guide[aria-label] {
+    top:16dvh;left:-4%;width:min(42%,61dvh)
+  }
+}
+@media(min-width:550px) and (max-height:360px) {
+  /* Put the coach and audio controls on one line. Keep each tap target
+     intact and leave the message scrollable for enlarged text or errors. */
+  .run-coach[data-welcome=true] section>div[tabindex] {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+    align-items:center;
+  }
+  .run-coach[data-welcome=true] :is(h2,p,small) {grid-column:1/-1}
+  .run-coach[data-welcome=true] .tour-listen {font-size:0;width:44px}
+  .run-coach[data-welcome=true] .tour-audio {flex-wrap:nowrap}
+  .run-coach[data-welcome=true] .tour-progress {margin-bottom:5px}
 }
 @media(prefers-reduced-motion:no-preference) {
   .run-coach .run-guide,.run-coach section {animation:run-guide var(--aero-motion)}
