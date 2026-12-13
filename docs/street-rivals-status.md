@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V122 · Code der Web-App `88ee7fe7` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V123 · Code der Web-App `95f093c2` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V122
+## Aktueller Prüfstand V123
+
+- Bei bereits gespeicherter privater Zusammenfassung und verzögertem run.save brach „Nochmal“ die Übertragung ab. Gleiche ID im Verlauf vor dem Fix nullmal, nach dem Fix genau einmal. Eine Anfrage je Ergebnis, kein nachträglicher Vergleich bei bereits verlassener Ansicht. Nicht auf Schließen des gesamten Browsers übertragbar.
+- Chromium mit zwei Testkonten, 50 m synthetisch und künstlich verzögertem Versand. STREET_QA_SAVE_EXIT=1 ergab 200, null Folgeabrufe, ein Eintrag. Mit retire und simulierter abgelaufener Sitzung nach echter Benachrichtigungslogik erwarteter Abbruch, keine Folgeabrufe, kein Eintrag. TypeScript und Street-Build bestanden.
+- Nächster Schritt im isolierten Zweig ist die Archivdarstellung bei genau einem gespeicherten Lauf.
+
+## V122
 
 - Bei Sieg und Rekord acht gewundene Folienbänder in vier versetzten Paaren, 160 statt 200 einzelne Partikel. Das vorhandene Canvas und das Bewegungslimit bleiben erhalten. Keine zusätzlichen Assets.
 - Demo im Browser mit fest gesetztem Zufallsstart für die Sichtprobe in sieben Zeitstufen und separat mit laufendem Ton. Ende bei 1 × 1 Pixel, anschließend erneuter Jubel auf demselben Canvas, Ton aus, Zeitlupe ohne Wiederholung, reduzierte Bewegung, TypeScript und Street-Build geprüft. Keine Aussage zu GPU-Zeit oder Akku auf echten Geräten.
-- Nächster Schritt im isolierten Zweig ist ein verzögerter Schreibzugriff beim sofortigen Verlassen des Solo-Ergebnisses.
 
 ## V121
 
@@ -641,7 +646,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V122 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V123 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

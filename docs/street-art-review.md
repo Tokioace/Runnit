@@ -590,3 +590,7 @@ Auch eine Niederlage kann ein persönlicher Rekord sein. Der Zeitvergleich bleib
 ## V122 · Jubel an der Ziellinie
 
 Im ersten Bild war zwischen Schulter und Himmel kaum Bewegung erkennbar. Versetzte Bögen in Limette, Silber und Blau rahmen den Runner, Gold führt beim persönlichen Rekord. Das Material zeigt beim Drehen helle und dunkle Flächen. Nach Sichtung der ersten Sequenz liegt in der Bildmitte weniger Folie vor dem Kopf. Zeit und Revanche bleiben bedienbar.
+
+## V123 · Speicherprüfung im Archiv
+
+Nach „Nochmal“ muss ein gespeicherter Lauf über das Archiv wieder aufrufbar sein. Der Vorher-Nachher-Vergleich dokumentiert den verlorenen Eintrag und den tatsächlichen Verlauf im Testkonto. Im Einzelzustand ist die untere Hälfte noch ungenutzt und das Zielfoto endet abrupt.
