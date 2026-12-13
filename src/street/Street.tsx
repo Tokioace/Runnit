@@ -1,5 +1,5 @@
 import { cityMode } from './city/mode'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
@@ -10,7 +10,7 @@ import { useRaceMusic } from '../hooks/useRaceMusic'
 import { configureLobby, mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
-import { api } from './api'
+import { api, observeSession, sessionEnded } from './api'
 import { getCoach, shouldPlayIntro } from './motion/settings'
 import Runner from './motion/Runner'
 import Mascot from './motion/Mascot'
@@ -158,6 +158,29 @@ function Profile({userId,name}:Account){
 }
 
 export default function Street(){
+  const ended=useSyncExternalStore(observeSession,sessionEnded)
+  const {pathname,search}=useLocation()
+  if(!ended)return <Session/>
+  // Never carry private route, room, post or runner IDs to another login.
+  const distance=requestedSprint(search)
+  const ghost=pathname==='/ghost-run'
+  const mode=new URLSearchParams(search).get('mode')==='ghost'?'ghost':'solo'
+  const target=pathname==='/map'?'/map?distance='+distance:ghost?
+    '/ghost-run?mode='+mode+'&distance='+distance:'/'
+  return <main className="aero-page st-center st-expired">
+    <Wordmark/>
+    <section className="aero-glass st-box" role="alert">
+      <small>RUNNIT · WEB-BETA</small>
+      <h1>Testsitzung unterbrochen</h1>
+      <p>Du wurdest abgemeldet oder das Konto hat gewechselt. Prüfe vor dem nächsten Start, wer angemeldet ist.</p>
+      <button className="aero-cta" onClick={()=>location.replace('/login?next='+encodeURIComponent(target))}>
+        {ghost?'Anmeldung neu laden':'Konto prüfen'} <ChevronRight size={18}/>
+      </button>
+    </section>
+  </main>
+}
+
+function Session(){
   const auth=useSupabaseUser()
   const {pathname,search}=useLocation()
   const [launch]=useState(()=>!cityMode&&pathname==='/'&&shouldPlayIntro())

@@ -1,4 +1,8 @@
 .st-center{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px}
+.st-expired {padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.st-expired .sr-wordmark {width:min(72%,265px)}
+.st-expired .st-box {width:min(100%,360px)}
+.st-expired .st-box p {font-size:1rem}
 .st-loading {background:radial-gradient(ellipse at 50% 45%,#117bbc,#062d5a 50%,#01172f);}
 .st-loading i {
   display:block; width:145px; height:3px; border-radius:4px;

@@ -30,10 +30,9 @@ const local = createClient(location.origin,'isolated-web-preview',{
     }
   }}
 })
-let initial=true
 async function getSession(){
   const current=await api('session')
-  if(initial){bindSession(current?.id||'');initial=false}
+  bindSession(current?.id||'')
   return {data:{session:current ? {user:{id:current.id,user_metadata:{display_name:current.name}}}:null},error:null}
 }
 // Owner-filtered polling for the experimental service, single flight and

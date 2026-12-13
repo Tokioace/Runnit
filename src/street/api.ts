@@ -1,16 +1,51 @@
+import { createFinishRefresh } from '../lib/finishRefresh'
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh'
 import { cityMode } from './city/mode'
 export class StreetError extends Error {
   status:number
   constructor(status:number,message:string) {super(message);this.status=status}
 }
-let owner = ''
-export function bindSession(id: string) { owner = id }
+// A page stays bound to its initial runner. Never replace that runner
+// underneath a live countdown, a recording or a pending save.
+let owner: string | undefined
+const lifetime = new AbortController()
+const pulse = 'runnit:street:auth-change'
+export const sessionEnded = () => lifetime.signal.aborted
+export function bindSession(id: string) {
+  if (owner === undefined) owner = id
+  else if (owner !== id) lifetime.abort()
+}
+
+export function observeSession(changed: () => void) {
+  if (cityMode || sessionEnded()) return () => {}
+  const checks = createFinishRefresh(async () => {
+    if (owner === undefined || sessionEnded()) return
+    const current = await api('session')
+    bindSession(current?.id || '')
+  }, () => { /* An offline device is not proof of sign-out. */ })
+  const check = () => { void checks.refresh(true) }
+  const storage = (e: StorageEvent) => { if (e.key === pulse) check() }
+  const restore = (e: PageTransitionEvent) => { if (e.persisted) check() }
+  const unsubscribe = subscribeVisibleRefresh(check, window, document)
+  lifetime.signal.addEventListener('abort', changed)
+  window.addEventListener('storage', storage)
+  window.addEventListener('pageshow', restore)
+  return () => {
+    lifetime.signal.removeEventListener('abort', changed)
+    window.removeEventListener('storage', storage)
+    window.removeEventListener('pageshow', restore)
+    unsubscribe()
+    checks.close()
+  }
+}
+
 export async function api<T = any>(action: string, data: object = {}, signal?: AbortSignal): Promise<T> {
   if (cityMode) {
     const {localRead}=await import('./city/data')
     signal?.throwIfAborted()
     return localRead(action,data) as T
   }
+  if (sessionEnded()) throw new StreetError(401,'Testsitzung unterbrochen.')
   const request = new AbortController()
   const cancel = () => request.abort()
   if (signal?.aborted) cancel()
@@ -22,7 +57,13 @@ export async function api<T = any>(action: string, data: object = {}, signal?: A
       credentials:'same-origin', body: JSON.stringify({action,data}), signal:request.signal
     })
     const body = await response.json().catch(()=>{throw new StreetError(response.status,'Testserver nicht erreichbar. Öffne den Freigabelink erneut.')})
+    if (response.status === 401 && owner) lifetime.abort()
+    if (sessionEnded()) throw new StreetError(401,'Testsitzung unterbrochen.')
     if (!response.ok) throw new StreetError(response.status, response.status===401 ? 'Deine Testsitzung ist abgelaufen. Melde dich erneut an.' : body.error || 'Anfrage fehlgeschlagen')
+    if (action === 'login' || action === 'register' || action === 'logout') {
+      // Only a wake-up signal. Other tabs verify their own HttpOnly session.
+      try { localStorage.setItem(pulse, String(Date.now())) } catch { /* Recheck on resume. */ }
+    }
     return body
   } catch(error) {
     if(signal?.aborted || error instanceof StreetError)throw error
