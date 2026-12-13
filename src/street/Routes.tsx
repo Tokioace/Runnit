@@ -1,3 +1,4 @@
+import { km } from './courseUnits'
 import { formatRaceClock as clock } from '../lib/raceTimeDisplay'
 import { lazy, memo, Suspense, useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -19,8 +20,7 @@ const RouteRun=lazy(()=>import('./RouteRun'))
 export type Entry={id:string,user_id:string,name:string,ms:number,points:Progress[],created:number,eligible:number}
 export type Course={id:string,owner:string,name:string,public:number,meters:number,points:Point[],history:Entry[],parent?:string}
 type Tile=Pick<Course,'id'|'name'|'meters'|'public'> & {mine:boolean,points:string}
-export const km=(m:number)=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2).replace('.',',')+' km'
-export { clock }
+export { clock, km }
 
 type Card=Omit<Tile,'points'> & {start:Point,sketch:ReturnType<typeof courseSketch>}
 function card({points,...route}:Omit<Tile,'points'> & {points:Point[]}):Card {

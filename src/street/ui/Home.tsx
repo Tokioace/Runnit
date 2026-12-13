@@ -1,3 +1,4 @@
+import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
 import { useEffect, useId, useState } from 'react';
@@ -5,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
-import { Badge, boardClock, boardMargin, eventPath, profilePath, stamp } from '../social/shared';
+import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, stamp } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -266,7 +267,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? stamp(next.time) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
+            <p>{next ? stamp(next.time) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
             {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"

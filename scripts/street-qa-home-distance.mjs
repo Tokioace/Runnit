@@ -174,6 +174,44 @@ try {
   assert.doesNotMatch(await tight.locator('.soc-results').innerText(),/Light/)
   await tight.close()
 
+  // A 3.42 km record should never read as hundreds of sprint seconds.
+  let readRecord=false
+  const trail=await home('/',(action,data)=>{
+    if(action==='social.dismiss'){
+      assert.equal(data.run,'record')
+      readRecord=true
+      return {json:{}}
+    }
+    if(action==='social.inbox'&&readRecord)return {json:{rooms:[],invites:[],events:[],notices:[]}}
+
+    if(action==='session')return {json:{id:'local',name:'Avery'}}
+    if(action==='social.profile')return {json:{level:1,xp:0,records:{},medals:[],dna:{},recent:[]}}
+    if(action==='social.board')return {json:{scores:[]}}
+    if(action==='social.inbox')return {json:{rooms:[],invites:[],events:[],notices:[
+      {id:'record',runner:'runner',name:'ElenaR',distance:3420,route:'murr',ms:621040}
+    ]}}
+  })
+  await trail.getByRole('button',{name:'Tutorial überspringen'}).tap()
+  await trail.locator('.sr-rivals strong').filter({hasText:'ElenaR'}).waitFor()
+  await inspectHome(trail,'trail')
+  assert.equal(await trail.locator('.sr-rivals p').innerText(),'3,42 km · 10:21,04')
+  await trail.locator('.sr-rivals').tap()
+  await trail.getByRole('link',{name:/Streckenrekord/}).waitFor()
+  await shot(trail,'notice')
+  const record=trail.locator('.soc-target')
+  assert.equal(await record.getAttribute('href'),'/routes?id=murr')
+  assert.equal(await record.locator('strong').innerText(),'10:21,04')
+  for(const [width,height] of [[320,504],[390,844],[568,320]]){
+    await trail.setViewportSize({width,height})
+    await record.scrollIntoViewIfNeeded()
+    assert.ok(await record.evaluate(el=>el.clientHeight>=44&&el.scrollWidth<=el.clientWidth))
+    await shot(trail,'notice-'+width)
+  }
+  await trail.getByRole('button',{name:'Gelesen'}).tap()
+  await record.waitFor({state:'detached'})
+  assert.ok(readRecord)
+  await trail.close()
+
   let profiles=0
   const runner = await home('/',action=>{
     if (action==='session') return {json:{id:'local',name:'Avery'}}

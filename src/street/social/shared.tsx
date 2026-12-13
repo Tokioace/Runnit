@@ -6,7 +6,7 @@ import { cityMode } from '../city/mode';
 import { api, StreetError } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
-import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import { formatRaceSeconds, formatRaceClock } from '../../lib/raceTimeDisplay';
 import { SPRINT_DISTANCES, requestedSprint } from '../../lib/sprintDistance';
 import './social.css';
 
@@ -35,6 +35,7 @@ export function comparisonTime(ms:number,gap:number) {
   return gap>0&&gap<10 ? thousandths(ms) : sec(ms);
 }
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
+export const noticeTime=(n:{route?:string|null,ms:number})=>n.route?formatRaceClock(n.ms):sec(n.ms);
 export const boardMargin=(gap:number)=>gap%10===0?sec(gap):gap+' ms';
 // A tie on the clock should never hide the reason for different places.
 // Check the two neighbours on the sorted board, including equal-time groups.

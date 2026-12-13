@@ -1,3 +1,4 @@
+import { km } from '../courseUnits';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowDown, CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
@@ -255,10 +256,8 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
 }
 type SharedRoute=Person & {meters:number}
 function SharedCourse({course}:{course:SharedRoute}) {
-  const distance=course.meters<1000?Math.round(course.meters)+' m':
-    (course.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km'
   return <Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(course.id)}>
-    <MapPin size={20} aria-hidden/><span>{course.name}<br/><b>{distance} ›</b></span>
+    <MapPin size={20} aria-hidden/><span>{course.name}<br/><b>{km(course.meters)} ›</b></span>
   </Link>;
 }
 function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:string|null,send:(kind:string,data:object)=>void,busy:boolean,crew:boolean}) {

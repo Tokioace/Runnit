@@ -1,7 +1,8 @@
+import { km } from '../courseUnits';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, sec, stamp, useSocial,
+import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, noticeTime, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 
@@ -41,10 +42,13 @@ function Mail({me}:{me:string}) {
         <Link className="soc-line" to={eventPath(value.next)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
       </section>}
       {value.notices.length>0&&<section className="aero-glass"><h2><Crown size={20}/> Rekordwechsel</h2>
-        {value.notices.map(n=><div className="soc-line" key={n.id}>
-          <div className="soc-grow"><Link to={profilePath(n.runner)}><b>{n.name}</b></Link>
-            <small>{n.route?<Link to={'/routes?id='+encodeURIComponent(n.route)}>Streckenrekord</Link>:`${n.distance} m`} · {sec(n.ms)}</small></div>
+        {value.notices.map(n=><div className="soc-takeover" key={n.id}>
+          <Link className="soc-holder" to={profilePath(n.runner)}><Badge name={n.name}/><b>{n.name}</b></Link>
           <button disabled={busy} className="aero-button" onClick={()=>act('dismiss',{run:n.id})}>Gelesen</button>
+          <Link className="soc-target" to={n.route?'/routes?id='+encodeURIComponent(n.route):'/leaderboard?distance='+n.distance+'&all=1'}>
+            <span>{n.route?'Streckenrekord':'Rangliste'} · {km(n.distance)}</span>
+            <strong>{noticeTime(n)}</strong><ChevronRight aria-hidden size={18}/>
+          </Link>
         </div>)}
       </section>}
       {value.invites.length>0&&<section className="aero-glass"><h2><Envelope size={20}/>Einladungen</h2>
