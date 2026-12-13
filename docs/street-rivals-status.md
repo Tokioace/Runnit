@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V67 · Code der Web-App `fca37931` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V68 · Code der Web-App `54ef85c9` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V67
+## Aktueller Prüfstand V68
+
+- Die Vorschau zeigt den gespeicherten Streckenverlauf ohne neue Karten- oder GPS-Anfragen. Gemeinsamer Pin nur bei identischen Endpunkten. Bei engen Abständen eigene Pins und versetzte Buchstaben. Der Live-Verlauf bleibt unverändert.
+- Zwei Modi in sechs Größen geprüft, einschließlich berührbarer Vorschau und sicher gesperrtem Start bis zur Bestätigung. Zusätzlich privater Rundkurs und offene Strecke mit nahem Ziel. Keine Freigabe vorausgewählt. Wegesuche, Startbereitschaft, Duell mit zwei lokalen Testkonten und synthetischen Koordinaten, TypeScript, 1.736 Tests, neun gebündelte API-Tests und beide Builds bestanden.
+- Nächster Schritt im isolierten Zweig ist die Stadionvorschau. Die Läufer und der Kamerawechsel fehlen bis 500 px Höhe. Das Ergebnis bei 568 × 320 läuft um 159 px über.
+
+## V67
 
 - Die Streckenplanung verwendet die freie Breite im Querformat für das Eingabefeld und die Speichertasten. Bei 375 × 667 sind die beiden Aktionen direkt zugänglich. Bei 320 × 504 scrollt „Prüfen“ gezielt zu den Tasten. Die Auswahl der Speicherart ist silbern. Für längere Warnungen, Fußwegoptionen und große Schrift bleibt Scrollen möglich.
 - Bei einer bereits gespeicherten Strecke hat der Kartenrenderer die aktive Einpassung beim Laden als manuelle Bearbeitung verworfen. Nach dem Drehen wurde A abgeschnitten. Das Öffnen lässt die automatische Kamera jetzt aktiv. Zur Gegenprobe den echten Editor mit acht Größen, fünf Wegpunkten und synthetischer Bezirkskarte geöffnet. Start, Ziel, Werkzeugleiste und Speichern durchgehend erreichbar. Nach einem Testabbruch bei gleichzeitigem Neubau den Test auf stabilem Build wiederholt. Kamera, Privatsphäre, Wiederholung, Fußwegsuche, TypeScript, 1.736 Tests und beide Builds bestanden.
-- Nächster Schritt im isolierten Zweig ist die kompakte Startvorbereitung in Street Routes mit klarer Trennung von Testlauf und echtem GPS-Start.
 
 ## V66
 
@@ -359,7 +364,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V67 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V68 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

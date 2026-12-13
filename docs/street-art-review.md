@@ -370,3 +370,7 @@ Bei einem kurzen Auslauf verdeckte die Zielflagge den entscheidenden Abschnitt. 
 ## V67 · Editor nach Drehung
 
 Die Streckenkarte und Speichertasten waren bei 568 × 320 um eine Bildschirmhöhe getrennt. Das Kartenbild zeigt jetzt beide Enden des Entwurfs neben den Optionen. Die erste Fassung schnitt A nach dem Drehen ab und zerlegte das Wort Speichern bei 430 px. Beide Fälle wurden nach Korrektur neu gerendert.
+
+## V68 · Start bei A
+
+Das Läufermotiv rahmt den echten Linienverlauf auf der linken Seite. Auf kurzen Displays stehen Streckenbild und Einstellungen nebeneinander. In der ersten Fassung verschwanden Starttext und GPS-Taste teilweise. Die zweite Fassung behält die Navigation im Sichtfeld. Nach unabhängiger Kritik an der Lesbarkeit die Buchstaben auf kleinsten Displays vergrößert und den Kontrast verstärkt. Vergleich in 390 × 844, 568 × 320 und 320 × 504. Bei großen Systemschriften dürfen Hinweise weiter scrollen.
