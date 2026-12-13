@@ -67,17 +67,74 @@ for(const distance of [50,60,100])test('local duel '+distance+' m requires two r
   const finish=user=>run(user,'submit_duel_result',{p_time_ms:ms})
   assert.throws(()=>finish('blue'))
   db.prepare("UPDATE matches SET payload=json_set(payload,'$.start_at',?)").run(new Date(Date.now()-ms-1000).toISOString())
-  finish('red');finish('blue');finish('red')
-  assert.throws(()=>run('other','get_duel_results'))
-  const check=()=>run('red','get_duel_results').map(r=>r.eligible)
-  assert.deepEqual(check(),[0,0])
   const evidence={duelId:id,distance,ms,points:Array.from({length:9},(_,i)=>({ms:ms*i/8,m:distance*i/8}))}
+  const check=(viewer,complete)=>{
+    const rows=run(viewer,'get_duel_results')
+    for(const row of rows){
+      assert.equal('points' in row||'trace' in row,false)
+      assert.equal('trace_complete' in row,row.user_id===viewer)
+      if(row.user_id===viewer)assert.equal(row.trace_complete,complete)
+    }
+    return rows.map(r=>r.eligible)
+  }
+  finish('red')
+  assert.throws(()=>run('other','get_duel_results'))
+  assert.deepEqual(check('red',false),[0])
   assert.throws(()=>attachRun(db,'other',evidence))
-  attachRun(db,'red',evidence)
-  attachRun(db,'blue',{...evidence,points:evidence.points.slice(1)})
-  assert.deepEqual(check(),[0,0])
-  attachRun(db,'blue',evidence)
-  assert.deepEqual(check(),[1,1])
+  assert.equal(attachRun(db,'red',evidence).complete,true)
+  assert.deepEqual(check('red',true),[0])
+  assert.deepEqual(check('blue'),[0])
+  // Recover a dropped acknowledgment before the other time has arrived.
+  finish('red')
+  assert.equal(attachRun(db,'red',{...evidence,points:[]}).complete,true)
+  assert.deepEqual(check('red',true),[0])
+  finish('blue');finish('red')
+  assert.deepEqual(check('red',true),[0,0])
+  assert.equal(attachRun(db,'blue',{...evidence,points:evidence.points.slice(1)}).complete,false)
+  assert.deepEqual(check('blue',false),[0,0])
+  assert.equal(attachRun(db,'blue',evidence).complete,true)
+  assert.deepEqual(check('blue',true),[1,1])
+  assert.deepEqual(check('red',true),[1,1])
+})
+
+test('a duplicate Street finish cannot confirm, overwrite or award malformed stored evidence',t=>{
+  const db=accounts(t)
+  const match={id:'race',host_user_id:'red',challenger_user_id:'blue',target_distance_m:60,status:'completed'}
+  db.prepare('INSERT INTO matches VALUES(?,?)').run(match.id,JSON.stringify(match))
+  db.exec("INSERT INTO runs(id,user_id,duel_id,mode,ms,distance,eligible) VALUES('run','red','race','duel',8000,60,0)")
+  const points=Array.from({length:5},(_,i)=>({ms:i*2000,m:i*15}))
+  const evidence={duelId:'race',distance:60,ms:8000,points}
+  const receipt=()=>sprintRequest(db,'red',{path:'rpc/get_duel_results',body:{p_duel_id:'race'}})[0].trace_complete
+  const damaged=['{broken','[]','[{},{}]',JSON.stringify(points.slice(1)),JSON.stringify(points.slice(0,-1)),
+    JSON.stringify(points.with(1,null)),JSON.stringify(points.with(1,{ms:100,m:3})),JSON.stringify(points.with(2,{ms:4000,m:-1}))]
+  for(const trace of damaged){
+    db.prepare('UPDATE runs SET points=?').run(trace)
+    assert.equal(receipt(),false)
+    assert.equal(attachRun(db,'red',evidence).complete,false)
+    assert.equal(db.prepare('SELECT points FROM runs').get().points,trace)
+  }
+  db.exec('UPDATE runs SET points=NULL')
+  assert.throws(()=>attachRun(db,'red',{...evidence,ms:9000}))
+  assert.equal(receipt(),false)
+  assert.equal(attachRun(db,'red',evidence).complete,true)
+  assert.equal(attachRun(db,'red',{...evidence,points:points.with(1,{ms:2000,m:17})}).complete,true)
+  assert.deepEqual(JSON.parse(db.prepare('SELECT points FROM runs').get().points),points)
+  assert.equal(receipt(),true)
+
+  db.exec("INSERT INTO runs(id,user_id,duel_id,mode,ms,distance,eligible) VALUES('peer','blue','race','duel',8000,60,0)")
+  const eligible=()=>db.prepare('SELECT SUM(eligible) AS n FROM runs').get().n
+  for(const trace of damaged){
+    db.prepare("UPDATE runs SET points=? WHERE user_id='blue'").run(trace)
+    assert.deepEqual(attachRun(db,'red',evidence),{ok:true,complete:true})
+    assert.equal(eligible(),0)
+  }
+  db.exec(`UPDATE runs SET points=NULL WHERE user_id='blue';
+    UPDATE matches SET payload=json_set(payload,'$.status','matched')`)
+  assert.equal(attachRun(db,'blue',evidence).complete,true)
+  assert.equal(eligible(),0)
+  db.exec("UPDATE matches SET payload=json_set(payload,'$.status','completed')")
+  assert.equal(attachRun(db,'blue',evidence).complete,true)
+  assert.equal(eligible(),2)
 })
 
 const feed=(db,user,open=[],watch)=>sprintRequest(db,user,{path:'rpc/street_duel_feed',method:'POST',body:{open,watch}})

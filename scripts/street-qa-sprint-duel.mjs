@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp,readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,16 +13,73 @@ console.log(folder)
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
 const stationary=process.env.STREET_QA_STATIONARY==='1'
+const manualRetry=process.env.STREET_QA_RETRY_TRACE==='manual'
+const retryTrace=manualRetry||process.env.STREET_QA_RETRY_TRACE==='1'
 const pages=[]
 const errors=[]
+const runners=[]
+const writes=[]
+let releaseResults
+const holdResults=new Promise(resolve=>{releaseResults=resolve})
 async function runner(){
+  const index=pages.length
+  const audit={submits:0,saves:0,receiptLost:false,traceRead:false}
   const page=await browser.newPage({baseURL:url.origin, viewport:{width:390,height:844},reducedMotion:'reduce'})
   pages.push(page)
   page.setDefaultTimeout(11000)
   page.on('pageerror',e=>errors.push(e.message))
-  await page.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort())
-  page.on('response',async r=>{
-    if(r.url().endsWith('/api/street')&&r.status()>=400)console.error(r.request().postDataJSON().action, r.request().postDataJSON().data.path, r.status(),await r.text())
+  await page.route('**/*',async route=>{
+    const request=route.request()
+    const target=new URL(request.url())
+    if(target.origin!==url.origin)return route.abort()
+    if(target.pathname==='/api/street'){
+      const {action,data}=request.postDataJSON()
+      if(action==='sprint'&&data.path==='rpc/submit_duel_result'){
+        writes.push(index?'B-time':'A-time')
+        audit.submits++
+        audit.timeMs=data.body.p_time_ms
+        audit.prestart=data.body.p_metrics_json?.usedPrestartFix
+      }
+      if(retryTrace&&index&&action==='sprint'&&data.path==='duels'&&data.method==='GET'){
+        const response=await route.fetch({maxRedirects:0})
+        if(response.ok()&&(await response.json()).some(row=>row.status==='completed'))audit.completed=true
+        return route.fulfill({response})
+      }
+      if(retryTrace&&index&&action==='sprint'&&data.path==='rpc/get_duel_results'){
+        // A matched read can race the second submit. Fail that stale poll
+        // immediately and delay only the first post-completion read.
+        if(!audit.completed)return route.abort('failed')
+        await holdResults
+      }
+      if(action==='run.save'){
+        audit.saves++
+        audit.samples=data.points?.length??0
+        if(retryTrace&&!index&&audit.saves===1){
+          if(manualRetry){writes.push('A-drop');return route.abort('failed')}
+          // Allow the isolated service to commit. Lose ONLY the reply.
+          const response=await route.fetch({maxRedirects:0})
+          if(!response.ok()||!(await response.json()).complete)return route.fulfill({response})
+          writes.push('A-commit')
+          audit.receiptLost=true
+          return route.abort('failed')
+        }
+      }
+    }
+    return route.continue()
+  })
+  page.on('response',async response=>{
+    if(!response.url().endsWith('/api/street'))return
+    const {action,data}=response.request().postDataJSON()
+    if(!response.ok())console.error(action,data.path,response.status())
+    if(action==='sprint'&&data.path==='rpc/get_duel_results'&&response.ok()){
+      const rows=await response.json().catch(()=>null)
+      if(!Array.isArray(rows))return
+      for(const row of rows){
+        if(row.user_id===id){
+          if(row.trace_complete===true||row.trace_complete===1)audit.traceRead=true
+        }else if('trace_complete' in row)errors.push('opponent trace metadata in results')
+      }
+    }
   })
   const name='Runner'+randomUUID().slice(0,7)
   let id='guest'
@@ -39,13 +96,18 @@ async function runner(){
     const fix=()=>({timestamp:Date.now(),coords:{latitude:10+window.moveMeters/111195,longitude:0,accuracy:uncertain&&!document.querySelector('.race-arcade-live')?50:2,altitude:null,heading:null,speed:null,altitudeAccuracy:null}})
     window.moveMeters=0
     window.freshRequests=0
+    window.freshWatches=0
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(callback,_error,options){
         if(options?.maximumAge===0)window.freshRequests++
         setTimeout(()=>callback(fix()),0)
       },
-      watchPosition(receive){
-        setTimeout(()=>receive(fix()),0)
+      watchPosition(receive,_error,options){
+        setTimeout(()=>{
+          if(options?.maximumAge===0&&document.visibilityState==='visible'&&document.querySelector('.race-arcade-countdown'))
+            window.freshWatches++
+          receive(fix())
+        },0)
         return setInterval(()=>{
           if(!stationary||document.querySelector('.race-arcade-live'))receive(fix())
         },500)
@@ -53,12 +115,15 @@ async function runner(){
       clearWatch:token=>window.clearInterval(token)
     }})
   },{id,uncertain,stationary})
-  return {page,call,name,id}
+  const account={page,call,name,id,audit}
+  runners.push(account)
+  return account
 }
 try{
-  const a=await runner(),b=await runner()
-  const distance=Number(process.env.STREET_QA_DISTANCE||60)
+  const distance=Number(process.env.STREET_QA_DISTANCE||(retryTrace?100:60))
   assert.ok([50,60,100].includes(distance))
+  if(retryTrace)assert.ok(distance===100&&!uncertain,'lost trace acknowledgement requires a regular 100 m duel')
+  const a=await runner(),b=await runner()
   const sprint=(a,path,body)=>a.call('sprint',{method:'POST',path,body})
   // Only runner B opts into public rematches. Both may review the time.
   await b.call('social.settings',{listed:true,accepts:true,notices:false,city:'',country:''})
@@ -87,8 +152,13 @@ try{
       })
     }
     await page.locator('.race-arcade-live').waitFor({timeout:15000})
-    if(stationary)assert.equal(await page.evaluate(()=>window.freshRequests),1,'one fresh start request')
-    const rate=i?5:6.5
+    if(stationary){
+      // On resume Street can obtain a fresh fix from a new uncached
+      // watch before the countdown needs its fallback single request.
+      const {singles,watches}=await page.evaluate(()=>({singles:freshRequests,watches:freshWatches}))
+      assert.ok(singles<=1&&singles+watches>=1,'a stationary start needs a fresh foreground sample')
+    }
+    const rate=i?(retryTrace?3.8:5):6.5
     for(let n=1;n<=(distance+22)*2/rate;n++){
       await page.waitForTimeout(500)
       await page.evaluate(m=>window.moveMeters=m,n*.5*rate)
@@ -102,15 +172,53 @@ try{
     }
     const report=page.getByRole('button',{name:/DIAGNOSE EXPORTIEREN/})
     await report.waitFor({timeout:18000})
+    if(retryTrace&&i){
+      try{
+        const leave=page.getByRole('button',{name:'Zur Karte ohne Bestätigung'})
+        await leave.click({timeout:9500}).catch(async error=>{
+          await page.screenshot({path:join(folder,'leave-failed.jpg')})
+          throw error
+        })
+        const warning=page.getByRole('alertdialog',{name:'Ohne bestätigte Laufspur schließen'})
+        await warning.waitFor()
+        await page.screenshot({path:join(folder,'leave.jpg'),quality:90})
+        assert.equal(runners[i].audit.saves,0)
+        assert.equal(await page.locator('.race-arcade-finish a,.race-arcade-result-versus').count(),0)
+        assert.equal(await page.getByText('RESULTS // CLOSED',{exact:true}).count(),0)
+        await warning.getByRole('button',{name:'Warten'}).click()
+        await leave.waitFor()
+      }finally{releaseResults()}
+    }
+    if(retryTrace&&!i){
+      const retry=page.getByRole('button',{name:'Laufspur erneut senden'})
+      if(manualRetry){
+        await retry.waitFor()
+        await page.screenshot({path:join(folder,'retry.jpg'),quality:90})
+        await retry.click()
+      }
+      await page.locator('.st-trace[data-saved=true]').waitFor()
+      assert.equal(await retry.count(),0)
+      assert.equal(await page.getByText(/^(Sieg!|Niederlage)$/).count(),0)
+      await page.screenshot({path:join(folder,'wait.jpg'),quality:92})
+      for(const [width,height] of [[320,504],[430,932],[390,844]]){
+        await page.setViewportSize({width,height})
+        await page.screenshot({path:join(folder,'wait-'+width+'.jpg'),quality:88})
+        assert.ok(await page.locator('.st-trace').evaluate(el=>el.getBoundingClientRect().right<=innerWidth))
+      }
+    }
     const download=page.waitForEvent('download')
     await report.click()
-    await (await download).saveAs(join(folder,'diagnostic-'+i+'.json'))
+    const file=join(folder,'diagnostic-'+i+'.json')
+    await (await download).saveAs(file)
+    const diagnostic=JSON.parse(await readFile(file,'utf8'))
+    runners[i].audit.gaps=diagnostic.gpsObservationGapCount
+    runners[i].audit.recoveries=diagnostic.recoveryEpisodes
     if(uncertain){
       await page.getByText(/kein vollständiger GPS-Verlauf/).waitFor({timeout:18000})
       await page.getByText(/Die GPS-Position zum Start fehlt/).waitFor()
       assert.equal(await page.getByText(/^(Sieg!|Niederlage)$/).count(),0)
     }else{
-      await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:18000})
+      await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:retryTrace?35000:18000})
     }
     await page.screenshot({path:join(folder,'result-'+i+'.png')})
   }))
@@ -120,6 +228,13 @@ try{
     assert.equal(runs[0].distance,distance)
     assert.equal(runs[0].eligible,uncertain?0:1)
     assert.equal(runs[0].complete,uncertain?0:1)
+    if(stationary)assert.equal(runner.audit.prestart,!uncertain,'the measurement must confirm the refreshed start')
+  }
+  if(retryTrace){
+    assert.ok(b.audit.timeMs-a.audit.timeMs>=6000,'require a substantial early finish')
+    assert.equal(a.audit.receiptLost,!manualRetry)
+    assert.deepEqual(writes,['A-time',manualRetry?'A-drop':'A-commit','B-time'],'attach A before B finishes without another time submission')
+    assert.equal(a.audit.traceRead,true,'A must recover the lost acknowledgement from its own result')
   }
   for(const runner of [a,b]){
     const page=runner.page
@@ -155,9 +270,20 @@ try{
       await page.screenshot({path:join(folder,'history-private.jpg')})
     }
   }
+  if(retryTrace){
+    assert.equal(a.audit.submits,1)
+    assert.equal(a.audit.saves,manualRetry?2:1,'a committed trace must not be sent twice')
+    console.log(manualRetry?'PASS early failure and explicit retry, single time submission':'PASS early trace commitment and lost receipt recovered by readback')
+  }
   assert.deepEqual(errors,[])
   console.log('PASS',distance,uncertain?'m, missing start evidence prevents comparison':'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
 } catch(error){
-  for(const page of pages)console.error((await page.locator('body').innerText()).slice(-900))
+  // Collect each account independently, even if the UI failed before the
+  // verdict. Never dump a session, a request body, raw tracks or coordinates.
+  for(const [index,{call,audit}] of runners.entries()){
+    const summary=await call('summary',{}).then(({runs})=>runs.map(({complete,eligible})=>({complete,eligible})))
+      .catch(()=>'unavailable')
+    console.error('Runner '+(index?'B':'A'),JSON.stringify({audit,summary}))
+  }
   throw error
 } finally { await browser.close() }

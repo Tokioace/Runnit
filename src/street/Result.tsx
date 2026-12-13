@@ -273,11 +273,13 @@ export default function Result(run:Run){
   const review=historic?run.review:liveReview
   const pb=review?.pb
   useEffect(()=>{
-    if(historic||(!id&&!duelId))return
+    // Live 1v1 replay upload already starts on the first confirmed time.
+    // Read the comparison only when both traces have qualified.
+    if(historic||(!id&&!duelId)||(mode==='duel'&&!opponentMs))return
     const controller=new AbortController()
     async function record(){
       const signal=controller.signal
-      if(!routeId){
+      if(!routeId&&!duelId){
         const outcome=await api('run.save',run,signal)
         if(!outcome.complete)return
       }
@@ -286,7 +288,7 @@ export default function Result(run:Run){
     }
     record().catch(()=>{if(!controller.signal.aborted)setNote('Verlauf gerade nicht verfügbar.')})
     return ()=>controller.abort()
-  },[id,duelId,routeId,historic,distance,ms,opponentMs])
+  },[id,duelId,routeId,historic,mode,distance,ms,opponentMs])
   const compared=typeof opponentMs==='number' && opponentMs>0
   const win=compared&&ms<opponentMs
   const record=typeof pb==='number'&&ms<pb

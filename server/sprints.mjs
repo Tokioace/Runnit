@@ -4,7 +4,20 @@ import {meters} from '../src/street/geometry.ts'
 
 import {isSprintDistance as sprint} from '../src/lib/sprintDistance.ts'
 import {MAX_LIVE_FIX_AGE_MS} from '../src/lib/sprintGps.ts'
+import {indexedTrace} from './social.mjs'
 const time = (ms,d)=>Number.isSafeInteger(ms) && ms>0 && ms<14400000 && ms*0.012>=d
+// The general history predicate also accepts two-point legacy traces. A
+// Street duel receipt requires the same continuous trace as the initial save.
+const candidateTrace=`CASE WHEN ${indexedTrace} THEN points END`
+function completeTrace(points,ms,distance){
+  return Array.isArray(points) && points.length>=3 && points.length<=4000 &&
+    points[0]?.ms===0 && points[0].m===0 && points.at(-1)?.ms===ms && points.at(-1).m===distance &&
+    points.every((p,i)=>Number.isInteger(p?.ms) && Number.isFinite(p.m) && p.m>=0 && p.m<=distance &&
+      (i===0 || (p.ms>points[i-1].ms && p.ms-points[i-1].ms<=MAX_LIVE_FIX_AGE_MS)))
+}
+function storedTrace(trace,ms,distance){
+  return typeof trace==='string' && time(ms,distance) && completeTrace(JSON.parse(trace),ms,distance)
+}
 const iso=ms=>new Date(ms).toISOString()
 const reject=()=>{throw Error('Aktion nicht zulässig oder veraltet')}
 const metric=(x,max)=>Number.isFinite(x) && x>=0 && x<=max?x:null
@@ -145,10 +158,18 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   if(path==='rpc/join_duel' && d.status==='open' && !own(d) && !active())
     return store({...d,status:'matched',challenger_user_id:user,location:null})
   if(!own(d)) reject()
-  const results=()=>all(`SELECT user_id,ms AS time_ms,steps AS steps_count,accel AS max_accel_mps2,
-    speed AS max_speed_mps,distance AS distance_m,eligible,name AS username FROM runs
-    JOIN users ON user_id=users.id WHERE duel_id=?`,d.id)
-  if(path==='rpc/get_duel_results') return results()
+  if(path==='rpc/get_duel_results'){
+    // Never load another participant's samples or send either trace to the client.
+    return all(`SELECT user_id,ms AS time_ms,steps AS steps_count,accel AS max_accel_mps2,
+      speed AS max_speed_mps,distance AS distance_m,eligible,name AS username,
+      CASE WHEN user_id=? AND mode='duel' AND route_id IS NULL THEN ${candidateTrace} END AS trace
+      FROM runs JOIN users ON user_id=users.id WHERE duel_id=?`,user,d.id).map(({trace,...result})=>{
+        if(result.user_id===user)result.trace_complete=result.distance_m===d.target_distance_m &&
+          storedTrace(trace,result.time_ms,result.distance_m)
+        return result
+      })
+  }
+  const results=()=>all('SELECT user_id FROM runs JOIN users ON user_id=users.id WHERE duel_id=?',d.id)
   if(path==='rpc/submit_duel_result' && results().some(r=>r.user_id===user)) return null
   if(d.status!=='matched') reject()
   if(path==='rpc/abort_duel') return store({...d,status:'abandoned'})
@@ -174,22 +195,29 @@ export function attachRun(db,user,b){
   const points=Array.isArray(b.points) ? b.points.map(p=>({ms:p.ms,m:p.m})) : []
   if(points.length>4000 || points.some((p,i)=>![p.ms,p.m].every(Number.isFinite)||p.ms<0||p.m<0||p.m>b.distance+1||
     p.ms>b.ms+3000 || (i && p.ms<points[i-1].ms))) reject()
-  const complete=points.length>=3 && points[0].ms===0 && points[0].m===0 &&
-    points.at(-1).ms===b.ms && points.at(-1).m===b.distance &&
-    points.every((p,i)=>Number.isInteger(p.ms) && p.m<=b.distance &&
-      (i===0 || (p.ms>points[i-1].ms && p.ms-points[i-1].ms<=MAX_LIVE_FIX_AGE_MS)))
+  const complete=completeTrace(points,b.ms,b.distance)
   const trace=JSON.stringify(complete?points:[])
   if(b.duelId) {
-    const own=db.prepare('SELECT ms,distance FROM runs WHERE user_id=? AND duel_id=?').get(user,b.duelId)
-    if(!own || own.ms!==b.ms || own.distance!==b.distance) reject()
-    if(complete){
-      db.prepare('UPDATE runs SET points=? WHERE user_id=? AND duel_id=? AND points IS NULL').run(trace,user,b.duelId)
+    // Both rows are bound to this match. The owner can attach before the
+    // other runner finishes; the peer's evidence is used only for eligibility.
+    const pair=db.prepare(`SELECT user_id,ms,distance,${candidateTrace} AS trace,
+      json_extract(payload,'$.status') AS status FROM runs JOIN matches ON matches.id=duel_id
+      WHERE duel_id=? AND mode='duel' AND route_id IS NULL AND json_extract(payload,'$.id')=duel_id
+        AND distance=json_extract(payload,'$.target_distance_m')
+        AND user_id IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))`).all(b.duelId)
+    const own=pair.find(r=>r.user_id===user)
+    if(!own || own.ms!==b.ms || own.distance!==b.distance || !time(own.ms,own.distance)) reject()
+    // A retry can follow a lost reply. Only acknowledge the stored evidence,
+    // even if the request contains a different trace or the row is damaged.
+    const stored=storedTrace(own.trace,own.ms,own.distance) || (complete &&
+      db.prepare('UPDATE runs SET points=? WHERE user_id=? AND duel_id=? AND points IS NULL').run(trace,user,b.duelId).changes===1)
+    const peer=pair.find(r=>r.user_id!==user)
+    if(complete && stored && own.status==='completed' && peer && storedTrace(peer.trace,peer.ms,peer.distance)){
       // Eligibility is for the isolated opt-in beta only. No sensor attestation.
-      db.prepare(`UPDATE runs SET eligible=1 WHERE duel_id=? AND
-        (SELECT COUNT(*) FROM runs WHERE duel_id=? AND points IS NOT NULL)=2 AND
-        EXISTS (SELECT 1 FROM matches WHERE id=? AND json_extract(payload,'$.status')='completed')`)
-        .run(b.duelId,b.duelId,b.duelId)
+      db.prepare('UPDATE runs SET eligible=1 WHERE duel_id=? AND (SELECT COUNT(*) FROM runs WHERE duel_id=?)=2')
+        .run(b.duelId,b.duelId)
     }
+    return {ok:true,complete:stored}
   } else {
     const row=db.prepare('SELECT payload FROM ghosts WHERE id=? AND owner=?').get(b.id,user)
     if(!row) reject()

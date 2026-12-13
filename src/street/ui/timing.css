@@ -478,3 +478,35 @@
   .dark [data-street-map] .race-arcade-duel-tag:has(.st-duel-gps) {font-size:1rem;padding:4px 9px}
   .dark [data-street-map] .race-arcade-topline:has(.st-duel-gps) > span:first-child {display:none}
 }
+
+/* The first finisher has a time, never a podium before the second trace. */
+.dark [data-street-map] .race-arcade-finish[data-waiting] {
+  background:linear-gradient(#002343ad,#00274fa8 59%,#012248ef),url('/street/lanes.webp') center bottom/cover #001936;
+}
+.dark [data-street-map] [data-waiting] .race-arcade-shell { gap:clamp(7px,1.4dvh,15px); min-height:var(--run-height) }
+.st-wait-hero {
+  position:relative; isolation:isolate; display:grid; align-items:end;
+  flex:1 0 clamp(146px,28dvh,310px); max-height:min(430px,96vw);
+}
+.st-wait-hero::before {
+  content:""; position:absolute; inset:-5px -12px -8px; z-index:-1;
+  background:linear-gradient(#001d4270,transparent 18%,transparent 56%,#012351e0 94%),
+    url('/street/duel.webp') right top/cover no-repeat;
+  mask-image:linear-gradient(black 95%,transparent);
+}
+.dark [data-street-map] [data-waiting] .race-arcade-topline { position:relative; z-index:1 }
+.st-wait-hero .st-verdict { padding-inline:5%; transform:skewY(-2deg); margin-bottom:5px }
+.st-wait-hero .st-verdict h2 { color:var(--aero-lime); font:italic 940 clamp(2rem,10vw,3rem)/1 var(--aero-font); text-shadow:0 3px 4px #00102c }
+.st-wait-hero .st-verdict b { font-size:clamp(2rem,10vw,3rem) }
+.st-trace {
+  display:grid; grid-template-columns:auto 1fr; gap:9px; align-items:center;
+  text-align:left; padding:12px 14px; color:#e4faff; font:540 1rem/1.26 var(--aero-font);
+}
+.st-trace strong { display:block; font-size:1.13em; color:white; font-weight:850; font-style:italic }
+.st-trace svg { color:var(--aero-cyan) }
+.st-trace[data-error=true] > svg { color:#ffe887 }
+.st-trace[data-saved=true] > svg { color:var(--aero-lime) }
+.st-trace button { grid-column:1/-1 }
+@media(max-height:620px) {
+  .st-trace { padding:8px; font-size:.91rem }
+}

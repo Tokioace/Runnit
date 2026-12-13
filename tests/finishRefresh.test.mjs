@@ -232,7 +232,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
  const end=source.indexOf('  const validatedResults =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh',block);
+ const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh','refreshResults',block);
  for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival'};
   const calls=[],changes=[],listeners=new Map();
@@ -248,14 +248,36 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
   const supabase={from:()=>q,rpc:()=>({abortSignal:s=>read('results',s)})};
   const events={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
   const setter=key=>value=>changes.push([key,value]);
-  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh);
+  const refreshResults={};
+  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh,refreshResults);
   await started;
   const queued=listeners.get('online');queued();
+  assert.equal(typeof refreshResults.current,'function');
+  const receiptRead=refreshResults.current();
   const before=changes.slice();
-  cleanup();assert.equal(child.aborted,true);
+  cleanup();assert.equal(child.aborted,true);await receiptRead;await refreshResults.current();
   release({data:stalled==='status'?duel:[{user_id:'runner',time_ms:8000},{user_id:'rival',time_ms:9000}],error:null});
   await new Promise(resolve=>setImmediate(resolve));queued();
   assert.deepEqual(calls,stalled==='status'?['status']:['status','results']);
   assert.deepEqual(changes,before);assert.equal(listeners.size,0);
  }
+});
+
+test('a receipt must wait for the fresh read behind an older poll',async()=>{
+ const reads=[];
+ const request=createFinishRefresh(()=>new Promise(resolve=>reads.push(resolve)),()=>assert.fail('read failed'));
+ const poll=request.refresh();
+ let recovered=0;
+ const receipt=()=>request.refreshAndWait().then(()=>recovered++);
+ const checks=Promise.all([receipt(),receipt()]);
+ await request.refresh(true);
+ assert.equal(reads.length,1);
+ reads[0]();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(recovered,0);
+ assert.equal(reads.length,2);
+ reads[1]();
+ await Promise.all([checks,poll]);
+ assert.equal(recovered,2);
+ assert.equal(reads.length,2);
 });

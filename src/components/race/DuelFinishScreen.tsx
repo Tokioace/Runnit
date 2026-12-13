@@ -1,5 +1,6 @@
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
 import Result from '../../street/Result';
+import DuelReceipt from '../../street/live/DuelReceipt';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
@@ -24,6 +25,7 @@ export type DuelResultRow = {
   max_speed_mps?: number | null;
   max_accel_mps2?: number | null;
   eligible?: 0 | 1;
+  trace_complete?: boolean;
 };
 
 type Status = 'loading' | 'matched' | 'completed' | 'abandoned' | 'unavailable' | 'unexpected';
@@ -69,6 +71,8 @@ export default function DuelFinishScreen({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryBusy, setRetryBusy] = useState(false);
   const [abortBusy, setAbortBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [savedMs, setSavedMs] = useState<number>();
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [abortError, setAbortError] = useState<string | null>(null);
   const [exportPending, setExportPending] = useState(false);
@@ -81,6 +85,7 @@ export default function DuelFinishScreen({
     setExportPending(false);
     return () => lifetime.close();
   }, [duelId, userId, referenceReport, rhythmDiagnosticReader]);
+  const refreshResults = useRef<() => Promise<void>>(async () => {});
   const playedRef = useRef(false);
   const pendingActionRef = useRef<'retry' | 'abort' | null>(null);
 
@@ -169,6 +174,7 @@ export default function DuelFinishScreen({
       if (active) setFetchError('Rennstatus konnte nicht geladen werden. Die Anzeige versucht es erneut.');
     });
     const refresh = request.refresh;
+    refreshResults.current = request.refreshAndWait;
     void refresh();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh();
@@ -198,8 +204,17 @@ export default function DuelFinishScreen({
   // Only offer another write while the player's stored time is unconfirmed.
   const ownTimeConfirmed = status === 'matched' && mine !== undefined;
   const confirmed = import.meta.env.MODE === 'street' && !isDemo && status === 'completed' && completed && mine && other;
-  const consistent = replay && replay.timeMs === mine?.time_ms && replay.points[replay.points.length - 1].m === targetDistanceM;
+  const consistent = replay && replay.timeMs === mine?.time_ms && replay.points[replay.points.length - 1]?.m === targetDistanceM;
+  const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
+  const waiting = streetFinish && status === 'matched' && mine !== undefined;
+  const hasReceipt = mine?.trace_complete === true || (savedMs !== undefined && savedMs === mine?.time_ms);
+  const showReceipt = streetFinish && mine?.distance_m === targetDistanceM &&
+    (status === 'matched' || status === 'completed');
   const comparable = mine?.eligible === 1 && other?.eligible === 1;
+  const traceAtRisk = streetFinish && status === 'completed' && replay && !hasReceipt && !comparable;
+  const showFinishStage = streetFinish && !comparable && (
+    status === 'loading' || status === 'matched' || (status === 'completed' && (!completed || !!traceAtRisk))
+  );
   const resultTitle = isDemo ? 'TESTLAUF!' : outcome === 'won' ? 'DU GEWINNST!'
     : outcome === 'lost' ? 'DU VERLIERST!' : outcome === 'tie' ? 'UNENTSCHIEDEN!'
       : status === 'abandoned' ? 'DUELL ABGEBROCHEN!'
@@ -249,12 +264,21 @@ export default function DuelFinishScreen({
 
   return (
     <div className="race-arcade-screen race-arcade-finish"
-      role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
+      data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        <div className="race-arcade-topline"><span>RUNNIT // RACE RESULTS</span><span>1V1</span></div>
-        {confirmed ? <>
+        <div className="race-arcade-topline"><span>RUNNIT // RACE RESULTS</span><span>{showFinishStage ? '1V1 · '+targetDistanceM+' M' : '1V1'}</span></div>
+        {showFinishStage && <div className="st-wait-hero">
+          <div className="st-verdict">
+            <h2 id="duel-finish-title">Im Ziel</h2>
+            <b>{mine ? displayTime(mine.time_ms).replace('.', ',') : targetDistanceM+' m'}</b>
+          </div>
+        </div>}
+        {showReceipt && !comparable && <DuelReceipt key={JSON.stringify([userId,duelId,mine.time_ms])}
+          userId={userId} duelId={duelId} distance={targetDistanceM} replay={consistent ? replay : undefined}
+          stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
+        {showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
           <Result userId={userId} id="" duelId={duelId} mode="duel" distance={targetDistanceM}
             ms={mine.time_ms} points={consistent ? replay.points : undefined}
@@ -263,7 +287,7 @@ export default function DuelFinishScreen({
           <p className="race-arcade-finish-note" role="status">{comparable
             ? 'Lokaler Testvergleich · keine offizielle Wertung.'
             : 'Vergleich offen. Erst wenn beide GPS-Verläufe vollständig vorliegen, gibt es eine Testwertung.'}</p>
-          {!consistent && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.
+          {!consistent && !hasReceipt && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.
             {replayIssue && <> {replayHelp[replayIssue]}</>}
           </p>}
         </> : <>
@@ -286,7 +310,7 @@ export default function DuelFinishScreen({
         </div>
 
         </>}
-        {!isDemo && !confirmed && (
+        {!isDemo && !confirmed && !showFinishStage && (
           <div className="race-arcade-result-versus" aria-live="polite">
             <div className={'race-arcade-result-runner ' + (outcome === 'won' ? 'winner' : '')}>
               <span>DU · {displayRunnerName(mine?.username)}</span>
@@ -302,7 +326,7 @@ export default function DuelFinishScreen({
           </div>
         )}
 
-        {!completed && !terminalWithoutResult && (
+        {!waiting && !completed && !terminalWithoutResult && (
           <p className="race-arcade-finish-note" role="status">
             {status === 'matched'
               ? mine ? 'DEINE ZEIT GESPEICHERT. WIR WARTEN AUF DEN ZIELLAUF DEINES GEGNERS.'
@@ -313,8 +337,8 @@ export default function DuelFinishScreen({
         )}
         {status === 'completed' && !completed && (
           <p className="race-arcade-finish-note" role="status">
-            RENNEN ABGESCHLOSSEN. Die vollständigen Ergebnisse werden noch geladen.
-            Du kannst zur Karte zurückkehren, ohne das Rennen abzubrechen.
+            {streetFinish ? 'Duell beendet. Wir laden beide Zeiten. ' : 'RENNEN ABGESCHLOSSEN. Die vollständigen Ergebnisse werden noch geladen. '}
+            {traceAtRisk ? 'Warte auf die Bestätigung deiner Laufspur.' : 'Du kannst zur Karte zurückkehren, ohne das Rennen abzubrechen.'}
           </p>
         )}
         {(fetchError || resultDataError) && <p className="race-arcade-error" role="alert">{fetchError || resultDataError}</p>}
@@ -335,7 +359,17 @@ export default function DuelFinishScreen({
             {exportPending ? 'DIAGNOSE WIRD EXPORTIERT …' : 'DIAGNOSE EXPORTIEREN »'}
           </button>
         )}
-        {completed ? (
+        {traceAtRisk ? (
+          confirmLeave ? <div className="race-arcade-confirm" role="alertdialog" aria-label="Ohne bestätigte Laufspur schließen">
+            <p>Deine Laufspur ist noch nicht bestätigt. Wenn du jetzt gehst, kann der Vergleich für beide verloren gehen.</p>
+            <div className="race-arcade-confirm-actions">
+              <button type="button" onClick={() => setConfirmLeave(false)}>Warten</button>
+              <button type="button" onClick={onClose}>Trotzdem gehen</button>
+            </div>
+          </div> : <button type="button" className="race-arcade-link" onClick={() => setConfirmLeave(true)}>
+            Zur Karte ohne Bestätigung
+          </button>
+        ) : completed ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             ERGEBNIS SCHLIESSEN · ZUR KARTE »
           </button>
