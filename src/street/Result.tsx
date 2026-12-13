@@ -1,6 +1,6 @@
-import { useState,useEffect,useRef } from 'react'
+import { memo,useState,useEffect,useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Dna, Flag, Pause, Play, RotateCcw, Share2, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, History, Pause, Play, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { api } from './api'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
@@ -8,6 +8,8 @@ import { formatRaceTime } from '../lib/runnerHistory'
 import Runner from './motion/Runner'
 import type { Account } from './Street'
 import './street.css'
+import './ui/timing.css'
+import './ui/finish.css'
 
 type Run = {
   userId:string,id:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
@@ -15,6 +17,10 @@ type Run = {
   path?:Point[], duelId?:string, routeId?:string, historic?:boolean
 }
 type Stored = Run & {route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
+
+// Scrubbing and playback move the same portrait. Leave wardrobe changes to
+// Runner’s own subscription instead of rebuilding its SVG on every frame.
+const ReplayPortrait=memo(Runner)
 
 export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'|'distance'|'ms'|'userId'>){
   const [elapsed,seek]=useState(0)
@@ -38,15 +44,33 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
   },[playing,rate,ms])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
-  return <section className="st-timeline">
-    <small>REPLAY · REKONSTRUKTION</small>
-    {path?.length>1?<RouteTrace path={path} progress={m}/>:<div className="st-lane"><div style={{position:'absolute',left:'calc('+Math.min(100,m/distance*100)+'% - '+Math.min(10,m/distance*10)+'px)',bottom:0}}><Runner userId={userId} portrait/></div></div>}
+  const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}
+  return <section className="st-timeline aero-glass">
+    <div className="st-readout">
+      <small><Play size={14} fill="currentColor" aria-hidden/>Replay</small>
+      <span>{elapsed?formatRaceTime(elapsed):'0,00 s'} · {m.toFixed(1).replace('.',',')} m</span>
+    </div>
+    {path?.length>1?<RouteTrace path={path} progress={m}/>:<>
+      <div className="st-lane">
+        <div style={{transform:'translateX('+Math.min(100,m/distance*100)+'%)'}}><ReplayPortrait userId={userId} portrait/></div>
+      </div>
+      <div className="st-cuts" aria-label="Zeitmarken im Replay" role="group">
+        {[0,1,2,3].map(index=>{
+          const t=Math.round(index*ms/3)
+          return <button key={index} onClick={()=>jump(t)}
+            aria-current={elapsed>=t&&(index===3||elapsed<Math.round((index+1)*ms/3))?'step':undefined}>
+            <span>{t?formatRaceTime(t):'0,00 s'}</span>
+            <small>{atTime(points,t).toFixed(1).replace('.',',')} m</small>
+          </button>
+        })}
+      </div>
+    </>}
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
-      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" value={elapsed} onChange={e=>{toggle(false);pos.current=Number(e.target.value);seek(pos.current)}}/>
+      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{rate}×</button>
     </div>
-    <p>{elapsed?formatRaceTime(elapsed):'0,00 s'} · {m.toFixed(1).replace('.',',')} m</p>
+    <span className="st-reconstruction">Rekonstruktion · Zwischenwerte interpoliert</span>
   </section>
 }
 
@@ -56,15 +80,16 @@ async function share(run:Run){
   const c=canvas.getContext('2d')
   if(!c)throw Error()
   const art=new Image()
-  art.src=run.opponentMs && run.opponentMs<=run.ms?'/street/river.webp':'/street/finish.webp'
+  const chased=run.opponentMs && run.opponentMs<=run.ms
+  art.src=chased?'/street/duel.webp':'/street/finish.webp'
   await art.decode()
-  c.drawImage(art,(1080-1080*art.width/art.height)/2,0,1080*art.width/art.height,1080)
+  c.drawImage(art,(1080-1080*art.width/art.height)*(chased?1:.5),0,1080*art.width/art.height,1080)
   const shade=c.createLinearGradient(0,0,0,1080)
   shade.addColorStop(0,'#02458180');shade.addColorStop(.4,'#00123533');shade.addColorStop(1,'#001435ff')
   c.fillStyle=shade;c.fillRect(0,0,1080,1080)
   const logo=new Image()
-  logo.src='/runnit-metal-logo.svg'
-  await logo.decode();c.drawImage(logo,52,60,520,108)
+  logo.src='/street/wordmark.svg'
+  await logo.decode();c.drawImage(logo,52,52,560,144)
   c.font='italic 900 68px "Exo 2", sans-serif';c.fillStyle='#caff17'
   c.fillText((run.routeId?'STREET ROUTES':'SPRINT')+'  /  '+Math.round(run.distance)+' M',68,730)
   c.fillStyle='#fff';c.font='italic 900 152px "Exo 2", sans-serif'
@@ -76,6 +101,8 @@ async function share(run:Run){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+
+const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}
 
 export default function Result(run:Run){
   const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
@@ -101,14 +128,36 @@ export default function Result(run:Run){
   const win=compared&&ms<opponentMs
   const record=typeof pb==='number'&&ms<pb
   const heading=compared ? ms===opponentMs?'Gleichstand':ms<opponentMs?'Sieg!':'Niederlage': 'Im Ziel'
-  return <section className="st-result aero-glass st-box">
-    <small>{routeId?'STREET ROUTES':mode==='duel'?'DUELL':mode.toUpperCase()} · {Math.round(distance)} M · WEB-BETA</small>
-    <header className={win||record||!compared?'st-victory':'st-chase'}><span className="st-lime">{heading}</span><b>{formatRaceTime(ms)}</b></header>
-    {compared&&<p>Vergleich {formatRaceTime(opponentMs)} · {formatRaceTime(Math.abs(ms-opponentMs))} {ms<opponentMs?'vorn':ms>opponentMs?'zurück':''}</p>}
+  const delta=compared ? Math.abs(ms-opponentMs) : 0
+  return <section className="st-result">
+    <header className={win||!compared?'st-victory':'st-chase'}>
+      <small><Flag size={16} aria-hidden/> {modeNames[mode]} · {Math.round(distance)} m · Web-Beta</small>
+      <div className="st-verdict">
+        <h2>{heading}</h2><b>{formatRaceTime(ms)}</b>
+      </div>
+    </header>
+    {record&&<div className="st-record"><Trophy size={20} aria-hidden/>Neue Bestzeit!<strong>−{formatRaceTime(pb-ms)}</strong></div>}
     {review?.complete===false&&<p>Kein bestätigter Vergleich. Keine Rangwertung.</p>}
-    {typeof pb==='number' && <div className="st-row"><Trophy size={20}/>{record?'Neue Bestzeit!':'Bisherige Bestzeit'}<strong>{record?'−'+formatRaceTime(pb-ms):formatRaceTime(pb)}</strong></div>}
-    {review?.rank&&<div className="st-row"><Flag size={20}/>Testrang bei Zielankunft<strong>{review.previous?'#'+review.previous+' → ':''}#{review.rank}</strong></div>}
-    <Link className="st-row st-metrics" to={run.userId&&run.userId!=='guest'?'/community-profile/'+run.userId:'/profile'}><Dna size={20}/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>{run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={16}/></Link>
+    {compared&&<section className="st-race-pair aero-glass">
+      <div className="st-readout">
+        <small>{mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
+        <span>{delta>0?formatRaceTime(delta)+(win?' vorn':' zurück'):'Zeitgleich'}</span>
+      </div>
+      {/* Bar length is relative speed over this same course, never a rank. */}
+      {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
+        <strong>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich'}</strong>
+        <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
+        <b>{formatRaceTime(time)}</b>
+      </div>)}
+    </section>}
+    <div className="st-race-data aero-glass">
+      {typeof pb==='number'&&!record&&<div className="st-row"><Trophy size={20}/>Bisherige Bestzeit<strong>{formatRaceTime(pb)}</strong></div>}
+      {review?.rank&&<div className="st-row"><Flag size={20}/>Testrang bei Zielankunft<strong>{review.previous?'#'+review.previous+' → ':''}#{review.rank}</strong></div>}
+      <Link className="st-row st-metrics" to={run.userId&&run.userId!=='guest'?'/community-profile/'+run.userId:'/profile'}>
+        <img src="/street/finish-helix.webp" width={39} height={52} alt=""/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>
+        {run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={18}/>
+      </Link>
+    </div>
     <Replay {...run}/>
     <div className="st-duo">
       <button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>
@@ -128,21 +177,26 @@ export function HistoryView({userId}:Account){
     api('summary',{},c.signal).then(r=>set(r.runs)).catch(()=>{if(!c.signal.aborted)warn('Verlauf nicht erreichbar.')})
     return ()=>{c.abort();request.current?.abort()}
   },[])
-  return <main className="aero-page"><div className="aero-wrap st-stack">
-    <div className="st-head"><Link className="aero-button" to="/profile">Profil</Link><h1>Meine Rennen</h1></div>
+  return <main className="aero-page st-history"><div className="aero-wrap st-stack">
+    <header className="st-history-head">
+      <Link className="aero-glass" to="/profile" aria-label="Profil"><ArrowLeft/></Link>
+      <div><small><History size={17} aria-hidden/>Verlauf</small><h1>Meine Rennen</h1></div>
+    </header>
     {error&&<p role="alert">{error}</p>}
     {selected&&<Result key={selected.id} {...selected} userId={userId} routeId={selected.route_id} historic/>}
-    <section className="aero-glass st-box">
+    <section className="aero-glass st-box st-ledger">
       <small>LETZTE 200 LÄUFE · UNGEPRÜFTE TESTWERTE</small>
       {!runs&&!error && <p>Läufe werden geladen …</p>}
       {runs?.length===0&&<><h2>Dein erster Lauf wartet.</h2><Link to="/races" className="aero-cta"><Flag/>Zum Start</Link></>}
-      {runs?.map(r=><button key={r.id} className="st-row" onClick={async()=>{
+      {runs?.map(r=><button key={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={async()=>{
         request.current?.abort();const c=request.current=new AbortController()
         try{
           const data=await api('run.read',{id:r.id},c.signal)
           if(!c.signal.aborted){open(data);warn('');window.scrollTo(0,0)}
         }catch{if(!c.signal.aborted)warn('Lauf nicht abrufbar.')}
-      }}><span>{Math.round(r.distance)} m · {r.mode}<small>{new Date(r.created).toLocaleDateString('de-DE')}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}
+      }}>
+        <i data-mode={r.mode} aria-hidden/>
+        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleDateString('de-DE')}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}
     </section>
   </div></main>
 }

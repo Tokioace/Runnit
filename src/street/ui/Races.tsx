@@ -129,7 +129,7 @@ export default function Races({ userId }: { userId?:string }) {
       </nav>
       <div className="sr-race-layout">
         <section className="aero-glass sr-race-card">
-          <div className="sr-race-hero" data-selected={mode.id}>
+          <div className="sr-race-hero">
             <h2 className="aero-title">Sprint-Run</h2>
             <SprintNumber distance={distance}/>
             <div className="sr-race-picks" role="group" aria-label="Sprintdistanz">
@@ -138,7 +138,7 @@ export default function Races({ userId }: { userId?:string }) {
             </div>
           </div>
           <div className="sr-race-setup">
-            <h2 className="aero-title">Rennmodus</h2>
+            <h2 className="sr-only">Rennmodus</h2>
             <div className="sr-race-picks" role="group" aria-label="Rennmodus">
               {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => setParams({distance:String(distance),mode:m.id},{replace:true})}>
                 <m.icon size={24} aria-hidden />{m.name}

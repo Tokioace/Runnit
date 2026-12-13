@@ -2,8 +2,8 @@
   --race-gap:clamp(9px,2.6vw,16px);
   --label:clamp(.87rem,3.8vw,1.1rem);
   background:
-    linear-gradient(#00275065,#03529659 22%,#032a5099 40%,#032347b0 64%,#01234729),
-    url('/street/blocks.webp') center / cover no-repeat,#035188;
+    linear-gradient(#001936bf,#064477d1 24%,#001733ba 55%,#002044a0),
+    url('/street/blocks.webp') center / cover no-repeat,#012143;
   font:500 .92rem/1.35 var(--aero-font);
   overflow-wrap:anywhere; padding-top:max(2px,env(safe-area-inset-top,0px));
 }
@@ -27,23 +27,20 @@
   border-color:#c3f6ff;
   box-shadow:var(--aero-rim),inset 0 1px 5px #b1f5ff9c,0 2px 6px #003664b8;
 }
+.sr-race-card { position:relative; border-radius:25px; }
 .sr-race-hero {
-  --scene:url('/street/sky.webp');
   display:flex; flex-direction:column; align-items:flex-start; gap:.68rem;
-  overflow:hidden; padding:var(--race-gap); min-height:clamp(165px,45vw,255px);
-  border-radius:19px 19px 0 0;
+  padding:clamp(20px,7vw,41px) var(--race-gap) 0; min-height:clamp(190px,56vw,290px);
+  border-radius:24px 24px 0 0;
   background:
-    linear-gradient(90deg,#002358da,transparent 71%),
-    linear-gradient(transparent 54%,#01294b),
-    var(--scene) center 4% / cover, #06538e;
-  border-bottom:1px solid #8cebff;
-  transition:background-position .25s ease;
+    linear-gradient(90deg,#0019378f,transparent 58%),
+    linear-gradient(transparent 46%,#01284d5a 65%,#01284d 96%),
+    url('/street/duel.webp') center top / 100% auto no-repeat, #01284d;
+  box-shadow:inset 0 1px 5px #abedffb3;
 }
-.sr-race-hero[data-selected=ghost] { --scene:url('/street/skyline-sprint.webp'); }
-.sr-race-hero[data-selected=live] { --scene:url('/street/finish.webp'); background-position:0 0,0 0,-65% 28%; background-size:auto, auto,130% auto; }
 .sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
 .sr-race-hero h2 { text-shadow:none; }
-.sr-race-hero .sr-speedtype { width:min(60%,335px); }
+.sr-race-hero .sr-speedtype { width:47%; }
 .sr-race-picks { grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:18px; border:1px solid #6cc7ef; background:#001b41e6; }
 .sr-race-hero .sr-race-picks { margin-top:auto; width:100%; }
 .sr-race-picks button { font-size:1.1rem; display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px 0; }
@@ -51,17 +48,21 @@
 .sr-race-picks button:focus-visible { outline:3px solid var(--aero-lime); }
 .sr-race-setup,.sr-loc,.sr-loc-detail { display:grid; gap:9px; padding:var(--race-gap); grid-template-columns:minmax(0,1fr); }
 .sr-race-setup h2 { font-size:.89rem; color:white; }
+.sr-race-setup .sr-race-picks { background:transparent; border:none; padding:0; gap:5px; }
+.sr-race-setup .sr-race-picks button { border:1px solid #aae6ff91; box-shadow:var(--aero-rim); }
+.sr-race-setup .sr-race-picks button:not([aria-pressed=true]) { background:var(--aero-glass); }
 .sr-race-setup .aero-cta { min-height:50px; text-transform:uppercase; font-size:1.16rem; }
 .sr-race-setup p { text-align:center; color:#defaff; text-wrap:balance; }
 .sr-race-setup p:last-child { display:flex; justify-content:center; align-items:center; gap:5px; font-size:.84rem; }
 .sr-race-setup p:last-child svg { color:var(--aero-cyan); flex:none; }
 .sr-loc {
   background:
-    linear-gradient(111deg,#022d53f5 4%,#061f44d4 43%,#00254f2e 80%),
-    url('/street/river.webp') center / cover;
+    linear-gradient(101deg,#001937fc 4%,#021c37d1 41%,#00234b18 84%),
+    linear-gradient(transparent 62%,#01234a 100%) center top / 100% 48vw no-repeat,
+    url('/street/track-field.webp') center top / 100% auto no-repeat,#01234a;
 }
 .sr-loc h2 { gap:3px; text-shadow:0 2px 5px #002441; }
-.sr-loc > p { font-size:.86rem; max-width:76%; text-shadow:0 1px 3px #00173a; }
+.sr-loc > p { font-size:.86rem; max-width:59%; text-shadow:0 1px 3px #00173a; }
 .sr-loc > button { justify-self:start; }
 .sr-loc > [role=status],.sr-loc-detail,.sr-loc > label,.sr-race-alt {
   background:#012345e8; border-radius:14px; padding:10px;
@@ -90,7 +91,7 @@
 }
 @media (max-height:680px) {
   .sr-race-setup { gap:6px; }
-  .sr-race-hero { min-height:146px; }
+  .sr-race-hero { min-height:164px; padding-top:18px; }
   .sr-races header { margin-bottom:4px; }
 }
 /* Coach shares the logo slot on phones. A floating bottom tip would cover
