@@ -121,7 +121,7 @@ try{
       }
     }
     if(distance===100){
-      await inspect(distance,844,390)
+      for(const [w,h] of [[844,390],[568,320],[667,375],[740,340],[932,430]])await inspect(distance,w,h)
       await page.setViewportSize({width:390,height:844})
     }
     const rows=large.locator('.st-sectors button')

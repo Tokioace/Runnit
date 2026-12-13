@@ -29,6 +29,16 @@ async function shot(name,width,height,save=true){
   assert(metrics[2]<=metrics[3], 'Primary actions covered by navigation')
   if(save)await page.screenshot({path:join(output,name+'-'+width+'.jpg'),quality:80})
 }
+async function landscape(name){
+  for(const [w,h] of [[844,390],[568,320],[667,375],[932,430]]){
+    await shot(name,w,h)
+    const blocked=await page.locator('.st-result .st-duo > *').evaluateAll(nodes=>nodes.filter(node=>{
+      const r=node.getBoundingClientRect()
+      return r.height<43||r.top<0||!node.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-3))
+    }).map(n=>n.textContent))
+    assert.deepEqual(blocked,[])
+  }
+}
 async function select(index,heading){
   await ledger.nth(index).click()
   await result.getByText(heading,{exact:true}).waitFor()
@@ -42,13 +52,17 @@ try{
   assert.match(await result.locator('.st-metrics').getAttribute('href'),/distance=100$/)
   assert.match(await result.locator('.st-standing').innerText(),/#5 → #2/)
   assert.match(await result.locator('.st-record').innerText(),/0,18 s schneller/i)
+  await landscape('duel')
   await select(1,'Niederlage')
   assert.match(await result.locator('.st-metrics').getAttribute('href'),/distance=60$/)
   assert.equal(await result.getByText('Demo-Rang').count(),0)
   assert.match(await result.locator('.st-record').innerText(),/0,09 s schneller/i)
   await shot('loss',390,844)
   await shot('loss',320,504)
+  await landscape('loss')
   await select(3,'Im Ziel')
+  assert.match(await result.locator('.st-standing').innerText(),/11,14 s/i)
+  await landscape('solo')
   assert.equal(await result.getByText('Demo-Rang').count(),0)
   await shot('solo',390,844)
   await page.getByRole('button',{name:'Replay starten'}).click()

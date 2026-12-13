@@ -328,7 +328,8 @@ export default function Result(run:Run){
     :review?.complete&&pb===null?'Erste Zeit über '+Math.round(distance)+' m'
     :gap>0?margin(gap)+' bis zur Bestzeit':''
   const hasBest=typeof pb==='number'&&!record
-  const progress=hasBest||Boolean(review?.rank)
+  const soloRecord=historic&&!compared&&record&&!review.rank
+  const progress=hasBest||soloRecord||Boolean(review?.rank)
   const discipline=mode!=='route'&&isSprintDistance(distance)?'?distance='+distance:''
   const profile=run.userId&&run.userId!=='guest'?'/community-profile/'+encodeURIComponent(run.userId)+discipline:'/profile'
   const speed=run.speed>0?run.speed*3.6:review?.complete?distance*3600/ms:null
@@ -381,6 +382,10 @@ export default function Result(run:Run){
         {review?.rank&&<div>
           <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':routeId?'Streckenrang':Math.round(distance)+' m-Rangliste'}</dt>
           <dd>{review.previous&&review.previous!==review.rank?<span>#{review.previous} → </span>:null}#{review.rank}</dd>
+        </div>}
+        {soloRecord&&<div>
+          <dt><Timer size={15} aria-hidden/>Vorherige Bestzeit</dt>
+          <dd>{comparisonTime(pb,pb-ms)}</dd>
         </div>}
         {hasBest&&<div>
           <dt><Trophy size={14} aria-hidden/>{gap===0?'Bestzeit':'Bisherige Bestzeit'}</dt>
