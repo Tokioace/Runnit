@@ -558,3 +558,7 @@ In der kleinen Rivalenfläche stand der Text auf Zoes Visier. Jetzt zeigt die re
 ## V114 · Zeit als Weg zum Rekord
 
 Die Hinweiszeile gibt der Zeit ein eigenes Feld. Die frühere Anzeige mit 621,04 Sekunden ist nun direkt mit der Streckenübersicht vergleichbar. Die Zeile bleibt bei 320, 390 und 568 px Breite im Test mindestens 44 px hoch.
+
+## V115 · Coach über den Filtern
+
+Bei knapper Höhe ist der Hinweis selbst die Überschrift. Zurück, Distanz und Disziplin bleiben sichtbar und bedienbar. Auf breiten Bildschirmen bleibt der ursprüngliche Titel neben dem Coach. V115-Vergleich mit lokal gerenderten Zuständen.
