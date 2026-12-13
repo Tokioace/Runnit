@@ -196,3 +196,9 @@ Die Draufsicht in V22 verdeckte den Bandkontakt. Die erste tiefe Frontfahrt in V
 Die Demo-Markierungen saßen in den alten Aufnahmen teilweise im Fluss. Die Ortsanker liegen jetzt im Koordinatenraum des Fotos. Die Beschriftungen nutzen den sichtbaren Ausschnitt. Die drei Routen folgen erkennbaren Wegen und kennzeichnen Start und Ziel. Alle zehn geprüften Größen von 320 × 504 bis 440 × 956 px zeigen die Endpunkte. Das Luftbild bleibt eine Illustration. Für 1v1 und den Editor werden weiterhin getrennte echte Kartendaten benötigt.
 
 Auf 320 × 504 px verdeckte ein GPS-Hinweis die zweite Aktion „Karte neu laden“. Beide Hinweise stehen jetzt zusammen. Der erste Gegenversuch verdeckte bei fehlenden Kacheln noch „Weiter“ am Startpunkt. Während der Auswahl weicht die Ladeoption dem verankerten Fenster. Der Vergleich V24 enthält sechs Paare echter Chromium-Ansichten einschließlich der Fehlversuche. Die Prüfdaten sind simuliert.
+
+### V25 · Streckenwahl und Vorschauen
+
+Beim Vergleich eines simulierten Fußwegpaares sprang die Kamera zwischen den beiden Wegen. Die gestrichelte Alternative bleibt nun im selben Ausschnitt wie der grüne gewählte Weg. Nach dem ersten Versuch wurde die Karte zu klein und fiel im Test unter die Zoomstufe der verfügbaren Vektorkachel. Angepasste Abstände für die geneigte Kamera und ein nicht scrollbar gezeichneter Kartenrahmen halten die Wege und die Bedienelemente im Bild. Vergleich in 320 × 504, 375 × 667 und 390 × 844 px auf einer lokalen Testkachel. Die gezeichneten Testwege sind keine Wegempfehlung.
+
+Die Vorschau für eigene Strecken erbte die Schriftgröße eines übergeordneten Dialogs. Auf 320 × 504 px geriet die Unterzeile um 36 px in den Demohinweis. Das Logo skaliert jetzt mit dem Platz neben den Schaltflächen. Bei Sprint und Strecke blieben in acht Größen mindestens 5 px Abstand.
