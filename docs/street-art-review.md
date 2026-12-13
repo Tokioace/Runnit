@@ -330,3 +330,7 @@ Der Buzz Cut folgte bisher grob der Haarkappe und glänzte wie Kunststoff. Das n
 ## V57 · Street Collection
 
 Die erste Ansicht zeigte fünf Nummern und Farbstreifen. Die unabhängige Prüfung ergab, dass der Schnitt damit nicht zu erkennen war und bei 320 × 504 die Schuhe den Schalter berührten. Jetzt zeigt jede Probe das Oberteil der Kombination und die Figur steht auf dem sichtbaren Sockel. Bei der Auswahl bleiben die Farben erhalten, nur die Kennziffer und der Rand wechseln auf Lime. Der Vergleich am selben Modell erleichtert die Entscheidung. Die Falten der weiten Hosen sind noch sehr gleichmäßig.
+
+## V58 · Ton beim Logo
+
+Die Logoansage beginnt im achten Bild. Im lokalen Browsertest kam sie bei ausgeschalteter Musik einmal und ohne Anforderung der Musikdatei. Der Regler darf die Stimme im laufenden Wort nicht neu starten. Der Soundcheck prüft auch den Abbruch bereits geplanter Wörter. Keine neuen Bildmotive oder Stimmen, die Hörabnahme auf dem iPhone bleibt offen.
