@@ -25,10 +25,11 @@ const tabs = [
 ];
 
 export default function Nav({userId}:{userId?:string}) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const reserved=pathname==='/map'&&new URLSearchParams(search).has('private');
   // Home changes its selection in place. Keep the link current without scrolling.
   const distance = useSyncExternalStore(watchSprint, () => sprintSelection(pathname === '/' ? '' : search).distance);
-  const map = '/map?distance='+distance;
+  const map = reserved?pathname+search:'/map?distance='+distance;
   const mapHref = userId || cityMode ? map : '/login?next='+encodeURIComponent(map);
   const panel = useRef<HTMLDialogElement>(null);
   const close = () => panel.current?.close();
@@ -40,7 +41,7 @@ export default function Nav({userId}:{userId?:string}) {
         {tabs.map(({ href, label, icon: Icon, also }) => {
           const active = href === base || also.includes(base);
           return (
-            <Link key={href} onClick={href==='/races'?letsRace:undefined} to={href==='/map'?mapHref:href} aria-label={label} aria-current={active ? 'page' : undefined}>
+            <Link key={href} onClick={href==='/races'?letsRace:undefined} state={reserved&&href==='/map'?state:undefined} to={href==='/map'?mapHref:href} aria-label={label} aria-current={active ? 'page' : undefined}>
               <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
               <span>{label==='Rangliste'?<>Rang<span className="dock-suffix">liste</span></>:label}</span>
             </Link>

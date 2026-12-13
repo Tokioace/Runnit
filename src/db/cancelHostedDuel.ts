@@ -7,6 +7,7 @@ import { withRequestDeadline } from '../lib/requestDeadline.ts';
 export type HostedOpenDuel = Readonly<{
   id: string;
   hostUserId: string;
+  reservedPost?: number;
   distanceMeters: number;
   createdAt: string | null;
   expiresAt?: string | null;
@@ -47,6 +48,9 @@ export async function listHostedOpenDuels(client: DuelClient, hostUserId: string
       createdAt: typeof row.created_at === 'string' ? row.created_at : null,
       ...(typeof row.expires_at === 'string' ? { expiresAt: row.expires_at } : {}),
       location: parseGeographyPoint(row.location),
+      // Only the isolated Street transport can return an invitation.
+      ...('invitation' in row && row.invitation && typeof row.invitation==='object' &&
+        'post' in row.invitation && typeof row.invitation.post==='number' ? {reservedPost:row.invitation.post}:{}),
     }));
 }
 

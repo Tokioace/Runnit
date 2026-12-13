@@ -13,6 +13,7 @@ export type ArcadeMapEntry = {
   distanceAwayMeters: number | null;
   isOwn: boolean;
   joinBlocked?: boolean;
+  reserved?: boolean;
   isDemo: boolean;
   expiresAt?: string;
 };
@@ -30,6 +31,9 @@ type Props = {
   onCancel: (id: string) => void;
   loading: boolean;
   live?: boolean;
+  privatePeer?: string;
+  conflicting?: boolean;
+  invited?: boolean;
 };
 function distanceLabel(meters: number | null): string {
   if (meters === null || !Number.isFinite(meters) || meters < 0) return 'Abstand nicht verfügbar';
@@ -48,13 +52,13 @@ function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'l
     <article data-waiting={hosting || undefined} className={'runnit-arcade-map-race ' + (variant === 'popup' ? 'is-popup-card' : 'is-list-card') + (selected ? ' is-selected' : '')} aria-label={'1v1-Duell, ' + entry.distanceMeters + ' Meter'}>
       {!street && <div className="runnit-arcade-map-race-thumb" aria-hidden="true"><Swords /></div>}
       <div className="runnit-arcade-map-race-info">
-        {hosting && <strong className="st-host-label" role="status"><Check aria-hidden="true" size={17}/>Dein Duell ist offen</strong>}
+        {hosting && <strong className="st-host-label" role="status"><Check aria-hidden="true" size={17}/>{entry.reserved?'Privat reserviert':'Dein Duell ist offen'}</strong>}
         <div className="runnit-arcade-map-race-title">
-          {street && <strong>{entry.distanceMeters}<small> m</small></strong>}{hosting?'Sprint · 1v1':<>1v1 <span>DUELL</span></>}
+          {street && <strong>{entry.distanceMeters}<small> m</small></strong>}{entry.reserved?'Privat · 1v1':hosting?'Sprint · 1v1':<>1v1 <span>DUELL</span></>}
         </div>
         <p><MapPin aria-hidden="true" /> {distanceLabel(entry.distanceAwayMeters)}</p>
         <p><Users aria-hidden="true" /> 1/2 · {hosting?'Warte auf Rivalen':<>{!street && <>{entry.distanceMeters} m · </>}@{entry.hostUsername}</>}</p>
-        {entry.expiresAt && <p className="runnit-open-countdown-list"><span>{hosting?'NOCH OFFEN':'ENDET IN'}</span><OpenEventCountdown expiresAt={entry.expiresAt} /></p>}
+        {entry.expiresAt && <p className="runnit-open-countdown-list"><span>{hosting&&!entry.reserved?'NOCH OFFEN':'ENDET IN'}</span><OpenEventCountdown expiresAt={entry.expiresAt} /></p>}
         {entry.isDemo && <strong className="runnit-arcade-demo-tag">DEMO · FIKTIVER GEGNER</strong>}
         {entry.isOwn && !hosting && <strong className="runnit-arcade-own-tag">DEIN OFFENES RENNEN</strong>}
       </div>
@@ -71,7 +75,7 @@ function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'l
   );
 }
 export default function ArcadeMapChrome({
-  view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false,
+  view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false, privatePeer, invited, conflicting,
 }: Props) {
   // Never reorder the list on an event tap: that moves the reader's scroll position.
   const ownIndex = street ? entries.findIndex(entry => entry.isOwn) : -1;
@@ -79,15 +83,17 @@ export default function ArcadeMapChrome({
     ? [entries[ownIndex], ...entries.filter((_,index) => index !== ownIndex)]
     : entries;
   const heading = mapHeadingForCamera(camera, cityName, hasGps, view, lastPosition, awaitingGps);
+  const title=conflicting?'Anderes Duell aktiv':privatePeer?'Privates Duell':heading.title;
+  const subtitle=conflicting?(entries[0]?.reserved?'Anderer privater Termin':'Startpunkt öffentlich'):privatePeer?'Mit '+privatePeer:heading.subtitle;
   return (
     <>
-      <header className="runnit-arcade-map-header" aria-label={heading.title}>
+      <header className="runnit-arcade-map-header" aria-label={title}>
         <div className="runnit-arcade-map-heading">
           <Link to="/home" aria-label="Zurück zur Startseite" className="runnit-arcade-map-back"><ArrowLeft aria-hidden="true" /></Link>
           <div className="runnit-arcade-map-heading-copy">
             <span>RUNNIT / STREET CHALLENGE</span>
-            <h1>{heading.title}</h1>
-            <p>{heading.subtitle}</p>
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
           </div>
           <span className="runnit-arcade-map-title-mark" aria-hidden="true">R</span>
         </div>
@@ -99,16 +105,16 @@ export default function ArcadeMapChrome({
 
       {view === 'list' && (
         <section aria-label="Rennen als Liste" className="runnit-arcade-map-list">
-          <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> OFFENE HERAUSFORDERUNGEN <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{entries.length} angezeigt</small></div>
+          <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> {conflicting?'DEIN AKTIVES DUELL':privatePeer?'EURE VERABREDUNG':'OFFENE HERAUSFORDERUNGEN'} <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{entries.length} angezeigt</small></div>
           {!street && <p className="runnit-arcade-map-list-hint">Neues Rennen? Halte einen Punkt innerhalb deines 500-m-Radars in der Karte gedrückt.</p>}
           {import.meta.env.MODE !== 'street' && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
           {loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden erstmalig geladen …</p>}
           {!loading && entries.length === 0 && (
             <div className="runnit-arcade-map-empty">
               <Footprints aria-hidden="true" />
-              <h2>NOCH KEINE RENNEN</h2>
+              <h2>{invited?'DUELL AUSSTEHEND':'NOCH KEINE RENNEN'}</h2>
               {street ? <>
-                <p>{hasGps?'Wähle auf der Karte einen Startpunkt im Umkreis von 500 m.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
+                <p>{invited?'Auf der Karte GPS aktivieren. Der Startpunkt erscheint im Umkreis von 5 km, sobald die Einladung aktiv ist.':hasGps?'Wähle auf der Karte einen Startpunkt im Umkreis von 500 m.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
                 <button type="button" className="aero-cta" onClick={()=>onViewChange('map')}><MapPin size={18}/> Zur Karte</button>
               </> : <p>In der aktuellen Ansicht sind keine offenen Herausforderungen verfügbar.</p>}
             </div>
@@ -119,9 +125,9 @@ export default function ArcadeMapChrome({
           {ownIndex === 0 && entries.length === 1 &&
             <div className="st-host-next">
               <Swords size={32} aria-hidden="true"/>
-              <div><b>Bereit fürs Duell?</b>Bleib auf diesem Bildschirm. Sobald jemand beitritt, öffnet sich die Lobby. Ihr startet erst, wenn ihr beide bereit seid.</div>
+              {conflicting?<div><b>Anderer Startpunkt</b>Beende zuerst dein aktuelles Duell. Die Verabredung im Chat bleibt bestehen.</div>:<div><b>Bereit fürs Duell?</b>Bleib auf diesem Bildschirm. {orderedEntries[0].reserved?'Sobald dein eingeladener Rivale beitritt, öffnet sich die Lobby.':'Sobald jemand beitritt, öffnet sich die Lobby.'} Ihr startet erst, wenn ihr beide bereit seid.</div>}
             </div>}
-          {street&&entries.length>0&&!entries.some(entry=>entry.isOwn)&&
+          {street&&!invited&&entries.length>0&&!entries.some(entry=>entry.isOwn)&&
             <button type="button" className="st-offer-guide" onClick={()=>onViewChange('map')}>
               <MapPin size={21}/><span><b>Eigenes 1v1 starten</b>{hasGps?'Startpunkt auf der Karte wählen':'Auf der Karte GPS aktivieren'}</span><ChevronRight size={22}/>
             </button>}

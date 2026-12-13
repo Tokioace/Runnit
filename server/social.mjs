@@ -174,7 +174,17 @@ export async function social({db, userId, action, data = {}}) {
       'Einladung derzeit nicht möglich.');
     edit('INSERT INTO sr_members(room,user,invitedBy) VALUES(?,?,?)',room,id,me);
   }
+  // Withdrawal is final for an open invitation, even if the same slot is
+  // selected again later. A matched race has its own abort protocol.
+  function withdraw(room,post=null,keepSlot=null){
+    edit(`UPDATE matches SET payload=json_remove(json_set(payload,'$.location',NULL,'$.status','cancelled'),'$.invitation')
+      WHERE json_extract(payload,'$.status') IN ('open','matched')
+        AND json_extract(payload,'$.status')='open' AND json_extract(payload,'$.invitation.room')=?
+        AND (? IS NULL OR json_extract(payload,'$.invitation.post')=?)
+        AND (? IS NULL OR json_extract(payload,'$.invitation.slot')<>?)`,room,post,post,keepSlot,keepSlot);
+  }
   function remove(room) {
+    if(room.pair)withdraw(room.id);
     if(room.pair || room.owner===me) {
       edit('DELETE FROM sr_votes WHERE post IN (SELECT id FROM sr_posts WHERE room=?)',room.id);
       edit('DELETE FROM sr_team_listings WHERE room=?',room.id);
@@ -447,6 +457,7 @@ export async function social({db, userId, action, data = {}}) {
         break;
       case 'social.cancel':
         requireThat(p.author===me && (p.kind==='plan'||p.kind==='challenge'));
+        if(r.pair&&p.kind==='plan')withdraw(room,post);
         edit('UPDATE sr_posts SET cancelled=1 WHERE id=?',post);
         break;
       case 'social.vote': {
@@ -454,6 +465,7 @@ export async function social({db, userId, action, data = {}}) {
         const {times}=JSON.parse(p.body);
         const choice=data.choice;
         requireThat(Number.isInteger(choice) && (choice===-1 || times[choice]>now),'Termin bereits vorbei.');
+        if(r.pair)withdraw(room,post,times[choice]??null);
         edit('INSERT OR REPLACE INTO sr_votes VALUES(?,?,?)',post,me,choice);
         break;
       }

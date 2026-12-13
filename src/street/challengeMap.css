@@ -365,3 +365,18 @@
   .dark [data-street-map] .runnit-host-setup-create {grid-column:1}
   .dark [data-street-map] .runnit-host-setup-bottom {grid-column:2;margin:0}
 }
+
+.dark [data-street-map] .st-private-sprint {
+  display:grid;align-content:center;min-height:110px;padding:12px 14px;
+  background:linear-gradient(98deg,#01183af2 4%,#001f49a6 44%,transparent 73%),
+    url('/street/blocks.webp') right 56% / cover;
+  border:1px solid #abeaffb0;border-radius:20px 8px;box-shadow:var(--aero-rim);
+  font:italic 780 1rem/1.17 var(--aero-font);text-shadow:0 2px 3px #011b42;
+}
+.dark [data-street-map] .st-private-sprint span {overflow-wrap:anywhere}
+.dark [data-street-map] .st-private-sprint bdi {color:var(--aero-lime)}
+.dark [data-street-map] .st-private-sprint strong {font-size:clamp(2.4rem,12vw,3.8rem);line-height:1;font-weight:940}
+@media (max-height:430px) {
+  .dark [data-street-map] .st-private-sprint {min-height:60px;padding:7px 12px}
+  .dark [data-street-map] .st-private-sprint strong {font-size:2rem}
+}

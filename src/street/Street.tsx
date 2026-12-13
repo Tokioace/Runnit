@@ -16,6 +16,7 @@ import Runner from './motion/Runner'
 import Mascot from './motion/Mascot'
 import Coach from './motion/Coach'
 import Home, { Level, useSnapshot, Wordmark, type ProfileSnapshot } from './ui/Home'
+import { readPlan } from './privatePlan'
 import { requestedSprint } from '../lib/sprintDistance'
 import { formatRaceClock } from '../lib/raceTimeDisplay'
 import { formatRaceTime } from '../lib/runnerHistory'
@@ -197,7 +198,7 @@ export default function Street(){
 
 function Session(){
   const auth=useSupabaseUser()
-  const {pathname,search}=useLocation()
+  const {pathname,search,state}=useLocation()
   const [launch]=useState(()=>!cityMode&&pathname==='/'&&shouldPlayIntro())
   const [first,mark]=useState(launch)
   useEffect(()=>mountBackgroundMusic(),[])
@@ -225,6 +226,8 @@ function Session(){
   const account={userId:auth.user?.id,name:auth.user?.displayName}
   const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
   const fullscreen=['/intro','/login','/demo','/start'].includes(pathname)
+  const reserved=pathname==='/map'&&new URLSearchParams(search).has('private')
+  const plan=reserved?readPlan(search,state,account.userId):undefined
   const city=<City key={pathname}/>
   return <div className="dark" data-city={cityMode||undefined} key={account.userId||'guest'}>
     <Suspense fallback={<Loading/>}>
@@ -247,7 +250,8 @@ function Session(){
         <Route path="/rivals" element={cityMode?city:<Rivals {...account}/>}/>
         <Route path="/community-profile/:id" element={auth.user?<CommunityProfile key={pathname} {...account}/>:login}/>
         <Route path="/leaderboard" element={<Rankings {...account}/>}/>
-        <Route path="/map" element={cityMode?city:auth.user?<MapScreen auth={auth}/>:login}/>
+        <Route path="/map" element={cityMode?city:auth.user?reserved&&!plan?<Navigate replace to="/rivals"/>:
+          <MapScreen key={plan?JSON.stringify([plan.room,plan.post,plan.slot]):'public'} plan={plan} auth={auth}/>:login}/>
         <Route path="/ghost-run" element={cityMode?<Navigate replace to={'/demo?duel=1&distance='+requestedSprint(search)}/>:auth.user?new URLSearchParams(search).has('post')?<Invitation key={search} auth={auth}/>:<Ghost key={search} auth={auth}/>:login}/>
         <Route path="*" element={<Navigate to="/" replace/>}/>
       </Routes>

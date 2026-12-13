@@ -49,6 +49,26 @@ function filter(rows, query) {
   }
   return rows.slice(0,Math.max(0,Math.min(500,Number(query.get('limit')??500))))
 }
+// Only a directly agreed slot can authorize the private map pin. The
+// recipient comes from the room and their vote, never from a URL alone.
+function reservation(db,user,plan,distance,now){
+  if(!Number.isSafeInteger(plan?.post)||typeof plan.room!=='string'||
+    !Number.isSafeInteger(plan.slot)||Math.abs(plan.slot-now)>=3600000)reject()
+  const row=db.prepare(`SELECT p.body,b.user AS peer,v.choice,h.choice AS hostChoice
+    FROM sr_posts p JOIN sr_rooms r ON r.id=p.room AND r.pair IS NOT NULL
+    JOIN sr_members a ON a.room=r.id AND a.user=p.author AND a.joined IS NOT NULL
+    JOIN sr_members b ON b.room=r.id AND b.user<>a.user AND b.joined IS NOT NULL
+    JOIN sr_votes v ON v.post=p.id AND v.user=b.user
+    LEFT JOIN sr_votes h ON h.post=p.id AND h.user=a.user
+    WHERE p.id=? AND p.room=? AND p.author=? AND p.kind='plan' AND p.cancelled=0
+    AND NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=a.user AND target=b.user)
+      OR (actor=b.user AND target=a.user))`).get(plan.post,plan.room,user)
+  if(!row||row.peer!==plan.peer||row.choice<0||row.hostChoice!==null&&row.hostChoice!==row.choice)reject()
+  const body=JSON.parse(row.body)
+  if(body.mode!=='duel'||body.distance!==distance||body.times[row.choice]!==plan.slot)reject()
+  return {room:plan.room,post:plan.post,slot:plan.slot,peer:row.peer}
+}
+
 export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   if(!user) reject()
   const now=Date.now(), q=new URLSearchParams(search)
@@ -66,6 +86,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
     return null
   }
   const store=d=>{
+    if(d.status!=='open')delete d.invitation
     run('INSERT OR REPLACE INTO matches VALUES(?,?)',d.id,JSON.stringify(d))
     return d
   }
@@ -101,7 +122,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   const active=()=>allMatches.some(d=>own(d) && live(d.status))
   const blocked=new Set(all('SELECT actor,target FROM sr_blocks WHERE actor=? OR target=?',user,user)
     .map(r=>r.actor===user?r.target:r.actor))
-  const visible=allMatches.filter(d=>own(d)||(d.status==='open'&&!blocked.has(d.host_user_id)))
+  const visible=allMatches.filter(d=>own(d)||(d.status==='open'&&(!d.invitation||d.invitation.peer===user)&&!blocked.has(d.host_user_id)))
   if(feed){
     const retired=new Set(body.open), mine=[], offers=[]
     let terminal
@@ -145,14 +166,21 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
     return filter(all(`SELECT id,name AS username FROM users
       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid`,JSON.stringify(allowed)),q)
   }
-  if(path==='duels'){
+  const privateOffer=path==='rpc/street_private_duel'
+  if(privateOffer||path==='duels'){
+    // A malformed invitation must never fall back to an open event.
+    if(privateOffer?method!=='POST':Object.hasOwn(body,'plan'))reject()
     if(read){
       if(regionalPins(q))return filter(visible,q).map(({id,location,expires_at})=>({id,location,expires_at}))
       return filter(visible.filter(own),q)
     }
     if(method==='POST' && body.host_user_id===user && sprint(body.target_distance_m) && parseGeographyPoint(body.location) && !active()){
-      return [store({id:randomUUID(),host_user_id:user,challenger_user_id:null,host_ready:false,challenger_ready:false,
-        status:'open',location:body.location,created_at:iso(now),expires_at:iso(now+3600000),target_distance_m:body.target_distance_m,start_at:null})]
+      const invitation=privateOffer?reservation(db,user,body.plan,body.target_distance_m,now):null
+      const end=invitation?Math.min(now,invitation.slot):now
+      const created=store({id:randomUUID(),host_user_id:user,challenger_user_id:null,host_ready:false,challenger_ready:false,
+        status:'open',location:body.location,created_at:iso(now),expires_at:iso(end+3600000),target_distance_m:body.target_distance_m,
+        start_at:null,...(invitation?{invitation}:{})})
+      return privateOffer?created:[created]
     }
     const match=filter(visible,q)
     if(method==='PATCH' && q.has('id') && match.length===1 && match[0].host_user_id===user && match[0].status==='open' && body.status==='cancelled')
@@ -169,8 +197,10 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
   }
   const d=visible.find(d=>d.id===(body.p_duel_id||body.duel_id))
   if(!d) reject()
-  if(path==='rpc/join_duel' && d.status==='open' && !own(d) && !active())
+  if(path==='rpc/join_duel' && d.status==='open' && !own(d) && !active()){
+    if(d.invitation)reservation(db,d.host_user_id,d.invitation,d.target_distance_m,now)
     return store({...d,status:'matched',challenger_user_id:user,location:null})
+  }
   if(!own(d)) reject()
   if(path==='rpc/get_duel_results'){
     // Never load another participant's samples or send either trace to the client.

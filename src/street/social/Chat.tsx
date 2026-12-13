@@ -1,3 +1,4 @@
+import type { SprintPlan } from '../privatePlan'
 import { km } from '../courseUnits';
 import { formatRaceClock } from '../../lib/raceTimeDisplay';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -258,7 +259,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
         <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" data-linked={linked && last===target || undefined}>
           <div className="soc-window">
             {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
-            {t.posts.map(p=><Bubble portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
+            {t.posts.map(p=><Bubble direct={t.direct} portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
             {linked && last!==target ? <p role="status">Dieser Beitrag ist nicht mehr verfügbar.</p> :
               !last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
           </div>
@@ -308,24 +309,42 @@ export default function Chat({me,room}:{me:string,room:string}) {
     </>}
   </Screen>;
 }
-function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:string,me:string,act:Action,report:()=>void}) {
+function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:string,p:Post,room:string,me:string,act:Action,report:()=>void}) {
   const [voice,setVoice]=useState('');
   const [audioFailed,setAudioFailed]=useState(false);
   const mine=p.author===me;
   const {result,times,distance}=p.body;
   const mode=p.body.mode || (p.body.route?'route':'duel');
   const start=mode==='duel'?'/map?distance='+distance:mode==='route' ? p.route&&'/routes?run='+encodeURIComponent(p.route.id)+'&duel=1':'/ghost-run?mode='+mode+'&distance='+distance;
-  const plan=times&&<div className="soc-poll">
-    <b><CalendarClock size={18}/>{modeName[mode]}{distance?' · '+distance+' m':''} · {p.cancelled?'Abgesagt':'Startzeit'}</b>
+  const privateDuel=direct&&Boolean(times)&&mode==='duel'
+  const reply=privateDuel?p.votes.find(v=>v.id!==p.author):undefined
+  const proposed=privateDuel?p.votes.find(v=>v.id===p.author):undefined
+  const slot=reply&&(!proposed||proposed.choice===reply.choice)?times?.[reply.choice]:undefined
+  const invite:SprintPlan|undefined=slot&&distance&&reply?{
+    post:p.id,room,slot,host:p.author,peer:reply.id,name:mine?reply.name:p.name,distance
+  }:undefined
+  const wait=slot?slot-Date.now():0
+  const plan=times&&<div className="soc-poll" data-private={privateDuel||undefined}>
+    {privateDuel&&<div className="soc-matchup">
+      <small><LockKeyhole size={13} aria-hidden/> Privat · 1v1</small><strong>{distance} m</strong>
+    </div>}
+    <b><CalendarClock size={18}/>{!privateDuel&&<>{modeName[mode]}{distance?' · '+distance+' m':''} · </>}{p.cancelled?'Abgesagt':'Startzeit'}</b>
     {!p.cancelled&&<>
       <div className="soc-slots">{times.map((time,i)=><button key={time} className="aero-button" disabled={time<=Date.now()}
         aria-pressed={p.votes.some(v=>v.id===me&&v.choice===i)} onClick={()=>act('vote',{post:p.id,choice:i})}>
         <time dateTime={new Date(time).toISOString()}>{stamp(time)}</time>
         <small><UsersRound size={14} aria-hidden/>{p.votes.filter(v=>v.choice===i).length}</small></button>)}</div>
       {p.votes.map(v=><small key={v.id}>{v.name} · {v.choice===-1?'abgelehnt':stamp(times[v.choice])}</small>)}
+      {privateDuel&&<div className="soc-private"><LockKeyhole size={17} aria-hidden/>
+        <span>{!slot?reply?.choice===-1?'Termin abgelehnt':reply?'Wählt dieselbe Startzeit.':mine?'Warte auf Zusage':'Tippe zur Zusage auf die Uhrzeit.':
+          wait<=-3600000?'Termin vorbei':wait>=3600000?'Privater Start ab '+stamp(slot-3600000):
+          mine?'Nur ihr beide seht den Startpunkt.':'Den Startpunkt legt '+p.name+' fest.'}</span></div>}
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
-        {start&&<Link className="aero-cta" to={start}>{mode==='duel'?'1v1-Lobby':mode==='route'?'Zur Streckenlobby':'Lauf öffnen'}</Link>}
+        {privateDuel?invite&&Math.abs(wait)<3600000&&
+          <Link className="aero-cta" state={{plan:invite}} to={start+'&private='+p.id+(mine?'':'&view=list')}>
+            {mine?'Zur Karte':'Zum Duell'}
+          </Link>:start&&<Link className="aero-cta" to={start}>{mode==='duel'?'Offene Karte':mode==='route'?'Zur Streckenlobby':'Lauf öffnen'}</Link>}
       </div>
     </>}
   </div>;
@@ -411,7 +430,7 @@ function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:stri
           </select></label>
           <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
         </>}
-        <p>{crew?'Gemeinsam planen und einzeln oder zu zweit laufen.':'Wähle einen Termin oder stimme über mehrere Uhrzeiten ab.'}</p>
+        <p>{!route&&mode==='duel'?crew?'Der Termin bleibt in der Crew. Die Sprintkarte ist offen für alle.':'Nach der Zusage legst du den Startpunkt nur für euch beide fest.':crew?'Gemeinsam planen und einzeln oder zu zweit laufen.':'Wähle einen Termin oder stimme über mehrere Uhrzeiten ab.'}</p>
         {times.map((time,i)=><label key={i}>Startzeit {i+1}<input required type="datetime-local" value={time} onChange={e=>setTimes(times.map((v,j)=>j===i?e.target.value:v))}/></label>)}
       </>}
       <div className="soc-tools">
