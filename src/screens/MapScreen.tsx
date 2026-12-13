@@ -19,7 +19,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
-import { LocateFixed } from 'lucide-react';
+import { LocateFixed, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -2623,6 +2623,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     location: run.location,
   })), [shownRuns, arcadeRuns]);
 
+  const canRefreshPin = oldPin && !locationProblem && !locating && !matchOverlay && !raceNotice &&
+    !matchedDuel && race.status === 'idle';
   return (
     <div data-street-map={street || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
@@ -2630,6 +2632,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         initialZoom={initialZoom}
         userCoords={userCoords}
         displayPin={provisional}
+        pinWarning={oldPin ? displayedGps.issue === 'poor-accuracy' ? 'weak' : 'stale' : undefined}
         ipCoords={ipCoords}
         recenterTick={recenterTick}
         retryTick={tileRetryCount}
@@ -2723,11 +2726,25 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
       {arcadeMapView === 'map' && !hostOpen && (
         <>
-          <span role="status" style={{ top: 'calc(var(--runnit-map-tools-top) + 6px)' }}
-            className="pointer-events-none absolute left-3 z-[930] flex min-h-9 max-w-[calc(100%-155px)] items-center gap-2 rounded-xl border border-cyan-100/60 bg-[#092c55]/95 px-3 text-xs font-bold text-white shadow-md">
-            <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' +
-              (locationProblem || oldPin ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
-            {gpsStatus}
+          <span role="status" aria-atomic="true" tabIndex={-1}
+            style={{ top: canRefreshPin ? 'var(--runnit-map-tools-top)' : 'calc(var(--runnit-map-tools-top) + 6px)' }}
+            className={'absolute left-3 z-[930] max-w-[calc(100%-155px)] ' + (canRefreshPin ? 'pointer-events-auto'
+              : 'pointer-events-none flex min-h-9 items-center gap-2 rounded-xl border border-cyan-100/60 bg-[#092c55]/95 px-3 text-xs font-bold text-white shadow-md')}>
+            {canRefreshPin ? (
+              <button type="button" className="st-gps-refresh" onClick={event => {
+                // Refresh replaces the button. Keep keyboard focus on the
+                // persistent live region as the next sample arrives.
+                if (event.detail === 0) event.currentTarget.parentElement?.focus({ preventScroll: true });
+                requestOnce();
+              }} aria-label={gpsStatus + ' · GPS aktualisieren'}>
+                <RefreshCw size={17} aria-hidden />
+                <span><b>{gpsStatus}</b>GPS aktualisieren</span>
+              </button>
+            ) : <>
+              <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' +
+                (locationProblem || oldPin ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
+              {gpsStatus}
+            </>}
           </span>
           {(locationProblem || mapTilesUnavailable) && (
             <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}>

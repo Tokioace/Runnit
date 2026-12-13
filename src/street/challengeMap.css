@@ -30,6 +30,16 @@
 .dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}
 .dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) {background:transparent;border-color:transparent}
 .dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
+.dark [data-street-map] .st-gps-refresh {
+  min-height:48px;max-width:100%;display:flex;align-items:center;
+  padding:5px 12px 5px 10px;gap:7px;border-radius:25px;border:1px solid #ffdfa7;
+  background:linear-gradient(165deg,#195487,#042649 50%,#043861);
+  box-shadow:var(--aero-rim);color:var(--aero-lime);text-align:left;
+  font:750 13px/1.25 var(--aero-font);touch-action:manipulation;
+}
+.dark [data-street-map] .st-gps-refresh b {display:block;color:#ffdfa7;font-weight:650}
+.dark [data-street-map] .st-gps-refresh:active {background:#052849}
+.dark [data-street-map] .st-gps-refresh:focus-visible {outline:3px solid white;outline-offset:2px}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
   bottom:8px;
@@ -276,13 +286,14 @@
 }
 .dark [data-street-map] .runnit-map-alerts[data-provisional] p + div {margin:0;flex:none}
 .dark [data-street-map] .runnit-map-alerts[data-provisional] button {white-space:nowrap}
-.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps.is-provisional {
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning] {
   border-color:#fff1b6;background:radial-gradient(at 35% 20%,#fff5bf,#ffa322 57%,#ad4c00);
   box-shadow:0 0 0 2px #793907,0 0 0 10px #ffae2744,0 3px 11px #003363ad
 }
-.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps.is-provisional::before {
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning]::before {
   content:"LETZTER PUNKT";white-space:nowrap;background:#573407;border-color:#ffe798;color:#fff4b5
 }
+.dark [data-street-map] .runnit-gl-marker.runnit-gl-gps[data-warning=weak]::before {content:"UNGENAU"}
 
 /* Same target as a long press, also reachable by keyboard. */
 .st-spot {

@@ -36,6 +36,7 @@ type ArcadeMapLibreProps = {
   initialZoom: number;
   userCoords: MapCoordinate | null;
   displayPin?: MapCoordinate | null;
+  pinWarning?: 'weak' | 'stale';
   ipCoords: MapCoordinate | null;
   recenterTick: number;
   retryTick: number;
@@ -261,7 +262,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  initialCenter, initialZoom, userCoords, displayPin, canPickStart, ipCoords, recenterTick, retryTick, view,
+  initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
@@ -533,9 +534,6 @@ export default function ArcadeMapLibreView({
       } else {
         gpsMarkerRef.current.setLngLat([pin.lng, pin.lat]);
       }
-      const marker = gpsMarkerRef.current.getElement().querySelector('button');
-      marker?.classList.toggle('is-provisional', Boolean(displayPin));
-      marker?.setAttribute('aria-label', displayPin ? 'Letzter Kartenpunkt' : 'Dein GPS-Standort');
     } else {
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
@@ -546,6 +544,19 @@ export default function ArcadeMapLibreView({
     syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, userCoords, liveRegionalRef.current);
     refreshVisiblePins();
   }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.accuracyMeters, userCoords?.sampledAtMs, displayPin]);
+
+  // A silent watch can go stale without a change of position. Only
+  // update the existing marker, keeping camera and host selection still.
+  useEffect(() => {
+    const marker = gpsMarkerRef.current?.getElement().querySelector('button');
+    if (!marker) return;
+    const warning = displayPin ? 'stale' : pinWarning;
+    marker.classList.toggle('is-provisional', Boolean(displayPin));
+    if (warning) marker.dataset.warning = warning;
+    else delete marker.dataset.warning;
+    marker.setAttribute('aria-label', warning === 'weak' ? 'Ungenauer GPS-Standort'
+      : warning ? 'Letzter Kartenpunkt' : 'Dein GPS-Standort');
+  }, [ready, pin?.lat, pin?.lng, displayPin, pinWarning]);
 
   // GPS geolocation watches can pause while iOS Safari is stationary.
   // Re-evaluate the device-only badge timestamps while the map is visible;
