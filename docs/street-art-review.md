@@ -354,3 +354,7 @@ Im Querformat bleibt die Bahn links im Bild, rechts sitzen die Modustasten. Vorh
 ## V63 · Standortsuche nach Tabwechsel
 
 Die pausierte Suche nutzt den bestehenden Dialog und bietet den expliziten Neustart und eine selbst geplante Strecke an. Die Ansichten bei verweigerter Freigabe und bei Unterbrechung wurden mit 320 und 375 px Breite im lokalen Browser geprüft.
+
+## V64 · Ghost-Duell
+
+Bei 568 × 320 verdeckte der Titel beide Visiere und die Starttaste lag unter dem sichtbaren Bereich. Die Gegenüberstellung von Zak und Zoe füllt jetzt den linken Bildraum. Die drei Zielzeiten und die Starttaste rechts bleiben erreichbar. Nach Sichtung den Umbruch der Einheiten korrigiert, den karierten Streifen vom Schließen-Symbol getrennt und die Niederlage mit vierstelliger Zeit geprüft.

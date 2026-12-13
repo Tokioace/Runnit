@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V63 · Code der Web-App `727beaa5` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V64 · Code der Web-App `91bfbb62` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V63
+## Aktueller Prüfstand V64
+
+- Der lokale Ghost-Reaktionstest öffnet das Zeitfenster beim DOM-Commit von Grün. Ab mehr als 50 ms Verspätung pausiert der Versuch ohne Abzug. Eingaben zwischen geplantem und übergebenem Grün setzen auch bei späterer Verarbeitung die Serie nicht zurück. Das ist keine Messung der tatsächlichen Bildschirmlatenz. Kein Eingriff in die Rennengine.
+- Mit angehaltener Browseruhr 300 ms Verspätung nachgestellt. Vorher verlor ein Tipp nach weiteren 180 ms mit 480 ms. Jetzt kein Ergebnis für diesen Start, beim Neustart 180 ms. Zweiter Test mit 20 ms Anzeigeversatz, rückdatiertem Tipp und erhaltener Serie. Start, Pause, Sieg, Remis und Niederlage in fünf Größen gerendert. Revanche, Rivalenprofil, vier WebGL-Gegner, TypeScript, beide Builds und 1.732 Tests bestanden. Rivalitätstest auf den tatsächlich nächsten öffentlichen Rekord umgestellt und den schnelleren Gegner separat geprüft.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des erneuten Speicherns im Streckeneditor und der Bahnsuche nach verlorener Antwort.
+
+## V63
 
 - Der Suchdialog bricht eine laufende Bahnsuche bei verborgenem Dokument, pagehide, Kontowechselsignal oder Schließen ab. Bei der Rückkehr fordert erst ein erneuter Tipp einen frischen Messwert an. Keine Übertragung verspäteter Rückläufer. Bereits gesendete Standortinformationen kann ein Abbruch nicht zurückholen.
 - Lokaler Browser mit sieben simulierten GPS-Anforderungen, davon zwei abgefangene gerundete Overpass-Anfragen und eine im Flug abgebrochen. Keine externe Übertragung. Die 54 Auswahlfälle, Registrierung, Ablehnung und Wiederholung der Suche, TypeScript, beide Builds und 1.732 Tests bestanden.
-- Nächster Schritt im isolierten Zweig ist ein verspätetes Grün beim Reaktionstest. In der simulierten Hauptthread-Pause wurden 180 ms fälschlich als 480 ms gewertet.
 
 ## V62
 
@@ -338,7 +343,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V63 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V64 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
