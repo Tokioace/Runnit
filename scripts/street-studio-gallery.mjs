@@ -28,6 +28,18 @@ try{
     const art=renderer(canvas)
     if(!art)throw Error('WebGL 2 unavailable')
     const saved={}
+    if(!portraits){
+      // A product can carry a different palette in the same context.
+      // Verify the live colours survive the offscreen draw before export.
+      art.fit(initialLook)
+      const snapshot=()=>{
+        art.draw({x:0,y:162,width:40,height:50,distance:191},-.42,0)
+        return canvas.toDataURL()
+      }
+      const before=snapshot()
+      const sample=await art.sample('face',{...initialLook,skin:5,tint:3,fabric:1,accent:3})
+      if(!sample||snapshot()!==before)throw Error('Live portrait changed while sampling another palette')
+    }
     if (portraits) {
       // The large profile is 155 CSS px wide. Supersample the actual
       // character, then export at 2x so the hair and visor stay legible.

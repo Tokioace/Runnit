@@ -44,10 +44,29 @@ export type Model = { vertices: Float32Array; indices: Uint16Array; opticsCount:
 
 export type Sample = 'face'|'top'|'legs'|'shoes';
 
+// Negative red channels select a palette slot in the vertex shader.
+// Literal colours stay in [0,1]. Never infer a slot from an RGB match:
+// several materials can share a colour without being the same dye.
+const base=-1, trim=-2, skin=-3, hair=-4, lensTint=-5;
+type Colour=string|typeof base|typeof trim|typeof skin|typeof hair|typeof lensTint;
+
+export function palette(kit:Look):Float32Array {
+  const accent=choices.accent[kit.accent];
+  const colours=[choices.fabric[kit.fabric],accent,choices.skin[kit.skin],choices.tint[kit.tint],
+    kit.accent===3?'#fb1bcd':accent];
+  return new Float32Array(colours.flatMap(value=>{
+    const hex=parseInt(value.slice(1),16);
+    return [(hex>>16)/255,((hex>>8)&255)/255,(hex&255)/255];
+  }));
+}
+
+export function sameCut(a:Look,b:Look){
+  return a.model===b.model&&a.face===b.face&&a.hair===b.hair&&a.build===b.build&&
+    a.top===b.top&&a.legs===b.legs&&a.shoes===b.shoes&&a.accessory===b.accessory;
+}
+
 export function tailor(kit:Look, sample?:Sample):Model {
   const vertices:number[]=[], indices:number[]=[];
-  const base=choices.fabric[kit.fabric], trim=choices.accent[kit.accent],
-    skin=choices.skin[kit.skin], hair=choices.tint[kit.tint];
   const femme=kit.model===1;
   const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
   const fit=1+(size-1)*.52, shoulder=fit*(femme?.83:1.035);
@@ -68,7 +87,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
   let joint=0;
   let pose=(p:Point)=>p;
 
-  function surface(fn:Surface, color:string, finish:number, m:number, n:number, limit=PI) {
+  function surface(fn:Surface, color:Colour, finish:number, m:number, n:number, limit=PI) {
     if(sample && (panel!==sample || (sample!=='face'&&finish===dermis)))return;
     if(sample){
       // A lock of hair is only a few pixels wide on this 112 px target.
@@ -79,8 +98,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
       }else if(m>24)m=Math.ceil(m*.75);
     }
     const start=vertices.length/stride, width=m+1;
-    const hex=parseInt(color.slice(1),16);
-    const r=(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
+    const hex=typeof color==="string"?parseInt(color.slice(1),16):0;
+    const r=typeof color==="number"?color:(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
     const points:Point[]=[];
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++)points.push(pose(fn(limit*(2*j/m-1),i/n)));
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
@@ -92,14 +111,14 @@ export function tailor(kit:Look, sample?:Sample):Model {
       if(i && j)indices.push(at-width-1,at-1,at-width,at-width,at-1,at);
     }
   }
-  function cut(rows:Ring[],color:string,finish=0,m=18,n=12,transform?:Shape){
+  function cut(rows:Ring[],color:Colour,finish=0,m=18,n=12,transform?:Shape){
     surface(pattern(rows,transform),color,finish,m,n);
   }
-  function round(x:number,y:number,z:number,w:number,h:number,d:number,color:string,finish=0,m=12,n=8){
+  function round(x:number,y:number,z:number,w:number,h:number,d:number,color:Colour,finish=0,m=12,n=8){
     surface((u,v)=>[x+w*sin(u)*sin(.01+v*(PI-.02)),y+h*cos(v*PI),z+d*cos(u)*sin(.01+v*(PI-.02))], color, finish,m,n);
   }
   // Sweep tubes around a centreline. Radius is allowed to taper to a point.
-  function strand(from:Point,to:Point,r:number,color:string,finish=0,bend:Point=[0,0,0],end=r,steps=6){
+  function strand(from:Point,to:Point,r:number,color:Colour,finish=0,bend:Point=[0,0,0],end=r,steps=6){
     const path=diff(to,from), ortho=normal(path,abs(path[1])>abs(path[0])?[1,0,0]:[0,1,0]), right=normal(path,ortho);
     surface((u,v)=>{
       const s=sin(PI*v), radius=r+(end-r)*v;
@@ -339,7 +358,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const drop=4.17+1.46*cos(a*2.18)-1.75*Math.exp(-a*a*37);
       return [(9.62*cranium+k)*sin(a),169.32-.44*abs(a)**2-v*drop-.49*cos(a*3.48), (11.82+k)*cos(a)+.94-v*v*.51];
     };
-    surface((a,v)=>wrap(a,v,.03),kit.accent===3?'#fb1bcd':trim,visor,40,8,1.28);
+    surface((a,v)=>wrap(a,v,.03),lensTint,visor,40,8,1.28);
     surface((a,v)=>wrap(a,v*.126,.22),ink,metallic,40,2,1.28);
     surface((a,v)=>wrap(a,.941+v*.1,.14),ink,metallic,40,2,1.28);
     surface((a,v)=>wrap(a,.103+v*.034,.29),trim,metallic,40,1,1.28);

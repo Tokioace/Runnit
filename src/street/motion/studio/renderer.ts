@@ -1,7 +1,7 @@
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
 import { paint } from './garments';
-import { stride, tailor, type Sample } from './mesh';
+import { palette, sameCut, stride, tailor, type Sample } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
 // equipment aligned. Only the wardrobe owns a WebGL context, never a race.
@@ -10,6 +10,7 @@ layout(location=0) in vec3 p;
 layout(location=1) in vec3 n;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 seam;
+uniform vec3 dyes[5];
 uniform vec3 camera; // yaw, lens distance, height
 uniform vec3 crop;
 uniform vec3 idle;
@@ -53,7 +54,9 @@ void main(){
   norm.yz=turn(-tilt)*norm.yz;
   eye=vec3(-q.x,-q.y,camera.y-q.z);
   normal=norm;
-  cloth=color; uv=seam.xy;
+  cloth=color;
+  if(color.r<0.)cloth=dyes[int(-color.r)-1];
+  uv=seam.xy;
   place=p;
   gl_Position=vec4(q.xy*(2.*camera.y)/vec2(camera.z,crop.z),-q.z,eye.z);
 }`;
@@ -270,7 +273,11 @@ export function renderer(canvas:HTMLCanvasElement) {
 
   const pivot=gl.getUniformLocation(program,'pivot');
   const hem=gl.getUniformLocation(program,'hem');
+  const dyes=gl.getUniformLocation(program,'dyes[0]');
   function layer(size:number) {
+    // Program uniforms are shared by both vertex arrays. Rebind the live
+    // palette after a catalogue readback, just like the atlas and hem.
+    const colours=new Float32Array(15);
     let edge=0;
     const vao=gl.createVertexArray(), buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
     const pattern=document.createElement('canvas');
@@ -285,6 +292,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     }
     if(!ctx||!vao||!buffer||!index||!atlas){dispose();return null;}
     function bind(){
+      gl.uniform3fv(dyes,colours);
       gl.uniform1f(hem,edge);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -298,25 +306,38 @@ export function renderer(canvas:HTMLCanvasElement) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
     }
+    function dye(look:Look,sample?:Sample){
+      colours.set(palette(look));
+      gl.uniform3fv(dyes,colours);
+      const side=sample==='face'?512:size;
+      if(pattern.width!==side)pattern.width=pattern.height=side;
+      paint(ctx,look,sample);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     function upload(look:Look,sample?:Sample){
       edge=hems[look.legs];
       gl.uniform1f(hem,edge);
       const model=tailor(look,sample);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
-      const side=sample==='face'?512:size;
-      if(pattern.width!==side)pattern.width=pattern.height=side;
-      paint(ctx,look,sample);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      dye(look,sample);
       return {elements:model.indices.length,shoe:model.shoe,opticsCount:model.opticsCount};
     }
-    return {bind,upload,dispose};
+    return {bind,upload,dye,dispose};
   }
   const live=layer(1024);
   if(!live){gl.deleteProgram(program);return null;}
   let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined,opticsCount:0};
-  function fit(look:Look){full=live.upload(look);}
+  let cut:Look;
+  function fit(look:Look){
+    if(cut&&sameCut(cut,look)){
+      live.dye(look);
+      return;
+    }
+    full=live.upload(look);
+    cut={...look};
+  }
   function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false,skip=0){
     gl.viewport(0,0,width,height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

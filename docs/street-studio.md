@@ -46,3 +46,9 @@ Die Haut erhält einen schmaleren blauen Reflex und einen nach Höhe des Saums b
 ## Prüfungen
 
 `scripts/street-qa-creator.mjs` prüft die vorhandene Optionswahl inklusive Speichern und Wiederladen. `scripts/street-qa-studio.mjs` deckt zusätzlich Rotation, Nahaufnahmen, den Profilcache, erzwungenen Kontextverlust und den 2D-Ersatzpfad in lokalem Chromium ab. Die Ergebnisse sind Browserprüfungen mit synthetischen Testdaten.
+
+## Farben und Speicher
+
+Das WebGL-Modell verwendet fünf Farbplätze für Stoff, Akzent, Haut, Haare und das Visier. Ein negativer Rotkanal im Vertexpuffer verweist auf den betreffenden Platz im Vertex-Shader. Fest eingefärbte Flächen haben drei nichtnegative Komponenten. Bei reinen Farbwechseln bleiben alle Geometriepuffer der Live-Figur gültig. Eine Änderung am Schnitt lädt sie neu. Das Oberflächenbild und seine verkleinerten Auflösungen werden weiterhin aktualisiert. Der Katalog stellt nach jeder Aufnahme die Farbwerte der Live-Ansicht wieder her.
+
+Mit `scripts/street-qa-palette.mjs` gegen die lokale Vorschau die übertragenen Geometriebytes und die Porträts nach dem Neuladen prüfen. Bei `scripts/street-studio-gallery.mjs` wird vor dem Export zusätzlich ein anders eingefärbtes Gesicht in den Katalog gerendert. Das Live-Porträt davor und danach muss identisch sein.

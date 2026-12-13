@@ -108,3 +108,24 @@ test('face inspection omits just the optical assembly, keeps ears, hoops and foo
     }
   }
 });
+
+test('colour changes preserve all mesh bytes and even the visor uses a palette slot', async()=>{
+  const {palette,sameCut}=await import(mesh.href);
+  for(const model of [0,1]){
+    const look={...switchModel(initialLook,model),accessory:0};
+    const original=tailor(look);
+    const changed={...look,skin:5,tint:3,accent:look.accent===3?0:3,fabric:1};
+    assert.ok(sameCut(look,changed));
+    assert.deepEqual(tailor(changed),original);
+    const slots=new Set();
+    for(let i=6;i<original.vertices.length;i+=stride){
+      if(original.vertices[i]<0)slots.add(original.vertices[i]);
+    }
+    assert.deepEqual(slots,new Set([-1,-2,-3,-4,-5]));
+    assert.notDeepEqual(palette(changed),palette(look));
+    for(const field of Object.keys(choices)){
+      const next={...look,[field]:(look[field]+1)%choices[field].length};
+      assert.equal(sameCut(look,next),['fabric','accent','tint','skin'].includes(field),field);
+    }
+  }
+});
