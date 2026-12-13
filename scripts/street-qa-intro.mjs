@@ -90,7 +90,7 @@ try{
         // Inspect the perspective, dip, tearing tape and the arm release
         // separately before the illustrated victory takes over.
         let current=offset
-        for(const [ms,label] of [[380,'crane'],[460,'turn'],[510,'descent'],[550,'drop'],[610,'approach'],[820,'dip'],[948,'ribbon'],[1065,'release']]){
+        for(const [ms,label] of [[380,'crane'],[460,'turn'],[510,'descent'],[550,'drop'],[610,'approach'],[820,'dip'],[948,'ribbon'],[1010,'swing'],[1065,'release'],[1080,'handoff']]){
           await advance(page,i,ms-current)
           await capture(page,label,ms)
           assert.equal(await page.locator('.run-print').evaluate(el=>getComputedStyle(el).opacity),'0')

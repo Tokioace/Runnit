@@ -20,7 +20,7 @@ uniform float take;
 out vec3 cut;
 out vec3 team;
 out vec3 complexion;
-out float glass;
+flat out float finishKind;
 out float centre;
 flat out highp int part;
 uniform vec3 accent;
@@ -35,8 +35,8 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark fibre (-1) and glass (+1) without an extra attribute.
-  glass=fract(bone)==.25?-1.:fract(bone)>.4?1.:0.;
+  // Fractional indices mark hair (.25), visor (.5) and sleeve (.75).
+  finishKind=fract(bone);
   vec4 j = joints[int(bone)];
   float c=cos(j.w), s=sin(j.w);
   mat3 turn=mat3(c,s,0., -s,c,0., 0.,0.,1.);
@@ -50,6 +50,9 @@ void main(){
   vec3 N=turn*normal;
   vec3 V=normalize(eye-p);
   float edge=pow(max(0.,1.-abs(dot(N,V))),5.);
+  // Keep the rim on the outside of the garment, not at the arm socket.
+  if(finishKind==.75)
+    edge*=max(smoothstep(-9.,11.,part==6?point.z:-point.z),1.-smoothstep(-52.,-19.,point.y));
   vec3 sun=normalize(vec3(.72,.57,-.44));
   float diff=max(0.,dot(N,sun));
   float gloss=pow(max(0.,dot(N,normalize(V+sun))),16.);
@@ -83,7 +86,7 @@ void main(){
     rgb=rgb*vec3(.69,.75,.84)+rim*.70*turnLight;
     rgb+=visor*vec3(.42,.79,.96)*(.12+skyline);
   }
-  if(glass<0. && take<5.5){
+  if(finishKind==.25 && take<5.5){
     // Cool sky rim, warm streaks in the twisted fibres.
     float sunward=max(0.,dot(N,normalize(vec3(-.26,.76,-.55))));
     rgb=tint*(.48+.85*diff+.69*sunward)+vec3(.09,.035,.02)*diff;
@@ -189,7 +192,7 @@ precision highp float;
 in vec3 cut;
 in vec3 team;
 in vec3 complexion;
-in float glass;
+flat in float finishKind;
 in float centre;
 flat in highp int part;
 in vec3 local;
@@ -206,8 +209,8 @@ vec3 details(vec3 c){
   float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
-  if(part==1&&x>10.&&glass>=0.){
-    if(glass>.5){
+  if(part==1&&x>10.&&finishKind!=.25){
+    if(finishKind==.5){
       if(y<19.7+.033*w*w*.38||y>32.2+.22*w)return navy;
       float horizon=26.4+1.6*sin(z*.14);
       vec3 lens=mix(navy,team,.4+.5*smoothstep(18.,34.,y));
@@ -240,6 +243,8 @@ vec3 details(vec3 c){
       c=mix(c,ice,eye*(1.-smoothstep(.45,1.95,gaze)));
       c=mix(c,navy,(1.-smoothstep(.8,2.35,length(vec2(w-7.,gaze)))));
     }
+  }else if(part==0&&y>=119.&&w<15.){
+    c=mix(c,complexion*.66,.74);
   }else if(part==0&&x>4.&&y>20.&&y<111.){
     // Contrasting shoulder inserts, piping, elastic seams and zip.
     float flank=w-.18*(y-36.);
@@ -271,6 +276,12 @@ vec3 details(vec3 c){
     float d=min(min(top,stem),min(loop,min(crossbar,kick)));
     c=mix(c,navy,1.-smoothstep(0.,aa,d-1.6));
     c=mix(c,ice,1.-smoothstep(-aa,aa,d));
+  }else if(finishKind==.75){
+    float outwards=part==6?z:-z;
+    float seam=y+.39*outwards;
+    float shoulder=smoothstep(-10.,5.,outwards);
+    c=mix(c,ice,shoulder*.81*(1.-smoothstep(.0,1.8,abs(seam+9.))));
+    c=mix(c,team,shoulder*.84*(1.-smoothstep(.2,2.4,abs(seam+12.))));
   }else if(part==3||part==8){
     float side=smoothstep(8.,14.,w);
     if(y> -45.)c=mix(c,team,.8*side*(1.-smoothstep(1.,3.,abs(z-(part==3?1.:-1.)*(11.-y*.11)))));
@@ -459,7 +470,9 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
     const b=14*n;
     // Pelvis, waist, rib cage, collar and rolled hood.
     form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
-    form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],[76,27,38*w,1],[93,24,42*w],[104,17,35*w],[113,12,16]);
+    const shoulderWidth=ghost?42*w:32+13*w;
+    form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
+      [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
     form(b,trim,[16,25,35],[21,26,35]);
     form(b,skin,[96,14,14],[127,13,13,6]);
     if(!singlet)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
@@ -475,7 +488,9 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
       indices.push(start,start+1,start+2,start,start+2,start+3);
     }
     // Head, visor and hair. The ponytail trails horizontally in the slipstream.
-    form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
+    if(ghost)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
+    else form(b+1,skin,[-2,0,0,13],[0,7,7,12],[4,13,slim?10:12,7],[11,17,slim?14:16,4],
+      [17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
     form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     if(rival&&look.hair===4){
       form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
@@ -594,13 +609,24 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
         }
         indices.push(start,start+1,start+2,start,start+2,start+3);
       }
-      form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
+      if(ghost||singlet)
+        form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
+      else if(!player||![0,3,4,5].includes(look.top))
+        form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14]);
       if(!singlet){
         if(player&&[0,3,4,5].includes(look.top)){
           form(arm,shell,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
           form(arm+1,shell,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
         }
-        form(arm,shell,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
+        if(ghost)form(arm,shell,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
+        else{
+          // The seam curves in towards the clavicle. Wider inside rows
+          // overlap the chest through the full arm swing and salute.
+          const side=i?-1:1;
+          form(arm+.75,shell,[-30,15,15],[-18,18,17],[-7,19,18,0,-side],
+            [3,20,20,0,-4*side],[9,17,19,-1,-7*side],
+            [13,13,16,-2,-10*side],[16,5,9,-2,-13*side],[17,0,0,-2,-16*side]);
+        }
         form(arm,trim,[-26,17,16],[-20,18,17]);
       }
       form(arm+1,zoe?cloth:skin,[-53,7,7],[-31,9,9],[-15,11,10],[-6,11,10],[4,9,9],[8,0,0]);
@@ -712,7 +738,7 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
   const leader=finish&&n===1;
   const elapsed=finish?finishTravel(t)/1370:motionTime(t);
   const phase=walk?t*.71+[.35,.81,.07][n]:
-    elapsed/[.495,.489,.503][n]+(finish?[.17,.52,.35][n]:[.09,.61,.32][n]);
+    elapsed/[.495,.489,.503][n]+(finish?[.17,.52,.055][n]:[.09,.61,.32][n]);
   const accel=.10+Math.max(0,1-t*.87);
   const ready=Math.min(1,Math.max(0,-t*3.1));
   // The coaches each have a shot at the line. Their lean comes a little
@@ -763,11 +789,13 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     // Drive both elbows back on the dip. The upper arm and forearm open
     // around the same moving elbow. Reach forward a little to keep both
     // coaches’ visors above the fists as the front camera pushes in.
-    const delay=i*.051;
+    const delay=.013+i*.051;
     const open=leader?easeBetween(t,.847+delay,1.09+delay):0;
     const draw=leader?.58*attack+.42*open:0;
     const arm=limb.shoulder*(1-draw)+draw*(39-32*open);
-    const forearm=limb.elbow*(1-draw)+draw*(-57+17*open);
+    // Reach toward the moving camera before opening the arms. Keeping
+    // both elbows bent leaves the two coaches clear of the winner's fists.
+    const forearm=limb.elbow*(1-draw)+draw*(-57-(side>0?22:14)*open);
     const elbowX=shoulder-61*Math.sin(arm*rad);
     const shoulderY=-p.shoulderY-37*side*roll;
     const shoulderZ=37*side-p.shoulderY*roll-p.shoulderX*yaw;
@@ -782,7 +810,7 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     // forwards. A backward elbow swings away from the torso.
     const spread=side*(.23+.23*draw+(.88+.096*side)*open)*(1-ready);
     const elbowY=-61*Math.cos(arm*rad);
-    const inward=side*Math.max(0,-Math.sin(forearm*rad))*.36*(1-draw);
+    const inward=side*(Math.max(0,-Math.sin(forearm*rad))*.36*(1-draw)+(side>0?.46:.23)*open);
     joint(l+3,arm,shoulder,shoulderY,shoulderZ,0,-spread);
     joint(l+4,forearm,elbowX,shoulderY+elbowY*Math.cos(spread),shoulderZ-elbowY*Math.sin(spread),inward,
       -side*(.35*draw+(.93+.12*side)*open));
@@ -915,7 +943,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     // A landscape film cut needs a closer lens on the three lanes.
     // The preview has its own camera distance, independent of the film.
     const focus=walk?Math.min(1.76,3.28*aspect):
-      finish?Math.min(1.58,3.54*aspect)+wide*(.42+.06*descend-.18*push):
+      finish?Math.min(1.46,3.21*aspect)+wide*(.54+.06*descend-.18*push):
       photo?1.48:preview?1.58:1.58+wide*(.82-.18*crane);
     gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
