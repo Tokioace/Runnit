@@ -778,3 +778,7 @@ Vorher blieb die Ziffer beim frühen Pausieren mitten in der Einblendung fast du
 ## V169 · Zielfoto mit räumlicher Begrenzung
 
 Die Ziellinie setzte sich jenseits der Glasbande über dem Himmel fort. Der Rand der Bahn erhält in der Zeitlupe einen nassen Auslauf auf der bestehenden Ebene. Nach der ersten Bildprüfung wurden Stützen mit Reflexen ergänzt. Sie folgen derselben Teilung wie die Glasfelder. Der Vergleich nutzt identische Zeitpunkte der lokalen Demo und unveränderte Läuferpositionen.
+
+## V170 · Licht auf den Dächern
+
+Die drei Beläge sind stilisierte Oberflächen auf den vorhandenen Gebäudeumrissen. Sie treffen keine Aussage über reale Dachformen oder Baumaterialien. Entwurf zwei reduziert die Fugenbreite optisch und trennt die Fußwege deutlicher von den Hauptstraßen. Der unabhängige Vergleich bestätigt die Lesbarkeit des eigenen Standortpunkts. Das Materialbudget bezieht sich auf Rohbilddaten, nicht auf den gesamten Grafikspeicher.
