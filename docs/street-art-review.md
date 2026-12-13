@@ -394,3 +394,7 @@ Die Startblöcke lösen nach Abbruch das allgemeine Läufermotiv ab. Direkt unte
 ## V73 · Zeitlupe im Stadion
 
 Bei 320 × 504 bleiben die Köpfe unter der Zeit sichtbar und das Siegermotiv frei von der Demo-Kennung. Ein verchromter Regler ersetzt im Hochformat die doppelten Balken. Das karierte Zielband ist an den Intro-Stoff angelehnt. Die Partikelmaske liegt auf dem tatsächlich außerhalb des Spiels montierten Canvas. Die Prüfung mit großem Rückstand zeigte abgeschnittene Figuren, daher dreht die Kamera bei großer Distanz entlang der Bahn. Bei extremen Abständen werden die Figuren weiterhin kleiner.
+
+## V74 · Querformat auf der Strecke
+
+Während des Startsignals bleibt der Startblock links, die große Sekundenzahl rechts. Im Lauf wechselt rechts die tatsächliche Streckenskizze mit dem Fortschritt ein. Der Abbruch bleibt an derselben Stelle. Die erste Fassung hatte eine harte Kante im Foto und ließ auf breiten Geräten Fläche ungenutzt. Der Verlauf endet nun vor dem Bildrand und die Ansicht nutzt bis zu 1080 px.

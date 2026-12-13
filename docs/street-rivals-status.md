@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V73 · Code der Web-App `df26a66f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V74 · Code der Web-App `b14ef4d6` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V73
+## Aktueller Prüfstand V74
+
+- Bei 568 × 320 war der Abbruch im Duell im Countdown abgeschnitten und im Lauf 24 px unter dem Rand. Countdown, Uhr und Skizze nutzen jetzt das Querformat. Bei einem alternden GPS-Punkt zählt für die Anzeige die Erfassungszeit. Nach Ablauf der Frist werden die Skizze abgedunkelt und ein Ghost-Abstand unterdrückt. Die bestehende Entscheidung über einen Laufabbruch bleibt unverändert.
+- Lokaler Zwei-Konten-Test mit synthetischen Koordinaten, 568 × 320 und 844 × 390. Ein 2,15 s vor Empfang erfasster Startpunkt alterte über die Grenze, der nächste Punkt stellte die Anzeige wieder her. Zwei getrennte Einreichungen, Sieg und Niederlage, keine ungewollte Stornierung. Auch Drehung in Hochformat, Fußwege, Lobby, 1.738 Tests, 9 API-Tests, TypeScript und beide Builds bestanden. Die GPS-Frist bleibt ein Browser-Test ohne iPhone-Messung.
+- Nächster Schritt im isolierten Zweig ist die lesbare Gegenüberstellung von eigener Position und aufgezeichnetem Ghost auf derselben Strecke.
+
+## V73
 
 - Die pausierte Stadion-Zeitlupe reicht exakt bis zur Ziellinie. Uhr, Distanz, Fortschritt, gerundetes Unentschieden und räumlicher Vorsprung folgen demselben Ablauf. Eigene Reaktionszeit je Spur, durchgehender Asphalt und Kameraschwenk bei großem Abstand. Die Simulation bleibt von Messungen getrennt.
 - Chromium mit lokalem WebGL. Bei 8,089 s wurden 59 m und 99 % geprüft, bei 8,090 s 60 m und 100 %. Zeitlupe vor und zurück, Pausieren, Drehung, Kontextverlust, Revanche, City und 1.321 ms gegen Elite bestanden. 1.738 Tests und beide Builds bestanden vor der letzten Kamerakorrektur, danach 12 gezielte Tests, TypeScript, Street-Build, drei Browserläufe und 9 API-Prüfungen. Kein Test auf Hardware.
-- Nächster Schritt im isolierten Zweig ist die Korrektur von Countdown, Abbruchtaste und GPS-Frische beim Street-Routes-Duell.
 
 ## V72
 
@@ -390,7 +395,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V73 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V74 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
