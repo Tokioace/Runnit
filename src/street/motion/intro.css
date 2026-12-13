@@ -183,7 +183,7 @@
   animation:film-confetti 1.36s both;
 }
 .run-confetti i:nth-child(odd) { background:#7befff }
-@keyframes film-finish { from{transform:scale(1.03)} 22%{transform:scale(1.31) translateY(6%)} to{transform:scale(1.02)} }
+@keyframes film-finish { from{transform:scale(1.03)} 22%{transform:scale(1.13) translateY(3%)} to{transform:scale(1.02)} }
 @keyframes film-tape { from{transform:scale(1.7) rotate(5deg) translateY(66%)} }
 @keyframes film-snap { to{transform:translate(-130%,120%) rotate(-26deg)} }
 @keyframes film-snap2 { to{transform:translate(130%,-200%) rotate(-30deg) scaleX(-1)} }
@@ -196,6 +196,7 @@
 
 /* Hero. Keep expressions, hands and the runner in the middle clear of the
    wordmark. All motion stops when the CTA has landed. */
+.shot-7 .run-frame { background:#e9ffff }
 :is(.shot-7,.shot-8) .run-print {
   background-image:linear-gradient(transparent 52%,#031d4799 70%,#00254880 92%,transparent),url('/street/intro-hero.webp');
   background-position:50% 29%;

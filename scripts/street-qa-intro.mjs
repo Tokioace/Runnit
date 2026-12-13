@@ -1,0 +1,108 @@
+// Local, isolated Street build only. Use Playwright's clock to inspect every
+// cut even with a slow software GPU. This is not a device performance test.
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const target = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173')
+assert.equal(target.protocol,'http:')
+assert.equal(target.hostname,'127.0.0.1')
+assert.equal(target.href,target.origin+'/')
+const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
+const output=process.env.STREET_QA_OUTPUT ?? await mkdtemp(join(tmpdir(),'street-intro-'))
+await mkdir(output,{recursive:true})
+const browser=await chromium.launch({
+  executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']
+})
+const errors=[]
+async function open(width,height,mode){
+  const page=await browser.newPage({
+    viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,
+    reducedMotion:mode==='reduce'?'reduce':'no-preference',serviceWorkers:'block'
+  })
+  page.on('pageerror',err=>errors.push(err.message))
+  page.on('response',r=>{if(r.status()>=400&&r.url().includes('/street/'))errors.push(r.url())})
+  await page.route('**/*',r=>new URL(r.request().url()).origin===target.origin?r.continue():r.abort())
+  if(mode==='fallback')await page.addInitScript(()=>{
+    const context=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(name,opts){
+      return name==='webgl2'?null:context.call(this,name,opts)
+    }
+  })
+  await page.clock.install({time:new Date('2026-01-01T10:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T10:00:01Z'))
+  await page.goto(target.origin+'/intro')
+  await page.locator('.run-film').waitFor()
+  return page
+}
+async function capture(page,file){
+  await page.evaluate(async file=>{
+    await document.fonts.ready
+    await Promise.all([...document.images].map(img=>img.decode()))
+    // Sample the browser animations at the same edit time, preserving stagger.
+    const sample=({"shot-1":1130,"shot-2":1460,"shot-4":420,"shot-5":710,"shot-6":2420})[file]??1390
+    for(const animation of document.getAnimations()){
+      animation.pause()
+      const end=animation.effect.getComputedTiming().endTime
+      animation.currentTime=Math.min(end,sample)
+    }
+  },file)
+  await page.screenshot({path:join(output,file+'.png')})
+}
+async function advance(page,i,ms){
+  await page.clock.fastForward(ms)
+  await page.locator('.shot-'+i).waitFor()
+}
+try{
+  const page=await open(390,844,'film')
+  const music=page.getByRole('button',{name:'Hintergrundmusik'})
+  const previous=await music.getAttribute('aria-pressed')
+  await music.dispatchEvent('click')
+  assert.notEqual(await music.getAttribute('aria-pressed'),previous)
+  const durations=[2000,2000,2000,2000,1000,2000,1000,2000]
+  for(let i=0;i<9;i++){
+    if(i)await advance(page,i,durations[i-1])
+    if(i===3){
+      assert.equal(await page.locator('.stride').count(),0)
+      const canvas=page.locator('.run-camera canvas')
+      assert(await canvas.evaluate(node=>!!node.getContext('webgl2')))
+      await advance(page,3,830)
+      durations[i]-=830
+      await capture(page,'stride')
+      await advance(page,3,480)
+      durations[i]-=480
+    }
+    await capture(page,'shot-'+i)
+  }
+  await page.getByRole('button',{name:'Intro wiederholen'}).dispatchEvent('click')
+  await page.locator('.shot-0').waitFor()
+  await page.getByRole('button',{name:'Überspringen'}).dispatchEvent('click')
+  await page.waitForURL(target.origin+'/')
+  await page.close()
+  const fallback=await open(375,667,'fallback')
+  for(let i=1;i<=3;i++)await advance(fallback,i,2000)
+  assert.equal(await fallback.locator('.stride').count(),3)
+  await advance(fallback,3,600)
+  await capture(fallback,'fallback')
+  await fallback.emulateMedia({reducedMotion:'reduce'})
+  await fallback.locator('.shot-8').waitFor()
+  assert.equal(await fallback.locator('canvas').count(),0)
+  await fallback.close()
+  for(const [w,h] of [[320,568],[375,667],[440,956]]){
+    const small=await open(w,h,'reduce')
+    await small.locator('.shot-8').waitFor()
+    const cta=small.getByRole('button',{name:/Start your run/i})
+    const {x,y,width,height}=await cta.boundingBox()
+    assert(x>=0&&y>=0&&x+width<=w&&y+height<=h&&height>=44)
+    assert.equal(await small.locator('canvas').count(),0)
+    await capture(small,'static-'+w)
+    await cta.dispatchEvent('click')
+    await small.waitForURL(target.origin+'/')
+    await small.close()
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS nine cuts, music, replay, skip, WebGL, articulated fallback, reduced motion and CTA',output)
+}finally{
+  await browser.close()
+}
