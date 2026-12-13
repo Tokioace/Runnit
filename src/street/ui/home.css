@@ -2,8 +2,10 @@
   --pad:clamp(8px,2.4vw,16px);
   --gap:clamp(7px,2.1vw,13px);
   --label:clamp(.83rem,3.8vw,1.1rem);
-  --sr-edges:var(--aero-rim),inset 0 -3px 1px #0f468bac,
-    0 1px 0 1px #00326b,0 2px 0 1px #92c1d6;
+  --sr-edges:inset 0 1px 1px #fff,inset 0 3px 1px #07335eb8,
+    inset 0 7px 8px -4px #aeeaff88,inset 0 -2px 1px #001539,
+    inset 0 -4px 3px #8df6ff88,0 1px 0 1px #00326b,0 2px 0 1px #92c1d6,
+    0 5px 9px #00132f9e;
   position:relative;
   isolation:isolate;
   min-height:100vh;
@@ -84,10 +86,11 @@
 .sr-panels > *::after {
   content:""; pointer-events:none; position:absolute; inset:0; border-radius:inherit;
   background:
-    radial-gradient(ellipse 30% 5px at 26% 0,#fff,#b8faffaa 41%,transparent 100%),
-    radial-gradient(ellipse 72% 45% at 46% -21%,#c2fbff5c,transparent),
-    radial-gradient(ellipse 24% 4px at 70% 100%,#e0ffff,#54f7ff86 38%,transparent 100%),
-    linear-gradient(144deg,#eeffff43,transparent 17%,transparent 74%,#b1efff18 81%,transparent 86%);
+    radial-gradient(ellipse 26% 5px at 28% 1px,#fff,#b8faffaa 41%,transparent),
+    radial-gradient(ellipse 98% 62% at 22% -38%,#e6ffff66,#dcfaff1c 98%,transparent),
+    radial-gradient(ellipse 22% 5px at 67% 99%,#e0ffff,#38faffbb 32%,transparent),
+    linear-gradient(132deg,#eeffff52,transparent 14%,transparent 74%,#b1efff14 81%,transparent 85%);
+  box-shadow:inset 1px 0 2px #c2f7ffae,inset -1px 0 2px #beedff80;
 }
 .sr-sprint.aero-glass {
   grid-column:1/-1; display:flex; flex-direction:column; align-items:flex-start;
@@ -327,7 +330,7 @@
     mask-composite:intersect;
   }
 }
-@media (min-width:840px) {
+@media (min-width:840px) and (min-height:541px) {
   .sr-home { display:grid; align-items:center; }
   .sr-stage { width:96%; max-width:1130px; }
   .sr-panels { grid-template-columns: 1.2fr 1.2fr 1fr 1fr; }
@@ -384,11 +387,15 @@
   .sr-stage :is(.sr-routes,.sr-dna) {min-height:clamp(89px,14dvh,136px)}
   .sr-standings.aero-glass {min-height:clamp(100px,13dvh,128px)}
 }
-@media (max-width:619px) and (max-height:735px) {
+@media (max-width:619px) and (max-height:735px), (max-height:540px) {
   .sr-home .sr-head {min-height:min(19dvh,39vw)}
   .sr-home .sr-wordmark {width:52%}
   .sr-orbit {width:60%}
-  .sr-head::before {background-position:105% -16vw}
+  .sr-head::before {
+    background-position:right 5vw top -16vw;
+    mask-image:linear-gradient(to left,transparent 5vw,#000 13vw),linear-gradient(black 63%,transparent);
+    mask-composite:intersect;
+  }
   .sr-home .sr-portrait {height:48px;flex-basis:48px}
   .sr-area {padding:.37em .55em;font-size:.81rem}
   .sr-dna p {font-size:.8rem;margin-left:37%}
@@ -418,7 +425,7 @@
   .sr-home .sr-head .sr-welcome {gap:2px}
   .sr-home .sr-panels .sr-sprint {padding-block:5px}
   .sr-home .sr-tile {min-height:64px}
-  .sr-home .sr-head::before {background-position:106% -18vw}
+  .sr-home .sr-head::before {background-position:right 7vw top -18vw}
   .sr-home .sr-head .sr-welcome h1[data-long] {font-size:.9rem}
   .sr-home .sr-welcome {width:46%}
   .sr-home .sr-area {padding-inline:.4em;max-width:30%;gap:.13em}
@@ -449,7 +456,7 @@
 @container (min-width:17.1rem) {
   /* Short displays keep the three profile links in one row. The count,
      runner and time remain a single touch target with an independent warm-up. */
-  @media(max-width:619px) and (max-height:735px) {
+  @media(max-width:619px) and (max-height:735px), (max-height:540px) {
     .sr-home .sr-standings {
       grid-template-columns:minmax(0,1fr) auto; align-items:center;
       padding-block:3px 4px; row-gap:3px;
@@ -479,4 +486,54 @@
     .sr-standings .sr-board-title > svg {display:none}
     .sr-standings > .sr-lights .sr-lamps {display:none}
   }
+}
+/* The City controls occupy a second row. Short screens keep the mode,
+   distance, event and all three ranks; only the ticket heading folds away. */
+@media (max-height:620px) and (max-width:619px) {
+  [data-city] .sr-home {--gap:5px}
+  [data-city] .sr-home .sr-head {min-height:0}
+  [data-city] .sr-home .sr-bar {padding:0}
+  [data-city] .sr-home .sr-greeting {margin-bottom:3px}
+  [data-city] .sr-home .sr-wordmark {width:45%}
+  [data-city] .sr-orbit {width:53%}
+  [data-city] .sr-home .sr-panels .sr-sprint {min-height:0;padding-block:4px}
+  [data-city] .sr-home .sr-sprint h2 {display:none}
+  [data-city] .sr-home .sr-dna p {min-height:0;margin-left:19%;font-size:.77rem}
+  [data-city] .sr-home .sr-stage .sr-tile {padding-block:4px;gap:1px}
+}
+@media (min-width:620px) and (max-height:540px) {
+  .sr-home {--pad:9px;--gap:7px;--label:.86rem;--aero-radius:18px}
+  .sr-home .sr-stage {
+    display:grid;max-width:1030px;min-height:100dvh;
+    grid-template-columns:minmax(292px, .99fr) minmax(0,.55fr) minmax(0,.46fr);
+    grid-template-rows:repeat(4,auto);gap:var(--gap);
+  }
+  .sr-stage .sr-panels {display:contents}
+  .sr-stage .sr-error {grid-column:1/-1;grid-row:5}
+  .sr-home .sr-head {grid-area:1/1/3/2;min-height:0}
+  .sr-home .sr-head::before {background-position:92% 18%;background-size:cover;mask-image:linear-gradient(black 63%,transparent)}
+  .sr-home .sr-welcome {gap:2px}
+  .sr-home .sr-welcome h1 {font-size:1.14rem}
+  .sr-home .sr-welcome span {font-size:.8rem}
+  .sr-home .sr-wordmark {max-width:170px}
+  .sr-home .sr-orbit {max-width:196px}
+  .sr-home .sr-wordmark span {font-size:.5rem;white-space:nowrap}
+  .sr-home .sr-icon {width:44px}
+  .sr-home .sr-greeting {gap:7px;margin-bottom:0}
+  .sr-stage .sr-sprint {grid-area:3/1/5/2;min-height:0;padding:7px}
+  .sr-action {gap:4px}
+  .sr-action .aero-cta {font-size:.88rem;min-width:0;padding:.48em;flex:auto}
+  .sr-action .aero-cta svg:first-child {display:none}
+  .sr-distances {flex:auto}
+  .sr-distances button {font-size:.95rem;min-width:44px;flex:auto}
+  .sr-panels .sr-rivals {grid-area:1/2}
+  .sr-panels .sr-records {grid-area:1/3}
+  .sr-panels .sr-dna {grid-area:2/2/4/3}
+  .sr-panels .sr-routes {grid-area:2/3/4/4}
+  .sr-panels .sr-tile {padding-inline:8px;font-size:.81rem}
+  .sr-panels .sr-rivals:has(h2 span) strong {font-size:1.1rem}
+  .sr-stage .sr-dna p {min-height:0;margin-left:20%}
+  .sr-stage .sr-dna:has(small)::before {top:14%;bottom:9%;width:43%}
+  .sr-home .sr-standings {grid-area:4/2/5/4;--board-row:36px}
+  .sr-home .sr-standings .sr-lights {font-size:.82rem}
 }

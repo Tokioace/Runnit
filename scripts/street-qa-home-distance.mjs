@@ -6,7 +6,8 @@ assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
 const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const errors = []
-const sizes = [[320,568],[375,667],[375,812],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956]]
+const sizes = [[320,568],[375,667],[375,812],[390,664],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956],
+  [667,375],[844,390],[932,430]]
 const guestRow = (distance,id,ms) => ({distance,user_id:id,name:id,ms})
 
 async function home(path, respond) {
@@ -130,6 +131,14 @@ try {
       assert.equal(await demo.locator('.sr-records').getAttribute('href'),'/city/stats?distance='+m)
       assert.equal(await demo.locator('.sr-dna p span').innerText(),m+' m')
       assert.deepEqual(await layout(demo),initial,'Distance layout at '+width+'×'+height+' on '+m+' m')
+      const covered=await demo.evaluate(()=>{
+        const top=document.querySelector('.aero-base').getBoundingClientRect().top
+        return [...document.querySelectorAll('.sr-panels :is(button,a,select)')].filter(el=>{
+          const r=el.getBoundingClientRect()
+          return r.bottom>top || !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }).map(el=>el.className || el.getAttribute('aria-label'))
+      })
+      assert.deepEqual(covered,[], 'Home targets under the dock or another control at '+width+'×'+height+' on '+m+' m')
     }
   }
   await choose(demo,60)
@@ -139,5 +148,5 @@ try {
   await demo.locator('.st-history-head a[aria-label=Home]').click()
   assert.equal(await demo.getByLabel('60 Meter').getAttribute('aria-pressed'),'true')
   assert.deepEqual(errors,[])
-  console.log('PASS guest loading, ties, retry and empty states, runner DNA, history, demo and stable selection on nine layouts')
+  console.log('PASS guest loading, ties, retry and empty states, runner DNA, history, demo and stable selection on '+sizes.length+' layouts')
 } finally { await browser.close() }
