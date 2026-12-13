@@ -79,6 +79,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   // AudioContext is shared with 1v1, but the controls are screen-local.
   // Apply this screen's preference before its countdown effects can run.
   useLayoutEffect(() => { setRaceAudioMuted(!soundEnabled); }, [soundEnabled]);
+  // The next page may start the announcer before the first passive effect.
+  // Leave the sprint opt-out on its history entry, not on the shared bus.
+  useLayoutEffect(() => () => setRaceAudioMuted(false), []);
   const [countdownAt, setCountdownAt] = useState<number | null>(null);
   const countdownAtRef = useRef<number | null>(null);
   const countdownClockRef = useRef<{wall:number; mono:number; deadline:number} | null>(null);

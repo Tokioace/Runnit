@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,8 +17,10 @@ page.on('pageerror',err=>errors.push(err.message))
 await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
 await page.addInitScript(()=>{
   window.lines=[]
+  window.crowds=0
   const start=AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start=function(...args){
+    if(this.buffer?.numberOfChannels===2&&this.buffer.duration===2.9&&this.context.state==='running')window.crowds++
     if(args.length===3&&this.buffer.duration>12&&this.buffer.duration<13){
       const [at,offset,duration]=args
       const samples=this.buffer.getChannelData(0)
@@ -46,6 +49,26 @@ const start=async()=>{
   await btn('Rennen starten').click()
 }
 try{
+  // A local race toggle must not silence an unrelated preview in the same tab.
+  const account=await page.request.post('/api/street',{headers:{'X-Runner':'guest'},
+    data:{action:'register',data:{name:'Voice'+randomUUID().slice(0,7),password:randomUUID()}}})
+  assert.equal(account.status(),200)
+  await page.addInitScript(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done'),(await account.json()).id)
+  await page.goto('/ghost-run?mode=solo&distance=50')
+  await page.getByRole('button',{name:/Start- und Zielton: An/i}).click()
+  await page.getByRole('button',{name:/Start- und Zielton: Aus/i}).waitFor()
+  await page.evaluate(()=>{window.fromMutedSprint=true;window.lines=[];window.crowds=0})
+  await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).click()
+  assert.equal(await btn('Stadionton').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.evaluate(()=>window.fromMutedSprint),true)
+  await btn('Jubel wiederholen').waitFor({timeout:24000})
+  await page.waitForFunction(()=>window.crowds>0&&window.lines.length>=4,null,{timeout:3500})
+  const preview=await page.evaluate(()=>({calls:window.lines.filter(v=>v.active&&v.state==='running').map(v=>v.offset),crowds:window.crowds}))
+  assert.deepEqual(preview.calls,[2.6426,3.4322,4.1135,5.1477])
+  assert.ok(preview.crowds>0)
+  await page.goBack()
+  await page.getByRole('button',{name:/Start- und Zielton: Aus/i}).waitFor()
+  await page.context().clearCookies()
   await start()
   const plan=await lines(4)
   assert.deepEqual(plan.map(v=>v.offset),[1.4432,2.6426,3.4322,4.1135])

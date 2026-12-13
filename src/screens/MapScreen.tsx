@@ -1028,7 +1028,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { busy: readyBusy, error: readyError } = readyRequestView(
     matchedDuel?.id ?? null, ownReady, readyBusyDuelId, readyErrorForDuel);
   const [raceSoundEnabled, setRaceSoundEnabled] = useState(true);
-  useEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
+  React.useLayoutEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
+  React.useLayoutEffect(() => () => setRaceAudioMuted(false), []);
   const [matchedNames, setMatchedNames] = useState<Record<string, string>>({});
   const joiningRunRef = useRef<string | null>(null);
   const hostingRunPendingRef = useRef(false);
