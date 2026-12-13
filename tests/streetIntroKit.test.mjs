@@ -35,6 +35,28 @@ test('a saved High Braids look keeps its roots and swinging locks in replay',()=
   }
 })
 
+test('each saved accessory has distinct head geometry in replay without changing the running rig',()=>{
+  for(const look of [initialLook,switchModel(initialLook,1)]){
+    const shapes=new Set()
+    let torso
+    for(const accessory of choices.accessory.keys()){
+      const {vertices,indices}=introKit({...look,accessory},false,undefined,true)
+      assert.ok(vertices.every(Number.isFinite)&&vertices.length/10<65536)
+      assert.ok(indices.every(index=>index<vertices.length/10))
+      const head=[],body=[]
+      for(let i=0;i<vertices.length;i+=10){
+        const bone=Math.floor(vertices[i+9])
+        if(bone===15)head.push(...vertices.subarray(i,i+10))
+        if(bone===14)body.push(...vertices.subarray(i,i+10))
+      }
+      shapes.add(JSON.stringify(head))
+      torso??=body
+      assert.deepEqual(body,torso)
+    }
+    assert.equal(shapes.size,choices.accessory.length)
+  }
+})
+
 test('the ghost preview builds neither the film gate nor the cinematic hair layers',()=>{
   for(const rival of [undefined,switchModel(initialLook,1)]){
     const m=introKit(initialLook,true,rival);
@@ -42,6 +64,19 @@ test('the ghost preview builds neither the film gate nor the cinematic hair laye
     assert.ok(m.vertices.every((value,i)=>i%10!==9||value%1!==.25));
   }
 });
+
+test('paired accessory meshes fit the shared ghost buffer and preserve the lighter hair pass',()=>{
+  const preset=switchModel(initialLook,1)
+  for(const accessory of choices.accessory.keys()){
+    const runner={...preset,accessory}
+    const {vertices,indices,opponentStart,gateStart,roadStart}=introKit(runner,true,runner)
+    const count=vertices.length/10
+    assert.ok(count<65536&&opponentStart>0&&opponentStart<roadStart)
+    assert.equal(gateStart,roadStart)
+    assert.ok(indices.every(index=>index<count))
+    assert.ok(vertices.every((v,i)=>Number.isFinite(v)&&(i%10!==9||v%1!==.25)))
+  }
+})
 
 test('each film glove has four separate knuckles and a thumb on the palm side',()=>{
   const {vertices}=introKit(initialLook,false);

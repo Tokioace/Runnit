@@ -97,10 +97,17 @@ async function inspect(distance,width,height){
 }
 
 try{
-  if(process.env.STREET_QA_REPLAY_KIT==='1'){
+  const extra=process.env.STREET_QA_REPLAY_ACCESSORY
+  if(extra||process.env.STREET_QA_REPLAY_KIT==='1'){
     await page.goto('/city/runner')
     await page.locator('.kit-canvas').waitFor()
     await button(page,'Frau').tap()
+    if(extra){
+      await button(page,'Extras').tap()
+      const item=page.locator('.kit-samples').getByRole('button',{name:extra,exact:true})
+      await item.tap()
+      assert.equal(await item.getAttribute('aria-pressed'),'true')
+    }
     await button(page,'Look speichern').tap()
     await page.getByText('Für diese Demo übernommen.').waitFor()
     await page.screenshot({path:join(output,'kit.jpg'),quality:95})
@@ -159,6 +166,7 @@ try{
       })
       await large.locator('.stride').waitFor()
       assert.deepEqual(await position(large),paused)
+      if(extra)await large.locator('.st-lane').screenshot({path:join(output,'fallback-'+distance+'.jpg'),quality:96})
       await page.evaluate(()=>window.loss.restoreContext())
       await canvas.waitFor()
       assert.deepEqual(await position(large),paused)

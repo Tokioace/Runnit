@@ -43,7 +43,7 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark leg (.125), hair (.25), visor (.5) and sleeve (.75).
+  // Fractional indices mark leg (.125), hair (.25), band (.375), visor (.5), shades (.625) and sleeve (.75).
   finishKind=fract(bone);
   vec4 j = joints[int(bone)];
   vec2 heading=twist[int(bone)];
@@ -268,6 +268,17 @@ vec3 details(vec3 c){
   float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
+  if(part==1&&finishKind==.375){
+    float seam=1.-smoothstep(.2,1.25,abs(y-34.7));
+    return mix(team*(.59+.36*smoothstep(-12.,15.,x)),ice,.39*seam);
+  }
+  if(part==1&&finishKind==.625){
+    // Separate the two dark lenses with a narrow bridge and coloured frame.
+    if(x<10.)return mix(navy,team,.8*(1.-smoothstep(.6,2.,abs(y-27.))));
+    if(w<2.8||y>29.5||y<21.8+.016*w*w)return mix(team,ice,.13);
+    float glint=1.-smoothstep(.1,2.1,abs(w-10.+.67*(y-24.)));
+    return navy+.43*team*smoothstep(21.,30.,y)+ice*.62*glint;
+  }
   if(part==1&&finishKind==.5&&x<=10.){
     float arm=smoothstep(.35,2.,abs(y-27.+.23*x));
     return mix(team,navy,.16+.79*arm);
@@ -524,6 +535,23 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     }
   }
   const dark='#10172e',white='#eafaff';
+  // The gold rim must have a real opening when the runner turns away.
+  // Tilt it out from the jaw and keep the attachment under the earlobe.
+  function hoop(head:number, side:number, radius:number){
+    const gold=pigment('#ffbd30'),base=vertices.length/10;
+    const steps=16,tube=6;
+    for(let i=0;i<steps;i++){
+      const a=i*2*Math.PI/steps, sin=Math.sin(a),cos=Math.cos(a);
+      for(let j=0;j<tube;j++){
+        const angle=j*2*Math.PI/tube,radial=Math.cos(angle),depth=Math.sin(angle);
+        const nx=.8*sin*radial-.6*depth,ny=cos*radial,nz=.6*sin*radial+.8*depth;
+        vertices.push(1+.8*radius*sin+nx,15-radius+radius*cos+ny,side*(20+.6*radius*sin+nz),
+          nx,ny,side*nz,...gold,head);
+        const l=base+i*tube,r=base+(i+1)%steps*tube,k=(j+1)%tube;
+        indices.push(l+j,r+j,l+k,l+k,r+j,r+k);
+      }
+    }
+  }
   // Each runner is one contiguous range. First-person selects a range
   // from the same buffer, without rebuilding the kit or moving the athlete.
   let opponentStart=0;
@@ -574,14 +602,32 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     }else{
       form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
     }
-    if(rival&&look.accessory===5){
+    if(player&&look.accessory===5){
       form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
-      form(b+1.5,trim,[22,21,19,6],[25,23,20,5],[31,22,20,5]);
-    }else if(!player||look.accessory===0||(!ghost&&look.accessory===5)){
+      form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
+    }else if(!player||look.accessory===0){
       if(!ghost)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
       form(b+(ghost&&!rival?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
-    }else if(rival&&look.accessory===2){
-      form(b+1,trim,[32,23,22,-2],[36,24,23,-2],[42,24,23,-3]);
+    }else if(player&&look.accessory===2){
+      sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
+    }
+    for(const side of [-1,1]){
+      if(!ghost&&(zoe||player&&(look.accessory===4||slim&&look.accessory===0))){
+        hoop(b+1,side,zoe||look.accessory===4?7:5.8);
+      }else if(ghost&&(zoe||rival&&look.accessory===4)){
+        finger(b+1,'#ffb326',[4,0,0,1,side*19],[6,4,2,1,side*19],[16,2,1,1,side*19]);
+      }
+      if(player&&look.accessory===3){
+        const ear=side*22;
+        // A padded bridge behind the hairline, layered cups and anodised trim.
+        finger(b+1,dark,[24,3,2,-3,ear],[42,3,2,-4,side*24],[53,3,3,-4,side*18],[58,3,2,-4,0]);
+        form(b+1,dark,[11,0,0,0,ear],[13,6,4,0,ear],[20,9,5,0,ear],[27,7,4,0,ear],[30,0,0,0,ear]);
+        for(const [offset,radius,colour] of [[3,7.6,trim],[4.3,5.6,dark]] as const){
+          const z=ear+offset*side;
+          form(b+1,colour,[20-radius,0,0,0,z],[20-radius*.73,radius*.79,1.8,0,z],
+            [20,radius,2.4,0,z],[20+radius*.73,radius*.79,1.8,0,z],[20+radius,0,0,0,z]);
+        }
+      }
     }
     if(!ghost){
       if(braids){
@@ -673,7 +719,6 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     for(let i=0;i<2;i++){
       const leg=b+3+5*i,arm=leg+3;
       const bare=zoe||player&&[1,3,6].includes(look.legs);
-      if(zoe||rival&&look.accessory===4)form(b+1,'#ffb326',[4,0,0,1,(i?1:-1)*19],[6,4,2,1,(i?1:-1)*19],[16,2,1,1,(i?1:-1)*19]);
       // A rounded patella projects forward. Narrow the tendon above it,
       // with the quadriceps swelling toward the outside of the thigh.
       const out=i?-1:1;
