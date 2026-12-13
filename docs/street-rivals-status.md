@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V103 · Code der Web-App `15dbd889` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V104 · Code der Web-App `742221b6` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V103
+## Aktueller Prüfstand V104
+
+- 1v1 übernimmt den sichtbaren Namen des Gegenübers aus der Lobby. Im Ghost-Modus steht die vorhandene Zielzeit im Startbild. Solo bleibt ohne Vergleich. Kein zusätzlicher Profilabruf.
+- Standorttaste während der Suche behält den aktiven GPS-Abruf und seine Frist. Bei aktuellem Standort nur Kamera zentrieren. Zwei Tipps bei ausbleibendem Signal erzeugten vor der Korrektur drei Watches, danach einen mit erfolgreichem Rückfall auf die Einzelmessung. Erneute Ortung bei Fehler bleibt verfügbar.
+- Chromium mit lokalen Konten und simulierten Daten für Solo, Ghost, 60-m-Duell, ungenaues GPS, Rückkehr, stille Ortung, Standortwechsel und Abmeldung. 320 × 504 bis 844 × 390. Parallel zur Testsuite verfehlten zwei zeitabhängige Tests einen Schritt und die frühe Umkreisanfrage. Beide isoliert unverändert bestanden. TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung.
+- Nächster Schritt im isolierten Zweig ist die Anzeige des tatsächlichen Planungszustands des Starttons.
+
+## V103
 
 - In der 3D-Zielsequenz geformte Ärmel und Schultern, korrigierte Kieferlinie. Nach sichtbaren Durchdringungen unter den Jacken überdeckte Haut entfernt. Armbewegung des mittleren Läufers zur Kamera geführt und Zoes Schritt versetzt. Kein Eingriff in die reale Rennmessung.
 - Beim Bandriss zusätzlich 1.010 und 1.080 ms geprüft. Intro, Intro-Audio, Rennvorschau, TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung auf dem iPhone.
-- Nächster Schritt im isolierten Zweig ist die Anzeige des realen Gegners beziehungsweise der Ghost-Zeit beim Countdown.
 
 ## V102
 
@@ -541,7 +547,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V103 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V104 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

@@ -514,3 +514,7 @@ Die bestehende Anzeige wechselt bei der simulierten Rückkehr von der Suche zur 
 ## V103 · Ärmel und Zieleinlauf
 
 Der erste Entwurf zeigte hautfarbene Stellen an den Ärmelkappen. Nach der Korrektur berührte die Siegerfaust in der Projektion Zoes Hand und dann ihre Schulter. Beide Ellenbogen bleiben vor dem Bildwechsel leicht gebeugt, die Hände kommen nach vorn. Hochformat etwas weiter, damit die seitlichen Köpfe beim Anflug ins Bild passen. Die Figuren bleiben deutlich einfacher als im illustrierten Zielbild.
+
+## V104 · Vergleich am Start
+
+Das frühere Einzelporträt hing an der Countdown-Ziffer. Für Ghost und 1v1 liegen beide Seiten auf einer schmalen Startleiste zwischen Zeitanzeige und Bedienung. In drei Sichtprüfungen den abgeschnittenen Ghost-Titel, die Aufteilung bei längeren Namen und einen ungewollten Umbruch von Du und VS korrigiert. Bei gleicher Vorsilbe Runner bleibt im sehr schmalen Querformat die unterscheidbare Endung erhalten. Die Testkonten verwenden zufällige Namen.
