@@ -342,3 +342,7 @@ Vorher liefen gleichmäßige Ringe über beide Beine. Nach der ersten Änderung 
 ## V60 · Offener 1v1-Entwurf
 
 Nach der Rückkehr zur App fehlte bei einem vorübergehenden Verbindungsfehler der Ort, der Dialog bot dennoch Erstellen an. Jetzt erklärt die Statuszeile, worauf die App wartet. Die Haupttaste bietet den nächsten möglichen Schritt, bei 568 × 320 liegen beide Aktionen nebeneinander. In der Browseransicht blieben 100 m und die Entfernung zum Startpunkt nach Wiederaufnahme erhalten. Der Vergleich verwendet synthetische GPS-Daten sowie einen absichtlich unterbrochenen Sitzungsabruf.
+
+## V61 · Titel und Direkteinstiege
+
+Die unabhängige Prüfung identifizierte harte seitliche Bildkanten bei quadratischen Ansichten, einen Textumbruch im Startknopf bei 640 × 560 und einen Lichtbogen über dem Gesicht des mittleren Athleten im Querformat. Drei Entwürfe wurden in der Browseransicht verglichen. Die Figurengruppe reicht jetzt bis in die Arena. Die Logo- und Tastenbreiten folgen der verfügbaren Höhe. Bei 320 × 504 sitzen die Symbole wieder über den ungeteilten Bezeichnungen. Die Kontrolle umfasst die exakte Grenze bei 720 × 600.
