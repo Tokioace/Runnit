@@ -714,6 +714,7 @@ svg.soc-badge { padding:2px; }
   .soc-standings::after {background-position:top left;background-size:cover}
 }
 @media (max-height:570px) {
+  .soc .soc-open-cup p {max-width:none}
   .soc-results:has(.soc-unclaimed) > .soc-note {font-size:.865rem;padding:4px 8px;line-height:1.16}
   .soc-results:has(.soc-unclaimed) .soc-open-cup {padding-block:4px}
 }

@@ -61,6 +61,8 @@ export default function Coach({ userId }: Identity) {
   return <Guide key={userId} userId={userId} />;
 }
 
+type HintVoice = {key:string; playing:boolean; dismiss:VoidFunction; onEnd?:VoidFunction};
+
 function Guide({ userId }: Identity) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
@@ -73,6 +75,7 @@ function Guide({ userId }: Identity) {
   const [repeat, replay] = useState(0);
   const [voiceNotice, voiceError] = useState('');
   const [hint, showHint] = useState('');
+  const hintVoice = useRef<HintVoice>();
   const inTour = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -97,7 +100,6 @@ function Guide({ userId }: Identity) {
     else if (pathname==='/races') go('/races',{replace:true});
   }
   useEffect(() => {
-    showHint('');
     if (inTour.current) {
       // Retire if browser history, a redirect or sign-out bypassed tour controls.
       if (step !== null && steps[step]?.[0] !== pathname + search) { inTour.current = false; setStep(null); }
@@ -111,21 +113,41 @@ function Guide({ userId }: Identity) {
       move(resume);
       return;
     }
+  }, [pathname, search, userId]);
+
+  // A new sprint distance is still the same lesson. Preserve both the
+  // original timeout and its audio owner until the mode really changes.
+  useEffect(() => {
+    showHint('');
+    if (inTour.current || !userId) return;
     if (allowTip && Object.prototype.hasOwnProperty.call(contextual, tipKey) && !readPref(userId, 'tip:' + tipKey)) {
       showHint(tipKey);
       // Mark a hint seen only once it has actually been displayed.
       const dismiss = () => {
+        if (hintVoice.current !== voice) return;
+        release();
         writePref(userId, 'tip:' + tipKey, 'seen');
         showHint('');
       };
-      const timeout = window.setTimeout(dismiss, 4500);
+      // A late download or the announcer hand-off must not cut off the
+      // last words. A stalled request still has a bounded lifetime.
+      const voice:HintVoice = {key:tipKey,playing:false,dismiss};
+      hintVoice.current = voice;
+      let timeout = window.setTimeout(() => {
+        if (!voice.playing) { dismiss(); return; }
+        voice.onEnd = dismiss;
+        timeout = window.setTimeout(dismiss, 4500);
+      }, 4500);
       window.addEventListener('scroll', dismiss, { once:true, capture:true });
-      return () => {
+      function release(){
+        hintVoice.current = undefined;
+        voice.onEnd = undefined;
         window.clearTimeout(timeout);
         window.removeEventListener('scroll', dismiss, true);
-      };
+      }
+      return release;
     }
-  }, [pathname, search, userId]);
+  }, [tipKey, allowTip, userId]);
 
   const open = step !== null;
   useEffect(() => {
@@ -145,18 +167,26 @@ function Guide({ userId }: Identity) {
   useEffect(() => {
     voiceError('');
     if (!clip || !audio) return;
+    const voice = step === null && hintVoice.current?.key === hint ? hintVoice.current : undefined;
+    if (voice) voice.playing = true;
+    const finished = () => {
+      if (!voice) return;
+      voice.playing = false;
+      voice.onEnd?.();
+    };
+    const play = () => narrate(coach,clip,voiceError,finished);
     const delay = coachDelay();
-    if (!delay) return narrate(coach, clip, voiceError);
+    if (!delay) return play();
     let cancel: (() => void) | undefined;
-    const timer = setTimeout(() => { cancel = narrate(coach, clip, voiceError); }, delay);
-    return () => { clearTimeout(timer); cancel?.(); };
+    const timer = setTimeout(() => { cancel = play(); }, delay);
+    return () => { clearTimeout(timer); if (cancel) cancel(); else finished(); };
   }, [clip, audio, userId, coach, repeat]);
 
   if (step === null) return hint && hint === tipKey && allowTip ?
     <aside className="run-tip aero-glass" role="status" data-view={pathname}>
       <Mascot name={coach} className="run-tip-coach" pointing/>
       {contextual[hint]}
-      <button aria-label="Hinweis schließen" onClick={()=>{writePref(userId,'tip:'+hint,'seen');showHint('')}}><X size={18}/></button>
+      <button aria-label="Hinweis schließen" onClick={()=>hintVoice.current?.dismiss()}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];
   const example = !userId && (step===6 || step===7);

@@ -72,11 +72,12 @@ function cueParts(text: string) {
 
 // Use the same audio session and volume as the race cues. The caller unlocks
 // it directly on a tap and retires the previous clip before changing coaches.
-export function narrate(coach: CoachName, clip: string, unavailable: (message: string) => void) {
+export function narrate(coach: CoachName, clip: string, unavailable: (message: string) => void, finished?: () => void) {
   const request = new AbortController();
   const ctx = sharedRaceAudioContext();
   let player: AudioBufferSourceNode | undefined;
   const stop = () => {
+    if (request.signal.aborted) return;
     request.abort();
     document.removeEventListener('visibilitychange', stop);
     ctx?.removeEventListener('statechange', stop);
@@ -86,9 +87,11 @@ export function narrate(coach: CoachName, clip: string, unavailable: (message: s
       try { player.stop(); } catch { /* Already ended. */ }
       player = undefined;
     }
+    finished?.();
   };
   if (!ctx || document.hidden || !getEffectsVolume()) {
     unavailable(!getEffectsVolume() ? 'Rennsignale stumm.' : 'Audio nicht verfügbar.');
+    stop();
     return stop;
   }
   document.addEventListener('visibilitychange', stop);

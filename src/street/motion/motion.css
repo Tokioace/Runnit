@@ -47,7 +47,6 @@
   .run-tip:is([data-view="/races"],[data-view="/routes"]) {width:calc(100vw - 136px);font-size:.77rem;inset-inline-start:34px}
   .run-tip:is([data-view="/races"],[data-view="/routes"]) .run-tip-coach {width:32px}
 }
-.run-tip:is([data-view="/rivals"],[data-view="/leaderboard"]) {top:max(6px,env(safe-area-inset-top,0px));inset-inline-start:min(22vw,104px);max-width:70vw}
 .run-tip::before {
   content:'';position:absolute;right:99%;top:12%;width:11px;height:11px;border-radius:50%;
   background:radial-gradient(circle at 30% 23%,#fff 3%,#ffffffa6 9%,transparent 34%),#1673aab3;
@@ -252,24 +251,41 @@ body:has(.run-coach[data-welcome=true][open]) {
 .run-replay a { flex:1 0 auto; padding:8px 12px; }
 .run-backup div{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0}
 .run-backup button{flex:1 1 7rem;border-radius:12px;background:#023e74;border:1px solid #6be4ff;font-size:.88rem}
-/* Frame the eyes below the one-off hint. Keep all tab positions stable. */
+/* Keep the coach inside the visible header and clear of Back. */
 .run-tip:is([data-view="/rivals"],[data-view="/leaderboard"]) {
-  padding-block:1px;top:max(2px,env(safe-area-inset-top,0px));line-height:1.13;
+  --side:max(12px,env(safe-area-inset-left,0px));
+  position:absolute; margin:0;
+  top:max(2px,env(safe-area-inset-top,0px));
+  inset-inline-start:max(calc(var(--side) + 88px),50% - 190px);
+  width:min(calc(100% - var(--side) - max(94px,env(safe-area-inset-right,0px) + 88px)),408px);
+  padding:1px 1px 1px 12px;line-height:1.13;
   font-size:clamp(.8rem,3.54vw,.94rem)
 }
+.run-tip:is([data-view="/rivals"],[data-view="/leaderboard"]) .run-tip-coach {
+  width:38px;top:0;bottom:auto;
+}
 .dark:has(.run-tip[data-view="/rivals"]) .soc-rivals::after {
-  background-position:center,center 18%
+  background:linear-gradient(var(--soc-wash) 7px,transparent 42px,transparent 68%,var(--soc-wash)),
+    var(--soc-art) center 7px / cover no-repeat,var(--soc-wash);
 }
-@media (max-width:380px) {
-  .run-tip[data-view="/leaderboard"] {width:77vw;max-width:77vw;inset-inline-start:15vw}
-  .run-tip[data-view="/leaderboard"] .run-tip-coach {width:34px}
-  .dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head {align-items:end}
-  .dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head>a {align-self:center}
-}
+.dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head>div {align-self:end}
 .dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head h1 {
   width:max-content;font-size:clamp(1.08rem,5.5vw,2rem);white-space:nowrap
 }
-.dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head>div {align-self:end}
+@media (max-height:690px), (max-width:359px) {
+  /* On shorter layouts the bubble temporarily occupies the title row. */
+  .soc-standings .soc .soc-head h1 {display:flex;align-items:center;min-height:44px}
+  .dark:has(.run-tip[data-view="/leaderboard"]) .soc-standings .soc-head h1 {
+    opacity:0;font-size:inherit;width:100%;white-space:normal;
+  }
+}
+@media (max-height:460px) and (min-width:540px) {
+  .run-tip[data-view="/leaderboard"] {
+    inset-inline-start:max(calc(var(--side) + 88px),50% - 392px);
+    width:min(calc(46vw - var(--side) - 102px),340px);font-size:.77rem;
+  }
+  .soc-standings .soc .soc-head h1 {min-height:52px}
+}
 .run-soundcheck summary {padding:12px 4px;cursor:pointer;color:var(--aero-lime);font-style:italic}
 .run-soundcheck>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:8px}
 .run-soundcheck button.aero-button {min-height:44px;font-size:.92rem;padding:6px;line-height:1.15;text-wrap:balance}
