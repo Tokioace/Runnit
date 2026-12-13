@@ -258,3 +258,7 @@ Die Demo verdeckte bei 320 × 568 px ganze Ranglistenzeilen. Nach dem Umbau ende
 ## V39 · A · Verabredungen
 
 In der alten Aufnahme landete die Crew-Kachel beim neuesten Text. Selbst der Terminlink zeigte nur den Anfang der älteren Seite. Die Abstimmung steht jetzt direkt im sichtbaren Chat, beide Zeiten stehen nebeneinander und die gewählte Variante hat ein Häkchen. Der erste Entwurf der Demo zeigte eine übergroße Zusagefläche. Die nächste Version schnitt den Punkt am Nordufer und die Runde an. Nach Korrektur des Ausschnitts und einer zweiten Prüfung des Höhenpfeils sind beide lesbar. Die öffentliche Kartenposition wird in der Demo nur illustriert.
+
+## V40 · A · Wiedererkennbare Mimik im Creator
+
+Der erste Durchgang ließ beide Figuren ähnlich breit grinsen. Im zweiten Durchgang hebt der männliche Runner einen Mundwinkel bei geschlossenen Lippen. Beim weiblichen Modell ist der Zahnreflex schmaler und der Haaransatz gleichmäßiger. An Schläfe und Kinn verläuft die Kontur runder. Der Blick bleibt auch im kleinen Katalogbild lesbar. Die Mimik ist statisch, die seitlich sichtbaren Zöpfe wirken weiterhin stärker segmentiert als in den Charakterzeichnungen.
