@@ -466,3 +466,7 @@ Der erste Entwurf schnitt im Querformat Haare und Hosenbeine ab. Die Kamera läs
 ## V91 · Der Kleiderschrank dreht sich mit
 
 Im Querformat stehen Anleitung und Aktionen neben den drei Läufern. Die erste Fassung platzierte die Schuhe vor der Plattform. Jetzt folgt die Höhe der Bühne dem Bild der Figur auch bei Umbruch des Namens. Kontrolliert bei 320, 390, 568 und 844 Pixeln Breite.
+
+## V92 · Das Gesicht der Revanche
+
+Das eigene Bild, die abgesetzte Krone und die intensive neue Rangzahl orientieren sich an der Ergebnisreferenz. Die Krone lag zunächst neben dem Namen. Auf 320 px war von JonasM nur der Anfang sichtbar. Sie sitzt jetzt am Porträt. Der Wechsel zwischen Rückstand und Bestzeit bleibt möglich, beides wird getrennt ausgewiesen.
