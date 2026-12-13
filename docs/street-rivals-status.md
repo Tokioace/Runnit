@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V59 · Code der Web-App `e21605ca` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V60 · Code der Web-App `bbb37d2b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V59
+## Aktueller Prüfstand V60
+
+- Ohne Position bot der offene Dialog weiter „Challenge erstellen“ an. Im lokalen Browser nach Tabwechsel und simulierter 503-Antwort reproduziert. Jetzt kann derselbe Runner die Sitzung und dann GPS im Dialog prüfen. Auswahl, Startpunkt und Entfernung bleiben nach Freigabe erhalten. Kein Standortzugriff vor der Bestätigung, kein automatisches Erstellen, Schutz vor schnellem Doppeltipp. Querformat 568 × 320 zeigt beide Aktionen.
+- Im Test für abgelaufene Konten konnte die regelmäßige Abfrage den Dialog vor dem Tipp schließen. Die Prüfung entzieht das Sitzungscookie jetzt beim Vorababruf. Mit vier lokalen Testkonten je ein Schreibzugriff bei vorübergehendem Ausfall, verloren gegangener Antwort und normaler Erstellung. Bei 401 null. Keine Diagnosesicherheit für die ursprüngliche iPhone-Meldung.
+- TypeScript, beide Builds und 1.732 Tests bestanden. Standort- und Sitzungswechsel, synthetische Kacheln, 500-m-Grenze, fehlende Kacheln, Grafikverlust und Wiederherstellung im lokalen Chromium. Keine produktiven Daten geändert. Praxistest nach iPhone-Sperre mit zwei echten Geräten offen.
+- Nächster Schritt im isolierten Zweig ist die Korrektur der Titelkomposition bei 320 × 504, Tablet- und Querformaten.
+
+## V59
 
 - Jogger und Cargo nutzen pro Bein eine Hälfte der gemeinsamen Bundform, gezielte Falten sowie eine Aufteilung der Textur in Außen- und Innenseite. Die Paspel am Knie der Cargo bleibt durchgehend. Katalogexport inklusive der fünf Set-Bilder änderte nur zwei Hosenbilder.
 - Chromium mit lokaler Softwaregrafik zeigte die Hosen in sechs Varianten aus drei Blickwinkeln. Erneute Anprobe und Katalog, sieben Mesh-Tests, TypeScript, beide Builds und 1.732 Tests bestanden. Keine echte Stoffsimulation, kein physischer iPhone-Test.
-- Nächster Schritt im isolierten Zweig ist die Wiederherstellung des Standorts im offenen 1v1-Dialog nach fehlgeschlagener Sitzungsprüfung. Ein synthetischer 503-Fehler nach Rückkehr in den Tab reproduziert die Sackgasse.
 
 ## V58
 
@@ -317,7 +323,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V59 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V60 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

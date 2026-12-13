@@ -338,3 +338,7 @@ Die Logoansage beginnt im achten Bild. Im lokalen Browsertest kam sie bei ausges
 ## V59 · Stoffverlauf an Knie und Bund
 
 Vorher liefen gleichmäßige Ringe über beide Beine. Nach der ersten Änderung bildete sich am Bund eine sichtbare abgesetzte Fläche. Die beiden Hosenbeine gehen jetzt am Bund in dieselbe Form über. Bei der unabhängigen Kontrolle fiel hinten noch eine helle Linie auf. Nach der Änderung der Texturkoordinaten waren Naht und R-Signet in der sechsten Variante korrekt. Die Bügelfalten bleiben modelliert. Der Vergleich nutzt die Nahaufnahme des Creators auf 390 × 844 mit den Sets Polar Drift und Sunset Club.
+
+## V60 · Offener 1v1-Entwurf
+
+Nach der Rückkehr zur App fehlte bei einem vorübergehenden Verbindungsfehler der Ort, der Dialog bot dennoch Erstellen an. Jetzt erklärt die Statuszeile, worauf die App wartet. Die Haupttaste bietet den nächsten möglichen Schritt, bei 568 × 320 liegen beide Aktionen nebeneinander. In der Browseransicht blieben 100 m und die Entfernung zum Startpunkt nach Wiederaufnahme erhalten. Der Vergleich verwendet synthetische GPS-Daten sowie einen absichtlich unterbrochenen Sitzungsabruf.
