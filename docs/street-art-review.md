@@ -582,3 +582,7 @@ Nach einem frühen Abbruch muss die Wartestellung auf der Karte weichen. Ein ver
 ## V120 · Stadionton
 
 Den eingeschalteten Stadionton auch nach einem stummgeschalteten Sprint mit echten Audioquellen im Browser prüfen. Die Fankurve am Start und der Jubel bei einem Sieg sind unterschiedliche Signale. Visuelle Kontrolle der Konfetti und der angezeigten Vorschau im lokalen Browser.
+
+## V121 · Der persönliche Maßstab
+
+Auch eine Niederlage kann ein persönlicher Rekord sein. Der Zeitvergleich bleibt links, rechts zeigt die App bei fehlendem Rang die frühere Bestmarke. Die schmale DNA-Zeile bleibt antippbar. Die Lorbeerzweige flankieren den Rekordstreifen, bei knappem Platz hat der Zeitgewinn Vorrang. „Eingestellt“ brach bei 390 px um, nun an der tatsächlichen Spaltenbreite ausgerichtet. Gegenprobe mit 320, 390 und 568 px.
