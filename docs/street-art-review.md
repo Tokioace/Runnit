@@ -155,3 +155,8 @@ Bildpaare aus Chromium gegen V14 (`12bd16b6`). Die Aufnahmen zeigen die isoliert
 - 320 × 504, Karte D. Vorher standen die Aktionen unter dem Dock. Jetzt bleiben bei der Demo beide Aktionen, alle fünf Marker und mindestens 44 px hohe Trefferflächen erreichbar. Die zehn Größen im Test decken keine Safari-Geräteprüfung ab.
 - Die Demo öffnete bei „Revanche“ die Karte oder die Moduswahl. Jetzt zeigt das Duellbild die beiden Ausgangszeiten und die zum Sieg nötige Fingerreaktion. Im ersten Renderdurchgang schnitt der Ergebnisbalken bei wenig Höhe die Gesichter an. Das breite Duellmotiv hält beide Visiere im Bild. Bei 320 × 504 wurden Sieg, Niederlage und Gleichstand gerendert.
 - Aufnahmen von Oberteilen, Hosen und Schuhen in Smaragd und Orange bestätigen die Farbübereinstimmung mit der gewählten Ausrüstung. Diese Änderung betrifft den Katalog. Die anatomischen und textilen Grenzen der Figur bleiben offen.
+
+## Webversion 17 · Von der Bestzeit zum Verlauf
+
+- Bei 390 × 844 zeigte Home für 60 m noch das 100-m-Tempo. Die Demo zeigt jetzt 34,5 km/h für 60 m. Beim Gast folgt auch die Rangliste der Auswahl. Die Position der Tasten blieb in neun Chromium-Größen beim Wechsel gleich. Bei 320 × 568 sind in der Demo für die vollständige Rangliste noch 65 px Scrollen nötig.
+- Der Verlauf öffnet die zwei passenden Demozeiten statt aller sechs. Der Vergleich hebt 0,09 s Verbesserung hervor. Bei 320 × 504 erscheinen beide Zeiten vor der Kurve. Ohne ausreichende Daten gibt es keine Kurve. Der aktive Filter ist sowohl farblich als auch für Assistenztechnik markiert.

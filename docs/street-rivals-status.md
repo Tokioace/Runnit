@@ -1,16 +1,22 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V16 · Code der Web-App `038c3b14` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V17 · Code der Web-App `bdb92e31` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V16
+## Aktueller Prüfstand V17
+
+- Home übergibt die gewählte Sprintdistanz an den Verlauf. Dort sind 50, 60 und 100 Meter, das 75-m-Archiv und Strecken getrennt. Die beste Zeit der Liste und die letzten zehn vergleichbaren Zeiten schließen fehlende Spuren und offene Duelle aus. Aus dem Archiv führt die Aktion zur Distanzwahl.
+- Beim Test mit 96 abgeschlossenen Duellen sank die Zahl der mit SQLite vorbereiteten Anweisungen pro Profil von 100 auf 5. Keine Aussage über die Netzlaufzeit. Der Gastzugriff auf Platzierungen beachtet die öffentliche Freigabe.
+- TypeScript, beide Builds, 1.682 Tests und neun API-Tests am gebündelten Server bestanden. Chromium prüfte history, home-distance, selection, badges, rivalry, result, rematch und city. Zwei lokale Konten beendeten ein simuliertes 100-m-Duell mit gespeicherten Spuren. Geräteabnahme bleibt offen.
+- Nächster Schritt im isolierten Zweig ist ein Regressionstest für einen blockierten Veranstalter in der Crew-Übersicht. Anschließend die eigenen Profilzeilen mit dem Lauf verbinden und ältere persönliche Bestzeiten außerhalb der 200 Einträge auffindbar machen.
+
+## Vorheriger Prüfstand V16
 
 - Der eigene Verlauf liest Zeitvergleich, Rang und Kontaktfreigabe in einer Antwort. Bei abgeschlossenen, beidseitig belegten 1v1 erhalten Teilnehmer die bekannte Gegenzeit. Eine Blockierung unterdrückt den Vergleich. Nur ein sichtbarer Gegner mit aktivierten Anfragen bietet eine direkte Revanche an. Die Auswahl öffnet einen Vorschlag ohne automatischen Versand. „Neues 1v1“ führt zur Karte. SQLite nutzt für die Suche nach Duellen einen Teilindex statt eines vollständigen Tabellendurchlaufs.
 - Die Demo übernimmt für einen Rücklauf die fiktiven Zeiten des gewählten Duells. Ein Tipp bei 300 ms reproduziert die Ausgangszeit, jede Millisekunde Differenz verändert die simulierte Zielzeit entsprechend. Kein GPS, keine Übermittlung und keine Wertung. Auf der Demo-Karte behalten Profil und Rückweg den gewählten Marker.
 - 24 Kleidungsartikel im Creator zeigen die gewählte Palette. Bei fehlender WebGL-Unterstützung oder verzögerter GPU-Antwort bleiben Standardbilder. Der Software-Renderer zeigte unter Last einzelne Spitzen bis 107 ms pro Muster. Keine Zusage für flüssige Animation auf iPhones.
 - Geprüft mit TypeScript, beiden Builds und 1.680 bestandenen Tests der GPS-Suite. Alle neun API-Tests bestanden auch gegen das gebündelte Servermodul. Das lokale 60-m-Duell prüfte fehlende und erneuerte Freigabe am selben Lauf. Ein negativer 50-m-Test lieferte keinen Sieger. Gezielte Chromium-Tests umfassten zusätzlich Profil, Revanche, Karte, Katalog, Gesichtsauswahl, Ghost, Sitzungswechsel und Ergebnis. Die Prüfschritte erfolgten über mehrere Zwischenstände. Externe Freigabe nur auf Vercel Staging, drei Einstiegsadressen mit aktueller Skriptdatei geprüft.
-- Nächster Schritt im isolierten Zweig ist die Navigation von der persönlichen Sprintbestzeit zum passenden Verlauf. Bei 50 und 60 m darf die Auswahl nicht auf die vollständige Liste zurückfallen. Der Verlauf soll offene Vergleiche und rein persönliche Ergebnisse eindeutig unterscheiden.
 
 ## Vorheriger Prüfstand V15
 
