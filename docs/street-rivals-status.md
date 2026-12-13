@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V176 · App-Code `40055e45` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V177 · Schutz privater Entwürfe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V176
+## Aktueller Prüfstand V177
+
+- Der reguläre Streckeneditor hält lokale Skizzen nur im Arbeitsspeicher der aktiven Anmeldung. Er schreibt keine privaten Entwürfe in den Browser-Sitzungsspeicher. Bei einem normalen Tokenwechsel bleiben sie erhalten. Neuladen, Abmelden oder Wechsel der Sitzung beendet den Zugriff. Damit ist die V176-Angabe zur Speicherdauer überholt. Kein Eingriff in die iOS-Keychain oder in bestehende Läufe.
+- [Prüfung zu CodeQL #88](street-qa.md#streckenschutz-ab-v177). 1.810 lokale Tests, 10 API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds erfolgreich. Status des GitHub-Befunds getrennt prüfen.
+
+## V176
 
 - Home → Routes → Fußweg oder manuelle Skizze → privater Entwurf → neue Version. [Editor und Detailansicht im Vergleich](review/account-routes.webp). Der reguläre App-Einstieg nutzt den vorhandenen Editor ohne Kopplung an den Web-Testdienst. Straßenkarte, Fußwegsuche und Höhenprofil erfordern jeweils einen bewussten Aufruf.
 - Die Entwürfe im Sitzungsspeicher sind an Dienst und Konto gebunden. Sie können nach Abmeldung beim selben Konto wieder sichtbar sein und beim Schließen verloren gehen. Sie sind weder veröffentlicht noch im Profil synchronisiert. Die [synthetische Prüfung](street-qa.md#streckenplanung-ab-v176) deckt zwei Konten, eine Rundkursversion und deren getrennte Löschung ab.
