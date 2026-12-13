@@ -386,3 +386,7 @@ Die Startblöcke markieren den Modus, der Sensorstatus sitzt direkt über der St
 ## V71 · Startsignal und Live-Anzeige
 
 Die zweiteilige Anzeige im Querformat konzentriert die Werte rechts und lässt den Blick auf die Bahn frei. Im ersten Durchlauf reichte der Abbruchdialog bei 568 × 320 nicht ins Bild. Nach der Korrektur ist der Dialog vollständig sichtbar. Nach dem unabhängigen Review die Schaltflächen auf mindestens 50 Pixel Höhe gebracht und den Abstand auf zwölf Pixel vergrößert. Die Referenzbilder für V71 zeigen die tatsächlich gerenderte Oberfläche mit künstlich zugeführten Sensordaten.
+
+## V72 · Zurück an den Start
+
+Die Startblöcke lösen nach Abbruch das allgemeine Läufermotiv ab. Direkt unter dem Abbruchgrund steht die erfasste Strecke. Im Querformat bekommt der Messblock eine eigene Seite. Gegenprüfung führte zu größeren Werten ab 370 px Höhe und einer getrennten Anzeige für Stillstand und fehlende Messung. Vergleich V72 zeigt lokale Testdaten im Browser.
