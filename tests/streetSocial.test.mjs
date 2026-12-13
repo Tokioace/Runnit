@@ -341,3 +341,35 @@ test('a blocked former crew member contributes no plans, unread posts or last ac
     assert.equal((await request('c','inbox')).events.length,2);
   }
 });
+
+test('crew history batches one page of plans, retaining scoped votes and only current public routes',async t=>{
+  const {db,request,now}=fixture(t)
+  const {id:room}=await request('a','create',{title:'Sprint Crew'})
+  await request('a','invite',{room,id:'b'})
+  await request('b','accept',{room})
+  await request('a','invite',{room,id:'c'}) // pending
+  const post=db.prepare("INSERT INTO sr_posts(room,author,at,kind,body,nonce) VALUES(?,?,?,'plan',?,?)")
+  const vote=db.prepare("INSERT INTO sr_votes VALUES(?,?,?)")
+  for(let i=1;i<=53;i++){
+    post.run(room,'a',now+i,JSON.stringify({route:i%2?'open':'secret',times:[now+10000]}),'post'+i)
+    for(const user of ['a','b','c'])vote.run(i,user,user==='b'?-1:0)
+  }
+  const prepare=db.prepare.bind(db)
+  let queries=0
+  db.prepare=sql=>{queries++;return prepare(sql)}
+  const {posts}=await request('a','thread',{room})
+  const cost=queries
+  assert.equal(posts.length,50)
+  assert.equal(posts[0].id,4)
+  for(const p of posts){
+    assert.equal(p.route?.name??null,p.id%2?'Public route':null)
+    assert.deepEqual(p.votes.map(v=>[v.id,v.choice]).sort(),[['a',0],['b',-1]])
+    assert.ok(p.votes.every(v=>!('post' in v)))
+  }
+  db.exec("UPDATE routes SET public=0; INSERT INTO sr_blocks VALUES('b','a')")
+  const older=await request('a','thread',{room,before:4})
+  assert.deepEqual(older.posts.map(p=>p.id),[1,2,3])
+  assert.ok(older.posts.every(p=>p.route===null&&p.votes.length===1&&p.votes[0].id==='a'))
+  t.diagnostic('50 plans required '+cost+' prepared statements')
+  assert.ok(cost<=9,'50 plans required '+cost+' prepared statements')
+})

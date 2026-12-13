@@ -314,13 +314,26 @@ export async function social({db, userId, action, data = {}}) {
       const before = data.before==null ? Number.MAX_SAFE_INTEGER : cleanPost(data.before);
       const posts=all(`SELECT p.id,p.author,u.name,p.kind,p.body,p.cancelled,p.at FROM sr_posts p JOIN users u ON u.id=p.author
         WHERE p.room=? AND p.id<? AND ${noBlock} ORDER BY p.id DESC LIMIT 50`,room,before,me,me).reverse()
-        .map(p => {
-          const body=JSON.parse(p.body);
-          const votes=p.kind==='plan' ? all(`SELECT v.choice,u.name,u.id FROM sr_votes v JOIN users u ON u.id=v.user
-            JOIN sr_members m ON m.user=v.user AND m.room=? AND m.joined IS NOT NULL WHERE post=? AND ${noBlock}`,room,p.id,me,me) : [];
-          const route=body.route ? publicRoute(body.route) || null : null;
-          return {...p,body,votes,route};
-        });
+        .map(p=>({...p,body:JSON.parse(p.body),votes:[],route:null}));
+      // A room polls while visible. Batch just this page of authorized
+      // posts and recheck membership, blocks and public status every read.
+      const plans=new Map(),routeIds=new Set();
+      for(const post of posts){
+        if(post.kind==='plan')plans.set(post.id,post);
+        if(post.body.route)routeIds.add(clean(post.body.route,64));
+      }
+      if(plans.size){
+        const votes=all(`SELECT v.post,v.choice,u.name,u.id FROM sr_votes v JOIN users u ON u.id=v.user
+          JOIN sr_members m ON m.user=v.user AND m.room=? AND m.joined IS NOT NULL
+          WHERE v.post IN (SELECT value FROM json_each(?)) AND ${noBlock}
+          ORDER BY v.post,v.user`,room,JSON.stringify([...plans.keys()]),me,me);
+        for(const {post,...vote} of votes)plans.get(post).votes.push(vote);
+      }
+      if(routeIds.size){
+        const visible=new Map(all(`SELECT id,name,meters FROM routes WHERE public=1
+          AND id IN (SELECT value FROM json_each(?))`,JSON.stringify([...routeIds])).map(r=>[r.id,r]));
+        for(const post of posts)if(post.body.route)post.route=visible.get(post.body.route)||null;
+      }
       const people=members(room);
       const peer=r.pair && people.find(m=>m.id!==me);
       return {id:room,title:peer?peer.name:r.title,owner:r.owner,direct:!!peer,pending:!!peer&&!peer.joined,people,posts,
