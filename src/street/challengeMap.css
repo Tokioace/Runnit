@@ -54,3 +54,14 @@
 .dark [data-street-map] .runnit-arcade-map-action {border-radius:17px;font-size:.81rem}
 .dark [data-street-map] .runnit-arcade-map-action:not(.is-cancel) {background:var(--aero-press)}
 .dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}
+.dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(176deg,#8feaffaa,transparent 41%,transparent 70%,#0024548f);
+}
+/* Avoid covering the tile retry on small phones when GPS is denied too. */
+@media (max-height:620px) {
+  .dark [data-street-map]>div[role=alert]:has(+div[role=alert]) {
+    max-height:max(72px,calc(100dvh - var(--runnit-map-tools-top) - 252px - env(safe-area-inset-bottom,0px)));
+    padding:8px 11px;font-size:.81rem;line-height:1.26;overscroll-behavior:contain;
+  }
+}

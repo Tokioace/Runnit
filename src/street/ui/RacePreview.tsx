@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Pause, Play, RotateCcw, X } from 'lucide-react'
+import { Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import { getLook } from '../motion/settings'
@@ -14,10 +14,22 @@ type PreviewProps = { distance:number, path?:Point[], userId?:string }
 
 // The local demo reuses the film rig. Its clock only advances while the
 // preview is running. Context loss and reduced motion keep a still reference.
-function Pacer({elapsed, userId, gap}:{elapsed:number, userId?:string, gap:number}) {
+type DemoFrame={elapsed:number, gap:number, remaining:number, stadium:boolean}
+function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame) {
+  const {stadium,elapsed}=frame
+  const w=stadium?480:260
+  if(node.width!==w){
+    node.width=w
+    node.height=stadium?920:430
+  }
+  if(stadium)track.paint(4,elapsed,frame)
+  else track.paintGhost(elapsed)
+}
+function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
+  const {gap}=frame
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
-  const frameTime=useRef(elapsed)
+  const latest=useRef(frame)
   useEffect(()=>{
     const node=canvas.current!
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -29,12 +41,10 @@ function Pacer({elapsed, userId, gap}:{elapsed:number, userId?:string, gap:numbe
     function prepare(){
       close()
       if(media.matches)return
-      node.width=260
-      node.height=430
       track.current=openTrack(node,getLook(userId),true)
       if(track.current){
         node.dataset.live='true'
-        track.current.paintGhost(frameTime.current)
+        render(track.current,node,latest.current)
       }
     }
     prepare()
@@ -47,18 +57,19 @@ function Pacer({elapsed, userId, gap}:{elapsed:number, userId?:string, gap:numbe
     }
   },[userId])
   useEffect(()=>{
-    if(frameTime.current===elapsed)return
-    frameTime.current=elapsed
-    track.current?.paintGhost(elapsed)
-  },[elapsed])
+    latest.current=frame
+    if(track.current && canvas.current)render(track.current,canvas.current,frame)
+  },[frame.elapsed,frame.stadium,frame.gap,frame.remaining])
   const approach=Math.min(1,Math.max(0,1-gap/.52))
-  return <div className="demo-pacer" aria-hidden style={{
+  return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
     transform:'translateX('+Math.round(approach*65)+'%) scale('+(1+.48*approach)+')',
   }}><canvas ref={canvas}/></div>
 }
 
 // Cosmetic clock only. The preview has no sensor, race, ticket or persistence API.
 function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
+  const {search}=useLocation()
+  const [stadium,setStadium]=useState(()=>new URLSearchParams(search).get('view')==='stadium')
   const [paused,pause]=useState(false)
   const [time,draw]=useState(0)
   const position=useRef(0)
@@ -97,6 +108,8 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   return <section className="sr-preview" data-sprint={phase} data-paused={paused} aria-label="Rennvorschau">
     <header>
       <Wordmark/>
+      {!path&&!finished&&<button className="aero-button demo-camera" aria-label="3D-Kamera" aria-pressed={stadium}
+        onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
       <button className="aero-button" aria-label="Vorschau schließen" onClick={exit}><X/></button>
     </header>
     <div className="demo-label">DEMO · {path?'STREET ROUTES':'SPRINT'} · {total} m</div>
@@ -123,7 +136,7 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
             <div><span>Zum Ghost</span><b data-lead={gap<=0}>{gapLabel}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer elapsed={seconds} gap={gap} userId={userId}/>}
+      {!path&&<Pacer remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds} gap={gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
       <div className="demo-ends"><span>{path?'Start':'0 m'}</span>

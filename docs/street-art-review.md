@@ -54,3 +54,17 @@ A Home mit Läufer in Untersicht, Glas über nassem Asphalt und Startblock. B Sp
 | K und L | Glatte, kantige Gesichter und sehr einheitliche Stoffflächen in der Nahaufnahme. | Ausgearbeitete Nasen, Augen, Hände und Nähte sowie neue Reflexe an Visier und Textilien. Die Geometrie ist weiterhin vereinfacht. |
 
 Für den Vergleich dieselben Browseransichten vor und nach der Anpassung fotografieren. Die Vorschau muss nach Pause, reduzierter Bewegung und Verlust des WebGL-Kontexts bedienbar bleiben. Wer in der App ein echtes Rennen beginnt, sieht keine fiktiven Vergleichszeiten aus der Vorschau. Die isolierten Browserprüfungen ersetzen weder eine GPS-Feldmessung noch die Kontrolle von Animation, Audio und Wärme auf einem iPhone.
+
+## Vergleich mit der Webversion 5f131b84
+
+Die Aufgabe bestimmt die Bildschirmhöhe. Die Startvorbereitung zeigt Disziplin, Messbereitschaft und die nächste Aktion zusammen. Die Strecke bekommt den freien Platz über den Bedienelementen. Verlauf, Hinweise und Trainingsdetails dürfen vertikal weiterlaufen. Auch bei großer Systemschrift muss jede Aktion oberhalb der festen Navigation erreichbar bleiben.
+
+| Vorlage | Befund | Umsetzung und Prüfkriterium |
+|---|---|---|
+| B | Moduswechsel änderte kaum etwas am Motiv. Die Kontoerstellung verlor die Distanz. | Drei Bildkompositionen für Solo, Ghost und Duell. Bei 320 × 568 px vom 100-m-Ghost über die Anmeldung zum Sensorcheck gehen. Distanz und Disziplin müssen erhalten bleiben. |
+| B | Die Suche schob Ergebnisse ans Seitenende. | Standort erst auf Wunsch abfragen. Im Dialog Ablehnung, erneute Abfrage und Schließen überprüfen. Beim Fehlen von Kartenkacheln keine Bahn bestätigen. |
+| B und J | In der Vorschau war nur der Ghost zu sehen. | Die Stadionkamera zeigt zwei animierte Läufer auf reflektierender Bahn. Im Stand die Perspektive wechseln und Zwischenzeit, Distanz und Abstand abgleichen. Bei reduzierter Bewegung oder GPU-Ausfall bleibt die Vorschau bedienbar. |
+| C | Lange Ergebnisansicht mit weit entfernten Aktionen. | Gemeinsame Balkenskala, kompakter Zieleinlauf, illustrierte Zeitachse und sichtbare Revanche. Wiedergabe, Scrubbing und Export mit synthetischen Läufen prüfen. |
+| D | Die leere Planung ließ nur wenig Karte übrig. | Größere Karte bis zur ersten Route, dann beide Pins ins Bild setzen. Unvollständige Kacheln, leere Antworten und Verlust des Grafikkontexts getrennt testen. |
+
+Die Stadionkamera ist eine lokale Simulation mit vereinfachtem Laufskelett. Sie übernimmt ausgewählte Merkmale des eigenen Looks. Die Illustrationen im Replay sind keine Videoaufzeichnung. Die Karte nutzt vektorbasierte Gebäudedaten, deren Detailgrad vom Ort abhängt. Für echte Sensorgenauigkeit, Safari und Dauerlast steht die Prüfung auf Hardware aus.

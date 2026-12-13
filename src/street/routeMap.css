@@ -84,3 +84,8 @@
 .rt-page .rt-attribution {font-size:.74rem;line-height:1.35}
 .rt-page .rt-map-tools {border-radius:17px;box-shadow:var(--aero-rim)}
 .rt-page .rt-locate {background:linear-gradient(168deg,#437eabee,#00274ef0 74%);box-shadow:var(--aero-rim)}
+
+.rt-map[data-map=mapped] .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(172deg,#acf6ff6e,transparent 36%,transparent 68%,#00254f47);
+}

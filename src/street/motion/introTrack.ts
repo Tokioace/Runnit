@@ -54,7 +54,7 @@ void main(){
   rgb+=rim*(edge+.24*pow(max(0.,1.-abs(dot(N,V))),2.));
   local=p;
   surface=vec4(rgb,1.);
-  if(take<0.){
+  if(take<0. || (take==4. && bone>=28. && pass==2.)){
     // Isolate the middle runner for the local demo. The same skeleton and
     // joint palette drive both shots, with no background or track pass.
     float rimLight=max(0.,1.-abs(dot(N,V)));
@@ -151,7 +151,7 @@ void main(){
       step(.58,arrow)*step(track,362.)*step(270.,track)),curb*.88);
     rgb+=vec3(.24,.95,1.)*(1.-smoothstep(2.,6.,abs(track-366.)));
     float seam=m-915.;
-    if (take==5. && abs(seam)<51.) {
+    if ((take==5. || take==4.) && abs(seam)<51.) {
       float square=mod(floor(t.y/25.)+floor(seam/25.),2.);
       rgb=mix(vec3(.025,.08,.23),vec3(.39,.66,.97),square);
       rgb=mix(rgb,vec3(.87,.98,1.),step(44.,abs(seam)));
@@ -210,8 +210,12 @@ function kit(look: Look, ghost:boolean) {
     });
   }
   const dark='#10172e',white='#eafaff';
-  for(let n=0;n<3;n++){
-    if(ghost&&n!==1)continue;
+  // In the preview the middle runner is also a self-contained draw range
+  // for first person. Switching lenses needs no additional GL context or upload.
+  let pacerCount=0;
+  const first=ghost?1:0;
+  for(let n=first;n<3;n++){
+    if(n===2)pacerCount=indices.length;
     const player=n===1,zoe=n===2;
     const skin=player?choices.skin[look.skin]:zoe?'#b86536':'#d68446';
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
@@ -297,9 +301,7 @@ function kit(look: Look, ghost:boolean) {
     }
   }
   const trailStart=indices.length;
-  if(ghost)return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),
-    roadStart:0,railStart:0,ribbonStart:0,splashStart:0,trailStart};
-  for(let n=0;n<3;n++)for(const side of [-1,1]){
+  for(let n=first;n<3;n++)for(const side of [-1,1]){
     const tint=pigment(['#01cfff',choices.accent[look.accent],'#f330bf'][n]);
     for(let i=0;i<=36;i++){
       const a=vertices.length/10;
@@ -309,7 +311,7 @@ function kit(look: Look, ghost:boolean) {
     }
   }
   const splashStart=indices.length;
-  for(let n=0;n<3;n++)for(let i=0;i<78;i++){
+  for(let n=first;n<3;n++)for(let i=0;i<78;i++){
     const a=vertices.length/10;
     const phase=(i*.618+n*.081)%1;
     const side=Math.sin(i*37+n),rise=160+Math.cos(i*13.8)*120;
@@ -339,7 +341,7 @@ function kit(look: Look, ghost:boolean) {
   for(const [x,z] of [[-3000,-3000],[3000,-3000],[3000,3000],[-3000,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
-  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
+  return {pacerCount,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
 }
 
 // The common animation clock drives both footfalls and track travel.
@@ -349,7 +351,7 @@ function motionTime(t:number) {
   return x<.67?x*x/1.34:x-.335;
 }
 
-function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number) {
+function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number,lead?:number) {
   const walk=shot===6;
   const elapsed=motionTime(t);
   const phase=walk?t*.71+[.35,.81,.07][n]:
@@ -358,7 +360,7 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
   const ready=Math.min(1,Math.max(0,-t*3.1));
   const p=walk?victoryPose(phase):filmPose(phase,ready,accel);
   const base=14*n;
-  const x=n===1?0:walk?-87:shot===5?-75-t*60:
+  const x=lead!==undefined?lead:n===1?0:walk?-87:shot===5?-75-t*60:
     Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
   const swing=Math.sin((phase+.04)*Math.PI*2)*(1-ready);
   const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready);
@@ -428,7 +430,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     return null;
   }
   gl.useProgram(program);
-  const {vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost);
+  const {pacerCount,vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -453,10 +455,14 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
-  const paint=(shot:number,seconds:number)=>{
+  const paint=(shot:number,seconds:number,preview?:{gap:number;remaining:number})=>{
     const t=shot===2?seconds-2:seconds;
     const walk=shot===6, overhead=shot===5;
-    for(let i=0;i<3;i++)phases[i]=pose(joints,twist,i,t,shot);
+    for(let i=0;i<3;i++){
+      // Keep the unused lane (including its projected shadow) off the track.
+      const lead=preview?[-5000,0,preview.gap*760][i]:undefined;
+      phases[i]=pose(joints,twist,i,t,shot,lead);
+    }
     gl.uniform2fv(angles,twist);
     gl.uniform3fv(cadence,phases);
     // Continuous crane drop into a shoulder-height pursuit. Ramp the
@@ -469,21 +475,22 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     const dist=733+153*pan-80*crane+22*Math.sin(2*sweep*Math.PI);
     const rush=Math.max(0,Math.min(1,(t-.23)/.77));
     const dive=rush*rush*(3-2*rush);
-    const here:Vector=walk?[738-165*t,78+65*t,108-212*t]:
+    const here:Vector=preview?[-930+88*dive,307-94*dive,48+92*Math.sin(t*.66)]:
+      walk?[738-165*t,78+65*t,108-212*t]:
       overhead?[469+226*dive,1230-537*dive,111-182*dive]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
-    const aim=walk?187:overhead?83+64*dive:171-39*crane;
-    const f=unit([(overhead?26:44)-here[0],aim-here[1],-here[2]]);
+    const aim=preview?235:walk?187:overhead?83+64*dive:171-39*crane;
+    const f=unit([(overhead?26:44)-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
-    const bank=walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
+    const bank=preview?.023*Math.sin(t*.66):walk?.036-.06*t:overhead?-.19+.25*dive:-.11*Math.sin(sweep*Math.PI)+crane*.055;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     gl.uniform2f(focal,1.58*canvas.height/canvas.width,1.58);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
-    gl.uniform1f(distance,walk?t*204:overhead?t*1040:motionTime(t)*1370);
+    gl.uniform1f(distance,preview?915-preview.remaining*190:walk?t*204:overhead?t*1040:motionTime(t)*1370);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
@@ -498,7 +505,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     }
     gl.uniform1f(pass,2);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
-    if(overhead){
+    if(overhead||(preview&&preview.remaining<9)){
       gl.uniform1f(pass,5);
       gl.drawElements(gl.TRIANGLES,railStart-ribbonStart,gl.UNSIGNED_SHORT,ribbonStart*2);
     }
@@ -530,7 +537,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,2);
-    gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+    gl.drawElements(gl.TRIANGLES,pacerCount,gl.UNSIGNED_SHORT,0);
   };
   return {paint,paintGhost,close(){
     gl.deleteBuffer(data);

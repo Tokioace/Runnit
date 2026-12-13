@@ -29,14 +29,23 @@
 }
 .sr-race-card { position:relative; border-radius:25px; }
 .sr-race-hero {
-  display:flex; flex-direction:column; align-items:flex-start; gap:.68rem;
-  padding:clamp(20px,7vw,41px) var(--race-gap) 0; min-height:clamp(190px,56vw,290px);
-  border-radius:24px 24px 0 0;
-  background:
-    linear-gradient(90deg,#0019378f,transparent 58%),
-    linear-gradient(transparent 46%,#01284d5a 65%,#01284d 96%),
-    url('/street/duel.webp') center top / 100% auto no-repeat, #01284d;
+  isolation:isolate;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:flex-start;gap:.68rem;
+  padding:clamp(20px,7vw,41px) var(--race-gap) 0;min-height:clamp(190px,56vw,290px);
+  border-radius:24px 24px 0 0;background:#01284d;
+}
+.sr-race-hero[data-mode=ghost] {background:linear-gradient(111deg,#011936 14%,#003e7b9e),url('/street/duel-city.webp') center 87%/cover}
+.sr-mode-art,.sr-race-hero::before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 17%;z-index:-2}
+.sr-race-hero[data-mode=ghost] .sr-mode-art {mix-blend-mode:screen;object-fit:contain;object-position:88% 0}
+.sr-race-hero[data-mode=solo] .sr-mode-art {object-position:60% 8%}
+.sr-race-hero::before {
+  content:"";z-index:-1;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,#001937ad,transparent 58%),linear-gradient(transparent 46%,#01284d44 65%,#01284d 96%);
   box-shadow:inset 0 1px 5px #abedffb3;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .sr-mode-art {animation:race-frame .3s ease-out both}
+ @keyframes race-frame {from {transform:translateX(6%) scale(1.13);opacity:.2}}
 }
 .sr-races h2 { font-size:1.04rem; color:var(--aero-lime); text-shadow:0 2px 3px #001032; }
 .sr-race-hero h2 { text-shadow:none; }
@@ -64,7 +73,7 @@
 .sr-loc h2 { gap:3px; text-shadow:0 2px 5px #002441; }
 .sr-loc > p { font-size:.86rem; max-width:59%; text-shadow:0 1px 3px #00173a; }
 .sr-loc > button { justify-self:start; }
-.sr-loc > [role=status],.sr-loc-detail,.sr-loc > label,.sr-race-alt {
+.sr-search > [role=status],.sr-loc-detail,.sr-search > label,.sr-race-alt {
   background:#012345e8; border-radius:14px; padding:10px;
 }
 .sr-race-alt { justify-content:center; min-height:54px; font-weight:750; }
@@ -97,9 +106,9 @@
 @media(max-width:879px){
   .sr-races.aero-page {--race-gap:clamp(5px,1dvh,10px)}
   .sr-races header {min-height:44px}
-  .sr-races .sr-race-hero {min-height:clamp(142px,22dvh,232px);padding-top:clamp(10px,2dvh,21px);gap:7px}
+   .sr-races .sr-race-hero {min-height:clamp(150px,27svh,268px);padding-top:clamp(10px,2dvh,21px);gap:7px}
   .sr-race-setup {gap:6px}
-  .sr-race-setup p[aria-live] {min-height:2.52em;line-height:1.26;display:grid;align-content:center}
+  .sr-race-setup p[aria-live] {min-height:2.42em;line-height:1.21;display:grid;align-content:center}
   .sr-races .sr-loc {padding:11px;gap:7px}
   .sr-loc>p {max-width:72%;font-size:.82rem}
   .sr-race-setup .aero-cta {min-height:46px}
@@ -113,7 +122,7 @@
 }
 @media(max-height:740px) {
   .sr-races .sr-loc {padding:8px;gap:5px;grid-template-columns:1fr auto}
-  .sr-loc>* {grid-column:1/-1}
+  .sr-loc>:not(dialog) {grid-column:1/-1}
   .sr-loc>h2,.sr-loc>button {grid-column:auto;grid-row:1}
   .sr-loc>button {padding:5px 8px;font-size:.81rem}
   .sr-loc h2 {font-size:.9rem}
@@ -122,7 +131,7 @@
 @media(max-height:620px) {
   .sr-loc>button {max-width:120px}
   .sr-races .sr-race-hero {min-height:126px;gap:4px}
-  .sr-race-setup p[aria-live] {min-height:0}
+  .sr-race-setup p[aria-live] {min-height:1.32em}
 }
 .sr-loc h2 span:last-child {display:none}
 @media (max-height:620px) {
@@ -133,9 +142,35 @@
   .sr-loc>button {font-size:.77rem;max-width:128px;padding:3px}
   .sr-loc>button svg {display:none}
   .sr-loc>p {font-size:.77rem;line-height:1.15}
-  .sr-races .sr-race-hero {min-height:110px;padding-top:5px}
+  .sr-races .sr-race-hero {min-height:117px;padding-top:7px}
   .sr-races .sr-race-hero .sr-speedtype {width:40%}
   .sr-races .sr-race-hero h2 {font-size:.79rem}
   .sr-race-setup {gap:3px}
   .sr-race-setup p[aria-live] {font-size:.8rem}
+}
+
+.sr-search {
+  border-radius:26px 26px 0 0;border:1px solid #aff6ff;
+  background:linear-gradient(170deg,#0c5588,#021b39 50%,#052d56);
+  color:white;width:min(100%,560px);margin:auto auto 0;
+  max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
+  overscroll-behavior:contain;padding:0 12px max(16px,env(safe-area-inset-bottom));
+}
+.sr-search[open] {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.sr-search::backdrop {background:#001125ab}
+.sr-search header {position:sticky;top:0;z-index:5;padding:9px 0;margin:0;background:#0a3b63}
+.sr-search header button {width:44px;padding:0}
+.sr-search select {margin-top:5px}
+body:has(.sr-search[open]) {overflow:hidden}
+.sr-loc-detail {padding:8px}
+.sr-loc-detail h3 {font:italic 870 1.28rem/1.17 var(--aero-font)}
+@media (min-height:741px) and (max-width:879px) {
+  .sr-race-setup .aero-cta {min-height:52px}
+  .sr-race-setup .sr-race-picks button {min-height:49px}
+  .sr-loc {min-height:clamp(135px,17svh,178px);align-content:center}
+}
+
+@media(max-width:359px) {
+  .sr-race-setup .aero-cta .sr-demo-prefix {display:none}
+  .sr-race-setup .aero-cta {padding-inline:7px;gap:6px}
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
@@ -11,6 +11,7 @@ import Runner from './motion/Runner'
 import Mascot from './motion/Mascot'
 import Coach from './motion/Coach'
 import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
+import { requestedSprint } from '../lib/sprintDistance'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -62,11 +63,17 @@ function Login(){
   const register=query.get('register')==='1'
   const [error,warn]=useState('')
   const [busy,lock]=useState(false)
+  const [visible,reveal]=useState(false)
   const next=query.get('next')
   const target=next?.startsWith('/') && /^\/[a-z0-9-]+(?:\?[a-zA-Z0-9&=_-]+)?$/.test(next)?next:'/'
+  const [path,search='']=target.split('?')
+  const sprint=path==='/ghost-run'||path==='/map'
+  const mode=path==='/map'?'1v1':new URLSearchParams(search).get('mode')==='ghost'?'Ghost':'Solo'
+  const distance=requestedSprint(search)
+  const back=sprint?'/races?distance='+distance+'&mode='+(mode==='1v1'?'live':mode.toLowerCase()):'/'
   return <main className="aero-page st-login">
     <div className="aero-wrap">
-      <Link to="/" className="aero-button"><ArrowLeft size={17}/> Home</Link>
+      <Link to={back} className="aero-glass st-back"><ArrowLeft size={18}/>{sprint?'Rennen':'Home'}</Link>
       <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
       <form className="aero-glass st-box" onSubmit={async e=>{
         e.preventDefault()
@@ -78,18 +85,24 @@ function Login(){
         warn('');lock(true)
         try{
           await api(register?'register':'login',{name,password:fd.get('password')})
-          window.location.replace(register?'/':target)
+          window.location.replace(target)
         }catch(e){warn(e.message);lock(false)}
       }}>
-        <small>STREET RIVALS · WEB-BETA</small>
+        <small>WEB-BETA · {sprint?mode+' · '+distance+' m':'STREET RIVALS'}</small>
         <h1 className="aero-title">{register?'Konto erstellen':'Anmelden'}</h1>
         <label>Runner-Name<input name="name" autoComplete="username" required minLength={3} maxLength={24} placeholder="Dein Spitzname"/></label>
-        <label>Testpasswort<input name="password" type="password" autoComplete={register?'new-password':'current-password'} minLength={8} maxLength={128} required placeholder="Mindestens 8 Zeichen"/></label>
+        <div className="st-password">
+          <label htmlFor="test-secret">Testpasswort</label>
+          <input id="test-secret" name="password" type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} minLength={8} maxLength={128} required placeholder="Mindestens 8 Zeichen"/>
+          <button type="button" onClick={()=>reveal(!visible)} aria-label={visible?'Passwort ausblenden':'Passwort anzeigen'}>
+            {visible?<EyeOff size={20}/>:<Eye size={20}/>}
+          </button>
+        </div>
         {error && <p role="alert">{error}</p>}
         <button disabled={busy} className="aero-cta">{busy?'Einen Moment …':register?'Konto erstellen':'Anmelden'} <ChevronRight size={18}/></button>
-        <Link className="aero-button" to={'/login?register='+(register?'0':'1')+'&next='+encodeURIComponent(target)}>
+        <Link className="st-switch" onClick={()=>{warn('');reveal(false)}} to={'/login?register='+(register?'0':'1')+'&next='+encodeURIComponent(target)}>
           {register?'Ich habe ein Testkonto':'Neues Testkonto'}</Link>
-        <p>Nur für diese Testumgebung. Nutze erfundene Namen und ein eigenes Testpasswort. Beim Neustart des Servers werden die Testkonten und Läufe zurückgesetzt.</p>
+        <p>Nur Testdaten verwenden. Ein Serverneustart löscht Testkonten und Läufe.</p>
       </form>
     </div>
   </main>

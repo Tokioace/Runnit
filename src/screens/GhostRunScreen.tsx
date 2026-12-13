@@ -18,7 +18,7 @@ import { createLatestRead } from '../lib/latestRead';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
+import { Activity, LocateFixed, Volume2, VolumeX, ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
@@ -1142,12 +1142,17 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
             : saveStatus === 'saving' ? <span className="runnit-ghost-back" aria-label="Speicherung läuft"><Flag size={19} /></span>
             : <Link to="/home" className="runnit-ghost-back" aria-label="Zur Startseite" onClick={guardFinishExit}><ArrowLeft size={20} /></Link>}
           <span>{street ? 'RUNNIT // SPRINT' : 'RUNNIT // SOLO LAB'}</span>
-          <span className="runnit-ghost-beta">{street ? label : 'GHOST BETA'}</span>
+          <span className="runnit-ghost-beta">{street ? phase === 'running' ? 'LIVE' : label : 'GHOST BETA'}</span>
         </header>
         <div className="runnit-ghost-hero">
-          <p>{street ? target + ' M · ' + label : 'TRAIN SOLO / BEAT YOURSELF'}</p>
-          <h1>{street && !showSummary ? 'DEIN SPRINT' : phaseLabel}</h1>
-          <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>
+          {street && !showSummary ? <>
+            <p>{mode === 'ghost' ? 'GHOST RUN' : 'SOLO SPRINT'}</p>
+            <h1>{target} <small>m</small></h1>
+          </> : <>
+            <p>{street ? target + ' M · ' + label : 'TRAIN SOLO / BEAT YOURSELF'}</p>
+            <h1>{phaseLabel}</h1>
+            <span>{street ? 'GPS + BEWEGUNGSSENSOR' : 'Y2K ARCADE · GPS + LIVE IMU'}</span>
+          </>}
         </div>
 
         {loading ? <p role="status">Anmeldung wird geprüft …</p> : !user ? (
@@ -1181,13 +1186,13 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     : ''}</p>}
                 </>}
                 {street ? <dl className="st-reception" aria-label="Sensor-Check">
-                  <div><dt>GPS</dt><dd className="st-signal">{accuracyM !== null && accuracyM >= 0
+                  <div><dt><LocateFixed aria-hidden />GPS</dt><dd className="st-signal">{accuracyM !== null && accuracyM >= 0
                     ? '± ' + safeNumber(accuracyM,1) + ' m'
                     : searching ? 'Suche …' : phase === 'error' ? 'Kein Fix' : 'Inaktiv'}</dd></div>
-                  <div><dt>{searching ? 'Wartezeit' : 'Letzter Fix'}</dt><dd className="st-signal">{searching
+                  <div><dt><Timer aria-hidden />{searching ? 'Wartezeit' : 'Letzter Fix'}</dt><dd className="st-signal">{searching
                     ? searchSeconds + ' s'
                     : fixTimestampMs === null || fixTimestampMs > now ? '—' : ((now - fixTimestampMs) / 1000).toFixed(1) + ' s'}</dd></div>
-                  <div><dt>Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' ? '—'
+                  <div><dt><Activity aria-hidden />Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' ? '—'
                     : motionPermission === 'granted' ? 'Erlaubt' : motionPermission === 'denied' ? 'Gesperrt' : 'Ohne'}</dd></div>
                 </dl> : <>
                 <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
@@ -1232,6 +1237,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 </Link>}
                 <button type="button" className="runnit-ghost-secondary"
                   onClick={toggleSound}>
+                  {street && (soundEnabled ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />)}
                   START- UND ZIELTON: {soundEnabled ? 'AN' : 'AUS'}
                 </button>
                 <label className="runnit-ghost-optin">
@@ -1244,9 +1250,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
 
             {phase === 'running' && (
               <section className="runnit-ghost-card runnit-ghost-running">
-                <p className="runnit-ghost-kicker">{street ? 'LIVE // ' + label : 'LIVE // TRAINING'}</p>
+                <p className="runnit-ghost-kicker">{street ? <><Flag aria-hidden />{label} · {target} m</> : 'LIVE // TRAINING'}</p>
                 <div className="runnit-ghost-timer">{formatRaceSeconds(Math.max(0,elapsedMs ?? 0))}<small>s</small></div>
-                <div className="runnit-ghost-distance">{distance.toFixed(1)} <span>/ {target} M</span></div>
+                <div className="runnit-ghost-distance">{street && 'Distanz '}{distance.toFixed(1)} <span>/ {target} M</span></div>
                 <div className="runnit-ghost-progress" role="progressbar" aria-label="Distanz" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(target,Math.round(distance))}>
                   <span style={{width: progress + '%'}} />
                 </div>
@@ -1350,8 +1356,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
               readyRef.current = null;
             }
             setCurrentPhase(fresh ? 'ready' : 'acquiring');
-            setNotice(fresh ? 'Solo-Countdown abgebrochen, kein Rennen gespeichert.'
-              : 'Solo-Countdown abgebrochen. Bitte auf einen neuen GPS-Fix warten.');
+            const countdownLabel = street && mode === 'ghost' ? 'Ghost-Countdown' : 'Solo-Countdown';
+            setNotice(fresh ? countdownLabel + ' abgebrochen, kein Rennen gespeichert.'
+              : countdownLabel + ' abgebrochen. Bitte auf einen neuen GPS-Fix warten.');
           }} />
       )}
     </main>

@@ -47,19 +47,19 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
   const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}
   return <section className="st-timeline aero-glass">
     <div className="st-readout">
-      <small><Play size={14} fill="currentColor" aria-hidden/>Replay</small>
+      <small><Play size={14} fill="currentColor" aria-hidden/>Replay{!(path?.length>1)&&<em>Illustration</em>}</small>
       <span>{elapsed?formatRaceTime(elapsed):'0,00 s'} · {m.toFixed(1).replace('.',',')} m</span>
     </div>
     {path?.length>1?<RouteTrace path={path} progress={m}/>:<>
-      <div className="st-lane">
+      <div className="st-lane" aria-hidden>
         <div style={{transform:'translateX('+Math.min(100,m/distance*100)+'%)'}}><ReplayPortrait userId={userId} portrait/></div>
       </div>
-      <div className="st-cuts" aria-label="Zeitmarken im Replay" role="group">
+      <div className="st-cuts" aria-label="Zeitmarken im Replay mit Symbolbildern" role="group">
         {[0,1,2,3].map(index=>{
           const t=Math.round(index*ms/3)
           return <button key={index} onClick={()=>jump(t)}
             aria-current={elapsed>=t&&(index===3||elapsed<Math.round((index+1)*ms/3))?'step':undefined}>
-            <span>{t?formatRaceTime(t):'0,00 s'}</span>
+            <i aria-hidden/><span>{t?formatRaceTime(t):'0,00 s'}</span>
             <small>{atTime(points,t).toFixed(1).replace('.',',')} m</small>
           </button>
         })}
@@ -67,7 +67,7 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
     </>}
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
-      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" aria-valuetext={elapsed?formatRaceTime(elapsed):'0,00 s'} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{rate}×</button>
     </div>
     <span className="st-reconstruction">Rekonstruktion · Zwischenwerte interpoliert</span>
@@ -90,10 +90,32 @@ async function share(run:Run){
   const logo=new Image()
   logo.src='/street/wordmark.svg'
   await logo.decode();c.drawImage(logo,52,52,560,144)
-  c.font='italic 900 68px "Exo 2", sans-serif';c.fillStyle='#caff17'
-  c.fillText((run.routeId?'STREET ROUTES':'SPRINT')+'  /  '+Math.round(run.distance)+' M',68,730)
-  c.fillStyle='#fff';c.font='italic 900 152px "Exo 2", sans-serif'
-  c.fillText(formatRaceTime(run.ms),60,886,960)
+  c.save()
+  c.transform(1,-.034,-.24,1,0,660)
+  const foil=c.createLinearGradient(0,0,0,287)
+  foil.addColorStop(0,'#83deff')
+  foil.addColorStop(.025,'#097cbe88')
+  foil.addColorStop(.36,'#03254cc9')
+  foil.addColorStop(.98,'#001431de')
+  foil.addColorStop(1,'#52d6ff')
+  c.fillStyle=foil;c.fillRect(0,0,1230,287)
+  for(let row=0;row<7;row++)for(let col=0;col<6;col++){
+    c.fillStyle=(row+col)%2?'#011734bc':'#f3ffffbb'
+    c.fillRect(926+col*41,row*41,41,41)
+  }
+  c.fillStyle='#caff17';c.fillRect(882,0,23,287)
+  c.restore()
+  c.font='italic 900 61px "Exo 2", sans-serif';c.fillStyle='#caff17'
+  c.fillText((run.routeId?'STREET ROUTES':modeNames[run.mode].toUpperCase())+'  /  '+Math.round(run.distance)+' M',64,736,734)
+  const chrome=c.createLinearGradient(0,759,0,888)
+  chrome.addColorStop(0,'#b3edff')
+  chrome.addColorStop(.36,'#fff')
+  chrome.addColorStop(.54,'#97bad9')
+  chrome.addColorStop(.74,'#fff')
+  chrome.addColorStop(1,'#9bdbff')
+  c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
+  c.fillText(formatRaceTime(run.ms),60,885,732)
+  c.fillStyle='#fff'
   c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  Web-Beta  ·  ungeprüft',68,988)
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
   const file=new File([blob],'RUNNIT.png',{type:'image/png'})
@@ -138,25 +160,27 @@ export default function Result(run:Run){
     </header>
     {record&&<div className="st-record"><Trophy size={20} aria-hidden/>Neue Bestzeit!<strong>−{formatRaceTime(pb-ms)}</strong></div>}
     {review?.complete===false&&<p>Kein bestätigter Vergleich. Keine Rangwertung.</p>}
-    {compared&&<section className="st-race-pair aero-glass">
-      <div className="st-readout">
-        <small>{mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
-        <span>{delta>0?formatRaceTime(delta)+(win?' vorn':' zurück'):'Zeitgleich'}</span>
+    <div className="st-classification">
+      {compared&&<section className="st-race-pair aero-glass">
+        <div className="st-readout">
+          <small>{mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
+          <span>{delta>0?formatRaceTime(delta)+(win?' vorn':' zurück'):'Zeitgleich'}</span>
+        </div>
+        {/* Bar length is relative speed over this same course, never a rank. */}
+        {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
+          <strong>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich'}</strong>
+          <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
+          <b>{formatRaceTime(time)}</b>
+        </div>)}
+      </section>}
+      <div className="st-race-data aero-glass">
+        {typeof pb==='number'&&!record&&<div className="st-row"><Trophy size={20}/>Bisherige Bestzeit<strong>{formatRaceTime(pb)}</strong></div>}
+        {review?.rank&&<div className="st-row"><Flag size={20}/>Testrang im Ziel<strong>{review.previous?'#'+review.previous+' → ':''}#{review.rank}</strong></div>}
+        <Link className="st-row st-metrics" to={run.userId&&run.userId!=='guest'?'/community-profile/'+run.userId:'/profile'}>
+          <img src="/street/finish-helix.webp" width={39} height={52} alt=""/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>
+          {run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={18}/>
+        </Link>
       </div>
-      {/* Bar length is relative speed over this same course, never a rank. */}
-      {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
-        <strong>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich'}</strong>
-        <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
-        <b>{formatRaceTime(time)}</b>
-      </div>)}
-    </section>}
-    <div className="st-race-data aero-glass">
-      {typeof pb==='number'&&!record&&<div className="st-row"><Trophy size={20}/>Bisherige Bestzeit<strong>{formatRaceTime(pb)}</strong></div>}
-      {review?.rank&&<div className="st-row"><Flag size={20}/>Testrang bei Zielankunft<strong>{review.previous?'#'+review.previous+' → ':''}#{review.rank}</strong></div>}
-      <Link className="st-row st-metrics" to={run.userId&&run.userId!=='guest'?'/community-profile/'+run.userId:'/profile'}>
-        <img src="/street/finish-helix.webp" width={39} height={52} alt=""/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>
-        {run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={18}/>
-      </Link>
     </div>
     <Replay {...run}/>
     <div className="st-duo">
@@ -179,7 +203,7 @@ export function HistoryView({userId}:Account){
   },[])
   return <main className="aero-page st-history"><div className="aero-wrap st-stack">
     <header className="st-history-head">
-      <Link className="aero-glass" to="/profile" aria-label="Profil"><ArrowLeft/></Link>
+      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" onClick={()=>{request.current?.abort();open(undefined)}}><ArrowLeft/></button>:<Link className="aero-glass" to="/profile" aria-label="Profil"><ArrowLeft/></Link>}
       <div><small><History size={17} aria-hidden/>Verlauf</small><h1>Meine Rennen</h1></div>
     </header>
     {error&&<p role="alert">{error}</p>}
@@ -196,7 +220,7 @@ export function HistoryView({userId}:Account){
         }catch{if(!c.signal.aborted)warn('Lauf nicht abrufbar.')}
       }}>
         <i data-mode={r.mode} aria-hidden/>
-        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleDateString('de-DE')}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}
+        <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span><strong>{formatRaceTime(r.ms)}</strong><ChevronRight size={16}/></button>)}
     </section>
   </div></main>
 }

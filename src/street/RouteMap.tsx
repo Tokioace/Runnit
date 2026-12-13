@@ -21,7 +21,8 @@ type Props = {
   onReady?: (mapped: boolean) => void
 }
 type Position = { point: Point, accuracy: number, sampledAt: number }
-type Status = 'loading' | 'mapped' | 'offline' | 'unsupported'
+type Status = 'loading' | 'mapped' | 'partial' | 'offline' | 'unsupported'
+const coursePitch = PITCH_DEGREES + 6
 const berlin: Point = [13.3822, 52.5175]
 
 function frame(map: GLMap, {points, stops = points, runout}: Props) {
@@ -30,7 +31,7 @@ function frame(map: GLMap, {points, stops = points, runout}: Props) {
   if (!anchors.length) return
   const bounds = new LngLatBounds()
   for (const point of anchors) bounds.extend(point)
-  map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(), padding:{left:45, right:84, top:87, bottom:47}})
+  map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(), padding:{left:45, right:97, top:87, bottom:47}})
 }
 
 // Keep real route, waypoint and position geometry visible on browsers
@@ -74,10 +75,14 @@ function installCourse(map: GLMap, runout?: Point) {
       paint:{'line-color':'#022958', 'line-width':5, 'line-dasharray':[2,1]}})
   }
   map.addSource('path', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
+  map.addLayer({id:'ambient', source:'path', type:'line', layout,
+    paint:{'line-color':'#022943', 'line-blur':10, 'line-width':20, 'line-opacity':0.65}})
   map.addLayer({id:'shadow', source:'path', type:'line', layout,
-    paint:{'line-color':'#023467', 'line-width':10}})
+    paint:{'line-color':'#08384c', 'line-width':9}})
   map.addLayer({id:'run', source:'path', type:'line', layout,
-    paint:{'line-color':'#caff17', 'line-width':5}})
+    paint:{'line-color':'#aff600', 'line-width':6}})
+  map.addLayer({id:'glint', source:'path', type:'line', layout,
+    paint:{'line-color':'#ffffa0', 'line-width':2, 'line-opacity':0.82}})
 }
 
 function updateLine(map: GLMap, id: string, coordinates: Point[]) {
@@ -101,6 +106,14 @@ export default function RouteMap(props: Props) {
   const [overview, setOverview] = useState(!points.length && !stops.length)
   const request = useRef<AbortController>()
   const positioned = useRef(false)
+  const savedCamera = useRef<{center:Point, zoom:number, pitch:number, bearing:number}>()
+  function retry() {
+    const m = map.current
+    if (m) savedCamera.current = {
+      center:m.getCenter().toArray(), zoom:m.getZoom(), pitch:m.getPitch(), bearing:m.getBearing(),
+    }
+    reset(n => n+1)
+  }
   latest.current = props
 
   useEffect(() => {
@@ -111,6 +124,8 @@ export default function RouteMap(props: Props) {
   useEffect(() => {
     const node = host.current!
     const initial = latest.current
+    const camera = savedCamera.current
+    savedCamera.current = undefined
     let m: GLMap
     const update = (s: Status) => {
       setStatus(s)
@@ -120,8 +135,8 @@ export default function RouteMap(props: Props) {
     try {
       m = new GLMap({
         container:node, style:STYLE_URL, center:initial.points[0] ?? initial.stops?.[0] ?? position?.point ?? berlin,
-        zoom:16.5, pitch:tilted ? PITCH_DEGREES : 0, bearing:tilted ? BEARING_DEGREES : 0,
-        doubleClickZoom:false, dragRotate:false, pitchWithRotate:false, touchPitch:false,
+        zoom:16.5, pitch:tilted ? coursePitch : 0, bearing:tilted ? BEARING_DEGREES : 0,
+        ...camera, doubleClickZoom:false, dragRotate:false, pitchWithRotate:false, touchPitch:false,
         attributionControl:false, maxZoom:20, canvasContextAttributes:{antialias:true},
       })
     } catch {
@@ -132,9 +147,12 @@ export default function RouteMap(props: Props) {
     map.current = m
     m.touchZoomRotate.disableRotation()
     m.addControl(new ScaleControl({maxWidth:70}), 'bottom-left')
-    frame(m, initial)
+    if (!camera) frame(m, initial)
     let offline = false
     let hasStreets = false
+    let tileError = false
+    let contextTimer: number | undefined
+    let lost = false
     const fallback = () => {
       if (map.current !== m || offline) return
       offline = true
@@ -143,10 +161,21 @@ export default function RouteMap(props: Props) {
       // viewport to a second provider or pretending streets are available.
       m.setStyle({version:8, sources:{}, layers:[]}, {diff:false})
     }
-    const timer = window.setTimeout(fallback, 12000)
+    const timer = window.setTimeout(() => {
+      if (map.current !== m || offline) return
+      if (hasStreets) update('partial')
+      else fallback()
+    }, 12000)
     m.on('error', event => {
       // A missing optional glyph or icon should never erase a usable street map.
-      if (!m.getStyle() || 'sourceId' in event) fallback()
+      if (!m.getStyle()) return fallback()
+      if (map.current !== m || offline || lost) return
+      // An individual tile can fail while neighboring streets remain usable.
+      // Keep them mounted and withhold the sprint check until a clean retry.
+      if ('sourceId' in event && event.sourceId === 'openmaptiles') {
+        tileError = true
+        if (hasStreets) update('partial')
+      }
     })
     m.on('style.load', () => {
       if (map.current !== m) return
@@ -157,17 +186,33 @@ export default function RouteMap(props: Props) {
       } catch { fallback() }
     })
     m.on('sourcedata', event => {
-      if (event.sourceId === 'openmaptiles' && event.tile)
+      if (event.sourceId === 'openmaptiles' && Object.keys(event.tile?.buckets ?? {}).length)
         hasStreets = true
     })
     m.on('idle', () => {
-      if (map.current !== m || offline) return
-      // A sprint location may only be confirmed after vector tiles arrived.
-      if (initial.runout && !hasStreets) return
+      if (map.current !== m || offline || lost) return
       window.clearTimeout(timer)
-      update('mapped')
+      // Empty responses are not proof that the streets have been loaded.
+      // Preserve the live style so that GPS centering can recover on its own.
+      update(!hasStreets ? 'offline' : tileError ? 'partial' : 'mapped')
     })
-    m.on('webglcontextlost', () => update('loading'))
+    m.on('webglcontextlost', () => {
+      if (map.current !== m) return
+      lost = true
+      window.clearTimeout(timer)
+      window.clearTimeout(contextTimer)
+      update('loading')
+      contextTimer = window.setTimeout(() => {
+        if (map.current === m && lost) update('unsupported')
+      }, 6000)
+    })
+    m.on('webglcontextrestored', () => {
+      if (map.current !== m) return
+      lost = false
+      window.clearTimeout(contextTimer)
+      update(offline || !hasStreets ? 'offline' : tileError ? 'partial' : 'mapped')
+      requestAnimationFrame(() => { if (map.current === m) m.resize() })
+    })
     m.on('dragstart', () => setOverview(false))
     m.on('pitchend', () => {
       tilt(m.getPitch() > 0)
@@ -176,7 +221,7 @@ export default function RouteMap(props: Props) {
     m.on('click', event => {
       const current = latest.current
       if (!current.change || map.current !== m) return
-      if ((offline || !m.getStyle()) && !(current.stops ?? current.points).length && !positioned.current) {
+      if ((offline || !hasStreets) && !(current.stops ?? current.points).length && !positioned.current) {
         warn('Ohne Straßenkarte bitte zuerst Standort oder Koordinaten wählen.')
         return
       }
@@ -192,6 +237,7 @@ export default function RouteMap(props: Props) {
     })
     return () => {
       window.clearTimeout(timer)
+      window.clearTimeout(contextTimer)
       map.current = undefined
       m.remove()
     }
@@ -207,8 +253,17 @@ export default function RouteMap(props: Props) {
 
   // Planning or switching alternatives can move both endpoints and add a
   // detour. Fit the entire returned geometry once, never during a manual drag.
+  const previousCount = useRef(stops.length)
   useEffect(() => {
-    if (map.current && change && props.stops && points !== stops && points.length > 1) frame(map.current, props)
+    const firstPair = previousCount.current === 1 && stops.length === 2
+    previousCount.current = stops.length
+    if (!map.current || !change || !props.stops || points.length < 2) return
+    if (points !== stops || firstPair) {
+      // The action tray shortens the map when the first two pins are set.
+      // Measure the resized viewport before framing the pair or routed line.
+      map.current.resize()
+      frame(map.current, props)
+    }
   }, [points, stops])
 
   const editable = Boolean(change)
@@ -291,7 +346,7 @@ export default function RouteMap(props: Props) {
       {!supported && <LocalPlot points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
       {supported && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
-          onClick={() => map.current?.easeTo({pitch:tilted ? 0 : PITCH_DEGREES, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
+          onClick={() => map.current?.easeTo({pitch:tilted ? 0 : coursePitch, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
           {tilted ? '3D' : '2D'}
         </button>
         <button type="button" aria-label="Vergrößern" onClick={() => map.current?.zoomIn()}><Plus size={19}/></button>
@@ -303,13 +358,14 @@ export default function RouteMap(props: Props) {
         <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+position.accuracy+' m' : 'Standort'}
       </button>}
       {status !== 'mapped' ? <div className="rt-state" role="status">
-        {status === 'loading' ? 'Karte lädt …' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}
+        {status === 'loading' ? 'Karte lädt …' : status === 'partial' ? 'Karte lückenhaft' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}
       </div> : overview && !stops.length && <div className="rt-state">Ansicht Berlin</div>}
     </div>
-    {status === 'offline' || !supported ? <div className="rt-retry">
-      <span>{!supported ? 'WebGL fehlt.' : 'Keine Straßen sichtbar.'} {editable ? 'Punkte vor Ort prüfen.' : ''}</span>
-      <button type="button" onClick={() => reset(n => n+1)}><RefreshCw size={15}/>Erneut laden</button>
-    </div> : <div className="rt-attribution">
+    {status === 'offline' || status === 'partial' || !supported ? <div className="rt-retry">
+      <span>{!supported ? 'Nur Skizze verfügbar.' : status === 'partial' ? 'Kartendaten fehlen teilweise.' : 'Keine Straßen sichtbar.'} {editable ? 'Punkte vor Ort prüfen.' : ''}</span>
+      <button type="button" onClick={retry}><RefreshCw size={15}/>Erneut laden</button>
+    </div> : null}
+    {supported && status !== 'offline' && <div className="rt-attribution">
       <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · {' '}
       <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · {' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>

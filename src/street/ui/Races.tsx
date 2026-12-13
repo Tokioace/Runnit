@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
+import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { api } from '../api';
 import { SPRINT_DISTANCES, requestedSprint, type SprintDistance as Distance } from '../../lib/sprintDistance';
@@ -11,9 +11,9 @@ const TrackMap = lazy(() => import('./TrackMap').catch(() => ({
   default: () => <p role="status">Kartenvorschau nicht verfügbar.</p>,
 })));
 const modes = [
-  { id:'solo', name:'Solo', icon:UserRound, hint:'Auf die Jagd nach deiner Bestzeit.' },
-  { id:'ghost', name:'Ghost', icon:Ghost, hint:'Gegen deinen schnellsten Lauf.' },
-  { id:'live', name:'1v1', icon:UsersRound, hint:'Finde oder erstelle ein Duell auf der Karte.' },
+  { id:'solo', name:'Solo', icon:UserRound, art:'skyline-sprint', title:'Solo Run', hint:'Lauf auf Zeit. Setze deine Bestmarke.' },
+  { id:'ghost', name:'Ghost', icon:Ghost, art:'ghost-trace', title:'Ghost Run', hint:'Miss dich mit deiner besten Zeit.' },
+  { id:'live', name:'1v1', icon:UsersRound, art:'duel', title:'1v1 Duell', hint:'Finde oder erstelle ein Duell auf der Karte.' },
 ];
 
 function TrackDetail({ track, distance, dismiss, userId }: {
@@ -41,7 +41,7 @@ function TrackDetail({ track, distance, dismiss, userId }: {
       if (!controller.signal.aborted) setStatus('Speicherung unklar. Prüfe deine Street Routes.');
     } finally {
       if(!controller.signal.aborted) setSaving(false);
-      request.current = undefined;
+      if(request.current===controller)request.current = undefined;
     }
   }
   return <article className="sr-loc-detail">
@@ -65,6 +65,8 @@ function TrackDetail({ track, distance, dismiss, userId }: {
 }
 
 function Locations({distance,userId}: {distance:Distance;userId?:string}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [open,show]=useState(false);
   const [tracks, setTracks] = useState<Track[]>();
   const [selected, select] = useState<number>();
   const [busy, setBusy] = useState(false);
@@ -76,16 +78,22 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
     if (request.current) return;
     const controller = request.current = new AbortController();
     setBusy(true);
+    if(!dialog.current?.open)dialog.current?.showModal();
+    show(true);
     setTracks(undefined);
     setError('');
     try {
       const result = await nearbyTracks(controller.signal);
       if (!controller.signal.aborted) { setTracks(result); select(undefined); }
     } catch (reason) {
-      if (!controller.signal.aborted) setError(reason?.code === 1 ? 'Standortzugriff verweigert.' : 'Standort oder Kartendaten nicht verfügbar.');
+      if (!controller.signal.aborted) setError(reason?.code === 1
+        ? 'Standort gesperrt. Erlaube den Zugriff in den Einstellungen deines Browsers.'
+        : reason?.code === 2 || reason?.code === 3
+          ? 'Keine Position empfangen. Versuche es unter freiem Himmel erneut.'
+          : 'Standort oder Kartendaten nicht verfügbar. Prüfe deine Verbindung.');
     } finally {
       if (!controller.signal.aborted) setBusy(false);
-      request.current = undefined;
+      if(request.current===controller)request.current = undefined;
     }
   }
   const eligible = tracks?.filter(t => t.length >= distance+20 && !hidden.includes(t.id));
@@ -93,12 +101,22 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
   return <section className="aero-glass sr-loc">
     <h2 className="aero-title"><MapPin aria-hidden /><span>Sprint-Locations</span><span>Bahnen ab {distance+20} m</span></h2>
     <p><span>Gerade ab {distance+20} m. </span>Gerundeter Standort geht an OSM Overpass.</p>
-    <button className="aero-button" onClick={busy ? () => { request.current?.abort(); setBusy(false); } : search}>
-      <Crosshair size={19} aria-hidden />{busy ? 'Suche abbrechen' : 'In der Nähe suchen'}
+    <button className="aero-button" onClick={search} aria-haspopup="dialog">
+      <Crosshair size={19} aria-hidden />In der Nähe suchen
     </button>
-    <div role="status">{error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
-    {(error || (tracks && !track)) && <Link className="sr-race-alt" to="/routes?create=1"><Route aria-hidden />Eigene Street Route planen<ChevronRight aria-hidden /></Link>}
-    {track && <>
+    <dialog ref={dialog} className="sr-search" aria-labelledby="sr-search-title"
+      onClose={()=>{ request.current?.abort(); request.current=undefined; setBusy(false); show(false); }}>
+      <header>
+        <h2 className="aero-title" id="sr-search-title"><MapPin aria-hidden/>{distance} m · Laufbahnen</h2>
+        <button type="button" className="aero-button" aria-label="Suche schließen" onClick={()=>dialog.current?.close()}><X size={20}/></button>
+      </header>
+      <div role="status">{busy?'Suche Bahnen mit mindestens '+(distance+20)+' m Länge …':error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
+      {busy&&<button className="aero-button" onClick={()=>dialog.current?.close()}>Suche abbrechen</button>}
+      {!busy&&!track&&<>
+        <button className="aero-button" onClick={search}><Crosshair size={18}/>Erneut suchen</button>
+        <Link className="sr-race-alt" to="/routes?create=1"><Route aria-hidden />Eigene Street Route planen<ChevronRight aria-hidden /></Link>
+      </>}
+    {open && track && <>
       <label>Bahn wählen
         <select value={track.id} onChange={event => select(Number(event.target.value))}>
           {eligible.map(t => <option key={t.id} value={t.id}>{t.name} · ca. {(t.away/1000).toFixed(1).replace('.',',')} km</option>)}
@@ -106,6 +124,7 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
       </label>
       <TrackDetail key={track.id+'-'+distance} track={track} distance={distance} userId={userId} dismiss={() => hide(ids => [...ids,track.id])} />
     </>}
+    </dialog>
   </section>;
 }
 
@@ -115,6 +134,12 @@ export default function Races({ userId }: { userId?:string }) {
   const mode = modes.find(item => item.id === params.get('mode')) ?? modes[0];
   const map = '/map?distance='+distance;
   const href = mode.id === 'live' ? '/map?distance='+distance : '/ghost-run?mode='+mode.id+'&distance='+distance;
+  const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
+    <Play size={18} fill="currentColor" aria-hidden /> {userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
+  </Link>;
+  const preview = <Link className={userId?"sr-demo-link":"aero-cta"} to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
+    <Play size={16}/><span><span className="sr-demo-prefix">Renn</span>vorschau ohne GPS</span><ChevronRight size={17}/>
+  </Link>;
   return <main className="aero-page sr-races">
     <div className="aero-wrap">
       <header>
@@ -129,8 +154,9 @@ export default function Races({ userId }: { userId?:string }) {
       </nav>
       <div className="sr-race-layout">
         <section className="aero-glass sr-race-card">
-          <div className="sr-race-hero">
-            <h2 className="aero-title">Sprint-Run</h2>
+          <div className="sr-race-hero" data-mode={mode.id}>
+            <img className="sr-mode-art" key={mode.id} alt="" src={'/street/'+mode.art+'.webp'}/>
+            <h2 className="aero-title">{mode.title}</h2>
             <SprintNumber distance={distance}/>
             <div className="sr-race-picks" role="group" aria-label="Sprintdistanz">
               {SPRINT_DISTANCES.map(d => <button key={d} aria-pressed={distance===d}
@@ -145,10 +171,7 @@ export default function Races({ userId }: { userId?:string }) {
               </button>)}
             </div>
             <p aria-live="polite">{mode.hint}</p>
-            <Link className="aero-cta" to={userId ? href : '/login?next='+encodeURIComponent(href)}>
-              <Play size={18} fill="currentColor" aria-hidden /> {userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
-            </Link>
-            <Link className="sr-demo-link" to={'/demo?distance='+distance} state={{fromPicker:true}}><Play size={16}/> Rennvorschau ohne GPS <ChevronRight size={17}/></Link>
+            {userId?<>{start}{preview}</>:<>{preview}{start}</>}
             <p><ShieldCheck size={18} aria-hidden /> Prüfe Bahn und Auslauf vor dem Start.</p>
           </div>
         </section>

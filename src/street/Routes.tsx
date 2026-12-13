@@ -55,6 +55,7 @@ function Directory({userId}:Account){
   const list=sorted.filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
   return <>
     <header className="rt-hero">
+      <img className="rt-hero-art" alt="" src="/street/courses.webp" width="1200" height="800" loading="eager"/>
       <div className="rt-titlebar">
         <Link to="/races" className="aero-glass" aria-label="Zurück zu Rennen"><ArrowLeft size={21}/></Link>
         <img src="/street/wordmark.svg" alt="RUNNIT"/>
@@ -133,7 +134,6 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       </div>
     </header>
     <RouteMap points={c.points} stops={endpoints}/>
-    <Elevation points={c.points}/>
     <div className="rt-times">
       {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>
         <span><Trophy size={18}/>Streckenrekord</span>
@@ -142,7 +142,7 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       </button>}
       <div className="aero-glass">
         <span><Timer size={18}/>Deine Bestzeit</span>
-        {personal.length?<strong>{clock(personal[0].ms)}</strong>:<em>Noch keine eigene Zeit</em>}
+        {personal.length?<strong>{clock(personal[0].ms)}</strong>:<em>{c.history.length?'Noch keine eigene Zeit':'Noch keine Zeit'}</em>}
       </div>
     </div>
     <div className="st-duo rt-starts">
@@ -152,7 +152,8 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
         <Link className="aero-button" aria-label="Teilen" to={'/rivals?route='+c.id}><Share2 size={18}/></Link>
       </>}
     </div>
-    <section className="st-box aero-glass rt-history">
+    <Elevation points={c.points}/>
+    {c.history.length>0&&<section className="st-box aero-glass rt-history">
       {local?<h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>:<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
       <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
@@ -161,7 +162,7 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       {error&&<p role="alert">{error}</p>}
       {selected&&<><h2>Ghost · {selected.name}</h2>
       <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
-    </section>
+    </section>}
     {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
     {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
   </>

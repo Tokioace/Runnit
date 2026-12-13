@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Flag, MessageCircle, UserRoundPlus } from 'lucide-react';
 import { api } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
@@ -111,13 +111,14 @@ export function Screen({title,scene,back='/',caption,team,children}:ScreenProps)
 }
 
 export function Login({rankings=false}:{rankings?:boolean}) {
-  const next=rankings?'leaderboard':'rivals';
+  const {search}=useLocation();
+  const next=encodeURIComponent((rankings?'/leaderboard':'/rivals')+search);
   return <Screen title={rankings?'Street Rankings':'Rivals'} scene={rankings?'standings':'rivals'}>
     <section className="aero-glass soc-gate">
       <h2>{rankings?<Flag/>:<MessageCircle/>}{rankings?'Die Bestenliste':'Deine Crew wartet'}</h2>
       <p>{rankings?'Vergleiche freigegebene Wettkampfzeiten in deiner Stadt, im Land und weltweit.':'Plane Rennen im privaten Chat, lade deine Crew ein und fordere andere Runner heraus.'}</p>
-      <Link to={'/login?next=%2F'+next} className="aero-cta">Anmelden <ChevronRight size={20}/></Link>
-      <Link to={'/login?register=1&next=%2F'+next} className="aero-button"><UserRoundPlus size={19}/> Neues Testkonto</Link>
+      <Link to={'/login?next='+next} className="aero-cta">Anmelden <ChevronRight size={20}/></Link>
+      <Link to={'/login?register=1&next='+next} className="aero-button"><UserRoundPlus size={19}/> Neues Testkonto</Link>
     </section>
   </Screen>;
 }

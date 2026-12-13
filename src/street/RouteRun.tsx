@@ -1,6 +1,6 @@
 import { useState,useRef,useEffect,useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Flag, Satellite, Swords, Ghost, Play } from 'lucide-react'
+import { ArrowLeft, Flag, Satellite, Swords, Ghost, Play } from 'lucide-react'
 import { keepPracticeTime, onDevice } from './deviceCourses'
 import { readPosition } from './position'
 import { ghostFixOrder } from '../lib/ghostGpsReadiness'
@@ -241,17 +241,24 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
     }catch(e){if(!c.signal.aborted)stop(e.message)}
   }
   const done=phase==='finished'
+  const preparing=phase==='idle'||phase==='error'
   const waitSeconds=Math.max(0,Math.floor((now-waitingSince.current)/1000))
   const fixAge=fixAt===undefined ? null : Math.max(0,now-fixAt)
   const stale=fixAge!==null&&fixAge>MAX_LIVE_FIX_AGE_MS
   return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
     <header className="rt-venue">
+      {preparing&&<Link className="aero-glass rt-back" aria-label="Zur Strecke" to={'/routes?id='+course.id}><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
       <div>
-        <small>STREET ROUTES · {km(course.meters)}</small>
+        <small>STREET ROUTES{(!preparing||duel&&ready)&&' · '+km(course.meters)}</small>
         <h1>{course.name}</h1>
       </div>
     </header>
+    {preparing&&!(duel&&ready)&&<div className="rt-pregame aero-glass">
+      <div><small>STRECKE</small><strong>{km(course.meters)}</strong><span>Start bei A</span></div>
+      <RouteTrace path={course.points} progress={0}/>
+      <CoursePreview path={course.points} distance={course.meters} userId={userId}/>
+    </div>}
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
       {local&&<p role="status">{note||'Privates Training · nur in diesem Tab · keine Rangwertung'}</p>}
       <Result path={course.points} userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={standing?.opponentMs??ghost?.ms}/></>:
@@ -269,8 +276,8 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             <span>START IN</span><strong key={count}>{count}</strong>
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
           </div>:<>
-          <p>{duel?'Beide starten nach dem gemeinsamen Countdown bei A. Deine Zeit wird deinem Gegner angezeigt.':'Die Uhr startet mit dem ersten genauen GPS-Signal bei A.'} Lass den Bildschirm an und achte auf den Weg.</p>
-          {local?<p>Training in diesem Tab. Die GPS-Messpunkte bleiben auf deinem Gerät.</p>:<p>Zur Prüfung sendest du die GPS-Spur nach dem Ziel an den Testserver. Im Verlauf bleiben Zeit und Fortschritt.</p>}
+          <p>{duel?'Start bei A nach gemeinsamem Countdown. Dein Gegner sieht deine Zeit.':'Das erste genaue GPS-Signal bei A startet die Uhr.'} Display anlassen, Blick auf den Weg.</p>
+          {local?<p>Training in diesem Tab. Die GPS-Messpunkte bleiben auf deinem Gerät.</p>:<p>Im Ziel geht die GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt bleiben im Verlauf.</p>}
           <label className="rt-verify"><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>
           {Boolean(course.public)&&<label><input type="checkbox" disabled={busy} checked={share} onChange={e=>publish(e.target.checked)}/> Zeit und Ghost in der Testwertung öffentlich teilen</label>}
           </>}
@@ -282,11 +289,9 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           <p role="status">{phase==='waiting'&&stale?'Position veraltet. Suche weiter bei A …'
             : phase==='waiting'&&fixAge===null&&waitSeconds>=7?'Kein GPS-Signal. Geh ins Freie und prüfe „Genauer Standort“ in den Ortungsdiensten.':note}</p>
         </div>}
-        {!busy&&!ready&&(local||userId)&&<p>Bestätige die Streckenprüfung, um den Start freizuschalten.</p>}
         {busy?<button className="aero-button rt-stop" onClick={()=>stop('Abgebrochen. Keine Wertung.')}>Abbrechen</button>:phase!=='saving'&&
-          (!userId&&!local?<Link to="/login" className="aero-cta">Anmelden</Link>:duel?ready&&<RouteLobby routeId={course.id} userId={userId} onStart={start}/>:<button className="aero-cta" disabled={!ready} onClick={()=>start()}><Flag size={19}/>GPS aktivieren &amp; starten</button>)}
+          (!userId&&!local?<Link to="/login" className="aero-cta">Anmelden</Link>:duel?ready&&<RouteLobby routeId={course.id} userId={userId} onStart={start}/>:<button className="aero-cta" disabled={!ready} title={ready?undefined:'Bestätige zuerst die Streckenprüfung.'} onClick={()=>start()}><Flag size={19}/>GPS aktivieren &amp; starten</button>)}
       </div>}
-    {!busy&&!done&&phase!=='saving'&&!(duel&&ready)&&<CoursePreview path={course.points} distance={course.meters} userId={userId}/>}
-    {!busy&&phase!=='saving'&&<Link className="aero-button" to={'/routes?id='+course.id}>Zur Strecke</Link>}
+    {done&&<Link className="aero-button" to={'/routes?id='+course.id}>Zur Strecke</Link>}
   </section>
 }

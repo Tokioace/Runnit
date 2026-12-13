@@ -272,3 +272,80 @@
 @media(forced-colors:active) {
   .dark :is([data-sprint],[data-street-map]) .race-arcade-time-ring .race-arcade-number { -webkit-text-fill-color:CanvasText; filter:none; }
 }
+
+/* Street start line and measured HUD. The preview and duel share the
+   materials above, but only the measured run has two telemetry rails. */
+@media (forced-colors:none) {
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) .runnit-ghost-hero h1 {
+    background:linear-gradient(176deg,#8fccff 4%,white 25%,#ecfbff 43%,#8fb9eb 49%,#5075a3 51%,#e0f6ff 67%,white 81%,#93c4f1);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.8px #f4fcff;
+    text-shadow:none;filter:drop-shadow(0 3px 1px #002547) drop-shadow(0 1px 5px #002044);
+  }
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-duel-tag,
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-kicker {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-width:68%;padding:10px 24px;align-self:center;transform:skewX(-8deg);
+  border-radius:14px;border:1px solid #aff1ff;
+  background:linear-gradient(162deg,#bffbff5e,#135d8b15 28%,transparent 60%,#0765ca88),#001c3ad6;
+  box-shadow:var(--run-stroke),inset 0 -2px 6px #7ce6ff77;
+  font:italic 870 clamp(1.05rem,5vw,1.42rem)/1.1 var(--aero-font);letter-spacing:.03em;
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-duel-tag::before {
+  content:"";width:.8em;height:1.04em;transform:skewX(-5deg);
+  background:linear-gradient(#fff,#74e6ff);clip-path:polygon(55% 0,100% 0,60% 41%,98% 41%,12% 100%,36% 54%,0 54%);
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-count-footer {
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-count-footer > button {
+  flex:1 1 124px;padding:8px 5px;letter-spacing:.035em;text-wrap:balance;
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-count-footer > :is(p,.race-arcade-confirm) {width:100%}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-wake,
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-small {
+  font-size:.9rem;line-height:1.28;text-wrap:balance;
+  color:#e7faff;text-shadow:0 2px 4px #00102b;
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-wake {
+  padding:10px;border-block:1px solid #c9fcff5e;
+  background:linear-gradient(90deg,transparent,#001f3ab8 15%,#001f3abb 85%,transparent)
+}
+.dark .runnit-ghost-page[data-sprint=countdown] .race-arcade-timer-track {
+  height:9px;box-shadow:0 1px 7px #004274;border:1px solid #bdfaff
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-beta {
+  color:white;display:flex;align-items:center;gap:6px;letter-spacing:.07em;
+  background:linear-gradient(#cc385c,#840a2a);border-color:#ff8baa;font-size:.94rem;
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-beta::before {
+  content:"";width:.58em;height:.58em;border-radius:100%;background:white;box-shadow:0 0 6px #ff799f
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-kicker svg {height:1em;color:var(--aero-cyan)}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-distance {
+  font-size:clamp(1.18rem,5.9vw,1.76rem);padding:.3em .8em;
+  background:linear-gradient(90deg,transparent,#002049d9 13%,#002049ce 85%,transparent);
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-timer {
+  font-size:min(21vw,12dvh,106px);line-height:1;
+  text-shadow:0 2px 2px #1e6ba2,0 5px 8px #000d22,0 0 15px #0086dd69
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid {
+  background:var(--run-pane);box-shadow:var(--run-stroke);border:1px solid #a1e4ff;
+  border-radius:20px;padding:10px 1px;gap:0;
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid>div {
+  background:none;border:none;box-shadow:none;border-radius:0;padding:0 1px
+}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid>div+div {border-inline-start:1px solid #8ccaff66}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid small {font-size:clamp(.65rem,3vw,.84rem)}
+.dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-progress {
+  height:18px;background:#011936bf;box-shadow:var(--run-stroke),0 0 0 3px #00183199;
+}
+.dark .runnit-ghost-page[data-sprint=running] .sprint-reference {height:11px;margin:0}
+@media(max-height:700px) {
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-wrap {gap:3px}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-kicker {padding-block:5px}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-grid {padding-block:5px}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-small {font-size:.82rem}
+}
