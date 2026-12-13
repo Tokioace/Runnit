@@ -750,3 +750,7 @@ Vorher belegten Zak und Zoe bis zur unteren Navigation fast die gesamte Höhe. I
 ## V162 · Zeichenfläche im Creator
 
 Im Browservergleich bleiben Ansicht und Framing bei simulierter Wiederherstellung und Drehung erhalten. Die Messung betrifft die Zuweisungen an der Zeichenfläche und erlaubt keine Aussage zur tatsächlichen GPU-Zeit oder Energie. Im Porträt fallen kantige Haaransätze auf.
+
+## V163 · Haaransatz im 3D-Creator
+
+Gerade Ansatzkante bei beiden Körpermodellen. Die erste Runde mit fünf ähnlichen Spitzen wirkte zu symmetrisch. In der zweiten sind Richtung, Breite, Länge und Ansatz an der Stirn versetzt. Der Kurzschnitt lässt mehr Stirn frei. Verglichen bei gleicher Kameraposition und im Seitenwinkel. Lokale Vorschaubilder bereits gespeicherter Looks bleiben erhalten.
