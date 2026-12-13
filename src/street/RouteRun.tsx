@@ -127,7 +127,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
       let interruptions=0
       const onError=(err:GeolocationPositionError)=>{
         if(c.signal.aborted||ended)return
-        if(err.code===1)return stop('Standort blockiert. Erlaube den Standort für diese Website und aktiviere auf dem iPhone „Genauer Standort“.')
+        if(err.code===1)return stop('Standort blockiert. Für diese Seite erlauben und am iPhone „Genauer Standort“ aktivieren.')
         // POSITION_UNAVAILABLE and TIMEOUT can be temporary. The watch
         // remains active until the start deadline or the live gap limit.
         if(fixes.length)signal(undefined)
@@ -311,18 +311,22 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const pendingDuel=duel && standing?.state!=='completed' && standing?.state!=='aborted'
   const inLobby=duel && ready && (phase==='idle'||phase==='error')
   const preparing=phase==='idle'||phase==='error'
+  const modeName=duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'
   const waitSeconds=Math.max(0,Math.floor((now-waitingSince.current)/1000))
   return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
     <header className="rt-venue">
       {preparing&&<Link className="aero-glass rt-back" aria-label="Zur Strecke" to={'/routes?id='+course.id}><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
       <div>
-        <small>STREET ROUTES{(!preparing||duel&&ready)&&' · '+km(course.meters)}</small>
+        <small>{phase==='error'?modeName:'STREET ROUTES'}{(phase!=='idle'||duel&&ready)&&' · '+km(course.meters)}</small>
         <h1>{course.name}</h1>
       </div>
     </header>
     {preparing&&!(duel&&ready)&&<div className="rt-pregame aero-glass">
-      <div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>
+      {phase==='error'?<div className="rt-gps">
+        <b><Satellite size={18} aria-hidden/>Lauf gestoppt</b>
+        <p role="status">{note}</p>
+      </div>:<div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>}
       <RouteTrace path={course.points} progress={0} preview/>
       <CoursePreview path={course.points} distance={course.meters} userId={userId}/>
     </div>}
@@ -350,7 +354,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             {ghostFinished?'im Ziel':!resolved?'Abstand unklar':gap<0?'Du liegst '+km(-gap)+' zurück':'Du liegst '+km(gap)+' vorn'}
           </strong>}
         </>:<>
-          {!inLobby&&<h2 className="rt-format">{duel?<Swords size={22}/>:ghost?<Ghost size={22}/>:<Play size={22}/>}{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>}
+          {!inLobby&&phase!=='error'&&<h2 className="rt-format">{duel?<Swords size={22}/>:ghost?<Ghost size={22}/>:<Play size={22}/>}{modeName}</h2>}
           {count>0?<div className="rt-countdown">
             <span>START IN</span><strong key={count}>{count}</strong>
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
@@ -365,8 +369,8 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
         </>}
         {active&&<small className="rt-screen">{!liveFix?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>}
         {phase==='saving'&&note&&<p role="status">{note}</p>}
-        {phase!=='saving'&&note&&<div className={'rt-gps '+(phase==='waiting'&&fixAge!==null&&!stale&&accuracy&&accuracy<=MAX_ACCURACY_M?'ready':'')}>
-          <b><Satellite size={18}/>{phase==='error'?'Lauf gestoppt':accuracy?'GPS ± '+accuracy+' m':'GPS · Suche …'}
+        {phase!=='saving'&&phase!=='error'&&note&&<div className={'rt-gps '+(phase==='waiting'&&fixAge!==null&&!stale&&accuracy&&accuracy<=MAX_ACCURACY_M?'ready':'')}>
+          <b><Satellite size={18}/>{accuracy?'GPS ± '+accuracy+' m':'GPS · Suche …'}
             {phase==='waiting'&&<small>{fixAge===null ? waitSeconds+' s' : (fixAge/1000).toFixed(1)+' s alt'}</small>}
           </b>
           <p role="status">{phase==='waiting'&&stale?'Position veraltet. Suche weiter bei A …'

@@ -87,6 +87,48 @@ try{
   assert.deepEqual(await page.locator('.rt-briefing text').allTextContents(),['A','B'])
   assert.equal(await page.locator('.rt-briefing line').count(),2)
   await shot('near')
+  // The interruption notice must fit alongside the public sharing
+  // choice, without obscuring a fresh start or touching the dock.
+  await page.goto('/routes?run='+parent.id)
+  await page.locator('.rt-verify').tap()
+  await page.getByRole('button',{name:/GPS aktivieren/}).tap()
+  await page.locator('.rt-run[data-phase=waiting]').waitFor()
+  await page.evaluate(()=>{
+    dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  await page.locator('.rt-run[data-phase=error]').waitFor()
+  const obstructed=[]
+  for(const cause of ['retry','blocked']){
+    if(cause==='blocked'){
+      await page.evaluate(()=>{
+        navigator.geolocation.getCurrentPosition=(_,reject)=>setTimeout(()=>reject({code:1}),0)
+        navigator.geolocation.watchPosition=(_,reject)=>setTimeout(()=>reject({code:1}),0)
+      })
+      await page.locator('.rt-verify').tap()
+      await page.getByRole('button',{name:/GPS aktivieren/}).tap()
+      await page.getByText('Standort blockiert.',{exact:false}).waitFor()
+    }
+    for(const [width,height] of [[390,844],[320,504],[375,667],[375,580],[375,601],[375,700],[375,701],[375,740],[375,741],[390,750],[320,568],[568,320],[667,375],[844,390],[430,932]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>window.scrollTo(0,0))
+      await page.waitForTimeout(140)
+      await shot(cause+width+'-'+height)
+      const problems=await page.locator('.rt-run').evaluate(root=>{
+        const top=document.querySelector('.aero-base').getBoundingClientRect().top
+        return ['.rt-back','.sr-demo-link','.rt-verify','.rt-post-time','.st-box>.aero-cta','.rt-gps','.rt-briefing'].flatMap(sel=>{
+          const el=root.querySelector(sel)
+          if(!el)return [sel+' missing']
+          const r=el.getBoundingClientRect()
+          return r.y>=0&&r.bottom<=top+1&&r.right<=innerWidth+1&&(r.height>=44||sel==='.rt-gps')&&
+            el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))?[]:[[sel,Math.ceil(r.bottom-top)]]
+        })
+      })
+      if(problems.length)obstructed.push([cause,width,height,problems])
+    }
+  }
+  console.log(JSON.stringify(obstructed))
+  assert.deepEqual(obstructed,[])
   assert.deepEqual(errors,[])
   console.log('Two modes × six sizes and a private loop, GPS opt-in and course preview passed')
 }finally{await browser.close()}

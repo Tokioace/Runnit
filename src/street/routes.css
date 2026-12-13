@@ -756,3 +756,30 @@
   .rt-page[data-route-view=detail] .rt-starts:has([aria-label])>:first-child {grid-column:1/-1}
   .rt-page[data-route-view=detail] .rt-starts:has([aria-label]) a {min-height:44px}
 }
+
+/* On a stopped attempt keep the reason in the course artwork. It replaces
+   the start banner, so sharing and restart retain their original space. */
+.rt-pregame>.rt-gps {
+  justify-self:start;border-radius:12px 6px;padding:7px 11px;
+  background:linear-gradient(116deg,#011c38fa,#07325cef);
+  border-color:#ffe08b;box-shadow:0 3px 8px #00173682
+}
+.rt-pregame>.rt-gps b {color:#ffe28c;font-style:italic}
+.rt-pregame>.rt-gps p {margin:2px 0 0;font-size:.92rem;line-height:1.22}
+.rt-run[data-phase=error] .rt-venue small {font-size:.83rem;letter-spacing:0;text-transform:uppercase}
+@media (min-height:741px) {
+  .rt-pregame>.rt-gps {width:60%}
+  .rt-run[data-phase=error] .rt-briefing {
+    max-height:clamp(70px,calc(100dvh - 650px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),206px)
+  }
+}
+@media (max-height:600px) {
+  .rt-pregame>.rt-gps {padding:3px 6px}
+  .rt-pregame>.rt-gps p {font-size:.83rem;margin:0;line-height:1.13}
+}
+@media (max-height:740px) and (orientation:portrait) {
+  .rt-run[data-phase=error] .rt-pregame {grid-template-rows:1fr auto;grid-template-columns:64% 1fr}
+  .rt-run[data-phase=error] .rt-briefing {width:100%;background:#001d42bf;border-radius:12px}
+  .rt-pregame>.rt-gps {width:100%}
+  .rt-pregame>.rt-gps b {font-size:.84rem;gap:4px}
+}
