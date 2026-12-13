@@ -1,9 +1,10 @@
+import { Volume2, VolumeX } from 'lucide-react';
 import RaceCrest from '../../street/ui/RaceCrest';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import Runner from '../../street/motion/Runner';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
-import { scheduleArcadeStartSfx, unlockRaceAudio } from '../../lib/arcadeRaceAudio';
+import { observeEffectsVolume, raceSoundAllowed, scheduleArcadeStartSfx, sharedRaceAudioContext, unlockRaceAudio } from '../../lib/arcadeRaceAudio';
 import { createCountdownAudioSession } from '../../lib/countdownAudioSession';
 import { screenWakeLockMessage, type ScreenWakeLockStatus } from '../../lib/screenWakeLock';
 
@@ -85,16 +86,56 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
     };
   }, [startsAt, monotonicDeadline]);
   const audioSession = useRef<ReturnType<typeof createCountdownAudioSession> | null>(null);
+  const street = import.meta.env.MODE === 'street';
+  const soundAllowed = React.useSyncExternalStore(observeEffectsVolume, raceSoundAllowed, () => false);
+  const muted = !soundEnabled || (street && !soundAllowed);
+  const refreshAudio = useRef<VoidFunction | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [visualOnly, setVisualOnly] = useState(false);
   useEffect(() => {
-    if (!soundEnabled) return;
-    const session = createCountdownAudioSession(() => scheduleArcadeStartSfx(startsAt, monotonicDeadline), unlockRaceAudio);
+    setVisualOnly(false);
+    if (muted) { setArmed(false); return; }
+    const session = createCountdownAudioSession(retry => scheduleArcadeStartSfx(startsAt, monotonicDeadline, retry), unlockRaceAudio);
     audioSession.current = session;
     session.start();
+    // Safari can resolve the READY tap's resume() after the first commit.
+    // Retry only on an actual transition, against the original GO clock.
+    let watched: AudioContext | null = null;
+    const refresh = () => {
+      if (audioSession.current !== session) return;
+      if (!watched || watched.state === 'closed') {
+        watched?.removeEventListener('statechange', refresh);
+        watched = session.isArmed() ? sharedRaceAudioContext() : null;
+        watched?.addEventListener('statechange', refresh);
+      }
+      const beforeGo = monotonicDeadline === undefined
+        ? Date.now() < startsAt : performance.now() < monotonicDeadline;
+      if (beforeGo && !document.hidden && watched?.state === 'running') session.start();
+      setArmed(beforeGo && session.isArmed() && watched?.state === 'running');
+    };
+    if (street) {
+      refreshAudio.current = refresh;
+      watched = sharedRaceAudioContext();
+      watched?.addEventListener('statechange', refresh);
+      document.addEventListener('visibilitychange', refresh);
+      refresh();
+    }
     return () => {
+      watched?.removeEventListener('statechange', refresh);
+      refreshAudio.current = null;
+      document.removeEventListener('visibilitychange', refresh);
       audioSession.current = null;
       session.close(handedOffStart.current === startsAt);
     };
-  }, [startsAt, soundEnabled, monotonicDeadline]);
+  }, [startsAt, muted, monotonicDeadline, street]);
+  useEffect(() => {
+    // Reuse the visible second changes. A stalled output clock must not
+    // suggest a reliable signal even if Web Audio still reports running.
+    const session = audioSession.current;
+    if (!street || !armed || !remaining || !session?.isArmed()) return;
+    session.checkClock(remaining > 3);
+    if (!session.isArmed()) { setArmed(false); setVisualOnly(true); }
+  }, [remaining, street, armed]);
   const paired = Boolean(runnerId && (rivalName || ghostTimeMs));
   const color = ARCADE_COUNTDOWN_COLORS[ARCADE_COUNTDOWN_SECONDS - Math.max(1, remaining)];
   const progress = Math.max(0, Math.min(100, ((monotonicDeadline ?? startsAt) - (monotonicDeadline === undefined ? Date.now() : performance.now())) / (ARCADE_COUNTDOWN_SECONDS * 1000) * 100));
@@ -140,9 +181,19 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
           </div>
           <p className="race-arcade-sound-caption">◖)) &nbsp; 10 · 9 · … · 3 · 2 · 1 &nbsp; — &nbsp; GOOOO!</p>
           {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}
-          {soundEnabled && <button type="button" className="race-arcade-link"
-            onClick={() => { void audioSession.current?.activate(); }}>
-            TON AKTIVIEREN (iPHONE)
+          {street && checking ? <span className="st-start-audio" aria-hidden/> : street && (muted || visualOnly || armed) ? (
+            <span className="st-start-audio" role="status" data-muted={muted || visualOnly || undefined}>
+              {muted || visualOnly ? <VolumeX aria-hidden size={21}/> : <Volume2 aria-hidden size={21}/>}
+              {muted ? 'Startton aus' : visualOnly ? 'Nur Bildsignal' : 'Startton bereit'}
+            </span>
+          ) : soundEnabled && <button type="button" className="race-arcade-link"
+            onClick={() => {
+              const session = audioSession.current;
+              void audioSession.current?.activate().then(() => {
+                if (session === audioSession.current) refreshAudio.current?.();
+              });
+            }}>
+            {street ? 'Startton aktivieren' : 'TON AKTIVIEREN (iPHONE)'}
           </button>}
           {confirmAbort ? (
             <div className="race-arcade-confirm" role="alertdialog" aria-label="Countdown abbrechen">

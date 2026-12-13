@@ -778,3 +778,22 @@
   .st-start-pair>i {padding:3px 4px}
   .st-start-rival:has(strong) bdi {letter-spacing:0;font-size:.82rem}
 }
+
+/* Match the action footprint while switching from unlock to signal status.
+   Keep the abort target stationary even when WebKit unlocks late. */
+.dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer > .st-start-audio {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;min-width:0;flex:1 1 124px;padding:6px;
+  color:#e7fdff;font:italic 780 .91rem/1.1 var(--aero-font);text-align:center;
+  text-shadow:0 2px 3px #001631;text-wrap:balance;
+}
+.st-start-audio svg {color:#bfff23;flex:none}
+.st-start-audio[data-muted] svg {color:#9bc3e0}
+.dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer > .race-arcade-link {
+  text-transform:uppercase;
+}
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer > .st-start-audio {
+    min-height:46px;flex:1 1 112px;max-width:49%;padding:5px;font-size:.84rem
+  }
+}

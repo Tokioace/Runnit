@@ -116,7 +116,7 @@ function tone(ctx: AudioContext, at: number, duration: number, startHz: number, 
 }
 
 /** Ten warning beeps, then one long green-light GO sound. */
-export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number): CountdownAudioStop | null {
+export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: number, retry = false): CountdownAudioStop | null {
   const deadline = monotonicDeadline ?? startsAt;
   // Scheduling and cleanup must agree on the same clock domain. Retain the
   // wall-clock fallback for legacy callers without a monotonic deadline.
@@ -128,20 +128,22 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   const go: Stop[] = [];
   let goAt: number | null = null;
   const secondsUntilStart = (deadline - now()) / 1000;
-  if (!Number.isFinite(secondsUntilStart)) return null;
+  // Once GO is outside the scheduler's grace window there is no plan.
+  // Never publish an empty stop handle as an armed start signal.
+  if (!Number.isFinite(secondsUntilStart) || secondsUntilStart < -0.08 || (retry && secondsUntilStart <= 0)) return null;
   try {
     for (const [remaining, frequency] of [[10, 460], [9, 480], [8, 500], [7, 520], [6, 540], [5, 560], [4, 580], [3, 620], [2, 720], [1, 820]] as const) {
       const delay = secondsUntilStart - remaining;
+      // A replacement plan can land on the very beat already played by
+      // the old clock. Leave that boundary silent and use the next beat.
       if (delay < -0.08) continue;
+      if (retry && delay <= 0.15) continue;
       const at = ctx.currentTime + Math.max(0, delay);
       warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, remaining > 3 ? 0.12 : 0.16, 'square'));
     }
-    if (secondsUntilStart >= -0.08) {
-      const at = ctx.currentTime + Math.max(0, secondsUntilStart);
-      goAt = at;
-      go.push(tone(ctx, at, 0.65, 950, 1450, 0.18, 'sawtooth'));
-      go.push(tone(ctx, at + 0.025, 0.6, 475, 725, 0.09, 'triangle'));
-    }
+    goAt = ctx.currentTime + Math.max(0, secondsUntilStart);
+    go.push(tone(ctx, goAt, 0.65, 950, 1450, 0.18, 'sawtooth'));
+    go.push(tone(ctx, goAt + 0.025, 0.6, 475, 725, 0.09, 'triangle'));
   } catch {
     [...warnings, ...go].forEach(stop => stop());
     return null;
@@ -153,6 +155,12 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     } catch { /* The warning tones and GO remain independent. */ }
   }
   let current = true;
+  const inSync = () => {
+    if (goAt === null) return false;
+    const drift = (ctx.currentTime - goAt) * 1000 - (now() - deadline);
+    // Predict the existing handoff limits at the nominal GO instant.
+    return drift >= -80 && drift <= 150;
+  };
   const retire: CountdownAudioStop = (preserveGo = false) => {
     if (!current) return;
     current = false;
@@ -169,6 +177,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     }
   };
   retire.isCurrent = () => current;
+  retire.inSync = inSync;
   const removeInterruption = watchAudioInterruption(ctx, retire);
   return retire;
 }
