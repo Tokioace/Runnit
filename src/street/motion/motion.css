@@ -128,10 +128,21 @@
 .tour-progress i {height:6px;border-radius:4px;background:#88bddd6b;flex:1}
 .tour-progress [data-on=true] {background:var(--aero-lime)}
 .tour-progress span {font:italic 750 .88rem/1 var(--aero-font);margin-left:.5em}
+/* The first coach scene paints to the window edges. Only the controls
+   respect the safe area. Keep the dialog anchored while Safari resizes. */
+html:has(.run-coach[data-welcome=true][open]),
+body:has(.run-coach[data-welcome=true][open]) {
+  overflow:hidden;overscroll-behavior:none;
+}
+.run-coach[data-welcome=true]::backdrop {
+  background:linear-gradient(#0754a2,#092c5a);
+}
 .run-coach[data-welcome=true] {
-  width:100%;height:100dvh;inset:0;overflow:hidden;
+  margin:0;max-width:none;max-height:none;inset:0;overflow:hidden;
+  width:100%;height:100%;height:100dvh;
+  -webkit-text-size-adjust:100%;
   background:linear-gradient(#00306073,transparent 19%,transparent 56%,#032247d8 100%),
-    url('/street/intro-arena.webp') 97% 0/auto 100% no-repeat,#03548c;
+    url('/street/intro-arena.webp') 97% 0/cover no-repeat,#03548c;
 }
 .tour-lane {
   position:absolute;bottom:0;left:0;width:100%;pointer-events:none;
@@ -142,6 +153,7 @@
   transform:translateX(-50%);filter:drop-shadow(0 4px 5px #011b42);z-index:1;
 }
 .run-coach[data-welcome=true] .tour-stage {
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
   height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;
   padding-bottom:max(4dvh,env(safe-area-inset-bottom));
 }
@@ -184,7 +196,17 @@
   .run-coach .tour-listen {font-size:.85rem}
   .run-coach .tour-audio:has(> :nth-child(3)) .tour-listen svg {display:none}
 }
-@media(max-height:500px) {
+@media(min-height:461px) and (max-height:740px) {
+  .run-coach[data-welcome=true] section {
+    margin-inline:31% 2%;
+    max-height:calc(71dvh - env(safe-area-inset-bottom));
+    padding:6px 12px 14px;
+  }
+  .run-coach[data-welcome=true] .tour-progress {margin-bottom:5px}
+  .run-coach[data-welcome=true] .tour-audio {margin:3px 0}
+  .run-coach[data-welcome=true] .run-guide[aria-label="Zak"] {top:max(13dvh,calc(48px + env(safe-area-inset-top)))}
+}
+@media(max-height:460px) {
   .run-coach section,.run-coach[data-welcome=true] section {margin-inline:38% 1%;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))}
   .run-coach[data-welcome=true] .run-guide[aria-label] {left:-7%;top:4%;width:min(45%,64dvh)}
   .run-coach[data-welcome=true] .tour-stage {display:block;height:auto;top:50%;transform:translateY(-50%)}

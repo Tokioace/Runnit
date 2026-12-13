@@ -10,7 +10,17 @@ const local = createClient(location.origin,'isolated-web-preview',{
     if(u.origin!==location.origin || !u.pathname.startsWith('/rest/v1/')) throw Error('Nur lokaler Testdienst')
     const path=u.pathname.slice(9)
     try{
-      const payload=await api('sprint',{path,search:u.search,method:init?.method,body:init?.body ? JSON.parse(String(init.body)) : {}},init?.signal)
+      const request={path,search:u.search,method:init?.method,body:init?.body ? JSON.parse(String(init.body)) : {}}
+      const send=()=>api('sprint',request,init?.signal)
+      // Repeat only the read-only owner check on a temporary outage. A
+      // second POST is never safe when the first reply went missing.
+      const payload=await send().catch(error=>{
+        const checkingHost=path==='duels' && request.method==='GET' &&
+          u.searchParams.has('host_user_id') && u.searchParams.get('status')==='in.(open,matched)'
+        if(!checkingHost || init?.signal?.aborted || !(error instanceof StreetError) ||
+          ![502,503,504].includes(error.status))throw error
+        return send()
+      })
       const single=new Headers(init?.headers).get('accept')?.includes('object+json')
       if(single && Array.isArray(payload) && payload.length!==1) throw Error('Ergebnis nicht eindeutig')
       return new Response(JSON.stringify(single && Array.isArray(payload)?payload[0]:payload),{status:200})

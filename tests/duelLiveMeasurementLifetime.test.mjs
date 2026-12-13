@@ -44,7 +44,7 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  let cursor=0,now=10000,watchId=0;
  const slots=[],watches=[],cleared=[],cleanup=[];
  const useRef=value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});};
- const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=v;}];};
+ const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=typeof v==='function'?v(ref.current):v;}];};
  const React={useCallback:fn=>fn,useLayoutEffect:fn=>{if(cleanup.length===0)cleanup.push(fn());}};
  const useEffect=()=>{}; // Explicitly drive request/cleanup; no real browser.
  const navigator={geolocation:{watchPosition(success,error,options){watches.push({success,error,options});return ++watchId;},clearWatch(id){cleared.push(id);}}};
@@ -60,13 +60,24 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  assert.equal(render().coords.accuracyMeters,25);
  a.success(pos(9600));assert.equal(render().coords.sampledAtMs,9600);
  assert.equal(render().coords.receiptClockOffsetMs,5000);
+ // Two callbacks after GO must not displace the most recent pre-GO
+ // candidate. A poor candidate is never replaced with an older good one.
+ const select=map.match(/recentFixes\.find\(fix => [^\n]+?\) \?\? null/);
+ assert.ok(select);
+ const anchor=new Function('recentFixes','race','return '+select[0]);
+ a.success(pos(9700,51));a.success(pos(9800));a.success(pos(9900));
+ assert.equal(anchor(render().recentFixes,{startedAt:9950,measurementStartedAt:9750}).accuracyMeters,51);
+ assert.equal(anchor(render().recentFixes,{startedAt:9650}).sampledAtMs,9600);
+ assert.equal(anchor(render().recentFixes,{startedAt:9400}),null);
  a.error({code:2});a.success(pos(9900));
+ assert.deepEqual(render().recentFixes,[]);
  assert.equal(render().locationError,'unavailable');
- assert.equal(render().coords.sampledAtMs,9600);
+ assert.equal(render().coords.sampledAtMs,9900);
  now=10100;
  a.success(pos(10050));assert.equal(render().locationError,null);
  assert.equal(render().coords.sampledAtMs,10050);
  render().requestOnce();
+ assert.deepEqual(render().recentFixes,[]);
  const b=watches[1];
  assert.deepEqual(cleared,[1]);
  assert.equal(render().locating,true);
@@ -76,6 +87,7 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  b.success(pos(10040));assert.equal(render().locating,true);
  b.success(pos(10100));assert.equal(render().locating,false);
  b.success(pos(12000));assert.equal(render().coords.sampledAtMs,undefined);
+ assert.deepEqual(render().recentFixes,[]);
  now=12100;
  // Future fix did not advance watermark, but was never promoted to an anchor.
  b.success(pos(11900));assert.equal(render().coords.sampledAtMs,11900);
@@ -92,7 +104,7 @@ test('map start-fix watch ignores older fixes, outage callbacks and retired watc
  c.success(pos(12200));c.error({code:1});
  assert.equal(render().coords.sampledAtMs,12150);
  assert.equal(render().locationError,null);
- assert.match(map,/startFix=\{locationError \|\| locating \? null : userCoords\}/);
+ assert.match(map,/startFix=\{locationError \|\| locating \|\| !userCoords \? null : street/);
 });
 
 test('duel start anchor requires a compatible observed receipt epoch without rewriting acquisition time',async()=>{
@@ -152,7 +164,7 @@ test('map location permission denial retires even a synchronously returned watch
  let cursor=0,now=10000,watchId=0,denyImmediately=true;
  const slots=[],watches=[],cleared=[];
  const useRef=value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});};
- const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=v;}];};
+ const useState=value=>{const ref=useRef(value);return [ref.current,v=>{ref.current=typeof v==='function'?v(ref.current):v;}];};
  const React={useCallback:fn=>fn,useLayoutEffect:()=>{}};
  const geo={watchPosition(success,error,options){const id=++watchId;watches.push({success,error,options});if(denyImmediately)error({code:1});return id;},clearWatch(id){cleared.push(id);}};
  const navigator={geolocation:geo},window={isSecureContext:true};

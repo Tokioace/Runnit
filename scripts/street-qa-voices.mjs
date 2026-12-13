@@ -17,7 +17,8 @@ try {
     window.clips=[]
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
-      window.clips.push(this.buffer.duration)
+      // Exclude the short menu confirmation from the speech counter.
+      if(this.buffer.duration>1)window.clips.push(this.buffer.duration)
       return start.apply(this,args)
     }
   })
@@ -38,7 +39,7 @@ try {
   await button('Audio-Coach').click()
   await button('Zurück').click()
   assert.equal(await page.evaluate(()=>window.clips.length),4)
-  for(const [width,height] of [[320,568],[375,667],[390,844],[440,956]]) {
+  for(const [width,height] of [[320,504],[320,568],[375,667],[390,844],[440,956]]) {
     await page.setViewportSize({width,height})
     for(const coach of ['Zak','Zoe']){
       await button(coach).click()
@@ -57,7 +58,9 @@ try {
             const b=control.getBoundingClientRect()
             return b.width>=44 && b.height>=44 && b.left>=bounds.left && b.right<=bounds.right
           })
-          return clear && taps && bounds.left>innerWidth*.3 && bounds.right<=innerWidth &&
+          const art=el.getBoundingClientRect()
+          const fills=el.dataset.welcome!=='true' || art.left===0 && art.top===0 && art.width===innerWidth && art.height===innerHeight
+          return fills && clear && taps && bounds.left>innerWidth*.3 && bounds.right<=innerWidth &&
             bounds.top>=0 && bounds.bottom<=innerHeight && section.scrollWidth<=section.clientWidth+1 &&
             content.scrollHeight<=content.clientHeight+1
         })
@@ -83,5 +86,5 @@ try {
     for(const [at,len] of Object.values(ranges[coach])) assert(at>=0 && len>0 && at+len<=durations.at(-1)+0.01)
   }
   assert.deepEqual(errors,[])
-  console.log('PASS 36 German MP3s, both coaches, switch, replay, mute, 150 cue ranges and 4 display sizes')
+  console.log('PASS 36 German MP3s, both coaches, switch, replay, mute, 150 cue ranges and 5 display sizes')
 }finally{await browser.close()}

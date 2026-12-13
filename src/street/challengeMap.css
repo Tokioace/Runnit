@@ -30,7 +30,11 @@
 .dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
 .dark [data-street-map]>div[role=alert] {background:var(--aero-glass);border-radius:18px;box-shadow:var(--aero-rim)}
 .dark [data-street-map]>div[role=alert] button {font-size:.89rem}
+.dark:has([data-street-map] .runnit-cancel-overlay) > .aero-base {display:none}
+.dark [data-street-map] .runnit-arcade-map-list:has(.runnit-arcade-own-tag) .runnit-arcade-map-list-hint:not([role]) {display:none}
 .dark [data-street-map] .runnit-arcade-map-list {
+  /* The Street shell already reserves the dock and bottom inset. */
+  bottom:8px;
   border-radius:25px;border-color:#c5edff;
   background:linear-gradient(157deg,#044e84df,#021c37eb 45%,#021c37df 78%,#095281b0),
      url('/street/deck.webp') center bottom/cover no-repeat;
@@ -64,4 +68,49 @@
     max-height:max(72px,calc(100dvh - var(--runnit-map-tools-top) - 252px - env(safe-area-inset-bottom,0px)));
     padding:8px 11px;font-size:.81rem;line-height:1.26;overscroll-behavior:contain;
   }
+}
+
+/* The native top layer keeps the real map and its single dock inert.
+   Keep the entire surface inside the visual viewport, even with an error. */
+.dark [data-street-map] .runnit-host-setup-backdrop {
+  background:none;backdrop-filter:none;padding:0;
+}
+.dark [data-street-map] dialog.runnit-host-setup-panel {
+  --side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+  position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  margin:auto;width:min(390px,calc(100% - 2 * var(--side)));
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  padding:15px clamp(13px,4vw,20px) 9px;
+  -webkit-text-size-adjust:100%;
+}
+.dark [data-street-map] dialog.runnit-host-setup-panel::backdrop {
+  background:linear-gradient(170deg,#03152fc7,#083e5f91 55%,#02162eeb);
+  backdrop-filter:blur(6px);
+}
+.dark [data-street-map] .runnit-host-setup-close {
+  width:44px;height:44px;border-radius:50%;background:#06335e;
+}
+.dark [data-street-map] .runnit-host-setup-top {padding-right:46px;line-height:1.04}
+.dark [data-street-map] .runnit-host-setup-eyebrow {letter-spacing:.11em;font-size:.66rem}
+.dark [data-street-map] .runnit-host-setup-location {
+  margin:13px 0;flex-wrap:wrap;row-gap:2px;white-space:normal;
+  font-size:.68rem;letter-spacing:0;border-radius:12px;padding:8px;
+}
+.dark [data-street-map] .runnit-host-setup-distances button {
+  align-items:center;border-radius:17px 7px;min-height:60px;
+}
+.dark [data-street-map] .runnit-host-setup-distances button span {margin-top:9px}
+.dark [data-street-map] .runnit-host-setup-distances button.is-selected,
+.dark [data-street-map] .runnit-host-setup-create {background:var(--aero-press);color:var(--aero-navy)}
+.dark [data-street-map] .runnit-host-setup-create {border-radius:24px 12px;font-size:1rem}
+.dark [data-street-map] .runnit-host-setup-note,
+.dark [data-street-map] .runnit-host-setup-error {font-size:.87rem;line-height:1.26}
+.dark [data-street-map] .runnit-host-setup-bottom {margin-top:2px;justify-content:center}
+.dark [data-street-map] .runnit-host-setup-bottom button {min-height:44px;font-size:.81rem;color:#dbfaff}
+@media(max-height:600px){
+  .dark [data-street-map] .runnit-host-setup-location {margin:9px 0}
+  .dark [data-street-map] .runnit-host-setup-distances {margin:5px 0 7px}
+  .dark [data-street-map] .runnit-host-setup-distances button {min-height:48px}
+  .dark [data-street-map] .runnit-host-setup-note {margin:6px 0 10px}
+  .dark [data-street-map] .runnit-host-setup-create {min-height:46px}
 }

@@ -1,6 +1,5 @@
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
-import Nav from '../street/ui/Nav';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { createMeasurementLifetime } from '../lib/measurementLifetime';
@@ -151,13 +150,21 @@ function useUserLocation() {
   const watchIdRef = useRef<number | null>(null);
   const locationLifetime = useRef(createMeasurementLifetime());
   const latestFixMs = useRef<number | null>(null);
+  // A GPS update can land between the countdown deadline and the first live
+  // render. Keep a short, newest-first window from this watch only.
+  const [recentFixes, setRecentFixes] = useState<Coordinates[]>([]);
+  useEffect(() => {
+    const clear = () => setRecentFixes([]);
+    document.addEventListener('visibilitychange', clear);
+    return () => document.removeEventListener('visibilitychange', clear);
+  }, []);
 
   const onSuccess = React.useCallback((pos: GeolocationPosition) => {
     const receivedAtMs = Date.now();
     const order = ghostFixOrder(latestFixMs.current, {timestampMs: pos.timestamp}, receivedAtMs);
     if (order.ignore) return;
     latestFixMs.current = order.timestampMs;
-    setCoords({
+    const fix = {
       lat: pos.coords.latitude,
       lng: pos.coords.longitude,
       accuracyMeters: pos.coords.accuracy,
@@ -166,7 +173,10 @@ function useUserLocation() {
       sampledAtMs: Number.isFinite(pos.timestamp) && Number.isFinite(receivedAtMs) &&
         pos.timestamp <= receivedAtMs ? pos.timestamp : undefined,
       receiptClockOffsetMs: receivedAtMs - performance.now(),
-    });
+    };
+    setCoords(fix);
+    setRecentFixes(previous => fix.sampledAtMs === undefined ? [] :
+      [fix, ...previous.filter(sample => receivedAtMs - (sample.sampledAtMs ?? 0) <= 3000).slice(0, 7)]);
     setLocationError(null);
     setLocating(false);
   }, []);
@@ -181,6 +191,7 @@ function useUserLocation() {
   }, []);
 
   const onError = React.useCallback((err: GeolocationPositionError) => {
+    setRecentFixes([]);
     const errorAtMs = Date.now();
     if (Number.isFinite(errorAtMs)) latestFixMs.current = Math.max(latestFixMs.current ?? -Infinity, errorAtMs);
     // Use numeric error codes documented by the Geolocation API; relying on
@@ -208,6 +219,7 @@ function useUserLocation() {
     if (typeof window === 'undefined') return;
     // Retire the old watch even when the new request cannot access geolocation.
     stopWatch();
+    setRecentFixes([]);
     setUnsupported(!navigator.geolocation);
     setInsecureContext(!window.isSecureContext);
     if (!navigator.geolocation || !window.isSecureContext) {
@@ -287,7 +299,7 @@ function useUserLocation() {
     };
   }, [locating, lookup, onSuccess, onError]);
 
-  return { coords, locationError, locating, requestOnce, insecureContext, unsupported };
+  return { coords, recentFixes, locationError, locating, requestOnce, insecureContext, unsupported };
 }
 
 // Utility: format seconds to 0.00s string
@@ -344,14 +356,24 @@ function HostRunDialog({
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const panel = useRef<HTMLDialogElement>(null);
+  const [checkSession, setCheckSession] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
+      setCheckSession(false);
       setDistance(defaultDistance ?? 50);
       setHostError(null);
     }
   }, [open, defaultDistance]);
+
+  useEffect(() => {
+    const modal = panel.current;
+    if (!street || !open || !modal) return;
+    if (!modal.open) modal.showModal();
+    return () => modal.close();
+  }, [open]);
 
   const submitHost = async () => {
     if (submittingRef.current) return;
@@ -364,8 +386,15 @@ function HostRunDialog({
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error
         ? String(error.code) : '';
-      const message = error instanceof Error ? error.message.toLowerCase() : '';
-      if (code === '23505' || message.includes('aktives event') || message.includes('aktive challenge')) {
+      // PostgREST errors can be plain objects. Never print raw server details.
+      const message = typeof error === 'object' && error && 'message' in error
+        ? String(error.message).toLowerCase() : '';
+      if (street && (code === '401' || code === '403' || code === 'PGRST301')) {
+        setCheckSession(true);
+        setHostError('Testsitzung unterbrochen. Prüfe dein Konto, bevor du die Challenge erstellst.');
+      } else if (street && (code === '429' || code.startsWith('5') || message.includes('deadline'))) {
+        setHostError('Keine Bestätigung vom Testserver. Prüfe die Verbindung und deine offenen Rennen.');
+      } else if (code === '23505' || message.includes('aktives event') || message.includes('aktive challenge')) {
         setHostError('Du hast bereits ein aktives Event. Beende oder storniere es, bevor du ein neues erstellst.');
       } else if (code === '42501' || message.includes('row-level security') || message.includes('permission denied')) {
         setHostError('Du hast derzeit keine Berechtigung, ein Rennen zu speichern. Bitte melde dich erneut an.');
@@ -374,7 +403,9 @@ function HostRunDialog({
       } else if (message.includes('network') || message.includes('fetch') || message.includes('timeout')) {
         setHostError('Keine Verbindung zur Datenbank. Bitte prüfe deine Internetverbindung und versuche es erneut.');
       } else {
-        setHostError('Das Rennen konnte nicht gespeichert werden. Bitte versuche es erneut.');
+        setHostError(street
+          ? 'Challenge nicht bestätigt. Prüfe unter „Liste“, ob schon ein Duell offen ist.'
+          : 'Das Rennen konnte nicht gespeichert werden. Bitte versuche es erneut.');
       }
     } finally {
       submittingRef.current = false;
@@ -383,15 +414,19 @@ function HostRunDialog({
   };
 
   if (!open) return null;
+  const Surface = street ? 'dialog' : 'section';
   return (
     <div className="runnit-host-setup-backdrop" role="presentation">
-      <section className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
+      <Surface ref={panel} onCancel={event => {
+        event.preventDefault();
+        if (!submittingRef.current) onClose();
+      }} className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
         <header className="runnit-host-setup-top">
           <span className="runnit-host-setup-eyebrow">RUNNIT // STREET CHALLENGE</span>
           <button type="button" onClick={onClose} disabled={submitting}
             className="runnit-host-setup-close" aria-label="Rennen-Dialog schließen">✕</button>
           <h2 id="runnit-host-setup-title">1V1 <span>DUELL</span></h2>
-          <p>SETZE DEINE CHALLENGE</p>
+          {!street && <p>SETZE DEINE CHALLENGE</p>}
         </header>
         {selectedLocationDistance !== undefined && (
           <div className="runnit-host-setup-location">
@@ -414,16 +449,20 @@ function HostRunDialog({
               </button>
             ))}
           </div>
-          <p className="runnit-host-setup-note">OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.</p>
+          <p className="runnit-host-setup-note">{street
+            ? '60 Minuten für einen Gegner. Ein aktives Duell pro Runner.'
+            : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>
         </div>
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
+        {checkSession ? <button type="button" className="runnit-host-setup-create"
+          onClick={() => window.location.replace('/map?distance=' + distance)}>KONTO PRÜFEN ›</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
-          disabled={submitting}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>
+          disabled={submitting}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
           {!street && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
         </div>
-      </section>
+      </Surface>
     </div>
   );
 }
@@ -597,7 +636,7 @@ function AuthModal({
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const { coords, recentFixes, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
   const userCoords = validMapPoint(coords) ? coords : null;
   const locationProblem = insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
@@ -1632,6 +1671,22 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     setHostOpen(true);
   };
 
+  // A lost insert response may be followed by a confirmed owner snapshot.
+  // Show the actual lobby instead of leaving the form open for another POST.
+  useEffect(() => {
+    if (!street || !hostOpen || !authUser || hostingRunPendingRef.current) return;
+    const existing = hostedOpenDuels.find(run => run.hostUserId === authUser.id &&
+      run.expiresAt && isOpenEventAvailable(run.expiresAt) && !knownNonOpenRunIdsRef.current.has(run.id));
+    if (!existing && !matchedDuel) return;
+    setHostOpen(false);
+    setHostLocation(null);
+    if (existing && !matchedDuel) {
+      setRaceNotice(null);
+      setSelectedRunId(existing.id);
+      setArcadeMapView('list');
+    }
+  }, [hostOpen, hostedOpenDuels, matchedDuel, authUser]);
+
   // A new duel is a lobby: it waits for a challenger before the countdown.
   // Only close the creation dialog after Supabase confirms the inserted row.
   const handleHostRun = async (distanceMeters: number) => {
@@ -2356,7 +2411,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           replay={replay}
           runnerId={authUser.id}
           audioEnabled={raceSoundEnabled}
-          startFix={locationError || locating ? null : userCoords}
+          // Never use a post-GO observation as the origin or skip a poor
+          // pre-GO fix. RaceOverlay still verifies clock, age and accuracy.
+          startFix={locationError || locating || !userCoords ? null : street
+            ? recentFixes.find(fix => (fix.sampledAtMs ?? Infinity) <= (race.measurementStartedAt ?? race.startedAt)) ?? null
+            : userCoords}
           wakeStatus={wakeStatus}
           startedAt={race.measurementStartedAt ?? race.startedAt}
           clockEpochOffsetMs={race.clockEpochOffsetMs}
@@ -2486,7 +2545,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       />
       
       {/* Bottom Navigation */}
-      {street ? <Nav /> : <BottomNav />}
+      {!street && <BottomNav />}
     </div>
   );
 }
