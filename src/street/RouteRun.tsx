@@ -43,11 +43,21 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const active=phase==='running'
   const busy=phase==='waiting'||active
   const wake=useScreenWakeLock(busy)
+  const fixAge=fixAt===undefined ? null : Math.max(0,now-fixAt)
+  const stale=fixAge!==null&&fixAge>MAX_LIVE_FIX_AGE_MS
+  const liveFix=!!accuracy&&fixAge!==null&&!stale
   const gap=ghost?step.m-atTime(ghost.points,step.ms):0
   const routeDistances=useMemo(()=>cumulative(course.points),[course.points])
   useRaceCoach({userId,remainingM:active?course.meters-step.m:null,active,route:true,finished:phase==='finished',
-    ghostGapM:ghost && step.ms<ghost.ms?gap:null,recordGhost:Boolean(ghost?.eligible&&course.history.find(h=>h.eligible)?.id===ghost.id),
+    ghostGapM:ghost && liveFix && step.ms<ghost.ms?gap:null,recordGhost:Boolean(ghost?.eligible&&course.history.find(h=>h.eligible)?.id===ghost.id),
     routePoints:course.points,routeDistances,progressM:step.m})
+  // Age the displayed measurement from GPS acquisition. The race watchdog
+  // below separately enforces the existing arrival-time limit.
+  useEffect(()=>{
+    if(!active||fixAt===undefined||!accuracy)return
+    const handle=window.setTimeout(()=>tick(Date.now()),Math.max(0,fixAt+MAX_LIVE_FIX_AGE_MS+1-Date.now()))
+    return ()=>window.clearTimeout(handle)
+  },[active,fixAt,accuracy])
   useEffect(()=>()=>lifetime.current?.abort(),[])
   function stop(reason:string){
     lifetime.current?.abort();set('error');warn(reason);countdown(0);agree(false)
@@ -130,6 +140,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           const fix={...anchor,ms:0}
           record(fix);fixes.push(fix)
           zero=race.epoch;started=last.current=deadline
+          sampled(anchor.ms);signal(Math.ceil(anchor.accuracy));tick(Date.now())
           set('running');warn('')
         },50)
       }
@@ -180,7 +191,10 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           if(fixes.length>=15000)throw Error('Aufzeichnungslimit erreicht. Keine Wertung.')
           fixes.push(fix);last.current=now
           advance({m:result.m,ms})
-          if(!result.finished){signal(Math.ceil(accuracy));set('running');warn('');return}
+          if(!result.finished){
+            sampled(timestamp);tick(Date.now());signal(Math.ceil(accuracy))
+            set('running');warn('');return
+          }
           ended=true
           navigator.geolocation.clearWatch(watch)
           set('saving')
@@ -280,8 +294,6 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const inLobby=duel && ready && (phase==='idle'||phase==='error')
   const preparing=phase==='idle'||phase==='error'
   const waitSeconds=Math.max(0,Math.floor((now-waitingSince.current)/1000))
-  const fixAge=fixAt===undefined ? null : Math.max(0,now-fixAt)
-  const stale=fixAge!==null&&fixAge>MAX_LIVE_FIX_AGE_MS
   return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
     <header className="rt-venue">
       {preparing&&<Link className="aero-glass rt-back" aria-label="Zur Strecke" to={'/routes?id='+course.id}><ArrowLeft size={21}/></Link>}
@@ -303,11 +315,11 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
         {active||phase==='saving'?<>
           <div className="rt-telemetry">
             <small className="rt-live-label">{phase==='saving'?'ZIEL · SPEICHERN …':'LIVE · GPS-ZEIT'}</small>
-            {active&&<span data-ready={!!accuracy}><Satellite size={16} aria-hidden/>
-              {accuracy?'GPS ± '+accuracy+' m':'GPS wartet'}</span>}
+            {active&&<span data-ready={liveFix}><Satellite size={16} aria-hidden/>
+              {liveFix?'GPS ± '+accuracy+' m':'GPS wartet'}</span>}
           </div>
           <b className="rt-clock" role="timer" data-long={step.ms>=5_999_995||undefined}>{clock(step.ms)}</b>
-          <div className="rt-live-trace">
+          <div className="rt-live-trace" data-stale={active&&!liveFix||undefined}>
             <RouteTrace path={course.points} progress={step.m}/>
             <div className="rt-live-progress">
               <span><small>Distanz</small>{km(step.m)}</span>
@@ -315,7 +327,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
               <span><small>Noch</small>{km(course.meters-step.m)}</span>
             </div>
           </div>
-          {ghost&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}
+          {ghost&&(!active||liveFix)&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}
         </>:<>
           {!inLobby&&<h2 className="rt-format">{duel?<Swords size={22}/>:ghost?<Ghost size={22}/>:<Play size={22}/>}{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>}
           {count>0?<div className="rt-countdown">
@@ -330,7 +342,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           {Boolean(course.public)&&<label className="rt-post-time"><input type="checkbox" disabled={busy} checked={share} onChange={e=>publish(e.target.checked)}/> Zeit und Ghost öffentlich teilen</label>}
           </>}
         </>}
-        {active&&<small className="rt-screen">{wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>}
+        {active&&<small className="rt-screen">{!liveFix?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>}
         {phase==='saving'&&note&&<p role="status">{note}</p>}
         {phase!=='saving'&&note&&<div className={'rt-gps '+(phase==='waiting'&&fixAge!==null&&!stale&&accuracy&&accuracy<=MAX_ACCURACY_M?'ready':'')}>
           <b><Satellite size={18}/>{phase==='error'?'Lauf gestoppt':accuracy?'GPS ± '+accuracy+' m':'GPS · Suche …'}

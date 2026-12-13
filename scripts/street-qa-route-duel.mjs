@@ -12,6 +12,7 @@ const folder=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'route-du
 await mkdir(folder,{recursive:true})
 console.log(folder)
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const wide=process.env.STREET_QA_WIDE==='1'
 const drop=process.env.STREET_QA_DROP_FINISH==='1'
 const leave=process.env.STREET_QA_RETURN==='1'
 assert.ok(!leave||!drop,'separate return and dropped-response tests')
@@ -58,7 +59,7 @@ async function runner(i){
   }
   id=(await call('register',{name,password:randomUUID()})).id
   // Only test coordinates. Exercise real application timing and server validation.
-  await page.addInitScript(({id,i,leave})=>{
+  await page.addInitScript(({id,i,leave,wide})=>{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
     window.locks={requested:0,released:0}
     Object.defineProperty(navigator,'wakeLock',{value:{async request(){
@@ -69,19 +70,24 @@ async function runner(i){
     }}})
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(receive){
+        if(wide&&i===0&&document.querySelector('.rt-run[data-phase=countdown]'))return
         setTimeout(()=>receive({timestamp:Date.now(),coords:{latitude:0,longitude:0,accuracy:2}}),10)
       },
       watchPosition(receive){
         let start=0
         return setInterval(()=>{
           if(!start&&document.body.innerText.includes('LIVE · GPS-ZEIT'))start=Date.now()
+          // Give one runner a valid but ageing anchor, then simulate
+          // silence before the next accepted update arrives within the gap limit.
+          if(wide&&i===0&&start&&Date.now()-start<1750)return
+          const lag=wide&&i===0&&!start&&document.querySelector('.rt-run[data-phase=countdown]')?2150:0
           const progress=start?Math.min(1,(Date.now()-start)/(7600+i*(leave?6100:1600))):0
-          receive({timestamp:Date.now(),coords:{latitude:.0006*progress,longitude:0,accuracy:2}})
+          receive({timestamp:Date.now()-lag,coords:{latitude:.0006*progress,longitude:0,accuracy:2}})
         },500)
       },
       clearWatch:token=>window.clearInterval(token)
     }})
-  },{id,i,leave})
+  },{id,i,leave,wide})
   return {page,call,name}
 }
 try{
@@ -97,18 +103,36 @@ try{
     else await page.getByText('Gegen '+a.name+' antreten').click()
   }
   const shot=async(page,name)=>page.screenshot({path:join(folder,pages.indexOf(page)+'-'+name+'.jpg'),quality:90})
+  async function checkStop(page){
+    const status=await page.getByRole('button',{name:'Abbrechen',exact:true}).evaluate(el=>{
+      const {x,y,width,height,bottom,right}=el.getBoundingClientRect()
+      return height>=44&&width>=44&&x>=0&&y>=0&&bottom<=innerHeight&&right<=innerWidth&&
+        el.contains(document.elementFromPoint(x+width/2,y+height/2))
+    })
+    assert.ok(status,'Stop must be reachable before scrolling')
+  }
   await Promise.all(pages.map(async page=>{
     await page.getByLabel(/Start und Strecke sind frei/).check()
     await page.getByText('Bereit am Start').click()
     await page.getByText('Startposition erkannt.').waitFor()
+    if(wide){
+      await page.setViewportSize(page===a.page?{width:844,height:390}:{width:568,height:320})
+      await page.waitForTimeout(140)
+    }
     await shot(page,'countdown')
+    await checkStop(page)
     await page.getByText('LIVE · GPS-ZEIT').waitFor({timeout:14500})
-    await page.waitForTimeout(3300)
+    if(wide&&page===a.page){
+      await page.locator('.rt-telemetry span[data-ready=false]').filter({hasText:'GPS wartet'}).waitFor({timeout:1750})
+      assert.equal(await page.locator('.rt-live-trace').getAttribute('data-stale'),'true')
+      await shot(page,'last-fix')
+      await page.locator('.rt-telemetry span[data-ready=true]').waitFor({timeout:2500})
+      assert.equal(await page.locator('.rt-live-trace').getAttribute('data-stale'),null)
+    }else await page.waitForTimeout(3300)
     await shot(page,'live')
     assert.match(await page.locator('.rt-telemetry span').innerText(),/GPS ± 2 m/)
     assert.deepEqual(await page.evaluate(()=>window.locks),{requested:1,released:0})
-    const stop=await page.getByRole('button',{name:'Abbrechen',exact:true}).boundingBox()
-    assert.ok(stop.height>=44 && stop.y+stop.height<=page.viewportSize().height,JSON.stringify(stop))
+    await checkStop(page)
     if(leave&&page===a.page){
       await page.locator('.rt-run[data-phase=saving]').waitFor()
       await page.goBack()

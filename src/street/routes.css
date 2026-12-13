@@ -576,3 +576,46 @@
   .rt-run:has(.rt-pregame) .rt-verify {font-size:.82rem;padding-inline:4px;gap:6px;letter-spacing:0}
   .rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:44px}
 }
+
+/* With the phone sideways, use a separate lane for the countdown or
+   course. Keep cancellation in the first viewport during rotation. */
+.rt-run .rt-venue>div {min-width:0}
+.rt-run .rt-telemetry span[data-ready=false] {color:#ffe098}
+.rt-run .rt-live-trace[data-stale=true] svg {opacity:.55}
+@media(min-width:540px) and (max-height:540px) and (orientation:landscape) {
+  .rt-page[data-route-view=run]:has(.rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])) .aero-wrap {width:min(100%,1080px)}
+  .rt-page[data-route-view=run]:has(.rt-run[data-phase=countdown]) {
+    background:linear-gradient(90deg,#002046aa,transparent 28%,#02234b 56%,#001634),
+      url('/street/start-line.webp') left 38% / max(56vw,64dvh) auto no-repeat,#02234b
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) {
+    display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+    gap:6px clamp(12px,3vw,34px);align-items:center;
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])>.st-box {display:contents}
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving])>.rt-venue {
+    grid-area:1/1;min-height:44px;align-self:start;gap:7px
+  }
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) .rt-self {width:44px;height:44px}
+  .rt-run:is([data-phase=countdown],[data-phase=running],[data-phase=saving]) h1 {font-size:clamp(1.15rem,4vw,1.9rem);margin:0}
+  .rt-run[data-phase=countdown] {grid-template-rows:auto 1fr auto auto}
+  .rt-run[data-phase=countdown] .rt-format {grid-area:1/2;justify-self:center;padding:5px 12px}
+  .rt-run[data-phase=countdown] .rt-countdown {grid-area:2/2;gap:3px;align-content:center}
+  .rt-run[data-phase=countdown] .rt-countdown strong {font-size:min(28dvh,16vw)}
+  .rt-countdown:before {bottom:24%;height:34%}
+  .rt-countdown progress {margin:3px 0}
+  .rt-run[data-phase=countdown] .rt-gps {grid-area:3/1/5/2;align-self:end;text-align:left}
+  .rt-run[data-phase=countdown] .rt-stop {grid-area:3/2/5/3;align-self:end}
+  .rt-run:is([data-phase=running],[data-phase=saving]) {grid-template-rows:auto auto 1fr auto auto}
+  .rt-run .rt-clock {grid-area:3/1;font-size:clamp(2rem,8.35vw,5.6rem)}
+  .rt-run .rt-clock[data-long] {font-size:7vw}
+  .rt-run .rt-telemetry {grid-area:2/1;justify-content:center;gap:4px 10px;padding:5px}
+  .rt-run .rt-telemetry span,.rt-run .rt-telemetry .rt-live-label {font-size:clamp(.77rem,2.2vw,.99rem);padding:0}
+  .rt-run .rt-live-trace {grid-area:1/2/5/3;margin:0;align-self:stretch;min-height:0}
+  .rt-live-trace svg {flex:1;min-height:100px;height:0}
+  .rt-live-progress {font-size:clamp(.95rem,2.7vw,1.4rem);gap:6px;padding:7px 10px}
+  .rt-run[data-phase=running] .rt-stop {grid-area:5/2}
+  .rt-run .rt-screen {grid-area:5/1;text-wrap:balance}
+  .rt-run:is([data-phase=running],[data-phase=saving]) .st-box>strong {grid-area:4/1}
+  .rt-run[data-phase=saving] .st-box>p {grid-area:5/1/6/3}
+}
