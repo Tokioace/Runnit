@@ -88,7 +88,10 @@ test('crew events, participation, cancellation and public share cards require pr
   await request('b','vote',{room,post,choice:-1});
   assert.equal((await request('b','inbox')).events.length,0);
   await assert.rejects(request('b','cancel',{room,post}));
+  assert.ok((await request('a','thread',{room})).posts.every(p=>!p.revokedNonce));
   await request('a','cancel',{room,post});
+  assert.equal((await request('a','thread',{room})).posts.find(p=>p.id===post).revokedNonce,'plan');
+  assert.ok((await request('b','thread',{room})).posts.every(p=>!p.revokedNonce));
   await assert.rejects(request('b','vote',{room,post,choice:0}));
   await request('a','kick',{room,id:'b'});
   await assert.rejects(request('b','thread',{room}),/Kein Zugriff/);

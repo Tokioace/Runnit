@@ -3,12 +3,13 @@ import { Mic, Square, Trash2 } from 'lucide-react';
 
 const limit = 10_000;
 
-export default function Voice({send,busy}:{send:(data:string,done:()=>void)=>void,busy:boolean}) {
+export default function Voice({send,busy}:{send:(data:string,nonce:string,done:()=>void)=>void,busy:boolean}) {
   const [phase,setPhase]=useState<'idle'|'permission'|'live'|'encoding'>('idle');
   const [elapsed,setElapsed]=useState(0);
   const [error,setError]=useState('');
   const [playable,setPlayable]=useState(false);
   const [clip,setClip]=useState('');
+  const clipId=useRef('');
   const panel=useRef<HTMLDivElement>(null);
   const current=useRef<MediaRecorder>();
   const timer=useRef<number>();
@@ -104,6 +105,7 @@ export default function Voice({send,busy}:{send:(data:string,done:()=>void)=>voi
         reader.onerror=()=>fail('Vorschau konnte nicht geladen werden.');
         reader.onload=()=>{
           if(!owns())return;
+          clipId.current=crypto.randomUUID();
           setClip(String(reader.result));
           setPhase('idle');
         };
@@ -148,7 +150,7 @@ export default function Voice({send,busy}:{send:(data:string,done:()=>void)=>voi
           setError('Vorschau nicht abspielbar. Bitte erneut aufnehmen.');
         }}/>
       {!playable&&<small role="status">Bitte die Vorschau laden oder abspielen.</small>}
-      <button className="aero-cta" disabled={busy||!playable} onClick={()=>send(clip,()=>setClip(''))}>Clip senden</button>
+      <button className="aero-cta" disabled={busy||!playable} onClick={()=>send(clip,clipId.current,()=>setClip(''))}>Clip senden</button>
       <button className="aero-button" disabled={busy} aria-label="Verwerfen" onClick={()=>setClip('')}><Trash2 size={16}/></button>
     </>}
     {error&&<p role="alert">{error}</p>}

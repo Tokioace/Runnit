@@ -21,7 +21,7 @@ export type Mode = 'duel'|'solo'|'ghost'|'route';
 export const modeName:Record<Mode,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
 export const distanceLabels=SPRINT_DISTANCES.map(distance=>`${distance} m`);
 export type Post = {
-  id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,
+  id:number,author:string,name:string,at:number,kind:string,cancelled:boolean,revokedNonce?:string|null,
   votes:(Person & {choice:number})[],route?:{id:string,name:string,meters:number},
   body:{challenge?:{ms:number,distance:number},text?:string,route?:string,distance?:number,times?:number[],result?:Result,mode?:Mode}
 };

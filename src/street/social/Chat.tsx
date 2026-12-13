@@ -24,6 +24,9 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const nav=useNavigate();
   const portrait=useId();
   const last=t?.posts[t.posts.length-1]?.id;
+  // Keep one unconfirmed draft per tool, scoped to this room and account.
+  // Voice owns its own ID so discarding a recording releases the audio.
+  const retries=useRef(new Map<string,{key:string,nonce:string}>());
   const seen=useRef(0);
   const displayed=useRef(0);
   const [unread,setUnread]=useState(false);
@@ -42,6 +45,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
   },[tab,linked,last]);
   useEffect(()=>{
     if(!accessLost)return;
+    retries.current.clear();
     setMessage('');
     setTab('Chat');
     seen.current=0;
@@ -115,11 +119,28 @@ export default function Chat({me,room}:{me:string,room:string}) {
     api<Inbox>('social.inbox',{},c.signal).then(v=>setMuted(!!v.rooms.find(r=>r.id===room)?.muted)).catch(()=>{});
     return ()=>c.abort();
   },[room]);
-  const send=(kind:string,data:object={},done?:()=>void)=>act('send',{room,kind,...data,nonce:crypto.randomUUID()},()=>{
-    if(kind==='text')setMessage('');
-    done?.();
-    showLatest();
-  });
+  // Revoking an unconfirmed post ends this intent even if the cancellation
+  // was confirmed by a refresh instead of the original request.
+  useEffect(()=>{
+    if(!retries.current.size)return;
+    for(const post of t?.posts??[]){
+      if(post.revokedNonce && retries.current.get(post.kind)?.nonce===post.revokedNonce)
+        retries.current.delete(post.kind);
+    }
+  },[t]);
+  const send=(kind:string,data:object={},done?:()=>void,clipId?:string)=>{
+    if(busy||accessLost)return;
+    const pending=retries.current.get(kind);
+    const key=clipId??JSON.stringify(data);
+    const nonce=clipId??(pending?.key===key?pending.nonce:crypto.randomUUID());
+    if(!clipId)retries.current.set(kind,{key,nonce});
+    return act('send',{room,kind,...data,nonce},()=>{
+      if(retries.current.get(kind)?.nonce===nonce)retries.current.delete(kind);
+      if(kind==='text')setMessage('');
+      done?.();
+      showLatest();
+    });
+  };
   const control:Action=(name,data,done)=>act(name,{...data,room},done);
   return <Screen title={t?.title || 'Chat'} scene="chat" team={!!t&&!t.direct} back="/rivals" caption={t&&(
     t.direct ? <><LockKeyhole size={15}/> Privater Chat</> :
@@ -158,7 +179,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
             <button disabled={busy||!message.trim()} className="aero-cta" aria-label="Senden"><Send size={20} fill="currentColor"/></button>
           </form>
           <details><summary>Sprachnachricht, Profil oder Ergebnis</summary>
-            <Voice busy={busy} send={(voice,done)=>send('voice',{voice},done)}/>
+            <Voice busy={busy} send={(voice,nonce,done)=>send('voice',{voice},done,nonce)}/>
             <div className="soc-tools"><button className="aero-button" disabled={busy} onClick={()=>send('profile')}>Mein Profil teilen</button>
               <button className="aero-button" disabled={busy} onClick={async()=>{
                 try {

@@ -312,8 +312,10 @@ export async function social({db, userId, action, data = {}}) {
     }
     if(action==='social.thread') {
       const before = data.before==null ? Number.MAX_SAFE_INTEGER : cleanPost(data.before);
-      const posts=all(`SELECT p.id,p.author,u.name,p.kind,p.body,p.cancelled,p.at FROM sr_posts p JOIN users u ON u.id=p.author
-        WHERE p.room=? AND p.id<? AND ${noBlock} ORDER BY p.id DESC LIMIT 50`,room,before,me,me).reverse()
+      const posts=all(`SELECT p.id,p.author,u.name,p.kind,p.body,p.cancelled,p.at,
+          CASE WHEN p.cancelled AND p.author=? THEN p.nonce END AS revokedNonce
+          FROM sr_posts p JOIN users u ON u.id=p.author
+        WHERE p.room=? AND p.id<? AND ${noBlock} ORDER BY p.id DESC LIMIT 50`,me,room,before,me,me).reverse()
         .map(p=>({...p,body:JSON.parse(p.body),votes:[],route:null}));
       // A room polls while visible. Batch just this page of authorized
       // posts and recheck membership, blocks and public status every read.

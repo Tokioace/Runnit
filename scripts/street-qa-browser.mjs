@@ -161,7 +161,7 @@ async function sprintEntries(page) {
   }
 }
 
-async function syntheticSprint(first, second) {
+async function syntheticSprint(first, second, shareSolo=false) {
   await first.addInitScript(leave => {
     if (location.pathname !== '/ghost-run') return
     if(leave){
@@ -279,6 +279,7 @@ async function syntheticSprint(first, second) {
     throw Error('Solo finish missing. ' + (await first.locator('main').innerText()).slice(0, 1200), { cause: error })
   }
   await first.getByText('Messzusammenfassung privat im Konto gespeichert.', { exact: false }).waitFor()
+  if(shareSolo)return // Targeted Crew QA needs one saved sprint as the sharing source.
   await first.screenshot({ path: join(output, 'synthetic-solo-finish.png') })
   if(recoverFinish){
     await first.locator('.st-result [role=status]').filter({hasText:'Verlauf'}).first().waitFor()
@@ -448,7 +449,56 @@ async function chat(first, second, recipient) {
   await first.getByRole('button', { name: 'Rennen planen' }).click()
   const time = new Date(Date.now() + 86400000).toISOString().slice(0, 16)
   await first.getByLabel('Startzeit 1').fill(time)
-  await first.getByRole('button', { name: 'Anfrage senden' }).click()
+  const sendPlan=first.getByRole('button',{name:'Anfrage senden'})
+  const interrupted=process.env.STREET_QA_CHAT_RETRY==='1'
+  const attempts=[]
+  if(interrupted){
+    await first.route('**/api/street',async r=>{
+      const {action,data}=r.request().postDataJSON()
+      if(action!=='social.send'||data.kind!=='plan')return r.fallback()
+      attempts.push(data.nonce)
+      if(attempts.length!==1)return r.fallback()
+      // The room receives the plan. Only the sender loses the response.
+      const res=await r.fetch()
+      assert.equal(res.status(),200)
+      return r.abort('failed')
+    })
+  }
+  await sendPlan.click()
+  if(interrupted){
+    await first.getByRole('alert').filter({hasText:'Verbindung'}).waitFor()
+    await sendPlan.click()
+    await first.getByRole('log').waitFor()
+    await second.reload()
+    await second.locator('.soc-poll').first().waitFor()
+    await second.evaluate(()=>document.fonts.ready)
+    await second.screenshot({path:join(output,'plans.jpg'),quality:94})
+    const count=await second.locator('.soc-poll').count()
+    console.log({attempts:attempts.length,ids:new Set(attempts).size,polls:count})
+    assert.equal(count,1)
+    assert.equal(attempts.length,2)
+    assert.equal(attempts[0],attempts[1])
+  }
+  if(interrupted){
+    const text='Auf zum Sprint!'
+    const draft=first.getByRole('textbox',{name:'Nachricht',exact:true})
+    const ids=[]
+    await first.route('**/api/street',async r=>{
+      const {action,data}=r.request().postDataJSON()
+      if(action!=='social.send'||data.kind!=='text')return r.fallback()
+      ids.push(data.nonce)
+      if(ids.length===1)return r.abort('failed')
+      return r.fallback()
+    })
+    for(const value of ['Entwurf',text,text]){
+      await draft.fill(value)
+      await first.getByRole('button',{name:'Senden',exact:true}).click()
+      if(value!==text)await first.getByRole('alert').filter({hasText:'Verbindung'}).waitFor()
+      else await first.waitForFunction(()=>document.querySelector('.soc-compact input')?.value==='')
+    }
+    await second.getByRole('log').getByText(text,{exact:true}).nth(1).waitFor({timeout:10000})
+    assert.equal(new Set(ids).size,3)
+  }
   const plan = second.getByRole('article').filter({ hasText: '60 m' })
   const slot = plan.getByRole('button', { pressed: false }).filter({ has: second.locator('time') })
   await slot.click({ timeout: 10000 })
@@ -483,6 +533,19 @@ async function challenge(first,second,runner){
     await page.getByRole('link',{name:/QA Crew/}).first().click()
     await page.getByRole('log').waitFor()
   }
+  const interrupted=process.env.STREET_QA_CHAT_RETRY==='1'
+  const ids=[]
+  if(interrupted){
+    await first.route('**/api/street',async r=>{
+      const {action,data}=r.request().postDataJSON()
+      if(action!=='social.send'||data.kind!=='challenge')return r.fallback()
+      ids.push(data.nonce)
+      if(ids.length!==1)return r.fallback()
+      const res=await r.fetch()
+      assert.equal(res.status(),200)
+      return r.abort('failed')
+    })
+  }
   await first.getByText('Sprachnachricht, Profil oder Ergebnis').click()
   first.once('dialog',dialog=>dialog.accept())
   await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
@@ -495,6 +558,15 @@ async function challenge(first,second,runner){
   await first.getByText('Ghost zurückgezogen').waitFor()
   await second.goto(url)
   await second.getByText('Ghost nicht mehr verfügbar.').waitFor()
+  if(interrupted){
+    first.once('dialog',dialog=>dialog.accept())
+    await first.getByRole('button',{name:'Sprint-Ghost teilen'}).click()
+    await first.getByRole('button',{name:'Freigabe zurückziehen'}).waitFor()
+    assert.equal(new Set(ids).size,2)
+    await second.reload()
+    await second.getByText('Ghost nicht mehr verfügbar.').waitFor()
+    console.log('PASS new Ghost consent, old link still revoked')
+  }
 }
 
 async function logout(page, name) {
@@ -567,6 +639,10 @@ async function runBrowserTests(){
   if(process.env.STREET_QA_CHAT==='1'){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await chat(first,second,runnerB)
+    if(process.env.STREET_QA_CHAT_GHOST==='1'){
+      await syntheticSprint(first,second,true)
+      await challenge(first,second,runnerA)
+    }
     assert.deepEqual(errors,[])
     console.log('PASS chat, vote, cancellation, crew invitation and crew message')
     return
