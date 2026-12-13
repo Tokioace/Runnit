@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V88 · Code der Web-App `3caabd8e` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V89 · Code der Web-App `2b756ba6` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V88
+## Aktueller Prüfstand V89
+
+- Start und Ziel der Streckenskizze sind jetzt auch bei einer Runde sichtbar. Aufbereitung einmal pro Antwort. Die Vorschau quantisiert nur die SVG-Koordinaten und verwirft benachbarte Duplikate.
+- Lokale Stichprobe mit 200 synthetischen Strecken à 512 Punkten, vier Filtern und zwei Tabwechseln. 200 statt 1.001 Dekodierungen und 984.202 statt 3.767.084 Zeichen für die SVG-Punktlisten. Kein Messwert für die Laufzeit am Handy. Lokale Prüfungen course-sketch, directory und walk, TypeScript, 1.742 Tests und beide Builds bestanden.
+- Nächster Schritt im isolierten Zweig ist die visuelle Abnahme der 3D-Anprobe.
+
+## V88
 
 - Chat lädt maximal 200 öffentliche Kurzangaben ohne Wegpunkte und eigene private Strecken. Ältere verlinkte Strecken bleiben bei bestehender Freigabe sichtbar. Die Auswahl wird beim Linkwechsel verworfen. Teilen und Termin für eine unbekannte Strecke sind gesperrt. Den Katalog nach einem Fehler neu zu laden behält die Startzeit.
 - Vorher war Teilen beim Laden und bei fehlendem Eintrag aktiv. Jetzt beide gesperrt. Lokaler Chat mit abgefangenen Anfragen inklusive Linkwechsel, Netzfehler und Formularprüfung, Crew-Chat, Rivalen, Streckenliste, TypeScript, 1.740 Tests, beide Builds und 10 API-Tests am Paket bestanden. Keine echte Nachricht versandt oder Produktionsdaten verändert.
-- Nächster Schritt im isolierten Zweig ist die Reduktion der wiederholten Berechnung von Streckenskizzen. Im Test mit 200 × 512 Testpunkten und Filterwechseln wurde der Punktetext 1.001-mal gelesen.
 
 ## V87
 
@@ -465,7 +470,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V88 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V89 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

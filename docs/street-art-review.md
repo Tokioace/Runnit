@@ -454,3 +454,7 @@ Auf schmalen Geräten bekommt die Suche mehr Höhe. Im Querformat stehen das Cov
 ## V88 · Teilen mit Vorschau
 
 Die Auswahl übernimmt das Motiv der Nachricht mit Name und Länge. Es handelt sich um eine thematische Illustration, die Vorschau führt zu den echten Streckendetails. Auf 320 × 504 bleiben Auswahl und Bestätigung oberhalb der Menüleiste. RUNNIT-Vergleich-v88.pdf.
+
+## V89 · Start und Ziel in der Streckengalerie
+
+Eine karierte Fahne markiert das Ziel, ein Ring den Start. Bei Runden liegen beide übereinander. Die Fahne ragt deshalb oberhalb des Rings heraus. Nach der ersten Sichtung wurde der Abstand zum Bildrand erhöht. Überprüft mit offenen, kurzen und geschlossenen Strecken.
