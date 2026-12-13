@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Flag, MessageCircle, UserRoundPlus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Flag, Swords, MessageCircle, UserRoundPlus } from 'lucide-react';
 import { cityMode } from '../city/mode';
 import { api } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
-import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
+import { SPRINT_DISTANCES, requestedSprint } from '../../lib/sprintDistance';
 import './social.css';
 
 export type Account = {userId?:string,name?:string};
@@ -29,6 +29,15 @@ export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owne
 export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+// Social views default to the 60 m table. Preserve a deliberate sprint choice
+// from that table through the profile, request and race proposal.
+export const socialDistance=(query:URLSearchParams)=>query.has('distance')?requestedSprint(query.toString()):60;
+export function DuelLink({id,distance,label}:{id:string,distance:number,label:string}) {
+  if(cityMode)return <Link className="aero-cta" to={'/demo?duel=1&distance='+distance} state={{fromPicker:true}}>
+    <Flag size={17}/>Demo-Ghost · {distance} m</Link>;
+  return <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)+'&distance='+distance}>
+    <Swords size={18}/>{label}</Link>;
+}
 export const profilePath=(id:string)=>'/community-profile/'+encodeURIComponent(id);
 export function useSocial<T>(action:string,data:object={},delay=0) {
   const args=JSON.stringify(data);

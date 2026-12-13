@@ -1,10 +1,10 @@
 import { cityMode } from '../city/mode'
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
-import { Badge, Login, Screen, Tabs, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
+import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
 import DnaRadar, { type Comparison } from './DnaRadar';
 
 type Award = {id:string,name:string,description:string,earned:boolean,xp:number};
@@ -27,7 +27,16 @@ export default function CommunityProfile({userId}:Account) {
 }
 function Profile({id,me}:{id:string,me:string}) {
   const [tab,setTab]=useState('Runner DNA');
-  const [distance,setDistance]=useState(60);
+  const [query]=useSearchParams();
+  const [distance,setDistance]=useState<number>(()=>socialDistance(query));
+  const fromBoard=query.get('from')==='board';
+  // Snapshot of the list just opened, never a rank inferred from a personal best.
+  const {state}=useLocation();
+  const placement=fromBoard&&state?.placement;
+  const showRank=placement?.id===id&&placement.distance===distance&&placement.scope===query.get('scope');
+  const board=new URLSearchParams(query);
+  board.delete('from');
+  board.set('distance',String(distance));
   const {value,lastValue,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
   // The parent keys Profile by account and athlete. Keep its header, tabs and
   // radar mounted across distance requests without showing stale measurements.
@@ -35,21 +44,25 @@ function Profile({id,me}:{id:string,me:string}) {
   const own=id===me;
   const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>;
   const contact=p&&!own&&<div className="soc-tools soc-contact">
-          <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
+          <DuelLink id={id} distance={distance} label="Herausfordern"/>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
           {!cityMode&&<button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
             if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
           }}><Ban size={17}/></button>}
         </div>;
-  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}
+  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={fromBoard?'/leaderboard?'+board:own?'/profile':'/leaderboard'}
     caption={own&&!cityMode&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
       <section className={'soc-bio'+(p.level>=3?' soc-award-rim':'')}>
         <div className="soc-profile-head">
-          {own?<RunnerAvatar userId={me} portrait className="soc-avatar"/>:<div className="soc-public-mark"><Badge name={p.name}/></div>}
+          {own?<RunnerAvatar userId={me} portrait className="soc-avatar"/>:cityMode?<div className="soc-city-portrait"><Badge name={p.name}/></div>:<div className="soc-public-mark"><Badge name={p.name}/></div>}
           <div className="aero-glass">
+            {showRank&&!p.private&&<Link className="soc-podium" to={'/leaderboard?'+board}
+              aria-label={`Rang ${placement.rank} · ${placement.scope} · ${placement.period} · ${distance} m`}>
+              <span>{placement.scope} · {query.has('all')?'Gesamt':'Monat'}</span><strong>#{placement.rank}</strong>
+            </Link>}
             <h2>{p.name}</h2>
             <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
             {!p.private&&<div className="soc-progress">
@@ -63,13 +76,12 @@ function Profile({id,me}:{id:string,me:string}) {
           <div><dt><Gauge/>Top-Speed</dt><dd>{value?number(value.dna.speed,'km/h',3.6):'–'}</dd></div>
           <div><dt><Zap/>Antritt</dt><dd>{value?number(value.dna.acceleration,'m/s²'):'–'}</dd></div>
         </dl>}
-        {(p.private||tab!=='Runner DNA')&&contact}
       </section>
+      {contact}
       {!p.private&&<>
         <Tabs options={['Runner DNA','Form','Verlauf','Belohnungen']} current={tab} set={setTab}/>
         {tab==='Runner DNA'&&<>
           <DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>
-          {contact}
         </>}
         {tab==='Form'&&<>
           <section className="aero-glass soc-review">
@@ -96,7 +108,6 @@ function Profile({id,me}:{id:string,me:string}) {
           {!own&&<section className="aero-glass"><h2><Swords size={21}/> Direkte Duelle</h2>
             {p.h2h.n ? <p>{p.name} {p.h2h.wins} · {p.h2h.losses} Du<br/>{p.h2h.n} abgeschlossene Duelle{p.h2h.n>p.h2h.wins+p.h2h.losses?' inklusive Unentschieden':''}</p> : <p>Ihr habt noch kein gemeinsames Ergebnis.</p>}
             {p.dna.streak>0&&<p className="soc-line"><Flame size={18}/>{p.dna.streak} {p.dna.streak===1?'Sieg':'Siege'} in Folge</p>}
-            <Link to={'/rivals?duel&to='+encodeURIComponent(id)} className="aero-cta">{p.h2h.n?'Revanche planen':'Rennen planen'}</Link>
           </section>}
           <section className="aero-glass"><h2><History size={21}/>Letzte Läufe</h2>
           {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, modeName, profilePath, sec, stamp, useSocial,
+import { Badge, Login, Screen, Tabs, socialDistance, modeName, profilePath, sec, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 
@@ -87,10 +87,10 @@ function Mail({me}:{me:string}) {
         <input aria-label="Runner-Name" placeholder="Exakter Runner-Name" required value={search} onChange={e=>{setSearch(e.target.value);setRunner(undefined)}}/>
         <button disabled={busy} className="aero-button" aria-label="Suchen"><Search size={18}/></button>
       </form>}
-      {(to||runner)&&<>
+      {to?<Recipient id={to} duel={duel} distance={socialDistance(query)} busy={busy} request={()=>act('create',{peer:to},open)}/>:runner&&<>
         {runner&&<Link className="soc-line" to={profilePath(runner.id)}><Badge name={runner.name}/>{runner.name}<ChevronRight/></Link>}
         <p>Nach der Annahme könnt ihr Nachrichten austauschen und euer Rennen planen.</p>
-        <button className="aero-cta" disabled={busy} onClick={()=>act('create',{peer:to||runner?.id},open)}>Chat anfragen oder öffnen</button>
+        <button className="aero-cta" disabled={busy} onClick={()=>act('create',{peer:runner.id},open)}>Chat anfragen oder öffnen</button>
       </>}
     </section>}
     {tab==='Crew'&&<section className="aero-glass">
@@ -103,6 +103,18 @@ function Mail({me}:{me:string}) {
     </section>}
     {tab==='Privat'&&value&&<Preferences value={value} act={act} done={()=>setFeedback('Gespeichert.')}/>}
   </Screen>;
+}
+function Recipient({id,duel,distance,busy,request}:{id:string,duel:boolean,distance:number,busy:boolean,request:()=>void}) {
+  const {value,status}=useSocial<Person>('profile',{id,distance});
+  if(!value)return status||<p role="status">Runner wird geladen …</p>;
+  return <>
+    <Link to={profilePath(id)+'?distance='+distance} className="soc-line">
+      <Badge name={value.name}/><b className="soc-grow">{value.name}</b>
+      {duel&&<strong>1v1 · {distance} m</strong>}<ChevronRight size={18}/>
+    </Link>
+    <p>{duel?'Im privaten Chat schlagt ihr eine Startzeit vor. Die Rennanfrage sendest du dort separat.':'Nach der Annahme könnt ihr euch schreiben.'}</p>
+    <button className="aero-cta" disabled={busy} onClick={request}>Chat anfragen oder öffnen</button>
+  </>;
 }
 function Preferences({value,act,done}:{value:Inbox,act:Action,done:()=>void}) {
   const [prefs,setPrefs]=useState<Settings>(()=>({...value.settings,listed:!!value.settings.listed,notices:!!value.settings.notices,accepts:!!value.settings.accepts}));

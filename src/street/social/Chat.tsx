@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
 import { api } from '../api';
-import { Badge, Screen, Tabs, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
+import { Badge, Screen, Tabs, socialDistance, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
 import Voice from './Voice';
 import Runner from '../motion/Runner';
@@ -173,7 +173,8 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
 function Proposal({sharing,routeId,send,busy,crew}:{sharing:boolean,routeId:string|null,send:(kind:string,data:object)=>void,busy:boolean,crew:boolean}) {
   const [routes,setRoutes]=useState<Person[]>();
   const [route,setRoute]=useState(routeId||'');
-  const [distance,setDistance]=useState(60);
+  const [query]=useSearchParams();
+  const [distance,setDistance]=useState<number>(()=>socialDistance(query));
   const [mode,setMode]=useState<Mode>('duel');
   const [times,setTimes]=useState(['']);
   const [failed,setFailed]=useState(false);

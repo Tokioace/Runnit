@@ -66,7 +66,7 @@
   }
 }
 .soc-caption { display:flex; align-items:center; gap:9px; font-size:.94rem; font-weight:730; }
-.soc-caption a,.soc-season > * {
+.soc-caption a,.soc-season {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -80,29 +80,19 @@
   text-shadow:0 1px 2px #001832;
   font-style:italic;
 }
-.soc-caption svg,.soc-season svg { color:var(--soc-light); flex:none; }
+.soc-caption svg { color:var(--soc-light); flex:none; }
 :is(.soc-rivals,.soc-crew) .soc-head { position:relative; min-height:calc(var(--soc-canvas)*.46 + 36px); }
 :is(.soc-rivals,.soc-crew) .soc-head > a { position:absolute; }
 :is(.soc-rivals,.soc-crew) .soc-head > div { display:grid; justify-items:center; gap:6px; align-self:end; width:100%; margin-top:calc(var(--soc-canvas)*.28); }
 :is(.soc-rivals,.soc-crew) h1 { font-size:clamp(2.4rem,11.8vw,4.4rem); transform:skewX(-7deg) scaleX(1.13); }
 .soc-rivals .soc-caption,.soc-crew .soc-caption { flex-wrap:wrap; justify-content:center; }
-.soc-standings .soc-head { min-height:calc(var(--soc-canvas)*.34); align-items:center; gap:8px; }
-.soc-standings .soc-head > div { width:53%; min-width:0; }
-.soc-standings .soc-head h1 { font-size:clamp(24px,8.1vw,3.1rem); }
-.soc-standings .soc-caption {
-  width:fit-content;
-  max-width:calc(100% - 6px);
-  margin-top:5px;
-  padding:4px 10px 5px;
-  font-style:italic;
-  color:var(--aero-navy);
-  background:var(--aero-press);
-  transform:skew(-10deg);
-  border-radius:2px 9px;
-}
-.soc-standings .soc-caption svg { color:currentColor; }
-.soc-season { display:flex; gap:7px; font:italic 730 clamp(.83rem,3.65vw,1.04rem)/1.12 var(--aero-font); }
-.soc-season > * { flex:1 1 50%; padding-inline:5px; text-align:center; }
+.soc-standings .soc-head { min-height:calc(var(--soc-canvas)*.32); align-items:start; gap:9px; }
+.soc-standings .soc-head > div { flex:1; min-width:0; }
+.soc-standings .soc-head h1 { width:68%; font-size:clamp(24px,8.1vw,3rem); }
+.soc-standings .soc-caption { flex-wrap:wrap; gap:6px; margin-top:4px; font-size:clamp(.83rem,3.54vw,1.04rem); }
+.soc-standings .soc-caption a { background:linear-gradient(170deg,#165a91,#001835ef); }
+.soc-season { padding:0 10px; font-weight:850; color:var(--aero-navy); background:var(--aero-press); text-shadow:none; border-radius:17px 5px; }
+.soc-season svg { color:inherit; }
 .soc-gate { margin-top:1rem; text-align:center; }
 .soc-gate h2 { justify-content:center; }
 .soc-gate a { width:100%; }
@@ -173,7 +163,7 @@
 .soc-tabs button[aria-pressed='true'],.soc [aria-pressed='true'].aero-button {
   color:var(--aero-navy); background:var(--aero-press); text-shadow:none; box-shadow:inset 0 1px 2px white,0 1px 4px #072046;
 }
-.soc-standings .soc-season + .soc-tabs button[aria-pressed=true] {
+.soc-standings .soc-head + .soc-tabs button[aria-pressed=true] {
   background:linear-gradient(#fff,#abd4fc 53%,#e0f6ff); font-size:1.12rem; font-weight:900;
 }
 .soc-line { display:flex; align-items:center; gap:9px; min-height:44px; padding:5px 2px; border-bottom:1px solid #7dd2ff3f; }
@@ -234,18 +224,49 @@ svg.soc-badge { padding:2px; }
 .soc-league .soc-line[data-rank='1'] .soc-rank { color:#ffea71; }
 .soc-league .soc-line[data-rank='2'] .soc-rank { color:#cef6ff; }
 .soc-league .soc-line[data-rank='3'] .soc-rank { color:#ffc299; }
-.soc-league .soc-line.soc-earned[data-rank] .soc-rank { color:inherit; }
+.soc-league .soc-earned .soc-line[data-rank] .soc-rank { color:inherit; }
 .soc-league:has(.soc-unclaimed) {
   background:linear-gradient(106deg,#001c3bf5 9%,#043465dc 46%,#03579012 88%),
     url('/street/spikes.webp') 85% 50% / cover;
 }
 .soc-unclaimed p { max-width:76%; text-shadow:0 1px 5px #031630; margin:.6em 0; }
-.soc-match { display:grid; grid-template-columns:1fr minmax(74px,30%); align-items:center; gap:4px 8px; }
-.soc-match h2 { grid-column:1/-1; margin:0; font-size:1.04rem; }
-.soc-match .soc-line { border:none; min-width:0; }
-.soc-match .soc-line .soc-badge { width:32px; height:36px; }
-.soc-match .soc-line > strong { font-style:italic; color:var(--aero-lime); font-size:.94rem; }
-.soc section.soc-match a.aero-cta { margin:0; font-size:.95rem; padding:.32em; }
+/* Personal bests share one finish line. The selected runner comes only
+   from this precise board and the two athletes stay separately accessible. */
+.soc .soc-match {
+  display:grid; gap:6px;
+  padding:7px; border-radius:24px 9px;
+  background:linear-gradient(112deg,#09648988,#00193ce0 47%,#87ecff 48%,#104aacb8 49%,#041f41ee 54%,#30609d77),
+    linear-gradient(0deg,#002249cf,transparent 55%),url('/street/lanes.webp') center 55%/cover;
+  border-color:#aeedff;
+}
+.soc-duo { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:4px; }
+.soc-duo a {
+  display:flex; align-items:center; min-width:0; min-height:44px; gap:6px;
+  text-shadow:0 2px 3px #011330; font:italic 780 clamp(.89rem,4vw,1.12rem)/1.16 var(--aero-font);
+}
+.soc-duo a:last-child { justify-content:end; text-align:right; }
+.soc-duo > b {
+  font:italic 940 clamp(1.37rem,6.6vw,2.1rem)/1 var(--aero-font);
+  color:#fff; text-shadow:0 2px #002255,0 1px 5px #002457; transform:skewX(-11deg);
+}
+.soc-duo .soc-badge { width:clamp(44px,14vw,76px); height:auto; aspect-ratio:1; border-radius:22px 6px; }
+.soc-duo a > span:not(.soc-badge) { min-width:0; }
+.soc-duo strong { display:block; font-size:clamp(1.07rem,5.25vw,1.5rem); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.soc-duo a:first-child strong { color:var(--aero-lime); }
+.soc-pressure { display:flex; align-items:center; justify-content:space-between; gap:5px; padding-left:6px; }
+.soc-pressure strong { font:italic 810 clamp(.88rem,4.2vw,1.24rem)/1.1 var(--aero-font); text-shadow:0 2px 3px #00132f; }
+.soc-pressure .aero-cta { min-width:47%; font-size:clamp(.83rem,3.67vw,1rem); padding:4px 8px; border-radius:17px 6px; }
+.soc-row { display:flex; align-items:center; border-bottom:1px solid #7dd2ff3f; }
+.soc-league .soc-row .soc-versus { margin-top:0; }
+.soc-row .soc-line { min-width:0; flex:1; border-bottom:none; gap:5px; }
+.soc-row .soc-rank { width:1.75em; flex-shrink:0; }
+.soc-row .soc-badge { width:36px; height:36px; }
+.soc-row .soc-rank svg { width:.86em; }
+.soc-versus { flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:16px 5px; color:#b8e4ff; }
+.soc-versus[aria-pressed=true] { color:var(--aero-lime); background:#012248; box-shadow:inset 0 1px #b4f1ff,inset 0 -2px var(--aero-lime); }
+.soc-league:has(.soc-versus) .soc-earned { padding-right:calc(44px + .4rem); }
+.soc-city-portrait { width:30%; margin-right:-5%; position:relative; }
+.soc-city-portrait img.soc-badge { width:100%; height:auto; aspect-ratio:1; border-radius:35% 12%; box-shadow:var(--aero-rim); }
 /* Filter positions do not depend on the number of runners in the next list. */
 .soc-standings .soc:has(.soc-results) {
   display:flex;
@@ -326,6 +347,13 @@ svg.soc-badge { padding:2px; }
 .soc-records dd { font:italic 860 clamp(.96rem,4.35vw,1.24rem) var(--aero-font); font-variant-numeric:tabular-nums; }
 .soc-records div:first-child dd { color:var(--aero-lime); }
 .soc-award-rim .soc-profile-head > .aero-glass { border:2px solid #a9fbff; box-shadow:0 0 10px #72f5ff93,var(--aero-rim); }
+.soc-podium {
+  float:right; margin:0 0 2px 6px; min-height:44px; display:grid; align-content:center; text-align:center;
+  text-shadow:0 2px 2px #00204d;
+}
+.soc-podium span { font-size:clamp(.72rem,3.2vw,.87rem); color:#e7faff; }
+.soc-podium strong { font:italic 940 clamp(1.45rem,7.3vw,2.1rem)/1 var(--aero-font); color:var(--aero-lime); }
+.soc-profile-head .soc-progress { clear:both; }
 .soc-profile-head h2 { display:block; font-size:clamp(1.52rem,7.35vw,2.6rem); font-weight:900; letter-spacing:-.035em; margin:0; line-height:1.04; color:white; }
 .soc-profile-head p { color:#d5f3ff; font-size:.91rem; margin:.27rem 0; }
 .soc-progress { display:flex; gap:7px; font-size:.88rem; font-style:italic; white-space:nowrap; align-items:center; }
@@ -397,9 +425,9 @@ svg.soc-badge { padding:2px; }
 .soc-orbit button {
   position:absolute;
   min-height:44px;
-  max-width:34%;
+  max-width:37%;
   min-width:26%;
-  padding:4px 7px;
+  padding:4px 5px;
   font:italic 780 clamp(.79rem,3.55vw,.98rem)/1.1 var(--aero-font);
   color:#e7faff;
   background:linear-gradient(165deg,#195487f0,#001836e6 78%);
@@ -508,7 +536,18 @@ svg.soc-badge { padding:2px; }
   .soc-pair svg { display:none; }
   .soc-standings .soc-head > div { width:60%; }
   .soc-records svg { display:none; }
-  .soc-match .soc-line .soc-badge { display:none; }
+  .soc-duo .soc-badge { width:40px; }
+  .soc-podium span { max-width:4.7em; line-height:1; }
+  .soc-profile-head > .aero-glass { padding-right:8px; }
+  .soc-profile-head p { font-size:.82rem; }
+  .soc-league .soc-row .soc-line strong { font-size:1rem; }
+  .soc-row .soc-rank { min-width:0; width:1.5em; }
+  .soc-row .soc-badge { width:31px; height:31px; }
+  .soc-row .soc-grow b { font-size:.96rem; }
+  .soc-row .soc-grow small { font-size:.78rem; }
+  .soc-league .soc-standing { font-size:.81rem; }
+  .soc-league h2 { font-size:1rem; }
+  .soc-pressure .aero-cta svg { display:none; }
   .soc-compact { flex-wrap:wrap; }
   .soc-compact input { flex-basis:8rem; }
   .soc-orbit button { font-size:.76rem; padding-inline:4px; }
@@ -523,6 +562,19 @@ svg.soc-badge { padding:2px; }
   @keyframes soc-in { from { transform:translateY(4px); opacity:.5; } }
 }
 
+@media (max-height:690px) {
+  .soc-standings .soc { gap:3px; }
+  .soc-standings .soc-head { min-height:0; }
+  .soc-standings .soc-head h1 { width:100%; font-size:clamp(1.28rem,6.3vw,1.85rem); }
+  .soc-standings .soc-tabs { padding:1px; }
+  .soc-results { flex-basis:9rem; min-height:9rem; gap:3px; }
+  .soc .soc-match { padding:3px 6px; gap:2px; }
+  .soc-duo .soc-badge { width:42px; }
+  .soc .soc-league { padding:5px 7px; }
+  .soc-league header { padding-bottom:1px; margin-bottom:0; }
+  .soc-league .soc-row .soc-line { min-height:44px; padding-block:2px; }
+  .soc-league .soc-standing strong { font-size:1.16rem; }
+}
 @media (max-height:620px) {
   .soc-chat .soc { gap:5px; }
   .soc-chat .soc-brand { display:none; }
@@ -538,8 +590,9 @@ svg.soc-badge { padding:2px; }
   .soc [aria-pressed=true] { outline:2px solid Highlight; }
 }
 /* Allow an extra line for the public nickname on shorter phones. */
-@media(max-height:820px) {
+@media(max-height:890px) {
   .soc-identity .soc {gap:4px}
   .soc-identity .soc-records {padding-block:4px}
-  .soc-identity .soc-head {min-height:48px}
+  .soc-identity .soc-head {min-height:45px}
+  .soc-identity .soc-orbit { max-width:clamp(272px,33dvh,370px); margin-block:1px; }
 }

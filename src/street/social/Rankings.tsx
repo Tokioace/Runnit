@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { requestedSprint } from '../../lib/sprintDistance';
+import { Link, useSearchParams } from 'react-router-dom';
+import { cityMode } from '../city/mode';
 import Runner from '../motion/Runner';
 import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound, Flag, Landmark } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
+import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
 
 type Score = Person & {ms:number,rank:number,city:string,country:string};
 type Group = {id?:string,label:string,n:number,ms:number};
@@ -14,25 +14,40 @@ export default function Rankings({userId}:Account) {
   return userId?<Ranking key={userId} me={userId}/>:<Login rankings/>;
 }
 function Ranking({me}:{me:string}) {
-  const [tab,setTab]=useState('Global');
-  const {search}=useLocation();
-  const [distance,setDistance]=useState<number>(()=>new URLSearchParams(search).has('distance')?requestedSprint(search):60);
-  const [season,setSeason]=useState(()=>new URLSearchParams(search).get('all')!=='1');
+  const [query,update]=useSearchParams();
+  const tab=Object.keys(scopes).find(t=>t===query.get('scope'))||'Global';
+  const distance=socialDistance(query);
+  const season=query.get('all')!=='1';
+  const [chosen,select]=useState<string>();
+  const filters=(scope=tab,meters:number=distance,monthly=season)=>new URLSearchParams({
+    scope,distance:String(meters),...(monthly?{}:{all:'1'})
+  });
+  const switchBoard=(scope:string,meters:number,monthly:boolean)=>{
+    select(undefined);
+    update(filters(scope,meters,monthly),{replace:true});
+  };
+  const period=season?new Date().toLocaleDateString('de-DE',{month:'short',year:'numeric',timeZone:'UTC'}):'Alle Zeiten';
+  const profile=(score:Score)=>({
+    to:profilePath(score.id)+'?from=board&'+filters(),
+    state:{placement:{id:score.id,rank:score.rank,distance,scope:tab,period}}
+  });
   const {value,status}=useSocial<Board>('board',{scope:scopes[tab],distance,season},10000);
   const groups=tab==='Städte'?value?.cities:tab==='Crew'?value?.teams:undefined;
-  return <Screen title="Street Rankings" scene="standings"
-    caption={<><Crown size={17}/>{season?new Date().toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'}):'Ewige Bestenliste'}</>}>
-    <div className="soc-season">
-      <button onClick={()=>setSeason(!season)}><CalendarDays size={18}/> {season?'Ewige Bestenliste':'Aktuelle Season'}</button>
-      <Link to="/routes"><MapPin size={18}/> Streckenrekorde</Link>
-    </div>
-    <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
-    <Tabs options={['Global','Land','Stadt','Städte','Crew']} current={tab} set={setTab}/>
+  const rival=value?.scores.find(s=>s.id===chosen&&s.id!==me)??value?.similar;
+  return <Screen title="Street Rankings" scene="standings" caption={<>
+    <button className="soc-season" title={season?'Ewige Bestenliste':'Aktueller Monat'} onClick={()=>switchBoard(tab,distance,!season)}>
+      <CalendarDays size={16}/> {period} <span aria-hidden>⇄</span>
+    </button>
+    <Link to="/routes" aria-label="Streckenrekorde"><MapPin size={16}/>Routen</Link>
+  </>}>
+    <Tabs options={distanceLabels} current={distance+' m'} set={t=>switchBoard(tab,parseInt(t),season)}/>
+    <Tabs options={Object.keys(scopes)} current={tab} set={t=>switchBoard(t,distance,season)}/>
     <div className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0} key={tab+distance+season}>
     {status}
     {!value&&!status&&<section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section>}
     {status&&(tab==='Land'||tab==='Stadt')&&<Link to="/rivals?tab=privacy" className="aero-button">Region und Freigabe bearbeiten</Link>}
     {value&&<>
+      {!groups&&!status&&value.mine&&rival&&<Match mine={value.mine} rival={rival} distance={distance} profile={profile}/>}
       <section className="aero-glass soc-league">
         <header>
         <h2>{tab==='Crew'?<UsersRound size={20}/>:tab==='Städte'?<Landmark size={20}/>:<Globe2 size={20}/>} {tab==='Crew'?'Deine Crew-Wertung':tab==='Städte'?'Stadt gegen Stadt':`${tab} · ${distance} m`}</h2>
@@ -48,21 +63,46 @@ function Ranking({me}:{me:string}) {
             <p>Für diese Auswahl gibt es noch keine freigegebenen Wettkampfzeiten.</p>
             <Link to={'/map?distance='+distance} className="aero-cta"><Flag size={19}/> {distance} m · Duell finden</Link>
           </div>}
-          {value.scores.map(s=><Link className={'soc-line'+(s.id===me?' soc-earned':'')} key={s.id} data-rank={s.rank} to={profilePath(s.id)}>
+          {value.scores.map(s=><div key={s.id} className={'soc-row'+(s.id===me?' soc-earned':'')}>
+            <Link className="soc-line" data-rank={s.rank} {...profile(s)}>
             <b className="soc-rank">{s.rank===1&&<Crown size={19}/>}{s.rank}</b>
             {s.id===me?<Runner userId={me} head className="soc-badge"/>:<Badge name={s.name}/>}
             <div className="soc-grow"><b>{s.name}</b>
               {(s.city||s.country)&&<small>{[s.city,s.country].filter(Boolean).join(', ')}</small>}
-            </div><strong>{sec(s.ms)}</strong></Link>)}
+            </div><strong>{sec(s.ms)}</strong></Link>
+            {value.mine&&s.id!==me&&<button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
+              aria-pressed={s.id===rival?.id} onClick={e=>{
+                select(s.id);
+                const panel=e.currentTarget.closest('.soc-results');
+                panel?.scrollTo(0,0);
+                panel?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
+              }}><Swords size={19}/></button>}
+          </div>)}
           {value.mine&&value.mine.rank>100&&<p>Deine Zeit · {sec(value.mine.ms)}</p>}
         </>}
       </section>
-      {!groups&&value.similar&&<section className="aero-glass soc-match"><h2><Swords size={19}/> Runner auf Augenhöhe</h2>
-        <Link className="soc-line" to={profilePath(value.similar.id)}><Badge name={value.similar.name}/><b className="soc-grow">{value.similar.name}</b><strong>{sec(value.similar.ms)}</strong></Link>
-        <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(value.similar.id)}>Duell anfragen</Link>
-      </section>}
-      <p className="soc-note">Pro Distanz zählt die beste freigegebene Wettkampfzeit im Testkonto. Solo und Ghost bleiben persönliche Trainingsläufe.</p>
+      <p className="soc-note">{cityMode?'Demo · Fiktive Zeiten. Im Ghost-Duell trainierst du gegen einen simulierten Gegner.':'Es zählt die beste freigegebene Wettkampfzeit pro Distanz. Solo und Ghost bleiben privat.'}</p>
     </>}
     </div>
   </Screen>;
+}
+
+// Compare exact stored times. Never turn a sub-centisecond gap into a tie.
+function Match({mine,rival,distance,profile}:{mine:Score,rival:Score,distance:number,profile:(score:Score)=>{to:string,state:object}}) {
+  const delta=mine.ms-rival.ms;
+  const gap=Math.abs(delta);
+  const difference=gap%10===0?sec(gap):gap+' ms';
+  return <section className="aero-glass soc-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
+    <div className="soc-duo">
+      <Link {...profile(mine)}><Runner userId={mine.id} head className="soc-badge"/>
+        <span>Du<strong>{sec(mine.ms)}</strong></span></Link>
+      <b aria-hidden>VS</b>
+      <Link {...profile(rival)}><span>{rival.name}<strong>{sec(rival.ms)}</strong></span>
+        <Badge name={rival.name}/></Link>
+    </div>
+    <div className="soc-pressure">
+      <strong role="status" aria-atomic="true">{delta===0?'Gleichstand':difference+(delta>0?' zurück':' vorn')}</strong>
+      <DuelLink id={rival.id} distance={distance} label="Duell anfragen"/>
+    </div>
+  </section>;
 }
