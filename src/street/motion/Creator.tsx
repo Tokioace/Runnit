@@ -49,6 +49,30 @@ const colors: Partial<Record<keyof Look, string[]>> = {
   accent: ['Lime', 'Cyan', 'Orange', 'Pink', 'Weiß', 'Lavendel'],
   fabric: ['Marineblau', 'Eisweiß', 'Blau', 'Anthrazit', 'Bordeaux', 'Smaragd'],
 };
+// Keep the active item in view when the rail shrinks after rotation.
+// Reposition only the rail itself. Scrolling the document would move Save
+// behind the dock, and re-centering on every render would fight a swipe.
+function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,field?:Option) {
+  useLayoutEffect(()=>{
+    const host=rail.current;
+    const node=host?.children[index];
+    if(!host||!(node instanceof HTMLElement))return;
+    const center=()=>{
+      const top=node.offsetTop-host.scrollTop;
+      // Preserve the familiar order in the category rail as long as
+      // the active control fits. A sample rail follows the selected item.
+      if(!field&&top>=0&&top+node.offsetHeight<=host.clientHeight)return;
+      host.scrollTop=node.offsetTop+(node.offsetHeight-host.clientHeight)/2;
+    };
+    center();
+    if(typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(center);
+    observer.observe(host);
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[rail,index,field]);
+}
+
 export default function Creator({ userId }: Identity) {
   return <Editor key={userId} userId={userId}/>;
 }
@@ -86,14 +110,9 @@ function Editor({ userId }: Identity) {
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
   const samples=useCatalogue(field,look,canTurn,strip,studio);
-  useLayoutEffect(()=>{
-    // Center selected thumbnails inside this rail only. scrollIntoView would
-    // also move the page on mobile when the keyboard or safe area changes.
-    const host=strip.current;
-    const node=host?.children[look[field]];
-    if(!host||!(node instanceof HTMLElement))return;
-    host.scrollTop=node.offsetTop+(node.offsetHeight-host.clientHeight)/2;
-  },[field,look]);
+  const categories=useRef<HTMLDivElement>(null);
+  useRailSelection(categories,sections.indexOf(section));
+  useRailSelection(strip,look[field],field);
   function openPart(key: Option) {
     if(key!=='face'&&key!=='skin')setOptics(false);
     select(key);
@@ -136,7 +155,7 @@ function Editor({ userId }: Identity) {
           </div>
           <button className="kit-glass" aria-label="Zufälliger Look" onClick={randomize}><Shuffle /></button>
         </header>
-        <div className="kit-options" role="group" aria-label="Kategorien">
+        <div ref={categories} className="kit-options" role="group" aria-label="Kategorien">
           {sections.map(({title,icon:Icon,fields})=><button key={title} aria-pressed={fields.includes(field)}
             onClick={()=>openPart(fields[0])}>
             <Icon aria-hidden/><span>{title}</span>

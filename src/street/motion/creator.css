@@ -457,3 +457,79 @@
   .run-atelier .kit-optics {bottom:100px}
   .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:21%}
 }
+
+/* A landscape phone has room beside the turntable for the controls.
+   Keep the room in one column, with the two scrollable rails beside it.
+   Reserve the lower part of the second column for Save and its live status. */
+@media (min-width:550px) and (max-height:590px) and (orientation:landscape) {
+  .run-atelier .aero-wrap {
+    position:relative;
+    --deck:clamp(280px,42%,370px);
+    --inset:clamp(5px,1vw,12px);
+    width:100%; max-width:1040px;
+    min-height:216px;container:studio / size;
+    height:calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px));
+  }
+  [data-city] .run-atelier .aero-wrap {height:calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px) + 10px)}
+  .run-atelier .kit-studio {
+    --rail:clamp(56px,9vw,74px);
+    --edge:var(--inset);
+    min-height:0; height:100%;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) var(--deck);
+    grid-template-rows:1fr minmax(94px,1fr) 76px;
+    background:
+      linear-gradient(90deg,transparent 85%,#021c40) left / calc(100% - var(--deck)) 100% no-repeat,
+      url('/street/locker.webp') left / calc(100% - var(--deck)) 100% no-repeat,
+      radial-gradient(ellipse at 92% 23%,#1377bb,#021c40 44%);
+  }
+  .run-atelier .kit-studio header,
+  .run-atelier .kit-studio .kit-selector {
+    position:relative;inset:auto;grid-column:2;align-self:center;
+    margin-inline:var(--inset);
+  }
+  .run-atelier .kit-studio header {grid-row:1;align-items:center;margin-block:0;gap:4px}
+  .run-atelier .kit-heading {min-width:0;gap:3px}
+  .run-atelier header h1 {font-size:clamp(15px,2.4vw,20px);white-space:nowrap;line-height:1.15}
+  .run-atelier .kit-models button {min-height:44px;width:clamp(62px,10vw,83px)}
+  .run-atelier .kit-studio .kit-selector {grid-row:2}
+  .run-atelier .kit-tabs span {margin-bottom:2px;font-size:13px}
+  .run-atelier .kit-current strong {font-size:clamp(15px,2.2vw,18px)}
+  .run-atelier .kit-tabs button {padding-inline:13px}
+  .run-atelier .kit-options,.run-atelier .kit-gallery {top:var(--edge);bottom:var(--edge)}
+  .run-atelier .kit-options {
+    top:50%;bottom:auto;transform:translateY(-50%);
+    max-height:min(calc(100% - 2 * var(--edge)),calc(5 * var(--row) + 8px));
+    --row:clamp(44px,18cqh,53px);
+  }
+  .run-atelier .kit-options button {font-size:clamp(11px,1.8vw,14px);height:var(--row);gap:0;padding:1px}
+  .run-atelier .kit-options,.run-atelier .kit-samples {
+    mask-image:linear-gradient(transparent,#000 6px calc(100% - 6px),transparent);
+  }
+  .run-atelier .kit-studio .kit-face {max-height:clamp(68px,31cqh,95px)}
+  .run-atelier .kit-options button svg {width:22px}
+  .run-atelier .kit-gallery {right:calc(var(--edge) + var(--deck));justify-content:center}
+  .run-atelier .kit-preview,
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {
+    inset:3% calc(var(--rail) + var(--deck)) 13% var(--rail);
+  }
+  .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:46px}
+  .run-atelier .kit-studio .kit-fit {left:calc((100% - var(--deck)) / 2);top:3px}
+  .run-atelier .kit-studio .kit-optics {top:auto;bottom:2px}
+  .run-atelier .kit-actions, .run-atelier .kit-actions+p {
+    position:absolute;right:var(--inset);width:calc(var(--deck) - 2 * var(--inset));
+    bottom:30px;gap:4px;margin:0;
+  }
+  .run-atelier .kit-actions button.aero-cta {font-size:clamp(14px,2vw,17px);min-height:44px;line-height:1.05}
+  .run-atelier .kit-actions button.aero-cta svg {display:none}
+  .run-atelier .kit-actions+p {bottom:0;min-height:28px;display:grid;align-content:center;font-size:12px}
+}
+@container studio (max-height:250px) {
+  .run-atelier .kit-studio header h1 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@container studio (max-height:240px) {
+  .run-atelier .kit-options {max-height:calc(4 * var(--row) + 8px)}
+  .run-atelier .kit-current button {min-height:44px}
+  .run-atelier .kit-studio .kit-selector {top:2px}
+  .run-atelier .kit-actions {bottom:28px}
+}
