@@ -250,3 +250,7 @@ Die bisherige gelb-schwarze Fläche verdeckte die Trikots. Ein niedrigeres, schm
 ## V37 · A · Ortung in der Lobby
 
 In der alten Ansicht blieb bei einem abgebrochenen GPS-Empfang die Anzeige „GPS ausstehend“ stehen. Die Taste war nur auf der Karte hinter der Lobby verfügbar. Der neue zweizeilige Schalter zeigt den Grund an. Nach der Messung wechselt er zur grünen Genauigkeitsangabe. In der ersten Queransicht fehlten die unteren Ausstiege. Jetzt stehen sich Zak und Zoe auf der linken Seite gegenüber, die Spieler und Aktionen belegen die rechte Seite. Das zweite Motiv wurde nach dem Vergleich auf volle Höhe gebracht.
+
+## V38 · A · Das Hauptmenü auf kleinem Raum
+
+Die Demo verdeckte bei 320 × 568 px ganze Ranglistenzeilen. Nach dem Umbau endet die letzte Kachel bei 454 px, die feste Navigationsfläche beginnt bei 463 px. Die erste Querfassung schnitt Bewertungen und Bedienelemente im unteren Bereich ab. Die endgültige Aufteilung lässt bei 844 × 390 px 18 px zwischen Karten und Menü. Im Review störte der Ortsname am Gesicht. Für kurze Geräte wurde der Läufer nach links versetzt, die Tagline im Querformat auf eine Zeile gesetzt und die DNA-Grafik vergrößert.
