@@ -358,3 +358,7 @@ Die pausierte Suche nutzt den bestehenden Dialog und bietet den expliziten Neust
 ## V64 · Ghost-Duell
 
 Bei 568 × 320 verdeckte der Titel beide Visiere und die Starttaste lag unter dem sichtbaren Bereich. Die Gegenüberstellung von Zak und Zoe füllt jetzt den linken Bildraum. Die drei Zielzeiten und die Starttaste rechts bleiben erreichbar. Nach Sichtung den Umbruch der Einheiten korrigiert, den karierten Streifen vom Schließen-Symbol getrennt und die Niederlage mit vierstelliger Zeit geprüft.
+
+## V65 · Verlorene Bestätigung
+
+Der Fehlertext nennt einen konkreten Weg zurück zum eigenen Entwurf. Im lokalen Browser wurden Editor, Fortsetzung zum Start und die private Bahnsuche nach unterbrochener Bestätigung geprüft. Bei der Bahnsuche ist der gestrichelte Abschnitt hinter B auf dunklem Hintergrund zu schwer erkennbar. Das bleibt für V66 offen.
