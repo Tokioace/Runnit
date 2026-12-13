@@ -254,3 +254,7 @@ In der alten Ansicht blieb bei einem abgebrochenen GPS-Empfang die Anzeige „GP
 ## V38 · A · Das Hauptmenü auf kleinem Raum
 
 Die Demo verdeckte bei 320 × 568 px ganze Ranglistenzeilen. Nach dem Umbau endet die letzte Kachel bei 454 px, die feste Navigationsfläche beginnt bei 463 px. Die erste Querfassung schnitt Bewertungen und Bedienelemente im unteren Bereich ab. Die endgültige Aufteilung lässt bei 844 × 390 px 18 px zwischen Karten und Menü. Im Review störte der Ortsname am Gesicht. Für kurze Geräte wurde der Läufer nach links versetzt, die Tagline im Querformat auf eine Zeile gesetzt und die DNA-Grafik vergrößert.
+
+## V39 · A · Verabredungen
+
+In der alten Aufnahme landete die Crew-Kachel beim neuesten Text. Selbst der Terminlink zeigte nur den Anfang der älteren Seite. Die Abstimmung steht jetzt direkt im sichtbaren Chat, beide Zeiten stehen nebeneinander und die gewählte Variante hat ein Häkchen. Der erste Entwurf der Demo zeigte eine übergroße Zusagefläche. Die nächste Version schnitt den Punkt am Nordufer und die Runde an. Nach Korrektur des Ausschnitts und einer zweiten Prüfung des Höhenpfeils sind beide lesbar. Die öffentliche Kartenposition wird in der Demo nur illustriert.

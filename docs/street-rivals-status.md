@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V38 · Code der Web-App `362a428f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V39 · Code der Web-App `c0aeecd5` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V38
+## Aktueller Prüfstand V39
+
+- Startseite, Posteingang und Termine öffnen bei einem gespeicherten Plan genau dessen Beitrag. Gelöschte oder unzugängliche Beiträge führen zu einem Hinweis. Der ausgewählte Zeitpunkt ist hervorgehoben. Der Wechsel zum aktuellen Chat bleibt explizit. Bei einer anstehenden Abstimmung lädt der Startbildschirm direkt das Crew-Bild. Im lokalen Kaltstart mit der Demo entfiel eine Bildantwort über 154.196 Byte.
+- Die Demo öffnet Sunset Cup und Night Dash im jeweiligen Chat. Die Illustration für Treffpunkt und Runde verwendet dieselbe Karte wie bei der Entdeckung. Die Teilnahme und der Testlauf bleiben Simulationen. Keine Übernahme ins Konto.
+- Lokale Browsertests mit 123 Testnachrichten, Ziel an Position 62, Lesebestätigung erst auf Anforderung, fehlendem Beitrag, Zugriffsentzug, Übergang zum nächsten Termin mit simulierter Uhr. 13 Home-Formate, Demo, zehn Kartenformate und Profile, TypeScript, beide Builds, 1.724 Tests und neun gebündelte API-Prüfungen bestanden. Nach Austausch eines defekten Pfeilzeichens nochmals Street-Build, TypeScript, beide Crew-Fälle und neun gebündelte API-Prüfungen.
+- Nächster Schritt im isolierten Zweig ist die Nahaufnahme des 3D-Creators. Gesichtsform, Mund und die stark regelmäßigen Haaransätze mit und ohne Visier vergleichen.
+
+## V38
 
 - Kleine Demo-Startseiten lassen die Überschrift „Nächstes Rennen“ zugunsten der vollständigen Auswahl und aller drei Plätze weg. Die Navigation bleibt unverändert. Zwischen 620 px Breite und 540 px Höhe im Querformat teilen sich Läufer und Sprint links, die Vergleiche und Rangliste rechts den sichtbaren Bereich. Abgesenkte Reflexe an den Glaskanten.
 - Lokales Chromium mit dreizehn Formaten und drei Distanzen. Getestet wurden die Mittelpunkte der Bedienelemente, die Unterkante zur Navigation und stabile Positionen. Drei Gestaltungsdurchgänge, beide Coaches und erneuter Aufruf nach dem Wechsel zum 50-m-Duell bestanden. Reine CSS- und Browserprüfungsänderung. Bei größerer Systemschrift, sehr kurzen Viewports oder langen Namen ist Scrollen weiter möglich.
-- Nächster Schritt im isolierten Zweig ist die Doppelanforderung der Hintergrundbilder für die Crew-Kachel beim ersten Laden.
 
 ## V37
 
@@ -208,7 +214,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V38 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V39 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
