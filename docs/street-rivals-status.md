@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V145 · Code der Web-App `99fe139e` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V146 · Code der Web-App `f977e929` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V145
+## Aktueller Prüfstand V146
+
+- Bei echtem Fix und anschließendem POSITION_UNAVAILABLE blieb die Kamera beim letzten Punkt stehen. Der kontrollierte Test zählt jetzt eine statt null frischer Abfragen. Kein zusätzlicher Watch, keine Lücke bei Widerruf, Hintergrund oder laufendem Startsampler. Alte Erfassungszeiten bleiben alt.
+- Zurück zur gemeinsamen createDuel-Funktion mit einmaligem Schreibversuch nach Standort- und Kontoprüfung. Bei privater Einladung ausschließlich reservierter Test-RPC. Bestehende Prüfungen für Radius, Frist und Wiederanmeldung bleiben aktiv.
+- Lokale Pins, GPS-Szenarien, 36 Schutz- und Fachtests, privater Ablauf und alle sechs Host-Varianten bestanden. Vorher zweimal sporadischer Ausfall der Langdruckauswahl bei Signalverlust, einmal auch nach Einbau der einzelnen Nachforderung. Die separat untersuchte Browseremulation hielt den Messzeitpunkt trotz unveränderter Position fest. Der erfolgreiche Wiederholungslauf ersetzt weder ein reales iPhone noch den Feldtest an Punkt A.
+- Nächster Schritt im isolierten Zweig ist die Absicherung nach Kontowechsel aus einer privaten Einladung.
+
+## V145
 
 - Direktchat mit 1v1-Sprint. Nach Zusage setzt nur der Autor den Startpunkt für das Paar. Karte ab 60 Min. vorher bis 60 Min. danach, Pin höchstens 60 Min. ab Erstellung. Beide müssen noch Ready bestätigen. Crew-Plan verweist ausdrücklich auf die offene Karte. Die bestehenden öffentlichen Angebote bleiben verfügbar.
 - Separater RPC im isolierten SQLite-Dienst. Prüft beide Konten, Mitgliedschaften, Blockierung, Slot, Zustimmung, Distanz und Absender. Absage, Austritt, Blockieren und Terminwechsel löschen die offene Position. Bei Beitritt erlöschen Pin und Einladungsdaten. Kein Eingriff in produktive Tabellen oder GPS-Messlogik.
 - Drei Browserkonten mit synthetischer Position und Testkarte. Vorher öffentlicher POST und fremdes Konto sah den Punkt. Danach eine private Erstellung, kein fremder Zugriff, zweites Konto mit anderem öffentlichen Rennen separat gekennzeichnet, anschließend beide in der Ready-Lobby. 44 lokale Tests bestanden. Öffentliche Hostprüfung nach zwei bestandenen Fällen bei GPS-Signalverlust unterbrochen. Separater Test reproduziert die Lücke nach einem korrekten Fix mit anschließendem POSITION_UNAVAILABLE.
-- Nächster Schritt im isolierten Zweig ist die gezielte Wiederaufnahme nach GPS-Ausfall und die erneute Host-Prüfung. Letzte bereitgestellte Vorschau V144.
 
 ## V144
 
@@ -760,7 +766,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V145 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V146 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
