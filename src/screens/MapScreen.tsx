@@ -687,20 +687,34 @@ function mapGpsQuality(coords: Coordinates | null, at: number) {
   } : null, at);
 }
 
-function DuelGpsSignal({ coords, denied }: {coords: Coordinates | null; denied: boolean}) {
+// A stationary phone can go silent without an error callback. Expire the
+// displayed accuracy once for both the map and its lobby, without GPS polling.
+function useDisplayedGps(coords: Coordinates | null) {
   const [, update] = useState(0);
   const fix = mapGpsQuality(coords, Date.now());
   useEffect(() => {
-    if (fix.issue !== 'ready' || fix.ageMs === null) return;
-    const timer = window.setTimeout(() => update(n => n + 1), MAX_LIVE_FIX_AGE_MS - fix.ageMs + 1);
+    if (!coords || fix.issue !== 'ready') return;
+    const timer = window.setTimeout(() => update(n => n + 1),
+      Math.max(0, (coords.sampledAtMs ?? 0) + MAX_LIVE_FIX_AGE_MS + 1 - Date.now()));
     return () => window.clearTimeout(timer);
   }, [coords, fix.issue]);
+  return fix;
+}
+
+function DuelGpsSignal({ fix, problem, retry }: {
+  fix: ReturnType<typeof mapGpsQuality>; problem: string | null; retry?: VoidFunction;
+}) {
   const accuracy = fix.accuracyM === null ? '' : '± ' + Math.ceil(fix.accuracyM) + ' m';
-  return <span className="st-duel-gps" data-ready={fix.issue === 'ready'}>
-    GPS {denied ? 'gesperrt' : fix.issue === 'ready' ? accuracy :
-      fix.issue === 'poor-accuracy' ? accuracy + ' · ungenau' :
-      fix.issue === 'stale' ? 'veraltet' : 'ausstehend'}
-  </span>;
+  const ready = !problem && fix.issue === 'ready';
+  const status = problem ?? (ready ? 'GPS ' + accuracy :
+    fix.issue === 'poor-accuracy' ? accuracy + ' · ungenau' :
+    fix.issue === 'stale' ? 'GPS veraltet' : 'GPS ausstehend');
+  if (!ready && retry) return <button type="button" className="st-duel-gps" data-ready="false"
+    aria-label="GPS erneut prüfen" aria-describedby="duel-gps-cause" onClick={retry}>
+    <b id="duel-gps-cause">{status}</b>
+    <em>↻ Erneut prüfen</em>
+  </button>;
+  return <span className="st-duel-gps" data-ready={ready}>{status}</span>;
 }
 
 // Main Screen
@@ -709,8 +723,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const { coords, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
   const [sessionProblem, setSessionProblem] = useState(false);
   const retrySession = useRef<VoidFunction | null>(null);
-  const requestOnce = () => retrySession.current ? retrySession.current() : locate();
+  const requestOnce = () => retrySession.current ? retrySession.current() : locate(street);
   const userCoords = validMapPoint(coords) ? coords : null;
+  const candidate = locationError || locating ? null : recentFixes[0] ?? null;
+  const displayedGps = useDisplayedGps(street ? candidate : null);
+  const oldPin = Boolean(street && userCoords && displayedGps.issue !== 'ready');
   const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
     : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
@@ -721,6 +738,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const accuracy = userCoords?.accuracyMeters;
   const gpsStatus = sessionProblem ? 'GPS pausiert' : locating ? 'GPS wird gesucht …'
     : locationProblem ? userCoords ? 'Letzter Standort' : 'GPS nicht verfügbar'
+    : oldPin ? displayedGps.issue === 'poor-accuracy' ? 'GPS ungenau' : 'Letzter Standort'
     : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
       ? 'GPS ± ' + Math.ceil(accuracy) + ' m' : 'Standort ermittelt')
     : 'Noch kein Standort ermittelt';
@@ -800,10 +818,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     let away = false;
     const checking = createMeasurementLifetime();
     let requireFresh = false;
+    const retry = () => {
+      requireFresh = true;
+      void resume();
+    };
     const suspend = () => {
       requireFresh = true;
       checking.close();
-      retrySession.current = resume;
+      retrySession.current = retry;
       discoveryLifetime.current?.abort();
       liveUserCoordsRef.current = null;
       setDiscoveryCoords(null);
@@ -846,7 +868,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     window.addEventListener('storage', accountChanged);
     // Returning via the dock can remount the map while the parent still
     // has a runner from before an offline check. Verify the cookie again.
-    retrySession.current = resume;
+    retrySession.current = retry;
     if (document.visibilityState === 'visible') void resume();
     else suspend();
     return () => {
@@ -912,7 +934,6 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const replayId = race.status === 'idle' ? null : race.duelId;
   const replay = useMemo(() => street && replayId ? createDuelReplay() : null, [authUser?.id, replayId]);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
-  const candidate = locationError || locating ? null : recentFixes[0] ?? null;
   const lastCandidate = useRef(candidate);
   React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
   useEffect(() => {
@@ -941,7 +962,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       stop?.();
     };
   }, [countdownDeadline, sampleStart, locating, locationError]);
-  const gpsSignal = street ? <DuelGpsSignal coords={candidate} denied={locationError === 'denied'}/> : null;
+  // The modal hides the map controls. Reuse the guarded fresh request here.
+  // During countdown the start sampler owns acquisition, so only show status.
+  const gpsProblem = sessionProblem ? 'GPS pausiert' : insecureContext ? 'HTTPS nötig'
+    : unsupported ? 'Kein GPS' : locating ? 'GPS-Suche …'
+    : locationError === 'denied' ? 'GPS gesperrt' : locationError === 'timeout' ? 'GPS-Zeitlimit'
+    : locationError ? 'Kein Signal' : null;
+  const gpsSignal = street ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
+    retry={!matchOverlay && !locating && !insecureContext && !unsupported
+      ? requestOnce : undefined}/> : null;
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
@@ -2428,7 +2457,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           <span role="status" style={{ top: 'calc(var(--runnit-map-tools-top) + 6px)' }}
             className="pointer-events-none absolute left-3 z-[930] flex min-h-9 max-w-[calc(100%-155px)] items-center gap-2 rounded-xl border border-cyan-100/60 bg-[#092c55]/95 px-3 text-xs font-bold text-white shadow-md">
             <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' +
-              (locationProblem ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
+              (locationProblem || oldPin ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
             {gpsStatus}
           </span>
           {(locationProblem || mapTilesUnavailable) && (
@@ -2480,6 +2509,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onViewChange={setArcadeMapView}
         cityName={cityName}
         hasGps={Boolean(userCoords && !locationProblem && !locating)}
+        lastPosition={oldPin}
         camera={mapCamera}
         entries={arcadeRuns}
         selectedId={selectedRunId}

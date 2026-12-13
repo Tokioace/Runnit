@@ -13,7 +13,7 @@ page.setDefaultTimeout(7500)
 const runner={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b0',name:'QA Runner'}
 const errors=[]
 page.on('pageerror',error=>errors.push(error.message))
-let session=runner,holdDiscovery
+let session=runner,holdDiscovery,match,readyRequests=0
 const visible=value=>page.evaluate(value=>{
   Object.defineProperty(document,'visibilityState',{get:()=>value?'visible':'hidden',configurable:true})
   Object.defineProperty(document,'hidden',{get:()=>!value,configurable:true})
@@ -54,8 +54,10 @@ try{
     if(url.pathname!=='/api/street')return route.continue()
     const {action,data}=route.request().postDataJSON()
     if(data.path==='rpc/get_duels_nearby')await holdDiscovery
+    if(data.path==='rpc/ready_for_duel')readyRequests++
     const json=action==='session'?await session:
-      data.path==='rpc/street_duel_feed'?{rows:[],retired:[]}:
+      data.path==='rpc/street_duel_feed'?{rows:match?[match]:[],retired:[]}:
+      match&&data.path==='duels'&&data.search.includes('eq.matched')?[match]:
       action==='sprint'?[]:action==='outfit.load'?null:{}
     return route.fulfill({status:json==='offline'?503:200,contentType:'application/json',body:JSON.stringify(json)})
   })
@@ -123,6 +125,10 @@ try{
   session=runner
   await page.getByRole('button',{name:'Sitzung erneut prüfen'}).click()
   await page.waitForFunction(()=>watches.at(-1).active)
+  assert.equal(await page.evaluate(()=>watches.at(-1).options.maximumAge),0)
+  await page.evaluate(()=>fix(20.8,-1,Date.now()-2000))
+  await settle()
+  assert.deepEqual(await positions(),[20,20],'offline retry must not reuse a pre-check position')
   await page.evaluate(()=>fix(21))
   await page.waitForFunction(()=>sent.length===3)
 
@@ -161,6 +167,46 @@ try{
   assert.deepEqual(await positions(),[20,20,21,21.1])
   assert.deepEqual(errors,[])
   console.log('PASS Street 1v1 GPS privacy: hidden callbacks, aborted discovery, page restore, offline retry and logout')
+
+  // The map's own retry is behind the modal. Recover in the actual lobby
+  // without withdrawing from the duel or declaring the runner ready.
+  session=runner
+  match={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b2',host_user_id:runner.id,
+    challenger_user_id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b1',status:'matched',
+    target_distance_m:60,host_ready:false,challenger_ready:false,start_at:null}
+  await page.goto('/map?distance=60')
+  const lobby=page.locator('.race-arcade-lobby')
+  const retry=lobby.getByRole('button',{name:'GPS erneut prüfen',exact:true})
+  const fresh=lobby.locator('.st-duel-gps[data-ready=true]')
+  await lobby.waitFor()
+  await page.waitForFunction(()=>watches.some(w=>w.active))
+  const recover=async()=>{
+    const previous=(await watches()).length
+    await retry.tap()
+    await page.waitForFunction(count=>watches.length>count,previous)
+    assert.deepEqual(await watches(),[...Array(previous).fill(false),true],'retry must replace the old watch')
+    assert.equal(await page.evaluate(()=>watches.at(-1).options.maximumAge),0)
+    await page.evaluate(()=>fix(23,-2))
+    await settle()
+    assert.equal(await fresh.count(),0,'a late fix from the retired watch must not restore GPS')
+    await page.evaluate(()=>fix(24))
+    await fresh.waitFor()
+    assert.match(await fresh.innerText(),/±\s*4\s*m/)
+  }
+  await page.evaluate(()=>watches.at(-1).fail({code:2}))
+  await recover()
+  // A stationary phone may stop reporting without an explicit GPS error.
+  await fresh.waitFor({state:'hidden'})
+  await page.getByText('Letzter Standort',{exact:true}).waitFor()
+  await recover()
+  for(const code of [3,1]){
+    await page.evaluate(code=>watches.at(-1).fail({code}),code)
+    await recover()
+  }
+  assert.equal(readyRequests,0)
+  assert.ok(!(await positions()).includes(23))
+  assert.deepEqual(errors,[])
+  console.log('PASS Street 1v1 lobby: GPS retry after unavailable, stale, timeout and denied, no implicit Ready')
 }finally{
   await browser.close()
 }

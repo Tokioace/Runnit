@@ -14,10 +14,11 @@ export function mapHeadingForCamera(
   cityName: string | null,
   hasGps: boolean,
   view: 'map' | 'list',
+  lastPosition = false,
 ): MapHeading {
   const nearby = {
     title: 'RENNEN IN DEINER NÄHE',
-    subtitle: hasGps
+    subtitle: lastPosition ? 'Entfernungen vom letzten Standort' : hasGps
       ? cityName || 'GPS-Standort ermittelt'
       : 'Standort für genaue Entfernungen aktivieren',
   };

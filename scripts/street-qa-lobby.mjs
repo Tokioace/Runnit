@@ -86,6 +86,9 @@ try{
   for(const [w,h] of [[390,844],[375,667],[320,568],[320,504],[440,956],[375,812],[393,852],[402,874],[414,896],[430,932]]){
     await shot(a.page,'host',w,h,[390,320,440].includes(w)||h===667)
   }
+  for(const [w,h] of [[568,320],[667,375],[844,390],[932,430]]){
+    await shot(a.page,'landscape',w,h)
+  }
   await shot(b.page,'guest',390,844)
   if(!baseline){
     const waiting=page=>page.locator('.race-arcade-help[role=status]')
