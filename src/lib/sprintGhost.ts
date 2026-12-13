@@ -51,7 +51,7 @@ export function recordedSprint(state: GpsSprintState, trace: readonly Fix[]): Sp
   return decodeGhost(state.targetMeters, { timeMs, points });
 }
 
-const ghostKey = (userId: string, distance: number) => `runnit:street:sprint:v1:${userId}:${distance}`;
+export const ghostKey = (userId: string, distance: number) => `runnit:street:sprint:v1:${userId}:${distance}`;
 
 export function getSprintGhost(userId: string, distance: number): SprintGhost | null {
   if (!userId || !isSprintDistance(distance)) return null;

@@ -21,6 +21,7 @@ import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
 import { Crest, pinnedAward } from './ui/Award'
 import { profilePath } from './social/shared'
+import FormGraph from './social/FormGraph'
 import './ui/aero.css'
 import './street.css'
 
@@ -118,33 +119,71 @@ function Login(){
     </div>
   </main>
 }
+// The existing profile response includes the same chronological sprint
+// series shown in Form. Keep older snapshots without these fields usable.
+type PersonalStats={
+  distance:number
+  records:Partial<Record<number,number>>
+  form?:number[]
+  dna:{speed:number|null,acceleration?:number|null,wins:number,duels:number}
+}
+function ProfileForm({data,href}:{data:PersonalStats,href:string}){
+  const {distance,records,dna,form=[]}=data
+  const best=records[distance]
+  if(!best&&!form.length&&!dna.duels&&dna.speed==null&&dna.acceleration==null){
+    return <Link className="st-form st-first-time" to={'/races?mode=solo&distance='+distance}>
+      <strong>Bestzeit · {distance} m</strong>
+      Noch keine Zeit
+      <span>Zum Solo-Sprint <ChevronRight size={17} aria-hidden/></span>
+    </Link>
+  }
+  function metric(value:number|null|undefined,unit:string,factor=1){
+    return value!=null&&Number.isFinite(value)
+      ? <>{(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} <span>{unit}</span></>
+      : 'Offen'
+  }
+  return <Link className="st-form" to={href+'&tab=form'}>
+    <dl>
+      <div><dt>Bestzeit · {distance} m</dt><dd>{best ? formatRaceTime(best) : 'Noch offen'}</dd></div>
+      <div><dt>Top-Speed</dt><dd>{metric(dna.speed,'km/h',3.6)}</dd></div>
+      <div><dt>Antritt</dt><dd>{metric(dna.acceleration,'m/s²')}</dd></div>
+      <div><dt>1v1-Siege</dt><dd>{dna.duels?dna.wins+' / '+dna.duels:'Offen'}</dd></div>
+    </dl>
+    {form.length>1&&<FormGraph form={form} caption={form.length+' Läufe · 28 Tage'}/>}
+    <span className="sr-only">Form über {distance} m öffnen</span>
+    <ChevronRight className="st-form-next" size={18} aria-hidden/>
+  </Link>
+}
 function Profile({userId,name}:Account){
   const [error,warn]=useState('')
   const {snapshot, failed, refresh} = useSnapshot(userId, false)
   const data = snapshot?.profile
-  const best = data?.records[data.distance]
   const pin = pinnedAward(userId,data?.medals)
   const earned = data?.medals?.filter(m=>m.earned).length ?? 0
   const dna = userId ? profilePath(userId)+(data?'?distance='+data.distance:'') : ''
   const coach=getCoach(userId)
   return <main className="aero-page st-club"><div className="aero-wrap st-stack">
-    <header className="st-sign"><Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link><Wordmark/></header>
+    <header className="st-sign">
+      <Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link>
+      <Wordmark/>
+      {userId&&!pin&&data?.medals?.length?<Link className="st-award" to={dna+'&tab=awards'}>
+        <Crest/><span className="sr-only">Medaillen </span><small>{earned} von {data.medals.length}</small>
+      </Link>:null}
+    </header>
     <section className="st-identity">
       <div className="st-plinth"><Runner userId={userId} className="st-me"/></div>
       <div className="st-entry">
-        {userId && data?.medals?.length ? <Link className="st-award" to={dna+'&tab=awards'}>
-          <Crest award={pin}/>
-          <span>{pin?<><small>Mein Abzeichen</small>{pin.name}</>:<>Medaillen<small>{earned} von {data.medals.length} verdient</small></>}</span>
-          <ChevronRight size={17} aria-hidden="true"/>
-        </Link>:<small>RUNNER PROFIL</small>}
+        {!userId&&<small>RUNNER PROFIL</small>}
         <h1 className={(name?.length??0)>11?'st-long':''}>{name||'Gast'}</h1>
         {!userId&&<p className="st-guest">Gestalte deinen Runner. Mit einem Testkonto kannst du Bestzeiten sammeln und Rivalen herausfordern.</p>}
         {data && <div className="sr-welcome"><Level {...data}/></div>}
+        {pin?<Link className="st-award" to={dna+'&tab=awards'}>
+          <Crest award={pin}/>
+          <span><small>Mein Abzeichen</small>{pin.name}</span>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </Link>:null}
         {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
-        {data && <dl className="st-form">
-          <div><dt>Bestzeit · {data.distance} m</dt><dd>{best ? formatRaceTime(best) : 'Noch offen'}</dd></div>
-          <div><dt>1v1 · Siege</dt><dd>{data.dna.wins} / {data.dna.duels}</dd></div>
-        </dl>}
+        {data && <ProfileForm data={data} href={dna}/>}
         <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
       </div>
     </section>

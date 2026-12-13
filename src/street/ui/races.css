@@ -38,6 +38,8 @@
 .sr-mode-art,.sr-race-hero::before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 17%;z-index:-2}
 .sr-race-hero[data-mode=ghost] .sr-mode-art {mix-blend-mode:screen;object-fit:contain;object-position:88% 0}
 .sr-race-hero[data-mode=solo] .sr-mode-art {object-position:60% 8%}
+.sr-race-hero[data-mode=live] .sr-mode-art {object-position:right 19%}
+.sr-race-hero[data-mode=live] .sr-speedtype {width:39%}
 .sr-race-hero::before {
   content:"";z-index:-1;pointer-events:none;border-radius:inherit;
   background:linear-gradient(90deg,#001937ad,transparent 58%),linear-gradient(transparent 46%,#01284d44 65%,#01284d 96%);
@@ -179,3 +181,53 @@ body:has(.sr-search[open]) {overflow:hidden}
 
 .sr-practice a>span {display:grid;line-height:1.04}
 .sr-practice small {font-size:.77rem;font-weight:620;text-transform:none;letter-spacing:normal}
+
+.sr-race-setup [aria-live] span svg {display:inline;vertical-align:-3px;margin-right:6px;color:var(--aero-cyan)}
+.sr-race-setup [aria-live] span b {color:var(--aero-lime);white-space:nowrap;margin-left:.2em}
+.sr-city-targets {display:grid;gap:var(--race-gap);min-height:132px}
+.sr-mark {
+  display:flex;align-items:center;padding-right:10px;overflow:hidden;
+  background:linear-gradient(96deg,#00599470,#002454ed 34%,#02204dbd 72%,#01387677),
+    url('/street/lanes.webp') center 74%/cover;
+  border-color:#c3f6ff;
+}
+.sr-mark>a:first-child {display:flex;align-items:center;flex:1;gap:6px;min-height:78px}
+.sr-mark img {align-self:end;width:clamp(54px,19vw,84px);height:auto;filter:drop-shadow(1px 0 3px #1bc3ff)}
+.sr-mark small,.sr-mark strong,.sr-mark span {display:block;font:italic 780 .84rem/1.2 var(--aero-font)}
+.sr-mark small {text-transform:uppercase;letter-spacing:.04em;color:#a6f6ff}
+.sr-mark strong {font-size:clamp(1rem,4.4vw,1.3rem);margin-block:2px}
+.sr-mark strong i {color:var(--aero-lime);white-space:nowrap}
+.sr-mark span {display:flex;align-items:center;gap:3px;font-weight:600}
+.sr-mark .aero-button {padding:6px 11px;font-size:.95rem;gap:5px}
+.sr-map-strip {
+  display:flex;align-items:center;gap:6px;min-height:48px;padding:5px 12px;
+  background:linear-gradient(100deg,#001c49ee,#003478c9 59%,#012c494d),url('/street/track-field.webp') center 36%/cover;
+  text-shadow:0 2px 3px #00102c;font-size:clamp(.85rem,3.8vw,1.15rem);font-weight:780;font-style:italic;
+}
+.sr-map-strip svg:first-child {color:var(--aero-lime)}
+.sr-map-strip svg:last-child {margin-left:auto}
+@media (max-width:365px) {
+  .sr-mark .aero-button {font-size:.87rem;padding:6px 9px}
+  .sr-mark .aero-button svg {display:none}
+  .sr-mark img {width:52px}
+  .sr-mark strong {font-size:.95rem}
+  .sr-mark small,.sr-mark span {font-size:.8rem}
+  .sr-map-strip {padding-inline:7px;gap:4px}
+}
+@media (max-height:740px) {
+  .sr-city-targets {min-height:110px}
+  .sr-mark>a:first-child {min-height:64px}
+  .sr-mark img {max-width:60px}
+  .sr-map-strip {min-height:44px}
+}
+@media(min-height:741px) and (max-width:879px){
+  .sr-races[data-city] .sr-race-hero {min-height:clamp(160px,calc(100svh - 620px),268px)}
+  .sr-races[data-city] .sr-race-setup p[aria-live] {min-height:1.55em}
+}
+
+@media (min-height:621px) and (max-height:740px) and (max-width:879px) {
+  .sr-races[data-city] {--race-gap:5px}
+  .sr-races[data-city] .sr-race-hero {min-height:clamp(119px,calc(100svh - 550px),170px);gap:4px;padding-top:7px}
+  .sr-races[data-city] .sr-speedtype {width:40%}
+  .sr-races[data-city] .sr-race-setup p[aria-live] {min-height:1.35em}
+}

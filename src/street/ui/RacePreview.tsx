@@ -78,7 +78,7 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
 
 // Cosmetic clock only. The preview has no sensor, race, ticket or persistence API.
 function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>void;trial?:Trial}) {
-  const {search}=useLocation()
+  const {search,state}=useLocation()
   const [stadium,setStadium]=useState(()=>!!trial||new URLSearchParams(search).get('view')==='stadium')
   const full=!trial&&!path&&new URLSearchParams(search).get('start')==='1'
   const [entry,enter]=useState(()=>full||(!trial&&!path&&new URLSearchParams(search).get('finale')==='1'))
@@ -246,7 +246,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         :<button className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(state?.fromSetup?'Zur Rennwahl':trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }

@@ -1,15 +1,19 @@
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint } from './sprintSelection';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
+import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
+import { getSprintGhost, ghostKey } from '../../lib/sprintGhost'
+import { formatRaceTime } from '../../lib/runnerHistory'
 import { api } from '../api';
 import { SPRINT_DISTANCES, type SprintDistance as Distance } from '../../lib/sprintDistance';
 import { cityMode } from '../city/mode'
 import { nearbyTracks, sprintFinish, type Track } from './sprintLocations';
 import './races.css';
 
+const CityTarget = lazy(() => import('../city/CityTarget'))
 const TrackMap = lazy(() => import('./TrackMap').catch(() => ({
   default: () => <p role="status">Kartenvorschau nicht verfügbar.</p>,
 })));
@@ -131,15 +135,52 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
   </section>;
 }
 
+// The local training ghost can change in another tab without a server
+// event. Refresh only the matching record and never cache it across owners.
+function useGhostTime(userId:string|undefined,distance:Distance){
+  const [revision,update] = useState(0)
+  useEffect(()=>{
+    if(cityMode || !userId)return
+    const refresh=()=>update(n=>n+1)
+    const key=ghostKey(userId,distance)
+    const changed=(e:StorageEvent)=>{
+      if(e.key===null||e.key===key)refresh()
+    }
+    const stop=subscribeVisibleRefresh(refresh,window,document)
+    window.addEventListener('storage',changed)
+    return ()=>{
+      stop()
+      window.removeEventListener('storage',changed)
+    }
+  },[userId,distance])
+  return useMemo(()=>!cityMode&&userId ? getSprintGhost(userId,distance)?.timeMs : undefined,[userId,distance,revision])
+}
+
 export default function Races({ userId }: { userId?:string }) {
   const [params, setParams] = useSearchParams();
   const {distance,mode:selected}=sprintSelection(params.toString(),60)
   const mode = modes.find(item => item.id === selected.id) ?? modes[0];
   useEffect(()=>rememberSprint('distance='+distance+'&mode='+mode.id),[distance,mode.id]);
   const map = '/map?distance='+distance;
-  const href = cityMode&&mode.id!=='live'?'/demo?distance='+distance+(mode.id==='solo'?'&view=stadium&start=1':'&duel=1'):mode.id === 'live' ? '/map?distance='+distance : '/ghost-run?mode='+mode.id+'&distance='+distance;
+  const localTime = useGhostTime(userId,distance)
+  const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime
+  const live = mode.id==='live'
+  const solo = mode.id==='solo'
+  let href = live ? map : '/ghost-run?mode='+(firstSolo?'solo':mode.id)+'&distance='+distance
+  let label = live ? 'Zur Duellkarte' : mode.name+' starten'
+  let hint: React.ReactNode = mode.hint
+  if(cityMode){
+    if(!live)href='/demo?distance='+distance+(solo?'&view=stadium&start=1':'&duel=1')
+    label='Demo · '+(live?'Duellkarte':solo?'Sprint starten':'Ghost-Duell')
+    hint=live?'Wähle einen Treffpunkt auf der Demo-Karte.':solo?'Sieh dir den Sprint im Stadion an.':'Schlag den Ghost mit deinem Reaktionsstart.'
+  }else if(firstSolo){
+    hint='Speichere zuerst einen Solo-Lauf als Ghost.'
+    label='Solo für Ghost starten'
+  }else if(!live&&localTime){
+    hint=<><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></>
+  }
   const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
-    <Play size={18} fill="currentColor" aria-hidden /> {cityMode?'Demo · '+(mode.id==='live'?'Duellkarte':mode.id==='solo'?'Sprint starten':'Ghost-Duell'):userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
+    <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   const preview = <div className="sr-practice">
     <Link className={userId?'sr-demo-link':'aero-cta'} to={'/demo?distance='+distance+'&duel=1'} state={{fromPicker:true}}>
@@ -149,7 +190,7 @@ export default function Races({ userId }: { userId?:string }) {
       <Play size={16}/> <span>Vorschau<small>Ohne GPS</small></span>
     </Link>
   </div>;
-  return <main className="aero-page sr-races">
+  return <main className="aero-page sr-races" data-city={cityMode || undefined}>
     <div className="aero-wrap">
       <header>
         <Link to="/" className="aero-glass" aria-label="Zur Startseite"><ArrowLeft aria-hidden /></Link>
@@ -179,12 +220,12 @@ export default function Races({ userId }: { userId?:string }) {
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>
-            <p aria-live="polite">{mode.hint}</p>
+            <p aria-live="polite"><span>{hint}</span></p>
             {cityMode?<>{start}<Link className="sr-demo-link" to={'/start?distance='+distance}>Reaktionsstart trainieren</Link></>:userId?<>{start}{preview}</>:<>{preview}{start}</>}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
           </div>
         </section>
-        {cityMode?<Link className="aero-button" to={map}><MapIcon/>Rekorde &amp; Events in Backnang</Link>:<Locations key={userId ?? 'guest'} userId={userId} distance={distance} />}
+        {cityMode?<Suspense fallback={<div className="sr-city-targets" role="status">Rangliste wird geladen …</div>}><CityTarget distance={distance}/></Suspense>:<Locations key={userId ?? 'guest'} userId={userId} distance={distance} />}
       </div>
     </div>
   </main>;
