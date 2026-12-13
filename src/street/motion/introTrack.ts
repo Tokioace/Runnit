@@ -163,6 +163,11 @@ void main(){
     p=point;
     local=point;
     surface=vec4(tint,1.);
+    // The timing gate shares the rail batch and the tape's world origin.
+    if(normal.x>.5){
+      p.x+=915.-distanceM;
+      local=normal.yzx;
+    }else local.z=0.;
   }
   vec3 view=camera*(p-eye);
   gl_Position=vec4(view.xy*focal,view.z-14.,view.z);
@@ -269,7 +274,30 @@ vec3 details(vec3 c){
 }
 float shadow(vec2 v){return 1.-smoothstep(.0,1.,length(v*vec2(.006,.021)));}
 void main(){
-  if(pass==6.){
+  if(pass==6. && local.z>.5){
+    float u=local.x, v=local.y;
+    float rim=abs(v);
+    vec3 rgb=vec3(.012,.068,.19)+vec3(.065,.24,.41)*smoothstep(-.5,1.,v);
+    if(local.z<1.5){
+      float pattern=sin(u*.114)*sin(v*3.14159);
+      float aa=max(.012,fwidth(pattern)*.53);
+      float side=smoothstep(133.,139.,abs(u-9.*v));
+      rgb=mix(rgb,mix(vec3(.015,.055,.16),vec3(.81,.95,1.),smoothstep(-aa,aa,pattern)),side);
+      rgb=mix(rgb,vec3(.25,.68,.94),smoothstep(.84,.9,rim));
+      rgb=mix(rgb,vec3(.80,.97,1.),smoothstep(.94,.99,rim));
+      rgb+=vec3(.23,.45,.58)*smoothstep(.24,.89,v);
+      rgb+=vec3(.69,.98,.08)*(1.-smoothstep(3.,7.,abs(abs(u-9.*v)-125.)));
+    }else if(local.z<2.5){
+      rgb=mix(vec3(.64,.83,1.),vec3(1.),smoothstep(-.36,.06,v));
+      rgb+=vec3(.29,.26,.18)*smoothstep(.2,.48,-v);
+    }else{
+      rgb=mix(vec3(.02,.14,.29),vec3(.17,.55,.78),u);
+      rgb+=vec3(.51,.91,1.)*smoothstep(.7,.93,abs(u));
+      rgb+=vec3(.71,.95,.05)*step(.67,fract(v*7.-abs(u)*.21));
+    }
+    float sheen=1.-smoothstep(.0,59.,abs(u-2.8*(distanceM-878.)-15.*v));
+    pixel=vec4(rgb+vec3(.27,.44,.55)*sheen,smoothstep(596.,708.,distanceM)*(1.-smoothstep(994.,1052.,distanceM)));
+  }else if(pass==6.){
     float x=local.x+distanceM;
     float v=local.y/84.;
     float frame=1.-smoothstep(.01,.028,abs(fract(x/278.)-.5));
@@ -553,13 +581,46 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
     }
     indices.push(a,a+1,a+2,a,a+2,a+3);
   }
+  const gateStart=indices.length;
+  if(!ghost){
+    // Sloped, curved fascia. Local z is screen-right in the finish shot.
+    const crown=(z:number)=>469-33*(z/370)**2;
+    const quad=(material:number,corners:number[][])=>{
+      const start=vertices.length/10;
+      for(const [x,y,z,u,v] of corners)vertices.push(x,y,z,material,u,v,1,1,1,0);
+      indices.push(start,start+1,start+2,start,start+2,start+3);
+    };
+    for(const side of [-1,1]){
+      quad(3,[[-1,0],[1,0],[1,1],[-1,1]].map(([u,v])=>
+        [0,v*437,side*(360+u*19),u,v]));
+    }
+    const panel=(z:number,v:number,depth:number)=>[depth+5*v,crown(z)+v*39,z,z,v];
+    for(let i=-12;i<12;i++){
+      const left=i*32,right=left+32;
+      quad(1,[panel(left,-1,0),panel(right,-1,0),panel(right,1,0),panel(left,1,0)]);
+    }
+    // Draw the racing wordmark as strokes, without downloading a font or
+    // sampling the 2D poster. Each stroke rides the bend of the fascia.
+    const bar=(x:number,y:number,width:number,h:number,lean=0)=>{
+      quad(2,[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>{
+        const dy=y+v*h-22;
+        return panel(x+width*u+lean*v+dy*.22-106,dy/39,2);
+      }));
+    };
+    bar(0,0,10,44);bar(0,35,34,9);bar(0,18,28,8);
+    bar(40,0,10,44);
+    bar(58,0,10,44);bar(82,0,10,44);bar(82,0,10,44,-24);
+    bar(100,0,10,44);
+    bar(118,35,39,9);bar(118,18,10,21);bar(118,18,39,8);bar(147,5,10,20);bar(118,0,39,9);
+    bar(165,0,10,44);bar(196,0,10,44);bar(165,18,40,9);
+  }
   const base=vertices.length/10;
   const span=ghost?6800:3000
   for(const [x,z] of [[-span,-3000],[span,-3000],[span,3000],[-span,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
   if(base+4>65536)throw Error('Intro geometry exceeds the 16-bit index buffer');
-  return {opponentStart,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
+  return {opponentStart,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart};
 }
 
 // The common animation clock drives both footfalls and track travel.
@@ -686,7 +747,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost,opponent);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost,opponent);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -772,7 +833,11 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
         here[0]-=extra*.85
       }
     }
-    const aim=photo?229:preview?235:walk?196+14*t:finish?101+83*descend+39*push:171-39*crane;
+    const aspect=canvas.width/canvas.height;
+    const wide=easeBetween(aspect,.72,1.52);
+    // Frame the crest as the camera drops, then follow the winner.
+    const lift=finish?easeBetween(t,.38,.58)*(1-easeBetween(t,.61,.855))*66:0;
+    const aim=photo?229:preview?235:walk?196+14*t:finish?101+83*descend+39*push+lift+wide*descend*36:171-39*crane;
     const f=unit([(finish?24:44)+center-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
@@ -784,15 +849,14 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     // keeping Zak on the left and Zoe on the right without changing lanes.
     // A landscape film cut needs a closer lens on the three lanes.
     // The preview has its own camera distance, independent of the film.
-    const aspect=canvas.width/canvas.height;
-    const wide=easeBetween(aspect,.72,1.52);
     const focus=walk?Math.min(1.76,3.28*aspect):
-      finish?Math.min(1.58,3.54*aspect)+wide*(.42+.42*descend-.29*push):
+      finish?Math.min(1.58,3.54*aspect)+wide*(.42+.06*descend-.18*push):
       photo?1.48:preview?1.58:1.58+wide*(.82-.18*crane);
     gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
-    gl.uniform1f(distance,preview?915-preview.remaining*unitsPerMeter:walk?t*204:finish?finishTravel(t):motionTime(t)*1370);
+    const travelled=preview?915-preview.remaining*unitsPerMeter:walk?t*204:finish?finishTravel(t):motionTime(t)*1370;
+    gl.uniform1f(distance,travelled);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
@@ -803,7 +867,10 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.clear(gl.DEPTH_BUFFER_BIT);
     if(!walk){
       gl.uniform1f(pass,6);
-      gl.drawElements(gl.TRIANGLES,roadStart-railStart,gl.UNSIGNED_SHORT,railStart*2);
+      // Reveal the crest after the crane clears the runners (510 ms).
+      // Cut it with the illustrated finish layer at 1.158 s.
+      const end=finish&&travelled>596&&travelled<1052?roadStart:gateStart;
+      gl.drawElements(gl.TRIANGLES,end-railStart,gl.UNSIGNED_SHORT,railStart*2);
     }
     gl.uniform1f(pass,2);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);

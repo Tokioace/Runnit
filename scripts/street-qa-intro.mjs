@@ -36,18 +36,18 @@ async function open(width,height,mode){
   await page.locator('.run-film').waitFor()
   return page
 }
-async function capture(page,file){
-  await page.evaluate(async file=>{
+async function capture(page,file,time){
+  await page.evaluate(async ([file,time])=>{
     await document.fonts.ready
     await Promise.all([...document.images].map(img=>img.decode()))
     // Sample the browser animations at the same edit time, preserving stagger.
-    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":245,"approach":610,"dip":820,"ribbon":948,"release":1065,"shot-5":1320,"shot-6":530,"salute-wide":704})[file]??1390
+    const sample=time??({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"shot-5":1320,"shot-6":530,"salute-wide":704})[file]??1390
     for(const animation of document.getAnimations()){
       animation.pause()
       const end=animation.effect.getComputedTiming().endTime
       animation.currentTime=Math.min(end,sample)
     }
-  },file)
+  },[file,time])
   await page.screenshot({path:join(output,file+'.png')})
 }
 async function advance(page,i,ms){
@@ -86,13 +86,13 @@ try{
       durations[i]-=offset
       assert.equal(await page.locator('.run-camera[data-fallback="false"] canvas').count(),1)
       if(i===5){
-        await capture(page,'aerial')
+        await capture(page,'aerial',offset)
         // Inspect the perspective, dip, tearing tape and the arm release
         // separately before the illustrated victory takes over.
         let current=offset
-        for(const [ms,label] of [[610,'approach'],[820,'dip'],[948,'ribbon'],[1065,'release']]){
+        for(const [ms,label] of [[380,'crane'],[460,'turn'],[510,'descent'],[550,'drop'],[610,'approach'],[820,'dip'],[948,'ribbon'],[1065,'release']]){
           await advance(page,i,ms-current)
-          await capture(page,label)
+          await capture(page,label,ms)
           assert.equal(await page.locator('.run-print').evaluate(el=>getComputedStyle(el).opacity),'0')
           current=ms
         }
@@ -161,7 +161,15 @@ try{
       edits[i+1]-=610
       const size=await panorama.locator('.run-camera canvas').evaluate(el=>[el.width,el.height])
       assert.deepEqual(size,[844,390])
-      await capture(panorama,i===3?'pursuit-wide':'line-wide')
+      await capture(panorama,i===3?'pursuit-wide':'line-wide',610)
+      if(i===5){
+        await advance(panorama,i,338)
+        edits[i+1]-=338
+        await capture(panorama,'ribbon-wide',948)
+        await advance(panorama,i,210)
+        edits[i+1]-=210
+        await capture(panorama,'photo-wide',1158)
+      }
     }
   }
   await panorama.close()
