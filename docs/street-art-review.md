@@ -554,3 +554,7 @@ Bei 320 × 504 die gleiche simulierte Rückgabe mit und ohne Korrektur vergleich
 ## V113 · Rivalen im Hauptmenü
 
 In der kleinen Rivalenfläche stand der Text auf Zoes Visier. Jetzt zeigt die rechte Seite Zoe mit sichtbarem Gesicht. Bei Rekordwechsel tritt an diese Stelle das echte Kürzel aus dem öffentlichen Namen. Das Profilbild eines anderen Kontos bleibt privat.
+
+## V114 · Zeit als Weg zum Rekord
+
+Die Hinweiszeile gibt der Zeit ein eigenes Feld. Die frühere Anzeige mit 621,04 Sekunden ist nun direkt mit der Streckenübersicht vergleichbar. Die Zeile bleibt bei 320, 390 und 568 px Breite im Test mindestens 44 px hoch.

@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V113 · Code der Web-App `70f3a1c4` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V114 · Code der Web-App `01eb8e52` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V113
+## Aktueller Prüfstand V114
+
+- Bei Streckenrekorden in Home und Rivals die bestehende Minutenuhr und die Distanz der Strecke verwenden. Sprintzeiten bleiben in Sekunden. Das Profil, die Rangliste bzw. Strecke und das Bestätigen der Nachricht haben eigene Berührungsflächen.
+- Chromium mit lokalen Eingaben. home-distance inklusive 3,42 km in 10:21,04, Streckenlink und Bestätigung in einem simulierten Postfach bestanden. crew-route und rivalry bestanden. Bei der Aufnahme fiel ein oben abgeschnittener Coach auf.
+- Nächster Schritt im isolierten Zweig ist die Korrektur der einmaligen Coach-Hinweise in Rivalen und Rangliste.
+
+## V113
 
 - Bei einem Rekordwechsel zeigt Home das vorhandene Wappen aus dem öffentlichen Namen des Rivalen. Ohne Meldung erhält Zoe einen freien Bildbereich. Beim Crew-Termin bleibt der direkte Link zur Abstimmung erhalten.
 - Vorher 7 px Überhöhe bei Rekordwechsel und 320 × 504. Erste Korrektur ließ bei vier Querformaten zu wenig Platz für den Namen. home-distance prüft jetzt auch die Abstände von Zeit und Name zum Wappen. Nachher 15 Größen im Chromium mit lokalen Daten bestanden, crew-link ebenfalls. Lange Namen werden auf Home gekürzt.
-- Nächster Schritt im isolierten Zweig ist die lesbare Streckenzeit in Rekord-Alarm und Posteingang.
 
 ## V112
 
@@ -594,7 +599,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V113 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V114 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
