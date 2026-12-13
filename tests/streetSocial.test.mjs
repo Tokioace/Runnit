@@ -126,6 +126,73 @@ test('profile remains private by default, keeps personal runs and derives one aw
   assert.deepEqual(other.recent.map(r=>r.id),['duel-a']);
 });
 
+test('a rival DNA comparison uses only the signed-in viewer and current eligible evidence',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1700000000000});
+  const {db,request,settings,run,now}=fixture(t);
+  const args={id:'b',compare:true,viewer:'c',userId:'c'};
+  assert.deepEqual(await request('a','profile',args),{id:'b',name:'Boreas',private:true});
+  await settings('b');
+  run({id:'target',user:'b',mode:'solo',distance:60,ms:9600});
+  const original=await request('a','profile',{id:'b'});
+  assert.ok(!('viewer' in original.comparison));
+  assert.deepEqual(await request('a','profile',{...args,compare:'true'}),original);
+  assert.ok(!('viewer' in (await request('b','profile',args)).comparison));
+  const empty={speed:null,acceleration:null,reaction:null,consistency:null,endurance:null,competition:null};
+  assert.deepEqual((await request('a','profile',args)).comparison.viewer,empty);
+  for(const [i,ms] of [8000,8200,8400,12000].entries()){
+    const distance=i===3?100:60,duel='match'+i;
+    run({id:'viewer'+i,user:'a',duel,distance,ms});
+    run({id:'peer'+i,user:'c',duel,distance,ms:i<2?ms+100:ms-100});
+  }
+  db.exec("UPDATE runs SET speed=8.6,accel=1.5 WHERE id IN ('viewer0','viewer1','viewer2')");
+  run({id:'unpaired',user:'a',duel:'orphan'});
+  run({id:'old',user:'a',mode:'solo',created:now-28*86400000});
+  run({id:'later',user:'a',mode:'solo',created:now+1});
+  run({id:'training',user:'a',mode:'ghost',eligible:0});
+  run({id:'no-trace',user:'a',mode:'solo',points:[]});
+  run({id:'public',user:'a',route:'open',mode:'route',distance:220});
+  run({id:'private',user:'a',route:'secret',mode:'route',distance:900});
+  run({id:'unshared',user:'a',route:'open',mode:'route',distance:800,eligible:0});
+  run({id:'broken',user:'a',route:'open',mode:'route',distance:700,points:[]});
+  const result=await request('a','profile',args);
+  assert.deepEqual(result.comparison.viewer,{speed:8.6,acceleration:1.5,reaction:null,
+    consistency:Math.sqrt(80000/3),endurance:220,competition:0.5});
+  delete result.comparison.viewer;
+  assert.deepEqual(result,original);
+  db.exec("UPDATE routes SET public=0 WHERE id='open'");
+  const otherDistance=await request('a','profile',{...args,distance:100});
+  assert.deepEqual(otherDistance.comparison.viewer,{...empty,speed:9.3,acceleration:1.8,competition:0.5});
+  for(const [actor,target] of [['a','b'],['b','a']]){
+    db.prepare('INSERT INTO sr_blocks VALUES(?,?)').run(actor,target);
+    await assert.rejects(request('a','profile',args),/Profil nicht verfügbar/);
+    db.exec('DELETE FROM sr_blocks');
+  }
+});
+
+test('switching rival profiles swaps the same evidenced radar values without rewriting individual records',async t=>{
+  const {request,settings,run,db}=fixture(t);
+  for(const user of ['a','b']){
+    await settings(user);
+    run({id:user+'-race',duel:'pair',user,ms:user==='a'?8000:8100});
+    run({id:user+'-solo',mode:'solo',user,points:[],ms:7400});
+    run({id:user+'-ghost',mode:'ghost',user,points:[{ms:0,m:0}],ms:7500});
+    run({id:user+'-route',mode:'route',route:'open',user,points:[],distance:900});
+  }
+  run({id:'complete',mode:'route',route:'open',user:'b',distance:220});
+  db.exec("UPDATE runs SET speed=8.5,accel=1.2 WHERE id='a-race'; UPDATE runs SET speed=8.9,accel=1.4 WHERE id='b-race'");
+  const original=await request('a','profile',{id:'b'});
+  const ab=await request('a','profile',{id:'b',compare:true});
+  const ba=await request('b','profile',{id:'a',compare:true});
+  assert.deepEqual(ab.comparison.current,ba.comparison.viewer);
+  assert.deepEqual(ab.comparison.viewer,ba.comparison.current);
+  assert.deepEqual(ab.comparison.current,{speed:8.9,acceleration:1.4,reaction:null,consistency:null,endurance:220,competition:0});
+  assert.deepEqual(ab.comparison.viewer,{speed:8.5,acceleration:1.2,reaction:null,consistency:null,endurance:null,competition:1});
+  assert.deepEqual(ab.comparison.baseline,original.comparison.baseline);
+  assert.deepEqual({...ab,comparison:original.comparison},original);
+  assert.equal(original.records[60],7400);
+  assert.deepEqual(await request('a','profile',{id:'b'}),original);
+});
+
 test('rankings use selected distance and eligibility, opt-in city and crew, and dismiss real overtakes',async t=>{
   const {db,request,settings,run,now}=fixture(t);
   await settings('a');
@@ -196,7 +263,8 @@ test('home distances isolate public standings, own speed samples, routes and the
 });
 
 test('one profile uses bounded queries for long duel histories and keeps the most recent streak',async t=>{
-  const {db,run,request,now}=fixture(t);
+  const {db,run,request,settings,now}=fixture(t);
+  await settings('a');
   for(let i=0;i<96;i++){
     const duel='pair'+i,created=now-100000+i*1000;
     run({id:'a'+i,user:'a',duel,ms:8000,created});
@@ -210,6 +278,14 @@ test('one profile uses bounded queries for long duel histories and keeps the mos
   assert.equal(p.dna.wins,95);
   assert.equal(p.dna.streak,3);
   assert.ok(queries<12,'96 duels required '+queries+' prepared queries');
+  queries=0;
+  const rival=await request('b','profile',{id:'a'});
+  const basic=queries;
+  queries=0;
+  const compared=await request('b','profile',{id:'a',compare:true});
+  assert.equal(queries,basic+1,'both profiles must use the same batched pair lookup');
+  assert.equal(compared.comparison.viewer.competition,1/96);
+  assert.deepEqual(compared.comparison.current,rival.comparison.current);
 });
 
 

@@ -28,19 +28,34 @@ try{
     if(!art)throw Error('WebGL 2 unavailable')
     const saved={}
     if (portraits) {
-      canvas.width=160
-      canvas.height=160
+      // The large profile is 155 CSS px wide. Supersample the actual
+      // character, then export at 2x so the hair and visor stay legible.
+      const photo=document.createElement('canvas')
+      photo.width=photo.height=320
+      canvas.width=canvas.height=photo.width*2
+      const ctx=photo.getContext('2d')
+      ctx.imageSmoothingQuality='high'
+      // The portrait sits to the left of the identity plate. Keep eyes
+      // close to the same height while allowing headroom for each style.
       const cast=[
-        ['JonasM',0,2,6,0,0,1,1],['TimK',0,4,4,1,5,3,2],
-        ['ElenaR',1,3,5,1,4,3,3],['MaiS',1,1,2,0,0,2,5],
-        ['LeoB',0,0,1,3,2,0,4],['NiaK',1,5,0,1,5,1,1],
-        ['AlexJ',0,3,3,0,1,4,0]
+        // name, model, skin, hair, tint, accessory, fabric, accent, top, yaw, centre X/Y, span
+        ['JonasM',0,2,6,0,0,1,1,3, .24, .12,163.6,42],
+        ['TimK',  0,4,4,1,5,3,2,0, .22,-.14,161.8,42],
+        ['ElenaR',1,3,5,1,4,3,3,4, .21, -.91,164.5,47],
+        ['MaiS',  1,1,2,0,0,2,5,0, .47, .02,163.6,44],
+        ['LeoB',  0,0,1,3,2,0,4,5,-.51,-2.05,162.4,46],
+        ['NiaK',  1,5,0,1,5,1,1,4, .21, -.91,164.6,47],
+        ['AlexJ', 0,3,3,0,1,4,0,3, .33, -.23,162.9,45]
       ]
-      for(const [name,model,skin,hair,tint,accessory,fabric,accent] of cast){
-        const look={...initialLook,model,skin,hair,tint,accessory,fabric,accent,top:3,face:skin%3}
+      for(const [name,model,skin,hair,tint,accessory,fabric,accent,top,yaw,x,y,span] of cast){
+        const look={...initialLook,model,skin,hair,tint,accessory,fabric,accent,top,face:skin%3}
         art.fit(look)
-        art.draw({x:0,y:161,width:49,height:49,distance:410},(skin%2?.54:-.53),0)
-        saved['city-'+name]=canvas.toDataURL('image/webp',.94).split(',')[1]
+        art.draw({x,y,width:span,height:span,distance:186},yaw,0)
+        ctx.clearRect(0,0,photo.width,photo.height)
+        ctx.drawImage(canvas,0,0,photo.width,photo.height)
+        const url=photo.toDataURL('image/webp',.9)
+        if(!url.startsWith('data:image/webp;base64,'))throw Error('Missing portrait '+name)
+        saved['city-'+name]=url.split(',')[1]
       }
     } else for(const [field,[x,y,width,angle]] of Object.entries({
       face:[0,166,35,-.42],hair:[0,167,42,-.61],build:[0,90,158,-.33],

@@ -91,6 +91,10 @@ export const provenDuel = `(r.mode='duel' AND r.eligible=1 AND r.duel_id IS NOT 
 // reference. Keep those traced times, but never fall back to them when an
 // identified pair loses its evidence. No contact or result access follows.
 const sprintEvidence = `CASE WHEN r.duel_id IS NULL THEN ${hasTrace} ELSE ${provenDuel} END`;
+// Keep the evidence lookup on the partial route index. An owner filter in
+// this subquery would make SQLite re-read every point of the owner's traces.
+const publicRouteTime = `(EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1)
+  AND r.id IN (SELECT r.id FROM runs r WHERE r.route_id IS NOT NULL AND r.ms>0 AND ${hasTrace}))`;
 
 // null = insufficient evidence; {} = complete but no direct comparison.
 // The block and contact policy is deliberately separate from personal PBs.
@@ -167,8 +171,7 @@ export async function social({db, userId, action, data = {}}) {
       FROM runs r JOIN users u ON u.id=r.user_id JOIN sr_settings s ON s.user=u.id AND s.listed=1
       WHERE ${knownRun} AND r.created<=? AND ${noBlock}
       AND (r.route_id IS NULL AND r.distance IN (${distances.join(',')}) AND ${sprintEvidence}
-        OR (EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1)
-          AND r.id IN (SELECT r.id FROM runs r WHERE r.route_id IS NOT NULL AND r.ms>0 AND ${hasTrace})))
+        OR ${publicRouteTime})
     )
     SELECT v.id,v.name,v.user_id AS runner,v.distance,v.route_id AS route,v.ms FROM visible v
     WHERE v.user_id<>? AND v.created>=? AND NOT EXISTS (
@@ -528,14 +531,26 @@ function profile({all,person,settings,me,now},data) {
     AND (r.route_id IS NULL OR t.public=1 OR ?)
     ORDER BY r.created DESC,r.id`,id,now,Number(own),Number(own));
   const sprints=rows.filter(r=>!r.route_id && distances.includes(r.distance));
+  const distance=data.distance ? sprint(data.distance) : sprints[0]?.distance || 100;
+  const periodStart=now-28*86400000;
+  // Both radar traces must pass the same evidence check. Keep these rows
+  // separate from the profile's historical awards and previous 28-day view.
+  const evidence=!own && data.compare===true ? all(`SELECT r.user_id,r.distance,r.ms,r.speed AS max_speed_mps,
+    r.accel AS max_accel_mps2,r.created,r.mode,r.duel_id,r.route_id,r.eligible
+    FROM runs r WHERE r.user_id IN (?,?) AND ${knownRun} AND r.created>? AND r.created<=?
+      AND (${provenDuel}
+        OR (r.route_id IS NULL AND r.duel_id IS NULL AND r.distance=? AND ${completeTraining})
+        OR (r.mode='route' AND r.duel_id IS NULL AND ${publicRouteTime}))
+    ORDER BY r.created DESC,r.id`,me,id,periodStart,now,distance) : null;
+  const viewer=evidence?.filter(r=>r.user_id===me);
   // Read only pairs referenced by already visible results. A single bound
   // JSON array avoids a query per race and SQLite's variable-count limit.
   const duelsById=new Map();
-  const ids=rows.filter(r=>r.mode==='duel' && r.duel_id && !r.route_id).map(r=>r.duel_id);
+  const ids=(viewer?rows.concat(viewer):rows).filter(r=>r.mode==='duel' && r.duel_id && !r.route_id).map(r=>r.duel_id);
   if(ids.length){
     const peers=all(`SELECT duel_id,distance,user_id,ms AS time_ms FROM runs
       WHERE duel_id IN (SELECT value FROM json_each(?)) AND mode='duel'
-        AND route_id IS NULL AND ${knownRun}`,JSON.stringify(ids));
+        AND route_id IS NULL AND ${knownRun}`,JSON.stringify(viewer?[...new Set(ids)]:ids));
     for(const entry of peers){
       const pair=duelsById.get(entry.duel_id) || [];
       pair.push(entry);
@@ -575,7 +590,6 @@ function profile({all,person,settings,me,now},data) {
     {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',earned:new Set(rows.map(r=>Math.floor(r.created/86400000))).size>=3,xp:75},
     {id:'route',name:'EXPLORER',description:'Erste Street Route abgeschlossen',earned:endurance>0,xp:50});
   const xp=medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
-  const distance=data.distance ? sprint(data.distance) : sprints[0]?.distance || 100;
   const form=sprints.filter(r=>r.distance===distance && now-r.created<28*86400000).slice(0,10).map(r=>r.ms).reverse();
   const avg=form.reduce((sum,t)=>sum+t,0)/form.length;
   const spread=form.length>=3 ? Math.sqrt(form.reduce((sum,t)=>sum+(t-avg)**2,0)/form.length) : null;
@@ -586,12 +600,20 @@ function profile({all,person,settings,me,now},data) {
   const wins=duels.filter(d=>d.outcome==='won').length;
   const streak=duels.findIndex(d=>d.outcome!=='won');
   const h2h=duels.filter(d=>d.versusMe);
+  const comparison={
+    current:measuredDna(evidence?.filter(r=>r.user_id===id)??rows,duels,distance,periodStart,now),
+    baseline:measuredDna(rows,duels,distance,now-56*86400000,periodStart),
+  };
+  if(viewer){
+    const contests=viewer.filter(r=>r.mode==='duel').map(r=>({
+      occurredAt:new Date(r.created).toISOString(),
+      outcome:determineDuelOutcome(duelsById.get(r.duel_id)||[],me,'completed'),
+    })).filter(d=>d.outcome!=='pending');
+    comparison.viewer=measuredDna(viewer,contests,distance,periodStart,now);
+  }
   return {...p,listed,city,country,xp,level:Math.floor(xp/100)+1,medals,records,form,distance,speeds,
     dna:{speed,acceleration,spread,endurance:endurance || null,wins,duels:duels.length,streak:streak===-1?duels.length:streak},
-    comparison:{
-      current:measuredDna(rows,duels,distance,now-28*86400000,now),
-      baseline:measuredDna(rows,duels,distance,now-56*86400000,now-28*86400000),
-    },
+    comparison,
     h2h:{wins:h2h.filter(d=>d.outcome==='won').length,losses:h2h.filter(d=>d.outcome==='lost').length,n:h2h.length},
     recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created,
       eligible:!!r.eligible,routeId:r.route_public||r.route_owner===me?r.route_id:null,shareable:!r.route_id||!!r.route_public}))};

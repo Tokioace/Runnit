@@ -54,24 +54,40 @@ function history(id=me){
       points:Array.from({length:41},(_,k)=>({ms:Math.round(ms*k/40),m:distance*(k/40)**1.17}))}
   })
 }
-function profile(id:string,distance:number){
+// Fictional strengths, independent of how the leaderboard is ordered.
+const traits:Record<string,[acceleration:number,reaction:number,endurance:number,consistency:number,wins:number]>={
+  jonas:[4.92,224,3420,95,18],
+  [me]:[5.23,187,2840,134,18],
+  elena:[4.76,209,5080,74,16],
+  tim:[5.12,196,2860,158,19],
+  mai:[4.65,231,4120,78,15],
+  leo:[4.38,247,3760,129,12],
+  nia:[4.83,205,3520,114,16],
+  alex:[4.19,252,4620,143,13],
+}
+function dna(id:string,speed:number){
+  const [acceleration,reaction,endurance,consistency,wins]=traits[id]
+  return {speed,acceleration,reaction,endurance,consistency,competition:wins/24}
+}
+function profile(id:string,distance:number,compare?:boolean){
   const p=person(id)
   const speeds=Object.fromEntries(Object.entries(p.records).map(([m,time])=>[m,Number(m)*1150/time]))
   const speed=speeds[distance]
-  const current={speed,acceleration:4.92,reaction:224,endurance:3420,consistency:95,competition:.75}
+  const current=dna(p.id,speed)
+  const viewer=compare&&p.id!==me?dna(me,distance*1150/person(me).records[distance]):undefined
   const baseline={speed:speed*.91,acceleration:3.72,reaction:270,endurance:2650,consistency:176,competition:.54}
   return {...p,distance,speeds,listed:true,xp:2640,level:27,recent:history(id),h2h:{wins:3,losses:2,n:5},
-    dna:{...current,spread:95,wins:18,duels:24,streak:3},comparison:{current,baseline},
+    dna:{...current,spread:current.consistency,wins:current.competition*24,duels:24,streak:3},comparison:{current,baseline,viewer},
     form:[540,370,400,260,290,120,190,0].map(n=>n+p.records[distance]),
     medals:[['first-duel','Startklar','Erstes Duell gelaufen'],['record','Blitzstart','Neue persönliche Bestzeit'],
       ['triple-distance','Allrounder','Alle drei Distanzen geschafft'],['steady','Unbesiegt','Fünf Siege in Reihe']]
       .map(([id,name,description],i)=>({id,name,description,earned:i!==3,xp:(i+1)*25}))}
 }
-type Request={id?:string,distance?:number,scope?:string,season?:boolean}
-export function localRead(action:string,{id=me,distance=100,scope,season}:Request){
+type Request={id?:string,distance?:number,scope?:string,season?:boolean,compare?:boolean}
+export function localRead(action:string,{id=me,distance=100,scope,season,compare}:Request){
   switch(action){
     case 'session':return {id:me,name:person(me).name}
-    case 'social.profile':return profile(id,distance)
+    case 'social.profile':return profile(id,distance,compare)
     case 'social.board':return board(distance,scope,season)
     case 'social.inbox':return {rooms:[{name:'Murr Crew',unread:3,muted:false}],invites:[],
       notices:[{name:'JonasM',ms:10740,distance:100}],next:{...events[0],room:'crew'}}

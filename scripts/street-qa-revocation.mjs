@@ -20,19 +20,24 @@ const session={id:'qa',name:'QA'}
 const post={id:1,author:'friend',name:'Leo',at:1700000000000,kind:'text',body:{text:'Training am Fluss'}}
 const thread={title:'Test Crew',people:[session],posts:[post],id:'crew'}
 const profile={id:'friend',name:'Leo',level:1,xp:20,records:{60:7250},recent:[],h2h:{n:0},dna:{}}
+const missing={speed:null,acceleration:null,reaction:null,consistency:null,endurance:null,competition:null}
+const current={...missing,endurance:1200,speed:9,acceleration:3.231,consistency:95}
+const viewer={...missing,speed:10,acceleration:3.232,consistency:60}
 let status=200
 await page.route('**/*',r=>{
   const url=new URL(r.request().url())
   if(url.origin!==origin)return r.abort()
   if(!url.pathname.startsWith('/api/'))return r.continue()
-  const {action}=r.request().postDataJSON()
+  const {action,data}=r.request().postDataJSON()
   if(action==='session')return r.fulfill({json:session})
   if(action==='social.inbox')return r.fulfill({json:{rooms:[]}})
   if(action==='social.seen')return r.fulfill({json:{}})
   if(action==='social.profile'||action==='social.thread'){
     if(status===503)return r.fulfill({status,json:{error:'Kurzer Ausfall'}})
     if(status>=400)return r.fulfill({status,json:{error:action==='social.thread'?'Kein Zugriff auf diesen Chat.':'Profil nicht verfügbar.'}})
-    return r.fulfill({json:action==='social.thread'?thread:profile})
+    return r.fulfill({json:action==='social.thread'?thread:{
+      ...profile,comparison:{current,baseline:missing,viewer:data.compare?viewer:undefined},
+    }})
   }
   errors.push(action)
   return r.abort()
@@ -63,6 +68,27 @@ try {
   await refresh(403,'Profil nicht verfügbar')
   assert.equal(await el('.soc-bio,.soc-contact,.soc-best').count(),0)
   assert.doesNotMatch(await el('main').innerText(),/Leo|7,25/)
+  status=200
+  await page.goto('/community-profile/friend?distance=60')
+  await el('.soc-vs-toggle').tap()
+  const reading=el('.soc-vs-period strong')
+  await reading.waitFor()
+  assert.equal(await reading.innerText(),'Du liegst vorn')
+  const axes=el('.soc-orbit button')
+  await axes.nth(1).tap() // rendered at two decimals, no invented advantage
+  assert.equal(await reading.innerText(),'Gleichauf')
+  await axes.nth(2).tap()
+  assert.equal(await reading.innerText(),'Vergleich offen')
+  assert.deepEqual(await el('.soc-dna-legend dd').allInnerTexts(),['Keine Messung','Keine Messung'])
+  await axes.nth(3).tap()
+  assert.equal(await reading.innerText(),'Vergleich offen')
+  assert.deepEqual(await el('.soc-dna-legend dd').allInnerTexts(),['1,2 km','Keine Messung'])
+  assert.equal(await el('.soc-radar-current circle').count(),3,'No maximum radius without a counterpart')
+  await axes.nth(4).tap() // lower spread wins
+  assert.equal(await reading.innerText(),'Du liegst vorn')
+  await refresh(403,'Profil nicht verfügbar')
+  assert.equal(await el('.soc-vs-toggle,.soc-radar,.soc-profile-head').count(),0)
+  assert.doesNotMatch(await el('main').innerText(),/Leo|0,06|0,1 s/)
   assert.deepEqual(errors,[])
   console.log('PASS Temporary outage, chat access revoked, draft reset on readmission, blocked profile')
 } finally {await browser.close()}

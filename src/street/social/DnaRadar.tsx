@@ -13,7 +13,7 @@ const axes = [
 
 type Axis = typeof axes[number];
 type Metrics = Record<Axis['key'],number|null>;
-export type Comparison = {current:Metrics,baseline:Metrics};
+export type Comparison = {current:Metrics,baseline:Metrics,viewer?:Metrics};
 
 function label(n:number|null,axis:Axis) {
   return n===null?'Keine Messung':(n*axis.factor).toLocaleString('de-DE',{maximumFractionDigits:2})+' '+axis.unit;
@@ -24,26 +24,43 @@ function strength(value:number|null,axis:Axis['key']) {
   return axis==='consistency'||axis==='reaction'?1/Math.max(1,value):value;
 }
 
+// Compare the values at display precision. Never declare a lead when the
+// visible numbers agree, or when either measurement is missing.
+function advantage(mine:number|null,theirs:number|null,axis:Axis){
+  if(mine===null||theirs===null)return 'Vergleich offen';
+  if(label(mine,axis)===label(theirs,axis))return 'Gleichauf';
+  const lower=axis.key==='consistency'||axis.key==='reaction';
+  return ((mine<theirs)===lower)?'Du liegst vorn':'Du liegst zurück';
+}
+
 // From top left, clockwise. The two columns of controls sit on the
 // extensions of their axes and never cover a data point.
 function point(i:number,radius:number) {
   const angle=(i-2)*Math.PI/3;
   return [Math.cos(angle)*radius,Math.sin(angle)*radius];
 }
-export default function DnaRadar({comparison,children}:{comparison?:Comparison,children:ReactNode}) {
+type RadarProps={comparison?:Comparison,children:ReactNode,rival?:{name:string,versus:boolean,toggle:()=>void}};
+export default function DnaRadar({comparison:source,children,rival}:RadarProps) {
+  const versus=rival?.versus;
+  // Never label a previous period as the viewer if comparison data is missing.
+  const comparison=versus ? source?.viewer && {current:source.current,baseline:source.viewer} : source;
   const [selected,select]=useState(0);
   const [explain,toggle]=useState(false);
   const id=useId();
   const axis=axes[selected];
   const empty=comparison&&axes.every(({key})=>comparison.current[key]===null&&comparison.baseline[key]===null);
-  const plot=(period:keyof Comparison)=>!comparison?[]:axes.map(({key},i)=>{
+  const unpaired=versus&&comparison&&axes.every(({key})=>comparison.current[key]===null||comparison.baseline[key]===null);
+  const plot=(period:'current'|'baseline')=>!comparison?[]:axes.map(({key},i)=>{
     const value=strength(comparison[period][key],key);
-    if(value===null) return null;
+    if(value===null || (versus && (comparison.current[key]===null || comparison.baseline[key]===null))) return null;
     const reference=Math.max(strength(comparison.current[key],key)??0,strength(comparison.baseline[key],key)??0);
     return point(i,reference?84*value/reference:0);
   });
-  return <section className="aero-glass soc-radar" aria-busy={!comparison}>
-    <div className="soc-lens"><h2><Dna size={22}/>DNA-Vergleich</h2>{children}</div>
+  return <section className="aero-glass soc-radar" aria-busy={!source} data-versus={versus}>
+    <div className="soc-lens">{rival?<button className="soc-vs-toggle" type="button" onClick={rival.toggle}
+      aria-label={'Mit '+rival.name+' vergleichen'} aria-pressed={versus}>
+      <Swords size={19}/>Mit mir<span aria-hidden="true"/>
+    </button>:<h2><Dna size={22}/>DNA-Vergleich</h2>}{children}</div>
     <div className="soc-orbit" role="group" aria-label="DNA-Messwerte">
       <svg viewBox="-116 -116 232 232" aria-hidden="true">
         <defs>
@@ -81,8 +98,8 @@ export default function DnaRadar({comparison,children}:{comparison?:Comparison,c
           })}</g>;
         })}
       </svg>
-      {!comparison?<span role="status" className="soc-no-data">Lädt …</span>:empty&&
-        <span className="soc-no-data"><Dna size={24}/>Noch keine<br/>Wertung</span>}
+      {!comparison?<span role="status" className="soc-no-data">{source?'Nicht verfügbar':'Lädt …'}</span>:(empty||unpaired)&&
+        <span className="soc-no-data"><Dna size={24}/>{versus?'Vergleich offen':'Noch keine Wertung'}</span>}
       {axes.map((a,i)=>{
         const Icon=a.icon;
         const current=comparison?.current[a.key];
@@ -96,16 +113,20 @@ export default function DnaRadar({comparison,children}:{comparison?:Comparison,c
     </div>
     <div className="soc-dna-legend">
       <dl aria-live="polite" aria-atomic="true">
-        <div><dt><span className="sr-only">{axis.label} · </span>Letzte 28 Tage</dt>
+        <div><dt><span className="sr-only">{axis.label} · </span>{versus?rival.name:'Letzte 28 Tage'}</dt>
           <dd>{comparison?label(comparison.current[axis.key],axis):'–'}</dd></div>
-        <div><dt>28 Tage davor</dt><dd>{comparison?label(comparison.baseline[axis.key],axis):'–'}</dd></div>
+        <div><dt>{versus?'Du':'28 Tage davor'}</dt><dd>{comparison?label(comparison.baseline[axis.key],axis):'–'}</dd></div>
       </dl>
       <button type="button" aria-label="So liest du den Vergleich" aria-expanded={explain}
         aria-controls={id+'-info'} onClick={()=>toggle(!explain)}><CircleHelp size={22}/></button>
     </div>
+    {versus&&<p className="soc-vs-period" aria-live="polite">
+      <span>{axis.label} · 28 Tage</span>
+      {comparison&&<strong>{advantage(comparison.baseline[axis.key],comparison.current[axis.key],axis)}</strong>}
+    </p>}
     <div id={id+'-info'} className="soc-note" hidden={!explain}>
-      <p>Wähle einen Wert, um die letzten 28 Tage mit den 28 Tagen davor zu vergleichen.
-      Es zählen freigegebene Wettkampfwerte. Der stärkere Wert liegt außen. Bei Reaktion und Zeitstreuung ist der kleinere Wert besser.</p>
+      <p>{versus?'Die Felder am Rand zeigen die Werte von '+rival.name+'. Wähle einen Wert für den direkten Vergleich. Das Netz zeigt nur Achsen mit zwei Messungen. Private Routen sind ausgenommen.':'Wähle einen Wert, um die letzten 28 Tage mit den 28 Tagen davor zu vergleichen.'}
+      {' '}Es zählen freigegebene Wettkampfwerte. Der stärkere Wert liegt außen. Bei Reaktion und Zeitstreuung ist der kleinere Wert besser.</p>
       <p>Tempo, Antritt und Konstanz beziehen sich auf die gewählte Distanz. Konstanz zeigt die Zeitstreuung ab drei Läufen.
       Ausdauer zeigt die längste Strecke, Duell die Siegquote über alle Distanzen. Ohne Messung bleibt der Wert offen.</p>
     </div>

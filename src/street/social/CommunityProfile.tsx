@@ -20,6 +20,18 @@ const number = (value:number|null, unit:string, factor=1) => value===null ? 'Off
 const sections=new Map([['dna','Runner DNA'],['form','Form'],['history','Verlauf'],['awards','Belohnungen']]);
 const modes:Record<string,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
 
+function Wreath(){
+  return <svg viewBox="0 0 94 52" aria-hidden="true">
+    {[1,-1].map(side=><g key={side} transform={side===1?'':'translate(94 0) scale(-1 1)'}>
+      <path d="M12 5Q2 35 40 48" stroke="currentColor" fill="none" strokeWidth="1.25"/>
+      {[0,1,2,3,4,5].map(i=><g key={i} transform={'rotate('+(28-i*16)+' 43 15)'}>
+        <path d="M10 15Q4 14 3 4Q10 7 10 15" fill="currentColor"/>
+        <path d="M10 15Q11 7 17 5Q16 12 10 15" fill="#9fedff"/>
+      </g>)}
+    </g>)}
+  </svg>
+}
+
 export default function CommunityProfile({userId}:Account) {
   const {id}=useParams();
   return userId ? <Profile key={userId+id} id={id||userId} me={userId}/> : <Login/>;
@@ -44,7 +56,9 @@ function Profile({id,me}:{id:string,me:string}) {
   board.delete('from');
   board.delete('tab');
   board.set('distance',String(distance));
-  const {value,lastValue,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
+  const [versus,setVersus]=useState(false);
+  const compare=versus && id!==me && tab==='Runner DNA';
+  const {value,lastValue,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance,compare},15000);
   // The parent keys Profile by account and athlete. Keep its header, tabs and
   // radar mounted across distance requests without showing stale measurements.
   const p=value || (!status ? lastValue : undefined);
@@ -70,7 +84,7 @@ function Profile({id,me}:{id:string,me:string}) {
           <div className="aero-glass">
             {showRank&&!p.private&&<Link className="soc-podium" to={'/leaderboard?'+board}
               aria-label={`Rang ${placement.rank} · ${placement.scope} · ${placement.period} · ${distance} m`}>
-              <span>{placement.scope} · {query.has('all')?'Gesamt':'Monat'}</span><strong>#{placement.rank}</strong>
+              <span>{placement.scope} · {query.has('all')?'Gesamt':'Monat'}</span><strong>{placement.rank<=3&&<Wreath/>}#{placement.rank}</strong>
             </Link>}
             <h2>{p.name}</h2>
             <p>{p.private?'Privates Profil':[p.city,p.country].filter(Boolean).join(', ') || (own&&!p.listed?'Nur für dich sichtbar':'Street Runner')}</p>
@@ -85,12 +99,16 @@ function Profile({id,me}:{id:string,me:string}) {
       {!p.private&&<>
         <Tabs options={[...sections.values()]} current={tab} set={label=>select('tab',[...sections].find(([,name])=>name===label)?.[0]||'dna')}/>
         {tab==='Runner DNA'&&<>
-          <dl className="soc-records">
-          <div><dt><Timer/>Bestzeit · {distance} m</dt><dd>{sec(p.records[distance])}</dd></div>
+          <section className="soc-records">
+          <h2>Gesamt <span>{distance} m</span></h2>
+          <dl>
+          <div><dt><Timer/>Bestzeit</dt><dd>{sec(p.records[distance])}</dd></div>
           <div><dt><Gauge/>Top-Speed</dt><dd>{value?number(value.dna.speed,'km/h',3.6):'–'}</dd></div>
           <div><dt><Zap/>Antritt</dt><dd>{value?number(value.dna.acceleration,'m/s²'):'–'}</dd></div>
-        </dl>
-          <DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>
+          </dl>
+          </section>
+          <DnaRadar comparison={value?.comparison}
+            rival={own?undefined:{name:p.name,versus,toggle:()=>setVersus(!versus)}}>{distances}</DnaRadar>
         </>}
         {tab==='Form'&&<>
           <section className="aero-glass soc-review">
