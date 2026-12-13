@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V42 · Code der Web-App `c9a548dc` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V43 · Code der Web-App `06246e35` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V42
+## Aktueller Prüfstand V43
+
+- Nach erfolgreicher Anmeldung oder Registrierung wird der erste reguläre Sitzungsabruf mit der erwarteten Konto-ID abgeglichen. Der lokale Vergleichswert im aktuellen Verlaufseintrag ist mit einer zufälligen Einmalkennung gebildet. Keine Anmeldedaten oder Klartext-ID im Verlauf. Fehlende Sitzung und Netzfehler sind getrennt erkennbar. „Sitzung erneut prüfen“ führt nur die Prüfung erneut aus. „Anders anmelden“ verwirft private Zielparameter.
+- Neuer lokaler Chromium-Test für fehlende Sitzung nach Anmeldung und Registrierung, Netzfehler, abweichendes Konto, gesperrte Verlaufsspeicherung und privaten Link. Ein einziger Schreibversuch je Bestätigung. Erfolgreicher Gastübergang zum 100-m-Ghost, Abmeldung während Countdown und 100-m-Duell mit zwei Testkonten und synthetischen Koordinaten bis zu beiden Spuren. Erstellfälle 50, 60 und 100 m sowie Karten- und GPS-Fehlerpfade geprüft. Beide Builds, TypeScript und 1.725 Tests bestanden. Ohne gemeinsamen Speicher bleiben die Testdaten an die jeweilige Serverinstanz gebunden.
+- Nächster Schritt im isolierten Zweig ist die Bestätigung nach erfolgreicher Erstellung eines 1v1. Im Fehlerfall erscheint bereits das wiedergefundene Rennen in der Liste, im Normalfall verdeckt eine kurzlebige Meldung das Symbol auf der Karte.
+
+## V42
 
 - Änderungen an Akzent, Stoff, Haar- oder Hautfarbe nutzen die bestehende Geometrie im 3D-Studio. Das Materialbild wird neu gezeichnet. Vorher 2.834.172 Byte Geometriedaten je Farbwechsel des zweiten Startlooks, danach null für diese fünf Wechsel. Kontrollwechsel des Oberteils mit neuem Upload. Kein Wert für den gesamten Grafiktransfer oder eine Gerätebildrate.
 - Alle 50 WebP-Ansichten der Galerie und Stadtrunner bytegleich. Sechs Browseraufnahmen verglichen. Bei zwei Aufnahmen gab es Unterschiede ausschließlich in den Bedienleisten. Zusätzlich anderer Farbwert im Katalog, erneute Profilaufnahme, Wiederherstellung der Brille, Verlust des Grafikkontexts, Rückdrehung, TypeScript, beide Builds, 1.725 Tests und neun gebündelte API-Prüfungen bestanden.
-- Nächster Schritt im isolierten Zweig ist ein gezielter Anmeldetest beim Übergang zum 1v1, wenn nach bestätigter Anmeldung die Folgesitzung fehlt. Serverinstanzen haben weiterhin keinen gemeinsamen Speicher.
 
 ## V41
 
@@ -229,7 +234,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V42 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V43 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

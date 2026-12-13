@@ -270,3 +270,7 @@ Bei 667 × 375 war die Speichertaste hinter der Navigation. Der Regiebereich ste
 ## V42 · A · Farbwechsel ohne neue Geometrie
 
 Die Aufnahmen der Akzentfarbe Pink, der Stofffarbe Eisweiß und der Nahansicht mit Tiefbraun sind bei reduzierter Bewegung pixelgleich. Der Vergleich bezieht sich auf lokales Chromium. Im Fall Silber änderten sich Pixel am unteren Rand der Kategorienleiste, beim Katalog in einer Produktvorschau. Keiner der beiden Bereiche überlappt den Körper. Die Aufnahmen belegen die optische Kontrolle, keine Bildrate.
+
+## V43 · A · Rückkehr nach einer unterbrochenen Testsitzung
+
+Bei der simulierten fehlenden Folgesitzung kam vor der Korrektur das leere Anmeldeformular zurück. Nach der Änderung bleiben Modus und Distanz bei der Wiederholung sichtbar. Im ersten Querformatentwurf war nur Zak erkennbar. Die neue Bildmitte der beiden Figuren sitzt im linken Teil der Seite. Rechts stehen Fehlermeldung und eine erneute Sitzungsprüfung. Bei fremdem Konto öffnet sich die Karte nicht.
