@@ -48,7 +48,8 @@
 .sr-race-setup .sr-race-picks { background:transparent; border:none; padding:0; gap:5px; }
 .sr-race-setup .sr-race-picks button { border:1px solid #aae6ff91; box-shadow:var(--aero-rim); }
 .sr-race-setup .sr-race-picks button:not([aria-pressed=true]) { background:var(--aero-glass); }
-.sr-race-setup .aero-cta { min-height:50px; text-transform:uppercase; font-size:1.16rem; }
+.sr-race-setup>a {min-height:50px}
+.sr-race-setup .aero-cta { text-transform:uppercase; font-size:1.16rem; }
 .sr-race-setup p { text-align:center; color:#defaff; text-wrap:balance; }
 .sr-race-setup p:last-child { display:flex; justify-content:center; align-items:center; gap:5px; font-size:.84rem; }
 .sr-race-setup p:last-child svg { color:var(--aero-cyan); flex:none; }
@@ -97,7 +98,7 @@
   .sr-race-setup p[aria-live] {min-height:2.42em;line-height:1.21;display:grid;align-content:center}
   .sr-races .sr-loc {padding:11px;gap:7px}
   .sr-loc>p {max-width:72%;font-size:.82rem}
-  .sr-race-setup .aero-cta {min-height:46px}
+  .sr-race-setup>a {min-height:46px}
 }
 @media(max-height:730px){
   .sr-races .sr-wordmark {max-width:164px}
@@ -151,7 +152,7 @@ body:has(.sr-search[open]) {overflow:hidden}
 .sr-loc-detail {padding:8px}
 .sr-loc-detail h3 {font:italic 870 1.28rem/1.17 var(--aero-font)}
 @media (min-height:741px) and (max-width:879px) {
-  .sr-race-setup .aero-cta {min-height:52px}
+  .sr-race-setup>a {min-height:52px}
   .sr-race-setup .sr-race-picks button {min-height:49px}
   .sr-loc {min-height:clamp(135px,17svh,178px);align-content:center}
 }
@@ -161,7 +162,8 @@ body:has(.sr-search[open]) {overflow:hidden}
 }
 .sr-practice {display:grid;grid-template-columns:1.16fr 1fr;gap:6px}
 .sr-race-setup .sr-practice>a {min-height:44px;font-size:clamp(.84rem,4vw,1.08rem);padding:4px;gap:4px}
-.sr-race-setup .sr-practice>a:first-child.sr-demo-link {color:var(--aero-lime);border-color:#baff74}
+.sr-race-setup .sr-practice>a.sr-demo-link {color:white}
+.sr-race-setup .sr-practice>a.aero-cta svg {fill:currentColor}
 
 .sr-practice a>span {display:grid;line-height:1.04}
 .sr-practice small {font-size:.77rem;font-weight:620;text-transform:none;letter-spacing:normal}
@@ -214,4 +216,66 @@ body:has(.sr-search[open]) {overflow:hidden}
   .sr-races[data-city] .sr-race-hero {min-height:clamp(119px,calc(100svh - 550px),170px);gap:4px;padding-top:7px}
   .sr-races[data-city] .sr-speedtype {width:40%}
   .sr-races[data-city] .sr-race-setup p[aria-live] {min-height:1.35em}
+}
+
+/* A short screen keeps the runners on the left and race controls on
+   the right. Discovery follows the quick start, below both columns. */
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .sr-races.aero-page {--race-gap:5px}
+  .dark:has(.sr-races) {
+    --edge-l:max(12px,env(safe-area-inset-left,0px));
+    --race-width:min(970px,100vw - var(--edge-l) - max(12px,env(safe-area-inset-right,0px)));
+    --console:clamp(256px,var(--race-width)*.49,430px);
+  }
+  .sr-races[data-city] {--console:clamp(280px,var(--race-width)*.49,430px)}
+  /* The coach temporarily shares the wordmark slot between Back and Map. */
+  .dark .run-tip[data-view="/races"] {
+    --side:calc(var(--race-width) - var(--console) - 5px);
+    inset-inline:calc(var(--edge-l) + max(0px,(100vw - 994px)/2) + 77px) auto;
+    width:calc(var(--side) - 123px);font-size:.78rem;line-height:1.1;
+    padding:1px 0 1px 7px;border-radius:20px;
+  }
+  .dark .run-tip[data-view="/races"] .run-tip-coach {width:31px}
+  .sr-races .aero-wrap {
+    display:grid;max-width:970px;width:100%;column-gap:5px;
+    grid-template-columns:minmax(0,1fr) var(--console);
+  }
+  .sr-races header,.sr-races .sr-race-tabs {margin-bottom:4px}
+  .sr-races .sr-wordmark {width:min(53%,153px)}
+  .sr-races .sr-wordmark span {font-size:7px;letter-spacing:.23em;white-space:nowrap;inset-inline:6% 0}
+  .sr-races .sr-race-tabs {font-size:clamp(13px,1.9vw,16px);border-radius:18px;padding:2px}
+  .sr-races .sr-race-tabs :is(a,span){gap:4px}
+  .sr-race-layout {grid-column:1/-1;grid-template-columns:1fr}
+  .sr-race-card {display:grid;grid-template-columns:minmax(0,1fr) var(--console);gap:4px;overflow:hidden}
+  .sr-races .sr-race-card .sr-race-hero {
+    min-height:clamp(146px,calc(100dvh - var(--aero-bottom) - env(safe-area-inset-top,0px) - 60px),350px);
+    height:100%;border-radius:23px 0 0 23px;padding:10px 6px 6px;
+  }
+  .sr-race-hero .sr-race-picks {margin-top:auto}
+  .sr-races .sr-race-card .sr-race-hero h2 {font-size:clamp(13px,1.8vw,16px)}
+  .sr-races .sr-race-hero .sr-speedtype {width:min(46%,164px)}
+  .sr-race-hero[data-mode=live] .sr-mode-art{object-position:72% 14%}
+  .sr-races .sr-race-setup {gap:4px;align-content:space-evenly;padding:5px 7px 5px 0}
+  .sr-races .sr-race-setup p {font-size:.8rem;line-height:1.15;min-height:0}
+  .sr-races .sr-race-picks button {font-size:clamp(14px,2vw,17px);gap:3px}
+  .sr-races .sr-race-picks svg {width:19px;height:19px}
+  .sr-race-setup .sr-practice>a {font-size:.89rem}
+  .sr-races .sr-race-setup>a {min-height:44px;font-size:clamp(14px,2vw,17px);padding:4px;gap:4px}
+  .sr-races .sr-loc {min-height:0}
+}
+@media (min-width:540px) and (max-height:350px) and (orientation:landscape) {
+  .sr-races[data-city] .sr-race-setup {gap:2px;padding-block:2px}
+  .sr-races[data-city] .sr-race-setup p:last-child {
+    position:absolute;bottom:62px;left:8px;max-width:calc(100% - var(--console) - 20px);
+    background:#002343db;padding:2px 6px;border-radius:12px;font-size:.77rem;
+  }
+}
+
+@media (min-width:540px) and (max-width:665px) and (max-height:520px) and (orientation:landscape) {
+  .sr-races:not([data-city]) .sr-race-card .sr-race-hero {padding-top:27px}
+}
+
+@media (max-width:440px) {
+  .sr-races:not([data-city]) .aero-wrap>header {min-height:59px}
+  .dark .run-tip[data-view="/races"] {line-height:1.08;padding-block:0}
 }

@@ -179,20 +179,24 @@ export default function Races({ userId }: { userId?:string }) {
     if(!live)href='/demo?distance='+distance+(solo?'&view=stadium&start=1':'&duel=1')
     label='Demo · '+(live?'Duellkarte':solo?'Sprint starten':'Ghost-Duell')
     hint=live?'Wähle einen Treffpunkt auf der Demo-Karte.':solo?'Sieh dir den Sprint im Stadion an.':'Schlag den Ghost mit deinem Reaktionsstart.'
+  }else if(!userId&&!live){
+    hint=solo?'Sieh dir den Sprint ohne GPS an.':'Teste deinen Start gegen den Demo-Ghost.'
   }else if(firstSolo){
     hint='Speichere zuerst einen Solo-Lauf als Ghost.'
     label='Solo für Ghost starten'
   }else if(!live&&localTime){
     hint=<><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></>
   }
-  const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
+  // Guests can try Solo in the stadium or challenge a demo ghost.
+  // A real 1v1 always routes through sign-in before the map.
+  const start = <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   const preview = <div className="sr-practice">
-    <Link className={userId?'sr-demo-link':'aero-cta'} to={'/demo?distance='+distance+'&duel=1'} state={{fromPicker:true}}>
+    <Link className={!userId&&mode.id==='ghost'?'aero-cta':'sr-demo-link'} to={'/demo?distance='+distance+'&duel=1'} state={{fromPicker:true}}>
       <Zap size={18} fill="currentColor" aria-hidden/> <span><span>Ghost-Duell</span><small>Reaktionstest</small></span>
     </Link>
-    <Link onClick={primeStadium} className="sr-demo-link" to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
+    <Link onClick={primeStadium} className={!userId&&solo?'aero-cta':'sr-demo-link'} to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
       <Play size={16}/> <span>Vorschau<small>Ohne GPS</small></span>
     </Link>
   </div>;
