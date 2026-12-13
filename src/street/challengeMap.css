@@ -1,0 +1,56 @@
+/* Only the experiment's 1v1 map. The overlay, GPS and camera layers retain
+   their existing stacking contexts and gesture handling. */
+.dark [data-street-map] {font-family:var(--aero-font)}
+.dark [data-street-map] .runnit-arcade-map-header:before {
+  content:"";position:absolute;inset:calc(-7px - env(safe-area-inset-top,0px)) -10px -24px;
+  pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,#03294aed,#04305cc7 39%,#02365575 69%,transparent);
+}
+.dark [data-street-map] :is(.runnit-arcade-map-back,.runnit-gl-tilt-button,.runnit-map-locate-slot button) {
+  border-radius:50%;background:var(--aero-glass);box-shadow:var(--aero-rim);border:1px solid #d5faff;
+}
+.dark [data-street-map] .runnit-arcade-map-back {width:44px;height:44px}
+.dark [data-street-map] .runnit-arcade-map-heading-copy {line-height:1.04}
+.dark [data-street-map] .runnit-arcade-map-heading-copy>span {
+  font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
+}
+.dark [data-street-map] .runnit-arcade-map-heading-copy h1 {
+  font-size:clamp(16px,4.95vw,24px);letter-spacing:-.02em;line-height:1.13;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 2px #011b35;
+}
+.dark [data-street-map] .runnit-arcade-map-heading-copy p {
+  margin-top:2px;font-size:clamp(12px,3vw,14px);color:#e2f5ff;font-weight:600;
+}
+.dark [data-street-map] .runnit-arcade-map-title-mark {
+  color:var(--aero-lime);text-shadow:0 2px 5px #00254c;transform:skewX(-11deg);
+}
+.dark [data-street-map] .runnit-arcade-map-switch {border-radius:29px;padding:3px}
+.dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}
+.dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) {background:transparent;border-color:transparent}
+.dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
+.dark [data-street-map]>div[role=alert] {background:var(--aero-glass);border-radius:18px;box-shadow:var(--aero-rim)}
+.dark [data-street-map]>div[role=alert] button {font-size:.89rem}
+.dark [data-street-map] .runnit-arcade-map-list {
+  border-radius:25px;border-color:#c5edff;
+  background:linear-gradient(157deg,#044e84df,#021c37eb 45%,#021c37df 78%,#095281b0),
+     url('/street/deck.webp') center bottom/cover no-repeat;
+  box-shadow:var(--aero-rim);padding:17px 11px;
+}
+.dark [data-street-map] .runnit-arcade-map-list-heading {font-size:clamp(.89rem,3.8vw,1.22rem);letter-spacing:-.01em;line-height:1.13}
+.dark [data-street-map] .runnit-arcade-map-list-heading small {font-size:.82rem}
+.dark [data-street-map] :is(.runnit-arcade-map-list-hint,.runnit-arcade-map-empty p) {
+  font-size:.94rem;line-height:1.32;color:#e3f7ff;
+}
+.dark [data-street-map] .runnit-arcade-map-empty {
+  padding:clamp(105px,22vh,173px) 20px 20px;border:1px solid #95d7f0;border-radius:20px;
+  background:linear-gradient(transparent 15%,#022344ad 45%,#00203ee8 72%),url('/street/blocks.webp') 70% top/cover;
+}
+.dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 840 1.24rem/1.1 var(--aero-font)}
+.dark [data-street-map] .runnit-arcade-map-empty svg {color:var(--aero-lime)}
+.dark [data-street-map] .runnit-arcade-map-race-thumb {
+  border-radius:14px;background:linear-gradient(#0027456e,#00204fc4),url('/street/courses.webp') 77% center/cover;
+}
+.dark [data-street-map] .runnit-arcade-map-race-info p {font-size:.78rem;white-space:normal;overflow-wrap:anywhere}
+.dark [data-street-map] .runnit-arcade-map-action {border-radius:17px;font-size:.81rem}
+.dark [data-street-map] .runnit-arcade-map-action:not(.is-cancel) {background:var(--aero-press)}
+.dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}

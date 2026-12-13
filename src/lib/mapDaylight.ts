@@ -16,7 +16,12 @@ export function syncBuildings(map: GLMap) {
 
 /** Preserve Liberty’s roads, paths, boundaries and labels. Fade into daylight at city zoom. */
 export function styleDaylight(map: GLMap) {
-  map.setLight({ anchor: 'viewport', color: '#fffdf3', intensity: 0.72, position: [1.4, 215, 42] });
+  // Street uses the same vector sources and geometry with a cooler key
+  // light. Steel roofs and darker ground keep white roads and lime paths distinct.
+  const street = import.meta.env?.MODE === 'street';
+  map.setLight(street
+    ? { anchor: 'viewport', color: '#fffdf8', intensity: 0.64, position: [1.45, 239, 39] }
+    : { anchor: 'viewport', color: '#fffdf3', intensity: 0.72, position: [1.4, 215, 42] });
   for (const layer of map.getStyle().layers ?? []) {
     const name = layer.id.toLowerCase();
     try {
@@ -74,14 +79,15 @@ export function styleDaylight(map: GLMap) {
         const residential = name === 'landuse_residential';
         map.setPaintProperty(layer.id, 'fill-color', ['interpolate', ['linear'], ['zoom'],
             2, '#0c273d', 9, residential ? '#143348' : '#17394b',
-            14, residential ? '#bde3ed' : /pitch|recreation|park/.test(name) ? '#87d976' : '#cedee9']);
+            14, residential ? (street ? '#336b76' : '#bde3ed')
+              : /pitch|recreation|park/.test(name) ? '#87d976' : street ? '#589096' : '#cedee9']);
         map.setPaintProperty(layer.id, 'fill-opacity',
           ['interpolate', ['linear'], ['zoom'], 3, 0.012, 7, 0.045, 10, 0.14, 14, 0.56]);
       } else if (layer.type === 'background') {
         map.setPaintProperty(layer.id, 'background-color',
           ['interpolate', ['linear'], ['zoom'],
             0, '#1c3e53', 2, '#1b3b51', 4, '#1b3c50',
-            7, '#18394e', 10, '#6dabad', 13, '#d4f1ed']);
+            7, '#18394e', 10, '#6dabad', 13, '#d4f1ed', 15, street ? '#316979' : '#d4f1ed']);
       } else if (layer.type === 'fill' && /building/.test(name)) {
         map.setPaintProperty(layer.id, 'fill-color', '#74aed0');
         map.setPaintProperty(layer.id, 'fill-opacity', 0.94);
@@ -89,9 +95,12 @@ export function styleDaylight(map: GLMap) {
         const main = /motorway|trunk|primary|main/.test(name);
         const casing = name.includes('cas');
         const path = /path|pedestrian|footway|cycle/.test(name);
+        const minor = street
+          ? (casing ? '#113f58' : path ? '#ffec9f' : '#bad5e4')
+          : (casing ? '#6aaec6' : path ? '#43899c' : '#ffffff');
         map.setPaintProperty(layer.id, 'line-color', main
           ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, casing ? '#7cb2cd' : '#fffbe3']
-          : ['interpolate', ['linear'], ['zoom'], 3, '#29435e', 8, '#416b86', 12, '#608caa', 16, casing ? '#6aaec6' : path ? '#43899c' : '#ffffff']);
+          : ['interpolate', ['linear'], ['zoom'], 3, '#29435e', 8, '#416b86', 12, '#608caa', 16, minor]);
         map.setPaintProperty(layer.id, 'line-opacity',
           main ? ['interpolate', ['linear'], ['zoom'], 3, 0.20, 6, 0.38, 9, 0.68, 12, 0.94, 16, 1]
             : ['interpolate', ['linear'], ['zoom'], 3, 0.06, 6, 0.12, 9, 0.35, 12, 0.82, 16, 0.96]);
@@ -175,7 +184,7 @@ export function styleDaylight(map: GLMap) {
       id: SHADOW_ID, type: 'fill', source, 'source-layer': 'building', minzoom: 14,
       layout: { visibility },
       paint: {
-        'fill-color': '#003665', 'fill-opacity': 0.24,
+        'fill-color': street ? '#001632' : '#003665', 'fill-opacity': street ? 0.47 : 0.24,
         'fill-translate-anchor': 'viewport',
         'fill-translate': ['interpolate', ['linear'], ['zoom'],
           14, ['literal', [0, 0]], 16, ['literal', [3, 4]], 19, ['literal', [9, 12]]],
@@ -192,7 +201,7 @@ export function styleDaylight(map: GLMap) {
         'fill-extrusion-color': [
           'interpolate', ['linear'],
           ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10],
-          0, '#369add', 25, '#7dc9f7', 90, '#c7edff',
+          0, street ? '#4384bb' : '#369add', 25, street ? '#bbe5f7' : '#7dc9f7', 90, '#c7edff',
         ],
         // Liberty uses a schematic default height for unmeasured buildings.
         // Keep this visual fallback separate from terrain and route metrics.

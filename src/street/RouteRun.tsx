@@ -1,6 +1,6 @@
 import { useState,useRef,useEffect,useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Flag, Satellite } from 'lucide-react'
+import { Flag, Satellite, Swords, Ghost, Play } from 'lucide-react'
 import { keepPracticeTime, onDevice } from './deviceCourses'
 import { api } from './api'
 import { atTime,cumulative,routeTracker,meters,type Fix,type Progress } from './geometry'
@@ -187,23 +187,28 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
     }catch(e){if(!c.signal.aborted)stop(e.message)}
   }
   const done=phase==='finished'
-  return <section className="st-stack rt-run">
-    <small>STREET ROUTES · {km(course.meters)}</small><h1>{course.name}</h1>
+  return <section className="st-stack rt-run" data-phase={count>0?'countdown':phase}>
+    <header className="rt-venue">
+      <span className="rt-self"><Runner userId={userId} portrait/></span>
+      <div>
+        <small>STREET ROUTES · {km(course.meters)}</small>
+        <h1>{course.name}</h1>
+      </div>
+    </header>
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
       {local&&<p role="status">{note||'Privates Training · nur in diesem Tab · keine Rangwertung'}</p>}
       <Result path={course.points} userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={standing?.opponentMs??ghost?.ms}/></>:
       <div className="st-box aero-glass">
         {active||phase==='saving'?<>
-          <small>{phase==='saving'?'ZIEL · SPEICHERN …':'LIVE · GPS-ZEIT'}</small>
-          <b className="rt-clock">{clock(step.ms)}</b>
-          <RouteTrace path={course.points} progress={step.m}/>
+          <small className="rt-live-label">{phase==='saving'?'ZIEL · SPEICHERN …':'LIVE · GPS-ZEIT'}</small>
+          <b className="rt-clock" data-long={step.ms>=6_000_000||undefined}>{clock(step.ms)}</b>
+          <div className="rt-live-trace"><RouteTrace path={course.points} progress={step.m}/></div>
           <progress value={step.m} max={course.meters} aria-label="Streckenfortschritt"/>
-          <h2>{km(step.m)} · noch {km(course.meters-step.m)}</h2>
+          <h2 className="rt-live-progress"><span>{km(step.m)}</span> <span>noch {km(course.meters-step.m)}</span></h2>
           {ghost&&<strong>Ghost · {step.ms>=ghost.ms?'im Ziel':Math.abs(gap)<2*MAX_ACCURACY_M?'auf gleicher Höhe':km(Math.abs(gap))+(gap<0?' zurück':' vorn')}</strong>}
         </>:<>
-          <h2><Satellite size={21}/>{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>
+          <h2 className="rt-format">{duel?<Swords size={22}/>:ghost?<Ghost size={22}/>:<Play size={22}/>}{duel?'Live-Duell':ghost?'Ghost · '+ghost.name:'Solo'}</h2>
           {count>0?<div className="rt-countdown">
-            <Runner userId={userId} className="rt-avatar"/>
             <span>START IN</span><strong key={count}>{count}</strong>
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
           </div>:<>
@@ -216,7 +221,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
         {note&&<div role="status" className={'rt-gps '+(accuracy&&accuracy<=MAX_ACCURACY_M?'ready':'')}>
           <b><Satellite size={18}/>{phase==='error'?'Lauf gestoppt':accuracy?'GPS ± '+accuracy+' m':'GPS · Position suchen'}</b><p>{note}</p></div>}
         {!busy&&!ready&&(local||userId)&&<p>Bestätige die Streckenprüfung, um den Start freizuschalten.</p>}
-        {busy?<button className="aero-button" onClick={()=>stop('Abgebrochen. Keine Wertung.')}>Abbrechen</button>:phase!=='saving'&&
+        {busy?<button className="aero-button rt-stop" onClick={()=>stop('Abgebrochen. Keine Wertung.')}>Abbrechen</button>:phase!=='saving'&&
           (!userId&&!local?<Link to="/login" className="aero-cta">Anmelden</Link>:duel?ready&&<RouteLobby routeId={course.id} userId={userId} onStart={start}/>:<button className="aero-cta" disabled={!ready} onClick={()=>start()}><Flag size={19}/>GPS aktivieren &amp; starten</button>)}
       </div>}
     {!busy&&phase!=='saving'&&<Link className="aero-button" to={'/routes?id='+course.id}>Zur Strecke</Link>}

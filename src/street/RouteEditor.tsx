@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { ArrowDownUp, Check, ChevronRight, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowDownUp, Check, ChevronRight, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
 import { api } from './api'
 import { lengthOf, meters, type Point } from './geometry'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
@@ -63,7 +63,11 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     }
   }
   return <section className="rt-editor st-stack">
-    <h1>{course?'Neue Version':'Neue Strecke'}</h1>
+    <header className="rt-titlebar">
+      <Link className="aero-glass" to="/routes" aria-label="Street Routes"><ArrowLeft size={21}/></Link>
+      <h1>{course?'Neue Version':'Neue Strecke'}</h1>
+      <Route size={26} aria-hidden/>
+    </header>
     <ol className="rt-stage" aria-label="Streckenplanung">
       {['A & B','Route','Bestätigen'].map((title,i)=><li key={title} aria-current={step===i?'step':undefined} className={i<=step?'rt-reached':''}>
         <b>{i<step?<Check size={16}/>:i+1}</b>{title}</li>)}
@@ -73,13 +77,13 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       <button aria-pressed={manual} onClick={()=>!manual&&edit(stops,true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
     </div>
     <RouteMap points={points} stops={stops} change={p=>edit(p)}/>
-    <div className="rt-tools">
-      <button disabled={busy||!stops.length} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={16}/>Zurück</button>
-      <button disabled={busy||stops.length<2} onClick={()=>edit([...stops].reverse())}><ArrowDownUp size={16}/>B → A</button>
-      <button disabled={busy||stops.length<3||completed} onClick={()=>edit([...stops,stops[0]])}><RotateCcw size={16}/>Rundkurs</button>
-    </div>
     <div className="aero-glass st-box rt-summary">
-      <h2>{step===0?stops.length?'Ziel B setzen':'Start A setzen':(points.length?km(lengthOf(points))+' · ':'')+stops.length+' Punkte'}</h2>
+      <div className="rt-tools">
+        <button disabled={busy||!stops.length} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={16}/>Zurück</button>
+        <button disabled={busy||stops.length<2} onClick={()=>edit([...stops].reverse())}><ArrowDownUp size={16}/>B → A</button>
+        <button disabled={busy||stops.length<3||completed} onClick={()=>edit([...stops,stops[0]])}><RotateCcw size={16}/>Rundkurs</button>
+      </div>
+      <h2><Route size={21}/>{step===0?stops.length?'Ziel B setzen':'Start A setzen':(points.length?km(lengthOf(points))+' · ':'')+stops.length+' Punkte'}</h2>
       {step===0&&<p>Tippe auf die Karte oder setze deinen Standort als Start. Jeder weitere Punkt wird zum neuen Ziel.</p>}
       {manual&&<p>Manuell · Gerade Linien. Setze einen Punkt an jeder Kurve.</p>}
       {step===1&&<>

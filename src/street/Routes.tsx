@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Flag, LockKeyhole, MapPin, Pencil, Plus, Share2, Zap, Trash2, Compass, Route, Navigation, LocateFixed } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, LockKeyhole, MapPin, Pencil, Plus, Share2, Zap, Trash2, Compass, Route, Navigation, LocateFixed, Search, Trophy, Timer, Swords, GitBranch, RouteOff } from 'lucide-react'
 import { api } from './api'
 import RouteEditor from './RouteEditor'
 import { onDevice, practiceCourses, deletePractice } from './deviceCourses'
@@ -23,9 +23,11 @@ function Path({json}:{json:string}){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
   const x=Math.min(...xs),y=Math.max(...ys),scale=Math.cos(y*Math.PI/180)
   const dx=(Math.max(...xs)-x)*scale,dy=y-Math.min(...ys),k=Math.min(64/dx,34/dy)
+  const line=points.map(p=>[40+((p[0]-x)*scale-dx/2)*k,25+((y-p[1])-dy/2)*k])
   return <svg viewBox="0 0 80 50" className="rt-sketch" aria-hidden>
-    <polyline stroke="#ccff20" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill="none" points={points.map(p=>
-      [40+((p[0]-x)*scale-dx/2)*k,25+((y-p[1])-dy/2)*k].join(',')).join(' ')}/>
+    <polyline stroke="var(--aero-lime)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" fill="none" points={line.map(p=>p.join(',')).join(' ')}/>
+    <circle cx={line[0][0]} cy={line[0][1]} r="3" fill="#062c4d" stroke="#fff" strokeWidth="1.5"/>
+    <circle cx={line[line.length-1][0]} cy={line[line.length-1][1]} r="3" fill="#fff" stroke="#082844" strokeWidth="1.5"/>
   </svg>
 }
 function Directory({userId}:Account){
@@ -52,28 +54,33 @@ function Directory({userId}:Account){
   const sorted=useMemo(()=>[...saved,...(rows||[])].map(r=>({...r,away:here?meters(here,JSON.parse(r.points)[0]):0})).sort((a,b)=>a.away-b.away),[saved,rows,here])
   const list=sorted.filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
   return <>
-    <div className="rt-titlebar">
-      <Link to="/races" className="aero-glass" aria-label="Zurück zu Rennen"><ArrowLeft size={21}/></Link>
-      <img src="/runnit-metal-logo.svg" alt="RUNNIT"/>
-      <Link to="/map" className="aero-glass" aria-label="1v1 auf der Karte"><Navigation size={20}/></Link>
-    </div>
-    <header className="rt-hero aero-glass"><h1>Street<br/>Routes</h1><p>Deine Strecken.<br/>Deine Rekorde.</p></header>
-    <div className="rt-switch aero-glass"><Link to="/races"><Zap size={18}/>Sprint</Link><strong><Flag size={18}/>Street Routes</strong></div>
+    <header className="rt-hero">
+      <div className="rt-titlebar">
+        <Link to="/races" className="aero-glass" aria-label="Zurück zu Rennen"><ArrowLeft size={21}/></Link>
+        <img src="/street/wordmark.svg" alt="RUNNIT"/>
+        <Link to="/map" className="aero-glass" aria-label="1v1 auf der Karte"><Navigation size={20}/></Link>
+      </div>
+      <div className="rt-sign">
+        <h1><span>Street</span> <span>Routes</span></h1>
+        <p>Deine Strecken.<br/>Deine Rekorde.</p>
+      </div>
+    </header>
+    <div className="rt-switch rt-modes aero-glass"><Link to="/races"><Zap size={19}/>Sprint</Link><strong><Flag size={18}/>Street Routes</strong></div>
     <nav className="rt-actions" aria-label="Streckenverwaltung">
       <Link to="?create=1" className="aero-glass"><Plus size={27}/>Neue Strecke erstellen</Link>
       <button className="aero-glass" aria-pressed={!mine} onClick={()=>{own(false);search('')}}><Compass size={27}/>Strecken entdecken</button>
       <button className="aero-glass" aria-pressed={mine} onClick={()=>{own(true);search('')}}><Route size={27}/>Meine Strecken</button>
     </nav>
-    <section className="aero-glass st-box">
+    <section className="aero-glass st-box rt-directory">
       <h2 className="rt-heading"><MapPin size={20}/>{mine?'Meine Strecken':here?'In deiner Nähe':'Strecken entdecken'}</h2>
       <div className="rt-search">
-      <input type="search" aria-label="Strecken suchen" placeholder="Strecken suchen" value={filter} onChange={e=>search(e.target.value)}/>
+      <label><Search size={18}/><input type="search" aria-label="Strecken suchen" placeholder="Strecken suchen" value={filter} onChange={e=>search(e.target.value)}/></label>
       <button className="aero-button" aria-label={here?'Entfernung ausblenden':'Nach Nähe sortieren'} aria-pressed={!!here} onClick={nearby}><LocateFixed size={19}/>Nähe</button>
       </div>
       {locationNote&&<p role="status">{locationNote}</p>}
-      {error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:!rows&&!saved.length?<p>Strecken laden …</p>:list.length===0?filter?<p>Keine passende Strecke gefunden.</p>:<Link className="rt-first" to="?create=1"><span>{mine?'Noch keine Strecke gespeichert':'Hier ist noch keine Strecke verfügbar'}</span><strong>Deinen ersten Lauf planen <ChevronRight size={17}/></strong></Link>:null}
-      {list?.map(r=><Link className="st-row" key={r.id} to={'?id='+r.id}>
-        <Path json={r.points}/><span>{r.name}<small>{km(r.meters)} · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
+      {error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:!rows&&!saved.length?<p role="status">Strecken laden …</p>:list.length===0?filter?<p className="rt-empty"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:<Link className="rt-first" to="?create=1"><span>{mine?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span><strong>Deinen ersten Lauf planen <ChevronRight size={17}/></strong></Link>:null}
+      {list?.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+r.id}>
+        <Path json={r.points}/><span>{r.name}<small><b>{km(r.meters)}</b> · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
       </Link>)}
     </section>
 
@@ -110,20 +117,46 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
   const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
   const selected=preview?.id===ghost?preview:undefined
   return <>
-    <div className="st-row"><h1>{c.name}</h1>{(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-button" to={'?edit='+c.id}><Pencil size={17}/></Link>}</div>
-    <div className="st-note">{km(c.meters)} · {local?'In diesem Tab':c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · {meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</div>
+    <header className="rt-route-title">
+      <div className="rt-titlebar">
+        <Link to="/routes" aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
+        <img src="/street/wordmark.svg" alt="RUNNIT"/>
+        {(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+c.id}><Pencil size={18}/></Link>}
+      </div>
+      <div className="rt-venue">
+        <Route aria-hidden size={30}/>
+        <div><h1>{c.name}</h1>
+          <p>{local?'In diesem Tab':c.public?'Öffentlich':'Privat'} · Street Routes</p>
+        </div>
+      </div>
+      <div className="rt-spec aero-glass">
+        <b>{km(c.meters)}</b>
+        <span><Flag size={16}/>{meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</span>
+        <span><GitBranch size={18}/>{c.parent?'Version':'Original'}</span>
+      </div>
+    </header>
     <RouteMap points={c.points} stops={endpoints}/>
     <Elevation points={c.points}/>
-    {board.length>0&&<div className="st-box aero-glass"><small>STRECKENREKORD · TESTWERTUNG</small>
-      <button className="st-row" onClick={()=>pick(board[0].id)}><span>{board[0].name}</span><strong>{clock(board[0].ms)}</strong><ChevronRight size={17}/></button>
-    </div>}
-    {Boolean(c.public)&&<Link className="aero-cta" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}>1v1 · Live-Duell</Link>}
-    <div className="st-duo">
-      <Link className="aero-cta" to={userId||local?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
-      {Boolean(c.public)&&<Link className="aero-button" to={'/rivals?route='+c.id}><Share2 size={16}/>Teilen</Link>}
+    <div className="rt-times">
+      {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>
+        <span><Trophy size={18}/>Streckenrekord</span>
+        <strong>{clock(board[0].ms)}</strong>
+        <small>{board[0].name} · Testwertung</small>
+      </button>}
+      <div className="aero-glass">
+        <span><Timer size={18}/>Deine Bestzeit</span>
+        {personal.length?<strong>{clock(personal[0].ms)}</strong>:<em>Noch keine eigene Zeit</em>}
+      </div>
     </div>
-    <section className="st-box aero-glass">
-      <h2>{personal.length?'Deine Bestzeit · '+clock(personal[0].ms):'Noch keine eigene Zeit'}</h2>
+    <div className="st-duo rt-starts">
+      <Link className="aero-cta" to={userId||local?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
+      {Boolean(c.public)&&<>
+        <Link className="aero-button" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}><Swords size={18}/>1v1 · Live-Duell</Link>
+        <Link className="aero-button" aria-label="Teilen" to={'/rivals?route='+c.id}><Share2 size={18}/></Link>
+      </>}
+    </div>
+    <section className="st-box aero-glass rt-history">
+      <h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>
       {!local&&<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
       <p>{local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Freiwillig geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {!rows.length&&<p>Keine Zeiten vorhanden.</p>}
@@ -158,8 +191,8 @@ export default function Streets({userId}:Account){
     return ()=>c.abort()
   },[id,q.has('run'),q.get('ghost'),q.has('create'),q.has('edit'),userId])
   const active=course&&course.id===id?course:null
-  return <main className="aero-page rt-page"><div className="aero-wrap st-stack">
-    {(id||q.has('create'))&& !q.has('run')&&<Link to="/routes" className="aero-button rt-back"><ArrowLeft size={17}/>Street Routes</Link>}
+  const layout=q.has('create')||q.has('edit')?'editor':q.has('run')?'run':id?'detail':'directory'
+  return <main className="aero-page rt-page" data-route-view={layout}><div className="aero-wrap st-stack">
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
       q.has('create')||q.has('edit')?<RouteEditor key={id||'new'} userId={userId} course={active}/>:
       q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={q.has('duel')?undefined:active.history.find(r=>r.id===q.get('ghost'))}/>:

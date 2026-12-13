@@ -7,3 +7,13 @@
 .route-ready{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .route-ready span{padding:9px 12px;border-left:3px solid var(--aero-cyan);background:#00254988}
 .route-ready b{display:block;color:var(--aero-lime)}
+.rt-run .route-lobby {
+  padding:13px 10px 0;
+  border:0;border-radius:0;border-top:1px solid #96dfff74;
+  background:none;box-shadow:none;
+}
+.route-lobby small svg {color:var(--aero-lime)}
+.route-lobby .route-ready span {border:1px solid #96dfff9c;border-radius:15px;background:var(--aero-glass);font-weight:600}
+.route-lobby .route-ready span:first-child {border-color:var(--aero-lime)}
+.route-ready b {font:italic 830 1.15rem/1.3 var(--aero-font)}
+.route-lobby .route-ready span:last-child b {color:var(--aero-cyan)}
