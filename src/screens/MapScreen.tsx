@@ -16,10 +16,10 @@ import { mergeDuelReadiness, clearReadyRequest, readyRequestView } from '../lib/
 import { createDuelStartLatch, isDuelStartRecoverable } from '../lib/duelStartLatch';
 import { createDuelWriteGate } from '../lib/duelWriteGate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ArcadeMapLibreView from '../components/map/ArcadeMapLibreView';
 import { isOpenEventAvailable } from '../lib/duelExpiry.ts';
-import { LocateFixed, RefreshCw } from 'lucide-react';
+import { LocateFixed, Play, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { fetchDuelClock, duelMonotonicDeadline, duelClockDiscontinuous } from '../lib/duelClock';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
@@ -925,6 +925,10 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   const requestHostedDiscoveryRef = useRef<(() => void) | null>(null);
   const requestRegionalDiscoveryRef = useRef<(() => void) | null>(null);
   const [hostedDuelsLoadError, setHostedDuelsLoadError] = useState(false);
+  // Empty initial arrays are not confirmation that a demo detour is safe.
+  // Reuse the two account-scoped reads already required by the map.
+  const [previewHostChecked, setPreviewHostChecked] = useState<string | null>(null);
+  const [previewMatchClear, setPreviewMatchClear] = useState<string | null>(null);
   const [cancelConfirmation, setCancelConfirmation] = useState<HostedOpenDuel | null>(null);
   const cancelPanel = useStreetMapDialog(Boolean(cancelConfirmation));
   const CancelSurface = street ? 'dialog' : 'section';
@@ -1713,6 +1717,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   useEffect(() => {
     if (!authUser) {
       setHostedOpenDuels([]);
+      setPreviewHostChecked(null);
       setHostedDuelsLoadError(false);
       setCancelConfirmation(null);
       return;
@@ -1749,6 +1754,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
             return retainRaceSnapshot(previous, [...restored, ...others]);
           });
           setHostedDuelsLoadError(false);
+          if (street) setPreviewHostChecked(authUser.id);
         })
         .catch(() => {
           if (!hostedReadCurrent()) return;
@@ -1780,6 +1786,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   useEffect(() => {
     if (!authUser) {
       setMatchedDuel(null);
+      setPreviewMatchClear(null);
       setDismissedMatchId(null);
       return;
     }
@@ -1797,6 +1804,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         .order('created_at', { ascending: false })
         .limit(1)
         .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
+      if (street && (error || data) && current()) setPreviewMatchClear(null);
       if (!current() || error) return;
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1813,6 +1821,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       const activeId = activeDuelIdRef.current || readActiveDuelId(authUser.id);
       if (activeId) activeDuelIdRef.current = activeId;
       if (!activeId) {
+        if (street && !data) setPreviewMatchClear(authUser.id);
         setMatchedDuel(null);
         return;
       }
@@ -2625,6 +2634,13 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
   const canRefreshPin = oldPin && !locationProblem && !locating && !matchOverlay && !raceNotice &&
     !matchedDuel && race.status === 'idle';
+  // This is a separate, unranked playback. Never take a runner away
+  // from a private plan, open offer, lobby or interrupted session.
+  const previewDistance = street && locationProblem && !provisional && !sessionProblem &&
+    authUser && previewHostChecked === authUser.id && !hostedDuelsLoadError &&
+    previewMatchClear === authUser.id && !activeDuelIdRef.current &&
+    !plan && !hasOpenOffer && !matchOverlay && !matchedDuel && !raceNotice && race.status === 'idle'
+    ? requestedSprint(window.location.search) : null;
   return (
     <div data-street-map={street || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
@@ -2747,7 +2763,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
             </>}
           </span>
           {(locationProblem || mapTilesUnavailable) && (
-            <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}>
+            <div className="contents runnit-map-alerts" data-provisional={provisional ? true : undefined}
+              data-preview={previewDistance || undefined}>
               {locationProblem && (
                 <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
                   className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
@@ -2765,6 +2782,13 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
                     )}
                   </div>
                 </div>
+              )}
+              {previewDistance && (
+                <Link className="st-map-preview" to={'/demo?distance='+previewDistance+'&view=stadium'}
+                  state={{fromPicker:true,fromMap:true}}>
+                  <Play size={22} fill="currentColor" aria-hidden />
+                  <span>Rennvorschau<small>{previewDistance} m · Ohne GPS</small></span>
+                </Link>
               )}
               {mapTilesUnavailable && (
                 <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}

@@ -139,10 +139,10 @@ test('stalled owned discovery releases the serialized queue and discards its lat
  const end=map.indexOf('requestHostedDiscoveryRef.current = hostedDiscoveryQueue.request;',start);
  assert.ok(start>=0&&end>start);
  const body=map.slice(start,end).replace('const restored: OpenRun[]','const restored').replace('run.location!','run.location');
- const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError','hostedDiscoveryController','retainRaceSnapshot',body+'return hostedDiscoveryQueue;');
+ const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError','hostedDiscoveryController','retainRaceSnapshot','street','setPreviewHostChecked',body+'return hostedDiscoveryQueue;');
  const host='d7c19625-40ac-4c53-a52f-b0657a412b8e',id='1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
  const row={id,host_user_id:host,target_distance_m:75,location:null};
- const signals=[],snapshots=[],errors=[];
+ const signals=[],snapshots=[],errors=[],checked=[];
  let release,markStarted,markFinished;
  const started=new Promise(r=>{markStarted=r;}),finished=new Promise(r=>{markFinished=r;});
  const supabase={from:table=>{
@@ -153,10 +153,10 @@ test('stalled owned discovery releases the serialized queue and discards its lat
   }};
   return q;
  }};
- const queue=setup(createDuelRecoveryQueue,{current:0},true,{current:host},{id:host},listHostedOpenDuels,supabase,{current:new Set()},isOpenEventAvailable,fn=>snapshots.push(fn(snapshots.at(-1)??[])),()=>{},v=>{errors.push(v);if(v===false)markFinished();},new AbortController(),retainRaceSnapshot);
+ const queue=setup(createDuelRecoveryQueue,{current:0},true,{current:host},{id:host},listHostedOpenDuels,supabase,{current:new Set()},isOpenEventAvailable,fn=>snapshots.push(fn(snapshots.at(-1)??[])),()=>{},v=>{errors.push(v);if(v===false)markFinished();},new AbortController(),retainRaceSnapshot,true,owner=>checked.push(owner));
  queue.request();await started;queue.request();queue.request();queue.poll();await finished;
  assert.equal(signals.length,2);assert.equal(signals[0].aborted,true);
- assert.deepEqual(errors,[true,false]);assert.equal(snapshots.length,1);assert.equal(snapshots[0][0].distanceMeters,75);
+ assert.deepEqual(checked,[host]);assert.deepEqual(errors,[true,false]);assert.equal(snapshots.length,1);assert.equal(snapshots[0][0].distanceMeters,75);
  release({data:[],error:null});await Promise.resolve();await Promise.resolve();
  assert.equal(snapshots.length,1);assert.equal(signals.length,2);queue.close();
 });

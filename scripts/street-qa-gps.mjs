@@ -36,20 +36,58 @@ try {
   }, owner)
 
   // A denied location must remain actionable, even when tiles also fail.
-  await page.goto('/map')
+  const preview=page.getByRole('link',{name:/Rennvorschau.*60 m.*Ohne GPS/})
+  const match=Promise.withResolvers(),release=Promise.withResolvers()
+  await page.route('**/api/street',async route=>{
+    const {action,data}=route.request().postDataJSON()
+    if(action==='sprint'&&data.path==='duels'&&data.method==='GET'&&
+       new URLSearchParams(data.search).get('status')==='eq.matched'){
+      match.resolve()
+      await release.promise
+    }
+    return route.fallback()
+  })
+  await page.goto('/map?distance=60')
   await page.getByText('GPS nicht verfügbar', {exact: true}).waitFor()
   await page.getByRole('button',{name:'Karte neu laden'}).waitFor()
-  for (const height of [504,568]) {
-    await page.setViewportSize({width:320,height})
+  await Promise.race([match.promise,page.waitForTimeout(6000).then(()=>assert.fail('no match recovery'))])
+  const early=await preview.count()
+  release.resolve()
+  assert.equal(early,0,'no demo exit before match recovery')
+  await preview.waitFor()
+  for (const [width,height] of [[568,320],[320,504],[320,568]]) {
+    await page.setViewportSize({width,height})
+    await preview.tap({trial:true})
+    assert.ok(await page.locator('.runnit-map-alerts').evaluate(el=>el.scrollHeight<=el.clientHeight+1),
+      'actions must fit at '+width+' × '+height)
     const alerts = page.getByRole('alert')
     for (const name of ['Standort erneut prüfen','Karte neu laden']) {
       const button = alerts.getByRole('button',{name})
       assert.ok(await button.evaluate(el=>{
         const {left,top,width,height}=el.getBoundingClientRect()
         return height>=44 && el.contains(document.elementFromPoint(left+width/2,top+height/2))
-      }),name+' must remain tappable at 320 × '+height)
+      }),name+' must remain tappable at '+width+' × '+height)
     }
   }
+  const writes=[]
+  const guard=request=>{
+    if(request.url()!==target.origin+'/api/street')return
+    const {action,data}=request.postDataJSON()
+    if(action==='run.save')writes.push(action)
+    // Both map queries use POST on remount. Neither is a race submission.
+    if(action==='sprint'&&data.method!=='GET'&&
+       !['rpc/street_duel_feed','rpc/get_top_ghost_runs'].includes(data.path))writes.push(data.path)
+  }
+  page.on('request',guard)
+  await preview.tap()
+  await page.locator('[data-sprint=countdown]').waitFor()
+  await page.getByText('DEMO · SPRINT · 60 m',{exact:true}).waitFor()
+  assert.equal(new URL(page.url()).search,'?distance=60&view=stadium')
+  await page.getByRole('button',{name:'Vorschau schließen'}).tap()
+  await page.waitForURL('**/map?distance=60')
+  await page.getByText('GPS nicht verfügbar',{exact:true}).waitFor()
+  page.off('request',guard)
+  assert.deepEqual(writes,[],'preview must not create a challenge or submit a result')
   await context.grantPermissions(['geolocation'], {origin: target.origin})
   await page.getByRole('button', {name: 'Standort erneut prüfen'}).click()
   // The retry requires a sample acquired after the tap. Chromium retains
