@@ -485,9 +485,10 @@ function board({all,me,now,settings},data) {
     JOIN sr_settings s ON s.user=u.id AND s.listed=1
     WHERE ${knownRun} AND r.distance=? AND r.route_id IS NULL AND r.created BETWEEN ? AND ?
     AND ${noBlock} ${filter} AND ${sprintEvidence} GROUP BY u.id ORDER BY ms,u.id`,distance,start,now,me,me,...params);
-  const cities=new Map();
+  const cities=new Map(), byId=new Map();
   let rank=0;
   scores.forEach((s,i)=>{
+    byId.set(s.id,s);
     if(!i || scores[i-1].ms!==s.ms) rank=i+1;
     s.rank=rank;
     if(s.city) {
@@ -497,8 +498,18 @@ function board({all,me,now,settings},data) {
       entry.total+=s.ms; entry.n++; cities.set(key,entry);
     }
   });
-  const mine=scores.find(s=>s.id===me);
-  const similar=mine ? scores.filter(s=>s!==mine).sort((a,b)=>Math.abs(a.ms-mine.ms)-Math.abs(b.ms-mine.ms))[0] : null;
+  const mine=byId.get(me);
+  let similar=mine ? undefined : null;
+  if(mine) {
+    let gap=Infinity;
+    for(const s of scores) {
+      if(s===mine) continue;
+      const delta=Math.abs(s.ms-mine.ms);
+      // Keep the first equal gap in SQL order (ms, id). Later times cannot be closer.
+      if(delta<gap) { similar=s; gap=delta; }
+      if(s.ms>=mine.ms) break;
+    }
+  }
   const teams=all(`SELECT r.id,r.title,m.user FROM sr_rooms r JOIN sr_members m ON m.room=r.id
     WHERE r.pair IS NULL AND m.joined IS NOT NULL AND (
       EXISTS (SELECT 1 FROM sr_team_listings t WHERE t.room=r.id) OR EXISTS (
@@ -506,14 +517,14 @@ function board({all,me,now,settings},data) {
       ))`,me);
   const groups=new Map();
   for(const t of teams) {
-    const member=scores.find(s=>s.id===t.user);
+    const member=byId.get(t.user);
     if(!member) continue;
     const entry=groups.get(t.id) || {id:t.id,label:t.title,n:0,total:0};
     entry.total+=member.ms;entry.n++;groups.set(t.id,entry);
   }
   const normalized=map=>[...map.values()].filter(g=>g.n>=2).map(g=>({...g,ms:Math.round(g.total/g.n)}))
     .sort((a,b)=>a.ms-b.ms).slice(0,100);
-  return {mine,similar,scores:scores.slice(0,100),cities:normalized(cities),teams:normalized(groups)};
+  return {listed:own.listed===1,mine,similar,scores:scores.slice(0,100),cities:normalized(cities),teams:normalized(groups)};
 }
 
 function profile({all,person,settings,me,now},data) {

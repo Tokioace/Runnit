@@ -223,6 +223,31 @@ test('rankings use selected distance and eligibility, opt-in city and crew, and 
   assert.deepEqual((await request('a','board',args)).scores.map(s=>s.id),['a']);
 });
 
+test('board reports only viewer consent and breaks equal rival gaps in score order',async t=>{
+  const {request,settings,run}=fixture(t);
+  const board=()=>request('b','board',{distance:60,id:'a',listed:true});
+  await settings('a');
+  assert.equal((await board()).listed,false);
+  await settings('b');
+  assert.equal((await board()).listed,true);
+  run({id:'mine',user:'b',ms:8500});
+  assert.equal((await board()).similar,undefined);
+  await settings('c');
+  run({id:'slower',user:'a',ms:8600});
+  run({id:'faster',user:'c',ms:8400});
+  assert.equal((await board()).similar.id,'c');
+  run({id:'equal',user:'a',ms:8400});
+  const tied=await board();
+  assert.equal(tied.similar.id,'a');
+  assert.deepEqual(tied.scores.map(s=>s.rank),[1,1,3]);
+  await settings('b',{listed:false});
+  const privateBoard=await board();
+  assert.equal(privateBoard.listed,false);
+  assert.equal(privateBoard.mine,undefined);
+  assert.equal(privateBoard.similar,null);
+  assert.deepEqual(privateBoard.scores.map(s=>s.id),['a','c']);
+});
+
 test('private sprint ghost requires an explicit challenge, accepted members, matching owner and live authorization',async t=>{
   const {request,run}=fixture(t)
   const {id:room}=await request('a','create',{peer:'b'})

@@ -225,11 +225,23 @@ svg.soc-badge { padding:2px; }
 .soc-league .soc-line[data-rank='2'] .soc-rank { color:#cef6ff; }
 .soc-league .soc-line[data-rank='3'] .soc-rank { color:#ffc299; }
 .soc-league .soc-earned .soc-line[data-rank] .soc-rank { color:inherit; }
-.soc-league:has(.soc-unclaimed) {
-  background:linear-gradient(106deg,#001c3bf5 9%,#043465dc 46%,#03579012 88%),
-    url('/street/spikes.webp') 85% 50% / cover;
+.soc .soc-league:has(.soc-unclaimed) {
+  background:linear-gradient(108deg,#011d3bf7,#023962d9 39%,transparent 84%),
+    url('/street/spikes.webp') 80% 47% / cover;
 }
-.soc-unclaimed p { max-width:76%; text-shadow:0 1px 5px #031630; margin:.6em 0; }
+.soc-open-cup {
+  min-height:clamp(110px,18dvh,185px);display:flex;flex-direction:column;justify-content:center;
+  text-shadow:0 2px 6px #00102c;padding:9px 0;gap:6px;
+}
+.soc-open-cup strong {
+  font:italic 940 clamp(1.34rem,6.6vw,2rem)/1.02 var(--aero-font);
+  color:var(--aero-lime);text-transform:uppercase;letter-spacing:-.03em;
+}
+.soc .soc-open-cup p {max-width:min(65%,22ch);margin:0;font-weight:630;line-height:1.2}
+.soc-board-lock {display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:48px}
+.soc-board-lock svg:first-child {color:var(--aero-cyan)}
+.soc-board-lock span {flex:1;font:italic 790 1.03rem/1.1 var(--aero-font)}
+.soc-board-lock small {display:block;color:var(--aero-cyan);font:600 .94rem/1.25 var(--aero-font)}
 /* Personal bests share one finish line. The selected runner comes only
    from this precise board and the two athletes stay separately accessible. */
 .soc .soc-match {
@@ -674,3 +686,38 @@ svg.soc-badge { padding:2px; }
 .soc-lap strong {margin-left:.3em;white-space:nowrap}
 .soc-lap small {display:block;color:#c7f7ff;font-size:.81rem}
 .soc-review .soc-form summary {cursor:pointer;min-height:44px;padding:12px 0 8px;font-size:.92rem}
+
+@media (max-height:690px) {
+  .soc-open-cup {min-height:0;padding:6px 0;gap:3px}
+  .soc .soc-open-cup p {font-size:.92rem;max-width:76%}
+  .soc-board-lock {gap:6px;padding:4px 9px}
+}
+@media (max-height:460px) and (min-width:540px) {
+  .soc-standings .soc:has(.soc-results) {
+    display:grid;max-width:960px;width:100%;column-gap:9px;
+    grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:auto auto auto;
+    align-content:center;align-items:center;
+  }
+  .soc-standings .soc-head {gap:5px}
+  .soc-standings .soc-head h1 {font-size:clamp(1.04rem,3.2vw,1.52rem)}
+  .soc-standings .soc-caption {font-size:.86rem;gap:4px}
+  .soc-standings .soc-caption > * {padding:0 7px;gap:4px}
+  .soc-standings .soc-tabs button {font-size:clamp(.8rem,2.2vw,1rem);padding:4px 2px}
+  .soc-standings .soc-results {
+    grid-area:1 / 2 / span 3 / 3;align-self:start;
+    height:calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top)));
+  }
+  .soc-standings::after,.soc-standings::before {width:100%}
+  .soc-standings::after {background-position:top left;background-size:cover}
+}
+@media (max-height:570px) {
+  .soc-results:has(.soc-unclaimed) > .soc-note {font-size:.865rem;padding:4px 8px;line-height:1.16}
+  .soc-results:has(.soc-unclaimed) .soc-open-cup {padding-block:4px}
+}
+@media (max-height:358px) and (min-width:540px) {
+  .soc .soc-open-cup strong {font-size:1.22rem}
+  .soc .soc-open-cup p {max-width:none}
+  .soc-standings .soc-head {align-items:center}
+  .soc-board-lock span {font-size:.93rem}
+  .soc-board-lock small {font-size:.84rem}
+}

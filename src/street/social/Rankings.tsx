@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { cityMode } from '../city/mode';
 import Runner from '../motion/Runner';
-import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound, Flag, Landmark } from 'lucide-react';
+import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound, Flag, Landmark, LockKeyhole, ChevronRight } from 'lucide-react';
 import { comparisonTime, Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
 
 type Score = Person & {ms:number,rank:number,city:string,country:string};
 type Group = {id?:string,label:string,n:number,ms:number};
-type Board = {scores:Score[],mine?:Score,similar?:Score,cities:Group[],teams:Group[]};
+type Board = {listed?:boolean,scores:Score[],mine?:Score,similar?:Score,cities:Group[],teams:Group[]};
 const scopes:Record<string,string> = {Global:'global',Land:'country',Stadt:'city','Städte':'global',Crew:'global'};
 
 export default function Rankings({userId}:Account) {
@@ -33,6 +33,8 @@ function Ranking({me}:{me:string}) {
   });
   const {value,status}=useSocial<Board>('board',{scope:scopes[tab],distance,season},10000);
   const groups=tab==='Städte'?value?.cities:tab==='Crew'?value?.teams:undefined;
+  const places=new Map<number,number>()
+  groups?.forEach((group,i)=>{if(!places.has(group.ms))places.set(group.ms,i+1)})
   const rival=value?.scores.find(s=>s.id===chosen&&s.id!==me)??value?.similar;
   return <Screen title="Street Rankings" scene="standings" caption={<>
     <button className="soc-season" title={season?'Ewige Bestenliste':'Aktueller Monat'} onClick={()=>switchBoard(tab,distance,!season)}>
@@ -56,11 +58,14 @@ function Ranking({me}:{me:string}) {
         {groups?<>
           <p className="soc-note">Durchschnitt der persönlichen Bestzeiten. Eine Stadt oder Crew braucht mindestens zwei gelistete Runner.</p>
           {!groups.length&&<p>Für diese Wertung fehlen noch vergleichbare Zeiten.</p>}
-          {groups.map((g,i)=><div className="soc-line" key={g.id||g.label}><b className="soc-rank">{i+1}</b><div className="soc-grow"><b>{g.label}</b><small>{g.n} Runner</small></div><strong>{sec(g.ms)}</strong></div>)}
+          {groups.map(g=><div className="soc-line" key={g.id||g.label}><b className="soc-rank">{places.get(g.ms)}</b><div className="soc-grow"><b>{g.label}</b><small>{g.n} Runner</small></div><strong>{sec(g.ms)}</strong></div>)}
           {tab==='Crew'&&<Link className="aero-button" to="/rivals?tab=crew">Crews öffnen</Link>}
         </>:<>
           {value.scores.length===0&&<div className="soc-unclaimed">
-            <p>Für diese Auswahl gibt es noch keine freigegebenen Wettkampfzeiten.</p>
+            <div className="soc-open-cup">
+              <strong>Hol dir Platz 1</strong>
+              <p>Hier ist noch keine 1v1-Zeit sichtbar.</p>
+            </div>
             <Link to={'/map?distance='+distance} className="aero-cta"><Flag size={19}/> {distance} m · Duell finden</Link>
           </div>}
           {value.scores.map(s=><div key={s.id} className={'soc-row'+(s.id===me?' soc-earned':'')}>
@@ -86,7 +91,12 @@ function Ranking({me}:{me:string}) {
           {value.mine&&value.mine.rank>100&&<p>Deine Zeit · {sec(value.mine.ms)}</p>}
         </>}
       </section>
-      <p className="soc-note">{cityMode?'Demo · Fiktive Zeiten. Im Ghost-Duell trainierst du gegen einen simulierten Gegner.':'Es zählt die beste freigegebene Wettkampfzeit pro Distanz. Solo und Ghost bleiben privat.'}</p>
+      {!cityMode&&!groups&&!status&&value.listed===false&&
+        <Link to="/rivals?tab=privacy" className="aero-glass soc-board-lock">
+          <LockKeyhole size={21} aria-hidden/>
+          <span>Dein Profil ist privat<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
+        </Link>}
+      <p className="soc-note">{cityMode?'Demo · Fiktive Zeiten. Im Ghost-Duell trainierst du gegen einen simulierten Gegner.':'Beste öffentliche 1v1-Zeit je Distanz. Solo und Ghost bleiben privat.'}</p>
     </>}
     </div>
   </Screen>;

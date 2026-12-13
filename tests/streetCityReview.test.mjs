@@ -46,3 +46,19 @@ test('City challenges use the selected period, roster reaction and eligible dist
   assert.equal(cityChallenge({id:'elena'},75),undefined)
   assert.equal(cityChallenge({id:'mai',scope:'city'},100),undefined)
 })
+
+test('City season times and closest opponent agree across individual and combined standings',()=>{
+  for (const distance of [50,60,100]) for (const monthly of [false,true]) {
+    const {mine,similar,scores,cities,teams}=board(distance,'global',monthly)
+    const gap=s=>Math.abs(s.ms-mine.ms)
+    assert.equal(gap(similar),Math.min(...scores.filter(s=>s.id!==mine.id).map(gap)))
+    for(const scope of ['country','city'])for(const score of board(distance,scope,monthly).scores){
+      assert.equal(score.ms,scores.find(s=>s.id===score.id).ms)
+    }
+    for (const city of cities) {
+      const members=scores.filter(s=>s.city===city.label)
+      assert.equal(city.ms,Math.round(members.reduce((n,m)=>n+m.ms,0)/members.length))
+    }
+    assert.ok(teams.every((t,i)=>!i||t.ms>=teams[i-1].ms))
+  }
+})

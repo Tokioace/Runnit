@@ -40,15 +40,20 @@ function posted(id:string,distance:number){
   return id===me ? Math.min(...published.filter(r=>r.distance===distance).map(r=>r.ms)) : person(id).records[distance]
 }
 export function board(distance:number,scope='global',season=false){
-  const scores=runners.filter(p=>scope==='country'?p.country==='DE':scope==='city'?p.city==='Backnang':true)
-    .map((p,i)=>({...p,ms:posted(p.id,distance)+(season&&i>3?60*i:0)}))
+  // The competition period changes a runner's demonstration time,
+  // never their position within a filtered list.
+  const times=runners.map((p,i)=>posted(p.id,distance)+(season&&i>3?60*i:0))
+  const scores=runners.map((p,i)=>({...p,ms:times[i]}))
+    .filter(p=>scope==='country'?p.country==='DE':scope==='city'?p.city==='Backnang':true)
     .sort((a,b)=>a.ms-b.ms).map((p,i)=>({...p,rank:i+1}))
   function group(label:string,indices:number[]){
-    return {label,n:indices.length,ms:Math.round(indices.reduce((sum,i)=>sum+posted(runners[i].id,distance),0)/indices.length)}
+    return {label,n:indices.length,ms:Math.round(indices.reduce((sum,i)=>sum+times[i],0)/indices.length)}
   }
-  return {scores,mine:scores.find(p=>p.id===me),similar:scores.find(p=>p.id!==me),
-    cities:[group('Backnang',[0,1,2,3]),group('Stuttgart',[5,7])],
-    teams:[group('Murr Crew',[0,1,2,3]),group('Jetstream',[4,6]),group('Neckar Club',[5,7])]}
+  const mine=scores.find(p=>p.id===me)!
+  const gap=(p:typeof mine)=>Math.abs(p.ms-mine.ms)
+  return {scores,mine,similar:scores.filter(p=>p.id!==me).sort((a,b)=>gap(a)-gap(b))[0],
+    cities:[group('Backnang',[0,1,2,3]),group('Stuttgart',[5,7])].sort((a,b)=>a.ms-b.ms),
+    teams:[group('Murr Crew',[0,1,2,3]),group('Jetstream',[4,6]),group('Neckar Club',[5,7])].sort((a,b)=>a.ms-b.ms)}
 }
 function history(id=me){
   return [100,60,50,100,60,100].map((distance,i)=>{
