@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V174 · App-Code `271ed5c4` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V175 · App-Code `cda0ce2a` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V174
+## Aktueller Prüfstand V175
+
+- [1v1-Ergebnis vorher und nachher](review/account-finish.webp) im regulären Offline-Paket. Zwei getrennte Browserkontexte mit synthetischen Konten, eine verlorene Schreibantwort, zwei bestätigte Zeiten und korrespondierender Abstand. Bestätigter Sieg mit Pokal und Jubel. Abbruch, Diagnose und Rückkehr bleiben verfügbar. Knappe Zieleinläufe unter 10 ms Abstand zeigen drei Nachkommastellen der gespeicherten Werte. Das belegt keine Sensorpräzision.
+- [Acht gleichzeitige Datenbankfälle](street-qa.md#duellabschluss-ab-v175) in lokalem PostGIS. Der Installationskandidat schließt doppelte Rollen und die Nutzung einer während des Wartens widerrufenen Sitzung aus. Keine Änderung der laufenden Datenbank.
+- 1.808 lokale Tests, 10 API-Tests und 42 iOS-Projektprüfungen erfolgreich. TypeScript, Street-Build und Offline-Paket gebaut. Echte Geräte, reales Realtime, Klangabnahme und verifizierte Zeitmessung bleiben offen.
+
+## V174
 
 - Regulärer Build mit Street-Lobby, Countdown und Live-Anzeige. [Vorher und nachher](review/account-duel.webp) bei 390 × 844 mit synthetischen Daten. Die simulierte Wiederaufnahme prüft serverbestätigten Abbruch, keine Bereitschaft bei verweigertem Standort und keinen Startknopf bei historischen Distanzen. Die Realtime-Behandlung verwirft zurückgezogene Duelle auch vor einer verspäteten Beitrittsantwort. Ein sichtbares eigenes Angebot sperrt den Beitritt.
 - [Browser und SQL](street-qa.md#gemischte-geräte-und-wiederaufnahme-ab-v174) getrennt geprüft. Solo und Ghost für 50/60/100 m einschließlich Profil-Zeitabgleich. PostgreSQL 17 und PostGIS 17-3.5 in lokalen Einwegcontainern, darunter gemischte Clientfähigkeiten, Sitzungswechsel, Altzeiten, Starttermin, parallele Zieleinläufe, frisches und teilweise aktualisiertes Schema. Keine produktive Änderung. 1.801 lokale Tests, 42 iOS-Projektprüfungen, zehn API-Tests, TypeScript und beide Builds bestanden. npm-Audit des Zweigs ohne Befund. Warnungen auf dem Standardbranch separat verfolgen.
