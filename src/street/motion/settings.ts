@@ -27,6 +27,11 @@ export function switchModel(look: Look, model: number) {
   return (Object.keys(choices) as (keyof Look)[]).every(k=>look[k]===preset[k])
     ? { ...(model ? secondLook : initialLook) } : {...look,model};
 }
+// Only the isolated shoe is identical for both silhouettes. Leave the
+// existing URLs intact for the default model and the shared footwear.
+export function catalogueKey(field:keyof Look,index:number,model:number) {
+  return (model===1&&field!=='shoes'?'f-':'')+field+'-'+index;
+}
 export function parseLook(data: unknown): Look {
   const clean = { ...initialLook };
   if (!data || typeof data !== 'object') return clean;

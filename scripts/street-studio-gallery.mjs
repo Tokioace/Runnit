@@ -21,7 +21,7 @@ try{
   })
   await page.goto('http://127.0.0.1/')
   const data=await page.evaluate(async ({portraits,cityLooks,sets})=>{
-    const {initialLook,choices}=await import('./settings')
+    const {initialLook,choices,switchModel,catalogueKey}=await import('./settings')
     const {renderer}=await import('./studio/renderer')
     const canvas=document.createElement('canvas')
     canvas.width=192
@@ -81,14 +81,16 @@ try{
       face:[0,166,35,-.42],hair:[0,167,42,-.61],build:[0,90,158,-.33],
       top:[0,122,67,-.33],legs:[0,60,67,-.36],shoes:[0,9,34,-1.63],accessory:[0,166,39,-.44]
     })){
-      for(let i=0;i<choices[field].length;i++){
-        const look={...initialLook,accessory:1,top:field==='build'?1:0,[field]:i}
+      for(const model of choices.model.keys())for(let i=0;i<choices[field].length;i++){
+        const key=catalogueKey(field,i,model)
+        if(saved[key])continue
+        const look={...switchModel(initialLook,model),accessory:1,top:field==='build'?1:0,[field]:i}
         if(field==='shoes'){
           // Match the in-app product camera even when Live WebGL isn't
           // available. The athlete's other foot must stay out of frame.
           const image=await art.sample(field,look)
           if(!image?.startsWith('data:image/webp;base64,'))throw Error('Missing shoe '+i)
-          saved[field+'-'+i]=image.split(',')[1]
+          saved[key]=image.split(',')[1]
           continue
         }
         if(field==='hair')look.tint=1
@@ -97,7 +99,7 @@ try{
         art.draw({x,y,width,height:width*1.25,distance:410},yaw,0)
         const url=canvas.toDataURL('image/webp',.94)
         if(!url.startsWith('data:image/webp;base64,'))throw Error('WebP unavailable')
-        saved[field+'-'+i]=url.split(',')[1]
+        saved[key]=url.split(',')[1]
       }
     }
     art.dispose()

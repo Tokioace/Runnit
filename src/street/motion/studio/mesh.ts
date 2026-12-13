@@ -530,8 +530,20 @@ export function tailor(kit:Look, sample?:Sample):Model {
     x*=1+.044*shoulder;
     return [x*torso+(149-y)*.057-1.28,y-.071*x+.82*shoulder,z];
   };
-  cut([[161,6.03,6.23],[156,5.05,5.79],[153,5.17,5.81],[150,7.11,7.12],[146,11,8.1],[139,17,8.92]],
-    skin,dermis,34,16,([x,y,z],a,v)=>[x,y,z+.48*cos(a*5+v)*sin(v*PI)]);
+  // Paired sternocleidomastoids run from below the ear towards the
+  // sternum. Keep the centre soft, especially beneath the jaw. Fade the
+  // relief inside the collar, where the base still fits every neckline.
+  cut([[161,6.03,6.23],[158,5.46,5.94],[155,4.87,5.52],[153.5,4.96,5.55],
+    [152,5.51,5.98],[150,7.11,7.12],[146,11,8.1],[139,17,8.92]],
+    skin,dermis,34,16,([x,y,z],a)=>{
+      if(y<=148)return [x,y,z];
+      const h=(y-148)/13;
+      const path=.16+1.26*h;
+      const band=Math.exp(-((abs(a)-path)**2)/.085);
+      const dip=Math.exp(-a*a*11)*Math.exp(-((y-150.8)**2)/6);
+      const relief=(femme?.56:.71)*band*sin(PI*h)-.46*dip;
+      return [x+sin(a)*relief,y,z+cos(a)*relief];
+    });
   if(sample==='face')return pack();
   panel='top';
   const shirt:Ring[]=[[150,7.1,7.3],[147,14,9],[145,19.5,10.6],[141,21.5,11.6],[135,21.6,12.7,0,.75],

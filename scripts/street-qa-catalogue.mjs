@@ -109,7 +109,28 @@ try {
   const stopped=await page.evaluate(()=>window.polls)
   await page.waitForTimeout(300)
   assert.equal(await page.evaluate(()=>window.polls),stopped)
-  assert.equal(await page.locator('.kit-samples img[src^="/street/kit/face-"]').count(),3)
+  // A slow GPU must not show a different body while photos are pending.
+  for(const [model,prefix] of [['Frau','f-'],['Mann','']]){
+    await click(model)
+    for(const [tab,field,total] of [['Gesicht','face',3],['Körper','build',3],['Haare','hair',7],
+      ['Extras','accessory',6],['Oberteil','top',9],['Hose','legs',8],['Schuhe','shoes',7]]){
+      await page.getByRole('group',{name:'Kategorien'}).getByRole('button',{name:tab,exact:true}).click()
+      const photos=page.locator('.kit-samples img')
+      const loaded=await photos.evaluateAll(async list=>{
+        await Promise.all(list.map(image=>image.decode()))
+        return list.map(image=>image.getAttribute('src'))
+      })
+      // Cached photos already contain the actual runner and take priority.
+      assert.equal(loaded.length,total)
+      for(const [index,url] of loaded.entries()){
+        if(url.startsWith('data:image/')&&field!=='build'&&field!=='face')continue
+        assert.equal(url,'/street/kit/'+(field==='shoes'?'':prefix)+field+'-'+index+'.webp')
+      }
+      if(process.env.STREET_QA_OUTPUT&&['face','build'].includes(field)){
+        await page.screenshot({path:process.env.STREET_QA_OUTPUT+'/'+model+'-'+field+'.jpg',quality:94})
+      }
+    }
+  }
   assert.deepEqual(errors,[])
   console.log('PASS 24 distinct items, 6 fitted accessories, palette, one GL context, deferred transfers, scrolling, cache and timer fallback')
 } finally { await browser.close() }

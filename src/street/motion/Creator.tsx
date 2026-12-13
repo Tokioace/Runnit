@@ -4,7 +4,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { catalogueKey, choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import { api } from '../api';
 import {type Frame} from './Runner';
 import './motion.css';
@@ -253,7 +253,7 @@ function Editor({ userId }: Identity) {
               return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
                 className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
                 {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
-                  <span aria-hidden><img src={samples[i]??`/street/kit/${field}-${i}.webp`} alt=""/>
+                  <span aria-hidden><img src={samples[i]??`/street/kit/${catalogueKey(field,i,look.model)}.webp`} alt=""/>
                     {field==='face'&&<b>{value}</b>}</span>}
                 {active&&<Check size={16} aria-hidden/>}
               </button>;
