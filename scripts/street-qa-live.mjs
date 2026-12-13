@@ -29,19 +29,37 @@ async function start(mode){
   if(mode==='ghost')await page.getByText('Dein schnellster Ghost auf diesem Gerät',{exact:false}).waitFor()
   await page.getByRole('button',{name:/Sensoren freigeben/i}).click()
   await page.getByRole('button',{name:new RegExp(mode+' STARTEN','i')}).click()
-  await running.waitFor()
+  const countdown=page.locator('.race-arcade-countdown')
+  await countdown.waitFor()
+  for(const [width,height] of [[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    const stop=countdown.getByRole('button',{name:'COUNTDOWN ABBRECHEN'})
+    await checkControl(stop)
+    await page.screenshot({path:join(out,mode+'-clock-'+width+'.jpg'),quality:90})
+    await stop.tap()
+    const confirm=countdown.getByRole('alertdialog')
+    await checkControl(confirm.getByRole('button',{name:'JA, ABBRECHEN'}))
+    await confirm.getByRole('button',{name:'NEIN'}).tap()
+  }
+  await page.setViewportSize({width:390,height:844})
+  await running.waitFor({timeout:15000})
 }
 const metrics=running.locator('.st-sprint-stats dd')
 const freshness=running.locator('.st-sprint-title span')
 const ghostBar=running.locator('.st-sprint-finish [aria-hidden] i')
 const value=i=>metrics.nth(i).innerText()
+async function checkControl(button){
+  assert.ok(await button.evaluate(el=>{
+    const {x,y,width,height,bottom}=el.getBoundingClientRect()
+    return width>=44&&height>=44&&x>=0&&y>=0&&bottom<=innerHeight&&el.contains(document.elementFromPoint(x+width/2,y+height/2))
+  }),await button.innerText())
+}
 async function shot(name){
-  for(const [width,height] of [[320,504],[390,844]]){
+  for(const [width,height] of [...(['solo','ghost'].includes(name)?[[568,320],[844,390]]:[]),[320,504],[390,844]]){
     await page.setViewportSize({width,height})
     await delay(80)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
-    const stop=await running.getByRole('button',{name:/^Lauf abbrechen$/i}).boundingBox()
-    assert.ok(stop.y+stop.height<=height && stop.height>=44)
+    await checkControl(running.getByRole('button',{name:/^Lauf abbrechen$/i}))
     assert.match(await running.getByRole('timer').innerText(),/^\d+:\d{2},\d{2}$/)
     await page.screenshot({path:join(out,name+'-'+width+'.jpg'),quality:90})
   }

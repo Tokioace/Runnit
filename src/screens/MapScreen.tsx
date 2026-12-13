@@ -3211,10 +3211,10 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
             <p>RENNEN WIRKLICH ABBRECHEN? Beide Spieler werden zurück zur Karte geschickt. Der Lauf zählt nicht.</p>
             <div className="race-arcade-confirm-actions">
               <button type="button" disabled={abortBusy} onClick={() => setConfirmAbort(false)}>
-                NEIN, WEITER RENNEN
+                {street ? 'WEITERLAUFEN' : 'NEIN, WEITER RENNEN'}
               </button>
               <button type="button" disabled={abortBusy} onClick={() => { void doAbort(); }}>
-                {abortBusy ? 'WIRD ABGEBROCHEN…' : 'JA, FÜR BEIDE ABBRECHEN'}
+                {abortBusy ? 'WIRD ABGEBROCHEN…' : street ? 'FÜR BEIDE ABBRECHEN' : 'JA, FÜR BEIDE ABBRECHEN'}
               </button>
             </div>
             {abortError && <p role="alert" className="race-arcade-error">{abortError}</p>}

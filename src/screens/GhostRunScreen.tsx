@@ -18,7 +18,7 @@ import { createLatestRead } from '../lib/latestRead';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, LocateFixed, Volume2, VolumeX, ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
+import { Activity, LocateFixed, Volume2, VolumeX, ArrowLeft, CheckCircle2, Download, Flag, Footprints, Gauge, PauseCircle, CircleStop, Play, ShieldCheck, Timer, WifiOff } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { createMeasurementLifetime, measurementAccountCurrent } from '../lib/measurementLifetime';
@@ -1305,7 +1305,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 </>}
                 <p className="runnit-ghost-small">{wakeStatus === 'idle' ? 'Bildschirm bitte eingeschaltet lassen.' : screenWakeLockMessage(wakeStatus)}</p>
                 <button className="race-arcade-danger-link" type="button" onClick={() => stopRun('stopped','Manuell beendet. Kein bestätigter Zieleinlauf.')}>
-                  <PauseCircle size={17} className="inline mr-2" /> {street ? 'LAUF ABBRECHEN' : 'TESTLAUF ABBRECHEN'}
+                  {street ? <CircleStop size={18} className="inline mr-2" aria-hidden /> : <PauseCircle size={17} className="inline mr-2" />} {street ? 'LAUF ABBRECHEN' : 'TESTLAUF ABBRECHEN'}
                 </button>
               </section>
             )}

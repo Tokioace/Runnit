@@ -12,6 +12,7 @@ const folder=await mkdtemp(join(tmpdir(),'sprint-duel-'))
 console.log(folder)
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
+const landscape=process.env.STREET_QA_WIDE==='1'
 const stationary=process.env.STREET_QA_STATIONARY==='1'
 const manualRetry=process.env.STREET_QA_RETRY_TRACE==='manual'
 const retryTrace=manualRetry||process.env.STREET_QA_RETRY_TRACE==='1'
@@ -24,6 +25,15 @@ const runners=[]
 const writes=[]
 let releaseResults
 const holdResults=new Promise(resolve=>{releaseResults=resolve})
+async function control(page,name){
+  const button=page.getByRole('button',{name,exact:true})
+  const visible=await button.evaluate(el=>{
+    const {x,y,width,height,bottom}=el.getBoundingClientRect()
+    return width>=44&&height>=44&&x>=0&&y>=0&&bottom<=innerHeight&&el.contains(document.elementFromPoint(x+width/2,y+height/2))
+  })
+  if(!visible)await page.screenshot({path:join(folder,'blocked-'+name+'-'+page.viewportSize().width+'.jpg')})
+  assert.ok(visible,name+' '+page.viewportSize().width)
+}
 async function runner(){
   const index=pages.length
   const audit={submits:0,saves:0,receiptLost:false,traceRead:false}
@@ -149,6 +159,11 @@ try{
     if(!i)await page.screenshot({path:join(folder,'lobby.png')})
     await ready.click()
     await page.locator('.race-arcade-countdown').waitFor()
+    if(landscape){
+      await page.setViewportSize(i?{width:844,height:390}:{width:568,height:320})
+      await control(page,'COUNTDOWN ABBRECHEN')
+      await page.screenshot({path:join(folder,'clock-wide-'+i+'.jpg')})
+    }
     if(!i)await page.screenshot({path:join(folder,'ready.png')})
     if(stationary && i===1){
       // Emulate suspension across the scheduled fresh fix in the second tab.
@@ -176,6 +191,13 @@ try{
       await page.waitForTimeout(500)
       await page.evaluate(m=>window.moveMeters=m,n*.5*rate)
       if(n===6){
+        if(landscape){
+          await control(page,'RENNEN ABBRECHEN')
+          await page.getByRole('button',{name:'RENNEN ABBRECHEN',exact:true}).click()
+          await control(page,'FÜR BEIDE ABBRECHEN')
+          await page.screenshot({path:join(folder,'confirm-'+i+'.jpg')})
+          await page.getByRole('button',{name:'WEITERLAUFEN'}).click()
+        }
         const metrics=page.locator('.st-sprint-stats dd')
         assert.equal(await metrics.last().innerText(),'—','no IMU samples in the simulator')
         assert.match(await metrics.nth(1).innerText(),/^[1-9]\d?,\d km\/h$/)

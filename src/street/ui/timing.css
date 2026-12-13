@@ -547,3 +547,91 @@
 @media(max-height:620px) {
   .st-trace { padding:8px; font-size:.91rem }
 }
+
+/* In landscape the camera stays left. Keep the stop controls reachable
+   without scrolling over a moving clock. No change to measured timings. */
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown,
+  .dark .runnit-ghost-page[data-sprint=running],
+  .dark [data-street-map] .race-arcade-live {
+    --safe:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    background:linear-gradient(90deg,transparent 24%,#003360 51%,#021731 80%,#034879),
+      linear-gradient(#0016305c,transparent 50%,#00183696),url('/street/start-line.webp') left 28% / 52vw auto no-repeat,#012143;
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-shell {
+    display:grid;width:min(100%,1030px);min-height:var(--safe);
+    grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-template-rows:auto 1fr auto;
+    gap:4px 14px;align-items:center;
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-topline {
+    display:flex;grid-area:1/1;gap:4px;letter-spacing:0;font-size:.73rem
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-headline {grid-area:1/2}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-duel-tag {
+    margin:0;width:100%;font-size:clamp(.97rem,2.7vw,1.35rem);padding:7px;letter-spacing:0
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-center {
+    grid-area:2/2;min-height:0;gap:4px;padding:0;align-items:center;justify-content:center;
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-center .race-arcade-caption {font-size:.84rem;padding:3px;letter-spacing:.11em}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-center .race-arcade-time-ring {width:min(38vw,320px);height:34dvh}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-center .race-arcade-number {font-size:min(30dvh,17vw)}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-center .race-arcade-phase {font-size:1.16rem}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-count-footer {
+    display:flex;flex-wrap:wrap;grid-area:3/1/4/3;align-items:center;gap:6px;justify-content:flex-end;
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-count-footer>.race-arcade-wake {
+    margin-right:auto;width:42%;padding:5px;font-size:.84rem;line-height:1.16;background:#001d42d9;border:0;border-radius:12px;
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-countdown .race-arcade-count-footer>button {
+    width:auto;flex:1 1 112px;max-width:49%;min-height:46px;font-size:.84rem;letter-spacing:0;padding:5px
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer:has(.race-arcade-confirm) {
+    position:absolute;bottom:0;inset-inline:0;z-index:5;isolation:isolate
+  }
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-count-footer:has(.race-arcade-confirm)>:not(.race-arcade-confirm) {display:none}
+  .dark :is([data-sprint],[data-street-map]) .race-arcade-confirm {background:#052448;box-shadow:0 0 14px #00132f}
+  .dark .runnit-ghost-page[data-sprint=running],.dark [data-street-map] .race-arcade-live {
+    background:linear-gradient(90deg,transparent 24%,#032956 49%,#021630 80%,#034878),
+      linear-gradient(#001535e0,transparent 53%,#001536ae),url('/street/live-track.webp') left 50% / 52vw auto no-repeat,#011932;
+  }
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-wrap,
+  .dark [data-street-map] .race-arcade-live .race-arcade-shell {
+    max-width:1100px;width:100%;min-height:var(--safe);display:grid;
+    grid-template-columns:minmax(0,43fr) minmax(0,57fr);grid-auto-rows:auto;grid-template-rows:auto auto 1fr;
+    column-gap:15px;row-gap:5px;align-items:center;
+  }
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running,
+  .dark [data-street-map] .race-arcade-live .race-arcade-live-panel {display:contents}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-top,
+  .dark [data-street-map] .race-arcade-live .race-arcade-topline {grid-area:1/1}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>*,
+  .dark [data-street-map] .race-arcade-live .race-arcade-live-panel>*,
+  .dark [data-street-map] .race-arcade-live .race-arcade-shell>:is(button,p,.race-arcade-confirm) {grid-column:2}
+  .dark :is([data-sprint=running],.race-arcade-live) .st-sprint-title {font-size:1rem;padding:7px 8px;grid-row:1}
+  .dark :is([data-sprint=running],.race-arcade-live) .st-sprint-title strong {font-size:clamp(.95rem,2.65vw,1.25rem)}
+  .dark :is([data-sprint=running],.race-arcade-live) .st-sprint-title span {font-size:.84rem}
+  .dark :is([data-sprint=running],.race-arcade-live) .st-sprint-stats dd {font-size:clamp(1.26rem,3.8vw,1.7rem)}
+  .dark :is([data-sprint=running],.race-arcade-live) .st-sprint-stats dt {font-size:.85rem}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>.st-sprint-time,
+  .dark [data-street-map] .race-arcade-live .race-arcade-live-panel>.st-sprint-time {
+    grid-area:2/1;text-align:center;font-size:min(8vw,14dvh);align-self:start
+  }
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>.st-sprint-track,
+  .dark [data-street-map] .race-arcade-live .race-arcade-live-panel>.st-sprint-track {grid-area:3/1/6/2;align-self:stretch;background-size:auto min(100%,32dvh)}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-running>.st-sprint-versus {
+    grid-area:6/1;font-size:.91rem;gap:5px;padding:8px
+  }
+  .dark [data-street-map] .race-arcade-live .race-arcade-topline span:first-child {min-width:0;flex:1}
+  .dark [data-street-map] .race-arcade-live .race-arcade-topline span:last-child {white-space:nowrap;flex:none}
+  .dark [data-street-map] .race-arcade-live .race-arcade-shell>.race-arcade-confirm {
+    grid-area:3/1/6/2;align-self:end;z-index:1
+  }
+  .dark [data-street-map] .race-arcade-live .race-arcade-confirm p {line-height:1.23}
+  .dark [data-street-map] .race-arcade-live .race-arcade-confirm-actions {gap:12px}
+  .dark [data-street-map] .race-arcade-live .race-arcade-confirm-actions button {font-size:.76rem;letter-spacing:0;padding:5px 2px;min-height:50px}
+  .dark .runnit-ghost-page[data-sprint=running] .st-sprint-signals {font-size:.85rem}
+  .dark .runnit-ghost-page[data-sprint=running] .runnit-ghost-small,
+  .dark [data-street-map] .race-arcade-live .race-arcade-wake {font-size:.85rem;line-height:1.15;text-align:center}
+}
