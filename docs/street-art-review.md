@@ -242,3 +242,7 @@ Der Bildausschnitt reicht bei den Live-Duellen bis zum Rand, die karierte Zielfl
 ## V35 · A · Geführte Moduswahl
 
 Zoe und Zak führen nach der Begrüßung direkt durch die Rennmodi. Wie in der Referenz steht jedem Modus sein eigenes Motiv gegenüber. Unter 696 px Höhe wechselt die hochformatige Übersicht in zwei Spalten. Im ersten Entwurf fehlten bei Solo und Ghost die Köpfe. Die Bildposition wurde für jedes Foto angepasst. Quer stehen Coach, Moduswahl und Sprechblase in getrennten Spalten. Die Testbilder des ersten Entwurfs zeigten eine Überdeckung am Kopf und am unteren Aktionsfeld.
+
+## V36 · A · Zieleinlauf im Intro
+
+Die bisherige gelb-schwarze Fläche verdeckte die Trikots. Ein niedrigeres, schmaleres Band nimmt jetzt das Muster der Ziellinie auf. Bei der ersten Korrektur berührte das rechte Ende Zoes Visier. Nach Anpassung des Bogens bleiben beide Teile bei 1.065 ms im Bild und die Gesichter frei. Der Vergleich enthält die echte Browseraufnahme bei 610, 948 und 1.065 ms. Die Gesichter der bewegten Figuren sind weiterhin deutlich einfacher als in den illustrierten Nahaufnahmen.
