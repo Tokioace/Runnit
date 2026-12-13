@@ -502,3 +502,7 @@ In der Frontansicht sind das gebogene kariert-silberne Tor und die Ziellinie gem
 ## V100 · Bestätigtes Duell statt doppelter Aufforderung
 
 Identische Abfolge mit synthetischem GPS in 320 × 504. Vorher blieb im Erstellungsdialog eine Fehlermeldung samt erneut aktivem Erstellen sichtbar. Jetzt ist die vom lokalen Server bestätigte 60-m-Karte mit tatsächlicher Restzeit und vollständig erreichbarer Absage sichtbar. Kein zweiter Schreibversuch.
+
+## V101 · Drei Silhouetten
+
+Die 3D-Köpfe des Intros unterscheiden sich in der Frontfahrt und in der Verfolgung. Im ersten Durchlauf lagen die Zöpfe zu parallel und hinter den seitlichen Locken fehlte Volumen. Unterschiedliche Längen und Radien, Rücklicht und ein an die Schrittphase gebundener Schwung trennen die Zöpfe. Freie Spitzen bei Zak und rundere Strähnen beim Gast. Die Gesichter und Schulteransätze bleiben gegenüber den Illustrationen einfacher.
