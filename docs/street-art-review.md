@@ -302,3 +302,7 @@ Bei 320 × 504 überdeckte der erste Entwurf den Standort mit dem Hinweis auf fe
 ## V50 · Fassaden und Landschaft der 3D-Karte
 
 Das erste weiße Fensterband wirkte wie ein Gitter. Zwei nach Höhe gewählte Fassaden, kleinere Reflexe und schwächere Bodenschatten lassen die räumliche Staffelung besser erkennen. Gekachelte Park- und Wassertexturen sind rein illustrativ. In der 2D-Ansicht treten Straßen und Wege vor dem kühlen Wohngebiet hervor. Für Kartenänderungen street-qa-tiles mit identischer fiktiver Geometrie, auch mit STREET_QA_DPR=2, prüfen. Dieser Vergleich ist kein Nachweis für reale Straßendaten.
+
+## V51 · Sichtbare 1v1-Aktion
+
+Die Fahne in der Kartenmitte reagiert auf die bestehende Grenze von 500 Metern mit Farbe und Text. Das Kartenbild bleibt beim Verschieben sichtbar. Quellenangaben hatten im bisherigen Layout einen Bezugspunkt ohne Höhe. Sie stehen jetzt über dem Knopf. Im Querformat teilen sich Titel und Moduswahl eine Zeile. Nach unabhängiger Kritik konkurriert die lange Geste nicht mehr mit einer aktiven Zielwahl.

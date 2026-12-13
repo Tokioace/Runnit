@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V50 · Code der Web-App `eb2365a3` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V51 · Code der Web-App `0e8d4e52` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V50
+## Aktueller Prüfstand V51
+
+- In der 1v1-Karte kann man einen Startpunkt in der Kartenmitte wählen. Die Kamera lässt sich mit Touch oder Pfeiltasten verschieben. Ein Tap öffnet das bestehende Formular mit denselben Radius- und Kontoprüfungen. Gedrückthalten bleibt außerhalb des Wahlmodus möglich. Der Dialog weist auf die Sichtbarkeit des gewählten Ortes und auf einen gegebenenfalls alten GPS-Punkt hin. Die Erstellung eines Angebots anhand der letzten Position bleibt möglich. Für Rennstart und Zeitmessung gelten die bisherigen Bedingungen.
+- Geprüft mit lokaler Vektorkarte und simuliertem GPS bei 320 × 504, 390 × 844, 568 × 320 und 844 × 390. Während der Auswahl sind eine zweite Geste und Übernahme außerhalb von 500 m blockiert. Ein lokales 100-m-Duell über die neue Wahl wurde genau einmal angelegt und danach abgesagt. Weitere Prüfungen zu GPS, Tabwechsel, Lobby, vorübergehendem Fehler, verlorener Antwort und abgelaufener Sitzung bestanden. 1.728 Tests, TypeScript, beide Builds und neun API-Tests bestanden. Nach Kürzung der Kartenüberschrift die 18 betroffenen Tests und beide Builds erneut geprüft.
+- Nächster Schritt im isolierten Zweig ist die Einführung für Gäste. Die Lektionen zu Rivalen und Ranglisten zeigen derzeit nur den Zugang zum Testkonto.
+
+## V50
 
 - Street nutzt fünf lokal erzeugte Oberflächen für Wohngebiete, Wasser, Parks und zwei Fassadenvarianten. Alle verwenden die bereits geladenen Vektorgeometrien. Die Rohbilder umfassen zusammen maximal 56 KiB. Der tatsächliche Speicherverbrauch einschließlich WebGL-Atlas und Multisampling ist höher. Kantenglättung für die Duellkarte nur bei Pixeldichte unter 2 angefordert.
 - Im lokalen Browser echte 2D- und 3D-Kamera mit fiktivem Vektorviertel und simuliertem GPS bei 390 × 844 und 320 × 504, jeweils mit einfacher und doppelter Pixeldichte geprüft. Zwei visuelle Korrekturen nach unabhängiger Kritik. GPS-Ersatzanzeige, Fußwege, Speichern, falscher Startpunkt, Testlauf und Abbruch bestanden. TypeScript, 1.728 Tests und beide Builds grün. Die Renderzeit auf dem iPhone und reale Kartenkacheln sind offen.
-- Nächster Schritt im isolierten Zweig ist ein ohne langes Drücken auffindbarer und mit Tastatur bedienbarer Startpunkt für die Duellkarte.
 
 ## V49
 
@@ -270,7 +275,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V50 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V51 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
