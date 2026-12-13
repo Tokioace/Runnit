@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V104 · Code der Web-App `742221b6` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V105 · Code der Web-App `585f9bfe` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V104
+## Aktueller Prüfstand V105
+
+- Bei aktivem Ton zeigt der Countdown die tatsächliche Planung. Späte Freigaben können die Tonfolge bis zum Start neu planen. Nach GO keine Wiederaufnahme. Bei einer Abweichung zur Rennuhr einmalige Korrektur vor der Schlusssequenz. Bei weiterem Versatz nur sichtbares Signal. Kein Eingriff in Startzeit, Anker oder Wertung.
+- Beim Lasttest liefen die Audiouhren zweimal so weit nach, dass die Übergabe beide Pläne verwarf. Im letzten seriellen Test mit Chromium zweimal eine gültige GO-Übergabe, davor eine verworfene Planung nach simulierter Unterbrechung. Zusätzlich kontrollierte Drift, ausgeschaltete Effekte und späte Freigabe. Solo, Ghost, Lobby, Hintergrund, stille Rückkehr, verzögerte Sitzung und Sprintvorbereitung geprüft. TypeScript bestanden. Im Gesamtlauf war eine Textprüfung zur 80-ms-Grenze rot. Nach Aufteilung der Bedingung 30 gezielte Tests grün. Gesamtlauf für den Folgestand wiederholen.
+- Nächster Schritt im isolierten Zweig ist die lesbare Unterscheidung sehr knapper Zielzeiten und Streckenränge.
+
+## V104
 
 - 1v1 übernimmt den sichtbaren Namen des Gegenübers aus der Lobby. Im Ghost-Modus steht die vorhandene Zielzeit im Startbild. Solo bleibt ohne Vergleich. Kein zusätzlicher Profilabruf.
 - Standorttaste während der Suche behält den aktiven GPS-Abruf und seine Frist. Bei aktuellem Standort nur Kamera zentrieren. Zwei Tipps bei ausbleibendem Signal erzeugten vor der Korrektur drei Watches, danach einen mit erfolgreichem Rückfall auf die Einzelmessung. Erneute Ortung bei Fehler bleibt verfügbar.
 - Chromium mit lokalen Konten und simulierten Daten für Solo, Ghost, 60-m-Duell, ungenaues GPS, Rückkehr, stille Ortung, Standortwechsel und Abmeldung. 320 × 504 bis 844 × 390. Parallel zur Testsuite verfehlten zwei zeitabhängige Tests einen Schritt und die frühe Umkreisanfrage. Beide isoliert unverändert bestanden. TypeScript, beide Builds und 1.745 Tests bestanden. Keine reale Messung.
-- Nächster Schritt im isolierten Zweig ist die Anzeige des tatsächlichen Planungszustands des Starttons.
 
 ## V103
 
@@ -547,7 +552,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V104 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V105 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

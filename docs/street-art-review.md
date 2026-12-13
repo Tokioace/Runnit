@@ -518,3 +518,7 @@ Der erste Entwurf zeigte hautfarbene Stellen an den Ärmelkappen. Nach der Korre
 ## V104 · Vergleich am Start
 
 Das frühere Einzelporträt hing an der Countdown-Ziffer. Für Ghost und 1v1 liegen beide Seiten auf einer schmalen Startleiste zwischen Zeitanzeige und Bedienung. In drei Sichtprüfungen den abgeschnittenen Ghost-Titel, die Aufteilung bei längeren Namen und einen ungewollten Umbruch von Du und VS korrigiert. Bei gleicher Vorsilbe Runner bleibt im sehr schmalen Querformat die unterscheidbare Endung erhalten. Die Testkonten verwenden zufällige Namen.
+
+## V105 · Status des Startsignals
+
+Der Abbruch bleibt rechts. Links steht entweder die erforderliche Nutzeraktion oder der Signalzustand. Ein grünes Lautsprechersymbol bezeichnet die geplante Tonfolge. Die tatsächliche Hörbarkeit am iPhone ist offen. Bei anhaltend fehlerhafter Audiouhr steht neben dem stummen Lautsprecher „Nur Bildsignal“. Geprüft mit 320 × 504, 390 × 844 und im Querformat.
