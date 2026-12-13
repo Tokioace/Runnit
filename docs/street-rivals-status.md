@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V175 · App-Code `cda0ce2a` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V176 · App-Code `40055e45` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V175
+## Aktueller Prüfstand V176
+
+- Home → Routes → Fußweg oder manuelle Skizze → privater Entwurf → neue Version. [Editor und Detailansicht im Vergleich](review/account-routes.webp). Der reguläre App-Einstieg nutzt den vorhandenen Editor ohne Kopplung an den Web-Testdienst. Straßenkarte, Fußwegsuche und Höhenprofil erfordern jeweils einen bewussten Aufruf.
+- Die Entwürfe im Sitzungsspeicher sind an Dienst und Konto gebunden. Sie können nach Abmeldung beim selben Konto wieder sichtbar sein und beim Schließen verloren gehen. Sie sind weder veröffentlicht noch im Profil synchronisiert. Die [synthetische Prüfung](street-qa.md#streckenplanung-ab-v176) deckt zwei Konten, eine Rundkursversion und deren getrennte Löschung ab.
+- Offen bleiben private Kontospeicherung mit Prüfung der Eigentümerrechte, öffentliche Freigabe, Start und Zeitmessung auf der Strecke, reale Kartendienste im iOS-WebView und die Standortabnahme. Die reguläre App bietet diese Starts noch nicht an.
+
+## V175
 
 - [1v1-Ergebnis vorher und nachher](review/account-finish.webp) im regulären Offline-Paket. Zwei getrennte Browserkontexte mit synthetischen Konten, eine verlorene Schreibantwort, zwei bestätigte Zeiten und korrespondierender Abstand. Bestätigter Sieg mit Pokal und Jubel. Abbruch, Diagnose und Rückkehr bleiben verfügbar. Knappe Zieleinläufe unter 10 ms Abstand zeigen drei Nachkommastellen der gespeicherten Werte. Das belegt keine Sensorpräzision.
 - [Acht gleichzeitige Datenbankfälle](street-qa.md#duellabschluss-ab-v175) in lokalem PostGIS. Der Installationskandidat schließt doppelte Rollen und die Nutzung einer während des Wartens widerrufenen Sitzung aus. Keine Änderung der laufenden Datenbank.

@@ -90,3 +90,15 @@ Der [SQL-Test](../db/release-candidates/test_session_access_guard.sql) verwendet
 Der obige Aufruf von `qa-account-duel.mjs` führt zusätzlich zwei isolierte Benutzerkontexte aus einer wiederhergestellten 100-m-Lobby bis zum gemeinsamen Ergebnis. Alle externen Zugriffe bleiben abgefangen. Ein simulierter Server verwirft nach dem ersten Speichern die Antwort. Vor dem zweiten Zieleinlauf darf kein Sieger erscheinen. Beide Seiten müssen anschließend je einmal Ready und je einmal Speichern gesendet haben, beide Zeiten zeigen und ohne Abbruch zur Karte zurückkehren. [Vergleich](review/account-finish.webp) bei 390 × 844 mit reduzierter Bewegung, oben V174, unten V175, links Sieg und rechts zweiter Platz. Die Zeiten stammen aus getrennten synthetischen Läufen. Zusätzliche Kontrollen bei 320 × 568, 440 × 956 und 844 × 390. Die reale Zwei-Geräte-Prüfung mit Netzwechsel, Hintergrund, iOS-Audio und Revanche steht aus.
 
 Der [SQL-Workflow](../.github/workflows/duel-sql-validation.yml) startet [zwei getrennte Verbindungen](../db/release-candidates/test_duel_slot_race.sh) im temporären PostGIS-Testcontainer. Beide verwenden dasselbe Konto und unterschiedliche Angebote. Erstellen und Beitreten in beiden Reihenfolgen sowie zwei Beitritte dürfen nach Commit nur einen aktiven Platz belegen. Nach Rollback muss der wartende Vorgang fortfahren können. Sitzungswiderruf während der Sperre verhindert beide Einstiegsarten. Ein inzwischen abgelaufenes Angebot darf nicht angenommen werden. Nur READ COMMITTED ist freigeschaltet. Für den Betrieb die aktive Bereinigung abgelaufener offener und verwaister zugeordneter Duelle prüfen. Bis zur Bereinigung blockieren solche Datensätze einen weiteren Einstieg.
+
+## Streckenplanung ab V176
+
+Nach dem regulären Offline-Build mit Node 24, Playwright und Chromium ausführen.
+
+```bash
+node scripts/qa-account-routes.mjs dist /tmp/routes
+```
+
+Der Browser fängt sämtliche Netzaufrufe ab und erwartet für den gewählten Weg genau eine explizit angeforderte, simulierte Fußwegsuche. Keine Karten- oder Höhenanfrage ohne Zutun. Die zeitlich schnellere von zwei synthetischen Verbindungen ist absichtlich länger. Kontrolliert werden die gewählte Geometrie, das Schließen als Rundkurs in einer neuen Version, Abbrechen und Bestätigen der Löschung, die Rückkehr zur Originalstrecke und die Sperre bei einem fremden Konto im gleichen Tab. Die Tests decken 320 × 568, 390 × 844, 440 × 956 und 844 × 390 ab.
+
+[Gerenderter Zwischenstand und Überarbeitung](review/account-routes.webp) bei 390 × 844, jeweils Editor und Detailansicht. Oben erste Integration, unten beschriftete Koordinateneingabe, lesbarer Kartenhinweis und mehr Platz für die Aktionen. Der reguläre Build schließt auch die Vorschau-Verzeichnisansicht und den Vorschau-Speicheradapter aus. Die CPU-, GPS-, Datenschutz- und Lesbarkeitsprüfung auf dem iPhone ist separat erforderlich.
