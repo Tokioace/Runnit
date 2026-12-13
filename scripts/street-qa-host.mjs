@@ -26,6 +26,8 @@ async function run(distance,scenario){
   const {id}=await account.json()
   await page.addInitScript(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done'),id)
   let checks=0,posts=0
+  let releasePost,committed
+  const holdPost=new Promise(resolve=>{releasePost=resolve})
   await page.route('**/*',async route=>{
     const req=route.request()
     const handled=district.handle(route)
@@ -49,9 +51,11 @@ async function run(distance,scenario){
       }
       if(data.method==='POST'){
         posts++
-        if(scenario==='lost'){
-          const response=await route.fetch({maxRedirects:0})
+        if(scenario==='lost'||scenario==='delayed-loss'){
+          committed=route.fetch({maxRedirects:0})
+          const response=await committed
           assert.equal(response.status(),200)
+          if(scenario==='delayed-loss')await holdPost
           return route.abort('failed')
         }
       }
@@ -62,6 +66,10 @@ async function run(distance,scenario){
   const capture=name=>page.screenshot({path:join(output,name+'.jpg')})
   try{
     await page.goto('/map?distance='+distance)
+    // Registration and software map startup can outlive the browser's
+    // initial mock fix. Publish another sample once the map has mounted.
+    await page.locator('.runnit-map').waitFor()
+    await page.context().setGeolocation(geolocation)
     await page.getByText('GPS ± 4 m',{exact:true}).waitFor()
     await page.locator('.maplibregl-marker').first().waitFor()
     await page.waitForTimeout(1450)
@@ -99,7 +107,27 @@ async function run(distance,scenario){
       }))
     assert.ok(await fits())
     await capture('form-'+scenario)
-    await modal.locator('.runnit-host-setup-create').tap()
+    const create=modal.locator('.runnit-host-setup-create')
+    if(scenario==='delayed-loss'){
+      // The local feed can confirm a committed insert before the POST
+      // fails on the client. Wait for the app's own list, never a QA read.
+      const [snapshot]=await Promise.all([
+        page.waitForResponse(async response=>{
+          if(response.url()!==origin+'/api/street'||!response.ok())return false
+          const {action,data}=response.request().postDataJSON()
+          if(action!=='sprint'||data.path!=='duels'||data.method!=='GET')return false
+          const q=new URLSearchParams(data.search)
+          return q.get('status')==='eq.open'&&q.get('host_user_id')==='eq.'+id&&
+            (await response.json()).some(row=>row.host_user_id===id&&row.status==='open')
+        }),
+        create.tap()
+      ])
+      const [insert]=await (await committed).json()
+      assert.equal((await snapshot.json())[0].id,insert.id)
+      // Give React the owner snapshot while the submit guard is still held.
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+      releasePost()
+    }else await create.tap()
     if(scenario==='expired'){
       await page.getByText(/Testsitzung unterbrochen/).waitFor()
       await modal.waitFor({state:'detached'})
@@ -173,12 +201,13 @@ async function run(distance,scenario){
     await capture('failed-'+scenario)
     console.log((await page.locator('body').innerText()).slice(-470))
     throw e
-  }finally{await page.close()}
+  }finally{releasePost();await page.close()}
 }
 try{
   await run(50,'temporary')
   await run(60,'lost')
   await run(100,'expired')
   await run(100,'normal')
+  await run(60,'delayed-loss')
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

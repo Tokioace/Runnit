@@ -826,6 +826,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [ghostOpen, setGhostOpen] = useState(false);
   const [hostOpen, setHostOpen] = useState(false);
+  const [hostRecheck, setHostRecheck] = useState(0);
   const [hostLocation, setHostLocation] = useState<Coordinates | null>(null);
   const [raceNotice, setRaceNotice] = useState<string | null>(null);
   // Only genuine user actions create a notice; dismiss automatically so a
@@ -2040,7 +2041,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   };
 
   // A lost insert response may be followed by a confirmed owner snapshot.
-  // Show the actual lobby instead of leaving the form open for another POST.
+  // The snapshot may also arrive while the POST is pending. Recheck on
+  // failure even if the next read retains the same hostedOpenDuels array.
+  // Never unlock a second write just because a feed message arrived.
   useEffect(() => {
     if (!street || !hostOpen || !authUser || hostingRunPendingRef.current) return;
     const existing = hostedOpenDuels.find(run => run.hostUserId === authUser.id &&
@@ -2053,7 +2056,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       setSelectedRunId(existing.id);
       setArcadeMapView('list');
     }
-  }, [hostOpen, hostedOpenDuels, matchedDuel, authUser]);
+  }, [hostOpen, hostedOpenDuels, matchedDuel, authUser, hostRecheck]);
 
   // A new duel is a lobby: it waits for a challenger before the countdown.
   // Only close the creation dialog after Supabase confirms the inserted row.
@@ -2165,6 +2168,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       // owned events without retrying the write or claiming success.
       if (finishAccountRef.current === authUser.id) {
         hostedCreationRevisionRef.current += 1;
+        if (street) setHostRecheck(hostedCreationRevisionRef.current);
         requestHostedDiscoveryRef.current?.();
       }
       throw error;
