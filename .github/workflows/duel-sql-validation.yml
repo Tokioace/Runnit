@@ -131,6 +131,7 @@ jobs:
           python3 scripts/build-release-rehearsal.py --partial-commit-output "$RUNNER_TEMP/partial_beta_commit.sql"
           docker cp "$RUNNER_TEMP/partial_beta_commit.sql" "$DB_CONTAINER:/tmp/db/release-candidates/partial_beta_commit.sql"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -v partial_commit=1 -f /tmp/db/release-candidates/test_fresh_schema.sql
+          bash db/release-candidates/test_duel_slot_race.sh "$DB_CONTAINER"
       - name: Benchmark 150 complete synthetic duel pairs
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}

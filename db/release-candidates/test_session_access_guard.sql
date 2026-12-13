@@ -125,6 +125,16 @@ BEGIN
  PERFORM set_config('request.headers','{}',true);
  IF EXISTS(SELECT 1 FROM public.duels WHERE id=race) THEN
   RAISE EXCEPTION 'Legacy device can auto-start a 60 m duel'; END IF;
+ -- An invisible match is still active, so an older client cannot double-book.
+ PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000011',true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000011',true);
+ IF runnit_session_private.can_enter_duel() THEN
+  RAISE EXCEPTION 'Hidden match did not occupy account'; END IF;
+ BEGIN
+  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+   VALUES(auth.uid(),'fixture',1,50,'open');
+  RAISE EXCEPTION 'Concurrent hosting while matched accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END
 $mixed$;
 ROLLBACK TO mixed_clients;

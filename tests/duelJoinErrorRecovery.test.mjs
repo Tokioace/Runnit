@@ -103,3 +103,10 @@ test('timed-out join releases its lock without retiring the marker or starting a
   else {await join(run);assert.equal(calls.length,1);}
  }
 });
+
+test('a concurrent duel and an incompatible client do not retire a still-open challenge',()=>{
+ for (const [message,kind] of [['Existing active duel','active'],['Update RUNNIT for 60 m','upgrade']]) {
+  assert.equal(classifyDuelJoinError({code:'23514',message}),kind);
+  assert.equal(classifyDuelJoinError({code:'503',message}),'unknown');
+ }
+});

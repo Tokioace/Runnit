@@ -102,10 +102,43 @@ $compat$;
 REVOKE ALL ON FUNCTION runnit_session_private.supports_sprint_60() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION runnit_session_private.supports_sprint_60() TO authenticated;
 
+-- A host-only unique index cannot serialize two joins on different rows,
+-- or the same account joining and hosting on separate devices. Both entry
+-- paths take the same transaction lock before checking BOTH roles. The
+-- definer must see existing matches even if the requesting build cannot.
+-- No caller-supplied identity and no access to another player's slot.
+CREATE OR REPLACE FUNCTION runnit_session_private.can_enter_duel()
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
+AS $slot$
+DECLARE actor uuid := auth.uid();
+BEGIN
+ IF actor IS NULL OR NOT runnit_session_private.has_live_session() THEN RETURN false; END IF;
+ -- The SELECT after a wait must take a fresh snapshot. A repeatable-read
+ -- snapshot can predate the winning transaction, so never admit it here.
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RETURN false; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('runnit:duel:' || actor::text,0));
+ -- VOLATILE takes a new snapshot here. Recheck both revocation and wall
+ -- time after contention, even when the previous slot owner rolled back.
+ IF NOT EXISTS (
+   SELECT 1 FROM auth.sessions s WHERE s.id=(auth.jwt()->>'session_id')::uuid
+   AND s.user_id=actor AND (s.not_after IS NULL OR s.not_after>clock_timestamp())
+ ) THEN
+   RAISE EXCEPTION 'Login required' USING ERRCODE = '42501';
+ END IF;
+ RETURN NOT EXISTS (
+   SELECT 1 FROM public.duels
+   WHERE status IN ('open','matched') AND (host_user_id=actor OR challenger_user_id=actor)
+ );
+END
+$slot$;
+REVOKE ALL ON FUNCTION runnit_session_private.can_enter_duel() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION runnit_session_private.can_enter_duel() TO authenticated;
+
 CREATE POLICY runnit_active_distance ON public.duels
   AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (target_distance_m IN (50,60,100)
-    AND (target_distance_m <> 60 OR runnit_session_private.supports_sprint_60()));
+    AND (target_distance_m <> 60 OR runnit_session_private.supports_sprint_60())
+    AND runnit_session_private.can_enter_duel());
 
 -- Older devices sharing the same account can recover a match without
 -- calling Join/Ready. Their history validator rejects an entire page if it
@@ -243,7 +276,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Duel not found';
   END IF;
-  IF v_duel.status <> 'open' OR v_duel.expires_at <= statement_timestamp()
+  IF v_duel.status <> 'open' OR v_duel.expires_at <= clock_timestamp()
      OR v_duel.target_distance_m IS NULL OR v_duel.target_distance_m NOT IN (50,60,100) THEN
     RAISE EXCEPTION 'Challenge expired or unavailable'
       USING ERRCODE = '23514';
@@ -256,10 +289,13 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  IF NOT runnit_session_private.can_enter_duel() THEN
+    RAISE EXCEPTION 'Existing active duel' USING ERRCODE = '23514';
+  END IF;
   UPDATE public.duels
   SET challenger_user_id = auth.uid(), status = 'matched'
   WHERE id = duel_id AND status = 'open'
-    AND expires_at > statement_timestamp()
+    AND expires_at > clock_timestamp()
     AND challenger_user_id IS NULL
   RETURNING * INTO v_duel;
   IF NOT FOUND THEN
