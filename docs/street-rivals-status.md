@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V129 · Code der Web-App `14a30c29` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V130 · Code der Web-App `637ede2c` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V129
+## Aktueller Prüfstand V130
+
+- Im Intro folgt die Beleuchtung elliptischen Querschnitten samt seitlichem Versatz. Im Ziel weiche Abschattung zwischen benachbarten Körperteilen aus den vorhandenen Gelenkpositionen. Hosenbund schließt näher an den Oberschenkeln. Kein zusätzlicher Renderdurchlauf.
+- Zunächst fehlschlagende Normalenprüfung, dann 9 Introtests, TypeScript und Street-Build bestanden. Chromium mit WebGL 2, Vergleich in neun Positionen, inkl. Querformat. Auch Fallback, reduzierte Bewegung und Vorschau bestanden. Keine GPU-Messung am iPhone.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des erneuten Toneinstiegs nahe Ready, anschließend Zoes Knie beim Zieleinlauf prüfen.
+
+## V129
 
 - Bei ausbleibender Bestätigung lässt sich der Verlauf beim Solo- oder Ghost-Ziel erneut speichern. Nur bei vorübergehendem Fehler und passender Sitzung. Bestätigte Uploads bei Fehler der anschließenden Auswertung behalten, dann ausschließlich den Vergleich nachladen. Der lokale Server bestätigt bei Wiederholung nur die tatsächlich gespeicherte Spur mit passendem Modus und Eigentümer.
 - Zwei neue Tests schlugen zuvor fehl, jetzt 1.755 bestanden. TypeScript und beide Builds bestanden. Lokaler Chromium mit synthetischem 50-m-Lauf, erst verlorene Schreibantwort, dann gestörter Vergleich, zwei identische Sendungen und zwei Leseversuche, genau ein Archiveintrag. Beim Verlassen während des Speicherns blieb der Eintrag, beim Sitzungswechsel wurde der Transfer verworfen. Unabhängige Prüfung und Textkorrektur.
 - Unter paralleler Rechenlast zählte die Audioprüfung auch vor Start verworfene Quellen, bei einem weiteren Versuch wurde nach Ready wegen Zeitversatz abgebrochen. Prüfung zählt weiterhin jede möglicherweise gespielte Quelle. Einzeln bestanden einschließlich clock-audio, keine Aussage über Lautsprecher oder iOS.
-- Nächster Schritt im isolierten Zweig ist die Korrektur der Lichtberechnung an den Figuren im Intro, danach den erneuten Toneinstieg kurz nach Ready prüfen.
 
 ## V128
 
@@ -679,7 +684,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V129 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V130 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

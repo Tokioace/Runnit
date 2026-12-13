@@ -618,3 +618,7 @@ Beim Warten die A/B-Skizze auch nach Startfreigabe zeigen. Sie bleibt eine Zeich
 ## V129 · Bestätigung am Ziel
 
 Den Lauf und die Zeit auch bei gestörter Verbindung im Bild belassen. Direkt unter den Folgeaktionen genau eine passende Wiederholung anbieten. Ist die Übertragung bestätigt und der Vergleich noch offen, beides im selben Feld sagen. Vergleich am 375 × 667 Fenster anhand lokaler Testläufe.
+
+## V130 · Licht und Stoff im Ziel
+
+Die gerichtete Beleuchtung hatte eine runde Silhouette angenommen. Die neue Berechnung berücksichtigt den Zuschnitt der Jacke, die Eigenabschattung bleibt auf höchstens 20 Prozent begrenzt. Im Vergleich bei 1.065 ms ist vor allem der Übergang vom Bund zum Oberschenkel verbessert, bei 610 ms ist der Unterschied klein. Die unabhängige Prüfung sieht weiterhin eine Kante an Zoes Knie.
