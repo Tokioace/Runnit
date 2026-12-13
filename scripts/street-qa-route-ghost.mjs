@@ -24,7 +24,7 @@ await page.addInitScript(()=>{
   Object.defineProperty(navigator,'geolocation',{value:{
     getCurrentPosition(){},
     watchPosition(receive,error){
-      window.fix=m=>receive({timestamp:Date.now(),coords:{latitude:0,longitude:m/111195,accuracy:2}})
+      window.fix=(m,age=0)=>receive({timestamp:Date.now()-age,coords:{latitude:0,longitude:m/111195,accuracy:2}})
       window.fail=()=>error({code:2})
       return 1
     },
@@ -35,6 +35,43 @@ const shot=name=>page.screenshot({path:join(out,name+'.jpg'),quality:90})
 try{
   await page.clock.install({time:new Date('2026-01-03T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-03T00:00:01Z'))
+  // A browser may suspend the document without a preceding visibility
+  // notification. Dispatch a queued fix after restore even if clearWatch ran.
+  const interrupted=[]
+  for(const phase of ['waiting','running']){
+    await page.goto('/routes?run=local-quai')
+    await page.getByLabel(/Strecke und Auslauf/).check()
+    await page.getByRole('button',{name:/GPS aktivieren/}).click()
+    await page.locator('.rt-run[data-phase=waiting]').waitFor()
+    if(phase==='running'){
+      await page.evaluate(()=>window.fix(0))
+      await page.locator('.rt-telemetry').waitFor()
+    }
+    await page.evaluate(()=>{
+      window.oldFix=window.fix
+      dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+    })
+    await page.clock.fastForward(1400)
+    await page.evaluate(running=>window.oldFix(running?2:0,1000),phase==='running')
+    await page.waitForTimeout(120)
+    await shot('restored-'+phase)
+    interrupted.push(await page.evaluate(()=>[
+      document.querySelector('.rt-run').dataset.phase,!!window.fix,
+      document.querySelector('.rt-verify input')?.checked,
+      document.querySelector('.rt-gps p')?.textContent,
+    ]))
+  }
+  console.log({interrupted})
+  assert.deepEqual(interrupted,Array(2).fill(['error',false,false,'Im Hintergrund unterbrochen. Keine Wertung.']))
+  // A deliberate restart with a new watch must still work.
+  await page.getByLabel(/Strecke und Auslauf/).check()
+  await page.getByRole('button',{name:/GPS aktivieren/}).click()
+  await page.evaluate(()=>window.oldFix(0))
+  await page.locator('.rt-run[data-phase=waiting]').waitFor()
+  await page.evaluate(()=>window.fix(0))
+  await page.locator('.rt-telemetry').waitFor()
+  await page.locator('.rt-stop').tap()
   await page.goto('/routes?run=local-quai&ghost=missing')
   await page.getByText('Dieser Ghost ist nicht mehr verfügbar.').waitFor()
   assert.equal(await page.locator('.rt-verify').count(),0)

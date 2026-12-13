@@ -135,6 +135,11 @@ try{
     await checkStop(page)
     if(leave&&page===a.page){
       await page.locator('.rt-run[data-phase=saving]').waitFor()
+      await page.evaluate(()=>{
+        dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+        dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      })
+      await page.locator('.rt-run[data-phase=saving]').waitFor()
       await page.goBack()
       await page.getByRole('link',{name:/1v1 · Live-Duell/i}).waitFor()
       const upload=page.waitForResponse(r=>r.request().method()==='POST' &&

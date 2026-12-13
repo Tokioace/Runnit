@@ -68,13 +68,11 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   }
   useEffect(()=>{
     if(!busy)return
-    function retire(){if(document.hidden)stop('Im Hintergrund unterbrochen. Keine Wertung.')}
-    document.addEventListener('visibilitychange',retire)
     const timer=setInterval(()=>{
       if(!active)tick(Date.now())
       if(active && performance.now()-last.current>MAX_LIVE_FIX_AGE_MS)stop('GPS-Signal verloren. Keine Wertung.')
     },500)
-    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',retire)}
+    return ()=>clearInterval(timer)
   },[busy,active])
 
   async function start(race?:RouteStart){
@@ -87,7 +85,21 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
     let ended=false,stored=false,submitted=false,beat:number,interval:number
     let pollGeneration=0
     let retire:ReturnType<typeof scheduleArcadeStartSfx>
+    // A cached document can receive pagehide without visibilitychange.
+    // Invalidate queued GPS callbacks immediately, including while waiting
+    // for the start ticket. Once the finish is frozen, preserve its upload.
+    const suspend=()=>{
+      if(!ended&&!c.signal.aborted)stop('Im Hintergrund unterbrochen. Keine Wertung.')
+    }
+    const visibility=()=>{if(document.hidden)suspend()}
+    const detach=()=>{
+      window.removeEventListener('pagehide',suspend)
+      document.removeEventListener('visibilitychange',visibility)
+    }
+    window.addEventListener('pagehide',suspend)
+    document.addEventListener('visibilitychange',visibility)
     c.signal.addEventListener('abort',()=>{
+      detach()
       clearTimeout(beat);clearInterval(interval);retire?.()
       if(race&&!submitted)void api('lobby.abort',{lobby:race.lobby}).catch(()=>{})
     },{once:true})
@@ -104,6 +116,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
       beat=window.setTimeout(heartbeat,stored?2500:6500)
     }
     try{
+      if(document.hidden)return suspend()
       if(!window.isSecureContext||!navigator.geolocation)throw Error('Standortzugriff nicht verfügbar.')
       // Request location inside the tap, before any network round trip.
       // For account runs, only samples received after the start ticket count.
@@ -200,6 +213,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             set('running');warn('');return
           }
           ended=true
+          detach()
           navigator.geolocation.clearWatch(watch)
           set('saving')
           if(readPref(userId,'audio')==='on')playArcadeFinishSfx()
