@@ -18,6 +18,7 @@ import '../styles/ghostRun.css'
 import '../styles/runnitCompetition.css'
 import './ui/aero.css'
 import './street.css'
+import './challengeMap.css'
 import { HistoryView } from './Result'
 
 const Intro=lazy(()=>import('./motion/Intro'))

@@ -77,7 +77,7 @@
 .kit-preview[data-frame="shoes"] .kit-model {
   mask-image:linear-gradient(transparent,#000 22%);
 }
-.kit-preview:not([data-frame="body"]) .kit-shadow { display:none; }
+.kit-preview:not([data-frame="body"],[data-frame="shoes"]) .kit-shadow { display:none; }
 .run-atelier .kit-options,.run-atelier .kit-gallery {
   position:absolute;z-index:2;
   top:46%; transform:translateY(-50%);

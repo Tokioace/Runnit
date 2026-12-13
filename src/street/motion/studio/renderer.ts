@@ -131,7 +131,7 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   };
   const [x,y,h,w,distance]=cuts[frame];
   const height=Math.max(h,w/aspect);
-  return {x,y:frame==='body'&&!sample?height*.462:y,height,width:height*aspect,distance};
+  return {x,y:!sample && (frame==='body'||frame==='shoes') ? height*.462 : y,height,width:height*aspect,distance};
 }
 export function renderer(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
