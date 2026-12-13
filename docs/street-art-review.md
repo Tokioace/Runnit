@@ -306,3 +306,7 @@ Das erste weiße Fensterband wirkte wie ein Gitter. Zwei nach Höhe gewählte Fa
 ## V51 · Sichtbare 1v1-Aktion
 
 Die Fahne in der Kartenmitte reagiert auf die bestehende Grenze von 500 Metern mit Farbe und Text. Das Kartenbild bleibt beim Verschieben sichtbar. Quellenangaben hatten im bisherigen Layout einen Bezugspunkt ohne Höhe. Sie stehen jetzt über dem Knopf. Im Querformat teilen sich Titel und Moduswahl eine Zeile. Nach unabhängiger Kritik konkurriert die lange Geste nicht mehr mit einer aktiven Zielwahl.
+
+## V52 · Gast-Tutorial für Crew und Rangliste
+
+Die Wahl einer Startzeit bleibt lokal und meldet das direkt unter den Uhrzeiten zurück. Zak und Zoe flankieren im Hochformat die Steuerung unter dem Beispiel, quer daneben. Unabhängige Sichtprüfung ergab einen Anschnitt der Tonauswahl auf 568 × 320 und eine zu helle Fläche unter der Crew-Überschrift bei 320 × 504. Innenabstände und Lichtverlauf korrigiert, ohne die Tastengröße zu reduzieren. Nachkontrolle inklusive der Begrenzung des inneren Scrollbereichs.
