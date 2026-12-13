@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V23 · Code der Web-App `d38f14d0` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V24 · Code der Web-App `aeca2610` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V23
+## Aktueller Prüfstand V24
+
+- Die 1v1-Karte hält GPS und die Umgebungssuche beim Ausblenden, Verlassen der Seite und beim Kontowechsel im zweiten Fenster an. Sie bestätigt vor der Rückkehr zur Standortsuche das Konto. Gleichzeitige Rückkehrprüfungen teilen sich einen Aufruf. Ausstehende Messungen, ungültige Zeitstempel und alte Antworten dürfen die Suche nicht wieder aktivieren. Nach HTTP 503 wird die Sitzung auch bei einem erneuten Kartenaufruf geprüft.
+- Bei fehlenden Kartendaten und verweigertem GPS sind beide Aktionen auf 320 × 504 px erreichbar. Die Ladeoption weicht bei der Startpunktwahl vorübergehend dem markierten Ort. Die Demokarte verankert fünf Orte und drei gezeichnete Wege am Luftbild. Diese Wege sind keine GPS-Tracks.
+- TypeScript, beide Builds, 1.712 Tests und neun Tests am gepackten Server bestanden. Der isolierte Hook-Test führt den normalen und den Street-Zweig getrennt aus. Chromium lokal mit synthetischen Konten, Geopositionen und Netzfehlern. Kartenwechsel, Abmeldung, Lobby, GPS, Feed, Erstellen eines Duells und Demo geprüft. Nach der letzten Korrektur des Startpunktfensters wurden Street-Build, 1v1-Erstellung, GPS und Standortschutz erneut geprüft. Zehn mobile Demo-Größen, keine iPhone-Abnahme. Vercel-Staging liefert das gebaute Einstiegsskript an allen vier geprüften Einstiegen.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des Streckeneditors. Eine verspätete Standortantwort löste nach dem Ausblenden Kartenanfragen aus. Die Prüfung mit abgefangenen Testkacheln soll Wiederaufnahme und Erhalt bestätigter Wegpunkte einschließen.
+
+## V23
 
 - Das Intro zeigt die Zielgerade aus der Luft und fährt vor die drei Figuren. Der führende Runner drückt die Brust vor, öffnet beim Bandriss versetzt die Arme und jubelt. Trikotmuster, Visierspiegelung und Ausdruck folgen der Bewegung. Der Anschluss an die Illustration bleibt als Stilwechsel erkennbar.
 - Musik lässt sich auch bei stummen Rennsignalen durch eine Berührung freigeben. Die simulierte Audiosperre in Chromium prüft den ersten Start, erneutes Aktivieren und das Ausbleiben stummer Effektquellen. Bei deaktivierter Musik und stummen Rennsignalen kein Audiokontext und kein MP3-Abruf bis zum Start. Die iOS-Unterbrechung durch Telefonate und realer Ton bleiben offen.
 - Neun Schnitte, Rückfall, reduzierte Bewegung, Vorschau, Stimmen und Streckenablauf lokal geprüft. TypeScript, beide Builds und 1.711 Tests bestanden. Nach dem letzten Wegfall der stummen Effektquellen wurden Street-Build, TypeScript, Intro, Musik und Vorschau wiederholt. Neun Tests am gepackten Server. Vercel-Staging liefert das gebaute Einstiegsskript für /intro, /runner, /city/ und /routes. Die Vorschau enthält auch V22. Temporäre Testkonten haben keine zugesicherte Dauerhaftigkeit.
-- Nächster Schritt im isolierten Zweig ist der Schutz der Standortabfrage beim Wechsel in den Hintergrund und nach Rückkehr. Lokal simuliert war die letzte Position bei der Anfrage vor Sitzungsbestätigung noch enthalten. Die Demo-Karte benötigt separat vom echten 1v1 am Luftbild verankerte Markierungen.
 
 ## V22
 
@@ -125,7 +131,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V23 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V24 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

@@ -190,3 +190,9 @@ Die frühe Schuhkamera zeigte überwiegend Beine und Hände. Mehr Neigung machte
 ### V23 · Zieleinlauf im Intro
 
 Die Draufsicht in V22 verdeckte den Bandkontakt. Die erste tiefe Frontfahrt in V23 stellte die Köpfe frei, beim Jubel liefen die Fäuste aber vor die Visiere. Mit etwas mehr Abstand und versetztem Öffnen bleiben die Gesichter erkennbar. Trikots und Brillen waren zunächst einfarbig. Der zweite Materialdurchgang ergänzt das R, Kontrastnähte, Schnürung und Spiegelungen. Der Mund des Siegers öffnet sich erst nach dem Kontakt. Das Trio ist weiterhin stärker vereinfacht als in der Illustration. Besonders Finger, Gesichtstiefe und der Stoffwurf erreichen die Vorlage noch nicht. Geprüft in fünf zeitlich fixierten Browseransichten sowie beim anschließenden Lichtwechsel.
+
+### V24 · Karten und Startpunkt
+
+Die Demo-Markierungen saßen in den alten Aufnahmen teilweise im Fluss. Die Ortsanker liegen jetzt im Koordinatenraum des Fotos. Die Beschriftungen nutzen den sichtbaren Ausschnitt. Die drei Routen folgen erkennbaren Wegen und kennzeichnen Start und Ziel. Alle zehn geprüften Größen von 320 × 504 bis 440 × 956 px zeigen die Endpunkte. Das Luftbild bleibt eine Illustration. Für 1v1 und den Editor werden weiterhin getrennte echte Kartendaten benötigt.
+
+Auf 320 × 504 px verdeckte ein GPS-Hinweis die zweite Aktion „Karte neu laden“. Beide Hinweise stehen jetzt zusammen. Der erste Gegenversuch verdeckte bei fehlenden Kacheln noch „Weiter“ am Startpunkt. Während der Auswahl weicht die Ladeoption dem verankerten Fenster. Der Vergleich V24 enthält sechs Paare echter Chromium-Ansichten einschließlich der Fehlversuche. Die Prüfdaten sind simuliert.
