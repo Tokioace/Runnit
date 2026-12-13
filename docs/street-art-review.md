@@ -774,3 +774,7 @@ Das VS sitzt in einer eigenen Metallplakette. Der herausgeforderte Runner ist mi
 ## V168 · Der Countdown bleibt sichtbar
 
 Vorher blieb die Ziffer beim frühen Pausieren mitten in der Einblendung fast durchsichtig. Die kleine Bewegung verändert nun nur Skalierung und Neigung. Die neu gezeichnete Pulslinie liegt hinter der Ziffer und zeigt keine Sensordaten. Vergleich in 390 × 844, separat auch kompakt und im Querformat geprüft. Die Interaktion am Übergang von Pause zur Wiederholung ist im Browser abgesichert.
+
+## V169 · Zielfoto mit räumlicher Begrenzung
+
+Die Ziellinie setzte sich jenseits der Glasbande über dem Himmel fort. Der Rand der Bahn erhält in der Zeitlupe einen nassen Auslauf auf der bestehenden Ebene. Nach der ersten Bildprüfung wurden Stützen mit Reflexen ergänzt. Sie folgen derselben Teilung wie die Glasfelder. Der Vergleich nutzt identische Zeitpunkte der lokalen Demo und unveränderte Läuferpositionen.

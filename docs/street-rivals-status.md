@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V168 · Code der Web-App `7a0bee5b` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V169 · Code der Web-App `486528c2` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V168
+## Aktueller Prüfstand V169
+
+- In der 3D-Zeitlupe endet die karierte Linie an den Banden. Seitlicher Belag, Glasstützen und Reflexionen sind in der vorhandenen Geometrie verankert. Kein zusätzlicher Zeichenaufruf. Die Änderung der Boden- und Bandenfarben ist auf die Zielkamera begrenzt.
+- Vorher und nachher bei 6,590 s und 8,090 s, 390 × 844 und 568 × 320 verglichen. Separat Sieg, Niederlage mit großem Abstand, Remis, Vorschau, alle neun Intro-Einstellungen, Wiederherstellung, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Performance auf dem iPhone offen.
+- Nächster Schritt im isolierten Zweig ist ein Materialvergleich an den Dachflächen der 3D-Karte mit den vorhandenen synthetischen Testkacheln.
+
+## V168
 
 - In der Rennvorschau sitzt die deckende Startziffer über einer eigenen Pulslinie, die Beschriftung darunter. Reduzierte Bewegung deaktiviert die Ziffernanimation. Keine neue Uhr oder Sensorabfrage.
 - Im Browser reproduziert, dass ein über den Zieleinlauf hinweg gehaltener Pause-Knopf beim Loslassen die Wiederholung startet. Die beiden Aktionen haben nun getrennte DOM-Elemente. Wiederholung desselben Tests bleibt im Zielbild.
 - Vorschau, Auflösungswechsel, Ghost-Training mit Sieg, Remis und Niederlage, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Keine echte iPhone-Abnahme.
-- Nächster Schritt im isolierten Zweig ist die Perspektive am Rand der 3D-Bahn im Zielfoto bei großen Abständen.
 
 ## V167
 
@@ -879,7 +884,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V168 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V169 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
