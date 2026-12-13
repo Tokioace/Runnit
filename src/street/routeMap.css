@@ -89,3 +89,29 @@
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(172deg,#acf6ff6e,transparent 36%,transparent 68%,#00254f47);
 }
+
+/* Keep map credit and offline recovery visible alongside coordinate entry. */
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) {
+  grid-template-columns:minmax(0,1fr) 44px;
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open]))>:is(.rt-attribution,.rt-retry) {
+  grid-column:1;align-self:center;text-align:left;
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) .rt-manual {
+  grid-column:2;grid-row:2;min-width:0;
+}
+.rt-page .rt-manual summary {position:relative}
+.rt-page .rt-manual summary svg {flex:none;color:var(--aero-cyan)}
+.rt-page .rt-manual summary:before {display:none}
+.rt-page .rt-manual[open] summary:before {display:block}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) summary {
+  justify-content:center;border-radius:16px;background:var(--aero-glass);box-shadow:var(--aero-rim);
+}
+.rt-page .rt-editor .rt-view:not([data-position],:has(.rt-manual[open])) summary span {
+  position:absolute;inset:0;overflow:hidden;text-indent:-100vw;white-space:nowrap;
+}
+.rt-editor .rt-retry button {color:#dcfcff}
+.rt-editor .rt-pin:not(.is-start,.is-end) {
+  background:linear-gradient(160deg,#fff,#bcecff);border:2px solid #073956;
+  box-shadow:0 0 0 1px #efffff,inset 0 2px 3px #fff;
+}

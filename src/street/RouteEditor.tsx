@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
 import { api } from './api'
@@ -11,7 +11,7 @@ import Elevation from './ui/Elevation'
 
 const empty:Point[]=[]
 export default function RouteEditor({course,userId}:{course?:Course,userId?:string}){
-  const [stops,move]=useState<Point[]>(course?.points||[])
+  const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
   const [choices,setChoices]=useState<Walk[]>([])
   const [selected,select]=useState(0)
@@ -25,20 +25,40 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
   const current=useRef<AbortController>()
   const saving=useRef<AbortController>()
   useEffect(()=>()=>{current.current?.abort();saving.current?.abort()},[])
+  // Switching the drawing tool is a preview, never an edit. Keep the
+  // requested waypoints and all returned alternatives until a real change.
+  // Manual editing starts on the selected path, including snapped A and B.
+  const walkStops=useMemo(()=>draft.length<=MAX_STOPS ? draft :
+    Array.from({length:MAX_STOPS},(_,i)=>draft[Math.round(i*(draft.length-1)/(MAX_STOPS-1))]),[draft])
   const chosen=choices[selected]
+  const stops=manual?(chosen?.points??draft):walkStops
   const points=manual?stops:chosen?.points||empty
+  const issue=routeIssue(points)
+  const distance=points.length?km(lengthOf(points)):''
   const completed=stops.length>2 && meters(stops[0],stops[stops.length-1])<2
-  const defaultName=(completed?'Rundkurs':'Street Run')+' · '+km(lengthOf(points))
+  const defaultName=(completed?'Rundkurs':'Street Run')+' · '+distance
   const step=stops.length<2?0:!manual&&!chosen?1:2
-  function edit(next:Point[],free=manual){
-    if(busy)return
-    if(next.length>(free?2048:MAX_STOPS)){warn('Zu viele Punkte. Kürze die Strecke oder wähle „Manuell“.');return}
+  function cancelPlan(){
     current.current?.abort()
     current.current=undefined
-    wait(false);warn('');select(0);setChoices([]);draw(free);move(next)
+    wait(false);warn('')
+  }
+  function changeTool(free:boolean){
+    if(free===manual||busy)return
+    cancelPlan()
+    draw(free)
+  }
+  function edit(next:Point[]){
+    if(busy)return
+    if(next.length>(manual?2048:MAX_STOPS)){
+      warn(manual?'Zu viele Punkte. Kürze die Strecke.':'Maximal 20 Punkte. Entferne einen oder wähle „Manuell“.')
+      return
+    }
+    cancelPlan()
+    select(0);setChoices([]);move(next)
   }
   async function plan(){
-    if(planning||busy)return
+    if(planning||busy||manual)return
     const c=current.current=new AbortController()
     wait(true);warn('')
     const alarm=setTimeout(()=>c.abort(),14000)
@@ -50,7 +70,6 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
   }
   async function save(start:boolean){
     if(busy||planning||saving.current)return
-    const issue=routeIssue(points)
     if(issue){warn(issue);return}
     const title=name.trim()||defaultName
     const c=saving.current=new AbortController()
@@ -67,24 +86,24 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     <header className="rt-titlebar">
       <Link className="aero-glass" to="/routes" aria-label="Street Routes"><ArrowLeft size={21}/></Link>
       <h1>{course?'Neue Version':'Neue Strecke'}</h1>
-      {step===0?<Route size={26} aria-hidden/>:<button type="button" className="rt-jump aero-glass" aria-label="Zu den Streckenoptionen" onClick={()=>{
+      {step===0?<Route size={26} aria-hidden/>:<button type="button" className="rt-jump aero-glass" aria-label={step===1?'Planen · zu den Streckenoptionen':'Prüfen · zu den Streckenoptionen'} onClick={()=>{
         summary.current?.focus({preventScroll:true})
         summary.current?.scrollIntoView({block:'start'})
-      }}><ChevronDown size={25}/></button>}
+      }}><span>{step===1?'Planen':'Prüfen'}</span><ChevronDown size={18}/></button>}
     </header>
     <ol className="rt-stage" aria-label="Streckenplanung">
       {['A & B','Route','Bestätigen'].map((title,i)=><li key={title} aria-current={step===i?'step':undefined} className={i<=step?'rt-reached':''}>
         <b>{i<step?<Check size={16}/>:i+1}</b>{title}</li>)}
     </ol>
     <div className="rt-switch aero-glass">
-      <button aria-pressed={!manual} onClick={()=>manual&&edit(stops.length>MAX_STOPS?[stops[0],stops[stops.length-1]]:stops,false)} disabled={busy}><Route size={17}/>Fußwege</button>
-      <button aria-pressed={manual} onClick={()=>!manual&&edit(stops,true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
+      <button aria-pressed={!manual} onClick={()=>changeTool(false)} disabled={busy}><Route size={17}/>Fußwege</button>
+      <button aria-pressed={manual} onClick={()=>changeTool(true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
     </div>
-    <RouteMap points={points} stops={stops} change={p=>edit(p)}/>
+    <RouteMap points={points} stops={stops} change={edit}/>
     <div className="aero-glass st-box rt-summary" tabIndex={-1} ref={summary}>
       <div className="rt-waypoints">
         <h2>{step===0?<><Route size={21}/>{stops.length?'Ziel B setzen':'Start A setzen'}</>:<>
-          {!!points.length&&<strong>{km(lengthOf(points))}</strong>} {stops.length} Punkte
+          {distance&&<strong>{distance}</strong>} {stops.length} Punkte
         </>}</h2>
         {stops.length>0&&<div className="rt-tools">
           <button title="Letzten Punkt entfernen" aria-label="Letzten Punkt entfernen" disabled={busy} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={19}/></button>
@@ -94,16 +113,17 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       </div>
       {step===0&&<p>{manual?'Gerade Linien. Tippe auf jede Kurve.':'Tippe auf die Karte oder nutze deinen Standort.'} Jeder neue Punkt wird zum Ziel.</p>}
       {step===1&&<>
-        <p>Zur Berechnung erhält FOSSGIS (OpenStreetMap) die gewählten Punkte und deine IP-Adresse. Prüfe den Verlauf vor Ort.</p>
+        {walkStops!==draft&&<p role="status">Für Fußwege sind {MAX_STOPS} von {draft.length} Punkten ausgewählt. Bis zur Bearbeitung oder Berechnung bleibt dein Entwurf unter „Manuell“ erhalten.</p>}
+        <p>FOSSGIS erhält beim Suchen die Punkte und deine IP-Adresse. Prüfe den Weg vor Ort.</p>
         <button className="aero-cta" disabled={planning} onClick={plan}><Route size={19}/>{planning?'Suche Fußwege …':'Schnellsten Fußweg suchen'}</button>
       </>}
       {chosen&&<>
-        <div className="rt-choices">{choices.map((walk,i)=>
+        {!manual&&<div className="rt-choices">{choices.map((walk,i)=>
           <button key={i} disabled={busy} aria-pressed={i===selected} onClick={()=>{select(i);warn('')}}>
             <span>{i===0?'Schnellster Fußweg':'Alternative '+i}</span>
             <b>{km(walk.distance)} · ca. {Math.max(1,Math.round(walk.seconds/60))} min</b>
-          </button>)}</div>
-        <p>Gehzeit geschätzt · FOSSGIS, © OpenStreetMap-Mitwirkende. {chosen.snap>2?'Die Strecke liegt bis zu '+Math.ceil(chosen.snap)+' m neben deinen Punkten. Der markierte Weg bestimmt Start und Ziel.':''}</p>
+          </button>)}</div>}
+        <p>{chosen.snap>2&&<strong>Start und Ziel wie markiert. Versatz bis {Math.ceil(chosen.snap)} m. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
       </>}
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
@@ -113,15 +133,15 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
           <button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>
         </div>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
-         visibility==='device'?<p>Privat bis zum Schließen des Tabs. Dann verfallen Strecke und Zeiten.</p>:
+         visibility==='device'?<p>Beim Schließen des Tabs verfallen Strecke und Zeiten.</p>:
          <p>Privat im Testkonto. Ein Serverneustart kann die Strecke löschen.</p>}
-        {routeIssue(points)&&<p role="status">{routeIssue(points)}</p>}
+        {issue&&<p role="status">{issue}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
         <div className="rt-commit">
-          <button disabled={busy||!!routeIssue(points)} onClick={()=>save(false)} className="aero-button">Strecke speichern</button>
-          <button disabled={busy||!!routeIssue(points)} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>
+          <button disabled={busy||!!issue} onClick={()=>save(false)} className="aero-button">Strecke speichern</button>
+          <button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>
         </div>
       </>}
     </div>

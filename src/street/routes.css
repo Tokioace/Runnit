@@ -147,7 +147,7 @@
   grid-template-rows:minmax(226px,1fr);align-items:stretch;gap:3px 6px;
 }
 .rt-page .rt-editor .rt-view>* {grid-column:1/-1}
-.rt-page .rt-editor .rt-view:has(.aero-button):not(:has(.rt-manual[open]))>:is(.aero-button,.rt-manual) {
+.rt-page .rt-editor .rt-view[data-position]:not(:has(.rt-manual[open]))>:is(.aero-button,.rt-manual) {
   grid-column:auto;font-size:.86rem;line-height:1.13;padding-inline:4px;
 }
 .rt-page .rt-editor .rt-view .rt-map {height:auto;max-height:520px;contain:size}
@@ -383,3 +383,21 @@
   .rt-tools button {min-width:44px}
   .rt-editor .rt-summary .rt-waypoints h2 {font-size:.94rem}
 }
+
+/* A visible next action even when the map takes up the first screen. */
+.rt-editor .rt-titlebar:has(.rt-jump) {
+  grid-template-columns:44px minmax(0,1fr) auto;gap:6px;
+}
+.rt-editor .rt-titlebar .rt-jump {
+  display:flex;align-items:center;justify-content:center;gap:2px;width:auto;padding-inline:10px 6px;
+  color:#002751;background:var(--aero-press);border-radius:20px;
+  font:italic 850 .93rem/1.1 var(--aero-font);
+}
+.rt-editor .rt-titlebar:has(.rt-jump) h1 {
+  font-size:clamp(1.05rem,5.25vw,1.9rem);line-height:1.04;
+}
+.rt-editor .rt-summary {scroll-margin-block:8px var(--aero-bottom)}
+.rt-editor .rt-summary p strong {color:#fff;font-weight:710}
+.rt-editor .rt-tools button:not(:disabled) {color:#e2fbff}
+.rt-editor .rt-tools button:active:not(:disabled) {color:#052846;background:var(--aero-press)}
+.rt-editor .rt-commit .aero-cta {font-weight:860}

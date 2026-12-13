@@ -57,8 +57,10 @@ function LocalPlot({points, pins, position, runout}: {
     {runout && <polyline stroke="#fff" strokeWidth="3" strokeDasharray="5 5"
       points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>}
     {pins.map(({point,index,label}) => <g key={index} transform={'translate('+project(point)+')'}>
-      <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
-      <text y="4" fill="#012345" textAnchor="middle" fontSize="12" fontWeight="bold">{label}</text>
+      {pins.length>4 && /^\d+$/.test(label) ? <circle r="3" fill="#fff" stroke="#003965"/> : <>
+        <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
+        <text y="4" fill="#012345" textAnchor="middle" fontSize="12" fontWeight="bold">{label}</text>
+      </>}
     </g>)}
     {position && <g transform={'translate('+project(position.point)+')'}>
       <circle r="7" fill="#0369ef" stroke="white" strokeWidth="2"/>
@@ -67,7 +69,7 @@ function LocalPlot({points, pins, position, runout}: {
   </svg>
 }
 
-function installCourse(map: GLMap, runout?: Point) {
+function installCourse(map: GLMap, {runout, change}: Props) {
   const layout = { 'line-cap':'round', 'line-join':'round' } as const
   if (runout) {
     map.addSource('brake', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
@@ -83,6 +85,13 @@ function installCourse(map: GLMap, runout?: Point) {
     paint:{'line-color':'#aff600', 'line-width':6}})
   map.addLayer({id:'glint', source:'path', type:'line', layout,
     paint:{'line-color':'#ffffa0', 'line-width':2, 'line-opacity':0.82}})
+  if (change) {
+    // All requested stops remain visible even if the labels overlap. No
+    // connecting line is drawn until the walking service returns one.
+    map.addSource('stops', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
+    map.addLayer({id:'waypoints',source:'stops',type:'circle',
+      paint:{'circle-radius':4,'circle-color':'#ecffff','circle-stroke-width':1.5,'circle-stroke-color':'#003965'}})
+  }
 }
 
 function updateLine(map: GLMap, id: string, coordinates: Point[]) {
@@ -181,7 +190,7 @@ export default function RouteMap(props: Props) {
       if (map.current !== m) return
       try {
         if (!offline) styleDaylight(m)
-        installCourse(m, latest.current.runout)
+        installCourse(m, latest.current)
         refresh(n => n+1)
       } catch { fallback() }
     })
@@ -248,8 +257,11 @@ export default function RouteMap(props: Props) {
     const m = map.current
     if (!m || !styleRevision) return
     updateLine(m, 'path', points)
+    m.getSource<GeoJSONSource>('stops')?.setData(stops.length>3 && stops!==points
+      ? {type:'MultiPoint',coordinates:stops.slice(1,-1)}
+      : {type:'FeatureCollection',features:[]})
     if (runout && points.length) updateLine(m, 'brake', [points[points.length-1],runout])
-  }, [styleRevision, points, runout])
+  }, [styleRevision, points, stops, runout])
 
   // Planning or switching alternatives can move both endpoints and add a
   // detour. Fit the entire returned geometry once, never during a manual drag.
@@ -271,9 +283,10 @@ export default function RouteMap(props: Props) {
   useEffect(() => {
     const m = map.current
     if (!m) return
+    const node = m.getContainer()
     const last = stops.length-1
-    const markers: Marker[] = []
-    pins.forEach(({point,index:i,label}) => {
+    const markers = new Map<number,Marker>()
+    const markerAt = ({point,index:i,label}:typeof pins[number]) => {
       const el = document.createElement('span')
       el.className = 'rt-pin' + (i === 0 ? ' is-start' : i === last ? ' is-end' : '')
       el.textContent = label
@@ -288,9 +301,35 @@ export default function RouteMap(props: Props) {
         current.change?.((current.stops ?? current.points).map((pt,j) =>
           i === j || (loop && !i && j === last) ? [lng,lat] : pt))
       })
-      markers.push(marker)
-    })
-    return () => markers.forEach(marker => marker.remove())
+      return marker
+    }
+    const syncPins = () => {
+      // A routed path can contain up to 2,048 bends. Keep the line intact,
+      // but only mount distinct, reachable handles. Zoom reveals finer edits.
+      const visible = new Set<number>()
+      const {clientWidth,clientHeight} = node
+      const occupied = pins.filter(p => p.index===0 || p.index===last).map(p=>m.project(p.point))
+      for (const pin of pins) {
+        const {index} = pin
+        if (pins.length>3 && index!==0 && index!==last) {
+          const pixel = m.project(pin.point)
+          if (pixel.x<0 || pixel.x>clientWidth || pixel.y<0 || pixel.y>clientHeight ||
+              occupied.some(p=>Math.abs(p.x-pixel.x)<40 && Math.abs(p.y-pixel.y)<40)) continue
+          occupied.push(pixel)
+        }
+        visible.add(index)
+        if (!markers.has(index)) markers.set(index,markerAt(pin))
+      }
+      markers.forEach((marker,index)=>{
+        if (!visible.has(index)) {marker.remove();markers.delete(index)}
+      })
+    }
+    syncPins()
+    if (pins.length>3) m.on('moveend',syncPins)
+    return () => {
+      m.off('moveend',syncPins)
+      markers.forEach(marker => marker.remove())
+    }
   }, [pins, loop, stops, editable, revision])
 
   useEffect(() => {
@@ -338,7 +377,7 @@ export default function RouteMap(props: Props) {
   }
 
   const supported = status !== 'unsupported'
-  return <section className="rt-view">
+  return <section className="rt-view" data-position={position && showLocation ? true : undefined}>
     <div className="rt-map aero-glass" data-map={status}>
       <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
       {status === 'offline' && !stops.length && !positioned.current && editable &&
@@ -362,7 +401,7 @@ export default function RouteMap(props: Props) {
       </div> : overview && !stops.length && <div className="rt-state">Ansicht Berlin</div>}
     </div>
     {status === 'offline' || status === 'partial' || !supported ? <div className="rt-retry">
-      <span>{!supported ? 'Nur Skizze verfügbar.' : status === 'partial' ? 'Kartendaten fehlen teilweise.' : 'Keine Straßen sichtbar.'} {editable ? 'Punkte vor Ort prüfen.' : ''}</span>
+      <span>{!supported ? 'Nur Skizze verfügbar.' : status === 'partial' ? 'Karte lückenhaft.' : 'Straßen fehlen.'} {editable ? 'Vor Ort prüfen.' : ''}</span>
       <button type="button" onClick={retry}><RefreshCw size={15}/>Erneut laden</button>
     </div> : null}
     {supported && status !== 'offline' && <div className="rt-attribution">
@@ -377,7 +416,7 @@ export default function RouteMap(props: Props) {
         change([...stops,position.point])
       }}><MapPinPlus size={17}/>Standort als {stops.length ? 'Wegpunkt' : 'Start'}</button>}
       <details className="rt-manual">
-        <summary>Wegpunkt per Koordinaten</summary>
+        <summary title="Wegpunkt per Koordinaten"><MapPinPlus size={19} aria-hidden/><span>Wegpunkt per Koordinaten</span></summary>
         <form className="st-box aero-glass" onSubmit={event => {
           event.preventDefault()
           const parts = manual.trim().split(/[,;\s]+/)
