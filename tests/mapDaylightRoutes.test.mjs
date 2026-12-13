@@ -65,7 +65,7 @@ test('street surface patterns are reproducible, opaque and reused per style', as
     }
   }
   let bytes = 0
-  for (const material of ['glass','concrete','water','stone','grass']) {
+  for (const material of ['glass','concrete','water','stone','grass','pearl','zinc','clay']) {
     const id = registerFinish(map, material)
     assert.equal(registerFinish(map,material),id)
     const image = atlas.get(id)
@@ -74,6 +74,6 @@ test('street surface patterns are reproducible, opaque and reused per style', as
     assert.ok(image.data.every((v,i) => i%4!==3 || v===255))
     bytes += image.data.byteLength
   }
-  assert.equal(atlas.size,5)
+  assert.equal(atlas.size,8)
   assert.ok(bytes <= 56*1024)
 })

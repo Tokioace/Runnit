@@ -2,9 +2,16 @@ import type { Map as GLMap } from 'maplibre-gl';
 
 // Tileable, screen-scale surface details only. Shapes, heights and paths
 // always come from the vector tiles. No network request or render loop.
-type Finish = 'glass' | 'concrete' | 'stone' | 'water' | 'grass';
+const roofColors = {
+  pearl: [198,222,235],
+  zinc: [109,153,190],
+  clay: [226,177,150],
+} as const;
+type Finish = 'glass' | 'concrete' | 'stone' | 'water' | 'grass' | keyof typeof roofColors;
 export function mapFinish(finish: Finish) {
-  const size = finish === 'glass' || finish === 'concrete' ? 32 : 64;
+  // The neutral ground uses the same small tile as the three roof finishes.
+  // Together they replace one 64px texture, keeping the whole set at 56 KiB.
+  const size = finish === 'grass' || finish === 'water' ? 64 : 32;
   const data = new Uint8ClampedArray(size * size * 4);
   let seed = 41;
   const wave = Math.PI * 2 / size;
@@ -37,8 +44,18 @@ export function mapFinish(finish: Finish) {
       } else if (finish === 'grass') {
         const light = grain * 24 + Math.sin(x * 3 * wave + Math.sin(y * wave * 5)) * 13;
         r = 69 + light; g = 180 + light; b = 106 + light;
+      } else if (finish==='pearl' || finish==='zinc' || finish==='clay') {
+        // Shallow standing seams with a sunward lip and a darker return.
+        // Cladding only: the source polygon remains the sole roof outline.
+        const [red,green,blue] = roofColors[finish];
+        const seam = (finish==='clay' ? y : x) % 8;
+        const bevel = seam===0 ? -28 : seam===1 ? 23 : (seam % 2 ? 5 : -5);
+        const cross = (finish==='clay' ? x : y) % 16;
+        const light = bevel + (cross===0 ? -12 : cross===1 ? 8 : 0)
+          + 11*Math.cos((x-y)*wave) + 10*grain;
+        r=red+light; g=green+light; b=blue+light;
       } else {
-        const light = grain * 14 + Math.cos((x - y) * wave) * 3;
+        const light = grain * 17 + Math.cos((x - y) * wave) * 1.2;
         r = 74 + light; g = 126 + light; b = 143 + light;
       }
       data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;

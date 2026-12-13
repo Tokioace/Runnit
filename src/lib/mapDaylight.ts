@@ -114,10 +114,10 @@ export function styleDaylight(map: GLMap) {
         const casing = name.includes('cas');
         const path = /path|pedestrian|footway|cycle/.test(name);
         const minor = street
-          ? (casing ? '#113f58' : path ? '#ffec9f' : '#d1e6f4')
+          ? (casing ? '#113f58' : path ? '#ffec9f' : '#bbcfdb')
           : (casing ? '#6aaec6' : path ? '#43899c' : '#ffffff');
         map.setPaintProperty(layer.id, 'line-color', main
-          ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, casing ? '#7cb2cd' : '#fffbe3']
+          ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, street ? (casing ? '#315775' : '#f6f0d7') : (casing ? '#7cb2cd' : '#fffbe3')]
           : ['interpolate', ['linear'], ['zoom'], 3, '#29435e', 8, '#416b86', 12, '#608caa', 16, minor]);
         map.setPaintProperty(layer.id, 'line-opacity',
           main ? ['interpolate', ['linear'], ['zoom'], 3, 0.20, 6, 0.38, 9, 0.68, 12, 0.94, 16, 1]
@@ -245,10 +245,12 @@ export function styleDaylight(map: GLMap) {
         paint: {
           'fill-extrusion-height': ['+', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 0.12],
           'fill-extrusion-base': ['max', 0, ['-', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 0.6]],
-          'fill-extrusion-color': [
-            'interpolate', ['linear'], ['%', ['abs', ['to-number', ['id'], 0]], 11],
-            0, '#c9e6ef', 3, '#5889b5', 4, '#f2d6c3', 7, '#8398bc', 8, '#47769e', 10, '#d5eef5',
-          ],
+          'fill-extrusion-pattern': [
+            'step', ['%', ['abs', ['to-number', ['id'], 0]], 11],
+            registerFinish(map, 'pearl'), 3, registerFinish(map, 'zinc'),
+            5, registerFinish(map, 'clay'), 7, registerFinish(map, 'zinc'),
+            10, registerFinish(map, 'pearl'),
+          ] as ExpressionSpecification,
         },
       }, firstLabelId);
     }
