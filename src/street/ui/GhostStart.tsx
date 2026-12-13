@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Crown, Flame, Hand, RotateCcw, Volume2, VolumeX, Zap, Trophy } from 'lucide-react'
 import { sharedRaceAudioContext, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
 import { startCall } from '../motion/announcer'
@@ -11,7 +11,7 @@ import type { cityChallenge } from '../city/data'
 import { ghosts, cutoff, reactionAt, type Rematch } from './ghostTrial'
 import './ghostStart.css'
 
-type Phase='idle'|'ready'|'set'|'go'|'early'|'late'|'paused'
+type Phase='idle'|'ready'|'set'|'go'|'early'|'late'|'paused'|'lag'
 type Rival=ReturnType<typeof cityChallenge>
 type Attempt={ms:number;best:number;streak:number}
 export type Trial=Attempt & {
@@ -21,7 +21,7 @@ export type Trial=Attempt & {
 type Props={rematch?:Rematch;rival?:Rival;userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode}
 const labels={
   idle:'Ghost-Duell',ready:'Ready',set:'Set',go:'Go!',
-  early:'Fehlstart',late:'Zu spät',paused:'Pause',
+  early:'Fehlstart',late:'Zu spät',paused:'Pause',lag:'Pause',
 }
 
 export default function GhostStart({userId,distance,exit,children,rematch,rival}:Props){
@@ -34,7 +34,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
   const [cleared,award]=useState<number[]>([])
   const tail=useRef<()=>void>()
   function stopGo(){tail.current?.();tail.current=undefined}
-  const gate=useRef<{line:number;frame:number;cancel?:()=>void}>()
+  const gate=useRef<{line:number;shown?:number;frame:number;cancel?:()=>void}>()
   const ghost=rival?.ghost??rematch?.ghost??ghosts[level]
   const waiting=phase==='ready'||phase==='set'||phase==='go'
   function retire(){
@@ -61,6 +61,20 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
       document.removeEventListener('visibilitychange',hide)
     }
   },[])
+  // The target time schedules audio. Only the committed green frame may
+  // open the input window. Drop a stalled start instead of scoring the lag.
+  useLayoutEffect(()=>{
+    const active=gate.current
+    if(phase!=='go'||!active||active.shown!==undefined)return
+    const now=performance.now()
+    if(now-active.line>50){
+      retire()
+      set('lag')
+      return
+    }
+    active.shown=now
+    if(readPref(userId,'pulse')==='on')pulse(32)
+  },[phase,userId])
   function arm(){
     if(document.hidden||gate.current)return
     stopGo()
@@ -76,7 +90,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
       const active=gate.current
       if(!active||active.line!==line)return
       const left=line-performance.now()
-      if(left<=-cutoff){
+      if(active.shown!==undefined && performance.now()-active.shown>=cutoff){
         retire()
         score(0)
         set('late')
@@ -86,7 +100,6 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
       if(step!==next){
         set(next)
         step=next
-        if(next==='go'&&readPref(userId,'pulse')==='on')pulse(32)
       }
       active.frame=requestAnimationFrame(tick)
     }
@@ -98,7 +111,13 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
       if(!waiting)arm()
       return
     }
-    const result=reactionAt(stamp,active.line)
+    const result=reactionAt(stamp,active.shown??active.line)
+    if((active.shown===undefined||result==='early')&&reactionAt(stamp,active.line)!=='early'){
+      // An input was queued while GO was due but still missing.
+      retire()
+      set('lag')
+      return
+    }
     if(typeof result!=='number'){
       retire()
       score(0)
@@ -120,6 +139,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
     choose:()=>{stopGo();run(undefined);set('idle')}})
   const help=phase==='early'?'Warte auf Grün. Dann einmal tippen.':
     phase==='late'?'Tippe direkt bei GO auf die Startfläche.':
+    phase==='lag'?'Grün kam zu spät. Kein Versuch gezählt.':
     phase==='paused'?'Start unterbrochen. Versuch es noch einmal.':
     waiting?'Erst bei Grün tippen!':'Tippe bei GO schneller als dein Ghost.'
   return <section className="gt" data-step={phase} data-rematch={rematch||rival?true:undefined} data-rival={rival?true:undefined} aria-label="Ghost-Duell">
@@ -159,7 +179,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
         </div>}
         <div className="gt-stats">
           <span><Trophy/>Bestzeit <b>{best?best+' ms':'—'}</b></span>
-          <span><Flame/><b>{streak}</b> Siege in Folge</span>
+          <span><Flame/><b>{streak}</b> {streak===1?'Sieg':'Siege in Folge'}</span>
         </div>
         <button type="button" className="gt-pad aero-cta"
           onPointerDown={e=>{if(e.isPrimary&&e.button===0)tap(e.timeStamp)}}

@@ -47,6 +47,10 @@ async function aboveDock(selector) {
 }
 try{
   await page.goto('/city/leaderboard?distance=100&all=1')
+  // The closest public time is Elena's. Pick the faster rival first
+  // to exercise both directions of the gap.
+  assert.equal(await el('.soc-pressure strong').innerText(),'0,06 s vorn')
+  await button('Mit JonasM vergleichen').tap()
   assert.equal(await el('.soc-pressure strong').innerText(),'0,12 s zurück')
   await page.evaluate(()=>document.fonts.ready)
   await aboveDock('.soc-pressure a')

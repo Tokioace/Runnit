@@ -44,8 +44,9 @@ try{
     await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0})
     await el('.gt-pad').press('Enter')
     await page.evaluate(()=>{Math.random=window.realRandom})
-    await page.clock.fastForward(2190+latency)
+    await page.clock.fastForward(2190)
     await el('.gt[data-step=go]').waitFor()
+    await page.clock.fastForward(latency)
     await el('.gt-pad').evaluate(b=>{
       const tap=new PointerEvent('pointerdown',{button:0,isPrimary:true,bubbles:true})
       Object.defineProperty(tap,'timeStamp',{value:performance.now()})
