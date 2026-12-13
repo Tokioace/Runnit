@@ -383,6 +383,18 @@ function colorForUsernameToHex(username: string): string {
   return colorToHex(hashStringToHsl(username || 'runner'));
 }
 
+function useStreetMapDialog(open: boolean) {
+  const panel = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const modal = panel.current;
+    if (!street || !open || !modal) return;
+    if (!modal.open) modal.showModal();
+    return () => modal.close();
+  }, [open]);
+
+  return panel;
+}
+
 // Host Run Dialog
 function HostRunDialog({
   open,
@@ -403,7 +415,7 @@ function HostRunDialog({
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const panel = useRef<HTMLDialogElement>(null);
+  const panel = useStreetMapDialog(open);
   const [checkSession, setCheckSession] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
 
@@ -414,13 +426,6 @@ function HostRunDialog({
       setHostError(null);
     }
   }, [open, defaultDistance]);
-
-  useEffect(() => {
-    const modal = panel.current;
-    if (!street || !open || !modal) return;
-    if (!modal.open) modal.showModal();
-    return () => modal.close();
-  }, [open]);
 
   const submitHost = async () => {
     if (submittingRef.current) return;
@@ -801,6 +806,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const requestRegionalDiscoveryRef = useRef<(() => void) | null>(null);
   const [hostedDuelsLoadError, setHostedDuelsLoadError] = useState(false);
   const [cancelConfirmation, setCancelConfirmation] = useState<HostedOpenDuel | null>(null);
+  const cancelPanel = useStreetMapDialog(Boolean(cancelConfirmation));
+  const CancelSurface = street ? 'dialog' : 'section';
+  const keepHostedRun = () => {
+    if (cancelHostedPendingRef.current) return;
+    setCancelConfirmation(null);
+    setCancelError(null);
+  };
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
   const cancelHostedPendingRef = useRef(false);
@@ -2003,7 +2015,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         ...previous.filter(run => run.id !== created.id),
       ]);
       setHostedDuelsLoadError(false);
-      setRaceNotice(`Dein ${distanceMeters}-m-Event ist 60 Minuten offen. Sobald jemand beitritt, endet das Wartefenster.`);
+      if (street) {
+        // Use the same confirmed card for a normal response and a recovered
+        // insert. A toast over the map would obscure the start marker.
+        setRaceNotice(null);
+        setSelectedRunId(created.id);
+        setArcadeMapView('list');
+      } else {
+        setRaceNotice(`Dein ${distanceMeters}-m-Event ist 60 Minuten offen. Sobald jemand beitritt, endet das Wartefenster.`);
+      }
     } catch (error) {
       // A failed response is not proof that the insert failed. Reconcile
       // owned events without retrying the write or claiming success.
@@ -2320,7 +2340,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
   // Both views use the exact same secure callbacks; the popup never bypasses
   // authentication, server confirmation or the existing cancel dialog.
+  const hasOpenOffer = street && Boolean(authUser && (
+    hostedOpenDuels.some(item => item.hostUserId === authUser.id) ||
+    openRuns.some(item => item.hostUserId === authUser.id)
+  ));
   const joinArcadeRun = (id: string) => {
+    if (hasOpenOffer) {
+      setArcadeMapView('list');
+      return;
+    }
     const run = openRuns.find((item) => item.id === id);
     if (run) { void handleJoinRun(run); }
   };
@@ -2351,8 +2379,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     distanceAwayMeters: userCoords ? haversineM(userCoords.lat, userCoords.lng, run.location.lat, run.location.lng) : null,
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
+    joinBlocked: hasOpenOffer,
     expiresAt: run.expiresAt,
-  })), [openRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
+  })), [hasOpenOffer, openRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
   const arcadeMapRuns = useMemo(() => openRuns.map((run, index) => ({
     ...arcadeRuns[index],
     location: run.location,
@@ -2721,7 +2750,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
 
       {cancelConfirmation && (
         <div className="runnit-cancel-overlay">
-          <section role="dialog" aria-modal="true" aria-labelledby="cancel-hosted-title"
+          <CancelSurface ref={cancelPanel} onCancel={event => {
+            event.preventDefault();
+            keepHostedRun();
+          }} role="dialog" aria-modal="true" aria-labelledby="cancel-hosted-title"
             className="runnit-cancel-panel">
             <div className="runnit-cancel-header">
               <span>RUNNIT // RACE CONTROL</span>
@@ -2733,19 +2765,20 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
               <span>WARTET AUF GEGNER</span>
             </div>
             <p className="runnit-cancel-explainer">
-              Absagen ist nur möglich, solange noch niemand beigetreten ist.
-              Danach verschwindet die offene Challenge von der Karte.
+              {street ? 'Dein Duell verschwindet von der Karte. Du kannst es nur absagen, solange du allein bist.' :
+                'Absagen ist nur möglich, solange noch niemand beigetreten ist. Danach verschwindet die offene Challenge von der Karte.'}
             </p>
             {cancelError && <p role="alert" className="runnit-cancel-error">{cancelError}</p>}
+            {street && <button type="button" disabled={Boolean(cancellingRunId)}
+              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
             <button type="button" disabled={Boolean(cancellingRunId)}
               onClick={() => { void confirmCancelHostedRun(); }}
               className="runnit-cancel-confirm">
               {cancellingRunId ? 'ABSAGE WIRD BESTÄTIGT …' : 'JA, RENNEN ABSAGEN ›'}
             </button>
-            <button type="button" disabled={Boolean(cancellingRunId)}
-              onClick={() => { if (cancelHostedPendingRef.current) return; setCancelConfirmation(null); setCancelError(null); }}
-              className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>
-          </section>
+            {!street && <button type="button" disabled={Boolean(cancellingRunId)}
+              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
+          </CancelSurface>
         </div>
       )}
 

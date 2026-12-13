@@ -87,15 +87,61 @@ async function run(distance,scenario){
       assert.equal(posts,0)
     }else{
       await modal.waitFor({state:'detached'})
-      if(scenario==='lost')await page.getByRole('button',{name:'ABSAGEN',exact:true}).first().waitFor()
-      else await page.getByText(new RegExp(distance+'-m-Event ist')).waitFor()
+      const card=page.getByRole('article',{name:'1v1-Duell, '+distance+' Meter',exact:true})
+      await card.getByText('Dein Duell ist offen',{exact:true}).waitFor()
+      const cancel=card.getByRole('button',{name:'ABSAGEN',exact:true})
+      assert.equal(await page.locator('.runnit-arcade-race-notice').count(),0)
+      assert.equal(await page.getByRole('button',{name:'LISTE',exact:true}).getAttribute('aria-pressed'),'true')
+      const timer=card.getByRole('timer')
+      await timer.waitFor()
       await capture('saved-'+scenario)
-      const res=await page.request.post('/api/street',{headers:{'X-Runner':id},data:{action:'sprint',
+      assert.ok(await cancel.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return r.height>=44&&r.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top&&
+          [r.top+3,r.bottom-3].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y)))
+      }))
+      if(scenario==='normal'){
+        await cancel.tap()
+        const confirmation=page.locator('.runnit-cancel-panel')
+        await confirmation.waitFor()
+        const safe=()=>confirmation.evaluate(d=>d.matches(':modal')&&d.querySelector('.runnit-cancel-keep')===document.activeElement&&
+          [...d.querySelectorAll('button')].every(b=>{
+            const r=b.getBoundingClientRect()
+            return r.height>=44&&[r.top+3,r.bottom-3].every(y=>b.contains(document.elementFromPoint(r.x+r.width/2,y)))
+          }))
+        await capture('cancel-dialog')
+        assert.ok(await safe())
+        await page.setViewportSize({width:568,height:320})
+        await capture('cancel-wide')
+        assert.ok(await safe())
+        await page.keyboard.press('Escape')
+        await confirmation.waitFor({state:'detached'})
+        await page.setViewportSize({width:320,height:504})
+        await cancel.tap()
+        await page.getByRole('button',{name:/NEIN, RENNEN BEHALTEN/i}).tap()
+        await card.waitFor()
+        await page.setViewportSize({width:390,height:844})
+        await capture('saved-tall')
+        await page.getByRole('button',{name:'KARTE',exact:true}).tap()
+        await card.waitFor({state:'hidden'})
+        await page.getByRole('button',{name:'LISTE',exact:true}).tap()
+        await card.waitFor()
+      }
+      const fetchOpen=()=>page.request.post('/api/street',{headers:{'X-Runner':id},data:{action:'sprint',
         data:{path:'duels',method:'GET',search:'?host_user_id=eq.'+id+'&status=eq.open'}}})
-      const rows=await res.json()
+      const rows=await (await fetchOpen()).json()
       assert.equal(rows.length,1)
       assert.equal(rows[0].target_distance_m,distance)
+      assert.equal(await timer.getAttribute('datetime'),rows[0].expires_at)
       assert.equal(posts,1)
+      if(scenario==='normal'){
+        await cancel.tap()
+        await page.locator('.runnit-cancel-confirm').tap()
+        await card.waitFor({state:'detached'})
+        await page.locator('.runnit-cancel-panel').waitFor({state:'detached'})
+        assert.deepEqual(await (await fetchOpen()).json(),[])
+        await capture('cancelled')
+      }
     }
     assert.equal(checks,scenario==='temporary'?2:1)
     console.log('PASS',distance,scenario,checks,'preflight reads,',posts,'writes')

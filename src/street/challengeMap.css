@@ -28,7 +28,6 @@
 .dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}
 .dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) {background:transparent;border-color:transparent}
 .dark [data-street-map]>span[role=status] {font-size:13px;border-radius:20px;background:#03294df0}
-.dark:has([data-street-map] .runnit-cancel-overlay) > .aero-base {display:none}
 .dark [data-street-map] .runnit-arcade-map-list {
   /* The Street shell already reserves the dock and bottom inset. */
   bottom:8px;
@@ -152,7 +151,7 @@
 .dark [data-street-map] .runnit-host-setup-backdrop {
   background:none;backdrop-filter:none;padding:0;
 }
-.dark [data-street-map] dialog.runnit-host-setup-panel {
+.dark [data-street-map] dialog:is(.runnit-host-setup-panel,.runnit-cancel-panel) {
   --side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
   position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   margin:auto;width:min(390px,calc(100% - 2 * var(--side)));
@@ -160,7 +159,7 @@
   padding:15px clamp(13px,4vw,20px) 9px;
   -webkit-text-size-adjust:100%;
 }
-.dark [data-street-map] dialog.runnit-host-setup-panel::backdrop {
+.dark [data-street-map] dialog:is(.runnit-host-setup-panel,.runnit-cancel-panel)::backdrop {
   background:linear-gradient(170deg,#03152fc7,#083e5f91 55%,#02162eeb);
   backdrop-filter:blur(6px);
 }
@@ -190,4 +189,80 @@
   .dark [data-street-map] .runnit-host-setup-distances button {min-height:48px}
   .dark [data-street-map] .runnit-host-setup-note {margin:6px 0 10px}
   .dark [data-street-map] .runnit-host-setup-create {min-height:46px}
+}
+
+/* A confirmed open duel stays visible until matched, cancelled or expired.
+   The expiry time comes from the same server-backed clock as the marker. */
+.dark [data-street-map] .is-list-card[data-waiting] {
+  --wait-gap:clamp(11px,3vw,18px);
+  padding:var(--wait-gap);
+  background:
+    linear-gradient(180deg,transparent 28%,#00234675 49%,#021531f5 75%,#052554),
+    linear-gradient(90deg,#001636 4%,#022855 36%,#052452e3 43%,transparent 68%),
+    url('/street/start-line.webp') right 26% / 57% auto no-repeat,
+    linear-gradient(120deg,#0d5179,#00224c);
+  border:1px solid #aff6ff;border-radius:22px 10px;
+  box-shadow:var(--aero-rim);
+}
+.dark [data-street-map] .st-host-label {
+  display:flex;align-items:center;width:fit-content;gap:4px;padding:4px 16px 4px 7px;
+  font:italic 870 clamp(12px,3.55vw,16px)/1 var(--aero-font);
+  text-transform:uppercase;letter-spacing:.025em;
+  color:var(--aero-navy);background:var(--aero-press);
+  clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);
+}
+.dark [data-street-map] .st-host-label svg {stroke-width:3}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title {
+  color:#b3edff;text-transform:uppercase;margin:9px 0 16px;
+}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title strong {
+  margin-bottom:2px;letter-spacing:-.05em;text-transform:none;
+  font-size:clamp(2.8rem,13vw,4.7rem);font-variant-numeric:tabular-nums;
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-list {
+  border-top:1px solid #9af4ff61;padding-top:7px;margin-top:12px;
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-inline {
+  font-size:clamp(1.45rem,6vw,2.1rem);color:var(--aero-lime);
+}
+.dark [data-street-map] [data-waiting] .runnit-open-countdown-inline.is-urgent {color:#ffd55e}
+.dark [data-street-map] [data-waiting] .runnit-arcade-map-action.is-cancel {
+  background:var(--aero-glass);border:1px solid #93d6ff;box-shadow:var(--aero-rim);
+  color:#f3fbff;
+}
+@media (max-height:610px) {
+  .dark [data-street-map] .is-list-card[data-waiting] {--wait-gap:9px}
+  .dark [data-street-map] [data-waiting] .runnit-arcade-map-race-title {margin:5px 0 9px}
+}
+.dark [data-street-map] .st-host-next {
+  display:flex;align-items:flex-start;gap:12px;padding:12px 9px;
+  color:#e4f6ff;line-height:1.38;font-size:.95rem;text-shadow:0 2px 3px #011525;
+}
+.dark [data-street-map] .st-host-next svg {flex:none;color:var(--aero-cyan)}
+.dark [data-street-map] .st-host-next b {display:block;font:italic 870 1.22rem var(--aero-font);color:white;margin-bottom:4px}
+.dark [data-street-map] .st-host-blocked {
+  text-align:center;color:#cde9ff;font:bold italic .87rem/1.2 var(--aero-font);
+}
+.dark [data-street-map] .runnit-cancel-overlay {display:contents}
+.dark [data-street-map] .runnit-cancel-panel {
+  background:var(--aero-glass);border:1px solid #b1edff;border-radius:26px 12px;
+  box-shadow:var(--aero-rim);overscroll-behavior:contain;
+}
+.dark [data-street-map] .runnit-cancel-panel::before {background:linear-gradient(90deg,#95eeff,var(--aero-lime),transparent)}
+.dark [data-street-map] .runnit-cancel-warning {border-radius:50%;background:#06244a;color:#ffb6cc}
+.dark [data-street-map] .runnit-cancel-header>span:first-child,
+.dark [data-street-map] .runnit-cancel-run-info span {font:italic 800 .75rem var(--aero-font)}
+.dark [data-street-map] .runnit-cancel-run-info strong {font-size:1rem}
+.dark [data-street-map] :is(.runnit-cancel-explainer,.runnit-cancel-error) {color:white;font-size:.96rem;line-height:1.34}
+.dark [data-street-map] .runnit-cancel-panel button {
+  min-height:46px;font:italic 880 .98rem var(--aero-font);border-radius:24px;
+  background:#031b3b;color:#ffc2cb;box-shadow:none;margin:0 0 7px;
+}
+.dark [data-street-map] button.runnit-cancel-keep {color:#052141;background:var(--aero-press);box-shadow:var(--aero-rim)}
+@media(max-height:400px) and (orientation:landscape) {
+  .dark [data-street-map] dialog.runnit-cancel-panel[open] {
+    display:grid;grid-template-columns:1fr 1fr;width:min(620px,calc(100% - 2 * var(--side)));gap:6px 10px;
+  }
+  .dark [data-street-map] .runnit-cancel-panel :is(p,.runnit-cancel-header) {grid-column:1/-1;margin:0}
+  .dark [data-street-map] .runnit-cancel-run-info {display:none}
 }

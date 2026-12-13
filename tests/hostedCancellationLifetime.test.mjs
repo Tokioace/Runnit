@@ -11,7 +11,7 @@ test('hosted cancellation claims synchronously before the first request and prev
   const request=confirm.indexOf('await cancelHostedOpenDuel');
   assert.ok(claim>=0 && request>claim);
   assert.match(map,/const handleCancelHostedRun = \(run: HostedOpenDuel\) => \{\s*if \(cancelHostedPendingRef.current/);
-  assert.match(map,/if \(cancelHostedPendingRef.current\) return; setCancelConfirmation\(null\);/);
+  assert.match(map,/const keepHostedRun = \(\) => \{\s*if \(cancelHostedPendingRef.current\) return;\s*setCancelConfirmation\(null\);/);
 });
 test('rejected status recovery reports an error only to the current account and releases the request lock',()=>{
   assert.match(confirm,/catch \{[\s\S]*?if \(finishAccountRef.current !== authUser.id \|\| knownNonOpenRunIdsRef.current.has\(run.id\)\) return;\s*const message = 'Rennstatus konnte nicht geprüft werden/);
