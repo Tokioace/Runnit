@@ -262,11 +262,12 @@ function Dashboard({ userId, name }: HomeProps) {
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : '/rivals'}
-            data-art={pending ? 'loading' : next ? 'crew' : 'rivals'} aria-busy={pending}>
-            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord geknackt':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
+            data-art={pending ? 'loading' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
+            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
+            {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? stamp(next.time) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>
-            <ChevronRight aria-hidden />
+            <p>{next ? stamp(next.time) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
+            {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"
             to={userId ? '/stats?distance='+distance : '/leaderboard?distance='+distance+'&all=1'}

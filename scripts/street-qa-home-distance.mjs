@@ -66,6 +66,19 @@ async function inspectHome(page,role){
       return r.height>=44&&[.15,.85].every(pos=>el===document.elementFromPoint(r.x+r.width*pos,r.bottom-7))
     })
     if(!mode)cut.push('Rennmodus')
+    if(role==='tight'){
+      const fits=await page.locator('.sr-rivals[data-art=record]').evaluate(el=>{
+        const badge=el.querySelector('.soc-badge').getBoundingClientRect()
+        const name=el.querySelector('strong').getBoundingClientRect()
+        const time=el.querySelector('p')
+        const text=document.createRange()
+        text.selectNodeContents(time)
+        const end=text.getBoundingClientRect()
+        return name.right<=badge.left+1&&end.right<=badge.left+1&&
+          time.clientHeight<parseFloat(getComputedStyle(time).lineHeight)*1.5
+      })
+      if(!fits)cut.push('Rekord-Alarm')
+    }
     if(cut.length||scroll>height+1||w>width)issues.push([role,width,height,scroll-height,cut])
     if(cut.length||width===320||width===390||width===568)await shot(page,role+'-'+width+'-'+height)
   }
@@ -127,7 +140,7 @@ try {
   let remove=false
   const tight=await home('/',(action,{distance})=>{
     if(action==='session')return {json:{id:'qa',name:'QA'}}
-    if(action==='social.inbox')return {json:{rooms:[],invites:[]}}
+    if(action==='social.inbox')return {json:{rooms:[],invites:[],notices:[{name:"RocketMaximilian",distance:100,ms:10740}]}}
     if(action==='social.profile')return {json:{level:1,xp:0,records:{100:8920},medals:[],dna:{},recent:[]}}
     if(action==='social.board'){
       const ms=distance===100?10860:distance===60?7120:6300
@@ -145,6 +158,8 @@ try {
     assert.equal(await tight.locator('.sr-split').innerText(),split)
   }
   assert.deepEqual(await tight.locator('.sr-standings li strong').allTextContents(),['10,859 s','10,860 s','10,95 s'])
+  assert.equal(await tight.locator('.sr-rivals .sr-crest text').textContent(),'RM')
+  assert.equal(await tight.locator('.sr-rivals p').innerText(),'100 m · 10,74 s')
   await shot(tight,'close')
   await inspectHome(tight,'tight')
   await tight.locator('.sr-board-title').tap()

@@ -181,8 +181,35 @@
   background:linear-gradient(125deg,#135881,#032647 61%,#14517b);
 }
 .sr-rivals[data-art=rivals] {
-  background:linear-gradient(96deg,#041f3cfa 4%,#02264bde 35%,#07345631 76%),linear-gradient(0deg,#00172b9c,transparent 32%),url('/street/face-off.webp') 7% 50%/auto 100%,#11395a;
+  container-type:inline-size;
+  background:linear-gradient(148deg,#185378,#072949 49%,#031836 82%);
 }
+/* Keep the bright centre of the face-off and Zak outside the message.
+   Use the eye line as the focal point even when the ticket gets wider. */
+.sr-rivals[data-art=rivals]::before {
+  content:""; position:absolute; inset:0 0 0 55%; z-index:-1;
+  background:url('/street/face-off.webp') 78% 40% / auto 108% no-repeat;
+  mask-image:linear-gradient(99deg,transparent 17%,#000 45%);
+}
+.sr-rivals[data-art=rivals] :is(strong,p) {width:max-content;max-width:70%}
+.sr-rivals[data-art=rivals] strong {font-size:clamp(.94rem,11.3cqi,1.45rem)}
+.sr-rivals[data-art=rivals] p {font-size:clamp(.76rem,8.5cqi,.97rem)}
+.sr-rivals[data-art=rivals] > svg {filter:drop-shadow(0 1px 3px #00102c)}
+.sr-rivals[data-art=record] {
+  container-type:inline-size;
+  background:
+    linear-gradient(156deg,transparent 48%,#43daff24 49%,transparent 52%),
+    radial-gradient(ellipse at 100% 100%,#6a4899,transparent 62%),
+    linear-gradient(127deg,#12537d,#071e43 70%);
+}
+.sr-rivals[data-art=record] .soc-badge {
+  position:absolute;right:5%;top:54%;transform:translateY(-42%) rotate(-7deg);
+  width:22%;height:auto;aspect-ratio:1;border:1px solid #c0ffff;
+  border-radius:27%;box-shadow:0 2px 6px #001635;
+}
+.sr-rivals[data-art=record] strong {max-width:70%;font-size:clamp(.94rem,10.8cqi,1.35rem)}
+.sr-rivals[data-art=record] p {font-variant-numeric:tabular-nums;font-size:clamp(.75rem,8.5cqi,.94rem)}
+.sr-panels .sr-rivals[data-art=record] h2 {font-size:clamp(.75rem,8.35cqi,1rem);flex-wrap:nowrap}
 .sr-rivals > svg { position:absolute; right:1px; bottom:6px; height:18px; }
 .sr-rivals h2 { flex-wrap:wrap; }
 .sr-rivals h2 span { color:var(--aero-cyan); font-size:.91em; text-transform:none; white-space:nowrap; }
