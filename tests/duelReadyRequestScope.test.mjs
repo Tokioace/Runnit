@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {clearReadyRequest,readyRequestView} from '../src/lib/duelReadiness.ts';
@@ -37,14 +38,14 @@ test('timed-out Ready releases its duel gate without a local start or stale UI u
  const js=db.slice(db.indexOf('export async function')).replace('export async function readyForDuel(supabase: SupabaseClient, duelId: string)','async function readyForDuel(supabase, duelId)');
  const readyForDuel=new Function('withRequestDeadline',js+'return readyForDuel;')(fn=>withRequestDeadline(fn,25));
  const block=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'));
- const setup=new Function('matchedDuel','authUser','readyBusy','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','setReadyBusy','setReadyError','supabase','readyForDuel','applyMatchedDuel','requestMatchRecoveryRef','clearReadyRequest',block+'return confirmMatchReady;');
+ const setup=new Function('matchedDuel','authUser','readyBusy','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','setReadyBusy','setReadyError','supabase','readyForDuel','applyMatchedDuel','requestMatchRecoveryRef','clearReadyRequest','isSprintDistance',block+'return confirmMatchReady;');
  for(const target of [50,60,100])for(const retire of [false,true]){
   const lobby={id:'race',hostUserId:'runner',challengerUserId:'rival',hostReady:false,challengerReady:false,startAt:null,targetDistanceM:target};
   const active={current:'race'},ended={current:new Set()},completed={current:new Set()},gate=createDuelWriteGate(),errors=[],reads=[],transitions=[],calls=[];
   let busy=null,release,signal;
   const row={id:'race',status:'matched',host_user_id:'runner',challenger_user_id:'rival',host_ready:true,challenger_ready:true,start_at:'2026-12-08T21:15:00Z'};
   const supabase={rpc:(name,args)=>({abortSignal:s=>{signal=s;calls.push({name,args});return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});}})};
-  const confirm=setup(lobby,{id:'runner'},false,{current:'runner'},active,ended,completed,{current:gate},v=>{busy=typeof v==='function'?v(busy):v;},v=>errors.push(v),supabase,readyForDuel,v=>transitions.push(v),{current:()=>reads.push(active.current)},clearReadyRequest);
+  const confirm=setup(lobby,{id:'runner'},false,{current:'runner'},active,ended,completed,{current:gate},v=>{busy=typeof v==='function'?v(busy):v;},v=>errors.push(v),supabase,readyForDuel,v=>transitions.push(v),{current:()=>reads.push(active.current)},clearReadyRequest,isSprintDistance);
   const first=confirm();assert.equal(busy,'race');assert.ok(signal instanceof AbortSignal);
   assert.equal(gate.tryAcquire('race'),null);await confirm();assert.equal(calls.length,1);
   if(retire){completed.current.add('race');active.current='next';busy='next';}

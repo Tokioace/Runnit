@@ -1080,7 +1080,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   const [readyErrorForDuel, setReadyError] = useState<{ duelId: string; message: string } | null>(null);
   const ownReady = matchedDuel !== null && (matchedDuel.hostUserId === authUser?.id
     ? matchedDuel.hostReady : matchedDuel.challengerReady);
-  const { busy: readyBusy, error: readyError } = readyRequestView(
+  const { busy: readyBusy, error: readyRequestError } = readyRequestView(
     matchedDuel?.id ?? null, ownReady, readyBusyDuelId, readyErrorForDuel);
   const [raceSoundEnabled, setRaceSoundEnabled] = useState(true);
   React.useLayoutEffect(() => { setRaceAudioMuted(!raceSoundEnabled); }, [raceSoundEnabled]);
@@ -1152,20 +1152,26 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     : locationError ? 'Kein Signal' : null;
   // Readiness is still an explicit server operation. While a fix can
   // improve during countdown, a denied permission cannot be sampled at GO.
-  const readyHold = !street ? undefined
+  // A match from an older client can still be cancelled or have a stored
+  // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
+  const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
+  const readyHold = archivedLobby ? 'Nur im Archiv' : !street ? undefined
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
     : unsupported ? 'Standort nicht verfügbar'
     : locationError === 'denied' ? 'Standort gesperrt'
     : locating ? 'GPS wird gesucht …' : undefined;
   const gpsUncertain = street && (!!gpsProblem || displayedGps.issue !== 'ready');
-  const readyHint = !street ? undefined
+  const readyHint = archivedLobby ? 'Diese Distanz ist nur im Archiv verfügbar. Bitte Duell abbrechen.'
+    : !street ? undefined
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
     : locationError === 'denied' ? 'Standort im Browser erlauben.'
     : insecureContext || unsupported ? 'Browser mit GPS nötig.'
     : locating ? 'Warte auf GPS.'
     : gpsUncertain ? 'Ohne gutes GPS kein Vergleich.' : undefined;
+  // The original lobby replaces the button label after an earlier Ready.
+  const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
   const gpsSignal = street ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
@@ -2463,7 +2469,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   };
 
   const confirmMatchReady = async () => {
-    if (!matchedDuel || !authUser || readyBusy || matchedDuel.startAt) return;
+    if (!matchedDuel || !authUser || readyBusy || matchedDuel.startAt ||
+        !isSprintDistance(matchedDuel.targetDistanceM)) return;
     const mine = matchedDuel.hostUserId === authUser.id
       ? matchedDuel.hostReady : matchedDuel.challengerReady;
     if (mine) return;
