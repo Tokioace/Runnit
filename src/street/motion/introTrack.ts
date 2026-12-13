@@ -261,6 +261,7 @@ uniform float take;
 uniform float distanceM;
 uniform vec4 joints[42];
 uniform vec4 rivalKit;
+uniform bool finishCamera;
 out vec4 pixel;
 // The front dolly shows the torso and face at close range. Patterns live in
 // joint coordinates so they follow the chest dip without a texture upload.
@@ -396,12 +397,19 @@ void main(){
   }else if(pass==6.){
     float x=local.x+distanceM;
     float v=local.y/84.;
-    float frame=1.-smoothstep(.01,.028,abs(fract(x/278.)-.5));
+    float post=fract(x/278.)-.5;
+    float frame=1.-smoothstep(.01,.028,abs(post));
     float led=step(.59,fract((x+abs(local.y-42.))*.012));
     float panel=smoothstep(.04,.18,v)*(1.-smoothstep(.76,.97,v));
     vec3 glass=mix(vec3(.026,.13,.32),vec3(.04,.32,.49),v);
     vec3 trim=mix(vec3(.25,.94,1.),vec3(.76,1.,.04),step(.5,fract(x/833.)));
     vec3 rgb=mix(trim,glass,panel)+led*panel*trim*.58+frame*.3;
+    if(finishCamera){
+      float support=1.-smoothstep(.045,.054,abs(post));
+      vec3 alloy=mix(vec3(.016,.09,.22),vec3(.39,.68,.85),smoothstep(.002,.047,post));
+      rgb=mix(rgb,alloy,support)+frame*vec3(.27,.75,.93);
+      rgb+=vec3(.57,.84,1.)*support*smoothstep(.78,.89,v);
+    }
     pixel=vec4(rgb,1.-smoothstep(600.,1350.,abs(local.x)));
   }else if(pass==0.){
     // Asphalt, lane separators and reflecting strips in world space.
@@ -423,7 +431,23 @@ void main(){
       step(.58,arrow)*step(track,362.)*step(270.,track)),curb*.88);
     rgb+=vec3(.24,.95,1.)*(1.-smoothstep(2.,6.,abs(track-366.)));
     float seam=m-915.;
-    if ((take==5. || take==4.) && abs(seam)<51.) {
+    if (finishCamera && track>375.) {
+      // The crane sees past the timing rails. Extend the venue over the
+      // existing ground plane, keeping the run-off and line in world space.
+      float edge=track-375.;
+      float slab=fract((m+floor(edge/109.)*86.)/244.);
+      float join=step(.974,slab)+step(.972,fract(edge/109.));
+      vec3 apron=mix(vec3(.015,.083,.21),vec3(.06,.32,.54),.24*grit+.29*light+.28*slab);
+      apron*=1.-.21*join;
+      float paint=1.-smoothstep(3.,6.,abs(edge-93.));
+      // Each illuminated joint on the glass barrier leaves one streak
+      // on the wet paving, locked to the same 278-unit panel pitch.
+      float post=abs(fract(m/278.)-.5);
+      float streak=(1.-smoothstep(.008,.11,post))*(1.-smoothstep(20.,245.,edge));
+      apron+=vec3(.15,.64,.78)*paint+vec3(.14,.46,.56)*(1.-smoothstep(0.,54.,edge));
+      apron+=vec3(.34,.75,.94)*streak*(.38+.48*grit);
+      rgb=apron;
+    }else if ((take==5. || take==4.) && abs(seam)<51.) {
       float square=mod(floor(t.y/25.)+floor(seam/25.),2.);
       rgb=mix(vec3(.025,.08,.23),vec3(.39,.66,.97),square);
       rgb=mix(rgb,vec3(.87,.98,1.),step(44.,abs(seam)));
@@ -445,7 +469,10 @@ void main(){
     // Keep the entire stretch between the runners visible in the demo.
     float extent=take==4.?joints[28].x:0.;
     float fade=length(t-vec2(clamp(t.x,min(0.,extent),max(0.,extent)),0.));
-    pixel=take==5.?vec4(mix(rgb,vec3(.62,.87,1.),horizon),1.-horizon):
+    if(finishCamera){
+      float air=smoothstep(530.,1850.,fade);
+      pixel=vec4(mix(rgb,vec3(.45,.79,.99),air*.86),1.-smoothstep(960.,2120.,fade));
+    }else pixel=take==5.?vec4(mix(rgb,vec3(.62,.87,1.),horizon),1.-horizon):
       vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,fade)),
                 1.-smoothstep(590.,1060.,fade));
   }else{
@@ -1037,6 +1064,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   }
   const pass=uniform('pass'),distance=uniform('distanceM'),eye=uniform('eye');
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
+  const finishCamera=uniform('finishCamera');
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
@@ -1071,6 +1099,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const descend=finish?easeBetween(t,.015,.805):0;
     const push=finish?easeBetween(t,.76,1.14):0;
     const photo=preview?.photo
+    gl.uniform1i(finishCamera,photo?1:0)
     const action=photo?Math.max(0,1-preview.remaining/12):0
     const tilt=action*action*(3-2*action)
     const here:Vector=photo?[875-480*tilt,495+285*tilt,305+565*tilt]:
