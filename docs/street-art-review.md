@@ -538,3 +538,7 @@ Auf besonders kurzen Displays darf der vollständige Name auf Wunsch die Karte n
 ## V109 · Frisuren am eigenen Runner
 
 Die Haarfarbe der zentralen Figur und der Auswahl rechts gemeinsam prüfen. Die Perspektive in der Auswahl zeigt bei gebundenen Haaren mehr vom Hinterkopf. Im Chromium-Vergleich bei 390 × 844 bleiben Modell und Visier in beiden Ansichten erhalten. Die übergangsweise angezeigten festen Katalogbilder weichen noch ab.
+
+## V110 · Extras
+
+Kopfhörer und Kreolen zeigen die Seite des eigenen Kopfs. Die beiden Visiere und das Stirnband stehen frontal zur Kamera. Der Kontrollblick auf 320 × 568 zeigt die Ohrmuschel im kleinen Bild und die silbernen Haare auf dem gleichen Modell wie in der Hauptansicht.

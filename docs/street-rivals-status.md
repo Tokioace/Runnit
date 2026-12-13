@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V109 · Code der Web-App `31d056c7` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V110 · Code der Web-App `dd075a7f` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V109
+## Aktueller Prüfstand V110
+
+- Sechs Accessoire-Bilder am eigenen 3D-Kopf mit Front- und Seitenansicht. Die Vorschau wechselt beim Haarfarbenwechsel, der erneute Wechsel zwischen bereits fotografierten Accessoires löst keinen neuen Lesevorgang aus.
+- Lokaler Street-Build. Chromium mit WebGL über SwiftShader. Aufnahmen bei 320 × 568, 390 × 844 und 844 × 390. catalogue, hair und eyewear bestanden, einschließlich gespeichertem Porträt, Kontextverlust und blockierter GPU. Rückkehr aus dem Hintergrund noch separat prüfen.
+- Nächster Schritt im isolierten Zweig ist die gezielte Wiederaufnahme offener Vorschaubilder nach einem Tabwechsel.
+
+## V109
 
 - Bei der Frisurenauswahl stimmten Modell, Farbe und Visier der Produktbilder nicht mit dem Runner überein. Alle sieben Schnitte nutzen nun die vorhandene 3D-Kamera mit getrennter Perspektive für lange Zöpfe und Dutt. Die neutralen Muster bleiben für Geräte ohne WebGL und bis zum Laden erhalten.
 - Lokaler Street-Build. Chromium mit WebGL über SwiftShader. hair mit sieben unterschiedlichen Bildern, zwei Drehungen und Pixelvergleich Braun zu Silber für High Braids und Top Knot, catalogue und palette bestanden. Keine Messung am iPhone.
-- Nächster Schritt im isolierten Zweig ist die gleiche Korrektur für die sechs Accessoire-Vorschaubilder.
 
 ## V108
 
@@ -573,7 +578,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V109 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V110 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
