@@ -469,7 +469,7 @@ export function HistoryView({userId}:Account){
     const next=new URLSearchParams()
     if(label==='Routen')next.set('routes','1')
     else if(label!=='Alle')next.set('distance',String(parseInt(label)))
-    change(next,{replace:true,state:fromDna?{runner:userId,dnaDistance:state.dnaDistance}:state,preventScrollReset:true})
+    change(next,{replace:true,state:fromDna?{runner:userId,dnaDistance:state.dnaDistance}:state?.profileOwner?null:state,preventScrollReset:true})
     if(selected)window.scrollTo(0,0)
   }
   useEffect(()=>{
@@ -480,7 +480,7 @@ export function HistoryView({userId}:Account){
       setRecords(r.recordRuns??{})
       // Treat history state only as a selection hint. Resolve the ID against
       // this account's response, never request a foreign or stale reference.
-      if(fromDna&&state.personalRun){
+      if((fromDna||(userId&&state?.profileOwner===userId))&&state.personalRun){
         const row=r.runs.find(r=>r.id===state.personalRun)??Object.values(r.recordRuns??{}).find(r=>r.id===state.personalRun)
         if(row)void inspect(row)
         else warn('Der Lauf ist nicht mehr in der aktuellen Liste.')

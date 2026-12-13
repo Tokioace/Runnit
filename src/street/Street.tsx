@@ -1,7 +1,7 @@
 import { cityMode } from './city/mode'
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
+import { Activity, ArrowLeft, ChevronRight, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './motion/announcer'
 import { stopFans } from './motion/openingAudio'
@@ -15,8 +15,9 @@ import { getCoach, shouldPlayIntro } from './motion/settings'
 import Runner from './motion/Runner'
 import Mascot from './motion/Mascot'
 import Coach from './motion/Coach'
-import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
+import Home, { Level, useSnapshot, Wordmark, type ProfileSnapshot } from './ui/Home'
 import { requestedSprint } from '../lib/sprintDistance'
+import { formatRaceClock } from '../lib/raceTimeDisplay'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
 import { Crest, pinnedAward } from './ui/Award'
@@ -72,17 +73,11 @@ function Invitation({auth}:{auth:ReturnType<typeof useSupabaseUser>}){
 
 // The existing profile response includes the same chronological sprint
 // series shown in Form. Keep older snapshots without these fields usable.
-type PersonalStats={
-  distance:number
-  records:Partial<Record<number,number>>
-  form?:number[]
-  dna:{speed:number|null,acceleration?:number|null,wins:number,duels:number}
-}
-function ProfileForm({data,href}:{data:PersonalStats,href:string}){
+function ProfileForm({data,href}:{data:ProfileSnapshot,href:string}){
   const {distance,records,dna,form=[]}=data
   const best=records[distance]
   if(!best&&!form.length&&!dna.duels&&dna.speed==null&&dna.acceleration==null){
-    return <Link className="st-form st-first-time" to={'/races?mode=solo&distance='+distance}>
+    return <Link className="st-records st-first-time" to={'/races?mode=solo&distance='+distance}>
       <strong>Bestzeit · {distance} m</strong>
       Noch keine Zeit
       <span>Zum Solo-Sprint <ChevronRight size={17} aria-hidden/></span>
@@ -93,18 +88,47 @@ function ProfileForm({data,href}:{data:PersonalStats,href:string}){
       ? <>{(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} <span>{unit}</span></>
       : 'Offen'
   }
-  return <Link className="st-form" to={href+'&tab=form'}>
+  return <Link className="st-records" to={href+'&tab=form'}>
     <dl>
       <div><dt>Bestzeit · {distance} m</dt><dd>{best ? formatRaceTime(best) : 'Noch offen'}</dd></div>
       <div><dt>Top-Speed</dt><dd>{metric(dna.speed,'km/h',3.6)}</dd></div>
       <div><dt>Antritt</dt><dd>{metric(dna.acceleration,'m/s²')}</dd></div>
       <div><dt>1v1-Siege</dt><dd>{dna.duels?dna.wins+' / '+dna.duels:'Offen'}</dd></div>
     </dl>
-    {form.length>1&&<FormGraph form={form} caption={form.length+' Läufe · 28 Tage'}/>}
     <span className="sr-only">Form über {distance} m öffnen</span>
-    <ChevronRight className="st-form-next" size={18} aria-hidden/>
+    <ChevronRight className="st-records-next" size={18} aria-hidden/>
   </Link>
 }
+function ProfileHighlights({data,href,userId}:{data:ProfileSnapshot,href:string,userId:string}) {
+  const {distance,form=[]}=data
+  const recent=data.recent?.filter(r=>r.id&&r.ms>0&&r.distance>0).slice(0,2)??[]
+  const last=form[form.length-1]
+  const delta=last-form[form.length-2]
+  const difference=Math.abs(delta)
+  const margin=difference%10===0?formatRaceTime(difference):difference+' ms'
+  if(!recent.length&&form.length<2)return null
+  return <section className="st-highlight" aria-label="Meine Leistung">
+    {form.length>1&&<Link className="aero-glass st-form" to={href+'&tab=form'}>
+      <h2><Activity aria-hidden/>Form · {distance} m</h2>
+      <FormGraph form={form} caption={form.length>=10?"Letzte 10 · 28 Tage":form.length+" Läufe · 28 Tage"}/>
+      <strong data-faster={delta<0}>{delta===0?'Gleich schnell':margin+(delta<0?' schneller':' langsamer')}</strong>
+      <span className="sr-only"> im letzten Lauf gegenüber dem vorherigen</span>
+    </Link>}
+    {!!recent.length&&<div className="aero-glass st-last">
+      <h2><History aria-hidden/>Letzte Rennen</h2>
+      {recent.map(row=>{
+        const course=!!row.routeId||row.mode==='route'
+        const mode=course?'Route':row.mode==='duel'?'1v1':row.mode==='ghost'?'Ghost':'Solo'
+        return <Link key={row.id} to="/stats" state={{profileOwner:userId,personalRun:row.id}}>
+          <span>{Math.round(row.distance)} m <small>{mode}</small></span>
+          <strong>{course?formatRaceClock(row.ms):formatRaceTime(row.ms)}</strong>
+          <PlayCircle aria-hidden/>
+        </Link>
+      })}
+    </div>}
+  </section>
+}
+
 function Profile({userId,name}:Account){
   const [error,warn]=useState('')
   const {snapshot, failed, refresh} = useSnapshot(userId, false)
@@ -114,6 +138,7 @@ function Profile({userId,name}:Account){
   const dna = userId ? profilePath(userId)+(data?'?distance='+data.distance:'') : ''
   const coach=getCoach(userId)
   return <main className="aero-page st-club"><div className="aero-wrap st-stack">
+    <div className="st-podium">
     <header className="st-sign">
       <Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link>
       <Wordmark/>
@@ -138,6 +163,9 @@ function Profile({userId,name}:Account){
         <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
       </div>
     </section>
+    </div>
+    <div className="st-locker">
+    {userId&&data&&<ProfileHighlights data={data} href={dna} userId={userId}/>}
     {userId ? <nav className="aero-glass st-shortcuts" aria-label="Mein Runner">
       <Link to={dna}><Dna/>Meine DNA &amp; Form</Link>
       <Link to="/stats"><History/>Meine Rennen</Link>
@@ -156,6 +184,7 @@ function Profile({userId,name}:Account){
     {userId&&!cityMode&&<button onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
     </footer>
+    </div>
   </div></main>
 }
 

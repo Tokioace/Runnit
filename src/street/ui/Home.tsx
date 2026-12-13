@@ -23,16 +23,17 @@ type Inbox = {
   notices?: {name:string,ms:number,distance:number,route?:string}[];
   next?: { room: string; id?: number; title: string; distance: number | null; time: number };
 };
-type Profile = {
+export type ProfileSnapshot = {
   medals: Award[];
   city: string; level: number; xp: number; records: Partial<Record<number,number>>;
-  distance: number; dna: {speed: number | null; wins: number; duels: number};
+  distance: number; dna: {speed: number | null; acceleration?: number | null; wins: number; duels: number};
   speeds?: Record<SprintDistance, number | null>;
-  recent: {ms:number; distance:number; mode:string; routeId?:string|null}[];
+  form?: number[];
+  recent: {id?:string; ms:number; distance:number; mode:string; routeId?:string|null}[];
 };
 type Score = {id:string; name:string; ms:number; rank:number};
 type Board = {scores:Score[]; mine?:Score};
-type Snapshot = { profile?: Profile; inbox?: Inbox };
+type Snapshot = { profile?: ProfileSnapshot; inbox?: Inbox };
 
 
 export function useSnapshot(userId?: string, includeInbox = true) {
@@ -45,8 +46,8 @@ export function useSnapshot(userId?: string, includeInbox = true) {
     let expiry: number | undefined;
     setFailed(false);
     const queue = createFinishRefresh(async () => {
-      const [profile, inbox]: [Profile?, Inbox?] = await Promise.all([
-        userId ? api<Profile>('social.profile', {}, controller.signal) : undefined,
+      const [profile, inbox]: [ProfileSnapshot?, Inbox?] = await Promise.all([
+        userId ? api<ProfileSnapshot>('social.profile', {}, controller.signal) : undefined,
         userId && includeInbox ? api<Inbox>('social.inbox', {}, controller.signal) : undefined,
       ]);
       if (live) {
@@ -74,7 +75,7 @@ export function useSnapshot(userId?: string, includeInbox = true) {
   return { snapshot, failed, refresh: () => retry(previous => previous + 1) };
 }
 
-export function Level({ level, xp }: Pick<Profile,'level'|'xp'>) {
+export function Level({ level, xp }: Pick<ProfileSnapshot,'level'|'xp'>) {
   return <>
     <span>Level {level} · {xp} XP</span>
     <progress aria-label="Fortschritt zum nächsten Level" value={xp % 100} max="100" />

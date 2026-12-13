@@ -100,9 +100,10 @@ function profile(id:string,distance:number,compare?:boolean){
   const current=dna(p.id,speed)
   const viewer=compare&&p.id!==me?dna(me,distance*1150/person(me).records[distance]):undefined
   const baseline={speed:speed*.91,acceleration:3.72,reaction:270,endurance:2650,consistency:176,competition:.54}
-  return {...p,distance,speeds,listed:true,xp:2640,level:27,recent:history(id),h2h:{wins:3,losses:2,n:5},
+  const recent=history(id)
+  return {...p,distance,speeds,listed:true,xp:2640,level:27,recent,h2h:{wins:3,losses:2,n:5},
     dna:{...current,spread:current.consistency,wins:current.competition*24,duels:24,streak:3},comparison:{current,baseline,viewer},
-    form:[540,370,400,260,290,120,190,0].map(n=>n+p.records[distance]),
+    form:recent.filter(run=>run.distance===distance).map(run=>run.ms).reverse(),
     medals:[['first-duel','Startklar','Erstes Duell gelaufen'],['record','Blitzstart','Neue persönliche Bestzeit'],
       ['triple-distance','Allrounder','Alle drei Distanzen geschafft'],['steady','Unbesiegt','Fünf Siege in Reihe']]
       .map(([id,name,description],i)=>({id,name,description,earned:i!==3,xp:(i+1)*25}))}

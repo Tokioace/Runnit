@@ -56,6 +56,29 @@ async function shot(name){
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
 }
 try{
+  await page.goto('/city/profile')
+  const last=el('.st-last a')
+  await last.first().waitFor()
+  assert.match(await el('.st-form').innerText(),/0,18 s schneller/)
+  for(const [width,height] of [[320,504],[375,667],[390,844],[430,932],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await shot('profile-'+width)
+    const dock=await el('.aero-base').boundingBox()
+    for(const node of [last.first(),last.last(),el('.st-entry .aero-cta')]){
+      const b=await node.boundingBox()
+      assert.ok(b.height>=44&&b.y+b.height<=dock.y,'Profile action obscured at '+width)
+    }
+  }
+  await last.nth(1).tap()
+  await el('.st-verdict').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/7,21 s/)
+  await el('.st-history-head button').tap()
+  await el('.st-history-head a').tap()
+  await last.first().waitFor()
+  await last.first().tap()
+  await el('.st-verdict').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/10,86 s/)
+  await page.setViewportSize({width:320,height:504})
   await page.goto('/city/?distance=60')
   await el('.sr-records strong[data-record=true]').waitFor()
   await el('.sr-records').tap()
