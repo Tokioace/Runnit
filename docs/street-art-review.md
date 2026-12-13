@@ -566,3 +566,7 @@ Bei knapper Höhe ist der Hinweis selbst die Überschrift. Zurück, Distanz und 
 ## V116 · Jubel mit den Schultern
 
 Im Blick entlang des Unterarms wirkten die Fäuste wie Kugeln. Im Bildvergleich der Frontfahrt sind jetzt einzelne Knöchel zu sehen. Bei der anschließenden Gegenlichtaufnahme zieht der Sieger das Schlüsselbein mit hoch. Die Silhouetten sind weiterhin stilisiert, die Gesichter im Film erreichen noch nicht die Zeichnungen.
+
+## V117 · Die zweite Figur
+
+Die Porträts am rechten Rand zeigten beim Laden und bei Kontextverlust das falsche Modell. Die neutrale Galerie folgt jetzt der gewählten Silhouette. Halsansatz bei beiden Figuren überarbeitet. Bei 45° sind die ersten beiden Kinnformen noch zu ähnlich.
