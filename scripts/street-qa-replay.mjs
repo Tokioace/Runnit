@@ -97,7 +97,16 @@ async function inspect(distance,width,height){
 }
 
 try{
-  await page.goto('/city/stats')
+  if(process.env.STREET_QA_REPLAY_KIT==='1'){
+    await page.goto('/city/runner')
+    await page.locator('.kit-canvas').waitFor()
+    await button(page,'Frau').tap()
+    await button(page,'Look speichern').tap()
+    await page.getByText('Für diese Demo übernommen.').waitFor()
+    await page.screenshot({path:join(output,'kit.jpg'),quality:95})
+    await page.getByRole('link',{name:'Demo-Profil'}).tap()
+    await page.getByRole('link',{name:'Meine Rennen',exact:true}).click()
+  }else await page.goto('/city/stats')
   for(const [index,distance] of [[0,100],[2,50]]){
     const row=page.locator('.st-ledger button').nth(index)
     assert.match(await row.innerText(),new RegExp('^'+distance+' m'))

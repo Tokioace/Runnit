@@ -18,11 +18,22 @@ test('film hairstyles and coach braids stay on valid joints in the shared 16-bit
       assert.ok(joint>=0&&joint<42);
       if(joint%1===.25)locks.add(Math.floor(joint));
     }
+    assert.equal(locks.has(16),hair===5,'only the braided cut needs jointed plaits');
     assert.ok(locks.has(1)&&locks.has(29)&&locks.has(30));
     assert.ok(m.gateStart>m.railStart&&m.gateStart<m.roadStart);
     assert.equal(m.indices.length,m.roadStart+6);
   }
 });
+
+test('a saved High Braids look keeps its roots and swinging locks in replay',()=>{
+  const look=switchModel(initialLook,1)
+  assert.equal(choices.hair[look.hair],'High Braids')
+  for(const hair of [look.hair,2]){
+    const {vertices}=introKit({...look,hair},false,undefined,true)
+    const tagged=vertices.filter((v,i)=>i%10===9&&v%1===.25)
+    for(const joint of [15.25,16.25])assert.equal(tagged.includes(joint),hair===look.hair)
+  }
+})
 
 test('the ghost preview builds neither the film gate nor the cinematic hair layers',()=>{
   for(const rival of [undefined,switchModel(initialLook,1)]){

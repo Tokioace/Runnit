@@ -78,7 +78,7 @@ void main(){
   vec3 V=normalize(eye-p);
   float edge=pow(max(0.,1.-abs(dot(N,V))),5.);
   // Keep the moving knee distinct from the white track reflection.
-  if(take==5.&&finishKind==.125)edge*=.46+.54*smoothstep(0.,19.,abs(point.y));
+  if(take==5.&&finishKind==.125)edge*=.31+.69*smoothstep(0.,19.,abs(point.y));
   // Keep the rim on the outside of the garment, not at the arm socket.
   if(finishKind==.75)
     edge*=max(smoothstep(-9.,11.,part==6?point.z:-point.z),1.-smoothstep(-52.,-19.,point.y));
@@ -144,10 +144,15 @@ void main(){
     // Cool sky rim, warm streaks in the twisted fibres.
     float sunward=max(0.,dot(N,normalize(vec3(-.26,.76,-.55))));
     rgb=tint*(.48+.85*diff+.69*sunward)+vec3(.09,.035,.02)*diff;
-    rgb+=vec3(.68,.4,.19)*pow(sunward,5.)+vec3(.39,.64,.92)*edge;
+    if(centre>.5){
+      // The creator is lit from a cool skylight. Keep the saved colour
+      // under the track sun instead of dyeing every highlight copper.
+      rgb=tint*(.42+.69*diff+.5*sunward)*vec3(.86,.95,1.08);
+      rgb+=vec3(.44,.40,.48)*pow(sunward,5.)+vec3(.36,.58,.86)*edge;
+    }else rgb+=vec3(.68,.4,.19)*pow(sunward,5.)+vec3(.39,.64,.92)*edge;
     if(part==2){
       float tip=smoothstep(26.,125.,-point.x);
-      p.z+=tip*(6.*sin(6.283*cadence[2]+point.x*.036)-3.);
+      p.z+=tip*(6.*sin(6.283*cadence[int(bone)/14]+point.x*.036)-3.);
     }
   }
   local=p;
@@ -528,6 +533,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     const rival=n===2&&!!opponent;
     const look=rival?opponent:userLook;
     const player=n===1||rival,zoe=n===2&&!rival;
+    const braids=!ghost&&(zoe||player&&look.hair===5);
     const skin=player?choices.skin[look.skin]:zoe?'#b86536':'#d68446';
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
@@ -578,9 +584,9 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       form(b+1,trim,[32,23,22,-2],[36,24,23,-2],[42,24,23,-3]);
     }
     if(!ghost){
-      if(zoe){
-        // High swept roots sit above the pink glass. The tail uses a second
-        // joint so the plait ends lag the neck as she drives at the line.
+      if(braids){
+        // High swept roots sit above the visor. The tail uses a second
+        // joint so the plait ends lag the neck as the runner drives at the line.
         for(let i=-3;i<=3;i++){
           const side=i*4.5;
           const x=18.6-.39*Math.abs(side);
@@ -588,6 +594,12 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
             [-14,66+2*Math.sin(i),side*.95],[-21,49,side*.36],4.8,true);
         }
         for(const side of [-1,1]){
+          // Swept rows follow the temple round the skull to the high tie.
+          for(let row=0;row<3;row++){
+            const start=17+row*8;
+            lock(b+1,hair,[-8+row*4,start,side*(15+row*2)],[-21,start+4,side*22],
+              [-31,43+row*6,side*15],[-19,51,side*4],3.7,true);
+          }
           lock(b+1,hair,[5,39,side*15],[0,30,side*23],[-4,13,side*24],[-6,6,side*20],2.7,true);
         }
       }else if(!player||replay&&look.hair===0){
@@ -633,11 +645,11 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
       form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
       form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
-    }else if(zoe&&!ghost){
+    }else if(braids){
       form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
       for(let i=-4;i<=4;i++){
         const side=i*4, spread=side*2.35;
-        lock(b+2,i%2?hair:'#251520',[-18,48,side*.4],[-41,113-6*Math.abs(i)+6*Math.sin(i*9),side*1.12],
+        lock(b+2,player||i%2?hair:'#251520',[-18,48,side*.4],[-41,113-6*Math.abs(i)+6*Math.sin(i*9),side*1.12],
           [-89,15+side,spread*1.17],[-120+15*Math.cos(i*9),-56+side+16*Math.sin(i*7.7),
           spread-14+12*Math.cos(i*3)],4.7,true);
       }
@@ -669,8 +681,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       // shin and the top ring ends 12 units below the hip under the shorts.
       form(leg+1.125,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
         [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
-        [-15,12.6,11.4,-2.5],[-9,11.8,11.5,-.4],[-5,12.2,12,.8],
-        [0,13,12.6,1.4],[6,13,12.3,.7],[13,13.4,12.6,.5],[23,16.3,14.4,1.1,.4*out],
+        [-15,12.6,11.4,-2.5],[-9,11.8,11.5,-.4],[-5,12.7,12,1.3],
+        [0,13.8,12.6,2.4],[6,13.2,12.3,1.2],[13,13.4,12.6,.5],[23,16.3,14.4,1.1,.4*out],
         [35,18.3,16.6,1.8,.85*out],[50,20,17.4,1],[62,19,17],[79,20,17]);
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
