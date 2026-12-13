@@ -10,6 +10,7 @@ import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
+import type { Award } from './Award';
 import './home.css';
 
 type HomeProps = { userId?: string; name?: string };
@@ -23,7 +24,7 @@ type Inbox = {
   next?: { room: string; title: string; distance: number | null; time: number };
 };
 type Profile = {
-  medals: {id:string; name:string; earned:boolean; xp:number; description:string}[];
+  medals: Award[];
   city: string; level: number; xp: number; records: Partial<Record<number,number>>;
   distance: number; dna: {speed: number | null; wins: number; duels: number};
   recent: {ms:number; distance:number}[];

@@ -172,7 +172,7 @@
 .soc-line b { font-style:italic; font-size:1.05rem; }
 .soc-line small, .soc-text small { display:block; font-size:.84rem; color:#ceeaff; }
 .soc-grow { flex:1; min-width:0; }
-.soc-badge,.soc-crew-badge,.soc-medal {
+.soc-badge,.soc-crew-badge {
   display:inline-grid; place-items:center; flex:none; width:40px; height:40px; border-radius:14px 9px;
   font-weight:850; font-style:italic; color:white;
   background:linear-gradient(135deg,#83f7ff,#0b62ac 20%,#032347 70%,#1bd5ff);
@@ -302,9 +302,12 @@ svg.soc-badge { padding:2px; }
 }
 .soc-league .soc-earned :is(.soc-rank,small,svg) { color:inherit; }
 .soc-league .aero-cta { width:100%; }
-.soc-awards .soc-earned > :is(.soc-medal,strong), .soc-award-rim { color:var(--aero-lime); }
-.soc-medal { border-radius:100%; color:#b5cddb; border:2px solid #7da8d0; box-shadow:inset 0 0 0 2px #012345,0 1px 5px #002; background:linear-gradient(140deg,#5d93b4,#172e4a); }
-.soc-earned .soc-medal { border-color:currentColor; background:linear-gradient(140deg,#537a00,#08192b 65%,#9fb814); }
+.soc-awards .soc-earned > strong, .soc-award-rim { color:var(--aero-lime); }
+.soc-pin { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--aero-cyan) }
+.soc-pin[aria-pressed=true] { color:var(--aero-navy); background:var(--aero-press) }
+.soc-earned:has(.soc-pin[aria-pressed=true]) .soc-grow b { color:var(--aero-lime) }
+.soc-awards .soc-line { padding-block:9px }
+.soc-awards .aero-cta { margin-bottom:6px }
 .soc-awards .soc-line > strong { text-align:right; font-style:italic; }
 .soc progress { width:100%; height:12px; accent-color:var(--aero-lime); appearance:none; }
 .soc progress::-webkit-progress-bar { background:#011b36; border-radius:12px; box-shadow:0 1px 1px #a5e8ff; }

@@ -1,13 +1,14 @@
 import { cityMode } from '../city/mode'
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
+import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Pin, PinOff, Zap, History, Timer } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
 import DnaRadar, { type Comparison } from './DnaRadar';
 
-type Award = {id:string,name:string,description:string,earned:boolean,xp:number};
+import { Crest, pinnedAward, type Award } from '../ui/Award';
+import { writePref } from '../motion/settings';
 type Runner = Person & {
   private?:boolean, listed:boolean, city:string, country:string, level:number, xp:number,
   dna:{speed:number|null,acceleration:number|null,endurance:number|null,spread:number|null,wins:number,duels:number,streak:number},
@@ -15,10 +16,7 @@ type Runner = Person & {
   medals:Award[], recent:(Result & {eligible:boolean,routeId?:string})[], comparison:Comparison,
 };
 const number = (value:number|null, unit:string, factor=1) => value===null ? 'Offen' : `${(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`;
-const awards: Record<string,typeof Medal> = {
-  'first-duel':Swords, 'first-ghost':Timer, 'triple-distance':Flag,
-  'first-win':Crown, record:Trophy, steady:Footprints, route:Route,
-};
+const sections=new Map([['dna','Runner DNA'],['form','Form'],['history','Verlauf'],['awards','Belohnungen']]);
 const modes:Record<string,string> = {duel:'1v1',solo:'Solo',ghost:'Ghost',route:'Street Route'};
 
 export default function CommunityProfile({userId}:Account) {
@@ -26,23 +24,31 @@ export default function CommunityProfile({userId}:Account) {
   return userId ? <Profile key={userId+id} id={id||userId} me={userId}/> : <Login/>;
 }
 function Profile({id,me}:{id:string,me:string}) {
-  const [tab,setTab]=useState('Runner DNA');
-  const [query]=useSearchParams();
-  const [distance,setDistance]=useState<number>(()=>socialDistance(query));
+  const [query,update]=useSearchParams();
+  const tab=sections.get(query.get('tab')||'') || 'Runner DNA';
+  const distance=socialDistance(query);
+  const [notice,notify]=useState('');
   const fromBoard=query.get('from')==='board';
   // Snapshot of the list just opened, never a rank inferred from a personal best.
   const {state}=useLocation();
+  function select(key:string,value:string){
+    const next=new URLSearchParams(query);
+    next.set(key,value);
+    update(next,{replace:true,state,preventScrollReset:true});
+  }
   const placement=fromBoard&&state?.placement;
   const showRank=placement?.id===id&&placement.distance===distance&&placement.scope===query.get('scope');
   const board=new URLSearchParams(query);
   board.delete('from');
+  board.delete('tab');
   board.set('distance',String(distance));
   const {value,lastValue,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
   // The parent keys Profile by account and athlete. Keep its header, tabs and
   // radar mounted across distance requests without showing stale measurements.
   const p=value || (!status ? lastValue : undefined);
   const own=id===me;
-  const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>;
+  const pin=own && tab==='Belohnungen' ? pinnedAward(me,p?.medals) : undefined;
+  const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>select('distance',String(parseInt(t)))}/>;
   const contact=p&&!own&&<div className="soc-tools soc-contact">
           <DuelLink id={id} distance={distance} label="Herausfordern"/>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
@@ -79,7 +85,7 @@ function Profile({id,me}:{id:string,me:string}) {
       </section>
       {contact}
       {!p.private&&<>
-        <Tabs options={['Runner DNA','Form','Verlauf','Belohnungen']} current={tab} set={setTab}/>
+        <Tabs options={[...sections.values()]} current={tab} set={label=>select('tab',[...sections].find(([,name])=>name===label)?.[0]||'dna')}/>
         {tab==='Runner DNA'&&<>
           <DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>
         </>}
@@ -120,18 +126,26 @@ function Profile({id,me}:{id:string,me:string}) {
           </section>
         </>}
         {tab==='Belohnungen'&&<section className="aero-glass soc-awards">
-          <h2><Medal size={22}/> Level {p.level}</h2>
-          <p>{p.xp} XP gesamt · {100-p.xp%100} XP bis Level {p.level+1}</p>
-          <progress aria-label="XP bis zum nächsten Level" max={100} value={p.xp%100}/>
-          <p className="soc-note">Jede Medaille vergibt ihre XP einmal. Deine Wettkampfwertung bleibt unabhängig.</p>
+          <h2><Medal size={22}/> Noch {100-p.xp%100} XP bis Level {p.level+1}</h2>
+          {own && p.medals.some(m=>m.earned) && <p className="soc-note" role="status">{notice || (cityMode?'Wähle ein Abzeichen für dein Demo-Profil.':'Wähle ein Abzeichen für dein Profil auf diesem Gerät.')}</p>}
+          {own && !cityMode && p.medals.some(m=>m.id==='first-ghost'&&!m.earned) &&
+            <Link to={'/races?mode=solo&distance='+distance} className="aero-cta">Solo-Sprint wählen · {distance} m</Link>}
           {p.medals.map(a=>{
-            const Icon=awards[a.id] || Star;
+            const canPin=own && a.earned;
+            const pinned=canPin && pin?.id===a.id;
             return <div key={a.id} className={'soc-line'+(a.earned?' soc-earned':'')}>
-              <span className="soc-medal"><Icon size={22}/></span>
-              <div className="soc-grow"><b>{a.name}</b><small>{a.description}</small></div>
-              <strong>{a.earned?'+':<small>Offen</small>}{a.xp} XP</strong>
+              <Crest award={a}/>
+              <div className="soc-grow"><b>{a.name}</b><small>{a.description}</small>
+                {canPin && <small>{pinned?'Im Profil · ':''}+{a.xp} XP</small>}
+              </div>
+              {canPin ? <button className="aero-glass soc-pin" aria-label={a.name+' im Profil'} aria-pressed={pinned} onClick={()=>{
+                const saved=writePref(me,'medal',pinned?'':a.id);
+                notify(saved ? (pinned?'Abzeichen entfernt.':a.name+' ist jetzt dein Abzeichen.') : 'Speichern nicht möglich. Prüfe deinen Browserspeicher.');
+              }}>{pinned?<PinOff size={19}/>:<Pin size={19}/>}</button>
+                :<strong>{a.earned?'+':<small>Offen</small>}{a.xp} XP</strong>}
             </div>;
           })}
+          <p className="soc-note">XP zählen einmal pro Medaille. Die Wettkampfwertung bleibt unabhängig.</p>
           {p.level>=3&&<p className="soc-award-rim">Cyan-Profilrahmen freigeschaltet</p>}
         </section>}
       </>}

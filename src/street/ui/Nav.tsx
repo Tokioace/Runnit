@@ -22,9 +22,10 @@ const tabs = [
   { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/stats', '/coach', '/settings'] },
 ];
 
-export default function Nav() {
+export default function Nav({userId}:{userId?:string}) {
   const { pathname } = useLocation();
-  const base = '/' + pathname.split('/')[1];
+  const ownProfile = userId && pathname==='/community-profile/'+encodeURIComponent(userId);
+  const base = ownProfile ? '/profile' : '/' + pathname.split('/')[1];
   return (
     <div className="aero-base">
       {cityMode&&<div className="city-switch">

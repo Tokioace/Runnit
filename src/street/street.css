@@ -126,7 +126,7 @@
 /* Shared locker-room horizon and the selected coach at the controls. */
 .st-club .st-options {
   display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:repeat(2,minmax(48px,auto));
-  gap:7px;min-height:clamp(124px,18svh,185px);
+  gap:7px;min-height:clamp(108px,15svh,185px);
 }
 .st-options a {
   display:flex;align-items:center;gap:6px;isolation:isolate;position:relative;
@@ -152,7 +152,7 @@
 .st-session button {display:flex;align-items:center;gap:7px;min-height:44px;font:italic 700 .9rem/1 var(--aero-font);padding:4px 8px}
 .st-club .st-shortcuts {position:relative;background:var(--aero-glass)}
 @media(min-height:740px) {
-  .st-club .st-stack {gap:clamp(7px,1.1svh,12px)}
+  .st-club .st-stack {gap:clamp(6px,.93svh,12px)}
 }
 @media(min-height:740px) and (max-width:450px) {
   .st-club .st-me {height:95%;bottom:6%}
@@ -196,4 +196,40 @@
   .st-club .st-form dd {font-size:1.04rem}
   .st-club .st-entry .sr-welcome {gap:2px}
   .st-club .st-entry .sr-welcome progress {height:6px}
+}
+
+/* An engraved ring, shared by the personal podium and the medal cabinet. */
+.st-crest {
+  --metal:linear-gradient(140deg,#91c0dc 8%,#fcffff 24%,#406990 43%,#8dcbf2 63%,#e0fcff 75%,#73a4cc);
+  flex:none;display:grid;place-items:center;width:40px;height:40px;
+  color:#d5faff;border-radius:50%;border:3px solid transparent;
+  background:linear-gradient(155deg,#379fcc,#081f3a 59%,#3977ad) padding-box,var(--metal) border-box;
+  box-shadow:inset 0 0 0 1px #00233f,0 2px 6px #000b;
+}
+.st-crest[data-gold] {
+  --metal:linear-gradient(145deg,#ffd340,#fffbe4 23%,#bf6d19 46%,#ffb416 58%,#fff5b0 76%,#e78309);
+  color:#ffea84;background:linear-gradient(155deg,#fff1ad,#82410b 32%,#45250d 65%,#ffa000) padding-box,var(--metal) border-box;
+}
+.st-crest svg {filter:drop-shadow(0 1px 1px #00132c)}
+.st-award {
+  display:flex;align-items:center;gap:6px;min-height:44px;margin:0 0 7px -6px;
+  padding:1px 2px 1px 0;border-radius:28px 14px 28px 28px;
+  font:italic 870 clamp(.88rem,3.8vw,1.08rem)/1.08 var(--aero-font);
+  background:linear-gradient(165deg,#0777b1,#001c42 66%,#154f7b);box-shadow:var(--aero-rim);
+}
+.st-award>span:nth-child(2) {flex:1;overflow-wrap:anywhere}
+.st-award>svg {flex:none}
+.st-entry .st-award small {display:block;font:normal 650 .74rem/1.2 var(--aero-font);letter-spacing:0}
+.st-club .st-entry .st-long {font-size:clamp(1rem,5.1vw,1.6rem);text-wrap:balance}
+.st-guest {font:normal 580 .94rem/1.3 var(--aero-font);margin:.4em 0 1em;color:#e3f8ff}
+@media (max-width:360px) {
+  .st-award {gap:3px;margin-left:-10px}
+  .st-entry .st-award small {font-size:.70rem}
+  .st-entry .aero-cta {font-size:.86rem}
+}
+@media (max-height:740px) {
+  .st-guest {font-size:.86rem;margin:.5em 0}
+  .st-club .st-form div {flex-flow:row wrap;align-items:baseline;gap:0 4px;justify-content:space-between}
+  .st-club .st-form dt {font-size:.8rem}
+  .st-club .st-form dd {font-size:1rem}
 }

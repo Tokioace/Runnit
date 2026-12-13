@@ -19,6 +19,8 @@ import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
 import { requestedSprint } from '../lib/sprintDistance'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
+import { Crest, pinnedAward } from './ui/Award'
+import { profilePath } from './social/shared'
 import './ui/aero.css'
 import './street.css'
 
@@ -121,13 +123,22 @@ function Profile({userId,name}:Account){
   const {snapshot, failed, refresh} = useSnapshot(userId, false)
   const data = snapshot?.profile
   const best = data?.records[data.distance]
+  const pin = pinnedAward(userId,data?.medals)
+  const earned = data?.medals?.filter(m=>m.earned).length ?? 0
+  const dna = userId ? profilePath(userId)+(data?'?distance='+data.distance:'') : ''
   const coach=getCoach(userId)
   return <main className="aero-page st-club"><div className="aero-wrap st-stack">
     <header className="st-sign"><Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link><Wordmark/></header>
     <section className="st-identity">
       <div className="st-plinth"><Runner userId={userId} className="st-me"/></div>
       <div className="st-entry">
-        <small>RUNNER PROFIL</small><h1>{name||'Gast'}</h1>
+        {userId && data?.medals?.length ? <Link className="st-award" to={dna+'&tab=awards'}>
+          <Crest award={pin}/>
+          <span>{pin?<><small>Mein Abzeichen</small>{pin.name}</>:<>Medaillen<small>{earned} von {data.medals.length} verdient</small></>}</span>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </Link>:<small>RUNNER PROFIL</small>}
+        <h1 className={(name?.length??0)>11?'st-long':''}>{name||'Gast'}</h1>
+        {!userId&&<p className="st-guest">Gestalte deinen Runner. Mit einem Testkonto kannst du Bestzeiten sammeln und Rivalen herausfordern.</p>}
         {data && <div className="sr-welcome"><Level {...data}/></div>}
         {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
         {data && <dl className="st-form">
@@ -138,7 +149,7 @@ function Profile({userId,name}:Account){
       </div>
     </section>
     {userId ? <nav className="aero-glass st-shortcuts" aria-label="Mein Runner">
-      <Link to={'/community-profile/'+userId}><Dna/>Meine DNA &amp; Form</Link>
+      <Link to={dna}><Dna/>Meine DNA &amp; Form</Link>
       <Link to="/stats"><History/>Meine Rennen</Link>
       <Link to="/routes"><PlayCircle/>Street Routes</Link>
     </nav>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
@@ -151,7 +162,7 @@ function Profile({userId,name}:Account){
       <Link to="/intro" className="aero-glass st-cinema"><Clapperboard size={19}/>Intro</Link>
     </nav>
     {!cityMode&&<a href="/city" className="aero-cta">Demo-Welt öffnen · Backnang</a>}
-    <footer className="st-session"><small>Web-Beta · Testkonto ohne amtliche Wertung</small>
+    <footer className="st-session"><small>{cityMode?'Demo · Fiktive Ergebnisse':userId?'Web-Beta · Ohne amtliche Wertung':'Web-Beta · Gastmodus'}</small>
     {userId&&!cityMode&&<button onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
     </footer>
@@ -195,7 +206,8 @@ function Session(){
     window.addEventListener('pageshow',reset)
     return ()=>window.removeEventListener('pageshow',reset)
   },[])
-  useRaceMusic(['/intro','/demo','/start'].includes(pathname)?'running':'menu')
+  const opening=first && pathname==='/'
+  useRaceMusic(opening||['/intro','/demo','/start'].includes(pathname)?'running':'menu')
   useEffect(()=>{
     if(pathname!=='/')stopFans()
     if(pathname!=='/races')leaveRaceMenu()
@@ -204,7 +216,7 @@ function Session(){
   useEffect(()=>{ if(pathname!=='/')mark(false) },[pathname])
   if(auth.loading)return <Loading/>
   if(auth.loadError)return <main className="aero-page st-center"><p role="alert">Testserver nicht erreichbar.</p><button className="aero-button" onClick={()=>location.reload()}>Erneut versuchen</button></main>
-  if(first && pathname==='/')return <Navigate replace to="/intro"/>
+  if(opening)return <Navigate replace to="/intro"/>
   const account={userId:auth.user?.id,name:auth.user?.displayName}
   const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
   const fullscreen=['/intro','/login','/demo','/start'].includes(pathname)
@@ -235,7 +247,7 @@ function Session(){
         <Route path="*" element={<Navigate to="/" replace/>}/>
       </Routes>
     </Suspense>
-    {!fullscreen && <Nav/>}
+    {!fullscreen && <Nav userId={account.userId}/>}
     {!cityMode&&<Coach userId={account.userId}/>}
   </div>
 }

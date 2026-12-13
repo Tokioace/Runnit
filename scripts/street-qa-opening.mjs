@@ -33,6 +33,18 @@ await page.addInitScript(()=>{
 })
 const read=()=>page.evaluate(()=>window.sounds)
 try{
+  // First visits redirect through the home route. The lobby track belongs
+  // after the start button and must not compete with the opening score.
+  const lobby=[]
+  page.on('request',r=>{if(r.url().endsWith('/murr-rush.mp3'))lobby.push(r.url())})
+  await page.goto('/')
+  await page.locator('.run-frame').waitFor()
+  assert.equal(lobby.length,0)
+  const menuMusic=page.waitForRequest('**/murr-rush.mp3')
+  await page.getByRole('button',{name:'Überspringen'}).tap()
+  await page.locator('.sr-home').waitFor()
+  await menuMusic
+  assert.ok(lobby.length>0)
   await page.goto('/city/intro')
   await page.locator('.run-frame').waitFor()
   await page.touchscreen.tap(155,350)
