@@ -172,3 +172,24 @@ test('expanded replay allocates one player without rival, trail, gate or road ge
     assert.ok(count<introKit(look,false).vertices.length/20);
   }
 });
+
+test('stadium shirt layers belong only to real outfits and follow their own torso joint',()=>{
+  function panels(kit){
+    const layers=new Set()
+    for(let i=9;i<kit.vertices.length;i+=10){
+      const bone=kit.vertices[i]
+      if(bone%1!==.875)continue
+      assert.ok(kit.vertices[i-8]>=12&&kit.vertices[i-8]<=113)
+      layers.add(bone)
+    }
+    return [...layers]
+  }
+  for(const top of choices.top.keys()){
+    const look={...initialLook,top}
+    assert.deepEqual(panels(introKit(look,true)),[14.875])
+    assert.deepEqual(panels(introKit(look,true,switchModel(look,1))),[14.875,28.875])
+  }
+  assert.deepEqual(panels(introKit(initialLook,false)),[])
+  assert.deepEqual(panels(introKit(initialLook,false,undefined,true)),[])
+  assert.deepEqual(panels(introKit(initialLook,true,undefined,false,false)),[])
+})

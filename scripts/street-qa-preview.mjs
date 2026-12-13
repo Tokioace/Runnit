@@ -19,6 +19,13 @@ page.on('request',req=>{
 })
 await page.addInitScript(()=>{
   window.reads=0
+  window.kitUploads=0
+  const gl=WebGL2RenderingContext.prototype
+  const upload=gl.texSubImage3D
+  gl.texSubImage3D=function(...args){
+    if(this.canvas.closest('.demo-pacer')&&args[0]===this.TEXTURE_2D_ARRAY)window.kitUploads++
+    return upload.apply(this,args)
+  }
   for(const key of ['getCurrentPosition','watchPosition'])navigator.geolocation[key]=()=>{window.reads++}
 })
 const btn=name=>page.getByRole('button',{name,exact:true})
@@ -121,6 +128,13 @@ try {
   assert.equal(await ghost.getAttribute('data-live'),'true')
   assert.match(await page.locator('.demo-splits').innerText(),/km\/h/)
   const split=await page.locator('.demo-splits').innerText()
+  const uploads=()=>ghost.evaluate(node=>{
+    const gl=node.getContext('webgl2')
+    if(gl.getError()!==gl.NO_ERROR)throw new Error('WebGL error in stadium')
+    return window.kitUploads
+  })
+  const atStart=await uploads()
+  assert.ok(atStart>0)
   await shot('chase')
   await checkLandscape('stadium')
   await btn('3D-Kamera').click()
@@ -133,10 +147,12 @@ try {
   await page.waitForTimeout(200)
   assert.equal(paused,await readout.innerText())
   assert.equal(split,await page.locator('.demo-splits').innerText())
+  assert.equal(await uploads(),atStart,'camera switches and rotation should reuse the kit')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('.demo-pacer canvas:not([data-live])')
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.waitForSelector('.demo-pacer canvas[data-live]')
+  assert.equal(await uploads(),atStart+1)
   await ghost.evaluate(node=>{
     window.recovery=node.getContext('webgl2').getExtension('WEBGL_lose_context')
     window.recovery.loseContext()
@@ -145,6 +161,7 @@ try {
   assert.equal(paused,await readout.innerText())
   await page.evaluate(()=>window.recovery.restoreContext())
   await page.waitForSelector('.demo-pacer canvas[data-live]')
+  assert.equal(await uploads(),atStart+2)
   assert.equal(paused,await readout.innerText())
   assert.equal(split,await page.locator('.demo-splits').innerText())
   await btn('Fortsetzen').click()

@@ -1,3 +1,4 @@
+import { paint as paintGarment } from './studio/garments.ts';
 import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
 import { choices, initialLook, type Look } from './settings.ts';
 
@@ -29,6 +30,9 @@ uniform vec4 rivalKit;
 uniform vec3 rivalSkin;
 out vec3 local;
 out vec4 surface;
+#ifdef KIT
+out float textileLight;
+#endif
 // Approximate the neighbouring limb as a capsule. A surface facing
 // away stays lit even when its vertex happens to be near the joint.
 float shelter(vec3 p,vec3 n,vec3 a,vec3 b,float radius){
@@ -43,7 +47,7 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark leg (.125), hair (.25), band (.375), visor (.5), shades (.625) and sleeve (.75).
+  // Fractional indices mark leg (.125), hair (.25), band (.375), visor (.5), shades (.625) sleeve (.75) and printed jersey (.875).
   finishKind=fract(bone);
   vec4 j = joints[int(bone)];
   vec2 heading=twist[int(bone)];
@@ -91,7 +95,17 @@ void main(){
   float catchLight=smoothstep(.43,1.,N.y);
   float silhouette=step(5.5,take);
   vec3 rim=mix(vec3(.16,.71,1.),vec3(1.,.88,.75),diff);
-  vec3 rgb=tint*(.40+.40*diff+.27*soft+.53*luminous);
+  float diffuse=.40+.40*diff+.27*soft;
+  vec3 rgb=tint*(diffuse+.53*luminous);
+#ifdef KIT
+  textileLight=diffuse;
+  if(finishKind==.875){
+    // Leave the skylight and specular terms in surface. Add the dye in
+    // the fragment shader after projection onto the bent torso.
+    rgb=vec3(0.);
+    if(centre<.5&&(take<0.||pass==2.))textileLight*=.86;
+  }
+#endif
   rgb+=vec3(.008,.04,.12)+.20*diff*vec3(.59,.87,1.);
   rgb+=catchLight*vec3(.12,.21,.33)+.45*gloss;
   // Sky bounce and grazing highlights on the glossy visor and jacket.
@@ -256,6 +270,10 @@ in float centre;
 flat in highp int part;
 in vec3 local;
 in vec4 surface;
+#ifdef KIT
+in float textileLight;
+uniform highp sampler2DArray jerseys;
+#endif
 uniform float pass;
 uniform float take;
 uniform float distanceM;
@@ -477,6 +495,16 @@ void main(){
                 1.-smoothstep(590.,1060.,fade));
   }else{
     pixel=surface;
+#ifdef KIT
+    if(finishKind==.875){
+      // Front faces down the lane (+X). Sampling by angle in bind space
+      // wraps the back graphic without interpolating across the spine.
+      vec2 uv=vec2(.5+atan(-cut.z*.68,cut.x)/6.2831853,clamp((113.-cut.y)/101.,0.,1.));
+      float lod=clamp(-log2(gl_FragCoord.w*560.),0.,5.);
+      vec3 dye=textureLod(jerseys,vec3(uv,1.-centre),lod).rgb;
+      pixel.rgb+=textileLight*dye;
+    }
+#endif
     if(pass==5.){
       // Both rows ride the fabric. Filter the woven squares in screen space.
       float square=sin(cut.z*.374);
@@ -506,7 +534,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -593,9 +621,13 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
     // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
-    const shell=!replay&&n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
+    const jersey=ghost&&printed&&player;
+    const shell=!ghost&&!replay&&n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
     const hair=player?choices.tint[look.tint]:zoe&&!ghost?'#361b1a':'#23141f';
-    const singlet=player&&look.top===1;
+    const singlet=player&&(look.top===1||jersey&&(look.top===4||look.top===8));
+    const longSleeves=player&&(jersey?[0,5,6]:[0,3,4,5]).includes(look.top);
+    const hood=jersey?[0,3,4].includes(look.top):!singlet;
+    const sleeve=jersey?(look.top===0||look.top===5?'#edfaff':look.top===6?'#061228':cloth):shell;
     const slim=zoe||player&&look.model===1;
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
@@ -603,14 +635,14 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     if(ghost)form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
     else form(b,cloth,[-18,0,0,-6],[-8,18,30,-3],[3,22,33,-1],[17,24,33],[21,19,29]);
     const shoulderWidth=ghost?42*w:32+13*w;
-    form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
+    form(jersey?b+.875:b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
       [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
     form(b,trim,[16,25,35],[21,26,35]);
     form(b,skin,[96,14,14],[127,13,13,6]);
-    if(!singlet)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
-    if(!singlet)form(b,trim,[101,15,28,-19],[104,15,28,-19]);
-    // Reflective checkerboard transfer on the back of each jersey.
-    for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+    if(hood)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
+    if(hood)form(b,trim,[101,15,28,-19],[104,15,28,-19]);
+    // The wrapped Creator design already contains a back print.
+    if(!jersey)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
       if((row+col)%2) continue;
       const start=vertices.length/10;
       for(const [dy,dz] of [[0,0],[7,0],[7,7],[0,7]]){
@@ -774,15 +806,15 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       }
       if(ghost||singlet)
         form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
-      else if(!player||![0,3,4,5].includes(look.top))
+      else if(!longSleeves)
         form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14]);
       if(!singlet){
-        if(player&&[0,3,4,5].includes(look.top)){
-          form(arm,shell,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
-          if(ghost)form(arm+1,shell,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
-          else form(arm+1,shell,[-44,8.5,8.5],[-40,9,9],[-37,11,11],[-32,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+        if(longSleeves){
+          form(arm,sleeve,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
+          if(ghost)form(arm+1,sleeve,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+          else form(arm+1,sleeve,[-44,8.5,8.5],[-40,9,9],[-37,11,11],[-32,11,11],[-15,14,14],[1,12,12],[11,0,0]);
         }
-        if(ghost)form(arm,shell,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
+        if(ghost)form(arm,sleeve,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
         else{
           // The seam curves in towards the clavicle. Wider inside rows
           // overlap the chest through the full arm swing and salute.
@@ -1016,32 +1048,61 @@ export function openReplayTrack(canvas:HTMLCanvasElement,look:Look){
   return scene&&{paint:scene.paintReplay,close:scene.close};
 }
 
+// One array layer per actual kit, uploaded once for both lenses and their
+// reflections. A generic cyan ghost needs no second copy of the runner.
+function uploadJerseys(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,opponent?:Look){
+  const tile=canvas.ownerDocument.createElement('canvas');
+  tile.width=tile.height=128;
+  const ctx=tile.getContext('2d',{alpha:false});
+  if(!ctx)return null;
+  const texture=gl.createTexture();
+  if(!texture)return null;
+  const kits=opponent?[look,opponent]:[look];
+  const target=gl.TEXTURE_2D_ARRAY;
+  gl.bindTexture(target,texture);
+  gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,kits.length);
+  gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,5);
+  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  kits.forEach((kit,i)=>{
+    paintGarment(ctx,kit,'top','chest');
+    gl.texSubImage3D(target,0,0,0,i,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+  });
+  gl.generateMipmap(target);
+  return texture;
+}
+
 export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look,replay=false){
   const opponent=ghost?opponentLook:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
   const program=gl.createProgram();
   if(!program)return null;
+  const jerseys=ghost?uploadJerseys(gl,canvas,look,opponent):null;
+  const closeProgram=()=>{
+    gl.deleteTexture(jerseys);
+    gl.deleteProgram(program);
+  };
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
     const shader=gl.createShader(type);
-    if(!shader){gl.deleteProgram(program);return null;}
-    gl.shaderSource(shader,source);
+    if(!shader){closeProgram();return null;}
+    gl.shaderSource(shader,jerseys?source.replace('#version 300 es','#version 300 es\n#define KIT'):source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
-    gl.deleteProgram(program);
+    closeProgram();
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
     gl.deleteBuffer(elements);
-    gl.deleteProgram(program);
+    closeProgram();
     return null;
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,data);
@@ -1233,7 +1294,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.deleteBuffer(data);
     gl.deleteBuffer(elements);
     gl.useProgram(null);
-    gl.deleteProgram(program);
+    closeProgram();
     canvas.width=canvas.height=1;
   }};
 }

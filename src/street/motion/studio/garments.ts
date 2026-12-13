@@ -1,4 +1,4 @@
-import { choices, type Look } from '../settings';
+import { choices, type Look } from '../settings.ts';
 
 // Live UVs occupy four 512px quadrants. The catalogue still draws only
 // the requested item at its own lower resolution on a separate canvas.
@@ -24,7 +24,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
   const ink='#061228', white='#edfaff', bright='#fff', hair=choices.tint[look.tint];
   const print=printOnDark(look)?white:ink;
-  const scale=tile?1:ctx.canvas.width/1024;
+  const scale=ctx.canvas.width/(tile?512:1024);
   const [ox,oy]=tile?tiles[tile]:[0,0];
   function origin(x:number,y:number){
     ctx.setTransform(scale,0,0,scale,(x-ox)*scale,(y-oy)*scale);
@@ -47,9 +47,9 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     path('M-42 -24 H25 Q57 -21 38 -5 L15 5 L35 24 H12 L-5 3 L22 -9 L22 -11 H-8 L-27 24 H-46 L-23 -13Z',color);
     ctx.restore();
   }
-  function check(x:number,y:number,s:number,n:number){
+  function check(x:number,y:number,s:number,n:number,color=white){
     ctx.save();ctx.translate(x,y);ctx.transform(1,0,-.28,1,0,0);
-    ctx.fillStyle=white;
+    ctx.fillStyle=color;
     for(let i=0;i<n;i++)ctx.fillRect(s*i,s*(i%2),s,s);
     ctx.restore();
   }
@@ -271,7 +271,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       mark(256,183,1.15,print);
       path('M215 228L296 201L281 222Z',trim);
     } else if(top===4){
-      path('M0 0H512V265L342 136L179 391L0 301Z',white);
+      path('M0 0H512V296L342 136L179 391L0 296Z',white);
       path('M108 0H194L242 146L180 354L96 212Z M404 0H318L295 104L342 131L404 178Z',ink);
       path('M159 340L336 103L256 263L211 395L247 259Z M303 11L326 22L290 103Z',trim);
       path('M255 73L255 512',ink,9);path('M255 73L255 512',white,2);
@@ -295,9 +295,11 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       }
       mark(256,251,.8);
     } else if(top===7){
-      path('M0 0H512V148L0 275Z',white);
-      path('M0 202L512 75V123L0 252Z',trim);
-      path('M0 202L512 75V83L0 210Z',ink);
+      // Return the chest stripe behind both shoulders. Its height must
+      // match at x=0 and x=512, where the atlas wraps down the spine.
+      path('M0 0H512V349L423 170L87 253L0 349Z',white);
+      path('M0 276L87 180L423 97L512 276V324L423 145L87 228L0 324Z',trim);
+      path('M0 276L87 180L423 97L512 276V284L423 105L87 188L0 284Z',ink);
       mark(255,123,.74,ink);check(204,258,16,7);
       path('M130 389L266 459L164 391 M356 352L278 414L351 388',trim);
     } else if(top===8){
@@ -316,9 +318,10 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     backPrint();
   }
   function backPrint(){
+    const transfer=top===4||top===7?ink:print;
     for(const x of [0,512]){
-      mark(x,196,1.1,print);
-      check(x-21,243,9,6);
+      mark(x,196,1.1,transfer);
+      check(x-21,243,9,6,transfer);
     }
   }
   function sleeves(){
