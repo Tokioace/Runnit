@@ -1,16 +1,22 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V128 · Code der Web-App `24d211a5` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V129 · Code der Web-App `14a30c29` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V128
+## Aktueller Prüfstand V129
+
+- Bei ausbleibender Bestätigung lässt sich der Verlauf beim Solo- oder Ghost-Ziel erneut speichern. Nur bei vorübergehendem Fehler und passender Sitzung. Bestätigte Uploads bei Fehler der anschließenden Auswertung behalten, dann ausschließlich den Vergleich nachladen. Der lokale Server bestätigt bei Wiederholung nur die tatsächlich gespeicherte Spur mit passendem Modus und Eigentümer.
+- Zwei neue Tests schlugen zuvor fehl, jetzt 1.755 bestanden. TypeScript und beide Builds bestanden. Lokaler Chromium mit synthetischem 50-m-Lauf, erst verlorene Schreibantwort, dann gestörter Vergleich, zwei identische Sendungen und zwei Leseversuche, genau ein Archiveintrag. Beim Verlassen während des Speicherns blieb der Eintrag, beim Sitzungswechsel wurde der Transfer verworfen. Unabhängige Prüfung und Textkorrektur.
+- Unter paralleler Rechenlast zählte die Audioprüfung auch vor Start verworfene Quellen, bei einem weiteren Versuch wurde nach Ready wegen Zeitversatz abgebrochen. Prüfung zählt weiterhin jede möglicherweise gespielte Quelle. Einzeln bestanden einschließlich clock-audio, keine Aussage über Lautsprecher oder iOS.
+- Nächster Schritt im isolierten Zweig ist die Korrektur der Lichtberechnung an den Figuren im Intro, danach den erneuten Toneinstieg kurz nach Ready prüfen.
+
+## V128
 
 - Vercel-Staging dpl_AKmdMEymce7UAcqAzrnQu6SpcmVJ. Startdokumente für City, Street Routes, Intro, Karte und Stadiondemo mit Status 200 und index-BEduLoAG.js geprüft. Keine Live-Konten verändert.
 
 - Bei 64 Zeichen lagen in drei von fünf Größen Teile der Startaktion hinter der Navigation. Aufklappbarer Streckenname auf Detailseite und am Start. In der anschließenden GPS-Suche lag Abbrechen in drei Größen um 105 bis 180 Pixel außerhalb des Fensters. Die ausgewählte Strecke bleibt jetzt sichtbar, die gesperrten Einstellungen werden zur Freigabezeile. Der automatische Start bei A bleibt unverändert.
 - Lokales Chromium mit Testkonto und Teststrecken. Titel auf- und einklappen ohne Standortanfrage, fünf Fenster für Start und Warten, zwei zusätzliche Prüfungen nach sieben Sekunden ohne Signal, 30 Fehlerlayouts, route-ghost, precision und route-history bestanden. TypeScript, beide Builds, 1.753 Tests und 10 Tests des API-Pakets bestanden. Keine reale GPS-Messung.
-- Nächster Schritt im isolierten Zweig ist die Wiederholung der Verlaufsübertragung nach verlorener Antwort beim Solo- oder Ghost-Zieleinlauf.
 
 ## V127
 
@@ -673,7 +679,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V128 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V129 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

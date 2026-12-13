@@ -614,3 +614,7 @@ Nach einer Unterbrechung ersetzt der Grund das Startbanner. Modus und Distanz st
 ## V128 · Sichtbarer Abbruch bei der Standortsuche
 
 Beim Warten die A/B-Skizze auch nach Startfreigabe zeigen. Sie bleibt eine Zeichnung der geplanten Strecke, keine Darstellung der gemessenen Position. Verfügbare Höhe im Hochformat dem Laufmotiv geben. Im Querformat den GPS-Status und den Abbruch rechts gruppieren. Vergleich mit 320 × 504, 390 × 844 und 568 × 320, verspätete Meldung ohne GPS zusätzlich geprüft.
+
+## V129 · Bestätigung am Ziel
+
+Den Lauf und die Zeit auch bei gestörter Verbindung im Bild belassen. Direkt unter den Folgeaktionen genau eine passende Wiederholung anbieten. Ist die Übertragung bestätigt und der Vergleich noch offen, beides im selben Feld sagen. Vergleich am 375 × 667 Fenster anhand lokaler Testläufe.
