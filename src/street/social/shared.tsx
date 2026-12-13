@@ -14,7 +14,7 @@ export type Account = {userId?:string,name?:string};
 export type Person = {id:string,name:string};
 export type Room = Person & {owner:string,direct:boolean,pending:boolean,inviter:string,unread:number,muted:boolean,activity:number};
 export type Settings = {accepts:boolean,listed:boolean,notices:boolean,city:string,country:string};
-export type Event = {id:number,room:string,title:string,distance:number|null,time:number,startUntil?:number,voted:boolean,mode:Mode,privateDuel?:boolean,agreed?:boolean};
+export type Event = {id:number,room:string,title:string,distance:number|null,time:number,startUntil?:number,voted:boolean,mode:Mode,privateDuel?:boolean,agreed?:boolean,muted?:boolean};
 export type Notice = {id:string,name:string,runner:string,distance:number,route:string|null,ms:number};
 export type Inbox = {rooms:Room[],invites:Room[],settings:Settings,blocked:Person[],events:Event[],next?:Event,notices:Notice[]};
 export type Mode = 'duel'|'solo'|'ghost'|'route';
@@ -48,14 +48,14 @@ export function boardClock(scores:{ms:number}[]){
   return (ms:number,gap=0)=>close.has(ms)?thousandths(ms):comparisonTime(ms,gap);
 }
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-export function planTime({time,startUntil}:Pick<Event,'time'|'startUntil'>) {
-  if (!startUntil) return stamp(time);
-  const end=new Date(startUntil);
-  const changed=new Date(time).getTimezoneOffset()!==end.getTimezoneOffset();
-  return 'Bis '+end.toLocaleTimeString('de-DE',{
-    hour:'2-digit',minute:'2-digit',timeZoneName:changed?'short':undefined
-  });
+const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
+const zonedClock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+export function planClock({time,startUntil}:Pick<Event,'time'|'startUntil'>,end=false) {
+  const changed=startUntil && new Date(time).getTimezoneOffset()!==new Date(startUntil).getTimezoneOffset();
+  return (changed?zonedClock:clock).format(end&&startUntil?startUntil:time);
 }
+export const planTime=(event:Pick<Event,'time'|'startUntil'>)=>
+  event.startUntil?'Bis '+planClock(event,true):stamp(event.time);
 // Social views default to the 60 m table. Preserve a deliberate sprint choice
 // from that table through the profile, request and race proposal.
 export const socialDistance=(query:URLSearchParams)=>query.has('distance')?requestedSprint(query.toString()):60;

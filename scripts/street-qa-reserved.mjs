@@ -214,7 +214,19 @@ try{
     assert.match(await reminder.innerText(),/02:30 (MEZ|GMT\+1)/)
     await page.getByText('Termine',{exact:true}).tap()
     await reminder.waitFor()
+    assert.match(await reminder.locator('time strong').innerText(),/02:30\s+(MESZ|GMT\+2)/)
+    assert.match(await reminder.innerText(),/Bis 02:30 (MEZ|GMT\+1)/)
     await third.shot('repeat-hour')
+    for (const [width,height] of [[568,320],[844,390],[320,504]]){
+      await page.setViewportSize({width,height})
+      assert.ok(await reminder.evaluate(node=>{
+        const r=node.getBoundingClientRect()
+        const dock=document.querySelector('.aero-dock')
+        return r.bottom<=dock.getBoundingClientRect().top&&r.top>=0&&node.scrollWidth<=node.clientWidth+1&&
+          node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'first appointment must remain visible and tappable at '+width)
+      await third.shot('calendar-'+width)
+    }
     await page.context().setOffline(true)
     await page.clock.fastForward(62000)
     await reminder.waitFor({state:'detached'})

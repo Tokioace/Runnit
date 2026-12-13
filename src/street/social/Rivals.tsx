@@ -3,9 +3,28 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, noticeTime, stamp, planTime, useSocial,
-  type Account,type Action,type Inbox,type Person,type Settings } from './shared';
+  planClock,type Event,type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 import RunnerLookup from './RunnerLookup';
+
+const day=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'});
+function Appointment({event:e}:{event:Event}) {
+  const status=e.startUntil?planTime(e):e.agreed?'Privat vereinbart':e.voted?'Deine Stimme':'Offener Vorschlag';
+  return <Link className="soc-line soc-appointment" to={eventPath(e)}
+    data-choice={e.startUntil?'window':e.agreed?'agreed':e.voted?'voted':'open'}>
+    <time dateTime={new Date(e.time).toISOString()}>
+      <small>{day.format(e.time)}</small>
+      <strong>{planClock(e)}</strong>
+    </time>
+    <div className="soc-grow">
+      <b>{e.title}</b>
+      <small>{modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</small>
+      <small>{e.privateDuel&&<LockKeyhole size={13} aria-label="Privat"/>}
+        {status}{e.muted&&<BellOff size={14} aria-label="Stummgeschaltet"/>}</small>
+    </div>
+    <ChevronRight size={18} aria-hidden />
+  </Link>;
+}
 
 export default function Rivals({userId}:Account) {
   const [query]=useSearchParams();
@@ -91,10 +110,7 @@ function Mail({me}:{me:string}) {
         <p>Rennanfragen und Crew-Termine erscheinen hier.</p>
         <button className="aero-cta" onClick={()=>setTab('Inbox')}><MessageCircle size={19}/> Im Chat planen</button>
       </>}
-      {events.map(e=><Link className="soc-line" key={e.id} to={eventPath(e)}>
-        <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
-          <small>{stamp(e.time)} · {e.startUntil?planTime(e):e.agreed?'Privat vereinbart':e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
-      </Link>)}
+      {events.map(e=><Appointment key={e.id} event={e}/>)}
     </section>}
     {tab==='Runner'&&<section className="aero-glass">
       <h2><UserRoundPlus size={20}/>{duel?'Duell anfragen':'Runner finden'}</h2>
