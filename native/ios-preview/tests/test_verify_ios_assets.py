@@ -129,27 +129,46 @@ class CompiledAppTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "full-screen"):
             self.verify()
 
+    def test_prepared_version_keeps_identity_and_requires_both_configurations(self):
+        settings = "MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; PRODUCT_BUNDLE_IDENTIFIER = app.runnit.ios;"
+        prepared = verifier.versioned_project(settings * 2, "1002")
+        self.assertEqual(prepared.count("MARKETING_VERSION = 1.1;"), 2)
+        self.assertEqual(prepared.count("CURRENT_PROJECT_VERSION = 1002;"), 2)
+        self.assertEqual(prepared.count("PRODUCT_BUNDLE_IDENTIFIER = app.runnit.ios;"), 2)
+        for unexpected in (settings, settings * 3, prepared):
+            with self.assertRaisesRegex(AssertionError, "unexpected Xcode version"):
+                verifier.versioned_project(unexpected, "1003")
+
+    def test_reject_previous_marketing_version_and_previous_upload_number(self):
+        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="1002")
+        self.write_manifest()
+        with self.assertRaisesRegex(AssertionError, "signed marketing version differs"):
+            verifier.signed_build_identity(self.app, "1002")
+        for number in ("951", "950"):
+            with self.assertRaisesRegex(AssertionError, "previous TestFlight upload"):
+                verifier.signed_build_identity(self.app, number)
+
     def test_signed_build_identity_matches_workflow(self):
-        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="123")
+        self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
         self.write_manifest()
         self.verify()
-        self.assertEqual(verifier.signed_build_identity(self.app, "123"),
-                         {"bundleIdentifier": "app.runnit.ios", "version": "1.0", "build": "123"})
+        self.assertEqual(verifier.signed_build_identity(self.app, "1002"),
+                         {"bundleIdentifier": "app.runnit.ios", "version": "1.1", "build": "1002"})
 
     def test_signed_build_identity_rejects_mismatched_build(self):
-        self.manifest.update(CFBundleShortVersionString="1.0", CFBundleVersion="122")
+        self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1001")
         self.write_manifest()
         with self.assertRaisesRegex(AssertionError, "signed build number differs"):
-            verifier.signed_build_identity(self.app, "123")
+            verifier.signed_build_identity(self.app, "1002")
 
     def test_signed_build_identity_rejects_invalid_versions(self):
-        self.manifest["CFBundleVersion"] = "123"
+        self.manifest["CFBundleVersion"] = "1002"
         for version in (None, "1.0\nInjected", "", 1, "1.0.0.1"):
             self.manifest["CFBundleShortVersionString"] = version if version is not None else ""
             self.write_manifest()
             with self.assertRaisesRegex(AssertionError, "invalid signed marketing version"):
-                verifier.signed_build_identity(self.app, "123")
-        self.manifest["CFBundleShortVersionString"] = "1.0"
+                verifier.signed_build_identity(self.app, "1002")
+        self.manifest["CFBundleShortVersionString"] = "1.1"
         self.write_manifest()
         for number in ("", "0", "001", "123\n", "-1"):
             with self.assertRaisesRegex(AssertionError, "invalid expected build number"):

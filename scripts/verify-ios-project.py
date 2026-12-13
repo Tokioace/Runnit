@@ -164,6 +164,25 @@ def validate_street_portrait(manifest):
         assert manifest.get(key) == ["UIInterfaceOrientationPortrait"], "expected portrait-only Street Rivals preview"
     assert manifest.get("UIRequiresFullScreen") is True, "expected full-screen Street Rivals preview"
 
+# Capacitor regenerates Debug and Release from its pinned template. Stamp both
+# before recording hashes. The signed workflow also sets CURRENT_PROJECT_VERSION
+# on the xcodebuild command line and verifies the exported IPA against its run.
+MARKETING_VERSION = "1.1"
+LAST_CONFIRMED_UPLOAD = 951
+
+def check_build_number(number):
+    assert re.fullmatch(r"[1-9][0-9]*", number), "invalid expected build number"
+    assert int(number) > LAST_CONFIRMED_UPLOAD, "build must follow the previous TestFlight upload"
+
+def versioned_project(source, number):
+    check_build_number(number)
+    for name, old, new in (("MARKETING_VERSION", "1.0", MARKETING_VERSION),
+                           ("CURRENT_PROJECT_VERSION", "1", number)):
+        setting = f"{name} = {old};"
+        assert source.count(setting) == 2 and source.count(name + " = ") == 2, "unexpected Xcode version settings"
+        source = source.replace(setting, f"{name} = {new};")
+    return source
+
 def validate():
     validate_app_icon()
     scene = SCENE.read_text()
@@ -172,6 +191,9 @@ def validate():
     validate_native_config(ROOT / "capacitor.config.json", APP / "capacitor.config.json")
     validate_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
     manifest = plistlib.loads(PLIST.read_bytes())
+    assert manifest.get("CFBundleShortVersionString") == "$(MARKETING_VERSION)", "marketing version override"
+    assert manifest.get("CFBundleVersion") == "$(CURRENT_PROJECT_VERSION)", "build number override"
+    assert PROJECT.read_text().count(f"MARKETING_VERSION = {MARKETING_VERSION};") == 2, "wrong Xcode version"
     if os.getenv("RUNNIT_STREET_PORTRAIT") == "1":
         validate_street_portrait(manifest)
     validate_export_compliance(manifest)
@@ -225,10 +247,11 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
 
 def signed_build_identity(app: Path, expected_build: str):
     """The exported build number must match the exact authorized workflow run."""
-    assert re.fullmatch(r"[1-9][0-9]*", expected_build), "invalid expected build number"
+    check_build_number(expected_build)
     info = plistlib.loads((app / "Info.plist").read_bytes())
     version = info.get("CFBundleShortVersionString")
     assert isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version), "invalid signed marketing version"
+    assert version == MARKETING_VERSION, "signed marketing version differs from candidate"
     assert info.get("CFBundleVersion") == expected_build, "signed build number differs from workflow"
     return {"bundleIdentifier": info["CFBundleIdentifier"], "version": version, "build": expected_build}
 
@@ -251,6 +274,9 @@ if __name__ == "__main__":
         raise SystemExit("Preview integrity assertions must be enabled")
     if sys.argv[1:] == ["--prepare"]:
         assert not MANIFEST.exists(), "already prepared"
+        # Local offline preparation has no allocated Actions number.
+        number = os.environ.get("GITHUB_RUN_NUMBER", str(LAST_CONFIRMED_UPLOAD + 1))
+        PROJECT.write_text(versioned_project(PROJECT.read_text(), number))
         manifest = plistlib.loads(PLIST.read_bytes())
         manifest.update(PURPOSES)
         configure_street_portrait(manifest, os.getenv("RUNNIT_STREET_PORTRAIT") == "1")
