@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V138 · Code der Web-App `1a0f9f77` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V139 · Code der Web-App `60d3d557` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V138
+## Aktueller Prüfstand V139
+
+- Vercel-Staging dpl_7NHakHecTHeMw4L8K6MUNxT52tpX mit City, Rivalen, Intro, Karte und Stadiondemo, alle fünf Startdokumente HTTP 200 und index-ByplR_dc.js geprüft. Lokal TypeScript, beide Builds, 1.760 Tests und 10 Pakettests bestanden. Zwei lokale Konten und simulierter Sprint mit erneutem Teilen und Widerruf geprüft. Keine echten Konten verändert.
+- Neuer gezielter Abruf der jüngsten teilbaren Karte anstelle der letzten acht Profileinträge oder 200 Archivzeilen. Sendung prüft dieselben Regeln nochmals. Im Test mit 201 neueren privaten Strecken ältere gültige Laufspur gefunden, bei einem Wechsel der Strecke auf privat Versand verweigert. Nur ID, Modus, Strecke in Metern, Zeit und Wertungsstatus in der Antwort. Lokaler SQLite-Index für den Verlauf, keine produktive Migration.
+- Nächster Schritt im isolierten Zweig ist ein Empfangsnachweis bei verlorener Antwort ohne automatisches erneutes Senden.
+
+## V138
 
 - In Chromium drei schnelle Aktionen bei verzögerten Antworten. Zuvor drei Abfragen und zwei falsche Dialoge auf dem Info-Tab, jetzt ein Abruf, kein verspäteter Dialog und kein Versand. Zusätzlich Browser-Zurück bei offener Anfrage, pagehide, Abbruch, Doppeltipp und Versand mit zwei lokalen Testkonten samt Ghost-Widerruf geprüft.
 - In der Zeitkarte ist die Crew benannt. Beim Ghost erklärt die Vorschau die Freigabe des Distanzverlaufs. Nach Bestätigung klappt die Werkzeugleiste zu, damit die Karte lesbar bleibt. Bei verlorener Antwort steht bislang ein Verbindungshinweis trotz sichtbarer Nachricht.
-- Nächster Schritt im isolierten Zweig ist die gezielte Suche nach einem tatsächlich teilbaren Lauf jenseits der beiden bisherigen Anzeigefenster.
 
 ## V137
 
@@ -724,7 +729,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V138 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V139 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

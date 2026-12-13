@@ -654,3 +654,7 @@ Ein vorhandenes Ufermotiv bleibt hinter der Unterhaltung stehen. Abdunkelung auf
 ## V138 · Sichtbare Einwilligung
 
 Zwei Browserstände desselben Dialogs in RUNNIT-Vergleich-v138.pdf. In der ersten Variante war vom Ghost nur ein Teil des Beins sichtbar. Die zweite setzt die komplette Figur auf die rechte Lichtkante und zeigt beide Aktionen nebeneinander. Vorschau und Bestätigung in 320 × 504, 390 × 844 und 568 × 320 ohne abgeschnittenen Inhalt geprüft.
+
+## V139 · Vorschau bei langen Verläufen
+
+Die bestätigte Zeitkarte bleibt an die ID des gezeigten Laufs gebunden. Auch wenn ein neuerer Eintrag nicht teilbar ist, kann ein älteres zulässiges Ergebnis angeboten werden. Optische Wiederholungsprüfung der Freigabe und Navigation mit Browser-Zurück bestanden.
