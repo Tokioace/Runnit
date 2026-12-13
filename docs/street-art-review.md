@@ -746,3 +746,7 @@ Bei 320 × 504 wechselte die Zusage zur Startzeit zur allgemeinen Rivalenkachel.
 ## V161 · Kalender und Rivals im Querformat
 
 Vorher belegten Zak und Zoe bis zur unteren Navigation fast die gesamte Höhe. In der ersten Variante überdeckte der Pfeil einen Teil von Zak. In der zweiten Fassung liegt die Aktion unter dem Motiv. In den realen Browseransichten bleiben die fünf Tabs und der erste Termin sichtbar. Testdaten, inklusive simulierter Berliner Zeitumstellung.
+
+## V162 · Zeichenfläche im Creator
+
+Im Browservergleich bleiben Ansicht und Framing bei simulierter Wiederherstellung und Drehung erhalten. Die Messung betrifft die Zuweisungen an der Zeichenfläche und erlaubt keine Aussage zur tatsächlichen GPU-Zeit oder Energie. Im Porträt fallen kantige Haaransätze auf.
