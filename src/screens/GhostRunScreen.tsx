@@ -67,13 +67,14 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [fixTimestampMs, setFixTimestampMs] = useState<number | null>(null);
   const [fixIssue, setFixIssue] = useState<GhostGpsFixIssue>('missing');
   const [motionPermission, setMotionPermission] = useState<MotionPermission>('unavailable');
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const soundEnabledRef = useRef(true);
+  const [soundEnabled, setSoundEnabled] = useState(() => !street || window.history.state?.sprintMuted !== true);
+  const soundEnabledRef = useRef(soundEnabled);
   const toggleSound = () => {
     const enabled = !soundEnabledRef.current;
     soundEnabledRef.current = enabled;
     setRaceAudioMuted(!enabled);
     setSoundEnabled(enabled);
+    if (street) rememberOptions();
   };
   // AudioContext is shared with 1v1, but the controls are screen-local.
   // Apply this screen's preference before its countdown effects can run.
@@ -91,8 +92,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const [exportPending, setExportPending] = useState(false);
   const terminalReportRef = useRef<{ summary: DiagnosticSummary; recordedAt: string } | null>(null);
   const [interrupted, setInterrupted] = useState(false);
-  const [saveToAccount, setSaveToAccount] = useState(true);
-  const saveEnabledRef = useRef(true);
+  const [saveToAccount, setSaveToAccount] = useState(() => !street || window.history.state?.sprintNoSave !== true);
+  const saveEnabledRef = useRef(saveToAccount);
   const [saveStatus, setSaveStatus] = useState<'idle'|'saving'|'saved'|'error'|'unknown'>('idle');
   const [savedRuns, setSavedRuns] = useState<SavedRun[]>([]);
   const savedRunsRead = useRef(createLatestRead<SavedRun[]>());
@@ -197,6 +198,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     // Apply the user's selection before any queued GPS completion callback.
     saveEnabledRef.current = enabled;
     setSaveToAccount(enabled);
+    if (street) rememberOptions();
   };
 
   const saveSummary = useCallback(async (item: DiagnosticSummary) => {
@@ -1134,6 +1136,35 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   useLayoutEffect(() => {
     if (street && (phase === 'running' || phase === 'stopped' || phase === 'finished')) window.scrollTo(0, 0);
   }, [phase]);
+  // Keep the opt-outs on this history entry only. No account identifiers,
+  // GPS values, permissions or readiness are restored after navigation.
+  function rememberOptions(here?: URL) {
+    try {
+      window.history.replaceState({
+        ...window.history.state, sprintNoSave: !saveEnabledRef.current, sprintMuted: !soundEnabledRef.current,
+      }, '', here ?? window.location.href);
+      return true;
+    } catch {
+      setNotice(here ? 'Vorschau nicht geöffnet. Deine Auswahl konnte für den Rückweg nicht gesichert werden.'
+        : 'Diese Auswahl gilt nur bis zum Verlassen der Seite.');
+      return false;
+    }
+  }
+  function rememberSprint(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // The street router remounts this screen for every query change.
+    // Update the distance and mode only on departure for the preview.
+    const here = new URL(window.location.href);
+    here.searchParams.set('mode', mode);
+    here.searchParams.set('distance', String(target));
+    if (!rememberOptions(here)) event.preventDefault();
+  }
+  const saveOption = (
+    <label className="runnit-ghost-optin">
+      <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
+      <span>{street ? 'Privat im Konto speichern. Dein bester Ghost bleibt auf diesem Gerät.' : 'Private Messzusammenfassung nach Laufende in meinem Konto speichern.'}</span>
+    </label>
+  );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
   const streetResult = street && finished && summary?.elapsed_ms !== null;
 
@@ -1168,88 +1199,90 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         ) : (
           <>
             {!isActive && !showSummary && (
-              <section className="runnit-ghost-card">
-                {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}
-                <div className="runnit-ghost-targets" role="group" aria-label="Distanz">
-                  {SPRINT_DISTANCES.map(meters => (
-                    <button type="button" key={meters} onClick={() => setTarget(meters)}
-                      className={target === meters ? 'selected' : ''}
-                      disabled={phase === 'acquiring'||Boolean(shared&&shared.distance!==meters)} aria-pressed={target === meters}>
-                      {meters}<small>M</small>
-                    </button>
-                  ))}
-                </div>
-                {street && <>
-                  <div className="sprint-mode" role="group" aria-label="Sprintmodus">
-                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Solo</button>
-                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'ghost'} onClick={() => setMode('ghost')}>Ghost</button>
-                  </div>
-                  {mode === 'ghost' && <p className="runnit-ghost-small" role="status">{needsGhost
-                    ? 'Noch kein Ghost für ' + target + ' m auf diesem Gerät. Speichere zuerst einen durchgehend gemessenen Solo-Lauf.'
+              <>
+                {street && mode === 'ghost' && <p className="st-reference" role="status">{needsGhost
+                    ? 'Noch kein Ghost für ' + target + ' m. Laufe die Strecke zuerst solo.'
                     : rival ? (shared?'Ghost von '+shared.name+' · ':'Dein schnellster Ghost auf diesem Gerät · ') + formatRaceSeconds(rival.timeMs) + ' s'
                     : ''}</p>}
-                </>}
-                {street ? <dl className="st-reception" aria-label="Sensor-Check">
-                  <div><dt><LocateFixed aria-hidden />GPS</dt><dd className="st-signal">{accuracyM !== null && accuracyM >= 0
-                    ? '± ' + safeNumber(accuracyM,1) + ' m'
-                    : searching ? 'Suche …' : phase === 'error' ? 'Kein Fix' : 'Inaktiv'}</dd></div>
-                  <div><dt><Timer aria-hidden />{searching ? 'Wartezeit' : 'Letzter Fix'}</dt><dd className="st-signal">{searching
-                    ? searchSeconds + ' s'
-                    : fixTimestampMs === null || fixTimestampMs > now ? '—' : ((now - fixTimestampMs) / 1000).toFixed(1) + ' s'}</dd></div>
-                  <div><dt><Activity aria-hidden />Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' ? '—'
-                    : motionPermission === 'granted' ? 'Erlaubt' : motionPermission === 'denied' ? 'Gesperrt' : 'Ohne'}</dd></div>
-                </dl> : <>
-                <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
-                <div className="runnit-ghost-metric"><span>GPS GENAUIGKEIT</span><strong>{accuracyM === null ? '—' : safeNumber(accuracyM,1) + ' m'}</strong></div>
-                <div className="runnit-ghost-metric">
-                  <span>LETZTER GPS-FIX</span>
-                  <strong>{fixTimestampMs === null ? '—' : Math.max(0, (now - fixTimestampMs) / 1000).toFixed(1) + ' s alt'}</strong>
-                </div>
-                {fixIssue !== 'ready' && fixIssue !== 'missing' && (
-                  <p className="runnit-ghost-small" role="status">{ghostGpsFixNotice({ issue: fixIssue,
-                    ageMs: fixTimestampMs === null ? null : now - fixTimestampMs, accuracyM })}</p>
-                )}
-                <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{motionPermission.toUpperCase()}</strong></div>
-                </>}
-                {street && <p className="runnit-ghost-status" role="status">{searching && searchSeconds >= 7
-                  ? 'Noch kein GPS-Signal. Geh ins Freie und prüfe „Genauer Standort“ in den Ortungsdiensten.' : notice}</p>}
-                {phase === 'confirm-gps' ? (
-                  <button className="race-arcade-primary" type="button" disabled={needsGhost}
-                    onClick={() => confirmGpsRef.current?.()}>GPS AKTIVIEREN »</button>
-                ) : phase === 'checking' ? (
-                  <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
-                ) : phase === 'error' && recovery === 'session' ? (
-                  <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
-                ) : phase !== 'ready' ? (
-                  <button className="race-arcade-primary" type="button"
-                    disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
-                    {phase === 'acquiring' ? street ? 'GPS ERNEUT PRÜFEN »' : 'FRISCHEN GPS-FIX ANFORDERN »' : 'SENSOREN FREIGEBEN »'}
+                <section className="runnit-ghost-card">
+                  {!street && <p className="runnit-ghost-kicker">01 // WÄHLE DEINE DISTANZ</p>}
+                  <div className="runnit-ghost-targets" role="group" aria-label="Distanz">
+                    {SPRINT_DISTANCES.map(meters => (
+                      <button type="button" key={meters} onClick={() => setTarget(meters)}
+                        className={target === meters ? 'selected' : ''}
+                        disabled={phase === 'acquiring'||Boolean(shared&&shared.distance!==meters)} aria-pressed={target === meters}>
+                        {meters}<small>M</small>
+                      </button>
+                    ))}
+                  </div>
+                  {street && <div className="sprint-mode" role="group" aria-label="Sprintmodus">
+                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Solo</button>
+                    <button className="runnit-ghost-secondary" aria-pressed={mode === 'ghost'} onClick={() => setMode('ghost')}>Ghost</button>
+                  </div>}
+                  {street ? <dl className="st-reception" aria-label="Sensor-Check">
+                    <div><dt><LocateFixed aria-hidden />GPS</dt><dd className="st-signal">{accuracyM !== null && accuracyM >= 0
+                      ? '± ' + safeNumber(accuracyM,1) + ' m'
+                      : searching ? 'Suche …' : phase === 'error' ? 'Kein Fix' : 'Inaktiv'}</dd></div>
+                    <div><dt><Timer aria-hidden />{searching ? 'Wartezeit' : 'Letzter Fix'}</dt><dd className="st-signal">{searching
+                      ? searchSeconds + ' s'
+                      : fixTimestampMs === null || fixTimestampMs > now ? '—' : ((now - fixTimestampMs) / 1000).toFixed(1) + ' s'}</dd></div>
+                    <div><dt><Activity aria-hidden />Bewegung</dt><dd>{phase === 'idle' || phase === 'checking' ? '—'
+                      : motionPermission === 'granted' ? 'Erlaubt' : motionPermission === 'denied' ? 'Gesperrt' : 'Ohne'}</dd></div>
+                  </dl> : <>
+                  <p className="runnit-ghost-kicker">02 // SENSOR-CHECK</p>
+                  <div className="runnit-ghost-metric"><span>GPS GENAUIGKEIT</span><strong>{accuracyM === null ? '—' : safeNumber(accuracyM,1) + ' m'}</strong></div>
+                  <div className="runnit-ghost-metric">
+                    <span>LETZTER GPS-FIX</span>
+                    <strong>{fixTimestampMs === null ? '—' : Math.max(0, (now - fixTimestampMs) / 1000).toFixed(1) + ' s alt'}</strong>
+                  </div>
+                  {fixIssue !== 'ready' && fixIssue !== 'missing' && (
+                    <p className="runnit-ghost-small" role="status">{ghostGpsFixNotice({ issue: fixIssue,
+                      ageMs: fixTimestampMs === null ? null : now - fixTimestampMs, accuracyM })}</p>
+                  )}
+                  <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{motionPermission.toUpperCase()}</strong></div>
+                  </>}
+                  {street && <p className="runnit-ghost-status" role="status">{searching && searchSeconds >= 7
+                    ? 'Noch kein GPS-Signal. Geh ins Freie und prüfe „Genauer Standort“ in den Ortungsdiensten.' : notice}</p>}
+                  {street && needsGhost && !recovery && phase !== 'checking' ? (
+                    <button className="race-arcade-primary" type="button" onClick={() => setMode('solo')}>
+                      ZUM SOLO-LAUF »
+                    </button>
+                  ) : phase === 'confirm-gps' ? (
+                    <button className="race-arcade-primary" type="button" disabled={needsGhost}
+                      onClick={() => confirmGpsRef.current?.()}>GPS AKTIVIEREN »</button>
+                  ) : phase === 'checking' ? (
+                    <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
+                  ) : phase === 'error' && recovery === 'session' ? (
+                    <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
+                  ) : phase !== 'ready' ? (
+                    <button className="race-arcade-primary" type="button"
+                      disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
+                      {phase === 'acquiring' ? street ? 'GPS ERNEUT PRÜFEN »' : 'FRISCHEN GPS-FIX ANFORDERN »' : 'SENSOREN FREIGEBEN »'}
+                    </button>
+                  ) : (
+                    <button className="race-arcade-primary" type="button" disabled={needsGhost} onClick={beginCountdown}>
+                      <Play size={20} className="inline mr-2" /> {street ? label + ' STARTEN »' : 'GHOST RUN STARTEN »'}
+                    </button>
+                  )}
+                  {phase === 'error' && recovery === 'duel' && (
+                    <Link className="runnit-ghost-secondary" to="/map?view=list">ZUM AKTIVEN DUELL</Link>
+                  )}
+                  {phase === 'error' && !recovery && window.self !== window.top && (
+                    <a className="runnit-ghost-secondary" target="_blank" rel="noopener noreferrer" href={window.location.href}>DIREKT IM BROWSER ÖFFNEN</a>
+                  )}
+                  {street && <Link className="sr-demo-link" onClick={rememberSprint} to={'/demo?distance='+target+'&view=stadium'} state={{fromPicker:true}}>
+                    <Play size={16} aria-hidden /> Rennvorschau ohne GPS
+                  </Link>}
+                  <button type="button" className="runnit-ghost-secondary"
+                    onClick={toggleSound}>
+                    {street && (soundEnabled ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />)}
+                    START- UND ZIELTON: {soundEnabled ? 'AN' : 'AUS'}
                   </button>
-                ) : (
-                  <button className="race-arcade-primary" type="button" disabled={needsGhost} onClick={beginCountdown}>
-                    <Play size={20} className="inline mr-2" /> {street ? label + ' STARTEN »' : 'GHOST RUN STARTEN »'}
-                  </button>
-                )}
-                {phase === 'error' && recovery === 'duel' && (
-                  <Link className="runnit-ghost-secondary" to="/map?view=list">ZUM AKTIVEN DUELL</Link>
-                )}
-                {phase === 'error' && !recovery && window.self !== window.top && (
-                  <a className="runnit-ghost-secondary" target="_blank" rel="noopener noreferrer" href={window.location.href}>DIREKT IM BROWSER ÖFFNEN</a>
-                )}
-                {street && <Link className="sr-demo-link" to={'/demo?distance='+target} state={{fromPicker:true}}>
-                  <Play size={16} aria-hidden /> Rennvorschau ohne GPS
-                </Link>}
-                <button type="button" className="runnit-ghost-secondary"
-                  onClick={toggleSound}>
-                  {street && (soundEnabled ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />)}
-                  START- UND ZIELTON: {soundEnabled ? 'AN' : 'AUS'}
-                </button>
-                <label className="runnit-ghost-optin">
-                  <input type="checkbox" checked={saveToAccount} onChange={event => changeSavePreference(event.target.checked)} />
-                  <span>{street ? 'Privat im Konto speichern. Dein bester Ghost bleibt auf diesem Gerät.' : 'Private Messzusammenfassung nach Laufende in meinem Konto speichern.'}</span>
-                </label>
-                {!street && <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>}
-              </section>
+                  {!street && saveOption}
+                  {!street && <p className="runnit-ghost-small">Keine Ranglistenwertung. Keine Roh-GPS-Koordinaten oder IMU-Rohdaten auf dem Server. Den vollständigen Messverlauf kannst du anschließend als JSON herunterladen.</p>}
+                </section>
+                {street && saveOption}
+              </>
             )}
 
             {phase === 'running' && (
