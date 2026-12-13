@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, CloudUpload, CircleAlert, RotateCcw } from 'lucide-react'
 import type { SprintGhost } from '../../lib/sprintGhost'
+import { pendingTrace, uploadOnce } from './pendingTrace'
 import { api, sessionOwner, sessionSignal } from '../api'
 
 type Props={
@@ -29,9 +30,10 @@ export default function DuelReceipt({userId,duelId,distance,replay,stored:saved,
     // the same session and is cancelled if that session ends.
     const save=async()=>{
       try{
-        const result=await api<{complete:boolean}>('run.save',{
+        const result=await uploadOnce(replay,attempt>0,()=>api<{complete:boolean}>('run.save',{
           duelId,distance,ms:replay.timeMs,points:replay.points.map(({ms,m})=>({ms,m}))
-        },sessionSignal)
+        },sessionSignal))
+        if(result.complete===true)pendingTrace.confirmed(replay)
         if(!active())return
         if(result.complete===true)onSaved(replay.timeMs)
         else set('invalid')

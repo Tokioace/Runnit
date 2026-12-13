@@ -1,8 +1,10 @@
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
 import Result from '../../street/Result';
+import { pendingTrace } from '../../street/live/pendingTrace';
+import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
 import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
@@ -36,6 +38,7 @@ type Props = {
   targetDistanceM: number;
   isDemo: boolean;
   submissionError: string | null;
+  startedAt: number;
   replay?: SprintGhost | null;
   replayIssue?: ReplayIssue | null;
   referenceReport?: DuelReferenceReport;
@@ -62,7 +65,7 @@ function displayRunnerName(value: unknown): string {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose, replay, replayIssue,
+  onRetrySubmit, onAbort, onClose, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [rows, setRows] = useState<DuelResultRow[]>([]);
@@ -71,6 +74,12 @@ export default function DuelFinishScreen({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryBusy, setRetryBusy] = useState(false);
   const [abortBusy, setAbortBusy] = useState(false);
+  const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
+  // Retain this view's copy for the result player after acknowledgement.
+  const restored = useMemo(() => streetFinish && sessionOwner() === userId
+    ? pendingTrace.read({userId, duelId, startedAt, targetDistanceM}) : undefined,
+    [streetFinish, userId, duelId, startedAt, targetDistanceM]);
+  const replay = restored ?? liveReplay;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [savedMs, setSavedMs] = useState<number>();
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -205,13 +214,17 @@ export default function DuelFinishScreen({
   const ownTimeConfirmed = status === 'matched' && mine !== undefined;
   const confirmed = import.meta.env.MODE === 'street' && !isDemo && status === 'completed' && completed && mine && other;
   const consistent = replay && replay.timeMs === mine?.time_ms && replay.points[replay.points.length - 1]?.m === targetDistanceM;
-  const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
   const waiting = streetFinish && status === 'matched' && mine !== undefined;
   const hasReceipt = mine?.trace_complete === true || (savedMs !== undefined && savedMs === mine?.time_ms);
   const showReceipt = streetFinish && mine?.distance_m === targetDistanceM &&
     (status === 'matched' || status === 'completed');
   const comparable = mine?.eligible === 1 && other?.eligible === 1;
   const traceAtRisk = streetFinish && status === 'completed' && replay && !hasReceipt && !comparable;
+  useEffect(() => {
+    if (streetFinish && (hasReceipt || comparable || status === 'abandoned' || status === 'unavailable')) {
+      pendingTrace.discard(userId, duelId);
+    }
+  }, [status, hasReceipt, comparable, streetFinish, userId, duelId]);
   const showFinishStage = streetFinish && !comparable && (
     status === 'loading' || status === 'matched' || (status === 'completed' && (!completed || !!traceAtRisk))
   );
@@ -276,7 +289,7 @@ export default function DuelFinishScreen({
           </div>
         </div>}
         {showReceipt && !comparable && <DuelReceipt key={JSON.stringify([userId,duelId,mine.time_ms])}
-          userId={userId} duelId={duelId} distance={targetDistanceM} replay={consistent ? replay : undefined}
+          userId={userId} duelId={duelId} distance={targetDistanceM} replay={consistent && (liveReplay || mine.trace_complete === false) ? replay : undefined}
           stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
         {showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>

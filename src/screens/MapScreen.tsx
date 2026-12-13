@@ -1,3 +1,5 @@
+import { pendingTrace } from '../street/live/pendingTrace';
+import { sessionOwner, sessionSignal } from '../street/api';
 import { streetAuthPulse } from '../street/sessionPulse';
 import LiveSprint from '../street/ui/LiveSprint';
 import { createDuelReplay } from '../lib/sprintGhost';
@@ -40,9 +42,9 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import { reconcileOpenRaces, removeRaceById, upsertRealtimeOpenRace, retainRaceSnapshot } from '../lib/reconcileOpenRaces';
 import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, type HostedOpenDuel } from '../db/cancelHostedDuel';
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
-import { readActiveDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
+import { readActiveDuelId as storedDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
-import { readPendingFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
+import { readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import type { RhythmDiagnosticReader } from '../lib/rhythmRaceDiagnostic';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
@@ -59,6 +61,19 @@ import { unlockRaceAudio, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 
 // Types
 const street = import.meta.env.MODE === 'street';
+// Even with storage disabled, reserve this document's outstanding finish
+// before discovery. The server must still confirm account, start and distance.
+function heldFinish(userId: string) {
+  return street && sessionOwner() === userId ? pendingTrace.hint(userId) : undefined;
+}
+function readActiveDuelId(userId: string) {
+  return heldFinish(userId)?.duelId ?? storedDuelId(userId);
+}
+function readPendingFinish(userId: string, duelId: string) {
+  const hint = heldFinish(userId);
+  return hint?.duelId === duelId ? hint : storedFinish(userId, duelId);
+}
+
 
 type Coordinates = {
   lat: number;
@@ -965,6 +980,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
+    if (street) pendingTrace.discard(authUser.id, duelId);
     clearLocalFinishState(duelId);
     matchStartHandledRef.current = null;
     clearDuelLobbyOverlays(duelId);
@@ -1018,6 +1034,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     if (unconfirmedRecoveryHintRef.current === duelId) unconfirmedRecoveryHintRef.current = null;
     forgetActiveDuelId(authUser.id, duelId);
     forgetPendingFinish(authUser.id, duelId);
+    if (street) pendingTrace.discard(authUser.id, duelId);
     matchStartHandledRef.current = null;
     clearLocalFinishState(duelId);
     clearDuelLobbyOverlays(duelId);
@@ -2618,6 +2635,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
                 measurementStartedAt: race.measurementStartedAt ?? race.startedAt,
                 targetDistanceM: race.targetDistanceM, metrics };
               latestFinishPayloadRef.current = payload;
+              if (street && sessionOwner() === payload.userId) {
+                pendingTrace.stage(payload, replay?.result, sessionSignal);
+              }
               rememberPendingFinish(payload);
               void sendFinishedTime(payload);
             }
@@ -2634,6 +2654,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}
           submissionError={finishSubmissionError}
+          startedAt={race.startedAt}
           replay={replay?.result}
           replayIssue={replay?.issue}
           referenceReport={race.referenceReport}

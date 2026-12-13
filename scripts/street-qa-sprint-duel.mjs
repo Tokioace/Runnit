@@ -15,6 +15,9 @@ const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
 const stationary=process.env.STREET_QA_STATIONARY==='1'
 const manualRetry=process.env.STREET_QA_RETRY_TRACE==='manual'
 const retryTrace=manualRetry||process.env.STREET_QA_RETRY_TRACE==='1'
+const spaTrace=process.env.STREET_QA_SPA_TRACE==='1'
+const blockStorage=process.env.STREET_QA_NO_DUEL_STORAGE==='1'
+const delayResults=retryTrace||spaTrace
 const pages=[]
 const errors=[]
 const runners=[]
@@ -40,15 +43,16 @@ async function runner(){
         audit.timeMs=data.body.p_time_ms
         audit.prestart=data.body.p_metrics_json?.usedPrestartFix
       }
-      if(retryTrace&&index&&action==='sprint'&&data.path==='duels'&&data.method==='GET'){
+      if(delayResults&&index&&action==='sprint'&&data.path==='duels'&&data.method==='GET'){
         const response=await route.fetch({maxRedirects:0})
         if(response.ok()&&(await response.json()).some(row=>row.status==='completed'))audit.completed=true
         return route.fulfill({response})
       }
-      if(retryTrace&&index&&action==='sprint'&&data.path==='rpc/get_duel_results'){
+      if(delayResults&&index&&action==='sprint'&&data.path==='rpc/get_duel_results'){
         // A matched read can race the second submit. Fail that stale poll
         // immediately and delay only the first post-completion read.
         if(!audit.completed)return route.abort('failed')
+        audit.delayed=true
         await holdResults
       }
       if(action==='run.save'){
@@ -76,6 +80,7 @@ async function runner(){
       if(!Array.isArray(rows))return
       for(const row of rows){
         if(row.user_id===id){
+          audit.ownTimeRead=true
           if(row.trace_complete===true||row.trace_complete===1)audit.traceRead=true
         }else if('trace_complete' in row)errors.push('opponent trace metadata in results')
       }
@@ -91,7 +96,14 @@ async function runner(){
   }
   id=(await call('register',{name,password:randomUUID()})).id
   // Only test coordinates. Exercise real application timing and server validation.
-  await page.addInitScript(({id,uncertain,stationary})=>{
+  await page.addInitScript(({id,uncertain,stationary,blockStorage})=>{
+    if(blockStorage){
+      const set=Storage.prototype.setItem
+      Storage.prototype.setItem=function(key,value){
+        if(/^runnit:(active-duel|pending-finish):/.test(key))throw new DOMException('Full','QuotaExceededError')
+        return set.call(this,key,value)
+      }
+    }
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
     const fix=()=>({timestamp:Date.now(),coords:{latitude:10+window.moveMeters/111195,longitude:0,accuracy:uncertain&&!document.querySelector('.race-arcade-live')?50:2,altitude:null,heading:null,speed:null,altitudeAccuracy:null}})
     window.moveMeters=0
@@ -114,15 +126,16 @@ async function runner(){
       },
       clearWatch:token=>window.clearInterval(token)
     }})
-  },{id,uncertain,stationary})
+  },{id,uncertain,stationary,blockStorage})
   const account={page,call,name,id,audit}
   runners.push(account)
   return account
 }
 try{
-  const distance=Number(process.env.STREET_QA_DISTANCE||(retryTrace?100:60))
+  const distance=Number(process.env.STREET_QA_DISTANCE||(delayResults?100:60))
   assert.ok([50,60,100].includes(distance))
   if(retryTrace)assert.ok(distance===100&&!uncertain,'lost trace acknowledgement requires a regular 100 m duel')
+  if(spaTrace)assert.ok(!uncertain,'SPA recovery requires a recorded sprint')
   const a=await runner(),b=await runner()
   const sprint=(a,path,body)=>a.call('sprint',{method:'POST',path,body})
   // Only runner B opts into public rematches. Both may review the time.
@@ -158,7 +171,7 @@ try{
       const {singles,watches}=await page.evaluate(()=>({singles:freshRequests,watches:freshWatches}))
       assert.ok(singles<=1&&singles+watches>=1,'a stationary start needs a fresh foreground sample')
     }
-    const rate=i?(retryTrace?3.8:5):6.5
+    const rate=i?(delayResults?3.8:5):6.5
     for(let n=1;n<=(distance+22)*2/rate;n++){
       await page.waitForTimeout(500)
       await page.evaluate(m=>window.moveMeters=m,n*.5*rate)
@@ -172,7 +185,7 @@ try{
     }
     const report=page.getByRole('button',{name:/DIAGNOSE EXPORTIEREN/})
     await report.waitFor({timeout:18000})
-    if(retryTrace&&i){
+    if(delayResults&&i){
       try{
         const leave=page.getByRole('button',{name:'Zur Karte ohne Bestätigung'})
         await leave.click({timeout:9500}).catch(async error=>{
@@ -187,7 +200,7 @@ try{
         assert.equal(await page.getByText('RESULTS // CLOSED',{exact:true}).count(),0)
         await warning.getByRole('button',{name:'Warten'}).click()
         await leave.waitFor()
-      }finally{releaseResults()}
+      }finally{if(!spaTrace)releaseResults()}
     }
     if(retryTrace&&!i){
       const retry=page.getByRole('button',{name:'Laufspur erneut senden'})
@@ -213,13 +226,40 @@ try{
     const diagnostic=JSON.parse(await readFile(file,'utf8'))
     runners[i].audit.gaps=diagnostic.gpsObservationGapCount
     runners[i].audit.recoveries=diagnostic.recoveryEpisodes
+    if(spaTrace&&i){
+      // The diagnostic belongs to the original measurement and is not
+      // restored. Leave while B's first authoritative result is still held.
+      const mapUrl=page.url()
+      try{
+        assert.equal(b.audit.delayed,true)
+        assert.equal(b.audit.submits,1)
+        assert.equal(b.audit.saves,0)
+        assert.ok(!b.audit.ownTimeRead)
+        await page.evaluate(()=>{
+          window.duelDocument=document
+          history.pushState({idx:(history.state?.idx??0)+1,key:'qa-away'},'','/settings')
+          dispatchEvent(new PopStateEvent('popstate',{state:history.state}))
+        })
+        await page.locator('.st-settings').waitFor()
+        assert.ok(await page.evaluate(()=>!dispatchEvent(new Event('beforeunload',{cancelable:true}))),
+          'unsaved trace must still be protected off the map')
+        await page.locator('.race-arcade-finish').waitFor({state:'detached'})
+        assert.equal(b.audit.saves,0)
+      }finally{releaseResults()}
+      await page.goBack()
+      await page.waitForURL(mapUrl)
+      assert.ok(await page.evaluate(()=>window.duelDocument===document),'the same document must survive the route change')
+      await page.locator('.race-arcade-finish').waitFor()
+    }
     if(uncertain){
       await page.getByText(/kein vollständiger GPS-Verlauf/).waitFor({timeout:18000})
       await page.getByText(/Die GPS-Position zum Start fehlt/).waitFor()
       assert.equal(await page.getByText(/^(Sieg!|Niederlage)$/).count(),0)
     }else{
-      await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:retryTrace?35000:18000})
+      await page.getByText(i?'Niederlage':'Sieg!',{exact:true}).waitFor({timeout:delayResults?35000:18000})
     }
+    if(spaTrace)assert.ok(await page.evaluate(()=>dispatchEvent(new Event('beforeunload',{cancelable:true}))),
+      'after acknowledgement the unload warning must be removed')
     await page.screenshot({path:join(folder,'result-'+i+'.png')})
   }))
   for(const runner of [a,b]){
@@ -275,6 +315,16 @@ try{
     assert.equal(a.audit.saves,manualRetry?2:1,'a committed trace must not be sent twice')
     console.log(manualRetry?'PASS early failure and explicit retry, single time submission':'PASS early trace commitment and lost receipt recovered by readback')
   }
+  if(spaTrace){
+    if(!retryTrace){
+      assert.deepEqual(writes,['A-time','B-time'],'B must finish second without duplicate submissions')
+      assert.equal(a.audit.saves,1)
+    }
+    assert.equal(b.audit.submits,1,'returning to the map must not repeat the time submission')
+    assert.equal(b.audit.saves,1,'returning to the map must attach B’s trace exactly once')
+    assert.equal(b.audit.traceRead,true,'B must see its own saved trace after remount')
+    console.log('PASS second finisher returns to the map before first result, one time and one trace submitted')
+  }
   assert.deepEqual(errors,[])
   console.log('PASS',distance,uncertain?'m, missing start evidence prevents comparison':'m, two accounts matched through local API, browser ready checks, live movement, opposite results, both traces saved')
 } catch(error){
@@ -286,4 +336,4 @@ try{
     console.error('Runner '+(index?'B':'A'),JSON.stringify({audit,summary}))
   }
   throw error
-} finally { await browser.close() }
+} finally { releaseResults();await browser.close() }
