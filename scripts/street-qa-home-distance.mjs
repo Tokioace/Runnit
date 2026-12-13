@@ -51,6 +51,27 @@ const layout = page => page.evaluate(async ()=>{
   return [rect('.sr-distances').y,rect('.sr-lights').y,rect('.aero-base').y,
     document.documentElement.scrollHeight,document.documentElement.scrollWidth]
 })
+async function inspectHome(page,role){
+  const issues=[]
+  for(const [width,height] of sizes){
+    await page.setViewportSize({width,height})
+    const [, ,dock,scroll,w]=await layout(page)
+    const cut=await page.locator('.sr-panels :is(button,a,select)').evaluateAll((buttons,dock)=>buttons.flatMap(el=>{
+      const r=el.getBoundingClientRect()
+      const hidden=r.bottom>dock+1||!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      return hidden?[el.className || el.getAttribute('aria-label')||el.textContent]:[]
+    }),dock)
+    const mode=await page.locator('.sr-event select').evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44&&[.15,.85].every(pos=>el===document.elementFromPoint(r.x+r.width*pos,r.bottom-7))
+    })
+    if(!mode)cut.push('Rennmodus')
+    if(cut.length||scroll>height+1||w>width)issues.push([role,width,height,scroll-height,cut])
+    if(cut.length||width===320||width===390||width===568)await shot(page,role+'-'+width+'-'+height)
+  }
+  await page.setViewportSize({width:390,height:844})
+  assert.deepEqual(issues,[])
+}
 async function verifyLinks(page, m, base='') {
   const href = selector => page.locator(selector).getAttribute('href')
   assert.equal(await href('.sr-board-title'),base+'/leaderboard?distance='+m+'&all=1')
@@ -76,6 +97,7 @@ try {
     return {json:{leaders}}
   })
   await shot(guest,'guest')
+  await inspectHome(guest,'guest')
   const panel = await guest.locator('.sr-standings').elementHandle()
   const original = await layout(guest)
   await choose(guest,60)
@@ -124,6 +146,7 @@ try {
   }
   assert.deepEqual(await tight.locator('.sr-standings li strong').allTextContents(),['10,859 s','10,860 s','10,95 s'])
   await shot(tight,'close')
+  await inspectHome(tight,'tight')
   await tight.locator('.sr-board-title').tap()
   await tight.locator('.soc-pressure').waitFor()
   assert.match(await tight.locator('.soc-duo').innerText(),/Light/)
@@ -158,6 +181,7 @@ try {
   assert.equal(await runner.locator('.sr-dna strong').innerText(),'28,8 km/h')
   assert.equal(await runner.locator('.sr-records strong').innerText(),'7,23 s')
   await shot(runner,'profile')
+  await inspectHome(runner,'private')
   await choose(runner,50)
   await ready(runner)
   assert.deepEqual(await layout(runner),personalLayout)

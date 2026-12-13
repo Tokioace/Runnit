@@ -233,7 +233,7 @@ function Dashboard({ userId, name }: HomeProps) {
               <Runner userId={userId} portrait />
             </Link>
             <div className="sr-welcome">
-              <h1 data-long={nickname.length > 10 || undefined}>Hey, {nickname}!</h1>
+              <h1 data-long={nickname.length > 10 || undefined}><i>Hey, </i>{nickname}!</h1>
               {profile ? <Level level={profile.level} xp={profile.xp}/> : <Link to={userId ? '/profile' : '/login'}>{userId ? 'Mein Profil' : 'Jetzt anmelden'} <ChevronRight size={16} aria-hidden /></Link>}
             </div>
             <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label={profile?.city ? profile.city+', Duellkarte öffnen' : 'Duellkarte öffnen'}>

@@ -107,7 +107,7 @@ try{
   await select('.gt header button').first().tap()
   await page.waitForFunction(()=>!window.players[0].paused)
   await select('.aero-dock a').last().click()
-  await select('a[href="/city/stats"]').click()
+  await page.getByRole('link',{name:'Meine Rennen',exact:true}).click()
   await select('.st-ledger button').first().click()
   await select('.st-result').waitFor()
   await shot('history')
