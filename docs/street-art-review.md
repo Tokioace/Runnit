@@ -214,3 +214,7 @@ Direkter Vergleich mit JonasM bei 390 × 844 und 320 × 568 px. In der ersten Fa
 ## V28 · B und F · Persönlicher City-Ghost
 
 Das gewählte Profil führte zu einem anonymen Rookie. Die Startansicht zeigt jetzt Porträt und Ziel aus der Auswahl. Beim Wechsel in die Egoperspektive war der eigene Läufer blau eingefärbt und am rechten Rand angeschnitten. Beide Kameras zeigen nun denselben Rivalen. Vergleich bei 4,27 s im 100-m-Beispiel sowie Kontrolle der Haare und Hosennaht bei JonasM und MaiS. Im Querformat liegen Trainer und Bedienung nebeneinander. In der ruhigen Ansicht verschwindet das Rechteck um die Leuchtfigur. Fünf Formate einschließlich 320 × 504 und 844 × 390 px ohne Überlauf am Ziel. Die Ergebnisgrafik bleibt ein allgemeines Motiv, die Animation keine Aufnahme eines echten Rennens.
+
+## V29 · 1v1 · Im Ziel, vor dem Vergleich
+
+Die Warteansicht trennt die eigene Zielzeit, die Bestätigung der Laufspur und den Ausgang des Duells. Bei einer verspäteten Antwort gibt es keine leere Platzierung und keine falsche Abschlussmeldung. Die erste Version schnitt die führende Person rechts an. Die korrigierte Bildfläche ist an der rechten oberen Ecke verankert und in der Höhe an die Breite gebunden. Browservergleich bei 320 × 504, 390 × 844 und 430 × 932. Die Warteansicht bietet weder vorzeitige Siegesanimation noch eine Navigation direkt zur nächsten Herausforderung.

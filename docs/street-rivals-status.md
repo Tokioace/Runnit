@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V28 · Code der Web-App `a5053d81` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V29 · Code der Web-App `1e88d918` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V28
+## Aktueller Prüfstand V29
+
+- Nach Bestätigung von Teilnehmer, Strecke und Zeit übermittelt die erste Person die eigene Folge aus verstrichener Zeit und Metern. Die Serverantwort verrät nur den Status der eigenen Spur. Eine neue Statusabfrage wartet auch bei laufendem Poll auf eine frische Antwort. Nur die Spur kann nach einem Fehler separat erneut gesendet werden. Vor unbestätigtem Ausstieg erfolgt eine Warnung. Keine GPS-Grenzen, Produktionsdaten oder Regeln der Zeitmessung geändert.
+- Zwei lokale Chromium-Konten mit simuliertem GPS. 100 m mit verloren gegangener Antwort nach Speicherung und mit Ausfall vor Speicherung, 60 m mit Wiederaufnahme nach unterbrochenem Countdown, 50 m ohne gültige Startposition. Der letzte Fall erhielt keine Vergleichswertung. Im Review zusätzlich eine verzögerte Ergebnisabfrage beim zweiten Finisher nachgestellt. Der frühere 100-m-Ausfall ist damit nicht abschließend erklärt. Vor der Bestätigung im Browser erzwungenes Neuladen oder Schließen kann die Spur weiterhin verlieren.
+- TypeScript, beide Builds, 1.717 Tests, neun gebündelte API-Prüfungen. Nach der letzten Korrektur der Warteansicht erneut Street-Build, TypeScript, 57 gezielte Tests, Verlauf und 100-m-Browsertest. Kein Praxistest. Geräteprüfung mit Funkloch und getrennten iPhones bleibt offen.
+- Nächster Schritt im isolierten Zweig ist die Rennauswahl mit passenden persönlichen Zielen und einem klaren Unterschied zwischen privaten, öffentlichen und fiktiven Zeiten.
+
+## V28
 
 - Ein Demo-Ghost behält den im Profil oder in der Rangliste gewählten City-Runner inklusive Reaktion und Zielzeit. Die Rangliste liefert je nach Filter Monatszeit oder Gesamtzeit. Beide simulierten Bahnen folgen nach dem Start der gleichen Kurve. Keine Übernahme ins Konto oder in die Rangliste.
 - Porträts und beide WebGL-Kameras nutzen die gleichen sieben Outfit-Definitionen. Das Sprintmodell ist gegenüber dem Creator vereinfacht. Der Wechsel zwischen beiden Perspektiven übernimmt die Zeit und nutzt denselben Kontext. Ohne WebGL oder bei reduzierter Bewegung bleibt die allgemeine Illustration.
 - TypeScript, beide Builds, 1.715 Tests, neun gebündelte API-Prüfungen. Nach der letzten Korrektur an Haaren und Nähten zusätzlich Street-Build, TypeScript, vier City-Gegner in beiden Kameras und neun Introeinstellungen. Profil, Monatsliste, Rückkehr, ein echtes Anfrageformular mit Testdaten ohne Versand sowie anonyme Ghosts und Revanchen getrennt in Chromium geprüft. Die Fingerzeiten im Bildvergleich sind Testeingaben. Keine Geräte- oder Leistungsfreigabe.
-- Nächster Schritt im isolierten Zweig ist die Diagnose des ausstehenden 100-m-Falls bei zwei fehlenden Spuren. Ankunft beider Zeiten, ausreichende Messpunkte und Zugriff auf die Daten getrennt prüfen. Keine Schwellen oder Rennregeln verändern.
 
 ## V27
 
@@ -155,7 +161,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V28 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V29 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
