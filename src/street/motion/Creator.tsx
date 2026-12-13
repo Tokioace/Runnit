@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
-  Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
+  Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { choices, getLook, saveLook, type Identity, type Look } from './settings';
 import { api } from '../api';
-import Runner, {type Frame} from './Runner';
+import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
+import Studio, {type Capture} from './studio/Studio';
 
 const parts: [keyof Look, string][] = [
   ['face', 'Gesicht'], ['skin','Hautton'], ['hair','Frisur'], ['tint','Haarfarbe'], ['build','Körperbau'],
@@ -49,6 +50,8 @@ export default function Creator({ userId }: Identity) {
   return <Editor key={userId} userId={userId}/>;
 }
 function Editor({ userId }: Identity) {
+  const studio=useRef<Capture>(null);
+  const [canTurn,enable]=useState(false);
   const [look, set] = useState(() => getLook(userId));
   const [field, select] = useState<keyof Look>('top');
   const [history,remember] = useState<Look[]>([]);
@@ -112,10 +115,7 @@ function Editor({ userId }: Identity) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <div className="kit-preview" data-frame={frame}>
-          <div className="kit-shadow" aria-hidden/>
-          <Runner key={frame} look={look} frame={frame} className="kit-model"/>
-        </div>
+        <Studio ref={studio} onAvailable={enable} userId={userId} look={look} frame={frame}/>
         <div className="kit-gallery">
           {field!=='build'&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
@@ -125,11 +125,13 @@ function Editor({ userId }: Identity) {
               return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
                 className={swatch?'kit-colour':'kit-piece'} aria-label={swatch?.[i]??value}>
                 {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
-                  <span aria-hidden><Runner look={{...look,[field]:i}} frame={closeup[field]}/></span>}
+                  <span aria-hidden><img src={`/street/kit/${field}-${i}.webp`} alt=""/></span>}
                 {active&&<Check size={16} aria-hidden/>}
               </button>;
             })}
           </div>
+          {canTurn?<button className="kit-glass kit-spin" type="button" onClick={()=>studio.current?.rotate()}
+            aria-label="Runner um 45 Grad drehen"><Rotate3D aria-hidden size={19}/>360°</button>:<span className="kit-static">2D</span>}
         </div>
         <div className="kit-selector">
           <div role="group" aria-label="Kategorie" className="kit-tabs">
@@ -145,7 +147,11 @@ function Editor({ userId }: Identity) {
       </section>
       <div className="kit-actions">
         <button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
-        <button className="aero-cta" onClick={() => notify(saveLook(userId, look) ? 'Auf diesem Gerät gespeichert.' : 'Speichern nicht möglich. Prüfe deinen Browserspeicher.')}>
+        <button className="aero-cta" onClick={() => {
+          if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}
+          studio.current?.remember();
+          notify('Auf diesem Gerät gespeichert.');
+        }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
       </div>

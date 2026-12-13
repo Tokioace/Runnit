@@ -1,5 +1,5 @@
 import { useId, useMemo, useSyncExternalStore } from 'react';
-import { choices, getLook, type Identity, type Look } from './settings';
+import { choices, getLook, readPref, type Identity, type Look } from './settings';
 
 let revision = 0;
 function subscribe(repaint: () => void) {
@@ -13,8 +13,8 @@ function subscribe(repaint: () => void) {
 }
 const snapshot = () => revision;
 
-// A single illustration in body coordinates. The picker, replay, and profile
-// change the camera, not the proportions or colours of the actual character.
+// Lightweight fallback when a device cannot render or cache the local kit.
+// No image or identifying data is sent to another account.
 export type Frame = 'head' | 'portrait' | 'body' | 'top' | 'legs' | 'shoes';
 const frames:Record<Frame,string> = {
   head:'92 0 142 122', portrait:'65 0 195 190', body:'-9 0 338 724',
@@ -37,6 +37,23 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const base = choices.fabric[kit.fabric], trim = choices.accent[kit.accent];
   const scale = [.88, 1, 1.14][kit.build];
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
+  const image = useMemo(() => {
+    if (frame || !['body','portrait','head'].includes(camera)) return;
+    if (!look && !readPref(userId,'runner')) {
+      const viewport = camera==='body'?'0 0 464 1000':camera==='portrait'?'45 0 300 292':'105 0 167 144';
+      return {viewport, width:464, height:1000, src:'/street/debut.webp'};
+    }
+    try {
+      const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
+      if(!art || JSON.stringify(kit)!==JSON.stringify(art.look))return;
+      const src=art[camera];
+      if(typeof src!=='string' || src.length>300000 || !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src))return;
+      const width=camera==='body'?176:160, height=camera==='body'?376:160;
+      return {viewport:'0 0 '+width+' '+height, width,height,src};
+    } catch { return; }
+  },[frame,camera,userId,look,kit,change]);
+  if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
+    data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}/></svg>;
   const legs = camera === 'body' || camera === 'legs' || camera === 'shoes';
   const upper = camera !== 'head' && camera !== 'shoes';
   const ink='#060f26', light='#e7faff', blue='#5ddaff';

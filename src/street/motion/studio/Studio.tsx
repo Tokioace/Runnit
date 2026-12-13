@@ -1,0 +1,167 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import Runner, {type Frame} from '../Runner';
+import { writePref, type Identity, type Look } from '../settings';
+import { frameFor, renderer, type Lens } from './renderer';
+
+type Props = Identity & { look:Look; frame:Frame; onAvailable:(enabled:boolean)=>void };
+type Device = ReturnType<typeof renderer>;
+export type Capture = { remember:()=>void; rotate:()=>void };
+
+function animate(canvas:HTMLCanvasElement,gpu:Device){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let visible=true;
+  let dragging=false, from=0, yaw=-.55, targetYaw=-.55, pending=0, previous=0;
+  let frame:Frame='body', lens:Lens, target:Lens;
+  function paint(time:number) {
+    pending=0;
+    if(document.hidden||!visible)return;
+    const dt=Math.max(0,Math.min(50,time-previous));
+    const moving=Math.abs(yaw-targetYaw)>.001 || Math.abs(target.height-lens.height)>.01 || Math.abs(target.y-lens.y)>.01;
+    if(!moving&&dt<32&&!reduced.matches){wake();return;}
+    previous=time;
+    const ease=reduced.matches||!moving?1:1-Math.exp(-dt/(dragging?36:89));
+    for(const prop of Object.keys(target) as (keyof Lens)[]) lens[prop]+=(target[prop]-lens[prop])*ease;
+    yaw+=(targetYaw-yaw)*ease;
+    gpu.draw(lens,yaw,reduced.matches?0:time/1000);
+    if(!reduced.matches)wake();
+  }
+  function wake(){
+    if(!pending&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
+  }
+  const fitted=()=>frameFor(frame,canvas.width/canvas.height);
+  function resize() {
+    const density=Math.min(2,window.devicePixelRatio||1);
+    canvas.width=Math.max(184,Math.round(canvas.clientWidth*density));
+    canvas.height=Math.max(384,Math.round(canvas.clientHeight*density));
+    target=fitted(); lens={...target}; wake();
+  }
+  function down(event:PointerEvent){
+    if(!event.isPrimary)return;
+    dragging=true;
+    canvas.setPointerCapture(event.pointerId);
+    from=event.clientX;
+  }
+  function drag(event:PointerEvent){
+    if(!event.isPrimary||!dragging)return;
+    targetYaw+=(event.clientX-from)*Math.PI*1.63/canvas.clientWidth;
+    from=event.clientX;
+    wake();
+  }
+  function up(event:PointerEvent){ if(event.isPrimary)dragging=false; }
+  function rotate(step=1){targetYaw+=step*Math.PI/4;wake();}
+  function key(event:KeyboardEvent){
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+      event.preventDefault();
+      rotate(event.key==='ArrowRight'?1:-1);
+    }
+    if(event.key==='Home'){targetYaw=-.55;wake();}
+  }
+  canvas.addEventListener('pointerdown',down);
+  canvas.addEventListener('pointermove',drag);
+  canvas.addEventListener('pointerup',up);
+  canvas.addEventListener('pointercancel',up);
+  canvas.addEventListener('keydown',key);
+  const size=new ResizeObserver(resize);
+  size.observe(canvas);
+  const visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;wake();});
+  visibility.observe(canvas);
+  document.addEventListener('visibilitychange',wake);
+  reduced.addEventListener('change',wake);
+  resize();
+  return {
+    wake,rotate,
+    restore(){gpu.draw(lens,yaw,reduced.matches?0:previous/1000);},
+    aim(next:Frame) {
+      if(next!==frame){
+        frame=next;
+        const yaw=frame==='shoes'?-1.37:-.55;
+        targetYaw=yaw+Math.round((targetYaw-yaw)/(2*Math.PI))*2*Math.PI;
+        target=fitted();
+      }
+      wake();
+    },
+    stop(){
+      size.disconnect();
+      visibility.disconnect();
+      document.removeEventListener('visibilitychange',wake);
+      reduced.removeEventListener('change',wake);
+      canvas.removeEventListener('pointerdown',down);
+      canvas.removeEventListener('pointermove',drag);
+      canvas.removeEventListener('pointerup',up);
+      canvas.removeEventListener('pointercancel',up);
+      canvas.removeEventListener('keydown',key);
+      if(pending)cancelAnimationFrame(pending);
+    },
+  };
+}
+
+const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable},ref){
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const device=useRef<Device>();
+  const camera=useRef<ReturnType<typeof animate>>();
+  const [active,enable]=useState(false);
+  useEffect(()=>{onAvailable(active);},[active,onAvailable]);
+  useEffect(()=>{
+    const surface=canvas.current;
+    function stop(){
+      camera.current?.stop();
+      camera.current=undefined;
+      device.current?.dispose();
+      device.current=undefined;
+    }
+    function start(){
+      try{
+        device.current=renderer(surface);
+        if(device.current)camera.current=animate(surface,device.current);
+        enable(!!device.current);
+      }catch{stop();enable(false);}
+    }
+    function lost(event:Event){event.preventDefault();stop();enable(false);}
+    surface.addEventListener('webglcontextlost',lost);
+    surface.addEventListener('webglcontextrestored',start);
+    start();
+    return ()=>{
+      surface.removeEventListener('webglcontextlost',lost);
+      surface.removeEventListener('webglcontextrestored',start);
+      stop();
+    };
+  },[]);
+  useEffect(()=>{
+    const gpu=device.current;
+    if(!active||!gpu)return;
+    gpu.fit(look);
+    camera.current.wake();
+  },[active,look]);
+  useEffect(()=>{
+    if(active)camera.current?.aim(frame);
+  },[active,frame]);
+  useImperativeHandle(ref,()=>({
+    rotate:()=>camera.current?.rotate(),
+    remember(){
+      const gpu=device.current;
+      if(!gpu||!active)return;
+      // Cache art locally, keyed to this exact appearance. Lists and races
+      // consume only the resulting portrait, with no extra WebGL context.
+      try {
+        const target=document.createElement('canvas');
+        function capture(frame:Frame,width:number,height:number){
+          target.width=width;target.height=height;
+          gpu.copy(target,frame,-.44);
+          return target.toDataURL('image/webp',.94);
+        }
+        const body=capture('body',176,376);
+        const portrait=capture('portrait',160,160);
+        const head=capture('head',144,144);
+        writePref(userId,'runnerArt',JSON.stringify({body,portrait,head,look}));
+      }catch{ /* Artwork is an optional cache. The preference has already been saved. */ }
+      finally{ camera.current.restore(); }
+    }
+  }));
+  return <div className="kit-preview" data-frame={frame}>
+    <div className="kit-shadow" aria-hidden/>
+    <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
+      aria-label="Persönlicher Runner in 3D. Zum Drehen wischen oder Pfeiltasten verwenden." ref={canvas}/>
+    {!active&&<Runner key={frame} look={look} frame={frame} className="kit-model"/>}
+  </div>;
+});
+export default Studio;

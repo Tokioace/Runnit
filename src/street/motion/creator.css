@@ -118,7 +118,7 @@
   background-image:linear-gradient(164deg,#fff9,transparent 30%,#0002 50%,transparent 55%,#0005 100%);
 }
 .kit-samples .kit-piece span { position:absolute; inset:0; display:grid; place-items:center; }
-.kit-piece span svg { height:100%;width:100%; }
+.kit-piece span img { height:100%;width:100%;object-fit:contain; }
 .run-atelier .kit-samples button[aria-pressed=true] {
   border-color:#efffb8;
   box-shadow:0 0 11px #c4ff00c9;
@@ -226,4 +226,37 @@
   .kit-options button,.kit-samples button{transition:box-shadow .16s ease, transform .15s ease-out}
   .kit-options button:active,.kit-samples button:active{ transform:scale(.94) }
   @keyframes kit-enter { from{transform:translateY(5px) scale(.96);opacity:.2} }
+}
+
+.kit-canvas {
+  position:absolute; inset:0 auto 0 50%; width:calc(100% + var(--rail)*1.5);
+  height:100%; transform:translateX(-50%); touch-action:pan-y;
+  pointer-events:auto; cursor:grab; user-select:none;
+}
+.kit-canvas:active {cursor:grabbing}
+.kit-canvas:focus-visible {outline:2px solid white;outline-offset:-2px;border-radius:22px}
+.kit-preview:not([data-frame="body"]) .kit-canvas {mask-image:linear-gradient(transparent,black 7% 84%,transparent)}
+.kit-preview[data-frame="portrait"] .kit-canvas {mask-image:linear-gradient(black 80%,transparent)}
+.kit-preview[data-frame="shoes"] .kit-canvas {mask-image:linear-gradient(transparent,black 16%)}
+.run-atelier .kit-spin, .kit-static {
+  flex-direction:column; gap:0;
+  color:#e7fbff; font:italic 780 .76rem/1 var(--aero-font); text-shadow:0 1px 3px #001137;
+  border-radius:20px; padding:0 6px; background:radial-gradient(ellipse,#00356dda,transparent 71%);
+}
+
+.kit-studio:has(.kit-spin) .kit-shadow{
+  bottom:1.75%; height:5%;left:0;right:0;
+  background:radial-gradient(closest-side at 25% 52%,#011132bd,transparent),
+    radial-gradient(closest-side at 75% 55%,#010e29b5,transparent),
+    radial-gradient(closest-side,#001735e6,#052f5099 60%,transparent);
+}
+.run-atelier .kit-spin:active{color:var(--aero-lime)}
+@media(max-height:754px) {
+  .run-atelier .kit-gallery{top:52%; gap:4px;}
+  .run-atelier .kit-gallery .kit-samples{gap:2px; padding:2px}
+  .run-atelier .kit-gallery .kit-piece{max-height:52px}
+  .run-atelier .kit-gallery .kit-colour{max-height:44px}
+}
+@media(max-height:610px) {
+  .run-atelier .kit-gallery{top:55%}
 }
