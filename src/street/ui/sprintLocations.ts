@@ -95,10 +95,15 @@ export function sprintFinish(track: Track, distance: Distance): Point {
   return at(high);
 }
 
-export async function nearbyTracks(signal: AbortSignal) {
-  const {coords} = await withRequestDeadline(() => new Promise<GeolocationPosition>((resolve,reject) =>
-    navigator.geolocation.getCurrentPosition(resolve,reject,{ enableHighAccuracy:false, timeout:10000, maximumAge:60000 })
+export async function nearbyTracks(signal: AbortSignal, resumeAt = 0) {
+  const {coords,timestamp} = await withRequestDeadline(() => new Promise<GeolocationPosition>((resolve,reject) =>
+    navigator.geolocation.getCurrentPosition(resolve,reject,{ enableHighAccuracy:false, timeout:10000, maximumAge:resumeAt ? 0 : 60000 })
   ),15000,signal);
+  // A device may replay a cached fix even when asked for a fresh one.
+  if (document.visibilityState !== 'visible' ||
+      (resumeAt && (!Number.isFinite(timestamp) || timestamp < resumeAt || timestamp > Date.now()))) {
+    throw Object.assign(Error('Kein aktueller Standort'), {code:2});
+  }
   const center: Point = [coords.longitude,coords.latitude];
   const query = locationQuery(center);
   return withRequestDeadline(async requestSignal => {

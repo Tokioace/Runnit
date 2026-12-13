@@ -1,6 +1,6 @@
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint } from './sprintSelection';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
@@ -8,6 +8,7 @@ import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
 import { getSprintGhost, ghostKey } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { api } from '../api';
+import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
 import { cityMode } from '../city/mode'
@@ -81,9 +82,50 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
   const [error, setError] = useState('');
   const [hidden, hide] = useState<number[]>([]);
   const request = useRef<AbortController>();
-  useEffect(() => () => request.current?.abort(), []);
+  const away = useRef(false);
+  const resumeAt = useRef(0);
+  useLayoutEffect(() => {
+    // A one-shot GPS callback cannot be cancelled. Retire the entire search,
+    // including any in-flight Overpass request, before accepting another tap.
+    const retire = () => {
+      resumeAt.current = Date.now();
+      if (!request.current) return;
+      request.current.abort();
+      request.current = undefined;
+      setBusy(false);
+      setError('Suche pausiert. Starte sie bei Bedarf erneut.');
+    };
+    const visibility = () => {
+      if (document.visibilityState !== 'visible') retire();
+      else resumeAt.current = Date.now();
+    };
+    const leave = () => { away.current = true; retire(); };
+    const restore = () => {
+      if (away.current) resumeAt.current = Date.now();
+      away.current = false;
+    };
+    const account = (event:StorageEvent) => { if (event.key === streetAuthPulse) retire(); };
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',leave);
+    window.addEventListener('pageshow',restore);
+    window.addEventListener('storage',account);
+    return () => {
+      request.current?.abort();
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',leave);
+      window.removeEventListener('pageshow',restore);
+      window.removeEventListener('storage',account);
+    };
+  }, []);
+  function closeSearch() {
+    request.current?.abort();
+    request.current = undefined;
+    setBusy(false);
+    show(false);
+    dialog.current?.close();
+  }
   async function search() {
-    if (request.current) return;
+    if (request.current || away.current || document.visibilityState !== 'visible') return;
     const controller = request.current = new AbortController();
     setBusy(true);
     if(!dialog.current?.open)dialog.current?.showModal();
@@ -91,7 +133,7 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
     setTracks(undefined);
     setError('');
     try {
-      const result = await nearbyTracks(controller.signal);
+      const result = await nearbyTracks(controller.signal,resumeAt.current);
       if (!controller.signal.aborted) { setTracks(result); select(undefined); }
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason?.code === 1
@@ -113,13 +155,13 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
       <Crosshair size={19} aria-hidden />In der Nähe suchen
     </button>
     <dialog ref={dialog} className="sr-search" aria-labelledby="sr-search-title"
-      onClose={()=>{ request.current?.abort(); request.current=undefined; setBusy(false); show(false); }}>
+      onCancel={closeSearch} onClose={()=>{ if (!dialog.current?.open) closeSearch(); }}>
       <header>
         <h2 className="aero-title" id="sr-search-title"><MapPin aria-hidden/>{distance} m · Laufbahnen</h2>
-        <button type="button" className="aero-button" aria-label="Suche schließen" onClick={()=>dialog.current?.close()}><X size={20}/></button>
+        <button type="button" className="aero-button" aria-label="Suche schließen" onClick={closeSearch}><X size={20}/></button>
       </header>
       <div role="status">{busy?'Suche Bahnen mit mindestens '+(distance+20)+' m Länge …':error || (tracks && !track ? 'Keine passenden Kartendaten für '+distance+' m. Nutze nur eine dir bekannte freie Bahn.' : '')}</div>
-      {busy&&<button className="aero-button" onClick={()=>dialog.current?.close()}>Suche abbrechen</button>}
+      {busy&&<button className="aero-button" onClick={closeSearch}>Suche abbrechen</button>}
       {!busy&&!track&&<>
         <button className="aero-button" onClick={search}><Crosshair size={18}/>Erneut suchen</button>
         <Link className="sr-race-alt" to="/routes?create=1"><Route aria-hidden />Eigene Street Route planen<ChevronRight aria-hidden /></Link>
