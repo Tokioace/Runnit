@@ -658,3 +658,7 @@ Zwei Browserstände desselben Dialogs in RUNNIT-Vergleich-v138.pdf. In der erste
 ## V139 · Vorschau bei langen Verläufen
 
 Die bestätigte Zeitkarte bleibt an die ID des gezeigten Laufs gebunden. Auch wenn ein neuerer Eintrag nicht teilbar ist, kann ein älteres zulässiges Ergebnis angeboten werden. Optische Wiederholungsprüfung der Freigabe und Navigation mit Browser-Zurück bestanden.
+
+## V140 · Korrekte Rückmeldung
+
+RUNNIT-Vergleich-v140.pdf zeigt nach absichtlich verlorener Antwort den fälschlichen Verbindungsfehler im Chat und denselben Ablauf nach der Korrektur. Die Läufe stammen aus getrennten Browserprüfungen mit synthetischen Positionen.
