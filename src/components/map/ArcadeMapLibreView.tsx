@@ -325,6 +325,10 @@ export default function ArcadeMapLibreView({
         pitch: PITCH_DEGREES,
         bearing: BEARING_DEGREES,
         maxPitch: 65,
+        // Small, low-density displays benefit most from multisampling.
+        canvasContextAttributes: {
+          antialias: import.meta.env.MODE === 'street' && window.devicePixelRatio < 2,
+        },
         attributionControl: { compact: false },
         cooperativeGestures: false,
       });

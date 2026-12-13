@@ -1,4 +1,5 @@
-import type { Map as GLMap } from 'maplibre-gl';
+import type { ExpressionSpecification, Map as GLMap } from 'maplibre-gl';
+import { registerFinish } from './mapSurfaces.ts';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const BUILDING_TILES = 'https://tiles.openfreemap.org/planet';
@@ -23,9 +24,25 @@ export function styleDaylight(map: GLMap) {
   map.setLight(street
     ? { anchor: 'viewport', color: '#fff9ee', intensity: 0.76, position: [1.45, 235, 52] }
     : { anchor: 'viewport', color: '#fffdf3', intensity: 0.72, position: [1.4, 215, 42] });
-  for (const layer of map.getStyle().layers ?? []) {
+  const layers = map.getStyle().layers ?? [];
+  for (const [index, layer] of layers.entries()) {
     const name = layer.id.toLowerCase();
     try {
+      // Keep geometry, source filters and label order. Only add detail at
+      // street scale, where it will not obscure the land/sea hierarchy.
+      if (street && layer.type === 'fill' && !map.getLayer('runnit-detail-' + name)) {
+        const finish = name === 'landuse_residential' ? 'stone' : name === 'water'
+          ? 'water' : name === 'park' ? 'grass' : null;
+        if (finish && (layer.maxzoom ?? 24) > 14) {
+          map.addLayer({
+            ...layer, id: 'runnit-detail-' + name, minzoom: Math.max(14, layer.minzoom ?? 0),
+            paint: {
+              'fill-pattern': registerFinish(map, finish),
+              'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.88],
+            },
+          }, layers[index+1]?.id);
+        }
+      }
       if (layer.type === 'raster' && name === 'natural_earth') {
         // Default hillshading gives low-zoom land large grey patches. Preserve
         // subtle relief while giving the network map its deep blue contrast.
@@ -90,7 +107,7 @@ export function styleDaylight(map: GLMap) {
             0, '#1c3e53', 2, '#1b3b51', 4, '#1b3c50',
             7, '#18394e', 10, '#6dabad', 13, '#d4f1ed', 15, street ? '#2b8075' : '#d4f1ed']);
       } else if (layer.type === 'fill' && /building/.test(name)) {
-        map.setPaintProperty(layer.id, 'fill-color', street ? '#729cc0' : '#74aed0');
+        map.setPaintProperty(layer.id, 'fill-color', street ? '#a7cae0' : '#74aed0');
         map.setPaintProperty(layer.id, 'fill-opacity', 0.94);
       } else if (layer.type === 'line' && /road|street|highway|transportation/.test(name)) {
         const main = /motorway|trunk|primary|main/.test(name);
@@ -185,7 +202,7 @@ export function styleDaylight(map: GLMap) {
       id: SHADOW_ID, type: 'fill', source, 'source-layer': 'building', minzoom: 14,
       layout: { visibility },
       paint: {
-        'fill-color': street ? '#001330' : '#003665', 'fill-opacity': street ? 0.60 : 0.24,
+        'fill-color': street ? '#001330' : '#003665', 'fill-opacity': street ? 0.41 : 0.24,
         'fill-translate-anchor': 'viewport',
         'fill-translate': ['interpolate', ['linear'], ['zoom'],
           14, ['literal', [0, 0]], 16, ['literal', street ? [5, 6] : [3, 4]], 19, ['literal', street ? [24, 28] : [9, 12]]],
@@ -199,11 +216,15 @@ export function styleDaylight(map: GLMap) {
       minzoom: 14,
       layout: { visibility },
       paint: {
-        'fill-extrusion-color': [
+        ...(street ? { 'fill-extrusion-pattern': [
+          'case',
+          ['>', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 17],
+          registerFinish(map, 'glass'), registerFinish(map, 'concrete'),
+        ] as ExpressionSpecification } : { 'fill-extrusion-color': [
           'interpolate', ['linear'],
           ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10],
-          0, street ? '#467daf' : '#369add', 25, street ? '#84b2cc' : '#7dc9f7', 90, '#c7edff',
-        ],
+          0, '#369add', 25, '#7dc9f7', 90, '#c7edff',
+        ] as ExpressionSpecification }),
         // Liberty uses a schematic default height for unmeasured buildings.
         // Keep this visual fallback separate from terrain and route metrics.
         'fill-extrusion-height': [
@@ -226,7 +247,7 @@ export function styleDaylight(map: GLMap) {
           'fill-extrusion-base': ['max', 0, ['-', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 0.6]],
           'fill-extrusion-color': [
             'interpolate', ['linear'], ['%', ['abs', ['to-number', ['id'], 0]], 11],
-            0, '#c2d7e8', 3, '#699dc2', 4, '#dfdbd1', 7, '#acbcd2', 8, '#5d8bb3', 10, '#d6e5f4',
+            0, '#c9e6ef', 3, '#5889b5', 4, '#f2d6c3', 7, '#8398bc', 8, '#47769e', 10, '#d5eef5',
           ],
         },
       }, firstLabelId);

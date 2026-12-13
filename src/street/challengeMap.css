@@ -15,14 +15,16 @@
   font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
 }
 .dark [data-street-map] .runnit-arcade-map-heading-copy h1 {
-  font-size:clamp(16px,4.95vw,24px);letter-spacing:-.02em;line-height:1.13;
+  font-size:clamp(15px,4.82vw,24px);letter-spacing:-.02em;line-height:1.13;
   overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 2px #011b35;
 }
 .dark [data-street-map] .runnit-arcade-map-heading-copy p {
   margin-top:2px;font-size:clamp(12px,3vw,14px);color:#e2f5ff;font-weight:600;
 }
 .dark [data-street-map] .runnit-arcade-map-title-mark {
-  color:var(--aero-lime);text-shadow:0 2px 5px #00254c;transform:skewX(-11deg);
+  width:44px;height:44px;transform:none;color:transparent;text-shadow:none;
+  border-radius:50%;border:1px solid #aff1ff;box-shadow:var(--aero-rim);
+  background:url('/street/mark.svg') center / 100% auto no-repeat;
 }
 .dark [data-street-map] .runnit-arcade-map-switch {border-radius:29px;padding:3px}
 .dark [data-street-map] .runnit-arcade-map-switch button {min-height:44px;border-radius:26px;font-size:15px;font-weight:880}

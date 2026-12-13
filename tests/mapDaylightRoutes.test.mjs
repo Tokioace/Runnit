@@ -53,3 +53,27 @@ test('daylight reuses the loaded vector tiles and shows only one building layer 
   syncBuildings(map)
   assert.equal(visibility.get('runnit-3d-buildings'),'visible')
 })
+
+test('street surface patterns are reproducible, opaque and reused per style', async () => {
+  const {mapFinish,registerFinish} = await import('../src/lib/mapSurfaces.ts')
+  const atlas = new Map()
+  const map = {
+    hasImage: id => atlas.has(id),
+    addImage(id, image) {
+      assert.equal(atlas.has(id),false)
+      atlas.set(id,image)
+    }
+  }
+  let bytes = 0
+  for (const material of ['glass','concrete','water','stone','grass']) {
+    const id = registerFinish(map, material)
+    assert.equal(registerFinish(map,material),id)
+    const image = atlas.get(id)
+    assert.deepEqual(mapFinish(material),image)
+    assert.equal(image.data.length,4*image.width*image.height)
+    assert.ok(image.data.every((v,i) => i%4!==3 || v===255))
+    bytes += image.data.byteLength
+  }
+  assert.equal(atlas.size,5)
+  assert.ok(bytes <= 56*1024)
+})
