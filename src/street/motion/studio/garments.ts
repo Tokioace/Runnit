@@ -346,6 +346,21 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   function lower(){
     panel(512,512,[2,3,4,6].includes(legs)?fabric:'#0c1530');
     ctx.scale(1,.75);
+    if(legs===2){
+      // A shaped side panel, piping, pocket zipper and ankle flashes.
+      // Keep graphics clear of the seam where both legs turn inward.
+      for(const side of [-1,1]){
+        ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+        path('M82 0L134 0L160 123L128 284L151 512H104L78 322L97 240L122 131Z',ink);
+        path('M91 0L115 0L147 126L90 288L112 164L95 185L122 116Z',trim);
+        path('M61 18L96 103L91 107L56 22Z M127 309L146 468L138 472L116 347Z',ink);
+        path('M61 30L85 87 M78 140L63 228L85 185L57 308',print,2.4);
+        path('M60 26L65 23L72 42L67 45Z M92 324L121 297L108 338L123 330L109 397Z',trim);
+        check(117,456,7,6);
+        ctx.restore();
+      }
+      return;
+    }
     if(legs>=3){
       for(const side of [-1,1]){
         ctx.save();ctx.translate(256,0);ctx.scale(side,1);

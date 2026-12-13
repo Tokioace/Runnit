@@ -39,6 +39,17 @@ try {
     assert.equal(await button('Polar Drift').getAttribute('aria-pressed'),'true')
   }
   await page.setViewportSize({width:390,height:844})
+  // Inspect the outside panel and the return seam, then cancel
+  // without changing the saved runner or adding an undo step.
+  for(const name of ['Polar Drift','Sunset Club']){
+    await tap(name)
+    const canvas=page.locator('.kit-preview canvas')
+    await canvas.press('Home')
+    for(let i=1;i<=4;i++){
+      await canvas.press('ArrowRight')
+      if(i%2===0)await capture(name.replace(' ','-')+'-'+i)
+    }
+  }
   await tap('Runner um 45 Grad drehen')
   await tap(random)
   await page.keyboard.press('Escape')

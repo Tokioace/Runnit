@@ -134,12 +134,20 @@ export function tailor(kit:Look, sample?:Sample):Model {
     const r=typeof color==="number"?color:(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
     const points:Point[]=[];
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++)points.push(pose(fn(limit*(2*j/m-1),i/n)));
+    const legPanel=jog&&finish===trouser;
+    const side=points[0][0]>1.5?1:-1;
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
       const k=i*width+j, at=start+k;
       const du=diff(points[k+(j<m?1:limit===PI?1-m:0)],points[k-(j?1:limit===PI?1-m:0)]);
       const dv=diff(points[k+(i<n?width:0)],points[k-(i?width:0)]);
       const [x,y,z]=points[k], [nx,ny,nz]=normal(dv,du);
-      vertices.push(x,y,z,nx,ny,nz,r,g,b,j/m,i/n,finish+joint*16);
+      // Preserve the front logo at its native width. Continue the plain
+      // fabric over the inner leg instead of repeating the outside stripe.
+      const u=j/m;
+      const tex=legPanel&&(u-.5)*side<0?.5-side*Math.min(.083,abs(u-.5)):u;
+      // The folded return faces the opposite leg, not the studio lights.
+      const folded=legPanel&&y>=81&&abs(x-1.5)<.8;
+      vertices.push(x,y,z,folded?0:nx,folded?0:ny,folded?Math.sign(z):nz,r,g,b,tex,i/n,finish+joint*16);
       if(i && j)indices.push(at-width-1,at-1,at-width,at-width,at-1,at);
     }
   }
@@ -531,7 +539,11 @@ export function tailor(kit:Look, sample?:Sample):Model {
   // Pelvis and underlayer. Width changes share the same landmarks.
   joint=0;
   pose=([x,y,z])=>[x*fit+1.5,y,z];
-  cut([[99,16.9,10.3,0,-.8],[92,17.4,11.3,0,-.8],[86,18.3,11.6,0,-.9],[81,13,9.24,0,-1.2],[79,.71,2.1,0,-1.75]],jog?base:rubber);
+  // Narrow inside facing below the belt. The two leg panels blend into
+  // a single waist above it, including on the low-poly shelf samples.
+  if(jog)cut([[97,12,8.2,0,-1.25],[90,13,9.1,0,-1.4],[83,12,9.31,0,-1.32],
+    [78,8,7.44,0,-1.14],[74,.8,1.3]],base);
+  else cut([[99,16.9,10.3,0,-.8],[92,17.4,11.3,0,-.8],[86,18.3,11.6,0,-.9],[81,13,9.24,0,-1.2],[79,.71,2.1,0,-1.75]],rubber);
   for(const s of [-1,1]){
     panel='top';
     joint=3;
@@ -614,16 +626,44 @@ export function tailor(kit:Look, sample?:Sample):Model {
     };
     const high=kit.shoes===2||kit.shoes===4||kit.shoes===6;
     if(!shorts){
-      const bag=cargo?2.96:jog?2.16:0;
+      const bag=cargo?2.91:2.13;
       if(capri)cut([[41,5,5.51],[36,5.51,6.41],[30,4.42,5.64],[23,3.54,4.52]],skin,dermis);
       const capriFit:Ring[]=[[43,5.06,5.7],[37,5.84,6.81],[33,5.32,6.86]];
       cut([[95,7.6,9.2],[91,8.66,10.6],[85,9.41,11.64],[78,9.12,11.1],[73,8.52,10.3],
         [65,7.49,8.9],[57,6.03,7.33],[52,5.13,6.21],[49,5.1,6.33],[46,4.58,5.64],
         ...capri?capriFit:([[42,4.87,5.37],[38,5.57,6.13],[34,5.36,6.74],[29,4.27,5.34],[21,3.39,4.3],[15,3.38,4],[12,3,3.71]] as Ring[])],
-        white,trouser,26,38,([x,y,z],a,v)=>{
+        white,trouser,jog?34:26,jog?53:38,([x,y,z],a,v)=>{
+          if(!jog)return [x,y,z];
+          // Fabric drapes from the hip. Local folds collect behind the
+          // knee and above the cuff instead of repeating up the thigh.
           const tuck=high&&!sample?Math.max(0,Math.min(1,(y-17.5)/4)):1;
-          const r=jog?tuck*(bag+.34*sin(v*54+2*a)+.47*sin(v*66-3*a)):0;
-          return [x+r*sin(a),y,z+r*cos(a)];
+          const waist=Math.min(1,Math.max(0,(96-y)/15));
+          const ridge=(d:number,span:number)=>Math.exp(-d*d/span);
+          const knee=y-48+s*1.35;
+          const front=cos(a),side=s*sin(a);
+          const creases=.47*ridge(knee+side*4,11)-.35*ridge(knee+4.4+side*4,10)
+            +(.62-.22*front)*ridge(knee-7+3.8*side,13)
+            +.48*ridge(y-23-2.9*side,6)-.28*ridge(y-26-2.9*side,7)
+            +.38*ridge(y-30+3*side,7);
+          const upper=y-68+side*6.7+s*1.14;
+          const tension=.45*ridge(upper,12)-.39*ridge(upper+3.9,10)+.47*ridge(upper+10,9);
+          const drape=.36*sin(a*7+s*v*5)+.17*cos(4*a+v*7)+tension;
+          const r=tuck*(bag*(.34+.66*waist)+waist*(drape+1.32*creases));
+          const px=x+r*sin(a),pz=z+r*cos(a);
+          if(y<=71)return [px,y,pz];
+          // Each leg becomes half of one continuous elliptical yoke.
+          // The inner walls meet behind the seam. Account for the stance
+          // before applying the common pose so the two sides meet.
+          const blend=Math.min(1,(y-71)/12);
+          const t=blend*blend*(3-2*blend);
+          const [cx,,cz]=leg(y);
+          const u=(1+side)/2;
+          const girth=18.3+2.9*waist;
+          const thigh=ridge(y-65,130);
+          const tx=(1.5-cx+s*(girth*u-.59))/(fit*(1+.08*thigh));
+          const depth=front*Math.sqrt((1+u)/Math.max(.001,4*u));
+          const tz=depth*(11.46+waist*2.35)/(1+.06*thigh)-cz-1.08+side*.37;
+          return [px+(tx-px)*t,y,pz+(tz-pz)*t];
         });
     }else {
       cut([[78,8.94,10],[71,8.17,9.99],[66,7.61,9.1],[61,6.68,7.4],[54,5.34,6.61],[50,5.2,6.68],[47,4.71,5.23],
@@ -644,7 +684,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
       cut([[76.5,2.1,6.56,10.98*s],[73,3.15,6.33,11.22*s],[71.7,3.26,6.22,11.02*s]],ink);
       round(14.1*s,73.22,.25,.5,.75,.72,silver,metallic);
       strand([12.83*s,71.9,3.31],[12.33*s,64.9,3.25],.55,trim);
-      cut([[47.6,8.11,9.24],[45.7,8.33,9.15]],ink);
+      cut([[48.1,8.76,9.95],[46.9,8.98,10.05],[45.3,8.9,9.89]],ink);
+      cut([[47.5,9.03,10.18],[47.1,9.08,10.18]],trim);
     }
     if(kit.legs===0){
       cut([[96,8.27,9.24],[90,9.37,11.86],[84,10.36,13],[75,10.93,12.31],[70,10.76,12.11]],

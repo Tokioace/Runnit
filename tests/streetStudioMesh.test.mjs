@@ -129,3 +129,35 @@ test('colour changes preserve all mesh bytes and even the visor uses a palette s
     }
   }
 });
+
+test('wide leg panels meet at the waist and keep their logo in live geometry and samples',()=>{
+  for(const legs of [2,4])for(const build of choices.build.keys())for(const sample of [undefined,'legs']){
+    const outfit={...initialLook,build,legs,shoes:4,top:3,hair:5};
+    const {vertices}=tailor(outfit,sample);
+    assert.ok(vertices.every(Number.isFinite));
+    const rows=new Map();
+    let logoVertices=0;
+    for(let i=0;i<vertices.length;i+=stride){
+      const x=vertices[i]-1.5, y=vertices[i+1], z=vertices[i+2];
+      if(vertices[i+11]%16!==4)continue;
+      const u=vertices[i+9];
+      // The centre mark is at u=.5. An earlier UV remap stretched
+      // part of it across the inside and back of the cargo pants.
+      if(y>66&&y<75&&Math.abs(u-.5)<.055){
+        assert.ok(z>5);
+        logoVertices++;
+      }
+      if(y<83)continue;
+      if(!rows.has(y))rows.set(y,{front:[],back:[]});
+      if(Math.abs(x)<.8)rows.get(y)[z>0?'front':'back'].push([x,z]);
+    }
+    assert.ok(logoVertices>0);
+    assert.ok(rows.size>=6);
+    for(const {front,back} of rows.values()){
+      for(const pair of [front,back]){
+        assert.ok(pair.some(([x,z])=>x<0&&Math.abs(z)>9));
+        assert.ok(pair.some(([x,z])=>x>0&&Math.abs(z)>9));
+      }
+    }
+  }
+});
