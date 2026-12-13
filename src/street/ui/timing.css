@@ -2,7 +2,7 @@
 @import "../../styles/ghostRun.css";
 @import "../../styles/runnitCompetition.css";
 @import "./gps.css";
-/* Only the Street edition sets these data attributes. No instrumentation,
+/* Shared between the Street preview and regular race surfaces. No instrumentation,
    permission, sensor or timer changes are needed for this presentation. */
 .dark :is([data-sprint],[data-street-map] .race-arcade-screen) {
   --run-pane:linear-gradient(164deg,#a4eaff53,transparent 30%,transparent 68%,#4998c822),linear-gradient(108deg,#073358ee,#001633e6 69%,#024677cc);
@@ -819,3 +819,5 @@
   font:500 1rem/1.45 var(--aero-font);
 }
 .archive-notice h2 { font:italic 850 1.65rem/1.04 var(--aero-font); color:var(--aero-lime); }
+
+.dark .race-arcade-lobby[data-archived] .race-arcade-lobby-footer { margin-top:0; }

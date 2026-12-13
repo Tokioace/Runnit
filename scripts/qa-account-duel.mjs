@@ -15,25 +15,25 @@ const host = '10000000-0000-4000-8000-000000000001'
 const peer = '10000000-0000-4000-8000-000000000002'
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  for (const distance of [75,60]) {
+  for (const distance of [75,50,60]) {
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:true,start_at:null}
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
     const failures = [], mutations = []
     page.on('pageerror', e=>failures.push(e.message))
     await page.routeWebSocket('**/*', socket=>socket.close())
-    await page.addInitScript(id=>{
+    await page.addInitScript(([id,denied])=>{
       localStorage.setItem('sb-runnit-preview-auth-token', JSON.stringify({
         access_token:'synthetic',refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,
         user:{id,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}
       }))
       const fix = ()=>({timestamp:Date.now(),coords:{latitude:10,longitude:0,accuracy:3,altitude:null,altitudeAccuracy:null,heading:null,speed:null}})
       Object.defineProperty(navigator,'geolocation',{value:{
-        getCurrentPosition(cb){setTimeout(()=>cb(fix()),0)},
-        watchPosition(cb){return setInterval(()=>cb(fix()),500)},
+        getCurrentPosition(cb,fail){setTimeout(()=>denied?fail({code:1}):cb(fix()),0)},
+        watchPosition(cb,fail){return setInterval(()=>denied?fail({code:1}):cb(fix()),500)},
         clearWatch(id){clearInterval(id)}
       }})
-    },host)
+    },[host,distance===50])
     await page.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
       if (url.origin===origin && !path.startsWith('/api/')) {
@@ -73,11 +73,15 @@ try {
       await page.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
       await page.locator('.race-arcade-lobby').waitFor()
       if (distance!==75) await page.getByText('NeonRush').first().waitFor()
+      if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
       await capture('lobby')
       if (distance===75) {
         assert.equal(await page.locator('.race-arcade-lobby .race-arcade-primary').count(),0)
         assert.doesNotMatch(await page.locator('.race-arcade-lobby').innerText(),/READY|75 M|GEGNER GEFUNDEN/i)
         assert.match(await page.locator('.race-arcade-lobby').innerText(),/Archiv/i)
+        await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
+      } else if (distance===50) {
+        assert.ok(await page.locator('.race-arcade-lobby .race-arcade-primary').isDisabled())
         await page.locator('.race-arcade-lobby .race-arcade-danger-link').click()
       } else {
         await page.locator('.race-arcade-lobby .race-arcade-primary').click()
@@ -89,7 +93,7 @@ try {
       }
       await page.locator('.race-arcade-confirm-actions button').last().click()
       await page.locator('.race-arcade-screen').waitFor({state:'hidden'})
-      assert.deepEqual(mutations,(distance===75?['abort_duel']:['ready_for_duel','abort_duel']).map(name=>'/rest/v1/rpc/'+name))
+      assert.deepEqual(mutations,(distance!==60?['abort_duel']:['ready_for_duel','abort_duel']).map(name=>'/rest/v1/rpc/'+name))
       assert.deepEqual(failures,[])
       console.log(distance,'ok')
     } catch (error) {

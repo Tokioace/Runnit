@@ -879,7 +879,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
     : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
-    : locationError === 'denied' ? 'Erlaube dieser Website den Standort. Aktiviere auf dem iPhone „Genauer Standort“ unter Ortungsdienste → Safari-Websites.'
+    : locationError === 'denied' ? 'Erlaube RUNNIT den Standort und aktiviere auf dem iPhone „Genauer Standort“ in den Ortungsdiensten.'
     : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
     : provisional ? 'Start wartet auf aktuelles GPS.'
     : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
@@ -1159,21 +1159,20 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   // A match from an older client can still be cancelled or have a stored
   // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
   const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
-  const readyHold = archivedLobby ? 'Nur im Archiv' : !street ? undefined
+  const readyHold = archivedLobby ? 'Nur im Archiv'
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
     : unsupported ? 'Standort nicht verfügbar'
     : locationError === 'denied' ? 'Standort gesperrt'
     : locating ? 'GPS wird gesucht …' : undefined;
-  const gpsUncertain = street && (!!gpsProblem || displayedGps.issue !== 'ready');
+  const gpsUncertain = !!gpsProblem || displayedGps.issue !== 'ready';
   const readyHint = archivedLobby ? 'Diese Distanz ist nur im Archiv verfügbar. Bitte Duell abbrechen.'
-    : !street ? undefined
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
-    : locationError === 'denied' ? 'Standort im Browser erlauben.'
+    : locationError === 'denied' ? 'Standort in den Einstellungen erlauben.'
     : insecureContext || unsupported ? 'Browser mit GPS nötig.'
     : locating ? 'Warte auf GPS.'
-    : gpsUncertain ? 'Ohne gutes GPS kein Vergleich.' : undefined;
+    : gpsUncertain ? 'GPS am Start noch unsicher.' : undefined;
   // The original lobby replaces the button label after an earlier Ready.
   const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
   const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
@@ -2947,7 +2946,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
             matchedNames[matchOverlay.lobby.hostUserId === authUser.id
               ? matchOverlay.lobby.challengerUserId : matchOverlay.lobby.hostUserId] || 'Rivale' : undefined}
           gpsSignal={matchOverlay.lobby ? gpsSignal : null}
-          gpsUncertain={!!matchOverlay.lobby && streetRace && (!!gpsProblem || displayedGps.issue !== 'ready')}
+          gpsUncertain={!!matchOverlay.lobby && streetRace && gpsUncertain}
           runnerId={streetRace && matchOverlay.lobby ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
@@ -3426,8 +3425,8 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
               <span>GPS MAX SPEED</span><strong>{(maxSpeed ?? 0).toFixed(1)} m/s</strong>
             </div>
           </>}
-          <p className="race-arcade-wake">{street && !observed.usedPrestartFix
-            ? <>Kein GPS-Punkt am Start · kein Vergleich oder Ghost{gpsNotice ? ' · ' + gpsNotice : ''}</>
+          <p className="race-arcade-wake">{streetRace && !observed.usedPrestartFix
+            ? <>Kein GPS-Punkt am Start · Messung unsicher{gpsNotice ? ' · ' + gpsNotice : ''}</>
             : <>GPS-Bewertung experimentell · nicht verifiziert{gpsNotice ? ' · ' + gpsNotice : ''}</>}</p>
         </div>
         {wakeStatus !== 'idle' && <p className="race-arcade-wake">{screenWakeLockMessage(wakeStatus)}</p>}

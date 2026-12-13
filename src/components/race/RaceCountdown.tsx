@@ -151,7 +151,7 @@ export default function RaceCountdown({ rivalName, ghostTimeMs, gpsUncertain, gp
         </div>
         <div className="race-arcade-count-center">
           <p className="race-arcade-caption" role="status" data-caution={!checking && gpsUncertain || undefined}>
-            {checking ? 'SITZUNG PRÜFEN' : gpsUncertain ? 'Ohne GPS am Start kein Vergleich' : 'RENNEN STARTET IN'}
+            {checking ? 'SITZUNG PRÜFEN' : gpsUncertain ? 'GPS am Start unsicher' : 'RENNEN STARTET IN'}
           </p>
           <div className="race-arcade-time-ring" role="status"
             aria-label={checking ? 'Rennstart wird geprüft' : remaining ? `Rennstart in ${remaining} ${remaining === 1 ? 'Sekunde' : 'Sekunden'}` : 'Los!'}
