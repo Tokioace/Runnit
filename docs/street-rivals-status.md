@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V121 · Code der Web-App `7efb33bf` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V122 · Code der Web-App `88ee7fe7` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V121
+## Aktueller Prüfstand V122
+
+- Bei Sieg und Rekord acht gewundene Folienbänder in vier versetzten Paaren, 160 statt 200 einzelne Partikel. Das vorhandene Canvas und das Bewegungslimit bleiben erhalten. Keine zusätzlichen Assets.
+- Demo im Browser mit fest gesetztem Zufallsstart für die Sichtprobe in sieben Zeitstufen und separat mit laufendem Ton. Ende bei 1 × 1 Pixel, anschließend erneuter Jubel auf demselben Canvas, Ton aus, Zeitlupe ohne Wiederholung, reduzierte Bewegung, TypeScript und Street-Build geprüft. Keine Aussage zu GPU-Zeit oder Akku auf echten Geräten.
+- Nächster Schritt im isolierten Zweig ist ein verzögerter Schreibzugriff beim sofortigen Verlassen des Solo-Ergebnisses.
+
+## V121
 
 - V120 ist auf der isolierten Vercel-Vorschau dpl_CvwJoDbhDrGUCJgpdHvPib1LfJHC verfügbar. Fünf Einstiegsseiten auf den passenden Build geprüft. V121 lokal. Erste Zeit nur bei bestätigter leerer Historie. Bisherige Bestzeit, Gleichstand und Verbesserung ohne fiktiven öffentlichen Rang. Beim Ghost mit derselben Zeit wie der persönlichen Marke den Vergleich einmal zeigen.
 - Chromium mit lokalen Konten und simulierter Bewegung über 60 m, beide Ergebnisse und Testspuren. Nach unabhängiger Prüfung und Korrektur des Wortumbruchs nochmals precision und result in Hoch- und Querformat, außerdem TypeScript und Street-Build bestanden.
-- Nächster Schritt im isolierten Zweig ist die räumliche Staffelung des Jubels bei Sieg und neuer Bestzeit.
 
 ## V120
 
@@ -636,7 +641,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V121 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V122 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

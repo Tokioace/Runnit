@@ -586,3 +586,7 @@ Den eingeschalteten Stadionton auch nach einem stummgeschalteten Sprint mit echt
 ## V121 · Der persönliche Maßstab
 
 Auch eine Niederlage kann ein persönlicher Rekord sein. Der Zeitvergleich bleibt links, rechts zeigt die App bei fehlendem Rang die frühere Bestmarke. Die schmale DNA-Zeile bleibt antippbar. Die Lorbeerzweige flankieren den Rekordstreifen, bei knappem Platz hat der Zeitgewinn Vorrang. „Eingestellt“ brach bei 390 px um, nun an der tatsächlichen Spaltenbreite ausgerichtet. Gegenprobe mit 320, 390 und 568 px.
+
+## V122 · Jubel an der Ziellinie
+
+Im ersten Bild war zwischen Schulter und Himmel kaum Bewegung erkennbar. Versetzte Bögen in Limette, Silber und Blau rahmen den Runner, Gold führt beim persönlichen Rekord. Das Material zeigt beim Drehen helle und dunkle Flächen. Nach Sichtung der ersten Sequenz liegt in der Bildmitte weniger Folie vor dem Kopf. Zeit und Revanche bleiben bedienbar.
