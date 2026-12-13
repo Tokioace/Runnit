@@ -1,3 +1,4 @@
+import { isSprintDistance } from '../../lib/sprintDistance';
 import RaceCrest from '../../street/ui/RaceCrest';
 import Runner from '../../street/motion/Runner';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -89,10 +90,11 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
       }
     }
   };
+  const archived = !isSprintDistance(targetDistanceM);
   const mineReady = isHost ? hostReady : challengerReady;
   const onReady = () => {
     if (!lifetime.current.isActive() || startMissed || mineReady || readyBusy || confirmAbort || abortPendingRef.current) return;
-    if (!props.readyHold) requestReady();
+    if (!archived && !props.readyHold) requestReady();
   };
   const onBack = () => {
     if (!lifetime.current.isActive() || confirmAbort || abortPendingRef.current) return;
@@ -100,10 +102,17 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
   };
   return (
     <div className="race-arcade-screen race-arcade-lobby" role="dialog" aria-modal="true"
-      data-missed={startMissed || undefined} aria-labelledby="arcade-lobby-title">
+      data-archived={archived || undefined} data-missed={startMissed || undefined} aria-labelledby="arcade-lobby-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
+        {archived ? (
+          <section className="archive-notice">
+            <img src="/street/wordmark.svg" alt="RUNNIT" width="172" />
+            <h2 id="arcade-lobby-title">Altes Duell noch offen</h2>
+            <p>Diese Distanz ist nur im Archiv verfügbar. Beende das offene Duell, um ein neues zu starten. Deine gespeicherten Zeiten bleiben erhalten.</p>
+          </section>
+        ) : <>
         <div className="race-arcade-topline">
           <span>RUNNIT // READY LOBBY</span>
           {props.gpsSignal}
@@ -129,7 +138,9 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
           <RunnerCard missed={startMissed} runnerId={props.runnerId} role={props.runnerId ? "GAST" : "CHALLENGER"} name={challengerName} ready={challengerReady}
             isMe={!isHost} number="02" />
         </div>
+        </>}
         <div className="race-arcade-lobby-footer">
+          {!archived && <>
           <p className="race-arcade-help" data-caution={!startMissed && !!props.readyHint || undefined} role={props.runnerId ? 'status' : undefined}>
             {!props.runnerId && <span aria-hidden="true">◆</span>} {startMissed
               ? 'RENNSTART VERPASST. DUELL ABBRECHEN UND EIN NEUES RENNEN STARTEN.'
@@ -143,6 +154,7 @@ export default function ReadyLobby(props: ReadyLobbyProps) {
             {startMissed ? 'START VERPASST' : readyBusy ? 'READY WIRD BESTÄTIGT…' : mineReady && props.runnerId ? '✓ DU BIST READY' : mineReady ? '✓ DU BIST READY — WARTE AUF GEGNER' : props.readyHold ?? 'ICH BIN READY »'}
           </button>
           {readyError && !startMissed && <p className="race-arcade-error" role="alert">{readyError}</p>}
+          </>}
           {confirmAbort ? (
             <div className="race-arcade-confirm" role="alertdialog" aria-label="Duell abbrechen">
               <p>WIRKLICH ABBRECHEN? Das Rennen endet für beide Spieler und wird nicht gewertet.</p>

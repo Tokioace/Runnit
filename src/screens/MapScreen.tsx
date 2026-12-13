@@ -3,6 +3,7 @@ import { eventPath, type SprintPlan } from '../street/privatePlan';
 import { pendingTrace } from '../street/live/pendingTrace';
 import { sessionOwner, sessionSignal } from '../street/api';
 import { streetAuthPulse } from '../street/sessionPulse';
+import '../street/ui/timing.css';
 import LiveSprint from '../street/ui/LiveSprint';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -145,7 +146,7 @@ const de: TranslationDict = {
   'host.distanceLabel': 'Renndistanz',
   'host.selectDistance': 'Distanz wählen',
   'host.distance.50': '50 m Sprint',
-  'host.distance.75': '75 m Sprint',
+  'host.distance.60': '60 m Sprint',
   'host.distance.100': '100 m Sprint',
 };
 
@@ -860,6 +861,9 @@ function DuelGpsSignal({ fix, problem, retry }: {
 // Main Screen
 export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn; plan?: SprintPlan }) {
   const navigate = useNavigate();
+  // Presentation only. Keep the Supabase session, Realtime and GPS owners
+  // separate from the preview's local client and its demo/routing behavior.
+  const [streetRace] = useState(() => street || new URLSearchParams(window.location.search).get('classic') !== '1');
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
   const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation(countdownDeadline !== null);
@@ -870,7 +874,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   const userCoords = validMapPoint(coords) ? coords : null;
   const provisional = street && !userCoords && locationError === 'unavailable' && validMapPoint(mapPin) ? mapPin : null;
   const candidate = locationError || locating ? null : recentFixes[0] ?? null;
-  const displayedGps = useDisplayedGps(street ? candidate : null);
+  const displayedGps = useDisplayedGps(streetRace ? candidate : null);
   const oldPin = Boolean(street && userCoords && displayedGps.issue !== 'ready');
   const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
     : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
@@ -1172,7 +1176,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     : gpsUncertain ? 'Ohne gutes GPS kein Vergleich.' : undefined;
   // The original lobby replaces the button label after an earlier Ready.
   const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
-  const gpsSignal = street ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
+  const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
   // The host modal hides the map's recovery controls. Keep the chosen point
@@ -2003,7 +2007,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
             // A withdrawal can arrive before an older recovery read opens
             // the lobby. Retire only this participant's ID, never clear a
             // different race or overwrite an unread result.
-            if (street && activeDuelIdRef.current !== row.id &&
+            if (activeDuelIdRef.current !== row.id &&
                 (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
                 !completedDuelIdsRef.current.has(row.id)) {
               endedDuelIdsRef.current.add(row.id);
@@ -2603,7 +2607,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
   // Both views use the exact same secure callbacks; the popup never bypasses
   // authentication, server confirmation or the existing cancel dialog.
-  const hasOpenOffer = street && Boolean(authUser && (
+  const hasOpenOffer = Boolean(authUser && (
     hostedOpenDuels.some(item => item.hostUserId === authUser.id) ||
     openRuns.some(item => item.hostUserId === authUser.id)
   ));
@@ -2672,7 +2676,10 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     !plan && !hasOpenOffer && !matchOverlay && !matchedDuel && !raceNotice && race.status === 'idle'
     ? requestedSprint(window.location.search) : null;
   return (
-    <div data-street-map={street || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
+    <div data-street-map={street || (streetRace && (
+      (matchedDuel && dismissedMatchId !== matchedDuel.id && race.status === 'idle') ||
+      matchOverlay || (race.status === 'running' && !race.duelId.startsWith('demo-run-'))
+    )) ? true : undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
         initialCenter={center}
         initialZoom={initialZoom}
@@ -2890,7 +2897,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
           gpsSignal={gpsSignal}
           readyHold={readyHold}
           readyHint={readyHint}
-          runnerId={street ? authUser?.id : undefined}
+          runnerId={streetRace ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')
             : (matchedNames[matchedDuel.hostUserId] || (street ? 'Rivale' : 'HOST'))}
@@ -2936,12 +2943,12 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       {/* Server-synchronized countdown, never triggered before both READY. */}
       {matchOverlay && (
         <RaceCountdown
-          rivalName={street && matchOverlay.lobby && authUser ?
+          rivalName={streetRace && matchOverlay.lobby && authUser ?
             matchedNames[matchOverlay.lobby.hostUserId === authUser.id
               ? matchOverlay.lobby.challengerUserId : matchOverlay.lobby.hostUserId] || 'Rivale' : undefined}
           gpsSignal={matchOverlay.lobby ? gpsSignal : null}
-          gpsUncertain={!!matchOverlay.lobby && gpsUncertain}
-          runnerId={street ? authUser?.id : undefined}
+          gpsUncertain={!!matchOverlay.lobby && streetRace && (!!gpsProblem || displayedGps.issue !== 'ready')}
+          runnerId={streetRace && matchOverlay.lobby ? authUser?.id : undefined}
           key={matchOverlay.duelId}
           wakeStatus={wakeStatus}
           startsAt={matchOverlay.measurementStartedAt ?? matchOverlay.startsAt}
@@ -2999,6 +3006,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         <RaceOverlay
           key={race.duelId}
           replay={replay}
+          streetRace={streetRace && !race.duelId.startsWith('demo-run-')}
           runnerId={authUser.id}
           audioEnabled={raceSoundEnabled}
           // Never use a post-GO observation as the origin or skip a poor
@@ -3154,8 +3162,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   );
 }
 
-function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: {
-  replay: ReturnType<typeof createDuelReplay> | null; runnerId: string; audioEnabled: boolean;
+function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, clockEpochOffsetMs, targetDistanceM, startFix, wakeStatus, onFinish, onAbort }: {
+  streetRace: boolean; replay: ReturnType<typeof createDuelReplay> | null; runnerId: string; audioEnabled: boolean;
   startedAt: number; clockEpochOffsetMs: number; targetDistanceM: number; startFix: Coordinates | null; wakeStatus: ScreenWakeLockStatus | 'idle'; onFinish: (endedAt: number, metrics?: DuelMetrics, referenceReport?: DuelReferenceReport | null, rhythmDiagnosticReader?: RhythmDiagnosticReader) => void; onAbort: () => Promise<void> }) {
   const clockInvalidNotice = 'Gerätezeit verändert. Bitte das Rennen abbrechen und neu starten.';
   // Carry the validated GO epoch through mount; do not silently recalibrate.
@@ -3395,12 +3403,12 @@ function RaceOverlay({ replay, runnerId, audioEnabled, startedAt, clockEpochOffs
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
         <div className="race-arcade-topline"><span>RUNNIT // LIVE RACE</span><span>● LIVE</span></div>
-        {!street && <div className="race-arcade-headline">
+        {!streetRace && <div className="race-arcade-headline">
           <h2>FULL SPEED!</h2>
           <div className="race-arcade-duel-tag">1V1 DUELL <b>· {targetDistanceM} M</b></div>
         </div>}
         <div className="race-arcade-live-panel">
-          {street ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
+          {streetRace ? <LiveSprint mode="1V1 DUELL" elapsedMs={elapsedMs} target={targetDistanceM}
             gps={observed.sprint} gpsWarning={!!gpsNotice} speedPeak={maxSpeed}
             steps={motionCapture.current.hasSamples ? liveStepCount : null} /> : <>
             <p className="race-arcade-eyebrow">LIVE TIMER</p>

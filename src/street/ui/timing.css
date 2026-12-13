@@ -797,3 +797,25 @@
     min-height:46px;flex:1 1 112px;max-width:49%;padding:5px;font-size:.84rem
   }
 }
+
+/* A retired match can only be closed. Keep it out of the racing UI. */
+.dark .race-arcade-lobby[data-archived] {
+  background:linear-gradient(#00163388,#001735e6),url('/street/lanes.webp') center/cover;
+}
+.dark .race-arcade-lobby[data-archived] .race-arcade-shell {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  height:auto;
+  gap:20px;
+}
+.archive-notice {
+  display:grid;
+  gap:14px;
+  padding:22px;
+  background:var(--aero-glass);
+  box-shadow:var(--aero-rim);
+  border-radius:20px;
+  font:500 1rem/1.45 var(--aero-font);
+}
+.archive-notice h2 { font:italic 850 1.65rem/1.04 var(--aero-font); color:var(--aero-lime); }
