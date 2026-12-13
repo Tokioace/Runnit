@@ -115,11 +115,11 @@ export function routes(db, user, action, data) {
       AND (r.user_id=? OR (r.eligible=1 AND NOT EXISTS (
         SELECT 1 FROM sr_blocks WHERE (actor=? AND target=r.user_id) OR (actor=r.user_id AND target=?))))
     ), public_best AS (
-      SELECT id,ms,row_number() OVER (PARTITION BY user_id ORDER BY ms,created,id) AS pos FROM visible WHERE eligible=1
+      SELECT id,ms,created,row_number() OVER (PARTITION BY user_id ORDER BY ms,created,id) AS pos FROM visible WHERE eligible=1
     ), chosen AS (
       SELECT id FROM (SELECT id FROM visible WHERE user_id=? ORDER BY created DESC LIMIT 100)
       UNION SELECT id FROM (SELECT id FROM visible WHERE user_id=? ORDER BY ms LIMIT 1)
-      UNION SELECT id FROM (SELECT id FROM public_best WHERE pos=1 ORDER BY ms LIMIT 100)
+      UNION SELECT id FROM (SELECT id FROM public_best WHERE pos=1 ORDER BY ms,created,id LIMIT 100)
       UNION SELECT id FROM visible WHERE id=?
     )
     SELECT v.*,u.name FROM visible v JOIN users u ON u.id=v.user_id

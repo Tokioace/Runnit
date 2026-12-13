@@ -12,6 +12,7 @@ import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
 import { isRecordedDistance, isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
 import { raceCentiseconds,formatRaceClock } from '../lib/raceTimeDisplay'
+import { closestTimeGap,courseTime } from './resultPrecision'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
 import { announce } from './motion/announcer'
@@ -250,12 +251,8 @@ export default function Result(run:Run){
   const record=typeof pb==='number'&&ms<pb
   const heading=compared ? ms===opponentMs?'Gleichstand':ms<opponentMs?'Sieg!':'Niederlage': 'Im Ziel'
   const delta=compared ? Math.abs(ms-opponentMs) : 0
-  function finishTime(value:number,gap=delta){
-    if(!course)return comparisonTime(value,gap)
-    // Keep both runners on the same clock, including across minute boundaries.
-    if(gap>0&&gap<10)return formatRaceClock(Math.floor(value/10)*10)+String(Math.round(value)%10)
-    return formatRaceClock(value)
-  }
+  const displayGap=closestTimeGap([ms,opponentMs,pb])
+  const finishTime=(value:number)=>course?courseTime(value,displayGap):comparisonTime(value,displayGap)
   const art=course?'river':compared&&!win?'duel':mode==='solo'?'skyline-sprint':'finish'
   // A later review may still award a record badge. Do not start a second
   // crowd or interrupt a victory if the server responds mid-celebration.
@@ -344,11 +341,11 @@ export default function Result(run:Run){
         </div>}
         {soloRecord&&<div>
           <dt><Timer size={15} aria-hidden/>Vorherige Bestzeit</dt>
-          <dd>{finishTime(pb,pb-ms)}</dd>
+          <dd>{finishTime(pb)}</dd>
         </div>}
         {hasBest&&<div>
           <dt><Trophy size={14} aria-hidden/>{gap===0?'Bestzeit':'Bisherige Bestzeit'}</dt>
-          <dd>{gap===0?'Eingestellt':finishTime(pb,gap)}</dd>
+          <dd>{gap===0?'Eingestellt':finishTime(pb)}</dd>
         </div>}
       </dl>}
       <Link className="st-metrics aero-glass" to={profile}>
@@ -426,6 +423,12 @@ export function HistoryView({userId}:Account){
   const comparable=distance && visible ? visible.filter(r=>r.complete && (r.mode!=='duel'||r.eligible) && r.ms>0) : []
   const record=distance?records[distance]:undefined
   const fastest=record??comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
+  const listedGap=closestTimeGap([...comparable.map(r=>r.ms),record?.ms])
+  const selectedGap=selected ? closestTimeGap([selected.ms,selected.opponentMs,selected.review?.pb]) : 0
+  const listTime=(r:Stored)=>{
+    const gap=r.id===selected?.id&&selectedGap>0&&selectedGap<10?selectedGap:listedGap
+    return isCourse(r)?courseTime(r.ms,gap):comparisonTime(r.ms,gap)
+  }
   const trend=comparable.slice(0,10).map(r=>r.ms).reverse()
   const delta=trend.length>1 ? comparable[0].ms-comparable[1].ms : null
   const exit=useRef<HTMLButtonElement>(null)
@@ -524,9 +527,9 @@ export function HistoryView({userId}:Account){
       <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>
         {new Date(selected.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
-      </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={(record?'Persönliche Bestzeit öffnen, ':'Schnellsten Lauf der Liste öffnen, ')+formatRaceTime(fastest.ms)}>
+      </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={(record?'Persönliche Bestzeit öffnen, ':'Schnellsten Lauf der Liste öffnen, ')+listTime(fastest)}>
         <span><Crown size={16}/>{record?'Bestzeit':'Beste Zeit der Liste'}</span>
-        <strong>{formatRaceTime(fastest.ms)}<Play size={16} fill="currentColor"/></strong>
+        <strong>{listTime(fastest)}<Play size={16} fill="currentColor"/></strong>
       </button>}
     </header>
     {error&&<p role="alert">{error} {!runs&&<button className="aero-button" onClick={()=>{warn('');retry(n=>n+1)}}>Erneut laden</button>}</p>}
@@ -553,7 +556,7 @@ export function HistoryView({userId}:Account){
       {visible?.map(r=><button key={r.id} data-run={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={e=>inspect(r,e.currentTarget)}>
         <i data-mode={isCourse(r)?'route':r.mode} aria-hidden/>
         <span>{Math.round(r.distance)} m · {r.mode==='route'?'Route':modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
-        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{isCourse(r)?formatRaceClock(r.ms):formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
+        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{listTime(r)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
     </section>}
   </div></main>
 }

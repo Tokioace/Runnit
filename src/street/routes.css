@@ -223,6 +223,32 @@
 .rt-times>:only-child {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .rt-starts a {padding-inline:10px;min-width:44px}
 .rt-starts a[aria-label] {flex-grow:0}
+.rt-page .rt-starts:has([aria-label]) {
+  display:grid;grid-template-columns:1fr 1.15fr 46px;gap:6px;
+}
+.rt-page .rt-starts:has([aria-label]) a {
+  font-size:clamp(.91rem,3.8vw,1.1rem);padding:6px 3px;gap:4px;
+  min-height:46px;line-height:1.13;text-wrap:balance;
+}
+.rt-page .rt-starts:has([aria-label]) a svg {flex:none}
+.rt-page .rt-history>.st-row strong {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rt-page .rt-history>.st-row {gap:6px;padding:5px 6px}
+.rt-page .rt-history>.st-row>svg {margin-left:0}
+.rt-page .rt-history .sr-crest {width:32px;height:32px;flex:none;border:1px solid var(--team);border-radius:11px 5px}
+.rt-page .rt-history .sr-crest svg {color:var(--team)}
+.rt-page .rt-history bdi {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
+.rt-place {font:italic 870 1rem/1 var(--aero-font);min-width:1.3em;text-align:center}
+.rt-page .rt-history>[data-own] {
+  border-radius:14px 5px;box-shadow:inset 0 1px 3px #fff,0 3px 9px #02183087;
+  background:linear-gradient(164deg,#fffff6a8,transparent 35%),linear-gradient(168deg,#a4e52f,#dafe25 53%,#89da14);
+}
+.rt-page .rt-history>[data-own],.rt-page .rt-history>[data-own]>:is(strong,svg) {color:#052046;text-shadow:none}
+.rt-page .rt-history>.st-row[aria-pressed=true] {outline:2px solid #85faff;border-radius:12px 5px}
+.rt-page .rt-times strong {font-variant-numeric:tabular-nums}
+@media (max-width:360px) {
+  .rt-page .rt-starts:has([aria-label]) {grid-template-columns:1fr 46px}
+  .rt-page .rt-starts:has([aria-label])>:first-child {grid-column:1/-1}
+}
 .rt-page .rt-history {padding:8px;gap:6px}
 .rt-history p {text-align:center}
 @media (max-height:700px) {
@@ -386,7 +412,6 @@
   .rt-stage {font-size:min(.83rem,4.2vw)}
   .rt-spec span {font-size:.85rem}
   .rt-spec svg {display:none}
-  .rt-starts .aero-cta {flex-basis:100%}
   .rt-waypoints h2 {flex:1}
   .rt-editor .rt-tools {gap:2px}
   .rt-editor .rt-commit .aero-cta svg {display:none}

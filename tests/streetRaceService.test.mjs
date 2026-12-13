@@ -352,3 +352,21 @@ test('route detail and Ghost selection skip missing traces even after a stored r
   assert.deepEqual(detail(),[])
   assert.throws(()=>routes(db,'blue','routes.detail',{id,ghost:'full'}),/nicht mehr verfügbar/)
 })
+
+test('route top 100 breaks ties before adding owner-only history and requested ghosts',t=>{
+  const db=accounts(t)
+  const {id}=routes(db,'red','routes.save',{name:'Public route',points:path,public:true})
+  const addUser=db.prepare('INSERT INTO users VALUES(?,?,?)')
+  const insert=db.prepare("INSERT INTO runs(id,user_id,route_id,distance,ms,mode,created,points,eligible) VALUES(?,?,?,110,12000,'route',?,?,1)")
+  for(let n=0;n<102;n++){
+    const name='mock'+String(n).padStart(3,'0')
+    addUser.run(name,name,'synthetic')
+    insert.run(name,name,id,102-n,'[{"ms":0,"m":0},{"ms":12000,"m":110}]')
+  }
+  const expected=Array.from({length:100},(_,i)=>'mock'+String(101-i).padStart(3,'0'))
+  for(const [viewer,ghost] of [['blue',undefined],['mock000','mock001']]){
+    const {history}=routes(db,viewer,'routes.detail',{id,ghost})
+    assert.deepEqual(history.slice(0,100).map(row=>row.id),expected)
+    if(ghost)assert.deepEqual(history.slice(100).map(row=>row.id),[ghost,viewer])
+  }
+})

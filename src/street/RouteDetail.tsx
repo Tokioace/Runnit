@@ -4,10 +4,12 @@ import { ArrowLeft, ChevronRight, Flag, GitBranch, LockKeyhole, Pencil, Share2, 
 import { api } from './api'
 import { deletePractice, onDevice } from './deviceCourses'
 import { meters } from './geometry'
+import RaceCrest from './ui/RaceCrest'
 import { Replay } from './Result'
 import RouteMap from './RouteMap'
 import Elevation from './ui/Elevation'
-import { km, clock, type Course, type Entry } from './Routes'
+import { km, type Course, type Entry } from './Routes'
+import { closestTimeGap, courseTime } from './resultPrecision'
 
 export default function Detail({course:c,userId}:{course:Course,userId?:string}){
   const local=onDevice(c.id)
@@ -40,8 +42,22 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
     }catch(e){warn(e.message)}
   }
   const personal=c.history.filter(r=>r.user_id===(userId||'guest'))
-  const board=c.history.filter((r,i,rows)=>r.eligible && rows.findIndex(x=>x.eligible&&x.user_id===r.user_id)===i)
+  // The detail response also includes the owner's private history and
+  // a requested replay. Only the first 100 distinct public bests are ranked.
+  const {board,places}=useMemo(()=>{
+    const board:Entry[]=[],seen=new Set<string>(),places=new Map<number,number>()
+    for(const row of c.history){
+      if(!row.eligible || seen.has(row.user_id))continue
+      seen.add(row.user_id)
+      board.push(row)
+      if(!places.has(row.ms))places.set(row.ms,board.length)
+      if(board.length===100)break
+    }
+    return {board,places}
+  },[c.history])
   const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
+  const displayGap=closestTimeGap([board[0]?.ms,personal[0]?.ms,...rows.map(row=>row.ms)])
+  const clock=(ms:number)=>courseTime(ms,displayGap)
   const selected=preview?.id===ghost?preview:undefined
   const destination=(mode:string)=>{
     const target='/routes?run='+encodeURIComponent(c.id)+mode
@@ -89,8 +105,14 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
     {c.history.length>0&&<section className="st-box aero-glass rt-history">
       {local?<h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>:<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
       <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
-      {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
-        <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
+      {rows.map(r=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}
+        data-own={tab==='Rangliste'&&r.user_id===userId||undefined}>
+        {tab==='Rangliste'?<>
+          <i className="rt-place">{places.get(r.ms)}.</i>
+          <RaceCrest name={r.name}/>
+          <bdi>{r.name}</bdi>
+        </>:<span>{new Date(r.created).toLocaleDateString('de-DE')}</span>}
+        <strong>{clock(r.ms)}</strong><ChevronRight aria-hidden size={18}/></button>)}
       {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}
       {error&&<p role="alert">{error}</p>}
       {selected&&<><h2>Ghost · {selected.name}</h2>
