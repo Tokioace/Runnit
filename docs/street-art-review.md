@@ -678,3 +678,7 @@ Links im Vergleich V143 steht die prägnantere 2D-Zeichnung. Nach zwei verworfen
 ## V144 · Kompakte Wiederholung
 
 Uhr und Vergrößerung sitzen in den oberen Ecken der Aufnahme. Die vergrößerte Laufpose bleibt jetzt dazwischen. Die kleinere Bahn braucht keinen WebGL-Kontext. Unten bleibt die mobile Leiste frei. Auf 320 × 504 passt die komplette Auswertung weiterhin nur mit Scrollen.
+
+## V145 · Duell aus der Verabredung
+
+Im Chat markieren Schloss und Zak/Zoe das private 1v1. Die erste Fassung zeigte drei gesperrte Distanzknöpfe. Stattdessen fasst eine Grafik mit Startblöcken den bestätigten Gegner und die vereinbarte Distanz zusammen. Die Überschrift trennt ein älteres öffentliches Angebot klar vom privaten Termin. Lokale Vorher-Nachher-Aufnahmen der Einladung, Erstellung und Warteansicht im Vergleich V145.

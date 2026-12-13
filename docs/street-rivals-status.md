@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V144 · Code der Web-App `9375b7cf` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V145 · Code der Web-App `99fe139e` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V144
+## Aktueller Prüfstand V145
+
+- Direktchat mit 1v1-Sprint. Nach Zusage setzt nur der Autor den Startpunkt für das Paar. Karte ab 60 Min. vorher bis 60 Min. danach, Pin höchstens 60 Min. ab Erstellung. Beide müssen noch Ready bestätigen. Crew-Plan verweist ausdrücklich auf die offene Karte. Die bestehenden öffentlichen Angebote bleiben verfügbar.
+- Separater RPC im isolierten SQLite-Dienst. Prüft beide Konten, Mitgliedschaften, Blockierung, Slot, Zustimmung, Distanz und Absender. Absage, Austritt, Blockieren und Terminwechsel löschen die offene Position. Bei Beitritt erlöschen Pin und Einladungsdaten. Kein Eingriff in produktive Tabellen oder GPS-Messlogik.
+- Drei Browserkonten mit synthetischer Position und Testkarte. Vorher öffentlicher POST und fremdes Konto sah den Punkt. Danach eine private Erstellung, kein fremder Zugriff, zweites Konto mit anderem öffentlichen Rennen separat gekennzeichnet, anschließend beide in der Ready-Lobby. 44 lokale Tests bestanden. Öffentliche Hostprüfung nach zwei bestandenen Fällen bei GPS-Signalverlust unterbrochen. Separater Test reproduziert die Lücke nach einem korrekten Fix mit anschließendem POSITION_UNAVAILABLE.
+- Nächster Schritt im isolierten Zweig ist die gezielte Wiederaufnahme nach GPS-Ausfall und die erneute Host-Prüfung. Letzte bereitgestellte Vorschau V144.
+
+## V144
 
 - Kompakte Ansicht im Sprint-Ergebnis füllt die Bahn ohne verzerrte Arena. Eine mitfahrende Kamera hält den Kopf frei. Die Zielfahne nähert sich auf den letzten sieben Metern. Der Balken und alle fünf Sprungmarken bleiben an der gespeicherten Strecke ausgerichtet.
 - Vorher/Nachher in 390 × 844. Erste Fassung bei 25 und 75 m hinter dem Text. Finale Kopfposition bei fünf Marken in 320 und 390 Pixeln geprüft. Chromium lokal mit Demo-Solo, Sieg, Niederlage, Replay, 1.762 Regressionstests, TypeScript, beiden Builds und 10 API-Prüfungen am gepackten Dienst bestanden. Vercel Staging dpl_2PQsVVgZMyNwxQo9nrdjcuzaFx6j, fünf Einstiegspfade mit HTTP 200 und passender Revision. Keine Geräteabnahme.
-- Nächster Schritt im isolierten Zweig ist die Absicherung des 1v1-Direkttermins. Der private Chat verlinkt zur offenen Karte. Eine Reservierung existiert bislang nicht.
 
 ## V143
 
@@ -754,7 +760,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V144 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V145 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
