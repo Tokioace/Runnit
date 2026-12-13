@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V132 · Code der Web-App `88902868` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V133 · Code der Web-App `314a5583` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V132
+## Aktueller Prüfstand V133
+
+- In Chat und Crew konnte eine alte Suche nach einer Namensänderung die falsche Person zur Einladung anbieten. Beide Oberflächen verwenden nun dieselbe Empfängersuche. Änderungen verwerfen die laufende Antwort, einschließlich bereits empfangener Rohdaten. Treffer zeigen das Profil vor der Einladung.
+- Lokal mit abgefangenen Anfragen zweimal vor und keinmal nach der Änderung reproduziert, beide Empfänger-IDs geprüft. Zwei lokale Testkonten für echte Chatannahme, Termin, Abstimmung, Absage und Crew-Einladung. Weitere Prüfungen zu Crew-Mikrofon, Leseposition, Strecken und Rivalität bestanden. TypeScript, beide Builds, 1.758 Tests und 10 API-Pakettests bestanden.
+- Nächster Schritt im isolierten Zweig ist die Bündelung von Stimmen und Strecken bei langen Chatverläufen.
+
+## V132
 
 - Bei der Zielaufnahme war am Knie eine Querlinie zwischen zwei getrennten Körperteilen sichtbar. Durchgehendes Netz über alle sechs Knie mit weicher Winkelinterpolation um den existierenden Drehpunkt. Laufphase, Sprunggelenk und Zeitnahme unverändert.
 - Neu geprüfte Netzverbindungen und Normalen. 10 Introtests, TypeScript, Street-Build, WebGL-Kamerafahrt und Rennvorschau bestanden. Vergleich bei Kniehub und Öffnung der Arme, keine echte iPhone-Abnahme.
-- Nächster Schritt im isolierten Zweig ist die Absicherung der Empfängersuche gegen verspätete Antworten bei geändertem Namen.
 
 ## V131
 
@@ -694,7 +699,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V132 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V133 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

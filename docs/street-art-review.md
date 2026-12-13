@@ -630,3 +630,7 @@ Die Ziffernfolge bleibt an die Rennuhr gebunden. Bereits verstrichene Ansagen be
 ## V132 · Übergang von der Wade zum Oberschenkel
 
 Die alte Querlinie sieht man am besten rechts an Zoe. Das Netz ist im Bereich der Kniescheibe enger gewichtet als in der Kniekehle. Die Kante des Gegenlichts dort abgeschwächt, um die Silhouette vor der weißen Spur zu erhalten. Vorher und nachher bei 948 und 1.065 ms gerendert.
+
+## V133 · Eindeutige Empfänger
+
+In der Crew den gefundenen Runner wie im Einzelchat mit einem verlinkten Namen und Kürzel zeigen. Beim Bearbeiten darf keine Aktion für einen früheren Treffer stehen bleiben. 375 × 667, simulierte Suche und zwei lokale Konten.
