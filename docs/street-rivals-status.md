@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V75 · Code der Web-App `9cd1f6fa` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V76 · Code der Web-App `b20e5286` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V75
+## Aktueller Prüfstand V76
+
+- Die Murr Crew verwaltet drei fiktive Stimmen plus die eigene. Die gewählte Person und die Rekorde der drei Kartenpunkte führen in den passenden Arcade-Lauf und zurück. Beide Links im Direktchat öffnen die angekündigten 60 m. Keine Änderungen an echten Chats oder Konten.
+- Chromium mit Touch in sechs Größen. Abstimmen, Wechsel, Rücknahme, drei Direktchats und alle Rekordpunkte bestanden. Ebenso City, City-Pins und City-Ghost mit WebGL, beide Builds, TypeScript und 1.738 Tests. Die Chatbilder zeigen weiterhin gerenderte Creator-Porträts, keine eigens inszenierten Szenen.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des Duellstarts beim Hintergrundwechsel. Vorher mit zwei Testkonten und simuliertem GPS einen unerlaubten Start eines Watches und der Rennansicht nachgewiesen.
+
+## V75
 
 - Reproduzierter Fehler beim Wechsel von der Streckenrangliste zum Ghost. Die Metadaten ohne Spur wurden schon vor der neuen Anfrage ausgewertet. Jetzt ist die Auswahl an den Aufruf und das Konto gebunden. Die Startaktion bleibt bei fehlendem Verlauf gesperrt. Beide Gastaktionen öffnen privates Training direkt oder behalten die öffentliche Auswahl über die Anmeldung.
 - Chromium mit simulierter Anmeldung, langsamer und fehlender Spur. Privater Gastlauf mit simulierten Fixes, Drehung, Signalausfall und Rückkehr. Beide lokalen Testkonten öffneten nach dem Duell ihren tatsächlich gespeicherten Testlauf als Ghost ohne automatische GPS-Freigabe. Auch Vorbereitung, Fußwege, TypeScript, beide Builds und 1.738 Tests bestanden. Vercel V74 enthält diese Korrektur noch nicht.
-- Nächster Schritt im isolierten Zweig ist die Korrektur der Abstimmung in der Demo-Crew und die Übergabe des Chatpartners an das Arcade-Duell.
 
 ## V74
 
@@ -400,7 +405,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V75 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V76 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

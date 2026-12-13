@@ -402,3 +402,7 @@ Während des Startsignals bleibt der Startblock links, die große Sekundenzahl r
 ## V75 · Eigene Position und Ghost
 
 Der eigene Punkt bleibt grün, die blaue Raute zeigt die aus der Aufzeichnung interpolierte Position auf derselben geplanten Strecke. Bei einem Abstand bis 30 m wird keine Rangfolge behauptet. Das entspricht der konservativen Schwelle der Sprachhinweise. Keine echten Standorte oder neuen Kartenabrufe. Der Vergleich V75 stammt aus zwei Durchläufen derselben lokalen Eingabefolge.
+
+## V76 · Murr Crew
+
+Die vorgeschlagene Strecke liegt direkt in Elenas Nachricht. Der Crew-Kopf verbindet den Stand der Abstimmung mit dem Sprung zu den drei Zeiten. In 568 × 320 liegt er links neben dem Verlauf, der eigenständig scrollt. Im direkten Duell ersetzt das bekannte Gesicht die austauschbare Flusslandschaft. Die Abstimmung gehört nur zur lokalen Demo.
