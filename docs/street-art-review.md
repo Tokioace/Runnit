@@ -522,3 +522,7 @@ Das frühere Einzelporträt hing an der Countdown-Ziffer. Für Ghost und 1v1 lie
 ## V105 · Status des Startsignals
 
 Der Abbruch bleibt rechts. Links steht entweder die erforderliche Nutzeraktion oder der Signalzustand. Ein grünes Lautsprechersymbol bezeichnet die geplante Tonfolge. Die tatsächliche Hörbarkeit am iPhone ist offen. Bei anhaltend fehlerhafter Audiouhr steht neben dem stummen Lautsprecher „Nur Bildsignal“. Geprüft mit 320 × 504, 390 × 844 und im Querformat.
+
+## V106 · Fotofinish und Streckenrangliste
+
+Im Vergleich 59,999 zu 60,001 s sahen zuvor alle drei Zeiten gleich aus. Die Aufstellung zeigt jetzt die ersten beiden mit identischer Zeit auf Platz 1, den dritten Lauf auf Platz 3. Ein Streifen markiert die eigene Zeile. Für fremde Runner dient der bekannte Namensschriftzug als Wappen. Der einzelne Teilen-Knopf unter der Aktionsreihe ist in diese Reihe gerückt. Bei 320 px steht der Solostart über dem Duell und Teilen. Ohne Kartenkacheln nimmt die Karte in der Detailansicht noch zu viel Platz ein.
