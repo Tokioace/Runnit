@@ -179,13 +179,18 @@ async function inspectSprintFinish(page,label){
     console.log(JSON.stringify({label,width,...metrics}))
     assert.equal(metrics.overflow,false)
     assert.ok(metrics.back&&metrics.text)
-    if(height>=504)assert.ok(metrics.buttons<=height)
+    assert.ok(metrics.buttons<=height)
+    if(height>width)assert.deepEqual([metrics.x,metrics.y,metrics.w],[0,0,width])
     await page.screenshot({path:join(output,label+'-'+width+'.jpg'),quality:92})
   }
   await page.setViewportSize(view)
 }
 
 async function syntheticSprint(first, second, shareSolo=false) {
+  const blocked=process.env.STREET_QA_LOCK==='blocked'
+  if(blocked)await first.addInitScript(()=>Object.defineProperty(navigator,'wakeLock',{
+    value:{request:()=>Promise.reject(new DOMException('Denied','NotAllowedError'))}
+  }))
   await first.addInitScript(leave => {
     if (location.pathname !== '/ghost-run') return
     if(leave){
@@ -290,6 +295,15 @@ async function syntheticSprint(first, second, shareSolo=false) {
     return route.fallback()
   })
   await begin('Solo')
+  if(blocked){
+    const status=first.locator('.runnit-ghost-running .runnit-ghost-small')
+    await first.screenshot({path:join(output,'blocked.png')})
+    assert.match(await status.innerText(),/Bildschirm bitte anlassen/)
+    assert.doesNotMatch(await status.innerText(),/iOS|Android|Energiespar/)
+    await first.getByRole('button',{name:/^Lauf abbrechen$/i}).click()
+    await first.getByRole('heading',{name:'LAUF ABGEBROCHEN',exact:true}).waitFor()
+    return
+  }
   for (let meters = 3; meters <= sprintDistance+18; meters += 3) {
     await delay(500)
     await first.evaluate(latitude => { window.streetQaLatitude = latitude }, 10 + meters / 111195)
@@ -686,7 +700,7 @@ async function runBrowserTests(){
     console.log('PASS chat, vote, cancellation, crew invitation and crew message')
     return
   }
-  if(leaveFinish||recoverFinish||process.env.STREET_QA_FINISH==='1'){
+  if(leaveFinish||recoverFinish||process.env.STREET_QA_FINISH==='1'||process.env.STREET_QA_LOCK==='blocked'){
     for(const page of [first,second])await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await syntheticSprint(first,second)
     assert.deepEqual(errors,[])

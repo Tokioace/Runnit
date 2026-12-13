@@ -108,11 +108,11 @@ export function keepScreenAwake(
 
 export function screenWakeLockMessage(status: ScreenWakeLockStatus): string {
   switch (status) {
-    case 'requesting': return 'Bildschirm-Wachhaltung wird aktiviert …';
-    case 'held': return 'Bildschirm bleibt automatisch an. Bitte nicht mit der Seitentaste sperren.';
-    case 'hidden': return 'App im Hintergrund: iOS kann GPS- und Bewegungssensoren anhalten. Messung möglicherweise unterbrochen.';
-    case 'blocked': return 'Bildschirm-Wachhaltung wurde von iOS abgelehnt. Energiesparmodus/Akkustand prüfen; Bildschirm selbst eingeschaltet lassen.';
-    case 'released': return 'Bildschirm-Wachhaltung wurde beendet. Bildschirm aktiv lassen; bei Sperre können Messwerte fehlen.';
-    case 'unsupported': return 'Dieser Browser kann die automatische Bildschirmsperre nicht verhindern. Bildschirm eingeschaltet lassen.';
+    case 'requesting': return 'Automatische Sperre wird geprüft …';
+    case 'held': return 'Bildschirm bleibt an. Bitte nicht mit der Seitentaste sperren.';
+    case 'hidden': return 'App im Hintergrund. Messung möglicherweise unterbrochen.';
+    case 'blocked': return 'Sperre bleibt möglich. Bildschirm bitte anlassen.';
+    case 'released': return 'Bildschirm anlassen. Eine Sperre kann die Messung unterbrechen.';
+    case 'unsupported': return 'Browser kann die Sperre nicht verhindern. Bildschirm anlassen.';
   }
 }
