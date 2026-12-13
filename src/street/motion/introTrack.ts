@@ -1,4 +1,4 @@
-import { filmPose, victoryPose, victoryArm } from './introPose.ts';
+import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
 import { choices, initialLook, type Look } from './settings.ts';
 
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
@@ -610,10 +610,17 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
       const leg=b+3+5*i,arm=leg+3;
       const bare=zoe||player&&[1,3,6].includes(look.legs);
       if(zoe||rival&&look.accessory===4)form(b+1,'#ffb326',[4,0,0,1,(i?1:-1)*19],[6,4,2,1,(i?1:-1)*19],[16,2,1,1,(i?1:-1)*19]);
-      form(leg,bare?skin:dark,[-103,0,0],[-94,12,12],[-82,12,13],[-53,18,16,2],[-29,19,17],[-12,20,17]);
+      // A rounded patella projects forward. Narrow the tendon above it,
+      // with the quadriceps swelling toward the outside of the thigh.
+      const out=i?-1:1;
+      form(leg,bare?skin:dark,[-103,0,0,2],[-101,7,8,2],[-97,11,11,1.8],[-91,13,12.6,1.4],
+        [-85,13,12.3,.7],[-78,13.4,12.6,.5],[-68,16.3,14.4,1.1,.4*out],
+        [-56,18.3,16.6,1.8,.85*out],[-41,20,17.4,1],[-29,19,17],[-12,20,17]);
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
-      form(leg+1,bare?skin:dark,[-91,8,8],[-69,7,8],[-46,10,9,-2],[-29,14,12,-4],[-16,12,11,-2],[2,11,11],[11,0,0]);
+      form(leg+1,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
+        [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
+        [-15,12.6,11.4,-2.5],[0,11.6,11.5],[6,9,10],[11,0,0]);
       form(leg+1,white,[-85,10,9],[-64,9,10]);
       form(leg+1,trim,[-70,10,10],[-67,10,10]);
       form(leg+2,player&&look.shoes===1?cloth:white,[-15,25,11,14],[-10,29,12,15],[-3,27,11,15],[3,18,10,6],[11,10,9],[12,0,0]);
@@ -823,8 +830,9 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     const hip=-yaw*side*15;
     const kneeX=hip-91*Math.sin(limb.hip*rad),kneeY=-91*Math.cos(limb.hip*rad);
     joint(l,limb.hip,hip,0,16*side);
-    joint(l+1,limb.knee,kneeX,kneeY,16*side);
-    joint(l+2,limb.foot,kneeX-86*Math.sin(limb.knee*rad),kneeY-86*Math.cos(limb.knee*rad),16*side);
+    const ankle=heelRecovery(limb.knee,walk?0:y-limb.reach,side);
+    joint(l+1,limb.knee,kneeX,kneeY,16*side,ankle.turn);
+    joint(l+2,limb.foot,kneeX+ankle.x,kneeY+ankle.y,16*side+ankle.z,ankle.turn*.3);
     // Carry the rising arm on the collarbone. Draw the socket towards
     // the neck as the upper arm passes vertical, then release on recoil.
     const lift=side<0?salute:0;

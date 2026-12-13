@@ -52,6 +52,19 @@ export function filmPose(phase:number, ready:number, lean:number) {
   };
 }
 
+// Knee to ankle in camera-independent track coordinates. After toe-off
+// the heel clears the outside of the thigh. The calf turns about the
+// planted knee axis, keeping shin length and sole height unchanged.
+export function heelRecovery(knee:number,clearance:number,side:number){
+  const u=Math.min(1,Math.max(0,(clearance-7)/56))
+  const flex=Math.min(1,Math.max(0,(knee-32)/48))
+  // The heel folds back towards the shorts at maximum recovery.
+  const tuck=Math.min(1,Math.max(0,(clearance-88)/24))
+  const turn=(.218-.067*tuck*tuck*(3-2*tuck))*side*u*u*(3-2*u)*flex*flex*(3-2*flex)
+  const reach=86*Math.sin(knee*rad)
+  return {x:-reach*Math.cos(turn),y:-86*Math.cos(knee*rad),z:reach*Math.sin(turn),turn}
+}
+
 // A victory walk has a longer support phase, low heels and much less elbow
 // flexion than the sprint. The approach is filmed in silhouette, slow motion.
 const walk = [

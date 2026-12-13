@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { filmPose, heelRecovery } from '../src/street/motion/introPose.ts';
 import { introKit } from '../src/street/motion/introTrack.ts';
 import { choices, initialLook, switchModel } from '../src/street/motion/settings.ts';
 
@@ -49,3 +50,20 @@ test('each film glove has four separate knuckles and a thumb on the palm side',(
     }
   }
 });
+
+test('heel recovery mirrors both legs without stretching a shin or sliding at contact',()=>{
+  let max=0;
+  for(let i=0;i<200;i++){
+    const pose=filmPose(i/200,0,.2)
+    for(const limb of [pose.near,pose.far]){
+      const clearance=376-pose.y-limb.reach
+      const a=heelRecovery(limb.knee,clearance,1),b=heelRecovery(limb.knee,clearance,-1)
+      assert.ok(Math.abs(Math.hypot(a.x,a.y,a.z)-86)<1e-8)
+      assert.ok(a.y===-86*Math.cos(limb.knee*(Math.PI/180)))
+      assert.ok(a.x===b.x&&a.z===-b.z&&a.z>=0)
+      if(clearance<=7)assert.ok(a.z===0&&a.turn===0)
+      max=Math.max(max,a.z)
+    }
+  }
+  assert.ok(max>14&&max<21)
+})
