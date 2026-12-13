@@ -6,6 +6,7 @@ import { api } from './api'
 import { onDevice, practiceCourses } from './deviceCourses'
 import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
+import { useCourseLocation } from './useCourseLocation'
 import './routes.css'
 
 // Course cards use only their geometry. Fetch the map engine, elevation
@@ -35,16 +36,7 @@ function Path({json}:{json:string}){
 function Directory({userId}:Account){
   const [rows,set]=useState<Tile[]>()
   const [filter,search]=useState('')
-  const [here,locate]=useState<Point>()
-  const [locationNote,report]=useState('')
-  function nearby(){
-    if(here){locate(undefined);report('');return}
-    if(!navigator.geolocation){report('Ortung nicht verfügbar.');return}
-    report('Suche Standort …')
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      locate([coords.longitude,coords.latitude]);report('Entfernung zum Start · Luftlinie')
-    },()=>report('Standort nicht verfügbar. Suche nach Namen möglich.'),{timeout:10000})
-  }
+  const {point:here,note:locationNote,pending,toggle:nearby}=useCourseLocation()
   const [mine,own]=useState(false)
   const [error,warn]=useState('')
   useEffect(()=>{
@@ -78,9 +70,9 @@ function Directory({userId}:Account){
       <h2 className="rt-heading"><MapPin size={20}/>{mine?'Meine Strecken':here?'In deiner Nähe':'Strecken entdecken'}</h2>
       <div className="rt-search">
       <label><Search size={18}/><input type="search" aria-label="Strecken suchen" placeholder="Strecken suchen" value={filter} onChange={e=>search(e.target.value)}/></label>
-      <button className="aero-button" aria-label={here?'Entfernung ausblenden':'Nach Nähe sortieren'} aria-pressed={!!here} onClick={nearby}><LocateFixed size={19}/>Nähe</button>
+      <button className="aero-button" aria-label={pending?'Standortsuche abbrechen':here?'Entfernung ausblenden':'Nach Nähe sortieren'} aria-pressed={!!here} onClick={nearby}><LocateFixed size={19}/>{pending?'Stopp':'Nähe'}</button>
       </div>
-      {locationNote&&<p role="status">{locationNote}</p>}
+      {locationNote&&<p className="rt-nearby" role="status">{locationNote}</p>}
       {error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:!rows&&!saved.length?<p role="status">Strecken laden …</p>:list.length===0?filter?<p className="rt-empty"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:<Link className="rt-first" to="?create=1"><span>{mine?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span><strong>Deinen ersten Lauf planen <ChevronRight size={17}/></strong></Link>:null}
       {list?.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+r.id}>
         <Path json={r.points}/><span>{r.name}<small><b>{km(r.meters)}</b> · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
