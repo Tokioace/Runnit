@@ -374,3 +374,7 @@ Die Streckenkarte und Speichertasten waren bei 568 × 320 um eine Bildschirmhöh
 ## V68 · Start bei A
 
 Das Läufermotiv rahmt den echten Linienverlauf auf der linken Seite. Auf kurzen Displays stehen Streckenbild und Einstellungen nebeneinander. In der ersten Fassung verschwanden Starttext und GPS-Taste teilweise. Die zweite Fassung behält die Navigation im Sichtfeld. Nach unabhängiger Kritik an der Lesbarkeit die Buchstaben auf kleinsten Displays vergrößert und den Kontrast verstärkt. Vergleich in 390 × 844, 568 × 320 und 320 × 504. Bei großen Systemschriften dürfen Hinweise weiter scrollen.
+
+## V69 · Stadion-Panorama
+
+Die Kamera bleibt links sichtbar, rechts stehen Zeit und Bedienelemente vor einer dunklen Fläche. Den zweiten Horizont aus dem ersten Entwurf entfernt. Beide Modi teilen sich im Querformat dieselbe Zielkomposition. Nach dem Review bleibt Konfetti beim Läufer, die Fortschrittsanzeige beim Pausieren an derselben Stelle. Der Regler ist im Querformat während der ganzen Zeitlupe erreichbar. Vergleich aus tatsächlichen Demo-Läufen bei 568 × 320. Die Pausenzeitpunkte variieren.
