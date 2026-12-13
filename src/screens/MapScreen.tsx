@@ -158,7 +158,7 @@ function useI18n() {
 // report an out-of-date permission state after a setting changes.
 type LocationError = 'denied' | 'unavailable' | 'timeout' | null;
 
-function useUserLocation() {
+function useUserLocation(startSamplerActive = false) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
@@ -334,7 +334,10 @@ function useUserLocation() {
     const watermark = latestFixMs.current;
     let active = true;
     const pending = () => active && isLive() && latestFixMs.current === watermark;
-    const retry = window.setTimeout(() => {
+    // During a Street countdown, sampleStart owns the one-shot. An
+    // independent map fallback could overlap it after an early return.
+    // Keep pin expiry and the watch timeout in force in either case.
+    const retry = startSamplerActive ? undefined : window.setTimeout(() => {
       if (!pending() || document.visibilityState !== 'visible') return;
       try {
         navigator.geolocation.getCurrentPosition(
@@ -361,7 +364,7 @@ function useUserLocation() {
       window.clearTimeout(retry);
       window.clearTimeout(deadline);
     };
-  }, [locating, lookup, mapPin, onSuccess, onError]);
+  }, [locating, lookup, mapPin, onSuccess, onError, startSamplerActive]);
 
   // One uncached sample, still owned by the active watch. It cannot revive a
   // retired permission, and a late callback cannot change the measured origin.
@@ -781,7 +784,9 @@ function DuelGpsSignal({ fix, problem, retry }: {
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
+  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
+  const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation(countdownDeadline !== null);
   const [sessionProblem, setSessionProblem] = useState(false);
   const [sessionChecking, setSessionChecking] = useState(false);
   const retrySession = useRef<VoidFunction | null>(null);
@@ -984,7 +989,6 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     finishAccountRef.current = authUser?.id ?? null;
     return () => { finishAccountRef.current = null; };
   }, [authUser?.id]);
-  const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
@@ -1023,11 +1027,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   >({ status: 'idle' });
   const replayId = race.status === 'idle' ? null : race.duelId;
   const replay = useMemo(() => street && replayId ? createDuelReplay() : null, [authUser?.id, replayId]);
-  const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
   const lastCandidate = useRef(candidate);
   React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
+  // A resumed watch can still be searching at GO. Its general five-second
+  // fallback is too late here. Only a blocked session or permission should
+  // suspend the countdown sampler, not the lack of a first location callback.
+  const startSampleBlocked = sessionChecking || sessionProblem || locationError === 'denied';
   useEffect(() => {
-    if (countdownDeadline === null || sessionChecking || sessionProblem || locating || locationError === 'denied') return;
+    if (countdownDeadline === null || startSampleBlocked) return;
     // A stationary phone may stop reporting during the ten-second countdown.
     // Ask once per foreground stretch, and only if the existing sample cannot
     // qualify at GO. Never use the cached map pin across a visibility change.
@@ -1051,7 +1058,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       window.clearTimeout(timer);
       stop?.();
     };
-  }, [countdownDeadline, sampleStart, locating, locationError, sessionChecking, sessionProblem]);
+  }, [countdownDeadline, sampleStart, startSampleBlocked]);
   // The modal hides the map controls. Reuse the guarded fresh request here.
   // During countdown the start sampler owns acquisition, so only show status.
   const gpsProblem = sessionProblem ? 'GPS pausiert' : insecureContext ? 'HTTPS nötig'

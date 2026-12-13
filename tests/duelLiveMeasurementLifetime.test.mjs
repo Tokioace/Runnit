@@ -38,7 +38,7 @@ test('a rejected abort only resumes measurement in its own live session',()=>{
 });
 
 for (const street of [false,true]) test((street?'Street ':'')+'map start-fix watch ignores older fixes, outage callbacks and retired watch generations',()=>{
- const source=map.slice(map.indexOf('function useUserLocation()'),map.indexOf('// Utility: format seconds'));
+ const source=map.slice(map.indexOf('function useUserLocation('),map.indexOf('// Utility: format seconds'));
  const js=source.replaceAll(/useState<[^>]+>/g,'useState').replaceAll(/useRef<[^>]+>/g,'useRef')
   .replaceAll('(pos: GeolocationPosition)','(pos)').replaceAll('(err: GeolocationPositionError)','(err)');
  let cursor=0,now=10000,watchId=0;
@@ -173,7 +173,7 @@ test('retired or terminal duel page events cannot change the active GPS/IMU visi
 
 
 test('map location permission denial retires even a synchronously returned watch and retry clears environment flags',()=>{
- const source=map.slice(map.indexOf('function useUserLocation()'),map.indexOf('// Utility: format seconds'));
+ const source=map.slice(map.indexOf('function useUserLocation('),map.indexOf('// Utility: format seconds'));
  const js=source.replaceAll(/useState<[^>]+>/g,'useState').replaceAll(/useRef<[^>]+>/g,'useRef')
   .replaceAll('(pos: GeolocationPosition)','(pos)').replaceAll('(err: GeolocationPositionError)','(err)');
  let cursor=0,now=10000,watchId=0,denyImmediately=true;

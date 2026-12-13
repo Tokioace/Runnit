@@ -14,6 +14,8 @@ const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSE
 const uncertain=process.env.STREET_QA_NO_ANCHOR==='1'
 const landscape=process.env.STREET_QA_WIDE==='1'
 const stationary=process.env.STREET_QA_STATIONARY==='1'
+const earlyReturn=process.env.STREET_QA_HIDDEN==='early'
+const quietReturn=earlyReturn||process.env.STREET_QA_HIDDEN==='quiet'
 const slowReturn=process.env.STREET_QA_HIDDEN==='slow'
 const hiddenStart=slowReturn||process.env.STREET_QA_HIDDEN==='1'
 const manualRetry=process.env.STREET_QA_RETRY_TRACE==='manual'
@@ -143,6 +145,42 @@ async function runner(){
   runners.push(account)
   return account
 }
+async function quietCountdownReturn(page){
+  const digit=page.locator('.race-arcade-number')
+  await digit.filter({hasText:earlyReturn?/^9$/:/^4$/}).waitFor()
+  await page.evaluate(early=>{
+    // The restarted map watch is silent even though a one-shot can get
+    // a good fix. Leave the live race's independent watch untouched.
+    const probe=window.quietProbe={hidden:0,watches:[],singles:[]}
+    const gps=navigator.geolocation
+    const watch=gps.watchPosition,once=gps.getCurrentPosition
+    gps.watchPosition=(ok,fail,options)=>{
+      if(document.hidden)probe.hidden++
+      if(document.querySelector('.race-arcade-countdown')){
+        probe.watches.push(options?.maximumAge)
+        return watch(()=>{},fail,options)
+      }
+      return watch(ok,fail,options)
+    }
+    gps.getCurrentPosition=(ok,fail,options)=>{
+      if(document.hidden)probe.hidden++
+      probe.singles.push(options?.maximumAge)
+      // Delay acquisition so the general five-second fallback would still
+      // be in flight when the pre-GO sampler is scheduled.
+      if(early)return setTimeout(()=>once(ok,fail,options),1350)
+      return once(ok,fail,options)
+    }
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    Object.defineProperty(document,'hidden',{configurable:true,value:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },earlyReturn)
+  await digit.filter({hasText:earlyReturn?/^8$/:/^3$/}).waitFor()
+  await page.evaluate(()=>{
+    delete document.visibilityState
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
 async function checkHiddenStart(a,b){
   const page=b.page
   await page.locator('.race-arcade-number').filter({hasText:/^2$/}).waitFor()
@@ -219,6 +257,7 @@ async function checkHiddenStart(a,b){
 async function exercise(){
   const distance=Number(process.env.STREET_QA_DISTANCE||(delayResults?100:60))
   assert.ok([50,60,100].includes(distance))
+  if(quietReturn)assert.ok(!uncertain,'quiet return requires an accurate one-shot')
   if(retryTrace)assert.ok(distance===100&&!uncertain,'lost trace acknowledgement requires a regular 100 m duel')
   if(spaTrace)assert.ok(!uncertain,'SPA recovery requires a recorded sprint')
   const a=await runner(),b=await runner()
@@ -246,7 +285,12 @@ async function exercise(){
       await page.screenshot({path:join(folder,'clock-wide-'+i+'.jpg')})
     }
     if(!i)await page.screenshot({path:join(folder,'ready.png')})
-    if(stationary && i===1){
+    if(quietReturn && i===1){
+      await quietCountdownReturn(page)
+      await page.locator('.race-arcade-number').filter({hasText:/^1$/}).waitFor()
+      await page.screenshot({path:join(folder,'resume-countdown.png')})
+    }
+    else if(stationary && i===1){
       // Emulate suspension across the scheduled fresh fix in the second tab.
       await page.locator('.race-arcade-number').filter({hasText:/^3$/}).waitFor()
       await page.evaluate(()=>{
@@ -261,6 +305,12 @@ async function exercise(){
       })
     }
     await page.locator('.race-arcade-live').waitFor({timeout:15000})
+    if(quietReturn && i===1){
+      await page.screenshot({path:join(folder,'resume-live.png')})
+      assert.deepEqual(await page.evaluate(()=>window.quietProbe),{hidden:0,watches:[0],singles:[0]},
+        'quiet return requires one fresh pre-GO read while the resumed watch is silent')
+      assert.equal(await page.getByText(/Kein GPS-Punkt am Start/).count(),0)
+    }
     if(stationary){
       // On resume Street can obtain a fresh fix from a new uncached
       // watch before the countdown needs its fallback single request.
@@ -412,8 +462,9 @@ async function exercise(){
     assert.equal(runs[0].distance,distance)
     assert.equal(runs[0].eligible,uncertain?0:1)
     assert.equal(runs[0].complete,uncertain?0:1)
-    if(stationary)assert.equal(runner.audit.prestart,!uncertain,'the measurement must confirm the refreshed start')
+    if(stationary||quietReturn)assert.equal(runner.audit.prestart,!uncertain,'the measurement must confirm the refreshed start')
   }
+  if(quietReturn)console.log('PASS quiet countdown return, fresh one-shot and both verified start anchors')
   if(retryTrace){
     assert.ok(b.audit.timeMs-a.audit.timeMs>=6000,'require a substantial early finish')
     assert.equal(a.audit.receiptLost,!manualRetry)
