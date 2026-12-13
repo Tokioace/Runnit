@@ -140,13 +140,13 @@ void main(){
       // Draped across the dipped chest, with taut ends fastened at the rails.
       float stretch=clamp(77.-d,0.,65.);
       float tear=clamp((12.-d)/102.,0.,1.);
-      float curl=sin(point.z*.043+tear*7.)*freeEnd;
+      float curl=sin(point.z*.032+tear*5.)*freeEnd;
       float flap=tear*freeEnd;
-      p=vec3(d+stretch*pow(freeEnd,3.)+point.y*.39+curl*(3.+flap*97.),
-             263.+point.y*.64+curl*(5.+flap*27.)+flap*normal.z*115.,
-             point.z+flap*normal.z*272.);
-      surface=vec4(mix(vec3(.015,.096,.19),vec3(.78,1.,.04),step(.88,tint.r))
-        +vec3(.21,.30,.34)*(.34*curl+.5+point.y*.022),1.-tear*tear);
+      // The loose ends carry forward briefly as the runner opens his arms.
+      p=vec3(d+stretch*pow(freeEnd,3.)+point.y*.28+flap*86.+curl*(3.+flap*19.),
+             242.+point.y*.43+curl*(4.+flap*17.)+flap*(normal.z*28.-45.),
+             point.z+flap*normal.z*125.);
+      surface=vec4(vec3(.88+.21*curl+.006*point.y),smoothstep(-146.,-85.,d));
     }else{
       surface=vec4(tint*(.76+.18*wave+.15*point.y/16.)+.13,1.-snap*snap);
     }
@@ -316,6 +316,16 @@ void main(){
                 1.-smoothstep(590.,1060.,length(t)));
   }else{
     pixel=surface;
+    if(pass==5. && take==5.){
+      // Both rows ride the fabric. Filter the woven squares in screen space.
+      float square=sin(cut.z*.374);
+      float aa=max(.01,fwidth(square)*.55), seam=max(.01,fwidth(cut.y)*.55);
+      float row=smoothstep(-seam,seam,cut.y);
+      float tile=mix(1.-row,row,smoothstep(-aa,aa,square));
+      vec3 silk=mix(vec3(.012,.098,.26),vec3(.86,.97,1.),tile);
+      silk=mix(silk,vec3(.76,1.,.06),smoothstep(15.-seam,15.+seam,abs(cut.y)));
+      pixel.rgb=silk*surface.r+vec3(.09,.17,.23)*pow(max(0.,surface.r-.32),4.);
+    }
     // Only the front of the rival's head needs the photo-finish detail.
     if(pass==2. && (take==5. || (rivalKit.a>.5 && centre<.5 && part==1 && cut.x>10.)))
       pixel.rgb=details(surface.rgb);

@@ -20,6 +20,8 @@ Die Bewegungen folgen zyklischen kubischen Kurven mit stetiger Winkelgeschwindig
 
 Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordinaten der Körpersegmente gezeichnet. Sie benötigen keine zusätzlichen Texturen. Die Gesten und der Ausdruck folgen der gleichen Wegkurve wie das Band. Die Zielkamera der Rennvorschau bleibt separat. Im Browser die fünf Einstellungen bei 245, 610, 820, 948 und 1.065 ms nach Schnittbeginn vergleichen.
 
+Nur im WebGL-Zieleinlauf des Intros wird das Karomuster direkt auf das schwingende Band gezeichnet. Die beiden Reihen der blau-silbernen Karos und die schmale Limettenkante folgen der Geometrie bis zum Ausblenden. Bei 1.065 ms müssen beide losen Enden noch zu sehen sein und unter den Gesichtern vorbeifliegen. Die Variante ohne WebGL behält das eigene zweidimensionale Band.
+
 Die Musikfreigabe erfolgt innerhalb der Berührung am gemeinsamen Audiokontext. Mit `node scripts/street-qa-intro-audio.mjs` lokal die gesperrte Wiedergabe simulieren. Musik muss auch bei stummen Rennsignalen starten. Der Musikschalter bleibt wie bisher die übergeordnete Freigabe des Introtons. Den stummen Fall auch bis nach dem Startknopf prüfen.
 
 ## Kosten des aktuellen Bildaufbaus
