@@ -446,3 +446,7 @@ Freigegebene Spitznamen erscheinen mit einer schrägen Wortmarke, Bogenlicht und
 ## V86 · Gleiche Liste mit weniger Ressourcen
 
 Die Streckenskizzen bleiben lokal aus der gespeicherten Linie berechnet. Beim ersten Öffnen der Liste braucht die App keine Kacheln und kein WebGL. Bildgleichheit an drei Formaten mit der identischen Testliste geprüft.
+
+## V87 · Street Routes auf kürzeren Displays
+
+Auf schmalen Geräten bekommt die Suche mehr Höhe. Im Querformat stehen das Cover und die Streckenwahl links, die Liste rechts. Vier Formate zwischen 320 × 504 und 844 × 390 mit vollständig sichtbarem erstem Treffer. Die Luftlinie zum Start bleibt klar von der Länge getrennt. RUNNIT-Vergleich-v87.pdf.

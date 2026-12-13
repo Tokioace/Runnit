@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V86 · Code der Web-App `339cf152` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V87 · Code der Web-App `433d24cb` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V86
+## Aktueller Prüfstand V87
+
+- Nach dem Ausschalten konnte eine verspätete Antwort die GPS-Sortierung wieder aktivieren. Jetzt höchstens eine aktive Anfrage, abbrechbar. Prüft Zeit, Koordinaten und Genauigkeit. Nach 30 Sekunden, Ausblenden oder Kontowechsel verschwindet der Standort. Kein Upload zur Sortierung.
+- Lokale Browserläufe mit simuliertem Doppeltipp, verweigerter Freigabe, ungültigen Werten, abgelaufenen und vor der Rückkehr erzeugten Messungen. Auch Zeitablauf, Editor-Datenschutz, Gastplanung bis zum Lauf, zwei Builds, TypeScript und 1.740 Tests bestanden. 25 JS- und CSS-Dateien mit 794.961 Byte entpackt, ohne Kartenmodul in der Liste.
+- Nächster Schritt im isolierten Zweig ist die Auswahl einer öffentlichen Route aus dem Crew-Chat. Bei einer fehlenden Auswahl ist Teilen trotz leer angezeigter Liste aktiv.
+
+## V86
 
 - Eigene Teilpakete für Streckendetails, Editor und Lauf. Im lokalen Build sank die Summe der entpackten JS- und CSS-Ressourcen auf /routes von 2.294.687 auf 790.488 Byte (50 auf 23 Dateien). Kein Zeitversprechen und keine Messung mobiler Datenübertragung.
 - Listenbilder bei 320 × 504, 390 × 844 und 844 × 390 bytegleich. Lokaler Kaltstart mit Testdaten, Filter, Editor öffnen und zurück, Editor in acht Größen, Verlauf, Ghost, 1v1-Bereitschaft, TypeScript, beide Builds und 1.740 Tests bestanden.
-- Nächster Schritt im isolierten Zweig ist die Absicherung der optionalen GPS-Sortierung. Ein Doppeltipp startete zwei Standortabfragen. Ein verspäteter Rückruf schaltete die abgewählte Entfernung wieder ein.
 
 ## V85
 
@@ -455,7 +460,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V86 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V87 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
