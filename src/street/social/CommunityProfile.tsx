@@ -114,7 +114,7 @@ function Profile({id,me}:{id:string,me:string}) {
           <section className="aero-glass soc-review">
             <div className="soc-lens"><h2><Activity size={21}/> Aktuelle Form</h2>{distances}</div>
             {!value?<p role="status">Form wird geladen …</p>:<>
-            <FormGraph form={p.form}/>
+            <FormGraph key={distance} form={p.form}/>
             <p className="soc-note">{distance} m · Letzte 28 Tage · Bis zu zehn Läufe</p></>}
           </section>
           {value&&<section className="aero-glass soc-power"><h2><Zap size={21}/>Leistungsprofil</h2>

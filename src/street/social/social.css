@@ -437,7 +437,7 @@ svg.soc-badge { padding:2px; }
 .soc-power .soc-metrics > div { padding:5px; border-radius:12px 4px; }
 .soc-power .soc-metrics dt { font-size:.84rem; }
 .soc-power .soc-metrics dd { font-size:clamp(.91rem,3.8vw,1.21rem); }
-.soc-review .soc-form svg { max-height:clamp(68px,10dvh,102px); width:100%; }
+.soc-review .soc-plot svg { max-height:clamp(68px,10dvh,102px); width:100%; }
 .soc-form { margin:10px 0 0; }
 .soc-form figcaption { display:flex; justify-content:space-between; align-items:center; }
 .soc-form strong { color:var(--aero-lime); font-size:1.18rem; font-style:italic; }
@@ -637,3 +637,27 @@ svg.soc-badge { padding:2px; }
   .soc-identity .soc-bio .soc-profile-head .soc-podium { margin-bottom:0 }
   .soc-identity .soc-bio .soc-profile-head .soc-progress { padding-top:0 }
 }
+
+/* Keep the native range and plot at the same aspect ratio and origin.
+   The 44px arrows give each run a separate target on a short screen. */
+.soc-review [data-explore] .soc-plot {
+  position:relative;width:min(100%,clamp(212.5px,31.25dvh,318.75px));margin:6px auto;
+}
+.soc-review [data-explore] .soc-plot svg {display:block;margin:0}
+.soc .soc-plot input[type=range] {
+  position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;border:0;
+  appearance:auto;opacity:0;cursor:ew-resize;touch-action:pan-y;
+}
+.soc-plot:has(input:focus-visible) {outline:2px solid var(--aero-cyan);outline-offset:3px;border-radius:6px}
+.soc-lap {
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:center;gap:4px;margin:6px 0 0;border-radius:17px;
+  background:linear-gradient(112deg,#123e6b,#011932 40%,#052956);border:1px solid #60b8df6b;
+}
+.soc-lap button {min-height:44px;display:grid;place-items:center;border-radius:15px}
+.soc-lap button:disabled {opacity:.45}
+.soc-lap div {text-align:center;line-height:1.2;padding:3px 0}
+.soc-lap span {font:italic 780 clamp(.85rem,3.8vw,1.08rem)/1.2 var(--aero-font)}
+.soc-lap strong {margin-left:.3em;white-space:nowrap}
+.soc-lap small {display:block;color:#c7f7ff;font-size:.81rem}
+.soc-review .soc-form summary {cursor:pointer;min-height:44px;padding:12px 0 8px;font-size:.92rem}
