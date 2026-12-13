@@ -21,13 +21,12 @@ function FinishLabel({run}:{run:Result}){
 }
 
 type ShareKind='result'|'challenge';
-type SprintRecord=Result & {route_id?:string,complete:boolean};
 function GhostLabel({run}:{run:{ms:number,distance:number}}){
   return <b>Ghost · {km(run.distance)}<strong>{sec(run.ms)}</strong></b>;
 }
 
-function ShareRun({title,direct,busy,send}:{
-  title:string,direct:boolean,busy:boolean,send:(kind:ShareKind,data:{run:string})=>void
+function ShareRun({room,title,direct,busy,send}:{
+  room:string,title:string,direct:boolean,busy:boolean,send:(kind:ShareKind,data:{run:string})=>void
 }){
   const dialog=useRef<HTMLDialogElement>(null);
   const request=useRef<AbortController>();
@@ -68,9 +67,7 @@ function ShareRun({title,direct,busy,send}:{
     setError('');
     modal.showModal();
     try{
-      const result=next==='challenge'
-        ? (await api<{runs:SprintRecord[]}>('summary',{},c.signal)).runs.find(r=>!r.route_id && r.mode!=='route' && r.complete && [50,60,100].includes(r.distance) && (r.mode!=='duel'||r.eligible))
-        : (await api<{recent:Result[]}>('social.profile',{},c.signal)).recent.find(r=>r.shareable);
+      const result=await api<Result|null>('social.share-preview',{room,kind:next},c.signal);
       if(c.signal.aborted)return;
       if(result)setRun(result);
       else setError(next==='challenge'?'Für einen Ghost fehlt ein vollständig aufgezeichneter Sprint.':'Noch kein teilbarer Lauf.');
@@ -278,7 +275,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
           <details><summary>Sprachnachricht, Profil oder Ergebnis</summary>
             <Voice busy={busy} send={(voice,nonce,done)=>send('voice',{voice},done,nonce)}/>
             <div className="soc-tools"><button className="aero-button" disabled={busy} onClick={()=>send('profile')}>Mein Profil teilen</button>
-              <ShareRun key={t.title} title={t.title} direct={t.direct} busy={busy} send={send}/></div>
+              <ShareRun key={t.title} room={room} title={t.title} direct={t.direct} busy={busy} send={send}/></div>
           </details>
         </>}
       </section>}

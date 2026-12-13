@@ -29,7 +29,7 @@ try{
     if(url.pathname!=='/api/street')return r.continue()
     const {action,data}=r.request().postDataJSON()
     if(action==='social.send')sends.push(data)
-    const result={session,summary:{runs:[{...sprint,complete:true}]},'social.inbox':{rooms:[]},'social.thread':data.room==='other'?{...thread,id:'other',title:'Zweite Crew'}:thread,'social.profile':{recent:[{...route,shareable:true}]}}
+    const result={session,'social.share-preview':data.kind==='challenge'?sprint:route,'social.inbox':{rooms:[]},'social.thread':data.room==='other'?{...thread,id:'other',title:'Zweite Crew'}:thread}
     return r.fulfill({json:result[action]??{}})
   })
   await page.goto('/rivals?room=crew')
@@ -51,7 +51,7 @@ try{
   const pause=new Promise(resolve=>{resume=resolve})
   const hold=async r=>{
     const {action}=r.request().postDataJSON()
-    if(!['social.profile','summary'].includes(action))return r.fallback()
+    if(action!=='social.share-preview')return r.fallback()
     reads.push(action)
     await pause
     return r.fallback()
@@ -117,11 +117,11 @@ try{
   let release
   const awaiting=new Promise(resolve=>{release=resolve})
   await page.route('**/api/street',async r=>{
-    if(r.request().postDataJSON().action!=='summary')return r.fallback()
+    if(r.request().postDataJSON().action!=='social.share-preview')return r.fallback()
     await awaiting
     return r.fallback()
   })
-  const pending=page.waitForRequest(r=>r.url().endsWith('/api/street')&&r.postDataJSON().action==='summary')
+  const pending=page.waitForRequest(r=>r.url().endsWith('/api/street')&&r.postDataJSON().action==='social.share-preview')
   await page.getByRole('button',{name:'Sprint-Ghost teilen'}).tap()
   await pending
   await page.goBack()

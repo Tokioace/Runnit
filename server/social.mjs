@@ -137,6 +137,28 @@ export async function social({db, userId, action, data = {}}) {
   function publicRoute(id) {
     return one('SELECT id,name,meters FROM routes WHERE id=? AND public=1', clean(id,64));
   }
+  // Look up only the runner's own card. The eight recent profile entries
+  // and the 200-row history are display windows, not sharing rules.
+  function shareCard(kind,id){
+    requireThat(kind==='challenge'||kind==='result');
+    const ghost=kind==='challenge';
+    const query=db.prepare(`SELECT r.id,r.mode,r.distance,r.ms,r.eligible${ghost?',r.points':''}
+      FROM runs r WHERE r.user_id=? AND r.created BETWEEN 0 AND ? AND ${finishedRun}
+      ${id?'AND r.id=?':''}
+      AND ((r.route_id IS NULL AND (${completeTraining} OR ${provenDuel}))
+        ${ghost?'':`OR CASE WHEN r.mode='route' AND EXISTS (
+          SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1) THEN ${hasTrace} ELSE 0 END`})
+      ${ghost?`AND r.distance IN (${distances.join(',')})`:''}
+      ORDER BY r.created DESC,r.id`);
+    const args=id?[me,now,id]:[me,now];
+    if(!ghost)return query.get(...args)??null;
+    // A trace can be complete for the archive but have gaps that make it
+    // unusable as a Ghost. Never return the trace in a preview.
+    for(const {points,...card} of query.iterate(...args)){
+      if(decodeGhost(card.distance,{timeMs:card.ms,points:JSON.parse(points)}))return card;
+    }
+    return null;
+  }
   function removeMember(room,id) {
     edit('DELETE FROM sr_votes WHERE user=? AND post IN (SELECT id FROM sr_posts WHERE room=?)',id,room);
     edit('DELETE FROM sr_members WHERE user=? AND room=?',id,room);
@@ -341,6 +363,10 @@ export async function social({db, userId, action, data = {}}) {
       return {id:room,title:peer?peer.name:r.title,owner:r.owner,direct:!!peer,pending:!!peer&&!peer.joined,people,posts,
         listed:!!one('SELECT 1 FROM sr_team_listings WHERE room=?',room)};
     }
+    if(action==='social.share-preview'){
+      requireThat(!r.pair || members(room).every(m=>m.joined),'Antwort auf Anfrage ausstehend.');
+      return shareCard(data.kind);
+    }
     if(action==='social.send') {
       const nonce=clean(data.nonce,64);
       const previous=one('SELECT id FROM sr_posts WHERE room=? AND author=? AND nonce=?',room,me,nonce);
@@ -357,16 +383,13 @@ export async function social({db, userId, action, data = {}}) {
           break;
         case 'profile': body.runner=me; break;
         case 'challenge': {
-          const run=one(`SELECT id,ms,distance,points FROM runs r WHERE id=? AND user_id=? AND route_id IS NULL
-            AND (eligible=1 OR (${completeTraining}))`,clean(data.run,64),me);
-          requireThat(run && decodeGhost(run.distance,{timeMs:run.ms,points:JSON.parse(run.points)}),'Keine durchgehende Sprintspur.');
+          const run=shareCard('challenge',clean(data.run,64));
+          requireThat(run,'Keine durchgehende Sprintspur.');
           body.challenge={id:run.id,distance:run.distance,ms:run.ms};
           break;
         }
         case 'result': {
-          const result=one(`SELECT r.id,r.distance,r.ms,r.mode,r.eligible FROM runs r WHERE r.id=? AND r.user_id=? AND ${finishedRun}
-            AND r.created<=? AND (r.route_id IS NULL OR EXISTS(SELECT 1 FROM routes t WHERE t.id=r.route_id AND t.public=1))
-            AND (r.eligible=1 OR r.mode='route' OR (${completeTraining}))`,clean(data.run,64),me,now);
+          const result=shareCard('result',clean(data.run,64));
           requireThat(result,'Dieser Lauf kann nicht geteilt werden.');
           body.result=result;
           break;

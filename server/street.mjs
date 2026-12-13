@@ -20,6 +20,7 @@ export function database(filename=':memory:') {
     CREATE TABLE IF NOT EXISTS routes(id TEXT PRIMARY KEY,owner TEXT,name TEXT,public INTEGER,meters REAL,points TEXT,parent TEXT);
     CREATE TABLE IF NOT EXISTS starts(id TEXT PRIMARY KEY,owner TEXT,route TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,speed REAL,accel REAL,steps INTEGER,mode TEXT,created INTEGER,points TEXT,eligible INTEGER,UNIQUE(user_id,duel_id));
+    CREATE INDEX IF NOT EXISTS sr_history_order ON runs(user_id,created DESC,id);
     CREATE INDEX IF NOT EXISTS sr_duels ON runs(duel_id) WHERE duel_id IS NOT NULL;
     -- Validate long paths at write time. Keep points out of the index and
     -- use the same test as the history view (without the query alias).
