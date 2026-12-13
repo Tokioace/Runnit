@@ -742,3 +742,7 @@ Die bestehende Stadionvorschau ist als eigener Weg mit Schuhmotiv unter dem Ortu
 ## V160 · Der private Treffpunkt bleibt auffindbar
 
 Bei 320 × 504 wechselte die Zusage zur Startzeit zur allgemeinen Rivalenkachel. Jetzt bleibt der persönliche Einstieg mit „Bis …“ sichtbar, wenn kein künftiger Termin Vorrang hat. Chat öffnet die bestätigte Uhrzeit samt Kartenaktion. Beim simulierten Zeitwechsel im Kalender fehlt noch die Zone der ersten Uhrzeit.
+
+## V161 · Kalender und Rivals im Querformat
+
+Vorher belegten Zak und Zoe bis zur unteren Navigation fast die gesamte Höhe. In der ersten Variante überdeckte der Pfeil einen Teil von Zak. In der zweiten Fassung liegt die Aktion unter dem Motiv. In den realen Browseransichten bleiben die fünf Tabs und der erste Termin sichtbar. Testdaten, inklusive simulierter Berliner Zeitumstellung.
