@@ -1,3 +1,6 @@
+@import "../../styles/raceArcade.css";
+@import "../../styles/ghostRun.css";
+@import "../../styles/runnitCompetition.css";
 @import "./gps.css";
 /* Only the Street edition sets these data attributes. No instrumentation,
    permission, sensor or timer changes are needed for this presentation. */

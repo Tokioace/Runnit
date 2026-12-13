@@ -7,6 +7,7 @@ import { readPosition } from './position'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
 import { validPoint, type Point } from './geometry'
 import { routePins } from './mapPins'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import './routeMap.css'
 
 setWorkerUrl(workerUrl)

@@ -19,14 +19,10 @@ import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
 import { requestedSprint } from '../lib/sprintDistance'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import '../styles/raceArcade.css'
-import '../styles/ghostRun.css'
-import '../styles/runnitCompetition.css'
 import './ui/aero.css'
 import './street.css'
-import './challengeMap.css'
-import { HistoryView } from './Result'
+
+const HistoryView=lazy(()=>import('./Result').then(module=>({default:module.HistoryView})))
 
 configureLobby('/street/murr-rush.mp3',.21)
 const City=lazy(()=>import('./city/City'))
@@ -36,7 +32,12 @@ const Intro=lazy(()=>import('./motion/Intro'))
 const Creator=lazy(()=>import('./motion/Creator'))
 const Preferences=lazy(()=>import('./motion/Preferences'))
 const Ghost=lazy(()=>import('../screens/GhostRunScreen'))
-const MapScreen=lazy(()=>import('../screens/MapScreen'))
+const MapScreen=lazy(async()=>{
+  const [screen]=await Promise.all([
+    import('../screens/MapScreen'),import('maplibre-gl/dist/maplibre-gl.css'),import('./challengeMap.css'),
+  ])
+  return screen
+})
 const Sprint=lazy(()=>import('./ui/Races'))
 const Streets=lazy(()=>import('./Routes'))
 const CommunityProfile=lazy(()=>import('./social/CommunityProfile'))

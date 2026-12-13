@@ -13,6 +13,7 @@ import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { duelFrame } from './ghostTrial'
 import { Wordmark } from './Home'
+import './timing.css'
 import './preview.css'
 
 type PreviewProps = { distance:number, path?:Point[], userId?:string }
