@@ -418,3 +418,7 @@ Ein zusammenhängender Chromrand, der schräge aktive Reiter und die schmalen Tr
 ## V79 · Leseposition
 
 Eine eigene Leiste für neue Nachrichten verkleinerte den Textbereich und verdeckte im kleinen Hochformat die Rennplanung. Der neue Sprung sitzt links neben dem Texteingabefeld. In der Queransicht sind Raumtitel, Register und Planung links, die Unterhaltung rechts. Die Bilder verwenden lokale synthetische Nachrichten.
+
+## V80 · Mikrofon in der Crew
+
+Chromium mit simulierten Daten bei 375 × 667, 320 × 504 und 568 × 320. Während der Aufnahme ersetzen Laufzeit und Stopp die übrigen Freigaben. Der Entwurf bleibt erhalten. Der rote Stopp hebt sich von der grünen Aktion zum Planen ab. Die endgültige Prüfung auf einem iPhone mit echtem Audiowechsel fehlt.
