@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V143 · Code der Web-App `f30fe090` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V144 · Code der Web-App `9375b7cf` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V143
+## Aktueller Prüfstand V144
+
+- Kompakte Ansicht im Sprint-Ergebnis füllt die Bahn ohne verzerrte Arena. Eine mitfahrende Kamera hält den Kopf frei. Die Zielfahne nähert sich auf den letzten sieben Metern. Der Balken und alle fünf Sprungmarken bleiben an der gespeicherten Strecke ausgerichtet.
+- Vorher/Nachher in 390 × 844. Erste Fassung bei 25 und 75 m hinter dem Text. Finale Kopfposition bei fünf Marken in 320 und 390 Pixeln geprüft. Chromium lokal mit Demo-Solo, Sieg, Niederlage, Replay, 1.762 Regressionstests, TypeScript, beiden Builds und 10 API-Prüfungen am gepackten Dienst bestanden. Vercel Staging dpl_2PQsVVgZMyNwxQo9nrdjcuzaFx6j, fünf Einstiegspfade mit HTTP 200 und passender Revision. Keine Geräteabnahme.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des 1v1-Direkttermins. Der private Chat verlinkt zur offenen Karte. Eine Reservierung existiert bislang nicht.
+
+## V143
 
 - Großes Sprint-Replay lädt einen einzelnen Läufer aus der Intro-Geometrie. Modell, Farben und ausgewählte Kleidungsdetails sind vereinfacht. Keine abgeleiteten Messdaten oder zweite Uhr. Die kleine Ansicht bleibt ohne WebGL. Bei reduzierter Bewegung und Kontextverlust bleibt die SVG-Figur aktiv.
 - Lokales Chromium mit Software-WebGL und zusätzlicher Lauf bei reduzierter Bewegung, 50/100 m, Vierteltempo, fünf Marken, Touch/Fokus, 7 Formate, erzwungener Kontextverlust und Wiederherstellung. Unveränderte Zeit und Distanz. Bei Schließen wartet der Test auf die tatsächliche Entfernung nach dem nativen close-Ereignis. Intro, Demo, Ziel und 7 Geometrietests bestanden. Keine echte iPhone-GPU geprüft.
-- Nächster Schritt im isolierten Zweig ist die kompakte Replay-Bahn direkt im Ergebnis.
 
 ## V142
 
@@ -749,7 +754,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V143 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V144 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

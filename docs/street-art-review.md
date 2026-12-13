@@ -674,3 +674,7 @@ RUNNIT-Vergleich-v142.pdf. Der Hinweis verkürzt sich bei 375 × 667 von drei Ze
 ## V143 · Kamera auf der Geraden
 
 Links im Vergleich V143 steht die prägnantere 2D-Zeichnung. Nach zwei verworfenen Kameraeinstellungen bleiben Kopf und Fuß im Bild. Mit der dunklen Trainingsjacke und dem späten Schwenk ist die Brust besser sichtbar. Das illustrative Modell hat noch weniger Kontrast am angewinkelten Knie. Die Zwischenzeiten bleiben die verlässliche Information.
+
+## V144 · Kompakte Wiederholung
+
+Uhr und Vergrößerung sitzen in den oberen Ecken der Aufnahme. Die vergrößerte Laufpose bleibt jetzt dazwischen. Die kleinere Bahn braucht keinen WebGL-Kontext. Unten bleibt die mobile Leiste frei. Auf 320 × 504 passt die komplette Auswertung weiterhin nur mit Scrollen.
