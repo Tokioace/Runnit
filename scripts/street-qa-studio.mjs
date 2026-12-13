@@ -33,6 +33,7 @@ try{
   assert.notDeepEqual(a,await capture('side'))
   await click('Runner um 45 Grad drehen')
   await click('Runner um 45 Grad drehen')
+  await canvas.focus()
   await page.keyboard.press('Home')
   for(let i=0;i<4;i++)await page.keyboard.press('ArrowRight')
   await capture('back')
