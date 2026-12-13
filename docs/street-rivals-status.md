@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V167 · Code der Web-App `131f5b5a` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V168 · Code der Web-App `7a0bee5b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V167
+## Aktueller Prüfstand V168
+
+- In der Rennvorschau sitzt die deckende Startziffer über einer eigenen Pulslinie, die Beschriftung darunter. Reduzierte Bewegung deaktiviert die Ziffernanimation. Keine neue Uhr oder Sensorabfrage.
+- Im Browser reproduziert, dass ein über den Zieleinlauf hinweg gehaltener Pause-Knopf beim Loslassen die Wiederholung startet. Die beiden Aktionen haben nun getrennte DOM-Elemente. Wiederholung desselben Tests bleibt im Zielbild.
+- Vorschau, Auflösungswechsel, Ghost-Training mit Sieg, Remis und Niederlage, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Keine echte iPhone-Abnahme.
+- Nächster Schritt im isolierten Zweig ist die Perspektive am Rand der 3D-Bahn im Zielfoto bei großen Abständen.
+
+## V167
 
 - Sichtbarkeit im 1v1-Entwurf vor der Freigabe mit Globus oder Schloss. Zak und Zoe im öffentlichen Hochformat. Bei Problemen hat die Wiederherstellung Vorrang. GPS-Genauigkeit bei aktueller Messung, manuelle Aktualisierung bei altem Punkt direkt im Dialog.
 - Nach unabhängiger Kritik Fehler 3 reproduziert. Alter Punkt lässt sich nun nach Timeout und Fehler 2 erneuern. Im Querformat verdeckte der transparente Kopf den GPS-Knopf, nach Korrektur tatsächlichen Tap bei 568 × 320 geprüft. Teststandort und 100 m blieben erhalten, kein Schreibzugriff durch die Aktualisierung.
 - Sechs lokale öffentliche Abläufe sowie privater Termin mit Drittkonto, fünf Formulargrößen, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Karten- und GPS-Daten simuliert. Physische Abnahme weiter offen.
-- Nächster Schritt im isolierten Zweig ist die Korrektur der beim Pausieren fast unsichtbaren Startziffer im Hochformat der Rennvorschau.
 
 ## V166
 
@@ -873,7 +879,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V167 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V168 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

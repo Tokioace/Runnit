@@ -770,3 +770,7 @@ Das VS sitzt in einer eigenen Metallplakette. Der herausgeforderte Runner ist mi
 ## V167 · Sichtbare Freigabe am Start
 
 Öffentliches 1v1 mit Zak und Zoe, private Verabredung mit Schloss, Gegenüber und festgelegter Distanz. Im Querformat und bei Fehlern hat die Interaktion Vorrang. Die Genauigkeit stammt aus dem GPS-Status der Karte. Die gelbe Anzeige des alten Punkts bietet eine direkte Aktualisierung. Bei 568 × 320 wurde die Schaltfläche zunächst durch die transparente Überschrift verdeckt. Der neue Test trifft sie nach der Korrektur per Touch.
+
+## V168 · Der Countdown bleibt sichtbar
+
+Vorher blieb die Ziffer beim frühen Pausieren mitten in der Einblendung fast durchsichtig. Die kleine Bewegung verändert nun nur Skalierung und Neigung. Die neu gezeichnete Pulslinie liegt hinter der Ziffer und zeigt keine Sensordaten. Vergleich in 390 × 844, separat auch kompakt und im Querformat geprüft. Die Interaktion am Übergang von Pause zur Wiederholung ist im Browser abgesichert.
