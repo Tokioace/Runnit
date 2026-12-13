@@ -146,7 +146,9 @@ test('existing compact Ghost result keeps intrinsic widths and all terminal cont
  assert.match(screen,/showSummary \? ' runnit-ghost-result' : ''/);
  const finishStart=screen.indexOf('{showSummary && (');
  const finish=screen.slice(finishStart,screen.indexOf('{!isActive && !showSummary',finishStart));
- assert.match(finish,/onClick=\{exportJson\}/);
+ const download=screen.slice(screen.indexOf('const exportAction = ('),screen.indexOf('<main data-sprint='));
+ assert.match(download,/onClick=\{exportJson\}/);
+ assert.match(finish,/\{!stoppedReport && exportAction\}[\s\S]*?onClick=\{reset\}[\s\S]*?\{stoppedReport && exportAction\}/);
  assert.match(finish,/onClick=\{reset\}/);
  assert.match(finish,/onClick=\{guardFinishExit\}/);
  assert.match(finish,/saveStatus === 'error'[\s\S]*?saveSummary\(showSummary\)/);
