@@ -1,3 +1,4 @@
+import { armForReplay } from './street-qa-arm.mjs'
 // Reuse the City race history. Only the finger time is injected, never GPS.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp } from 'node:fs/promises'
@@ -49,9 +50,7 @@ try{
     assert.equal(await el('.gt-opponent img').getAttribute('src'),portrait)
     assert.equal(await el('.gt-opponent span').innerText(),name)
     await shot('gate-'+outcome)
-    await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0})
-    await el('.gt-pad').press('Enter')
-    await page.evaluate(()=>{Math.random=window.realRandom})
+    await armForReplay(page,el('.gt-pad'))
     await page.clock.fastForward(2190)
     await el('.gt[data-step=go]').waitFor()
     await page.clock.fastForward(latency)

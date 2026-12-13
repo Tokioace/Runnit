@@ -102,7 +102,7 @@ export function cityChallenge(source:unknown,distance:number){
   const p=runners.find(r=>r.id===source.id&&r.id!==me)
   if(!p)return
   const ranking='scope' in source
-  const season=ranking&&'season' in source&&source.season===true
+  const season=ranking && 'season' in source && source.season===true
   const scope=ranking&&typeof source.scope==='string'?source.scope:'global'
   const target=ranking?board(distance,scope,season).scores.find(r=>r.id===p.id)?.ms:p.records[distance]
   if(!target)return

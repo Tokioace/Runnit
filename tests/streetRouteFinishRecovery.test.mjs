@@ -30,7 +30,8 @@ for(const [first,second] of [['host','guest'],['guest','host']]){
     assert.throws(()=>call('spectator','status'))
     assert.equal(call(first,'status').finished,true)
     assert.equal('finished' in call(second,'status'),false)
-    for(const {finished,...result} of [call(first,'abort'),call(first,'abort'),call(second,'status')]){
+    for(const [i,{finished,...result}] of [call(first,'abort'),call(first,'abort'),call(second,'status')].entries()){
+      assert.equal(finished,i<2?true:undefined)
       assert.equal(result.state,'running')
       assert.deepEqual(Object.keys(result).sort(),['lobby','opponent','opponentReady','ready','routeId','serverNow','state'])
     }

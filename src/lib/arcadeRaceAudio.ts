@@ -126,11 +126,11 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   if (!ctx || ctx.state !== 'running') return null;
   const warnings: Stop[] = [];
   const go: Stop[] = [];
-  let goAt: number | null = null;
   // One clock sample for the entire plan. Building warning nodes takes
   // time and must not push the start signal past the original deadline.
   const audioNow = ctx.currentTime;
   const secondsUntilStart = (deadline - now()) / 1000;
+  const goAt = audioNow + Math.max(0, secondsUntilStart);
   let words: 0 | 1 | 2 = 0;
   // Once GO is outside the scheduler's grace window there is no plan.
   // Never publish an empty stop handle as an armed start signal.
@@ -147,7 +147,6 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
       if (words === 0 && (remaining === 1 || remaining === 2)) words = remaining;
       warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, remaining > 3 ? 0.12 : 0.16, 'square'));
     }
-    goAt = audioNow + Math.max(0, secondsUntilStart);
     if (goAt < ctx.currentTime - 0.08 || (retry && goAt <= ctx.currentTime)) {
       warnings.forEach(stop => stop());
       return null;
@@ -158,7 +157,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     [...warnings, ...go].forEach(stop => stop());
     return null;
   }
-  if (goAt !== null && startVoice) {
+  if (startVoice) {
     try {
       const stop = startVoice(ctx, goAt, words);
       if (stop) go.push(stop);
@@ -166,7 +165,6 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   }
   let current = true;
   const inSync = () => {
-    if (goAt === null) return false;
     const drift = (ctx.currentTime - goAt) * 1000 - (now() - deadline);
     // Predict the existing handoff limits at the nominal GO instant.
     return drift >= -80 && drift <= 150;
@@ -179,7 +177,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
     const elapsed = now() - deadline;
     // Only an explicit successful handoff may let the bounded GO sound finish.
     // Do not leave a suspended or substantially delayed audio clock armed.
-    const audioElapsed = goAt === null ? NaN : (ctx.currentTime - goAt) * 1000;
+    const audioElapsed = (ctx.currentTime - goAt) * 1000;
     const onTime = elapsed >= 0 && elapsed <= 700 && audioElapsed >= -80 &&
       Math.abs(audioElapsed - elapsed) <= 150;
     if (!preserveGo || isMuted || ctx.state !== 'running' || !onTime) {

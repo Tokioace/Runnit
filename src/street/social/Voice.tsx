@@ -82,7 +82,7 @@ export default function Voice({send,busy}:{send:(data:string,nonce:string,done:(
       const player=document.createElement('audio');
       const mimeType=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus']
         .find(type=>MediaRecorder.isTypeSupported(type)&&player.canPlayType(type));
-      if(!mimeType){fail('Audioformat nicht unterstützt.');return}
+      if(!mimeType){fail('Audioformat nicht unterstützt.');return;}
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
       if(!owns()||!visible()) {
         stream.getTracks().forEach(t=>t.stop());

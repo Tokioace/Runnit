@@ -1,6 +1,6 @@
 // Three independent accounts on a local test server. No real locations.
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomInt,randomUUID} from 'node:crypto'
 import {mkdir,mkdtemp} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -11,7 +11,7 @@ await mkdir(output,{recursive:true})
 const {chromium,request}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 const clients=[]
-const lon=Number((30+Math.random()*100).toFixed(5))
+const lon=randomInt(3000000,13000000)/100000
 async function account(client){
   let id='guest'
   const call=async(action,data)=>{

@@ -1,6 +1,6 @@
 // Use only isolated test accounts, a synthetic GPS fix and synthetic vector tiles.
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +14,7 @@ const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSE
 const errors=[]
 
 async function run(distance,scenario){
-  const geolocation={latitude:10+Math.random()*45,longitude:10,accuracy:4}
+  const geolocation={latitude:randomInt(1000000,5500000)/100000,longitude:10,accuracy:4}
   const district=createDistrict(origin,geolocation)
   const page=await browser.newPage({baseURL:origin,viewport:{width:320,height:504},isMobile:true,hasTouch:true,
     geolocation,permissions:['geolocation'],serviceWorkers:'block'})

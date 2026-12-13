@@ -71,7 +71,7 @@ for(const distance of [50,60,100])test('local duel '+distance+' m requires two r
   const check=(viewer,complete)=>{
     const rows=run(viewer,'get_duel_results')
     for(const row of rows){
-      assert.equal('points' in row||'trace' in row,false)
+      assert.equal('points' in row || 'trace' in row,false)
       assert.equal('trace_complete' in row,row.user_id===viewer)
       if(row.user_id===viewer)assert.equal(row.trace_complete,complete)
     }

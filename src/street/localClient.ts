@@ -27,8 +27,11 @@ const local = createClient(location.origin,'isolated-web-preview',{
       if(single && Array.isArray(payload) && payload.length!==1) throw Error('Ergebnis nicht eindeutig')
       return new Response(JSON.stringify(single && Array.isArray(payload)?payload[0]:payload),{status:200})
     }catch(error){
-      const status=error instanceof StreetError && error.status>=400 ? error.status : 400
-      return new Response(JSON.stringify({message:error.message||String(error),code:String(status)}),{status})
+      const status=error instanceof StreetError && error.status>=400 && error.status<=599 ? error.status : 400
+      // Only a public API error can contain a recovery instruction. Never
+      // serialize arbitrary exceptions from the adapter or response parser.
+      const message=error instanceof StreetError ? error.publicMessage : 'Anfrage konnte nicht verarbeitet werden.'
+      return new Response(JSON.stringify({message,code:String(status)}),{status})
     }
   }}
 })

@@ -4,7 +4,8 @@ import { streetAuthPulse as pulse } from './sessionPulse'
 import { cityMode } from './city/mode'
 export class StreetError extends Error {
   status:number
-  constructor(status:number,message:string) {super(message);this.status=status}
+  readonly publicMessage:string
+  constructor(status:number,message:string) {super(message);this.status=status;this.publicMessage=message}
 }
 // A page stays bound to its initial runner. Never replace that runner
 // underneath a live countdown, a recording or a pending save.

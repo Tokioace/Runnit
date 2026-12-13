@@ -31,11 +31,11 @@ import './ui/finish.css'
 type Review = {complete:boolean,pb?:number|null,rank?:number,previous?:number|null,rival?:Person}
 type Run = {
   rival?:Person,review?:Review,onExitDuel?:()=>void,
-  userId:string,id:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
+  userId:string,id?:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
   speed?:number|null,accel?:number|null,steps?:number|null,opponentMs?:number|null,points?:Progress[],
   path?:Point[], duelId?:string, routeId?:string, historic?:boolean, pendingDuel?:boolean
 }
-type Stored = Run & {route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
+type Stored = Run & {id:string,route_id?:string,duel_id?:string,created:number,complete?:number,eligible?:number}
 
 // Sprint traces can pause or move backwards. A distance jump seeks its
 // first crossing, while time scrubbing preserves every reversal and hold.
@@ -230,7 +230,7 @@ const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}
 const margin=(ms:number)=>ms>0&&ms<10?ms+' ms':formatRaceTime(ms)
 
 export default function Result(run:Run){
-  const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
+  const {id='',duelId,mode,distance,ms,opponentMs,routeId,historic}=run
   const [issue,setIssue]=useState<{step:'save'|'review',retry:boolean}>()
   const [attempt,retry]=useState(0)
   const [liveReview,update]=useState<Review>()
@@ -266,7 +266,7 @@ export default function Result(run:Run){
       // An acknowledged upload remains valid when only the comparison
       // failed. Repeating the read must never repeat the write.
       if(step==='save'&&writing.current?.id===id)writing.current=undefined
-      const temporary=error instanceof StreetError&&(error.status>=500||error.status===408)
+      const temporary=error instanceof StreetError && (error.status>=500 || error.status===408)
       setIssue({step,retry:temporary&&!cityMode&&sessionOwner()===run.userId})
     })
     return ()=>controller.abort()

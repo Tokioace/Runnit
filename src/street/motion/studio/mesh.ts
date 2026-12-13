@@ -352,7 +352,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
     round(0,177.8,-8,5.67,5.75,6.41,hair,fibre,22,18);
     for(let i=0;i<12;i++){
       const u=i*tau/12;
-      strand([4.3*sin(u),176,-8+4.5*cos(u)],[3*sin(u+1),182.4,-8+3*cos(u+1)],1.74,hair,fibre,[2*sin(u),.4,2*cos(u)],.8,9)
+      strand([4.3*sin(u),176,-8+4.5*cos(u)],[3*sin(u+1),182.4,-8+3*cos(u+1)],1.74,hair,fibre,[2*sin(u),.4,2*cos(u)],.8,9);
     }
     cut([[177,5.11,5.51,0,-8],[175.63,5.09,5.79,0,-8]],trim,metallic);
   }else if(tail) {

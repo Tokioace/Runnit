@@ -1,6 +1,6 @@
 // Isolated local accounts, synthetic map tiles and location. No physical run.
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomInt,randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {mkdtemp} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -11,7 +11,7 @@ const output=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'reservat
 const baseline=process.env.STREET_QA_BASELINE==='1'
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
-const geolocation={latitude:12+Math.random()*40,longitude:10,accuracy:4}
+const geolocation={latitude:randomInt(1200000,5200000)/100000,longitude:10,accuracy:4}
 const district=createDistrict(origin,geolocation)
 const issues=[],writes=[]
 async function runner(prefix){

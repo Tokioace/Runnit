@@ -170,7 +170,11 @@ function stands(kind:Finish) {
 
 // Transfer the two channels directly to the player. No copies, file downloads
 // or media decoders are involved, including on iOS Safari.
-self.onmessage=({data}:MessageEvent<Finish>)=>{
+self.onmessage=(event:MessageEvent<Finish>)=>{
+  // A dedicated worker receives an empty origin from its owning Worker.
+  if(event.origin!=='' && event.origin!==self.location.origin)return;
+  const {data}=event;
+  if(typeof data!=='string'||!Object.prototype.hasOwnProperty.call(peak,data))return;
   const result=stands(data);
   self.postMessage(result,{transfer:[result.left.buffer,result.right.buffer]});
 };

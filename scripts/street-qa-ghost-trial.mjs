@@ -1,3 +1,4 @@
+import { armForReplay } from './street-qa-arm.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,9 +32,7 @@ async function shot(name){
 // Fix only the arming delay. Inject a timestamp relative to Playwright's
 // clock for the response, independent of host render speed or GPU availability.
 async function arm(){
-  await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0})
-  await pad.press('Enter')
-  await page.evaluate(()=>{Math.random=window.realRandom})
+  await armForReplay(page,pad)
   await step('ready')
 }
 async function compact(state){

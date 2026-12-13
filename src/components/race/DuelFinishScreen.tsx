@@ -300,7 +300,7 @@ export default function DuelFinishScreen({
           stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
         {showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
-          <Result onExitDuel={podium ? onClose : undefined} userId={userId} id="" duelId={duelId} mode="duel" distance={targetDistanceM}
+          <Result onExitDuel={podium ? onClose : undefined} userId={userId} duelId={duelId} mode="duel" distance={targetDistanceM}
             ms={mine.time_ms} points={consistent ? replay.points : undefined}
             speed={mine.max_speed_mps} accel={mine.max_accel_mps2} steps={mine.steps_count}
             opponentMs={comparable ? other.time_ms : undefined} />

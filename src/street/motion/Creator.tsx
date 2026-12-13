@@ -193,7 +193,8 @@ function Editor({ userId }: Identity) {
   function randomize(newRunner:boolean) {
     const next = { ...look };
     const keys=newRunner?parts.map(([k])=>k):Object.keys(collection[0].outfit) as Option[];
-    for (const key of keys) next[key] = Math.floor(Math.random() * choices[key].length);
+    const draw=crypto.getRandomValues(new Uint32Array(keys.length));
+    keys.forEach((key,i)=>{next[key]=Math.floor(draw[i]/2**32*choices[key].length);});
     tryOn({index:-1,look:next,newRunner});
     compare(false);
   }

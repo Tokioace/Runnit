@@ -1,3 +1,4 @@
+import { armForReplay } from './street-qa-arm.mjs'
 // Compare real frames from both WebGL viewpoints, with deterministic
 // reaction taps on the isolated City roster. No sensor or account data.
 import assert from 'node:assert/strict'
@@ -47,9 +48,7 @@ try{
     await el('.soc-contact .aero-cta').tap()
     await el('.gt-pad').waitFor()
     if(await btn('Stadionton').getAttribute('aria-pressed')==='true')await btn('Stadionton').tap()
-    await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0})
-    await el('.gt-pad').press('Enter')
-    await page.evaluate(()=>{Math.random=window.realRandom})
+    await armForReplay(page,el('.gt-pad'))
     await page.clock.fastForward(2190)
     await el('.gt[data-step=go]').waitFor()
     await page.clock.fastForward(latency)

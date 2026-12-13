@@ -938,7 +938,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     bar(165,0,10,44);bar(196,0,10,44);bar(165,18,40,9);
   }
   const base=vertices.length/10;
-  const span=ghost?6800:3000
+  const span=ghost?6800:3000;
   for(const [x,z] of [[-span,-3000],[span,-3000],[span,3000],[-span,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);

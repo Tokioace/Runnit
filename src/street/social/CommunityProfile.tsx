@@ -65,7 +65,7 @@ function Profile({id,me}:{id:string,me:string}) {
   const own=id===me;
   const pin=own && tab==='Belohnungen' ? pinnedAward(me,p?.medals) : undefined;
   const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>select('distance',String(parseInt(t)))}/>;
-  const origin={runner:me,dnaDistance:distance}
+  const origin={runner:me,dnaDistance:distance};
   const contact=p&&!own&&<div className="soc-tools soc-contact">
           <DuelLink id={id} distance={distance} label="Herausfordern"/>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
