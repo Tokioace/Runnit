@@ -7,6 +7,9 @@ import {api} from '../api'
 
 function publicDestination(pathname:string,search:string){
   // Never carry private route, room, post or runner IDs to another login.
+  // The direct conversation is bound to the old runner. Sending the
+  // next account to a public map would silently change the audience.
+  if(pathname==='/map'&&new URLSearchParams(search).has('private'))return '/rivals'
   const distance=requestedSprint(search)
   const ghost=pathname==='/ghost-run'
   const mode=new URLSearchParams(search).get('mode')==='ghost'?'ghost':'solo'

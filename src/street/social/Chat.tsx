@@ -342,7 +342,7 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
         {privateDuel?invite&&Math.abs(wait)<3600000&&
-          <Link className="aero-cta" state={{plan:invite}} to={start+'&private='+p.id+(mine?'':'&view=list')}>
+          <Link className="aero-cta" state={{plan:invite}} to={start+'&private=1'+(mine?'':'&view=list')}>
             {mine?'Zur Karte':'Zum Duell'}
           </Link>:start&&<Link className="aero-cta" to={start}>{mode==='duel'?'Offene Karte':mode==='route'?'Zur Streckenlobby':'Lauf öffnen'}</Link>}
       </div>

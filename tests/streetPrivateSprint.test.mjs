@@ -95,3 +95,14 @@ test('repeating a choice keeps the pin, changing it after a match leaves race ab
   await call('red','cancel',{room,post})
   assert.equal(query('red','rpc/abort_duel',{p_duel_id:id}).status,'abandoned')
 })
+
+test('private map navigation is scoped to the current pair and never encodes the room or post in the link',async()=>{
+  const {readPlan}=await import('../src/street/privatePlan.ts')
+  const link='?distance=60&private=1'
+  const plan={room:'room',host:'a',peer:'b',name:'A',post:315,slot:Date.now(),distance:60}
+  assert.equal(readPlan(link,{plan},'b'),plan)
+  for(const [search,state,id] of [[link,null,'a'],[link,{plan},'c'],[link,{plan},''],
+    ['?distance=100&private=1',{plan},'b'],['?distance=60',{plan},'a'],[link,{plan:{...plan,post:0}},'b']]){
+    assert.equal(readPlan(search,state,id),undefined)
+  }
+})

@@ -224,9 +224,9 @@ function Session(){
   if(auth.loadError)return <main className="aero-page st-center"><p role="alert">Testserver nicht erreichbar.</p><button className="aero-button" onClick={()=>location.reload()}>Erneut versuchen</button></main>
   if(opening)return <Navigate replace to="/intro"/>
   const account={userId:auth.user?.id,name:auth.user?.displayName}
-  const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
   const fullscreen=['/intro','/login','/demo','/start'].includes(pathname)
   const reserved=pathname==='/map'&&new URLSearchParams(search).has('private')
+  const login=<Navigate replace to={'/login?next='+encodeURIComponent(reserved?'/rivals':pathname+search)}/>
   const plan=reserved?readPlan(search,state,account.userId):undefined
   const city=<City key={pathname}/>
   return <div className="dark" data-city={cityMode||undefined} key={account.userId||'guest'}>

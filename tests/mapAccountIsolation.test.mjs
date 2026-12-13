@@ -5,7 +5,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('map has one authoritative auth source and account-keyed component lifetime',()=>{
  const app=read('src/App.tsx'),map=read('src/screens/MapScreen.tsx');
  assert.match(app, /<Route path="\/map" element=\{<MapScreen key=\{auth.user\?\.id \?\? 'guest'\} auth=\{auth\}/);
- assert.match(map,/MapScreen\(\{ auth \}: \{ auth: UseSupabaseUserReturn \}\)/);
+ assert.match(map,/MapScreen\(\{ auth, plan \}: \{ auth: UseSupabaseUserReturn; plan\?: SprintPlan \}\)/);
  assert.match(map,/const \{ user: authUser, signIn, signUp, signOut \} = auth;/);
  assert.doesNotMatch(map,/useSupabaseUser\(\)/);
 });

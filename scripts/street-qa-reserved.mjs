@@ -26,9 +26,17 @@ async function runner(prefix){
     return reply.json()
   }
   id=(await call('register',{name:prefix+randomUUID().slice(0,5),password:randomUUID()})).id
-  await page.addInitScript(id=>{
+  await page.addInitScript(({id,geolocation})=>{
+    // Simulate fresh fixes for the invitation flow. Real browser permission and
+    // stale-fix handling are exercised independently by the GPS and host suites.
+    const fix=()=>({timestamp:Date.now(),coords:geolocation})
+    Object.defineProperty(navigator,'geolocation',{value:{
+      watchPosition(cb){return setInterval(()=>cb(fix()),750)},
+      clearWatch(timer){clearInterval(timer)},
+      getCurrentPosition(cb){setTimeout(()=>cb(fix()),20)}
+    }})
     for(const key of ['tour','tip:/rivals','tip:/map'])localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,key]),'done')
-  },id)
+  },{id,geolocation})
   await page.route('**/*',r=>{
     const handled=district.handle(r)
     if(handled)return handled
@@ -64,11 +72,8 @@ try{
   await p.locator('.runnit-map').waitFor()
   await p.locator('.aero-dock a[aria-label=Karte]').tap()
   if(!baseline)assert.ok(new URL(p.url()).searchParams.has('private'))
-  await p.context().setGeolocation(geolocation)
-  await a.shot('map')
-  if(await p.getByRole('button',{name:'Standort erneut prüfen'}).isVisible())await p.getByRole('button',{name:'Standort erneut prüfen'}).tap()
-  await p.context().setGeolocation({...geolocation,accuracy:3.9})
   await p.getByText('GPS ± 4 m',{exact:true}).waitFor()
+  await a.shot('map')
   await p.getByRole('button',{name:'Startpunkt wählen'}).tap()
   await p.getByRole('button',{name:/Startpunkt übernehmen/}).tap()
   const modal=p.locator('.runnit-host-setup-panel')
@@ -105,12 +110,10 @@ try{
     await b.page.goto(chat)
     await b.page.locator('.soc-poll a').tap()
     await b.page.locator('.runnit-map').waitFor()
-    await b.page.context().setGeolocation(geolocation)
     await b.page.getByText('Startpunkt öffentlich',{exact:true}).waitFor()
     await b.shot('conflict')
     assert.equal(await b.page.getByText('Privates Duell',{exact:true}).count(),0)
     await b.call('sprint',{method:'PATCH',path:'duels',search:'?id=eq.'+existing.id,body:{status:'cancelled'}})
-    await b.page.context().setGeolocation({...geolocation,accuracy:3})
     const join=b.page.getByRole('button',{name:/BEITRETEN/i})
     await join.waitFor()
     await b.shot('invite')

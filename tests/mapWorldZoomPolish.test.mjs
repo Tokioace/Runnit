@@ -55,8 +55,10 @@ test('camera events update the heading without reinitializing MapLibre on every 
   assert.match(screen, /onCameraChange=\{setMapCamera\}/);
   assert.match(screen, /camera=\{mapCamera\}/);
   assert.match(chrome, /const heading = mapHeadingForCamera\(camera, cityName, hasGps, view, lastPosition, awaitingGps\)/);
-  assert.match(chrome, /<h1>\{heading\.title\}<\/h1>/);
-  assert.match(chrome, /<p>\{heading\.subtitle\}<\/p>/);
+  assert.match(chrome, /const title=conflicting\?.*privatePeer\?'Privates Duell':heading\.title;/);
+  assert.match(chrome, /const subtitle=conflicting\?.*privatePeer\?'Mit '\+privatePeer:heading\.subtitle;/);
+  assert.match(chrome, /<h1>\{title\}<\/h1>/);
+  assert.match(chrome, /<p>\{subtitle\}<\/p>/);
 });
 
 test('world border glow is dimmer than regional border emphasis', () => {

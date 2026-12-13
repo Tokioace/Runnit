@@ -15,7 +15,7 @@ try{
   for(const [action,scenario,width,height] of [
     ['login','missing',390,844],['register','missing',320,504],
     ['login','offline',667,375],['login','changed',375,667],
-    ['register','history',320,504],['login','private',390,844]
+    ['register','history',320,504],['login','private',390,844],['login','reserved',390,844]
   ]){
     const runner={id:crypto.randomUUID(),name:'QA Runner'}
     const other={id:crypto.randomUUID(),name:'Other runner'}
@@ -45,7 +45,7 @@ try{
       if(!recover)errors.push(op)
       return r.fulfill({json:[]})
     })
-    const next=scenario==='private'?'/ghost-run?mode=ghost&distance=100&room=alpha&post=41':'/map?distance=100'
+    const next=scenario==='reserved'?'/map?distance=60&private=1':scenario==='private'?'/ghost-run?mode=ghost&distance=100&room=alpha&post=41':'/map?distance=100'
     await page.goto('/login?register='+(action==='register'?1:0)+'&next='+encodeURIComponent(next))
     await page.getByLabel('Runner-Name').fill(runner.name)
     await page.locator('[name=password]').fill(crypto.randomUUID())
@@ -64,10 +64,10 @@ try{
     if(scenario==='history'){
       await page.getByRole('heading',{name:'Testkonto erstellt'}).waitFor()
       assert.equal(await page.locator('form').count(),0)
-    }else if(scenario==='private'){
+    }else if(scenario==='private'||scenario==='reserved'){
       await page.getByRole('button',{name:'Anders anmelden'}).click()
       await page.locator('[name=password]').waitFor()
-      assert.equal(new URL(page.url()).searchParams.get('next'),'/ghost-run?mode=ghost&distance=100')
+      assert.equal(new URL(page.url()).searchParams.get('next'),scenario==='reserved'?'/rivals':'/ghost-run?mode=ghost&distance=100')
       assert.equal(changes,1)
       assert.deepEqual(errors,[])
     }else if(scenario==='changed'){

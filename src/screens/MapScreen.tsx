@@ -1652,7 +1652,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   // accounts or private users. Existing authenticated RLS permits reading
   // open races. We fetch only ID + geometry, never host identity.
   useEffect(() => {
-    if (!authUser || !wideMapView) {
+    if (!authUser || !wideMapView || plan) {
       setRegionalRuns([]);
       return;
     }
@@ -1698,7 +1698,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         requestRegionalDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id, wideMapView]);
+  }, [authUser?.id, wideMapView, plan]);
 
   // Fetch only this authenticated host's open, unjoined lobbies. Keep the
   // cancellation action independent from the 5-km map search and Leaflet popup.
@@ -2627,7 +2627,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         retryTick={tileRetryCount}
         view={arcadeMapView}
         players={arcadePlayers}
-        regionalRuns={plan?[]:regionalRuns}
+        regionalRuns={regionalRuns}
         hotspotDemoEnabled={hotspotDemoEnabled}
         hotspotFocus={hotspotFocus}
         onWideViewChange={setWideMapView}

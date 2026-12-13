@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {retainRaceSnapshot} from '../src/lib/reconcileOpenRaces.ts';
 const source = readFileSync(new URL('../src/screens/MapScreen.tsx', import.meta.url), 'utf8');
 test('regional map closes its queue and aborts retired reads', () => {
- const block = source.split('const regionalReadController = new AbortController();')[1].split('}, [authUser?.id, wideMapView]);')[0];
+ const block = source.split('const regionalReadController = new AbortController();')[1].split('}, [authUser?.id, wideMapView, plan]);')[0];
  assert.match(block, /await withRequestDeadline\(signal => supabase[\s\S]*?\.limit\(500\)\.abortSignal\(signal\), undefined, regionalReadController.signal\);/);
  assert.match(block, /if \(!active \|\| error \|\| !Array\.isArray\(data\)\) return/);
  assert.match(block, /active = false;\s*regionalQueue.close\(\);\s*regionalReadController.abort\(\);/);
