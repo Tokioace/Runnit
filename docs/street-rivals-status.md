@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V177 · Schutz privater Entwürfe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V178 · Home und Rennmenü · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V177
+## Aktueller Prüfstand V178
+
+- Angemeldete Konten sehen die V172-Komponenten für Home und Rennmenü mit echter Kontenanbindung. Die Bilanz bezieht sich auf eigene Duelle. Medaillen und Level werden privat aus geladenen Abschlüssen berechnet und sind keine serverseitigen Ranglistenwerte. Keine erfundenen Nachrichten oder Crew-Einladungen. Reaktionsspiel und Vorschau erzeugen keine bewerteten Läufe.
+- [Browservergleich und Datenbankgrenzen](street-qa.md#bildvergleich-ab-v178). SQL für private Streckenversionen mit Besitzerprüfung, Sitzungsschutz und Löschpfad wurde in einer isolierten Datenbank geprüft. Der Dienst ist in der Beta noch nicht installiert. 60 m und die erweiterte Duellsperre sind vor dem Rollout ebenfalls abzugleichen.
+
+## Prüfstand V177
 
 - Der reguläre Streckeneditor hält lokale Skizzen nur im Arbeitsspeicher der aktiven Anmeldung. Er schreibt keine privaten Entwürfe in den Browser-Sitzungsspeicher. Bei einem normalen Tokenwechsel bleiben sie erhalten. Neuladen, Abmelden oder Wechsel der Sitzung beendet den Zugriff. Damit ist die V176-Angabe zur Speicherdauer überholt. Kein Eingriff in die iOS-Keychain oder in bestehende Läufe.
 - [Prüfung zu CodeQL #88](street-qa.md#streckenschutz-ab-v177). 1.810 lokale Tests, 10 API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds erfolgreich. Status des GitHub-Befunds getrennt prüfen.

@@ -23,6 +23,12 @@ import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
 
+import Nav from './street/ui/Nav';
+const AccountRaces = lazy(() => import('./street/ui/AccountRaces'));
+const AccountRivals = lazy(() => import('./screens/AccountRivals'));
+const Coach = lazy(() => import('./street/motion/Coach'));
+const RacePreview = lazy(() => import('./street/ui/RacePreview'));
+const Reaction = lazy(() => import('./street/ui/Reaction'));
 const StreetRoutesScreen = lazy(() => import('./screens/StreetRoutesScreen'));
 const MapScreen = lazy(() => import('./screens/MapScreen'));
 const GhostRunScreen = lazy(() => import('./screens/GhostRunScreen'));
@@ -169,6 +175,17 @@ export default function App() {
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />
           <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/races" element={auth.user ? <>
+            <AccountRaces key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <Navigate to="/home" replace/>} />
+          <Route path="/rivals" element={auth.user ? <>
+            <AccountRivals key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <Navigate to="/home" replace/>} />
+          <Route path="/demo" element={auth.user ? <RacePreview key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/start" element={auth.user ? <Reaction key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to="/home" replace />} />
@@ -185,6 +202,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      {auth.user && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
+        <Suspense fallback={null}><Coach key={auth.user.id} userId={auth.user.id}/></Suspense>}
     </div>
   );
 }

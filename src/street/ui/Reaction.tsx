@@ -165,7 +165,7 @@ export default function Reaction({userId}:Identity){
     {finish&&<Celebration kind="training" userId={userId} sound={!muted}/>}
     <div className="rx-bay">
       <header>
-        <Link className="aero-glass" to="/" aria-label="Zur Startseite"><ArrowLeft/></Link>
+        <Link className="aero-glass" to={import.meta.env.MODE==='street'?'/':'/home'} aria-label="Zur Startseite" ><ArrowLeft/></Link>
         <Wordmark/>
         <button className="aero-glass" type="button" aria-label="Startton" title="Startsignal und Jubel" aria-pressed={!muted} onClick={toggle} disabled={locked||!raceSoundAllowed()||!('AudioContext' in window || 'webkitAudioContext' in window)}>
           {muted?<VolumeX/>:<Volume2/>}

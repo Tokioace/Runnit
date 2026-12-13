@@ -1,0 +1,37 @@
+import { runnerMedals } from './runnerMedals.ts';
+import { isRecordedDistance } from './sprintDistance.ts';
+import { profilePerformance } from './profilePerformance.ts';
+import type { RaceHistoryItem, StoredGhostSession } from './runnerHistory.ts';
+
+// Same presentation rules as the Street profile. Derive local progress only
+// from loaded, finished races. Never write XP, publish a score, or infer a city.
+export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number) {
+  const duels = races.filter(r => r.completed && !r.archivedPersonal && isRecordedDistance(r.distanceM) &&
+    r.timeMs > 0 && Number.isFinite(r.timeMs) && Date.parse(r.occurredAt) <= now);
+  const solo = ghosts.filter(g => g.run_state === 'finished' && isRecordedDistance(g.target_distance_m) &&
+    typeof g.elapsed_ms === 'number' && g.elapsed_ms > 0 && Number.isFinite(g.elapsed_ms) && Date.parse(g.created_at) <= now);
+  const recent = [
+    ...duels.map(r=>({id:r.id, distance:r.distanceM, ms:r.timeMs, mode:'duel', at:Date.parse(r.occurredAt)})),
+    ...solo.map(g=>({id:g.id,distance:g.target_distance_m,ms:g.elapsed_ms!,mode:'ghost',at:Date.parse(g.created_at)})),
+  ].sort((a,b)=>a.at-b.at);
+  const records: Record<number, number> = {};
+  let improved = false;
+  for (const row of recent) {
+    if (row.ms < records[row.distance]) improved = true;
+    records[row.distance] = Math.min(row.ms,records[row.distance] ?? Infinity);
+  }
+  const medals = runnerMedals(duels,solo,now).map(m => ({...m,xp:50}));
+  medals.push(
+    {id:'record',name:'PERSONAL BEST',description:'Eigene Sprintzeit verbessert',earned:improved,xp:100},
+    {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',
+      earned:new Set(recent.map(r=>Math.floor(r.at/86400000))).size>=3,xp:75}
+  );
+  const xp = medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
+  const speed = (d:number) => profilePerformance(
+    duels.filter(r=>r.distanceM===d).map(r=>({max_speed_mps:r.maxSpeedMps})),
+    solo.filter(g=>g.target_distance_m===d)
+  ).speed;
+  return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent:recent.reverse(),
+    distance:100,speeds:{50:speed(50),60:speed(60),100:speed(100)},
+    dna:{speed:speed(100),wins:duels.filter(d=>d.outcome==='won').length,duels:duels.length}};
+}

@@ -143,7 +143,18 @@ function homeStandings({scores,mine}:Board,userId?:string){
   return {scores:[scores[0],rival===scores[0]?scores[1]:rival,mine],mine,rival};
 }
 
-function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
+type BoardLoader=(userId:string|undefined,distance:SprintDistance,signal:AbortSignal)=>Promise<Board>;
+const previewBoard:BoardLoader=async(userId,distance,signal)=>{
+  return userId
+        ? await api<Board>('social.board',{distance,scope:'global',season:false},signal)
+        : {scores:(await api<Summary>('summary',{distance},signal)).leaders
+          .filter(row => row.distance === distance)
+          .map((row,_,all)=>({
+            name:row.name,ms:row.ms,id:row.user_id,rank:all.findIndex(s=>s.ms===row.ms)+1
+          }))};
+};
+
+function Standings({userId,distance,load,account}:{userId?:string;distance:SprintDistance;load:BoardLoader;account:boolean}){
   // Keep the panel and its actions mounted, but never render a previous
   // distance's scores or error under the newly selected heading.
   const [result, setResult] = useState<{distance:SprintDistance; board:ReturnType<typeof homeStandings>|null}>();
@@ -153,13 +164,7 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
   useEffect(()=>{
     const controller=new AbortController();
     const update=createFinishRefresh(async()=>{
-      const response: Board = userId
-        ? await api<Board>('social.board',{distance,scope:'global',season:false},controller.signal)
-        : {scores:(await api<Summary>('summary',{distance},controller.signal)).leaders
-          .filter(row => row.distance === distance)
-          .map((row,_,all)=>({
-            name:row.name,ms:row.ms,id:row.user_id,rank:all.findIndex(s=>s.ms===row.ms)+1
-          }))};
+      const response = await load(userId,distance,controller.signal);
       if(!controller.signal.aborted){
         setResult({distance,board:homeStandings(response,userId)});
       }
@@ -168,14 +173,14 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
     const close=subscribeVisibleRefresh(read,window,document);
     read();
     return ()=>{close();update.close();controller.abort();};
-  },[userId,distance,attempt]);
+  },[userId,distance,attempt,load]);
   const clock=boardClock(scores??[]);
   const mine=board?.mine;
   const rival=board?.rival;
   const delta=rival&&mine?mine.ms-rival.ms:0;
   const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #'+rival?.rank:' vorn');
   return <section className="aero-glass sr-standings">
-    <Link className="sr-board-title" to={'/leaderboard?distance='+distance+'&all=1'}
+    <Link className="sr-board-title" to={account?'/leaderboard?tab=records&distance='+distance:'/leaderboard?distance='+distance+'&all=1'}
       state={rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
       aria-label={rival?'Rangliste · '+distance+' m · Global · '+split+' · Mit '+rival.name+' vergleichen':undefined}>
       <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · <em>Global</em>{rival&&<i className="sr-split">{split}</i>}</span></h2>
@@ -185,7 +190,7 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
     <div className="sr-board-body" aria-busy={board === undefined}>
       {scores?.length ? <ol>{scores.map(entry => (
         <li key={entry.id}>
-          <Link to={profilePath(entry.id)+'?distance='+distance} className={entry.id===userId ? 'sr-me' : ''}>
+          <Link to={account?(entry.id===userId?'/profile':'/leaderboard?tab=records&distance='+distance):profilePath(entry.id)+'?distance='+distance} className={entry.id===userId ? 'sr-me' : ''}>
             <span className="sr-place">{entry.rank}</span>
             <span className="sr-racer" aria-hidden>
               {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
@@ -205,8 +210,14 @@ function Standings({userId,distance}:{userId?:string;distance:SprintDistance}){
   </section>;
 }
 
-function Dashboard({ userId, name }: HomeProps) {
-  const { snapshot, failed, refresh } = useSnapshot(userId);
+function Dashboard(props: HomeProps) {
+  const state = useSnapshot(props.userId);
+  return <HomeView {...props} {...state} load={previewBoard}/>;
+}
+
+export function HomeView({userId,name,snapshot,failed,refresh,load,account=false}:HomeProps & {
+  snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean;
+}) {
   const { profile, inbox } = snapshot ?? {};
   const { search } = useLocation();
   const [{ distance, mode }, choose] = useState(() => sprintSelection(search));
@@ -224,7 +235,7 @@ function Dashboard({ userId, name }: HomeProps) {
   const last = profile?.recent.find(run => run.distance === distance && run.mode !== 'route' && !run.routeId);
   const map='/map?distance='+distance;
   return (
-    <main className="sr-home">
+    <main className="sr-home" aria-busy={pending}>
       <div className="sr-stage">
         <header className="sr-head">
           <div className="sr-bar">
@@ -241,7 +252,7 @@ function Dashboard({ userId, name }: HomeProps) {
               <path fill="#fff" d="M29 70 31 79 47 80 31 82 29 92 27 82 12 80 27 79Z"/>
             </svg>
             <Wordmark />
-            <Link to={userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon" aria-label={userId ? 'Crew finden' : 'Anmelden'}>
+            <Link to={account ? '/rivals' : userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon" aria-label={account ? 'Rivalen' : userId ? 'Crew finden' : 'Anmelden'}>
               <UserRoundPlus aria-hidden />
             </Link>
           </div>
@@ -282,8 +293,8 @@ function Dashboard({ userId, name }: HomeProps) {
             data-art={pending ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
-            <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
-            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
+            <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : account ? 'Duelle' : 'Deine Crew'}</strong>
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : account ? 'Zur Bilanz' : 'Duell planen'}</p>
             {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"
@@ -293,7 +304,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}</p>
           </Link>
-          <Link className="aero-glass sr-tile sr-dna" to={userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
+          <Link className="aero-glass sr-tile sr-dna" to={account?'/stats?distance='+distance:userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
             <h2><Dna aria-hidden />Runner DNA</h2>
             <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
               {userId && <span>{distance} m</span>}
@@ -306,7 +317,7 @@ function Dashboard({ userId, name }: HomeProps) {
             <h2><MapPin aria-hidden />Street Routes</h2>
             <strong><Route size={16} aria-hidden /> Strecken finden</strong>
           </Link>
-          <Standings userId={userId} distance={distance}/>
+          <Standings userId={userId} distance={distance} load={load} account={account}/>
         </div>
       </div>
     </main>

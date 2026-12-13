@@ -38,6 +38,9 @@ try {
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : '.'+path)
       if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(() => route.abort())
     }
+    if (url.origin === 'https://runnit-preview.invalid' && path==='/rest/v1/rpc/list_beta_runnit_records' &&
+        req.headers().authorization === 'Bearer '+current.session.access_token && req.method()==='POST' &&
+        [50,60,100].includes(req.postDataJSON().p_distance_m)) return route.fulfill({json:[]})
     if (url.origin === 'https://runnit-preview.invalid' && req.method() === 'POST' &&
         path === '/rest/v1/ghost_run_sessions' && current === a && root === resolve(candidate) &&
         req.headers().authorization === 'Bearer '+current.session.access_token) {
@@ -108,8 +111,14 @@ try {
     assert.deepEqual(errors,[])
     console.log(phase,'ok')
   }
+  async function raceMenu(mode) {
+    await page.getByLabel('Rennmodus',{exact:true}).selectOption(mode)
+    await page.locator('.sr-action .aero-cta').click()
+    await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor()
+    return page.locator('.sr-race-setup a.aero-cta')
+  }
   await page.goto(origin+'/home')
-  await page.locator('.dashboard-archive').waitFor()
+  await page.locator('.sr-home[aria-busy=false]').waitFor()
   for (const [width,height] of [[320,568],[440,956],[568,320],[390,844]]) {
     await page.setViewportSize({width,height})
     await page.getByRole('button',{name:meters+' Meter',exact:true}).click()
@@ -119,11 +128,12 @@ try {
     ])
     assert.ok(headerBottom<=pickerTop+1,'Home header overlaps sprint selection at '+width)
     await capture('home-'+width)
-    await page.locator('.dashboard-ghost').click()
-    await page.getByText('Noch kein Ghost für '+meters+' m').waitFor()
+    const fallback=await raceMenu('ghost')
+    assert.equal(await fallback.getAttribute('href'),'/ghost-run?mode=solo&distance='+meters)
+    await page.getByText('Solo für Ghost starten').waitFor()
     await capture('ghost-'+width)
     await page.getByRole('link',{name:'Zur Startseite'}).click()
-    await page.locator('.dashboard-archive').waitFor()
+    await page.locator('.sr-home[aria-busy=false]').waitFor()
   }
   await page.evaluate(() => {
     const fix = () => ({timestamp:Date.now(),coords:{latitude:10+(window.meters||0)/111195, longitude:0,accuracy:3,
@@ -137,7 +147,9 @@ try {
   for (const mode of ['solo','ghost']) {
     await page.evaluate(()=>{window.meters=0})
     await page.getByRole('button',{name:meters+' Meter',exact:true}).click()
-    await page.locator('a[href="/ghost-run?mode='+mode+'&distance='+meters+'"]').click()
+    const start=await raceMenu(mode)
+    assert.equal(await start.getAttribute('href'),'/ghost-run?mode='+mode+'&distance='+meters)
+    await start.click()
     if (mode === 'ghost') await page.getByText(/Dein schnellster Ghost/).waitFor()
     await page.getByRole('button',{name:/Sensoren freigeben/i}).click()
     await page.getByRole('button',{name:new RegExp(mode+' starten','i')}).click({timeout:11000})
@@ -166,7 +178,7 @@ try {
     assert.ok((await page.locator('.profile-recent-sprint').innerText()).includes(expected))
     await capture(mode+'-profile')
     await page.locator('.rp-hub-topbar a').click()
-    await page.locator('.dashboard-archive').waitFor()
+    await page.locator('.sr-home[aria-busy=false]').waitFor()
     console.log(mode,'ok')
   }
   assert.equal(writes.length,2)

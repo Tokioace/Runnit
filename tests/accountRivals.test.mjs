@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom';
+import ts from 'typescript';
+import { raceHistoryFromServer, archivedPersonalTimes } from '../src/lib/runnerHistory.ts';
+
+// Render the actual account screen with the application history mapper.
+// Only replace the network hook. No Supabase project or browser is needed.
+const root = new URL('../src/', import.meta.url);
+const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
+      if (specifier.endsWith('RaceCrest')) specifier += '.tsx';
+      else if (!specifier.endsWith('.ts')) specifier += '.ts';
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (!url.startsWith(root.href)) return next(url, context);
+    const module = source => ({format:'module',source,shortCircuit:true});
+    if (url===historyURL) return module('export let history; export function set(data){history=data} export function useRunnerHistory(){return history}');
+    if (url.endsWith('.css')) return module('');
+    if (url.endsWith('.tsx')) return module(ts.transpileModule(readFileSync(new URL(url),'utf8'), {
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText);
+    return next(url,context);
+  },
+});
+const {default:Screen} = await import('../src/screens/AccountRivals.tsx');
+const {set} = await import(historyURL);
+hooks.deregister();
+
+const now = new Date('2026-11-19T13:00:00Z');
+const created_at = '2026-11-19T12:00:00Z';
+function duel(id, username, distance, mine, theirs, status='completed') {
+  return raceHistoryFromServer('owner',
+    [{duel_id:id,user_id:'owner',time_ms:mine,created_at}],
+    [{id,host_user_id:'owner',challenger_user_id:'other-id',status,target_distance_m:distance,created_at}],
+    new Map([[id,[{user_id:'owner',time_ms:mine},{user_id:'other-id',time_ms:theirs,username}]]]))[0];
+}
+function render(races, options={}, sessionSignal) {
+  set({races,now,...options});
+  return renderToStaticMarkup(h(StaticRouter,{location:'/rivals'},h(Screen,{userId:'owner',sessionSignal})));
+}
+
+test('Rivals keeps historical distances and close outcomes, excludes aborted and personal archives',()=>{
+  const results = [
+    duel('paired','Synth',75,9111,9112), duel('draw','Synth',60,8040,8040),
+    duel('cancelled','Removed',50,6100,6120,'abandoned'),
+    ...archivedPersonalTimes([{id:'archive',occurred_at:created_at,target_distance_m:50,time_ms:7033}]),
+  ];
+  const html = render(results);
+  for (const text of ['Synth','75 m · Archiv','2 Duelle · 1 Remis','9,111 s','9,112 s','Sieg · 1 ms','1 : 0','/map?view=list','href="/map"']) {
+    assert.ok(html.includes(text),text);
+  }
+  assert.doesNotMatch(html,/Removed|other-id|7,033|6,10 s|distance=75/);
+});
+
+test('Rivals hides names and stale history on anonymization, refresh, error or session retirement',()=>{
+  const older = duel('one','OldName',75,9100,9112);
+  const html = render([duel('two',null,60,8000,8010),older]);
+  assert.match(html,/Anonym/);
+  assert.doesNotMatch(html,/OldName|other-id/);
+  for(const [args,expected] of [
+    [[{loading:true}],/wird geladen/], [[{error:'Offline'}],/Erneut laden/],
+    [[{},AbortSignal.abort()],/erneut an/],
+  ]){
+    const stale = render([older],...args);
+    assert.match(stale,expected);
+    assert.doesNotMatch(stale,/OldName|9,10 s/);
+  }
+  assert.match(render([{...older,occurredAt:'2026-11-20T01:00:00Z'}]),/ersten bestätigten/);
+});

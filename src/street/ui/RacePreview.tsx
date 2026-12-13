@@ -18,7 +18,7 @@ import './timing.css'
 import './preview.css'
 
 // Keep the fictional roster out of the account and guest preview modules.
-const CityStart=lazy(()=>import('../city/CityStart'))
+const CityStart=import.meta.env.MODE==='street'?lazy(()=>import('../city/CityStart')):GhostStart
 
 type PreviewProps = { distance:number, path?:Point[], userId?:string }
 

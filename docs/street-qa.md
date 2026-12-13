@@ -106,3 +106,15 @@ Der Browser fängt sämtliche Netzaufrufe ab und erwartet für den gewählten We
 ## Streckenschutz ab V177
 
 Der V176-Test verwendet jetzt das in der App vorhandene Sitzungssignal. Beim Wechsel der Seite innerhalb der App bleibt der Entwurf erreichbar. Der Test prüft Geometrie, Versionierung, gezieltes Entfernen, fehlende Einträge in beiden Webspeichern und fehlende Wiederherstellung nach Reload auch unter demselben Konto. Der Unit-Test `tests/sessionCourses.test.mjs` ergänzt Sitzungserneuerung und Widerruf. Die native Paketprüfung schließt das Speichermodul der isolierten Webvorschau aus. Ein regulärer Upload der Zwischenversion V176 ist nicht belegt. Etwaige lokale Testdaten eines früheren V176-Browserlaufs werden weder importiert noch gelöscht.
+
+## Bildvergleich ab V178
+
+`scripts/qa-v172-reference.mjs` baut den festgelegten Git-Stand 1a000eda separat mit seiner isolierten Test-API. `node scripts/qa-account-street.mjs dist /tmp/account-street` öffnet dagegen das reguläre Offline-Paket mit abgefangenen Anfragen. Beide Prüfungen verwenden Chromium, reduzierte Bewegung, DPR 1 und ein synthetisches Konto ohne Läufe. Für den Bildvergleich 60 m auswählen.
+
+[Oben V172, unten reguläres Paket](review/v172-account.webp). Home, Solo, Ghost und 1v1 bei 390 × 844. Im letzten Vergleich mit ImageMagick AE weichen 2786, 0, 102 und 0 Pixel ab. Bei 320 × 568 sind es 2026, 0, 0 und 0. Die Kachel auf Home führt zur eigenen Bilanz. Die geringe Abweichung im Ghost-Schriftzug trat im vorherigen Durchlauf nicht auf. Die Aufnahmen zeigen das Auswahlmenü. GPS, Rennverlauf, native Darstellung und Geräteleistung erfordern eigene Abnahmen.
+
+Lokal 1814 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds erfolgreich. Browser-Upgrade von der 951-Webbasis mit simuliertem Sitzungsspeicher, Neustart, Kontowechsel, Solo und Ghost für 50, 60 und 100 m bestanden. Streckeneditor bei vier Größen geprüft. Historische Zeiten sind ausschließlich Archivdaten.
+
+### Betriebsgrenze vom 13. Dezember 2026
+
+Lesender Schemaabgleich mit der im iOS-Workflow referenzierten Beta. Neun Tabellen mit Sitzungspolicy, beide Duelltrigger aktiv. Ghost-Constraint, Ergebnisfunktion und drei Ranking-Funktionen haben noch die alte Distanzliste. Die neuen 60-m- und Teilnehmerprüfungen sowie die private Streckentabelle fehlen. Realtime publiziert Duelle. Ein lokaler frischer Schemaaufbau allein belegt deshalb keine Kompatibilität der bestehenden Installation. Keine Datenänderung, kein signierter Upload. Vor Rollout den konkreten Upgrade-Pfad, unveränderte Bestandsdaten, ältere Clients, Realtime und die tatsächlichen Testergeräte prüfen.

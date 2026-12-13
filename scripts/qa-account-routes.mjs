@@ -38,6 +38,9 @@ try {
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
+      if (url.origin === 'https://runnit-preview.invalid' && path==='/rest/v1/rpc/list_beta_runnit_records' &&
+          req.method()==='POST' && req.headers().authorization==='Bearer '+current.access_token)
+        return route.fulfill({json:[]})
       if (req.method() === 'GET') {
         if (url.origin === origin && !path.startsWith('/api/')) {
           const file = resolve(root,req.isNavigationRequest() ? 'index.html' : '.'+path)
@@ -83,7 +86,7 @@ try {
     await page.goto(origin)
     await switchSession(owner,origin+'/home')
     await page.locator('h1').filter({hasText:'AeroPilot'}).waitFor()
-    await page.locator('.dashboard-results[aria-busy=false]').waitFor()
+    await page.locator('.sr-home[aria-busy=false]').waitFor()
     await capture('home')
     await link(/Street Routes/i).click()
     await page.waitForURL(origin+'/routes')

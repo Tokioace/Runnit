@@ -75,7 +75,10 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const location = useLocation();
  const [tab,setTab]=useState<PageTab>(() => new URLSearchParams(location.search).get('tab') === 'records' ? 'records' : 'rivals');
  const [metric,setMetric]=useState<Metric>('times');
- const [distance,setDistance]=useState<Distance>(50);
+ const [distance,setDistance]=useState<Distance>(() => {
+   const query = new URLSearchParams(location.search).get('distance');
+   return RECORDED_DISTANCES.find(d=>String(d)===query) ?? 50;
+ });
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);

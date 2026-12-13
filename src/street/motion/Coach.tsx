@@ -9,9 +9,9 @@ import { narrate } from './voice';
 import { unlockRaceAudio } from '../../lib/arcadeRaceAudio';
 import './motion.css';
 
-const TourSocial = lazy(() => import('./TourSocial').catch(() => ({
+const TourSocial = import.meta.env.MODE==='street' ? lazy(() => import('./TourSocial').catch(() => ({
   default: () => <div role="status">Beispiel nicht geladen. Du kannst mit „Weiter“ fortfahren.</div>
-})));
+}))) : null;
 
 const steps = [
   ['/coach', 'Willkommen', ''],
@@ -20,7 +20,7 @@ const steps = [
   ['/races?mode=solo', 'Solo', 'Im Solo-Modus läufst du ohne Gegner. Warte vor dem Start auf guten GPS-Empfang.'],
   ['/races?mode=ghost', 'Ghost', 'Miss dich mit einer aufgezeichneten Leistung. Vergleiche nur Läufe über dieselbe Distanz.'],
   ['/races?mode=live', '1v1 auf der Karte', 'Finde ein Duell auf der Karte. Sobald beide bereit sind, startet der gemeinsame Countdown.'],
-  ['/rivals', 'Rivalen', 'Verabrede dich im Chat mit deiner Crew zu einem Lauf.'],
+  ['/rivals', 'Rivalen', import.meta.env.MODE!=='street'?'Vergleiche deine Duelle und finde Gegner auf der Karte.':'Verabrede dich im Chat mit deiner Crew zu einem Lauf.'],
   ['/leaderboard', 'Ranglisten', 'Vergleiche Zeiten in deiner Stadt und weltweit. Achte immer auf die gewählte Distanz.'],
   ['/profile', 'Profil', 'Deine Läufe, Einstellungen und dein Profil findest du hier.'],
   ['/runner', 'Runner Creator', 'Gestalte deinen Runner. Speichere dein Outfit, damit es dich auf diesem Gerät begleitet.'],
@@ -96,7 +96,7 @@ function Guide({ userId }: Identity) {
     // Leaving and remounting it would fetch the same profile twice.
     if (!done && index===0 && userId && pathname==='/' && !search) return;
     if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
-    else if (pathname==='/coach') go('/',{replace:true});
+    else if (pathname==='/coach') go(import.meta.env.MODE==='street'?'/':'/home',{replace:true});
     else if (pathname==='/races') go('/races',{replace:true});
   }
   useEffect(() => {
@@ -189,7 +189,7 @@ function Guide({ userId }: Identity) {
       <button aria-label="Hinweis schließen" onClick={()=>hintVoice.current?.dismiss()}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];
-  const example = !userId && (step===6 || step===7);
+  const example = !!TourSocial && !userId && (step===6 || step===7);
   return <dialog ref={dialog} className="run-coach" data-welcome={step===0} data-modes={step===1||example||undefined} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
     {step===0 && <img className="tour-logo" src="/street/wordmark.svg" alt="RUNNIT"/>}
     <div className="tour-stage">
