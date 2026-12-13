@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V115 · Code der Web-App `f136cc9f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V116 · Code der Web-App `476f60fc` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V115
+## Aktueller Prüfstand V116
+
+- Fingerlose Handschuhe mit vier Knöcheln und gegenüberliegendem Daumen für alle drei Filmfiguren. Die Jubelpose dreht den Oberkörper und führt den Ärmel mit dem Schlüsselbein nach oben. Nach Sichtung die zu hellen Bündchen verjüngt. Im Standardlook 17.046 statt 15.078 Vertices, die zusätzliche Geometrie entfällt beim Ghost.
+- Chromium intro mit neun Schnitten, Gegenlicht, Band, Rückfallansicht und reduzierter Bewegung bestanden. 1.751 Tests inkl. der sechs Handschuhe, TypeScript, beide Builds und 10 Tests des gepackten Dienstes bestanden. Keine reale Messung der Bildrate auf dem iPhone.
+- Nächster Schritt im isolierten Zweig ist der anatomische Übergang zwischen Kiefer und Schulter im 3D-Creator.
+
+## V115
 
 - Kleine Coach-Hinweise ersetzen bei Platzmangel vorübergehend den Titel. Die Auswahl der Filter bleibt frei. 14 Ansichten von 320 × 504 bis 844 × 390, 7 öffentliche Ranglisten und 54 Picker-Fälle im lokalen Browser geprüft. Erste Korrektur bei 320 × 504 noch 21 px zu breit, erneut korrigiert.
 - Der Timer wartet auf das Ende des gesprochenen Tipps (4,5 bis 9 s), X, Scrollen und Seitenwechsel brechen sofort ab. Ein Distanzwechsel im gleichen Modus behält den Sprecher. In Chromium mit künstlich 2 s verzögertem Download liefen bei Rivalen 3,11 statt 2,35 s eines 3,10-s-Clips und bei 60 → 100 m 3,50 statt 2,65 s eines 3,50-s-Clips. Lokale WebAudio-Zeit, keine iPhone-Messung.
 - hint-audio, hints, voices (36 MP3, 150 Bereiche), coach-modes, tour-social, beide Builds, TypeScript und 1.750 Tests bestanden.
-- Nächster Schritt im isolierten Zweig ist die lesbare Handschuhform der drei Runner im Zieleinlauf.
 
 ## V114
 
@@ -605,7 +610,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V115 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V116 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

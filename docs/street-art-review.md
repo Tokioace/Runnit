@@ -562,3 +562,7 @@ Die Hinweiszeile gibt der Zeit ein eigenes Feld. Die frühere Anzeige mit 621,04
 ## V115 · Coach über den Filtern
 
 Bei knapper Höhe ist der Hinweis selbst die Überschrift. Zurück, Distanz und Disziplin bleiben sichtbar und bedienbar. Auf breiten Bildschirmen bleibt der ursprüngliche Titel neben dem Coach. V115-Vergleich mit lokal gerenderten Zuständen.
+
+## V116 · Jubel mit den Schultern
+
+Im Blick entlang des Unterarms wirkten die Fäuste wie Kugeln. Im Bildvergleich der Frontfahrt sind jetzt einzelne Knöchel zu sehen. Bei der anschließenden Gegenlichtaufnahme zieht der Sieger das Schlüsselbein mit hoch. Die Silhouetten sind weiterhin stilisiert, die Gesichter im Film erreichen noch nicht die Zeichnungen.

@@ -18,6 +18,8 @@ Die Nahaufnahmen sind eigens inszenierte Illustrationen nach den RUNNIT-Figuren,
 
 Die Bewegungen folgen zyklischen kubischen Kurven mit stetiger Winkelgeschwindigkeit an den Stützstellen. Schultergürtel und Hüfte rotieren gegeneinander. Die Arme nehmen seitlich Raum ein und die äußeren Figuren wenden den Kopf. Die Schatten unter den Schuhen sind an die Fußhöhe gebunden. Die Beschleunigungskurve steuert die Bahn beim Start. Bandriss und Wasser sind zeitgesteuerte Effekte ohne physikalische Kollisionserkennung. Es gibt keine durchgehende Charakteranimation in Filmqualität. Die vereinfachten Sportler aus der Totalen sind für Gegenlicht ausgelegt. Nahaufnahmen dieser Geometrie, insbesondere von Gesichtern, sind zu vermeiden.
 
+Die Handschuhe der Filmfiguren sind im Raum modelliert. Beim Armheben die Oberkörperdrehung, den Anstieg der Schulter und die Verformung der Jacke zusammen im Gegenlicht prüfen. Der Ghost verwendet weiter die leichtere Form.
+
 Die Frisuren von Zak, Zoe und dem Standard-Runner verwenden im Film eigene Strähnen entlang kubischer Kurven. Zoes Zopfenden folgen dem Gelenk am Scheitel und schwingen mit der Schrittphase. Bei Änderungen die Seite, den Hinterkopf und die Sichtbarkeit der Visiere mit intro sowie die Indexgrenzen mit streetIntroKit.test.mjs prüfen.
 
 Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordinaten der Körpersegmente gezeichnet. Sie benötigen keine zusätzlichen Texturen. Die Gesten und der Ausdruck folgen der gleichen Wegkurve wie das Band. Die Zielkamera der Rennvorschau bleibt separat. Im Browser die Einstellungen bei 245, 380, 460, 510, 550, 610, 820, 948, 1.010, 1.065 und 1.080 ms nach Schnittbeginn vergleichen.
