@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V56 · Code der Web-App `4ed9cd08` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V57 · Code der Web-App `18253e70` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V56
+## Aktueller Prüfstand V57
+
+- Die „Street Collection“ bietet fünf abgestimmte Outfits auf dem eigenen Runner. „Mix“ tauscht nur Kleidung und Accessoires aus, der vollständige Wechsel ist unter „Looks“ separat erreichbar. Zurück und Escape verwerfen die Anprobe. Übernahme ist als ein Schritt rückgängig zu machen. Die fünf aus dem Modell gerenderten Katalogbilder belegen zusammen 22.436 Byte.
+- TypeScript, beide Builds und 1.730 Tests bestanden. Chromium mit lokaler Softwaregrafik prüfte sechs Größen von 320 × 504 bis 844 × 390, Vergleich am selben Canvas, Erhalt einer ungespeicherten Haarfarbe, Abbruch, Doppeltipp, Undo und erneutes Laden. Creator mit zwölf Optionen und vergrößerter Schrift sowie Drehung auf Gast- und Demoseiten bestanden. Physische Geräte offen.
+- Nächster Schritt im isolierten Zweig ist die Prüfung von Live-Lautstärke, Fankurve und RUNNIT-Ruf bei stummgeschalteter Musik.
+
+## V56
 
 - Haaransatz, Deckhaar und Schläfen am bestehenden 3D-Kopf ausgearbeitet. Eigenes Material für Kurzhaar, 26 der 50 Katalogbilder neu. Der vollständige wiederholte Export ist bytegleich mit den eingecheckten WebP-Dateien.
 - TypeScript, beide Builds, 1.730 Tests und sechs gezielte Mesh-Tests bestanden. Lokal mit Chromium und Software-WebGL fünf Frisuren, Farbwechsel, Porträts, Visier, Grafikverlust, Katalog, Hoch-/Querformat und Speichern geprüft. Nach letzter Korrektur am Scheitel die fünf Frisuren und den Katalog erneut geprüft. Kein Gerätetest.
-- Nächster Schritt im isolierten Zweig ist die Anprobe kompletter Outfits auf dem eigenen Runner ohne Verlust der bisherigen Identität.
 
 ## V55
 
@@ -301,7 +306,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V56 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V57 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

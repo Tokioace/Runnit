@@ -326,3 +326,7 @@ In der vorherigen Queransicht war die Duellsuche unter der Navigation verborgen.
 ## V56 · Haaransatz in Bewegung
 
 Der Buzz Cut folgte bisher grob der Haarkappe und glänzte wie Kunststoff. Das neue Material lässt an den Schläfen Haut durchscheinen. Beim Undercut liegen die Spitzen in drei Ebenen. Die unabhängige Prüfung der dritten Ansicht fand am Scheitel von Kurz eine offene Stelle. Nach zwei weiteren Durchgängen schließen fünf überlappende Strähnen die Lücke. Die Frisuren bleiben stilisierte Geometrie, einzelne Haare und die Lichtqualität des Charakterbogens fehlen. Vorher und nachher in der laufenden App bei 390 × 844 verglichen.
+
+## V57 · Street Collection
+
+Die erste Ansicht zeigte fünf Nummern und Farbstreifen. Die unabhängige Prüfung ergab, dass der Schnitt damit nicht zu erkennen war und bei 320 × 504 die Schuhe den Schalter berührten. Jetzt zeigt jede Probe das Oberteil der Kombination und die Figur steht auf dem sichtbaren Sockel. Bei der Auswahl bleiben die Farben erhalten, nur die Kennziffer und der Rand wechseln auf Lime. Der Vergleich am selben Modell erleichtert die Entscheidung. Die Falten der weiten Hosen sind noch sehr gleichmäßig.
