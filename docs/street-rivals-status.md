@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V31 · Code der Web-App `4fef6e06` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V32 · Code der Web-App `0fdf5e0f` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V31
+## Aktueller Prüfstand V32
+
+- Im Creator legt die Nahaufnahme bei Gesicht und Hautton die Augen frei. Die Brille bleibt am gespeicherten Modell. Kopf, Porträt und Körper sind nach dem Speichern mit beiden Vorschauvarianten bytegleich. Schattierung, Brauen und Augen korrigiert, 35 Katalogbilder und City-Porträts aus demselben Modell aktualisiert. Eine ältere lokale Aufnahme bleibt bis zum erneuten Speichern erhalten.
+- Beide Builds, TypeScript, 1.718 Tests und neun gebündelte API-Prüfungen. Lokales Chromium mit WebGL 2 und simulierter Kontextunterbrechung, vier Formate für den Brillenwechsel, sechs Creator- und neun Porträtformate. Katalog mit 24 Produkten, gespeichertes Profil und 2D-Ausweichansicht geprüft. Vier Vercel-Einstiege mit aktuellem Skript. Keine Geräteabnahme.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des 1v1 nach dem Zieleinlauf. Im lokalen 100-m-Test ging bei einem Wechsel zu den Einstellungen vor Bestätigung des zweiten Laufs die Spur verloren.
+
+## V31
 
 - Die Formansicht zeigt die ausgewählte Zeit und den Abstand zum unmittelbar vorherigen Lauf. Punkte, Pfeile und Tastatur verwenden die gleiche Auswahl. Bei geänderter Messreihe oder Distanz beginnt sie am jüngsten Lauf. Bei weniger als zwei Zeiten entfällt der Regler. Profil und Verlauf bleiben kompakte Ansichten ohne verschachtelte Bedienelemente.
 - Detailzeiten zeigen bei Bedarf die gespeicherten Millisekunden. Das Diagramm hat eine Mindestspanne von einem Prozent der schnellsten Zeit gegen visuell überzogene Ausschläge. Keine Änderung der Daten, Wertung oder Zeitmessung.
 - TypeScript, beide Builds und 1.717 Tests. Chromium mit 32 Berührungen in vier Formaten, Tastatur, Gleichstand, 1 ms Unterschied und Einzelwert. Anschließend Stadtprofil, Rangziel, Medaillen, Radar, Verlauf und 3D-Studio inklusive Kontextverlust. Keine Geräteabnahme.
-- Nächster Schritt im isolierten Zweig ist die Auswahl der Gesichtsform im Creator. Derzeit verdeckt das Visier wesentliche Gesichtszüge beim Vergleichen. Die Ansicht soll das Gesicht freistellen und beim Speichern die Accessoires unverändert lassen.
 
 ## V30
 
@@ -173,7 +178,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V31 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V32 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

@@ -226,3 +226,7 @@ In der Rennwahl grenzt sich der Rangvergleich durch das Porträt und einen direk
 ## V31 · Interaktive Form
 
 Die aktive Messung ist blau umrandet und auf der Zeitachse markiert. Große Pfeiltasten ergänzen die Punktwahl. Im ersten Entwurf entstand aus einer Millisekunde Abstand ein Kurvensprung über die gesamte Höhe. Nach dem Gegencheck bleiben die Linien nahezu gleichauf. Aus 10,861 s und 10,860 s werden im Detail zwei lesbar unterschiedliche Zeiten. Die kompakte Kurve beim Profil ist weiterhin ein einziger Link. Der Vergleich zeigt tatsächlich gerenderte Browseransichten mit Testreihen.
+
+## V32 · C · Gesichtsansicht
+
+Die Spiegelgläser nehmen in der Referenz eine zentrale Rolle ein, verdeckten aber die Unterschiede zwischen den drei Formen. Nur während des Vergleichs lässt sich das Gesicht ohne sie betrachten. Die Korrektur des Schattens unter der Nase verbindet eine flachere Nasenspitze mit warmem Auflicht. Den Schalter nach dem ersten Durchlauf bei 320 × 504 um neun Pixel versetzt. Der unabhängige Review zeigte den beschnittenen Namen „Markant“ und eine unklare Beschriftung. Die Kachel bestimmt jetzt die Breite der Schrift und die Vorschau erklärt den gespeicherten Zustand. Die Augen sind weiter gezeichnet und haben keine eigene Blickanimation.
