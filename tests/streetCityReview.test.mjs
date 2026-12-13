@@ -62,3 +62,29 @@ test('City season times and closest opponent agree across individual and combine
     assert.ok(teams.every((t,i)=>!i||t.ms>=teams[i-1].ms))
   }
 })
+
+test('City rematches keep the historic time and outfit and reject unrelated navigation state',async()=>{
+  const {cityRematch}=await import('../src/street/city/data.ts')
+  const {cityLooks}=await import('../src/street/city/looks.ts')
+  const {runs}=localRead('summary',{})
+  for(const row of runs){
+    const game=cityRematch(row.id,row.distance)
+    if(row.mode==='solo'){
+      assert.equal(game,undefined)
+      continue
+    }
+    assert.equal(game.ghost.name,row.rival.name)
+    assert.equal(game.look,cityLooks[row.rival.name])
+    assert.equal(game.target,row.opponentMs)
+    assert.equal(game.previous,row.ms)
+    assert.deepEqual(cityRematch({previous:row.ms,target:row.opponentMs},row.distance),game)
+    assert.equal(cityRematch({previous:row.ms,target:row.opponentMs-1},row.distance),undefined)
+    assert.equal(game.ghost.ms+game.runMs,row.opponentMs)
+    const best=localRead('social.profile',{id:row.rival.id,distance:row.distance}).records[row.distance]
+    assert.ok(row.opponentMs>=best)
+    assert.equal(cityRematch(row.id,75),undefined)
+  }
+  assert.equal(cityRematch('sprint-0',60),undefined)
+  assert.equal(cityRematch({id:'sprint-0',previous:5000,target:5100},100),undefined)
+  assert.equal(cityRematch('__proto__',100),undefined)
+})

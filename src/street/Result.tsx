@@ -4,7 +4,8 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
 import FormGraph from './social/FormGraph'
-import { comparisonTime, duelRequestPath, type Person } from './social/shared'
+import Runner from './motion/Runner'
+import { Badge, comparisonTime, duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
@@ -334,7 +335,8 @@ export default function Result(run:Run){
   // The server rechecks the other runner's current sharing and contact
   // choices. A public map cannot promise a rematch with the same person.
   const rival=!cityMode&&compared&&mode==='duel'&&review?.complete ? (historic?run.rival:review.rival) : undefined
-  const rematch=cityMode&&compared&&discipline ? {previous:ms,target:opponentMs} : undefined
+  const opponent=cityMode?run.rival:rival
+  const rematch=cityMode&&compared&&discipline&&opponent?id:undefined
   const next=rematch ? '/demo?duel=1&distance='+distance
     :rival ? duelRequestPath(rival.id,distance)
     :routeId ? '/routes?id='+routeId
@@ -365,7 +367,10 @@ export default function Result(run:Run){
         </div>
         {/* Bar length is relative speed over this same course, never a rank. */}
         {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
-          <strong><span>{i===0?'Du':mode==='ghost'?'Ghost':mode==='duel'?rival?.name??'Rivale':'Vergleich'}</span>
+          {opponent&&<span className="st-face" aria-hidden="true">
+            {i===0?<Runner userId={run.userId} head/>:<Badge name={opponent.name}/>}
+          </span>}
+          <strong><span>{i===0?'Du':opponent?.name??(mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich')}</span>
             {delta>0&&time===Math.min(ms,opponentMs)&&<Crown size={14} fill="currentColor" aria-hidden/>}
           </strong>
           <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>

@@ -37,9 +37,17 @@ try{
     [1,60,300,'loss','7,210','7,170'],[1,60,260,'draw','7,170','7,170'],[0,100,299,'win','10,859','10,920']
   ]){
     await el('.st-ledger button').nth(index).tap()
+    const name=distance===100?'ElenaR':'JonasM'
+    const label=el('.st-split:last-child strong span')
+    assert.equal(await label.innerText(),name)
+    assert.ok(await label.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'clipped rival name')
+    const portrait=await el('.st-face img').getAttribute('src')
+    assert.equal(portrait,'/street/kit/city-'+name+'.webp')
     await el('.st-duo .aero-cta').tap()
     await el('.gt-rematch').waitFor()
     assert.match(await el('.gt-tag').innerText(),new RegExp(distance+' m','i'))
+    assert.equal(await el('.gt-opponent img').getAttribute('src'),portrait)
+    assert.equal(await el('.gt-opponent span').innerText(),name)
     await shot('gate-'+outcome)
     await page.evaluate(()=>{window.realRandom=Math.random;Math.random=()=>0})
     await el('.gt-pad').press('Enter')
@@ -55,6 +63,7 @@ try{
     await btn('Zum Ergebnis').click()
     await el('[data-sprint=finished][data-trial='+outcome+']').waitFor()
     assert.deepEqual(await el('.demo-board strong').allInnerTexts(),[yours+' s',other+' s'])
+    assert.equal(await el('.demo-board div:last-child span').innerText(),name)
     await shot('finish-'+outcome)
     await btn('Zum Verlauf').tap()
     await el('.st-ledger').waitFor()

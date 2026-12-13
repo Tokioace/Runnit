@@ -7,12 +7,13 @@ import { pulse } from '../motion/useRaceCoach'
 import { primeStadium } from './Celebration'
 import { Wordmark } from './Home'
 import { formatRaceTime } from '../../lib/runnerHistory'
-import type { cityChallenge } from '../city/data'
-import { ghosts, cutoff, reactionAt, type Rematch } from './ghostTrial'
+import type { cityChallenge,cityRematch } from '../city/data'
+import { ghosts, cutoff, reactionAt } from './ghostTrial'
 import './ghostStart.css'
 
 type Phase='idle'|'ready'|'set'|'go'|'early'|'late'|'paused'|'lag'
 type Rival=ReturnType<typeof cityChallenge>
+type Rematch=ReturnType<typeof cityRematch>
 type Attempt={ms:number;best:number;streak:number}
 export type Trial=Attempt & {
   ghost:{name:string;ms:number}; rematch?:Rematch; rival?:Rival; sound:boolean; mute:(value:boolean)=>void
@@ -169,7 +170,9 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
           <b>Reaktion unter {rival.ghost.ms} ms zum Sieg</b>
         </div>:rematch?<div className="gt-rematch aero-glass">
           <div><span>Dein Lauf bei {rematch.reference} ms</span><strong>{formatRaceTime(rematch.previous)}</strong></div>
-          <div><span>Ghost-Zeit</span><strong>{formatRaceTime(rematch.target)}</strong></div>
+          <div className="gt-opponent">
+            <img src={'/street/kit/city-'+ghost.name+'.webp'} alt=""/>
+            <span>{ghost.name}</span><strong>{formatRaceTime(rematch.target)}</strong></div>
           <b>Für den Sieg unter {ghost.ms} ms tippen</b>
         </div>:<div className="gt-choice" role="group" aria-label="Ghost wählen">
           {ghosts.map(({name,ms},i)=><button key={ms} className="aero-glass" disabled={waiting}

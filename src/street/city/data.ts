@@ -1,4 +1,5 @@
 // Fictional local showcase. Never used by the race engine or written to storage.
+import { arcadeRematch } from '../ui/ghostTrial.ts'
 import { cityLooks } from './looks.ts'
 export const me='street-luca'
 const now=Date.now()
@@ -35,7 +36,8 @@ export const person=(id?:string)=>runners.find(p=>p.id===id)??runners[1]
 export const stamp=(n:number)=>(n/1000).toFixed(2).replace('.',',')+' s'
 // Demo rankings only use the public part of Luca's history. His faster
 // private Ghost remains visible on his own profile.
-const published=history().filter(run=>run.eligible)
+const timeline=history()
+const published=timeline.filter(run=>run.eligible)
 function posted(id:string,distance:number){
   return id===me ? Math.min(...published.filter(r=>r.distance===distance).map(r=>r.ms)) : person(id).records[distance]
 }
@@ -58,11 +60,29 @@ export function board(distance:number,scope='global',season=false){
 function history(id=me){
   return [100,60,50,100,60,100].map((distance,i)=>{
     const ms=person(id).records[distance]+[0,0,0,180,90,280][i]
-    return {id:'sprint-'+i,distance,ms,mode:['duel','ghost','duel','solo','duel','duel'][i],complete:true,eligible:i!==1&&i!==3,
+    // These are the original opponents of Luca’s fictional timeline.
+    // Other profiles have different sample times and no matching duel.
+    const opponent=id===me&&runners.find(p=>p.id===['elena','jonas','elena',null,'jonas','tim'][i])
+    const rival=opponent?{id:opponent.id,name:opponent.name}:undefined
+    return {id:'sprint-'+i,distance,ms,rival,mode:['duel','ghost','duel','solo','duel','duel'][i],complete:true,eligible:i!==1&&i!==3,
       created:now-[1,5,21,54,93,164][i]*3600000,opponentMs:i===3?undefined:ms+[60,-40,70,0,-80,120][i],
       speed:distance*1200/ms,steps:Math.round(distance/2.1),
       points:Array.from({length:41},(_,k)=>({ms:Math.round(ms*k/40),m:distance*(k/40)**1.17}))}
   })
+}
+// Recreate the historical opponent from a local run ID only. A slower
+// previous race is not replaced with the rival's current personal best.
+export function cityRematch(id:unknown,distance:number){
+  // Older history entries carry a pair of times. Match a known race
+  // exactly, never use times supplied by navigation for the simulation.
+  const legacy=id && typeof id==='object' && 'previous' in id && 'target' in id ? id : undefined
+  const run=timeline.find(row=>row.distance===distance&&(legacy
+    ? row.ms===legacy.previous&&row.opponentMs===legacy.target : row.id===id))
+  if(!run?.rival||!run.opponentMs)return
+  const race=arcadeRematch({previous:run.ms,target:run.opponentMs})
+  if(!race)return
+  const {name}=run.rival
+  return {...race,id:run.id,ghost:{name,ms:race.ghost.ms},look:cityLooks[name]}
 }
 // Fictional strengths, independent of how the leaderboard is ordered.
 const traits:Record<string,[acceleration:number,reaction:number,endurance:number,consistency:number,wins:number]>={

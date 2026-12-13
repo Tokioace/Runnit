@@ -18,7 +18,6 @@ export function arcadeRematch(seed?:{previous:number;target:number}){
   if(threshold<=1||threshold>=cutoff)return
   return {runMs,reference,target:seed.target,previous:seed.previous,ghost:{name:'Revanche',ms:threshold}}
 }
-export type Rematch=ReturnType<typeof arcadeRematch>
 
 export function reactionAt(stamp:number,line:number){
   const at=stamp>1e12?stamp-performance.timeOrigin:stamp
