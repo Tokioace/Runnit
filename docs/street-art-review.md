@@ -626,3 +626,7 @@ Die gerichtete Beleuchtung hatte eine runde Silhouette angenommen. Die neue Bere
 ## V131 · Wiederaufnahme der Ansage
 
 Die Ziffernfolge bleibt an die Rennuhr gebunden. Bereits verstrichene Ansagen bei Rückkehr nicht wiederholen. Auf einen unsicheren akustischen Start reagiert weiterhin die bestehende visuelle Rückmeldung. Keine geänderte Bildkomposition.
+
+## V132 · Übergang von der Wade zum Oberschenkel
+
+Die alte Querlinie sieht man am besten rechts an Zoe. Das Netz ist im Bereich der Kniescheibe enger gewichtet als in der Kniekehle. Die Kante des Gegenlichts dort abgeschwächt, um die Silhouette vor der weißen Spur zu erhalten. Vorher und nachher bei 948 und 1.065 ms gerendert.
