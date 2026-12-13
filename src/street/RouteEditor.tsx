@@ -3,17 +3,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
 import { lengthOf, meters, type Point } from './geometry'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
-import { keepPractice, onDevice } from './deviceCourses'
+
 import { km } from './courseUnits'
 import type { Course } from './Routes'
 import RouteMap from './RouteMap'
 import Elevation from './ui/Elevation'
 
 const empty:Point[]=[]
+const onDevice=(id?:string)=>!!id?.startsWith('local-')
 type EditorProps = {
   course?:Pick<Course,'id'|'name'|'points'>
   userId?:string
   sessionSignal?:AbortSignal
+  saveLocal:(name:string,points:Point[],parent?:string)=>{id:string}
   saveRoute?:(draft:{name:string;points:Point[];public:boolean;parent?:string},signal:AbortSignal)=>Promise<{id:string}>
   allowPublic?:boolean
   allowStart?:boolean
@@ -22,7 +24,7 @@ type EditorProps = {
 
 // The host supplies account persistence. Without it only a temporary,
 // account-scoped draft can be saved. Remount for each owner and course.
-export default function RouteEditor({course,userId,sessionSignal,saveRoute,allowPublic,allowStart,preloadMap}:EditorProps){
+export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,allowPublic,allowStart,preloadMap}:EditorProps){
   const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
@@ -99,7 +101,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveRoute,allow
     lock(true);warn('')
     try{
       if(visibility!=='device'&&(!userId||!saveRoute||(visibility==='public'&&!allowPublic)))throw Error('Speicherort nicht verfügbar.')
-      const data=visibility==='device'?keepPractice(userId,title,points,course?.id):
+      const data=visibility==='device'?saveLocal(title,points,course?.id):
         await saveRoute({points,name:title,public:visibility==='public',parent:onDevice(course?.id)?undefined:course?.id},c.signal)
       if(!data?.id)throw Error('Bestätigung fehlt.')
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
@@ -163,7 +165,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveRoute,allow
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
-         visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Bleibt nach Abmeldung lokal. Kann beim Schließen der App verloren gehen.'}</p>:
+         visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur im Arbeitsspeicher. Beim Neuladen oder Abmelden geht der Entwurf verloren.'}</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
       </>}

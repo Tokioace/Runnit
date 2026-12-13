@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navigation, LocateFixed, Search, RouteOff } from 'lucide-react'
 import { api } from './api'
 import { useRouteSave } from './useRouteSave'
-import { onDevice, practiceCourses } from './deviceCourses'
+import { keepPractice, onDevice, practiceCourses } from './deviceCourses'
 import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
 import { useCourseLocation } from './useCourseLocation'
@@ -81,7 +81,7 @@ function Directory({userId}:Account){
 }
 function PreviewEditor({userId,course}:Account & {course?:Course}){
   const saveRoute=useRouteSave(userId)
-  return <RouteEditor userId={userId} course={course} saveRoute={saveRoute} allowPublic allowStart preloadMap/>
+  return <RouteEditor userId={userId} course={course} saveLocal={(name,points,parent)=>keepPractice(userId,name,points,parent)} saveRoute={saveRoute} allowPublic allowStart preloadMap/>
 }
 export default function Streets({userId}:Account){
   const [q]=useSearchParams()

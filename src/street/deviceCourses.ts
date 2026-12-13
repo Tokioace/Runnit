@@ -5,9 +5,6 @@ import type { Course } from './Routes'
 // Private practice is scoped to the current tab + runner. No public ranking,
 // background sync, raw GPS observations or route coordinates in URLs.
 export const onDevice=(id?:string)=>!!id?.startsWith('local-')
-export function draftOwner(origin:string,userId:string){
-  return 'account:'+JSON.stringify([origin,userId])
-}
 const key=(owner?:string)=>'runnit:practice:v1:'+(owner||'guest')
 export function practiceCourses(owner?:string):Course[]{
   try {

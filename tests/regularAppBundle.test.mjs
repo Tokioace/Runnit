@@ -26,7 +26,7 @@ test('regular app and real client must both survive tree shaking alongside share
 });
 
 test('reject isolated client, entry and demo data in lazy chunks', () => {
-  for (const id of ['C:\\work\\src\\street\\localClient.ts?import', '/src/street/Street.tsx', '/src/street/city/data.ts', '/src/street/Routes.tsx', '/src/street/useRouteSave.ts']) {
+  for (const id of ['C:\\work\\src\\street\\localClient.ts?import', '/src/street/Street.tsx', '/src/street/city/data.ts', '/src/street/Routes.tsx', '/src/street/useRouteSave.ts', '/src/street/deviceCourses.ts']) {
     assert.throws(() => assertRegularAppBundle({ ...regular, lazy: chunk(id) }), /preview module/);
   }
 });

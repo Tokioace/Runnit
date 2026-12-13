@@ -1,9 +1,8 @@
 import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, MapPin, PencilLine, Plus, Route, Trash2 } from 'lucide-react';
-import { accountOrigin } from '../lib/supabaseClient';
 import BottomNav from '../components/ui/BottomNav';
-import { deletePractice, draftOwner, practiceCourses } from '../street/deviceCourses';
+import { deleteDraft, saveDraft, sessionCourses } from '../lib/sessionCourses';
 import { courseSketch } from '../street/courseSketch';
 import { km } from '../street/courseUnits';
 import CoursePath from '../street/CoursePath';
@@ -27,14 +26,14 @@ export default function StreetRoutesScreen({userId, sessionSignal}: Props) {
   if (expired || sessionSignal.aborted) return <Navigate to="/home" replace />;
   const id = query.get('edit') ?? query.get('id');
   const editing = query.has('create') || query.has('edit');
-  return <Drafts key={JSON.stringify([id, editing])} owner={draftOwner(accountOrigin, userId)}
+  return <Drafts key={JSON.stringify([id, editing])} owner={userId}
     id={id} editing={editing} sessionSignal={sessionSignal} />;
 }
 
 function Drafts({id, editing, owner, sessionSignal}: {
   id: string | null; editing: boolean; owner: string; sessionSignal: AbortSignal
 }) {
-  const [courses] = useState(() => practiceCourses(owner));
+  const [courses] = useState(() => sessionCourses(sessionSignal));
   const course = courses.find(c => c.id === id);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +42,7 @@ function Drafts({id, editing, owner, sessionSignal}: {
   function remove() {
     if (!confirm || !course || sessionSignal.aborted) return;
     try {
-      deletePractice(owner, course.id);
+      deleteDraft(sessionSignal, course.id);
       navigate('/routes', {replace:true});
     } catch { setError('Entwurf konnte nicht entfernt werden. Versuche es erneut.'); }
   }
@@ -53,7 +52,8 @@ function Drafts({id, editing, owner, sessionSignal}: {
         {id !== null && !course ? <>
           <h1>Strecke nicht verfügbar</h1>
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
-        </> : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}/>
+        </> : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
+          saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
           <header className="rt-titlebar">
             <Link to="/routes" aria-label="Meine Entwürfe" className="aero-glass"><ArrowLeft /></Link>
@@ -61,7 +61,7 @@ function Drafts({id, editing, owner, sessionSignal}: {
           </header>
           <section className="aero-glass st-box rt-summary">
             <h2><MapPin size={20} aria-hidden /> {km(course.meters)} · {course.points.length} Punkte</h2>
-            <p>Nur auf diesem Gerät. Prüfe den Weg vor Ort.</p>
+            <p>Nur bis zum Neuladen oder Abmelden. Prüfe den Weg vor Ort.</p>
           </section>
           <RouteMap points={course.points} requireMapConsent sessionSignal={sessionSignal} />
           <Link to={'?edit='+encodeURIComponent(course.id)} className="aero-cta"><PencilLine size={20}/> Neue Version</Link>
@@ -87,7 +87,7 @@ function Drafts({id, editing, owner, sessionSignal}: {
           <Link to="?create=1" className="aero-cta"><Plus /> Neue Strecke erstellen</Link>
           <section className="aero-glass st-box rt-directory">
             <h2 className="rt-heading"><MapPin size={20} aria-hidden /> Meine Entwürfe</h2>
-            <p>Entwürfe bleiben nach Abmeldung lokal und können beim Schließen der App verloren gehen.</p>
+            <p>Lokale Entwürfe gehen beim Neuladen oder Abmelden verloren.</p>
             {courses.length === 0 && <p>Plane einen Fußweg von A nach B oder zeichne einen Rundkurs.</p>}
             {courses.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+encodeURIComponent(r.id)}>
               <CoursePath sketch={courseSketch(r.points)} />
