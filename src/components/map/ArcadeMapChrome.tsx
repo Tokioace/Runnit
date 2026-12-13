@@ -108,7 +108,7 @@ export default function ArcadeMapChrome({
               <Footprints aria-hidden="true" />
               <h2>NOCH KEINE RENNEN</h2>
               {street ? <>
-                <p>{hasGps?'Halte auf der Karte einen Startpunkt im Umkreis von 500 m gedrückt.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
+                <p>{hasGps?'Wähle auf der Karte einen Startpunkt im Umkreis von 500 m.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
                 <button type="button" className="aero-cta" onClick={()=>onViewChange('map')}><MapPin size={18}/> Zur Karte</button>
               </> : <p>In der aktuellen Ansicht sind keine offenen Herausforderungen verfügbar.</p>}
             </div>
@@ -123,7 +123,7 @@ export default function ArcadeMapChrome({
             </div>}
           {street&&entries.length>0&&!entries.some(entry=>entry.isOwn)&&
             <button type="button" className="st-offer-guide" onClick={()=>onViewChange('map')}>
-              <MapPin size={21}/><span><b>Eigenes 1v1 starten</b>{hasGps?'Startpunkt auf der Karte gedrückt halten':'Auf der Karte GPS aktivieren'}</span><ChevronRight size={22}/>
+              <MapPin size={21}/><span><b>Eigenes 1v1 starten</b>{hasGps?'Startpunkt auf der Karte wählen':'Auf der Karte GPS aktivieren'}</span><ChevronRight size={22}/>
             </button>}
         </section>
       )}

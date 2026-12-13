@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as GLMap, Marker, Popup, setWorkerUrl } from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import MapStart from '../../street/MapStart';
 import type { ArcadeMapEntry, ArcadeMapView } from './ArcadeMapChrome';
 import { eventPopupLngLat } from '../../lib/mapPopupAnchor';
 import { canHostAt, mapDistanceMeters, validMapPoint } from '../../lib/mapHostPlacement';
@@ -40,6 +41,7 @@ type ArcadeMapLibreProps = {
   view: ArcadeMapView;
   players: readonly ArcadeVectorPlayer[];
   runs: readonly ArcadeVectorRun[];
+  canPickStart?: boolean;
   hostDialogOpen: boolean;
   hostLocation: MapCoordinate | null;
   regionalRuns: readonly { id: string; location: MapCoordinate; expiresAt?: string }[];
@@ -258,7 +260,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  initialCenter, initialZoom, userCoords, displayPin, ipCoords, recenterTick, retryTick, view,
+  initialCenter, initialZoom, userCoords, displayPin, canPickStart, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
@@ -294,6 +296,8 @@ export default function ArcadeMapLibreView({
   }
   const [ready, setReady] = useState(false);
   const [tilted, setTilted] = useState(true);
+  const aiming = useRef(false);
+  const [hostPreview, setHostPreview] = useState(false);
   const [popupVisible, setPopupVisible] = useState(false);
   const callbacks = useRef({ onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt, onTilesLoaded, onTilesError, onWideViewChange, onCameraChange });
   callbacks.current = { onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt, onTilesLoaded, onTilesError, onWideViewChange, onCameraChange };
@@ -687,7 +691,7 @@ export default function ArcadeMapLibreView({
       clearHostSelection();
     };
     const openAt = (position: MapCoordinate) => {
-      if (!current() || Date.now() - lastOpened < 900) return;
+      if (!current() || aiming.current || Date.now() - lastOpened < 900) return;
       lastOpened = Date.now();
       ignoreMapClickUntilRef.current = Date.now() + 900;
       closeHostPopup();
@@ -746,11 +750,13 @@ export default function ArcadeMapLibreView({
       popup.on('close', () => {
         if (hostPopupRef.current !== popup) return;
         hostPopupRef.current = null;
+        setHostPreview(false);
         if (mapRef.current === map) setPopupVisible(Boolean(activeRunPopupRef.current));
         clearHostSelection();
       });
       popup.addTo(map);
       hostPopupRef.current = popup;
+      setHostPreview(true);
       // The chooser lives on the map canvas, away from the 2D/3D rail.
       // Only an actual race detail popup needs to obscure tilt controls.
       setPopupVisible(false);
@@ -762,7 +768,7 @@ export default function ArcadeMapLibreView({
       return { lat: lngLat.lat, lng: lngLat.lng };
     };
     const onPointerDown = (ev: PointerEvent) => {
-      if (!current() || !ev.isPrimary || ev.button !== 0 || ev.pointerType === 'mouse' && ev.buttons !== 1) return;
+      if (!current() || aiming.current || !ev.isPrimary || ev.button !== 0 || ev.pointerType === 'mouse' && ev.buttons !== 1) return;
       discard();
       origin = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
       const location = pointFromPointer(ev);
@@ -1129,6 +1135,9 @@ export default function ArcadeMapLibreView({
     <>
       <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label="Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten." />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
+      {import.meta.env.MODE === 'street' && view === 'map' && ready && canPickStart &&
+        userCoords && mapRef.current && !hostPreview && !popupVisible &&
+        <MapStart aiming={aiming} gps={userCoords} map={mapRef.current} onChoose={onHostAt} />}
       {view === 'map' && <button
         type="button"
         className={'runnit-gl-tilt-button' + (popupVisible ? ' is-obscured-by-popup' : '')}

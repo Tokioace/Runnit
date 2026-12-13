@@ -19,9 +19,9 @@ export function mapHeadingForCamera(
 ): MapHeading {
   const nearby = {
     title: 'RENNEN IN DEINER NÄHE',
-    subtitle: awaitingGps ? 'Warte auf aktuelles GPS' : lastPosition ? 'Entfernungen vom letzten Standort' : hasGps
+    subtitle: awaitingGps ? 'Warte auf aktuelles GPS' : lastPosition ? 'Ab letztem GPS-Punkt' : hasGps
       ? cityName || 'GPS-Standort ermittelt'
-      : 'Standort für genaue Entfernungen aktivieren',
+      : 'GPS für Entfernungen aktivieren',
   };
   // The list is explicitly nearby-only, regardless of how far the map was
   // previously zoomed or panned.

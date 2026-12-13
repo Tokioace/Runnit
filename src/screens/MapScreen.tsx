@@ -436,6 +436,7 @@ function HostRunDialog({
   onDemo,
   defaultDistance,
   selectedLocationDistance,
+  lastPosition,
 }: {
   open: boolean;
   onClose: () => void;
@@ -443,6 +444,7 @@ function HostRunDialog({
   onDemo: () => void;
   defaultDistance?: number;
   selectedLocationDistance?: number;
+  lastPosition?: boolean;
 }) {
   const { t } = useI18n();
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
@@ -514,9 +516,9 @@ function HostRunDialog({
           {!street && <p>SETZE DEINE CHALLENGE</p>}
         </header>
         {selectedLocationDistance !== undefined && (
-          <div className="runnit-host-setup-location">
+          <div className="runnit-host-setup-location" data-last={lastPosition || undefined}>
             <span className="runnit-host-setup-beacon" aria-hidden="true" />
-            STARTPUNKT FIXIERT <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span>
+            {lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'} <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span>
           </div>
         )}
         <div className="runnit-host-setup-section">
@@ -535,7 +537,7 @@ function HostRunDialog({
             ))}
           </div>
           <p className="runnit-host-setup-note">{street
-            ? '60 Minuten für einen Gegner. Ein aktives Duell pro Runner.'
+            ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
             : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>
         </div>
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
@@ -2484,6 +2486,9 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         hotspotFocus={hotspotFocus}
         onWideViewChange={setWideMapView}
         onCameraChange={setMapCamera}
+        canPickStart={Boolean(street && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
+          !mapTilesUnavailable && !locationProblem && !locating && !raceNotice &&
+          race.status === 'idle' && !wideMapView)}
         hostDialogOpen={hostOpen}
         hostLocation={hostLocation}
         runs={arcadeMapRuns}
@@ -2868,6 +2873,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         open={hostOpen && Boolean(authUser)}
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
+        lastPosition={oldPin}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
         defaultDistance={requestedSprint(window.location.search)}

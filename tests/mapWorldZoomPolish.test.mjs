@@ -30,13 +30,13 @@ test('local list keeps its truthful nearby title, even after distant map zoom', 
   assert.deepEqual(mapHeadingForCamera(camera(1.8, 35.7, 139.7), 'Backnang', true, 'list'),
     {title:'RENNEN IN DEINER NÄHE', subtitle:'Backnang'});
   assert.equal(mapHeadingForCamera(camera(17), null, false, 'list').subtitle,
-    'Standort für genaue Entfernungen aktivieren');
+    'GPS für Entfernungen aktivieren');
 });
 
 test('a silent watch keeps the last known map position distinct from a current fix', () => {
   for (const [zoom,view] of [[16,'map'],[2,'list']])
     assert.equal(mapHeadingForCamera(camera(zoom),'Backnang',true,view,true).subtitle,
-      'Entfernungen vom letzten Standort');
+      'Ab letztem GPS-Punkt');
   assert.equal(mapHeadingForCamera(camera(2),'Backnang',true,'map',true).subtitle,'Weltübersicht');
 });
 

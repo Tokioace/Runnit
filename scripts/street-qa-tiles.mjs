@@ -61,7 +61,7 @@ const roads=(kind,width)=>[true,false].map(casing=>({
   paint:{'line-width':['interpolate',['exponential',2],['zoom'],13,1,16,width+(casing?2:0)]}
 }))
 const style={version:8,name:'QA district',sources:{
-  openmaptiles:{type:'vector',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:13,maxzoom:16}
+  openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:13,maxzoom:16}
 },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
   fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
 
@@ -74,7 +74,7 @@ try{
     isMobile:true,hasTouch:true,serviceWorkers:'block'})
   const account={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b0',name:'QA Runner'}
   const errors=[]
-  let tiles=0,buildings=0
+  let tiles=0,buildings=0,writes=0
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',route=>{
     const url=new URL(route.request().url())
@@ -94,6 +94,7 @@ try{
     }
     if(url.pathname==='/api/street'){
       const {action,data}=route.request().postDataJSON()
+      if (data.path==='duels' && data.method==='POST') writes++
       const json=action==='session'?account:data.path==='rpc/street_duel_feed'?{rows:[],retired:[],offersKey:'qa'}:
         action==='sprint'?[]:action==='outfit.load'?null:{}
       return route.fulfill({body:JSON.stringify(json),contentType:'application/json'})
@@ -102,7 +103,7 @@ try{
   })
   await page.addInitScript(({account,center})=>{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([account.id,'tour']),'done')
-    const fix=ok=>ok({timestamp:Date.now(),coords:center})
+    const fix=ok=>{if(!window.silenceGps)ok({timestamp:Date.now(),coords:center})}
     navigator.geolocation.watchPosition=ok=>{setTimeout(fix,20,ok);return setInterval(fix,2000,ok)}
     navigator.geolocation.getCurrentPosition=ok=>setTimeout(fix,20,ok)
     navigator.geolocation.clearWatch=clearInterval.bind(window)
@@ -132,5 +133,78 @@ try{
     await toggle.tap()
     await capture('2d',width)
   }
+  const pick=page.locator('.st-spot-pick')
+  await pick.focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.st-aim').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.st-aim').waitFor({state:'detached'})
+  assert.ok(await pick.evaluate(el=>document.activeElement===el))
+  await pick.tap()
+  const canvas=page.locator('.maplibregl-canvas')
+  await page.mouse.move(110,275)
+  await page.mouse.down()
+  await page.waitForTimeout(730)
+  await page.mouse.up()
+  await page.mouse.click(110,275,{button:'right'})
+  assert.equal(await page.locator('.runnit-gl-host-popup').count(),0)
+  assert.equal(await page.locator('.st-aim').count(),1)
+  await canvas.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(700)
+  await page.screenshot({path:join(output,'target.jpg')})
+  const aim=page.locator('.st-aim')
+  const box=await aim.boundingBox()
+  const viewport=await canvas.boundingBox()
+  assert.ok(Math.abs(box.x+box.width/2-viewport.x-viewport.width/2)<1)
+  assert.ok(Math.abs(box.y+box.height/2-viewport.y-viewport.height/2)<1)
+  const meters = Number((await pick.innerText()).match(/(\d+) m/)[1])
+  assert.ok(meters>10 && meters<500)
+  await pick.tap()
+  const modal=page.locator('.runnit-host-setup-panel')
+  await modal.waitFor()
+  assert.equal(await modal.locator('[aria-pressed=true] strong').textContent(),'60')
+  assert.match(await modal.innerText(),new RegExp(meters+' (m|M)'))
+  assert.equal(writes,0,'no challenge is saved by choosing a point')
+  await page.screenshot({path:join(output,'form.jpg')})
+  await page.evaluate(()=>window.silenceGps=true)
+  await modal.getByText(/LETZTER GPS-PUNKT/).waitFor()
+  await page.screenshot({path:join(output,'old-form.jpg')})
+  await page.evaluate(()=>window.silenceGps=false)
+  await page.keyboard.press('Escape')
+  await modal.waitFor({state:'detached'})
+  await pick.tap()
+  await canvas.focus()
+  for(let i=0;i<6;i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(410)
+  }
+  await page.getByText('Maximal 500 m entfernt').waitFor()
+  await page.screenshot({path:join(output,'far.jpg')})
+  await pick.evaluate(button=>button.click())
+  assert.equal(await modal.count(),0)
+  assert.equal(writes,0)
+  await page.getByRole('button',{name:'Startpunktwahl abbrechen'}).tap()
+  await aim.waitFor({state:'detached'})
+  for(const [width,height] of [[568,320],[844,390],[320,504]]){
+    await page.setViewportSize({width,height})
+    await page.getByRole('button',{name:'Meinen Standort anzeigen'}).tap()
+    await pick.tap()
+    await page.waitForTimeout(700)
+    await page.screenshot({path:join(output,'plan-'+width+'.jpg')})
+    const credit=page.locator('.maplibregl-ctrl-attrib')
+    assert.ok(await credit.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>0 && r.top>0 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'map credit visible at '+width)
+    for(const button of [pick,toggle,page.locator('.st-spot-cancel')]) {
+      assert.ok(await button.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }))
+    }
+    await page.getByRole('button',{name:'Startpunktwahl abbrechen'}).tap()
+  }
+  assert.deepEqual(errors,[])
   console.log('PASS synthetic vector tiles, GPS, 3D and 2D at two widths',{tiles,buildings,output})
 }finally{await browser.close()}

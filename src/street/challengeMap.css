@@ -283,3 +283,63 @@
 .dark [data-street-map] .runnit-gl-marker.runnit-gl-gps.is-provisional::before {
   content:"LETZTER PUNKT";white-space:nowrap;background:#573407;border-color:#ffe798;color:#fff4b5
 }
+
+/* Same target as a long press, also reachable by keyboard. */
+.st-spot {
+  position:absolute;z-index:910;inset:auto 10px 12px;display:flex;gap:8px;
+  max-width:342px;margin:auto;justify-content:center;align-items:center;pointer-events:none;
+}
+.st-spot button {
+  pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;
+  background:var(--aero-press);color:var(--aero-navy);box-shadow:var(--aero-rim),0 5px 12px #0023438f;
+  border:1px solid #fff;border-radius:26px 13px;min-height:48px;padding:8px 17px;
+  font:italic 870 clamp(1rem,4.6vw,1.18rem)/1.1 var(--aero-font);
+}
+.st-spot .st-spot-cancel,.st-spot button[aria-disabled=true] {
+  background:var(--aero-glass);color:#e1faff;cursor:default
+}
+.st-spot .st-spot-cancel {border-radius:50%;padding:0;width:48px;flex:none;cursor:pointer}
+.st-spot[data-active=true] .st-spot-pick {padding:7px;flex:1;min-height:55px;gap:2px}
+.st-spot small {display:block;font:normal 670 .83rem/1.3 var(--aero-font);margin-top:3px}
+.st-spot button:focus-visible {outline:3px solid white;outline-offset:3px}
+.st-aim {
+  position:absolute;top:50%;left:50%;width:40px;height:40px;border-radius:50%;z-index:905;
+  transform:translate(-50%,-50%);pointer-events:none;color:var(--aero-lime);
+  border:2px solid currentColor;box-shadow:inset 0 0 0 2px #002552,0 0 0 2px #002552
+}
+.st-aim[data-outside=true] {color:#ffd26e}
+.st-aim::before {
+  content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  background:currentColor;box-shadow:0 0 0 2px #002552;border-radius:50%;width:8px;height:8px
+}
+.st-aim svg {position:absolute;bottom:50%;left:calc(50% - 4px);filter:drop-shadow(0 1px 2px #001d47);stroke:var(--aero-navy)}
+
+/* MapLibre's absolutely positioned credits need a real containing block.
+   The Street dock is already outside the map. */
+.dark [data-street-map] .maplibregl-control-container {position:absolute;inset:0;pointer-events:none}
+.dark [data-street-map] .maplibregl-ctrl-bottom-right {bottom:0;right:5px}
+.dark [data-street-map]:has(.st-spot,.runnit-tile-alert) .maplibregl-ctrl-bottom-right {bottom:72px}
+.dark [data-street-map] .maplibregl-ctrl-attrib {max-width:calc(100vw - 24px);font:500 11px/1.35 var(--aero-font)}
+@media (orientation:landscape) and (max-height:490px) {
+  .dark [data-street-map] {
+    --edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --runnit-map-tools-top:calc(64px + env(safe-area-inset-top));
+    --runnit-map-tools-right:var(--edge);
+  }
+  .dark [data-street-map] .runnit-arcade-map-header {
+    left:var(--edge);right:var(--edge);display:flex;align-items:center;gap:12px;top:calc(3px + env(safe-area-inset-top))
+  }
+  .dark [data-street-map] .runnit-arcade-map-heading {flex:1;min-width:0}
+  .dark [data-street-map] .runnit-arcade-map-heading-copy h1 {font-size:clamp(15px,2.7vw,21px)}
+  .dark [data-street-map] .runnit-arcade-map-heading-copy p {font-size:12px}
+  .dark [data-street-map] .runnit-arcade-map-title-mark {display:none}
+  .dark [data-street-map] .runnit-arcade-map-switch {width:min(43%,320px);margin:0}
+  .dark [data-street-map] .runnit-arcade-map-list {top:var(--runnit-map-tools-top)}
+  .dark [data-street-map]>span[role=status] {left:var(--edge)}
+  .dark [data-street-map] .st-spot {bottom:6px;max-width:320px}
+  .dark [data-street-map] .maplibregl-ctrl-bottom-right {right:var(--edge)}
+  .dark [data-street-map] .maplibregl-ctrl-attrib {margin:0 0 2px}
+}
+
+.dark [data-street-map] .runnit-host-setup-location[data-last] {color:#ffe49e;border-color:#ffc678}
+.dark [data-street-map] [data-last] .runnit-host-setup-beacon {background:#ffc04e;box-shadow:none;animation:none}
