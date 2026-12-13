@@ -83,3 +83,32 @@ test('film jacket normals follow both the elliptical rib cage and its forward of
   }
   assert.equal(checked,12)
 })
+
+test('each cinematic leg has a continuous weighted knee from the calf to the thigh',()=>{
+  const {vertices,indices,trailStart}=introKit(initialLook,false)
+  for(const root of [0,14,28]){
+    for(const shin of [4,9]){
+      const group=shin+root+.125
+      const rings=new Map()
+      for(let i=0;i<vertices.length;i+=10){
+        if(vertices[i+9]!==group)continue
+        const y=vertices[i+1]
+        rings.set(y,(rings.get(y)??0)+1)
+        assert.ok(Math.abs(Math.hypot(...vertices.subarray(i+3,i+6))-1)<1e-5)
+      }
+      const rows=[...rings.keys()]
+      assert.equal(rows[0],-91)
+      assert.equal(rows.at(-1),79)
+      assert.ok(rows.includes(0)&&rows.filter(y=>Math.abs(y)<16).length>=5)
+      assert.ok([...rings.values()].every(n=>n===12))
+      let triangles=0
+      for(let i=0;i<trailStart;i+=3){
+        if(vertices[indices[i]*10+9]!==group)continue
+        assert.equal(vertices[indices[i+1]*10+9],group)
+        assert.equal(vertices[indices[i+2]*10+9],group)
+        triangles++
+      }
+      assert.equal(triangles,(rows.length-1)*24)
+    }
+  }
+})

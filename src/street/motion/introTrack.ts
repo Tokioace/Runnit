@@ -43,14 +43,27 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark hair (.25), visor (.5) and sleeve (.75).
+  // Fractional indices mark leg (.125), hair (.25), visor (.5) and sleeve (.75).
   finishKind=fract(bone);
   vec4 j = joints[int(bone)];
+  vec2 heading=twist[int(bone)];
+  if(finishKind==.125){
+    // Pivot around the actual knee, blending angles rather than shrinking
+    // the joint by linearly mixing two transformed positions. Spread the
+    // fold behind the knee and keep the patella in front of the shin.
+    float extent=mix(14.,31.,smoothstep(-2.,10.,-point.x));
+    float thigh=smoothstep(-extent,extent,point.y);
+    j.w=mix(j.w,joints[int(bone)-1].w,thigh);
+    heading*=1.-thigh;
+    // Use one continuous fabric coordinate across the seam even when
+    // the provoking vertex of the next triangle belongs to the thigh.
+    cut.y-=91.;
+    if(point.y>0.)part-=1;
+  }
   float c=cos(j.w), s=sin(j.w);
   mat3 turn=mat3(c,s,0., -s,c,0., 0.,0.,1.);
   // Axial shoulder and hip rotation plus inward swing of the forearms.
   // Both normals and joint origins follow these rotations.
-  vec2 heading=twist[int(bone)];
   vec2 a=cos(heading), b=sin(heading);
   turn=mat3(a.x,0.,-b.x, 0.,1.,0., b.x,0.,a.x)
       *mat3(1.,0.,0., 0.,a.y,b.y, 0.,-b.y,a.y)*turn;
@@ -64,6 +77,8 @@ void main(){
   vec3 N=turn*normal;
   vec3 V=normalize(eye-p);
   float edge=pow(max(0.,1.-abs(dot(N,V))),5.);
+  // Keep the moving knee distinct from the white track reflection.
+  if(take==5.&&finishKind==.125)edge*=.46+.54*smoothstep(0.,19.,abs(point.y));
   // Keep the rim on the outside of the garment, not at the arm socket.
   if(finishKind==.75)
     edge*=max(smoothstep(-9.,11.,part==6?point.z:-point.z),1.-smoothstep(-52.,-19.,point.y));
@@ -107,7 +122,7 @@ void main(){
     if(pass==1.||pass==2.){
       // Contact on the inside of sleeves, at the collar and between
       // the moving thighs. Reuse this runner's existing joint palette.
-      int root=int(bone)-part;
+      int root=(int(bone)/14)*14;
       float shade=0.;
       if(part==0){
         shade=max(shelter(p,N,joints[root+6].xyz,joints[root+7].xyz,16.),
@@ -646,14 +661,15 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
       // A rounded patella projects forward. Narrow the tendon above it,
       // with the quadriceps swelling toward the outside of the thigh.
       const out=i?-1:1;
-      form(leg,bare?skin:dark,[-103,0,0,2],[-101,7,8,2],[-97,11,11,1.8],[-91,13,12.6,1.4],
-        [-85,13,12.3,.7],[-78,13.4,12.6,.5],[-68,16.3,14.4,1.1,.4*out],
-        [-56,18.3,16.6,1.8,.85*out],[-41,20,17.4,1],[-29,19,17],[-12,20,17]);
+      // A single continuous surface in knee space. The ankle follows the
+      // shin and the top ring ends 12 units below the hip under the shorts.
+      form(leg+1.125,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
+        [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
+        [-15,12.6,11.4,-2.5],[-9,11.8,11.5,-.4],[-5,12.2,12,.8],
+        [0,13,12.6,1.4],[6,13,12.3,.7],[13,13.4,12.6,.5],[23,16.3,14.4,1.1,.4*out],
+        [35,18.3,16.6,1.8,.85*out],[50,20,17.4,1],[62,19,17],[79,20,17]);
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
-      form(leg+1,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
-        [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
-        [-15,12.6,11.4,-2.5],[0,11.6,11.5],[6,9,10],[11,0,0]);
       form(leg+1,white,[-85,10,9],[-64,9,10]);
       form(leg+1,trim,[-70,10,10],[-67,10,10]);
       form(leg+2,player&&look.shoes===1?cloth:white,[-15,25,11,14],[-10,29,12,15],[-3,27,11,15],[3,18,10,6],[11,10,9],[12,0,0]);
