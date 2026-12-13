@@ -598,3 +598,7 @@ Nach „Nochmal“ muss ein gespeicherter Lauf über das Archiv wieder aufrufbar
 ## V124 · Mein erster Lauf
 
 Die einzige Zielzeit erhält eine eigene Fotofläche mit schrägem Schachbrettstreifen. Die gesamte Fläche öffnet das Ergebnis. Der nächste Start bleibt separat. Im ersten Versuch verdeckte der Streifen die Schultern im Querformat, beim Duell war das vordere Gesicht abgeschnitten. Eine gemeinsame Zeile für Distanz und Zeit im schmalen Querformat sowie ein eigener Fokuspunkt je Motiv lösen beides. Bei mehreren Läufen bleibt die Liste für den schnellen Vergleich.
+
+## V125 · Die Ferse in der Flugphase
+
+Von vorn verschwand die Wade hinter der Knieachse. Die Kniescheibe ist runder und der Wadenmuskel endet flacher. Das Fußgelenk folgt dem gedrehten Unterschenkel. Beim ersten Durchgang wirkte der Schuh auf Höhe der Shorts vom Knie gelöst. In der zweiten Fassung kehrt die Ferse am höchsten Punkt wieder stärker unter die Hüfte zurück. Die Silhouette zeigt weiterhin die Grenzen des stilisierten Gelenkmodells.
