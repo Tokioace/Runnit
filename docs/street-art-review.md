@@ -434,3 +434,7 @@ Drei Varianten und ein zusätzlicher Durchlauf für die Handgelenke. Das Licht l
 ## V83 · Panorama im Intro
 
 Bei 844 × 390 hatte die Verfolgung 265 px Bildbreite. Die Kamera und die Lichtspur füllen nun alle 844 px. Breite und Höhe der WebGL-Zeichenfläche werden beim Lauf und im Zieleinlauf überprüft. Nach dem ersten Entwurf wurde Zoes Name vom Kinn abgerückt. Die Seitenansichten im Ersatzablauf werden mit versetzten Standhöhen gezeichnet. Verdeckungen der Füße sind bei einzelnen Schritten noch möglich.
+
+## V84 · 1v1 vor dem Start
+
+Der blockierte Start erklärt die nötige Freigabe. Bei schwachem Empfang ersetzt ein kurzer Hinweis die Einleitung über der Zahl. In 320 × 504 bleiben Zeit, Signal, Ton und Abbruch gleichzeitig sichtbar. Im breiten Format ab 568 × 320 sitzt die Korrektur direkt bei der Bestätigung. Siehe RUNNIT-Vergleich-v84.pdf.
