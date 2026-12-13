@@ -766,3 +766,7 @@ Ein erreichbares Ziel in der bestehenden Dreiergruppe auf Home. Platz 1 bleibt s
 ## V166 · Vergleich in der Rangliste
 
 Das VS sitzt in einer eigenen Metallplakette. Der herausgeforderte Runner ist mit einer blauen Bahn markiert. Im schmalen Querformat orientieren sich Schrift, Porträts und Bestätigungsfläche an der nutzbaren Spaltenbreite. Rang 100 wurde auf 320 × 504 px in zwei Zeilen getrennt und bleibt nun einzeilig. Geprüft mit Testzeiten und Demokader.
+
+## V167 · Sichtbare Freigabe am Start
+
+Öffentliches 1v1 mit Zak und Zoe, private Verabredung mit Schloss, Gegenüber und festgelegter Distanz. Im Querformat und bei Fehlern hat die Interaktion Vorrang. Die Genauigkeit stammt aus dem GPS-Status der Karte. Die gelbe Anzeige des alten Punkts bietet eine direkte Aktualisierung. Bei 568 × 320 wurde die Schaltfläche zunächst durch die transparente Überschrift verdeckt. Der neue Test trifft sie nach der Korrektur per Touch.
