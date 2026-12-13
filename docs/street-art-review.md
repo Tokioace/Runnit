@@ -366,3 +366,7 @@ Der Fehlertext nennt einen konkreten Weg zurück zum eigenen Entwurf. Im lokalen
 ## V66 · Hinter der Ziellinie
 
 Bei einem kurzen Auslauf verdeckte die Zielflagge den entscheidenden Abschnitt. Punkt und seitliches B bleiben im projizierten Kartenbild getrennt, auf der Karte und in der Legende markiert Gelb den Auslauf. Die digitale Länge ist keine Freigabe und auch kleine Hindernisse bleiben vor Ort zu prüfen.
+
+## V67 · Editor nach Drehung
+
+Die Streckenkarte und Speichertasten waren bei 568 × 320 um eine Bildschirmhöhe getrennt. Das Kartenbild zeigt jetzt beide Enden des Entwurfs neben den Optionen. Die erste Fassung schnitt A nach dem Drehen ab und zerlegte das Wort Speichern bei 430 px. Beide Fälle wurden nach Korrektur neu gerendert.
