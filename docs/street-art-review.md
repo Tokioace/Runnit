@@ -646,3 +646,7 @@ Zeit statt Pokal als Hauptinformation. Die bisherigen Kennzeichnungen für pers�
 ## V136 · Eine Stimme pro Termin
 
 Zwei Benachrichtigungen mit zwei identischen Abstimmungen waren nach einer verlorenen Antwort in der Empfängeransicht sichtbar. Jetzt nur eine Abstimmung, danach erfolgreiche Wahl und Absage. RUNNIT-Vergleich-v136.pdf, Chromium 440 × 956, lokale Konten.
+
+## V137 · Brückenpanorama der Crew
+
+Ein vorhandenes Ufermotiv bleibt hinter der Unterhaltung stehen. Abdunkelung auf der Namensseite und eine weich auslaufende Spiegelung an der Eingabe. In der zweiten Variante lagen die Köpfe teilweise hinter der Ergebniszeit. Den Ausschnitt daher tiefer gesetzt. RUNNIT-Vergleich-v137.pdf mit identischem Testbestand und zusätzlich einem längeren Gespräch.
