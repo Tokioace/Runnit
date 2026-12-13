@@ -47,6 +47,12 @@ void main(){
   turn=mat3(a.x,0.,-b.x, 0.,1.,0., b.x,0.,a.x)
       *mat3(1.,0.,0., 0.,a.y,b.y, 0.,-b.y,a.y)*turn;
   vec3 p=j.xyz+turn*point;
+  if(take==6.&&part==0&&centre>.5){
+    // Lift the fabric with the left clavicle instead of showing the
+    // underside of the raised sleeve as a second spherical shoulder.
+    float raised=smoothstep(.35,1.,twist[25].x);
+    p.y+=raised*6.*smoothstep(62.,99.,point.y)*smoothstep(7.,32.,-point.z);
+  }
   vec3 N=turn*normal;
   vec3 V=normalize(eye-p);
   float edge=pow(max(0.,1.-abs(dot(N,V))),5.);
@@ -76,6 +82,11 @@ void main(){
     // Backlit walk. Thin coloured piping and the curved visor pick up the
     // horizon even when the sun is behind the middle runner.
     float graze=pow(max(0.,dot(N,normalize(vec3(-.2,.7,-.64)))),3.);
+    if(finishKind==.75&&centre>.5&&part==11){
+      float inside=smoothstep(-28.,2.,point.y)*smoothstep(.35,1.,heading.x);
+      rgb=mix(rgb,vec3(.042,.095,.16),.78*inside);
+      graze*=1.-inside;
+    }
     rgb+=vec3(.12,.35,.55)*graze+team*(.21*luminous+.32*visor*skyline);
     rgb+=vec3(.32,.68,.94)*pow(max(0.,1.-abs(dot(N,V))),3.)*smoothstep(.0,.49,N.y+.26);
   }
@@ -85,6 +96,8 @@ void main(){
     float turnLight=pow(max(0.,dot(N,normalize(vec3(-.69,.55,.49)))),3.);
     rgb=rgb*vec3(.69,.75,.84)+rim*.70*turnLight;
     rgb+=visor*vec3(.42,.79,.96)*(.12+skyline);
+    // Let the folded fabric absorb the flare where the glove meets the cuff.
+    if(part==7||part==12)rgb*=.62+.38*smoothstep(-54.,-32.,point.y);
   }
   if(finishKind==.25 && take<5.5){
     // Cool sky rim, warm streaks in the twisted fibres.
@@ -407,8 +420,14 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // is in the existing introPose units, Y up, X down the lane.
 export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
   const vertices:number[]=[], indices:number[]=[];
-  const sides=12;
   function form(bone:number,color:string,...rings:Ring[]){
+    sweep(12,bone,color,rings);
+  }
+  // Fingertips are only a few pixels wide, even in the closest shot.
+  function finger(bone:number,color:string,...rings:Ring[]){
+    sweep(8,bone,color,rings);
+  }
+  function sweep(sides:number,bone:number,color:string,rings:Ring[]){
     const tint=pigment(color);
     rings.forEach(([y,x,z,dx=0,dz=0],r)=>{
       const [y0,x0,z0]=rings[Math.max(0,r-1)], [y1,x1,z1]=rings[Math.min(r+1,rings.length-1)];
@@ -616,7 +635,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
       if(!singlet){
         if(player&&[0,3,4,5].includes(look.top)){
           form(arm,shell,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
-          form(arm+1,shell,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+          if(ghost)form(arm+1,shell,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+          else form(arm+1,shell,[-44,8.5,8.5],[-40,9,9],[-37,11,11],[-32,11,11],[-15,14,14],[1,12,12],[11,0,0]);
         }
         if(ghost)form(arm,shell,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
         else{
@@ -630,9 +650,29 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
         form(arm,trim,[-26,17,16],[-20,18,17]);
       }
       form(arm+1,zoe?cloth:skin,[-53,7,7],[-31,9,9],[-15,11,10],[-6,11,10],[4,9,9],[8,0,0]);
-      form(arm+1,dark,[-75,3,2],[-71,11,10],[-62,12,10,1],[-51,8,8],[-37,9,9]);
-      form(arm+1,trim,[-43,9,10],[-39,9,10]);
-      form(arm+1,skin,[-72,4,5,4],[-67,6,6,6],[-60,5,5,7]);
+      if(ghost){
+        form(arm+1,dark,[-75,3,2],[-71,11,10],[-62,12,10,1],[-51,8,8],[-37,9,9]);
+        form(arm+1,trim,[-43,9,10],[-39,9,10]);
+        form(arm+1,skin,[-72,4,5,4],[-67,6,6,6],[-60,5,5,7]);
+      }else{
+        // In the front shot the camera looks along the forearm. Keep the
+        // four knuckles distinct, with the thumb folded across the palm.
+        const side=i?-1:1, wrist=arm+1;
+        form(wrist,dark,[-70,7,5],[-66,10,8],[-59,10,7],[-52,8,6],[-46,7,7],[-39,9,9]);
+        form(wrist,trim,[-48,8,7.7],[-45,8.5,8.6]);
+        for(let digit=0;digit<4;digit++){
+          const x=7.1-digit*4.86;
+          const y=[-75,-76,-75,-72][digit];
+          const z=side*(2.5-.55*digit);
+          finger(wrist,dark,[y,1,.9,x,z],[y+2,2.38,4.8,x,z],[y+6,2.69,6.6,x,z],
+            [y+11,2.7,6,x*.97,z],[y+16,2.2,4.5,x*.88,z]);
+          finger(wrist,skin,[y+.6,0,0,x,z-side*3],[y+2.7,2.2,3.8,x,z-side*5],
+            [y+6,2.55,3.6,x,z-side*6],[y+10,1.8,2.3,x,z-side*5]);
+        }
+        finger(wrist,dark,[-69,3.6,3,7,-side*4],[-63,4.3,4,8,-side*4],[-56,3,3,7,-side*4]);
+        finger(wrist,skin,[-71,0,0,3,-side*9],[-69,3.7,2.6,5,-side*9],
+          [-65,3.6,3,8,-side*7],[-62,2.7,2,9,-side*5]);
+      }
     }
   }
   const trailStart=indices.length;
@@ -753,8 +793,8 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
   const swing=Math.sin((phase+.04)*Math.PI*2)*(1-ready);
   const salute=walk&&n===1?easeBetween(t,.14,.56)-.54*easeBetween(t,.57,.99):0;
-  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready)*(1-.42*attack)-.23*salute;
-  const roll=Math.cos(phase*Math.PI*2)*(walk?.056:.091)*(1-ready)+.075*salute;
+  const yaw=(p.far.shoulder-p.near.shoulder)*(walk?.0032:.0021)*(1-ready)*(1-.42*attack)-.30*salute;
+  const roll=Math.cos(phase*Math.PI*2)*(walk?.056:.091)*(1-ready)+.106*salute;
   const y=376-p.y;
   // Leave daylight between the inside wrists as the camera tracks left.
   const z=(n-1)*(walk?(n===2?132:121):172)+swing*(walk?4:3);
@@ -785,7 +825,11 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     joint(l,limb.hip,hip,0,16*side);
     joint(l+1,limb.knee,kneeX,kneeY,16*side);
     joint(l+2,limb.foot,kneeX-86*Math.sin(limb.knee*rad),kneeY-86*Math.cos(limb.knee*rad),16*side);
-    const shoulder=p.shoulderX+37*side*yaw;
+    // Carry the rising arm on the collarbone. Draw the socket towards
+    // the neck as the upper arm passes vertical, then release on recoil.
+    const lift=side<0?salute:0;
+    const span=37-7*lift;
+    const shoulder=p.shoulderX+span*side*yaw-5*lift;
     // Drive both elbows back on the dip. The upper arm and forearm open
     // around the same moving elbow. Reach forward a little to keep both
     // coaches’ visors above the fists as the front camera pushes in.
@@ -797,8 +841,8 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
     // both elbows bent leaves the two coaches clear of the winner's fists.
     const forearm=limb.elbow*(1-draw)+draw*(-57-(side>0?22:14)*open);
     const elbowX=shoulder-61*Math.sin(arm*rad);
-    const shoulderY=-p.shoulderY-37*side*roll;
-    const shoulderZ=37*side-p.shoulderY*roll-p.shoulderX*yaw;
+    const shoulderY=-p.shoulderY-span*side*roll+6*lift;
+    const shoulderZ=span*side-p.shoulderY*roll-p.shoulderX*yaw;
     if(walk){
       const gesture=victoryArm(t,n,side,limb);
       joint(l+3,gesture.upper,shoulder,shoulderY,shoulderZ,gesture.yaw,gesture.bank);
