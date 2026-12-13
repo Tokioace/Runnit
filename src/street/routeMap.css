@@ -1,6 +1,7 @@
 .rt-view {min-width:0}
 .rt-map {
-  position:relative; isolation:isolate; overflow:hidden;
+  /* Focusing a map control must not scroll the WebGL surface inside its frame. */
+  position:relative; isolation:isolate; overflow:clip;
   height:clamp(262px,42dvh,460px);
   background:radial-gradient(ellipse at 50% 25%,#087eac,#063763 90%);
 }

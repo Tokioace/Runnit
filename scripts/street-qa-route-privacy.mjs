@@ -13,6 +13,10 @@ const page=await context.newPage()
 page.setDefaultTimeout(7500)
 const runner={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b0',name:'QA Runner'}
 const errors=[],tiles=[]
+// Local vector tile. Two perpendicular transportation lines crossing the
+// center of a 4096-unit square, without names, coordinates or third-party data.
+const junction=Buffer.from('Gi54AgoOdHJhbnNwb3J0YXRpb24ogCASFxIAGAIiEQkAgCAKgEAACf8f/x8KAIBA','base64')
+let roads=false,delayTile=false,releaseTile
 page.on('pageerror',error=>errors.push(error.message))
 const style={version:8,sources:{openmaptiles:{type:'vector',tiles:['https://tiles.openfreemap.org/mock/{z}/{x}/{y}.pbf'],maxzoom:18}},
   layers:[{id:'roads',type:'line',source:'openmaptiles','source-layer':'transportation'}]}
@@ -55,14 +59,20 @@ try{
       if(url.pathname==='/styles/liberty')return route.fulfill({json:style})
       if(url.pathname.startsWith('/mock/')){
         tiles.push(url.pathname)
-        return route.fulfill({body:'',contentType:'application/octet-stream'})
+        const body=roads?junction:''
+        if(delayTile){
+          delayTile=false
+          return new Promise(resolve=>{releaseTile=()=>resolve(route.fulfill({body,contentType:'application/octet-stream'}))})
+        }
+        return route.fulfill({body,contentType:'application/octet-stream'})
       }
     }
     return route.abort()
   })
   await page.goto('/routes?create')
   await page.getByRole('button',{name:'Manuell',exact:true}).click()
-  await page.locator('.rt-map[data-map="offline"]').waitFor()
+  const status=state=>page.locator('.rt-map[data-map="'+state+'"]')
+  await status('empty').waitFor()
   assert.ok(tiles.length,'the synthetic tile source must be active')
   const initial=tiles.length
   await locate.click()
@@ -112,6 +122,20 @@ try{
   await cleared()
   await pair.waitFor()
   assert.equal(await page.locator('.rt-pin').count(),2)
+  // A slow tile cannot destroy a useful style, nor may a previously
+  // loaded neighborhood vouch for a blank location after a GPS jump.
+  roads=true
+  delayTile=true
+  await page.reload()
+  await status('partial').waitFor({timeout:18000})
+  await page.waitForTimeout(300)
+  assert.ok(await status('partial').isVisible(),'showing the retry must not hide it on resize')
+  await releaseTile()
+  await status('mapped').waitFor()
+  roads=false
+  await locate.click()
+  await fix(22)
+  await status('empty').waitFor()
   assert.deepEqual(errors,[])
   console.log('PASS route editor GPS privacy, synthetic tile boundary, stale fixes, page restore and preserved A/B')
 }finally{

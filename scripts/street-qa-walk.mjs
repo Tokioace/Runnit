@@ -55,9 +55,27 @@ try{
   await page.getByText('Wegpunkt per Koordinaten').click()
   await page.evaluate(()=>scrollTo(0,0))
   await shot('walk')
+  // Button focus must never scroll controls out of the clipped WebGL
+  // surface. A comparison keeps the camera on both returned walks.
+  const projectedPins=()=>page.locator('.rt-map').evaluate(map=>{
+    const frame=map.getBoundingClientRect()
+    return [...map.querySelectorAll('.rt-pin')].map(pin=>{
+      const r=pin.getBoundingClientRect()
+      return [Math.round(r.left-frame.left),Math.round(r.top-frame.top)]
+    })
+  })
+  const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  await button('Ganze Strecke zeigen').click()
+  await settle()
+  const pins=await projectedPins()
+  assert.equal(pins.length,2)
+  assert.ok(await page.locator('.rt-map').evaluate(map=>map.scrollTop===0 && map.scrollLeft===0))
+
   // An inspection in the manual tool must never replace a routed path
   // with a direct A–B segment or silently request new walking directions.
   await page.getByText('Alternative 1',{exact:true}).click()
+  await settle()
+  assert.deepEqual(await projectedPins(),pins)
   await button('Manuell').click()
   await page.getByRole('heading',{name:/3 Punkte/}).waitFor()
   await button('Fußwege').click()

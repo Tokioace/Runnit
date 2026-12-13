@@ -31,6 +31,10 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
   const walkStops=useMemo(()=>draft.length<=MAX_STOPS ? draft :
     Array.from({length:MAX_STOPS},(_,i)=>draft[Math.round(i*(draft.length-1)/(MAX_STOPS-1))]),[draft])
   const chosen=choices[selected]
+  // The secondary lines compare only verified responses from this search.
+  // They never supply draggable stops, elevation, save data or race geometry.
+  const alternatives=useMemo(()=>manual||choices.length<2?undefined:
+    choices.filter(w=>w!==chosen).map(w=>w.points),[manual,choices,chosen])
   const stops=manual?(chosen?.points??draft):walkStops
   const points=manual?stops:chosen?.points||empty
   const issue=routeIssue(points)
@@ -99,7 +103,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
       <button aria-pressed={!manual} onClick={()=>changeTool(false)} disabled={busy}><Route size={17}/>Fußwege</button>
       <button aria-pressed={manual} onClick={()=>changeTool(true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
     </div>
-    <RouteMap points={points} stops={stops} change={edit}/>
+    <RouteMap points={points} stops={stops} alternatives={alternatives} change={edit}/>
     <div className="aero-glass st-box rt-summary" tabIndex={-1} ref={summary}>
       <div className="rt-waypoints">
         <h2>{step===0?<><Route size={21}/>{stops.length?'Ziel B setzen':'Start A setzen'}</>:<>
@@ -118,7 +122,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
         <button className="aero-cta" disabled={planning} onClick={plan}><Route size={19}/>{planning?'Suche Fußwege …':'Schnellsten Fußweg suchen'}</button>
       </>}
       {chosen&&<>
-        {!manual&&<div className="rt-choices">{choices.map((walk,i)=>
+        {!manual&&<div className="rt-choices" role="group" aria-label="Fußwege zur Auswahl. Der gewählte Weg ist durchgezogen, weitere Wege sind gestrichelt.">{choices.map((walk,i)=>
           <button key={i} disabled={busy} aria-pressed={i===selected} onClick={()=>{select(i);warn('')}}>
             <span>{i===0?'Schnellster Fußweg':'Alternative '+i}</span>
             <b>{km(walk.distance)} · ca. {Math.max(1,Math.round(walk.seconds/60))} min</b>
