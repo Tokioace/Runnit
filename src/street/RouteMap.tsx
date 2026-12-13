@@ -39,7 +39,8 @@ function frame(map: GLMap, {points, stops = points, runout, alternatives}: Props
   // edge recedes, leaving room above A without shrinking the route twice.
   const tilted = map.getPitch() >= 40
   map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(),
-    padding:{left:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
+    padding:runout ? {left:56,right:100,top:tilted?52:62,bottom:41} :
+      {left:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
 }
 
 // Keep real route, waypoint and position geometry visible on browsers
@@ -66,8 +67,11 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
       fill="none" points={path.map(p => project(p).join(',')).join(' ')}/>)}
     {points.length > 1 && <polyline stroke="#caff17" fill="none" strokeWidth="4"
       strokeLinejoin="round" points={points.map(p => project(p).join(',')).join(' ')}/>}
-    {runout && <polyline stroke="#fff" strokeWidth="3" strokeDasharray="5 5"
-      points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>}
+    {runout && <g>
+      <polyline stroke="#ffce42" strokeWidth="4" strokeDasharray="4 3"
+        points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>
+      <circle transform={'translate('+project(runout)+')'} r="5" fill="#ffce42" stroke="#001a39" strokeWidth="2"/>
+    </g>}
     {pins.map(({point,index,label}) => <g key={index} transform={'translate('+project(point)+')'}>
       {pins.length>4 && /^\d+$/.test(label) ? <circle r="3" fill="#fff" stroke="#003965"/> : <>
         <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
@@ -92,8 +96,10 @@ function installCourse(map: GLMap, {runout, change}: Props) {
   }
   if (runout) {
     map.addSource('brake', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
+    map.addLayer({id:'brake-edge',source:'brake',type:'line',layout,
+      paint:{'line-color':'#001a39','line-width':8}})
     map.addLayer({id:'runout', source:'brake', type:'line',
-      paint:{'line-color':'#022958', 'line-width':5, 'line-dasharray':[2,1]}})
+      paint:{'line-color':'#ffce42','line-width':5,'line-dasharray':[1.1,.7]}})
   }
   map.addSource('path', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
   map.addLayer({id:'ambient', source:'path', type:'line', layout,
@@ -387,6 +393,24 @@ export default function RouteMap(props: Props) {
     const node = m.getContainer()
     const last = stops.length-1
     const markers = new Map<number,Marker>()
+    // On a short straight an upright B flag can hide the entire runout.
+    // Keep an exact point on the line and offset its label across the lane.
+    let brake:Marker|undefined
+    let finish:HTMLSpanElement|undefined
+    if(runout){
+      const cap=document.createElement('span')
+      cap.className='rt-runout'
+      cap.setAttribute('role','img')
+      cap.setAttribute('aria-label','Ende des kartierten Auslaufs')
+      brake=new Marker({element:cap}).setLngLat(runout).addTo(m)
+    }
+    const positionFinish=()=>{
+      if(!finish||!runout)return
+      const end=m.project(stops[last]),tail=m.project(runout)
+      const dx=tail.x-end.x, dy=tail.y-end.y
+      const up=Math.abs(dx)>=Math.abs(dy)
+      finish.dataset.side=up?'above':end.x<(node.clientWidth-65)/2?'right':'left'
+    }
     const markerAt = ({point,index:i,label}:typeof pins[number]) => {
       const el = document.createElement('span')
       el.className = 'rt-pin' + (i === 0 ? ' is-start' : i === last ? ' is-end' : '')
@@ -394,6 +418,14 @@ export default function RouteMap(props: Props) {
       el.setAttribute('role','img')
       el.setAttribute('aria-label','Wegpunkt '+label)
       el.addEventListener('click', event => event.stopPropagation())
+      if(runout&&i===last){
+        finish=el
+        el.className='rt-track-finish'
+        el.dataset.label=label
+        el.textContent=''
+        positionFinish()
+        return new Marker({element:el}).setLngLat(point).addTo(m)
+      }
       const marker = new Marker({element:el, anchor:'bottom', offset:[0,-4], draggable:editable}).setLngLat(point).addTo(m)
       marker.on('dragend', () => {
         const {lng, lat} = marker.getLngLat().wrap()
@@ -426,12 +458,15 @@ export default function RouteMap(props: Props) {
       })
     }
     syncPins()
+    if(runout)m.on('moveend',positionFinish)
     if (pins.length>3) m.on('moveend',syncPins)
     return () => {
+      brake?.remove()
+      m.off('moveend',positionFinish)
       m.off('moveend',syncPins)
       markers.forEach(marker => marker.remove())
     }
-  }, [pins, loop, stops, editable, revision])
+  }, [pins, loop, stops, editable, revision, runout])
 
   useEffect(() => {
     if (!position || !showLocation) return

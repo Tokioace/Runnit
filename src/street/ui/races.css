@@ -143,7 +143,7 @@
   max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
   overscroll-behavior:contain;padding:0 12px max(16px,env(safe-area-inset-bottom));
 }
-.sr-search[open] {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.sr-search[open] {display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 .sr-search::backdrop {background:#001125ab}
 .sr-search header {position:sticky;top:0;z-index:5;padding:9px 0;margin:0;background:#0a3b63}
 .sr-search header button {width:44px;padding:0}
@@ -240,7 +240,7 @@ body:has(.sr-search[open]) {overflow:hidden}
     display:grid;max-width:970px;width:100%;column-gap:5px;
     grid-template-columns:minmax(0,1fr) var(--console);
   }
-  .sr-races header,.sr-races .sr-race-tabs {margin-bottom:4px}
+  .sr-races .aero-wrap>header,.sr-races .sr-race-tabs {margin-bottom:4px}
   .sr-races .sr-wordmark {width:min(53%,153px)}
   .sr-races .sr-wordmark span {font-size:7px;letter-spacing:.23em;white-space:nowrap;inset-inline:6% 0}
   .sr-races .sr-race-tabs {font-size:clamp(13px,1.9vw,16px);border-radius:18px;padding:2px}
@@ -279,3 +279,30 @@ body:has(.sr-search[open]) {overflow:hidden}
   .sr-races:not([data-city]) .aero-wrap>header {min-height:59px}
   .dark .run-tip[data-view="/races"] {line-height:1.08;padding-block:0}
 }
+
+.sr-lane-key {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+  gap:4px;padding-block:4px;color:var(--aero-lime);font:italic 790 .97rem/1.2 var(--aero-font);
+}
+.sr-lane-key span {color:#ffda69}
+.sr-lane-key :is(strong,span)::before {
+  content:"";display:inline-block;width:23px;border-top:4px solid currentColor;
+  vertical-align:middle;margin-right:6px;
+}
+.sr-lane-key span::before {border-top-style:dashed}
+.sr-loc-detail .rt-map {height:clamp(236px,33dvh,352px)}
+.sr-loc-detail .rt-attribution {text-align:center}
+@media (max-width:369px){
+  .sr-lane-key {font-size:.85rem}
+  .sr-lane-key :is(strong,span)::before {width:17px;margin-right:4px}
+}
+
+.sr-search:has(>label) .sr-loc-detail h3 {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
+.sr-loc-detail>label {
+  min-height:46px;padding:8px 10px;background:#0c4665;border-radius:12px;
+}
+.sr-loc-detail>label:has(:checked) {background:#0b5059;box-shadow:inset 0 0 0 1px #a5ed74}
+.sr-loc-detail input {accent-color:var(--aero-lime)}
+.sr-loc-detail>.aero-button:enabled {color:#052140;text-shadow:none;background:var(--aero-press)}

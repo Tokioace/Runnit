@@ -25,6 +25,11 @@ const modes = [
   { id:'live', name:'1v1', icon:UsersRound, art:'duel', title:'1v1 Duell', hint:'Finde oder erstelle ein Duell auf der Karte.' },
 ];
 
+function awayLabel(meters:number){
+  return meters<50?'unter 50 m':meters<1000?'ca. '+Math.round(meters/10)*10+' m':
+    'ca. '+(meters/1000).toFixed(1).replace('.',',')+' km'
+}
+
 function TrackDetail({ track, distance, dismiss, userId }: {
   track: Track; distance: Distance; dismiss: () => void; userId?: string;
 }) {
@@ -56,9 +61,13 @@ function TrackDetail({ track, distance, dismiss, userId }: {
   }
   return <article className="sr-loc-detail">
     <h3>{track.name}</h3>
-    <p>{track.surface} · {track.flat ? 'Als flach kartiert' : 'Steigung unbekannt'} · ca. {Math.floor(track.length-distance)} m Auslauf</p>
+    <p>{awayLabel(track.away)} · {track.surface} · {track.flat ? 'Als flach kartiert' : 'Steigung unbekannt'}</p>
+    <div className="sr-lane-key">
+      <strong>A → B · {distance} m</strong>
+      <span>Auslauf ca. {Math.floor(track.length-distance)} m</span>
+    </div>
     <Suspense fallback={<p>Karte wird geladen …</p>}><TrackMap track={track} distance={distance} onReady={setMapped} /></Suspense>
-    <p><b>A → B</b> · {distance} m, danach Auslauf gestrichelt. Unbestätigter Vorschlag ohne Sicherheitsgarantie.</p>
+    <p>Ungeprüfte Bahn. Prüfe vor Ort, wie viel Platz zum Bremsen bleibt.</p>
     <div className="sr-loc-tools">
       <a href={'https://www.openstreetmap.org/way/'+track.id} target="_blank" rel="noreferrer">OSM-Details</a>
       <a href={'https://www.openstreetmap.org/note/new#map=18/'+track.start[1]+'/'+track.start[0]} target="_blank" rel="noreferrer">OSM-Fehler melden</a>
@@ -168,11 +177,11 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
         <Link className="sr-race-alt" to="/routes?create=1"><Route aria-hidden />Eigene Street Route planen<ChevronRight aria-hidden /></Link>
       </>}
     {open && track && <>
-      <label>Bahn wählen
+      {eligible.length>1&&<label>Bahn wählen
         <select value={track.id} onChange={event => select(Number(event.target.value))}>
-          {eligible.map(t => <option key={t.id} value={t.id}>{t.name} · ca. {(t.away/1000).toFixed(1).replace('.',',')} km</option>)}
+          {eligible.map(t => <option key={t.id} value={t.id}>{t.name} · {awayLabel(t.away)}</option>)}
         </select>
-      </label>
+      </label>}
       <TrackDetail key={track.id+'-'+distance} track={track} distance={distance} userId={userId} dismiss={() => hide(ids => [...ids,track.id])} />
     </>}
     </dialog>

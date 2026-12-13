@@ -116,3 +116,18 @@
   background:linear-gradient(160deg,#fff,#bcecff);border:2px solid #073956;
   box-shadow:0 0 0 1px #efffff,inset 0 2px 3px #fff;
 }
+
+.rt-track-finish,.rt-runout {
+  pointer-events:none;border:2px solid #001b3c;width:10px;height:10px;
+  background:white;box-shadow:0 0 0 1px white,0 1px 5px #00234d;border-radius:50%;
+}
+.rt-runout {background:#ffce42;width:10px;height:10px}
+.rt-track-finish::before {
+  content:attr(data-label);position:absolute;display:grid;place-items:center;
+  top:50%;left:50%;transform:translate(-50%,calc(-100% - 9px));
+  width:29px;height:29px;font:italic 870 17px/1 var(--aero-font);color:white;
+  border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #001c3d;
+  background:radial-gradient(ellipse at 38% -20%,#61839b,#021d36 67%);
+}
+.rt-track-finish[data-side=left]::before {transform:translate(calc(-100% - 9px),-50%)}
+.rt-track-finish[data-side=right]::before {transform:translate(9px,-50%)}
