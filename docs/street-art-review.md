@@ -122,3 +122,11 @@ Unter „Coach und Sound“ kann man Aero, Orbit und Prism antippen und vorhöre
 Für die Stereomaster mit 44,1 kHz das Skript `python3 scripts/street-opening.py /tmp` mit NumPy, SciPy und FFmpeg ausführen. Es erstellt die WAV-Dateien in /tmp und ersetzt die beiden MP3-Dateien in public/street. Der Generator benötigt keine fremden Aufnahmen, Samples oder Melodien. Das bestehende Sprachpaket bleibt separat.
 
 Für die Kontrolle den gebauten Street-Client lokal starten. `scripts/street-qa-opening.mjs` prüft mit echter Abspielzeit die durchgehende Musik, den Logo-Einsatz, den Start ohne Menüton, die drei Klangfarben und das Verhalten bei stummer Musik, deaktivierten Effekten und reduzierter Bewegung. Zusätzlich die Aufnahme aus dem Browser auf unbeabsichtigte Dopplungen abhören. Die Freigabe und die Wiedergabe über den iPhone-Lautsprecher sind gesondert auf dem Gerät zu prüfen.
+
+## Webversion 13 · Logo und Fankurve
+
+Die Wortmarke landet rund 520 ms nach dem Schnitt. Auf dem betonten Vokal federt sie kurz zurück, dann läuft ein Reflex über den Schriftzug. Die Einstellung für reduzierte Bewegung bleibt erhalten.
+
+Beim Vergleich mit V12 die Musik und die Rennsignale gleich einstellen. In der Browseraufnahme die Stimme im gemeinsamen Mix und anschließend den Übergang in die Lobby abhören. Die ersten 560 ms der einzelnen Ansage liegen nach Dekodierung und Pegelanpassung rund 4,7 dB RMS über V12. Der Mix bei 21 % Musik und 100 % Rennsignalen wurde auch in Mono mit begrenzter Bandbreite abgehört. Das ersetzt keine Geräteprüfung.
+
+Der neue Jubel verzichtet auf die bisherigen Pfiffe. Die Vokale der synthetischen RUNNIT-Stimme liefern das Ausgangsmaterial für einzelne Rufe und für die Klangfarben der Tribünen. Der Applaus variiert in Timing, Position und Anschlag. Unter „Coach und Sound“ im Soundcheck lassen sich der Titelruf und die Fankurve ohne zusätzlichen Menüton vergleichen. Eine neue Hörprobe oder das Schließen des Soundchecks beendet die laufende Probe. Die Fankurve gilt für den Einstieg über „Start your run“. Im Zieleinlauf arbeitet weiterhin der separate Stadion-Worker.

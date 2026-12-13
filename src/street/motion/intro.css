@@ -47,7 +47,7 @@
 /* Optical scan and chrome lockup. */
 .run-brand {
   position:absolute; bottom:max(21%,calc(env(safe-area-inset-bottom) + 84px)); width:96%; left:2%;
-  transform:rotate(-4deg); animation:film-wordmark .74s .28s cubic-bezier(.18,.83,.14,1.08) both;
+  transform:rotate(-4deg); animation:film-wordmark .64s .22s cubic-bezier(.18,.83,.14,1.08) both;
 }
 .run-logo {
   width:100%; position:relative; filter:drop-shadow(0 3px 0 #052858) drop-shadow(0 4px 5px #00194b) drop-shadow(0 0 6px #7ceeff);
@@ -80,7 +80,7 @@
   content:""; position:absolute; inset:0; z-index:1;
   background:linear-gradient(112deg,transparent 41%,#c6fbff99 48%,white 50%,transparent 54%) 110% 0 / 230% 100% no-repeat;
   mask:url('/street/wordmark.svg') top center / 100% auto no-repeat;
-  animation:film-polish .97s .87s both;
+  animation:film-polish .84s .63s both;
 }
 @keyframes film-polish { to{background-position:-10% 0} }
 @keyframes film-scan {
@@ -91,7 +91,9 @@
 }
 @keyframes film-wordmark {
   from{transform:perspective(68cqw) translate3d(12%,-90%,16cqw) rotateX(-68deg) rotateZ(-19deg);opacity:0}
-  68%{transform:perspective(68cqw) translate3d(0,5%,-3cqw) rotateX(7deg) rotateZ(-4deg);opacity:1}
+  /* The lockup lands with the title call 520 ms after the cut. */
+  47%{transform:perspective(68cqw) translate3d(0,4%,-3cqw) rotateX(7deg) rotateZ(-4deg);opacity:1}
+  70%{transform:perspective(68cqw) translate3d(0,-1%,1.1cqw) rotateX(-2deg) rotateZ(-4deg)}
 }
 @keyframes film-laser {
   from{clip-path:inset(0 100% 0 0);opacity:0;transform:translateY(-43%) rotate(9deg) scale(.74)}

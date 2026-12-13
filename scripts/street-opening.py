@@ -1,13 +1,13 @@
 """RUNNIT • Slipstream. Original 120 bpm, 8-bar title score and entrance crowd.
 Usage: python3 scripts/street-opening.py [optional WAV output directory]
-All signals synthesized here, no sample inputs. Requires numpy, scipy, ffmpeg.
+Music synthesized here. Fans use RUNNIT’s dry synthetic vowels. Requires numpy, scipy, ffmpeg.
 """
 import sys
 import subprocess
 from pathlib import Path
 import numpy as np
 from scipy import signal
-from scipy.io.wavfile import write
+from scipy.io.wavfile import read, write
 
 sr=44100
 rng=np.random.default_rng(1086)
@@ -163,65 +163,101 @@ def opening():
     render('slipstream',.88*np.tanh(mix*1.36)*duck[:,None])
 
 
-
-
 def crowd():
-    """Terraces, a few nearby voices, hand claps and whistles. No fanfare."""
-    t=time(2.84)
-    mix=np.zeros((len(t),2))
+    """Moving banks of fans, close calls and loose applause."""
     rand=rng.uniform
-    for i in range(16):
-        # A diffuse bank of distant, moving vowel formants.
-        x=rng.normal(size=len(t))
-        band=rand(.77,1.3)
-        diffuse=sum(w*filt(x,[a*band,b*band]) for a,b,w in
-                    [(260,500,1.05),(520,830,1.5),(1060,1560,.9),(2150,3800,.47),(4500,8840,.15)])
-        movement=1+.14*np.sin(tau*t*rand(.52,1.79)+i)
-        put(mix,rand(0,.1),.093*diffuse*movement,rand(-1,1))
-    # Individual supporters. Vocal folds excite different formants as pitch bends.
-    for i in range(104):
-        s=rand(.01,.56) if i<76 else rand(.62,1.83)
-        dur=rand(.46,1.64)
-        u=time(dur)
-        f=rand(157,353)
-        bend=np.interp(u/dur,[0,.09,.28,.7,1],[.81,1,rand(1.16,1.87),rand(1,1.54),.85])
-        pitch=f*bend*(1+.024*np.sin(tau*rand(4,8)*u)+.027*np.interp(u,time(dur)[::1050],rng.normal(size=len(u[::1050]))))
-        scale=rand(.86,1.22)
-        wave=tau*np.cumsum(pitch)/sr
-        tone=np.zeros(len(u))
-        for h in range(1,10):
-            partial=pitch*h/scale
-            v=.17/h+.64*np.exp(-((partial-710)/232)**2)+.32*np.exp(-((partial-1270)/288)**2)+.15*np.exp(-((partial-2660)/410)**2)
-            tone+=np.sin(h*wave)*v
-        put(mix,s,tone*env(u,.069,dur*.32)*rand(.021,.055),rand(-.89,.89))
-    for s,pan,f in [(.016,-.6,325),(.26,.65,254),(.87,-.25,287)]:
-        u=time(.88)
-        p=f*np.interp(u,[0,.12,.29,.5,.75,.88],[.86,1.4,1.95,1.89,1.37,1.2])
-        phase=tau*np.cumsum(p*(1+.015*np.sin(32*u)))/sr
-        put(mix,s,.178*(np.sin(phase)+.28*np.sin(phase*2))*env(u,.08,.28),pan)
-    for s,pan in [(.45,.3),(.72,-.78),(1.6,.41)]:
-        u=time(.37)
-        f=rand(1650,2220)*(1+.025*np.sin(110*u)-.24*np.exp(-u*21)-.09*(u/.37)**3)
-        put(mix,s,.11*env(u,.048,.12)*np.sin(tau*np.cumsum(f)/sr),pan)
-    for i in range(48):
-        start=rand(0,.46)
-        spacing=rand(.165,.318)
+    t=time(2.84)
+    bank=np.zeros((len(t),2))
+    claps=np.zeros_like(bank)
+    near=np.zeros_like(bank)
+    def bright(x,band):
+        v=filt(x,band)
+        return v/np.std(v)
+    # Derive a vocal spectrum from the vowel in each local, dry vocal.
+    # Excite it at a different pitch for every supporter.
+    vocals=Path(__file__).with_name("street-vocals")
+    shapes=[]
+    for name,start,end in [('yeah',.07,.31),('aw',.04,.21),('go',.11,.26)]:
+        rate,dry=read(vocals/(name+'.wav'))
+        for s in np.linspace(start,end,7):
+            part=dry[round(s*rate):round(s*rate)+1024].astype(float)
+            power=abs(np.fft.rfft(part*np.hanning(len(part))))**2
+            weight=signal.windows.gaussian(43,5)
+            curve=np.sqrt(np.convolve(power,weight,'same'))
+            curve*=np.minimum(4,np.linspace(0,rate/2,len(curve))/550)**.53
+            shapes.append(curve/curve.max())
+    # Glottal harmonics with a changing balance between speech and breath.
+    def voice(span,f0,pitch,gender,shape):
+        u=time(span)
+        z=u/span
+        wander=np.interp(z,np.linspace(0,1,29),rng.normal(size=29))
+        f=f0*np.interp(z,[0,.12,.34,.65,.91,1],pitch)
+        f*=1+.023*wander+.014*np.sin(tau*u*rand(4,8))
+        phase=tau*np.cumsum(f)/sr+rand(0,6.28)
+        a=np.zeros(len(u))
+        for h in range(1,15):
+            weights=np.interp(h*f[::64]/gender,np.linspace(0,11025,len(shape)),shape,right=0)
+            a+=np.sin(h*phase+rand(-.4,.4))*np.interp(u,u[::64],weights)
+        a/=np.std(a)+1.e-6
+        a+=.083*air(u,590,3050)+.03*air(u,2100,8240)
+        return np.tanh(.94*a)*(1+.18*wander)*env(u,rand(.042,.16),span*rand(.26,.64))
+    for i in range(175):
+        s=rand(0,.37)**1.35 if i<78 else rand(.15,2.14)
+        gender=rand(.86,1.32)
+        f=rand(106,234)*gender
+        high=rand(1.05,1.59)
+        pitch=[rand(.75,1.12),rand(.96,1.27),high,rand(.92,1.41),rand(.82,1.29),.91]
+        a=voice(rand(.58,1.58),f,pitch,gender,shapes[rng.integers(len(shapes))])
+        put(bank,s,a*rand(.4,1.38),rand(-1,1))
+    for s,pan,f,n,span in [(.008,-.46,207,3,.91),(.11,.6,270,5,.83),(.26,-.79,307,18,1.09),
+                         (.48,.68,206,1,1.37),(.64,.36,301,17,.92),(1.2,-.33,204,2,.75)]:
+        pitch=[.76,1.17,rand(1.45,1.86),rand(1.21,1.7),1.04,.86]
+        put(near,s,voice(span,f,pitch,rand(.94,1.12),shapes[n]),pan)
+    # Hands, with fresh impacts and air gaps on each hit.
+    for i in range(51):
         pan=rand(-1,1)
-        level=rand(.045,.151)
-        u=time(.052)
-        clap=.83*air(u,900,7400)+.76*air(u,880,1710)
-        clap*=env(u,.0006,.009)*(np.exp(-u*174)+.47*np.exp(-np.abs(u-.007)*279))
-        for s in np.arange(start,2.7,spacing):
-            put(mix,s+rand(0,.016),clap*level,pan)
+        level=rand(.24,1.17)
+        gap=rand(.156,.34)
+        center=rand(740,1460)
+        for s in np.arange(rand(.08,.81),2.72,gap):
+            u=time(.058)
+            v=air(u,center*.68,center*1.52)+.68*air(u,1370,5870)
+            v*=np.exp(-u*rand(111,250))+.51*np.exp(-abs(u-rand(.003,.011))*390)
+            put(claps,s+rand(-.03,.03),v*level,pan)
+    # Each terrace returns a differently coloured and delayed response.
+    def rms(bus):
+        return bus/(np.std(bus)+1e-8)
+    room=np.zeros_like(bank)
     for i in range(2):
-        u=time(.52)
-        ir=air(u,210,6300)*np.exp(-u*7.7)
-        ir[:1800]=0
-        mix[:,i]+=.47*signal.fftconvolve(mix[:,i],ir/np.linalg.norm(ir))[:len(t)]
-    shape=np.interp(t,[0,.011,.14,.4,.99,1.43,2.44,2.84],[0,.32,.82,1,.95,.8,.18,0])
-    render('terraces',.86*np.tanh(1.12*mix)*shape[:,None])
-
+        room[:,i]=.81*air(t,138,567)+.71*air(t,460,1110)+.68*air(t,940,2470)+.35*air(t,2030,4320)+.18*air(t,4380,8770)
+    mix=rms(bank)+.43*rms(near)+.27*rms(claps)+.29*rms(room)
+    # A couple of close, individually timed calls break through the stands.
+    rate,yeah=read(vocals/'yeah.wav')
+    for s,pan,k,g in [(.043,.39,1.34,.52),(.51,-.78,1.75,.28),(1.095,.7,1.44,.35)]:
+        u=time(.532/k)
+        y=np.interp(rate*u*k,np.arange(len(yeah)),yeah.astype(float))
+        put(mix,s,rms(y)*g*env(u,.02,.08),pan)
+    for s,pan,f,d in [(.107,-.59,425,.63),(.421,.6,606,.89),(.91,-.36,570,.67)]:
+        u=time(d)
+        p=f*np.interp(u/d,[0,.12,.34,.47,.79,1],[.51,.79,.99,1,.75,.49])
+        p*=1+.017*np.sin(tau*5.7*u)+.033*np.interp(u/d,np.linspace(0,1,16),rng.normal(size=16))
+        a=tau*np.cumsum(p)/sr
+        put(mix,s,.71*(np.sin(a)+.21*np.sin(2*a)+.11*air(u,900,2400))*env(u,.105,.38),pan)
+    for s in [.29,.50,.748,.998,1.261,1.486,1.69,1.96]:
+        u=time(.092)
+        v=.95*air(u,520,1040)+.76*air(u,1070,2200)+.74*air(u,2400,5920)
+        v*=np.exp(-u*136)+.47*np.exp(-abs(u-.004)*279)
+        put(mix,s,v*rand(1.34,1.92),-.55)
+    for i in range(2):
+        ir=air(t[:sr],188,5310)*np.exp(-t[:sr]*5.41)
+        ir[:round(sr*rand(.038,.062))]=0
+        mix[:,i]+=.46*rms(signal.fftconvolve(mix[:,i],ir)[:len(t)])
+        mix[:,i]+=.47*filt(mix[:,i],[151,417])-.33*filt(mix[:,i],[512,961])
+    shape=np.interp(t,[0,.018,.12,.38,.72,1.26,1.92,2.4,2.84],[0,.12,.58,1,.91,.88,.64,.27,0])
+    render('terraces',.86*np.tanh(.314*rms(mix))*shape[:,None])
 
 if __name__=='__main__':
     opening()
+    # Independent stream: changing the music must not change the audience.
+    rng=np.random.default_rng(1086)
     crowd()

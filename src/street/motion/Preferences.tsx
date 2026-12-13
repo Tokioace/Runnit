@@ -2,6 +2,7 @@ import { cityMode } from '../city/mode';
 import { toggleButtons, buttonsEnabled, timbres, chooseStyle, buttonStyle } from './interfaceSound';
 import { Clapperboard, GraduationCap, Headphones } from 'lucide-react';
 import { announcerEnabled, audition, toggleAnnouncer, type Call } from './announcer';
+import { entrance, prepareFans } from './openingAudio';
 import { lobbyPosition } from '../../lib/backgroundMusic';
 import { getEffectsVolume } from '../../lib/arcadeRaceAudio';
 import { useEffect, useRef, useState } from 'react';
@@ -13,30 +14,32 @@ import { readPref, type Identity } from './settings';
 import './motion.css';
 
 const checks = [
-  ['logo','RUNNIT!'], ['race',"Let’s race!"], ['countdown','Ready, Set, Go!'],
-  ['win','You win!'], ['loss','Maybe next time!'], ['record','New personal best!'],
+  ['logo','RUNNIT!'], ['fans','Fankurve'], ['race',"Let’s race!"], ['countdown','Ready, Set, Go!'],
+  ['win','You win!'], ['loss','Maybe next time!'], ['record','New personal best!'], ['finish','Finish!'],
 ] as const;
 function Announcer() {
   const [active,enable]=useState(announcerEnabled);
   const [notice,warn]=useState('');
   const stop=useRef<()=>void>();
   useEffect(()=>()=>stop.current?.(),[]);
-  function play(clip:Call|'countdown'){
+  function play(clip:Call|'countdown'|'fans'){
     stop.current?.();
-    stop.current=audition(clip);
+    stop.current=clip==='fans'?entrance():audition(clip);
     warn(stop.current?'':getEffectsVolume()?'Audio nicht verfügbar.':'Dreh die Rennsignale etwas auf.');
   }
   return <>
     <label>Arcade-Stimme · EN
       <input type="checkbox" checked={active} onChange={event=>{
         const next=event.currentTarget.checked;
+        if(!next)stop.current?.();
         enable(next);
         warn(toggleAnnouncer(next)?'':'Nur für diese Sitzung geändert.');
       }}/>
     </label>
-    {active&&<details className="run-soundcheck" onToggle={event=>{if(!event.currentTarget.open)stop.current?.();}}>
+    {active&&<details className="run-soundcheck" onToggle={event=>{if(event.currentTarget.open)prepareFans();else stop.current?.();}}>
       <summary>Soundcheck</summary>
-      <div>{checks.map(([key,title])=><button type="button" className="aero-button" key={key} lang="en" onClick={()=>play(key)}>{title}</button>)}</div>
+      <div>{checks.map(([key,title])=><button type="button" className="aero-button" key={key} data-quiet
+        lang={key==='fans'?'de':'en'} onClick={()=>play(key)}>{title}</button>)}</div>
     </details>}
     {notice&&<p role="status">{notice}</p>}
   </>;

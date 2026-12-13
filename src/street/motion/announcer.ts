@@ -122,7 +122,7 @@ export function mountAnnouncer(){
 }
 
 export function announce(ctx:AudioContext,call:Call,delay=0){
-  return schedule(ctx,[[call,ctx.currentTime+delay]],false,.91)
+  return schedule(ctx,[[call,ctx.currentTime+delay]],false,call==='logo'?.99:.91)
 }
 export function audition(call:Call|'countdown'){
   if(!enabled||document.hidden||!getEffectsVolume())return
