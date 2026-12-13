@@ -40,7 +40,9 @@ function normal(a:Point,b:Point):Point{
 
 export type Model = { vertices: Float32Array; indices: Uint16Array };
 
-export function tailor(kit:Look, portraitOnly=false):Model {
+export type Sample = 'face'|'top'|'legs'|'shoes';
+
+export function tailor(kit:Look, sample?:Sample):Model {
   const vertices:number[]=[], indices:number[]=[];
   const base=choices.fabric[kit.fabric], trim=choices.accent[kit.accent],
     skin=choices.skin[kit.skin], hair=choices.tint[kit.tint];
@@ -56,10 +58,22 @@ export function tailor(kit:Look, portraitOnly=false):Model {
     if(vertices.length/stride>65535)throw Error('Vertex budget');
     return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices)};
   }
+  // The catalogue visits the same pattern definitions but only tessellates
+  // the requested garment. Keep the athlete and every unrelated part out.
+  let panel:Sample|'body'='face';
   let joint=0;
   let pose=(p:Point)=>p;
 
   function surface(fn:Surface, color:string, finish:number, m:number, n:number, limit=PI) {
+    if(sample && (panel!==sample || (sample!=='face'&&finish===dermis)))return;
+    if(sample){
+      // A lock of hair is only a few pixels wide on this 112 px target.
+      // Keep every lock and its curvature, simplify its cross-section.
+      if(finish===fibre){
+        m=Math.min(m,Math.max(4,Math.ceil(m*.55)));
+        n=Math.min(n,Math.max(4,Math.ceil(n*.55)));
+      }else if(m>24)m=Math.ceil(m*.75);
+    }
     const start=vertices.length/stride, width=m+1;
     const hex=parseInt(color.slice(1),16);
     const r=(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
@@ -304,7 +318,8 @@ export function tailor(kit:Look, portraitOnly=false):Model {
   };
   cut([[161,6.03,6.23],[156,5.05,5.79],[153,5.17,5.81],[150,7.11,7.12],[146,11,8.1],[139,17,8.92]],
     skin,dermis,34,16,([x,y,z],a,v)=>[x,y,z+.48*cos(a*5+v)*sin(v*PI)]);
-  if(portraitOnly)return pack();
+  if(sample==='face')return pack();
+  panel='top';
   const shirt:Ring[]=[[150,7.1,7.3],[147,14,9],[145,19.5,10.6],[141,21.5,11.6],[135,21.6,12.7,0,.75],
     [130,20.56,12.57,0,.48],[125,19.23,11.35],[119,17.41,10.35],[115,16.42,10.42],
     [108,16.79,10.67],[102,17.56,11.37,0,-.15],[99,18.05,11.6,0,-.25],[96,17.43,11.22,0,-.35],[95,16.7,11,0,-.45]];
@@ -361,11 +376,13 @@ export function tailor(kit:Look, portraitOnly=false):Model {
   }else{
     cut([[150.3,7.4,7.6],[149,10.28,8.31],[148.4,11.69,8.83]],trim);
   }
+  panel='legs';
   // Pelvis and underlayer. Width changes share the same landmarks.
   joint=0;
   pose=([x,y,z])=>[x*fit+1.5,y,z];
   cut([[99,16.9,10.3,0,-.8],[92,17.4,11.3,0,-.8],[86,18.3,11.6,0,-.9],[81,13,9.24,0,-1.2],[79,.71,2.1,0,-1.75]],jog?base:rubber);
   for(const s of [-1,1]){
+    panel='top';
     joint=3;
     const arm=(y:number)=>[s*(y>=117?19.61+(143-y)*.218:25.27+(117-y)*.116),y,
       y>=117?.3-(143-y)*.14:-3.34+(117-y)*.34+s*.86] as Point;
@@ -405,8 +422,10 @@ export function tailor(kit:Look, portraitOnly=false):Model {
           return [x*seam+r*sin(a)*(fitted?.12:1),y,z*seam+r*cos(a)*(fitted?.12:1)];
         });
     }
+    if(!jacket)panel='body';
     cut([[97,4.11,4.4],[96.4,4.33,4.59],[92.4,3.7,3.89],[91,3.4,3.76]],ink);
     cut([[94.3,4.13,4.45],[93.5,4.02,4.29]],trim,metallic);
+    panel='body';
     cut([[92,2.92,3.45],[89,3.11,4.48],[86,3.29,4.55],[84,3.27,4.23],[82.8,2.8,4.36]],rubber);
     strand([s*2.88,90,2.1],[s*3.11,85,-2],.54,trim);
     round(s*3.11,87.49,0,.73,3.41,3.12,base);
@@ -429,6 +448,7 @@ export function tailor(kit:Look, portraitOnly=false):Model {
     for(let i=0;i<3;i++)strand([3.11*s,87.43+i*.82,1.4],[3.21*s,86.7+i*.82,-1.7],.18,i===2?trim:silver);
 
     joint=0;
+    panel='legs';
     const leg=(y:number):Point=>{
       // Left leg bears the weight, right knee bends slightly forward.
       const bend=sin(Math.min(1,Math.max(0,(92-y)/82))*PI);
@@ -481,18 +501,22 @@ export function tailor(kit:Look, portraitOnly=false):Model {
       strand([s*7,92,6.1],[s*7.88,71,8.62],.15,trim,0,[s*1.6,0,-1]);
       strand([s*8.46,88,5.63],[s*1.06,72.56,12.26],.92,ice,0,[s*1.23,.55,1],.11);
     }
+    panel='body';
     const cuff=jog?5.43:4.2;
     cut([[jog?16:24,cuff,5.14],[13,cuff,4.71],[7.81,3.95,4.36]],jog?ink:ice);
     for(const n of [19.9,21.8])if(!jog)cut([[n,4.34,5.31],[n-1.11,4.33,5.26]],n<20?ink:trim);
 
+    panel='shoes';
+    if(sample && (sample!=='shoes'||s<0))continue;
     // High-tops, street trainer and sprint spike share one foot anchor.
     const air=kit.shoes===3, trail=kit.shoes===4, circuit=kit.shoes===5, sky=kit.shoes===6;
     const street=kit.shoes===1||air,high=kit.shoes===2||trail||sky;
     const height=street?4.6:high?3.6:2.9;
-    pose=p=>offset(leg(10),rotate([p[0],p[1]-10,p[2]],s*(s===1?.36:.41)));
+    // A single shoe sits on its own turntable in the catalogue.
+    pose=sample ? p=>p : p=>offset(leg(10),rotate([p[0],p[1]-10,p[2]],s*(s===1?.36:.41)));
     // A soft contact patch follows each outsole in the same projection.
     // The source is premultiplied in the shader, no second scene or pass.
-    surface((u,v)=>[u*10.4,.05,6.1+(v-.5)*38],ink,ground,1,1,1);
+    if(!sample)surface((u,v)=>[u*10.4,.05,6.1+(v-.5)*38],ink,ground,1,1,1);
     const toe:Shape=([x,y,z])=>[x*(1+.08*sin(z*.3)),y+Math.max(0,z-13)*.24,z];
     cut([[height,5.84,14.4,0,6],[1.39,6.2,14.53,0,6],[.51,6,14.41,0,6],[.22,.1,.1,0,6]],ink,0,28,8,toe);
     cut([[height+.3,5.81,14.09,0,6],[height-.31,6.12,14.69,0,6],[1.46,6.12,14.71,0,6]],trail?base:air?trim:ice,0,28,6,toe);

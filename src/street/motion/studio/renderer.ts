@@ -1,7 +1,7 @@
 import type { Frame } from '../Runner';
-import {choices, type Look} from '../settings';
+import type {Look} from '../settings';
 import { paint } from './garments';
-import { stride, tailor } from './mesh';
+import { stride, tailor, type Sample } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
 // equipment aligned. Only the wardrobe owns a WebGL context, never a race.
@@ -208,22 +208,27 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   const height=Math.max(h,w/aspect);
   return {x,y:!sample && (frame==='body'||frame==='shoes') ? height*(frame==='shoes'?.449:.462) : y,height,width:height*aspect,distance};
 }
+// All catalogue photographs use the same material shaders and pattern as
+// the athlete. Only the camera and garment visibility change. The offscreen
+// framebuffer is read bottom up, so flip the projection rather than pixels.
+function productLens(field:Sample,look:Look):[Lens,number]{
+  const fit=(x:number,y:number,width:number,angle:number,distance=300):[Lens,number]=>
+    [{x,y,width,height:-width*1.25,distance},angle];
+  if(field==='face')return fit(-1.64,165.7,23,-.21,191);
+  if(field==='shoes')return fit(-5.4,look.shoes===0?6.6:8,34,-1.15,101);
+  if(field==='legs'){
+    const hem=[12,63,12,73,12,12,51,33][look.legs];
+    return fit(1.7,(hem+99)*.5,Math.max(52,(105-hem)*.84),-.35);
+  }
+  const span=[.94,1,1.08][look.build]*(look.model?.94:1);
+  return fit(0,123,Math.max(70,80*span),-.36);
+}
+
 export function renderer(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
-  const buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
-  const pattern=document.createElement('canvas');
-  pattern.width=1024;pattern.height=1024;
-  const ctx=pattern.getContext('2d',{alpha:false});
-  function dispose() {
-    gl.deleteBuffer(buffer);
-    gl.deleteBuffer(index);
-    gl.deleteTexture(atlas);
-    gl.deleteProgram(program);
-    pattern.width=pattern.height=1;
-  }
-  if(!ctx||!program||!buffer||!index||!atlas){ dispose();return null; }
+  if(!program)return null;
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader=gl.createShader(type);
     if(!shader){dispose();return null;}
@@ -233,57 +238,169 @@ export function renderer(canvas:HTMLCanvasElement) {
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){dispose();return null;}
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}
   gl.useProgram(program);
-  gl.bindTexture(gl.TEXTURE_2D,atlas);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
-  for(let i=0;i<4;i++){
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
-  }
   gl.enable(gl.DEPTH_TEST);
   const camera=gl.getUniformLocation(program,'camera'), crop=gl.getUniformLocation(program,'crop'), idle=gl.getUniformLocation(program,'idle');
-  let count=0;
-  function fit(look:Look,portraitOnly=false){
-    const model=tailor(look,portraitOnly);
-    count=model.indices.length;
-    gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
-    paint(ctx,look,portraitOnly);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
-    gl.generateMipmap(gl.TEXTURE_2D);
+
+  function layer(size:number) {
+    const vao=gl.createVertexArray(), buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
+    const pattern=document.createElement('canvas');
+    pattern.width=pattern.height=size;
+    const ctx=pattern.getContext('2d',{alpha:false});
+    function dispose(){
+      gl.deleteVertexArray(vao);
+      gl.deleteBuffer(buffer);
+      gl.deleteBuffer(index);
+      gl.deleteTexture(atlas);
+      pattern.width=pattern.height=1;
+    }
+    if(!ctx||!vao||!buffer||!index||!atlas){dispose();return null;}
+    function bind(){
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bindTexture(gl.TEXTURE_2D,atlas);
+    }
+    bind();
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+    for(let i=0;i<4;i++){
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
+    }
+    function upload(look:Look,sample?:Sample){
+      const model=tailor(look,sample);
+      gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
+      // Footwear has only vertex materials. Initialise the sampler once.
+      if(sample!=='shoes'||!hasAtlas){
+        // Enough texels for the eyes, without uploading a large atlas
+        // for clothing. The live layer always keeps full resolution.
+        const side=sample==='face'?512:size;
+        if(pattern.width!==side)pattern.width=pattern.height=side;
+        if(sample!=='shoes')paint(ctx,look,sample);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        hasAtlas=true;
+      }
+      return model.indices.length;
+    }
+    let hasAtlas=false;
+    return {bind,upload,dispose};
   }
-  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height){
+  const live=layer(1024);
+  if(!live){gl.deleteProgram(program);return null;}
+  let count=0;
+  function fit(look:Look){count=live.upload(look);}
+  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=count){
     gl.viewport(0,0,width,height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
     gl.uniform3f(crop,lens.x,lens.y,lens.height);
     gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
-    gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+    gl.drawElements(gl.TRIANGLES,elements,gl.UNSIGNED_SHORT,0);
   }
-  function copy(target:HTMLCanvasElement,frame:Frame,angle:number,lens?:Lens) {
+  function copy(target:HTMLCanvasElement,frame:Frame,angle:number) {
     const width=target.width, height=target.height;
-    draw(lens??frameFor(frame,width/height,true),angle,0,width,height);
+    draw(frameFor(frame,width/height,true),angle,0,width,height);
     const out=target.getContext('2d');
     out.clearRect(0,0,width,height);
     out.drawImage(canvas,0,canvas.height-height,width,height,0,0,width,height);
   }
-  // Only the face selector needs made-to-order variations. Show the real
-  // face shapes without eyewear, cropped at the neck. Use the same context.
-  function portraits(look:Look){
+  // One lazily allocated 112 × 140 target. Never interrupt the live view,
+  // re-upload the athlete or create another WebGL context for a thumbnail.
+  function catalogue(){
     const target=document.createElement('canvas');
-    target.width=96;
-    target.height=120;
-    try {
-      return choices.face.map((_,face)=>{
-        fit({...look,accessory:1,face},true);
-        copy(target,'head',-.21,{x:-1.64,y:165.7,width:23,height:28.75,distance:191});
-        return target.toDataURL('image/webp',.94);
+    const width=target.width=112, height=target.height=140;
+    const view=target.getContext('2d');
+    const frame=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
+    const product=layer(256), pack=gl.createBuffer();
+    let cancel:(()=>void)|undefined;
+    function dispose(){
+      cancel?.();
+      gl.deleteBuffer(pack);
+      gl.deleteFramebuffer(frame);
+      gl.deleteRenderbuffer(color);
+      gl.deleteRenderbuffer(depth);
+      product?.dispose();
+      target.width=target.height=1;
+    }
+    if(!frame||!color||!depth||!product||!pack||!view){dispose();return null;}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    for(const [buffer,format,attachment] of [
+      [color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH_COMPONENT16,gl.DEPTH_ATTACHMENT]
+    ] as const){
+      gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);
+      gl.renderbufferStorage(gl.RENDERBUFFER,format,width,height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,attachment,gl.RENDERBUFFER,buffer);
+    }
+    gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){dispose();return null;}
+    const picture=view.createImageData(width,height);
+    const bytes=new Uint8Array(picture.data.buffer);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER,bytes.byteLength,gl.STREAM_READ);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    function take(field:Sample,look:Look){
+      cancel?.();
+      gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+      product.bind();
+      const elements=product.upload(look,field);
+      const [lens,angle]=productLens(field,look);
+      draw(lens,angle,0,width,height,elements);
+      // Do not wait on this frame or on earlier athlete draws. Transfer only
+      // after the GPU signals completion. The next request reuses this PBO.
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+      const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(!fence)return;
+      gl.flush();
+      return new Promise<string|undefined>(resolve=>{
+        // A stalled driver must not keep scheduling frames for a thumbnail.
+        // Leave the packaged product image visible until a later visit.
+        const deadline=performance.now()+1500;
+        let raf=requestAnimationFrame(collect);
+        function finish(image?:string){
+          cancel=undefined;
+          gl.deleteSync(fence);
+          resolve(image);
+        }
+        cancel=()=>{ cancelAnimationFrame(raf); finish(); };
+        function collect(){
+          if(performance.now()>deadline||gl.isContextLost()){finish();return;}
+          const status=gl.clientWaitSync(fence,0,0);
+          if(status===gl.TIMEOUT_EXPIRED){raf=requestAnimationFrame(collect);return;}
+          if(status===gl.WAIT_FAILED||gl.isContextLost()){finish();return;}
+          try{
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+            gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,bytes);
+            view.putImageData(picture,0,0);
+            finish(target.toDataURL('image/webp',.94));
+          }catch{finish();}
+          finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+        }
       });
-    } finally { fit(look); }
+    }
+    return {take,dispose};
   }
-  return {fit,draw,copy,dispose,portraits};
+  let shelf:ReturnType<typeof catalogue>|undefined;
+  function sample(field:Sample,look:Look){
+    try {
+      if(shelf===undefined)shelf=catalogue();
+      return shelf?.take(field,look);
+    } finally {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      live.bind();
+    }
+  }
+  function dispose(){
+    shelf?.dispose();
+    live.dispose();
+    gl.deleteProgram(program);
+  }
+  return {fit,draw,copy,dispose,sample};
 }

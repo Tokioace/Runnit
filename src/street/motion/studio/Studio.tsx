@@ -2,10 +2,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
 import { frameFor, renderer, type Lens } from './renderer';
+import type { Sample } from './mesh';
 
 type Props = Identity & { look:Look; frame:Frame; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
-export type Capture = { portraits:()=>string[]; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
+export type Capture = { ready:()=>boolean; sample:(field:Sample,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,6 +75,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   resize();
   return {
     wake,rotate,
+    ready:()=>visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
     restore(){gpu.draw(lens,yaw,reduced.matches?0:previous/1000);},
     aim(next:Frame,center=false) {
       if(next!==frame||center){
@@ -146,11 +148,10 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     return target.toDataURL('image/webp',.94);
   }
   useImperativeHandle(ref,()=>({
-    portraits(){
-      if(!device.current||!active)return [];
-      try { return device.current.portraits(look); }
-      catch { return []; }
-      finally { camera.current?.restore(); }
+    ready:()=>!!camera.current?.ready(),
+    sample(field,kit){
+      try { return device.current?.sample(field,kit); }
+      catch { return undefined; }
     },
     center:()=>camera.current?.aim('body',true),
     thumbnail(){

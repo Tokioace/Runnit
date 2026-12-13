@@ -1,0 +1,85 @@
+import {useEffect, useRef, useState, type RefObject} from 'react';
+import {choices, type Look} from '../settings';
+import type {Capture} from './Studio';
+import type {Sample} from './mesh';
+
+function photoKey(field:Sample,look:Look,index:number) {
+  const pattern=field==='face'
+    ? [look.model,look.hair,look.tint,look.skin,look.accent]
+    : [look.model,look.build,look.fabric,look.accent];
+  return [field,index,...pattern].join('-');
+}
+
+// At most one small readback per idle interval. Keep the existing neutral
+// catalogue for unsupported hardware, context loss and uncached items.
+export function useCatalogue(
+  field:keyof Look, look:Look, active:boolean, strip:RefObject<HTMLDivElement>, studio:RefObject<Capture>
+){
+  const cache=useRef(new Map<string,string>());
+  const [,refresh]=useState(0);
+  const part=field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
+  useEffect(()=>{
+    const rail=strip.current;
+    if(!part||!rail||!active)return;
+    const loaded=cache.current;
+    let timer:number|undefined, idle:number|undefined;
+    let pending=false, visible=false, stopped=false;
+    function schedule(){
+      if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
+      timer=window.setTimeout(()=>{
+        timer=undefined;
+        if(typeof requestIdleCallback==='function'){
+          idle=requestIdleCallback(deadline=>{
+            idle=undefined;
+            if(!deadline.didTimeout&&deadline.timeRemaining()<6){schedule();return;}
+            develop();
+          },{timeout:480});
+        }else develop();
+      },55);
+    }
+    async function develop(){
+      if(stopped||!visible||document.hidden)return;
+      if(!studio.current?.ready()){schedule();return;}
+      // Read the current scroll position at capture time. Do not generate
+      // an entire hidden rail on load or when the user changes category.
+      const current=look[part];
+      const next=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
+        .filter(({node,index})=>{
+          if(loaded.has(photoKey(part,look,index)))return false;
+          const y=node.offsetTop-rail.scrollTop;
+          return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
+        }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current))[0];
+      if(!next)return;
+      pending=true;
+      const item={...look,[part]:next.index};
+      // Make the facial geometry readable without removing the athlete's visor.
+      if(part==='face')item.accessory=1;
+      const image=await studio.current.sample(part,item);
+      pending=false;
+      if(stopped||!image)return;
+      if(loaded.size>=40)loaded.delete(loaded.keys().next().value);
+      loaded.set(photoKey(part,look,next.index),image);
+      refresh(n=>n+1);
+      schedule();
+    }
+    const visibility=new IntersectionObserver(entries=>{
+      visible=entries[0].isIntersecting;
+      schedule();
+    });
+    visibility.observe(rail);
+    const size=new ResizeObserver(schedule);
+    size.observe(rail);
+    rail.addEventListener('scroll',schedule);
+    document.addEventListener('visibilitychange',schedule);
+    return ()=>{
+      stopped=true;
+      visibility.disconnect();
+      size.disconnect();
+      rail.removeEventListener('scroll',schedule);
+      document.removeEventListener('visibilitychange',schedule);
+      clearTimeout(timer);
+      if(idle!==undefined)cancelIdleCallback(idle);
+    };
+  },[active,part,look,strip,studio]);
+  return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
+}

@@ -117,7 +117,7 @@
   position:absolute; inset:0;
   background-image:linear-gradient(164deg,#fff9,transparent 30%,#0002 50%,transparent 55%,#0005 100%);
 }
-.kit-samples .kit-piece span { position:absolute; inset:0; display:grid; place-items:center; }
+.kit-samples .kit-piece span { position:absolute; inset:0; display:grid; place-items:center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .kit-piece span img { height:100%;width:100%;object-fit:contain; }
 .run-atelier .kit-samples button[aria-pressed=true] {
   border-color:#efffb8;
@@ -396,3 +396,5 @@
 }
 .kit-face[aria-pressed=true] b {color:var(--aero-lime)}
 .run-atelier .kit-samples .kit-face>svg {top:0;bottom:auto;border-radius:0 0 0 8px}
+.run-atelier .kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece {aspect-ratio:1}
+.kit-samples:is([data-section="top"],[data-section="shoes"]) .kit-piece img[src^="data:"] {object-fit:cover}
