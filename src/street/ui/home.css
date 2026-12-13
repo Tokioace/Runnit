@@ -241,10 +241,17 @@
   content:""; position:absolute; z-index:-1; pointer-events:none; inset:0;
 }
 .sr-dna::before {
-  background:url('/street/stride.webp') center / contain no-repeat;
+  background:
+    url('./dnaCircuit.svg') center / contain no-repeat,
+    url('/street/stride.webp') center / contain no-repeat,
+    radial-gradient(ellipse at 26% 47%,#bdff003b,transparent 35%);
+  background-blend-mode:screen;
   mix-blend-mode:screen;
-  width:58%; bottom:6%; top:20%;
-  mask-image:radial-gradient(ellipse at 47% 50%,black 51%,transparent 77%);
+  width:55%; bottom:3%; top:18%;
+  transition:transform .19s ease-out;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sr-dna:active::before {transform:translate(3%,-2%) scale(1.05)}
 }
 .sr-dna p { margin:auto 0 0 37%; font-weight:640; }
 .sr-dna p span {display:block; color:var(--aero-cyan); white-space:nowrap}
@@ -449,7 +456,7 @@
   .sr-dna p span {display:inline}
   .sr-dna p:has(span) {min-height:2lh}
   .sr-dna small {font-size:.76rem;gap:3px}
-  .sr-dna:has(small)::before {width:40%;left:0;top:21%;bottom:18%}
+  .sr-dna:has(small)::before {width:46%;left:0;top:20%;bottom:17%}
   .sr-dna:has(small) strong {white-space:nowrap;margin-left:auto}
   .sr-home .sr-standings .sr-board-title {min-height:35px}
   .sr-standings .sr-racer .soc-badge {width:1.4rem; height:1.4rem; font-size:.76rem}
