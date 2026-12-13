@@ -378,3 +378,7 @@ Das Läufermotiv rahmt den echten Linienverlauf auf der linken Seite. Auf kurzen
 ## V69 · Stadion-Panorama
 
 Die Kamera bleibt links sichtbar, rechts stehen Zeit und Bedienelemente vor einer dunklen Fläche. Den zweiten Horizont aus dem ersten Entwurf entfernt. Beide Modi teilen sich im Querformat dieselbe Zielkomposition. Nach dem Review bleibt Konfetti beim Läufer, die Fortschrittsanzeige beim Pausieren an derselben Stelle. Der Regler ist im Querformat während der ganzen Zeitlupe erreichbar. Vergleich aus tatsächlichen Demo-Läufen bei 568 × 320. Die Pausenzeitpunkte variieren.
+
+## V70 · Bereit für den ersten Sprint
+
+Die Startblöcke markieren den Modus, der Sensorstatus sitzt direkt über der Starttaste. Die Speicherentscheidung bleibt im Querformat links. Geprüft mit sechs Bildschirmgrößen vom kurzen 320er bis 844 × 390. Die wichtigsten Tasten sind in den getesteten Standardzuständen mindestens 44 × 44 Pixel groß. Längere Hinweise und Verlauf dürfen scrollen. Die ursprünglichen Aufnahmen zeigen am unteren Rand verdeckte oder nicht sichtbare Sensor- und Starttasten.

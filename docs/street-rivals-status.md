@@ -1,14 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V69 · Code der Web-App `ec0626a2` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V70 · Code der Web-App `a533bfa0` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V69
+## Aktueller Prüfstand V70
+
+- Vorher aus der Vorschau zurückgekehrt und aus 50 m ohne Ton und Kontospeicherung wurden 100 m mit Ton und Speicherung. Jetzt behält derselbe Browser-Verlaufseintrag Distanz und Modus beim Öffnen der Vorschau sowie die zwei Schalter beim Ändern. Beim Test mit verweigerter Verlaufsschreibberechtigung bleibt die Auswahl im Formular. Ein frischer Seitenaufruf hat weiterhin die ursprünglichen Standards.
+- Vor der Vorschau eine aktive synthetische GPS-Überwachung, während und nachher null. Keine frühere Startfreigabe wird übernommen. Geprüft mit Schließen, Zurück, Neuladen und erneutem Abwählen der Speicherung nach Rückkehr. Ohne Ghost führt die Aktion zur Solo-Vorbereitung ohne Sensorzugriff.
+- 18 lokale Ansichten, GPS-Fehler, Duellsperre, Countdown, Live-Solo und Ghost mit simulierten Sensoren, TypeScript, 1.736 Tests, neun gebündelte API-Tests und beide Builds bestanden. Die Sensoren echter iPhones bleiben ungeprüft.
+- Nächster Schritt im isolierten Zweig ist die Erreichbarkeit von Countdown-Abbruch und Laufabbruch im Querformat für alle drei Sprintarten.
+
+## V69
 
 - Fehler reproduziert und behoben. Bei 568 × 320 und 844 × 390 blieb die 3D-Kamera unsichtbar und zeichnete dennoch weiter. Im Querformat zeigt sie jetzt beide Läufer mit 640 × 690 Pixeln bei gleicher Pixelzahl wie bisher im Hochformat. Nach einem simulierten Grafikverlust und Wiederherstellung bleibt die pausierte Szene bei derselben Zeit und denselben Zwischenwerten.
 - Tests in Chromium mit Software-WebGL. Kamerawechsel, Zeitlupe mit Tastatur, Ergebnisse, Stadt-Ghosts und Reaktionsduell einschließlich Gleichstand, Sieg und Niederlage geprüft. Auch TypeScript, 1.736 Tests und beide Builds bestanden. Die GPU-Leistung auf dem iPhone ist offen.
-- Nächster Schritt im isolierten Zweig ist die echte Sprintvorbereitung. Bei 568 × 320 sind die Sensoren verdeckt. Die Seite mit fehlendem Ghost zeigt eine gesperrte Sensorfreigabe.
 
 ## V68
 
@@ -369,7 +375,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V69 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V70 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
