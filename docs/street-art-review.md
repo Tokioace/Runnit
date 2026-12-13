@@ -606,3 +606,7 @@ Von vorn verschwand die Wade hinter der Knieachse. Die Kniescheibe ist runder un
 ## V126 · Unterbrechung statt Fehlstart
 
 Nach Rückkehr ins Dokument bleibt der gestoppte Lauf sichtbar. Beim Vergleich auf 390 × 844 ist die untere Aktion teilweise hinter dem Dock. Den Bereich für das Streckenbild im Fehlerzustand an den Platzbedarf der Meldung anpassen.
+
+## V127 · Wieder zum Start
+
+Nach einer Unterbrechung ersetzt der Grund das Startbanner. Modus und Distanz stehen über dem Titel. Das obere Streckenbild und die Meldung teilen sich in kurzen Fenstern die Breite. Der erste Versuch verdeckte bei mittleren Höhen das Motiv, die zweite Fassung ließ zu wenig Platz für den längeren Hinweis bei abgelehntem Standort. In der finalen Ansicht sind Vorschau, Streckenprüfung, öffentliche Freigabe und GPS-Start erreichbar.

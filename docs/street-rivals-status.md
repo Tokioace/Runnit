@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V126 · Code der Web-App `f7076c9f` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V127 · Code der Web-App `19d0408e` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V126
+## Aktueller Prüfstand V127
+
+- Bei öffentlichen Routen verdeckte das Dock nach einer Unterbrechung in fünf von acht Fenstern Teile der Meldung oder des Neustarts. Abbruchgrund ins bestehende Streckenbild integriert. Nach Ablehnung der Standortfreigabe stellten zwei zusätzliche Zwischenhöhen noch immer die Aktion zu tief dar. Höhe der Skizze an die verfügbare Fläche angepasst.
+- Chromium briefing und route-ghost, öffentliche Teststrecke bei 15 Größen mit je zwei simulierten Ursachen, Bedienelemente per Treffertest und Sichtprüfung. TypeScript und Street-Build bestanden. Die Bedingungen zum Start und Einwilligung in die öffentliche Freigabe bleiben unverändert.
+- Nächster Schritt im isolierten Zweig ist die Absicherung langer Streckennamen im Startbildschirm.
+
+## V126
 
 - Bei simulierter Rückkehr nach pagehide ohne visibilitychange startete die wartende Street Route beim verspäteten GPS-Punkt, eine laufende zählte weiter. Nun endet die Erfassung bei pagehide oder verdecktem Dokument ab Anmeldung der Suche bis zum Zieleinlauf. Für einen Neustart ist eine neue Streckenbestätigung erforderlich. Beim Ziel den Schutz entfernen, damit die Übermittlung weiterlaufen kann.
 - Chromium route-ghost mit eingefrorener Browseruhr und synthetischen Koordinaten vor und nach der Korrektur. Alte Positionen nach Wiederherstellung sowie nach Neustart verworfen. route-duel mit zwei lokalen Testkonten und Seitenwechsel während der Speicherung. Je eine Zielübermittlung, kein Abbruch. route-ready, TypeScript und Street-Build bestanden. Safari mit echtem GPS noch offen.
-- Nächster Schritt im isolierten Zweig ist die verdeckte Schaltfläche beim erneuten Start nach einer Unterbrechung.
 
 ## V125
 
@@ -661,7 +666,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V126 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V127 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
