@@ -47,8 +47,16 @@ try{
   assert.ok(await party.evaluate(c=>c.width>=390&&c.height>=844&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)))
   await page.screenshot({path:join(output,'win.jpg'),quality:92})
   assert.match(await page.locator('.demo-margin').innerText(),/0,23/)
+  // The animation should relinquish the high-resolution buffer and still
+  // be able to launch again on demand, without a second canvas.
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('canvas.sr-confetti')
+    return c?.width===1&&c.height===1
+  })
   await roar.click()
   await page.waitForFunction(()=>window.cheers.length===2)
+  assert.equal(await party.count(),1)
+  assert.ok(await party.evaluate(c=>c.width>=390&&c.height>=844))
   await sound.click()
   assert.equal(await sound.getAttribute('aria-pressed'),'false')
   await roar.click()
