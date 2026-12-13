@@ -247,6 +247,7 @@ async function syntheticSprint(first, second) {
   await first.screenshot({path:join(output,'slow-finish.png')})
   const share = first.waitForEvent('download', { timeout: 5000 })
   await first.getByRole('button', { name: 'Karte teilen' }).click()
+  await first.getByRole('link', {name:'PNG speichern'}).click()
   const card = await share
   assert.equal(card.suggestedFilename(), 'RUNNIT.png')
   await card.saveAs(join(output, 'synthetic-result-card.png'))

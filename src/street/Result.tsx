@@ -1,16 +1,17 @@
 import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
 import FormGraph from './social/FormGraph'
+import ResultCard from './ui/ResultCard'
 import Runner from './motion/Runner'
 import { Badge, comparisonTime, duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
 import { isRecordedDistance, isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
-import { raceCentiseconds } from '../lib/raceTimeDisplay'
+import { raceCentiseconds,formatRaceClock } from '../lib/raceTimeDisplay'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
 import { announce } from './motion/announcer'
@@ -215,56 +216,6 @@ export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'po
   </>
 }
 
-async function share(run:Run){
-  const canvas=document.createElement('canvas')
-  canvas.width=1080;canvas.height=1080
-  const c=canvas.getContext('2d')
-  if(!c)throw Error()
-  const art=new Image()
-  const chased=run.opponentMs && run.opponentMs<=run.ms
-  art.src=chased?'/street/duel.webp':'/street/finish.webp'
-  await art.decode()
-  c.drawImage(art,(1080-1080*art.width/art.height)*(chased?1:.5),0,1080*art.width/art.height,1080)
-  const shade=c.createLinearGradient(0,0,0,1080)
-  shade.addColorStop(0,'#02458180');shade.addColorStop(.4,'#00123533');shade.addColorStop(1,'#001435ff')
-  c.fillStyle=shade;c.fillRect(0,0,1080,1080)
-  const logo=new Image()
-  logo.src='/street/wordmark.svg'
-  await logo.decode();c.drawImage(logo,52,52,560,144)
-  c.save()
-  c.transform(1,-.034,-.24,1,0,660)
-  const foil=c.createLinearGradient(0,0,0,287)
-  foil.addColorStop(0,'#83deff')
-  foil.addColorStop(.025,'#097cbe88')
-  foil.addColorStop(.36,'#03254cc9')
-  foil.addColorStop(.98,'#001431de')
-  foil.addColorStop(1,'#52d6ff')
-  c.fillStyle=foil;c.fillRect(0,0,1230,287)
-  for(let row=0;row<7;row++)for(let col=0;col<6;col++){
-    c.fillStyle=(row+col)%2?'#011734bc':'#f3ffffbb'
-    c.fillRect(926+col*41,row*41,41,41)
-  }
-  c.fillStyle='#caff17';c.fillRect(882,0,23,287)
-  c.restore()
-  c.font='italic 900 61px "Exo 2", sans-serif';c.fillStyle='#caff17'
-  c.fillText((run.routeId?'STREET ROUTES':modeNames[run.mode].toUpperCase())+'  /  '+Math.round(run.distance)+' M',64,736,734)
-  const chrome=c.createLinearGradient(0,759,0,888)
-  chrome.addColorStop(0,'#b3edff')
-  chrome.addColorStop(.36,'#fff')
-  chrome.addColorStop(.54,'#97bad9')
-  chrome.addColorStop(.74,'#fff')
-  chrome.addColorStop(1,'#9bdbff')
-  c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
-  c.fillText(comparisonTime(run.ms,Math.abs((run.opponentMs??run.ms)-run.ms)),60,885,732)
-  c.fillStyle='#fff'
-  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  Web-Beta  ·  ungeprüft',68,988)
-  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
-  const file=new File([blob],'RUNNIT.png',{type:'image/png'})
-  if(navigator.canShare?.({files:[file]})) return navigator.share({files:[file]})
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-}
-
 const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}
 
 // The timer shows centiseconds. Never round a non-zero lead to “0,00 s”.
@@ -294,10 +245,18 @@ export default function Result(run:Run){
     return ()=>controller.abort()
   },[id,duelId,routeId,historic,mode,distance,ms,opponentMs])
   const compared=typeof opponentMs==='number' && opponentMs>0
+  const course=!!routeId||mode==='route'
   const win=compared&&ms<opponentMs
   const record=typeof pb==='number'&&ms<pb
   const heading=compared ? ms===opponentMs?'Gleichstand':ms<opponentMs?'Sieg!':'Niederlage': 'Im Ziel'
   const delta=compared ? Math.abs(ms-opponentMs) : 0
+  function finishTime(value:number,gap=delta){
+    if(!course)return comparisonTime(value,gap)
+    // Keep both runners on the same clock, including across minute boundaries.
+    if(gap>0&&gap<10)return formatRaceClock(Math.floor(value/10)*10)+String(Math.round(value)%10)
+    return formatRaceClock(value)
+  }
+  const art=course?'river':compared&&!win?'duel':mode==='solo'?'skyline-sprint':'finish'
   // A later review may still award a record badge. Do not start a second
   // crowd or interrupt a victory if the server responds mid-celebration.
   const [kind,celebrate]=useState<'win'|'record'|'finish'>()
@@ -354,7 +313,7 @@ export default function Result(run:Run){
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
         sound={sound}/>}
       <div className="st-verdict" role="status" aria-atomic="true">
-        <h2>{heading}</h2><b>{comparisonTime(ms,delta)}</b>
+        <h2>{heading}</h2><b>{finishTime(ms)}</b>
         {focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
           {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
       </div>
@@ -375,7 +334,7 @@ export default function Result(run:Run){
             {delta>0&&time===Math.min(ms,opponentMs)&&<Crown size={14} fill="currentColor" aria-hidden/>}
           </strong>
           <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
-          <b>{comparisonTime(time,delta)}</b>
+          <b>{finishTime(time)}</b>
         </div>)}
       </section>}
       {progress&&<dl className="st-standing aero-glass">
@@ -385,11 +344,11 @@ export default function Result(run:Run){
         </div>}
         {soloRecord&&<div>
           <dt><Timer size={15} aria-hidden/>Vorherige Bestzeit</dt>
-          <dd>{comparisonTime(pb,pb-ms)}</dd>
+          <dd>{finishTime(pb,pb-ms)}</dd>
         </div>}
         {hasBest&&<div>
           <dt><Trophy size={14} aria-hidden/>{gap===0?'Bestzeit':'Bisherige Bestzeit'}</dt>
-          <dd>{gap===0?'Eingestellt':formatRaceTime(pb)}</dd>
+          <dd>{gap===0?'Eingestellt':finishTime(pb,gap)}</dd>
         </div>}
       </dl>}
       <Link className="st-metrics aero-glass" to={profile}>
@@ -400,7 +359,9 @@ export default function Result(run:Run){
       </Link>
     </div>
     <div className="st-duo">
-      {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>}
+      {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<ResultCard key={[id,ms,distance].join('/')}
+        event={(course?'STREET ROUTES':modeNames[mode].toUpperCase())+'  /  '+Math.round(distance)+' M'}
+        art={art} time={finishTime(ms)}/>}
       <Link className="aero-cta" to={next} onClick={e=>{
         // A new duel can have exactly the same map URL. Retire the result
         // only for a normal in-tab activation, never for a new tab.
