@@ -35,6 +35,16 @@ async function run(distance,scenario){
     if(action==='sprint'&&data.path==='duels'){
       if(data.method==='GET'&&new URLSearchParams(data.search).get('status')==='in.(open,matched)'){
         checks++
+        if(scenario==='expired'){
+          // Expire at preflight. Clearing before tapping allowed a periodic
+          // feed response to retire the dialog before the test could act.
+          await page.context().clearCookies()
+          const response=await page.request.post(req.url(),{
+            headers:{'X-Runner':req.headers()['x-runner']},data:req.postDataJSON()
+          })
+          assert.equal(response.status(),401)
+          return route.fulfill({response})
+        }
         if(scenario==='temporary'&&checks===1)return route.fulfill({status:503,json:{error:'unavailable'}})
       }
       if(data.method==='POST'){
@@ -89,7 +99,6 @@ async function run(distance,scenario){
       }))
     assert.ok(await fits())
     await capture('form-'+scenario)
-    if(scenario==='expired')await page.context().clearCookies()
     await modal.locator('.runnit-host-setup-create').tap()
     if(scenario==='expired'){
       await page.getByText(/Testsitzung unterbrochen/).waitFor()

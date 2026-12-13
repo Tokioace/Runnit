@@ -437,6 +437,7 @@ function HostRunDialog({
   defaultDistance,
   selectedLocationDistance,
   lastPosition,
+  recovery,
 }: {
   open: boolean;
   onClose: () => void;
@@ -445,6 +446,7 @@ function HostRunDialog({
   defaultDistance?: number;
   selectedLocationDistance?: number;
   lastPosition?: boolean;
+  recovery?: { status: string; label: string; retry?: VoidFunction };
 }) {
   const { t } = useI18n();
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
@@ -453,6 +455,14 @@ function HostRunDialog({
   const panel = useStreetMapDialog(open);
   const [checkSession, setCheckSession] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
+  // A fast GPS fix can replace Retry with a public action under the finger.
+  // Don't turn the second half of a double tap into a published challenge.
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = window.setTimeout(() => setRetryAt(null), 420);
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
 
   useEffect(() => {
     if (open) {
@@ -515,7 +525,12 @@ function HostRunDialog({
           <h2 id="runnit-host-setup-title">1V1 <span>DUELL</span></h2>
           {!street && <p>SETZE DEINE CHALLENGE</p>}
         </header>
-        {selectedLocationDistance !== undefined && (
+        {recovery && !checkSession && !submitting ? (
+          <div className="runnit-host-setup-location" data-last role="status">
+            <span className="runnit-host-setup-beacon" aria-hidden="true" />
+            {recovery.status}
+          </div>
+        ) : selectedLocationDistance !== undefined && (
           <div className="runnit-host-setup-location" data-last={lastPosition || undefined}>
             <span className="runnit-host-setup-beacon" aria-hidden="true" />
             {lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'} <span>· {Math.round(selectedLocationDistance)} M ENTFERNT</span>
@@ -543,8 +558,14 @@ function HostRunDialog({
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
         {checkSession ? <button type="button" className="runnit-host-setup-create"
           onClick={() => window.location.replace('/map?distance=' + distance)}>KONTO PRÜFEN ›</button> :
+        recovery && !submitting ? <button type="button" key="recover" className="runnit-host-setup-create uppercase"
+          aria-label={recovery.label} disabled={!recovery.retry} onClick={() => {
+            setRetryAt(performance.now());
+            setHostError(null);
+            recovery.retry?.();
+          }}>{recovery.label}</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
-          disabled={submitting}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>}
+          disabled={submitting || retryAt !== null}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : 'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
           {!street && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
@@ -762,6 +783,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
   const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation();
   const [sessionProblem, setSessionProblem] = useState(false);
+  const [sessionChecking, setSessionChecking] = useState(false);
   const retrySession = useRef<VoidFunction | null>(null);
   const requestOnce = () => retrySession.current ? retrySession.current() : locate(street);
   const userCoords = validMapPoint(coords) ? coords : null;
@@ -885,6 +907,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const suspend = () => {
       requireFresh = true;
       checking.close();
+      setSessionChecking(false);
       retrySession.current = retry;
       discoveryLifetime.current?.abort();
       liveUserCoordsRef.current = null;
@@ -900,6 +923,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     const resume = async () => {
       if (!retrySession.current || checking.isActive() || away || document.visibilityState !== 'visible') return;
       checking.open();
+      setSessionChecking(true);
       const current = checking.capture();
       try {
         const { data, error } = await supabase.auth.getSession();
@@ -909,7 +933,10 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
       } catch {
         if (current()) setSessionProblem(true);
       } finally {
-        if (current()) checking.close();
+        if (current()) {
+          checking.close();
+          setSessionChecking(false);
+        }
       }
     };
     const onVisibility = () => document.visibilityState === 'visible' ? void resume() : suspend();
@@ -1031,6 +1058,15 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const gpsSignal = street ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
+  // The host modal hides the map's recovery controls. Keep the chosen point
+  // and distance through a wake-up check. Retrying must never submit a duel.
+  const hostRecovery = !street || !hostOpen || userCoords ? undefined
+    : sessionChecking ? { status: 'GPS pausiert · Startpunkt bleibt gewählt', label: 'Sitzung wird geprüft …' }
+    : sessionProblem ? { status: 'Sitzung nicht bestätigt · GPS pausiert', label: 'Sitzung erneut prüfen', retry: requestOnce }
+    : (insecureContext || unsupported) && locationProblem ? { status: locationProblem, label: 'GPS nicht verfügbar' }
+    : locating ? { status: 'Startpunkt bleibt gewählt', label: 'GPS wird gesucht …' }
+    : { status: locationError === 'denied' ? 'Standort im Browser erlauben' : 'Kein GPS-Signal · Geh ins Freie',
+        label: 'GPS erneut prüfen', retry: requestOnce };
   // Browser motion and GPS callbacks can be suspended when iOS locks the screen.
   // Keep it awake for the entire countdown and race, not just the step sampler.
   const wakeStatus = useScreenWakeLock(Boolean(matchOverlay) || race.status === 'countdown' || race.status === 'running');
@@ -2874,6 +2910,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
         lastPosition={oldPin}
+        recovery={hostRecovery}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
         defaultDistance={requestedSprint(window.location.search)}

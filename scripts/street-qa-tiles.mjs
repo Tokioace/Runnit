@@ -22,7 +22,7 @@ try{
     isMobile:true,hasTouch:true,serviceWorkers:'block'})
   const account={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b0',name:'QA Runner'}
   const errors=[]
-  let writes=0
+  let writes=0, offline=false, failed=0
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',route=>{
     const handled=district.handle(route)
@@ -30,6 +30,10 @@ try{
     if(new URL(route.request().url()).pathname==='/api/street'){
       const {action,data}=route.request().postDataJSON()
       if (data.path==='duels' && data.method==='POST') writes++
+      if(action==='session'&&offline){
+        failed++
+        return route.fulfill({status:503,body:'{}',contentType:'application/json'})
+      }
       const json=action==='session'?account:data.path==='rpc/street_duel_feed'?{rows:[],retired:[],offersKey:'qa'}:
         action==='sprint'?[]:action==='outfit.load'?null:{}
       return route.fulfill({body:JSON.stringify(json),contentType:'application/json'})
@@ -39,7 +43,13 @@ try{
   await page.addInitScript(({account,center})=>{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([account.id,'tour']),'done')
     const fix=ok=>{if(!window.silenceGps)ok({timestamp:Date.now(),coords:center})}
-    navigator.geolocation.watchPosition=ok=>{setTimeout(fix,20,ok);return setInterval(fix,2000,ok)}
+    window.locations=[]
+    navigator.geolocation.watchPosition=(ok,fail,options)=>{
+      window.locations.push(options.maximumAge)
+      if(window.denyLocation)return setTimeout(()=>fail({code:1}),20)
+      setTimeout(fix,20,ok)
+      return setInterval(fix,2000,ok)
+    }
     navigator.geolocation.getCurrentPosition=ok=>setTimeout(fix,20,ok)
     navigator.geolocation.clearWatch=clearInterval.bind(window)
   },{account,center})
@@ -102,6 +112,53 @@ try{
   assert.match(await modal.innerText(),new RegExp(meters+' (m|M)'))
   assert.equal(writes,0,'no challenge is saved by choosing a point')
   await page.screenshot({path:join(output,'form.jpg')})
+  // The host may return from Settings without a network connection.
+  // Never publish the point during retry, or resume GPS before identity.
+  await modal.getByText('100',{exact:true}).tap()
+  const visible=value=>page.evaluate(value=>{
+    Object.defineProperty(document,'visibilityState',{get:()=>value?'visible':'hidden',configurable:true})
+    Object.defineProperty(document,'hidden',{get:()=>!value,configurable:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },value)
+  const watches=()=>page.evaluate(()=>window.locations)
+  const original=await watches()
+  offline=true
+  await visible(false)
+  await visible(true)
+  const retry=modal.getByRole('button',{name:/Sitzung erneut prüfen/i})
+  await retry.waitFor()
+  assert.ok(failed>0)
+  assert.deepEqual(await watches(),original)
+  for(const [width,height] of [[320,504],[390,844],[568,320]]){
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(240)
+    assert.ok(await modal.evaluate(panel=>panel.scrollHeight<=panel.clientHeight+1),'whole form visible at '+width)
+    await page.screenshot({path:join(output,'offline-'+width+'.jpg'),quality:95})
+    assert.ok(await retry.evaluate(button=>{
+      const r=button.getBoundingClientRect()
+      return r.height>=44&&button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'retry can be tapped at '+width)
+  }
+  await page.setViewportSize({width:320,height:504})
+  await page.evaluate(()=>window.denyLocation=true)
+  offline=false
+  await retry.tap()
+  const locate=modal.getByRole('button',{name:/GPS erneut prüfen/i})
+  await locate.waitFor()
+  assert.deepEqual(await watches(),[...original,0])
+  await page.screenshot({path:join(output,'denied.jpg'),quality:95})
+  await page.evaluate(()=>window.denyLocation=false)
+  const tap=await locate.boundingBox()
+  await locate.tap()
+  await modal.getByText(/STARTPUNKT FIXIERT/).waitFor()
+  await page.touchscreen.tap(tap.x+tap.width/2,tap.y+tap.height/2)
+  await modal.locator('.runnit-host-setup-create:enabled').waitFor()
+  assert.deepEqual(await watches(),[...original,0,0])
+  assert.equal(await modal.locator('[aria-pressed=true] strong').textContent(),'100')
+  assert.match(await modal.innerText(),new RegExp(meters+' (m|M)'))
+  assert.ok(await modal.getByRole('button',{name:/Challenge erstellen/i}).isEnabled())
+  assert.equal(writes,0,'recovering the location must not post a draft')
+  await page.screenshot({path:join(output,'recovered.jpg'),quality:95})
   await page.evaluate(()=>window.silenceGps=true)
   await modal.getByText(/LETZTER GPS-PUNKT/).waitFor()
   await page.screenshot({path:join(output,'old-form.jpg')})
@@ -141,5 +198,5 @@ try{
     await page.getByRole('button',{name:'Startpunktwahl abbrechen'}).tap()
   }
   assert.deepEqual(errors,[])
-  console.log('PASS synthetic vector tiles, GPS, 3D and 2D at two widths',{tiles:district.tiles,buildings:district.buildings,output})
+  console.log('PASS host draft after offline session and GPS denial, synthetic vector tiles, GPS, 3D and 2D at two widths',{tiles:district.tiles,buildings:district.buildings,output})
 }finally{await browser.close()}
