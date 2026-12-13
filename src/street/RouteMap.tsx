@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { LocateFixed, MapPinPlus, Maximize, Minus, Plus, RefreshCw } from 'lucide-react'
 import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../lib/mapDaylight'
 import { readPosition } from './position'
+import { streetAuthPulse } from './sessionPulse'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
 import { validPoint, type Point } from './geometry'
 import { routePins } from './mapPins'
@@ -115,6 +116,7 @@ export default function RouteMap(props: Props) {
   const [position, locateAt] = useState<Position>()
   const [overview, setOverview] = useState(!points.length && !stops.length)
   const request = useRef<AbortController>()
+  const resumeAt = useRef(0)
   const positioned = useRef(false)
   const savedCamera = useRef<{center:Point, zoom:number, pitch:number, bearing:number}>()
   function retry() {
@@ -126,9 +128,34 @@ export default function RouteMap(props: Props) {
   }
   latest.current = props
 
-  useEffect(() => {
-    if (!showLocation) {wait(false);locateAt(undefined)}
-    return () => request.current?.abort()
+  useLayoutEffect(() => {
+    // A one-shot GPS callback can arrive after switching tabs. Retire it
+    // before it can move the camera and request tiles around that fix.
+    // The editor owns the confirmed stops; only the temporary pin expires.
+    // Some browsers can return a recent device sample even with maximumAge
+    // zero. Never accept a sample acquired before the last privacy boundary.
+    const boundary = () => {resumeAt.current = Date.now()}
+    const retire = () => {
+      boundary()
+      request.current?.abort()
+      request.current = undefined
+      wait(false)
+      locateAt(undefined)
+    }
+    if (!showLocation) {retire();return}
+    const visibility = () => document.visibilityState === 'visible' ? boundary() : retire()
+    const account = (event:StorageEvent) => {if (event.key === streetAuthPulse) retire()}
+    window.addEventListener('pagehide', retire)
+    window.addEventListener('pageshow', boundary)
+    window.addEventListener('storage', account)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      request.current?.abort()
+      window.removeEventListener('pagehide', retire)
+      window.removeEventListener('pageshow', boundary)
+      window.removeEventListener('storage', account)
+      document.removeEventListener('visibilitychange', visibility)
+    }
   }, [showLocation])
 
   useEffect(() => {
@@ -341,17 +368,15 @@ export default function RouteMap(props: Props) {
     el.setAttribute('aria-label','Dein GPS-Standort')
     const marker = map.current && new Marker({element:el}).setLngLat(position.point).addTo(map.current)
     const expires = position.sampledAt + OWN_GPS_MAX_FIX_AGE_MS
-    const expire = () => {if (Date.now() >= expires) locateAt(undefined)}
     const timer = window.setTimeout(() => locateAt(undefined), Math.max(0,expires-Date.now()))
-    document.addEventListener('visibilitychange', expire)
     return () => {
       marker?.remove()
       window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', expire)
     }
   }, [position, showLocation, revision])
 
   function locate() {
+    if (document.visibilityState !== 'visible') return
     if (!navigator.geolocation) {warn('Standort nicht verfügbar.');return}
     request.current?.abort()
     const c = request.current = new AbortController()
@@ -363,12 +388,14 @@ export default function RouteMap(props: Props) {
         : 'Kein aktueller Standort. Prüfe deine GPS-Freigabe oder verschiebe die Karte.')
     }
     wait(true)
+    locateAt(undefined)
     warn('')
     readPosition(({coords,timestamp}) => {
+      if (document.visibilityState !== 'visible') {wait(false);return}
       const point: Point = [coords.longitude,coords.latitude]
       const age = Date.now()-timestamp
       if (!validPoint(point) || !Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
-        !Number.isFinite(age) || age < -5000 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
+        !Number.isFinite(age) || timestamp < resumeAt.current || age < 0 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
       positioned.current = true
       setOverview(false)
       locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
@@ -413,7 +440,9 @@ export default function RouteMap(props: Props) {
     {notice && <p role="status" className="st-note">{notice}</p>}
     {change && <>
       {position && showLocation && <button type="button" className="aero-button" onClick={() => {
-        if (Date.now()-position.sampledAt > OWN_GPS_MAX_FIX_AGE_MS) {locateAt(undefined);warn('Bitte Standort aktualisieren.');return}
+        if (!request.current || document.visibilityState !== 'visible') return
+        const age = Date.now()-position.sampledAt
+        if (age < 0 || age > OWN_GPS_MAX_FIX_AGE_MS) {locateAt(undefined);warn('Bitte Standort aktualisieren.');return}
         change([...stops,position.point])
       }}><MapPinPlus size={17}/>Standort als {stops.length ? 'Wegpunkt' : 'Start'}</button>}
       <details className="rt-manual">
