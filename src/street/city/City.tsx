@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,useLocation,useSearchParams} from 'react-router-dom'
-import {Check,ChevronLeft,ChevronRight,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
+import {ArrowUpRight,Check,ChevronLeft,ChevronRight,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
 import {Wordmark, SprintNumber} from '../ui/Home'
 import Runner from '../motion/Runner'
 import {Badge,profilePath} from '../social/shared'
@@ -142,6 +142,29 @@ function Post({id,body}:{id:string,body:string}){
     <div><b>{id===me?'Du':p.name}</b> {body}</div>
   </div>
 }
+function MeetingPoint({event}:{event?:typeof events[number]}){
+  const [x,y]=event?locations[event.id].anchor:[412,262]
+  // Use the same photo and anchors as the discovery map. The crop follows
+  // the venue, including the bridge near the north edge of the aerial.
+  const viewport=event?[x-150,y-62,300,124]:[x-232,y-148,464,296]
+  return <Link className="ct-meeting" to={event?'/map?pin='+event.id:'/routes'}>
+    <div>
+      <small>{event?<Flag size={15}/>:<Route size={16}/>}{event?'Treffpunkt':'Street Route'}</small>
+      <b>{event?.site??courses[0].name}</b>
+      <span>{event?day(event.time)+' · '+clock(event.time)+' Uhr':<>
+        {courses[0].km} km · <ArrowUpRight size={15} aria-label="Anstieg"/> {courses[0].up} m
+      </>}</span>
+    </div>
+    <svg viewBox={viewport.join(' ')} aria-hidden="true">
+      <image width="850" height="424" href="/street/track-field.webp"/>
+      {event?<g fill="#ccff13" stroke="#031e3f" strokeWidth="4">
+        <circle cx={x} cy={y} r={31} opacity=".45"/>
+        <circle cx={x} cy={y} r={14}/>
+      </g>:<path d={courses[0].path} stroke="#caff17" fill="none" strokeWidth="7" strokeLinejoin="round"/>}
+    </svg>
+    <ChevronRight size={22} aria-hidden/>
+  </Link>
+}
 function Poll(){
   const [choice,choose]=useState(vote)
   return <div className="aero-glass ct-poll">
@@ -186,13 +209,16 @@ function Chat(){
           <Link className="ct-photo" to="/demo?distance=60&duel=1" state={{fromPicker:true}}><Zap/>60 m · Ghost-Duell</Link></>:
           group?<><Post id="tim" body="Wer läuft nach dem Cup noch eine Runde?"/>
             <Post id="elena" body="Bleichwiese! Die letzte Kurve gehört mir."/>
-            <Link className="ct-photo" to="/routes"><Route/>Bleichwiese Loop · 2,84 km</Link>
+            <MeetingPoint/>
             <Post id={me} body="Bin dabei. Wann starten wir?"/>
             <Poll/></>:<>
             <Post id="jonas" body={room==='night'?'Unter Flutlicht. Wer knackt meine 10,74?':'60 m an der Bleichwiese. Seid ihr bereit?'}/>
             <Post id="elena" body={room==='night'?'Ich probier’s. Tim bringt die Crew mit!':'7,12 s sind zu schlagen. Wer traut sich?'}/>
-            <Link className="ct-photo" to={'/map?pin='+event.id}><Flag/>{day(event.time)} · {event.site} · {clock(event.time)} Uhr</Link>
-            <Join event={event}/></>}
+            <MeetingPoint event={event}/>
+            <div className="ct-actions">
+              <Link className="aero-button" to={'/demo?distance='+event.distance} state={{fromPicker:true}}><Zap size={16}/>{event.distance} m testen</Link>
+              <Join event={event}/>
+            </div></>}
         {messages.map((text,i)=><Post key={i} id={me} body={text}/>)}
       </section>
       <form className="ct-compose" onSubmit={e=>{

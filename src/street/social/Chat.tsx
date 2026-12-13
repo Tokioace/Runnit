@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
 import { api } from '../api';
@@ -10,10 +10,9 @@ import Runner from '../motion/Runner';
 export default function Chat({me,room}:{me:string,room:string}) {
   const [query]=useSearchParams();
   const [tab,setTab]=useState(query.has('duel')?'Rennen':query.has('route')?'Route':'Chat');
-  const [before,setBefore]=useState<number|undefined>(()=>{
-    const marker=Number(query.get('post'));
-    return Number.isSafeInteger(marker)&&marker>0&&marker<Number.MAX_SAFE_INTEGER?marker+1:undefined;
-  });
+  const marker=Number(query.get('post'));
+  const target=Number.isSafeInteger(marker)&&marker>0&&marker<Number.MAX_SAFE_INTEGER?marker:undefined;
+  const [before,setBefore]=useState<number|undefined>(target ? target+1 : undefined);
   const {value:t,status,accessLost,act,busy,setFeedback}=useSocial<Thread>('thread',{room,before},before?15000:2500);
   const [message,setMessage]=useState('');
   const [invite,setInvite]=useState('');
@@ -24,6 +23,15 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const last=t?.posts[t.posts.length-1]?.id;
   const seen=useRef(0);
   const log=useRef<HTMLDivElement>(null);
+  const linked=!!target && before===target+1;
+  useLayoutEffect(()=>{
+    // The thread page ends at the requested post. Scroll only the log and
+    // only on arrival. Reading an older plan never marks newer replies seen.
+    const list=log.current;
+    if(!list || tab!=='Chat' || !linked || !last)return;
+    const item=list.lastElementChild;
+    if(item)list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top-4;
+  },[tab,linked,last]);
   useEffect(()=>{
     if(!accessLost)return;
     setMessage('');
@@ -78,10 +86,11 @@ export default function Chat({me,room}:{me:string,room:string}) {
         <svg width="0" height="0" aria-hidden="true" className="soc-symbols">
           <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={me} head/></symbol></defs>
         </svg>
-        <div ref={log} className="soc-log" role="log" aria-label="Nachrichten">
+        <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" data-linked={linked && last===target || undefined}>
           {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
           {t.posts.map(p=><Bubble portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
-          {!last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
+          {linked && last!==target ? <p role="status">Dieser Beitrag ist nicht mehr verfügbar.</p> :
+            !last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
         </div>
         {before?<button className="aero-button" onClick={showLatest}>Zum aktuellen Chat</button>:<>
           <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();send('text',{text:message})}}>
@@ -149,9 +158,10 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
   const plan=times&&<div className="soc-poll">
     <b><CalendarClock size={18}/>{modeName[mode]}{distance?' · '+distance+' m':''} · {p.cancelled?'Abgesagt':'Startzeit'}</b>
     {!p.cancelled&&<>
-      <div className="soc-tools">{times.map((time,i)=><button key={time} className="aero-button" disabled={time<=Date.now()}
+      <div className="soc-slots">{times.map((time,i)=><button key={time} className="aero-button" disabled={time<=Date.now()}
         aria-pressed={p.votes.some(v=>v.id===me&&v.choice===i)} onClick={()=>act('vote',{post:p.id,choice:i})}>
-        {stamp(time)} · {p.votes.filter(v=>v.choice===i).length}</button>)}</div>
+        <time dateTime={new Date(time).toISOString()}>{stamp(time)}</time>
+        <small><UsersRound size={14} aria-hidden/>{p.votes.filter(v=>v.choice===i).length}</small></button>)}</div>
       {p.votes.map(v=><small key={v.id}>{v.name} · {v.choice===-1?'abgelehnt':stamp(times[v.choice])}</small>)}
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
@@ -174,7 +184,7 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
         </Link>
         {mine&&<button className="aero-button" onClick={()=>act('cancel',{post:p.id})}>Freigabe zurückziehen</button>}
       </>)}
-      {p.body.route&&(p.route?<Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(p.route.id)}><MapPin size={20}/>{p.route.name} · {(p.route.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} km ›</Link>:'Strecke nicht verfügbar')}
+      {p.body.route&&(p.route?<Link className="soc-route-post" to={'/routes?id='+encodeURIComponent(p.route.id)}><MapPin size={20}/><span>{p.route.name}<br/>{(p.route.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} km ›</span></Link>:'Strecke nicht verfügbar')}
       {plan}
     </div>
     {!mine&&<button className="soc-report" aria-label="Nachricht melden" onClick={()=>{

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BellOff, CalendarClock, ChevronRight, Crown, Dna, LockKeyhole, Mail as Envelope, MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from 'lucide-react';
-import { Badge, Login, Screen, Tabs, socialDistance, modeName, profilePath, sec, stamp, useSocial,
+import { Badge, Login, Screen, Tabs, eventPath, socialDistance, modeName, profilePath, sec, stamp, useSocial,
   type Account,type Action,type Inbox,type Person,type Settings } from './shared';
 import Chat from './Chat';
 
@@ -9,7 +9,7 @@ export default function Rivals({userId}:Account) {
   const [query]=useSearchParams();
   if(!userId) return <Login/>;
   const room=query.get('room');
-  return room?<Chat key={userId+room} me={userId} room={room}/>:<Mail key={userId+query.toString()} me={userId}/>;
+  return room?<Chat key={JSON.stringify([userId,room,query.get('post')])} me={userId} room={room}/>:<Mail key={userId+query.toString()} me={userId}/>;
 }
 function Mail({me}:{me:string}) {
   const [query]=useSearchParams();
@@ -38,7 +38,7 @@ function Mail({me}:{me:string}) {
     {value && tab==='Inbox'&&<>
       {query.has('route')&&<p>Chat wählen, um deine öffentliche Strecke zu teilen.</p>}
       {value.next&&<section className="aero-glass"><h2><CalendarClock size={20}/> Nächster Termin</h2>
-        <Link className="soc-line" to={target(value.next.room)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
+        <Link className="soc-line" to={eventPath(value.next)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
       </section>}
       {value.notices.length>0&&<section className="aero-glass"><h2><Crown size={20}/> Rekordwechsel</h2>
         {value.notices.map(n=><div className="soc-line" key={n.id}>
@@ -76,7 +76,7 @@ function Mail({me}:{me:string}) {
         <p>Rennanfragen und Crew-Termine erscheinen hier.</p>
         <button className="aero-cta" onClick={()=>setTab('Inbox')}><MessageCircle size={19}/> Im Chat planen</button>
       </>}
-      {value.events.map(e=><Link className="soc-line" key={e.id} to={target(e.room)+'&post='+e.id}>
+      {value.events.map(e=><Link className="soc-line" key={e.id} to={eventPath(e)}>
         <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
           <small>{stamp(e.time)} · {e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
       </Link>)}

@@ -95,6 +95,23 @@
 }
 .ct-messages>small {color:#b4edff;margin-top:-5px}
 .ct-messages .ct-photo {min-height:clamp(72px,13dvh,118px)}
+.ct-messages>.ct-photo {flex:none}
+.ct-meeting {
+  position:relative;display:grid;grid-template-columns:1fr 40%;align-items:center;
+  background:linear-gradient(125deg,#135281,#021c3c 60%);isolation:isolate;
+  border:1px solid #9defff;border-radius:20px 10px;overflow:hidden;
+  box-shadow:inset 0 1px 3px #daf8ffad,0 3px 6px #001c3a99;
+}
+.ct-meeting>div {display:grid;gap:4px;padding:12px}
+.ct-meeting small {display:flex;align-items:center;gap:5px;color:var(--aero-lime);text-transform:uppercase}
+.ct-meeting b {font-weight:860;font-size:1.04em}
+.ct-meeting span {color:#b4edff;font-size:.88em}
+.ct-meeting span svg {display:inline;vertical-align:-.2em}
+.ct-meeting>svg:first-of-type {
+  width:45%;height:100%;position:absolute;right:0;z-index:-1;
+  mask-image:linear-gradient(90deg,transparent,#000 22%);
+}
+.ct-meeting>svg:last-child {justify-self:end;margin:0 6px;background:#011936bc;border-radius:20px}
 /* Keep the map and its touch targets stationary while switching between a
    record and an event. Allow extra vertical space if text scales up. */
 .ct-venue {min-height:clamp(166px,calc(82px + 22vw),190px)}

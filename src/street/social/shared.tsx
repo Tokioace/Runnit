@@ -45,6 +45,13 @@ export function DuelLink({id,distance,label,board}:{id:string,distance:number,la
     <Swords size={18}/>{label}</Link>;
 }
 export const profilePath=(id:string)=>'/community-profile/'+encodeURIComponent(id);
+// Demo events have a room of their own. A saved crew plan instead points
+// to its post, including plans older than the most recent page of messages.
+export function eventPath(event:{room:string,id?:number}){
+  const query=new URLSearchParams({room:event.room});
+  if(event.id && Number.isSafeInteger(event.id) && event.id>0)query.set('post',String(event.id));
+  return '/rivals?'+query;
+}
 export function useSocial<T>(action:string,data:object={},delay=0) {
   const args=JSON.stringify(data);
   const key=action+args;

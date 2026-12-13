@@ -26,6 +26,10 @@ export const events=[
   {id:'sunset',title:'Sunset Cup',site:'Bleichwiese',distance:60,time:+evening,joined:7,max:12},
   {id:'night',title:'Night Dash',site:'Murrbrücke',distance:100,time:+night,joined:11,max:16},
 ]
+function nextEvent(){
+  const event=events.find(e=>e.time>Date.now())
+  return event && {room:event.id,title:event.title,time:event.time,distance:event.distance}
+}
 export const clock=(time:number)=>new Date(time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
 export const person=(id?:string)=>runners.find(p=>p.id===id)??runners[1]
 export const stamp=(n:number)=>(n/1000).toFixed(2).replace('.',',')+' s'
@@ -105,7 +109,7 @@ export function localRead(action:string,{id=me,distance=100,scope,season,compare
     case 'social.profile':return profile(id,distance,compare)
     case 'social.board':return board(distance,scope,season)
     case 'social.inbox':return {rooms:[{name:'Murr Crew',unread:3,muted:false}],invites:[],
-      notices:[{name:'JonasM',ms:10740,distance:100}],next:{...events[0],room:'crew'}}
+      notices:[{name:'JonasM',ms:10740,distance:100}],next:nextEvent()}
     case 'summary':return {runs:history()}
     case 'run.read':
     case 'run.review':{

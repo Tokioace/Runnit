@@ -175,13 +175,16 @@
 .sr-tile strong { font:italic 820 clamp(1.1rem,4.9vw,1.62rem)/1.14 var(--aero-font); color:var(--aero-lime); margin-top:auto; }
 .sr-rivals {
   padding-right:21px;
+  background:linear-gradient(125deg,#135881,#032647 61%,#14517b);
+}
+.sr-rivals[data-art=rivals] {
   background:linear-gradient(96deg,#041f3cfa 4%,#02264bde 35%,#07345631 76%),linear-gradient(0deg,#00172b9c,transparent 32%),url('/street/face-off.webp') 7% 50%/auto 100%,#11395a;
 }
 .sr-rivals > svg { position:absolute; right:1px; bottom:6px; height:18px; }
 .sr-rivals h2 { flex-wrap:wrap; }
 .sr-rivals h2 span { color:var(--aero-cyan); font-size:.91em; text-transform:none; white-space:nowrap; }
 .sr-rivals strong { color:white; text-shadow:0 1px 4px #001837,0 0 8px #002345; }
-.sr-rivals:has(h2 span) { background-image:linear-gradient(90deg,#042548fa,#002844ab 54%,#07345638),url('/street/bay-crew.webp'); background-size:cover; background-position:center; }
+.sr-rivals[data-art=crew] { background-image:linear-gradient(90deg,#042548fa,#002844ab 54%,#07345638),url('/street/bay-crew.webp'); background-size:cover; background-position:center; }
 .sr-rivals:has(h2 span) strong { font-size:clamp(1rem,4.5vw,1.5rem); }
 .sr-rivals p { color:var(--aero-lime);font-weight:680; }
 .sr-records {

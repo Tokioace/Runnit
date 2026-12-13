@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
-import { Badge, profilePath, stamp } from '../social/shared';
+import { Badge, eventPath, profilePath, stamp } from '../social/shared';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { formatRaceTime } from '../../lib/runnerHistory';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -21,7 +21,7 @@ type Inbox = {
   rooms: { name: string; unread: number; muted: boolean }[];
   invites: unknown[];
   notices?: {name:string,ms:number,distance:number,route?:string}[];
-  next?: { room: string; title: string; distance: number | null; time: number };
+  next?: { room: string; id?: number; title: string; distance: number | null; time: number };
 };
 type Profile = {
   medals: Award[];
@@ -42,6 +42,7 @@ export function useSnapshot(userId?: string, includeInbox = true) {
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
+    let expiry: number | undefined;
     setFailed(false);
     const queue = createFinishRefresh(async () => {
       const [profile, inbox]: [Profile?, Inbox?] = await Promise.all([
@@ -51,6 +52,13 @@ export function useSnapshot(userId?: string, includeInbox = true) {
       if (live) {
         setSnapshot({ profile, inbox });
         setFailed(false);
+        window.clearTimeout(expiry);
+        // Only refresh when this plan rolls over. A hidden tab already
+        // refreshes on its return. Never ask again for an expired reminder.
+        const delay=(inbox?.next?.time ?? 0)-Date.now();
+        if(delay>0 && delay<2147483647)expiry=window.setTimeout(()=>{
+          if(live && !document.hidden)read();
+        },delay+1);
       }
     }, () => {
       if (live) {
@@ -61,7 +69,7 @@ export function useSnapshot(userId?: string, includeInbox = true) {
     const read = () => { void queue.refresh(true); };
     const close = subscribeVisibleRefresh(read, window, document);
     read();
-    return () => { live = false; queue.close(); close(); controller.abort(); };
+    return () => { live = false; window.clearTimeout(expiry); queue.close(); close(); controller.abort(); };
   }, [userId, attempt, includeInbox]);
   return { snapshot, failed, refresh: () => retry(previous => previous + 1) };
 }
@@ -179,6 +187,7 @@ function Dashboard({ userId, name }: HomeProps) {
   const race = 'distance='+distance+'&mode='+mode.id;
   useEffect(() => rememberSprint(race), [race]);
   const next = inbox?.next && inbox.next.time > Date.now() ? inbox.next : null;
+  const pending = !!userId && !snapshot && !failed;
   const nickname = name?.trim() || 'Runner';
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
   const takeover = inbox?.notices?.[0];
@@ -243,7 +252,8 @@ function Dashboard({ userId, name }: HomeProps) {
               <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
             </div>
           </section>
-          <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>
+          <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : '/rivals'}
+            data-art={pending ? 'loading' : next ? 'crew' : 'rivals'} aria-busy={pending}>
             <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord geknackt':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
             <p>{next ? stamp(next.time) : takeover ? Math.round(takeover.distance)+' m · '+formatRaceTime(takeover.ms) : alerts ? 'Meldungen lesen' : 'Duell vereinbaren'}</p>

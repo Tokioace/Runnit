@@ -9,6 +9,7 @@ const errors = []
 const sizes = [[320,568],[375,667],[375,812],[390,664],[390,844],[393,852],[402,874],[414,896],[430,932],[440,956],
   [667,375],[844,390],[932,430]]
 const guestRow = (distance,id,ms) => ({distance,user_id:id,name:id,ms})
+const artRequests = []
 
 async function home(path, respond) {
   const page = await browser.newPage({baseURL:origin,viewport:{width:390,height:844},
@@ -18,6 +19,7 @@ async function home(path, respond) {
   await page.route('**/*',async route=>{
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
+    if(path==='/city' && /\/(face-off|bay-crew)\.webp$/.test(url.pathname))artRequests.push(url.pathname)
     if (url.pathname !== '/api/street') return route.continue()
     const {action,data} = route.request().postDataJSON()
     const response = await respond?.(action,data)
@@ -120,6 +122,8 @@ try {
   await runner.close()
 
   const demo = await home('/city')
+  await demo.locator('.sr-rivals[data-art=crew]').waitFor()
+  assert.equal(await demo.locator('.sr-rivals').getAttribute('href'),'/city/rivals?room=sunset')
   for (const [width,height] of sizes) {
     await demo.setViewportSize({width,height})
     const initial=await layout(demo)
@@ -142,6 +146,7 @@ try {
     }
   }
   await choose(demo,60)
+  assert.deepEqual(artRequests,['/street/bay-crew.webp'],'only the selected crew image should load on the demo home')
   await demo.locator('.sr-records').click()
   await demo.waitForURL('/city/stats?distance=60')
   await demo.locator('.st-filters [aria-pressed=true]').filter({hasText:'60 m'}).waitFor()
