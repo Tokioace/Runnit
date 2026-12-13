@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
+import { ArrowDown, CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
 import { api } from '../api';
 import { Badge, Screen, Tabs, socialDistance, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
@@ -22,6 +22,11 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const portrait=useId();
   const last=t?.posts[t.posts.length-1]?.id;
   const seen=useRef(0);
+  const displayed=useRef(0);
+  const [unread,setUnread]=useState(false);
+  // A thread refresh is a sliding window. Its first row can disappear
+  // while a runner is reading, including on iOS without scroll anchoring.
+  const reading=useRef<{id:string,offset:number}|null>(null);
   const log=useRef<HTMLDivElement>(null);
   const linked=!!target && before===target+1;
   useLayoutEffect(()=>{
@@ -29,7 +34,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
     // only on arrival. Reading an older plan never marks newer replies seen.
     const list=log.current;
     if(!list || tab!=='Chat' || !linked || !last)return;
-    const item=list.lastElementChild;
+    const item=list.firstElementChild?.lastElementChild;
     if(item)list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top-4;
   },[tab,linked,last]);
   useEffect(()=>{
@@ -39,23 +44,71 @@ export default function Chat({me,room}:{me:string,room:string}) {
     setPeer(undefined);
     setTab('Chat');
     seen.current=0;
+    displayed.current=0;
+    reading.current=null;
+    setUnread(false);
   },[accessLost]);
   const showLatest=()=>{
+    reading.current=null;
+    setUnread(false);
     setTab('Chat');setBefore(undefined);
     if(log.current) log.current.scrollTop=log.current.scrollHeight;
   };
-  useEffect(()=>{
-    if(tab!=='Chat' || !last || before) return;
+  useLayoutEffect(()=>{
+    const list=log.current;
+    if(!list||tab!=='Chat'||!last||before||accessLost)return;
     const c=new AbortController();
+    let pending=false;
     const markRead=()=>{
-      if(document.hidden||seen.current>=last) return;
-      if(log.current) log.current.scrollTop=log.current.scrollHeight;
-      api('social.seen',{room,post:last},c.signal).then(()=>{seen.current=last}).catch(()=>{});
+      if(document.hidden||reading.current)return;
+      displayed.current=Math.max(displayed.current,last);
+      if(pending||seen.current>=last)return;
+      pending=true;
+      api('social.seen',{room,post:last},c.signal).then(()=>{
+        if(!c.signal.aborted)seen.current=last;
+      }).catch(()=>{}).finally(()=>{pending=false});
     };
-    markRead();
-    document.addEventListener('visibilitychange',markRead);
-    return ()=>{c.abort(); document.removeEventListener('visibilitychange',markRead)};
-  },[room,last,before,tab]);
+    const remember=()=>{
+      if(list.scrollHeight-list.clientHeight-list.scrollTop<=4){
+        reading.current=null;
+        setUnread(false);
+        markRead();
+        return;
+      }
+      for(const row of list.querySelectorAll<HTMLElement>('[data-message]')){
+        if(row.offsetTop+row.offsetHeight>list.scrollTop){
+          reading.current={id:row.dataset.message!,offset:row.offsetTop-list.scrollTop};
+          break;
+        }
+      }
+    };
+    const restore=()=>{
+      if(document.hidden)return;
+      const anchor=reading.current;
+      if(anchor){
+        const row=list.querySelector<HTMLElement>('[data-message="'+anchor.id+'"]');
+        list.scrollTop=row?row.offsetTop-anchor.offset:0;
+        setUnread(last>displayed.current);
+      }else{
+        list.scrollTop=list.scrollHeight;
+        markRead();
+      }
+    };
+    restore();
+    // Changes above the viewport (votes, voice player, rotation) do not
+    // necessarily change the last ID. Watch the window, not every post.
+    const sizes=new ResizeObserver(restore);
+    sizes.observe(list);
+    if(list.firstElementChild)sizes.observe(list.firstElementChild);
+    list.addEventListener('scroll',remember,{passive:true});
+    document.addEventListener('visibilitychange',restore);
+    return ()=>{
+      c.abort();
+      sizes.disconnect();
+      list.removeEventListener('scroll',remember);
+      document.removeEventListener('visibilitychange',restore);
+    };
+  },[room,last,before,tab,accessLost]);
   useEffect(()=>{
     const c=new AbortController();
     api<Inbox>('social.inbox',{},c.signal).then(v=>setMuted(!!v.rooms.find(r=>r.id===room)?.muted)).catch(()=>{});
@@ -87,15 +140,20 @@ export default function Chat({me,room}:{me:string,room:string}) {
           <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={me} head/></symbol></defs>
         </svg>
         <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" data-linked={linked && last===target || undefined}>
-          {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
-          {t.posts.map(p=><Bubble portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
-          {linked && last!==target ? <p role="status">Dieser Beitrag ist nicht mehr verfügbar.</p> :
-            !last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
+          <div className="soc-window">
+            {t.posts.length===50&&<button className="aero-button" onClick={()=>setBefore(t.posts[0].id)}>Frühere Nachrichten</button>}
+            {t.posts.map(p=><Bubble portrait={portrait} key={p.id} room={room} p={p} me={me} act={control} report={()=>setFeedback('Meldung lokal für die Moderation erfasst.')}/>)}
+            {linked && last!==target ? <p role="status">Dieser Beitrag ist nicht mehr verfügbar.</p> :
+              !last&&<div className="soc-hello"><MessageSquare size={34}/><b>Noch keine Nachrichten.</b><span>Schlag eine Strecke vor oder plane ein Rennen.</span></div>}
+          </div>
         </div>
         {before?<button className="aero-button" onClick={showLatest}>Zum aktuellen Chat</button>:<>
           <form className="soc-tools soc-compact" onSubmit={e=>{e.preventDefault();send('text',{text:message})}}>
+            {unread&&<button type="button" className="soc-new" aria-label="Neue Nachrichten" onClick={showLatest}>
+              <ArrowDown size={18} aria-hidden/>Neu
+            </button>}
             <input maxLength={1000} value={message} disabled={busy} onChange={e=>setMessage(e.target.value)}
-              placeholder="Nachricht schreiben …" aria-label="Nachricht"/>
+              placeholder={unread?'Antwort …':'Nachricht schreiben …'} aria-label="Nachricht"/>
             <button disabled={busy||!message.trim()} className="aero-cta" aria-label="Senden"><Send size={20} fill="currentColor"/></button>
           </form>
           <details><summary>Sprachnachricht, Profil oder Ergebnis</summary>
@@ -169,7 +227,7 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
       </div>
     </>}
   </div>;
-  return <article className={mine?'soc-post own':'soc-post'}>
+  return <article data-message={p.id} className={mine?'soc-post own':'soc-post'}>
     <Link to={profilePath(p.author)}>
       {mine?<svg className="soc-badge" aria-hidden="true" viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>:<Badge name={p.name}/>}
       <b>{p.name}</b> <time dateTime={new Date(p.at).toISOString()}>{stamp(p.at)}</time></Link>

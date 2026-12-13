@@ -488,6 +488,7 @@ svg.soc-badge { padding:2px; }
   padding:10px;
 }
 .soc-log {
+  position:relative;overflow-anchor:none;overscroll-behavior:contain;
   overflow:auto;
   padding:2px 3px 7px;
   scrollbar-width:thin;
@@ -720,4 +721,45 @@ svg.soc-badge { padding:2px; }
   .soc-standings .soc-head {align-items:center}
   .soc-board-lock span {font-size:.93rem}
   .soc-board-lock small {font-size:.84rem}
+}
+
+/* The newest reply never sits underneath the jump action. */
+.soc-window {display:flow-root}
+.soc-log .soc-post {margin-bottom:10px}
+.soc-post .soc-text {position:relative}
+.soc-text::before {
+  content:"";position:absolute;top:3px;left:-6px;
+  background:#a4ecff;clip-path:polygon(0 0,100% 20%,100% 100%);width:8px;height:10px
+}
+.own .soc-text::before {left:auto;right:-6px;transform:scaleX(-1);background:var(--aero-lime)}
+.soc-log .soc-post > a:first-child {color:#b4edff}
+.soc-log .soc-post.own > a:first-child {color:#dbff83}
+.soc-chat .soc-conversation .soc-compact {flex-wrap:nowrap;gap:4px}
+.soc-chat .soc-conversation .soc-new {
+  display:flex;align-items:center;justify-content:center;gap:2px;min-height:44px;
+  padding:0 6px;width:auto;font:italic 780 .91rem/1 var(--aero-font);
+  color:#edfcff;border:1px solid #9deeff;border-radius:22px;
+  background:linear-gradient(#2c9de1,#00508c 53%,#073968);
+}
+.soc-new svg {color:var(--aero-lime)}
+@media(min-width:560px) and (max-height:540px) and (orientation:landscape) {
+  .soc-chat .soc:has(.soc-conversation) {
+    display:grid;max-width:980px;
+    grid-template-columns:minmax(210px,37fr) minmax(0,63fr);
+    grid-template-rows:auto auto 1fr auto;gap:6px 10px
+  }
+  .soc-chat .soc-head {align-self:start;gap:6px}
+  .soc-chat .soc-head h1 {font-size:1.15rem}
+  .soc-chat .soc-team-emblem {display:none}
+  .soc-chat .soc-head>div {flex:1}
+  .soc-chat .soc-tabs {grid-area:2/1}
+  .soc-chat .soc-tabs button {font-size:.82rem;padding-inline:0;min-width:44px}
+  .soc-chat .soc-pair {grid-area:4/1;align-self:end}
+  .soc-chat .soc-pair button {flex-basis:100%}
+  .soc-chat .soc > .soc-conversation {
+    grid-area:1/2/5/3;min-height:0;
+    background:linear-gradient(130deg,#033869ed,#0229569c 46%,#07588070)
+  }
+  .soc-chat .soc-conversation .soc-log {min-height:4rem;flex:1 1 4rem}
+  .soc-chat .soc-conversation:has(details[open]) {overflow-y:auto;overscroll-behavior:contain}
 }

@@ -84,6 +84,43 @@ try{
     await log.getByText('Treffpunkt am Brunnen').waitFor()
     await shot('latest')
     assert.deepEqual(seen,[{room,post:123}])
+    // A real poll window drops the first row when the next one arrives.
+    // The visible message should keep its position, even after this shift.
+    const anchor=log.getByText('Trainingsrunde 101',{exact:true})
+    await anchor.evaluate(b=>b.scrollIntoView({block:'center'}))
+    await page.waitForTimeout(140)
+    const previousY=(await anchor.boundingBox()).y
+    posts.push({...posts.at(-1),id:124,at:now,body:{text:'Wer bringt die Musik?'}})
+    await log.getByText('Wer bringt die Musik?').waitFor({state:'attached'})
+    await page.waitForTimeout(240)
+    await shot('reading')
+    Object.assign(posts[85],{kind:'plan',votes:[{...me,choice:0}],body:{mode:'solo',distance:100,times:[time,time+1800000]}})
+    await log.locator('.soc-poll').waitFor({state:'attached'})
+    await page.waitForTimeout(140)
+    const afterY=(await anchor.boundingBox()).y
+    console.log('Reading position and seen receipts',previousY,afterY,seen.length)
+    assert.ok(Math.abs(afterY-previousY)<2,'New message moved the reading position')
+    assert.deepEqual(seen,[{room,post:123}])
+    const jump=page.getByRole('button',{name:'Neue Nachrichten'})
+    for(const [width,height] of [[320,504],[568,320],[844,390],[390,844],[375,667]]){
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(130)
+      await shot('notice'+width)
+      const missed=await page.locator('.soc-new,.soc-compact input,.soc-compact button,.soc-pair button').evaluateAll(nodes=>nodes.filter(el=>{
+        const box=el.getBoundingClientRect()
+        return box.height<44||box.bottom>document.querySelector('.aero-base').getBoundingClientRect().top+1||
+          !el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+      }).map(el=>el.outerHTML.slice(0,100)))
+      assert.deepEqual(missed,[],String(width))
+      assert.equal(seen.length,1)
+    }
+    await Promise.all([
+      page.waitForResponse(r=>r.url()===origin+'/api/street'&&r.request().postDataJSON().action==='social.seen'),
+      jump.tap()
+    ])
+    await jump.waitFor({state:'hidden'})
+    assert.deepEqual(seen,[{room,post:123},{room,post:124}])
+    await shot('unread')
     posts.splice(id-1,1)
     await page.goto(link)
     await log.getByRole('status').filter({hasText:'nicht mehr verfügbar'}).waitFor()
@@ -92,7 +129,7 @@ try{
     await page.goto(link)
     await page.locator('.soc-locked').waitFor()
     assert.equal(await log.count(),0)
-    assert.equal(seen.length,1)
+    assert.equal(seen.length,2)
     // Let the display clock pass the slot without tapping or revisiting Home.
     await page.clock.install({time:new Date(now)})
     await page.goto('/')
@@ -107,6 +144,6 @@ try{
   assert.deepEqual(errors,[])
   console.log(baseline?'Captured crew baseline':'PASS Home → earlier poll in view, latest chat read only on request, revoked link blocked')
 }catch(error){
-  console.error(page.url(),errors,reads,seen,await page.locator('body').innerText())
+  console.error(page.url(),errors,reads,seen)
   throw error
 }finally{await browser.close()}
