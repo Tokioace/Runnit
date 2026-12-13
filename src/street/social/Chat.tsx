@@ -317,10 +317,11 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
   const mode=p.body.mode || (p.body.route?'route':'duel');
   const start=mode==='duel'?'/map?distance='+distance:mode==='route' ? p.route&&'/routes?run='+encodeURIComponent(p.route.id)+'&duel=1':'/ghost-run?mode='+mode+'&distance='+distance;
   const privateDuel=direct&&Boolean(times)&&mode==='duel'
+  const legacy=privateDuel&&p.body.mode!=='duel'
   const reply=privateDuel?p.votes.find(v=>v.id!==p.author):undefined
   const proposed=privateDuel?p.votes.find(v=>v.id===p.author):undefined
   const slot=reply&&(!proposed||proposed.choice===reply.choice)?times?.[reply.choice]:undefined
-  const invite:SprintPlan|undefined=slot&&distance&&reply?{
+  const invite:SprintPlan|undefined=!legacy&&slot&&distance&&reply?{
     post:p.id,room,slot,host:p.author,peer:reply.id,name:mine?reply.name:p.name,distance
   }:undefined
   const wait=slot?slot-Date.now():0
@@ -330,13 +331,13 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
     </div>}
     <b><CalendarClock size={18}/>{!privateDuel&&<>{modeName[mode]}{distance?' · '+distance+' m':''} · </>}{p.cancelled?'Abgesagt':'Startzeit'}</b>
     {!p.cancelled&&<>
-      <div className="soc-slots">{times.map((time,i)=><button key={time} className="aero-button" disabled={time<=Date.now()}
+      <div className="soc-slots">{times.map((time,i)=><button key={time} className="aero-button" disabled={legacy||time<=Date.now()}
         aria-pressed={p.votes.some(v=>v.id===me&&v.choice===i)} onClick={()=>act('vote',{post:p.id,choice:i})}>
         <time dateTime={new Date(time).toISOString()}>{stamp(time)}</time>
         <small><UsersRound size={14} aria-hidden/>{p.votes.filter(v=>v.choice===i).length}</small></button>)}</div>
       {p.votes.map(v=><small key={v.id}>{v.name} · {v.choice===-1?'abgelehnt':stamp(times[v.choice])}</small>)}
       {privateDuel&&<div className="soc-private"><LockKeyhole size={17} aria-hidden/>
-        <span>{!slot?reply?.choice===-1?'Termin abgelehnt':reply?'Wählt dieselbe Startzeit.':mine?'Warte auf Zusage':'Tippe zur Zusage auf die Uhrzeit.':
+        <span>{legacy?'Dieser ältere Termin hat keinen Rennmodus. Plant ein neues Duell.':!slot?reply?.choice===-1?'Termin abgelehnt':reply?'Wählt dieselbe Startzeit.':mine?'Warte auf Zusage':'Tippe zur Zusage auf die Uhrzeit.':
           wait<=-3600000?'Termin vorbei':wait>=3600000?'Privater Start ab '+stamp(slot-3600000):
           mine?'Nur ihr beide seht den Startpunkt.':'Den Startpunkt legt '+p.name+' fest.'}</span></div>}
       <div className="soc-tools">

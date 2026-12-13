@@ -37,7 +37,7 @@ function Mail({me}:{me:string}) {
     {!value&&!status&&<p role="status">Posteingang wird geladen …</p>}
     {value && tab==='Inbox'&&<>
       {query.has('route')&&<p>Chat wählen, um deine öffentliche Strecke zu teilen.</p>}
-      {value.next&&<section className="aero-glass"><h2><CalendarClock size={20}/> Nächster Termin</h2>
+      {value.next&&<section className="aero-glass"><h2><CalendarClock size={20}/> {value.next.privateDuel?'Privates 1v1':'Nächster Termin'}</h2>
         <Link className="soc-line" to={eventPath(value.next)}>{value.next.title} · {stamp(value.next.time)}<ChevronRight/></Link>
       </section>}
       {value.notices.length>0&&<section className="aero-glass"><h2><Crown size={20}/> Rekordwechsel</h2>
@@ -81,7 +81,7 @@ function Mail({me}:{me:string}) {
       </>}
       {value.events.map(e=><Link className="soc-line" key={e.id} to={eventPath(e)}>
         <div className="soc-grow"><b>{e.title} · {modeName[e.mode]}{e.distance?' · '+e.distance+' m':''}</b>
-          <small>{stamp(e.time)} · {e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
+          <small>{stamp(e.time)} · {e.agreed?'Privat vereinbart':e.voted?'Deine Stimme':'Offener Vorschlag'}</small></div><ChevronRight size={18}/>
       </Link>)}
     </section>}
     {tab==='Runner'&&<section className="aero-glass">

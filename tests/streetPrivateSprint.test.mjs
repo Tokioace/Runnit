@@ -24,6 +24,67 @@ async function direct(t,{crew=false,mode='duel',delay=120000}={}){
   return {db,query,call,plan,vote,create,join,nearby}
 }
 
+test('direct duel reminders use the same agreed slot for both runners, including a host without a vote',async t=>{
+  const {call,plan,vote}=await direct(t)
+  const inbox=id=>call(id,'inbox',{})
+  assert.equal((await inbox('red')).next,undefined)
+  await vote(1)
+  for(const id of ['red','blue']){
+    const {events,next}=await inbox(id)
+    assert.equal(next?.time,plan.slot+30000)
+    assert.equal(next.id,plan.post)
+    assert.equal(next.privateDuel,true)
+    assert.equal(next.agreed,true)
+    assert.equal(next.voted,id==='blue')
+    assert.deepEqual(events,[next])
+  }
+  assert.equal((await inbox('other')).events.length,0)
+  await vote(0,'red')
+  for(const id of ['red','blue'])assert.equal((await inbox(id)).next,undefined)
+  await vote(0)
+  assert.equal((await inbox('red')).next.time,plan.slot)
+  await vote(-1)
+  for(const id of ['red','blue'])assert.equal((await inbox(id)).events.length,0)
+})
+
+test('a muted invitation stays in the schedule but does not resurface as the next private duel',async t=>{
+  const {call,plan,vote}=await direct(t)
+  await vote(0,'red')
+  assert.equal((await call('red','inbox')).next,undefined)
+  await vote(0)
+  await call('red','mute',{room:plan.room,muted:true})
+  const {events,next}=await call('red','inbox')
+  assert.equal(next,undefined)
+  assert.equal(events[0].agreed,true)
+  assert.equal((await call('blue','inbox')).next.id,plan.post)
+  await call('red','cancel',{post:plan.post,room:plan.room})
+  assert.equal((await call('blue','inbox')).events.length,0)
+})
+
+test('crew and solo polls keep individual reminder choices',async t=>{
+  for(const options of [{crew:true},{mode:'solo'}]){
+    const {call,plan,vote}=await direct(t,options)
+    await vote(1)
+    const {next}=await call('blue','inbox')
+    assert.equal(next.time,plan.slot+30000)
+    assert.equal(next.privateDuel,undefined)
+    assert.equal((await call('red','inbox')).next,undefined)
+  }
+})
+
+test('a legacy direct plan with no stored mode cannot advertise a private reservation',async t=>{
+  const {db,plan,vote,call,create}=await direct(t)
+  db.prepare("UPDATE sr_posts SET body=json_remove(body,'$.mode') WHERE id=?").run(plan.post)
+  await vote(0)
+  assert.throws(()=>create())
+  for(const id of ['red','blue']){
+    const {events,next}=await call(id,'inbox')
+    assert.equal(next,undefined)
+    assert.equal(events.length,0)
+    assert.equal((await call(id,'thread',{room:plan.room})).posts[0].id,plan.post)
+  }
+})
+
 test('direct invitations require the exact author, peer, time, agreement and distance and fail closed',async t=>{
   const {create,vote,plan}=await direct(t)
   assert.throws(()=>create())

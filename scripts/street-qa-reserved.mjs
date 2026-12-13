@@ -68,6 +68,39 @@ try{
   await b.call('social.vote',{room,post,choice:0})
   await p.locator('.soc-poll small').filter({hasText:'Zoe'}).waitFor()
   await a.shot('agreed')
+  if(!baseline){
+    await p.emulateMedia({reducedMotion:'reduce'})
+    await p.goto('/')
+    await p.locator('.sr-records').waitFor()
+    await p.locator('.sr-rivals[aria-busy=false]').waitFor()
+    await a.shot('home')
+    const card=p.locator('.sr-rivals')
+    assert.match(await card.innerText(),/Privat/i)
+    await p.setViewportSize({width:320,height:504})
+    await a.shot('home-small')
+    assert.ok(await card.locator('p').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+    await p.setViewportSize({width:390,height:844})
+    await card.tap()
+    assert.equal(new URL(p.url()).searchParams.get('post'),String(post))
+    await p.locator('.soc-poll a').waitFor()
+    // A cached historical plan has no explicit mode. A private map must
+    // never silently turn into the public card even with an accepted vote.
+    const legacy=async route=>{
+      if(route.request().postDataJSON().action!=='social.thread')return route.fallback()
+      const response=await route.fetch()
+      const thread=await response.json()
+      const item=thread.posts.find(row=>row.id===post)
+      if(item)delete item.body.mode
+      await route.fulfill({response,json:thread})
+    }
+    await p.route('**/api/street',legacy)
+    await p.reload()
+    await p.getByText(/ältere Termin hat keinen Rennmodus/).waitFor()
+    assert.equal(await p.locator('.soc-poll a,.soc-slots button:enabled').count(),0)
+    await a.shot('legacy')
+    await p.unroute('**/api/street',legacy)
+    await p.reload()
+  }
   await p.locator('.soc-poll a').tap()
   await p.locator('.runnit-map').waitFor()
   await p.locator('.aero-dock a[aria-label=Karte]').tap()

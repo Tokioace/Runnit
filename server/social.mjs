@@ -263,20 +263,39 @@ export async function social({db, userId, action, data = {}}) {
             return {...r,name:peer ? peer.name : title,pending:!!peer && !peer.joined};
           });
         const events=[];
-        for(const row of all(`SELECT p.room,p.id,p.body,v.choice FROM sr_posts p JOIN users u ON u.id=p.author
+        const roomsById=new Map(entries.map(entry=>[entry.id,entry]));
+        // Read the other vote only for a joined direct pair. A crew vote is
+        // personal and must never implicitly schedule its author.
+        for(const row of all(`SELECT p.room,p.author,p.id,p.body,v.choice,peer.user AS partner,reply.choice AS otherChoice
+          FROM sr_posts p JOIN users u ON u.id=p.author JOIN sr_rooms r ON r.id=p.room
           JOIN sr_members m ON m.room=p.room AND m.user=? AND m.joined IS NOT NULL
           LEFT JOIN sr_votes v ON v.post=p.id AND v.user=m.user
+          LEFT JOIN sr_members peer ON r.pair IS NOT NULL AND peer.room=m.room AND peer.user<>m.user AND peer.joined IS NOT NULL
+          LEFT JOIN sr_votes reply ON reply.post=p.id AND reply.user=peer.user
           WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=? AND ${noBlock}`,me,now-366*86400000,me,me)) {
-          const entry=entries.find(e=>e.id===row.room);
+          const entry=roomsById.get(row.room);
           if(row.choice===-1) continue;
           const body=JSON.parse(row.body);
-          const time=row.choice===null ? body.times.find(t=>t>now) : body.times[row.choice];
+          const mode=body.mode || (body.route?'route':'duel');
+          // Old proposals without an explicit mode can still be read in chat.
+          // They cannot authorize a private pin in sprints.reservation.
+          if(entry.direct&&mode==='duel'&&body.mode!=='duel')continue;
+          const privateDuel=!!entry.direct&&body.mode==='duel';
+          let choice=row.choice,agreed=false;
+          if(privateDuel){
+            if(!row.partner||row.otherChoice===-1)continue;
+            const host=row.author===me?row.choice:row.otherChoice;
+            const guest=row.author===me?row.otherChoice:row.choice;
+            agreed=guest!==null&&(host===null||host===guest);
+            if(agreed)choice=guest;
+          }
+          const time=choice===null ? body.times.find(t=>t>now) : body.times[choice];
           if(time>now) events.push({id:row.id,room:row.room,title:entry.name,distance:body.distance || null,
-            mode:body.mode || (body.route?'route':'duel'),time,voted:row.choice!==null,muted:entry.muted});
+            mode,time,voted:row.choice!==null,muted:entry.muted,...(privateDuel?{privateDuel,agreed}:{})});
         }
         events.sort((a,b)=>a.time-b.time);
         const preferences=settings(me);
-        return {events:events.slice(0,40),next:preferences.notices?events.find(e=>e.voted&&!e.muted):null,
+        return {events:events.slice(0,40),next:preferences.notices?events.find(e=>!e.muted&&(e.privateDuel?e.agreed:e.voted)):null,
           notices:preferences.listed&&preferences.notices?overtakes():[],rooms:entries.filter(e=>e.joined),invites:entries.filter(e=>!e.joined),
           settings:preferences,blocked:all('SELECT id,name FROM users JOIN sr_blocks ON target=id WHERE actor=?',me)};
       }

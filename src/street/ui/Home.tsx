@@ -3,7 +3,7 @@ import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
+import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
 import { Badge, noticeTime, boardClock, boardMargin, eventPath, profilePath, stamp } from '../social/shared';
@@ -22,7 +22,7 @@ type Inbox = {
   rooms: { name: string; unread: number; muted: boolean }[];
   invites: unknown[];
   notices?: {name:string,ms:number,distance:number,route?:string}[];
-  next?: { room: string; id?: number; title: string; distance: number | null; time: number };
+  next?: { room: string; id?: number; privateDuel?: boolean; title: string; distance: number | null; time: number };
 };
 export type ProfileSnapshot = {
   medals: Award[];
@@ -263,8 +263,8 @@ function Dashboard({ userId, name }: HomeProps) {
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : '/rivals'}
-            data-art={pending ? 'loading' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
-            <h2><Zap fill="currentColor" aria-hidden />{next ? 'Crew-Event' : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
+            data-art={pending ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
+            <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : 'Deine Crew'}</strong>
             <p>{next ? stamp(next.time) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : 'Duell planen'}</p>
