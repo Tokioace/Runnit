@@ -33,8 +33,8 @@ export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit'
 // from that table through the profile, request and race proposal.
 export const socialDistance=(query:URLSearchParams)=>query.has('distance')?requestedSprint(query.toString()):60;
 export const duelRequestPath=(id:string,distance:number)=>'/rivals?duel&to='+encodeURIComponent(id)+'&distance='+distance;
-export function DuelLink({id,distance,label}:{id:string,distance:number,label:string}) {
-  if(cityMode)return <Link className="aero-cta" to={'/demo?duel=1&distance='+distance} state={{fromPicker:true}}>
+export function DuelLink({id,distance,label,board}:{id:string,distance:number,label:string,board?:{scope:string,season:boolean}}) {
+  if(cityMode)return <Link className="aero-cta" to={'/demo?duel=1&distance='+distance} state={{fromPicker:true,cityRival:{id,...board}}}>
     <Flag size={17}/>Demo-Ghost · {distance} m</Link>;
   return <Link className="aero-cta" to={duelRequestPath(id,distance)}>
     <Swords size={18}/>{label}</Link>;

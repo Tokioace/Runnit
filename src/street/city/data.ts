@@ -1,4 +1,5 @@
 // Fictional local showcase. Never used by the race engine or written to storage.
+import { cityLooks } from './looks.ts'
 export const me='street-luca'
 const now=Date.now()
 const evening=new Date(now)
@@ -64,6 +65,20 @@ const traits:Record<string,[acceleration:number,reaction:number,endurance:number
   leo:[4.38,247,3760,129,12],
   nia:[4.83,205,3520,114,16],
   alex:[4.19,252,4620,143,13],
+}
+// Navigation carries only a roster key and origin. Resolve times locally so
+// a copied state cannot invent opponents or change the simulated finish.
+export function cityChallenge(source:unknown,distance:number){
+  if(!source || typeof source!=='object' || !('id' in source) || ![50,60,100].includes(distance))return
+  const p=runners.find(r=>r.id===source.id&&r.id!==me)
+  if(!p)return
+  const ranking='scope' in source
+  const season=ranking&&'season' in source&&source.season===true
+  const scope=ranking&&typeof source.scope==='string'?source.scope:'global'
+  const target=ranking?board(distance,scope,season).scores.find(r=>r.id===p.id)?.ms:p.records[distance]
+  if(!target)return
+  const ms=traits[p.id][1]
+  return {runMs:target-ms,target,ghost:{name:p.name,ms},look:cityLooks[p.name],season,ranking}
 }
 function dna(id:string,speed:number){
   const [acceleration,reaction,endurance,consistency,wins]=traits[id]

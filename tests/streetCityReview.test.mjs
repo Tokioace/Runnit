@@ -23,3 +23,26 @@ test('City reviews retain private training times without assigning a leaderboard
     }
   }
 })
+
+test('City challenges use the selected period, roster reaction and eligible distance only',async()=>{
+  const {cityChallenge,me}=await import('../src/street/city/data.ts')
+  const {parseLook}=await import('../src/street/motion/settings.ts')
+  const {duelFrame}=await import('../src/street/ui/ghostTrial.ts')
+  for(const distance of [50,60,100])for(const season of [true,false]){
+    for(const {id,name,ms} of board(distance,'global',season).scores){
+      if(id===me)continue
+      const {target,runMs,ghost,look}=cityChallenge({id,scope:'global',season,target:0,ms:0},distance)
+      assert.ok(look)
+      assert.deepEqual(look,parseLook(look))
+      assert.equal(target,ms)
+      assert.equal(ghost.name,name)
+      assert.equal(ghost.ms,localRead('social.profile',{id,distance}).comparison.current.reaction)
+      assert.equal(runMs+ghost.ms,target)
+      assert.equal(duelFrame(target,runMs,ghost.ms,ghost.ms).result,'draw')
+      assert.equal(cityChallenge({id},distance).target,localRead('social.profile',{id,distance}).records[distance])
+    }
+  }
+  for(const id of [null,me,{},'external','__proto__'])assert.equal(cityChallenge({id},100),undefined)
+  assert.equal(cityChallenge({id:'elena'},75),undefined)
+  assert.equal(cityChallenge({id:'mai',scope:'city'},100),undefined)
+})

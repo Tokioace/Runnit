@@ -18,7 +18,7 @@ function Ranking({me}:{me:string}) {
   const tab=Object.keys(scopes).find(t=>t===query.get('scope'))||'Global';
   const distance=socialDistance(query);
   const season=query.get('all')!=='1';
-  const [chosen,select]=useState<string>();
+  const [chosen,select]=useState<string|undefined>(()=>cityMode?query.get('rival')||undefined:undefined);
   const filters=(scope=tab,meters:number=distance,monthly=season)=>new URLSearchParams({
     scope,distance:String(meters),...(monthly?{}:{all:'1'})
   });
@@ -47,7 +47,7 @@ function Ranking({me}:{me:string}) {
     {!value&&!status&&<section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section>}
     {status&&(tab==='Land'||tab==='Stadt')&&<Link to="/rivals?tab=privacy" className="aero-button">Region und Freigabe bearbeiten</Link>}
     {value&&<>
-      {!groups&&!status&&value.mine&&rival&&<Match mine={value.mine} rival={rival} distance={distance} profile={profile}/>}
+      {!groups&&!status&&value.mine&&rival&&<Match mine={value.mine} rival={rival} distance={distance} profile={profile} board={{scope:scopes[tab],season}}/>}
       <section className="aero-glass soc-league">
         <header>
         <h2>{tab==='Crew'?<UsersRound size={20}/>:tab==='Städte'?<Landmark size={20}/>:<Globe2 size={20}/>} {tab==='Crew'?'Deine Crew-Wertung':tab==='Städte'?'Stadt gegen Stadt':`${tab} · ${distance} m`}</h2>
@@ -73,6 +73,11 @@ function Ranking({me}:{me:string}) {
             {value.mine&&s.id!==me&&<button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
               aria-pressed={s.id===rival?.id} onClick={e=>{
                 select(s.id);
+                if(cityMode){
+                  const next=new URLSearchParams(query);
+                  next.set('rival',s.id);
+                  update(next,{replace:true,preventScrollReset:true});
+                }
                 const panel=e.currentTarget.closest('.soc-results');
                 panel?.scrollTo(0,0);
                 panel?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
@@ -88,7 +93,7 @@ function Ranking({me}:{me:string}) {
 }
 
 // Compare exact stored times. Never turn a sub-centisecond gap into a tie.
-function Match({mine,rival,distance,profile}:{mine:Score,rival:Score,distance:number,profile:(score:Score)=>{to:string,state:object}}) {
+function Match({mine,rival,distance,profile,board}:{board:{scope:string,season:boolean},mine:Score,rival:Score,distance:number,profile:(score:Score)=>{to:string,state:object}}) {
   const delta=mine.ms-rival.ms;
   const gap=Math.abs(delta);
   const difference=gap%10===0?sec(gap):gap+' ms';
@@ -102,7 +107,7 @@ function Match({mine,rival,distance,profile}:{mine:Score,rival:Score,distance:nu
     </div>
     <div className="soc-pressure">
       <strong role="status" aria-atomic="true">{delta===0?'Gleichstand':difference+(delta>0?' zurück':' vorn')}</strong>
-      <DuelLink id={rival.id} distance={distance} label="Duell anfragen"/>
+      <DuelLink board={board} id={rival.id} distance={distance} label="Duell anfragen"/>
     </div>
   </section>;
 }

@@ -194,3 +194,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
  @keyframes demo-unfurl {from{clip-path:inset(0 49% round 20px)}to{clip-path:inset(0 round 20px)}}
  @keyframes demo-bar {from{transform:scaleX(0)}}
 }
+
+/* With WebGL unavailable the static ghost must blend with the street even
+   when a translated parent creates a new stacking context. */
+.demo-pacer:not(:has([data-live])) { mix-blend-mode:screen; filter:none }

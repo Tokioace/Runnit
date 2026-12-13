@@ -130,3 +130,80 @@
       url('/street/face-off.webp') center calc(50% - 104px) / max(100%,310px) auto no-repeat,#022348;
   }
 }
+
+.gt-target {
+  display:grid; grid-template-columns:24% 1fr 1fr; align-items:center;
+  text-align:left; overflow:hidden; padding:0; border-radius:27px 8px;
+  background:linear-gradient(112deg,#57c2ffb3 6%,#004480d9 27%,#05173cf5 65%,#12598a);
+}
+.gt-target img { width:100%; height:auto; filter:drop-shadow(3px 4px 3px #01152588) }
+.gt-target div { padding-left:6px; min-width:0 }
+.gt-target div+div { border-left:1px solid #97cffa63; text-align:center; padding:0 }
+.gt-target span { color:#b5efff; font-size:clamp(.8rem,3.8vw,1.05rem) }
+.gt-target strong { display:block; font-size:clamp(1.27rem,6.6vw,2.1rem); font-weight:910 }
+.gt-target div+div strong { color:var(--aero-lime) }
+.gt-target b { grid-column:1/-1; background:var(--aero-press); color:var(--aero-navy); text-align:center; padding:4px; font-size:clamp(.87rem,4vw,1.1rem) }
+@media (max-height:700px) {
+  .gt[data-rival] .gt-console { padding-top:7svh }
+  .gt-target { grid-template-columns:clamp(54px,11svh,79px) 1fr 1fr }
+}
+
+/* Keep both visors below the tag in a short browser sheet. */
+@media(max-height:700px) {
+  .gt-scene div {
+    top:clamp(60px,12svh,86px); bottom:auto; height:max(50vw,26svh);
+    background:url('/street/face-off.webp') center top / max(100%,52svh) auto no-repeat;
+    mask-image:linear-gradient(transparent,black 16%,black 68%,transparent 100%);
+  }
+}
+@media (max-height:610px) and (orientation:portrait) {
+  .dark .sr-preview[data-trial=win][data-sprint=finished] {
+    background:linear-gradient(#032151 4%,transparent 26%,transparent 40%,#002047 62%,#001634 81%,#012857),
+      url('/street/finish.webp') center 53px / auto 55% no-repeat,#012143;
+  }
+}
+@media (min-width:620px) and (max-height:500px) {
+  .gt .gt-bay {
+    display:grid; grid-template-columns:45fr 55fr; grid-template-rows:auto 1fr;
+    column-gap:26px; align-items:start; width:min(100%,980px);
+    padding: max(8px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  }
+  .gt-scene { max-width:none; width:52%; margin:0 }
+  .gt-scene div {
+    inset:60px 0 0; height:auto;
+    background-size:cover; background-position:center 40%;
+    mask-image:linear-gradient(transparent,black 24%,black 85%,transparent);
+  }
+  .gt-scene i { background:linear-gradient(90deg,transparent 70%,#01274c) }
+  .gt .gt-tag { justify-self:center; font-size:.78rem }
+  .gt .gt-console,.gt[data-rematch] .gt-console {
+    grid-area:1/2/3/3; margin:auto; padding-top:32px; gap:5px;
+  }
+  .gt .gt-console h1 { padding-block:5px; font-size:2rem }
+  .gt .gt-console>p { font-size:.86rem }
+  .gt .gt-console>small { font-size:.76rem }
+  .gt .gt-console .gt-pad { min-height:50px; font-size:1.35rem }
+  .gt-target strong,.gt-rematch strong { font-size:1.36rem }
+  .gt-target span,.gt-rematch span,.gt-target b,.gt-rematch b { font-size:.85rem }
+  .gt-stats {font-size:.84rem}
+  .dark .sr-preview[data-trial][data-sprint=finished] {
+    --finish-art:url('/street/face-off.webp');
+    display:grid; grid-template-columns:44fr 56fr; grid-template-rows:auto 1fr;
+    justify-items:center; gap:4px 24px;
+    padding: max(8px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    background:linear-gradient(90deg,transparent 27%,#032250 49%,#021833 87%,#064272),
+      linear-gradient(#032151 5%,transparent 43%),var(--finish-art) calc(22vw - 92dvh) 32px / auto 92% no-repeat,#012143;
+  }
+  .dark .sr-preview[data-trial=win][data-sprint=finished] {
+    --finish-art:url('/street/finish.webp');
+    background-position:0 0,0 0,calc(22vw - 72dvh) 18px;
+  }
+  .sr-preview[data-trial][data-sprint=finished] header { grid-area:1/1; align-self:start }
+  .sr-preview[data-trial][data-sprint=finished] .demo-label { grid-area:2/1; align-self:end; padding:6px 10px; font-size:.89rem }
+  .sr-preview[data-trial] .demo-finish { grid-area:1/2; margin:15px 0 0 }
+  .sr-preview[data-trial] .demo-finish>.sr-roar { right:calc(100% + 24px); bottom:-1px }
+  .dark .sr-preview[data-trial] .demo-verdict h1 { font-size:clamp(1.7rem,5.9vw,2.9rem) }
+  .dark .sr-preview[data-trial] .demo-verdict b { font-size:2rem }
+  .sr-preview[data-trial][data-sprint=finished] footer { grid-area:2/2; align-self:start }
+  .sr-preview[data-trial][data-sprint=finished] footer button { font-size:.94rem; padding-inline:5px }
+}

@@ -7,22 +7,24 @@ import { pulse } from '../motion/useRaceCoach'
 import { primeStadium } from './Celebration'
 import { Wordmark } from './Home'
 import { formatRaceTime } from '../../lib/runnerHistory'
+import type { cityChallenge } from '../city/data'
 import { ghosts, cutoff, reactionAt, type Rematch } from './ghostTrial'
 import './ghostStart.css'
 
 type Phase='idle'|'ready'|'set'|'go'|'early'|'late'|'paused'
+type Rival=ReturnType<typeof cityChallenge>
 type Attempt={ms:number;best:number;streak:number}
 export type Trial=Attempt & {
-  ghost:{name:string;ms:number}; rematch?:Rematch; sound:boolean; mute:(value:boolean)=>void
+  ghost:{name:string;ms:number}; rematch?:Rematch; rival?:Rival; sound:boolean; mute:(value:boolean)=>void
   retry:()=>void; choose:()=>void; stopGo:()=>void; crowns:number
 }
-type Props={rematch?:Rematch;userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode}
+type Props={rematch?:Rematch;rival?:Rival;userId?:string;distance:number;exit:()=>void;children:(trial:Trial)=>ReactNode}
 const labels={
   idle:'Ghost-Duell',ready:'Ready',set:'Set',go:'Go!',
   early:'Fehlstart',late:'Zu spät',paused:'Pause',
 }
 
-export default function GhostStart({userId,distance,exit,children,rematch}:Props){
+export default function GhostStart({userId,distance,exit,children,rematch,rival}:Props){
   const [level,pick]=useState(0)
   const [sound,enable]=useState(raceSoundAllowed)
   const [phase,set]=useState<Phase>('idle')
@@ -33,7 +35,7 @@ export default function GhostStart({userId,distance,exit,children,rematch}:Props
   const tail=useRef<()=>void>()
   function stopGo(){tail.current?.();tail.current=undefined}
   const gate=useRef<{line:number;frame:number;cancel?:()=>void}>()
-  const ghost=rematch?.ghost??ghosts[level]
+  const ghost=rival?.ghost??rematch?.ghost??ghosts[level]
   const waiting=phase==='ready'||phase==='set'||phase==='go'
   function retire(){
     if(!gate.current)return
@@ -114,13 +116,13 @@ export default function GhostStart({userId,distance,exit,children,rematch}:Props
     save(fastest)
     run({ms:result,best:fastest,streak:wins})
   }
-  if(attempt)return children({...attempt,ghost,rematch,sound,mute:enable,retry:arm,stopGo,crowns:cleared.length,
+  if(attempt)return children({...attempt,ghost,rematch,rival,sound,mute:enable,retry:arm,stopGo,crowns:cleared.length,
     choose:()=>{stopGo();run(undefined);set('idle')}})
   const help=phase==='early'?'Warte auf Grün. Dann einmal tippen.':
     phase==='late'?'Tippe direkt bei GO auf die Startfläche.':
     phase==='paused'?'Start unterbrochen. Versuch es noch einmal.':
     waiting?'Erst bei Grün tippen!':'Tippe bei GO schneller als dein Ghost.'
-  return <section className="gt" data-step={phase} data-rematch={rematch?true:undefined} aria-label="Ghost-Duell">
+  return <section className="gt" data-step={phase} data-rematch={rematch||rival?true:undefined} data-rival={rival?true:undefined} aria-label="Ghost-Duell">
     <div className="gt-scene" aria-hidden="true"><div/><i/></div>
     <div className="gt-bay">
       <header>
@@ -140,7 +142,12 @@ export default function GhostStart({userId,distance,exit,children,rematch}:Props
           <h1 aria-live="polite" aria-atomic="true">{rematch&&phase==='idle'?'Revanche':labels[phase]}</h1>
         </div>
         <p>{help}</p>
-        {rematch?<div className="gt-rematch aero-glass">
+        {rival?<div className="gt-target aero-glass">
+          <img src={'/street/kit/city-'+rival.ghost.name+'.webp'} alt="" width="96" height="96"/>
+          <div><span>Dein Ghost</span><strong>{rival.ghost.name}</strong></div>
+          <div><span>{rival.season?'Monatszeit':'Bestzeit'}</span><strong>{formatRaceTime(rival.target)}</strong></div>
+          <b>Reaktion unter {rival.ghost.ms} ms zum Sieg</b>
+        </div>:rematch?<div className="gt-rematch aero-glass">
           <div><span>Dein Lauf bei {rematch.reference} ms</span><strong>{formatRaceTime(rematch.previous)}</strong></div>
           <div><span>Ghost-Zeit</span><strong>{formatRaceTime(rematch.target)}</strong></div>
           <b>Für den Sieg unter {ghost.ms} ms tippen</b>

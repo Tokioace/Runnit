@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { startCall, announce } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
-import { getLook } from '../motion/settings'
+import { getLook, type Look } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
@@ -16,6 +16,9 @@ import { arcadeRematch, duelFrame } from './ghostTrial'
 import { Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
+
+// Keep the fictional roster out of the account and guest preview modules.
+const CityStart=lazy(()=>import('../city/CityStart'))
 
 type PreviewProps = { distance:number, path?:Point[], userId?:string }
 
@@ -32,7 +35,7 @@ function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasE
   if(stadium)track.paint(4,elapsed,frame)
   else track.paintGhost(elapsed)
 }
-function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
+function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:Look}) {
   const {gap}=frame
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
@@ -48,7 +51,7 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
     function prepare(){
       close()
       if(media.matches)return
-      track.current=openTrack(node,getLook(userId),true)
+      track.current=openTrack(node,getLook(userId),true,opponent)
       if(track.current){
         node.dataset.live='true'
         render(track.current,node,latest.current)
@@ -62,14 +65,14 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
       node.removeEventListener('webglcontextlost',close)
       close()
     }
-  },[userId])
+  },[userId,opponent])
   useEffect(()=>{
     latest.current=frame
     if(track.current && canvas.current)render(track.current,canvas.current,frame)
   },[frame.elapsed,frame.stadium,frame.gap,frame.remaining,frame.photo])
   const approach=Math.min(1,Math.max(0,1-gap/.52))
   return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
-    transform:'translateX('+Math.round(approach*65)+'%) scale('+(1+.48*approach)+')',
+    transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}><canvas ref={canvas}/></div>
 }
 
@@ -86,7 +89,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const reaction=trial?.ms??0
   const [time,draw]=useState(trial?3000+reaction:0)
   const position=useRef(time)
-  const runMs=trial?.rematch?.runMs??(path?10000:1250+distance*114)
+  const challenge=trial?.rival??trial?.rematch
+  const runMs=challenge?.runMs??(path?10000:1250+distance*114)
   const end=3000+runMs+reaction
   const finished=time>=end
   const counting=time<3000
@@ -193,9 +197,9 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
             :'Ghost geschlagen · '+Math.abs(gap).toFixed(2).replace('.',',')+' s vorn'}
         </p>
       </>}
-      {trial?.rematch?<div className="demo-board aero-glass">
+      {challenge?<div className="demo-board aero-glass">
         <div><span>Deine Demozeit</span><strong>{seconds.toFixed(3).replace('.',',')} s</strong></div>
-        <div><span>Ghost-Zeit</span><strong>{(trial.rematch.target/1000).toFixed(3).replace('.',',')} s</strong></div>
+        <div><span>{trial?.rival?.ghost.name??'Ghost-Zeit'}</span><strong>{(challenge.target/1000).toFixed(3).replace('.',',')} s</strong></div>
       </div>:trial?<div className="demo-board aero-glass">
         <div><span>Dein Start</span><strong>{reaction} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/reaction+'%'}}/></div>
         <div><span>{trial.ghost.name} · Ghost</span><strong>{trial.ghost.ms} ms</strong><i style={{width:90*Math.min(reaction,trial.ghost.ms)/trial.ghost.ms+'%'}}/></div>
@@ -213,7 +217,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
             <div><span>Zum Ghost</span><b data-lead={gap<=0}>{duel?(duel.delta===0?'Gleich':(won?'+':'−')+Math.abs(duel.delta)+' ms'):gapLabel}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} gap={duel?Math.max(-.36,Math.min(.6,duel.lead*distance*.19)):gap} userId={userId}/>}
+      {!path&&<Pacer opponent={trial?.rival?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} gap={duel?Math.max(-.36,Math.min(.6,duel.lead*distance*.19)):gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
       {photo&&paused&&<label className="demo-jog">
@@ -223,7 +227,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </label>}
       {trial&&<div className="gt-split" aria-hidden="true">
         <span>Du</span><div><i style={{width:progress*100+'%'}}/></div>
-        <span>Ghost</span><div><i style={{width:duel.rival*100+'%'}}/></div>
+        <span>{trial.rival?.ghost.name??'Ghost'}</span><div><i style={{width:duel.rival*100+'%'}}/></div>
       </div>}
       {!trial&&<div className="demo-ends"><span>{path?'Start':'0 m'}</span>
         <span>{path?'Ziel':total+' m'}</span></div>}
@@ -232,7 +236,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       </div>
     </>}
     <footer>
-      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {!trial.rematch&&trial.crowns+'/3 · '}Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
+      <p>{trial?finished?<span className="gt-total"><Crown size={17} fill="currentColor" aria-label="Ghosts geschlagen"/> {!challenge&&trial.crowns+'/3 · '}Sitzungsbestzeit {trial.best} ms</span>:photo?'Zielsprint · 0,25×':'Simulation · Gleiches Tempo ab dem Start':
         (path?'Zeitraffer · ':'')+'Ohne GPS · Keine Wertung oder Speicherung'}</p>
       {finished&&trial&&<button className="aero-cta demo-slow" onClick={trial.retry}><RotateCcw/> Revanche</button>}
       {finished&&!path&&<button className={trial?'aero-button':'aero-cta demo-slow'} onClick={()=>{setStadium(true);seek(finishClip,true)}}>
@@ -242,7 +246,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         :<button className="aero-button" onClick={()=>{trial?.stopGo();pause(!paused)}}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       {trial&&!finished&&!photo?<button className="aero-button" onClick={()=>{trial.stopGo();seek(end,false)}}>
         Zum Ergebnis
-      </button>:<button className="aero-button" onClick={trial&&!trial.rematch?trial.choose:exit}>{trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
+      </button>:<button className="aero-button" onClick={trial&&!challenge?trial.choose:exit}>{trial?.rival?(trial.rival.ranking?'Zur Rangliste':'Zum Profil'):trial?.rematch?'Zum Verlauf':trial?'Ghost wählen':'Zurück zur Auswahl'}</button>}
     </footer>
   </section>
 }
@@ -254,8 +258,9 @@ export default function RacePreview({userId}:{userId?:string}){
   const exit=()=>state?.fromPicker?go(-1):go('/races?distance='+distance,{replace:true})
   const props={distance,userId,exit}
   const rematch=cityMode?arcadeRematch(state?.rematch):undefined
+  const Start=cityMode&&state?.cityRival?CityStart:GhostStart
   if(new URLSearchParams(search).get('duel')==='1')return <main>
-    <GhostStart rematch={rematch} key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</GhostStart>
+    <Start rematch={rematch} key={distance} {...props}>{trial=><Playback {...props} trial={trial}/>}</Start>
   </main>
   return <main><Playback key={distance} {...props}/></main>
 }

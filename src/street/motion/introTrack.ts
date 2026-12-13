@@ -25,6 +25,8 @@ out float centre;
 flat out highp int part;
 uniform vec3 accent;
 uniform vec3 skinTone;
+uniform vec4 rivalKit;
+uniform vec3 rivalSkin;
 out vec3 local;
 out vec4 surface;
 void main(){
@@ -76,12 +78,20 @@ void main(){
   local=p;
   surface=vec4(rgb,1.);
   if(take<0. || (take==4. && bone>=28. && pass==2.)){
-    // Isolate the middle runner for the local demo. The same skeleton and
-    // joint palette drive both shots, with no background or track pass.
+    // Both lenses use one ghost material. A selected rival keeps the
+    // colours of their actual kit under the scan and edge light.
     float rimLight=max(0.,1.-abs(dot(N,V)));
     float line=.12*max(0.,sin(p.y*1.12+distanceM*20.));
     vec3 cyan=mix(vec3(.015,.19,.61),vec3(.11,.84,1.),diff*.6+soft*.33+line);
-    surface=vec4(cyan+vec3(.31,.41,.42)*tint+vec3(.89,1.,1.)*pow(rimLight,1.8),1.);
+    if(rivalKit.a>.5){
+      team=rivalKit.rgb;
+      complexion=rivalSkin;
+      vec3 outline=mix(vec3(.21,.89,1.),team,.54);
+      surface=vec4(rgb*.86+tint*.16+cyan*(.075+line)
+        +outline*(.55*rimLight*rimLight+.17*skyline),1.);
+    }else{
+      surface=vec4(cyan+vec3(.31,.41,.42)*tint+vec3(.89,1.,1.)*pow(rimLight,1.8),1.);
+    }
   }
   if(pass==1.){
     p.y=-p.y;
@@ -165,6 +175,7 @@ uniform float pass;
 uniform float take;
 uniform float distanceM;
 uniform vec4 joints[42];
+uniform vec4 rivalKit;
 out vec4 pixel;
 // The front dolly shows the torso and face at close range. Patterns live in
 // joint coordinates so they follow the chest dip without a texture upload.
@@ -305,7 +316,9 @@ void main(){
                 1.-smoothstep(590.,1060.,length(t)));
   }else{
     pixel=surface;
-    if(take==5. && pass==2.)pixel.rgb=details(surface.rgb);
+    // Only the front of the rival's head needs the photo-finish detail.
+    if(pass==2. && (take==5. || (rivalKit.a>.5 && centre<.5 && part==1 && cut.x>10.)))
+      pixel.rgb=details(surface.rgb);
   }
 }`;
 
@@ -322,7 +335,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-function kit(look: Look, ghost:boolean) {
+function kit(userLook:Look,ghost:boolean,opponent?:Look) {
   const vertices:number[]=[], indices:number[]=[];
   const sides=12;
   function form(bone:number,color:string,...rings:Ring[]){
@@ -341,25 +354,27 @@ function kit(look: Look, ghost:boolean) {
     });
   }
   const dark='#10172e',white='#eafaff';
-  // In the preview the middle runner is also a self-contained draw range
-  // for first person. Switching lenses needs no additional GL context or upload.
-  let pacerCount=0;
+  // Each runner is one contiguous range. First-person selects a range
+  // from the same buffer, without rebuilding the kit or moving the athlete.
+  let opponentStart=0;
   const first=ghost?1:0;
   for(let n=first;n<3;n++){
-    if(n===2)pacerCount=indices.length;
-    const player=n===1,zoe=n===2;
+    if(n===2)opponentStart=indices.length;
+    const rival=n===2&&!!opponent;
+    const look=rival?opponent:userLook;
+    const player=n===1||rival,zoe=n===2&&!rival;
     const skin=player?choices.skin[look.skin]:zoe?'#b86536':'#d68446';
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
     // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
-    const shell=player&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
+    const shell=n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
     const hair=player?choices.tint[look.tint]:'#23141f';
     const singlet=player&&look.top===1;
     const slim=zoe||player&&look.model===1;
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
     // Pelvis, waist, rib cage, collar and rolled hood.
-    form(b,dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
+    form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
     form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],[76,27,38*w,1],[93,24,42*w],[104,17,35*w],[113,12,16]);
     form(b,trim,[16,25,35],[21,26,35]);
     form(b,skin,[96,14,14],[127,13,13,6]);
@@ -378,10 +393,19 @@ function kit(look: Look, ghost:boolean) {
     // Head, visor and hair. The ponytail trails horizontally in the slipstream.
     form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
     form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
-    form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
-    if(!player||look.accessory===0||(!ghost&&look.accessory===5)){
+    if(rival&&look.hair===4){
+      form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
+    }else{
+      form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
+    }
+    if(rival&&look.accessory===5){
+      form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
+      form(b+1.5,trim,[22,21,19,6],[25,23,20,5],[31,22,20,5]);
+    }else if(!player||look.accessory===0||(!ghost&&look.accessory===5)){
       if(!ghost)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
-      form(b+(ghost?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+      form(b+(ghost&&!rival?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+    }else if(rival&&look.accessory===2){
+      form(b+1,trim,[32,23,22,-2],[36,24,23,-2],[42,24,23,-3]);
     }
     if(!ghost){
       if(zoe){
@@ -407,12 +431,26 @@ function kit(look: Look, ghost:boolean) {
         form(b,trim,[115,20,24,-3],[118,19,23,-4]);
       }
     }
-    if(zoe||player&&(look.hair===2||look.hair===5)){
+    if(rival&&look.hair===1){
+      // Low-poly curls, kept clear of the headband.
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        const x=14*Math.sin(angle)-4,z=15*Math.cos(angle),y=48+4*(i%2);
+        form(b+1,hair,[40,7,7,x,z],[y,12,11,x,z],[y+7,9,8,x-3,z],[y+11,0,0,x-3,z]);
+      }
+    }else if(rival&&look.hair===2){
+      form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
+      form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
+      form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
+    }else if(zoe||player&&(look.hair===2||look.hair===5)){
       form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
       for(let i=-2;i<=2;i++){
         const tail=b+2;
         form(tail,hair,[-32+i*6,1,1,-116+Math.abs(i)*9,i*9],[-8+i*5,11,4,-108,i*7],[12+i*4,11,4,-91,i*7],[28+i*3,18,5,-66,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
       }
+    }else if(rival&&look.hair===6){
+      form(b+1,trim,[46,12,12,-10],[50,11,11,-11]);
+      form(b+1,hair,[48,10,10,-12],[54,15,14,-14],[62,14,13,-15],[67,10,10,-15],[69,0,0,-15]);
     }else if(player&&look.hair===6){
       form(b+1,hair,[46,12,12,-10],[56,13,13,-13],[70,0,0,-14]);
     }else if(!player||look.hair<3){
@@ -424,7 +462,7 @@ function kit(look: Look, ghost:boolean) {
     for(let i=0;i<2;i++){
       const leg=b+3+5*i,arm=leg+3;
       const bare=zoe||player&&[1,3,6].includes(look.legs);
-      if(zoe)form(b+1,'#ffb326',[4,0,0,1,(i?1:-1)*19],[6,4,2,1,(i?1:-1)*19],[16,2,1,1,(i?1:-1)*19]);
+      if(zoe||rival&&look.accessory===4)form(b+1,'#ffb326',[4,0,0,1,(i?1:-1)*19],[6,4,2,1,(i?1:-1)*19],[16,2,1,1,(i?1:-1)*19]);
       form(leg,bare?skin:dark,[-103,0,0],[-94,12,12],[-82,12,13],[-53,18,16,2],[-29,19,17],[-12,20,17]);
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
@@ -460,7 +498,7 @@ function kit(look: Look, ghost:boolean) {
   }
   const trailStart=indices.length;
   for(let n=first;n<3;n++)for(const side of [-1,1]){
-    const tint=pigment(['#01cfff',choices.accent[look.accent],'#f330bf'][n]);
+    const tint=pigment(['#01cfff',choices.accent[userLook.accent],opponent?choices.accent[opponent.accent]:'#f330bf'][n]);
     for(let i=0;i<=36;i++){
       const a=vertices.length/10;
       for(const y of [-1,-.15,0,.15,1])vertices.push(i/36,y,side,side+2*n,8,0,...tint,n*14);
@@ -500,7 +538,7 @@ function kit(look: Look, ghost:boolean) {
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
   if(base+4>65536)throw Error('Intro geometry exceeds the 16-bit index buffer');
-  return {pacerCount,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
+  return {opponentStart,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,railStart,ribbonStart,splashStart,trailStart};
 }
 
 // The common animation clock drives both footfalls and track travel.
@@ -598,7 +636,8 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
 
 // No scene graph or persistent renderer. Each pass is one draw call and the
 // only streamed geometry is a palette of joint transforms.
-export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
+export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look){
+  const opponent=ghost?opponentLook:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
   const program=gl.createProgram();
@@ -617,7 +656,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     return null;
   }
   gl.useProgram(program);
-  const {pacerCount,vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost);
+  const {opponentStart,vertices,indices,roadStart,railStart,ribbonStart,splashStart,trailStart}=kit(look,ghost,opponent);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -639,6 +678,10 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   const uniform=(name:string)=>gl.getUniformLocation(program,name);
   gl.uniform3fv(uniform('accent'),pigment(choices.accent[look.accent]));
   gl.uniform3fv(uniform('skinTone'),pigment(choices.skin[look.skin]));
+  if(opponent){
+    gl.uniform4fv(uniform('rivalKit'),[...pigment(choices.accent[opponent.accent]),1]);
+    gl.uniform3fv(uniform('rivalSkin'),pigment(choices.skin[opponent.skin]));
+  }
   const pass=uniform('pass'),distance=uniform('distanceM'),eye=uniform('eye');
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
   const joints=new Float32Array(4*42);
@@ -725,10 +768,12 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
   };
   // A cutout for the local ghost preview. No per-frame reads or extra clock.
   const paintGhost=(seconds:number)=>{
-    pose(joints,twist,1,seconds,3);
+    const lane=opponent?172:0;
+    if(opponent)pose(joints,twist,2,seconds,4,0);
+    else pose(joints,twist,1,seconds,3);
     gl.uniform2fv(angles,twist);
-    const here:Vector=[-630,232,-158];
-    const f=unit([-here[0],162-here[1],-here[2]]);
+    const here:Vector=[-630,232,lane-158];
+    const f=unit([-here[0],162-here[1],lane-here[2]]);
     const right=unit(cross(f,[0,1,0])),up=cross(right,f);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
@@ -739,7 +784,9 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false){
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,2);
-    gl.drawElements(gl.TRIANGLES,pacerCount,gl.UNSIGNED_SHORT,0);
+    const start=opponent?opponentStart:0;
+    const end=opponent?trailStart:opponentStart;
+    gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
   };
   return {paint,paintGhost,close(){
     gl.deleteBuffer(data);

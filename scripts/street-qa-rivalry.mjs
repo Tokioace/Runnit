@@ -1,5 +1,5 @@
 /** Loopback only. No account, outgoing message or database write.
- * First exercise the real City data. Then intercept every account request. */
+ * First exercise the fictional City roster. Then intercept every account request. */
 import assert from 'node:assert/strict'
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -9,6 +9,14 @@ const page=await browser.newPage({baseURL:origin,viewport:{width:320,height:568}
 page.setDefaultTimeout(26000)
 const calls=[],errors=[]
 page.on('pageerror',err=>errors.push(err.message))
+await page.addInitScript(()=>{
+  // Keep the tally across any accidental full navigation within this tab.
+  const record=()=>sessionStorage.setItem('qa:sensor-read','1')
+  for(const name of ['getCurrentPosition','watchPosition'])navigator.geolocation[name]=record
+  for(const sensor of [window.DeviceMotionEvent,window.DeviceOrientationEvent]){
+    if(sensor?.requestPermission)sensor.requestPermission=async()=>{record();return 'denied'}
+  }
+})
 const mine={id:'qa-luca',name:'QA Luca',ms:10860,rank:2}
 const similar={id:'qa-jonas',name:'QA Jonas',ms:10859,rank:1}
 const chosen={id:'qa-elena',name:'QA Elena',ms:10920,rank:3}
@@ -50,9 +58,36 @@ try{
   assert.equal(await el('.soc-podium strong').innerText(),'#3')
   assert.equal(await el('.soc-lens [aria-pressed=true]').innerText(),'100 m')
   await aboveDock('.soc-contact .aero-cta')
+  const profilePath=new URL(page.url()).pathname
   await el('.soc-contact .aero-cta').tap()
   assert.match(await el('.gt-tag').innerText(),/100 m/i)
-  assert.doesNotMatch(await el('.gt').innerText(),/ElenaR/i)
+  const gate=await el('.gt-console').innerText()
+  assert.match(gate,/ElenaR/i)
+  assert.match(gate,/10,92\s*s/i)
+  assert.match(gate,/\b209\s*ms/i)
+  await el('.gt-pad').tap()
+  await el('.gt[data-step=go] .gt-pad').tap()
+  await el('[data-sprint=running]').waitFor()
+  assert.match(await el('.demo-label').innerText(),/ELENAR/)
+  await button('Zum Ergebnis').tap()
+  await el('[data-sprint=finished]').waitFor()
+  const board=await el('.demo-board').innerText()
+  assert.match(board,/ElenaR/i)
+  assert.match(board,/10,920\s*s/i)
+  await button('Zum Profil').tap()
+  await page.waitForURL(url=>url.pathname===profilePath)
+  assert.equal(await el('.soc-profile-head h2').innerText(),'ElenaR')
+  assert.equal(await el('.soc-lens [aria-pressed=true]').innerText(),'100 m')
+  // Direct ranking entry uses the actual month result, which may be
+  // slower than the same fictional athlete's all-time record.
+  await page.goto('/city/leaderboard?distance=100')
+  await button('Mit MaiS vergleichen').tap()
+  await page.locator('.soc-pressure .aero-cta').tap()
+  assert.match(await el('.gt-target').innerText(),/MaiS/)
+  assert.match(await el('.gt-target').innerText(),/11,35\s*s/)
+  assert.match(await el('.gt-target').innerText(),/Monatszeit/)
+  await button('Zurück zur Auswahl').tap()
+  assert.equal(await button('Mit MaiS vergleichen').getAttribute('aria-pressed'),'true')
   assert.deepEqual(calls,[])
 
   await page.addInitScript(()=>{
@@ -72,6 +107,7 @@ try{
   assert.deepEqual(calls.find(c=>c.action==='social.profile').data,{id:chosen.id,distance:50})
   assert.deepEqual(calls.find(c=>c.action==='social.create').data,{peer:chosen.id})
   assert.equal(calls.find(c=>c.action==='social.send'),undefined)
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('qa:sensor-read')),null)
   assert.deepEqual(errors,[])
-  console.log('City 100 m → ElenaR → anonymous arcade Ghost. Mock account 50 m → chosen recipient → 1v1 proposal. No send.')
+  console.log('City 100 m → ElenaR → named Demo-Ghost → profile. Mock account 50 m → chosen recipient → 1v1 proposal. No sensor reads or send.')
 }finally{await browser.close()}

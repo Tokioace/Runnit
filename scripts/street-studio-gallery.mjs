@@ -2,6 +2,7 @@
 // expensive multi-product render and readback out of the phone's frame loop.
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
+import { cityLooks } from '../src/street/city/looks.ts'
 const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try{
@@ -18,7 +19,7 @@ try{
     return route.fulfill({contentType:'text/javascript',body:outputText})
   })
   await page.goto('http://127.0.0.1/')
-  const data=await page.evaluate(async portraits=>{
+  const data=await page.evaluate(async ({portraits,cityLooks})=>{
     const {initialLook,choices}=await import('./settings')
     const {renderer}=await import('./studio/renderer')
     const canvas=document.createElement('canvas')
@@ -37,18 +38,18 @@ try{
       ctx.imageSmoothingQuality='high'
       // The portrait sits to the left of the identity plate. Keep eyes
       // close to the same height while allowing headroom for each style.
-      const cast=[
-        // name, model, skin, hair, tint, accessory, fabric, accent, top, yaw, centre X/Y, span
-        ['JonasM',0,2,6,0,0,1,1,3, .24, .12,163.6,42],
-        ['TimK',  0,4,4,1,5,3,2,0, .22,-.14,161.8,42],
-        ['ElenaR',1,3,5,1,4,3,3,4, .21, -.91,164.5,47],
-        ['MaiS',  1,1,2,0,0,2,5,0, .47, .02,163.6,44],
-        ['LeoB',  0,0,1,3,2,0,4,5,-.51,-2.05,162.4,46],
-        ['NiaK',  1,5,0,1,5,1,1,4, .21, -.91,164.6,47],
-        ['AlexJ', 0,3,3,0,1,4,0,3, .33, -.23,162.9,45]
-      ]
-      for(const [name,model,skin,hair,tint,accessory,fabric,accent,top,yaw,x,y,span] of cast){
-        const look={...initialLook,model,skin,hair,tint,accessory,fabric,accent,top,face:skin%3}
+      const camera={
+        // yaw, centre X/Y, span
+        JonasM:[ .24,  .12,163.6,42],
+        TimK:  [ .22, -.14,161.8,42],
+        ElenaR:[ .21, -.91,164.5,47],
+        MaiS:  [ .47,  .02,163.6,44],
+        LeoB:  [-.51,-2.05,162.4,46],
+        NiaK:  [ .21, -.91,164.6,47],
+        AlexJ: [ .33, -.23,162.9,45]
+      }
+      for(const [name,look] of Object.entries(cityLooks)){
+        const [yaw,x,y,span]=camera[name]
         art.fit(look)
         art.draw({x,y,width:span,height:span,distance:186},yaw,0)
         ctx.clearRect(0,0,photo.width,photo.height)
@@ -82,6 +83,6 @@ try{
     }
     art.dispose()
     return saved
-  },process.argv.includes('--city'))
+  },{portraits:process.argv.includes('--city'),cityLooks})
   for(const [key,base64] of Object.entries(data))writeFileSync('public/street/kit/'+key+'.webp',Buffer.from(base64,'base64'))
 }finally{await browser.close()}
