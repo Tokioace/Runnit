@@ -26,8 +26,9 @@ function Ranking({me}:{me:string}) {
     </div>
     <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
     <Tabs options={['Global','Land','Stadt','Städte','Crew']} current={tab} set={setTab}/>
+    <div className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0} key={tab+distance+season}>
     {status}
-    {!value&&!status&&<p role="status">Rangliste wird geladen …</p>}
+    {!value&&!status&&<section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section>}
     {status&&(tab==='Land'||tab==='Stadt')&&<Link to="/rivals?tab=privacy" className="aero-button">Region und Freigabe bearbeiten</Link>}
     {value&&<>
       <section className="aero-glass soc-league">
@@ -57,5 +58,6 @@ function Ranking({me}:{me:string}) {
       </section>}
       <p className="soc-note">Pro Distanz zählt die beste freigegebene Wettkampfzeit im Testkonto. Solo und Ghost bleiben persönliche Trainingsläufe.</p>
     </>}
+    </div>
   </Screen>;
 }

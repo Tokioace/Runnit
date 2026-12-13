@@ -78,14 +78,13 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     </div>
     <RouteMap points={points} stops={stops} change={p=>edit(p)}/>
     <div className="aero-glass st-box rt-summary">
-      <div className="rt-tools">
-        <button disabled={busy||!stops.length} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={16}/>Zurück</button>
+      {stops.length>0&&<div className="rt-tools">
+        <button disabled={busy} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={16}/>Zurück</button>
         <button disabled={busy||stops.length<2} onClick={()=>edit([...stops].reverse())}><ArrowDownUp size={16}/>B → A</button>
         <button disabled={busy||stops.length<3||completed} onClick={()=>edit([...stops,stops[0]])}><RotateCcw size={16}/>Rundkurs</button>
-      </div>
+      </div>}
       <h2><Route size={21}/>{step===0?stops.length?'Ziel B setzen':'Start A setzen':(points.length?km(lengthOf(points))+' · ':'')+stops.length+' Punkte'}</h2>
-      {step===0&&<p>Tippe auf die Karte oder setze deinen Standort als Start. Jeder weitere Punkt wird zum neuen Ziel.</p>}
-      {manual&&<p>Manuell · Gerade Linien. Setze einen Punkt an jeder Kurve.</p>}
+      {step===0&&<p>{manual?'Gerade Linien. Tippe auf jede Kurve.':'Tippe auf die Karte oder nutze deinen Standort.'} Jeder neue Punkt wird zum Ziel.</p>}
       {step===1&&<>
         <p>Zur Berechnung erhält FOSSGIS (OpenStreetMap) die gewählten Punkte und deine IP-Adresse. Prüfe den Verlauf vor Ort.</p>
         <button className="aero-cta" disabled={planning} onClick={plan}><Route size={19}/>{planning?'Suche Fußwege …':'Schnellsten Fußweg suchen'}</button>
@@ -99,8 +98,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
         <p>Geschätzte Gehzeit · Fußwege von FOSSGIS, © OpenStreetMap-Mitwirkende. {chosen.snap>2?'Die Strecke liegt bis zu '+Math.ceil(chosen.snap)+' m neben deinen Punkten. Der markierte Weg bestimmt Start und Ziel.':''}</p>
       </>}
       {step===2&&<>
-        <Elevation points={points}/>
-        <label>Streckenname<input maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
+        <label className="rt-name">Streckenname<input maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>
         <div className="rt-storage" aria-label="Speicherort">
           <button aria-pressed={visibility==='device'} disabled={busy} onClick={()=>{share('device');warn('')}}><Smartphone size={17}/>Dieser Tab</button>
           {userId&&<>
@@ -110,13 +108,16 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
         </div>
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
          visibility==='device'?<p>Privates Training in diesem Tab. Beim Schließen gehen Strecke und Zeiten verloren.</p>:
-         <p>Nur in deinem Testkonto. Bei einem Serverneustart kann die Strecke verloren gehen.</p>}
+         <p>Privat im Testkonto. Ein Serverneustart kann die Strecke löschen.</p>}
         {routeIssue(points)&&<p role="status">{routeIssue(points)}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
-        <button disabled={busy||!!routeIssue(points)} onClick={()=>save(true)} className="aero-cta"><Flag size={19}/>{busy?'Speichern …':'Speichern & zum Start'}<ChevronRight size={17}/></button>
-        <button disabled={busy||!!routeIssue(points)} onClick={()=>save(false)} className="aero-button">Strecke speichern</button>
+        <div className="rt-commit">
+          <button disabled={busy||!!routeIssue(points)} onClick={()=>save(false)} className="aero-button">Strecke speichern</button>
+          <button disabled={busy||!!routeIssue(points)} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}<ChevronRight size={16}/></button>
+        </div>
+        <Elevation points={points}/>
       </>}
     </div>
   </section>

@@ -1,5 +1,5 @@
 // Rebuild the neutral catalogue thumbnails from the same model. Keep the
-// expensive 24-product render and readback out of the phone's frame loop.
+// expensive multi-product render and readback out of the phone's frame loop.
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')

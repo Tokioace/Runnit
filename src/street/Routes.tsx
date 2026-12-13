@@ -120,14 +120,11 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
     <header className="rt-route-title">
       <div className="rt-titlebar">
         <Link to="/routes" aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
-        <img src="/street/wordmark.svg" alt="RUNNIT"/>
-        {(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+c.id}><Pencil size={18}/></Link>}
-      </div>
-      <div className="rt-venue">
-        <Route aria-hidden size={30}/>
-        <div><h1>{c.name}</h1>
+        <div className="rt-venue">
+          <h1>{c.name}</h1>
           <p>{local?'In diesem Tab':c.public?'Öffentlich':'Privat'} · Street Routes</p>
         </div>
+        {(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+c.id}><Pencil size={18}/></Link>}
       </div>
       <div className="rt-spec aero-glass">
         <b>{km(c.meters)}</b>
@@ -156,10 +153,8 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       </>}
     </div>
     <section className="st-box aero-glass rt-history">
-      <h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>
-      {!local&&<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
-      <p>{local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Freiwillig geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
-      {!rows.length&&<p>Keine Zeiten vorhanden.</p>}
+      {local?<h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>:<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
+      <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
         <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
       {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}

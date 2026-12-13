@@ -71,8 +71,8 @@
   background:repeating-conic-gradient(#fff 0 25%,#001f3c 25% 50%) 0 0/8px 8px;transform:skewY(-13deg);
   pointer-events:none;
 }
-.rt-page .rt-map {height:clamp(250px,36dvh,390px);border-radius:23px}
-.rt-page[data-route-view=detail] .rt-map {height:clamp(245px,31dvh,330px)}
+.rt-page .rt-map {height:clamp(226px,30dvh,350px);border-radius:23px}
+.rt-page[data-route-view=detail] .rt-map {height:clamp(224px,29dvh,310px)}
 .rt-page .rt-view {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}
 .rt-page .rt-view>:is(.rt-map,.rt-attribution,.rt-retry,.st-note,.rt-manual[open]) {flex-basis:100%;min-width:0}
 .rt-page .rt-view .aero-button {padding-inline:10px;font-size:.94rem}

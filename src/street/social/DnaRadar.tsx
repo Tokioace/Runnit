@@ -24,18 +24,17 @@ function strength(value:number|null,axis:Key) {
   return axis==='consistency'||axis==='reaction'?1/Math.max(1,value):value;
 }
 
-export default function DnaRadar({comparison,children}:{comparison:Comparison,children:ReactNode}) {
+export default function DnaRadar({comparison,children}:{comparison?:Comparison,children:ReactNode}) {
   const [selected,select]=useState<Key>('speed');
   const axis=axes.find(a=>a.key===selected)!;
-  const plot=(period:keyof Comparison)=>axes.map(({key},i)=>{
+  const plot=(period:keyof Comparison)=>!comparison?[]:axes.map(({key},i)=>{
     const value=strength(comparison[period][key],key);
     if(value===null) return null;
     const reference=Math.max(strength(comparison.current[key],key)??0,strength(comparison.baseline[key],key)??0);
     return point(i,reference?value/reference:0);
   });
   return <section className="aero-glass soc-radar">
-    <h2><Dna size={23}/>DNA-Vergleich</h2>
-    {children}
+    <div className="soc-lens"><h2><Dna size={23}/>DNA-Vergleich</h2>{children}</div>
     <div className="soc-orbit" role="group" aria-label="DNA-Messwerte">
       <svg viewBox="0 0 320 222" aria-hidden="true">
         {[.2,.4,.6,.8,1,1.14].map(r=><circle key={r} cx={160} cy={111} r={80*r} className="soc-radar-grid"/>)}
@@ -59,7 +58,7 @@ export default function DnaRadar({comparison,children}:{comparison:Comparison,ch
           })}</g>;
         })}
       </svg>
-      {axes.every(({key})=>comparison.current[key]===null&&comparison.baseline[key]===null)&&
+      {!comparison?<span role="status" className="soc-no-data">Lädt …</span>:axes.every(({key})=>comparison.current[key]===null&&comparison.baseline[key]===null)&&
         <span className="soc-no-data"><Dna size={30}/>Noch keine<br/>Wertung</span>}
       {axes.map((a,i)=>{
         const Icon=icons[i];
@@ -70,8 +69,8 @@ export default function DnaRadar({comparison,children}:{comparison:Comparison,ch
       })}
     </div>
     <dl className="soc-metrics" aria-live="polite">
-      <div><dt><i className="soc-key-current"/>Letzte 28 Tage</dt><dd>{label(comparison.current[selected],axis)}</dd></div>
-      <div><dt><i className="soc-key-baseline"/>Zeitraum davor</dt><dd>{label(comparison.baseline[selected],axis)}</dd></div>
+      <div><dt><i className="soc-key-current"/>Letzte 28 Tage</dt><dd>{comparison?label(comparison.current[selected],axis):'–'}</dd></div>
+      <div><dt><i className="soc-key-baseline"/>Zeitraum davor</dt><dd>{comparison?label(comparison.baseline[selected],axis):'–'}</dd></div>
     </dl>
     <details><summary>So liest du den Vergleich</summary>
       <p className="soc-note">Freigegebene Wettkampfwerte der letzten 28 Tage und der 28 Tage davor. Jeder Strahl nutzt den stärkeren Wert der beiden Zeiträume als Maßstab. Ohne Messung bleibt der Strahl leer.</p>

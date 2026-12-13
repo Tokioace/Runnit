@@ -81,7 +81,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
   };
   const status=error?<p role="alert">{error} <button className="aero-button" onClick={()=>refresh.current()}>Erneut laden</button></p>:
     feedback?<p role="alert">{feedback}</p>:null;
-  return {value:snapshot?.key===key ? snapshot.value : undefined,status,act,busy,setFeedback};
+  return {value:snapshot?.key===key ? snapshot.value : undefined,lastValue:snapshot?.value,status,act,busy,setFeedback};
 }
 type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';
 type ScreenProps = {

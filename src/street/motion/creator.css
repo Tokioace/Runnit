@@ -165,9 +165,21 @@
 .run-atelier .kit-actions .aero-cta { margin:0; flex:1; text-transform:uppercase; font-style:italic; }
 .kit-actions button:disabled { opacity:.58; }
 .run-atelier p[role=status]{font-size:.77rem; color:#d5eeff;margin-inline:8px}
-.run-atelier .run-backup{margin-inline:10px}
-.run-atelier .aero-wrap>a{margin-top:1.6rem; color:#b5efff}
-.run-atelier .run-backup+a{margin-top:.7rem}
+.run-atelier .run-backup {
+  margin:auto;position:fixed;inset:0;padding:16px;width:min(95vw,410px);
+  max-height:90dvh;overflow:auto;background-color:#042449;text-align:left;
+}
+.run-atelier .run-backup::backdrop {background:#001125b8}
+.run-atelier .run-backup>.kit-glass {float:right}
+.run-atelier .run-backup h2 {margin:10px 0 16px}
+.run-atelier .run-backup p {font:500 .93rem/1.35 var(--aero-font)}
+.run-atelier .run-backup a {color:var(--aero-cyan)}
+.run-atelier .kit-actions {margin-inline:var(--edge,10px)}
+.run-atelier .kit-actions button.aero-cta {min-width:0;padding-inline:5px}
+.run-atelier .kit-actions+p {text-align:center;line-height:1.18;margin-top:5px}
+@media(max-width:345px){
+  .run-atelier .kit-actions+p {font-size:.73rem}
+}
 .run-atelier :is(a,button,summary):focus-visible{outline:2px solid white;outline-offset:2px}
 @media (max-height:745px) {
   .run-atelier .kit-tabs:has(button) {position:static;inset:auto}
@@ -191,7 +203,7 @@
   .run-atelier .kit-colour {max-height:46px}
 }
 @media (max-height:610px) {
-  .run-atelier .kit-studio { min-height:max(428px,26.75rem); }
+  .run-atelier .kit-studio { min-height:max(416px,26rem); }
   .run-atelier .kit-actions .aero-cta {font-size:clamp(14px,4.7vw,18px)}
   .run-atelier p[role="status"] {margin:3px 4px 0; line-height:1.15;}
   .run-atelier header { top:2px; }
@@ -259,4 +271,47 @@
 }
 @media(max-height:610px) {
   .run-atelier .kit-gallery{top:55%}
+}
+
+/* Split control beside the 3D view. Products scroll independently of the
+   stage, so the lens and the category column never move on selection. */
+.run-atelier header {align-items:flex-start;}
+.kit-heading {display:grid;justify-items:center;gap:3px}
+.run-atelier .kit-models {
+  display:flex;
+  border-radius:24px;
+  background:var(--studio-blue);
+  box-shadow:var(--studio-rim);
+  border:1px solid #b4eaff;
+}
+.run-atelier .kit-models button {
+  min-height:36px;
+  width:clamp(64px,18vw,82px);
+  border-radius:22px;
+  font:italic 780 .94rem var(--aero-font);
+}
+.run-atelier .kit-models button[aria-pressed=true] {
+  box-shadow:inset 0 1px 3px #fff;
+}
+.run-atelier .kit-gallery {top:48%;max-height:73%}
+.run-atelier .kit-samples {
+  position:relative;
+  min-height:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+  scrollbar-color:#81e7ff transparent;
+  touch-action:pan-y;
+}
+.run-atelier .kit-samples button,.run-atelier .kit-gallery>.kit-glass {flex-shrink:0}
+.run-atelier .kit-preview {top:max(13%,85px)}
+@media(max-height:745px){
+  .run-atelier .kit-preview, .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {top:73px}
+  .run-atelier .kit-gallery {top:51%;max-height:76%}
+  .run-atelier header {top:4px}
+  .run-atelier .kit-heading {gap:0}
+  .run-atelier header h1 {font-size:clamp(17px,5vw,24px)}
+}
+@media(max-height:610px){
+  .run-atelier .kit-gallery {top:52%;max-height:78%}
 }

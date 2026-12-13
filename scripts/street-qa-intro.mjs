@@ -41,7 +41,7 @@ async function capture(page,file){
     await document.fonts.ready
     await Promise.all([...document.images].map(img=>img.decode()))
     // Sample the browser animations at the same edit time, preserving stagger.
-    const sample=({"shot-1":1130,"shot-2":1460,"shot-4":420,"shot-5":710,"shot-6":2420})[file]??1390
+    const sample=({"shot-1":1130,"shot-2":1460,"launch":1700,"shot-4":420,"aerial":610,"shot-5":1320,"shot-6":530})[file]??1390
     for(const animation of document.getAnimations()){
       animation.pause()
       const end=animation.effect.getComputedTiming().endTime
@@ -63,6 +63,13 @@ try{
   const durations=[2000,2000,2000,2000,1000,2000,1000,2000]
   for(let i=0;i<9;i++){
     if(i)await advance(page,i,durations[i-1])
+    if(i===2){
+      await capture(page,'shot-2')
+      await advance(page,2,1700)
+      durations[i]-=1700
+      await capture(page,'launch')
+      continue
+    }
     if(i===3){
       assert.equal(await page.locator('.stride').count(),0)
       const canvas=page.locator('.run-camera canvas')
@@ -73,7 +80,19 @@ try{
       await advance(page,3,480)
       durations[i]-=480
     }
+    if(i===5||i===6){
+      const offset=i===5?610:530
+      await advance(page,i,offset)
+      durations[i]-=offset
+      assert.equal(await page.locator('.run-camera[data-fallback="false"] canvas').count(),1)
+      if(i===5){
+        await capture(page,'aerial')
+        await advance(page,i,710)
+        durations[i]-=710
+      }
+    }
     await capture(page,'shot-'+i)
+    if(i===7)assert.equal(await page.locator('canvas').count(),0)
   }
   await page.getByRole('button',{name:'Intro wiederholen'}).dispatchEvent('click')
   await page.locator('.shot-0').waitFor()

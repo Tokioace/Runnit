@@ -14,7 +14,10 @@ import { resetPageScrollToTop } from '../../lib/pageScroll';
  * to the open iPhone PWA from another app.
  */
 export default function RouteScrollToTop() {
-  const { pathname, key } = useLocation();
+  const { pathname, key: entry } = useLocation();
+  // Distance and mode are in-page controls in the Street sprint picker.
+  // Keep the normal navigation policy for all other screens and builds.
+  const key = import.meta.env.MODE === 'street' && pathname === '/races' ? pathname : entry;
 
   useLayoutEffect(() => {
     const reset = () => resetPageScrollToTop(window, document);

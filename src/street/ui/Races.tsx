@@ -11,9 +11,9 @@ const TrackMap = lazy(() => import('./TrackMap').catch(() => ({
   default: () => <p role="status">Kartenvorschau nicht verfügbar.</p>,
 })));
 const modes = [
-  { id:'solo', name:'Solo', icon:UserRound, hint:'Lauf gegen die Uhr und stelle deine Bestzeit auf.' },
-  { id:'ghost', name:'Ghost', icon:Ghost, hint:'Tritt gegen deinen schnellsten aufgezeichneten Lauf an.' },
-  { id:'live', name:'1v1', icon:UsersRound, hint:'Finde einen Rivalen oder eröffne ein Duell auf der Karte.' },
+  { id:'solo', name:'Solo', icon:UserRound, hint:'Auf die Jagd nach deiner Bestzeit.' },
+  { id:'ghost', name:'Ghost', icon:Ghost, hint:'Gegen deinen schnellsten Lauf.' },
+  { id:'live', name:'1v1', icon:UsersRound, hint:'Finde oder erstelle ein Duell auf der Karte.' },
 ];
 
 function TrackDetail({ track, distance, dismiss, userId }: {
@@ -91,8 +91,8 @@ function Locations({distance,userId}: {distance:Distance;userId?:string}) {
   const eligible = tracks?.filter(t => t.length >= distance+20 && !hidden.includes(t.id));
   const track = eligible?.find(t => t.id===selected) ?? eligible?.[0];
   return <section className="aero-glass sr-loc">
-    <h2 className="aero-title"><MapPin aria-hidden /> Sprint-Locations</h2>
-    <p>Öffentliche Bahnen mit mindestens {distance+20} m Gerade. Die Suche sendet den gerundeten Standort an OSM Overpass.</p>
+    <h2 className="aero-title"><MapPin aria-hidden /><span>Sprint-Locations</span><span>Bahnen ab {distance+20} m</span></h2>
+    <p><span>Gerade ab {distance+20} m. </span>Gerundeter Standort geht an OSM Overpass.</p>
     <button className="aero-button" onClick={busy ? () => { request.current?.abort(); setBusy(false); } : search}>
       <Crosshair size={19} aria-hidden />{busy ? 'Suche abbrechen' : 'In der Nähe suchen'}
     </button>
@@ -148,6 +148,7 @@ export default function Races({ userId }: { userId?:string }) {
             <Link className="aero-cta" to={userId ? href : '/login?next='+encodeURIComponent(href)}>
               <Play size={18} fill="currentColor" aria-hidden /> {userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
             </Link>
+            <Link className="sr-demo-link" to={'/demo?distance='+distance} state={{fromPicker:true}}><Play size={16}/> Rennvorschau ohne GPS <ChevronRight size={17}/></Link>
             <p><ShieldCheck size={18} aria-hidden /> Prüfe Bahn und Auslauf vor dem Start.</p>
           </div>
         </section>

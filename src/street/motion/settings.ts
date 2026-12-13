@@ -1,22 +1,32 @@
 /** Cosmetic preferences only. No account data, public identifier or race metrics. */
 export const choices = {
+  model: ['Mann', 'Frau'],
   face: ['Markant', 'Oval', 'Schmal'],
   skin: ['#ffcc9b', '#df935d', '#c17143', '#84402d', '#582a26', '#3b211f'],
-  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut'],
+  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut', 'High Braids', 'Top Knot'],
   tint: ['#221b2c', '#713929', '#d09456', '#e6e8ed', '#105579', '#aa304a'],
   build: ['Schlank', 'Athletisch', 'Kräftig'],
-  top: ['Track Jacket', 'Singlet', 'Team Shirt'],
-  legs: ['Tights', 'Shorts', 'Jogger'],
-  shoes: ['Sprint', 'Street', 'High-Top'],
-  accessory: ['Visier', 'Ohne', 'Stirnband', 'Headset'],
+  top: ['Track Jacket', 'Singlet', 'Team Shirt', 'Street Hoodie', 'Air Shell', 'Varsity', 'Speed Suit', 'Pit Crew', 'Court Jersey'],
+  legs: ['Tights', 'Shorts', 'Jogger', 'Race Split', 'Cargo', 'Compression', 'Basketball', 'Capri'],
+  shoes: ['Sprint', 'Street', 'High-Top', 'Air Glide', 'Trail Grip', 'Circuit', 'Skyline'],
+  accessory: ['Visier', 'Ohne', 'Stirnband', 'Headset', 'Kreolen', 'Pulse Shades'],
   accent: ['#bdff00', '#00dcff', '#ff884a', '#fe44a3', '#f7fbff', '#ad98ff'],
   fabric: ['#10284a', '#e3effc', '#206eda', '#232435', '#84395a', '#0b766f'],
 };
 export type Look = Record<keyof typeof choices, number>;
 export const initialLook: Look = {
-  face: 0, skin: 1, hair: 0, tint: 0, build: 1, top: 0, legs: 0, shoes: 0,
+  model: 0, face: 0, skin: 1, hair: 0, tint: 0, build: 1, top: 0, legs: 0, shoes: 0,
   accessory: 0, accent: 0, fabric: 0,
 };
+// The switch offers matching starting looks until the first manual edit.
+// Subsequent model changes preserve every selected garment and colour.
+const secondLook: Look = { ...initialLook, model:1, face:1, skin:2,
+  hair:5, tint:1, top:3, legs:3, shoes:2, accent:3, fabric:3 };
+export function switchModel(look: Look, model: number) {
+  const preset = look.model ? secondLook : initialLook;
+  return (Object.keys(choices) as (keyof Look)[]).every(k=>look[k]===preset[k])
+    ? { ...(model ? secondLook : initialLook) } : {...look,model};
+}
 export function parseLook(data: unknown): Look {
   const clean = { ...initialLook };
   if (!data || typeof data !== 'object') return clean;

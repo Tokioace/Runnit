@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Dna, History, LogOut, PlayCircle, Shirt, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
@@ -21,6 +21,7 @@ import './street.css'
 import './challengeMap.css'
 import { HistoryView } from './Result'
 
+const Preview=lazy(()=>import('./ui/RacePreview'))
 const Intro=lazy(()=>import('./motion/Intro'))
 const Creator=lazy(()=>import('./motion/Creator'))
 const Preferences=lazy(()=>import('./motion/Preferences'))
@@ -117,10 +118,14 @@ function Profile({userId,name}:Account){
       <Link to="/stats"><History/>Meine Rennen</Link>
       <Link to="/routes"><PlayCircle/>Street Routes</Link>
     </nav>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
-    <Preferences userId={userId}/>
+    <nav className="st-options" aria-label="Profiloptionen">
+      <Link to="/settings" className="aero-button"><Settings size={19}/>Coach und Sound</Link>
+      <Link to="/coach" className="aero-button"><GraduationCap size={19}/>Tutorial</Link>
+      <Link to="/intro" className="aero-button"><Clapperboard size={19}/>Intro</Link>
+    </nav>
     {userId&&<button className="aero-button" onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
-    <small>Lokale Web-Beta · Testkonto · Ergebnisse ohne amtliche Wertung</small>
+    <small>Web-Beta · Testkonto ohne amtliche Wertung</small>
   </div></main>
 }
 
@@ -136,7 +141,7 @@ export default function Street(){
   if(first && pathname==='/')return <Navigate replace to="/intro"/>
   const account={userId:auth.user?.id,name:auth.user?.displayName}
   const login=<Navigate replace to={'/login?next='+encodeURIComponent(pathname+search)}/>
-  const fullscreen=['/intro','/login','/ghost-run','/map'].includes(pathname)|| (pathname==='/routes' && new URLSearchParams(search).has('run'))
+  const fullscreen=['/intro','/login','/demo'].includes(pathname)
   return <div className="dark" key={account.userId||'guest'}>
     <Suspense fallback={<Loading/>}>
       <Routes>
@@ -144,6 +149,11 @@ export default function Street(){
         <Route path="/intro" element={<Intro {...account}/>}/>
         <Route path="/coach" element={<Home {...account}/>}/>
         <Route path="/login" element={auth.user?<Navigate to="/" replace/>:<Login/>}/>
+        <Route path="/demo" element={<Preview {...account}/>}/>
+        <Route path="/settings" element={<main className="aero-page st-settings"><div className="aero-wrap st-stack">
+          <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>
+          <Preferences {...account}/>
+        </div></main>}/>
         <Route path="/profile" element={<Profile {...account}/>}/>
         <Route path="/runner" element={<Creator {...account}/>}/>
         <Route path="/stats" element={auth.user?<HistoryView {...account}/>:login}/>

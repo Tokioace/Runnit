@@ -1,3 +1,4 @@
+@import "./gps.css";
 /* Only the Street edition sets these data attributes. No instrumentation,
    permission, sensor or timer changes are needed for this presentation. */
 .dark :is([data-sprint],[data-street-map] .race-arcade-screen) {

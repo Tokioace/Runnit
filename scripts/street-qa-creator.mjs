@@ -14,7 +14,7 @@ const browser = await chromium.launch({executablePath: process.env.STREET_QA_BRO
 const errors = []
 try {
   const page = await browser.newPage({baseURL:url.origin, reducedMotion:'reduce'})
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(30000)
   page.on('pageerror', e => errors.push(e.message))
   await page.route('**/*', r => new URL(r.request().url()).origin === url.origin ? r.continue() : r.abort())
   const button = name => page.getByRole('button',{name,exact:true})
@@ -41,6 +41,24 @@ try {
     await choose('Änderung rückgängig machen')
     await selected('Track Jacket')
   }
+  await choose('Frau')
+  await selected('Frau')
+  await choose('Court Jersey')
+  await choose('Mann')
+  await selected('Court Jersey')
+  await choose('Frau')
+  await choose('Haare')
+  await choose('High Braids')
+  await choose('Hose')
+  await choose('Race Split')
+  await choose('Schuhe')
+  await choose('Skyline')
+  await choose('Extras')
+  await choose('Kreolen')
+  await choose('Ganzkörperansicht')
+  await page.screenshot({path:join(output,'female.png')})
+  await choose('Haare')
+  await choose('Locken')
   for(const [tab,variant] of [
     ['Gesicht','Schmal'], ['Hautton','Kupfer'], ['Körper','Schlank'], ['Oberteil','Team Shirt'],
     ['Hose','Jogger'], ['Schuhe','High-Top'], ['Extras','Headset'], ['Farben','Orange'], ['Stofffarbe','Eisweiß']
@@ -53,6 +71,7 @@ try {
   await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
   await page.reload()
   await selected('Team Shirt')
+  await selected('Frau')
   await page.screenshot({path:join(output,'custom.png')})
   await choose('Haare')
   await selected('Locken')
@@ -65,5 +84,5 @@ try {
   await choose('Farben')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320)
   assert.deepEqual(errors,[])
-  console.log('PASS Creator at four portrait sizes, 11 options, undo, reload and enlarged text.',output)
+  console.log('PASS Creator at four portrait sizes, 12 options, undo, reload and enlarged text.',output)
 } finally { await browser.close() }

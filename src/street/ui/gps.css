@@ -1,0 +1,59 @@
+/* Preflight. All three signals and the start action stay together at phone size. */
+.dark [data-sprint] .st-reception {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  background:linear-gradient(147deg,#235d8e94,transparent 58%),#021b38be;
+  box-shadow:inset 0 1px 5px #051532,0 1px 1px #abe8ff55;
+  padding:8px 0;border-radius:14px;color:#ceefff;
+  font:650 .83rem/1.2 var(--aero-font);font-variant-numeric:tabular-nums
+}
+.dark [data-sprint] .st-reception div {
+  padding:0 3px;display:grid;align-content:space-between;text-align:center;gap:4px;
+  overflow-wrap:anywhere;min-width:0
+}
+.dark [data-sprint] .st-reception div+div {border-left:1px solid #91daff55}
+.dark [data-sprint] .st-reception dd {margin:0;color:white;font:italic 780 1rem/1.1 var(--aero-font)}
+.dark [data-sprint=ready] .st-reception .st-signal {color:var(--aero-lime)}
+.dark [data-sprint=acquiring] .st-reception .st-signal {color:#81efff}
+.dark [data-sprint=error] .runnit-ghost-status {color:#ffe2ae}
+.dark [data-sprint] .st-reception+.runnit-ghost-status {
+  min-height:2.5em;display:grid;align-items:center;text-wrap:pretty
+}
+.dark [data-sprint] .runnit-ghost-safety summary {font-size:.875rem;line-height:1.2;padding:13px 10px}
+.dark [data-sprint] .runnit-ghost-safety p {font-size:.85rem;line-height:1.4;padding:0 10px}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) {gap:5px}
+.dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero {
+  min-height:clamp(74px,calc(34dvh - 121px),180px);margin:0
+}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception) {gap:clamp(5px,1dvh,9px);padding:clamp(10px,3vw,15px)}
+.dark [data-sprint] .runnit-ghost-card:has(.st-reception) .runnit-ghost-optin {min-height:44px;align-items:center;line-height:1.25}
+@media (max-height:750px){
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero span {display:none}
+}
+@media (max-width:359px){
+  .dark [data-sprint] .st-reception dd {font-size:.91rem}
+}
+/* Short phones still get 44px controls. Share a row for the two pickers
+   and for the secondary actions before reducing any type sizes. */
+@media(max-height:750px) and (min-width:320px) {
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception) {
+    grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:5px;padding:8px;
+  }
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception)>* {grid-column:1/-1}
+  .dark [data-sprint] .runnit-ghost-card:has(.st-reception)>:is(.runnit-ghost-targets,.sprint-mode,.sr-demo-link,.sr-demo-link + button) {grid-column:auto}
+  .dark [data-sprint] .sprint-mode {gap:4px;align-items:center}
+  .dark [data-sprint] .sprint-mode button {font-size:.875rem;padding:3px}
+  .dark [data-sprint] .runnit-ghost-targets button {font-size:clamp(15px,4.7vw,21px);padding:9px 0;align-items:center}
+  .dark [data-sprint] .runnit-ghost-targets button small {font-size:10px}
+  .dark [data-sprint] .runnit-ghost-card .sr-demo-link {font-size:.89rem;gap:3px;text-align:center;padding:3px}
+  .dark [data-sprint] .sr-demo-link svg {flex:none}
+  .dark [data-sprint] .sr-demo-link + button {font-size:.79rem;line-height:1.13;padding:4px}
+}
+@media(max-height:610px){
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero {min-height:50px}
+  .dark [data-sprint] .runnit-ghost-wrap:has(.st-reception) .runnit-ghost-hero h1 {font-size:1.52rem}
+}
+
+@media(max-height:610px){
+  .dark .runnit-ghost-page[data-sprint]:has(.st-reception) {padding-top:max(4px,env(safe-area-inset-top))}
+  .dark [data-sprint] .st-reception {padding-block:6px}
+}

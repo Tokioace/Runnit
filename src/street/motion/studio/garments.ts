@@ -4,6 +4,7 @@ import { choices, type Look } from '../settings';
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
 export function paint(ctx: CanvasRenderingContext2D, look: Look) {
   const {face, top, legs} = look;
+  const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
   const ink='#061228', white='#edfaff', bright='#fff', hair=choices.tint[look.tint];
   const print=look.fabric===1?ink:white;
@@ -35,12 +36,18 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
   // Eye sockets, brow, highlights, cheek contour. The mesh models brow,
   // bridge, philtrum, malar plane and chin independently of these features.
   for(const side of [-1,1]){
-    ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+    ctx.save();ctx.translate(256,13);ctx.scale(side,1);
     const shade=ctx.createRadialGradient(35,244,1,35,244,44);
     shade.addColorStop(0,'#2c061b94');shade.addColorStop(.85,'#63161300');
     ctx.fillStyle=shade;ctx.fillRect(0,194,88,102);
     path('M9 244 Q25 216 55 223 L65 219 Q61 256 38 257 L15 255Z','#3c061835');
-    path('M10 224 L12 212 Q31 206 54 193 L71 204 L52 202 L33 215Z',hair);
+    if(female){
+      path('M11 219 Q48 182 72 211 Q53 196 31 216 L11 225Z', hair);
+      path('M36 232L69 216L58 228L70 225L47 236Z',ink);
+      oval(49,264,16,6,'#ef4e5944');
+    }else path('M10 224 L12 212 Q31 206 54 193 L71 204 L52 202 L33 215Z',hair);
+    ctx.translate(0,female?-40.5:-13.6);
+    ctx.scale(1,female?1.17:1.056);
     path('M11 249 Q26 231 55 232 Q36 274 11 249','#eeeaff');
     const iris=face===2?9:10;
     oval(32,245,iris,13,ink);
@@ -50,15 +57,25 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     oval(36,250,1.5,2,'#fffa');
     path('M8 252 Q15 233 61 224 L53 234 Q25 237 8 252',ink);
     path('M18 254 Q35 266 50 248 Q40 269 18 254','#371622');
+    ctx.restore();ctx.save();ctx.translate(256,10);ctx.scale(side,1);
     path('M17 269 L41 265 L30 270','#7b304658');
     path('M2 326 Q8 318 17 321 Q15 313 9 315Z','#321020ad');
     path('M59 276 L80 254 L63 317 L30 366Z','#f8645624');
     ctx.restore();
   }
-  path('M241 360 Q253 353 257 357 Q266 352 283 357 Q269 376 252 369Z','#7c253572');
+  ctx.save();
+  ctx.translate(0,35);
+  if(female) {
+    path('M222 356 Q237 349 250 348 L257 351 Q266 345 272 349 L290 354 Q263 385 239 371Z','#a62344');
+    path('M223 355 Q248 360 265 357 L287 352 Q271 361 255 364Z','#481127');
+    path('M240 366 Q252 367 267 365 L259 370 L249 370Z','#ffc1b3');
+  }else{
+    path('M241 360 Q253 353 257 357 Q266 352 283 357 Q269 376 252 369Z','#7c253572');
   path('M222 356 Q254 359 271 357 L289 348 L275 360 Q247 365 222 356','#390f1be6');
   path('M245 380 Q262 384 272 377 L269 383 L251 385Z','#7d172c60');
   path('M250 369 Q260 367 267 368 L254 372Z','#fff8');
+  }
+  ctx.restore();
   panel(512,0,fabric);
   if(top===0) {
     // Zip-up shell. Cut on the bias with reflective taped seams.
@@ -85,6 +102,48 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     path('M211 231L305 208L294 230Z',trim);
     path('M92 76L159 159L198 395L99 268 M420 76L353 159L314 395L413 268',ink);
     path('M93 72L164 145L177 210L109 163 M419 72L348 145L335 210L403 163',trim);
+  } else if(top===3) {
+    // Brush-cut colour blocking on a loose street hoodie.
+    path('M107 0L191 64L154 237L167 399L110 386Z M405 0L321 64L358 237L345 399L402 386Z',ink);
+    path('M148 24L178 72L141 319L161 221L148 437L117 329Z M364 24L334 72L371 319L351 221L364 437L395 329Z',trim);
+    path('M221 319H291L328 449L306 476H206L189 449Z','#04122c7a');
+    path('M221 331L197 431 M291 331L315 431','#ffffff80',3);
+    mark(256,183,1.15,print);
+    path('M215 228L296 201L281 222Z',trim);
+  } else if(top===4){
+    path('M0 0H512V265L342 136L179 391L0 301Z',white);
+    path('M108 0H194L242 146L180 354L96 212Z M404 0H318L295 104L342 131L404 178Z',ink);
+    path('M159 340L336 103L256 263L211 395L247 259Z M303 11L326 22L290 103Z',trim);
+    path('M255 73L255 512',ink,9);path('M255 73L255 512',white,2);
+    mark(295,129,.54,ink);
+  } else if(top===5){
+    for(const x of [198,314]) {
+      path('M'+x+' 374l-21 92',ink,14);path('M'+x+' 374l-21 92',white,5);
+    }
+    path('M256 0V512',ink,12);
+    path('M256 0V512',white,3);
+    mark(303,162,.72,trim);
+    mark(300,157,.68,print);
+    path('M175 486H333',trim,8);
+  } else if(top===6){
+    path('M104 0L208 59L256 124L304 59L408 0L366 311L328 276L373 512H139L184 276L146 311Z',ink);
+    for(const sign of [-1,1]){
+      ctx.save();ctx.translate(256,0);ctx.scale(sign,1);
+      path('M0 118L88 26L56 116L16 172L84 97L58 313L26 391L58 174L0 209Z',trim);
+      path('M47 69L64 125L38 102L6 130Z',white);
+      ctx.restore();
+    }
+    mark(256,251,.8);
+  } else if(top===7){
+    path('M0 0H512V148L0 275Z',white);
+    path('M0 202L512 75V123L0 252Z',trim);
+    path('M0 202L512 75V83L0 210Z',ink);
+    mark(255,123,.74,ink);check(204,258,16,7);
+    path('M130 389L266 459L164 391 M356 352L278 414L351 388',trim);
+  } else if(top===8){
+    for(const x of [162,174,338,350])path('M'+x+' 0V512',trim,6);
+    path('M207 166L236 150H250V334H225V186L207 191Z M260 150H308L286 215L314 239V334H261V296H288V251L266 230L285 183H260Z',print);
+    mark(255,109,.72,trim);check(216,363,14,7);
   } else {
     path('M65 269L421 115V173L65 326Z',ink);
     path('M66 321L420 167V185L66 345Z',trim);
@@ -99,9 +158,14 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     mark(x,196,1.1,print);
     check(x-21,243,9,6);
   }
-  panel(0,512,top===0?white:fabric);
+  panel(0,512,top===0||top===5?white:top===6?ink:fabric);
   for(const side of [-1,1]){
     ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+    if(top===5) {
+      path('M0 409H256V512H0Z',ink);
+      path('M0 433H256V448H0Z M0 472H256V487H0Z',trim);
+      check(80,85,20,5);ctx.restore();continue;
+    }
     if(top===0) {
       path('M75 0L114 29L159 212L108 298L89 411L33 442L122 179Z','#57739c55');
       path('M142 66L128 83L74 266L132 150Z',trim);
@@ -116,7 +180,30 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look) {
     mark(125,68,.65,print);
     ctx.restore();
   }
-  panel(512,512,legs===2?fabric:'#0c1530');
+  panel(512,512,[2,3,4,6].includes(legs)?fabric:'#0c1530');
+  if(legs>=3){
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+      if(legs===3){
+        path('M106 0H154L90 512H53L113 212L69 288Z',trim);
+        path('M154 0H193L120 512H114L162 82Z',white);
+      }else if(legs===4){
+        path('M87 0H114L156 506H112L78 163Z',ink);
+        path('M144 294L76 351L102 354L45 426L97 396L125 422L89 383L119 345Z',trim);
+        check(100,421,8,7);
+      }else if(legs===5||legs===7){
+        path('M83 0L136 111L75 214L99 197L29 339L73 185L56 209L101 113Z',trim);
+        path('M70 509L48 371L139 264L95 377L122 362Z',legs===7?white:fabric);
+      }else{
+        path('M84 0H168V512H84Z',ink);
+        path('M104 0H121V512H104Z M132 0H141V512H132Z',trim);
+        path('M0 452H256V472H0Z',white);
+      }
+      ctx.restore();
+    }
+    mark(256,143,legs===6?.92:.56,legs===7?trim:print);
+    return;
+  }
   if(legs===0){
     for(const side of [-1,1]){
       ctx.save();ctx.translate(256,0);ctx.scale(side,1);

@@ -104,7 +104,7 @@
 @keyframes film-tag-r { from{transform:translateX(110%)} }
 @keyframes film-pair { from{transform:scale(1.4) translateY(11%)} 36%{transform:scale(1)} to{transform:scale(1.08)} }
 .shot-2 .run-print { background-image:url('/street/intro-marks.webp'); animation:film-on-line 2s both }
-.shot-2 .run-camera { visibility:hidden; }
+.shot-2 .run-camera[data-fallback=true] { visibility:hidden; }
 .run-lights {
   position:absolute; top:14%; inset-inline:0; display:flex; justify-content:center;
   transform:skewX(-24deg); gap:2cqw;
@@ -180,7 +180,7 @@
 .run-confetti { position:absolute; inset:0; }
 .run-confetti i {
   position:absolute; width:1.5cqw; height:3.3cqw; background:linear-gradient(60deg,#fff,#baff00);
-  animation:film-confetti 1.36s both;
+  animation:film-confetti 1.36s calc(var(--burst,.49s) + var(--stagger)) both;
 }
 .run-confetti i:nth-child(odd) { background:#7befff }
 @keyframes film-finish { from{transform:scale(1.03)} 22%{transform:scale(1.13) translateY(3%)} to{transform:scale(1.02)} }
@@ -223,4 +223,78 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .run-film *,.run-film *:after,.run-film *:before { animation:none !important }
+  .run-glints { display:none }
+}
+
+/* The scan traces a long-exposure orbit above the empty coastal boulevard. */
+.run-avenue {
+  position:absolute; inset:0;
+  background:linear-gradient(180deg,#010b21 8%,#00316bc9 41%,#0029589c 55%,#03285ed6 69%,#02091e 98%),
+    url('/street/intro-flight.webp') center /cover;
+  animation:film-avenue 2s both;
+}
+.run-orbit {
+  position:absolute; width:100%; top:50%; transform:translateY(-56%);
+  stroke:#d4ff25; stroke-width:2; stroke-linecap:round;
+  scale:1 1.24;
+  filter:drop-shadow(0 1px 5px #b6ff23);
+}
+.run-orbit path { stroke-dasharray:.46 1; animation:film-trace 1.63s ease-in-out both; }
+.run-orbit path+path { stroke:#98f9ff; animation-delay:.16s; stroke-width:1; }
+@keyframes film-avenue { from{opacity:0} 35%{opacity:.55} to{opacity:.8;transform:scale(1.33)} }
+@keyframes film-trace { from{stroke-dashoffset:.48} to{stroke-dashoffset:-1} }
+
+/* Cut from the outstretched hand into the low tracking shot of the shoes. */
+.shot-2 .run-camera[data-fallback=false]~.run-print { animation:film-on-line 1.66s both,film-cutaway .10s 1.53s both }
+.shot-2 .run-camera[data-fallback=false]~.run-lights { animation:film-cutaway .14s 1.53s both }
+.shot-4 .run-camera { display:none }
+.shot-3 .run-coast { animation:film-follow-city 2s linear both }
+.run-sun {
+  position:absolute; top:51%; left:-4%; width:108%; height:24%; opacity:.72;
+  background:radial-gradient(ellipse,#fff 0%,#5ed8ff66 14%,transparent 55%);
+  mix-blend-mode:screen; pointer-events:none;
+}
+.shot-3 .run-sun { animation:film-sun 2s ease-in both }
+@keyframes film-follow-city {
+  from{transform:translateY(12%) scale(1.28);background-position:49% 50%}
+  48%{transform:translateY(3%) scale(1.14) rotate(6deg);background-position:57% 50%}
+  to{transform:scale(1.1);background-position:97% 50%}
+}
+@keyframes film-sun { to{transform:translate(-87%,-45%);opacity:0} }
+@keyframes film-cutaway { to{opacity:0} }
+/* From the judges' overhead camera down to the tape, then a short walk
+   towards the lens in backlight. The no-GPU path retains the keyframes. */
+.shot-5 .run-camera[data-fallback=false]~.run-print {
+  animation:film-finish 1.3s .94s both,film-photo .11s .94s both;
+}
+.shot-5 .run-camera[data-fallback=false]~.run-tape {
+  animation:film-tape .36s .98s ease-in both,film-photo .10s .98s both;
+}
+.shot-5 .run-camera[data-fallback=false]~.run-tape i { animation-delay:1.24s; animation-duration:.38s }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti { --burst:1.20s }
+.shot-5 .run-camera[data-fallback=false]~.run-confetti i { animation-duration:.86s }
+.shot-5 .run-camera[data-fallback=false] .run-sun,
+.shot-5 .run-camera[data-fallback=false] .run-streaks { display:none }
+.shot-5 .run-camera[data-fallback=false]~.run-flare { animation:film-white-out .21s 1.79s both }
+.shot-6 .run-camera[data-fallback=false]~:is(.run-print,.run-confetti,.run-tape),
+.shot-6 .run-streaks { display:none }
+.shot-6 .run-camera[data-fallback=false]~.run-flare {
+  animation:film-walk 1s both;
+  background:#e4ffff;
+}
+.shot-6 .run-sun { opacity:.73; height:98%; top:1%; transform:scale(1.66); }
+.shot-6 .run-coast { animation:none;transform:scale(1.25) translateY(9%) }
+@keyframes film-photo { from{opacity:0} }
+@keyframes film-white-out { from{opacity:0} to{opacity:1} }
+@keyframes film-walk { from,to{opacity:1} 20%,75%{opacity:.08} }
+.run-glints { position:absolute; inset:0; }
+.run-glints i {
+  position:absolute; width:8cqw; aspect-ratio:1;
+  background:radial-gradient(ellipse 4% 50%,white,transparent),radial-gradient(ellipse 50% 4%,white,transparent),radial-gradient(circle,#fff,#49d5ff70 20%,transparent 60%);
+  animation:film-glint .77s both;
+}
+@keyframes film-glint {
+  from{opacity:0;transform:translate(-45%,95%) scale(.1)}
+  30%{opacity:.97}
+  to{opacity:0;transform:translate(24%,-180%) rotate(71deg)}
 }

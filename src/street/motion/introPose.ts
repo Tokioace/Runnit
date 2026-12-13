@@ -20,10 +20,10 @@ const grounded = [
   [ 33, 68, 57, 13, 1],
 ];
 const lerp = (a:number,b:number,t:number) => a+(b-a)*t;
-function stride(phase:number, far:number, ready:number) {
-  const pos = ((phase + far*.5) % 1) * gait.length;
+function stride(phase:number, far:number, ready:number, cycle:typeof gait | typeof walk = gait) {
+  const pos = ((phase + far*.5) % 1) * cycle.length;
   const i = Math.floor(pos);
-  const a = gait[i], b = gait[(i+1)%gait.length];
+  const a = cycle[i], b = cycle[(i+1)%cycle.length];
   const [hip,knee,foot,shoulder,elbow] = a.map((v,j) => lerp(lerp(v,b[j],pos-i),grounded[far][j],ready));
   const reach = 91*Math.cos(hip*rad) + 86*Math.cos(knee*rad) +
     Math.max(43*Math.sin(foot*rad)+12*Math.cos(foot*rad), -11*Math.sin(foot*rad)+16*Math.cos(foot*rad));
@@ -42,4 +42,23 @@ export function filmPose(phase:number, ready:number, lean:number) {
     shoulderY:-94*Math.cos(tilt*rad),
     near,far,
   };
+}
+
+// A victory walk has a longer support phase, low heels and much less elbow
+// flexion than the sprint. The approach is filmed in silhouette, slow motion.
+const walk = [
+  [-24,-21,-15, 23,  3],
+  [-21, -6,  0, 20, -1],
+  [-13,  2,  0, 11,-10],
+  [ -3,  7,  0, -6,-28],
+  [  7, 10,  0,-16,-40],
+  [ 15, 19, 13,-23,-46],
+  [ 14, 38, 42,-20,-42],
+  [ -7, 49, 39,-12,-30],
+  [-20, 32, 18,  6,-15],
+  [-26, -5, -2, 18, -1],
+] as const;
+export function victoryPose(phase:number) {
+  const near=stride(phase,0,0,walk),far=stride(phase,1,0,walk);
+  return {near,far,y:376-Math.max(near.reach,far.reach),tilt:3,nod:-4,shoulderX:5,shoulderY:-94};
 }

@@ -54,7 +54,7 @@ function Sprint({shot,look,visible,elapsed}:{
     };
   },[look]);
   useEffect(()=>{
-    if(shot!==3||!visible)return;
+    if(!visible||shot===4||(backup&&shot!==3))return;
     const start=performance.now()-elapsed.current;
     const canvas=surface.current!;
     const resize=()=>{
@@ -67,9 +67,12 @@ function Sprint({shot,look,visible,elapsed}:{
     const rigs=stage.current!.querySelectorAll<Rig>('.stride');
     let frame=0,lastPaint=-Infinity;
     const paint=(now:number)=>{
-      if(now-lastPaint>=1000/30-1){
-        const t=Math.max(0,now-start)/1000;
-        if(!backup)track.current?.paint(t);
+      const t=Math.max(0,now-start)/1000;
+      // Only animate the visible part of each edit. Retain the same context
+      // between the start, aerial finish and the silhouettes in the flash.
+      if(shot===5&&t>1.17)return;
+      if((shot!==2||t>=1.49)&&now-lastPaint>=1000/30-1){
+        if(!backup)track.current?.paint(shot,t);
         else rigs.forEach((rig,n)=>animateSprinter(rig,t/[.49,.51,.5][n]+[.09,.62,.22][n],0,Math.max(0,1-t*.7)));
         lastPaint=now;
       }
@@ -81,7 +84,7 @@ function Sprint({shot,look,visible,elapsed}:{
       window.removeEventListener('resize',resize);
     };
   },[shot,visible,backup,elapsed]);
-  return <div className="run-camera" ref={stage}>
+  return <div className="run-camera" ref={stage} data-fallback={backup}>
     <div className="run-coast" />
     <canvas ref={surface}/>
     {backup && <div className="run-shadowplay">
@@ -90,6 +93,7 @@ function Sprint({shot,look,visible,elapsed}:{
     </div>}
     <div className="run-streaks"/>
     <div className="run-streaks run-near"/>
+    <div className="run-sun"/>
   </div>;
 }
 
@@ -98,7 +102,7 @@ function Finish(){
     <div className="run-print" />
     <div className="run-tape"><i/><i/></div>
     <div className="run-confetti">{Array.from({length:28},(_,i)=>
-      <i key={i} style={{left:(i*31%100)+'%',top:(i*17%76)+'%',animationDelay:(.49+(i*7%25)*.017)+'s'}}/>
+      <i key={i} style={{left:(i*31%100)+'%',top:(i*17%76)+'%',['--stagger' as string]:((i*7%25)*.012)+'s'}}/>
     )}</div>
     <div className="run-flare"/>
   </>;
@@ -152,15 +156,25 @@ export default function Intro({ userId }: Identity) {
   const home = () => go('/', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}>
     <div className="run-frame" aria-hidden="true">
-      {shot===0 && <><div className="run-scan"/><Wordmark/></>}
+      {shot===0 && <>
+        <div className="run-avenue"/>
+        <div className="run-scan"/>
+        <Wordmark/>
+        <svg className="run-orbit" viewBox="0 0 400 240" fill="none">
+          <path pathLength="1" d="M296 42C174 30 3 133 11 179Q17 225 233 170T383 64" />
+          <path pathLength="1" d="M44 145Q171 25 366 37" />
+        </svg>
+      </>}
       {shot===1 && <><div className="run-print"/><div className="run-cast"><b>Zak</b><b>Zoe</b></div></>}
-      {(shot===2 || shot===3) && <Sprint shot={shot} look={look} visible={visible} elapsed={elapsed}/>}
+      {shot>=2 && shot<=6 && <Sprint shot={shot} look={look} visible={visible} elapsed={elapsed}/>}
       {shot===2 && <><div className="run-print"/><div className="run-lights"><i/><i/><i/></div></>}
       {shot===4 && <><div className="run-print"/><i className="run-spark"/></>}
       {(shot===5||shot===6) && <Finish/>}
       {shot>=7 && <>
         <div className="run-print" />
         <div className="run-arc" />
+        <div className="run-glints">{[18,38,86,7,90,54,30,73,4,95].map((x,i)=>
+          <i key={x} style={{left:x+'%',top:65+(i*29%30)+'%',animationDelay:i*.085+'s'}}/>)}</div>
         <Wordmark/>
       </>}
     </div>

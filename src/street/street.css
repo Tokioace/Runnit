@@ -92,3 +92,41 @@
 .st-head .aero-button{padding:.59rem}
 .st-duo{display:flex;gap:8px;flex-wrap:wrap}
 .st-duo>*{flex:1 1 auto}
+.st-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.st-options a:first-child {grid-column:1/-1;background:var(--aero-glass)}
+.st-club .st-stack,.st-settings .st-stack {gap:8px}
+.st-club .st-identity {min-height:clamp(236px,min(36svh,78vw),365px)}
+.st-club .st-form {margin:.65rem 0;gap:.22rem}
+.st-club .st-entry h1 {margin:.15rem 0 .4rem}
+.st-club .st-entry {padding-block:3px 12px}
+.st-club .st-shortcuts {padding:4px 0}
+.st-club .st-stack>small {letter-spacing:.025em;text-align:center;line-height:1.26}
+.st-settings {background:linear-gradient(#022e5899,#031c3d 82%),url('/street/deck.webp') center top/cover}
+.st-settings .run-prefs {padding:12px;gap:7px}
+@media (max-height:720px) {
+  .st-club .st-stack,.st-settings .st-stack {gap:5px}
+  .st-sign .sr-wordmark {width:min(90%,182px)}
+  .st-club .st-entry {padding-block:0}
+  .st-club .st-identity {min-height:211px}
+  .st-club .st-form {margin:5px 0}
+  .st-club .st-form div {padding-top:2px}
+  .st-club .st-entry h1 {font-size:1.45rem}
+  .st-club .st-shortcuts a {gap:2px;font-size:.81rem}
+  .st-club .st-shortcuts svg {width:20px;height:20px}
+  .st-options {gap:4px}
+  .st-settings .run-prefs {gap:4px}
+}
+@media(max-height:645px) {
+  .st-settings .run-prefs .run-names {margin-block:5px}
+  .st-settings .run-replay {display:none} /* Both actions are on the parent profile. */
+  .st-club .st-options {grid-template-columns:1.6fr 1fr 1fr}
+  .st-club .st-options a:first-child {grid-column:auto}
+  .st-options a {font-size:.84rem;padding:5px}
+  .st-options a svg {display:none}
+  .st-club .st-stack>small {font-size:.7rem;letter-spacing:0}
+  .st-club .st-identity {min-height:194px}
+  .st-club .st-sign .sr-wordmark {max-width:154px}
+  .st-club .st-form dd {font-size:1.04rem}
+  .st-club .st-entry .sr-welcome {gap:2px}
+  .st-club .st-entry .sr-welcome progress {height:6px}
+}

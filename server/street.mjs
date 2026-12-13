@@ -84,7 +84,8 @@ export function handler(db,portal){
       if(!user) return send(401,{error:'Bitte anmelden'})
       if(action==='outfit.save'){
         const clean=parseLook(data.look)
-        if(Object.keys(choices).some(k=>data.look?.[k]!==clean[k]))throw Error('Ungültiger Look')
+        // The first editor saved eleven fields before the body model was selectable.
+        if(Object.keys(choices).some(k=>!(k==='model' && data.look?.model===undefined) && data.look?.[k]!==clean[k]))throw Error('Ungültiger Look')
         db.prepare('INSERT OR REPLACE INTO outfits VALUES(?,?)').run(user,JSON.stringify(clean))
         return send(200,{ok:true})
       }

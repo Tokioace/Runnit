@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { getCoach, readPref, writePref } from './settings';
-import { localVoices, pulse } from './useRaceCoach';
+import { pulse } from './useRaceCoach';
 
 export function useCoachSettings(userId?: string) {
   const [coach, choose] = useState(() => getCoach(userId));
   const [audio, sound] = useState(() => readPref(userId, 'audio') === 'on');
   const [haptic, vibrate] = useState(() => readPref(userId, 'pulse') === 'on');
-  const [voices, hasVoice] = useState(false);
   const [notice, warn] = useState('');
   useEffect(() => {
     const refresh = () => {
@@ -26,14 +25,8 @@ export function useCoachSettings(userId?: string) {
     warn(saved ? '' : 'Einstellung konnte nicht gespeichert werden.');
     return saved;
   }
-  useEffect(() => {
-    const sync = () => hasVoice(Boolean(localVoices().length));
-    sync();
-    window.speechSynthesis?.addEventListener?.('voiceschanged', sync);
-    return () => window.speechSynthesis?.removeEventListener?.('voiceschanged', sync);
-  }, []);
   return {
-    coach, audio, haptic, voices, notice, store,
+    coach, audio, haptic, notice, store,
     chooseCoach(name: 'Zak' | 'Zoe') {
       store('coach', name);
     },

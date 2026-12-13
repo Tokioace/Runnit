@@ -10,11 +10,11 @@ const {chromium} = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright'
 const browser = await chromium.launch({
   executablePath: process.env.STREET_QA_BROWSER, args: ['--enable-unsafe-swiftshader']
 })
-const page = await browser.newPage({
+const context = await browser.newContext({
   baseURL: target.origin, viewport: {width: 320, height: 568}, reducedMotion: 'reduce',
   isMobile: true, hasTouch: true, permissions: []
 })
-const context = page.context()
+const page = await context.newPage()
 const errors = []
 const locate = accuracy => context.setGeolocation({latitude: 10, longitude: 0, accuracy})
 const sensors = page.getByRole('button', {name: /Sensoren freigeben/i})
@@ -62,6 +62,62 @@ try {
   await sensors.click()
   await state('error').getByText(/Standort gesperrt/).waitFor()
   await context.grantPermissions(['geolocation'], {origin: target.origin})
+  // GPS activation, motion permission, and having a GPS fix are independent.
+  // Some mobile webviews never settle a request, even after its timeout.
+  const stuck = await context.newPage()
+  await stuck.clock.install()
+  await stuck.addInitScript(id => {
+    localStorage.setItem('runnit:street:v1:' + JSON.stringify([id, 'tour']), 'done')
+    Object.defineProperty(window, 'DeviceMotionEvent', {value: {requestPermission: async () => 'granted'}})
+    Object.defineProperty(navigator,'userActivation',{value:undefined})
+    window.pendingFixes=[]
+    window.retired=[]
+    navigator.geolocation.watchPosition=ok=>{window.gps=ok;return 501}
+    navigator.geolocation.clearWatch=watch=>window.retired.push(watch)
+    navigator.geolocation.getCurrentPosition=ok=>window.pendingFixes.push(ok)
+    window.sample=(accuracy,latitude=10)=>({timestamp:Date.now(),coords:{latitude,longitude:0,accuracy}})
+    sessionStorage.setItem('runnit:practice:v1:'+id,JSON.stringify([{
+      owner:id,id:'local-silent',points:[[0,10],[0,10.001]],history:[],meters:111,name:'GPS-Test',public:0,
+    }]))
+  },owner)
+  await stuck.route('**/*',route => new URL(route.request().url()).origin===target.origin ? route.continue() : route.abort())
+  const activateGps = async () => {
+    await stuck.getByRole('button',{name:/Sensoren freigeben/i}).click()
+    await stuck.getByRole('button',{name:/GPS aktivieren/i}).click()
+    await stuck.getByText('Wartezeit',{exact:true}).waitFor()
+    await stuck.getByText('Erlaubt',{exact:true}).waitFor()
+  }
+  await stuck.goto(sprint)
+  await activateGps()
+  const retry=stuck.getByRole('button',{name:/GPS erneut prüfen/i})
+  await retry.click()
+  await stuck.clock.fastForward(9000)
+  const count=await stuck.evaluate(()=>window.pendingFixes.length)
+  await retry.click()
+  assert.equal(await stuck.evaluate(()=>window.pendingFixes.length),count+1)
+  await stuck.evaluate(()=>window.pendingFixes[1](window.sample(3)))
+  await stuck.locator('[data-sprint=acquiring]').waitFor()
+  await stuck.clock.fastForward(23000)
+  await stuck.locator('[data-sprint=error]').getByText(/Kein GPS-Signal/).waitFor()
+  assert.deepEqual(await stuck.evaluate(()=>window.retired),[501])
+  await activateGps()
+  await stuck.evaluate(()=>window.pendingFixes.at(-1)(window.sample(4)))
+  await stuck.locator('[data-sprint=ready]').getByText('± 4 m',{exact:true}).waitFor()
+  // The location watch can stay silent at a stationary start. The fallback
+  // must respect point A, retire old samples and stop polling during a run.
+  await stuck.goto('/routes?run=local-silent')
+  await stuck.getByLabel('Strecke und Auslauf vor Ort geprüft').check()
+  await stuck.getByRole('button',{name:'GPS aktivieren & starten'}).click()
+  await stuck.waitForFunction(()=>window.pendingFixes.length>0)
+  await stuck.evaluate(()=>window.pendingFixes[0](window.sample(3,10.001)))
+  await stuck.getByText(/bis zum Start/).waitFor()
+  await stuck.waitForFunction(()=>window.pendingFixes.length>1)
+  await stuck.evaluate(()=>window.pendingFixes[1](window.sample(4)))
+  await stuck.getByText('LIVE · GPS-ZEIT',{exact:true}).waitFor()
+  await stuck.getByRole('button',{name:'Abbrechen',exact:true}).click()
+  assert.deepEqual(await stuck.evaluate(()=>window.retired),[501])
+  await stuck.close()
+
   // Keep the timing of the provider interruption and its delayed
   // duplicate deterministic. A retired watch may still send callbacks.
   await page.addInitScript(() => {
@@ -132,7 +188,7 @@ try {
   await state('error').getByRole('button', {name: /Anmeldung neu laden/i}).click()
   await page.waitForURL(/\/login\?next=/)
   assert.deepEqual(errors, [])
-  console.log('PASS map retry, silent watch, denied/poor/stale fixes, hung motion, GPS activation, countdown, abort, active duel and expired session')
+  console.log('PASS map retry, silent watch and stalled requests, point A fallback, denied/poor/stale fixes, hung motion, GPS activation, countdown, abort, active duel and expired session')
 } catch (error) {
   console.error((await page.locator('body').innerText()).slice(0, 900))
   throw error

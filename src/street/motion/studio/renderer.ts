@@ -98,6 +98,7 @@ void main(){
     c=mix(vec3(.02,.02,.22),vec3(.03,.54,1.),smoothstep(.0,.8,t));
     c=mix(c,vec3(.41,.98,1.),smoothstep(.22,.62,t)*(1.-smoothstep(.49,.75,t)));
     c=mix(c,cloth,smoothstep(.71,1.,t));
+    if(cloth.r>.7&&cloth.b>.44&&cloth.g<.4)c=mix(c,c.bgr*vec3(1.,.51,1.31),.9);
     c+=vec3(.72,.93,1.)*(1.-smoothstep(0.,.09,abs(.14+R.x+.22*R.y)));
     c+=vec3(.12,.25,.37)*(1.-smoothstep(0.,.018,abs(.27+R.x+.22*R.y)));
   }
@@ -110,7 +111,10 @@ void main(){
     c+=vec3(.06,.018,.02)*smoothstep(.41,.83,k);
   }
   if(finish==1) {
-    c*=1.-.22*smoothstep(0.,1.,N.y)*step(165.,place.y)*step(place.y,168.);
+    c*=1.-.11*smoothstep(0.,1.,N.y)*step(165.,place.y)*step(place.y,168.);
+    c+=.16*base*smoothstep(.22,.95,N.z);
+    c+=.035*vec3(1.,.66,.44);
+
   }
 
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
@@ -119,6 +123,8 @@ void main(){
   c+=vec3(.12,.72,1.)*pow(max(dot(N,back),0.),4.);
   c+=vec3(.91,.97,1.)*rim*max(0.,N.y);
   c+=vec3(.04,.14,.26)*max(0.,-N.y);
+  c*=mix(.65,1.,smoothstep(.02,.16,facing));
+  c=mix(c,vec3(.014,.047,.12),.46*(1.-smoothstep(.03,.13,facing)));
   pixel=vec4(c,1.);
 }`;
 

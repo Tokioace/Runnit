@@ -212,6 +212,12 @@ test('outfits remain private, portable and independent of measurement data',asyn
   const {ask,register}=await fixture(t)
   const {initialLook}=await import(pathToFileURL(resolve(app,'src/street/motion/settings.ts')).href)
   const a=await register('QA First'), b=await register('QA Second')
+  const {model,...legacy}=initialLook
+  await ask(a,'outfit.save',{look:legacy})
+  assert.deepEqual((await ask(a,'outfit.load',{})).body,initialLook)
+  await ask(a,'outfit.save',{look:{...initialLook,model:1}})
+  assert.equal((await ask(a,'outfit.load',{})).body.model,1)
+  await ask(a,'outfit.save',{look:{...initialLook,model:-1}},400)
   await ask(a,'outfit.save',{look:{...initialLook,face:-2}},400)
   await ask(a,'outfit.save',{look:{...initialLook,ms:1},owner:b.id})
   assert.equal((await ask(b,'outfit.load',{owner:a.id})).body,null)

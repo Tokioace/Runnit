@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
+import { Ban, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Crown, Flag, Zap, History, Footprints, Route, Timer, Star } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, Login, Screen, Tabs, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
@@ -27,9 +27,14 @@ export default function CommunityProfile({userId}:Account) {
 function Profile({id,me}:{id:string,me:string}) {
   const [tab,setTab]=useState('Runner DNA');
   const [distance,setDistance]=useState(60);
-  const {value:p,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
+  const {value,lastValue,status,act,busy,setFeedback}=useSocial<Runner>('profile',{id,distance},15000);
+  // The parent keys Profile by account and athlete. Keep its header, tabs and
+  // radar mounted across distance requests without showing stale measurements.
+  const p=value || (!status ? lastValue : undefined);
   const own=id===me;
-  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}>
+  const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>;
+  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={own?'/profile':'/leaderboard'}
+    caption={own&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}
     {p&&<>
@@ -45,26 +50,25 @@ function Profile({id,me}:{id:string,me:string}) {
             </div>}
           </div>
         </div>
-        {own?<Link to="/rivals?tab=privacy" className="soc-access"><ShieldCheck size={18}/> Freigaben verwalten</Link>:<div className="soc-tools soc-contact">
+        {!own&&<div className="soc-tools soc-contact">
           <Link className="aero-cta" to={'/rivals?duel&to='+encodeURIComponent(id)}><Swords size={19}/> Herausfordern</Link>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
-          <button disabled={busy} className="soc-plain" onClick={()=>{
+          <button disabled={busy} className="aero-glass soc-block" aria-label="Blockieren" onClick={()=>{
             if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
-          }}>Blockieren</button>
+          }}><Ban size={17}/></button>
         </div>}
       </section>
       {!p.private&&<>
-        <Tabs options={['Runner DNA','Verlauf','Belohnungen']} current={tab} set={setTab}/>
-        {tab==='Runner DNA'&&<>
-          <DnaRadar comparison={p.comparison}>
-            <Tabs options={distanceLabels} current={distance+' m'} set={t=>setDistance(parseInt(t))}/>
-          </DnaRadar>
-          <section className="aero-glass">
-            <h2><Activity size={21}/> Aktuelle Form</h2>
+        <Tabs options={['Runner DNA','Form','Verlauf','Belohnungen']} current={tab} set={setTab}/>
+        {tab==='Runner DNA'&&<DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>}
+        {tab==='Form'&&<>
+          <section className="aero-glass soc-review">
+            <div className="soc-lens"><h2><Activity size={21}/> Aktuelle Form</h2>{distances}</div>
+            {!value?<p role="status">Form wird geladen …</p>:<>
             <FormGraph form={p.form}/>
-            <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p>
+            <p className="soc-note">Bis zu zehn {own?'gespeicherte':'freigegebene'} Zeiten über {distance} m in den letzten 28 Tagen. Eine kürzere Zeit ist schneller.</p></>}
           </section>
-          <section className="aero-glass"><h2><Zap size={21}/>Leistungsprofil</h2>
+          {value&&<section className="aero-glass"><h2><Zap size={21}/>Leistungsprofil</h2>
             <dl className="soc-metrics"><div><dt>Tempo</dt><dd>{number(p.dna.speed,'km/h',3.6)}</dd></div>
               <div><dt>Beschleunigung</dt><dd>{number(p.dna.acceleration,'m/s²')}</dd></div>
               <div><dt>Konstanz</dt><dd>{number(p.dna.spread,'s',.001)}</dd></div>
@@ -73,8 +77,10 @@ function Profile({id,me}:{id:string,me:string}) {
               <div><dt>Duellsiege</dt><dd>{p.dna.duels?`${p.dna.wins}/${p.dna.duels}`:'Offen'}</dd></div>
             </dl>
             <p className="soc-note">Konstanz misst die Streuung ab drei Läufen. Für Reaktion fehlen bestätigte Messwerte.</p>
-          </section>
-          <section className="aero-glass"><h2><Trophy size={21}/> Bestzeiten</h2><dl className="soc-metrics">
+          </section>}
+        </>}
+        {tab==='Verlauf'&&<>
+          <section className="aero-glass soc-best"><h2><Trophy size={21}/> Bestzeiten</h2><dl className="soc-metrics">
             {[...SPRINT_DISTANCES,...(p.records[75]?[75]:[])].map(d=><div key={d}><dt>{d} m{d===75?' · Archiv':''}</dt><dd>{sec(p.records[d])}</dd></div>)}
           </dl></section>
           {!own&&<section className="aero-glass"><h2><Swords size={21}/> Direkte Duelle</h2>
@@ -82,8 +88,7 @@ function Profile({id,me}:{id:string,me:string}) {
             {p.dna.streak>0&&<p className="soc-line"><Flame size={18}/>{p.dna.streak} {p.dna.streak===1?'Sieg':'Siege'} in Folge</p>}
             <Link to={'/rivals?duel&to='+encodeURIComponent(id)} className="aero-cta">{p.h2h.n?'Revanche planen':'Rennen planen'}</Link>
           </section>}
-        </>}
-        {tab==='Verlauf'&&<section className="aero-glass"><h2><History size={21}/>Letzte Läufe</h2>
+          <section className="aero-glass"><h2><History size={21}/>Letzte Läufe</h2>
           {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
           {p.recent.map(r=><div className="soc-line" key={r.id}>
             <div className="soc-grow"><b>{modes[r.mode]||'Sprint'} · {Math.round(r.distance)} m</b><small>{stamp(r.created)}{own&&!r.eligible?' · Persönlich':''}</small></div>
@@ -91,7 +96,8 @@ function Profile({id,me}:{id:string,me:string}) {
             {r.routeId&&<Link to={'/routes?id='+encodeURIComponent(r.routeId)} aria-label="Strecke ansehen">›</Link>}
           </div>)}
           {own&&<Link className="aero-button" to="/stats">Laufstatistik öffnen</Link>}
-        </section>}
+          </section>
+        </>}
         {tab==='Belohnungen'&&<section className="aero-glass soc-awards">
           <h2><Medal size={22}/> Level {p.level}</h2>
           <p>{p.xp} XP gesamt · {100-p.xp%100} XP bis Level {p.level+1}</p>

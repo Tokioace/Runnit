@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { choices, getLook, saveLook, type Identity, type Look } from './settings';
+import { choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import { api } from '../api';
 import {type Frame} from './Runner';
 import './motion.css';
@@ -10,7 +10,7 @@ import './creator.css';
 import Studio, {type Capture} from './studio/Studio';
 
 const parts: [keyof Look, string][] = [
-  ['face', 'Gesicht'], ['skin','Hautton'], ['hair','Frisur'], ['tint','Haarfarbe'], ['build','Körperbau'],
+  ['model', 'Modell'], ['face', 'Gesicht'], ['skin','Hautton'], ['hair','Frisur'], ['tint','Haarfarbe'], ['build','Körperbau'],
   ['top','Oberteil'], ['legs','Hose'], ['shoes','Schuhe'], ['accessory','Accessoires'], ['accent','Akzente'], ['fabric','Stofffarbe'],
 ];
 type Option = keyof Look;
@@ -36,7 +36,7 @@ const sections:Section[]=[
   {title:'Farben',icon:Palette,fields:['accent','fabric']},
 ];
 const closeup: Record<Option, Frame> = {
-  face:'portrait', skin:'portrait', hair:'portrait', tint:'portrait', build:'body', top:'top',
+  model:'body', face:'portrait', skin:'portrait', hair:'portrait', tint:'portrait', build:'body', top:'top',
   legs:'legs', shoes:'shoes', accessory:'portrait', accent:'top', fabric:'top',
 };
 const labels = Object.fromEntries(parts) as Record<Option,string>;
@@ -50,12 +50,14 @@ export default function Creator({ userId }: Identity) {
   return <Editor key={userId} userId={userId}/>;
 }
 function Editor({ userId }: Identity) {
+  const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
   const [canTurn,enable]=useState(false);
   const [look, set] = useState(() => getLook(userId));
   const [field, select] = useState<keyof Look>('top');
   const [history,remember] = useState<Look[]>([]);
   const [message, notify] = useState('');
+  const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
   async function account(action:'save'|'load'|'clear'){
     if(!userId||syncing)return;
@@ -64,11 +66,12 @@ function Editor({ userId }: Identity) {
     try{
       const answer=await api('outfit.'+action,action==='save'?{look}:{});
       if(action==='load'){
-        if(!answer){notify('Noch kein Look im Testkonto.');return}
-        update(answer);
-        notify('Vorschau aus dem Konto geladen. Mit „Look speichern“ auf diesem Gerät übernehmen.');
-      }else notify(action==='save'?'Privat im Testkonto gesichert.':'Sicherung entfernt.');
-    }catch{notify('Konto nicht erreichbar. Dein lokaler Look bleibt erhalten.')}
+        if(!answer){report('Noch kein Look im Testkonto.');return}
+        update(parseLook(answer));
+        backup.current?.close();
+        notify('Vorschau aus dem Konto geladen. Mit „Look speichern“ übernehmen.');
+      }else report(action==='save'?'Privat im Testkonto gesichert.':'Sicherung entfernt.');
+    }catch{report('Konto nicht erreichbar. Dein lokaler Look bleibt erhalten.')}
     finally{lock(false)}
   }
   const [detail, zoom] = useState(false);
@@ -76,6 +79,15 @@ function Editor({ userId }: Identity) {
   const options = choices[field];
   const frame = detail ? closeup[field] : 'body';
   const swatch = colors[field];
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    // Center selected thumbnails inside this rail only. scrollIntoView would
+    // also move the page on mobile when the keyboard or safe area changes.
+    const host=strip.current;
+    const node=host?.children[look[field]];
+    if(!host||!(node instanceof HTMLElement))return;
+    host.scrollTop=node.offsetTop+(node.offsetHeight-host.clientHeight)/2;
+  },[field,look]);
   function openPart(key: Option) {
     select(key);
     zoom(closeup[key]==='portrait'||key==='shoes');
@@ -106,7 +118,14 @@ function Editor({ userId }: Identity) {
       <section className="kit-studio" aria-label="Vorschau">
         <header>
           <Link className="kit-glass" aria-label="Zurück zum Profil" to="/profile"><ArrowLeft /></Link>
-          <h1>Runner Creator</h1>
+          <div className="kit-heading">
+            <h1>Runner Creator</h1>
+            <div className="kit-models" role="group" aria-label="Modell">
+              {choices.model.map((model,id)=><button key={model}
+                aria-pressed={look.model===id}
+                onClick={()=>{if(look.model!==id)update(switchModel(look,id))}}>{model}</button>)}
+            </div>
+          </div>
           <button className="kit-glass" aria-label="Zufälliger Look" onClick={randomize}><Shuffle /></button>
         </header>
         <div className="kit-options" role="group" aria-label="Kategorien">
@@ -119,7 +138,7 @@ function Editor({ userId }: Identity) {
         <div className="kit-gallery">
           {field!=='build'&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
-          <div className="kit-samples" role="group" aria-label={labels[field]}>
+          <div ref={strip} className="kit-samples" role="group" aria-label={labels[field]}>
             {options.map((value,i)=>{
               const active=look[field]===i;
               return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
@@ -136,7 +155,7 @@ function Editor({ userId }: Identity) {
         <div className="kit-selector">
           <div role="group" aria-label="Kategorie" className="kit-tabs">
             {section.fields.length>1 ? section.fields.map(key=><button key={key} aria-pressed={key===field}
-              onClick={()=>openPart(key)}>{labels[key]}</button>) : <span>{labels[field]}</span>}
+              onClick={()=>openPart(key)}>{labels[key]}</button>) : <span>{labels[field]} · {look[field]+1}/{options.length}</span>}
           </div>
           <div className="kit-current">
             <button aria-label="Vorige Variante" onClick={()=>pick(look[field]-1)}><ChevronLeft/></button>
@@ -154,16 +173,21 @@ function Editor({ userId }: Identity) {
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
+        {userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
+          report('');backup.current?.showModal();
+        }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}
       </div>
-      <p role="status">{message || 'Nur auf diesem Gerät · Keine Änderung der Rennwerte'}</p>
-      {userId&&<details className="run-backup aero-glass">
-        <summary>Privates Outfit im Testkonto</summary>
-        <p>Übertrage nur die Outfit- und Gesichtsoptionen auf ein anderes Gerät. Die Sicherung gilt bis zum Neustart des Testservers.</p>
+      <p role="status">{message || 'Auf diesem Gerät · Keine Änderung der Rennwerte'}</p>
+      {userId&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
+        <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
+        <h2 className="aero-title">Privates Outfit</h2>
+        <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. Die Sicherung gilt bis zum Neustart des Testservers.</p>
         <div><button disabled={syncing} onClick={()=>account('save')}>Look sichern</button>
         <button disabled={syncing} onClick={()=>account('load')}>Vorschau laden</button>
         <button disabled={syncing} onClick={()=>account('clear')}>Sicherung löschen</button></div>
-      </details>}
-      <Link to="/coach">Training mit Zak & Zoe <ChevronRight size={17}/></Link>
+        {backupNotice&&<p role="status">{backupNotice}</p>}
+        <Link to="/coach">Training mit Zak &amp; Zoe <ChevronRight size={17}/></Link>
+      </dialog>}
     </div>
   </main>;
 }

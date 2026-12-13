@@ -14,7 +14,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   let frame:Frame='body', lens:Lens, target:Lens;
   function paint(time:number) {
     pending=0;
-    if(document.hidden||!visible)return;
+    if(document.hidden||!visible||!target)return;
     const dt=Math.max(0,Math.min(50,time-previous));
     const moving=Math.abs(yaw-targetYaw)>.001 || Math.abs(target.height-lens.height)>.01 || Math.abs(target.y-lens.y)>.01;
     if(!moving&&dt<32&&!reduced.matches){wake();return;}
@@ -30,9 +30,13 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   }
   const fitted=()=>frameFor(frame,canvas.width/canvas.height);
   function resize() {
-    const density=Math.min(2,window.devicePixelRatio||1);
-    canvas.width=Math.max(184,Math.round(canvas.clientWidth*density));
-    canvas.height=Math.max(384,Math.round(canvas.clientHeight*density));
+    const {clientWidth:w,clientHeight:h}=canvas;
+    if(!w||!h)return;
+    // Reserve room for the portrait readback, scaling BOTH axes together.
+    // Separate minimum dimensions would flatten the face on short screens.
+    const density=Math.max(184/w,384/h,Math.min(2,window.devicePixelRatio||1));
+    canvas.width=Math.round(w*density);
+    canvas.height=Math.round(h*density);
     target=fitted(); lens={...target}; wake();
   }
   function down(event:PointerEvent){

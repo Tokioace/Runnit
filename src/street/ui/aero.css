@@ -33,7 +33,8 @@
     linear-gradient(#e9ff57,#c1ff0a 43%,#aaee00 63%,#d4ff15);
   --aero-silver:linear-gradient(#c0e0fc 2%,white 23%,#e0f6ff 49%,#96b7da 51%,white 78%,#a2d0ff);
   --aero-motion:260ms cubic-bezier(.16,.76,.32,1);
-  --aero-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  --dock-height:calc(65px + env(safe-area-inset-bottom, 0px));
+  --aero-bottom:calc(var(--dock-height) + 8px);
 }
 .aero-page {
   width: 100%;
@@ -122,11 +123,16 @@
   transform:scale(.975);
 }
 :is(.aero-page,.sr-home) :is(button,input,select,a) { scroll-margin-bottom:var(--aero-bottom); }
+/* Opaque all the way through the home indicator and around the curved edges. */
+.aero-base {
+  position:fixed; z-index:960; inset:auto 0 0;
+  padding:2px 0 calc(2px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#164c70,#042041 47%,#02162e 92%);
+  box-shadow:0 -1px 0 #92ddff,0 -5px 13px #00132a63;
+  touch-action:manipulation;
+}
 .aero-dock {
-  position:fixed;
-  z-index:950;
-  bottom:max(6px,env(safe-area-inset-bottom,0px));
-  inset-inline:0;
+  position:relative;
   display:grid;
   grid-template-columns: repeat(5,minmax(0,1fr));
   width:min(580px,calc(100% - 14px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
@@ -165,13 +171,28 @@
 .aero-dock a span { max-width:100%; overflow-wrap:anywhere; }
 @media (max-height:460px) and (orientation:landscape) {
   .aero-dock a { min-height:44px; flex-direction:row; }
-  .aero-dock { bottom: max(3px,env(safe-area-inset-bottom,0px)); }
+  :root { --dock-height:calc(56px + env(safe-area-inset-bottom,0px)); }
 }
 @media (max-width:530px) and (orientation:landscape) {
   .aero-dock a { flex-direction:column; }
 }
-/* Software keyboards should have the entire viewport. */
-body:has(:is(input,textarea,[contenteditable=true]):focus) .aero-dock { display:none; }
+/* Active runs and pending finishes must keep the guarded exit paths. */
+.dark:has(> .runnit-ghost-page:is([data-sprint=countdown],[data-sprint=running],.runnit-ghost-result),
+  .rt-run:is([data-phase=countdown],[data-phase=waiting],[data-phase=running],[data-phase=saving]),
+  [data-street-map] .race-arcade-screen) > .aero-base {display:none}
+.dark .runnit-ghost-page[data-sprint]:has(.runnit-ghost-targets),
+.dark .rt-page[data-route-view=run]:has(.rt-run:is([data-phase=idle],[data-phase=error],[data-phase=finished])) {
+  padding-bottom:var(--aero-bottom);
+}
+.dark [data-street-map]:not(:has(.race-arcade-screen)) {height:calc(100dvh - var(--dock-height))}
+:is(.aero-base,.aero-page,.sr-home) :is(a,button,summary) { touch-action:manipulation; }
+.sr-demo-link {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  color:#e7fdff;font:italic 790 .97rem/1.1 var(--aero-font);
+  border:1px solid #6cdeff;border-radius:17px;
+  background:linear-gradient(165deg,#1166a6,#063462 65%,#0b508c);box-shadow:var(--aero-rim)
+}
+.sr-demo-link svg:first-child {fill:var(--aero-cyan);stroke:var(--aero-cyan)}
 
 /* Apply the same daylight and glass finishes to the retained views. Do not
    override positioning, pointer handling or in-race overlay geometry. */

@@ -94,16 +94,48 @@
   .sr-race-hero { min-height:164px; padding-top:18px; }
   .sr-races header { margin-bottom:4px; }
 }
-/* Coach shares the logo slot on phones. A floating bottom tip would cover
-   the primary action on short displays and the location button on tall ones. */
-@media (max-width:620px) {
-  .sr-races:has(~ .run-tip) .sr-wordmark { visibility:hidden; }
-  .sr-races ~ .run-tip {
-    position:absolute; top:max(2px,env(safe-area-inset-top,0px)); bottom:auto;
-    width:calc(100% - 122px); padding:0 0 0 8px; border-radius:14px;
-    background:#042747; font-size:clamp(.75rem,3.55vw,.9rem); line-height:1.2;
-  }
+@media(max-width:879px){
+  .sr-races.aero-page {--race-gap:clamp(5px,1dvh,10px)}
+  .sr-races header {min-height:44px}
+  .sr-races .sr-race-hero {min-height:clamp(142px,22dvh,232px);padding-top:clamp(10px,2dvh,21px);gap:7px}
+  .sr-race-setup {gap:6px}
+  .sr-race-setup p[aria-live] {min-height:2.52em;line-height:1.26;display:grid;align-content:center}
+  .sr-races .sr-loc {padding:11px;gap:7px}
+  .sr-loc>p {max-width:72%;font-size:.82rem}
+  .sr-race-setup .aero-cta {min-height:46px}
 }
-@media (max-width:620px) {
-  .sr-races header { min-height:3.85rem; }
+@media(max-height:730px){
+  .sr-races .sr-wordmark {max-width:164px}
+  .sr-races .sr-race-hero {min-height:142px}
+  .sr-race-setup {gap:4px}
+  .sr-race-setup p[aria-live] {font-size:.84rem}
+  .sr-loc>p {max-width:84%}
+}
+@media(max-height:740px) {
+  .sr-races .sr-loc {padding:8px;gap:5px;grid-template-columns:1fr auto}
+  .sr-loc>* {grid-column:1/-1}
+  .sr-loc>h2,.sr-loc>button {grid-column:auto;grid-row:1}
+  .sr-loc>button {padding:5px 8px;font-size:.81rem}
+  .sr-loc h2 {font-size:.9rem}
+  .sr-loc>p {font-size:.8rem;max-width:none}
+}
+@media(max-height:620px) {
+  .sr-loc>button {max-width:120px}
+  .sr-races .sr-race-hero {min-height:126px;gap:4px}
+  .sr-race-setup p[aria-live] {min-height:0}
+}
+.sr-loc h2 span:last-child {display:none}
+@media (max-height:620px) {
+  .sr-races .sr-loc {padding:4px 8px;gap:2px}
+  .sr-races .sr-loc h2 span:first-of-type,.sr-loc>p span {display:none}
+  .sr-races .sr-loc h2 span:last-child {display:inline}
+  .sr-loc h2 svg {width:17px}
+  .sr-loc>button {font-size:.77rem;max-width:128px;padding:3px}
+  .sr-loc>button svg {display:none}
+  .sr-loc>p {font-size:.77rem;line-height:1.15}
+  .sr-races .sr-race-hero {min-height:110px;padding-top:5px}
+  .sr-races .sr-race-hero .sr-speedtype {width:40%}
+  .sr-races .sr-race-hero h2 {font-size:.79rem}
+  .sr-race-setup {gap:3px}
+  .sr-race-setup p[aria-live] {font-size:.8rem}
 }

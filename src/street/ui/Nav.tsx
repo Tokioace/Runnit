@@ -16,14 +16,14 @@ const tabs = [
   { href: '/races', label: 'Rennen', icon: RaceFlag, also: ['/routes', '/map', '/ghost-run'] },
   { href: '/leaderboard', label: 'Rangliste', icon: Trophy, also: [] },
   { href: '/rivals', label: 'Rivalen', icon: UsersRound, also: ['/community-profile'] },
-  { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/stats', '/coach'] },
+  { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/stats', '/coach', '/settings'] },
 ];
 
 export default function Nav() {
   const { pathname } = useLocation();
   const base = '/' + pathname.split('/')[1];
   return (
-    <nav className="aero-dock" aria-label="Hauptnavigation">
+    <div className="aero-base"><nav className="aero-dock" aria-label="Hauptnavigation">
       {tabs.map(({ href, label, icon: Icon, also }) => {
         const active = href === base || also.includes(base);
         return (
@@ -33,6 +33,6 @@ export default function Nav() {
           </Link>
         );
       })}
-    </nav>
+    </nav></div>
   );
 }

@@ -35,7 +35,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const g = (key: string) => 'url(#' + id + key + ')';
   const skin = choices.skin[kit.skin], hair = choices.tint[kit.tint];
   const base = choices.fabric[kit.fabric], trim = choices.accent[kit.accent];
-  const scale = [.88, 1, 1.14][kit.build];
+  const scale = [.88, 1, 1.14][kit.build]*(kit.model?.87:1);
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
   const image = useMemo(() => {
     if (frame || !['body','portrait','head'].includes(camera)) return;
@@ -58,14 +58,14 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const upper = camera !== 'head' && camera !== 'shoes';
   const ink='#060f26', light='#e7faff', blue='#5ddaff';
   const dark=g('nylon'), cloth=g('jersey'), white=g('shell'), warm=g('arm'), neon=g('neon');
-  const jacket = kit.top === 0;
-  const team = kit.top === 2;
+  const jacket = [0,4,5,6].includes(kit.top);
+  const team = [2,3,7].includes(kit.top);
   const oval = kit.face===1;
   const slim = kit.face===2;
-  const shorts = kit.legs === 1;
-  const jogger = kit.legs === 2;
-  const high = kit.shoes === 2;
-  const street = kit.shoes === 1;
+  const shorts = [1,3,6].includes(kit.legs);
+  const jogger = [2,4].includes(kit.legs);
+  const high = [2,4,6].includes(kit.shoes);
+  const street = [1,3,4].includes(kit.shoes);
   const logo=(transform:string, color=white)=><path transform={transform} d="M1 0H30Q43 1 36 10L24 15 34 24H23L13 13 29 7 28 6H14L3 24H-6L6 5Z" fill={color} stroke="none"/>;
   // A mirrored limb faces outwards, but embroidery must stay readable.
   const patch=(side:number,transform:string,color:string)=>logo(
@@ -147,6 +147,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
           <path d="M17 399L37 395 41 424 21 425Z" fill={g('mesh')} stroke="none"/>
           {side===-1?patch(side,'translate(16 391) rotate(-8) scale(.64)',light):<path d="M14 368H49V382H14Z" fill={g('flag')} stroke="none"/>}
         </g>}
+        {kit.legs>=3&&<path d="M75 354L54 405L80 414L77 438L51 450" fill="none" stroke={kit.legs===5?trim:white} strokeWidth={3+kit.legs}/>}
         {/* Midsole, segmented heel unit, laces, overlays and toe box */}
         <path d="M40 676L95 673 141 688 147 702Q134 711 97 711L79 706 70 712 37 711 34 702Z" fill={ink}/>
         <path d="M38 650L53 641 76 652 85 635 95 638 111 664 139 675Q148 679 147 694L141 702 105 704 77 696 39 701 33 684Z" fill={street?cloth:white}/>
@@ -164,6 +165,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
         <path d="M83 651 96 648 M86 658 102 655 M91 665 107 662 M96 671 111 669" stroke="white" strokeWidth="4"/>
         <path d="M112 694 141 693M43 682L58 685" stroke="white" fill="none"/>
         {street&&<path d="M37 663 65 676 89 665 99 670 63 689 42 682Z" fill={cloth} stroke="white" strokeWidth="2"/>}
+        {kit.shoes>=3&&<path d="M42 691L80 690L118 699" stroke={kit.shoes===5?ink:trim} strokeDasharray={kit.shoes+' 3'} strokeWidth="8" fill="none"/>}
         <path d="M43 705H66M104 707L137 705" stroke={trim} fill="none" strokeDasharray="4 5"/>
       </g>)}
       <path d="M86 305 221 302 226 338 165 368 148 370 87 335Z" fill={cloth} stroke="none"/>
@@ -256,6 +258,12 @@ export default function Runner({ userId, look, portrait, head, className, frame 
             <path d="M134 222L189 218 182 224 129 227Z" fill={trim} stroke="none"/>
           </>}
         </g>}
+        {kit.top===3&&<path d="M162 169L112 139L87 104L125 109L165 138L208 107L232 116L217 145Z" fill={cloth} stroke={trim} strokeWidth="4"/>}
+        {kit.top===4&&<path d="M105 240L218 143L188 197L119 290L152 228Z" fill={neon}/>}
+        {kit.top===5&&[194,222,250,278,306].map(y=><circle key={y} cx={163} cy={y} r={5} fill={g('metal')}/>)}
+        {kit.top===6&&<path d="M115 183L162 228L208 157L162 261Z" fill={dark} stroke={trim}/>}
+        {kit.top===7&&<path d="M105 237L208 216L210 229L105 250Z" fill={g('flag')}/>}
+        {kit.top===8&&<path d="M107 155L127 277 M212 157L189 276" fill="none" stroke={trim} strokeWidth="6"/>}
       </g></g>
     </g>}
     {camera!=='legs'&&camera!=='shoes'&&<g transform={slim?'translate(22 0) scale(.88 1.03) rotate(-5 157 90)':oval?'rotate(-3 157 90)':'rotate(-6 157 90)'} stroke={ink} strokeWidth="2.1">
@@ -266,12 +274,17 @@ export default function Runner({ userId, look, portrait, head, className, frame 
         <path d="M60 79Q88 25 107 34Q90 35 81 59Z M82 71L68 93 73 88Z" fill="#c6f5ff" opacity=".63" stroke="none"/>
         <path d="M113 28 126 37 120 59 106 54Z" fill={neon}/>
       </>}
+      {kit.hair===5&&[0,1,2,3,4].map(n=><g key={n}>
+        <path d={`M149 32Q${70-n*10} ${-6+n*6} ${87-n*9} 94L${81-n*12} ${168-6*n}`} stroke={ink} strokeWidth={12} fill="none"/>
+        <path d={`M149 32Q${70-n*10} ${-6+n*6} ${87-n*9} 94L${81-n*12} ${168-6*n}`} stroke={hair} strokeWidth={10} strokeDasharray="4 4" fill="none"/>
+      </g>)}
+      {kit.hair===6&&<circle cx="120" cy="30" r="27" fill={g('fibre')}/>}
       <path d={faces[kit.face]} fill={g('face')}/>
       <path d="M140 47L146 58 138 67 154 82 147 83 152 95 163 106 144 99 133 80 121 54Z M174 45L183 53 197 51 203 71 195 64 191 66 181 62 172 72 159 64 164 55 146 55Z" fill="#4a142c" opacity=".51" stroke="none"/>
       <path d="M144 73 162 78 175 74 168 81 162 85ZM183 77L186 68 191 81 186 80ZM175 103L188 101 182 107 180 107Z" fill="#ffe6bd" stroke="none" opacity=".56"/>
       <path d="M137 69C120 51 113 65 124 81Q129 90 140 86" fill={warm}/>
       <path d="M124 68Q126 64 133 72L127 73 133 80Z" fill="#612338" strokeWidth="1.1"/>
-      {oval&&<path d="M125 87Q116 101 131 103T137 86" stroke={neon} strokeWidth="3" fill="none"/>}
+      {(kit.accessory===4||kit.model===1&&kit.accessory===0)&&<path d="M125 87Q116 101 131 103T137 86" stroke="#ffd03a" strokeWidth="3" fill="none"/>}
       <g transform={oval?'translate(-10 -20) scale(1.05 1.30)':slim?'translate(0 11) scale(1 .82)':''}>
       <path d="M143 66Q153 60 162 65L174 72 154 74Z M187 69L199 61 199 67 194 71 188 71Z" fill="#effbff" strokeWidth="1"/>
       <ellipse cx="161" cy="68.5" rx="4.3" ry="5.1" fill="#085e77" strokeWidth="1.5"/>
@@ -319,7 +332,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
       {kit.hair===3&&<path d="M113 43Q108 11 163 13L175 9 184 16Q209 12 208 43L193 37 191 44 182 38 166 49 168 41 152 51 133 44Z" fill={g('fibre')}/>}
       {kit.hair>=2&&<path d="M120 35Q138 7 181 22L148 22 154 26 136 28 140 30Z M121 38L147 31 135 37Z" stroke="none" fill="#c3e8ff" opacity=".4"/>}
       {kit.hair===4&&<path d="M114 54Q106 18 156 17Q195 13 201 42L178 41 153 45 131 61Z" fill={g('mesh')} stroke="none"/>}
-      {kit.accessory===0&&<g>
+      {(kit.accessory===0||kit.accessory===5)&&<g stroke={kit.accessory===5?trim:ink}>
         <path d="M121 58L146 55 163 57 178 60 203 54 211 57 204 74 196 78 188 76 181 72 175 76 160 81 148 78 139 66 121 62Z" fill={ink}/>
         <path d="M143 60Q159 58 179 63L207 57 202 71 196 75 188 73 181 68 172 76 160 78 151 75Z" fill={g('lens')} strokeWidth="1.6"/>
         <path d="M151 64L162 60 154 70ZM166 75L177 63 173 72 171 69ZM189 67L198 60 192 71Z" fill="white" stroke="none" opacity=".76"/>

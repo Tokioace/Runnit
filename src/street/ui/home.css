@@ -264,3 +264,45 @@
   .sr-standings p { max-width:52%; }
   .sr-dna strong { margin-bottom:.1em; }
 }
+/* Each distance occupies one fixed place on the race ticket. */
+.sr-speedtype {aspect-ratio:279/62}
+.sr-panels .sr-standings {overflow-anchor:none}
+@media (max-width:619px) {
+  .sr-home {--gap:clamp(5px,1dvh,9px)}
+  .sr-stage {display:flex;flex-direction:column;min-height:100dvh}
+  .sr-stage .sr-panels {flex:1}
+  .sr-head {min-height:clamp(128px,min(22dvh,49vw),210px)}
+  .sr-stage .sr-sprint {min-height:min(20dvh,43vw);padding:clamp(7px,1.15dvh,12px);gap:3px}
+  .sr-stage .sr-tile {min-height:clamp(77px,10dvh,100px);padding-block:8px}
+  .sr-stage :is(.sr-routes,.sr-dna) {min-height:clamp(89px,14dvh,136px)}
+  .sr-standings.aero-glass {min-height:clamp(97px,13dvh,128px)}
+  .sr-standings p {max-width:78%}
+  .sr-standings .sr-first {margin-top:-1px}
+}
+@media (max-width:619px) and (max-height:735px) {
+  .sr-home .sr-head {min-height:0}
+  .sr-home .sr-wordmark {width:52%}
+  .sr-head::before {background-position:92% -16vw}
+  .sr-home .sr-portrait {height:48px;flex-basis:48px}
+  .sr-greeting {margin-bottom:5px}
+  .sr-sprint .sr-discipline {display:none}
+  .sr-standings > a {min-height:38px}
+  .sr-stage .sr-sprint {padding-block:6px}
+  .sr-home .sr-speedtype {width:43%}
+  .sr-standings.aero-glass:not(:has(ol)) {min-height:80px}
+  .sr-standings:has(.sr-first) p {display:none}
+  .sr-stage .sr-tile {padding-block:5px;gap:2px;min-height:68px}
+  .sr-stage :is(.sr-routes,.sr-dna) {min-height:80px}
+  .sr-tile strong {font-size:1.03rem}
+  .sr-routes strong {font-size:.87rem}
+}
+@media(max-width:619px) {
+  .sr-standings ol {width:100%;display:flex;gap:4px}
+  .sr-standings li {flex:1;min-width:0}
+  .sr-standings li+li {margin:0}
+  .sr-standings li a {grid-template-columns:auto minmax(0,1fr);column-gap:4px;padding:4px 6px;font-size:.84rem;text-align:center}
+  .sr-standings li a strong {grid-column:1/-1}
+  .sr-standings li a b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sr-standings li a span {font-weight:900;color:var(--aero-cyan)}
+  .sr-standings li a.sr-me span {color:inherit}
+}

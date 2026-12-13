@@ -3,6 +3,7 @@ import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, s
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { LocateFixed, MapPinPlus, Maximize, Minus, Plus, RefreshCw } from 'lucide-react'
 import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../lib/mapDaylight'
+import { readPosition } from './position'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
 import { validPoint, type Point } from './geometry'
 import { routePins } from './mapPins'
@@ -98,14 +99,14 @@ export default function RouteMap(props: Props) {
   const [busy, wait] = useState(false)
   const [position, locateAt] = useState<Position>()
   const [overview, setOverview] = useState(!points.length && !stops.length)
-  const active = useRef(false)
+  const request = useRef<AbortController>()
   const positioned = useRef(false)
   latest.current = props
 
   useEffect(() => {
-    active.current = true
-    return () => {active.current = false}
-  }, [])
+    if (!showLocation) {wait(false);locateAt(undefined)}
+    return () => request.current?.abort()
+  }, [showLocation])
 
   useEffect(() => {
     const node = host.current!
@@ -257,28 +258,28 @@ export default function RouteMap(props: Props) {
 
   function locate() {
     if (!navigator.geolocation) {warn('Standort nicht verfügbar.');return}
-    const fail = () => {
-      if (!active.current) return
+    request.current?.abort()
+    const c = request.current = new AbortController()
+    const fail = (error?: GeolocationPositionError) => {
       wait(false)
       locateAt(undefined)
-      warn('Kein aktueller Standort. Prüfe deine GPS-Freigabe oder verschiebe die Karte.')
+      warn(error?.code===1
+        ? 'Erlaube dieser Website den Standort und aktiviere auf dem iPhone „Genauer Standort“.'
+        : 'Kein aktueller Standort. Prüfe deine GPS-Freigabe oder verschiebe die Karte.')
     }
     wait(true)
     warn('')
-    try {
-      navigator.geolocation.getCurrentPosition(({coords,timestamp}) => {
-        if (!active.current) return
-        const point: Point = [coords.longitude,coords.latitude]
-        const age = Date.now()-timestamp
-        if (!validPoint(point) || !Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
-          !Number.isFinite(age) || age < -5000 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
-        positioned.current = true
-        setOverview(false)
-        locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
-        map.current?.jumpTo({center:point, zoom:17})
-        wait(false)
-      }, fail, {timeout:10000, maximumAge:0, enableHighAccuracy:true})
-    } catch {fail()}
+    readPosition(({coords,timestamp}) => {
+      const point: Point = [coords.longitude,coords.latitude]
+      const age = Date.now()-timestamp
+      if (!validPoint(point) || !Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
+        !Number.isFinite(age) || age < -5000 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
+      positioned.current = true
+      setOverview(false)
+      locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
+      map.current?.jumpTo({center:point, zoom:17})
+      wait(false)
+    }, fail, {timeout:10000, maximumAge:0, enableHighAccuracy:true},c.signal)
   }
 
   const supported = status !== 'unsupported'

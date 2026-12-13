@@ -1,5 +1,5 @@
-import { filmPose } from './introPose';
-import { choices, type Look } from './settings';
+import { filmPose, victoryPose } from './introPose';
+import { choices, initialLook, type Look } from './settings';
 
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
 // mirrored track. The same gait drives the cutaway on non-WebGL devices.
@@ -14,6 +14,7 @@ uniform vec3 eye;
 uniform mat3 camera;
 uniform vec2 focal;
 uniform float pass;
+uniform float take;
 out vec3 local;
 out vec4 surface;
 void main(){
@@ -24,13 +25,20 @@ void main(){
   vec3 N=turn*normal;
   vec3 V=normalize(eye-p);
   float edge=pow(1.-abs(dot(N,V)),5.);
-  vec3 sun=normalize(vec3(.32,.68,-.68));
+  vec3 sun=normalize(vec3(.72,.57,-.44));
   float diff=max(0.,dot(N,sun));
   float gloss=pow(max(0.,dot(N,normalize(V+sun))),16.);
   float bright=max(max(tint.r,tint.g),tint.b);
   float luminous=smoothstep(.94,1.04,bright)*step(.45,bright-min(min(tint.r,tint.g),tint.b));
-  vec3 rgb=vec3(.003,.02,.08)+vec3(.012,.049,.091)*diff;
-  rgb+=tint*(.047+.73*luminous)+vec3(.38,.95,1.)*edge+.07*gloss;
+  float soft=max(0.,dot(N,normalize(vec3(-.2,.37,1.))));
+  float catchLight=smoothstep(.43,1.,N.y);
+  float silhouette=step(5.5,take);
+  vec3 rim=mix(vec3(.16,.71,1.),vec3(1.,.88,.75),diff);
+  vec3 rgb=tint*(.40+.40*diff+.27*soft+.53*luminous);
+  rgb+=vec3(.008,.04,.12)+.20*diff*vec3(.59,.87,1.);
+  rgb+=catchLight*vec3(.12,.21,.33)+.45*gloss;
+  rgb=mix(rgb,vec3(.01,.05,.13)+tint*.11,silhouette);
+  rgb+=rim*(edge+.24*pow(1.-abs(dot(N,V)),2.));
   local=p;
   surface=vec4(rgb,1.);
   if(pass==1.){
@@ -41,9 +49,17 @@ void main(){
     // Curved luminous wakes in lane space, passing the camera on both sides.
     float u=point.x;
     float wave=normal.x+u*3.4-distanceM*.0012;
-    p=j.xyz+vec3(-u*490.,(sin(wave)*76.-19.)*u+point.y*normal.y,
-                 point.z*(37.+u*93.)+32.*sin(wave*1.3)*u);
-    surface=vec4(mix(tint,vec3(1.),1.-abs(point.y)),(1.-u)*(1.-abs(point.y)));
+    p=j.xyz+vec3(-u*670.,(sin(wave)*89.-21.)*u+point.y*normal.y,
+                 point.z*(39.+u*54.)+37.*sin(wave*1.3)*u);
+    surface=vec4(mix(tint,vec3(1.),1.-smoothstep(.0,.21,abs(point.y))),(1.-u)*(1.-abs(point.y)));
+  }
+  if(pass==4.){
+    // Parametric splashes of water kicked up from the wet asphalt.
+    float age=fract(point.x-distanceM*.003);
+    p=j.xyz+vec3(-age*490.,-182.+age*(1.-age)*point.z,
+                 (age*122.+18.)*point.y);
+    surface=vec4(.71,.95,1.,.92*(1.-age));
+    p+=normal*vec3(1.+age*6.,1.5,1.3);
   }
   vec3 view=camera*(p-eye);
   gl_Position=vec4(view.xy*focal,view.z-14.,view.z);
@@ -54,6 +70,7 @@ precision highp float;
 in vec3 local;
 in vec4 surface;
 uniform float pass;
+uniform float take;
 uniform float distanceM;
 uniform vec4 joints[42];
 out vec4 pixel;
@@ -70,10 +87,24 @@ void main(){
     vec3 rgb=mix(vec3(.016,.14,.35),vec3(.0,.59,.9),light*.61+grit*.16);
     rgb+=vec3(.2,.53,.74)*smoothstep(.7,1.,light)*.4;
     rgb+=vec3(.8,1.,1.)*(1.-smoothstep(.009,.014,lane))+marker;
+    // Racing chevrons, outer timing lights, and the finish marking at a
+    // fixed world-space coordinate. The moving camera determines perspective.
+    float track=abs(t.y);
+    float curb=step(261.,track);
+    float arrow=fract((m+abs(track-310.)*.78)/134.);
+    rgb=mix(rgb,mix(vec3(.025,.18,.54),vec3(.52,1.,.15),
+      step(.58,arrow)*step(track,362.)*step(270.,track)),curb*.88);
+    rgb+=vec3(.24,.95,1.)*(1.-smoothstep(2.,6.,abs(track-366.)));
+    float seam=m-915.;
+    if (take==5. && abs(seam)<66.) {
+      rgb=mix(rgb,mix(vec3(.02,.07,.19),vec3(1.),mod(floor(t.y/33.)+floor(seam/33.),2.)),.93);
+    }
     float shade=shadow(t-joints[0].xz)+shadow(t-joints[14].xz)+shadow(t-joints[28].xz);
-    rgb*=1.-.86*shade;
-    pixel=vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,length(t))),
-               1.-smoothstep(590.,1060.,length(t)));
+    rgb*=1.-.84*shade;
+    rgb+=vec3(.38,.66,.85)*pow(grit,8.)*pow(light,5.)*.46;
+    pixel=take==5.?vec4(rgb,1.):
+      vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,length(t))),
+                1.-smoothstep(590.,1060.,length(t)));
   }else{
     pixel=surface;
   }
@@ -116,16 +147,19 @@ function kit(look: Look) {
     const skin=player?choices.skin[look.skin]:zoe?'#b86536':'#d68446';
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
+    // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
+    const shell=player&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
     const hair=player?choices.tint[look.tint]:'#23141f';
     const singlet=player&&look.top===1;
-    const w=zoe?.88:player?[.93,1,1.08][look.build]:1;
+    const slim=zoe||player&&look.model===1;
+    const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
     // Pelvis, waist, rib cage, collar and rolled hood.
     form(b,dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
-    form(b,cloth,[12,24,34],[21,25,34],[39,20,27*w],[76,27,38*w,1],[93,24,42*w],[104,17,35*w],[113,12,16]);
+    form(b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],[76,27,38*w,1],[93,24,42*w],[104,17,35*w],[113,12,16]);
     form(b,trim,[16,25,35],[21,26,35]);
     form(b,skin,[96,14,14],[127,13,13,6]);
-    if(!singlet)form(b,cloth,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
+    if(!singlet)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
     if(!singlet)form(b,trim,[101,15,28,-19],[104,15,28,-19]);
     // Reflective checkerboard transfer on the back of each jersey.
     for(let row=0;row<3;row++)for(let col=0;col<4;col++){
@@ -142,11 +176,14 @@ function kit(look: Look) {
     form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
     if(!player||look.accessory===0)form(b+1,trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
-    if(zoe||player&&look.hair===2){
+    if(zoe||player&&(look.hair===2||look.hair===5)){
+      form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
       for(let i=-2;i<=2;i++){
         const tail=b+2;
-        form(tail,hair,[-11+i*5,1,1,-123+Math.abs(i)*10,i*9],[1+i*5,12,4,-99,i*7],[28+i*3,26,5,-58,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
+        form(tail,hair,[-32+i*6,1,1,-116+Math.abs(i)*9,i*9],[-8+i*5,11,4,-108,i*7],[12+i*4,11,4,-91,i*7],[28+i*3,18,5,-66,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
       }
+    }else if(player&&look.hair===6){
+      form(b+1,hair,[46,12,12,-10],[56,13,13,-13],[70,0,0,-14]);
     }else if(!player||look.hair<3){
       for(let i=-4;i<=4;i++){
         const x=i*3;
@@ -155,7 +192,8 @@ function kit(look: Look) {
     }
     for(let i=0;i<2;i++){
       const leg=b+3+5*i,arm=leg+3;
-      const bare=zoe||player&&look.legs===1;
+      const bare=zoe||player&&[1,3,6].includes(look.legs);
+      if(zoe)form(b+1,'#ffb326',[4,0,0,1,(i?1:-1)*19],[6,4,2,1,(i?1:-1)*19],[16,2,1,1,(i?1:-1)*19]);
       form(leg,bare?skin:dark,[-103,0,0],[-94,12,12],[-82,12,13],[-53,18,16,2],[-29,19,17],[-12,20,17]);
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
@@ -176,7 +214,11 @@ function kit(look: Look) {
       }
       form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
       if(!singlet){
-        form(arm,cloth,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
+        if(player&&[0,3,4,5].includes(look.top)){
+          form(arm,shell,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
+          form(arm+1,shell,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+        }
+        form(arm,shell,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
         form(arm,trim,[-26,17,16],[-20,18,17]);
       }
       form(arm+1,zoe?cloth:skin,[-53,7,7],[-31,9,9],[-15,11,10],[-6,11,10],[4,9,9],[8,0,0]);
@@ -187,7 +229,7 @@ function kit(look: Look) {
   }
   const trailStart=indices.length;
   for(let n=0;n<3;n++)for(const side of [-1,1]){
-    const tint=pigment(['#01cfff',choices.accent[look.accent],'#81faff'][n]);
+    const tint=pigment(['#01cfff',choices.accent[look.accent],'#f330bf'][n]);
     for(let i=0;i<=36;i++){
       const a=vertices.length/10;
       for(const y of [-1,-.15,0,.15,1])vertices.push(i/36,y,side,side+2*n,8,0,...tint,n*14);
@@ -195,28 +237,45 @@ function kit(look: Look) {
       for(let j=a;j<a+4;j++)indices.push(j,j+1,j-5,j+1,j-4,j-5);
     }
   }
+  const splashStart=indices.length;
+  for(let n=0;n<3;n++)for(let i=0;i<78;i++){
+    const a=vertices.length/10;
+    const phase=i*.618+n*.081;
+    const side=Math.sin(i*37+n),rise=160+Math.cos(i*13.8)*120;
+    for(const [x,y,z] of [[-1,0,0],[1,.55,-1],[1,-.55,1]]){
+      vertices.push(phase,side,rise,x,y,z,1,1,1,n*14);
+    }
+    indices.push(a,a+1,a+2);
+  }
   const base=vertices.length/10;
   for(const [x,z] of [[-3000,-3000],[3000,-3000],[3000,3000],[-3000,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
-  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,trailStart};
+  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),roadStart,splashStart,trailStart};
 }
 
-function pose(joints:Float32Array,n:number,t:number) {
+function pose(joints:Float32Array,n:number,t:number,shot:number) {
+  const walk=shot===6;
+  const phase=walk?t*.71+[.35,.81,.07][n]:
+    (t+.58)/[.495,.489,.503][n]+[.14,.66,.29][n];
   const accel=.12+Math.max(0,1-t*.76);
-  const phase=(t+.08)/[.495,.489,.503][n]+[.14,.66,.29][n];
-  const p=filmPose(phase,0,accel);
+  const p=walk?victoryPose(phase):filmPose(phase,Math.min(1,Math.max(0,-t*3.1)),accel);
   const base=14*n;
-  const x=n===1?0:(n===0?60:92)-t*(n===0?37:30);
+  const x=n===1?0:walk?-87:shot===5?-75-t*60:
+    Math.min(1,Math.max(0,t*3))*(n===0?60:92)-Math.max(0,t)*(n===0?37:30);
   const y=376-p.y;
-  const z=(n-1)*172;
+  const z=(n-1)*(walk?112:172);
   function joint(index:number,angle:number,dx=0,dy=0,dz=0){
     joints.set([x+dx,y+dy,z+dz,-angle*rad],(base+index)*4);
   }
   joint(0,p.tilt);
   const neckX=121*Math.sin(p.tilt*rad),neckY=121*Math.cos(p.tilt*rad);
   joint(1,p.nod,neckX,neckY);
-  joint(2,Math.sin(phase*Math.PI*4)*4,neckX,neckY);
+  // Pivot the flowing braids at the crown rather than at the neck.
+  const trail=Math.sin(phase*Math.PI*4)*4-(walk?39:0);
+  const tieX=(angle:number)=>-18*Math.cos(angle*rad)+46*Math.sin(angle*rad);
+  const tieY=(angle:number)=>18*Math.sin(angle*rad)+46*Math.cos(angle*rad);
+  joint(2,trail,neckX+tieX(p.nod)-tieX(trail),neckY+tieY(p.nod)-tieY(trail));
   [p.near,p.far].forEach((limb,i)=>{
     const l=3+5*i;
     const side=i?-1:1;
@@ -251,7 +310,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
     return null;
   }
   gl.useProgram(program);
-  const {vertices,indices,roadStart,trailStart}=kit(look);
+  const {vertices,indices,roadStart,splashStart,trailStart}=kit(look);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -274,22 +333,29 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
   const pass=uniform('pass'),distance=uniform('distanceM'),eye=uniform('eye');
   const camera=uniform('camera'),focal=uniform('focal'),bones=uniform('joints');
   const joints=new Float32Array(4*42);
-  const paint=(t:number)=>{
-    for(let i=0;i<3;i++)pose(joints,i,t);
-    const sweep=Math.min(1,t/2);
-    const theta=-1.78+.83*sweep;
-    const dist=572+286*(1-(1-sweep)**2);
-    const here:Vector=[4+dist*Math.sin(theta),73+60*sweep,dist*Math.cos(theta)];
-    const f=unit([55-here[0],167-here[1],-here[2]]);
+  const take=uniform('take');
+  const paint=(shot:number,seconds:number)=>{
+    const t=shot===2?seconds-2:seconds;
+    const walk=shot===6, overhead=shot===5;
+    for(let i=0;i<3;i++)pose(joints,i,t,shot);
+    const sweep=Math.max(0,Math.min(1,t/2));
+    const launch=Math.max(0,1-(t+.46)/.55);
+    const theta=-1.76+1.35*sweep*sweep+.70*launch;
+    const dist=648+230*(1-(1-sweep)**2)-30*launch;
+    const here:Vector=walk?[722-154*t,96,0]:overhead?[510-274*t,1170-118*t,-32]:
+      [4+dist*Math.sin(theta),75+98*sweep+390*launch,dist*Math.cos(theta)];
+    const aim=walk?181:overhead?65:168-42*launch;
+    const f=unit([(overhead?24:44)-here[0],aim-here[1],-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
-    const bank=-.09*Math.sin(sweep*Math.PI);
+    const bank=walk?0:overhead?-.19+.34*t:-.13*Math.sin(sweep*Math.PI)+launch*.05;
     const right=add(r,u,bank),up=add(u,r,-bank);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     gl.uniform2f(focal,1.58*canvas.height/canvas.width,1.58);
     gl.uniform4fv(bones,joints);
-    gl.uniform1f(distance,t*1480);
+    gl.uniform1f(take,shot);
+    gl.uniform1f(distance,t*(walk?204:overhead?1040:1200));
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
@@ -303,7 +369,12 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look){
     gl.depthMask(false);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE);
     gl.uniform1f(pass,3);
-    gl.drawElements(gl.TRIANGLES,roadStart-trailStart,gl.UNSIGNED_SHORT,trailStart*2);
+    if(shot===3||overhead)
+      gl.drawElements(gl.TRIANGLES,splashStart-trailStart,gl.UNSIGNED_SHORT,trailStart*2);
+    if(!walk){
+      gl.uniform1f(pass,4);
+      gl.drawElements(gl.TRIANGLES,roadStart-splashStart,gl.UNSIGNED_SHORT,splashStart*2);
+    }
     gl.depthMask(true);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   };

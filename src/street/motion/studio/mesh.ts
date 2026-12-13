@@ -44,8 +44,14 @@ export function tailor(kit:Look):Model {
   const vertices:number[]=[], indices:number[]=[];
   const base=choices.fabric[kit.fabric], trim=choices.accent[kit.accent],
     skin=choices.skin[kit.skin], hair=choices.tint[kit.tint];
-  const breadth=[.91,1,1.11][kit.build], fit=1+(breadth-1)*.52;
-  const jacket=kit.top===0, team=kit.top===2, jog=kit.legs===2, shorts=kit.legs===1;
+  const femme=kit.model===1;
+  const size=[.91,1,1.11][kit.build], breadth=size*(femme?.855:1.04);
+  const fit=1+(size-1)*.52, shoulder=fit*(femme?.83:1.035);
+  const hoodie=kit.top===3, shell=kit.top===4, varsity=kit.top===5;
+  const fitted=kit.top===6, crew=kit.top===7;
+  const jacket=kit.top===0 || varsity || fitted, team=kit.top===2 || hoodie || crew;
+  const cargo=kit.legs===4, jog=kit.legs===2 || cargo, shorts=[1,3,6].includes(kit.legs);
+  const capri=kit.legs===7, split=kit.legs===3, basket=kit.legs===6;
   let joint=0;
   let pose=(p:Point)=>p;
 
@@ -79,31 +85,42 @@ export function tailor(kit:Look):Model {
       return [at(0),at(1),at(2)];
     },color,finish,7,steps);
   }
-  const cranium=[1.0,.91,.89][kit.face];
-  const jaw=[.986,.85,.77][kit.face];
+  const cranium=[1.0,.936,.914][kit.face]*(femme?.96:1);
+  const jaw=[1,.91,.823][kit.face]*(femme?.856:1);
   // Sculpted skull. Localised displacements form cheekbones and recessed
   // orbital plates without putting a second opaque mask over the head.
   joint=2;
-  pose=([x,y,z])=>offset(rotate([x,y,z],.08),[-.7,-1,1.5]);
+  pose=([x,y,z])=>offset(rotate([x,y-.013*z,z+.013*(y-166)],.08),[-.7,-1,1.5]);
   cut([[179,.1,.1,0,-1],[178,4.7,5.3,0,-1],[175,7.4,8.3,0,-1],[171,8.7,9.7,0,-.8],
     [168,8.85,9.95,0,-.8],[166,8.72,9.9,0,-.85],[164,8.8,9.8,0,-.8],
     [161,7.74,9.25,0,-.5],[158.9,7.1*jaw,7.3,0,1.4],[157.14,5.44*jaw,5.6,0,3.2],
     [155.52,3.7*jaw,3.9,0,5.15],[154.75,2.1,2.6,0,6.1],[154.52,.12,.1,0,6.9]],
-    white,face,64,40,([x,y,z],a)=>{
-      if(abs(a)>1.58)return [x*cranium,y,z];
+    white,face,72,48,([x,y,z],a)=>{
+      const jawline=Math.max(0,159-y)*.34;
+    if(abs(a)>1.58)return [x*cranium,y+jawline,z];
       const hill=(at:number,height:number,w:number,h:number)=>Math.exp(-pow((abs(x)-at)/w,2)-pow((y-height)/h,2));
       z+=hill(3.2,168.3,3,1.15)*.71-hill(3.3,166.4,2.5,1.5)*.81+hill(4,163.6,2.5,1.2)*.62
-        +hill(0,164.7,1.06,4.1)*1.63 +hill(0,163.55,1.5,.85)*1.16+hill(1.45,162.95,.87,.66)*.68
-        +hill(0,160.8,2.4,.7)*.51 +hill(0,159.9,1.9,.55)*.34 +hill(0,157,2.7,1.8)*.46;
-      return [x*cranium,y,z];
+        +hill(0,164.7,1.28,4.1)*(femme?1.36:1.91) +hill(0,163.55,1.5,.95)*1.16+hill(1.45,162.95,.87,.66)*.68
+        +hill(0,160.8,2.4,.7)*.61 +hill(0,159.9,2.1,.55)*.51 +hill(0,157,2.7,1.8)*.42
+        -hill(2.28,160.46,.86,.92)*.26;
+      return [x*cranium,y+jawline,z];
     });
   for(const s of [-1,1]){
     round(s*8.6*cranium,164,.05,1.29,2.7,1.69,skin,dermis);
     round(s*9.39*cranium,164,.18,.72,1.9,.99,'#8e443b',dermis);
     round(s*9.45*cranium,163.2,1.1,.58,.63,.61,skin,dermis);
-    if(kit.face===1)round(s*9.05*cranium,161.8,.4,.55,.55,.55,'#ffb747',metallic);
+    if(kit.accessory===4 || (kit.accessory===0&&femme)){
+      const radius=kit.accessory===4?3.46:2.55;
+      const gold='#ffbd30';
+      round(s*9.19*cranium,161.97,.49,.59,.65,.53,gold,metallic);
+      surface((a,v)=>{
+        const t=tau*v, r=radius+.24*cos(a);
+        return [s*(9.26*cranium+.51*r*sin(t)),162-radius+cos(t)*r,.47+.86*r*sin(t)+.3*sin(a)]
+      },gold,metallic,7,24);
+    }
   }
-  const short=kit.hair===3, buzz=kit.hair===4, tail=kit.hair===2, curls=kit.hair===1;
+  const braids=kit.hair===5, knot=kit.hair===6;
+  const short=kit.hair===3, buzz=kit.hair===4, tail=kit.hair===2||braids||knot, curls=kit.hair===1;
   surface((a,v)=>{
     const fade=(.5-.5*cos(a)),edge=1.1+1.46*fade+.045*cos(4*a)+.031*sin(7*a)+.018*cos(27*a);
     const h=.01+v*edge, size=buzz?1.005:1.04;
@@ -118,10 +135,39 @@ export function tailor(kit:Look):Model {
       const edge=.96+.63*(1-cos(a));
       const from:Point=[8.45*cranium*sin(a)*sin(edge),168.5+10.2*cos(edge),-1+10*cos(a)*sin(edge)];
       const reach=1.52;
-      strand(from,[sin(a)*3.11*reach,180-2*abs(a),-7*reach],1.72,hair,fibre,[2.88*sin(a)+1.6,4.59,1.81],.09,9);
+      strand(from,[sin(a)*3.11*reach,180-2*abs(a),-7*reach],1.38,hair,fibre,[2.88*sin(a),3.28,1.44],.09,9);
     }
   }
-  if(tail) {
+  if(braids){
+    // Raised ponytail gathered by a metallic cuff. Two intertwined strands
+    // per lock create a visible rope pattern even from the rear.
+    round(0,177,-7,4.1,4.32,5.27,hair,fibre);
+    round(0,179,-10,4.32,3.54,2.34,trim,metallic);
+    for(let i=0;i<13;i++){
+      const u=i*tau/13;
+      const reach=43+6*cos(u*3)+4*sin(u*7);
+      const braid=(v:number,phase:number,r:number):Point=>{
+        const turn=phase+v*15*PI, spread=sin(v*PI*.72)*12;
+        return [sin(u)*(3+spread)+sin(v*5.86+u*5)*1.8+r*cos(turn),
+          179+2.7*cos(u)+8*sin(v*1.71*PI)-reach*v*v+.2*sin(turn),
+          -10-13*sin(v*1.25*PI)-18*v+4.4*cos(u)+r*sin(turn)];
+      };
+      for(let j=0;j<2;j++) {
+        surface((a,v)=>{
+          const center=braid(v,j*PI,.56), width=.859*(1-v**9*.62);
+          return [center[0]+width*sin(a), center[1]+.3*width*cos(a), center[2]+width*cos(a)];
+        },hair,fibre,5,50);
+      }
+      if(i%3===0)strand(braid(.876,0,0),braid(.907,0,0),1.46,'#ffc450',metallic);
+    }
+  }else if(knot){
+    round(0,177.8,-8,5.67,5.75,6.41,hair,fibre,22,18);
+    for(let i=0;i<12;i++){
+      const u=i*tau/12;
+      strand([4.3*sin(u),176,-8+4.5*cos(u)],[3*sin(u+1),182.4,-8+3*cos(u+1)],1.74,hair,fibre,[2*sin(u),.4,2*cos(u)],.8,9)
+    }
+    cut([[177,5.11,5.51,0,-8],[175.63,5.09,5.79,0,-8]],trim,metallic);
+  }else if(tail) {
     round(0,177,-8,4.5,4.1,5.7,hair,fibre);
     round(0,177,-13,3.39,3.72,1.7,trim,metallic);
     for(let i=0;i<13;i++){
@@ -154,13 +200,24 @@ export function tailor(kit:Look):Model {
       strand([x,y,z-1],tip,1.75+length*.42,hair,fibre,[-length*1.35,1.86*length,.2],.04,8);
     }
   }
-  if(kit.accessory===0){
+  if(kit.accessory===5){
+    for(const s of [-1,1]){
+      const lens=(a:number,v:number):Point=>{
+        const u=(a/PI+1)*.55+.079;
+        return [s*10.24*cranium*sin(u),169.01-1.11*sin(u*2.7)-v*(3.52+1.5*sin(2.64*u)),cos(u)*11.3+1.02-v*.21];
+      };
+      surface(lens,trim,visor,23,6);
+      surface((u,v)=>offset(lens(u,v*.25),[0,.25,.24]),trim,metallic,23,3);
+      strand([s*9.35*cranium,166.85,5.5],[s*9.53*cranium,166,-3],.65,ink,metallic,[s*.3,.1,0]);
+    }
+    strand([-1.61,167.16,12.16],[1.61,167.16,12.16],.52,ink,0,[0,.36,0]);
+  }else if(kit.accessory===0){
     // Curved optical wrap with bevel, upper brow and functional side arms.
     const wrap=(a:number,v:number,k:number):Point=>{
       const drop=4.21+1.04*cos(a*3.1)-1.94*Math.exp(-a*a*56);
       return [(9.62*cranium+k)*sin(a),169.26-.96*abs(a)**2-v*drop-.46*cos(a*5), (11.62+k)*cos(a)+.84-v*v*.29];
     };
-    surface((a,v)=>wrap(a,v,.03),trim,visor,40,8,1.28);
+    surface((a,v)=>wrap(a,v,.03),kit.accent===3?'#fb1bcd':trim,visor,40,8,1.28);
     surface((a,v)=>wrap(a,v*.125,.22),ink,metallic,40,2,1.28);
     surface((a,v)=>wrap(a,.938+v*.08,.14),trim,metallic,40,2,1.28);
     for(const s of [-1,1]){
@@ -178,28 +235,50 @@ export function tailor(kit:Look):Model {
     }
   }
   joint=1;
-  pose=([x,y,z])=>[x*breadth+(149-y)*.041-.8,y-.05*x,z];
+  pose=([x,y,z])=>{
+    const waist=Math.exp(-((y-112)**2)/133);
+    const hip=Math.min(1,Math.max(0,(109-y)/12));
+    const torso=breadth*(1-hip)+fit*hip;
+    if(femme) {
+      // Continuous bust, rib cage, waist and pelvis on one tailored torso.
+      x*=1-.09*waist;
+      z*=1-.16*waist-.095;
+      z+=2.11*Math.exp(-((y-131)**2)/61)*Math.max(0,z*.091);
+    }
+    return [x*torso+(149-y)*.041-.8,y-.05*x,z];
+  };
   cut([[161,6.3,6.4],[152,5.84,6.47],[149,7,7],[146,11,8.1],[139,17,8.92]],skin,dermis);
   const shirt:Ring[]=[[150,7.1,7.3],[147,14,9],[145,19.5,10.6],[141,21.5,11.6],[135,21.6,12.7,0,.75],
     [130,20.56,12.57,0,.48],[125,19.23,11.35],[119,17.41,10.35],[115,16.42,10.42],
     [108,16.79,10.67],[102,17.56,11.37,0,-.15],[99,18.05,11.6,0,-.25],[96,17.43,11.22,0,-.35],[95,16.7,11,0,-.45]];
   cut(shirt,white,chest,42,38,([x,y,z],a,v)=>{
     const fold=pow(v,2)*(.72*cos(35*v+a*5)+.46*sin(45*v-3*a)+.25*sin(a*13));
-    const r=(jacket?1.32:team?.51:0)+fold;
+    const r=(fitted?-.31:varsity?1.68:hoodie||shell||jacket?1.32:crew?1.11:team?.51:0)+fold*(fitted?.24:1);
+    if(kit.top===8) y-=Math.max(0,1-v*4)**2*(Math.max(0,cos(a))**4)*5.13;
     if(v>.18&&v<.35)z+=.52*sin((v-.18)*18.5)*cos(3*a);
     return [x+r*sin(a),y,z+r*cos(a)];
   });
-  const rim=jacket?1.7:.6;
+  const rim=varsity||hoodie||shell||crew||jacket&&!fitted?1.74:.6;
   cut([[96,17.9+rim,11.4+rim],[95,18+rim,11.5+rim],[92.8,17.7+rim,11.31+rim]],ink);
   cut([[94.3,18.08+rim,11.66+rim],[93.7,18+rim,11.62+rim]],trim);
-  if(jacket){
+  if(kit.top===0||hoodie||shell){
     cut([[154,11.4,10.4,0,-3.2],[151,16.1,14.4,0,-4.9],[148,18.9,15.2,0,-5.7],[145,19.4,12.6,0,-5.8],[136,13.3,9.3,0,-7.41],[133,7.5,6.1,0,-8]],
-      trim,0,32,16,([x,y,z],a)=>[x,y+1.25*sin(5*a)-6*pow(Math.max(cos(a),0),3),z]);
+      hoodie||shell?base:trim,0,32,16,([x,y,z],a)=>[x,y+1.25*sin(5*a)-6*pow(Math.max(cos(a),0),3),z]);
     for(const s of [-1,1]){
       strand([s*13,149,2],[s*6,140,11],3.05,base,0,[s*1.8,1.2,2],1.21);
       strand([s*14.23,150.88,2],[s*6,140.8,12.3],.79,trim,0,[s*1.6,1.63,2],.33);
       strand([s*8,144,11.88],[s*10,127-s*2,13.72],.27,ice,0,[.4,0,1.98]);
       strand([s*10,127-s*2,13.72],[s*10.1,124-s*2,13.63],.39,trim,metallic);
+    }
+  }else if(kit.top===8){
+    cut([[150.5,7.53,7.66],[149,10.43,8.52],[148.31,11.88,8.95]],trim,0,36,5,
+      ([x,y,z],a)=>[x,y-5.31*Math.max(0,cos(a))**4,z]);
+  }else if(varsity||fitted){
+    cut([[152.4,7.16,7.41],[150,8.41,8.4],[148.1,12.21,9.12]],ink);
+    cut([[152,7.84,7.83],[151.3,8.17,8.13]],trim);
+    if(varsity)for(let i=0;i<7;i++){
+      const y=142-7*i;
+      round(.65,y,shirt.find(r=>r[0]<=y)[2]+1.72,.72,.72,.88,silver,metallic);
     }
   }else{
     cut([[150.3,7.4,7.6],[149,10.28,8.31],[148.4,11.69,8.83]],trim);
@@ -214,15 +293,24 @@ export function tailor(kit:Look):Model {
       y>=117?.3-(143-y)*.14:-3.34+(117-y)*.34+s*.86] as Point;
     pose=([x,y,z])=>{
       const [cx,,cz]=arm(y);
-      return [cx*breadth+x*fit-.56,y-.95*s,z+cz-(s===1?1.84:0)*Math.min(1,Math.max(0,(142-y)/19))];
+      const wrist=Math.min(1,Math.max(0,(103-y)/15));
+      const reach=cx*breadth+x*shoulder-.56+(femme?s*2.16*Math.min(1,Math.max(0,(126-y)/26)):0);
+      return [reach-wrist*.51*s,y-.95*s,z*(femme?.88:1)+cz-(s===1?1.84:0)*Math.min(1,Math.max(0,(142-y)/19))];
     };
     if(!jacket){
       cut([[145.4,.11,.11],[144.3,4,4.2],[141,5.75,6.42],[137,6.61,7.23],[134,6.03,7],
         [131,5.05,5.93],[126,5.24,6.44],[121,4.61,5.29],[117,3.98,4.1],[114,4.3,4.75],
-        [109,4.52,5.25],[104,4,4.51],[94,2.66,3.21],[91,2.63,3.09]],skin,dermis,18,22);
+        [109,4.52,5.25],[104,4,4.51],[94,2.66,3.21],[91,2.63,3.09]],skin,dermis,24,28,([x,y,z],a)=>{
+          const flex=Math.exp(-((y-126)**2)/20)*Math.max(0,cos(a))**1.5;
+          return [x+.61*s*flex,y,z+1.3*flex];
+        });
       if(team){
-        cut([[146,.35,.32,-1*s],[145,4.71,5.22],[141,6.43,7.68],[137,7.44,8.17],[131,7.28,7.41],[127,6.8,7.59]],white,sleeve,22,12);
-        cut([[128,6.89,7.63],[127,6.98,7.65],[126.1,6.76,7.61]],trim);
+        const drop=crew?9:hoodie?3.5:0;
+        cut([[146,.35,.32,-1*s],[145,4.71,5.22],[141,6.43,7.68],[137,7.44,8.17],[131,7.28,7.41],[127,6.8,7.59]],white,sleeve,22,16,([x,y,z],a,v)=>{
+          const drape=(hoodie||crew)?v*(.8+.41*sin(9*a)):0;
+          return [x+drape*sin(a),y-drop*v,z+drape*cos(a)];
+        });
+        cut([[128-drop,6.89,7.63],[127-drop,6.98,7.65],[126.1-drop,6.76,7.61]],trim,0,24,4,([x,y,z],a)=>[x+sin(a)*(drop?.99:0),y,z+cos(a)*(drop?.99:0)]);
       }
     }else{
       cut([[146.7,.17,.22,-s*3.1],[145.3,4.98,5.68,-s*1.72],[141,7.32,8.33],[136,8.09,8.62],
@@ -230,7 +318,8 @@ export function tailor(kit:Look):Model {
         [108,6.13,6.54],[103,5.44,5.82],[98,5.56,5.71],[95.4,4.79,4.95],[94.4,3.2,3.68]],
         white,sleeve,26,32,([x,y,z],a,v)=>{
           const r=v*(.44*sin(52*v+3*a)+.43*cos(48*v-2*a));
-          return [x+r*sin(a),y,z+r*cos(a)];
+          const seam=fitted?.84:varsity?1.08:1;
+          return [x*seam+r*sin(a)*(fitted?.12:1),y,z*seam+r*cos(a)*(fitted?.12:1)];
         });
     }
     cut([[97,4.11,4.4],[96.4,4.33,4.59],[92.4,3.7,3.89],[91,3.4,3.76]],ink);
@@ -239,31 +328,53 @@ export function tailor(kit:Look):Model {
     strand([s*2.88,90,2.1],[s*3.11,85,-2],.54,trim);
     for(let i=0;i<4;i++){
       const dz=3.12-i*2.1;
-      const end=78.35+Math.abs(i-1)*.92;
-      strand([.36*s,84,dz],[-1.42*s,end,dz-.89],1.22,skin,dermis,[1.18*s,0,-.07],.93);
+      const end=77.91+Math.abs(i-1)*1.01;
+      const knuckle:Point=[s*.26,end+2.21,dz-.37];
+      strand([.88*s,84,dz],knuckle,1.12,skin,dermis,[.33*s,0,.02],1.05);
+      strand(knuckle,[-1.67*s,end,dz-.81],1.03,skin,dermis,[s*.25,-.27,0],.84);
+      round(...knuckle,1.07,1.18,1.04,skin,dermis,8,5);
       round(.64*s,83,dz,1.9,2.16,1.35,ink);
-      round(-1.41*s,end,dz-.89,.94,.88,.93,skin,dermis,8,5);
+      round(-1.68*s,end,dz-.81,.91,.87,.90,skin,dermis,8,5);
     }
     strand([-1.4*s,88,3.41],[-2.35*s,82,2.76],1.81,skin,dermis,[-.58*s,-1,1.24],1.26);
     round(-1.59*s,86.79,4,1.84,2.54,1.66,ink);
+    round(-2.39*s,81.97,2.74,1.19,1.29,1.18,skin,dermis);
+    for(let i=0;i<3;i++)strand([3.11*s,87.43+i*.82,1.4],[3.21*s,86.7+i*.82,-1.7],.18,i===2?trim:silver);
 
     joint=0;
     const leg=(y:number):Point=>[s*(9.42+(92-y)*.118)+1.5,y,(y>49?(86-y)*.12:4.44-(49-y)*.22)-s*(92-y)*.068];
     pose=([x,y,z])=>offset(leg(y),[x*fit,0,z]);
     if(!shorts){
-      const bag=jog?2.16:0;
+      const bag=cargo?2.96:jog?2.16:0;
+      if(capri)cut([[41,5,5.51],[36,5.51,6.41],[30,4.42,5.64],[23,3.54,4.52]],skin,dermis);
+      const capriFit:Ring[]=[[43,5.06,5.7],[37,5.84,6.81],[33,5.32,6.86]];
       cut([[95,7.6,9.2],[91,8.66,10.6],[85,9.41,11.64],[78,9.12,11.1],[73,8.52,10.3],
         [65,7.49,8.9],[57,6.03,7.33],[52,5.13,6.21],[49,5.1,6.33],[46,4.58,5.64],
-        [42,4.87,5.37],[38,5.57,6.13],[34,5.36,6.74],[29,4.27,5.34],[21,3.39,4.3],[15,3.38,4],[12,3,3.71]],
+        ...capri?capriFit:([[42,4.87,5.37],[38,5.57,6.13],[34,5.36,6.74],[29,4.27,5.34],[21,3.39,4.3],[15,3.38,4],[12,3,3.71]] as Ring[])],
         white,trouser,26,38,([x,y,z],a,v)=>{
           const r=jog?bag+.34*sin(v*54+2*a)+.47*sin(v*66-3*a):0;
           return [x+r*sin(a),y,z+r*cos(a)];
         });
     }else {
-      cut([[66,7.61,9.1],[61,6.68,7.4],[54,5.34,6.61],[50,5.2,6.68],[47,4.71,5.23],
+      cut([[78,8.94,10],[71,8.17,9.99],[66,7.61,9.1],[61,6.68,7.4],[54,5.34,6.61],[50,5.2,6.68],[47,4.71,5.23],
         [43,5.35,5.7],[37,5.62,6.72],[33,5.03,6.35],[26,3.8,4.41],[19,3.22,4.1]],skin,dermis,20,20);
-      cut([[96,8.1,9.35],[90,9.48,11.93],[83,10.49,13.2],[76,10.82,13.12],[68,10.67,12.41],[63,10.91,12.47]],white,trouser,24,16);
-      cut([[64,10.97,12.6],[62.7,10.95,12.63]],trim);
+      const hem=split?73:basket?51:63;
+      const shape:Shape=([x,y,z],a,v)=>{
+        const lift=split?v**3*Math.sin(a)**8*3.4:0;
+        const fold=v*(.4*sin(9*a)+.17*cos(12*a));
+        return [x+fold*sin(a),y+v*(hem-63)+lift,z+fold*cos(a)];
+      };
+      cut([[96,8.1,9.35],[90,9.48,11.93],[83,10.49,13.2],[76,10.82,13.12],[68,10.67,12.41],[63,10.91,12.47]],white,trouser,32,18,shape);
+      cut([[64,10.97,12.6],[62.7,10.95,12.63]],trim,0,32,3,(p,a)=>shape(p,a,1));
+      if(basket)cut([[54,11.02,12.61],[53,11.14,12.66]],ice);
+    }
+    if(capri)cut([[34.4,5.6,6.95],[33,5.55,7.02]],trim);
+    if(cargo){
+      cut([[76,1.66,6.4,10.7*s],[72,3.21,6.12,10.71*s],[64,3.44,6.24,10.19*s],[62,.18,4,10.22*s]],base);
+      cut([[76.5,2.1,6.56,10.98*s],[73,3.15,6.33,11.22*s],[71.7,3.26,6.22,11.02*s]],ink);
+      round(14.1*s,73.22,.25,.5,.75,.72,silver,metallic);
+      strand([12.83*s,71.9,3.31],[12.33*s,64.9,3.25],.55,trim);
+      cut([[47.6,8.11,9.24],[45.7,8.33,9.15]],ink);
     }
     if(kit.legs===0){
       cut([[96,8.27,9.24],[90,9.37,11.86],[84,10.36,13],[75,10.93,12.31],[70,10.76,12.11]],
@@ -276,13 +387,34 @@ export function tailor(kit:Look):Model {
     for(const n of [19.9,21.8])if(!jog)cut([[n,4.34,5.31],[n-1.11,4.33,5.26]],n<20?ink:trim);
 
     // High-tops, street trainer and sprint spike share one foot anchor.
-    const street=kit.shoes===1,high=kit.shoes===2;
+    const air=kit.shoes===3, trail=kit.shoes===4, circuit=kit.shoes===5, sky=kit.shoes===6;
+    const street=kit.shoes===1||air,high=kit.shoes===2||trail||sky;
     const height=street?4.6:high?3.6:2.9;
     pose=p=>offset(leg(10),rotate([p[0],p[1]-10,p[2]],s*(s===1?.36:.41)));
     const toe:Shape=([x,y,z])=>[x*(1+.08*sin(z*.3)),y+Math.max(0,z-13)*.24,z];
     cut([[height,5.84,14.4,0,6],[1.39,6.2,14.53,0,6],[.51,6,14.41,0,6],[.22,.1,.1,0,6]],ink,0,28,8,toe);
-    cut([[height+.3,5.81,14.09,0,6],[height-.31,6.12,14.69,0,6],[1.46,6.12,14.71,0,6]],ice,0,28,6,toe);
-    cut([[high?17.6:11,4.2,5.73,0,-.87],[high?14:10,5.27,6.52,0,-.79],[9,5.31,7.84,0,.2],[7.28,5.42,11.33,0,3.7],[height+.91,5.71,13.95,0,6.03],[height,5.83,14.43,0,6]],street?white:high?base:silver,0,28,18,toe);
+    cut([[height+.3,5.81,14.09,0,6],[height-.31,6.12,14.69,0,6],[1.46,6.12,14.71,0,6]],trail?base:air?trim:ice,0,28,6,toe);
+    cut([[high?17.6:11,4.2,5.73,0,-.87],[high?14:10,5.27,6.52,0,-.79],[9,5.31,7.84,0,.2],[7.28,5.42,11.33,0,3.7],[height+.91,5.71,13.95,0,6.03],[height,5.83,14.43,0,6]],sky?white:trail?ink:air?base:circuit?trim:street?white:high?base:silver,0,28,18,toe);
+    if(air){
+      round(0,3.63,-3.72,6.21,1.82,5.64,silver,metallic);
+      for(const r of [-1,1])for(let i=0;i<5;i++){
+        round(r*5.63,2.89,2.93*i-1,.85,1.22,1.44,ink);
+        round(r*5.93,2.92,2.93*i-1,.63,.89,1.21,trim,metallic);
+      }
+    }
+    if(trail){
+      for(const z of [-3,1,5,9,13,16])round(0,.92,z,5.99,.84,1.05,rubber);
+      for(const r of [-1,1])for(let i=0;i<3;i++)
+        strand([r*4.03,9.86-i*.68,2.31+i*3.01],[r*5.74,2.71,5.91+i*3.08],.82,trim,0,[r*.78,0,0]);
+    }
+    if(circuit||sky){
+      const offset=sky?7:0;
+      for(let j=0;j<2;j++){
+        const y=offset+10.72-3.74*j;
+        cut([[y,5.32,6.86,0,sky?-.55:.96+4*j],[y-2.41,5.77,7.74,0,sky?-.3:2.33+4*j]],j?ink:base);
+        round(4.99*s,y-1.11,sky?1.67:2.96+4*j,.82,1.04,2.17,trim,metallic);
+      }
+    }
     if(!kit.shoes) {
       for(const r of [-1,1]){
         strand([r*4.83,6.9,-4.24],[r*5.68,4.2,12.1],1.28,base,0,[r*.59,-.3,1],.38);
@@ -295,7 +427,7 @@ export function tailor(kit:Look):Model {
       strand([r*4.92,8.24,-3],[r*5.64,height+2.72,7.31],.58,ink,0,[r*.71,0,0],.12);
       if(street)round(r*5.01,2.8,.24,1.22,.95,4.44,trim,metallic);
     }
-    for(let i=0;i<5;i++){
+    if(!circuit)for(let i=0;i<5;i++){
       const y=10.4-.71*i, z=5.28+i*1.91;
       strand([-3.01,y,z],[3.01,y,z+.7],.34,street?ink:white,0,[0,.56,0]);
     }

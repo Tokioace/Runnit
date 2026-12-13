@@ -3,35 +3,8 @@ import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAu
 import { getCoach, readPref } from './settings';
 import { courseBends, distanceCue, initialCueState, type RouteComparison, type RouteShape } from './cues';
 
-// Restrict speech to installed local German voices, never send race information
-// to a remote TTS service. Text and vibration work independently of voice.
-export function localVoices() {
-  try {
-    return window.speechSynthesis?.getVoices().filter(v => v.localService && /^de(-|_|$)/i.test(v.lang)) || [];
-  } catch { return []; }
-}
-export function speakLocally(userId: string | undefined, text: string) {
-  try {
-    const voices = localVoices();
-    const volume = getEffectsVolume();
-    if (!voices.length || !volume || document.hidden || speechSynthesis.speaking || speechSynthesis.pending) return;
-    const line = new SpeechSynthesisUtterance(text);
-    const zak = getCoach(userId) === 'Zak';
-    line.voice = voices[zak && voices.length > 1 ? 1 : 0];
-    line.lang = line.voice.lang;
-    line.pitch = zak ? 0.9 : 1.05;
-    line.volume = volume;
-    let active = true;
-    line.onend = line.onerror = () => { active = false; };
-    speechSynthesis.speak(line);
-    return () => {
-      if (active) {
-        active = false;
-        try { speechSynthesis.cancel(); } catch { /* Optional speech */ }
-      }
-    };
-  } catch { return; }
-}
+import { routeVoice } from './voice';
+
 export function pulse(pattern: number | number[]) {
   try { if (pattern === 0 || !document.hidden) navigator.vibrate?.(pattern); } catch { /* Unsupported on iOS Safari */ }
 }
@@ -86,6 +59,12 @@ export function useRaceCoach({
     if (!route || !active || readPref(userId, 'audio') !== 'on' || readPref(userId, 'bends') !== 'on') return;
     return courseBends(routePoints, routeDistances);
   }, [route, active, userId, routePoints, routeDistances]);
+  const voice = useRef<ReturnType<typeof routeVoice>>();
+  useEffect(() => {
+    if (!route || finished || readPref(userId, 'audio') !== 'on') return;
+    voice.current = routeVoice(getCoach(userId));
+    return () => { voice.current?.close(); voice.current = undefined; };
+  }, [route, finished, userId]);
   const cue = useRef(initialCueState());
   const stop = useRef<() => void>();
   const haptics = useRef(false), sound = useRef(false);
@@ -117,7 +96,7 @@ export function useRaceCoach({
     if (haptics.current) pulse(next.pulse);
     if (sound.current && audioEnabled) {
       stop.current?.();
-      stop.current = next.text ? speakLocally(userId, next.text) : ping();
+      stop.current = next.text ? voice.current?.play(next.text) : ping();
     }
   }, [active, finished, audioEnabled, userId, route, remainingM, deltaSeconds, ghostGapM, recordGhost, bends, progressM]);
 }

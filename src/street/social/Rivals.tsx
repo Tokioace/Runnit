@@ -111,7 +111,7 @@ function Preferences({value,act,done}:{value:Inbox,act:Action,done:()=>void}) {
     {([['accepts','Chat- und Crew-Anfragen erlauben'],['notices','Hinweise im Posteingang'],['listed','Runner-Profil und Zeiten veröffentlichen']] as const)
       .map(([key,title])=><label key={key} className="soc-line"><input type="checkbox" checked={prefs[key]} onChange={e=>setPrefs({...prefs,[key]:e.target.checked})}/>{title}</label>)}
     <p className="soc-note">Die Freigabe zeigt Name, Zeiten, DNA, Verlauf und freiwillige Region in der Testumgebung. Keine GPS-Daten.</p>
-    <div className="soc-tools">
+    <div className="soc-tools soc-region">
       <input placeholder="Stadt (optional)" aria-label="Stadt" maxLength={40} value={prefs.city} onChange={e=>setPrefs({...prefs,city:e.target.value})}/>
       <input placeholder="Land (optional)" aria-label="Land" maxLength={40} value={prefs.country} onChange={e=>setPrefs({...prefs,country:e.target.value})}/>
       <button className="aero-cta" onClick={()=>act('settings',prefs,done)}>Speichern</button>
