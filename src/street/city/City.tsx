@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState} from 'react'
+import {type ReactNode,useEffect,useRef,useState} from 'react'
 import {Link,useLocation,useSearchParams} from 'react-router-dom'
-import {ArrowUpRight,Check,ChevronLeft,ChevronRight,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
+import {CalendarClock,Ghost,ArrowUpRight,Check,ChevronLeft,ChevronRight,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
 import {Wordmark, SprintNumber} from '../ui/Home'
 import Runner from '../motion/Runner'
 import {Badge,profilePath} from '../social/shared'
@@ -130,16 +130,16 @@ function Board(){
           <ChevronRight size={17} aria-hidden/>
         </Link>
         <div className="ct-actions"><Link className="aero-button" to={'/leaderboard?distance='+race.distance}>Rangliste</Link>
-          <Link className="aero-cta" to={'/demo?duel=1&distance='+race.distance} state={{fromPicker:true}}><Zap fill="currentColor"/>Ghost-Duell</Link></div>
+          <Link className="aero-cta" to={'/demo?duel=1&distance='+race.distance} state={{fromPicker:true,fromMap:true,cityRival:{id:race.leader.id,scope:'global'}}}><Zap fill="currentColor"/>Ghost-Duell</Link></div>
       </section>}
     </div>
   </main>
 }
-function Post({id,body}:{id:string,body:string}){
+function Post({id,body,children,distance}:{id:string,body:string,children?:ReactNode,distance?:number}){
   const p=person(id)
   return <div className="ct-post" data-self={id===me}>
-    <Link aria-label={p.name+' ansehen'} to={'/community-profile/'+id}>{id===me?<Runner userId={me} head className="soc-badge"/>:<Badge name={p.name}/>}</Link>
-    <div><b>{id===me?'Du':p.name}</b> {body}</div>
+    <Link aria-label={p.name+' ansehen'} to={profilePath(id)+(distance?'?distance='+distance:'')}>{id===me?<Runner userId={me} head className="soc-badge"/>:<Badge name={p.name}/>}</Link>
+    <div><b>{id===me?'Du':p.name}</b> {body}{children}</div>
   </div>
 }
 function MeetingPoint({event}:{event?:typeof events[number]}){
@@ -165,23 +165,32 @@ function MeetingPoint({event}:{event?:typeof events[number]}){
     <ChevronRight size={22} aria-hidden/>
   </Link>
 }
-function Poll(){
-  const [choice,choose]=useState(vote)
+function Poll({choice,choose}:{choice:number,choose:(index:number)=>void}){
+  // One choice per person. The three fictional teammates have voted.
+  const totals=[2,1,0].map((n,i)=>n+Number(i===choice))
+  const times=[30,60,90].map(minutes=>clock(events[0].time+60000*minutes))
+  const leaders=times.filter((_,i)=>totals[i]===Math.max(...totals))
   return <div className="aero-glass ct-poll">
-    <b>Wann laufen wir die Runde?</b>
-    <div>{[0,30,60].map((n,i)=><button key={n} aria-pressed={choice===i}
+    <div><b><CalendarClock size={18} aria-hidden/>Startzeit · {day(events[0].time)}</b>
+      <span><Users size={15} aria-hidden/>{choice<0?3:4} / 4</span></div>
+    <div>{times.map((time,i)=><button key={time} aria-pressed={choice===i}
+      aria-label={time+' Uhr · '+totals[i]+(totals[i]===1?' Stimme':' Stimmen')}
       className={choice===i?'aero-cta':'aero-button'} onClick={()=>{vote=choice===i?-1:i;choose(vote)}}>
-      {clock(events[0].time+60000*(n+30))} · {[2,1,1][i]+Number(i===choice)}<Users size={13}/>
+      <span>{time}{choice===i&&<Check size={15} aria-hidden/>}</span>
+      <span className="ct-tally" aria-hidden>{Array.from({length:4},(_,j)=><i key={j} data-filled={j<totals[i]}/>)}</span>
     </button>)}</div>
+    <small role="status">{choice<0?'Wann laufen wir die Runde?':leaders.length>1?'Gleichstand · '+leaders.join(' und '):leaders[0]+' Uhr führt mit '+Math.max(...totals)+' Stimmen'}</small>
   </div>
 }
 function Chat(){
   const [q]=useSearchParams()
-  const direct=q.get('to')
-  const room=direct||q.get('room')||'crew'
+  const partner=person(q.get('to')??'')
+  const direct=partner.id===me?undefined:partner.id
+  const room=direct||events.find(e=>e.id===q.get('room'))?.id||'crew'
   const event=events.find(e=>e.id===room)??events[0]
   const group=room==='crew'
   const active=direct?person(direct).name:group?'Murr Crew':event.title
+  const [choice,choose]=useState(vote)
   const [messages,show]=useState(()=>texts.get(room)??[])
   const feed=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -199,19 +208,41 @@ function Chat(){
         <Link aria-current={group} to="/rivals">Crew</Link>
         <Link aria-current={room==='sunset'} to="/rivals?room=sunset">Sunset</Link>
         <Link aria-current={room==='night'} to="/rivals?room=night">Night</Link>
-        <Link aria-current={!!direct} to="/rivals?to=jonas">{direct?active:'JonasM'}</Link>
+        <Link aria-current={!!direct} to={'/rivals?to='+(direct||'jonas')}>{direct?active:'JonasM'}</Link>
       </nav>
+      <div className="ct-banner">
+        {group?<button type="button" className="ct-jump" aria-label={active+' · Zur Abstimmung · '+(choice<0?3:4)+' von 4'} onClick={()=>{
+          const poll=feed.current?.querySelector<HTMLDivElement>('.ct-poll')
+          if(!poll)return
+          poll.scrollIntoView({block:'nearest'})
+          poll.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({preventScroll:true})
+          if(choice<0)poll.querySelector('button')?.focus({preventScroll:true})
+        }}>
+          <b>{active}</b>
+          <small><CalendarClock size={14} aria-hidden/>Abstimmung · {choice<0?3:4}/4</small>
+        </button>:<div>
+          <h1>{active}</h1>
+          <small>{direct?'Duell-Chat':'Crew-Event · '+event.distance+' m'} · Simulation</small>
+        </div>}
+        {group?<div className="ct-members">{['tim','elena','jonas'].map(id=>
+          <Link key={id} to={'/rivals?to='+id} aria-label={'Chat mit '+person(id).name}><Badge name={person(id).name}/></Link>
+        )}</div>:direct?<Link to={profilePath(direct)+'?distance=60'} aria-label={active+' ansehen'}><Badge name={active}/></Link>:<Flag size={28}/>}
+      </div>
       <section className="ct-messages" ref={feed} aria-label="Demo-Nachrichten">
-        <h1>{active}</h1>
-        <small>{direct?'Duell-Chat':group?'4 Mitglieder · 3 online':'Crew-Event · '+event.distance+' m'} · Simulation</small>
-        {direct?<><Post id={direct} body="Starker Start! Wollen wir die 60 m noch mal laufen?"/>
-          <Post id={me} body="Klar. Diesmal hol ich dich auf den letzten Metern."/>
-          <Link className="ct-photo" to="/demo?distance=60&duel=1" state={{fromPicker:true}}><Zap/>60 m · Ghost-Duell</Link></>:
-          group?<><Post id="tim" body="Wer läuft nach dem Cup noch eine Runde?"/>
-            <Post id="elena" body="Bleichwiese! Die letzte Kurve gehört mir."/>
-            <MeetingPoint/>
+        {direct?<><Post id={direct} distance={60} body="Starker Start! Wollen wir die 60 m noch mal laufen?"/>
+          <Post id={me} distance={60} body="Klar. Diesmal hol ich dich auf den letzten Metern."/>
+          <Link className="ct-versus" to="/demo?distance=60&duel=1"
+            state={{fromPicker:true,fromChat:true,cityRival:{id:direct}}}>
+            <img src={'/street/kit/city-'+active+'.webp'} width="110" height="110" alt=""/>
+            <span><small><Ghost size={17} aria-hidden/> {active} · 60 m</small>
+              <strong>{stamp(partner.records[60])}</strong>
+              <b>Ghost-Duell <ChevronRight size={19} aria-hidden/></b>
+            </span>
+          </Link></>:
+          group?<><h1 className="sr-only">Murr Crew · 4 Mitglieder · Simulation</h1><Post id="tim" body="Wer läuft nach dem Cup noch eine Runde?"/>
+            <Post id="elena" body="Bleichwiese! Die letzte Kurve gehört mir."><MeetingPoint/></Post>
             <Post id={me} body="Bin dabei. Wann starten wir?"/>
-            <Poll/></>:<>
+            <Poll choice={choice} choose={choose}/></>:<>
             <Post id="jonas" body={room==='night'?'Unter Flutlicht. Wer knackt meine 10,74?':'60 m an der Bleichwiese. Seid ihr bereit?'}/>
             <Post id="elena" body={room==='night'?'Ich probier’s. Tim bringt die Crew mit!':'7,12 s sind zu schlagen. Wer traut sich?'}/>
             <MeetingPoint event={event}/>
