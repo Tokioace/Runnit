@@ -694,3 +694,7 @@ In der lokal gerenderten Karte bleiben Privatname und Startwahl sichtbar. Bei ei
 ## V148 · Geflochtene Zöpfe im Replay
 
 Die Kamera zeigt bei 50 und 100 Metern den Unterschied zwischen einer glatten Haarfläche und dem hohen geflochtenen Zopf. Nach Sichtprüfung wurde die seitliche Partie geschlossen, nach unabhängigem Review das kupferfarbene Licht zurückgenommen. Das Knie hat vorne etwas mehr Volumen. Bei engen Posen die Kontur weiter kontrollieren. Die aufgezeichneten Kamerabilder zeigen eine Illustration des Demo-Laufs.
+
+## V149 · Accessoires in der Seitenansicht
+
+Die erste Variante zeigte Strähnen durch das Stirnband. Ein breiterer Querschnitt und eine eigene Materialfläche halten es durchgehend sichtbar. Die Pulse Shades haben zwei dunkle Gläser, damit sie sich vom durchgehenden Visier absetzen. Im 50- und 100-m-Test bleibt der Kopfhörer beim Wechsel zur vereinfachten Illustration erhalten.
