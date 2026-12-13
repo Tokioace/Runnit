@@ -1,3 +1,4 @@
+import { randomIndex } from '../../lib/randomIndex';
 import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
 import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -193,8 +194,7 @@ function Editor({ userId }: Identity) {
   function randomize(newRunner:boolean) {
     const next = { ...look };
     const keys=newRunner?parts.map(([k])=>k):Object.keys(collection[0].outfit) as Option[];
-    const draw=crypto.getRandomValues(new Uint32Array(keys.length));
-    keys.forEach((key,i)=>{next[key]=Math.floor(draw[i]/2**32*choices[key].length);});
+    for(const key of keys)next[key]=randomIndex(choices[key].length);
     tryOn({index:-1,look:next,newRunner});
     compare(false);
   }

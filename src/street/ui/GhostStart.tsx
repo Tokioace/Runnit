@@ -1,3 +1,4 @@
+import { randomIndex } from '../../lib/randomIndex';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Crown, Flame, Hand, RotateCcw, Volume2, VolumeX, Zap, Trophy } from 'lucide-react'
 import { sharedRaceAudioContext, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
@@ -83,7 +84,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival}
     set('ready')
     if(sound)primeStadium()
     const ctx=sound?sharedRaceAudioContext():null
-    const delay=2190+crypto.getRandomValues(new Uint32Array(1))[0]/2**32*490
+    const delay=2190+randomIndex(490)
     const line=performance.now()+delay
     const cancel=ctx?startCall(ctx,ctx.currentTime+delay/1000):undefined
     let step:Phase='ready'

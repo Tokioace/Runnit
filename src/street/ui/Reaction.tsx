@@ -1,3 +1,4 @@
+import { randomIndex } from '../../lib/randomIndex';
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
@@ -139,7 +140,7 @@ export default function Reaction({userId}:Identity){
         if(!muted)cue.current=signal()
         if(readPref(userId,'pulse')==='on')navigator.vibrate?.(26)
       })
-    },1400+crypto.getRandomValues(new Uint32Array(1))[0]/2**32*2450)
+    },1400+randomIndex(2450))
   }
   const review=finish&&selected!==undefined
   const value=review?times[selected]:finish?best:last
