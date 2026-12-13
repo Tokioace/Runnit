@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import {mkdir,mkdtemp} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+
+const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
+assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+const output=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'replay-'))
+await mkdir(output,{recursive:true})
+const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},reducedMotion:'reduce',
+  isMobile:true,hasTouch:true,serviceWorkers:'block'})
+page.setDefaultTimeout(9000)
+const errors=[]
+page.on('pageerror',error=>errors.push(error.message))
+// The City history is entirely local. Never query a real runner or record a GPS observation.
+await page.route('**/*',route=>{
+  const request=route.request()
+  const url=new URL(request.url())
+  if(url.origin!==origin)return route.abort()
+  if(request.method()!=='GET'||url.pathname.startsWith('/api/')){
+    errors.push(request.method()+' '+url.pathname)
+    return route.abort()
+  }
+  return route.continue()
+})
+await page.addInitScript(()=>{
+  window.locationReads=0
+  for(const name of ['getCurrentPosition','watchPosition'])navigator.geolocation[name]=()=>{window.locationReads++}
+})
+const inline=page.locator('.st-timeline:has(.st-expand)')
+const dialog=page.locator('dialog.st-theater')
+const large=dialog.locator('.st-timeline')
+const button=(root,name)=>root.getByRole('button',{name,exact:true})
+const expand=button(inline,'Replay vergrößern')
+const close=button(dialog,'Replay schließen')
+const cuts=root=>root.locator('.st-cuts button')
+const lane=root=>root.getByRole('slider',{name:'Streckenposition im Replay'})
+const timer=root=>root.getByRole('slider',{name:'Zeit im Replay'})
+async function position(root){
+  await button(root,'Replay starten').waitFor()
+  const readout=await timer(root).getAttribute('aria-valuetext')
+  const visible=root===large
+    ? (await root.locator('.st-clock b,.st-clock span').allTextContents()).join(' · ')
+    : await root.locator('.st-readout>span').textContent()
+  assert.equal(visible,readout,'Displayed replay time and distance must match the slider')
+  return {
+    ms:await timer(root).inputValue(),metres:await lane(root).inputValue(),
+    readout,
+    pace:await button(root,'Wiedergabetempo').innerText(),
+  }
+}
+async function openReplay(touch){
+  const before=await position(inline)
+  if(touch)await expand.tap()
+  else await expand.press('Enter')
+  await dialog.locator('.st-close').waitFor()
+  assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)),
+    'Native modal must own focus on open')
+  assert.deepEqual(await position(large),before,'Opening the theater changed the paused replay')
+  assert.equal(await cuts(large).count(),5)
+  await large.locator('.st-lane').waitFor()
+  await large.locator('.st-transport').waitFor()
+}
+async function closeReplay(escape){
+  const before=await position(large)
+  if(escape)await page.keyboard.press('Escape')
+  else await close.tap()
+  await dialog.waitFor({state:'hidden'})
+  await page.waitForSelector('.st-expand:focus')
+  assert.deepEqual(await position(inline),before,'Closing the theater changed the paused replay')
+}
+async function inspect(distance,width,height){
+  await page.setViewportSize({width,height})
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+  const name='replay-'+distance+'m-'+width+'x'+height
+  await page.screenshot({path:join(output,name+'.jpg'),quality:83})
+  const issues=await dialog.evaluate(modal=>{
+    const missed=[]
+    if(modal.scrollWidth>modal.clientWidth+1)missed.push('horizontal overflow')
+    if(modal.scrollHeight>modal.clientHeight+1)missed.push('vertical overflow')
+    for(const control of modal.querySelectorAll('.st-close,.st-cuts button,.st-transport button,.st-transport input,.st-sectors button')){
+      const r=control.getBoundingClientRect()
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
+      if(!control.contains(hit)||r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)
+        missed.push(control.getAttribute('aria-label')||control.textContent)
+    }
+    return missed
+  })
+  if(issues.length)errors.push(name+' inaccessible controls: '+issues.join(', '))
+}
+
+try{
+  await page.goto('/city/stats')
+  for(const [index,distance] of [[0,100],[2,50]]){
+    const row=page.locator('.st-ledger button').nth(index)
+    assert.match(await row.innerText(),new RegExp('^'+distance+' m'))
+    await row.click()
+    await expand.waitFor()
+    assert.equal(await lane(inline).getAttribute('max'),String(distance))
+    await cuts(inline).nth(2).click()
+    await button(inline,'Wiedergabetempo').click()
+    const paused=await position(inline)
+    assert.equal(paused.pace,'2×')
+    assert.ok(Number(paused.ms)>0)
+    assert.equal(Number(paused.metres),distance/2)
+    await openReplay(false)
+    for(const [width,height] of [[320,504],[390,844]]){
+      await inspect(distance,width,height)
+      assert.deepEqual(await position(large),paused,'Resizing changed the replay')
+      if(width===320){
+        // The last sector can sit below the fold on a short phone.
+        await large.locator('.st-sectors button').last().tap()
+        assert.equal(Number(await lane(large).inputValue()),distance*.75)
+        await cuts(large).nth(2).tap()
+        assert.deepEqual(await position(large),paused)
+      }
+    }
+    if(distance===100){
+      await inspect(distance,844,390)
+      await page.setViewportSize({width:390,height:844})
+    }
+    const rows=large.locator('.st-sectors button')
+    assert.equal(await rows.count(),4)
+    if(distance===100){
+      const values=await rows.locator('b').allTextContents()
+      assert.deepEqual(values,['3,32 s','2,68 s','2,49 s','2,37 s'])
+      assert.equal(await large.locator('.st-sectors [data-fast=true] b').textContent(),'2,37 s')
+    }
+    await rows.nth(1).tap()
+    assert.equal(Number(await lane(large).inputValue()),distance*.25)
+    await cuts(large).nth(3).tap()
+    assert.equal(Number(await lane(large).inputValue()),distance*.75)
+    await button(large,'Wiedergabetempo').click()
+    assert.equal((await position(large)).pace,'5×')
+    await closeReplay(true)
+
+    await openReplay(true)
+    await button(large,'Zielsprint in Zeitlupe').tap()
+    await button(large,'Pause').tap()
+    await timer(large).press('ArrowLeft')
+    const slow=await position(large)
+    assert.equal(slow.pace,'0,25×')
+    assert.ok(Number(slow.ms)>Number(paused.ms))
+    await closeReplay(false)
+    await button(page,'Zurück zum Verlauf').click()
+  }
+  assert.equal(await page.evaluate(()=>window.locationReads),0)
+  assert.deepEqual(errors,[])
+  console.log('PASS City replay: 50/100 m, paused position/rate, modal focus and Escape, compact and landscape touch controls',output)
+}finally{
+  await browser.close()
+}

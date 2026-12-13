@@ -1,14 +1,14 @@
 import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Crown, Flag, History, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
 import FormGraph from './social/FormGraph'
 import { duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
-import { isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
+import { isRecordedDistance, isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/sprintDistance'
 import { raceCentiseconds } from '../lib/raceTimeDisplay'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
@@ -75,13 +75,20 @@ function SprintLane({userId,m,distance,goTo}:{userId:string,m:number,distance:nu
   </div>
 }
 
-export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'|'distance'|'ms'|'userId'>){
+export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'points'|'distance'|'ms'|'userId'> & {mode?:Run['mode']}){
   const [elapsed,seek]=useState(0)
   const [playing,toggle]=useState(false)
   const [rate,speed]=useState(1)
   const [cut,recut]=useState(0)
+  const theater=useRef<HTMLDialogElement>(null)
+  const inline=useRef<HTMLElement>(null)
+  const [expanded,expand]=useState(0)
+  useLayoutEffect(()=>{
+    if(expanded && !theater.current?.open)theater.current?.showModal()
+  },[expanded])
   const pos=useRef(0)
   const onCourse=path?.length>1
+  const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
   const splits=useMemo(()=>{
     if(onCourse||!points||points.length<2)return []
     return [0,1,2,3,4].flatMap(index=>{
@@ -90,6 +97,23 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
       return time===null?[]:[{m,time}]
     })
   },[points,distance,ms,onCourse])
+  // Four equal distances. Never award a section to a missing first
+  // crossing or separate times that tie at the displayed precision.
+  const sectors=useMemo(()=>{
+    if(splits.length!==5)return []
+    const rows=splits.slice(1).map(({m,time},i)=>({
+      label:[splits[i].m,m].map(x=>String(x).replace('.',',')).join('–'),
+      from:splits[i].time,to:time,duration:time-splits[i].time
+    }))
+    // A trace containing only its endpoints supports an interpolated
+    // illustration, not a meaningful comparison of four sections.
+    if(rows.some(row=>row.duration<=0||!points?.some(p=>p.ms>row.from&&p.ms<=row.to)))return []
+    const best=Math.min(...rows.map(row=>raceCentiseconds(row.duration)))
+    const slowest=Math.max(...rows.map(row=>row.duration))
+    const tied=best===raceCentiseconds(slowest)
+    return rows.map(row=>({...row,fastest:!tied&&best===raceCentiseconds(row.duration),
+      width:row.duration/slowest*100+'%'}))
+  },[splits,points])
   useEffect(()=>{
     if(!playing)return
     let frame:number, last=0
@@ -125,11 +149,8 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
     const time=crossing(points,distance,ms,target)
     if(time!==null)jump(time)
   }
-  return <section className="st-timeline aero-glass">
-    <div className="st-readout">
-      <small><Play size={14} fill="currentColor" aria-hidden/>Replay</small>
-      <span>{replayTime(elapsed)} · {replayDistance(m)}</span>
-    </div>
+  const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
+  const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
       <SprintLane userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
@@ -145,14 +166,49 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
     </>}
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
-      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
+      <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
+        style={expanded?{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}:undefined}
+        aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{String(rate).replace('.',',')}×</button>
       <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={finale}>
         <Flag size={14} aria-hidden/>Zeitlupe
       </button>
     </div>
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert</span>
-  </section>
+  </>
+  return <>
+    <section ref={inline} className="st-timeline aero-glass" style={expanded?{height:expanded}:undefined}>
+      <div className="st-readout">
+        {!canExpand?<small><Play size={14} fill="currentColor" aria-hidden/>Replay</small>:
+          <button type="button" className="st-expand" aria-label="Replay vergrößern" aria-haspopup="dialog"
+            onClick={e=>{e.currentTarget.focus({preventScroll:true});expand(inline.current?.offsetHeight||1)}}>
+            <Maximize2 size={17} aria-hidden/> Replay
+          </button>}
+        {readout}
+      </div>
+      {!expanded&&controls}
+    </section>
+    {canExpand&&<dialog className="st-theater" ref={theater} aria-label="Sprint-Replay" onClose={()=>expand(0)}>
+      {expanded>0&&<section className="st-timeline">
+        <div className="st-cut-title">
+          <div><small>{cityMode?'Demo':'Web-Beta'} · {distance} m</small><h2>Sprint Replay</h2></div>
+          <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
+        </div>
+        <div className="st-clock"><b>{replayTime(elapsed)}</b><span>{replayDistance(m)}</span></div>
+        {controls}
+        {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
+          <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>
+          {sectors.map((sector,i)=><button type="button" key={sector.label} data-fast={sector.fastest}
+            aria-label={sector.label+' Meter, '+replayTime(sector.duration)+(sector.fastest?', schnellste Zeit':'')+'. Zum Abschnitt springen'}
+            aria-current={elapsed>=sector.from&&(elapsed<sector.to||i===3)?'step':undefined}
+            onClick={()=>jump(sector.from)}>
+            <span>{sector.label} m</span><i><i style={{width:sector.width}}/></i>
+            <b>{sector.fastest&&<Flag size={14} aria-hidden/>}{replayTime(sector.duration)}</b>
+          </button>)}
+        </section>}
+      </section>}
+    </dialog>}
+  </>
 }
 
 async function share(run:Run){
