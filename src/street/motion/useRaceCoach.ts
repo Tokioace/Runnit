@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
+import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getCoach, readPref } from './settings';
 import { courseBends, distanceCue, initialCueState, type RouteComparison, type RouteShape } from './cues';
 
@@ -9,9 +9,9 @@ export function pulse(pattern: number | number[]) {
   try { if (pattern === 0 || !document.hidden) navigator.vibrate?.(pattern); } catch { /* Unsupported on iOS Safari */ }
 }
 
-function ping() {
+export function ping() {
   try {
-    if (!getEffectsVolume()) return;
+    if (!raceSoundAllowed()) return;
     const ctx = sharedRaceAudioContext();
     if (!ctx || ctx.state !== 'running') return;
     const tone = ctx.createOscillator(), level = ctx.createGain(), start = ctx.currentTime;
@@ -24,14 +24,17 @@ function ping() {
     const cleanup = () => {
       if (retired) return;
       retired = true;
+      unsubscribe();
       ctx.removeEventListener('statechange', stop);
       tone.disconnect();
       level.disconnect();
     };
     const stop = () => {
+      if (retired) return;
       try { tone.stop(); } catch { /* Already stopped */ }
       cleanup();
     };
+    const unsubscribe = observeEffectsVolume(volume => { if (!volume) stop(); });
     ctx.addEventListener('statechange', stop);
     tone.onended = cleanup;
     try {

@@ -1,4 +1,4 @@
-import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
+import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import type { CoachName } from './Mascot';
 import ranges from './voiceRanges.json';
 
@@ -8,6 +8,7 @@ export function routeVoice(coach: CoachName) {
   const request = new AbortController();
   const ctx = sharedRaceAudioContext();
   let buffer: AudioBuffer | undefined;
+  let active: (() => void) | undefined;
   if (ctx) {
     fetch('/street/voice/' + coach + '-route.mp3', {signal:request.signal})
       .then(async r => { if (!r.ok) throw Error(); return ctx.decodeAudioData(await r.arrayBuffer()); })
@@ -15,19 +16,23 @@ export function routeVoice(coach: CoachName) {
       .catch(() => { /* Keep visual feedback and haptics available offline. */ });
   }
   return {
-    close() { request.abort(); buffer = undefined; },
+    close() { request.abort(); buffer = undefined; active?.(); },
     play(text: string) {
       // Only a fresh cue may play. Never queue a GPS announcement through a
       // suspended audio context or wait for the pack to finish downloading.
-      if (!ctx || !buffer || ctx.state !== 'running' || document.hidden || !getEffectsVolume()) return;
+      if (!ctx || !buffer || ctx.state !== 'running' || document.hidden || !raceSoundAllowed()) return;
       const clips: Record<string, number[]> = ranges[coach];
       const parts = cueParts(text);
       if (!parts.length || parts.some(key => !clips[key])) return;
+      active?.();
       const nodes: AudioBufferSourceNode[] = [];
       const level = ctx.createGain();
       level.gain.value = getEffectsVolume();
       level.connect(ctx.destination);
       const stop = () => {
+        if (active !== stop) return;
+        active = undefined;
+        unsubscribe();
         ctx.removeEventListener('statechange', stop);
         for (const node of nodes) {
           node.onended = null;
@@ -36,6 +41,11 @@ export function routeVoice(coach: CoachName) {
         }
         level.disconnect();
       };
+      active = stop;
+      const unsubscribe = observeEffectsVolume(volume => {
+        if (!volume) stop();
+        else level.gain.value = volume;
+      });
       ctx.addEventListener('statechange', stop);
       try {
         let start = ctx.currentTime;
@@ -76,8 +86,15 @@ export function narrate(coach: CoachName, clip: string, unavailable: (message: s
   const request = new AbortController();
   const ctx = sharedRaceAudioContext();
   let player: AudioBufferSourceNode | undefined;
+  let volume: GainNode | undefined;
+  // Retire pending downloads and decodes too. Unmuting must never replay a stale hint.
+  const unsubscribe = observeEffectsVolume(level => {
+    if (!level) stop();
+    else if (volume) volume.gain.value = level;
+  });
   const stop = () => {
     if (request.signal.aborted) return;
+    unsubscribe();
     request.abort();
     document.removeEventListener('visibilitychange', stop);
     ctx?.removeEventListener('statechange', stop);
@@ -87,10 +104,11 @@ export function narrate(coach: CoachName, clip: string, unavailable: (message: s
       try { player.stop(); } catch { /* Already ended. */ }
       player = undefined;
     }
+    volume?.disconnect();
     finished?.();
   };
-  if (!ctx || document.hidden || !getEffectsVolume()) {
-    unavailable(!getEffectsVolume() ? 'Rennsignale stumm.' : 'Audio nicht verfügbar.');
+  if (!ctx || document.hidden || !raceSoundAllowed()) {
+    unavailable(!raceSoundAllowed() ? 'Rennsignale stumm.' : 'Audio nicht verfügbar.');
     stop();
     return stop;
   }
@@ -106,7 +124,7 @@ export function narrate(coach: CoachName, clip: string, unavailable: (message: s
         stop();
         return;
       }
-      const volume = ctx.createGain();
+      volume = ctx.createGain();
       volume.gain.value = getEffectsVolume();
       player = ctx.createBufferSource();
       player.buffer = buffer;
