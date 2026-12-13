@@ -274,3 +274,7 @@ Die Aufnahmen der Akzentfarbe Pink, der Stofffarbe Eisweiß und der Nahansicht m
 ## V43 · A · Rückkehr nach einer unterbrochenen Testsitzung
 
 Bei der simulierten fehlenden Folgesitzung kam vor der Korrektur das leere Anmeldeformular zurück. Nach der Änderung bleiben Modus und Distanz bei der Wiederholung sichtbar. Im ersten Querformatentwurf war nur Zak erkennbar. Die neue Bildmitte der beiden Figuren sitzt im linken Teil der Seite. Rechts stehen Fehlermeldung und eine erneute Sitzungsprüfung. Bei fremdem Konto öffnet sich die Karte nicht.
+
+## V44 · 1v1 nach dem Speichern
+
+Die Meldung verdeckte die Startmarkierung, der bestehende alternative Bestätigungsweg machte keine klare Aussage zur nächsten Aktion. Die eigene Challenge zeigt das Startmotiv, Distanz, freien Platz und die tatsächliche Restzeit. Wenn nur das eigene Rennen offen ist, erklärt die Fläche darunter den automatischen Lobbywechsel. Zweiter Durchgang nach unabhängiger Kritik an Leerraum und nicht ausführbarem Beitritt. Vergleich in RUNNIT-Vergleich-v44.pdf mit echten Browservorschauen und simuliertem GPS.
