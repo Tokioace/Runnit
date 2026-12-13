@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V170 · Code der Web-App `6daf8e1c` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V171 · Code der Web-App `c799caa7` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V170
+## Aktueller Prüfstand V171
+
+- In der 3D-Demo folgen neun Creator-Oberteile dem bewegten Oberkörper. Einmalig je Outfit eine Ebene mit 128 × 128 Pixeln plus fünf kleineren Stufen. Kein zweiter Upload beim anonymen Ghost. Ärmel und Kapuzen unterscheiden die Schnitte. Zwei Drucke an der Rückennaht korrigiert.
+- Fünf Oberteile in Chromium angesehen, vier davon vor und nach der Änderung. Kamerawechsel und Rotation ohne weiteren Upload, je ein neuer nach Bewegungsreduktion und simuliertem Grafikverlust. Der zuerst zu früh ausgeführte Zählertest ist korrigiert und erneut bestanden. Studio, Zeitlupe, Ghost, Intro, Replay, beide Builds, TypeScript, 1.785 lokale Tests und zehn API-Tests bestanden. Keine echte iPhone-Abnahme.
+- Nächster Schritt im isolierten Zweig ist die Zuordnung von Visier, Frisur und Gesicht für den eigenen Läufer in der Stadionkamera.
+
+## V170
 
 - In der Web-Beta teilen sich drei Dachbeläge und der neutrale Untergrund denselben Rohdatenumfang wie die frühere einfarbige Bodentextur. Alle acht Materialien zusammen 56 KiB. Keine zusätzliche Quelle, Ebene oder laufende Berechnung. Hauptstraßen klarer eingefasst.
 - Zwei Entwurfsrunden und unabhängige Sichtprüfung bei identischen synthetischen Testkacheln. 3D und 2D bei 390 × 844 und 320 × 504, Kartenwiederherstellung, Privatsphäre, Streckenskizzen, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Reale Kacheln und iPhone-GPU bleiben getrennte Abnahmen.
-- Nächster Schritt im isolierten Zweig ist die visuelle Kontrolle des persönlichen Outfits aus der Verfolgerperspektive der 3D-Rennvorschau.
 
 ## V169
 
@@ -889,7 +894,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V170 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V171 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

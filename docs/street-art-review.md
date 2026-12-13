@@ -782,3 +782,7 @@ Die Ziellinie setzte sich jenseits der Glasbande über dem Himmel fort. Der Rand
 ## V170 · Licht auf den Dächern
 
 Die drei Beläge sind stilisierte Oberflächen auf den vorhandenen Gebäudeumrissen. Sie treffen keine Aussage über reale Dachformen oder Baumaterialien. Entwurf zwei reduziert die Fugenbreite optisch und trennt die Fußwege deutlicher von den Hauptstraßen. Der unabhängige Vergleich bestätigt die Lesbarkeit des eigenen Standortpunkts. Das Materialbudget bezieht sich auf Rohbilddaten, nicht auf den gesamten Grafikspeicher.
+
+## V171 · Stoffdruck auf dem bewegten Trikot
+
+Helle Fläche ohne Einsätze in der Track Jacket, keine Nummer beim Court Jersey. In der zweiten Fassung folgen die Originalmuster des Creators dem Torso. Silhouetten der Ärmel korrigiert. Unabhängige Prüfung fand einen Versatz beim Rückenstreifen, der auch im Creator behoben wurde. Der Visierreflex und das Gesicht bleiben in der Demo zu flach. Die Stofftextur gilt für den Oberkörper in der Demo. Intro und Replays behalten ihre bisherige Beleuchtung und Bemalung.
