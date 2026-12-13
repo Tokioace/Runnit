@@ -1,15 +1,22 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V18 · Code der Web-App `2e5d4ef4` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V19 · Code der Web-App `3f607850` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V18
+## Aktueller Prüfstand V19
+
+- Die lokale 1v1-Karte fragt aktive Duelle ab und beobachtet den eigenen Schlussstatus. Ein Wechsel in den Hintergrund oder aus der Karte bricht die offene Abfrage ab. Der simulierte Wechsel mit absichtlich verzögerter Antwort erzeugte bei Rückkehr genau eine frische Anfrage. Das ist eine lokale Abfrage, keine WebSocket-Verbindung. Eine echte Geräteprüfung der Safari-Wiederaufnahme steht aus.
+- Mit 5.000 abgeschlossenen Rennen und fünf Angeboten gingen fünf statt 5.005 Spielstände zur Verarbeitung an JavaScript. Der lokale SQLite-Index beschränkt die aktive Suche. Bei unbekannten oder früheren Gegnern muss die Namensabfrage intern weiter das Archiv prüfen. Die Beobachtung umfasst zwei Seiten zu je 500 Markern im Wechsel. Keine Aussage über die Skalierung produktiver Systeme.
+- Drei Testkonten prüften Ausblenden, Entblocken, Beitritt eines Dritten und Absage. Die Beobachteransicht entfernt ein vergebenes Angebot anhand der bekannten ID. Die neue Lobby und ihre Bildgrenzen stehen im [Bildprotokoll](street-art-review.md).
+- Beide Builds, TypeScript, 1.692 Tests und neun API-Tests am gebündelten Server bestanden. Lokale Chromium-Tests umfassten lobby, feed, offer, host, session, gps und sprint-duel. Bei 60 m mit frühem Standort und bei 100 m wurden zwei simulierte Läufe gespeichert. Keine tatsächliche Lauf- oder IMU-Messung, keine Änderungen an der Zeitmessung.
+- Nächster Schritt im isolierten Zweig ist die Live-Anzeige ohne Bewegungssignal. In Solo, Ghost und Duell fehlende Signale von gemessenen Nullwerten unterscheiden. Sensoraufnahme und Zielbewertung unverändert lassen.
+
+## Vorheriger Prüfstand V18
 
 - Bei Entzug des Chat-Zugriffs verwirft der Client die zuletzt angezeigten Daten und den Entwurf nach bestätigter Ablehnung. Kurze Netzausfälle behalten den Entwurf. Die Inbox blendet blockierte Autoren bei Plänen, Erinnerungen, ungelesenen Beiträgen und der letzten Aktivität aus. Bereits geöffnete Ansichten erfahren von Änderungen durch Aktualisierung, nicht in Echtzeit.
 - Eigene Profilzeilen öffnen die gespeicherten Läufe. Der Rückweg führt zur ursprünglichen Distanz. Zurückgezogene fremde Strecken behalten die eigene Zeit ohne Kartenlink und fremde Profile haben keine Links auf Laufspuren. Der Server liefert zu den letzten 200 Laufzeilen die persönliche Bestzeit jeder Distanz separat, mit dem 75-m-Archiv. Ungepaarte Duelle fallen aus dem persönlichen Vergleich. Legacy-Duelle mit zwei belegten Spuren behalten ihre persönliche Wertung ohne Kontaktfreigabe.
 - TypeScript, beide Builds, 1.686 Tests und neun API-Tests am ausgelieferten Servermodul bestanden. Nach Abgleich der lokalen HTML-Einstiegsdatei mit dem Build bestanden in Chromium radar (dreimal), revocation, history, badges, selection, rivalry, city, rematch, home-distance und result. Ein lokaler 60-m-Lauf mit zwei simulierten Geräten speicherte beide Spuren. Ein Lauf gegen eine ältere Vorschau auf einem belegten Port ist verworfen. Vercel Staging lieferte auf vier Einstiegsadressen HTTP 200 und das aktuelle Skript. Kein Geräte- oder Multiplayernachweis für Vercel.
-- Nächster Schritt im isolierten Zweig ist die Prüfung des lokalen 1v1-Abgleichs beim Wechsel zwischen aktiver Karte und Hintergrund. Anfragezahl, Aktualisierung bei Rückkehr und Abbau offener Abfragen messen. Keine Änderung der Unified Race Engine oder ihrer Grenzwerte.
 
 ## Vorheriger Prüfstand V17
 
@@ -92,7 +99,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V18 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V19 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
