@@ -18,17 +18,21 @@
   --aero-navy: #031e3f;
   --aero-cyan: #7bfaff;
   --aero-lime: #caff17;
+  --aero-radius:clamp(17px,5vw,25px);
   --aero-glass:
-    linear-gradient(159deg,#d9faff49,transparent 23%,transparent 80%,#78eeff35),
-    linear-gradient(114deg,#103e66e8,#021b39f2 63%,#075b8be0);
+    radial-gradient(ellipse 42% 3px at 29% 0,#e6ffffa8,transparent),
+    linear-gradient(147deg,#d9faff49,transparent 19%,transparent 77%,#78eeff26 88%,#16396812 91%),
+    linear-gradient(152deg,#113e63eb,#031b36f2 63%,#074977e3);
   --aero-rim:
-    inset 0 1px 1px #fffd, inset 0 3px 4px #aaf2ff50,
+    inset 0 1px 1px #fff, inset 0 3px 4px #aaf2ff50,
     inset 0 -2px 3px #68dfffa3,
-    inset 0 0 16px #2bc1fa33,
-    0 1px 2px #011426cc, 0 5px 13px #001c3d66;
+    inset 0 0 13px #2bc1fa33,
+    0 1px 1px #011426cc, 0 5px 13px #001c3d66;
   --aero-press:
-    linear-gradient(175deg,#ffffddbe,transparent 39%,#8de3001c 42%,#9ddb001a 70%,#dcff462e),
+    linear-gradient(172deg,#ffffddbe,transparent 35%,#8de3001c 42%,#9ddb001a 70%,#dcff462e),
     linear-gradient(#e9ff57,#c1ff0a 43%,#aaee00 63%,#d4ff15);
+  --aero-silver:linear-gradient(#c0e0fc 2%,white 23%,#e0f6ff 49%,#96b7da 51%,white 78%,#a2d0ff);
+  --aero-motion:260ms cubic-bezier(.16,.76,.32,1);
   --aero-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 .aero-page {
@@ -39,14 +43,14 @@
     var(--aero-bottom) max(12px,env(safe-area-inset-left,0px));
   background:
     linear-gradient(#05356c75, #06609577 120px, #06548bc7 270px, #033161 455px, #041831 100%),
-    url('/street/sky.webp') center top / max(100%, 760px) auto no-repeat, #063662;
+    url('/street/deck.webp') center top / max(100%, 760px) auto no-repeat, #063662;
   font-family: var(--aero-font);
   color: #fff;
 }
 .aero-wrap { width: min(100%,580px); margin-inline:auto; }
 /* Feature styles may be loaded before this shared stylesheet. */
 :where(.aero-glass) {
-  border-radius: 20px;
+  border-radius: var(--aero-radius);
   border: 1px solid #85dcffb8;
   color: #fff;
   background: var(--aero-glass);
@@ -76,14 +80,12 @@
 .sr-speedtype svg { width:100%; display:block; overflow:visible; }
 .sr-speedtype svg[viewBox="0 0 237 62"] { width:85%; }
 .sr-speedtype .sr-only { white-space:nowrap; }
-.sr-wordmark { position:relative; width:min(64%,300px); aspect-ratio:280/90; }
-.sr-wordmark svg,.sr-wordmark img { position:absolute; width:100%; filter:drop-shadow(0 2px 4px #001c52a8); }
-.sr-wordmark img { left:9%; top:24%; width:90%; filter:drop-shadow(0 2px 1px #041b45) drop-shadow(0 0 9px #27b4ff); }
-.sr-wordmark svg g:last-of-type { filter:drop-shadow(0 0 3px #bef919); }
+.sr-wordmark { position:relative; width:min(64%,300px); aspect-ratio:3.3; }
+.sr-wordmark img { width:100%; filter:drop-shadow(0 3px 3px #01142ed1) drop-shadow(0 0 9px #27b4ff61); }
 .sr-wordmark span {
-  position:absolute; top:79%; inset-inline:18% 0; text-align:center;
+  position:absolute; top:79%; inset-inline:12% 0; text-align:center;
   text-transform:uppercase; font:italic 730 clamp(7px,2vw,10px)/1 var(--aero-font);
-  letter-spacing:.32em; text-shadow:0 1px 3px #042c59,0 1px 5px #011124;
+  letter-spacing:.33em; text-shadow:0 1px 3px #042c59,0 1px 5px #011124;
 }
 .aero-title {
   font-family:var(--aero-font);
@@ -131,10 +133,11 @@
   margin:auto;
   padding:3px;
   border:1px solid #dcf9ff;
-  border-radius:25px;
-  font:italic 600 clamp(min(.67rem,3.8vw),3vw,.84rem)/1.13 var(--aero-font);
+  border-radius:32px;
+  font:italic 650 clamp(min(.75rem,3.5vw),3.3vw,.94rem)/1.13 var(--aero-font);
   background:radial-gradient(ellipse at 68% 0,#e1faff75,transparent 42%),
-    linear-gradient(#437ba1fa,#0a2f51fa 38%,#031733fc 87%,#164e83);
+    linear-gradient(130deg,#dbefff44,transparent 16%,transparent 66%,#b4ddff19 79%,transparent 87%),
+    linear-gradient(#497ea2f7,#0d3552f7 31%,#031831fa 79%,#124575);
   box-shadow:inset 0 2px 2px #fff9,inset 0 4px 6px #bbedff61,inset 0 -1px 1px #fff9,
     inset 0 -3px 5px #3ec9ff7d,0 1px 0 #031225,0 2px 0 #688ead,0 5px 5px #001537ee,0 5px 21px #001a34cc;
 }
@@ -148,7 +151,7 @@
   gap:.31em;
   text-align:center;
   color:#e7faff;
-  border-radius:20px;
+  border-radius:28px;
   text-shadow:0 2px 3px #001b35;
 }
 .aero-dock a[aria-current] {
@@ -197,4 +200,19 @@ body:has(:is(input,textarea,[contenteditable=true]):focus) .aero-dock { display:
   background:var(--aero-press);
   color:var(--aero-navy);
   box-shadow:inset 0 1px 2px white,0 0 8px #b6ff1755;
+}
+
+.aero-dock::before {
+  content:""; position:absolute; inset:auto 24% -2px 38%; height:3px;
+  pointer-events:none; background:radial-gradient(ellipse,#efffff 5%,#53e4ff99 30%,transparent 70%);
+}
+@media (prefers-reduced-motion: reduce){
+  :is(.aero-button,.aero-cta,.sr-home a,.sr-home button,.aero-dock a){transition:none}
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  :where(.st-login form,.st-club .st-entry,.sr-home .sr-panels,.aero-dock a[aria-current]) {
+    animation:aero-enter var(--aero-motion);
+  }
+  @keyframes aero-enter { from{opacity:.42;transform:translateY(7px)} }
 }

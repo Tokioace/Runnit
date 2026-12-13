@@ -28,7 +28,7 @@ type Board = {scores: {id:string; name:string; ms:number; rank:number}[]};
 type Snapshot = { profile?: Profile; inbox?: Inbox };
 
 
-function useSnapshot(userId?: string) {
+export function useSnapshot(userId?: string, includeInbox = true) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -39,7 +39,7 @@ function useSnapshot(userId?: string) {
     const queue = createFinishRefresh(async () => {
       const [profile, inbox]: [Profile?, Inbox?] = await Promise.all([
         userId ? api<Profile>('social.profile', {}, controller.signal) : undefined,
-        userId ? api<Inbox>('social.inbox', {}, controller.signal) : undefined,
+        userId && includeInbox ? api<Inbox>('social.inbox', {}, controller.signal) : undefined,
       ]);
       if (live) {
         setSnapshot({ profile, inbox });
@@ -55,25 +55,21 @@ function useSnapshot(userId?: string) {
     const close = subscribeVisibleRefresh(read, window, document);
     read();
     return () => { live = false; queue.close(); close(); controller.abort(); };
-  }, [userId, attempt]);
+  }, [userId, attempt, includeInbox]);
   return { snapshot, failed, refresh: () => retry(previous => previous + 1) };
+}
+
+export function Level({ level, xp }: Pick<Profile,'level'|'xp'>) {
+  return <>
+    <span>Level {level} · {xp} XP</span>
+    <progress aria-label="Fortschritt zum nächsten Level" value={xp % 100} max="100" />
+  </>;
 }
 
 export function Wordmark() {
   return (
     <div className="sr-wordmark">
-      <svg viewBox="0 0 280 90" aria-hidden>
-        <g transform="translate(43,44) rotate(23)" stroke="#d7faff" fill="none" strokeOpacity=".78">
-          <circle r="34" fill="#1466b258" />
-          {[12,24,31].map(rx => <ellipse key={rx} rx={rx} ry="34" />)}
-          <path d="M-34 0H34 M-30 -16Q0 -13 30 -16 M-30 16Q0 21 30 16 M-20 -27Q0 -23 20 -27 M-20 27Q0 33 20 27" />
-        </g>
-        <g fill="#d3ff29">
-          <path d="M62 42Q237 -18 241 11L239 15Q235 -10 62 42 M43 56Q-22 107 142 64Q-35 121 43 56" />
-          <path d="M241 0L242 10L255 12L243 16L236 30L236 17L225 15L236 10Z" />
-        </g>
-      </svg>
-      <img src="/runnit-metal-logo.svg" width={840} height={174} alt="RUNNIT" />
+      <img src="/street/wordmark.svg" width={840} height={216} alt="RUNNIT" />
       <span>Run · Race · Compete</span>
     </div>
   );
@@ -113,76 +109,6 @@ export function SprintNumber({ distance }: {distance:number}) {
   </div>;
 }
 
-function RecordCup() {
-  const uid=useId();
-  const metal='url(#'+uid+')';
-  return <svg className="sr-prize" viewBox="0 0 108 88" aria-hidden>
-    <defs>
-      <linearGradient id={uid}>
-        <stop stopColor="white"/><stop offset=".2" stopColor="#5a90be"/><stop offset=".33" stopColor="#e2f5ff"/>
-        <stop offset=".46" stopColor="white"/><stop offset=".59" stopColor="#275a85"/><stop offset=".86" stopColor="#b4e8ff"/><stop offset="1" stopColor="#46668c"/>
-      </linearGradient>
-      <g id={uid+'branch'} fill={metal}>
-        <path d="M50 74Q9 60 16 24Q12 60 50 74" stroke="#dffbff"/>
-        {Array.from({length:8},(_,i)=><path key={i} transform={'rotate('+(i*11-53)+' 53 35)'} d="M15 37Q6 35 5 25Q11 28 15 37M16 37Q16 28 24 24Q22 32 16 37"/>)}
-        <path d="M36 17Q18 14 37 40L42 42L40 37Q25 17 36 21Z" stroke="#d2f3ff"/>
-      </g>
-    </defs>
-    <use href={'#'+uid+'branch'} /><use href={'#'+uid+'branch'} transform="translate(108) scale(-1 1)"/>
-    <path d="M34 12H74Q72 40 58 47L57 54L67 61H41L51 54L50 47Q37 42 34 12Z" fill={metal} stroke="white"/>
-    <ellipse cx="54" cy="12" rx="20" ry="3" fill="#376496" stroke="white" strokeWidth="2"/>
-    <path fill={metal} d="M38 61H70L73 68H35Z"/><path fill="#123359" d="M35 68H73L80 74H28Z"/>
-    <path d="M40 1L42 11L53 13L42 15L40 26L38 15L27 13L38 11Z" fill="white"/>
-  </svg>;
-}
-
-function SprintShoe(){
-  const id=useId();
-  const paint=(name:string)=>'url(#'+id+name+')';
-  return <svg className="sr-shoe" viewBox="0 0 270 150" preserveAspectRatio="xMaxYMid slice" aria-hidden>
-    <defs>
-      <linearGradient id={id+'plate'} x1="0" y1=".1" x2=".28" y2="1">
-        <stop stopColor="#0c294d"/><stop offset=".18" stopColor="#67b6eb"/><stop offset=".42" stopColor="white"/>
-        <stop offset=".55" stopColor="#beddf2"/><stop offset=".76" stopColor="#4083b5"/><stop offset="1" stopColor="#063253"/>
-      </linearGradient>
-      <linearGradient id={id+'fabric'} x1=".15" y1="0" x2=".8" y2=".6">
-        <stop stopColor="#2b729c"/><stop offset=".35" stopColor="#011833"/><stop offset=".68" stopColor="#1f628c"/><stop offset=".84" stopColor="#5bacd4"/><stop offset="1" stopColor="#041936"/>
-      </linearGradient>
-      <linearGradient id={id+'streak'}>
-        <stop stopColor="#a4fcff" stopOpacity="0"/><stop offset=".8" stopColor="#98fcff"/><stop offset="1" stopColor="#fff"/>
-      </linearGradient>
-      <pattern id={id+'mesh'} width="3" height="3" patternUnits="userSpaceOnUse">
-        <circle cx="1" cy="1" r=".7" fill="#001435"/>
-      </pattern>
-    </defs>
-    <g fill={paint('streak')}>
-      <path d="M56 126L258 38L264 40ZM1 114L198 39L173 51ZM63 132L278 71V78Z" opacity=".56"/>
-      <path d="M41 109L270 14V19ZM2 140L272 87V91Z"/>
-    </g>
-    <g transform="rotate(-16 150 102)">
-      <path d="M151 64L210 -30H270Q232 22 196 70L171 85Z" fill={paint('fabric')}/>
-      <path d="M163 61L217 -22H238Q199 13 182 68Z" fill={paint('plate')}/>
-      <path d="M183 66L227 -15L206 39L249 1L196 75Z" fill="#072240"/>
-      <path d="M152 72L167 43L201 62L192 82Z" fill="#b8e4fa"/>
-      <path d="M156 58L197 74M159 51L201 67" stroke="#226697" strokeWidth="3" />
-      <path d="M62 105C71 92 87 100 105 93L146 61L146 49Q157 50 168 67Q185 84 198 65Q208 58 211 74L219 101L207 119L84 123L62 116Z" fill={paint('plate')} stroke="#a9efff"/>
-      <path d="M64 106L104 94L140 69Q184 89 204 67L216 101L201 110L100 117Z" fill={paint('fabric')}/>
-      <path d="M75 101L103 96L140 78L178 104L92 116Z" fill={paint('mesh')}/>
-      <path d="M63 107Q76 101 93 107L119 115H63ZM106 110L154 81L135 113L123 113L134 95ZM166 79L179 94L208 72L195 99L170 108L180 99Z" fill={paint('plate')}/>
-      <path d="M100 97L139 66L146 68L118 96Z" fill="#03203a"/>
-      <path d="M108 92L123 96M115 86L128 91M122 80L134 86M129 75L139 82M136 69L146 76" stroke="#e8faff" strokeWidth="3" strokeLinecap="round"/>
-      <path d="M152 87L182 82L155 96L169 92L134 109L152 95L140 98Z" fill="#cdff14"/>
-      <path d="M56 107Q108 120 152 108Q194 98 220 87L224 96L217 115L171 117Q151 128 94 124Q48 120 56 107Z" fill="#effaff"/>
-      <path d="M57 110Q91 123 133 116L145 119L190 102L223 97L219 111L177 117L146 124H83Q55 122 57 110Z" fill={paint('plate')}/>
-      <path d="M66 119Q108 127 157 118L183 112L218 107L217 115L165 121Q130 133 74 124Z" fill="#002044"/>
-      <path d="M170 112L185 105L200 104L194 109Z" fill="#00eaff"/>
-      <path d="M83 125L100 127M110 128L129 128M193 119L210 116" stroke="#baff0b" strokeWidth="4"/>
-    </g>
-    <path d="M20 149L270 93V97Z" fill={paint('streak')}/>
-    <path d="M75 145L267 119V122Z" fill="#ccff2a"/>
-  </svg>;
-}
-
 function Standings({userId,distance}:{userId?:string;distance:number}){
   const [scores, setScores] = useState<Board['scores']>();
   const [failed, setFailed] = useState(false);
@@ -203,7 +129,7 @@ function Standings({userId,distance}:{userId?:string;distance:number}){
     return ()=>{close();update.close();controller.abort();};
   },[userId,distance,attempt]);
   return <section className="aero-glass sr-standings">
-    <SprintShoe/>
+
     <Link to="/leaderboard"><h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>· {distance} m · Global</span></h2><ChevronRight aria-hidden /></Link>
     {scores?.length ? <ol>{scores.map(entry => (
       <li key={entry.id}>
@@ -247,14 +173,11 @@ function Dashboard({ userId, name }: HomeProps) {
           </div>
           <div className="sr-greeting">
             <Link to={userId ? '/profile' : '/login'} className="sr-portrait" aria-label={userId ? 'Mein Profil' : 'Anmelden'}>
-              {userId ? <Runner userId={userId} portrait /> : <img src="/runnit-profile-avatar.avif" alt="" />}
+              <Runner userId={userId} portrait />
             </Link>
             <div className="sr-welcome">
               <h1>Hey, {name?.trim() || 'Runner'}!</h1>
-              {profile ? <>
-                <span>Level {profile.level} · {profile.xp} XP</span>
-                <progress aria-label="Fortschritt zum nächsten Level" value={profile.xp % 100} max="100" />
-              </> : <Link to={userId ? '/profile' : '/login'}>{userId ? 'Mein Profil' : 'Jetzt anmelden'} <ChevronRight size={16} aria-hidden /></Link>}
+              {profile ? <Level level={profile.level} xp={profile.xp}/> : <Link to={userId ? '/profile' : '/login'}>{userId ? 'Mein Profil' : 'Jetzt anmelden'} <ChevronRight size={16} aria-hidden /></Link>}
             </div>
             <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label="Duellkarte öffnen">
               <MapPin size={16} fill="#91efff" stroke="#075497" aria-hidden/><span>{profile?.city || 'Karte'}</span>
@@ -264,8 +187,9 @@ function Dashboard({ userId, name }: HomeProps) {
         {failed && <div role="alert" className="aero-glass sr-error">Daten nicht verfügbar. <button className="aero-button" onClick={refresh}>Erneut laden</button></div>}
         <div className="sr-panels">
           <section aria-label="Sprint" className="aero-glass sr-sprint">
-            <h2 className="aero-title">Nächster Sprint</h2>
+            <h2 className="aero-title">Nächstes Rennen</h2>
             <SprintNumber distance={distance}/>
+            <span className="sr-discipline">Sprint</span>
             <div className="sr-action">
               <div role="group" aria-label="Sprintdistanz" className="sr-distances">
                 {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
@@ -284,13 +208,10 @@ function Dashboard({ userId, name }: HomeProps) {
             <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
             <strong>{best ? formatRaceTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Zeit aufstellen' : 'Zur Rangliste'}</p>
-            <RecordCup />
+
           </Link>
           <Link className="aero-glass sr-tile sr-dna" to={userId ? '/community-profile/'+encodeURIComponent(userId) : '/runner'}>
             <h2><Dna aria-hidden />Runner DNA</h2>
-            <div className="sr-runner">
-              {userId ? <Runner userId={userId} /> : <img src="/assets/runnit-reference-runner.webp" alt="" />}
-            </div>
             {speed && profile ? <>
               <p>Top-Speed<br/>{profile.distance} m</p>
               <strong>{(speed*3.6).toFixed(1).replace('.',',')} km/h</strong>

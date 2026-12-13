@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Vibrate, Volume2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Mascot from './Mascot';
@@ -8,7 +8,7 @@ import { speakLocally } from './useRaceCoach';
 import './motion.css';
 
 const steps = [
-  ['/', 'Willkommen', 'Wähle deinen Coach. Wir zeigen dir die wichtigsten Funktionen direkt in der App.'],
+  ['/', 'Willkommen', ''],
   ['/races', 'Sprint', 'Wähle 50, 60 oder 100 Meter. Prüfe vor Ort die freie Strecke und plane genug Platz zum Bremsen ein.'],
   ['/routes', 'Street Routes', 'Lege Start, Wegpunkte und Ziel fest. Speichere sensible Strecken privat.'],
   ['/races?mode=solo', 'Solo', 'Im Solo-Modus läufst du ohne Gegner. Warte vor dem Start auf guten GPS-Empfang.'],
@@ -41,6 +41,7 @@ function Guide({ userId }: Identity) {
   const allowTip = !search || pathname === '/races';
   const [step, setStep] = useState<number | null>(null);
   const { coach, audio, haptic, voices, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
+  const greeting = `Hey, ich bin ${coach}! Ich zeige dir, wie du dein erstes Rennen startest. Mit wem möchtest du trainieren?`;
   const [hint, showHint] = useState('');
   const inTour = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -89,31 +90,32 @@ function Guide({ userId }: Identity) {
   useEffect(() => {
     if (step === null) return;
     if (content.current) content.current.scrollTop = 0;
-    const stop = audio ? speakLocally(userId, steps[step][2]) : undefined;
+    const stop = audio ? speakLocally(userId, step === 0 ? greeting : steps[step][2]) : undefined;
     if (stop) document.addEventListener('visibilitychange', stop);
     return () => {
       if (stop) { stop(); document.removeEventListener('visibilitychange', stop); }
     };
-  }, [step, audio, userId, coach]);
+  }, [step, audio, userId, coach, greeting]);
 
   if (step === null) return hint && hint === tipKey && allowTip ?
     <aside className="run-tip aero-glass" role="status">{contextual[hint]}
       <button aria-label="Hinweis schließen" onClick={()=>{writePref(userId,'tip:'+hint,'seen');showHint('')}}><X size={18}/></button>
     </aside> : null;
   const [, title, text] = steps[step];
-  return <dialog ref={dialog} className="run-coach" onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
-    <Mascot name={coach} className="run-guide"/>
+  return <dialog ref={dialog} className="run-coach" data-welcome={step===0} onCancel={e => {e.preventDefault(); move(-1);}} aria-label="Tutorial">
+    {step===0 && <img className="tour-logo" src="/street/wordmark.svg" alt="RUNNIT"/>}
+    <Mascot key={coach} name={coach} className="run-guide" pointing={step!==0}/>
     <section className="aero-glass">
       <header>
-        <strong>{coach} · {step + 1}/{steps.length}</strong>
-        <button aria-pressed={audio} aria-label="Audio-Coach" onClick={toggleAudio}><Volume2 size={20}/></button>
+        <strong>{coach}</strong>
+        <button aria-pressed={audio} aria-label="Audio-Coach" onClick={toggleAudio}>{audio?<Volume2 size={20}/>:<VolumeX size={20}/>}</button>
         {typeof navigator.vibrate === 'function' && <button aria-pressed={haptic} aria-label="Haptik beim Rennen"
           onClick={toggleHaptics}><Vibrate size={20}/></button>}
         <button aria-label="Tutorial überspringen" onClick={() => move(-1)}><X/></button>
       </header>
       <div ref={content} aria-live="polite" aria-atomic="true" tabIndex={0}>
-        <h2>{title}</h2>
-        <p>{text}</p>
+        <h2 tabIndex={-1}>{title}</h2>
+        <p>{step===0?greeting:text}</p>
         {step === 0 && <>
           <div className="run-names">
             {(['Zak','Zoe'] as const).map(name => <button key={name} aria-pressed={name === coach} onClick={() => chooseCoach(name)}>{name}</button>)}
@@ -121,6 +123,10 @@ function Guide({ userId }: Identity) {
           <small>{audio ? (voices ? 'Lokale Gerätestimme und Rennsignale aktiv.' : 'Keine deutsche Gerätestimme. Rennsignale aktiv.') : 'Stimme und Rennhinweise aus.'}</small>
         </>}
         {notice && <small>{notice}</small>}
+      </div>
+      <div className="tour-progress" aria-label={`Schritt ${step+1} von ${steps.length}`} role="img">
+        {steps.map(([,label],i)=><i key={label} data-on={step>=i}/>)}
+        <span>{step+1} / {steps.length}</span>
       </div>
       <footer>
         {step > 0 && <button aria-label="Zurück" onClick={() => move(step - 1)}><ArrowLeft/></button>}

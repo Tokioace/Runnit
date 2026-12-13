@@ -9,7 +9,8 @@ import { api } from './api'
 import { shouldPlayIntro } from './motion/settings'
 import Runner from './motion/Runner'
 import Coach from './motion/Coach'
-import Home from './ui/Home'
+import Home, { Level, useSnapshot, Wordmark } from './ui/Home'
+import { formatRaceTime } from '../lib/runnerHistory'
 import Nav from './ui/Nav'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '../styles/raceArcade.css'
@@ -32,7 +33,7 @@ const Rivals=lazy(()=>import('./social/Rivals'))
 
 export type Account={userId?:string,name?:string}
 function Loading(){
-  return <main className="aero-page st-center" role="status"><img alt="RUNNIT lädt …" width={240} src="/runnit-metal-logo.svg"/></main>
+  return <main className="aero-page st-center st-loading" role="status"><img alt="RUNNIT lädt …" width={240} src="/street/wordmark.svg"/><i aria-hidden/></main>
 }
 
 function Invitation({auth}:{auth:ReturnType<typeof useSupabaseUser>}){
@@ -63,7 +64,7 @@ function Login(){
   return <main className="aero-page st-login">
     <div className="aero-wrap">
       <Link to="/" className="aero-button"><ArrowLeft size={17}/> Home</Link>
-      <img className="st-brand" src="/runnit-metal-logo.svg" alt="RUNNIT"/>
+      <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
       <form className="aero-glass st-box" onSubmit={async e=>{
         e.preventDefault()
         if(busy)return
@@ -77,7 +78,7 @@ function Login(){
           window.location.replace(register?'/':target)
         }catch(e){warn(e.message);lock(false)}
       }}>
-        <small>STREET RIVALS · LOKALE WEB-BETA</small>
+        <small>STREET RIVALS · WEB-BETA</small>
         <h1 className="aero-title">{register?'Konto erstellen':'Anmelden'}</h1>
         <label>Runner-Name<input name="name" autoComplete="username" required minLength={3} maxLength={24} placeholder="Dein Spitzname"/></label>
         <label>Testpasswort<input name="password" type="password" autoComplete={register?'new-password':'current-password'} minLength={8} maxLength={128} required placeholder="Mindestens 8 Zeichen"/></label>
@@ -92,17 +93,29 @@ function Login(){
 }
 function Profile({userId,name}:Account){
   const [error,warn]=useState('')
-  return <main className="aero-page"><div className="aero-wrap st-stack">
+  const {snapshot, failed, refresh} = useSnapshot(userId, false)
+  const data = snapshot?.profile
+  const best = data?.records[data.distance]
+  return <main className="aero-page st-club"><div className="aero-wrap st-stack">
+    <header className="st-sign"><Link to="/" className="aero-glass sr-icon" aria-label="Home"><ArrowLeft/></Link><Wordmark/></header>
     <section className="st-identity">
-      <Runner userId={userId} className="st-me"/>
-      <div><small>RUNNER PROFIL</small><h1>{name||'Gast'}</h1>
-        <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link></div>
+      <div className="st-plinth"><Runner userId={userId} className="st-me"/></div>
+      <div className="st-entry">
+        <small>RUNNER PROFIL</small><h1>{name||'Gast'}</h1>
+        {data && <div className="sr-welcome"><Level {...data}/></div>}
+        {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
+        {data && <dl className="st-form">
+          <div><dt>Bestzeit · {data.distance} m</dt><dd>{best ? formatRaceTime(best) : 'Noch offen'}</dd></div>
+          <div><dt>1v1 · Siege</dt><dd>{data.dna.wins} / {data.dna.duels}</dd></div>
+        </dl>}
+        <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
+      </div>
     </section>
-    {userId ? <section className="aero-glass st-box">
-      <Link className="st-row" to={'/community-profile/'+userId}><Dna/>Meine DNA &amp; Form<ChevronRight/></Link>
-      <Link className="st-row" to="/stats"><History/>Meine Rennen<ChevronRight/></Link>
-      <Link className="st-row" to="/routes"><PlayCircle/>Street Routes<ChevronRight/></Link>
-    </section>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
+    {userId ? <nav className="aero-glass st-shortcuts" aria-label="Mein Runner">
+      <Link to={'/community-profile/'+userId}><Dna/>Meine DNA &amp; Form</Link>
+      <Link to="/stats"><History/>Meine Rennen</Link>
+      <Link to="/routes"><PlayCircle/>Street Routes</Link>
+    </nav>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
     <Preferences userId={userId}/>
     {userId&&<button className="aero-button" onClick={()=>api('logout').then(()=>window.location.replace('/')).catch(()=>warn('Abmeldung fehlgeschlagen. Verbindung prüfen.'))}><LogOut size={18}/> Abmelden</button>}
     {error&&<p role="alert">{error}</p>}
