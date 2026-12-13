@@ -286,3 +286,7 @@ Sichtkontrolle mit konstanten Einstellungen in RUNNIT-Vergleich-v45.pdf. Beim Be
 ## V46 · Veranstaltername
 
 Im Wechsel zwischen offenen Angeboten wurde der zuletzt bekannte Name durch „host“ ersetzt. Das zweite Rennen zeigt im Vergleich mit V44 jetzt den aufgelösten Namen des lokalen Testkontos. Ist die Namensabfrage gestört, bleibt der bestätigte Eintrag nutzbar. Siehe RUNNIT-Vergleich-v46.pdf.
+
+## V47 · Ausdruck des eigenen Runners
+
+Der erste Versuch dämpfte nur Wangenlicht und Zahnreflex. Die zweite Fassung formte die Wangen und ersetzte die linearen Übergänge am Schädel durch geglättete Konturen. Die unabhängige Gegenprüfung sah im Schatten der Nasenspitze weiterhin einen Fleck. Der letzte Durchgang begrenzt das Aufhellen auf die Unterseite der Nase. RUNNIT-Vergleich-v47.pdf vergleicht dieselben Gesichtsausschnitte und die ganze Ansicht mit Visier.

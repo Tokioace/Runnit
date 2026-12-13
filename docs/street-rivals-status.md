@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V46 · Code der Web-App `0280ccb6` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V47 · Code der Web-App `22a7493b` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V46
+## Aktueller Prüfstand V47
+
+- Der Creator interpoliert das Kopfprofil zwischen vorhandenen Querschnitten mit stetiger Steigung und beibehaltener Zahl an Vertices. Überarbeitet sind Wangenform, Nasenflügel, Lichtreflexe, Brauen und Lächeln. Alle 50 WebP-Ansichten erneut aus dem Renderer exportiert, davon 35 geändert.
+- Drei gestalterische Durchgänge mit unabhängiger Kritik. Beide Modelle mit und ohne Visier in vier Bildschirmgrößen sowie Kontextverlust, identische gespeicherte Porträts, Katalog, sechs Farbwechsel, TypeScript, beide Builds und 1.726 Tests bestanden. Vorhandene lokale Vorschaubilder werden erst beim erneuten Speichern des Looks aktualisiert. Der stilisierte Kopf hat keine animierte Gesichtsmuskulatur.
+- Nächster Schritt im isolierten Zweig ist die quer unzugängliche Aktion „Konto prüfen“ bei Sitzungsverlust während des Countdowns.
+
+## V46
 
 - Laufender Abruf im isolierten Testdienst auf eigene aktive Duelle, den beobachteten Abschluss, zurückgezogene bekannte Marker und einen SHA-256-Vergleichswert über sichtbare offene Fremdangebote beschränkt. Reguläre Duellabfrage nur für Beteiligte, Regionalansicht nur ID, Punkt und Frist. Die 5-km-Abfrage mit gültigem Mittelpunkt bleibt die Quelle für fremde Duelle und ihre Namen. Das ist Datenminimierung. Ein angegebener Mittelpunkt ist kein Aufenthaltsnachweis.
 - Die erste Kennung dient als Vergleichsbasis. Folgeänderungen können auch bei entfernten Rennen eintreffen. Der Client bündelt sie mit 6,5 s Mindestabstand, lässt laufende Abrufe einschließlich Namensauflösung abschließen und entfernt zurückgezogene Einträge sofort. Bei unbestätigter Sitzung, pausierter Ortung oder fehlendem Standort gehen keine alten Marker-IDs in den Abruf. Bei Abfragefehler bleiben neue Angebote bis zur Erholung ggf. unsichtbar.
 - Lokale Browserläufe mit blockierter Namensauflösung, entferntem Duell, Blockierung, Freigabe, Rücknahme trotz unterbrochener Umkreissuche und mehreren Angeboten bestanden. Nach Hintergrundwechsel offline keine alten IDs. Zusätzlich Host anlegen, Sitzung verlieren, Absagen, Lobby-GPS und ein 100-m-Duell mit zwei Testkonten und synthetischen Koordinaten bis zu beiden Laufspuren. TypeScript, 1.726 Tests, neun gebündelte API-Prüfungen und beide Builds bestanden. Die Testkonten der Vorschau sind weiterhin instanzgebunden.
-- Nächster Schritt im isolierten Zweig ist die Korrektur von Wangenlicht, Nase, Brauen und Lächeln anhand der gesicherten Nahaufnahmen beider 3D-Modelle.
 
 ## V45
 
@@ -250,7 +255,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V46 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V47 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
