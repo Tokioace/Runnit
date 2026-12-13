@@ -458,3 +458,7 @@ Die Auswahl übernimmt das Motiv der Nachricht mit Name und Länge. Es handelt s
 ## V89 · Start und Ziel in der Streckengalerie
 
 Eine karierte Fahne markiert das Ziel, ein Ring den Start. Bei Runden liegen beide übereinander. Die Fahne ragt deshalb oberhalb des Rings heraus. Nach der ersten Sichtung wurde der Abstand zum Bildrand erhöht. Überprüft mit offenen, kurzen und geschlossenen Strecken.
+
+## V90 · Vier Ansichten in der Anprobe
+
+Der erste Entwurf schnitt im Querformat Haare und Hosenbeine ab. Die Kamera lässt jetzt genügend Platz für die Silhouette. Sichtkontrolle vorn und seitlich mit Polar Drift und fünf Sets im Wechsel. Die frühere Lichtkante bei 140 cm am Arm war in der Seitenansicht besonders deutlich. Der Schatten des Kinns reicht jetzt nur über den Hals.
