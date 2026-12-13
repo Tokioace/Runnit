@@ -3,23 +3,29 @@ import assert from 'node:assert/strict'
 import {createOfferWatch} from '../src/street/duelFeed.ts'
 
 const offer=id=>({id,status:'open',host_user_id:'runner-'+id,challenger_user_id:null})
-test('offer watch keeps tracking displaced IDs and only retires the confirmed hidden marker',()=>{
+test('the watch rotates rendered IDs, coalesces changes and ignores foreign rows',()=>{
   const watch=createOfferWatch('me')
-  const rows=Array.from({length:501},(_,n)=>offer(String(n)))
+  const ids=Array.from({length:501},(_,n)=>String(n))
   const changes=[]
-  const apply=(rows,retired=[])=>watch.apply({rows,retired},event=>changes.push(event))
-  apply(rows.slice(1))
-  assert.equal(changes.length,500)
+  const apply=(offersKey,retired=[])=>watch.apply({rows:[offer('foreign')],retired,offersKey},e=>changes.push(e))
+  assert.deepEqual(watch.query(ids).open,ids.slice(0,500))
+  apply('a')
+  assert.deepEqual(changes,[])
   changes.length=0
-  apply(rows.slice(0,500))
-  assert.equal(changes.length,1)
-  assert.equal(changes[0].new.id,'0')
-  assert.equal(watch.query().open.length,500)
-  apply(rows.slice(0,500))
-  assert.ok(watch.query().open.includes('500'))
-  apply(rows.slice(0,500),['500','unknown'])
-  assert.deepEqual(changes.filter(e=>e.old).map(e=>e.old),[{id:'500'}])
-  assert.ok(!watch.query().open.includes('500'))
+  assert.deepEqual(watch.query(ids).open,['500'])
+  apply('a',['500','unknown','1'])
+  assert.deepEqual(changes,[{streetDiscovery:true,retired:['500']}])
+  changes.length=0
+  assert.deepEqual(watch.query(ids).open,ids.slice(0,500))
+  apply('a')
+  assert.deepEqual(changes,[])
+  assert.deepEqual(watch.query(['1','1']).open,['1'])
+  apply('b',['1','1'])
+  assert.deepEqual(changes,[{streetDiscovery:true,retired:['1']}])
+  assert.deepEqual(watch.query().open,[])
+  changes.length=0
+  apply('c')
+  assert.deepEqual(changes,[{streetDiscovery:true,retired:[]}])
 })
 test('a participant follows just one active ID through its final update',()=>{
   const watch=createOfferWatch('me')

@@ -821,6 +821,16 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const discoveryLoadedRef = useRef(false);
   const [discoveryCoords, setDiscoveryCoords] = useState<(Coordinates & { lifetime?: AbortSignal }) | null>(null);
+  const markerIds = useRef<string[]>([]);
+  const offerRevision = useRef(0);
+  const nearbyFlight = useRef<AbortSignal | null>(null);
+  useEffect(() => {
+    if (!street) return;
+    markerIds.current = authUser ? [
+      ...openRuns.filter(run => run.hostUserId !== authUser.id).map(run => run.id),
+      ...regionalRuns.map(run => run.id),
+    ] : [];
+  }, [openRuns, regionalRuns, authUser?.id]);
   const discoveryLifetime = useRef<AbortController | null>(null);
   // Street's account may change in a different tab while this map sleeps.
   // Retire GPS and nearby work immediately, before any queued callbacks.
@@ -1414,6 +1424,8 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     }
     let isActive = true;
     const controller = new AbortController();
+    const revision = offerRevision.current;
+    nearbyFlight.current = controller.signal;
     discoveryCoords.lifetime?.addEventListener('abort', () => {
       isActive = false;
       controller.abort();
@@ -1469,11 +1481,13 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
             .filter((run): run is OpenRun => run !== null);
         }
 
+        if (revision !== offerRevision.current) return;
         if (isActive && finishAccountRef.current === authUser.id) setOpenRuns(previous => retainRaceSnapshot(previous, reconcileOpenRaces(previous, mapped, authUser.id)
           .filter(run => !knownNonOpenRunIdsRef.current.has(run.id))));
       } catch {
         // Preserve the last confirmed event feed on transport rejection.
       } finally {
+        if (nearbyFlight.current === controller.signal) nearbyFlight.current = null;
         if (isActive) {
           discoveryLoadedRef.current = true;
           setLoadingDuels(false);
@@ -1494,12 +1508,14 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
     let active = true;
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
+      const revision = offerRevision.current;
       const { data, error } = await withRequestDeadline(signal => supabase
         .from('duels')
         .select('id, location, expires_at')
         .eq('status', 'open')
         .gt('expires_at', new Date().toISOString())
         .limit(500).abortSignal(signal), undefined, regionalReadController.signal);
+      if (revision !== offerRevision.current) return;
       if (!active || error || !Array.isArray(data)) return;
       if (finishAccountRef.current !== authUser.id) return;
       const regional = data.flatMap(row => {
@@ -1697,12 +1713,31 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
   useEffect(() => {
-    // In the isolated preview a marker may disappear after blocking a
-    // runner. Only its serialized local feed can later confirm it is visible.
-    const hiddenOffers = street && authUser ? new Set<string>() : null;
     if (!authUser) { setRealtimeConnected(false); return; }
     setRealtimeConnected(false);
     const lifetime = createDuelRealtimeLifetime();
+    // A changed global set does not necessarily mean a nearby race. Merge
+    // rapid notifications and never abort a slower discovery or name lookup.
+    let pending: number | undefined;
+    let lastRefresh = -Infinity;
+    const mayDiscover = () => lifetime.isActive() && finishAccountRef.current === authUser.id &&
+      !retrySession.current && discoveryLifetime.current?.signal.aborted === false &&
+      document.visibilityState === 'visible';
+    const refreshOffers = () => {
+      if (!mayDiscover() || pending !== undefined) return;
+      const wait = Math.max(0, lastRefresh + 6500 - performance.now());
+      const reading = nearbyFlight.current && !nearbyFlight.current.aborted;
+      if (wait > 0 || reading) {
+        pending = window.setTimeout(() => {
+          pending = undefined;
+          refreshOffers();
+        }, Math.max(wait, 500));
+        return;
+      }
+      lastRefresh = performance.now();
+      if (liveUserCoordsRef.current) setDiscoveryRefreshTick(tick => tick + 1);
+      requestRegionalDiscoveryRef.current?.();
+    };
     const channel = supabase
       .channel('duels-realtime')
       .on(
@@ -1712,15 +1747,20 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           if (!lifetime.isActive()) return;
           const row: any = duelRealtimeRow(payload);
           if (finishAccountRef.current !== authUser.id) return;
-          if (!row) return;
-
-          if (hiddenOffers && payload.streetOffer === true) {
-            if (payload.eventType === 'DELETE') {
-              if (!knownNonOpenRunIdsRef.current.has(row.id)) hiddenOffers.add(row.id);
-            } else if (hiddenOffers.delete(row.id) && row.status === 'open' && row.host_user_id !== authUser.id) {
-              knownNonOpenRunIdsRef.current.delete(row.id);
+          if (street && payload?.streetDiscovery === true) {
+            // A withdrawn offer might have been hidden by a temporary block.
+            // Retire the marker immediately, but do not tombstone the ID.
+            const retired = new Set<string>(payload.retired);
+            if (retired.size) {
+              offerRevision.current++;
+              setOpenRuns(previous => previous.filter(run => !retired.has(run.id)));
+              setRegionalRuns(previous => previous.filter(run => !retired.has(run.id)));
+              setSelectedRunId(id => id && retired.has(id) ? null : id);
             }
+            refreshOffers();
+            return;
           }
+          if (!row) return;
           if (payload.eventType === 'DELETE' || row.status !== 'open') {
             knownNonOpenRunIdsRef.current.add(row.id);
             setRegionalRuns(previous => removeRaceById(previous, row.id));
@@ -1825,7 +1865,11 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           requestMatchRecoveryRef.current?.();
         }
       });
+    if (street && 'watchMarkers' in channel && typeof channel.watchMarkers === 'function') {
+      channel.watchMarkers(() => mayDiscover() && liveUserCoordsRef.current ? markerIds.current : []);
+    }
     return () => {
+      window.clearTimeout(pending);
       lifetime.close();
       void supabase.removeChannel(channel);
     };

@@ -20,7 +20,7 @@ test('regional recovery survives a hung read and cleanup aborts the new read wit
  const end=source.indexOf('const whenRegionalVisible =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as string','');
- const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
+ const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;const offerRevision={current:0};'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
  const signals=[],releases=[],published=[];
  let started,markStarted;
  const nextRead=()=>{started=new Promise(r=>{markStarted=r;});return started;};
@@ -59,7 +59,7 @@ test('regional discovery publishes only confirmed lists, preserving the previous
  const end=source.indexOf('const whenRegionalVisible =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as string','');
- const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
+ const make=new Function('createDuelRecoveryQueue','withRequestDeadline','supabase','finishAccountRef','authUser','knownNonOpenRunIdsRef','isOpenEventAvailable','parseGeographyPoint','setRegionalRuns','AbortController','retainRaceSnapshot','let active=true;const offerRevision={current:0};'+block+'return {queue:regionalQueue,close:()=>{active=false;regionalQueue.close();regionalReadController.abort();}};');
  let data;
  const published=[];
  const q={select:()=>q,eq:()=>q,gt:()=>q,limit:()=>q,abortSignal:()=>Promise.resolve({data,error:null})};

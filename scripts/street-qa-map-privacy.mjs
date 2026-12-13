@@ -12,6 +12,8 @@ const page=await context.newPage()
 page.setDefaultTimeout(7500)
 const runner={id:'015f5119-ae51-46d4-b3bc-b5e6ae8119b0',name:'QA Runner'}
 const errors=[]
+const offer={id:'8f409756-065f-4fa8-83d1-92cf0494c7fe',host_user_id:'6853b42f-5e76-4919-b738-26e9619d46a5',
+  location:'POINT(10 20)',target_distance_m:60,status:'open',expires_at:new Date(Date.now()+3600000).toISOString()}
 page.on('pageerror',error=>errors.push(error.message))
 let session=runner,holdDiscovery,match,readyRequests=0
 const visible=value=>page.evaluate(value=>{
@@ -28,6 +30,7 @@ try{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done')
     window.watches=[]
     window.sent=[]
+    window.openIds=[]
     window.checks=0
     navigator.geolocation.watchPosition=(ok,fail,options)=>watches.push({ok,fail,options,active:true})
     navigator.geolocation.clearWatch=id=>{watches[id-1].active=false}
@@ -41,6 +44,7 @@ try{
       if(url==='/api/street'){
         const {action,data}=JSON.parse(options.body)
         if(action==='session')window.checks++
+        if(data.path==='rpc/street_duel_feed')openIds.push(data.body.open)
         if(action==='sprint'&&data.path==='rpc/get_duels_nearby'){
           sent.push({lat:data.body.lat,signal:options.signal})
         }
@@ -56,7 +60,8 @@ try{
     if(data.path==='rpc/get_duels_nearby')await holdDiscovery
     if(data.path==='rpc/ready_for_duel')readyRequests++
     const json=action==='session'?await session:
-      data.path==='rpc/street_duel_feed'?{rows:match?[match]:[],retired:[]}:
+      data.path==='rpc/street_duel_feed'?{rows:match?[match]:[],retired:[],offersKey:'stable'}:
+      data.path==='rpc/get_duels_nearby'&&!match&&data.body.lat===20?[offer]:
       match&&data.path==='duels'&&data.search.includes('eq.matched')?[match]:
       action==='sprint'?[]:action==='outfit.load'?null:{}
     return route.fulfill({status:json==='offline'?503:200,contentType:'application/json',body:JSON.stringify(json)})
@@ -110,12 +115,17 @@ try{
   await page.evaluate(()=>fix(20))
   await page.waitForFunction(()=>sent.length===2)
 
+  await page.waitForFunction(id=>openIds.some(ids=>ids.includes(id)),offer.id)
+  const beforeOffline=await page.evaluate(()=>openIds.length)
   // Offline is not a sign-out. Recovery must recheck the account first.
   await visible(false)
   session='offline'
   await visible(true)
   await page.getByText(/Sitzung nicht bestätigt/).waitFor()
   assert.ok(!(await watches()).some(Boolean))
+  await page.waitForFunction(index=>openIds.length>index,beforeOffline)
+  assert.ok(await page.evaluate(index=>openIds.slice(index).every(ids=>ids.length===0),beforeOffline),
+    'a failed session check must not send marker IDs from the previous fix')
   await page.locator('.aero-dock a').first().tap()
   await page.waitForURL(u=>u.pathname==='/')
   await page.goBack()

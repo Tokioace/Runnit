@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {parseGeographyPoint} from '../src/lib/duelLocation.ts'
 import {meters} from '../src/street/geometry.ts'
 
@@ -28,6 +28,13 @@ function values(value){
   if(value?.startsWith('in.('))return value.slice(4,-1).split(',')
 }
 const live=status=>status==='open'||status==='matched'
+// The wide view is the sole cross-account read of the duels table. Do not
+// permit filtering its anonymous pins by host or other unprojected fields.
+function regionalPins(query){
+  return query.get('status')==='eq.open' &&
+    query.get('select')?.replaceAll(' ','')==='id,location,expires_at' &&
+    [...query.keys()].every(key=>['select','status','expires_at','limit'].includes(key))
+}
 function filter(rows, query) {
   for(const [key,value] of query){
     if(['select','order','limit'].includes(key)) continue
@@ -103,19 +110,22 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
         if(live(d.status))mine.push(d)
         else if(d.id===body.watch)terminal=d
         else continue
-      }else offers.push(d)
-      // Check the whole visible set, not just this page. Never distinguish
+      }else offers.push(d.id)
+      // Check the whole visible set, not just the first 500. Never distinguish
       // a blocked, joined or withdrawn offer from a nonexistent ID.
       retired.delete(d.id)
     }
-    const page=mine.concat(offers).slice(0,500)
+    // Signal a changed set without sending foreign locations, runner IDs
+    // or a new list of event IDs. Nearby discovery owns the 5 km lookup.
+    const offersKey=createHash('sha256').update(JSON.stringify(offers.sort())).digest('hex')
+    const page=mine.slice(0,500)
     if(terminal)page.push(terminal)
-    return {rows:page,retired:[...retired]}
+    return {rows:page,retired:[...retired],offersKey}
   }
   if(path==='users' && read) {
     // Limit map lookup to explicit participants. No global user-directory endpoint.
-    if(!q.has('id'))return []
     const requested=values(q.get('id'))
+    if(!requested)return []
     const ids=new Set([user])
     for(const d of visible){
       ids.add(d.host_user_id)
@@ -123,20 +133,23 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
     }
     // Historical opponents remain eligible. Only consult the archive when
     // the live rows cannot answer this lookup; never return its payloads.
-    const missing=requested?.filter(id=>!ids.has(id)&&!blocked.has(id))
-    if(missing?.length!==0){
+    const missing=requested.filter(id=>!ids.has(id)&&!blocked.has(id))
+    if(missing.length){
       const past=all(`SELECT DISTINCT CASE WHEN json_extract(payload,'$.host_user_id')=?
         THEN json_extract(payload,'$.challenger_user_id') ELSE json_extract(payload,'$.host_user_id') END AS peer
         FROM matches WHERE ? IN (json_extract(payload,'$.host_user_id'),json_extract(payload,'$.challenger_user_id'))
-        ${missing?'AND peer IN (SELECT value FROM json_each(?))':''}`,user,user,...(missing?[JSON.stringify(missing)]:[]))
+        AND peer IN (SELECT value FROM json_each(?))`,user,user,JSON.stringify(missing))
       for(const row of past)ids.add(row.peer)
     }
-    const allowed=(requested??[...ids]).filter(id=>id&&ids.has(id)&&!blocked.has(id))
+    const allowed=requested.filter(id=>id&&ids.has(id)&&!blocked.has(id))
     return filter(all(`SELECT id,name AS username FROM users
       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid`,JSON.stringify(allowed)),q)
   }
   if(path==='duels'){
-    if(read) return filter(visible,q)
+    if(read){
+      if(regionalPins(q))return filter(visible,q).map(({id,location,expires_at})=>({id,location,expires_at}))
+      return filter(visible.filter(own),q)
+    }
     if(method==='POST' && body.host_user_id===user && sprint(body.target_distance_m) && parseGeographyPoint(body.location) && !active()){
       return [store({id:randomUUID(),host_user_id:user,challenger_user_id:null,host_ready:false,challenger_ready:false,
         status:'open',location:body.location,created_at:iso(now),expires_at:iso(now+3600000),target_distance_m:body.target_distance_m,start_at:null})]
@@ -147,6 +160,7 @@ export function sprintRequest(db,user,{path,search='',method='GET',body={}}){
     reject()
   }
   if(path==='rpc/get_duels_nearby'){
+    if(!Number.isFinite(body.lat)||!Number.isFinite(body.lng)||Math.abs(body.lat)>90||Math.abs(body.lng)>180)reject()
     return visible.filter(d=>{
       if(d.status!=='open') return false
       const p=parseGeographyPoint(d.location)

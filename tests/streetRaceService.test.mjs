@@ -138,14 +138,19 @@ test('a duplicate Street finish cannot confirm, overwrite or award malformed sto
 })
 
 const feed=(db,user,open=[],watch)=>sprintRequest(db,user,{path:'rpc/street_duel_feed',method:'POST',body:{open,watch}})
+const emptyKey='4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945' // SHA-256 of []
 const offer=(db,user)=>sprintRequest(db,user,{path:'duels',method:'POST',
   body:{host_user_id:user,target_distance_m:60,location:'POINT(1 1)'}})[0]
 test('street feed retires unseen IDs alike and sends only a participant their watched final state',t=>{
   const db=accounts(t)
   const {id}=offer(db,'red')
-  assert.equal(feed(db,'other').rows[0].id,id)
+  const {offersKey}=feed(db,'other')
+  assert.match(offersKey,/^[a-f0-9]{64}$/)
+  assert.notEqual(offersKey,emptyKey)
+  assert.deepEqual(feed(db,'other',[id],id),{rows:[],retired:[],offersKey})
+  assert.equal(feed(db,'red').offersKey,emptyKey)
   sprintRequest(db,'blue',{path:'rpc/join_duel',method:'POST',body:{duel_id:id}})
-  const missing={rows:[],retired:[id,'unknown']}
+  const missing={rows:[],retired:[id,'unknown'],offersKey:emptyKey}
   assert.deepEqual(feed(db,'other',[id,id,'unknown'],id),missing)
   const joined=feed(db,'blue',[id])
   assert.deepEqual(joined.retired,[])
@@ -155,37 +160,69 @@ test('street feed retires unseen IDs alike and sends only a participant their wa
   assert.deepEqual(feed(db,'other',[id,'unknown'],id),missing)
   for(const user of ['blue','red']){
     assert.equal(feed(db,user,[],id).rows[0].status,'abandoned')
-    assert.deepEqual(feed(db,user),{rows:[],retired:[]})
+    assert.deepEqual(feed(db,user),{rows:[],retired:[],offersKey:emptyKey})
   }
   const second=offer(db,'red')
   for(const pair of [['red','blue'],['blue','red']]){
     db.prepare('INSERT INTO sr_blocks VALUES(?,?)').run(...pair)
-    assert.deepEqual(feed(db,'blue',[second.id],second.id),{rows:[],retired:[second.id]})
+    assert.deepEqual(feed(db,'blue',[second.id],second.id),{rows:[],retired:[second.id],offersKey:emptyKey})
     assert.deepEqual(sprintRequest(db,'blue',{path:'users',search:'?id=eq.red'}),[])
     db.exec('DELETE FROM sr_blocks')
+    assert.notEqual(feed(db,'blue').offersKey,emptyKey)
   }
   const cancelled=sprintRequest(db,'red',{path:'duels',method:'PATCH',
     search:'?id=eq.'+second.id+'&host_user_id=eq.red&status=eq.open&challenger_user_id=is.null',
     body:{status:'cancelled'}})
   assert.deepEqual(feed(db,'red',[],second.id).rows,cancelled)
-  assert.deepEqual(feed(db,'other',[second.id]),{rows:[],retired:[second.id]})
+  assert.deepEqual(feed(db,'other',[second.id]),{rows:[],retired:[second.id],offersKey:emptyKey})
 })
 
-test('feed protects own races on a crowded map and does not retire still-visible offers outside the page',t=>{
+test('feed protects own races and signals changes beyond the first 500 offers without listing any of them',t=>{
   const db=accounts(t), mine=offer(db,'red')
   const add=db.prepare('INSERT INTO matches VALUES(?,?)')
   add.run('prior',JSON.stringify({...mine,id:'prior',status:'completed',location:null,challenger_user_id:'blue'}))
   for(let i=0;i<502;i++)add.run('event-'+i,JSON.stringify({...mine,id:'event-'+i,host_user_id:'runner-'+i}))
   const result=feed(db,'red',['event-0','event-501','missing'],'prior')
-  assert.equal(result.rows.length,501)
-  assert.deepEqual(result.rows.slice(0,2).map(d=>d.id),[mine.id,'event-501'])
-  assert.deepEqual(result.rows.slice(-2).map(d=>d.id),['event-3','prior'])
+  assert.deepEqual(result.rows.map(d=>d.id),[mine.id,'prior'])
   assert.deepEqual(result.retired,['missing'])
-  assert.equal(feed(db,'red',[],mine.id).rows.length,500)
+  assert.deepEqual(feed(db,'red',[],mine.id),{rows:[mine],retired:[],offersKey:result.offersKey})
+  db.exec("DELETE FROM matches WHERE id='event-0'")
+  const subset=feed(db,'red',['event-0','event-501'])
+  assert.notEqual(subset.offersKey,result.offersKey)
+  assert.deepEqual(subset.retired,['event-0'])
+  add.run('event-0',JSON.stringify({...mine,id:'event-0',host_user_id:'runner-0'}))
+  assert.equal(feed(db,'red').offersKey,result.offersKey,'row order does not change the set of offers')
   assert.throws(()=>feed(db,'red',Array(501).fill('unknown')))
   assert.throws(()=>feed(db,'red',[null]))
   assert.throws(()=>feed(db,'red',[],{}))
   assert.throws(()=>feed(db,null))
+})
+
+test('only nearby discovery returns foreign offers, wide map pins omit identities and unrestricted reads are private',t=>{
+  const db=accounts(t), remote=offer(db,'red')
+  const near=sprintRequest(db,'blue',{path:'duels',method:'POST',
+    body:{host_user_id:'blue',target_distance_m:100,location:'POINT(0 0)'}})[0]
+  const read=(search,path='duels')=>sprintRequest(db,'other',{path,search})
+  const nearby=(lat,lng)=>sprintRequest(db,'other',{path:'rpc/get_duels_nearby',method:'POST',body:{lat,lng,radius_km:999}})
+  assert.deepEqual(nearby(0,0),[near])
+  assert.deepEqual(nearby(1,1),[remote])
+  assert.throws(()=>nearby(null,null))
+  assert.throws(()=>nearby(91,360))
+  assert.deepEqual(read('?id=in.(blue)','users').map(r=>r.username),['blue'])
+  assert.deepEqual(read('?id=gt.0','users'),[])
+  const region='?select=id%2Clocation%2Cexpires_at&status=eq.open&expires_at=gt.2000-01-01T00:00:00.000Z&limit=500'
+  const pin=({id,location,expires_at})=>({id,location,expires_at})
+  assert.deepEqual(read(region),[pin(near),pin(remote)])
+  for(const query of ['','?status=eq.open','?id=eq.'+remote.id,region+'&host_user_id=eq.red',
+    '?select=id,location,expires_at,host_user_id&status=eq.open']){
+    assert.deepEqual(read(query),[])
+  }
+  assert.deepEqual(sprintRequest(db,'red',{path:'duels'}),[remote])
+  assert.deepEqual(sprintRequest(db,'blue',{path:'duels',search:'?host_user_id=eq.blue&status=eq.open'}),[near])
+  db.prepare('INSERT INTO sr_blocks VALUES(?,?)').run('blue','other')
+  assert.deepEqual(read(region),[pin(remote)])
+  assert.deepEqual(nearby(0,0),[])
+  assert.deepEqual(read('?id=eq.blue','users'),[])
 })
 
 test('a narrow poll still expires every stale offer and match without exposing their locations',t=>{

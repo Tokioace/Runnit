@@ -20,8 +20,9 @@ async function account(client){
     assert.equal(res.status(),200,JSON.stringify(json))
     return json
   }
-  id=(await call('register',{name:'Crew'+randomUUID().slice(0,7),password:randomUUID()})).id
-  return {id,call,sprint:(path,body)=>call('sprint',{method:'POST',path,body})}
+  const name='Crew'+randomUUID().slice(0,7)
+  id=(await call('register',{name,password:randomUUID()})).id
+  return {id,name,call,sprint:(path,body)=>call('sprint',{method:'POST',path,body})}
 }
 try{
   const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},isMobile:true,hasTouch:true,
@@ -34,7 +35,10 @@ try{
   const host=await account(clients[0]),challenger=await account(clients[1])
   await page.addInitScript(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tour']),'done'),observer.id)
   const responses=[]
-  let holdDiscovery=false
+  let releaseNames,firstLookup
+  const namesLoaded=new Promise(resolve=>{firstLookup=resolve})
+  const allowNames=new Promise(resolve=>{releaseNames=resolve})
+  let holdDiscovery=false,nearby=0
   await page.route('**/*',async r=>{
     const req=r.request()
     if(req.url()==='https://tiles.openfreemap.org/styles/liberty')
@@ -42,13 +46,24 @@ try{
     if(new URL(req.url()).origin!==origin)return r.abort()
     if(!req.url().endsWith('/api/street'))return r.continue()
     const {action,data}=req.postDataJSON()
+    if(action==='sprint'&&data.path==='users'&&data.search?.includes(host.id)){
+      firstLookup()
+      await allowNames
+    }
     if(action==='sprint'&&data.path==='rpc/street_duel_feed'){
       const res=await r.fetch()
-      responses.push(await res.json())
+      const feed=await res.json()
+      assert.deepEqual(Object.keys(data.body).sort().filter(k=>k!=='watch'),['open'])
+      assert.match(feed.offersKey,/^[a-f0-9]{64}$/)
+      assert.ok(feed.rows.every(row=>[row.host_user_id,row.challenger_user_id].includes(observer.id)))
+      responses.push(feed)
       return r.fulfill({response:res})
     }
     // A separate discovery refresh must not hide a missing retirement event.
-    if(holdDiscovery&&action==='sprint'&&data.path==='rpc/get_duels_nearby')return r.abort()
+    if(action==='sprint'&&data.path==='rpc/get_duels_nearby'){
+      nearby++
+      if(holdDiscovery)return r.abort()
+    }
     await r.continue()
   })
   const offer=async()=> (await host.sprint('duels',{host_user_id:host.id,target_distance_m:60,location:'POINT('+lon+' 22.0001)'}))[0]
@@ -57,7 +72,20 @@ try{
   await page.getByText('GPS ± 4 m',{exact:true}).waitFor()
   await page.getByRole('button',{name:'LISTE',exact:true}).tap()
   const button=page.getByRole('button',{name:'BEITRETEN',exact:true})
+  // A far-away change while names are loading must not abort the local read
+  // or make a second request with GPS during that read.
+  await Promise.race([namesLoaded,page.waitForTimeout(6000).then(()=>{throw Error('Missing host lookup')})])
+  const afterInitial=nearby
+  assert.equal(afterInitial,1)
+  const far=(await challenger.sprint('duels',{host_user_id:challenger.id,target_distance_m:100,location:'POINT(1 -50)'}))[0]
+  await page.waitForTimeout(2200)
+  assert.ok(responses.length>=2)
+  assert.notEqual(responses.at(-1).offersKey,responses[0].offersKey)
+  assert.ok(!JSON.stringify(responses).includes(far.id))
+  assert.equal(nearby,afterInitial)
+  releaseNames()
   await button.waitFor()
+  await challenger.call('sprint',{method:'PATCH',path:'duels',search:'?id=eq.'+far.id,body:{status:'cancelled'}})
   await page.waitForFunction(()=>document.fonts.status==='loaded')
   async function checkLayout(key,control){
     for(const [width,height] of [[390,844],[320,504],[375,667]]){
@@ -74,13 +102,22 @@ try{
     }
   }
   await checkLayout('open',button)
-  assert.ok(responses.some(feed=>feed.rows.some(row=>row.id===event.id)))
+  await page.getByText('@'+host.name,{exact:false}).first().waitFor()
+  assert.ok(responses.length)
+  await page.waitForTimeout(1100)
+  const idle=nearby
+  await page.waitForTimeout(1850)
+  assert.equal(nearby,idle)
+  assert.ok(!JSON.stringify(responses).includes(host.id))
   holdDiscovery=true
   await observer.call('social.block',{id:host.id})
   await button.waitFor({state:'detached'})
   assert.ok(responses.at(-1).retired.includes(event.id))
+  holdDiscovery=false
   await observer.call('social.unblock',{id:host.id})
   await button.waitFor()
+  await page.getByText('@'+host.name,{exact:false}).first().waitFor()
+  holdDiscovery=true
   const restored=responses.length
   await challenger.sprint('rpc/join_duel',{p_duel_id:event.id})
   await button.waitFor({state:'detached'})
@@ -90,9 +127,11 @@ try{
   assert.ok(!retirement.rows.some(row=>row.id===event.id))
   await checkLayout('taken',page.locator('.runnit-arcade-map-empty button'))
   await challenger.sprint('rpc/abort_duel',{p_duel_id:event.id})
+  holdDiscovery=false
   const next=await offer()
   await button.waitFor()
-  assert.ok(responses.some(feed=>feed.rows.some(row=>row.id===next.id)))
+  await page.getByText('@'+host.name,{exact:false}).first().waitFor()
+  assert.ok(!JSON.stringify(responses).includes(next.id))
   await observer.sprint('duels',{host_user_id:observer.id,target_distance_m:50,location:'POINT('+lon+' 22.0002)'})
   await page.getByText('Erst dein Duell absagen',{exact:true}).waitFor()
   await button.waitFor({state:'detached'})
@@ -102,10 +141,11 @@ try{
   await page.getByRole('button',{name:'ABSAGEN',exact:true}).tap()
   await page.locator('.runnit-cancel-confirm').tap()
   await button.waitFor()
+  holdDiscovery=true
   await host.call('sprint',{method:'PATCH',path:'duels',search:'?id=eq.'+next.id,body:{status:'cancelled'}})
   await button.waitFor({state:'detached'})
   assert.deepEqual(errors,[])
-  console.log('PASS open offer, block and restore, third-party join, removal by ID alone, new offer, join blocked until own cancellation, no discovery refresh')
+  console.log('PASS open offer, block and restore, third-party join, removal by ID alone, new offer, join blocked until own cancellation, no foreign offers in poll, retirement without refresh')
 }finally{
   await Promise.all(clients.map(c=>c.dispose()))
   await browser.close()
