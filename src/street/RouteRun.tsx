@@ -292,8 +292,8 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
       </div>
     </header>
     {preparing&&!(duel&&ready)&&<div className="rt-pregame aero-glass">
-      <div><small>STRECKE</small><strong>{km(course.meters)}</strong><span>Start bei A</span></div>
-      <RouteTrace path={course.points} progress={0}/>
+      <div className="rt-brief-title"><small>START BEI A</small><strong>{km(course.meters)}</strong></div>
+      <RouteTrace path={course.points} progress={0} preview/>
       <CoursePreview path={course.points} distance={course.meters} userId={userId}/>
     </div>}
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
@@ -323,8 +323,8 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
           </div>:<>
           {inLobby?<p className="rt-disclosure">GPS-Spur zur Prüfung an den Testserver. Dein Gegner sieht deine Zeit.</p>:<>
-          <p>{duel?'Start bei A nach gemeinsamem Countdown. Dein Gegner sieht deine Zeit.':'Das erste genaue GPS-Signal bei A startet die Uhr.'} Display anlassen, Blick auf den Weg.</p>
-          {local?<p>Training in diesem Tab. Die GPS-Messpunkte bleiben auf deinem Gerät.</p>:<p>Im Ziel geht die GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt bleiben im Verlauf.</p>}
+          <p className="rt-signal"><b>{duel?'Gemeinsamer Countdown bei A.':'Start mit genauem GPS bei A.'}</b> Display anlassen, Blick auf den Weg.</p>
+          <p>{local?'Training in diesem Tab. GPS-Daten bleiben auf deinem Gerät.':'GPS-Spur zur Prüfung an den Testserver. Zeit und Fortschritt im Verlauf.'}{duel&&' Dein Gegner sieht deine Zeit.'}</p>
           </>}
           <label className="rt-verify"><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>
           {Boolean(course.public)&&<label className="rt-post-time"><input type="checkbox" disabled={busy} checked={share} onChange={e=>publish(e.target.checked)}/> Zeit und Ghost öffentlich teilen</label>}

@@ -246,23 +246,7 @@
 .rt-run:has(.rt-back) .rt-venue .rt-self {order:1;margin-left:auto}
 .rt-run:has(.rt-back)>.st-box {gap:8px;padding:12px;background:linear-gradient(130deg,#126194d9,#011e40ed 49%,#074475e8)}
 .rt-run:has(.rt-back) .rt-format {padding-bottom:7px}
-.rt-pregame {
-  display:grid;grid-template-columns:37% 1fr;align-items:center;
-  padding:clamp(9px,3vw,16px);
-  min-height:clamp(125px,calc(100dvh - 525px),274px);
-  gap:5px;
-  background:linear-gradient(114deg,#032448d9,#07447199 63%,#00598755),
-    linear-gradient(90deg,#9eefff44 1px,transparent 1px) center / 26px 26px,
-    linear-gradient(#9eefff44 1px,transparent 1px) center / 26px 26px;
-  border-radius:27px 8px;
-  text-shadow:0 2px 3px #011b40;
-}
-.rt-pregame > svg {display:block;filter:drop-shadow(0 2px 4px #001d4a)}
-.rt-pregame .sr-demo-link {grid-column:1/-1;align-self:end}
-.rt-pregame > svg polyline[stroke="#6be6ff"] {stroke:var(--aero-lime)}
-.rt-pregame > svg circle:last-child {fill:var(--aero-cyan)}
-.rt-pregame strong {display:block;color:var(--aero-lime);font:italic 880 clamp(1.37rem,6.4vw,2rem)/1.15 var(--aero-font)}
-.rt-pregame span {font:italic 710 .95rem var(--aero-font)}
+.rt-pregame>.sr-demo-link {grid-column:1/-1;align-self:end}
 .rt-run .rt-venue small {font-size:.86rem;color:#eeffff;font-style:italic;letter-spacing:.05em}
 .rt-run .rt-venue h1 {margin-top:5px}
 .rt-run h2 {display:flex;align-items:center;gap:9px}
@@ -376,8 +360,6 @@
   .rt-run:has(.rt-back)>.rt-venue {min-height:54px}
   .rt-page .rt-first {min-height:74px}
   .rt-page[data-route-view=detail] .aero-wrap {gap:5px}
-  .rt-pregame {padding:6px;min-height:auto}
-  .rt-pregame > svg {max-height:55px}
   .rt-run:has(.rt-back) .rt-venue h1 {font-size:clamp(1.2rem,5.8vw,1.7rem)}
   .rt-stage {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .rt-page .rt-editor .rt-switch {padding-block:1px}
@@ -514,4 +496,83 @@
   .rt-page .rt-editor .rt-summary p {font-size:.8rem;line-height:1.13}
   .rt-page .rt-editor {row-gap:2px}
   .rt-editor .rt-storage button {font-size:.79rem;line-height:1}
+}
+
+/* A course briefing uses the saved points only. The runner artwork is a
+   backdrop, never a base map. Live telemetry keeps the full-width trace. */
+.rt-run .rt-pregame {
+  display:grid;align-items:center;border-radius:27px 8px;
+  grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:4px;padding:12px;
+  min-height:clamp(246px,calc(100dvh - 482px),380px);
+  background:linear-gradient(90deg,#001938ef,#00285489 43%,transparent 73%),
+    linear-gradient(0deg,#002148 1%,transparent 34%),url('/street/courses.webp') 85% 50% / cover;
+  border-color:#aceaff;box-shadow:var(--aero-rim),inset 0 1px 5px #c9fcffb0;
+}
+.rt-pregame .rt-brief-title {display:flex;align-items:center;gap:12px}
+.rt-brief-title small {
+  font:italic 930 .85rem/1.05 var(--aero-font);color:#082346;text-shadow:none;
+  background:linear-gradient(#ecff87,#bdff15);padding:5px 10px 5px 8px;
+  border-radius:12px 3px;white-space:nowrap;box-shadow:0 2px 6px #002248a8;
+}
+.rt-pregame .rt-brief-title strong {
+  font:italic 940 clamp(1.7rem,8vw,2.4rem)/1 var(--aero-font);
+  color:white;letter-spacing:-.03em;filter:drop-shadow(0 3px 1px #00234c);
+}
+.rt-pregame>.rt-briefing {
+  width:61%;height:100%;max-height:206px;min-height:0;
+  filter:drop-shadow(1px 3px 3px #001c3ad1);
+}
+.rt-pass {opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  .rt-pass {stroke-dasharray:13 100;animation:rt-guide 1.65s .22s ease-out 2}
+  @keyframes rt-guide {0%{stroke-dashoffset:13;opacity:0} 14%,78%{opacity:1} 100%{stroke-dashoffset:-100;opacity:0}}
+}
+.rt-pregame>.sr-demo-link {background:linear-gradient(165deg,#0777bbde,#02285be6 62%,#057299d9)}
+.rt-run .rt-signal b {color:#dcff77}
+.rt-run:has(.rt-pregame) .rt-verify {padding:8px 10px}
+.rt-run:has(.rt-pregame)>.st-box {gap:6px}
+.rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:49px}
+@media (max-height:740px) {
+  .rt-run .rt-pregame {padding:7px;min-height:clamp(164px,calc(100dvh - 452px),280px)}
+  .rt-pregame .rt-brief-title strong {font-size:1.55rem}
+  .rt-pregame>.rt-briefing {max-height:clamp(74px,calc(100dvh - 558px),180px)}
+}
+@media (max-height:600px) and (orientation:portrait) {
+  .rt-page:has(.rt-pregame) {padding-top:max(2px,env(safe-area-inset-top,0px))}
+  .rt-run:has(.rt-pregame) {gap:4px}
+  .rt-run:has(.rt-pregame)>.rt-venue {min-height:46px}
+  .rt-run .rt-pregame {grid-template-columns:44% 1fr;grid-template-rows:1fr auto;min-height:110px;padding:5px}
+  .rt-pregame .rt-brief-title {display:grid;justify-items:start;gap:3px}
+  .rt-pregame>.rt-briefing {
+    max-height:54px;width:75%;background:#001d42bf;border-radius:12px;
+  }
+  .rt-pin circle:first-child {r:22px}
+  .rt-pin circle:nth-child(2) {r:20px}
+  .rt-pin text {font-size:27px;transform:translateY(3px)}
+  .rt-run:has(.rt-pregame)>.st-box {gap:4px;padding:6px}
+  .rt-run:has(.rt-pregame)>.st-box p {font-size:.83rem;line-height:1.18}
+  .rt-run:has(.rt-pregame) .rt-verify,.rt-run:has(.rt-pregame) .rt-post-time {padding:4px 6px;font-size:.84rem;gap:6px}
+  .rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:44px}
+}
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+  .rt-page:has(.rt-pregame) {padding-top:max(3px,env(safe-area-inset-top,0px))}
+  .rt-page:has(.rt-pregame) .aero-wrap {width:min(100%,1040px)}
+  .rt-run:has(.rt-pregame) {
+    display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+    grid-template-rows:auto 1fr;gap:4px 8px;align-items:start;
+  }
+  .rt-run:has(.rt-pregame)>.rt-venue {min-height:46px}
+  .rt-run:has(.rt-pregame)>.rt-venue h1 {font-size:clamp(1.04rem,2.6vw,1.56rem)}
+  .rt-run .rt-pregame {grid-area:2/1;min-height:0;height:max(188px,calc(100dvh - var(--aero-bottom) - 70px - env(safe-area-inset-top,0px)))}
+  .rt-run:has(.rt-pregame)>.st-box {grid-area:1/2/3/3;min-width:0;padding:7px;gap:4px}
+  .rt-run:has(.rt-pregame)>.st-box p {font-size:.84rem;line-height:1.18}
+  .rt-run:has(.rt-pregame) .rt-verify,.rt-run:has(.rt-pregame) .rt-post-time {padding:4px 7px;font-size:.9rem;gap:6px}
+  .rt-pregame>.rt-briefing {max-height:165px}
+}
+
+@media (max-height:600px) {
+  .rt-run:has(.rt-pregame) .rt-format {padding-bottom:2px;font-size:1.03rem}
+  .rt-run:has(.rt-pregame) .rt-verify {font-size:.82rem;padding-inline:4px;gap:6px;letter-spacing:0}
+  .rt-run:has(.rt-pregame)>.st-box>.aero-cta {min-height:44px}
 }
