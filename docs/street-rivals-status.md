@@ -1,10 +1,17 @@
-# RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
+# RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V172 · Code der Web-App `cdd9649b` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V173 · App-Code `7f3442b2` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V172
+## Aktueller Prüfstand V173
+
+- Der reguläre App-Einstieg nutzt für angemeldete Konten die Street-Startseite, 50/60/100 m, Solo und den besten eigenen Ghost pro Gerät und Distanz. Die bestätigte private Zusammenfassung kommt über den vorhandenen Supabase-Client. Der Live-Vergleich verwendet relative Wegpunkte der bestätigten Messung. Alte Zeiten bleiben Archivdaten. Kein Ready für alte 75-m-Lobbys. Ausstehende Zielmeldungen bleiben wiederherstellbar.
+- [Browservergleich](review/account-upgrade.webp) bei 390 × 844 mit synthetischem Konto. Oben Home und Sprint vor der Integration und das bisherige Profil, unten die neuen Ansichten. [60-m-Test](review/account-sprint.webp) mit Solo-Ergebnis, Ghost, Ziel und Profil. Chromium mit reduzierter Bewegung, zusätzlich Home und Ghost-Auswahl 320 × 568, 440 × 956 und 568 × 320. Überlappung am kleinen Header und Tonknopf korrigiert. Keine visuelle Endabnahme.
+- [Upgrade-Prüfung](street-qa.md#regulärer-einstieg-ab-v173) bestanden. 1.801 lokale Tests, 42 iOS-Projektprüfungen, zehn API-Tests, TypeScript, beide Builds und Offline-Webpaket. Neuer Build-Schutz gegen Testclient und Testtransport. Keine signierte Installation, keine echte Keychain oder Datenbank geprüft. Gerät und alte Beta unverändert.
+- Offen bleiben unter anderem das Verhalten mit älteren Datenbankschemata, vollständige 50/100-m-Läufe im regulären Browser, durchgehendes 1v1, Routen, Creator, Realtime, Rivalitäten, Audio, Community und reale Geräteabnahmen. Die frühere 75-m-Auswahl darf nie wieder für Starts erscheinen. Vor produktiver Nutzung der 60 m insbesondere den installierten Stand der SQL-Kandidaten für Starts, private Speicherung und Ranglisten prüfen.
+
+## V172
 
 - Webcode V172 ab542e0b, Versionsvorbereitung d7d1773f, Abschlussprüfung b6be9a71 und cdd9649b im Entwurf [#914](https://github.com/Tokioace/Runnit/pull/914). Vor jeder Übernahme aktuellen PR-Head, Annotationen und die eigenständige CodeQL-Ergebnisprüfung abgleichen. Dieser Arbeitsstand ist noch kein TestFlight-Update.
 - Die beiden Stadionbahnen teilen Kopfgeometrie, Material und Accessoires für identische Looks. Alle sieben Frisuren und sechs Accessoires verglichen, sechs Ansichten in Chromium vor und nach der Anpassung gerendert. Keine Änderung der Messung. Chronik bis V171 siehe unten.

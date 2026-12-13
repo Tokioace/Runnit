@@ -59,3 +59,14 @@ Die Logs beziehen sich auf die einzelnen Testzeitpunkte. Temporäre Dateipfade d
 Erste Browserlogs und Screenshots liegen im Testlauf unter `/tmp/qa/street-chromium.log` und `/tmp/qa/street-chromium/`. Der zweite Interaktionslauf mit Ergebnis-Screenshot liegt unter `/tmp/qa/street-chromium-v2b.log` und `/tmp/qa/street-chromium-v2b/`. Der Harness protokolliert je Seite Viewport, Dokumentbreite und Titel. Die lokalen Aufzeichnungen enthalten ausschließlich die erzeugten Testidentitäten. Die Kartenansichten zeigten den Fallback bei geblockten externen Tiles. Safari-spezifische Safe Areas, native Tastatur, VoiceOver und physische GPS-/IMU-Messung benötigen weitere Prüfung.
 
 Die Preview prüft übermittelte Läufe in der Testumgebung. Signierte Geräte- und unabhängige Messnachweise für sportliche Wettkampfwertung sind weiterhin offen.
+
+## Regulärer Einstieg ab V173
+
+Mit Node 24, Playwright und Chromium ausführen. In einem separaten, sauberen Worktree des Quellstands von 951 (`42b5e79a`) und des Prüflings jeweils `npm ci` und `node scripts/build-native-preview-web.mjs` im Offline-Modus ausführen. Beide Ausgaben benötigen denselben Platzhalter `https://runnit-preview.invalid`. Keine echten Zugangsdaten setzen. Die Build-Verzeichnisse nicht committen.
+
+```bash
+node --experimental-strip-types --test tests/nativeUpgrade.test.mjs
+node scripts/qa-account-upgrade.mjs /pfad/951/dist /pfad/kandidat/dist /tmp/runnit-upgrade
+```
+
+Optional `STREET_QA_PLAYWRIGHT` und `STREET_QA_BROWSER` wie oben. Der Browser lädt die beiden regulären Builds auf demselben abgefangenen Loopback-Origin. HTTP, WebSockets, Session und Positionsdaten sind isoliert. Die REST-Antworten stammen aus dem Testskript. Kein Server nötig. Der Test setzt bestehende SDK-Sitzungen ein, öffnet neue Seiten, wechselt die Identität und vergleicht historische Zeiten und Effektlautstärke. Er prüft die Auswahl auf Home, die fehlende Ghost-Referenz und bei 60 m den Weg vom Solo-Lauf über einen simulierten Gatewayfehler mit exaktem Readback zum Ghost-Vergleich und zum Profil. Zwei unterschiedliche Inserts, je einmal, keine fremde Referenz nach Kontowechsel. Der separate Node-Test bedient die echte Storage-Schnittstelle mit einem simulierten SessionVault und vergleicht Statistik, Rangliste und Wiederherstellung. Keine Aussage zu echter Keychain, Postgres-RLS, TestFlight oder Sensorpräzision.

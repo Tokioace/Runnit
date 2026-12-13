@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 13.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V172
+Stand 13.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V173
 
 ## Jetzt einsteigen
 
@@ -14,7 +14,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
-Einen reproduzierbaren Test für ein Update mit vorhandener Sitzung erstellen. Danach als ersten durchgehenden Pfad Home → Sprintauswahl → bestehendes Solo/Ghost → gespeichertes Ergebnis → Profil im **normalen** App-Einstieg mit Street-Gestaltung herstellen. Vorher und danach dieselben synthetischen Konten, Einstellungen, Lauf-IDs, Ranglisten und historischen 75-m-Zeiten vergleichen. Nach Neustart und Kontowechsel auf verlorene oder fremde Daten prüfen. Belegen, dass der native Build die vorgesehene Oberfläche lädt und weder Testkonten noch den lokalen Testdienst benötigt. Danach echtes 1v1, Street Routes und die übrigen Funktionen nach denselben Kriterien übernehmen.
+V173 (`7f3442b2`) enthält den [Upgrade-Test](docs/street-qa.md#regulärer-einstieg-ab-v173) und den ersten regulären Weg für angemeldete Konten von Home über Solo/Ghost ins Profil. Nur synthetisch geprüft. Der lokale Ghost ist nach Konto, Dienst und Distanz getrennt. Klassischer Einstieg über `/home?classic=1` und `/ghost-run?classic=1`. Nächster Schritt ist der Abgleich der Datenbankverträge in isoliertem SQL, der vollständige Distanztest und die 1v1-Integration. Vorher und danach dieselben synthetischen Konten, Einstellungen, Lauf-IDs, Ranglisten und historischen 75-m-Zeiten vergleichen. Nach Neustart und Kontowechsel auf verlorene oder fremde Daten prüfen. Belegen, dass der native Build die vorgesehene Oberfläche lädt und weder Testkonten noch den lokalen Testdienst benötigt. Danach echtes 1v1, Street Routes und die übrigen Funktionen nach denselben Kriterien übernehmen.
 
 `scripts/build-native-preview-web.mjs` baut mit `npm run build` über `src/main.tsx` und `src/App.tsx`. Nur `vite.street.ts` tauscht App und Supabase-Client gegen `src/street/Street.tsx` und `src/street/localClient.ts`. Diese Web-Beta nutzt `/api/street` und eine separate Testdatenhaltung. Die native App hat dort keinen entsprechenden Server. Niemals den Testclient als echte Kontenanbindung ausliefern, die Beta auf die Vorschau-URL umleiten oder eine zweite App anlegen. Den bestehenden Supabase-Client, Auth-/SessionVault, Live-Engine, Realtime und RLS weiterverwenden. Oberfläche und Logik in wiederverwendbare Komponenten trennen. Den bisherigen Pfad reversibel erhalten, bis die Gleichwertigkeit belegt ist.
 
