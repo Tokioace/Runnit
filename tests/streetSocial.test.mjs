@@ -8,11 +8,12 @@ function fixture(t) {
   t.after(()=>db.close());
   db.exec(`
     CREATE TABLE users(id TEXT PRIMARY KEY,name TEXT);
-    CREATE TABLE routes(id TEXT PRIMARY KEY,name TEXT,public INTEGER,meters REAL);
+    CREATE TABLE matches(id TEXT PRIMARY KEY,payload TEXT);
+    CREATE TABLE routes(id TEXT PRIMARY KEY,owner TEXT,name TEXT,public INTEGER,meters REAL);
     CREATE TABLE runs(id TEXT PRIMARY KEY,user_id TEXT,route_id TEXT,duel_id TEXT,distance REAL,ms INTEGER,
       speed REAL,accel REAL,mode TEXT,created INTEGER,eligible INTEGER,points TEXT);
     INSERT INTO users VALUES('a','Athena'),('b','Boreas'),('c','Ceto');
-    INSERT INTO routes VALUES('secret','Private route',0,180),('open','Public route',1,220);
+    INSERT INTO routes VALUES('secret','a','Private route',0,180),('open','b','Public route',1,220);
   `);
   const now=Date.now();
   const request=(userId,name,data={})=>social({db,userId,action:'social.'+name,data});
@@ -209,4 +210,33 @@ test('one profile uses bounded queries for long duel histories and keeps the mos
   assert.equal(p.dna.wins,95);
   assert.equal(p.dna.streak,3);
   assert.ok(queries<12,'96 duels required '+queries+' prepared queries');
+});
+
+
+test('a blocked former crew member contributes no plans, unread posts or last activity in either direction',async t=>{
+  for(const [actor,target] of [['a','b'],['b','a']]) {
+    const {db,request,now}=fixture(t);
+    const {id:room}=await request('a','create',{title:'Sprint Crew'});
+    for(const id of ['b','c']) {
+      await request('a','invite',{room,id});
+      await request(id,'accept',{room});
+    }
+    const send=(who,time)=>request(who,'send',{room,nonce:who,kind:'plan',distance:60,times:[time]});
+    const {id:kept}=await send('c',now+120000);
+    const {id:hidden}=await send('b',now+60000);
+    db.prepare('UPDATE sr_posts SET at=? WHERE id=?').run(now-10,kept);
+    await request('a','vote',{room,post:hidden,choice:0});
+    const initial=await request('a','inbox');
+    assert.equal(initial.next.id,hidden);
+    assert.equal(initial.rooms[0].unread,2);
+    await request(actor,'block',{id:target});
+    const inbox=await request('a','inbox');
+    assert.deepEqual(inbox.events.map(p=>p.id),[kept]);
+    assert.equal(inbox.next,undefined);
+    assert.equal(inbox.rooms[0].unread,1);
+    assert.equal(inbox.rooms[0].activity,now-10);
+    assert.deepEqual((await request('a','thread',{room})).posts.map(p=>p.id),[kept]);
+    assert.equal((await request('b','inbox')).rooms.length,0);
+    assert.equal((await request('c','inbox')).events.length,2);
+  }
 });

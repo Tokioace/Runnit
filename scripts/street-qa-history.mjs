@@ -22,6 +22,8 @@ const rows=[
   ['prior',60,'duel',8040,true,true],
 ].map(([id,distance,mode,ms,complete,eligible],i)=>({id,distance,mode,ms,complete,eligible,created:Date.UTC(2026,1,1)-i*60000}))
 let summaries=0
+const priorRecord={...rows.at(-2),id:'old-pb',ms:7920,created:1}
+const reads=[]
 await page.route('**/*',r=>{
   const url=new URL(r.request().url())
   if(url.origin!==origin)return r.abort()
@@ -32,9 +34,12 @@ await page.route('**/*',r=>{
     summaries++
     if(!data.historyOnly)errors.push('unnecessary leaderboard')
     if(summaries===1)return r.fulfill({status:503,json:{error:'Test outage'}})
-    return r.fulfill({json:{runs:rows}})
+    return r.fulfill({json:{runs:rows,recordRuns:summaries>=3?{60:priorRecord}:undefined}})
   }
-  if(action==='run.read')return r.fulfill({json:{...rows.find(r=>r.id===data.id),review:{complete:true,pb:null}}})
+  if(action==='run.read'){
+    reads.push(data.id)
+    return r.fulfill({json:{...[...rows,priorRecord].find(r=>r.id===data.id),review:{complete:true,pb:null}}})
+  }
   errors.push(action)
   return r.abort()
 })
@@ -67,6 +72,23 @@ try{
   assert.equal(await el('.st-ledger button').count(),6)
   assert.equal(await el('.st-trend').count(),0)
   assert.equal(summaries,0)
+  await page.goto('/city/community-profile/street-luca?distance=50&tab=history')
+  const own=el('.soc-recent a.soc-line')
+  await own.nth(1).tap()
+  await el('.st-verdict').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/7,21 s/i)
+  assert.equal(new URL(page.url()).search,'?distance=60')
+  await el('.st-history-head button').tap()
+  await el('.st-history-head a').tap()
+  await own.first().waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('distance'),'50')
+  await el('.soc-best a').last().tap()
+  await el('.st-quickest').waitFor()
+  assert.match(await el('.st-quickest').innerText(),/10,86 s/)
+  await page.goto('/city/community-profile/jonas?distance=50&tab=history')
+  await el('.soc-score').waitFor()
+  assert.equal(await el('.soc-best a,.soc-recent a').count(),0)
+  assert.deepEqual(reads,[])
   await page.addInitScript(()=>localStorage.setItem('runnit:street:v1:'+JSON.stringify(['qa','tour']),'done'))
   await page.goto('/stats?distance=60')
   await page.getByRole('button',{name:'Erneut laden'}).tap()
@@ -84,10 +106,19 @@ try{
   await filter('Routen')
   assert.equal(await el('.st-ledger button').count(),1)
   assert.equal(await el('.st-quickest').count(),0)
+  await el('.st-ledger button').tap()
+  await el('.st-verdict').waitFor()
+  assert.equal(await el('.st-duo a').getAttribute('href'),'/routes')
+  await el('.st-history-head button').tap()
   await filter('100 m')
   assert.equal(await el('.st-ledger a').getAttribute('href'),'/races?distance=100')
   await shot('empty')
   assert.equal(summaries,2)
+  await page.goto('/stats?distance=60')
+  await page.getByRole('button',{name:/Persönliche Bestzeit öffnen/}).tap()
+  await el('.st-verdict').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/7,92 s/i)
+  assert.deepEqual(reads,['archived','road','old-pb'])
   assert.deepEqual(errors,[])
   console.log('PASS City personal best, incomplete duels, missing traces, equal-length route, archive, empty state and retry')
 }finally{await browser.close()}

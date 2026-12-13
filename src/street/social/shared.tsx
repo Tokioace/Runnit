@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Flag, Swords, MessageCircle, UserRoundPlus } from 'lucide-react';
 import { cityMode } from '../city/mode';
-import { api } from '../api';
+import { api, StreetError } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
@@ -45,6 +45,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
   const key=action+args;
   const [snapshot,setSnapshot]=useState<{key:string,value:T}>();
   const [error,setError]=useState('');
+  const [accessLost,setAccessLost]=useState(false);
   const [feedback,setFeedback]=useState('');
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
@@ -57,15 +58,26 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     setBusy(false);
     setFeedback('');
     setError('');
+    let denied=false;
     const queue=createFinishRefresh(async()=>{
       try {
         const value=await api<T>('social.'+action,JSON.parse(args),controller.signal);
         if(!controller.signal.aborted) {
+          denied=false;
+          setAccessLost(false);
           setSnapshot({key,value});
           setError('');
         }
       } catch(e) {
         if(!controller.signal.aborted) {
+          // The local API also uses 400 for unavailable profiles and rooms.
+          // Preserve the last successful read only across transient outages.
+          if(e instanceof StreetError && [400,401,403,404,410].includes(e.status)){
+            denied=true;
+            setSnapshot(undefined);
+            setAccessLost(true);
+            setFeedback('');
+          }
           setError((e as Error).message);
         }
       }
@@ -73,7 +85,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     refresh.current=()=>void queue.refresh(true);
     const stop=subscribeVisibleRefresh(refresh.current,window,document);
     const timer=delay?window.setInterval(()=>{
-      if(document.visibilityState==='visible' && navigator.onLine) void queue.refresh();
+      if(!denied && document.visibilityState==='visible' && navigator.onLine) void queue.refresh();
     },delay):undefined;
     refresh.current();
     return ()=>{stop();controller.abort();queue.close();window.clearInterval(timer)};
@@ -87,12 +99,17 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     try {
       const result=await api('social.'+name,payload,signal);
       if(!signal.aborted) { done?.(result); refresh.current(); }
-    } catch(e) { if(!signal.aborted) setFeedback((e as Error).message); }
+    } catch(e) {
+      if(!signal.aborted){
+        setFeedback((e as Error).message);
+        if(action==='thread' && e instanceof StreetError && e.status<500)refresh.current();
+      }
+    }
     finally { if(!signal.aborted) { setBusy(false);lock.current=false; } }
   };
   const status=error?<p role="alert">{error} <button className="aero-button" onClick={()=>refresh.current()}>Erneut laden</button></p>:
     feedback?<p role="alert">{feedback}</p>:null;
-  return {value:snapshot?.key===key ? snapshot.value : undefined,lastValue:snapshot?.value,status,act,busy,setFeedback};
+  return {value:snapshot?.key===key ? snapshot.value : undefined,lastValue:snapshot?.value,status,accessLost,act,busy,setFeedback};
 }
 type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';
 type ScreenProps = {

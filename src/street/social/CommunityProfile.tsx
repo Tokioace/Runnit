@@ -1,7 +1,7 @@
 import { cityMode } from '../city/mode'
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Pin, PinOff, Zap, History, Timer } from 'lucide-react';
+import { Ban, ChevronRight, Play, Gauge, Activity, Flame, Medal, MessageCircle, Swords, Trophy, ShieldCheck, Pin, PinOff, Zap, History, Timer } from 'lucide-react';
 import { SPRINT_DISTANCES } from '../../lib/sprintDistance';
 import RunnerAvatar from '../motion/Runner';
 import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, sec, stamp, useSocial, type Account, type Person, type Result } from './shared';
@@ -14,7 +14,7 @@ type Runner = Person & {
   private?:boolean, listed:boolean, city:string, country:string, level:number, xp:number,
   dna:{speed:number|null,acceleration:number|null,endurance:number|null,spread:number|null,wins:number,duels:number,streak:number},
   records:Record<number,number>, h2h:{wins:number,losses:number,n:number}, distance:number, form:number[],
-  medals:Award[], recent:(Result & {eligible:boolean,routeId?:string})[], comparison:Comparison,
+  medals:Award[], recent:(Result & {eligible:boolean,routeId?:string|null})[], comparison:Comparison,
 };
 const number = (value:number|null, unit:string, factor=1) => value===null ? 'Offen' : `${(value*factor).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`;
 const sections=new Map([['dna','Runner DNA'],['form','Form'],['history','Verlauf'],['awards','Belohnungen']]);
@@ -51,6 +51,7 @@ function Profile({id,me}:{id:string,me:string}) {
   const own=id===me;
   const pin=own && tab==='Belohnungen' ? pinnedAward(me,p?.medals) : undefined;
   const distances=<Tabs options={distanceLabels} current={distance+' m'} set={t=>select('distance',String(parseInt(t)))}/>;
+  const origin={runner:me,dnaDistance:distance}
   const contact=p&&!own&&<div className="soc-tools soc-contact">
           <DuelLink id={id} distance={distance} label="Herausfordern"/>
           <Link className="aero-button" to={'/rivals?to='+encodeURIComponent(id)}><MessageCircle size={19}/> Chat</Link>
@@ -79,16 +80,16 @@ function Profile({id,me}:{id:string,me:string}) {
             </div>}
           </div>
         </div>
-        {!p.private&&tab==='Runner DNA'&&<dl className="soc-records">
-          <div><dt><Timer/>Bestzeit · {distance} m</dt><dd>{sec(p.records[distance])}</dd></div>
-          <div><dt><Gauge/>Top-Speed</dt><dd>{value?number(value.dna.speed,'km/h',3.6):'–'}</dd></div>
-          <div><dt><Zap/>Antritt</dt><dd>{value?number(value.dna.acceleration,'m/s²'):'–'}</dd></div>
-        </dl>}
       </section>
       {contact}
       {!p.private&&<>
         <Tabs options={[...sections.values()]} current={tab} set={label=>select('tab',[...sections].find(([,name])=>name===label)?.[0]||'dna')}/>
         {tab==='Runner DNA'&&<>
+          <dl className="soc-records">
+          <div><dt><Timer/>Bestzeit · {distance} m</dt><dd>{sec(p.records[distance])}</dd></div>
+          <div><dt><Gauge/>Top-Speed</dt><dd>{value?number(value.dna.speed,'km/h',3.6):'–'}</dd></div>
+          <div><dt><Zap/>Antritt</dt><dd>{value?number(value.dna.acceleration,'m/s²'):'–'}</dd></div>
+        </dl>
           <DnaRadar comparison={value?.comparison}>{distances}</DnaRadar>
         </>}
         {tab==='Form'&&<>
@@ -110,21 +111,53 @@ function Profile({id,me}:{id:string,me:string}) {
           </section>}
         </>}
         {tab==='Verlauf'&&<>
-          <section className="aero-glass soc-best"><h2><Trophy size={21}/> Bestzeiten</h2><dl className="soc-metrics">
-            {[...SPRINT_DISTANCES,...(p.records[75]?[75]:[])].map(d=><div key={d}><dt>{d} m{d===75?' · Archiv':''}</dt><dd>{sec(p.records[d])}</dd></div>)}
-          </dl></section>
-          {!own&&<section className="aero-glass"><h2><Swords size={21}/> Direkte Duelle</h2>
-            {p.h2h.n ? <p>{p.name} {p.h2h.wins} · {p.h2h.losses} Du<br/>{p.h2h.n} abgeschlossene Duelle{p.h2h.n>p.h2h.wins+p.h2h.losses?' inklusive Unentschieden':''}</p> : <p>Ihr habt noch kein gemeinsames Ergebnis.</p>}
-            {p.dna.streak>0&&<p className="soc-line"><Flame size={18}/>{p.dna.streak} {p.dna.streak===1?'Sieg':'Siege'} in Folge</p>}
+          <section className="aero-glass soc-best" aria-label="Bestzeiten">
+            <h2><Trophy size={20}/> Bestzeiten</h2>
+            <dl className="soc-metrics">
+              {[...SPRINT_DISTANCES,...(p.records[75]?[75]:[])].map(d=><div key={d}>
+                <dt>{d} m{d===75?' · Archiv':''}</dt>
+                <dd>{own&&p.records[d]
+                  ?<Link to={'/stats?distance='+d} state={origin} aria-label={'Bestzeit über '+d+' m anzeigen, '+sec(p.records[d])}>
+                    {sec(p.records[d])}<ChevronRight size={16}/>
+                  </Link>:sec(p.records[d])}</dd>
+              </div>)}
+            </dl>
+          </section>
+          {!own&&<section className="aero-glass soc-series" aria-label="Direkte Duelle">
+            {p.h2h.n ? <>
+              <div className="soc-score">
+                <Badge name={p.name}/><b>{p.name}</b>
+                <strong aria-label={p.h2h.wins+' zu '+p.h2h.losses}>{p.h2h.wins} <i>:</i> {p.h2h.losses}</strong>
+                <b>Du</b><RunnerAvatar userId={me} portrait className="soc-versus"/>
+              </div>
+              <div className="soc-tally"><span><Swords size={16}/>{p.h2h.n} {p.h2h.n===1?'Duell':'Duelle'}</span>
+                {p.h2h.n>p.h2h.wins+p.h2h.losses&&<span>{p.h2h.n-p.h2h.wins-p.h2h.losses} unentschieden</span>}
+                {p.dna.streak>0&&<span><Flame size={16}/>{p.name} · {p.dna.streak} {p.dna.streak===1?'Sieg':'Siege'} in Folge</span>}
+              </div>
+            </>:<p><Swords size={19}/> Ihr habt noch kein gemeinsames Ergebnis.</p>}
           </section>}
-          <section className="aero-glass"><h2><History size={21}/>Letzte Läufe</h2>
-          {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
-          {p.recent.map(r=><div className="soc-line" key={r.id}>
-            <div className="soc-grow"><b>{modes[r.mode]||'Sprint'} · {Math.round(r.distance)} m</b><small>{stamp(r.created)}{own&&!r.eligible?' · Persönlich':''}</small></div>
-            <strong>{sec(r.ms)}</strong>
-            {r.routeId&&<Link to={'/routes?id='+encodeURIComponent(r.routeId)} aria-label="Strecke ansehen">›</Link>}
-          </div>)}
-          {own&&<Link className="aero-button" to="/stats">Laufstatistik öffnen</Link>}
+          <section className="aero-glass soc-recent">
+            <h2><History size={21}/>Letzte Läufe
+              {own&&<Link to="/stats" state={origin} aria-label="Laufstatistik öffnen">Alle <ChevronRight size={16}/></Link>}
+            </h2>
+            {!p.recent.length&&<p>{own?'Hier erscheinen deine abgeschlossenen Läufe.':'Noch keine freigegebenen Läufe.'}</p>}
+            {p.recent.map(r=>{
+              const route=r.mode==='route'||!!r.routeId
+              const title=(modes[r.mode]||'Sprint')+' · '+Math.round(r.distance)+' m'
+              const content=<>
+                <i className="soc-split" data-mode={r.mode} aria-hidden/>
+                <div className="soc-grow"><b>{title}</b><small>{stamp(r.created)}{own&&!r.eligible?' · Persönlich':''}</small></div>
+                <strong>{sec(r.ms)}</strong>
+              </>
+              return own
+                ?<Link key={r.id} className="soc-line" to={route?'/stats?routes=1':'/stats?distance='+r.distance}
+                    state={{...origin,personalRun:r.id}} aria-label={title+', '+sec(r.ms)+', '+stamp(r.created)+' öffnen'}>
+                    {content}<Play size={16} fill="currentColor"/>
+                  </Link>
+                :<div className="soc-line" key={r.id}>{content}
+                  {r.routeId&&<Link to={'/routes?id='+encodeURIComponent(r.routeId)} aria-label="Strecke ansehen"><ChevronRight/></Link>}
+                </div>
+            })}
           </section>
         </>}
         {tab==='Belohnungen'&&<section className="aero-glass soc-awards">

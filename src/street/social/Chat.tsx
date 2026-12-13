@@ -14,7 +14,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
     const marker=Number(query.get('post'));
     return Number.isSafeInteger(marker)&&marker>0&&marker<Number.MAX_SAFE_INTEGER?marker+1:undefined;
   });
-  const {value:t,status,act,busy,setFeedback}=useSocial<Thread>('thread',{room,before},before?0:2500);
+  const {value:t,status,accessLost,act,busy,setFeedback}=useSocial<Thread>('thread',{room,before},before?15000:2500);
   const [message,setMessage]=useState('');
   const [invite,setInvite]=useState('');
   const [peer,setPeer]=useState<Person>();
@@ -24,6 +24,14 @@ export default function Chat({me,room}:{me:string,room:string}) {
   const last=t?.posts[t.posts.length-1]?.id;
   const seen=useRef(0);
   const log=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!accessLost)return;
+    setMessage('');
+    setInvite('');
+    setPeer(undefined);
+    setTab('Chat');
+    seen.current=0;
+  },[accessLost]);
   const showLatest=()=>{
     setTab('Chat');setBefore(undefined);
     if(log.current) log.current.scrollTop=log.current.scrollHeight;
@@ -55,7 +63,12 @@ export default function Chat({me,room}:{me:string,room:string}) {
     t.direct ? <><LockKeyhole size={15}/> Privater Chat</> :
       <><UsersRound size={17}/> {t.people.filter(m=>m.joined).length} in der Crew</>
   )}>
-    {status}
+    {accessLost?<section className="aero-glass soc-locked">
+      <LockKeyhole size={32} aria-hidden="true"/>
+      <h2>Chat nicht verfügbar</h2>
+      {status}
+      <Link to="/rivals" className="aero-cta"><MessageSquare size={18}/> Zur Inbox</Link>
+    </section>:status}
     {!t&&!status&&<p role="status">Chat wird geladen …</p>}
     {t&&<>
       <Tabs options={['Chat','Rennen','Route','Info']} current={tab} set={setTab}/>

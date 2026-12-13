@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID, randomBytes, scrypt, timingSafeEqual, createHash} from 'node:crypto'
 import {promisify} from 'node:util'
 import {isValidDisplayName} from '../src/lib/accountProfile.ts'
-import {social, leaders} from './social.mjs'
+import {social, leaders, personalHistory} from './social.mjs'
 import {lobby} from './routeLobby.mjs'
 import {routes} from './routes.mjs'
 import {sprintRequest, attachRun} from './sprints.mjs'
@@ -78,8 +78,8 @@ export function handler(db,portal){
         return send(200,{ok:true})
       }
       if(action==='summary'){
-        const runs=user?db.prepare(`SELECT id,user_id,distance,route_id,duel_id,ms,speed,accel,steps,created,mode,eligible,CASE WHEN points IS NOT NULL AND points<>'[]' THEN 1 ELSE 0 END AS complete FROM runs WHERE user_id=? ORDER BY created DESC LIMIT 200`).all(user):[]
-        return send(200,data.historyOnly===true?{runs}:{runs,leaders:leaders(db,data.distance,user)})
+        const history=personalHistory(db,user,data.historyOnly===true)
+        return send(200,data.historyOnly===true?history:{...history,leaders:leaders(db,data.distance,user)})
       }
       if(action==='routes.list'||action==='routes.detail') return send(200,routes(db,user,action,data))
       if(!user) return send(401,{error:'Bitte anmelden'})
@@ -110,7 +110,8 @@ export function handler(db,portal){
           const route=row.route_id&&db.prepare('SELECT points FROM routes WHERE id=? AND (owner=? OR public=1)').get(row.route_id,user)
           const {rowid,...details}=row
           const {opponentMs,rival,...review}=reviewRun(db,user,row)
-          return send(200,{...details,opponentMs,rival,review,path:route?JSON.parse(route.points):undefined,points:JSON.parse(row.points||'[]')})
+          if(row.mode==='duel'&&!review.complete)details.eligible=0
+          return send(200,{...details,route_id:route?row.route_id:null,opponentMs,rival,review,path:route?JSON.parse(route.points):undefined,points:JSON.parse(row.points||'[]')})
         }
       }
       send(404,{error:'Nicht verfügbar'})

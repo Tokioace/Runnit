@@ -277,10 +277,11 @@ export default function Result(run:Run){
   const next=rematch ? '/demo?duel=1&distance='+distance
     :rival ? duelRequestPath(rival.id,distance)
     :routeId ? '/routes?id='+routeId
+    :mode==='route' ? '/routes'
     :!discipline ? '/races'
     :mode==='duel' ? '/map?distance='+distance
     :'/races?distance='+distance+'&mode='+mode
-  const nextLabel=rematch||rival?'Revanche':!routeId&&!discipline?'Sprint wählen':mode==='duel'?'Neues 1v1':'Nochmal'
+  const nextLabel=rematch||rival?'Revanche':mode==='route'&&!routeId?'Strecken':!routeId&&!discipline?'Sprint wählen':mode==='duel'?'Neues 1v1':'Nochmal'
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header className={win||!compared?'st-victory':'st-chase'}>
@@ -346,7 +347,10 @@ const historyState=(run:Stored)=>{
 export function HistoryView({userId}:Account){
   const [query,change]=useSearchParams()
   const {state}=useLocation()
+  const fromDna=!!userId && state?.runner===userId && isSprintDistance(state?.dnaDistance)
+  const back=fromDna?'/community-profile/'+encodeURIComponent(userId)+'?tab=history&distance='+state.dnaDistance:state?.fromHome?'/':'/profile'
   const [runs,set]=useState<Stored[]>()
+  const [records,setRecords]=useState<Record<number,Stored>>({})
   const [selected,open]=useState<Stored>()
   const [error,warn]=useState('')
   const [attempt,retry]=useState(0)
@@ -354,14 +358,15 @@ export function HistoryView({userId}:Account){
   const request=useRef<AbortController>()
   const distance=RECORDED_DISTANCES.find(m=>String(m)===query.get('distance'))
   const routes=!distance&&query.has('routes')
-  const archive=distance===75||runs?.some(r=>!isCourse(r)&&r.distance===75)
+  const archive=distance===75||records[75]||runs?.some(r=>!isCourse(r)&&r.distance===75)
   const options=['Alle',...SPRINT_DISTANCES.map(m=>m+' m'),...(archive?['75 m']:[]),'Routen']
   const choice=distance?distance+' m':routes?'Routen':'Alle'
   const visible=runs?.filter(r=>distance?!isCourse(r)&&r.distance===distance:!routes||isCourse(r))
   // The list is capped. Never imply that its quickest complete time is an
   // all-time PB, or compare unrelated routes which happen to be as long.
   const comparable=distance && visible ? visible.filter(r=>r.complete && (r.mode!=='duel'||r.eligible) && r.ms>0) : []
-  const fastest=comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
+  const record=distance?records[distance]:undefined
+  const fastest=record??comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
   const trend=comparable.slice(0,10).map(r=>r.ms).reverse()
   const delta=trend.length>1 ? comparable[0].ms-comparable[1].ms : null
   function close(){
@@ -376,12 +381,23 @@ export function HistoryView({userId}:Account){
     const next=new URLSearchParams()
     if(label==='Routen')next.set('routes','1')
     else if(label!=='Alle')next.set('distance',String(parseInt(label)))
-    change(next,{replace:true,state,preventScrollReset:true})
+    change(next,{replace:true,state:fromDna?{runner:userId,dnaDistance:state.dnaDistance}:state,preventScrollReset:true})
     if(selected)window.scrollTo(0,0)
   }
   useEffect(()=>{
     const c=new AbortController()
-    api('summary',{historyOnly:true},c.signal).then(r=>{if(!c.signal.aborted)set(r.runs)})
+    api<{runs:Stored[],recordRuns?:Record<number,Stored>}>('summary',{historyOnly:true},c.signal).then(r=>{
+      if(c.signal.aborted)return
+      set(r.runs)
+      setRecords(r.recordRuns??{})
+      // Treat history state only as a selection hint. Resolve the ID against
+      // this account's response, never request a foreign or stale reference.
+      if(fromDna&&state.personalRun){
+        const row=r.runs.find(r=>r.id===state.personalRun)??Object.values(r.recordRuns??{}).find(r=>r.id===state.personalRun)
+        if(row)void inspect(row)
+        else warn('Der Lauf ist nicht mehr in der aktuellen Liste.')
+      }
+    })
       .catch(()=>{if(!c.signal.aborted)warn('Verlauf nicht erreichbar.')})
     return ()=>{c.abort();request.current?.abort()}
   },[attempt])
@@ -398,12 +414,12 @@ export function HistoryView({userId}:Account){
   return <main className="aero-page st-history"><div className="aero-wrap st-stack">
     <header className="st-history-head">
       {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" onClick={close}><ArrowLeft/></button>
-        :<Link className="aero-glass" to={state?.fromHome?'/':'/profile'} aria-label={state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
+        :<Link className="aero-glass" to={back} aria-label={fromDna?'Zurück zur Runner DNA':state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
       <div><small><History size={17} aria-hidden/>{cityMode?'Demo · ':''}{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
       {selected?<time dateTime={new Date(selected.created).toISOString()}>
         {new Date(selected.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}
-      </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={'Schnellsten Lauf der Liste öffnen, '+formatRaceTime(fastest.ms)}>
-        <span><Crown size={16}/>Beste Zeit der Liste</span>
+      </time>:fastest&&<button className="st-quickest" onClick={()=>inspect(fastest)} aria-label={(record?'Persönliche Bestzeit öffnen, ':'Schnellsten Lauf der Liste öffnen, ')+formatRaceTime(fastest.ms)}>
+        <span><Crown size={16}/>{record?'Bestzeit':'Beste Zeit der Liste'}</span>
         <strong>{formatRaceTime(fastest.ms)}<Play size={16} fill="currentColor"/></strong>
       </button>}
     </header>
@@ -429,7 +445,7 @@ export function HistoryView({userId}:Account){
       {visible?.map(r=><button key={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={()=>inspect(r)}>
         <i data-mode={r.mode} aria-hidden/>
         <span>{Math.round(r.distance)} m · {modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
-        <strong>{r===fastest&&<Crown size={15} aria-label="Beste Zeit der Liste"/>}{formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
+        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{formatRaceTime(r.ms)}<small>{loading===r.id?'Lädt …':historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
     </section>
   </div></main>
 }

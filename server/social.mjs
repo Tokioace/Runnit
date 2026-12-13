@@ -62,31 +62,41 @@ function sprint(n) {
 const emptySettings = {accepts:1, listed:0, city:'', country:'', notices:1};
 const finishedRun = 'ms>0 AND distance>0';
 const knownRun = `eligible=1 AND ${finishedRun}`;
-const completeTraining = `r.mode IN ('solo','ghost') AND CASE WHEN json_valid(r.points) THEN json_array_length(r.points)>=2 ELSE 0 END`;
+const hasTrace = 'CASE WHEN json_valid(r.points) THEN json_array_length(r.points)>=2 ELSE 0 END';
+const completeTraining = `r.mode IN ('solo','ghost') AND ${hasTrace}`;
 const noBlock = 'NOT EXISTS(SELECT 1 FROM sr_blocks WHERE (actor=? AND target=u.id) OR (actor=u.id AND target=?))';
 
-// Only used for a participant's own run.read / run.review. The time was
-// already shared at the finish. Identity requires current permission, and
-// a block in either direction removes both fields on the next read.
+// History, form and prior PBs use one indexed pair check. Legacy pairs
+// predate matches and may have two-sample traces. They count personally
+// but never grant access to another runner's time or contact details.
+export const provenDuel = `(r.mode='duel' AND r.eligible=1 AND r.duel_id IS NOT NULL AND r.duel_id<>''
+  AND r.route_id IS NULL AND r.distance IN (${RECORDED_DISTANCES.join(',')})
+  AND (SELECT COUNT(*)=2 AND SUM(p.user_id<>r.user_id)=1 AND SUM(CASE
+    WHEN p.mode='duel' AND p.eligible=1 AND p.route_id IS NULL AND p.distance=r.distance
+      AND p.ms>0 AND typeof(p.ms)='integer' AND p.ms<=9007199254740991 AND json_valid(p.points)
+    THEN CASE WHEN m.id IS NULL THEN json_array_length(p.points)>=2
+      WHEN json_valid(m.payload) THEN
+        json_extract(m.payload,'$.id')=p.duel_id AND json_extract(m.payload,'$.status')='completed'
+        AND json_extract(m.payload,'$.target_distance_m')=p.distance
+        AND p.user_id IN (json_extract(m.payload,'$.host_user_id'),json_extract(m.payload,'$.challenger_user_id'))
+        AND json_array_length(p.points)>=3 AND json_extract(p.points,'$[0].ms')=0
+        AND json_extract(p.points,'$[0].m')=0 AND json_extract(p.points,'$[#-1].ms')=p.ms
+        AND json_extract(p.points,'$[#-1].m')=p.distance END
+    END)=2
+    FROM runs p LEFT JOIN matches m ON m.id=p.duel_id WHERE p.duel_id=r.duel_id))`;
+
+// null = insufficient evidence; {} = complete but no direct comparison.
+// The block and contact policy is deliberately separate from personal PBs.
 export function duelComparison(db, me, run) {
-  if (run.user_id !== me || run.mode !== 'duel' || !run.duel_id || run.route_id !== null ||
-      run.eligible !== 1 || !RECORDED_DISTANCES.includes(run.distance)) return {};
-  const match = db.prepare(`SELECT json_extract(payload,'$.host_user_id') AS host,
-      json_extract(payload,'$.challenger_user_id') AS challenger
-    FROM matches WHERE id=? AND json_valid(payload) AND json_extract(payload,'$.id')=id
-      AND json_extract(payload,'$.status')='completed' AND json_extract(payload,'$.target_distance_m')=?`)
-    .get(run.duel_id, run.distance);
-  if (!match || (match.host !== me && match.challenger !== me)) return {};
-  // Never project the other runner's samples or metrics. Check the entire
-  // result set, rather than filtering a contradictory third row out of it.
-  const pair = db.prepare(`SELECT user_id, ms AS time_ms,
-      CASE WHEN mode='duel' AND route_id IS NULL AND distance=? AND eligible=1 AND json_valid(points)
-        THEN json_array_length(points)>=3 AND json_extract(points,'$[0].ms')=0
-          AND json_extract(points,'$[0].m')=0 AND json_extract(points,'$[#-1].ms')=ms
-          AND json_extract(points,'$[#-1].m')=distance END AS complete
-    FROM runs WHERE duel_id=? LIMIT 3`).all(run.distance, run.duel_id);
-  if (pair.length !== 2 || !validateDuelResultRows(pair, match.host, match.challenger) ||
-      !pair.every(r => r.complete && Number.isSafeInteger(r.time_ms))) return {};
+  if (run.mode !== 'duel') return {};
+  const match = db.prepare(`SELECT m.id, json_extract(m.payload,'$.host_user_id') AS host,
+      json_extract(m.payload,'$.challenger_user_id') AS challenger
+    FROM runs r LEFT JOIN matches m ON m.id=r.duel_id
+    WHERE r.id=? AND r.user_id=? AND ${provenDuel}`).get(run.id, me);
+  if (!match) return null;
+  if (!match.id) return {};
+  const pair=db.prepare('SELECT user_id, ms AS time_ms FROM runs WHERE duel_id=?').all(match.id);
+  if (!validateDuelResultRows(pair, match.host, match.challenger)) return null;
   const opponent = pair.find(r => r.user_id !== me);
   const peer = db.prepare(`SELECT u.id, CASE WHEN s.listed=1 AND s.accepts=1 THEN u.name END AS name
     FROM users u LEFT JOIN sr_settings s ON s.user=u.id WHERE u.id=? AND ${noBlock}`)
@@ -192,22 +202,27 @@ export async function social({db, userId, action, data = {}}) {
         return {};
       }
       case 'social.inbox': {
-        const entries=all(`SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
+        // Removing a member keeps the crew history. Apply the same author
+        // visibility as social.thread to counts, ordering and reminders.
+        const entries=all(`WITH visible AS NOT MATERIALIZED (
+            SELECT p.id,p.room,p.author,p.at FROM sr_posts p JOIN users u ON u.id=p.author WHERE ${noBlock}
+          )
+          SELECT r.id,r.title,r.owner,r.pair IS NOT NULL AS direct,m.joined,m.muted,
           (SELECT name FROM users WHERE id=m.invitedBy) inviter,
           CASE WHEN m.joined IS NULL THEN 0 ELSE
-            (SELECT COUNT(*) FROM sr_posts p WHERE p.room=r.id AND p.id>m.seen AND p.author<>?) END unread,
+            (SELECT COUNT(*) FROM visible p WHERE p.room=r.id AND p.id>m.seen AND p.author<>?) END unread,
           CASE WHEN m.joined IS NULL THEN r.created ELSE
-            COALESCE((SELECT MAX(at) FROM sr_posts p WHERE p.room=r.id),r.created) END activity
-          FROM sr_members m JOIN sr_rooms r ON m.room=r.id WHERE m.user=? ORDER BY activity DESC`,me,me)
+            COALESCE((SELECT MAX(at) FROM visible p WHERE p.room=r.id),r.created) END activity
+          FROM sr_members m JOIN sr_rooms r ON m.room=r.id WHERE m.user=? ORDER BY activity DESC`,me,me,me,me)
           .map(({title,...r}) => {
             const peer = r.direct && members(r.id).find(m=>m.id!==me);
             return {...r,name:peer ? peer.name : title,pending:!!peer && !peer.joined};
           });
         const events=[];
-        for(const row of all(`SELECT p.room,p.id,p.body,v.choice FROM sr_posts p
+        for(const row of all(`SELECT p.room,p.id,p.body,v.choice FROM sr_posts p JOIN users u ON u.id=p.author
           JOIN sr_members m ON m.room=p.room AND m.user=? AND m.joined IS NOT NULL
           LEFT JOIN sr_votes v ON v.post=p.id AND v.user=m.user
-          WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=?`,me,now-366*86400000)) {
+          WHERE p.kind='plan' AND p.cancelled=0 AND p.at>=? AND ${noBlock}`,me,now-366*86400000,me,me)) {
           const entry=entries.find(e=>e.id===row.room);
           if(row.choice===-1) continue;
           const body=JSON.parse(row.body);
@@ -408,6 +423,33 @@ function cleanPost(n) {
   return n;
 }
 
+// History rows never include samples. Keep the route classification when
+// its author withdraws access, but omit the now unusable destination.
+const historyFields = `r.id,r.user_id,r.distance,
+  CASE WHEN r.route_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM routes t WHERE t.id=r.route_id AND (t.owner=r.user_id OR t.public=1)
+  ) THEN r.route_id END AS route_id,
+  r.duel_id,r.ms,r.speed,r.accel,r.steps,r.created,r.mode,
+  CASE WHEN r.mode='duel' THEN ${provenDuel} IS TRUE ELSE r.eligible END AS eligible,
+  ${hasTrace} AS complete`;
+
+export function personalHistory(db, me, includeRecords) {
+  const now=Date.now();
+  const runs=me ? db.prepare(`SELECT ${historyFields} FROM runs r
+    WHERE r.user_id=? AND r.created BETWEEN 0 AND ? ORDER BY r.created DESC,r.id LIMIT 200`).all(me,now) : [];
+  if(!includeRecords) return {runs};
+  // The 200-row feed is not the scope of a personal record. Rank only
+  // candidate IDs first and read the four small winning projections.
+  const records=me ? db.prepare(`WITH ranked AS (
+      SELECT r.id,row_number() OVER (PARTITION BY r.distance ORDER BY r.ms,r.created DESC,r.id) AS pos
+      FROM runs r WHERE r.user_id=? AND r.route_id IS NULL AND r.ms>0 AND r.created BETWEEN 0 AND ?
+        AND r.distance IN (${RECORDED_DISTANCES.join(',')})
+        AND ((${completeTraining}) OR ${provenDuel})
+    ) SELECT ${historyFields} FROM ranked JOIN runs r ON r.id=ranked.id WHERE ranked.pos=1`)
+    .all(me,now) : [];
+  return {runs,recordRuns:Object.fromEntries(records.map(row=>[row.distance,row]))};
+}
+
 export function leaders(db,distance=100,viewer=null) {
   init(db);
   return db.prepare(`SELECT u.name,r.user_id,MIN(r.ms) AS ms,r.distance FROM runs r
@@ -469,9 +511,10 @@ function profile({all,person,settings,me,now},data) {
   if(id!==me && !listed) return {...p,private:true};
   const own=id===me;
   const rows=all(`SELECT r.id,r.distance,r.ms,r.speed AS max_speed_mps,r.accel AS max_accel_mps2,
-    r.created,r.mode,r.duel_id,r.route_id,r.eligible, t.public AS route_public
+    r.created,r.mode,r.duel_id,r.route_id,r.eligible, t.public AS route_public,t.owner AS route_owner
     FROM runs r LEFT JOIN routes t ON t.id=r.route_id
     WHERE r.user_id=? AND ${finishedRun} AND r.created BETWEEN 0 AND ?
+    AND (r.mode<>'duel' OR ${provenDuel})
     AND (eligible=1 OR (? AND (r.mode='route' OR (${completeTraining}))))
     AND (r.route_id IS NULL OR t.public=1 OR ?)
     ORDER BY r.created DESC,r.id`,id,now,Number(own),Number(own));
@@ -542,7 +585,7 @@ function profile({all,person,settings,me,now},data) {
     },
     h2h:{wins:h2h.filter(d=>d.outcome==='won').length,losses:h2h.filter(d=>d.outcome==='lost').length,n:h2h.length},
     recent:rows.slice(0,8).map(r=>({id:r.id,mode:r.mode,distance:r.distance,ms:r.ms,created:r.created,
-      eligible:!!r.eligible,routeId:r.route_id,shareable:!r.route_id||!!r.route_public}))};
+      eligible:!!r.eligible,routeId:r.route_public||r.route_owner===me?r.route_id:null,shareable:!r.route_id||!!r.route_public}))};
 }
 
 function measuredDna(rows,duels,distance,start,end) {
