@@ -238,3 +238,7 @@ Im ersten Versuch sah der zweite Läufer nach dem Wechsel in die Einstellungen n
 ## V34 · E · Zieleinlauf und Navigation
 
 Der Bildausschnitt reicht bei den Live-Duellen bis zum Rand, die karierte Zielfläche schließt mit einer gebogenen Unterkante ab. Das Ergebnis nennt links den Duellplatz und rechts den Abstand. Der erste Entwurf beschnitt rechts das Gesicht der Läuferin. Nach der Korrektur liegt der Ausschnitt am rechten Rand des Motivs. Der Zeitvergleich ist breiter, die Ausweichdarstellung „DNA“ lässt bei 320 px den Platz für die Messwerte. Auf kurzen Displays bleibt der untere Teil des Replays scrollbar.
+
+## V35 · A · Geführte Moduswahl
+
+Zoe und Zak führen nach der Begrüßung direkt durch die Rennmodi. Wie in der Referenz steht jedem Modus sein eigenes Motiv gegenüber. Unter 696 px Höhe wechselt die hochformatige Übersicht in zwei Spalten. Im ersten Entwurf fehlten bei Solo und Ghost die Köpfe. Die Bildposition wurde für jedes Foto angepasst. Quer stehen Coach, Moduswahl und Sprechblase in getrennten Spalten. Die Testbilder des ersten Entwurfs zeigten eine Überdeckung am Kopf und am unteren Aktionsfeld.
