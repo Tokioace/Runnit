@@ -12,16 +12,20 @@ Die Nahaufnahmen sind eigens inszenierte Illustrationen nach den RUNNIT-Figuren,
 | 4–6 s | Startlicht über dem illustrierten Trio. Bei etwa 5,6 Sekunden schwingt die Kamera von der erhöhten Startansicht auf Bahnhöhe, während die Figuren abstoßen. |
 | 6–8 s | Die Kamera schwenkt mit weicher Anfahrt von hinten in eine schräge Verfolgung. Die seitlichen LED-Banden ziehen an den drei Läufern vorbei. Wasserspritzer folgen den Schritten. |
 | 8–9 s | Blickduell. Für die illustrierte Nahaufnahme pausiert die 3D-Szene. |
-| 9–11 s | Die Kamera taucht aus der Luftperspektive vor die Ziellinie. Das räumliche Band biegt sich an der Schulter und teilt sich. Nach knapp einer Sekunde folgt der illustrierte Zieleinlauf mit Konfetti. |
+| 9–11 s | Die Kamera fährt aus einer steilen Diagonale in eine tiefe Frontansicht. Zak bleibt links und Zoe rechts. Der Mittelläufer schiebt die Brust vor. Das Band reißt rund 930 ms nach Schnittbeginn. Der Gegenschwung geht mit 51 ms Versatz zwischen beiden Armen in den Jubel über. Darauf folgt der illustrierte Zieleinlauf mit Konfetti. |
 | 11–12 s | Drei Silhouetten schreiten im Gegenlicht mit eigenem langsamen Gangzyklus auf die Kamera zu. |
 | ab 12 s | Das Trio erscheint. Die Wortmarke kippt ins Bild und ein Reflex streift über das Chrom. Ab 14 Sekunden bleibt der Startknopf verfügbar. |
 
 Die Bewegungen folgen zyklischen kubischen Kurven mit stetiger Winkelgeschwindigkeit an den Stützstellen. Schultergürtel und Hüfte rotieren gegeneinander. Die Arme nehmen seitlich Raum ein und die äußeren Figuren wenden den Kopf. Die Schatten unter den Schuhen sind an die Fußhöhe gebunden. Die Beschleunigungskurve steuert die Bahn beim Start. Bandriss und Wasser sind zeitgesteuerte Effekte ohne physikalische Kollisionserkennung. Es gibt keine durchgehende Charakteranimation in Filmqualität. Die vereinfachten Sportler aus der Totalen sind für Gegenlicht ausgelegt. Nahaufnahmen dieser Geometrie, insbesondere von Gesichtern, sind zu vermeiden.
 
+Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordinaten der Körpersegmente gezeichnet. Sie benötigen keine zusätzlichen Texturen. Die Gesten und der Ausdruck folgen der gleichen Wegkurve wie das Band. Die Zielkamera der Rennvorschau bleibt separat. Im Browser die fünf Einstellungen bei 245, 610, 820, 948 und 1.065 ms nach Schnittbeginn vergleichen.
+
+Die Musikfreigabe erfolgt innerhalb der Berührung am gemeinsamen Audiokontext. Mit `node scripts/street-qa-intro-audio.mjs` lokal die gesperrte Wiedergabe simulieren. Musik muss auch bei stummen Rennsignalen starten. Der Musikschalter bleibt wie bisher die übergeordnete Freigabe des Introtons. Den stummen Fall auch bis nach dem Startknopf prüfen.
+
 ## Kosten des aktuellen Bildaufbaus
 
 - Sechs WebP-Dateien im Hochformat zusammen 1.325.616 Byte, davon 382.634 Byte für das finale Motiv. Das Intro lädt jeweils die nächste Einstellung vor. Der Auftakt verwendet den Bahnhintergrund ein zweites Mal. Im Querformat gibt es ein zusätzliches Panoramamotiv. Das Menü erzwingt beim regulären Wiedereinstieg keinen erneuten Abruf der Sequenz.
-- Der isolierte Vite-Build lädt etwa 5,1 kB JavaScript für den Schnitt und 4,7 kB CSS nach gzip. Die 3D-Szene nutzt weitere 8,3 kB JavaScript, die sie mit dem Ghost der Rennvorschau teilt. Gemeinsame Ressourcen, HTTP-Overhead und bereits vorhandene Hintergrundmusik kommen hinzu.
+- Der isolierte Vite-Build lädt in V23 4,26 kB JavaScript für den Schnitt und 5,55 kB CSS nach gzip. Die 3D-Szene nutzt weitere 10,73 kB JavaScript, die sie mit dem Ghost der Rennvorschau teilt. Gemeinsame Ressourcen, HTTP-Overhead und bereits vorhandene Hintergrundmusik kommen hinzu.
 - Ein WebGL2-Kontext zwischen Start und Lichtblende. Maximal 940 Pixel Höhe, maximal 1,6-fache Pixeldichte, rund 30 Zielbilder pro Sekunde, höchstens sieben Draw Calls pro Bild, statische Puffer und eine Gelenkpalette. Ohne WebGL2 oder nach Kontextverlust übernimmt die artikulierte SVG-Laufbewegung die Verfolgung. Start und Ziel bleiben dann illustriert. Eine zweiteilige 2D-Animation aus kariertem Stoff ersetzt das 3D-Zielband.
 - Die Sichtbarkeit steuert die Animation. Die Anzeige pausiert im Blickduell. Vor der finalen Wortmarke werden die Grafikpuffer freigegeben. Die Zeitsteuerung hat keinen Zugriff auf GPS, IMU, Rennmessung oder Ergebnisse.
 - Dateigrößen sind keine Messung des RAM-Verbrauchs. Das Startbild allein benötigt als unkomprimiertes RGBA-Bild etwa 6 MiB. Bildcache, GPU-Speicher, Akkulast, Audiofreigabe und tatsächliche Bildrate auf dem iPhone bleiben separat zu prüfen.

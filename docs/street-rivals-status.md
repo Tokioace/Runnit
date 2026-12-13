@@ -1,15 +1,21 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V22 · Code der Web-App `f030ec27` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V23 · Code der Web-App `d38f14d0` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V22
+## Aktueller Prüfstand V23
+
+- Das Intro zeigt die Zielgerade aus der Luft und fährt vor die drei Figuren. Der führende Runner drückt die Brust vor, öffnet beim Bandriss versetzt die Arme und jubelt. Trikotmuster, Visierspiegelung und Ausdruck folgen der Bewegung. Der Anschluss an die Illustration bleibt als Stilwechsel erkennbar.
+- Musik lässt sich auch bei stummen Rennsignalen durch eine Berührung freigeben. Die simulierte Audiosperre in Chromium prüft den ersten Start, erneutes Aktivieren und das Ausbleiben stummer Effektquellen. Bei deaktivierter Musik und stummen Rennsignalen kein Audiokontext und kein MP3-Abruf bis zum Start. Die iOS-Unterbrechung durch Telefonate und realer Ton bleiben offen.
+- Neun Schnitte, Rückfall, reduzierte Bewegung, Vorschau, Stimmen und Streckenablauf lokal geprüft. TypeScript, beide Builds und 1.711 Tests bestanden. Nach dem letzten Wegfall der stummen Effektquellen wurden Street-Build, TypeScript, Intro, Musik und Vorschau wiederholt. Neun Tests am gepackten Server. Vercel-Staging liefert das gebaute Einstiegsskript für /intro, /runner, /city/ und /routes. Die Vorschau enthält auch V22. Temporäre Testkonten haben keine zugesicherte Dauerhaftigkeit.
+- Nächster Schritt im isolierten Zweig ist der Schutz der Standortabfrage beim Wechsel in den Hintergrund und nach Rückkehr. Lokal simuliert war die letzte Position bei der Anfrage vor Sitzungsbestätigung noch enthalten. Die Demo-Karte benötigt separat vom echten 1v1 am Luftbild verankerte Markierungen.
+
+## V22
 
 - Creator mit überarbeiteten Gesichtsprofilen, Haaransatz, Locken, Brillenbügeln, Saumschatten und Schuhmustern. Die Detailansicht dreht den tatsächlichen Schuh. „Am Runner“ zeigt das Outfit. Speichern aus dieser Ansicht erzeugt weiterhin die Figur für das Profil. Kurze Displays behalten Platz für die Speicheraktion.
 - Beide Builds, TypeScript und 1.711 Tests bestanden. Lokale Chromium-Prüfungen mit WebGL 2 per Software, Kontextverlust und 2D-Rückfall. Creator auf sechs Größen von 320 × 504 bis 440 × 956. Synthetische Touch-Gesten in 320 × 504, 559, 568, 590 und 591 px Höhe erreichen den letzten Artikel und die letzte Kategorie ohne Verschiebung der Seite. Das kürzeste Display braucht teils zwei Wischgesten.
 - Stilisierte WebGL-Figur mit sichtbaren Grenzen bei Ohren, Haaren, Händen und Mimik. Keine reale Messung von Bildrate, Speicher, Laufzeit oder Wärme auf iPhones. Technische Entscheidungen und Produktionsbedarf im [3D-Studio](street-studio.md).
-- Nächster Schritt im isolierten Zweig ist der Zielkontakt des Introfilms in der Frontansicht. Die Musikfreigabe getrennt von stummen Rennsignalen unter unterbrochenem Audiokontext prüfen.
 
 ## V21
 
@@ -119,7 +125,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V22 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V23 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
