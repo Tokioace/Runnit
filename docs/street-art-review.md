@@ -442,3 +442,7 @@ Der blockierte Start erklärt die nötige Freigabe. Bei schwachem Empfang ersetz
 ## V85 · Rivalen im Duell und im Chat
 
 Freigegebene Spitznamen erscheinen mit einer schrägen Wortmarke, Bogenlicht und Zielflagge. Farbwahl bleibt über die Ansichten stabil. Bis zu 24 Zeichen auf beiden Seiten geprüft. Auf kleinem Bildschirm dürfen Namen drei Zeilen belegen. Vorher und nachher in RUNNIT-Vergleich-v85.pdf.
+
+## V86 · Gleiche Liste mit weniger Ressourcen
+
+Die Streckenskizzen bleiben lokal aus der gespeicherten Linie berechnet. Beim ersten Öffnen der Liste braucht die App keine Kacheln und kein WebGL. Bildgleichheit an drei Formaten mit der identischen Testliste geprüft.
