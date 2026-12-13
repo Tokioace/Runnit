@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V49 · Code der Web-App `0a1cfc76` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V50 · Code der Web-App `eb2365a3` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V49
+## Aktueller Prüfstand V50
+
+- Street nutzt fünf lokal erzeugte Oberflächen für Wohngebiete, Wasser, Parks und zwei Fassadenvarianten. Alle verwenden die bereits geladenen Vektorgeometrien. Die Rohbilder umfassen zusammen maximal 56 KiB. Der tatsächliche Speicherverbrauch einschließlich WebGL-Atlas und Multisampling ist höher. Kantenglättung für die Duellkarte nur bei Pixeldichte unter 2 angefordert.
+- Im lokalen Browser echte 2D- und 3D-Kamera mit fiktivem Vektorviertel und simuliertem GPS bei 390 × 844 und 320 × 504, jeweils mit einfacher und doppelter Pixeldichte geprüft. Zwei visuelle Korrekturen nach unabhängiger Kritik. GPS-Ersatzanzeige, Fußwege, Speichern, falscher Startpunkt, Testlauf und Abbruch bestanden. TypeScript, 1.728 Tests und beide Builds grün. Die Renderzeit auf dem iPhone und reale Kartenkacheln sind offen.
+- Nächster Schritt im isolierten Zweig ist ein ohne langes Drücken auffindbarer und mit Tastatur bedienbarer Startpunkt für die Duellkarte.
+
+## V49
 
 - Nach einem vorübergehenden Positionsfehler kann eine höchstens eine Sekunde alte erste Messung aus der laufenden Anfrage als gelber Kartenpunkt erscheinen. Nach 20 Sekunden verschwindet er. Eine einzelne zusätzliche Abfrage ohne Cache kann die Position bestätigen. Die Kamera folgt ihr einmal, außer nach manuellem Verschieben. Die Kartendarstellung kann dabei wie bei jedem Schwenk entsprechende Kartenkacheln nachladen.
 - Unabhängige Prüfung und Bildvergleich bei 320 × 504. Im lokalen Browser über 1 km versetzter Folgepunkt, abgelaufene Messung, ausbleibende Daten, Berechtigungswechsel, Tabwechsel, Lobby, Countdown, Abbruch, Sessionverlust und vier 1v1-Angebotsszenarien geprüft. 1.727 Tests, neun gebündelte API-Tests, TypeScript und beide Builds bestanden. Die Sensorwerte wurden simuliert. Der Fehler auf einem echten iPhone bleibt zu prüfen.
-- Nächster Schritt im isolierten Zweig ist die visuelle Kontrolle der 2D- und 3D-Karte mit reproduzierbaren lokalen Vektorkacheln.
 
 ## V48
 
@@ -265,7 +270,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V49 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V50 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
