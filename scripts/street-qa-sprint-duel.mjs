@@ -262,6 +262,42 @@ try{
       'after acknowledgement the unload warning must be removed')
     await page.screenshot({path:join(folder,'result-'+i+'.png')})
   }))
+  if(!uncertain&&process.env.STREET_QA_FINISH_NAV==='1'){
+    for(const [index,runner] of runners.entries()){
+      const page=runner.page
+      const finish=page.locator('.race-arcade-finish')
+      const panel=finish.locator('.st-result')
+      const next=panel.getByRole('link',{name:index?'Neues 1v1':'Revanche mit '+b.name+' anfragen'})
+      await next.waitFor()
+      const back=finish.getByRole('button',{name:'Ergebnis schließen und zur Karte'})
+      await panel.getByText((index+1)+'. Platz · 1v1',{exact:true}).waitFor()
+      if(index===1)await panel.getByText(distance+' m-Rangliste',{exact:true}).waitFor()
+      for(const [width,height] of [[320,504],[375,667],[430,932],[390,844]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+        await page.screenshot({path:join(folder,'podium-'+index+'-'+width+'.jpg'),quality:91})
+        const position=await back.boundingBox()
+        assert.ok(position.y>=0&&position.y+position.height<=height&&position.height>=44)
+        assert.ok(await back.evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(box.x+22,box.y+22))
+        }),'back button obscured')
+        const bounds=await next.boundingBox()
+        assert.ok(bounds.y+bounds.height<=height,'next race out of view')
+        assert.ok(await finish.evaluate(el=>el.scrollWidth===el.clientWidth))
+      }
+      if(index===0){
+        await back.click()
+        await finish.waitFor({state:'detached',timeout:2500})
+      }else{
+        await next.click()
+        await finish.waitFor({state:'detached',timeout:2500})
+        assert.equal(new URL(page.url()).pathname,'/map')
+        assert.equal(new URL(page.url()).searchParams.get('distance'),String(distance))
+      }
+    }
+    console.log('PASS next 1v1 from live finish on same map path')
+  }
   for(const runner of [a,b]){
     const {runs}=await runner.call('summary',{})
     assert.equal(runs.length,1)

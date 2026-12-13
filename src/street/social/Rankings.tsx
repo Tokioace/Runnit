@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { cityMode } from '../city/mode';
 import Runner from '../motion/Runner';
 import { CalendarDays, Crown, Globe2, MapPin, Swords, UsersRound, Flag, Landmark } from 'lucide-react';
-import { Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
+import { comparisonTime, Badge, DuelLink, Login, Screen, Tabs, socialDistance, distanceLabels, profilePath, sec, useSocial, type Account, type Person } from './shared';
 
 type Score = Person & {ms:number,rank:number,city:string,country:string};
 type Group = {id?:string,label:string,n:number,ms:number};
@@ -100,9 +100,9 @@ function Match({mine,rival,distance,profile,board}:{board:{scope:string,season:b
   return <section className="aero-glass soc-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
     <div className="soc-duo">
       <Link {...profile(mine)}><Runner userId={mine.id} head className="soc-badge"/>
-        <span>Du<strong>{sec(mine.ms)}</strong></span></Link>
+        <span>Du<strong>{comparisonTime(mine.ms,gap)}</strong></span></Link>
       <b aria-hidden>VS</b>
-      <Link {...profile(rival)}><span>{rival.name}<strong>{sec(rival.ms)}</strong></span>
+      <Link {...profile(rival)}><span>{rival.name}<strong>{comparisonTime(rival.ms,gap)}</strong></span>
         <Badge name={rival.name}/></Link>
     </div>
     <div className="soc-pressure">

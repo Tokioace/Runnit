@@ -1,4 +1,5 @@
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
+import { ArrowLeft } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
@@ -228,6 +229,7 @@ export default function DuelFinishScreen({
   const showFinishStage = streetFinish && !comparable && (
     status === 'loading' || status === 'matched' || (status === 'completed' && (!completed || !!traceAtRisk))
   );
+  const podium = !!confirmed && !traceAtRisk;
   const resultTitle = isDemo ? 'TESTLAUF!' : outcome === 'won' ? 'DU GEWINNST!'
     : outcome === 'lost' ? 'DU VERLIERST!' : outcome === 'tie' ? 'UNENTSCHIEDEN!'
       : status === 'abandoned' ? 'DUELL ABGEBROCHEN!'
@@ -277,11 +279,16 @@ export default function DuelFinishScreen({
 
   return (
     <div className="race-arcade-screen race-arcade-finish"
-      data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
+      data-podium={podium || undefined} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        <div className="race-arcade-topline"><span>RUNNIT // RACE RESULTS</span><span>{showFinishStage ? '1V1 · '+targetDistanceM+' M' : '1V1'}</span></div>
+        {podium ? <div className="st-finish-nav">
+          <button type="button" className="aero-glass" onClick={onClose} aria-label="Ergebnis schließen und zur Karte">
+            <ArrowLeft size={24} aria-hidden/>
+          </button>
+          <img alt="RUNNIT" src="/street/wordmark.svg"/>
+        </div> : <div className="race-arcade-topline"><span>RUNNIT // RACE RESULTS</span><span>{showFinishStage ? '1V1 · '+targetDistanceM+' M' : '1V1'}</span></div>}
         {showFinishStage && <div className="st-wait-hero">
           <div className="st-verdict">
             <h2 id="duel-finish-title">Im Ziel</h2>
@@ -293,13 +300,13 @@ export default function DuelFinishScreen({
           stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
         {showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
-          <Result userId={userId} id="" duelId={duelId} mode="duel" distance={targetDistanceM}
+          <Result onExitDuel={podium ? onClose : undefined} userId={userId} id="" duelId={duelId} mode="duel" distance={targetDistanceM}
             ms={mine.time_ms} points={consistent ? replay.points : undefined}
             speed={mine.max_speed_mps} accel={mine.max_accel_mps2} steps={mine.steps_count}
             opponentMs={comparable ? other.time_ms : undefined} />
-          <p className="race-arcade-finish-note" role="status">{comparable
-            ? 'Lokaler Testvergleich · keine offizielle Wertung.'
-            : 'Vergleich offen. Erst wenn beide GPS-Verläufe vollständig vorliegen, gibt es eine Testwertung.'}</p>
+          {!comparable && <p className="race-arcade-finish-note" role="status">
+            Vergleich offen. Für die Testwertung müssen beide Laufspuren vorliegen.
+          </p>}
           {!consistent && !hasReceipt && <p className="race-arcade-finish-note">Auf diesem Gerät ist kein vollständiger GPS-Verlauf für das Replay verfügbar.
             {replayIssue && <> {replayHelp[replayIssue]}</>}
           </p>}
@@ -365,7 +372,8 @@ export default function DuelFinishScreen({
           </div>
         )}
         <p className="race-arcade-finish-note">
-          GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.
+          {podium ? 'GPS und Zeitmessung experimentell · Keine offizielle Wertung' :
+            'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
         </p>
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
@@ -382,7 +390,7 @@ export default function DuelFinishScreen({
           </div> : <button type="button" className="race-arcade-link" onClick={() => setConfirmLeave(true)}>
             Zur Karte ohne Bestätigung
           </button>
-        ) : completed ? (
+        ) : podium ? null : completed ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             ERGEBNIS SCHLIESSEN · ZUR KARTE »
           </button>

@@ -27,6 +27,11 @@ export type Post = {
 export type Result={id:string,distance:number,ms:number,mode:Mode,created:number,eligible?:boolean|number,shareable?:boolean};
 export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,listed:boolean,posts:Post[],people:(Person & {joined?:number})[]};
 export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
+// Keep the decimal places consistent within a photo finish. This is
+// the stored difference, not a claim about sensor accuracy.
+export function comparisonTime(ms:number,gap:number) {
+  return gap>0&&gap<10 ? (ms/1000).toFixed(3).replace('.',',')+' s' : sec(ms);
+}
 export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 // Social views default to the 60 m table. Preserve a deliberate sprint choice

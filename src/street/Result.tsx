@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Maximize2, X, Pause, Play, RotateCcw, Share2, Timer, Trophy } from 'lucide-react'
 import { api } from './api'
 import FormGraph from './social/FormGraph'
-import { duelRequestPath, type Person } from './social/shared'
+import { comparisonTime, duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
@@ -22,7 +22,7 @@ import './ui/finish.css'
 
 type Review = {complete:boolean,pb?:number|null,rank?:number,previous?:number|null,rival?:Person}
 type Run = {
-  rival?:Person,review?:Review,
+  rival?:Person,review?:Review,onExitDuel?:()=>void,
   userId:string,id:string,distance:number,ms:number,mode:'solo'|'ghost'|'duel'|'route',
   speed?:number|null,accel?:number|null,steps?:number|null,opponentMs?:number|null,points?:Progress[],
   path?:Point[], duelId?:string, routeId?:string, historic?:boolean, pendingDuel?:boolean
@@ -251,7 +251,7 @@ async function share(run:Run){
   chrome.addColorStop(.74,'#fff')
   chrome.addColorStop(1,'#9bdbff')
   c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
-  c.fillText(formatRaceTime(run.ms),60,885,732)
+  c.fillText(comparisonTime(run.ms,Math.abs((run.opponentMs??run.ms)-run.ms)),60,885,732)
   c.fillStyle='#fff'
   c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  Web-Beta  ·  ungeprüft',68,988)
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
@@ -264,7 +264,7 @@ async function share(run:Run){
 const modeNames={route:'Street Routes',duel:'1v1',solo:'Solo',ghost:'Ghost'}
 
 // The timer shows centiseconds. Never round a non-zero lead to “0,00 s”.
-const margin=(ms:number)=>raceCentiseconds(ms)===0?'< 0,01 s':formatRaceTime(ms)
+const margin=(ms:number)=>ms>0&&ms<10?ms+' ms':formatRaceTime(ms)
 
 export default function Result(run:Run){
   const {id,duelId,mode,distance,ms,opponentMs,routeId,historic}=run
@@ -320,7 +320,7 @@ export default function Result(run:Run){
   },[sound,historic,compared,win,kind,record,complete,delta])
   const gap=typeof pb==='number'?ms-pb:null
   const focus=win?margin(delta)+' Vorsprung':compared
-    ? delta===0?'Auf die Millisekunde gleich':margin(delta)+' bis zum Gleichstand'
+    ? delta===0?'Auf die Millisekunde gleich':margin(delta)+' Rückstand'
     :review?.complete&&pb===null?'Erste Zeit über '+Math.round(distance)+' m'
     :gap>0?margin(gap)+' bis zur Bestzeit':''
   const hasBest=typeof pb==='number'&&!record
@@ -340,15 +340,17 @@ export default function Result(run:Run){
     :mode==='duel' ? '/map?distance='+distance
     :'/races?distance='+distance+'&mode='+mode
   const nextLabel=rematch||rival?'Revanche':mode==='route'&&!routeId?'Strecken':!routeId&&!discipline?'Sprint wählen':mode==='duel'?'Neues 1v1':'Nochmal'
+  const place=mode==='duel'&&compared&&delta>0?(win?1:2):null
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
-    <header className={win||!compared?'st-victory':'st-chase'}>
+    <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
       <small><Flag size={15} aria-hidden/> {modeNames[mode]} · {Math.round(distance)} m · {cityMode?'Demo':'Web-Beta'}</small>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
         sound={sound}/>}
       <div className="st-verdict" role="status" aria-atomic="true">
-        <h2>{heading}</h2><b>{formatRaceTime(ms)}</b>
-        {focus&&<span className="st-gap">{win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
+        <h2>{heading}</h2><b>{comparisonTime(ms,delta)}</b>
+        {focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
+          {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
       </div>
     </header>
     {record&&<div className="st-record"><Trophy size={20} aria-hidden/>Neue Bestzeit!{pb!==opponentMs&&<strong>{margin(pb-ms)} schneller</strong>}</div>}
@@ -364,12 +366,12 @@ export default function Result(run:Run){
             {delta>0&&time===Math.min(ms,opponentMs)&&<Crown size={14} fill="currentColor" aria-hidden/>}
           </strong>
           <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
-          <b>{formatRaceTime(time)}</b>
+          <b>{comparisonTime(time,delta)}</b>
         </div>)}
       </section>}
       {progress&&<dl className="st-standing aero-glass">
         {review?.rank&&<div>
-          <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':'Testrang im Ziel'}</dt>
+          <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':routeId?'Streckenrang':Math.round(distance)+' m-Rangliste'}</dt>
           <dd>{review.previous&&review.previous!==review.rank?<span>#{review.previous} → </span>:null}#{review.rank}</dd>
         </div>}
         {hasBest&&<div>
@@ -378,7 +380,7 @@ export default function Result(run:Run){
         </div>}
       </dl>}
       <Link className="st-metrics aero-glass" to={profile}>
-        <span className="st-dna"><img src="/street/finish-helix.webp" width={39} height={52} alt=""/>Runner DNA</span>
+        <span className="st-dna"><img src="/street/finish-helix.webp" width={39} height={52} alt=""/><b><em>Runner </em>DNA</b></span>
         {speed!==null&&<span><small>{run.speed>0?'Spitze':'Durchschnitt'}</small>{speed.toFixed(1).replace('.',',')} km/h</span>}
         {run.steps>0&&<span><small>Schritte</small>{run.steps}</span>}
         <ChevronRight size={17} aria-hidden/>
@@ -386,7 +388,12 @@ export default function Result(run:Run){
     </div>
     <div className="st-duo">
       {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>}
-      <Link className="aero-cta" to={next} state={rematch?{rematch,fromPicker:true}:undefined}
+      <Link className="aero-cta" to={next} onClick={e=>{
+        // A new duel can have exactly the same map URL. Retire the result
+        // only for a normal in-tab activation, never for a new tab.
+        if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented)
+          run.onExitDuel?.()
+      }} state={rematch?{rematch,fromPicker:true}:undefined}
         aria-label={rival?'Revanche mit '+rival.name+' anfragen':undefined}><RotateCcw size={16}/>{nextLabel}</Link>
     </div>
     {note&&<p role="status">{note}</p>}

@@ -37,6 +37,7 @@ await page.route('**/*',r=>{
     return r.fulfill({json:{runs:rows,recordRuns:summaries>=3?{60:priorRecord}:undefined}})
   }
   if(action==='run.read'){
+    if(data.id==='prior')return r.fulfill({json:{...rows.at(-1),opponentMs:8041,review:{complete:true,pb:null}}})
     reads.push(data.id)
     return r.fulfill({json:{...[...rows,priorRecord].find(r=>r.id===data.id),review:{complete:true,pb:null}}})
   }
@@ -119,6 +120,13 @@ try{
   await el('.st-verdict').waitFor()
   assert.match(await el('.st-verdict').innerText(),/7,92 s/i)
   assert.deepEqual(reads,['archived','road','old-pb'])
+  await el('.st-history-head button').tap()
+  await el('.st-ledger button').last().tap()
+  await el('.st-result header[data-place="1"]').waitFor()
+  assert.match(await el('.st-verdict').innerText(),/8,040 s/i)
+  assert.match(await el('.st-race-pair').innerText(),/8,041 s/i)
+  assert.match(await el('.st-gap').innerText(),/1 ms Vorsprung/i)
+  await shot('photo-finish')
   assert.deepEqual(errors,[])
   console.log('PASS City personal best, incomplete duels, missing traces, equal-length route, archive, empty state and retry')
 }finally{await browser.close()}
