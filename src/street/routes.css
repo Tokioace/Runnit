@@ -705,3 +705,41 @@
   .rt-page .rt-actions {gap:4px}
   .rt-page .rt-actions .aero-glass {font-size:clamp(.77rem,2.2vw,1rem)}
 }
+
+/* On a short phone show the start controls before record details. Keep
+   the complete 44px map toolbar and a separate, visible recovery action. */
+@media (max-height:650px) {
+  .rt-page[data-route-view=detail] .aero-wrap {gap:5px}
+  .rt-page[data-route-view=detail] .rt-route-title {gap:4px}
+  .rt-page[data-route-view=detail] .rt-times {order:1}
+  .rt-page[data-route-view=detail] .rt-starts~* {order:2}
+  .rt-page .rt-starts:has([aria-label]) {grid-template-columns:1fr 1.15fr 44px}
+  .rt-page .rt-starts:has([aria-label])>:first-child {grid-column:auto}
+  .rt-page .rt-starts:has([aria-label]) a:not([aria-label]) svg {display:none}
+}
+@media (min-width:540px) and (max-height:530px) and (orientation:landscape) {
+  .rt-page[data-route-view=detail] .aero-wrap:has(.rt-route-title) {
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    gap:5px 10px;width:min(100%,1024px);align-items:center;
+  }
+  .rt-page[data-route-view=detail] .aero-wrap>* {grid-column:1/-1}
+  .rt-page[data-route-view=detail] .aero-wrap>.rt-route-title {grid-column:2;grid-row:1}
+  .rt-page[data-route-view=detail] .rt-view {display:contents}
+  .rt-page[data-route-view=detail] .rt-view .rt-map {
+    grid-area:1/1/4/2;
+    height:clamp(226px,calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top))),345px)
+  }
+  .rt-page[data-route-view=detail] .rt-view>:is(.rt-retry,.rt-attribution) {grid-column:2}
+  .rt-page[data-route-view=detail] .rt-view>.st-note {grid-column:1/-1;order:1}
+  .rt-page[data-route-view=detail] .aero-wrap>.rt-starts {grid-area:2/2}
+  .rt-page[data-route-view=detail] .rt-titlebar:not(:has(a:nth-of-type(2))) {grid-template-columns:44px minmax(0,1fr)}
+  .rt-page[data-route-view=detail] .rt-venue h1 {font-size:clamp(1.13rem,3.3vw,1.58rem)}
+  .rt-page[data-route-view=detail] .rt-venue p {font-size:.81rem}
+  .rt-page[data-route-view=detail] .rt-spec svg {display:none}
+  .rt-page[data-route-view=detail] .rt-spec span {font-size:.84rem}
+}
+@media (min-width:540px) and (max-width:740px) and (max-height:530px) and (orientation:landscape) {
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label]) {grid-template-columns:1fr 44px}
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label])>:first-child {grid-column:1/-1}
+  .rt-page[data-route-view=detail] .rt-starts:has([aria-label]) a {min-height:44px}
+}

@@ -54,14 +54,27 @@ try{
   await shot('small')
   assert.equal(await board.locator('[data-own] bdi').textContent(),'Du')
   assert.equal(await board.locator('.sr-crest').count(),3)
-  for(const width of [320,375,390,430,568,844]){
-    await page.setViewportSize({width,height:width>500?390:844})
-    const actions=page.locator('.rt-starts a')
-    const [solo,duel,share]=await actions.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()))
+  await page.locator('.rt-map[data-map=offline]').waitFor()
+  const problems=[]
+  for(const [width,height] of [[320,504],[320,844],[375,560],[390,680],[390,844],[430,932],[844,390],[568,390],[568,320]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>{window.scrollTo(0,0)})
+    await page.waitForTimeout(600)
+    await shot('detail-'+width+'-'+height)
+    const covered=await page.locator('.rt-starts a,.rt-map-tools button,.rt-retry button,.rt-locate').evaluateAll(nodes=>nodes.filter(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height<44||r.width<44||r.top<0||r.right>innerWidth+1||
+        r.bottom>document.querySelector('.aero-base').getBoundingClientRect().top+1||
+        !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }).map(el=>el.getAttribute('aria-label')||el.innerText))
+    if(covered.length)problems.push([width,height,covered])
+    const [solo,duel,share]=await page.locator('.rt-starts a').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()))
     assert.equal(duel.y,share.y)
-    assert.ok(share.width>=44&&share.height>=44)
-    if(width>360)assert.equal(solo.y,duel.y)
+    // Keep the 44px share action next to the duel in the half-width landscape column.
+    if(width===568 || (width===320&&height>650))assert.ok(solo.bottom<duel.top)
+    else assert.equal(solo.y,duel.y)
   }
+  assert.deepEqual(problems,[])
   console.log({finish,ranks,times,best})
   assert.deepEqual(issues,[])
   assert.match(selectedTime,/10,001 s/)
