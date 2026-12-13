@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V106 · Code der Web-App `ed2aba16` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V107 · Code der Web-App `66a11686` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V106
+## Aktueller Prüfstand V107
+
+- Die drei Startaktionen bleiben auf kurzen Displays vor den Rekorden. Bei Querformat stehen Karte und Bedienelemente nebeneinander. In der ersten Variante drückte der Titel bei 568 × 320 die Wiederholung der Kartensuche nach unten. Titelbreite und Anordnung korrigiert.
+- Lokaler Street-Build. Chromium mit simulierten Streckendaten und blockierten externen Kacheln. Bei vier von sieben Größen lagen vor der Korrektur Tasten unter der Navigation. Nachher neun Größen von 320 × 504 bis 844 × 390 mit mindestens 44 px großen Bedienelementen. precision, route-history, route-ghost bestanden. Extralange Streckennamen und reale iPhone-Einzüge separat prüfen.
+- Nächster Schritt im isolierten Zweig ist die Absicherung der Kartenvorschau mit langen Streckennamen und geringer Displayhöhe.
+
+## V106
 
 - Ergebnis, bisherige Bestzeit und der zugehörige Eintrag im Verlauf verwenden bei 1 bis 9 ms Unterschied dieselbe Präzision. Dasselbe gilt für Zeiten in der Streckenübersicht. Weder GPS-Genauigkeit noch Platzierung aus der Anzeige ableiten.
 - Bei 102 gleich schnellen Testkonten verdrängte die eigene Historie in der Vorschau einen Eintrag am Ende der Top 100. Vor der Begrenzung nun dieselbe Sortierung wie in der Anzeige. Eigene Historie und gewählter Ghost bleiben verfügbar. Keine Schemaänderung und keine produktiven Zugriffe.
 - Chromium mit lokalen Daten für precision, result, ledger, route-history, route-ghost. TypeScript, beide Builds, 1.750 Tests einschließlich der Audio-Korrekturen und 10 Tests am gebündelten Dienst bestanden. Die neue Grenzfallprüfung der Top 100 scheiterte vor der Änderung und bestand danach. Kein realer Sensor- oder iOS-Test.
-- Nächster Schritt im isolierten Zweig ist die kompakte Streckenansicht bei geringer Displayhöhe und fehlenden Kartenkacheln.
 
 ## V105
 
@@ -558,7 +563,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V106 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V107 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
