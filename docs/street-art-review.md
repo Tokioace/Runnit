@@ -346,3 +346,7 @@ Nach der Rückkehr zur App fehlte bei einem vorübergehenden Verbindungsfehler d
 ## V61 · Titel und Direkteinstiege
 
 Die unabhängige Prüfung identifizierte harte seitliche Bildkanten bei quadratischen Ansichten, einen Textumbruch im Startknopf bei 640 × 560 und einen Lichtbogen über dem Gesicht des mittleren Athleten im Querformat. Drei Entwürfe wurden in der Browseransicht verglichen. Die Figurengruppe reicht jetzt bis in die Arena. Die Logo- und Tastenbreiten folgen der verfügbaren Höhe. Bei 320 × 504 sitzen die Symbole wieder über den ungeteilten Bezeichnungen. Die Kontrolle umfasst die exakte Grenze bei 720 × 600.
+
+## V62 · Modus und Distanz
+
+Im Querformat bleibt die Bahn links im Bild, rechts sitzen die Modustasten. Vorher endete das Bild bei 568 × 320 mitten in der Moduswahl. Die Gastansicht setzt den grünen Akzent jetzt auf das tatsächlich ausgewählte Angebot. Nach dem ersten Durchlauf Blasensitz korrigiert und den Zwei-Zeilen-Fuß der Demo separat vermessen.

@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V61 · Code der Web-App `cfbe15a4` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V62 · Code der Web-App `ef4caea6` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V61
+## Aktueller Prüfstand V62
+
+- Bei 568 × 320 verdeckte das Dock die Moduswahl. In der neuen Zweispaltenansicht bleiben Distanz, Modus und Startaktionen gleichzeitig erreichbar. Der Trainer ersetzt kurz das Logo. Die Gästeaktion markiert den gewählten Modus. Ein eigener Rekord wird Gästen im Ghost-Modus nicht mehr suggeriert.
+- 54 Kombinationen in Chromium über Tipp, Mittelpunkt, Mindestgröße und stabile Distanzleiste geprüft. Authentifizierung im Picker-Test simuliert. Vorschau, Registrierung am lokalen Server, TypeScript, beide Builds und 1.732 Tests bestanden. Nach dem unabhängigen Review die Blase bei 320 px und den Gasttext korrigiert und den Picker-Test wiederholt. Kein physischer Gerätetest.
+- Nächster Schritt im isolierten Zweig ist die Absicherung der Bahnsuche beim Verlassen des Tabs.
+
+## V61
 
 - Der Startbildschirm blendet das Hauptmotiv im Tabletformat in die Arena ein. Die vier Wege unter dem Startknopf bleiben bei 320 × 504 getrennt. Die Querformat-Ansicht verlegt den Lichtbogen nach rechts. Kein zusätzliches Bild und kein weiterer Decoder.
 - Zehn reduzierte Größen, alle neun Einstellungen, normaler Ablauf, Sprung, Replay, WebGL sowie 2D-Pfad lokal gerendert. Bedienelemente per Mittelpunkt, Mindesthöhe und Zeilenanzahl geprüft. TypeScript, beide Builds, 1.732 Tests und neun Tests am gebündelten Server bestanden. Die neue Komposition ersetzt keine vollständige Figurensimulation für alle Intro-Einstellungen.
-- Nächster Schritt im isolierten Zweig ist die kompakte Rennwahl. Auf 568 × 320 verdeckt die Dockleiste die Modustasten und die Hauptaktion liegt außerhalb des sichtbaren Bereichs.
 
 ## V60
 
@@ -328,7 +333,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V61 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V62 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
