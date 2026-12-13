@@ -410,3 +410,7 @@ Die vorgeschlagene Strecke liegt direkt in Elenas Nachricht. Der Crew-Kopf verbi
 ## V77 · Verpasster Start
 
 Das erste Rendering zeigte nach abgelaufener Frist zwei grüne READY-Signale. Die zweite Fassung zeigt die Paarung in den Teamfarben, einen bernsteinfarbenen Hinweis und zwei bewusst getrennte Ausgänge. Bestätigung auch bei 320 × 504, 568 × 320 und 844 × 390 erreichbar. Bei ausstehender Kontoprüfung ersetzt eine Warteanzeige das Startsignal.
+
+## V78 · Direkter Kartenaufruf
+
+Ein zusammenhängender Chromrand, der schräge aktive Reiter und die schmalen Trennlinien verbinden die Menüpunkte. Die Fläche hinter dem Dock bleibt undurchsichtig. Bei 320 × 504 bleiben acht Pixel Platz zwischen letzter Zeile und Dock. Das Demo-Menü öffnet sich als Dialog über der Szene. Auf kleinen City-Displays wird Rangliste sichtbar zu Rang gekürzt, der zugängliche Name bleibt vollständig.

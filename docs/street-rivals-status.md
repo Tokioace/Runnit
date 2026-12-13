@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V77 · Code der Web-App `e2d3b8bc` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V78 · Code der Web-App `e680db28` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V77
+## Aktueller Prüfstand V78
+
+- Eine Zeile für Home, Karte, Rennen, Rangliste, Rivalen und Profil. City zeigt zusätzlich einen festen Demo-Schalter für Intro, Sound und Ausstieg. Der direkte Kartenaufruf übernimmt die zuletzt gewählte Sprintdistanz. Im Hochformat ohne unteren Sicherheitsabstand 65 statt 106 px. Mehr Platz für Zeiten und Streckendetails. In der zweiten Fassung wurde die Karte aus dem Menü ins Dock geholt.
+- Chromium mit Touch. Dock in acht Größen inklusive Escape, Fokus und Schließen per Tipp, Home in 15 Größen mit je drei Distanzen, City mit Audio, Crew, Pins, Intro und Profilabzeichen, Ergebnisansichten, TypeScript, 1.738 Tests, 9 API-Tests und beide Builds bestanden. Die Nutzeroberfläche läuft weiterhin nur als Web-Beta.
+- Nächster Schritt im isolierten Zweig ist die Stabilisierung der Leseposition und der Gelesen-Markierung im Konten-Chat. Bei einer neuen Antwort sprang die gelesene Nachricht im lokalen Test um mehr als 1.500 px.
+
+## V77
 
 - Der Start im Hintergrund ist mit simulierten Standortdaten bei zwei lokalen Konten reproduziert und behoben. Die Rückkehr prüft Tab, Sitzung und die ursprüngliche Frist. Die sichtbare Gegenseite startet regulär. Keine automatische Stornierung und keine künstliche Verlängerung. Bei kurzer Verzögerung zeigt die Rennansicht einen fehlenden Startpunkt an.
 - Chromium mit verborgenem Tab ab zwei Sekunden vor dem Start. Vorher ein neuer GPS-Watch und Live-Ansicht. Danach null neue Standortzugriffe im Hintergrund und gesperrter Start bei Rückkehr nach 10,5 s. Gesonderte verzögerte Kontoprüfung, normale 60 m quer mit zwei Spuren, Karten-Datenschutz, vier Host-Szenarien im Einzellauf, Vorbereitung, beide Builds, TypeScript und 9 API-Tests bestanden. Der isolierte Uhrentest benötigte den neuen Sitzungsparameter und prüft beide Zustände. Danach alle 1.738 Tests bestanden. Keine echte iOS-Sperre geprüft.
-- Nächster Schritt im isolierten Zweig ist die kompaktere Hauptnavigation mit direkt erkennbarem Demo-Status und sicheren Touch-Zielen.
 
 ## V76
 
@@ -410,7 +415,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V77 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V78 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle
