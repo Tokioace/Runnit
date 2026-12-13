@@ -1,10 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import { createPortal } from 'react-dom'
 import { PartyPopper } from 'lucide-react'
-import { raceSoundAllowed, getEffectsVolume, sharedRaceAudioContext, unlockRaceAudio } from '../../lib/arcadeRaceAudio'
-import { readPref } from '../motion/settings'
-import { announce, announcerEnabled } from '../motion/announcer'
-import { playStadium, type Finish } from '../motion/stadiumSound'
+import { raceSoundAllowed, unlockRaceAudio } from '../../lib/arcadeRaceAudio'
+import { scheduleCelebration, type Finish } from '../motion/stadiumSound'
 import { burst } from './confetti'
 import './celebration.css'
 
@@ -13,7 +11,7 @@ type Props={kind:Finish; race?:boolean; preview?:boolean; userId?:string; sound:
 // Browser autoplay may be suspended until the next tap. Never queue a
 // delayed crowd on a locked or interrupted context.
 export function primeStadium(){
-  if(getEffectsVolume())void unlockRaceAudio()
+  if(raceSoundAllowed())void unlockRaceAudio()
 }
 export function Celebration({kind,userId,sound,race=false,preview=false,repeatable=false,auto=true}:Props){
   const [replay,again]=useState(0)
@@ -46,35 +44,12 @@ export function Celebration({kind,userId,sound,race=false,preview=false,repeatab
   },[kind,stage,active,motion,replay])
   useEffect(()=>{
     if(!stage||!active||document.hidden)return
-    let ctx:AudioContext|null=null
-    let stop:undefined|(()=>void)
-    function silence(){stop?.();stop=undefined}
-    function hidden(){if(document.hidden)silence()}
-    function interrupted(){if(ctx?.state!=='running')silence()}
-    const timer=window.setTimeout(()=>{
-      if(document.hidden)return
-      if(readPref(userId,'pulse')==='on'&&kind!=='training'){
-        try{navigator.vibrate?.(kind==='finish'?34:[45,75,90])}catch{/* Optional feedback. */}
-      }
-      if(!enabled.current||!raceSoundAllowed())return
-      ctx=sharedRaceAudioContext()
-      if(!ctx||ctx.state!=='running')return
-      try{
-        const voiced=kind!=='training'&&announcerEnabled()
-        const crowd=playStadium(ctx,kind,getEffectsVolume()*(voiced?.52:1))
-        const voice=kind!=='training'?announce(ctx,kind,.13):undefined
-        stop=()=>{voice?.();crowd()}
-        stopSound.current=silence
-        ctx.addEventListener('statechange',interrupted)
-      }catch{silence()}
     // Leave room for the first race finish chime before the crowd rises.
-    },replay?55:race?440:100)
-    document.addEventListener('visibilitychange',hidden)
+    const feedback=scheduleCelebration(kind,userId,enabled.current,replay?55:race?440:100)
+    stopSound.current=feedback.silence
     return ()=>{
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange',hidden)
-      ctx?.removeEventListener('statechange',interrupted)
-      silence()
+      stopSound.current=undefined
+      feedback.close()
     }
   },[stage,active,replay,kind,userId,race])
   return <>

@@ -93,16 +93,16 @@ function watchAudioInterruption(ctx: AudioContext, retire: Stop): Stop {
 }
 
 function tone(ctx: AudioContext, at: number, duration: number, startHz: number, endHz: number,
-  level = 0.14, wave: OscillatorType = 'sawtooth', onEnded?: Stop): Stop {
+  level = 0.14, wave: OscillatorType = 'sawtooth', onEnded?: Stop, finishBus?: GainNode): Stop {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = wave;
   oscillator.frequency.setValueAtTime(startHz, at);
   oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endHz), at + duration);
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * effectsVolume), at + Math.min(0.018, duration / 3));
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * (finishBus ? 1 : effectsVolume)), at + Math.min(0.018, duration / 3));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  oscillator.connect(gain).connect(ctx.destination);
+  oscillator.connect(gain).connect(finishBus ?? ctx.destination);
   oscillator.start(at);
   try {
     oscillator.stop(at + duration + 0.01);
@@ -192,20 +192,27 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
 
 /** Sharp finish chime plus a short synthetic crowd-shaped noise swell. */
 export function playArcadeFinishSfx(): void {
+  if (typeof document !== 'undefined' && document.hidden) return;
   const ctx = audio();
   if (!ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime + 0.01;
   const chimes: Stop[] = [];
   let remaining = 0;
-  let removeInterruption: Stop = () => {};
-  const ended = () => { if (--remaining === 0) removeInterruption(); };
+  let bus: GainNode | undefined;
+  let release: Stop = () => {};
+  const ended = () => { if (--remaining === 0) release(); };
   try {
-    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square', ended));
+    // A single fader follows the effects slider without rewriting the envelopes.
+    bus = ctx.createGain();
+    bus.gain.value = effectsVolume;
+    bus.connect(ctx.destination);
+    chimes.push(tone(ctx, now, 0.65, 1100, 1900, 0.19, 'square', ended, bus));
     remaining++;
-    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle', ended));
+    chimes.push(tone(ctx, now + 0.14, 0.8, 760, 1300, 0.10, 'triangle', ended, bus));
     remaining++;
   } catch {
     chimes.forEach(stop => stop());
+    bus?.disconnect?.();
     return; // Optional audio must never interrupt the result or its persistence.
   }
   let stopNoise: Stop | undefined;
@@ -231,9 +238,9 @@ export function playArcadeFinishSfx(): void {
     filter.Q.value = 0.7;
     const volume = ctx.createGain();
     volume.gain.setValueAtTime(0.0001, now + 0.12);
-    volume.gain.linearRampToValueAtTime(0.20 * effectsVolume, now + 0.52);
+    volume.gain.linearRampToValueAtTime(0.20, now + 0.52);
     volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    noise.connect(filter).connect(volume).connect(ctx.destination);
+    noise.connect(filter).connect(volume).connect(bus);
     noise.start(now + 0.12);
     try {
       noise.stop(now + duration + 0.01);
@@ -247,9 +254,25 @@ export function playArcadeFinishSfx(): void {
   } catch { /* Silent fallback on unavailable audio hardware. */ }
   // Even if optional crowd noise failed, the chimes still have a lifetime.
   // Do not resume or replay a finish sound after an interruption.
-  removeInterruption = watchAudioInterruption(ctx, () => {
-    removeInterruption();
+  const retire = () => {
+    release();
     chimes.forEach(stop => stop());
     stopNoise?.();
+  };
+  const hidden = () => { if (document.hidden) retire(); };
+  const removeInterruption = watchAudioInterruption(ctx, retire);
+  const unsubscribe = observeEffectsVolume(volume => {
+    if (!volume) retire();
+    else if (bus) bus.gain.value = volume;
   });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', hidden);
+  window.addEventListener?.('pagehide', retire);
+  release = () => {
+    release = () => {};
+    removeInterruption();
+    unsubscribe();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', hidden);
+    window.removeEventListener?.('pagehide', retire);
+    bus?.disconnect?.();
+  };
 }
