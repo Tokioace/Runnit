@@ -8,7 +8,7 @@ import { stopFans } from './motion/openingAudio'
 import { mountButtonSounds } from './motion/interfaceSound'
 import { useRaceMusic } from '../hooks/useRaceMusic'
 import { configureLobby, mountBackgroundMusic } from '../lib/backgroundMusic'
-import { Login, ConfirmLogin, publicDestination, type SignInCheck } from './ui/Login'
+import { Login, ConfirmLogin, ExpiredSession, type SignInCheck } from './ui/Login'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
 import { api, observeSession, sessionEnded } from './api'
 import { getCoach, shouldPlayIntro } from './motion/settings'
@@ -163,19 +163,7 @@ export default function Street(){
   const ended=useSyncExternalStore(observeSession,sessionEnded)
   const {pathname,search}=useLocation()
   if(!ended)return <Session/>
-  const target=publicDestination(pathname,search)
-  const ghost=pathname==='/ghost-run'
-  return <main className="aero-page st-center st-expired">
-    <Wordmark/>
-    <section className="aero-glass st-box" role="alert">
-      <small>RUNNIT · WEB-BETA</small>
-      <h1>Testsitzung unterbrochen</h1>
-      <p>Du wurdest abgemeldet oder das Konto hat gewechselt. Prüfe vor dem nächsten Start, wer angemeldet ist.</p>
-      <button className="aero-cta" onClick={()=>location.replace('/login?next='+encodeURIComponent(target))}>
-        {ghost?'Anmeldung neu laden':'Konto prüfen'} <ChevronRight size={18}/>
-      </button>
-    </section>
-  </main>
+  return <ExpiredSession pathname={pathname} search={search}/>
 }
 
 function Session(){

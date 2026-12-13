@@ -1,11 +1,11 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,type ReactNode} from 'react'
 import {Link,Navigate,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ChevronRight,Eye,EyeOff} from 'lucide-react'
 import {getAccountDisplayNameError,normalizeDisplayName} from '../../lib/accountProfile'
 import {requestedSprint} from '../../lib/sprintDistance'
 import {api} from '../api'
 
-export function publicDestination(pathname:string,search:string){
+function publicDestination(pathname:string,search:string){
   // Never carry private route, room, post or runner IDs to another login.
   const distance=requestedSprint(search)
   const ghost=pathname==='/ghost-run'
@@ -49,23 +49,42 @@ export function ConfirmLogin({check,id,offline}:{check:SignInCheck;id?:string;of
   if(id&&matches===undefined)return <main className="aero-page st-center st-loading" role="status">Sitzung wird geprüft …</main>
   if(id&&matches)return <Navigate to={target} replace/>
   const changed=!!id
+  return <SessionMessage label={sprint?mode+' · '+distance+' m':'Street Rivals'}>
+    <h1>{changed?'Konto gewechselt':offline?'Verbindung fehlt':'Sitzung fehlt'}</h1>
+    {changed?<p>Ein anderes Testkonto ist aktiv. Dein vorheriges Ziel wurde verworfen.</p>:<>
+      <p>{check.registered?'Dein Testkonto wurde erstellt.':'Deine Anmeldung wurde bestätigt.'} {offline?
+        'Der Testserver antwortet gerade nicht.': 'Die Vorschau findet die Sitzung gerade nicht. Das kann nach einem Serverwechsel passieren.'}</p>
+      <button type="button" className="aero-cta" onClick={()=>window.location.reload()}>Sitzung erneut prüfen <ChevronRight size={18}/></button>
+    </>}
+    <button type="button" className="st-switch" onClick={()=>window.location.replace(
+      changed?'/profile':'/login?next='+encodeURIComponent(publicTarget)
+    )}>{changed?'Zum aktuellen Profil':'Anders anmelden'}</button>
+  </SessionMessage>
+}
+
+function SessionMessage({label,children}:{label:string;children:ReactNode}){
   return <main className="aero-page st-login st-confirm">
     <div className="aero-wrap">
       <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
       <section className="aero-glass st-box" role="alert">
-        <small>Web-Beta · {sprint?mode+' · '+distance+' m':'Street Rivals'}</small>
-        <h1>{changed?'Konto gewechselt':offline?'Verbindung fehlt':'Sitzung fehlt'}</h1>
-        {changed?<p>Ein anderes Testkonto ist aktiv. Dein vorheriges Ziel wurde verworfen.</p>:<>
-          <p>{check.registered?'Dein Testkonto wurde erstellt.':'Deine Anmeldung wurde bestätigt.'} {offline?
-            'Der Testserver antwortet gerade nicht.': 'Die Vorschau findet die Sitzung gerade nicht. Das kann nach einem Serverwechsel passieren.'}</p>
-          <button type="button" className="aero-cta" onClick={()=>window.location.reload()}>Sitzung erneut prüfen <ChevronRight size={18}/></button>
-        </>}
-        <button type="button" className="st-switch" onClick={()=>window.location.replace(
-          changed?'/profile':'/login?next='+encodeURIComponent(publicTarget)
-        )}>{changed?'Zum aktuellen Profil':'Anders anmelden'}</button>
+        <small>Web-Beta · {label}</small>
+        {children}
       </section>
     </div>
   </main>
+}
+
+export function ExpiredSession({pathname,search}:{pathname:string;search:string}){
+  const destination=publicDestination(pathname,search)
+  const {sprint,mode,distance}=loginDestination(destination)
+  return <SessionMessage label={sprint?mode+' · '+distance+' m':'Street Rivals'}>
+    <h1>Testsitzung unterbrochen</h1>
+    <p>Du wurdest abgemeldet oder das Konto hat gewechselt. Prüfe, wer angemeldet ist.</p>
+    <button type="button" className="aero-cta" onClick={()=>window.location.replace('/login?next='+encodeURIComponent(destination))}>
+      {pathname==='/ghost-run'?'Anmeldung neu laden':'Konto prüfen'} <ChevronRight size={18}/>
+    </button>
+    <button type="button" className="st-switch" onClick={()=>window.location.replace('/')}>Zur Startseite</button>
+  </SessionMessage>
 }
 
 export function Login(){

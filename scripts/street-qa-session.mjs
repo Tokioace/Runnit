@@ -58,7 +58,19 @@ try{
   await map.getByRole('heading',{name:'Testsitzung unterbrochen'}).waitFor({timeout:3800})
   assert.equal(await map.locator('.race-arcade-countdown,.race-arcade-live,.runnit-map').count(),0)
   await map.waitForFunction(()=>window.watches.size===0)
-  if(process.env.STREET_QA_OUTPUT)await map.screenshot({path:join(process.env.STREET_QA_OUTPUT,'retired.jpg')})
+  for(const [width,height] of [[320,504],[390,844],[568,320],[667,375],[844,390]]){
+    await map.setViewportSize({width,height})
+    await map.evaluate(()=>document.fonts.ready)
+    await map.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+    if(process.env.STREET_QA_OUTPUT)await map.screenshot({path:join(process.env.STREET_QA_OUTPUT,'retired-'+width+'.jpg')})
+    const actions=await map.locator('main button').evaluateAll(all=>all.map(b=>{
+      const r=b.getBoundingClientRect()
+      return r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&
+        [r.top+3,r.bottom-3].every(y=>b.contains(document.elementFromPoint(r.x+r.width/2,y)))
+    }))
+    assert.deepEqual(actions,[true,true],'available session actions at '+width)
+    assert.equal(await map.locator('main .st-box small').innerText().then(s=>s.toLowerCase()),'web-beta · 1v1 · 60 m')
+  }
   await map.getByRole('button',{name:/Konto prüfen/i}).click()
   await map.waitForURL(/\/login\?/)
   assert.equal(new URL(map.url()).searchParams.get('next'),'/map?distance=60')
