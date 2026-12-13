@@ -6,6 +6,8 @@ import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
+import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
+import { announce } from './motion/announcer'
 import { Celebration } from './ui/Celebration'
 import { getLook, readPref } from './motion/settings'
 import type { Account } from './Street'
@@ -236,6 +238,17 @@ export default function Result(run:Run){
     const timer=setTimeout(()=>celebrate('finish'),550)
     return ()=>clearTimeout(timer)
   },[kind,historic,complete,win,record,compared,mode])
+  const sound=mode!=='route'||readPref(run.userId,'audio')==='on'
+  useEffect(()=>{
+    if(!sound||historic||!compared||win||kind||record||complete===false)return
+    let cancel:(()=>void)|undefined
+    const timer=setTimeout(()=>{
+      if(!raceSoundAllowed()||document.hidden)return
+      const ctx=sharedRaceAudioContext()
+      if(ctx?.state==='running')cancel=announce(ctx,delta===0?'draw':'loss')
+    },520)
+    return ()=>{clearTimeout(timer);cancel?.()}
+  },[sound,historic,compared,win,kind,record,complete,delta])
   const gap=typeof pb==='number'?ms-pb:null
   const focus=win?formatRaceTime(delta)+' Vorsprung':compared
     ? delta===0?'Gleiche Zeit. Wer holt die Revanche?':formatRaceTime(delta)+' bis zum Gleichstand'
@@ -246,7 +259,7 @@ export default function Result(run:Run){
     <header className={win||!compared?'st-victory':'st-chase'}>
       <small><Flag size={16} aria-hidden/> {modeNames[mode]} · {Math.round(distance)} m · Web-Beta</small>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
-        sound={mode!=='route'||readPref(run.userId,'audio')==='on'}/>}
+        sound={sound}/>}
       {focus&&!record&&<span className="st-gap">{win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
       <div className="st-verdict" role="status" aria-atomic="true">
         <h2>{heading}</h2><b>{formatRaceTime(ms)}</b>

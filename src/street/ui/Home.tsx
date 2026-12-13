@@ -1,3 +1,4 @@
+import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -217,7 +218,7 @@ function Dashboard({ userId, name }: HomeProps) {
                 {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
                   onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>)}
               </div>
-              <Link to={'/races?'+race} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
+              <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? '/rivals?room='+encodeURIComponent(next.room) : '/rivals'}>

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Mascot from './Mascot';
 import { readPref, writePref, type Identity } from './settings';
 import { useCoachSettings } from './useCoachSettings';
+import { coachDelay } from './announcer'
 import { narrate } from './voice';
 import { unlockRaceAudio } from '../../lib/arcadeRaceAudio';
 import './motion.css';
@@ -104,7 +105,11 @@ function Guide({ userId }: Identity) {
   useEffect(() => {
     voiceError('');
     if (!clip || !audio) return;
-    return narrate(coach, clip, voiceError);
+    const delay = coachDelay();
+    if (!delay) return narrate(coach, clip, voiceError);
+    let cancel: (() => void) | undefined;
+    const timer = setTimeout(() => { cancel = narrate(coach, clip, voiceError); }, delay);
+    return () => { clearTimeout(timer); cancel?.(); };
   }, [clip, audio, userId, coach, repeat]);
 
   if (step === null) return hint && hint === tipKey && allowTip ?

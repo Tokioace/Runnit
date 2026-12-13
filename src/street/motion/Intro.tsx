@@ -1,3 +1,4 @@
+import { letsRace } from '../motion/announcer'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChartNoAxesColumn, ChevronsRight, RotateCcw, Route, Trophy, Zap, SkipForward, Volume2, VolumeX } from 'lucide-react';
@@ -221,7 +222,7 @@ export default function Intro({ userId }: Identity) {
         {!reduce && <button className="aero-button run-skip" aria-label="Intro wiederholen" onClick={()=>{elapsed.current=0;cut(0)}}><RotateCcw size={16}/> Intro</button>}
         <button className="aero-cta run-start" onClick={home}>Start your run <ChevronsRight /></button>
         <nav className="run-shortcuts" aria-label="Direkteinstieg">
-          <Link to="/races" replace><Zap aria-hidden/>Sprint</Link>
+          <Link to="/races" onClick={letsRace} replace><Zap aria-hidden/>Sprint</Link>
           <Link to="/routes" replace><Route aria-hidden/>Street Routes</Link>
           <Link to="/rivals" replace><Trophy aria-hidden/>Rivals</Link>
           <Link to="/leaderboard" replace><ChartNoAxesColumn aria-hidden/>Rankings</Link>

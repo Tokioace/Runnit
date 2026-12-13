@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { PartyPopper } from 'lucide-react'
 import { raceSoundAllowed, getEffectsVolume, sharedRaceAudioContext, unlockRaceAudio } from '../../lib/arcadeRaceAudio'
 import { readPref } from '../motion/settings'
+import { announce, announcerEnabled } from '../motion/announcer'
 import { playStadium, type Finish } from '../motion/stadiumSound'
 import { burst } from './confetti'
 import './celebration.css'
@@ -59,7 +60,10 @@ export function Celebration({kind,userId,sound,race=false,repeatable=false,auto=
       ctx=sharedRaceAudioContext()
       if(!ctx||ctx.state!=='running')return
       try{
-        stop=playStadium(ctx,kind,getEffectsVolume())
+        const voiced=kind!=='training'&&announcerEnabled()
+        const crowd=playStadium(ctx,kind,getEffectsVolume()*(voiced?.52:1))
+        const voice=kind!=='training'?announce(ctx,kind,.13):undefined
+        stop=()=>{voice?.();crowd()}
         stopSound.current=silence
         ctx.addEventListener('statechange',interrupted)
       }catch{silence()}

@@ -1,3 +1,4 @@
+import { letsRace } from '../motion/announcer'
 import { House, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -27,7 +28,7 @@ export default function Nav() {
       {tabs.map(({ href, label, icon: Icon, also }) => {
         const active = href === base || also.includes(base);
         return (
-          <Link key={href} to={href} aria-current={active ? 'page' : undefined}>
+          <Link key={href} onClick={href==='/races'?letsRace:undefined} to={href} aria-current={active ? 'page' : undefined}>
             <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
             <span>{label}</span>
           </Link>

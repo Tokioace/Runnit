@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
+import { startCall } from '../motion/announcer'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import { getLook } from '../motion/settings'
@@ -71,7 +73,8 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
 function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const {search}=useLocation()
   const [stadium,setStadium]=useState(()=>new URLSearchParams(search).get('view')==='stadium')
-  const [entry,enter]=useState(()=>!path&&new URLSearchParams(search).get('finale')==='1')
+  const full=!path&&new URLSearchParams(search).get('start')==='1'
+  const [entry,enter]=useState(()=>full||(!path&&new URLSearchParams(search).get('finale')==='1'))
   const [sound,enable]=useState(true)
   const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)
@@ -101,6 +104,13 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     frame=requestAnimationFrame(tick)
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide)}
   },[paused,finished,end,photo,entry])
+  useEffect(()=>{
+    if(entry||paused||!sound||finished||photo||position.current>=3000)return
+    const ctx=sharedRaceAudioContext()
+    if(!ctx)return
+    const goAt=ctx.currentTime+(3000-position.current)/1000
+    return startCall(ctx,goAt,full&&position.current===0)
+  },[entry,paused,sound,finished,photo,full])
   const finishClip=end-1500
   function seek(ms:number,slow:boolean,freeze=false){
     position.current=ms
@@ -134,10 +144,11 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     </header>
     <div className="demo-label">DEMO · {path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT'} · {total} m</div>
     {entry?<div className="demo-entry">
-      <h1 className="aero-title">Zielsprint</h1>
-      <p>Die letzten 20 Meter gegen den Ghost</p>
+      <h1 className="aero-title">{full?'Sprint':'Zielsprint'}</h1>
+      <p>{full?'Mit Arcade-Stimme gegen den Ghost':'Die letzten 20 Meter gegen den Ghost'}</p>
       <button className="aero-cta" onClick={()=>{
         if(sound)primeStadium()
+        if(full){enter(false);return}
         let lo=0,hi=1
         for(let i=0;i<18;i++){
           const mid=(hi+lo)/2
@@ -146,9 +157,9 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
         }
         enter(false)
         seek(3000+hi*runMs,false)
-      }}><Play size={22} fill="currentColor"/> Finale ansehen</button>
+      }}><Play size={22} fill="currentColor"/> {full?'Rennen starten':'Finale ansehen'}</button>
     </div>:counting?<div className="demo-count">
-      <div className="race-arcade-caption">Start in</div>
+      <div className="race-arcade-caption">{count===2?'Ready':count===1?'Set':'Start in'}</div>
       <div className="race-arcade-time-ring">
         <Runner userId={userId} className="st-clock-runner" portrait/>
         <div className="race-arcade-number" key={count}>{count}</div>

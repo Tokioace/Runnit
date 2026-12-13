@@ -1,3 +1,4 @@
+import { announce } from './announcer'
 import { getEffectsVolume, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getMusicPreferences } from '../../lib/backgroundMusic';
 
@@ -156,7 +157,12 @@ export function hearCut(shot:number, started:number, blocked:(value:boolean)=>vo
     }
     blocked(false);
     if(!cancel) {
-      try { cancel=score(ctx,shot,(performance.now()-started)/1000,level); }
+      try {
+        const elapsed=(performance.now()-started)/1000;
+        const stopScore=score(ctx,shot,elapsed,level);
+        const title=shot===7 && elapsed<.63 ? announce(ctx,'logo',Math.max(0,.52-elapsed)) : undefined;
+        cancel=()=>{title?.();stopScore();};
+      }
       catch { /* Video continues silently. */ }
     }
   };

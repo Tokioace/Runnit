@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
+import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './motion/announcer'
 import { mountBackgroundMusic } from '../lib/backgroundMusic'
 import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
@@ -155,6 +156,11 @@ export default function Street(){
   const [launch]=useState(()=>pathname==='/'&&shouldPlayIntro())
   const [first,mark]=useState(launch)
   useEffect(()=>mountBackgroundMusic(),[])
+  useEffect(mountAnnouncer,[])
+  useEffect(()=>{
+    if(pathname!=='/races')leaveRaceMenu()
+    if(['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(pathname))warmAnnouncer()
+  },[pathname])
   useEffect(()=>{ if(pathname!=='/')mark(false) },[pathname])
   if(auth.loading)return <Loading/>
   if(auth.loadError)return <main className="aero-page st-center"><p role="alert">Testserver nicht erreichbar.</p><button className="aero-button" onClick={()=>location.reload()}>Erneut versuchen</button></main>

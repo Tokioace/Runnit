@@ -1,11 +1,43 @@
 import { Clapperboard, GraduationCap, Headphones } from 'lucide-react';
-import { useState } from 'react';
+import { announcerEnabled, audition, toggleAnnouncer, type Call } from './announcer';
+import { getEffectsVolume } from '../../lib/arcadeRaceAudio';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AudioSettings from '../../components/ui/AudioSettings';
 import Mascot from './Mascot';
 import { useCoachSettings } from './useCoachSettings';
 import { readPref, type Identity } from './settings';
 import './motion.css';
+
+const checks = [
+  ['logo','RUNNIT!'], ['race',"Let’s race!"], ['countdown','Ready, Set, Go!'],
+  ['win','You win!'], ['loss','Maybe next time!'], ['record','New personal best!'],
+] as const;
+function Announcer() {
+  const [active,enable]=useState(announcerEnabled);
+  const [notice,warn]=useState('');
+  const stop=useRef<()=>void>();
+  useEffect(()=>()=>stop.current?.(),[]);
+  function play(clip:Call|'countdown'){
+    stop.current?.();
+    stop.current=audition(clip);
+    warn(stop.current?'':getEffectsVolume()?'Audio nicht verfügbar.':'Dreh die Rennsignale etwas auf.');
+  }
+  return <>
+    <label>Arcade-Stimme · EN
+      <input type="checkbox" checked={active} onChange={event=>{
+        const next=event.currentTarget.checked;
+        enable(next);
+        warn(toggleAnnouncer(next)?'':'Nur für diese Sitzung geändert.');
+      }}/>
+    </label>
+    {active&&<details className="run-soundcheck" onToggle={event=>{if(!event.currentTarget.open)stop.current?.();}}>
+      <summary>Soundcheck</summary>
+      <div>{checks.map(([key,title])=><button type="button" className="aero-button" key={key} lang="en" onClick={()=>play(key)}>{title}</button>)}</div>
+    </details>}
+    {notice&&<p role="status">{notice}</p>}
+  </>;
+}
 
 function Controls({ userId }: Identity) {
   const [bends, enableBends] = useState(() => readPref(userId, 'bends') === 'on');
@@ -21,7 +53,7 @@ function Controls({ userId }: Identity) {
     <label>Audio-Coach
       <input type="checkbox" checked={audio} onChange={toggleAudio}/>
     </label>
-    {audio && <p>{coach} begleitet dich im Tutorial und auf Street Routes. Beim Sprint hörst du kurze Töne.</p>}
+    {audio && <p>{coach} begleitet dich im Tutorial und auf Street Routes. Die Arcade-Stimme kannst du separat einstellen.</p>}
     {audio && <>
       <label>Kurven ansagen
         <input type="checkbox" checked={bends} onChange={() => {
@@ -34,6 +66,7 @@ function Controls({ userId }: Identity) {
       <label>Haptik beim Rennen<input type="checkbox" checked={haptic} onChange={toggleHaptics}/></label>}
     {notice && <p role="alert">{notice}</p>}
     <AudioSettings />
+    <Announcer />
     <div className="run-replay">
       <Link to="/coach" className="aero-button"><GraduationCap size={19} aria-hidden/> Tutorial</Link>
       <Link to="/intro" className="aero-button"><Clapperboard size={19} aria-hidden/> Intro</Link>

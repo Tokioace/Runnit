@@ -62,6 +62,15 @@ export async function unlockRaceAudio(): Promise<boolean> {
 
 type Stop = () => void;
 
+// Optional audio layer owned by the Street client. It only receives the
+// existing Web Audio deadline and cannot move GO or the race handoff.
+type StartVoice = (ctx: AudioContext, goAt: number) => Stop | undefined;
+let startVoice: StartVoice | undefined;
+export function registerStartVoice(voice: StartVoice) {
+  startVoice = voice;
+  return () => { if (startVoice === voice) startVoice = undefined; };
+}
+
 /** A paused audio clock must not replay old race sounds after recovery. */
 function watchAudioInterruption(ctx: AudioContext, retire: Stop): Stop {
   const onStateChange = () => { if (ctx.state !== 'running') retire(); };
@@ -122,6 +131,12 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   } catch {
     [...warnings, ...go].forEach(stop => stop());
     return null;
+  }
+  if (goAt !== null && startVoice) {
+    try {
+      const stop = startVoice(ctx, goAt);
+      if (stop) go.push(stop);
+    } catch { /* The warning tones and GO remain independent. */ }
   }
   let current = true;
   const retire: CountdownAudioStop = (preserveGo = false) => {

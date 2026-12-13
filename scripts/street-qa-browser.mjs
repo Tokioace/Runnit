@@ -159,6 +159,18 @@ async function syntheticSprint(first, second) {
   await first.addInitScript(() => {
     if (location.pathname !== '/ghost-run') return
     window.streetQaLatitude = 10
+    window.announcer=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(at,offset,duration){
+      if(this.buffer?.duration>12&&this.buffer.duration<13&&offset!==undefined)
+        window.announcer.push({at,offset})
+      return start.apply(this,arguments)
+    }
+    const tone=OscillatorNode.prototype.start
+    OscillatorNode.prototype.start=function(at){
+      if(this.type==='sawtooth')window.toneAt=at
+      return tone.apply(this,arguments)
+    }
     // Exercise the file-download path without invoking an operating-system share sheet.
     Object.defineProperty(navigator, 'canShare', { value: () => false })
     const position = () => ({
@@ -192,6 +204,11 @@ async function syntheticSprint(first, second) {
       await first.locator('main[data-sprint=countdown]').waitFor()
       await first.screenshot({path:join(output,label+'-countdown.png')})
       await first.locator('main[data-sprint=running]').waitFor({ timeout: 15000 })
+      if(engine==='chromium'){
+        const {voices,tone}=await first.evaluate(()=>({voices:window.announcer,tone:window.toneAt}))
+        assert.deepEqual(voices.map(v=>v.offset),[2.6426,3.4322,4.1135])
+        assert.equal(voices[2].at,tone)
+      }
     } catch (error) {
       const state = await first.locator('main[data-sprint]').getAttribute('data-sprint')
       const notices = await first.getByRole('status').allTextContents()
@@ -256,6 +273,9 @@ async function syntheticSprint(first, second) {
       assert.equal(await first.locator('.sr-roar').count(),0)
     }
     await first.getByText('Messzusammenfassung privat im Konto gespeichert.',{exact:false}).waitFor()
+    if(engine==='chromium'){
+      await first.waitForFunction(offset=>window.announcer.some(line=>line.offset===offset),winGhost?5.1477:6.9856)
+    }
     await first.screenshot({path:join(output,'Ghost-finish.png')})
   }
   await second.reload()

@@ -105,7 +105,7 @@ export default function RaceCountdown({ startsAt, monotonicDeadline, targetDista
             {runnerId&&<Runner userId={runnerId} className="st-clock-runner" portrait/>}
             <div className="race-arcade-number" key={remaining} style={{ color }}>{remaining || 'GO!'}</div>
           </div>
-          <div className="race-arcade-phase">{remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? 'STEADY' : 'GO!'}</div>
+          <div className="race-arcade-phase">{remaining > 3 ? 'GET READY' : remaining > 1 ? 'READY' : remaining === 1 ? (import.meta.env.MODE === 'street' ? 'SET' : 'STEADY') : 'GO!'}</div>
           <div className="race-arcade-timer-track" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
         </div>
         <div className="race-arcade-count-footer">
