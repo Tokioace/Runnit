@@ -77,7 +77,8 @@ function Sprint({shot,look,visible,elapsed}:{
   // Prepare the track while the camera is on the starting line. No simulation
   // is running at this point. Device motion and the race clock are not involved.
   useEffect(()=>{
-    const canvas=surface.current!;
+    const canvas=surface.current;
+    if(!canvas)return;
     const lost=()=>fallback(true);
     canvas.addEventListener('webglcontextlost',lost);
     try { track.current=openTrack(canvas,look); } catch { track.current=null; }
@@ -91,17 +92,22 @@ function Sprint({shot,look,visible,elapsed}:{
   useEffect(()=>{
     if(!visible||shot===4||(backup&&shot!==3))return;
     const start=performance.now()-elapsed.current;
-    const canvas=surface.current!;
+    const canvas=surface.current,scene=stage.current;
+    if(!scene||!canvas)return;
+    let active=true;
     // Assigning either canvas dimension clears the WebGL framebuffer,
     // even if its value is unchanged. Resize only at the next actual draw.
     let resizePending=true;
     const resize=()=>{resizePending=true};
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);
-    observer?.observe(stage.current!);
+    observer?.observe(scene);
     window.addEventListener('resize',resize);
-    const rigs=stage.current!.querySelectorAll<Rig>('.stride');
+    const rigs=scene.querySelectorAll<Rig>('.stride');
     let frame=0,lastPaint=-Infinity;
     const paint=(now:number)=>{
+      // A frame may already be queued when React removes this shot. Stop
+      // before measuring the retired stage or scheduling a successor.
+      if(!active||stage.current!==scene||surface.current!==canvas)return;
       const t=Math.max(0,now-start)/1000;
       // Only animate the visible part of each edit. Retain the same context
       // between the start, aerial finish and the silhouettes in the flash.
@@ -109,7 +115,7 @@ function Sprint({shot,look,visible,elapsed}:{
       if((shot!==2||t>=1.49)&&now-lastPaint>=1000/30-1){
         if(!backup){
           if(resizePending){
-            const {clientWidth:w,clientHeight:h}=stage.current!;
+            const {clientWidth:w,clientHeight:h}=scene;
             const scale=Math.min(1.6,window.devicePixelRatio||1,940/h,1320/w);
             const width=Math.round(w*scale),height=Math.round(h*scale);
             if(canvas.width!==width)canvas.width=width;
@@ -125,6 +131,7 @@ function Sprint({shot,look,visible,elapsed}:{
     };
     paint(performance.now());
     return ()=>{
+      active=false;
       cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize',resize);

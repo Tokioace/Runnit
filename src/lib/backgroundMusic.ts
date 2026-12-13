@@ -103,9 +103,12 @@ function activate() {
       // A closed shared context cannot be resumed. Rebuild only its retired
       // media graph, leaving exactly one current looping element.
       stopNow();
-      const element = new Audio(source);
+      // A URL in the constructor starts preloading even if autoplay is
+      // blocked. Let play() request the track when the browser permits it.
+      const element = new Audio();
+      element.preload = 'none';
       element.loop = true;
-      element.preload = 'auto';
+      element.src = source;
       const node = ctx.createGain();
       node.gain.value = 0;
       ctx.createMediaElementSource(element).connect(node).connect(ctx.destination);
