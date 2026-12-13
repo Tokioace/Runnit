@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V78 · Code der Web-App `e680db28` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V79 · Code der Web-App `a1ed96fd` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V78
+## Aktueller Prüfstand V79
+
+- Im Konten-Chat bleibt die gerade gelesene Nachricht beim Wechsel des 50er-Fensters und bei wachsenden Abstimmungen verankert. Ein lokaler Sichtstand ist vom Serverbeleg getrennt. „Neu“ führt zur Antwort und erst dann wird sie als gelesen gemeldet. Die Crew nutzt im Querformat zwei Spalten. Vercel V78 enthält diesen Schritt noch nicht.
+- Lokale simulierte Chatdaten in Chromium. Vorher wechselte die y-Position von 288,53 auf −1.252,27 px, jetzt auf 288,55 px. Fünf Layouts, Deep Link, Abstimmung, Zugriffsverlust, TypeScript, 1.738 Tests und beide Builds bestanden. Ebenfalls 11 Browserabläufe mit zwei lokalen Testkonten und synthetischen Sensoren, darunter Nachricht, Abstimmung, Ghost-Freigabe und Widerruf. Danach wurde der kurze Eingabehinweis im schmalen Layout angepasst und nochmals mit crew-link und revocation geprüft.
+- Nächster Schritt im isolierten Zweig ist die Absicherung der Crew-Sprachnachricht beim Zuklappen und bei verzögerter Freigabe. Die simulierte Mikrofonspur blieb nach dem Zuklappen aktiv.
+
+## V78
 
 - Eine Zeile für Home, Karte, Rennen, Rangliste, Rivalen und Profil. City zeigt zusätzlich einen festen Demo-Schalter für Intro, Sound und Ausstieg. Der direkte Kartenaufruf übernimmt die zuletzt gewählte Sprintdistanz. Im Hochformat ohne unteren Sicherheitsabstand 65 statt 106 px. Mehr Platz für Zeiten und Streckendetails. In der zweiten Fassung wurde die Karte aus dem Menü ins Dock geholt.
 - Chromium mit Touch. Dock in acht Größen inklusive Escape, Fokus und Schließen per Tipp, Home in 15 Größen mit je drei Distanzen, City mit Audio, Crew, Pins, Intro und Profilabzeichen, Ergebnisansichten, TypeScript, 1.738 Tests, 9 API-Tests und beide Builds bestanden. Die Nutzeroberfläche läuft weiterhin nur als Web-Beta.
-- Nächster Schritt im isolierten Zweig ist die Stabilisierung der Leseposition und der Gelesen-Markierung im Konten-Chat. Bei einer neuen Antwort sprang die gelesene Nachricht im lokalen Test um mehr als 1.500 px.
 
 ## V77
 
@@ -415,7 +420,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V78 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V79 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

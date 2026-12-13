@@ -414,3 +414,7 @@ Das erste Rendering zeigte nach abgelaufener Frist zwei grüne READY-Signale. Di
 ## V78 · Direkter Kartenaufruf
 
 Ein zusammenhängender Chromrand, der schräge aktive Reiter und die schmalen Trennlinien verbinden die Menüpunkte. Die Fläche hinter dem Dock bleibt undurchsichtig. Bei 320 × 504 bleiben acht Pixel Platz zwischen letzter Zeile und Dock. Das Demo-Menü öffnet sich als Dialog über der Szene. Auf kleinen City-Displays wird Rangliste sichtbar zu Rang gekürzt, der zugängliche Name bleibt vollständig.
+
+## V79 · Leseposition
+
+Eine eigene Leiste für neue Nachrichten verkleinerte den Textbereich und verdeckte im kleinen Hochformat die Rennplanung. Der neue Sprung sitzt links neben dem Texteingabefeld. In der Queransicht sind Raumtitel, Register und Planung links, die Unterhaltung rechts. Die Bilder verwenden lokale synthetische Nachrichten.
