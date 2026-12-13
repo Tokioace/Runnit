@@ -116,7 +116,6 @@ body:has(.demo-dialog[open]) {overflow:hidden}
 .demo-jog input {flex:1;min-width:0;height:44px;accent-color:var(--aero-lime);touch-action:pan-y}
 .sr-preview[data-photo=true] .demo-label {color:#052140;background:var(--aero-press)}
 @media(max-height:700px) {
-  .sr-preview .demo-jog {position:absolute;bottom:calc(132px + env(safe-area-inset-bottom,0px));width:94%}
   .sr-preview[data-sprint=finished] {gap:5px}
   .sr-preview .demo-finish {margin-bottom:6px}
 }
@@ -265,7 +264,7 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview[data-sprint=finished] header { grid-area:1/1; align-self:start }
   .sr-preview[data-sprint=finished] .demo-verdict::before {right:-6px}
   .sr-preview[data-sprint=finished] .demo-verdict::after {left:-4px;right:12px}
-  .sr-preview[data-sprint=finished] .sr-confetti {
+  .sr-confetti[data-preview] {
     mask-image:linear-gradient(90deg,black 12%,transparent 44%)
   }
   .sr-preview[data-sprint=finished] .demo-label { grid-area:2/1; align-self:end; padding:6px 10px; font-size:.89rem }
@@ -293,6 +292,43 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview[data-sprint=finished]>footer p {font-size:.77rem}
 }
 
+
+/* A tied split has no lead colour. The film controls use one scrub rail. */
+.demo-splits b:not([data-lead]) {color:#dcf6ff}
+.sr-preview .demo-jog:focus-within {outline:2px solid #b5fbff;outline-offset:2px}
+.sr-preview .demo-jog input {
+  appearance:none;-webkit-appearance:none;outline:none;
+  background:linear-gradient(90deg,#d9ff33 var(--played),#5680ab var(--played)) center / 100% 5px no-repeat
+}
+.demo-jog input::-webkit-slider-thumb {
+  -webkit-appearance:none;width:23px;height:23px;border:2px solid white;border-radius:50%;
+  box-shadow:0 2px 6px #001532,0 0 7px #36dcff;
+  background:linear-gradient(155deg,#fff 15%,#81eaff 42%,#035490 51%,#10cfff 85%)
+}
 @media (max-width:539px),(min-height:501px) {
-  .sr-preview[data-paused=false] .demo-jog {display:none}
+  .sr-preview[data-photo=true] .demo-ends {display:none}
+  .sr-preview[data-photo=true] :is(.runnit-ghost-progress,.gt-split) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+  }
+  .sr-confetti[data-preview] {
+    mask-image:linear-gradient(transparent 13%,black 22% 30%,transparent 43%)
+  }
+}
+@media (max-width:539px) and (max-height:660px) {
+  .dark .sr-preview[data-sprint=running]:has(.demo-pacer) {
+    display:grid;grid-template-columns:1fr 1fr;
+    grid-template-rows:auto auto 1fr;justify-items:center;align-items:start;
+    gap:6px 0;padding-inline:12px
+  }
+  .sr-preview[data-sprint=running]:has(.demo-pacer)>:not(.demo-pacer,.demo-road) {grid-column:1/-1}
+  .sr-preview[data-sprint=running]:has(.demo-pacer) .demo-label {
+    grid-column:1;align-self:center;font-size:.81rem;padding:4px 8px;line-height:1.12;text-wrap:balance
+  }
+  .dark .sr-preview[data-sprint=running]:has(.demo-pacer) .runnit-ghost-timer {
+    grid-column:2;align-self:center;font-size:clamp(2rem,10vw,3rem)
+  }
+  .sr-preview[data-sprint=finished] .demo-label {
+    align-self:flex-start;max-width:30vw;padding:4px 6px;font-size:.8rem;line-height:1.15;text-wrap:balance
+  }
+  .sr-preview[data-sprint=finished] .demo-finish>.sr-roar {bottom:calc(100% + 6px)}
 }

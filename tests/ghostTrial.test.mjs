@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cutoff,duelFrame,ghosts,reactionAt} from '../src/street/ui/ghostTrial.ts'
+import {cutoff,duelFrame,exhibitionFrame,ghosts,reactionAt} from '../src/street/ui/ghostTrial.ts'
 
 test('finger challenge rejects false starts, normalizes Safari timestamps and times out',()=>{
   assert.equal(reactionAt(200,201),'early')
@@ -30,5 +30,38 @@ test('same simulated pace, reaction decides each distance down to 1 ms',()=>{
         last=me.progress
       }
     }
+  }
+})
+
+test('both stadium lanes meet the stripe on their own clock, including a late tap',()=>{
+  for(const distance of [50,60,100]){
+    const duration=1250+114*distance
+    for(const you of [299,300,301,1500]){
+      const theirs=duelFrame(duration+300,duration,you,300)
+      if(you>=300)assert.ok(Math.abs(1-theirs.progress-theirs.lead)<1e-10)
+      const ours=duelFrame(duration+you,duration,you,300)
+      assert.equal(ours.progress,1)
+      if(you>300)assert.ok(Math.abs(ours.lead-(you-300)/duration)<1e-10)
+    }
+  }
+})
+
+test('exhibition splits invert to the moving ghost and never show a signed zero',()=>{
+  for(const distance of [50,60,100]){
+    const duration=1250+114*distance
+    let previous=0
+    for(let i=0;i<=1000;i++){
+      const frame=exhibitionFrame(i/1000,duration)
+      const rival=frame.progress+frame.lead
+      assert.ok(rival>=previous && rival<=1)
+      previous=rival
+      const sameMarker=exhibitionFrame(i/1000-frame.gap*1000/duration,duration)
+      assert.ok(Math.abs(frame.progress-sameMarker.progress-sameMarker.lead)*distance<.001)
+      if(Math.abs(frame.gap)<.005){
+        assert.equal(frame.label,'Gleich')
+        assert.equal(frame.ahead,undefined)
+      }else assert.equal(frame.ahead,frame.gap<0)
+    }
+    assert.equal(exhibitionFrame(1,duration).label,'+0,23 s')
   }
 })

@@ -12,7 +12,7 @@ import RouteTrace from '../RouteTrace'
 import { Celebration, primeStadium } from './Celebration'
 import GhostStart, { type Trial } from './GhostStart'
 import { cityMode } from '../city/mode'
-import { arcadeRematch, duelFrame } from './ghostTrial'
+import { arcadeRematch, duelFrame, exhibitionFrame } from './ghostTrial'
 import { Wordmark } from './Home'
 import './timing.css'
 import './preview.css'
@@ -24,7 +24,7 @@ type PreviewProps = { distance:number, path?:Point[], userId?:string }
 
 // The local demo reuses the film rig. Its clock only advances while the
 // preview is running. Context loss and reduced motion keep a still reference.
-type DemoFrame={elapsed:number, gap:number, remaining:number, stadium:boolean, photo:boolean}
+type DemoFrame={elapsed:number, rivalElapsed:number, leadM:number, remaining:number, stadium:boolean, photo:boolean}
 function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame,wide:boolean) {
   const {stadium,elapsed}=frame
   // Reframe both lanes with a wider lens surface on rotation. Keep
@@ -35,10 +35,10 @@ function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasE
     node.height=stadium?(wide?690:920):430
   }
   if(stadium)track.paint(4,elapsed,frame)
-  else track.paintGhost(elapsed)
+  else track.paintGhost(frame.rivalElapsed)
 }
 function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:Look}) {
-  const {gap}=frame
+  const {leadM}=frame
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
   const latest=useRef(frame)
@@ -87,8 +87,8 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   useEffect(()=>{
     latest.current=frame
     if(track.current && canvas.current)render(track.current,canvas.current,frame,wide.current)
-  },[frame.elapsed,frame.stadium,frame.gap,frame.remaining,frame.photo])
-  const approach=Math.min(1,Math.max(0,1-gap/.52))
+  },[frame.elapsed,frame.rivalElapsed,frame.stadium,frame.leadM,frame.remaining,frame.photo])
+  const approach=Math.min(1,Math.max(0,1-leadM/2.08))
   return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
     transform:'translateX('+Math.round(approach*12)+'%) scale('+(1+.48*approach)+')',
   }}><canvas ref={canvas}/></div>
@@ -110,7 +110,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const challenge=trial?.rival??trial?.rematch
   const runMs=challenge?.runMs??(path?10000:1250+distance*114)
   const end=3000+runMs+reaction
-  const finished=time>=end
+  // A paused scrub can inspect the precise finish frame without leaving the film.
+  const finished=time>=end&&!(photo&&paused)
   const counting=time<3000
   useLayoutEffect(()=>{
     if(paused||finished||entry)return
@@ -139,7 +140,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
     const goAt=ctx.currentTime+(3000-position.current)/1000
     return startCall(ctx,goAt,full&&position.current===0)
   },[entry,paused,sound,finished,photo,full])
-  const finishClip=end-1500
+  const clipDuration=1500
+  const finishClip=end-clipDuration
   function seek(ms:number,slow:boolean,freeze=false){
     position.current=ms
     draw(ms)
@@ -149,12 +151,13 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
   const phase=counting?'countdown':finished?'finished':'running'
   const duel=trial&&duelFrame(time-3000,runMs,reaction,trial.ghost.ms)
   const fraction=duel?.fraction??Math.max(0,(time-3000)/runMs)
-  const progress=duel?.progress??fraction*(1-(1-fraction)**5)
+  const frame=duel??exhibitionFrame(fraction,runMs)
+  const {progress,lead}=frame
   const count=3-Math.floor(time/1000)
   const total=Math.round(distance)
   const seconds=Math.max(0,time-3000)/1000
   // Synthetic split at the same progress. The ghost pulls ahead, then tires.
-  const gap=duel?duel.delta/1000:.59*Math.sin(Math.PI*progress)-.23*progress
+  const gap='gap' in frame?frame.gap:frame.delta/1000
   const won=!duel||duel.result==='win'
   const drawGame=duel?.result==='draw'
   const outcome=duel?.result
@@ -163,9 +166,8 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
     const ctx=sharedRaceAudioContext()
     if(ctx?.state==='running')return announce(ctx,outcome,.13)
   },[finished,photo,outcome,sound])
-  const gapLabel=(gap>0?'−':'+')+Math.abs(gap).toFixed(2).replace('.',',')+' s'
   const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
-  const clock=seconds.toFixed(2).replace('.',',')
+  const clock=seconds.toFixed(photo&&!finished?3:2).replace('.',',')
   function audioButton(){
     if(!sound)primeStadium()
     if(sound)trial?.stopGo()
@@ -204,7 +206,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
         <div className="race-arcade-number" key={count}>{count}</div>
       </div>
     </div>:finished?<div className="demo-finish" data-victory={!path&&won}>
-      {won&&<Celebration kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>}
+      {won&&<Celebration preview kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>}
       {path?<><h1 className="aero-title">Im Ziel!</h1><p>Vorschau beendet · {total} m</p></>:<>
         <div className="demo-verdict" role="status">{won&&<Crown size={37} fill="currentColor" aria-hidden/>}
           <h1 className="aero-title">{won?'Sieg!':drawGame?'Remis':'Ghost siegt'}</h1>
@@ -232,16 +234,16 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
           <div className="demo-splits">
             <div><span>Distanz</span>{Math.floor(total*progress)} m</div>
             {trial?<div><span>Dein Start</span>{reaction} ms</div>:<div><span>Tempo</span>{speed.toFixed(1).replace('.',',')} km/h</div>}
-            <div><span>Zum Ghost</span><b data-lead={gap<=0}>{duel?(duel.delta===0?'Gleich':(won?'+':'−')+Math.abs(duel.delta)+' ms'):gapLabel}</b></div>
+            <div><span>Zum Ghost</span><b data-lead={'ahead' in frame?frame.ahead:drawGame?undefined:won}>{'label' in frame?frame.label:drawGame?'Gleich':(won?'+':'−')+Math.abs(frame.delta)+' ms'}</b></div>
           </div>}
       </div>
-      {!path&&<Pacer opponent={trial?.rival?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} gap={duel?Math.max(-.36,Math.min(.6,duel.lead*distance*.19)):gap} userId={userId}/>}
+      {!path&&<Pacer opponent={trial?.rival?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} rivalElapsed={trial?Math.max(0,seconds-trial.ghost.ms/1000):seconds} leadM={lead*distance} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
       {photo&&<label className="demo-jog">
         <span>Zielsprint</span>
-        <input aria-label="Zeitlupe spulen" type="range" min={finishClip} max={end-1} step={1}
-          value={Math.round(time)} aria-valuetext={clock+' Sekunden'} onChange={e=>seek(e.currentTarget.valueAsNumber,true,true)}/>
+        <input aria-label="Zeitlupe spulen" type="range" min={finishClip} max={end} step={1}
+          style={{"--played":(time-finishClip)*100/clipDuration+"%"} as React.CSSProperties} value={Math.round(time)} aria-valuetext={clock+' Sekunden'} onChange={e=>seek(e.currentTarget.valueAsNumber,true,true)}/>
       </label>}
       {trial&&<div className="gt-split" aria-hidden="true">
         <span>Du</span><div><i style={{width:progress*100+'%'}}/></div>

@@ -8,14 +8,14 @@ import { playStadium, type Finish } from '../motion/stadiumSound'
 import { burst } from './confetti'
 import './celebration.css'
 
-type Props={kind:Finish; race?:boolean;  userId?:string; sound:boolean; repeatable?:boolean; auto?:boolean}
+type Props={kind:Finish; race?:boolean; preview?:boolean; userId?:string; sound:boolean; repeatable?:boolean; auto?:boolean}
 
 // Browser autoplay may be suspended until the next tap. Never queue a
 // delayed crowd on a locked or interrupted context.
 export function primeStadium(){
   if(getEffectsVolume())void unlockRaceAudio()
 }
-export function Celebration({kind,userId,sound,race=false,repeatable=false,auto=true}:Props){
+export function Celebration({kind,userId,sound,race=false,preview=false,repeatable=false,auto=true}:Props){
   const [replay,again]=useState(0)
   const marker=useRef<HTMLSpanElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -79,7 +79,7 @@ export function Celebration({kind,userId,sound,race=false,repeatable=false,auto=
   },[stage,active,replay,kind,userId,race])
   return <>
     <span ref={marker} hidden/>
-    {stage&&active&&motion&&createPortal(<canvas ref={canvas} aria-hidden="true" className="sr-confetti" data-event={kind}/>,stage)}
+    {stage&&active&&motion&&createPortal(<canvas ref={canvas} aria-hidden="true" className="sr-confetti" data-event={kind} data-preview={preview||undefined}/>,stage)}
     {repeatable&&<button type="button" className="sr-roar aero-glass" aria-label="Jubel wiederholen"
       onClick={()=>{if(sound)primeStadium();again(n=>n+1)}}>
       <PartyPopper key={replay} size={19} aria-hidden/>Jubel

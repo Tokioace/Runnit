@@ -134,7 +134,7 @@ void main(){
     float wave=sin(point.z*.041+snap*6.)*freeEnd;
     float bow=pull*pow(max(0.,freeEnd),4.)+wave*6.;
     p=vec3(d+bow+point.y*.67+snap*wave*97.,
-           246.+point.y+freeEnd*(snap*normal.z*144.-13.)+snap*wave*28.,
+           232.+point.y*.52+freeEnd*(snap*normal.z*99.-10.)+snap*wave*28.,
            point.z+snap*freeEnd*normal.z*270.);
     if(take==5.){
       // Draped across the dipped chest, with taut ends fastened at the rails.
@@ -148,7 +148,7 @@ void main(){
              point.z+flap*normal.z*125.);
       surface=vec4(vec3(.88+.21*curl+.006*point.y),smoothstep(-146.,-85.,d));
     }else{
-      surface=vec4(tint*(.76+.18*wave+.15*point.y/16.)+.13,1.-snap*snap);
+      surface=vec4(vec3(.86+.15*wave+.006*point.y),.85*(1.-snap*snap));
     }
   }
   if(pass==6.){
@@ -311,12 +311,15 @@ void main(){
     rgb*=max(.08,1.-.60*shade-.66*contact);
     rgb+=vec3(.38,.66,.85)*pow(grit,8.)*pow(light,5.)*.46;
     float horizon=smoothstep(1030.,2370.,-t.x);
+    // Keep the entire stretch between the runners visible in the demo.
+    float extent=take==4.?joints[28].x:0.;
+    float fade=length(t-vec2(clamp(t.x,min(0.,extent),max(0.,extent)),0.));
     pixel=take==5.?vec4(mix(rgb,vec3(.62,.87,1.),horizon),1.-horizon):
-      vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,length(t))),
-                1.-smoothstep(590.,1060.,length(t)));
+      vec4(mix(rgb,vec3(.86,.99,1.),smoothstep(210.,1100.,fade)),
+                1.-smoothstep(590.,1060.,fade));
   }else{
     pixel=surface;
-    if(pass==5. && take==5.){
+    if(pass==5.){
       // Both rows ride the fabric. Filter the woven squares in screen space.
       float square=sin(cut.z*.374);
       float aa=max(.01,fwidth(square)*.55), seam=max(.01,fwidth(cut.y)*.55);
@@ -544,7 +547,8 @@ function kit(userLook:Look,ghost:boolean,opponent?:Look) {
     indices.push(a,a+1,a+2,a,a+2,a+3);
   }
   const base=vertices.length/10;
-  for(const [x,z] of [[-3000,-3000],[3000,-3000],[3000,3000],[-3000,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
+  const span=ghost?6800:3000
+  for(const [x,z] of [[-span,-3000],[span,-3000],[span,3000],[-span,3000]])vertices.push(x,0,z,0,1,0,1,1,1,41);
   const roadStart=indices.length;
   indices.push(base,base+1,base+2,base,base+2,base+3);
   if(base+4>65536)throw Error('Intro geometry exceeds the 16-bit index buffer');
@@ -697,13 +701,17 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   const joints=new Float32Array(4*42);
   const take=uniform('take'),angles=uniform('twist'),cadence=uniform('cadence');
   const twist=new Float32Array(2*42),phases=new Float32Array(3);
-  const paint=(shot:number,seconds:number,preview?:{gap:number;remaining:number;photo:boolean})=>{
+  const paint=(shot:number,seconds:number,preview?:{leadM:number;rivalElapsed:number;remaining:number;photo:boolean})=>{
+    // Use the same world scale for the finish stripe and both running lanes.
+    const unitsPerMeter=190
+    const leadX=preview?preview.leadM*unitsPerMeter:0
     const t=shot===2?seconds-2:seconds;
     const walk=shot===6, finish=shot===5;
     for(let i=0;i<3;i++){
       // Keep the unused lane (including its projected shadow) off the track.
-      const lead=preview?[-5000,0,preview.gap*760][i]:undefined;
-      phases[i]=pose(joints,twist,i,t,shot,lead);
+      const lead=preview?[-5000,0,leadX][i]:undefined;
+      const laneTime=preview&&i===2?preview.rivalElapsed:t
+      phases[i]=pose(joints,twist,i,laneTime,shot,lead);
     }
     gl.uniform2fv(angles,twist);
     gl.uniform3fv(cadence,phases);
@@ -731,8 +739,25 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       walk?[738-165*t,78+65*t,108-212*t]:
       finish?[483+302*descend-119*push,1115-972*descend-26*push,289-237*descend-63*push]:
       [4+dist*Math.sin(theta),69+144*pan+386*crane,dist*Math.cos(theta)];
+    // Widen the shot around the pair when a late start separates the lanes.
+    const extra=Math.max(0,Math.abs(leadX)-235)
+    const center=photo?leadX*.5-38:extra*.5*Math.sign(leadX)
+    here[0]+=center
+    if(extra){
+      if(photo){
+        // Turn down the straight for large separations. This keeps both
+        // lanes inside the narrow portrait frame without moving either runner.
+        const turn=easeBetween(extra,75,980)
+        here[0]+=extra*turn*.99
+        here[1]+=extra*(.68-.24*turn)
+        here[2]+=extra*(.8-.65*turn)
+      }else{
+        here[1]+=extra*.38
+        here[0]-=extra*.85
+      }
+    }
     const aim=photo?229:preview?235:walk?187:finish?101+83*descend+39*push:171-39*crane;
-    const f=unit([(finish?24:44)-here[0],aim-here[1],(preview?78:0)-here[2]]);
+    const f=unit([(finish?24:44)+center-here[0],aim-here[1],(preview?78:0)-here[2]]);
     const r=unit(cross(f,[0,1,0]));
     const u=cross(r,f);
     const bank=photo?-.089+.11*tilt:preview?.023*Math.sin(t*.66):walk?.036-.06*t:finish?-.17+.195*descend-.055*push:-.11*Math.sin(sweep*Math.PI)+crane*.055;
@@ -741,11 +766,11 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
     // Reverse the frontal camera's screen axis across the portrait cut,
     // keeping Zak on the left and Zoe on the right without changing lanes.
-    const focus=finish?Math.min(1.58,3.54*canvas.width/canvas.height):1.58;
+    const focus=finish?Math.min(1.58,3.54*canvas.width/canvas.height):photo?1.48:1.58;
     gl.uniform2f(focal,(finish||walk?-1:1)*focus*canvas.height/canvas.width,focus);
     gl.uniform4fv(bones,joints);
     gl.uniform1f(take,shot);
-    gl.uniform1f(distance,preview?915-preview.remaining*190:walk?t*204:finish?finishTravel(t):motionTime(t)*1370);
+    gl.uniform1f(distance,preview?915-preview.remaining*unitsPerMeter:walk?t*204:finish?finishTravel(t):motionTime(t)*1370);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,0);
