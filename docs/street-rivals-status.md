@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V134 · Code der Web-App `bcbe8f59` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V135 · Code der Web-App `975cde16` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V134
+## Aktueller Prüfstand V135
+
+- In der Crew-Einwilligung und der Nachricht stand 621,42 s über 2840 m. Beides zeigt jetzt 10:21,42 über 2,84 km. Zeitkarten mit Modus und Link zum Runner-Profil, Sekundendarstellung im Sprint, keine zusätzliche Standortübertragung.
+- Chromium mit synthetischen Ergebnissen in vier Größen, Abbruch des Freigabedialogs ohne Sendung, Chat mit zwei lokalen Testkonten, Leseposition und Empfängersuche. TypeScript, beide Builds, 1.759 Tests und 10 API-Pakettests bestanden.
+- Nächster Schritt im isolierten Zweig ist die Absicherung des erneuten Versands nach einer verlorenen Antwort im Crew-Chat.
+
+## V134
 
 - Bei der Abfrage einer Seite mit 50 Streckenplänen 105 vorbereitete SQL-Anweisungen gezählt, nun 7 mit demselben lokalen Testbestand. Stimmen und öffentliche Streckentitel werden pro sichtbarer Seite gebündelt. Bei jedem Abruf aktive Mitgliedschaft, Blockierungen und öffentlichen Status beachten.
 - 12 Social-Tests einschließlich Seitengrenze, ausstehender Einladung, Blockierung und privatisierter Strecke, 10 Tests des API-Pakets sowie vollständiger Chatablauf mit zwei lokalen Testkonten bestanden. Die Anzahl ist keine Latenzmessung.
-- Nächster Schritt im isolierten Zweig ist die lesbare Darstellung geteilter Strecken- und Sprintzeiten in Chat und Bestätigung.
 
 ## V133
 
@@ -704,7 +709,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V134 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V135 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

@@ -638,3 +638,7 @@ In der Crew den gefundenen Runner wie im Einzelchat mit einem verlinkten Namen u
 ## V134 · Gesprächsverlauf
 
 Die Darstellung und die Reihenfolge der Nachrichten bleiben gleich. Bereits entzogene Streckentitel und ausgeblendete Stimmen dürfen auch bei gemeinsamem Abruf nicht erscheinen. Lokale Chatprüfung mit Abstimmung und Absage.
+
+## V135 · Ergebnis im Chat
+
+Zeit statt Pokal als Hauptinformation. Die bisherigen Kennzeichnungen für persönliche Ergebnisse bleiben erhalten. Im ersten Entwurf war der Kopf im Sprintmotiv verdeckt, daher Schuhdetail wie in der Rangliste. Die Illustration einer Street Route ist kein Ausschnitt der gelaufenen Route.
