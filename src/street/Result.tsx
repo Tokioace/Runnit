@@ -51,7 +51,7 @@ function crossing(points:Progress[],distance:number,ms:number,m:number){
 const Athlete=memo(Sprinter)
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({userId,m,distance,goTo,expanded}:{expanded:boolean,userId:string,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({userId,m,distance,goTo,expanded,follow}:{follow:boolean,expanded:boolean,userId:string,m:number,distance:number,goTo:(m:number)=>void}){
   const rig=useRef<HTMLDivElement>(null)
   const outfit=useMemo(()=>getLook(userId),[userId])
   // Horizontal position is trace data. The joint cycle is an illustration,
@@ -63,16 +63,20 @@ function SprintLane({userId,m,distance,goTo,expanded}:{expanded:boolean,userId:s
     const launch=Math.max(0,1-m/2)
     animateSprinter(svg,.08+m/3.8,launch*launch,Math.max(0,1-m/16))
   },[m])
-  return <div className="st-lane" data-photo={fraction>.9}>
+  // A tracking shot in the result leaves the narrow space between the
+  // two readouts clear for the head. Markers always use the full distance.
+  const camera=follow?.45+fraction*.04:fraction
+  const flag=follow?camera+Math.min(.5,(1-fraction)*distance/14):1
+  return <div className="st-lane" data-photo={follow?distance-m<1:fraction>.9}>
     <div className="st-stadium" style={{transform:'translateX('+(-fraction*18)+'%)'}}/>
     <div className="st-hashmarks" style={{transform:'translateX('+(-m*31%88)+'px)'}}/>
     <div className="st-straight">
-      <div className="st-finish-post"/>
+      <div className="st-finish-post" style={{left:flag*100+'%'}}/>
       <div className="st-gates">
         {[0,.25,.5,.75,1].map(gate=><i key={gate} data-cleared={m+.01>=distance*gate}/>)}
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
-      <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+fraction*100+'%)'}} ref={rig}>
+      <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
         {expanded&&<ReplayRunner look={outfit} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
@@ -161,7 +165,7 @@ export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'po
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      <SprintLane expanded={expanded>0} userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
+      <SprintLane follow={canExpand&&!expanded} expanded={expanded>0} userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
@@ -176,7 +180,7 @@ export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'po
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
       <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay"
-        style={expanded?{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}:undefined}
+        style={{backgroundSize:(elapsed/ms*100)+'% 6px,100% 6px'}}
         aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
       <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{String(rate).replace('.',',')}×</button>
       <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={finale}>

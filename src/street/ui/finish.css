@@ -212,7 +212,6 @@
   min-height:44px; min-width:0; font:italic 780 .84rem/1.2 var(--aero-font);
   color:white; background:#092648ba; border-radius:9px; border:1px solid #86d5f377;
 }
-.dark .st-cuts button[aria-current] { border-color:var(--aero-lime); color:var(--aero-lime); background:#244f42c9; }
 .dark .st-cuts button small { display:block; font-size:.78rem; color:#d5eeff; letter-spacing:0; padding-bottom:2px; }
 .dark .st-transport { display:flex; align-items:center; gap:9px; }
 .dark .st-transport button { min-width:44px; min-height:44px; display:grid; place-items:center; font-weight:800; position:relative; isolation:isolate; }
@@ -400,6 +399,51 @@
   color:#fff;font:italic 870 .96rem var(--aero-font);text-transform:uppercase;
 }
 .dark .st-expand svg {color:var(--aero-cyan)}
+/* The same shot runs directly to the top rim under the clock. Keep
+   the two controls out of the athlete's path and the slider below them. */
+.dark .st-timeline:has(.st-expand) {
+  container-type:inline-size;position:relative; isolation:isolate;
+  background:linear-gradient(164deg,#085592,#021a42 70%,#002952);
+}
+.dark .st-readout:has(.st-expand) {
+  position:relative; z-index:1; margin-inline:-3px; flex-wrap:nowrap;
+  pointer-events:none; font-size:clamp(.8rem,3.8vw,1.05rem);
+}
+.dark .st-expand {
+  pointer-events:auto; position:relative; isolation:isolate;
+  padding-inline:10px 20px; letter-spacing:.02em; text-shadow:0 1px 2px #011b38;
+}
+.dark .st-expand::before {
+  content:""; position:absolute; inset:6px 0; z-index:-1;
+  background:linear-gradient(166deg,#92e3ff 0%,#106eb8 24%,#05386a 51%,#012141 92%);
+  clip-path:polygon(0 0,100% 0,87% 100%,0 100%); border-radius:12px 0 0 6px;
+  box-shadow:inset 0 1px #efffff,inset 0 -1px #87dbff;
+}
+.dark .st-readout:has(.st-expand)>span {
+  text-shadow:0 1px 3px #01143e;
+  white-space:nowrap; padding:6px 9px;
+  background:linear-gradient(105deg,#062653a6,#031735ec);
+  border-radius:16px 9px 13px 6px; border-bottom:1px solid #6bddffb8;
+}
+.dark .st-readout:has(.st-expand)+.st-lane {
+  --frame:clamp(99px,calc(9.75dvh + 36px),145px);
+  margin:-44px -11px 4px; border-radius:16px 16px 6px 6px; border:none;
+  box-shadow:inset 0 -1px #aee4ff;
+}
+.dark .st-readout:has(.st-expand)+.st-lane .st-stadium {
+  background-size:cover; background-position:center 73%;
+}
+.dark .st-readout:has(.st-expand)+.st-lane .st-pacer .stride {
+  height:87%; bottom:6%; filter:drop-shadow(0 1px 1px #00102cda);
+}
+.dark .st-readout:has(.st-expand)+.st-lane .st-finish-post {height:52%}
+.dark .st-readout:has(.st-expand)+.st-lane .st-straight input {top:36px;height:calc(100% - 36px)}
+.dark .st-readout:has(.st-expand)+.st-lane[data-photo=true]::after {top:42px}
+.dark .st-readout:has(.st-expand)+.st-lane[data-photo=true] .st-finish-post {opacity:0}
+@container(max-width:310px) {
+  .dark .st-expand {font-size:.84rem;gap:4px;padding-inline:5px 14px}
+  .dark .st-readout:has(.st-expand)>span {padding-inline:5px;font-size:.81rem}
+}
 body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-theater {
   position:fixed;inset:0;margin:0;padding:0;max-width:none;max-height:none;width:100%;height:100dvh;
@@ -429,10 +473,10 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-clock span {display:flex;align-items:center;gap:6px}
 .dark .st-clock span:before {content:"";width:21px;height:.68em;transform:skewX(-20deg);background:repeating-linear-gradient(90deg,transparent 0 2px,currentColor 2px 6px)}
 .dark .st-theater .st-transport {background:var(--aero-glass);border:1px solid #abeaff8a;border-radius:26px;padding:2px 6px}
-.dark .st-theater .st-transport input[type=range] {
+.dark .st-transport input[type=range] {
   appearance:none;-webkit-appearance:none;background:linear-gradient(#e9ff9b,#9cfa12) no-repeat left center,linear-gradient(#001838,#0b325f) no-repeat left center;
 }
-.dark .st-theater .st-transport input[type=range]::-webkit-slider-thumb {
+.dark .st-transport input[type=range]::-webkit-slider-thumb {
   appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:50%;border:2px solid white;
   background:radial-gradient(circle at 32% 28%,white,#a9ecff 25%,#0785e7 56%,#052955);box-shadow:0 2px 4px #011b44;
 }
@@ -447,8 +491,8 @@ body:has(.st-theater[open]) {overflow:hidden}
 .dark .st-theater .st-pacer .stride {height:89%;filter:drop-shadow(0 1px 2px #002439b3)}
 .dark .st-theater .st-lane[data-photo=true] .st-finish-post::before {visibility:hidden}
 .dark .st-theater .st-cuts button {min-height:48px;font-variant-numeric:tabular-nums}
-.dark .st-theater .st-cuts button[aria-current] {background:var(--aero-press);color:#082043;box-shadow:var(--aero-rim)}
-.dark .st-theater .st-cuts button[aria-current] small {color:inherit}
+.dark .st-cuts button[aria-current] {background:var(--aero-press);color:#082043;box-shadow:var(--aero-rim)}
+.dark .st-cuts button[aria-current] small {color:inherit}
 .dark .st-theater .st-reconstruction {order:4;line-height:1.15}
 .dark .st-sectors {padding:8px 11px 4px;background:var(--aero-glass);border-radius:18px;border:1px solid #8bd1f3a6;box-shadow:var(--aero-rim)}
 .dark .st-sectors h3 {font:italic 860 1rem var(--aero-font);text-transform:uppercase}

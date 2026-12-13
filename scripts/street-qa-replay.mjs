@@ -111,6 +111,26 @@ try{
     assert.ok(Number(paused.ms)>0)
     assert.equal(Number(paused.metres),distance/2)
     await page.screenshot({path:join(output,'inline-'+distance+'.jpg'),quality:92})
+    if(distance===100){
+      for(const width of [320,390]){
+        await page.setViewportSize({width,height:width===320?504:844})
+        for(const i of [0,1,2,3,4]){
+          await cuts(inline).nth(i).tap()
+          await inline.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
+          const clear=await inline.evaluate(node=>{
+            const head=node.querySelector('.stride').lastElementChild.children[2].lastElementChild.getBoundingClientRect()
+            const x=head.x+head.width/2,y=head.y+head.height/2
+            return Array.from(node.querySelectorAll('.st-readout>*')).every(el=>{
+              const box=el.getBoundingClientRect()
+              return x<box.left||x>box.right||y<box.top||y>box.bottom
+            })
+          })
+          assert.ok(clear,'Runner head behind readout at width '+width+' and mark '+i)
+          await inline.screenshot({path:join(output,'lane-'+width+'-'+i+'.jpg'),quality:92})
+        }
+      }
+      await cuts(inline).nth(2).tap()
+    }
     if(gpu)await page.emulateMedia({reducedMotion:'no-preference'})
     await openReplay(false)
     if(gpu){
