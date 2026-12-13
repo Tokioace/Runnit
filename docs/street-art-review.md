@@ -222,3 +222,7 @@ Die Warteansicht trennt die eigene Zielzeit, die Bestätigung der Laufspur und d
 ## V30 · Rennwahl und Profil
 
 In der Rennwahl grenzt sich der Rangvergleich durch das Porträt und einen direkten Ghost-Start von der Karte ab. In der ersten Fassung verschwand bei 375 × 667 der Kartenlink teilweise hinter dem Dock. Schon bei dieser Höhe passen jetzt alle Ziele oberhalb der Navigation. Beim 1v1 ist die vordere Person mit Visier vollständig im Bild. Auf dem Profil stehen Name, Avatar und messbare Leistung im Vordergrund. Die Medaillen stehen neben dem Logo, ein angeheftetes Abzeichen bleibt am Namen. Bei 320 × 504 bleiben die direkten Profilverknüpfungen 9 px über der Navigation. Die sekundären Optionen erfordern in den getesteten Profilen bis zu 129 px Scrollweg.
+
+## V31 · Interaktive Form
+
+Die aktive Messung ist blau umrandet und auf der Zeitachse markiert. Große Pfeiltasten ergänzen die Punktwahl. Im ersten Entwurf entstand aus einer Millisekunde Abstand ein Kurvensprung über die gesamte Höhe. Nach dem Gegencheck bleiben die Linien nahezu gleichauf. Aus 10,861 s und 10,860 s werden im Detail zwei lesbar unterschiedliche Zeiten. Die kompakte Kurve beim Profil ist weiterhin ein einziger Link. Der Vergleich zeigt tatsächlich gerenderte Browseransichten mit Testreihen.
