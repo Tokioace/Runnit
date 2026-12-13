@@ -354,10 +354,14 @@
   position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:min(42vw,31dvh,240px);
   background:radial-gradient(ellipse,#8eddffab,transparent 74%);
 }
+/* Anchor the platform to the foot line of the saved 176 × 376 render.
+   Slot titles and the removal control can vary independently in height. */
 .kit-stage:after {
-  content:"";position:absolute;inset:auto 0 0;z-index:-1;height:9%;border-radius:100%;
-  border:1px solid #aeffff;box-shadow:0 2px 0 #147aa4,0 4px 0 #99eafa,0 2px 8px #2ce3ff;
-  background:radial-gradient(ellipse,#032545,#00bcff);
+  content:"";position:absolute;inset:-6px 0 -12%;z-index:-1;
+  background:linear-gradient(#021a3b8c,#07497336 72%,#01214177),
+    url('/street/locker.webp') center / 100% 100% no-repeat;
+  mask-image:linear-gradient(transparent,black 16% 90%,transparent);
+  border-radius:12px;
 }
 .kit-stage img,.kit-stage .runner,.kit-stage svg:not(.lucide) {position:absolute;width:100%;height:100%;object-fit:contain}
 .run-atelier .kit-slot strong {font:italic 800 clamp(12px,3.55vw,16px)/1.1 var(--aero-font);margin-top:7px;min-height:2.2em;display:grid;align-content:center}
@@ -611,4 +615,32 @@
 }
 @media (max-width:549px) and (max-height:590px) {
   .run-atelier [data-styling] .kit-preview[data-frame="body"] {bottom:15%}
+}
+
+/* The turntable is visible through the lockers, with the controls on
+   their own side of the glass when the phone is held horizontally. */
+.kit-stage img {filter:drop-shadow(0 2px 3px #031735)}
+.run-atelier .kit-looks .kit-slot strong {text-shadow:0 2px 2px #00132b}
+@media (max-height:550px) {
+  .run-atelier .kit-looks {padding:8px;max-height:96dvh}
+  .run-atelier .kit-looks p {font-size:13px;margin:5px 0}
+  .run-atelier .kit-looks .kit-random {margin-top:4px}
+  .run-atelier .kit-looks .kit-slot strong {margin-top:2px;min-height:1.2em}
+}
+@media (min-width:520px) and (max-height:550px) {
+  .run-atelier .kit-looks[open] {
+    display:grid;width:min(95vw,750px);align-items:center;
+    grid-template-columns:clamp(190px,32vw,234px) minmax(0,1fr);
+    gap:2px 12px;grid-template-rows:auto 1fr auto 1fr;
+    background:linear-gradient(120deg,#0d598f 0%,#062040 36%,#0a5987 100%);
+  }
+  .kit-looks .kit-slots {grid-column:2;grid-row:1/5}
+  .run-atelier .kit-looks .kit-stage {height:clamp(115px,calc(92dvh - 150px),222px)}
+  .run-atelier .kit-looks .kit-title {gap:4px}
+  .run-atelier .kit-looks .kit-title:before {display:none}
+  .run-atelier .kit-looks .kit-title h2 {font-size:20px}
+  .run-atelier .kit-looks .kit-slot strong {font-size:clamp(12px,2.1vw,16px)}
+  .run-atelier .kit-looks .kit-random {font-size:13px;margin:0;padding:0 4px;gap:4px}
+  .run-atelier .kit-looks .kit-confirm {gap:4px}
+  .run-atelier .kit-looks .kit-confirm button {min-width:44px}
 }

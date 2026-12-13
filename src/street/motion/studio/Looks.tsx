@@ -4,7 +4,7 @@ import Runner from '../Runner';
 import { choices, parseLook, readPref, writePref, type Identity, type Look } from '../settings';
 
 type Entry = {look: Look; art?: string};
-type Props = Identity & {look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
+type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
 const slots=[1,2,3];
 const fields=Object.keys(choices) as (keyof Look)[];
 const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
@@ -23,7 +23,7 @@ function readSlot(userId:string|undefined,id:number):Entry|null {
   } catch {return null;}
 }
 
-export default function Looks({userId,look,thumbnail,apply,shuffle}:Props){
+export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const [items,set]=useState<(Entry|null)[]>([]);
   const [pending,remove]=useState<number>();
@@ -39,15 +39,15 @@ export default function Looks({userId,look,thumbnail,apply,shuffle}:Props){
   }
   return <>
     <button className="kit-glass kit-closet" aria-label="Meine Looks" aria-haspopup="dialog"
-      onClick={()=>{refresh();remove(undefined);notify('');dialog.current?.showModal();}}>
+      onClick={()=>{refresh();remove(undefined);notify('');dialog.current?.showModal();cover(true);}}>
       <Layers size={19}/>Looks
     </button>
-    <dialog ref={dialog} className="kit-looks aero-glass" aria-label="Meine Looks">
+    <dialog ref={dialog} onClose={()=>cover(false)} className="kit-looks aero-glass" aria-label="Meine Looks">
       <div className="kit-title">
         <h2 className="aero-title">Meine Looks</h2>
         <button className="kit-glass" aria-label="Looks schließen" onClick={()=>dialog.current?.close()}><X/></button>
       </div>
-      <p>Speichere bis zu drei Looks auf diesem Gerät. Tippe zum Anprobieren auf einen Runner.</p>
+      <p>Drei Plätze auf diesem Gerät. Tippe auf einen Look zum Anprobieren.</p>
       <div className="kit-slots">
         {items.map((item,index)=>{
           const id=slots[index];
@@ -76,8 +76,13 @@ export default function Looks({userId,look,thumbnail,apply,shuffle}:Props){
           </div>;
         })}
       </div>
-      {!pending&&<button className="kit-random" onClick={()=>{dialog.current?.close();shuffle()}}>
-        <Shuffle size={17} aria-hidden/>Zufalls-Runner mit neuer Identität
+      {!pending&&<button className="kit-random" aria-label="Zufalls-Runner mit neuer Identität" onClick={()=>{
+          // Switching to sets unmounts Looks before the queued close event.
+          dialog.current?.close();
+          cover(false);
+          shuffle();
+        }}>
+        <Shuffle size={17} aria-hidden/>Neuer Zufalls-Runner
       </button>}
       {pending?<div className="kit-confirm">
         <span>Look {pending} entfernen?</span>

@@ -4,14 +4,14 @@ import { writePref, type Identity, type Look } from '../settings';
 import { frameFor, renderer, type Lens } from './renderer';
 import type { Sample } from './mesh';
 
-type Props = Identity & { look:Look; frame:Frame; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
+type Props = Identity & { look:Look; frame:Frame; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:Sample,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const viewAngle=(view:Frame)=>view==='shoes'?-1.48:view==='head'||view==='portrait'?-.39:-.55;
-  let visible=true,uncovered=false;
+  let visible=true,uncovered=false,covered=false;
   let dragging=false, from=0, yaw=-.55, targetYaw=-.55, pending=0, previous=0;
   let frame:Frame='body', lens:Lens, target:Lens;
   function render(time:number){
@@ -19,7 +19,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   }
   function paint(time:number) {
     pending=0;
-    if(document.hidden||!visible||!target)return;
+    if(covered||document.hidden||!visible||!target)return;
     const dt=Math.max(0,Math.min(50,time-previous));
     const moving=Math.abs(yaw-targetYaw)>.001 || Math.abs(target.height-lens.height)>.01 || Math.abs(target.y-lens.y)>.01;
     if(frame!=='shoes'&&!moving&&dt<32&&!reduced.matches){wake();return;}
@@ -31,7 +31,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
     if(!reduced.matches&&(moving||frame!=='shoes'))wake();
   }
   function wake(){
-    if(!pending&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
+    if(!pending&&!covered&&!document.hidden&&visible) pending=requestAnimationFrame(paint);
   }
   const fitted=()=>frameFor(frame,canvas.width/canvas.height);
   function resize() {
@@ -79,7 +79,12 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   resize();
   return {
     wake,rotate,
-    ready:()=>visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
+    cover(next:boolean){
+      covered=next;
+      if(covered && pending){cancelAnimationFrame(pending);pending=0;}
+      if(!covered)wake();
+    },
+    ready:()=>!covered&&visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
     restore(){render(previous);},
     aim(next:Frame,center=false,showFace=false) {
       uncovered=showFace;
@@ -108,11 +113,12 @@ function animate(canvas:HTMLCanvasElement,gpu:Device){
   };
 }
 
-const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable,uncovered},ref){
+const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable,uncovered,covered},ref){
   const canvas=useRef<HTMLCanvasElement>(null);
   const device=useRef<Device>();
   const camera=useRef<ReturnType<typeof animate>>();
   const [active,enable]=useState(false);
+  useEffect(()=>{if(active)camera.current?.cover(covered);},[active,covered]);
   useEffect(()=>{onAvailable(active);},[active,onAvailable]);
   useEffect(()=>{
     const surface=canvas.current;

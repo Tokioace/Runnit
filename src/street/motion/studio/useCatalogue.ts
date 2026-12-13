@@ -13,14 +13,14 @@ function photoKey(field:Sample,look:Look,index:number) {
 // At most one small readback per idle interval. Keep the existing neutral
 // catalogue for unsupported hardware, context loss and uncached items.
 export function useCatalogue(
-  field:keyof Look, look:Look, active:boolean, strip:RefObject<HTMLDivElement>, studio:RefObject<Capture>
+  field:keyof Look, look:Look, active:boolean, strip:RefObject<HTMLDivElement>, studio:RefObject<Capture>, covered:boolean
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
   const part=field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;
-    if(!part||!rail||!active)return;
+    if(covered||!part||!rail||!active)return;
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;
@@ -80,6 +80,6 @@ export function useCatalogue(
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
-  },[active,part,look,strip,studio]);
+  },[active,part,look,strip,studio,covered]);
   return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
 }

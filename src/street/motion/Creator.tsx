@@ -87,6 +87,7 @@ export default function Creator({ userId }: Identity) {
 function Editor({ userId }: Identity) {
   const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
+  const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
   const [look, set] = useState(() => getLook(userId));
   const [field, select] = useState<keyof Look>('top');
@@ -165,7 +166,7 @@ function Editor({ userId }: Identity) {
   const frame = styling ? view : detail ? closeup[field] : 'body';
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
-  const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio);
+  const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio,covered);
   const categories=useRef<HTMLDivElement>(null);
   useRailSelection(categories,sections.indexOf(section));
   useRailSelection(strip,look[field],field);
@@ -229,7 +230,7 @@ function Editor({ userId }: Identity) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio covered={covered} ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Vorschau · {showOptics?'An':'Aus'}
@@ -286,7 +287,7 @@ function Editor({ userId }: Identity) {
           <button className="aero-cta" disabled={comparing||parts.every(([key])=>present[key]===look[key])}
             onClick={()=>finish(true)}>{fitting.newRunner?'Runner übernehmen':'Set übernehmen'}<Check size={20}/></button>
         </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
-        <Looks shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
+        <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
           update(next);
           zoom(false);
           studio.current?.center();
@@ -300,11 +301,11 @@ function Editor({ userId }: Identity) {
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
         {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
-          report('');backup.current?.showModal();
+          report('');backup.current?.showModal();cover(true);
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}</>}
       </div>
       <p role="status">{fitting?(comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'):message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
-      {userId&&!cityMode&&<dialog ref={backup} className="run-backup aero-glass" aria-label="Outfit sichern">
+      {userId&&!cityMode&&<dialog ref={backup} onClose={()=>cover(false)} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>
         <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. Die Sicherung gilt bis zum Neustart des Testservers.</p>
