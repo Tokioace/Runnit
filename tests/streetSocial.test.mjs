@@ -34,6 +34,13 @@ test('direct chat approval, membership, retry, unread, audio and blocking use th
   await request('b','accept',{room});
   assert.equal((await request('b','create',{peer:'a'})).id,room);
   const {id:post}=await request('a','send',text);
+  const receipt={room,nonce:text.nonce};
+  assert.equal((await request('a','receipt',receipt)).id,post);
+  assert.equal(await request('b','receipt',receipt),null);
+  await assert.rejects(request('c','receipt',receipt));
+  const other=await request('a','create',{title:'Other'});
+  assert.equal(await request('a','receipt',{...receipt,room:other.id}),null);
+  await request('a','leave',{room:other.id});
   assert.equal((await request('a','send',text)).id,post);
   assert.equal((await request('b','inbox')).rooms[0].unread,1);
   const thread=await request('b','thread',{room});
@@ -267,6 +274,7 @@ test('private sprint ghost requires an explicit challenge, accepted members, mat
   assert.deepEqual(Object.keys(ghost.points[0]),['ms','m'])
   await assert.rejects(request('b','cancel',ticket))
   await request('a','cancel',ticket)
+  assert.equal(await request('a','receipt',{room,nonce:data.nonce}),null)
   await assert.rejects(request('b','challenge',ticket))
 })
 

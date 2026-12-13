@@ -367,6 +367,10 @@ export async function social({db, userId, action, data = {}}) {
       requireThat(!r.pair || members(room).every(m=>m.joined),'Antwort auf Anfrage ausstehend.');
       return shareCard(data.kind);
     }
+    if(action==='social.receipt'){
+      return one('SELECT id FROM sr_posts WHERE room=? AND author=? AND nonce=? AND cancelled=0',
+        room,me,clean(data.nonce,64))??null;
+    }
     if(action==='social.send') {
       const nonce=clean(data.nonce,64);
       const previous=one('SELECT id FROM sr_posts WHERE room=? AND author=? AND nonce=?',room,me,nonce);

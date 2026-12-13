@@ -66,6 +66,32 @@ export function eventPath(event:{room:string,id?:number}){
   if(event.id && Number.isSafeInteger(event.id) && event.id>0)query.set('post',String(event.id));
   return '/rivals?'+query;
 }
+// A write may have reached the room even if its response was lost.
+// Only ask for a receipt. A retry of the send itself is a runner action.
+async function dispatch(name:string,payload:object,signal:AbortSignal){
+  try{
+    return await api('social.'+name,payload,signal);
+  }catch(error){
+    if(signal.aborted||name!=='send'||!(error instanceof StreetError)||error.status<500||
+       !navigator.onLine||!('nonce' in payload)||!('room' in payload))throw error;
+    const c=new AbortController();
+    const cancel=()=>c.abort();
+    signal.addEventListener('abort',cancel,{once:true});
+    const timeout=setTimeout(cancel,2400);
+    try{
+      const receipt=await api<{id:number}|null>('social.receipt',
+        {room:payload.room,nonce:payload.nonce},c.signal);
+      if(!c.signal.aborted&&receipt?.id)return receipt;
+    }catch{
+      // Keep the draft and the original error if both requests failed.
+    }finally{
+      clearTimeout(timeout);
+      signal.removeEventListener('abort',cancel);
+    }
+    throw error;
+  }
+}
+
 export function useSocial<T>(action:string,data:object={},delay=0) {
   const args=JSON.stringify(data);
   const key=action+args;
@@ -123,7 +149,7 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     setBusy(true);
     setFeedback('');
     try {
-      const result=await api('social.'+name,payload,signal);
+      const result=await dispatch(name,payload,signal);
       if(!signal.aborted) { done?.(result); refresh.current(); }
     } catch(e) {
       if(!signal.aborted){

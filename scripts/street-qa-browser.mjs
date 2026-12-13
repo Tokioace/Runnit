@@ -455,6 +455,7 @@ async function chat(first, second, recipient) {
   if(interrupted){
     await first.route('**/api/street',async r=>{
       const {action,data}=r.request().postDataJSON()
+      if(action==='social.receipt'&&data.nonce===attempts[0])return r.abort('failed')
       if(action!=='social.send'||data.kind!=='plan')return r.fallback()
       attempts.push(data.nonce)
       if(attempts.length!==1)return r.fallback()
@@ -534,10 +535,14 @@ async function challenge(first,second,runner){
     await page.getByRole('log').waitFor()
   }
   const interrupted=process.env.STREET_QA_CHAT_RETRY==='1'
-  const ids=[]
+  const ids=[],receipts=[]
   if(interrupted){
     await first.route('**/api/street',async r=>{
       const {action,data}=r.request().postDataJSON()
+      if(action==='social.receipt'){
+        assert.deepEqual(Object.keys(data).sort(),['nonce','room'])
+        receipts.push(data.nonce)
+      }
       if(action!=='social.send'||data.kind!=='challenge')return r.fallback()
       ids.push(data.nonce)
       if(ids.length!==1)return r.fallback()
@@ -553,6 +558,11 @@ async function challenge(first,second,runner){
   await first.locator('.soc-share-ghost').waitFor({timeout:10000})
   assert.equal(await first.locator('.soc-conversation details[open]').count(),0)
   await first.screenshot({path:join(output,'crew-ghost.png'),fullPage:true})
+  if(interrupted){
+    assert.deepEqual(receipts,[ids[0]])
+    assert.equal(ids.length,1)
+    assert.equal(await first.getByRole('alert').count(),0)
+  }
   const url=second.url()
   await second.getByText('Ghost von '+runner.name,{exact:false}).waitFor()
   assert.ok(await second.getByRole('button',{name:sprintDistance===100?'50 M':'100 M',exact:true}).isDisabled())
