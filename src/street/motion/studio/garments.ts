@@ -136,8 +136,13 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       airbrush(38,246,54,39,'#48122e63');
       // Lift just one arch. Keep the lower edge close to the eye on
       // the leading side so the expression reads even on a small badge.
-      const lift=side===1?[9,7,6][face]:2;
-      ctx.save();ctx.transform(1,.12,0,1,0,-lift-6);
+      const lift=side===1?[9,10,5][face]:[2,7,3][face];
+      ctx.save();
+      // Let the inner brow follow the smile instead of pinching the bridge.
+      const relaxed=female && face!==1;
+      ctx.translate(32,(relaxed?220:224)-lift);
+      ctx.transform(1,[.1,.19,.035][face]+(relaxed?.125:0),0,face===0?1.26:1.1,0,0);
+      ctx.translate(-32,-226);
       const brow=female
         ? 'M11 231C19 228 33 214 48 213Q59 211 72 224Q56 213 45 220C34 223 21 235 12 236Z'
         : 'M11 227Q27 223 47 211Q56 207 72 221L54 217C40 219 25 234 12 236Z';
@@ -158,8 +163,11 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       // Keep the iris inside the eyelids. A catchlight on the same side
       // of both pupils anchors the eyes to the single studio key light.
       ctx.save();
-      ctx.translate(0,(female?-4:0)-266*.17);
-      ctx.scale(1,1.17);
+      // Anchor each cut on the iris. The open oval and the swept narrow
+      // lid change expression without moving the gaze towards the temples.
+      ctx.translate(32,female?248:252);
+      ctx.transform([1.02,1,1.05][face],[.04,.10,-.08][face],0,[1.15,1.42,1.24][face],0,0);
+      ctx.translate(-32,-254);
       const opening=new Path2D(female
         ? 'M10 261C19 243 38 241 55 246C47 267 26 275 10 261Z'
         : 'M11 261Q25 240 55 247Q37 277 11 261Z');
@@ -168,7 +176,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       const sclera=ctx.createLinearGradient(0,245,0,268);
       sclera.addColorStop(0,'#90819b');sclera.addColorStop(.58,'#fcf3ec');sclera.addColorStop(1,'#c7daee');
       ctx.fillStyle=sclera;ctx.fillRect(8,242,51,31);
-      const iris=11+(female?1:0);
+      const iris=(face===1?12:11)+(female?1:0);
       const x=32+side*.8;
       oval(x,254,iris,13,ink);
       oval(x,254,iris-1.6,11,face===1?'#287381':'#8c512c');
