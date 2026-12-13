@@ -36,6 +36,7 @@ function Profile({id,me}:{id:string,me:string}) {
     next.set(key,value);
     update(next,{replace:true,state,preventScrollReset:true});
   }
+  const cityPin=cityMode && ['dash','bank','jet'].includes(state?.cityPin) && state.cityPin;
   const placement=fromBoard&&state?.placement;
   const showRank=placement?.id===id&&placement.distance===distance&&placement.scope===query.get('scope');
   const board=new URLSearchParams(query);
@@ -56,7 +57,7 @@ function Profile({id,me}:{id:string,me:string}) {
             if(confirm(p.name+' blockieren? Gemeinsame Chats werden getrennt.')) act('block',{id},()=>setFeedback('Runner blockiert.'));
           }}><Ban size={17}/></button>}
         </div>;
-  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={fromBoard?'/leaderboard?'+board:own?'/profile':'/leaderboard'}
+  return <Screen scene="identity" title={own?'Deine Runner DNA':'Runner-Profil'} back={cityPin?'/map?pin='+cityPin:fromBoard?'/leaderboard?'+board:own?'/profile':'/leaderboard'}
     caption={own&&!cityMode&&<Link to="/rivals?tab=privacy" className="soc-access aero-glass" aria-label="Freigaben verwalten"><ShieldCheck size={21}/></Link>}>
     {status}
     {!p&&!status&&<p role="status">Profil wird geladen …</p>}

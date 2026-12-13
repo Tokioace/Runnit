@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,useLocation,useSearchParams} from 'react-router-dom'
-import {Check,ChevronLeft,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
+import {Check,ChevronLeft,ChevronRight,Crown,Flag,MapPin,MessageCircle,Route,Send,Users,Zap} from 'lucide-react'
 import {Wordmark, SprintNumber} from '../ui/Home'
 import Runner from '../motion/Runner'
-import {Badge} from '../social/shared'
+import {Badge,profilePath} from '../social/shared'
 import {board,clock,day,events,me,person,stamp} from './data'
 import './city.css'
 
@@ -40,20 +40,21 @@ function Board(){
   const [q,set]=useSearchParams()
   const routes=useLocation().pathname==='/routes'
   const race=spots.find(s=>s.id===q.get('pin'))??spots.find(s=>s.distance===Number(q.get('distance')))??spots[0]
-  const event=events.find(e=>e.id===q.get('pin'))
   const filter=q.get('filter')
+  const event=filter==='times'?undefined:events.find(e=>e.id===q.get('pin'))??(filter==='cup'?events[0]:undefined)
   const course=courses[Number(q.get('route'))]??courses[0]
   const selected=event?.id??race.id
+  const gap=person(me).records[race.distance]-race.leader.ms
   function select(pin:string,next=filter){
     set({pin,...next?{filter:next}:{}},{replace:true})
   }
   return <main className="aero-page ct">
-    <div className="ct-board">
+    <div className="ct-board ct-discovery">
       <Top/>
       <nav className="ct-tabs aero-glass" aria-label="Kartenauswahl">
-        <Link aria-current={!routes&&!filter} to="/map">Alle</Link>
-        <Link aria-current={!routes&&filter==='times'} to="/map?filter=times">Rekorde</Link>
-        <Link aria-current={!routes&&filter==='cup'} to="/map?filter=cup&pin=sunset">Events</Link>
+        <Link aria-current={!routes&&!filter} to={'/map?pin='+selected}>Alle</Link>
+        <Link aria-current={!routes&&filter==='times'} to={'/map?filter=times&pin='+race.id}>Rekorde</Link>
+        <Link aria-current={!routes&&filter==='cup'} to={'/map?filter=cup&pin='+(event??events[0]).id}>Events</Link>
         <Link aria-current={routes} to="/routes">Routen</Link>
       </nav>
       <section className="ct-air" aria-label="Illustrative Demo-Karte von Backnang">
@@ -75,15 +76,19 @@ function Board(){
         <h1>{course.name}</h1>
         <p><Route size={16}/> {course.up} m Anstieg · Rekord {course.record} · {person(course.by).name}</p>
         <div className="ct-actions"><Link className="aero-button" to={'/community-profile/'+course.by}>Profil</Link><Link className="aero-cta" to="/rivals?room=crew"><MessageCircle/> Crew-Chat</Link></div>
-      </section>:event?<section className="aero-glass ct-detail" key={event.id}>
+      </section>:event?<section className="aero-glass ct-detail ct-venue" key={event.id}>
         <small><Flag size={15}/> Crew-Event · {event.distance} m</small>
         <h1>{event.title}</h1>
         <p>{event.site} · {day(event.time)} · {clock(event.time)} Uhr</p>
         <div className="ct-actions"><Link className="aero-button" to={'/rivals?room='+event.id}><MessageCircle/>Chat</Link><Join event={event}/></div>
-      </section>:<section className="aero-glass ct-detail" key={race.id}>
+      </section>:<section className="aero-glass ct-detail ct-venue ct-record" key={race.id}>
         <small><Crown size={16}/> Streckenrekord · {race.name}</small>
         <div className="ct-time"><SprintNumber distance={race.distance}/><strong>{stamp(race.leader.ms)}</strong></div>
-        <Link to={'/community-profile/'+race.leader.id}>{race.leader.name} · Dein Abstand {stamp(person(me).records[race.distance]-race.leader.ms)} ›</Link>
+        <Link className="ct-leader" to={profilePath(race.leader.id)+'?distance='+race.distance} state={{cityPin:race.id}}>
+          <Badge name={race.leader.name}/>
+          <span>{race.leader.name}<small>{gap===0?'Gleichauf':stamp(gap)+' vor dir'}</small></span>
+          <ChevronRight size={17} aria-hidden/>
+        </Link>
         <div className="ct-actions"><Link className="aero-button" to={'/leaderboard?distance='+race.distance}>Rangliste</Link>
           <Link className="aero-cta" to={'/demo?duel=1&distance='+race.distance} state={{fromPicker:true}}><Zap fill="currentColor"/>Ghost-Duell</Link></div>
       </section>}
