@@ -4,12 +4,13 @@ import type {Capture} from './Studio';
 import type {CataloguePart} from './renderer';
 
 function photoKey(field:CataloguePart,look:Look,index:number) {
-  const pattern=field==='hair'
-    ? [look.model,look.face,look.tint,look.skin,look.accessory,look.accent,look.build]
-    : field==='face'
-    ? [look.model,look.hair,look.tint,look.skin,look.accent]
-    : [look.model,look.build,look.fabric,look.accent];
-  return [field,index,...pattern].join('-');
+  if(field==='face'||field==='hair'||field==='accessory'){
+    const face=field==='face'?index:look.face;
+    const hair=field==='hair'?index:look.hair;
+    const accessory=field==='accessory'?index:field==='face'?1:look.accessory;
+    return [field,look.model,face,hair,accessory,look.tint,look.skin,look.accent].join('-');
+  }
+  return [field,index,look.model,look.build,look.fabric,look.accent].join('-');
 }
 
 // At most one small readback per idle interval. Keep the existing neutral
@@ -19,7 +20,7 @@ export function useCatalogue(
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
-  const part=field==='hair'||field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
+  const part=field==='accessory'||field==='hair'||field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;
     if(covered||!part||!rail||!active)return;

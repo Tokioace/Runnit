@@ -274,7 +274,7 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
 // the athlete. Only the camera and garment visibility change. The offscreen
 // framebuffer is read bottom up, so flip the projection rather than pixels.
 const hems=[12,63,12,73,12,12,51,33];
-export type CataloguePart=Sample|'hair';
+export type CataloguePart=Sample|'hair'|'accessory';
 function productLens(field:CataloguePart,look:Look):[Lens,number]{
   const fit=(x:number,y:number,width:number,angle:number,distance=300):[Lens,number]=>
     [{x,y,width,height:-width*1.25,distance},angle];
@@ -282,6 +282,12 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
     // A three-quarter view exposes the knot and the rear arc of the braids.
     const tied=look.hair===2||look.hair===5;
     return fit(tied?1.5:-1.6,look.hair===6?171:168,tied?36:look.hair===6?32:29,tied?-1.07:-.64,220);
+  }
+  if(field==='accessory'){
+    // Show one ear in profile for headphones and jewellery. Sunglasses
+    // and headbands need a frontal view to compare their silhouettes.
+    const side=look.accessory===3||look.accessory===4;
+    return fit(side?-.9:-1.6,look.accessory===4?163:165,side?27:24,side?-.81:-.3,207);
   }
   if(field==='face')return fit(-1.64,165.7,23,-.21,191);
   if(field==='shoes')return fit(-5.4,look.shoes===0?6.6:8,34,-1.15,101);
@@ -450,7 +456,7 @@ export function renderer(canvas:HTMLCanvasElement) {
       cancel?.();
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
       product.bind();
-      const {elements}=product.upload(look,field==='hair'?'face':field);
+      const {elements}=product.upload(look,field==='hair'||field==='accessory'?'face':field);
       const [lens,angle]=productLens(field,look);
       draw(lens,angle,0,width,height,elements);
       // Do not wait on this frame or on earlier athlete draws. Transfer only

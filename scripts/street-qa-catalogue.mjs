@@ -76,6 +76,26 @@ try {
   assert.equal(after.requests,48)
   assert.equal(after.frames,after.requests)
   assert.equal(after.blocking,0)
+  // Accessory photos must follow the actual head, not a single stock model.
+  await click('Frau')
+  await click('Haare')
+  await click('High Braids')
+  await click('Haarfarbe')
+  await click('Silber')
+  const silver=await capture('Extras',6)
+  const snap=await page.evaluate(()=>window.metrics())
+  await click('Headset')
+  await click('Kreolen')
+  assert.deepEqual(await capture('Extras',6),silver)
+  assert.deepEqual(await page.evaluate(()=>window.metrics()),snap)
+  await click('Haare')
+  await click('Haarfarbe')
+  await click('Braun')
+  const brown=await capture('Extras',6)
+  for(const [i,photo] of brown.entries())assert.notEqual(photo,silver[i])
+  const accessories=await page.evaluate(()=>window.metrics())
+  assert.equal(accessories.contexts,1)
+  assert.equal(accessories.blocking,0)
   await page.evaluate(()=>{
     window.polls=0
     WebGL2RenderingContext.prototype.clientWaitSync=function(){
@@ -91,5 +111,5 @@ try {
   assert.equal(await page.evaluate(()=>window.polls),stopped)
   assert.equal(await page.locator('.kit-samples img[src^="/street/kit/face-"]').count(),3)
   assert.deepEqual(errors,[])
-  console.log('PASS 24 distinct items, palette, one GL context, deferred transfers, scrolling, cache and timer fallback')
+  console.log('PASS 24 distinct items, 6 fitted accessories, palette, one GL context, deferred transfers, scrolling, cache and timer fallback')
 } finally { await browser.close() }
