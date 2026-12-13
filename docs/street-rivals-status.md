@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V173 · App-Code `7f3442b2` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V174 · App-Code `271ed5c4` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V173
+## Aktueller Prüfstand V174
+
+- Regulärer Build mit Street-Lobby, Countdown und Live-Anzeige. [Vorher und nachher](review/account-duel.webp) bei 390 × 844 mit synthetischen Daten. Die simulierte Wiederaufnahme prüft serverbestätigten Abbruch, keine Bereitschaft bei verweigertem Standort und keinen Startknopf bei historischen Distanzen. Die Realtime-Behandlung verwirft zurückgezogene Duelle auch vor einer verspäteten Beitrittsantwort. Ein sichtbares eigenes Angebot sperrt den Beitritt.
+- [Browser und SQL](street-qa.md#gemischte-geräte-und-wiederaufnahme-ab-v174) getrennt geprüft. Solo und Ghost für 50/60/100 m einschließlich Profil-Zeitabgleich. PostgreSQL 17 und PostGIS 17-3.5 in lokalen Einwegcontainern, darunter gemischte Clientfähigkeiten, Sitzungswechsel, Altzeiten, Starttermin, parallele Zieleinläufe, frisches und teilweise aktualisiertes Schema. Keine produktive Änderung. 1.801 lokale Tests, 42 iOS-Projektprüfungen, zehn API-Tests, TypeScript und beide Builds bestanden. npm-Audit des Zweigs ohne Befund. Warnungen auf dem Standardbranch separat verfolgen.
+- Offen bleiben der Nachweis tatsächlicher Realtime-Zustellung und der Zugriff mit unterschiedlichen Versionen auf dasselbe Konto. 951 unterstützt keine 60-m-Messung. Fehlende Clientkennzeichnung sperrt aktive 60-m-Zeilen. Die neue App überprüft aktive Duelle auch per REST. Server muss konkurrierende Beitritte und eigenes Hosting kontoübergreifend konsistent verhindern. Ergebnisbestätigung mit zwei Clients und signierte Geräteprüfung stehen aus. Die restlichen Kernfunktionen aus V173 bleiben im Umfang.
+
+## V173
 
 - Der reguläre App-Einstieg nutzt für angemeldete Konten die Street-Startseite, 50/60/100 m, Solo und den besten eigenen Ghost pro Gerät und Distanz. Die bestätigte private Zusammenfassung kommt über den vorhandenen Supabase-Client. Der Live-Vergleich verwendet relative Wegpunkte der bestätigten Messung. Alte Zeiten bleiben Archivdaten. Kein Ready für alte 75-m-Lobbys. Ausstehende Zielmeldungen bleiben wiederherstellbar.
 - [Browservergleich](review/account-upgrade.webp) bei 390 × 844 mit synthetischem Konto. Oben Home und Sprint vor der Integration und das bisherige Profil, unten die neuen Ansichten. [60-m-Test](review/account-sprint.webp) mit Solo-Ergebnis, Ghost, Ziel und Profil. Chromium mit reduzierter Bewegung, zusätzlich Home und Ghost-Auswahl 320 × 568, 440 × 956 und 568 × 320. Überlappung am kleinen Header und Tonknopf korrigiert. Keine visuelle Endabnahme.

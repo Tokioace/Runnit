@@ -70,3 +70,17 @@ node scripts/qa-account-upgrade.mjs /pfad/951/dist /pfad/kandidat/dist /tmp/runn
 ```
 
 Optional `STREET_QA_PLAYWRIGHT` und `STREET_QA_BROWSER` wie oben. Der Browser lädt die beiden regulären Builds auf demselben abgefangenen Loopback-Origin. HTTP, WebSockets, Session und Positionsdaten sind isoliert. Die REST-Antworten stammen aus dem Testskript. Kein Server nötig. Der Test setzt bestehende SDK-Sitzungen ein, öffnet neue Seiten, wechselt die Identität und vergleicht historische Zeiten und Effektlautstärke. Er prüft die Auswahl auf Home, die fehlende Ghost-Referenz und bei 60 m den Weg vom Solo-Lauf über einen simulierten Gatewayfehler mit exaktem Readback zum Ghost-Vergleich und zum Profil. Zwei unterschiedliche Inserts, je einmal, keine fremde Referenz nach Kontowechsel. Der separate Node-Test bedient die echte Storage-Schnittstelle mit einem simulierten SessionVault und vergleicht Statistik, Rangliste und Wiederherstellung. Keine Aussage zu echter Keychain, Postgres-RLS, TestFlight oder Sensorpräzision.
+
+## Gemischte Geräte und Wiederaufnahme ab V174
+
+Die drei aktiven Distanzen sind einzeln prüfbar. Die 1v1-Prüfung verwendet das reguläre Offline-Paket, einen synthetischen Gegner und abgefangene REST-Antworten. Die Uhr startet erst mit einem simulierten bestätigten Servertermin. Realtime ist blockiert. Der Test deckt eine wiederhergestellte Lobby, einen verweigerten Standort, den Abbruch eines Altvorgangs ohne Startknopf und ein aktives 60-m-Duell bis zum bestätigten Abbruch ab.
+
+```bash
+for distance in 50 60 100
+do
+  node scripts/qa-account-upgrade.mjs /pfad/951/dist dist "/tmp/upgrade-$distance" "$distance"
+done
+node scripts/qa-account-duel.mjs dist /tmp/duel
+```
+
+Der [SQL-Test](../db/release-candidates/test_session_access_guard.sql) verwendet die isolierte PostgreSQL-17-Fixture aus dem SQL-Workflow. Der Header `X-Client-Info: runnit/sprint-60-v1` kennzeichnet kompatible Clients und ersetzt keine Identitäts- oder Zugriffsprüfung. Bei fehlendem Merkmal bleiben aktive 60-m-Duelle und private 60-m-Sprints für alte Geräte unsichtbar. Diese Regel ist bislang nur ein SQL-Kandidat. Vor einem Rollout in einer isolierten verbundenen Umgebung das tatsächliche Verhalten von PostgREST und Realtime mit beiden App-Versionen, gleichem Konto auf zwei Geräten, Reconnect, Unterbrechungen und Abbruch prüfen. Fehlende Header können zum Ausbleiben von 60-m-Realtime-Updates führen. Die regelmäßige REST-Abfrage allein ist kein Nachweis rechtzeitiger Starts.
