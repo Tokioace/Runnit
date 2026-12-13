@@ -13,6 +13,16 @@ try {
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   await page.addInitScript(()=>{
+    // A same-size canvas assignment resets the drawing buffer too.
+    window.resizes=[]
+    for(const axis of ['width','height']){
+      const prototype=HTMLCanvasElement.prototype
+      const prop=Object.getOwnPropertyDescriptor(prototype,axis)
+      Object.defineProperty(prototype,axis,{...prop,set(value){
+        if(this.classList.contains('kit-canvas'))resizes.push([axis,this[axis],value])
+        prop.set.call(this,value)
+      }})
+    }
     const names=new WeakMap()
     const proto=WebGL2RenderingContext.prototype
     const location=proto.getUniformLocation,set=proto.uniform3f
@@ -76,5 +86,20 @@ try {
   await page.waitForFunction(()=>Math.cos(window.angle+1.48)>.99995)
   assert.equal(await page.getByRole('button',{name:'Air Glide',exact:true}).getAttribute('aria-pressed'),'true')
   await capture('shoe')
+  const writes=await page.evaluate(()=>resizes)
+  console.log('Canvas size assignments before rotation',writes.length,'redundant',writes.filter(([,a,b])=>a===b).length)
+  await page.setViewportSize({width:568,height:320})
+  const fitted=()=>page.waitForFunction(()=>{
+    const canvas=document.querySelector('.kit-canvas')
+    return Math.abs(canvas.width/canvas.height-canvas.clientWidth/canvas.clientHeight)<.01
+  })
+  await fitted()
+  await capture('landscape')
+  await page.setViewportSize({width:390,height:844})
+  await fitted()
+  await capture('portrait')
+  const all=await page.evaluate(()=>resizes)
+  assert.ok(all.length>writes.length,'real rotation must still resize the canvas')
+  assert.deepEqual(all.filter(([,a,b])=>a===b),[],'avoid resetting an unchanged drawing buffer')
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

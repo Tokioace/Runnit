@@ -41,8 +41,13 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
     // Reserve room for the portrait readback, scaling BOTH axes together.
     // Separate minimum dimensions would flatten the face on short screens.
     const density=Math.max(184/w,384/h,Math.min(2,window.devicePixelRatio||1));
-    canvas.width=Math.round(w*density);
-    canvas.height=Math.round(h*density);
+    // ResizeObserver also delivers the initial size. Reassigning even
+    // the same value clears WebGL's buffer. A restored camera still
+    // needs its first lens even if the original dimensions survived.
+    const width=Math.round(w*density),height=Math.round(h*density);
+    if(target&&lens&&canvas.width===width&&canvas.height===height)return;
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
     target=fitted(); lens={...target}; wake();
   }
   function down(event:PointerEvent){
