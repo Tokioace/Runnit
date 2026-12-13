@@ -706,3 +706,7 @@ Die Referenz A rahmt den Läufer mit einer geneigten blauen Bahn und einem kurze
 ## V151 · Termin und Rivalität
 
 Die Terminkarte zeigt den Namen des Gegenübers, Zeit, Distanz und ein Schloss. Beide Gesichter aus dem 1v1-Motiv bleiben sichtbar. Die Uhrzeit passt bei 320 × 504. Beim Öffnen springt der Chat auch nach vielen Nachrichten zum verabredeten Lauf.
+
+## V152 · Ende einer Kameraeinstellung
+
+Beim Wechsel aus dem Startblock zur Startseite muss die letzte Kamera sofort ruhen. Der Test hält ein bereits geplantes Bild an, überspringt das Intro und gibt das Bild danach wieder frei. Es darf keine weitere Zeichnung anfordern.
