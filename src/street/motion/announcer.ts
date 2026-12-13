@@ -117,14 +117,18 @@ function schedule(ctx:AudioContext,beats:readonly Beat[],strict=false,level=1){
   return stop
 }
 
-export function startCall(ctx:AudioContext,goAt:number,menuCall=false){
+export function startCall(ctx:AudioContext,goAt:number,menuCall=false,words:0|1|2=2){
   if(!raceSoundAllowed())return
-  const beats:Beat[]=[['ready',goAt-2],['set',goAt-1],['go',goAt]]
+  // A replacement plan may suppress Ready or Set at an interrupted
+  // beat. Keep the same boundary as the warning tones, even on a warm reel.
+  const beats:Beat[]=[['go',goAt]]
+  if(words>=1)beats.unshift(['set',goAt-1])
+  if(words===2)beats.unshift(['ready',goAt-2])
   if(menuCall)beats.unshift(['race',goAt-3])
   return schedule(ctx,beats,true,.92)
 }
 export function mountAnnouncer(){
-  const unregister=registerStartVoice(startCall)
+  const unregister=registerStartVoice((ctx,goAt,words)=>startCall(ctx,goAt,false,words))
   return ()=>{unregister();current?.()}
 }
 

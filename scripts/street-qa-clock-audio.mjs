@@ -17,7 +17,7 @@ const context=await browser.newContext({baseURL:origin,isMobile:true,hasTouch:tr
 const errors=[]
 await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
 
-async function countdown(id,muted,drift=false){
+async function countdown(id,muted,drift=false,rejoin=false){
   const page=await context.newPage()
   await page.setViewportSize(muted?{width:320,height:504}:{width:390,height:844})
   page.setDefaultTimeout(7500)
@@ -36,6 +36,13 @@ async function countdown(id,muted,drift=false){
     // Keep resume() pending across the first render. Let the test signal
     // a late unlock, then require a fresh trusted gesture after interruption.
     const audio=window.clockAudio={state:'suspended',resumes:0,taps:0,tones:[]}
+    audio.words=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(at,offset){
+      if(this.buffer?.duration>12&&this.buffer.duration<13&&offset!==undefined)
+        audio.words.push({at,offset})
+      return start.apply(this,arguments)
+    }
     const pending=[]
     let gesture=false
     document.addEventListener('click',event=>{
@@ -121,6 +128,31 @@ async function countdown(id,muted,drift=false){
     assert.equal(first.length,1)
     assert.equal(first[0].cancelled,false)
 
+    if(rejoin){
+      await page.waitForFunction(()=>window.clockAudio.words.length===3)
+      // Warm reel: replay the transition at exactly 20 ms after Ready
+      // and then after Set. No dependence on host tap/paint latency.
+      const sets=await page.evaluate(async deadline=>{
+        const audio=window.clockAudio
+        const schedules=[]
+        const real=performance.now
+        try{
+          for(const remaining of [1980,980]){
+            performance.now=()=>deadline-remaining
+            audio.change('interrupted')
+            const start=audio.words.length
+            audio.change('running')
+            await Promise.resolve()
+            schedules.push(audio.words.slice(start).map(line=>line.offset))
+          }
+        }finally{performance.now=real}
+        return schedules
+      },first[0].deadline)
+      console.log('Rejoined 20 ms after Ready and Set',sets)
+      assert.deepEqual(sets,[[3.4322,4.1135],[4.1135]])
+      await page.close()
+      return
+    }
     if(drift){
       await page.evaluate(()=>window.clockAudio.lag=.35)
       await page.waitForFunction(()=>window.clockAudio.tones.filter(t=>t.type==='sawtooth').length===2)
@@ -154,6 +186,7 @@ try{
     data:{action:'register',data:{name:'Clock'+randomUUID().slice(0,7),password:randomUUID()}}})
   assert.equal(reg.status(),200)
   const {id}=await reg.json()
+  await countdown(id,false,true,true)
   await countdown(id,false)
   await countdown(id,true)
   await countdown(id,false,true)

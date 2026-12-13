@@ -93,3 +93,48 @@ test('announcer uses the original GO deadline, stops on abort or interruption an
     Date.now=date
   }
 })
+
+test('slow tone construction does not shift GO and reactivation retires nearby words with their beeps',async()=>{
+  // Separate module so the audio clock cannot be inherited from another test.
+  const sound=await import('../src/lib/arcadeRaceAudio.ts?slow-tone-plan')
+  const original=globalThis.window, date=Date.now
+  let ctx,now=10000,delay=12
+  class SlowContext {
+    state='running'
+    destination={}
+    currentTime=15
+    nodes=[]
+    constructor(){ctx=this}
+    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){return this}}}
+    createOscillator(){
+      this.currentTime+=delay/1000
+      now+=delay
+      const node={frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},
+        connect(gain){return gain},start(at){this.at=at},stop(){}}
+      this.nodes.push(node)
+      return node
+    }
+  }
+  globalThis.window={AudioContext:SlowContext}
+  Date.now=()=>now
+  const plans=[]
+  const detach=sound.registerStartVoice((audio,at,words)=>{
+    plans.push({at,words})
+  })
+  try{
+    const stop=sound.scheduleArcadeStartSfx(now+3500)
+    assert.deepEqual(ctx.nodes.map(n=>n.at),[15.5,16.5,17.5,18.5,18.525])
+    assert.equal(plans[0].at,18.5)
+    stop()
+    delay=0
+    for(const [ms,words] of [[2250,2],[2140,1],[1980,1],[1140,0],[980,0],[30,0]]){
+      const again=sound.scheduleArcadeStartSfx(now+ms,undefined,true)
+      assert.equal(plans.at(-1).words,words,'milliseconds to GO '+ms)
+      again()
+    }
+  } finally{
+    detach()
+    globalThis.window=original
+    Date.now=date
+  }
+})

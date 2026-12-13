@@ -78,7 +78,7 @@ type Stop = () => void;
 
 // Optional audio layer owned by the Street client. It only receives the
 // existing Web Audio deadline and cannot move GO or the race handoff.
-type StartVoice = (ctx: AudioContext, goAt: number) => Stop | undefined;
+type StartVoice = (ctx: AudioContext, goAt: number, words: 0 | 1 | 2) => Stop | undefined;
 let startVoice: StartVoice | undefined;
 export function registerStartVoice(voice: StartVoice) {
   startVoice = voice;
@@ -127,7 +127,11 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   const warnings: Stop[] = [];
   const go: Stop[] = [];
   let goAt: number | null = null;
+  // One clock sample for the entire plan. Building warning nodes takes
+  // time and must not push the start signal past the original deadline.
+  const audioNow = ctx.currentTime;
   const secondsUntilStart = (deadline - now()) / 1000;
+  let words: 0 | 1 | 2 = 0;
   // Once GO is outside the scheduler's grace window there is no plan.
   // Never publish an empty stop handle as an armed start signal.
   if (!Number.isFinite(secondsUntilStart) || secondsUntilStart < -0.08 || (retry && secondsUntilStart <= 0)) return null;
@@ -138,10 +142,16 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
       // the old clock. Leave that boundary silent and use the next beat.
       if (delay < -0.08) continue;
       if (retry && delay <= 0.15) continue;
-      const at = ctx.currentTime + Math.max(0, delay);
+      const at = audioNow + Math.max(0, delay);
+      if (at < ctx.currentTime - 0.08) continue;
+      if (words === 0 && (remaining === 1 || remaining === 2)) words = remaining;
       warnings.push(tone(ctx, at, 0.16, frequency, frequency * 1.05, remaining > 3 ? 0.12 : 0.16, 'square'));
     }
-    goAt = ctx.currentTime + Math.max(0, secondsUntilStart);
+    goAt = audioNow + Math.max(0, secondsUntilStart);
+    if (goAt < ctx.currentTime - 0.08 || (retry && goAt <= ctx.currentTime)) {
+      warnings.forEach(stop => stop());
+      return null;
+    }
     go.push(tone(ctx, goAt, 0.65, 950, 1450, 0.18, 'sawtooth'));
     go.push(tone(ctx, goAt + 0.025, 0.6, 475, 725, 0.09, 'triangle'));
   } catch {
@@ -150,7 +160,7 @@ export function scheduleArcadeStartSfx(startsAt: number, monotonicDeadline?: num
   }
   if (goAt !== null && startVoice) {
     try {
-      const stop = startVoice(ctx, goAt);
+      const stop = startVoice(ctx, goAt, words);
       if (stop) go.push(stop);
     } catch { /* The warning tones and GO remain independent. */ }
   }
