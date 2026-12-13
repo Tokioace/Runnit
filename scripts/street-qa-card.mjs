@@ -55,14 +55,15 @@ try{
       await tap('Zurück zum Verlauf')
       continue
     }
-    const download=page.waitForEvent('download')
     await tap('Karte teilen')
     const image=page.locator('.st-card img')
     await image.evaluate(img=>img.decode())
     assert.equal(await image.evaluate(img=>img.naturalWidth===1080&&img.naturalHeight===1080),true)
     if(output)await page.screenshot({path:join(output,row.id+'.jpg'),quality:92})
-    await page.getByRole('link',{name:'PNG speichern'}).tap()
-    const card=await download
+    const [card]=await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link',{name:'PNG speichern'}).tap(),
+    ])
     assert.equal(card.suggestedFilename(),'RUNNIT.png')
     if(output)await card.saveAs(join(output,row.id+'.png'))
     await tap('Zeitkarte schließen')

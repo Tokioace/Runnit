@@ -1,3 +1,4 @@
+import { km } from './courseUnits'
 import { cityMode } from './city/mode'
 import { memo,useState,useEffect,useRef,useMemo,useLayoutEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -319,7 +320,7 @@ export default function Result(run:Run){
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
-      <small><Flag size={15} aria-hidden/> {modeNames[mode]} · {Math.round(distance)} m · {cityMode?'Demo':'Web-Beta'}</small>
+      <small><Flag size={15} aria-hidden/> {modeNames[mode]} · {km(distance)} · {cityMode?'Demo':'Web-Beta'}</small>
       {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
         sound={sound}/>}
       <div className="st-verdict" role="status" aria-atomic="true">
@@ -439,6 +440,12 @@ export function HistoryView({userId}:Account){
   // The list is capped. Never imply that its quickest complete time is an
   // all-time PB, or compare unrelated routes which happen to be as long.
   const comparable=distance && visible ? visible.filter(r=>r.complete && (r.mode!=='duel'||r.eligible) && r.ms>0) : []
+  // The unfiltered one-run archive needs no second copy of this row.
+  // Never extrapolate a record, a win or a trend from this view.
+  const feature=!selected&&!cityMode&&!distance&&!routes&&runs?.length===1?runs[0]:null
+  const again=feature&&(isCourse(feature)?'/routes':isSprintDistance(feature.distance)
+    ? feature.mode==='duel'?'/map?distance='+feature.distance:'/races?distance='+feature.distance+'&mode='+feature.mode
+    :'/races')
   const record=distance?records[distance]:undefined
   const fastest=record??comparable.reduce<Stored|undefined>((best,r)=>!best||r.ms<best.ms?r:best,undefined)
   const listedGap=closestTimeGap([...comparable.map(r=>r.ms),record?.ms])
@@ -564,7 +571,7 @@ export function HistoryView({userId}:Account){
     {!cityMode && !error && !selected && runs?.length===0 && !routes && distance!==75
       ? <FirstRun key={distance??0} search={query.toString()}/>
       : <section ref={ledger} className="aero-glass st-box st-ledger" aria-busy={!!loading}>
-      {visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
+      {!feature&&visible&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · {cityMode?'Fiktive Demozeiten':'Web-Beta · Testzeiten'}{runs.length===200?' · Letzte 200':''}</small>}
       {!runs&&!error && <p role="status">Läufe werden geladen …</p>}
       {visible?.length===0&&<>
         <h2>{runs.length===200?'Kein Treffer in den letzten 200 Läufen':distance?'Noch kein Lauf über '+distance+' m':routes?'Noch keine Street Route':'Dein erster Lauf wartet.'}</h2>
@@ -572,9 +579,26 @@ export function HistoryView({userId}:Account){
           :<Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta"><Flag/>{routes?'Strecken entdecken':'Zum Start'}</Link>}
       </>}
       {visible?.map(r=><button key={r.id} data-run={r.id} className="st-row" aria-pressed={selected?.id===r.id} onClick={e=>inspect(r,e.currentTarget)}>
+        {feature?<span className="st-keepsake" data-mode={isCourse(r)?'route':r.mode}>
+          <small><Flag size={14} aria-hidden/>Web-Beta · {historyState(r)}</small>
+          <span className="st-verdict">
+            <em>{km(r.distance)} · {modeNames[r.mode]}</em>
+            <b>{listTime(r)}</b>
+          </span>
+          <span className="st-stamp">
+            <time dateTime={new Date(r.created).toISOString()}>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</time>
+            {loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:'Ergebnis öffnen'}<ChevronRight size={18} aria-hidden/>
+          </span>
+        </span>:<>
         <i data-mode={isCourse(r)?'route':r.mode} aria-hidden/>
-        <span>{Math.round(r.distance)} m · {r.mode==='route'?'Route':modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
-        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{listTime(r)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></button>)}
+        <span>{km(r.distance)} · {r.mode==='route'?'Route':modeNames[r.mode]}<small>{new Date(r.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</small></span>
+        <strong>{r.id===fastest?.id&&<Crown size={15} aria-label={record?'Bestzeit':'Beste Zeit der Liste'}/>}{listTime(r)}<small>{loading===r.id?'Lädt …':unavailable===r.id?<span role="alert">Erneut laden</span>:historyState(r)}</small></strong><ChevronRight size={16}/></>}
+      </button>)}
+      {again&&<Link className="aero-cta" to={again}><RotateCcw size={19} aria-hidden/>
+        {isCourse(feature)?'Strecken entdecken':!isSprintDistance(feature.distance)?'Sprint wählen':
+          feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
+        <ChevronRight size={18} aria-hidden/>
+      </Link>}
     </section>}
   </div></main>
 }

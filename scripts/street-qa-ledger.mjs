@@ -93,5 +93,41 @@ try{
   await page.locator('.st-trend').waitFor()
   assert.equal(await back.count(),0)
   assert.deepEqual(reads.slice(4),['race-81','race-125','race-125','race-125','race-129'])
+  // The first saved run should stay accessible in both orientations.
+  rows.splice(0,rows.length,rows[1])
+  for(const [width,height] of [[390,844],[375,667],[320,504],[430,932],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    await page.goto('/stats')
+    await buttons.first().waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForTimeout(300)
+    await shot('first-'+width)
+    assert.equal(await page.locator('.st-ledger a').getAttribute('href'),'/races?distance=60&mode=solo')
+    const blocked=await page.locator('.st-history button,.st-history a').evaluateAll(nodes=>nodes.filter(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height<44||r.top<0||r.right>innerWidth+1||el.scrollWidth>el.clientWidth+1||
+        r.bottom>document.querySelector('.aero-base').getBoundingClientRect().top+1||
+        !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }).map(el=>el.textContent))
+    assert.deepEqual(blocked,[],String(width))
+    await buttons.first().tap()
+    await page.locator('.st-verdict').waitFor()
+    await back.tap()
+    await back.waitFor({state:'hidden'})
+    assert.ok(await buttons.first().evaluate(el=>document.activeElement===el))
+  }
+  await page.setViewportSize({width:375,height:667})
+  for(const [mode,distance,href] of [['duel',50,'/map?distance=50'],['ghost',100,'/races?distance=100&mode=ghost'],['route',3521,'/routes'],['solo',75,'/races']]){
+    Object.assign(rows[0],{distance,mode,ms:mode==='route'?1340250:8560,eligible:false,complete:mode!=='ghost'})
+    await page.goto('/stats')
+    await buttons.first().waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForTimeout(260)
+    await shot('first-'+mode)
+    assert.equal(await page.locator('.st-ledger a').getAttribute('href'),href)
+    if(mode==='route')assert.match(await buttons.first().innerText(),/3,52 km/i)
+    if(mode==='ghost')assert.match(await buttons.first().innerText(),/Spur fehlt/)
+    if(mode==='duel')assert.match(await buttons.first().innerText(),/Ohne Vergleich/)
+  }
   assert.deepEqual(errors,[])
 }finally{await browser.close()}
