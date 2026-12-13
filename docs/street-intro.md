@@ -20,7 +20,7 @@ Die Bewegungen folgen zyklischen kubischen Kurven mit stetiger Winkelgeschwindig
 
 Die Frisuren von Zak, Zoe und dem Standard-Runner verwenden im Film eigene Strähnen entlang kubischer Kurven. Zoes Zopfenden folgen dem Gelenk am Scheitel und schwingen mit der Schrittphase. Bei Änderungen die Seite, den Hinterkopf und die Sichtbarkeit der Visiere mit intro sowie die Indexgrenzen mit streetIntroKit.test.mjs prüfen.
 
-Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordinaten der Körpersegmente gezeichnet. Sie benötigen keine zusätzlichen Texturen. Die Gesten und der Ausdruck folgen der gleichen Wegkurve wie das Band. Die Zielkamera der Rennvorschau bleibt separat. Im Browser die Einstellungen bei 245, 380, 460, 510, 550, 610, 820, 948 und 1.065 ms nach Schnittbeginn vergleichen.
+Trikots, Visiere und Mundbewegungen in der Frontfahrt sind in den lokalen Koordinaten der Körpersegmente gezeichnet. Sie benötigen keine zusätzlichen Texturen. Die Gesten und der Ausdruck folgen der gleichen Wegkurve wie das Band. Die Zielkamera der Rennvorschau bleibt separat. Im Browser die Einstellungen bei 245, 380, 460, 510, 550, 610, 820, 948, 1.010, 1.065 und 1.080 ms nach Schnittbeginn vergleichen.
 
 Der Zielbogen liegt am Ursprung von Band und Ziellinie und wird zusammen mit der Bande gezeichnet. Der Schriftzug besteht aus gebogenen Segmenten. Den Bogen erst nach dem Abschwenken auf die Frontansicht einblenden, damit keine Gesichter überdeckt werden. Im Panorama bei 610, 948 und 1.158 ms die Einfahrt, den Bandriss und den Wechsel zum Jubelbild ohne stehenbleibende 3D-Pfosten prüfen.
 
