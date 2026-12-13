@@ -836,3 +836,25 @@ svg.soc-badge { padding:2px; }
 .soc-lookup>.soc-line+.aero-cta {margin-top:0}
 .soc-lookup .aero-cta span,.soc-lookup bdi {min-width:0;overflow-wrap:anywhere;white-space:normal}
 .soc-lookup p {margin:0}
+
+/* A shared time is a result, not evidence of a win. The panorama contains
+   no coordinates, route title or public rank. */
+.soc-text:has(.soc-finish) {padding:3px}
+.soc-text .soc-finish:not(.aero-cta) {
+  --art:url('/street/spikes.webp');
+  width:min(268px,67vw);max-width:100%;min-height:84px;
+  justify-content:space-between;padding:8px 7px 8px 11px;
+  background:linear-gradient(95deg,#011533f5,#052851c9 47%,#00173614 82%,#0016358c),var(--art) 70% 50%/cover;
+  box-shadow:inset 0 1px 2px #c5f9ff9e;
+  text-shadow:0 2px 3px #001736;
+}
+.soc-text .soc-finish[data-mode=route] {--art:url('/street/river.webp')}
+.soc-text .soc-finish[data-mode=ghost] {--art:url('/street/ghost-trace.webp')}
+.soc-finish span {display:grid;min-width:0;gap:3px;font-style:italic}
+.soc-finish b {color:#ebffff;font-size:.92rem;font-weight:840}
+.soc-finish strong {color:#d5ff3e;font-weight:940;font-size:clamp(1.42rem,6.6vw,1.8rem);line-height:1.04;font-variant-numeric:tabular-nums}
+.soc-finish svg {background:#00224ace;border-radius:50%}
+@media (max-height:600px){
+  .soc-text .soc-finish:not(.aero-cta) {min-height:65px;padding-block:5px}
+  .soc-finish span {gap:1px}
+}

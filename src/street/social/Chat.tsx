@@ -1,13 +1,16 @@
 import { km } from '../courseUnits';
+import { formatRaceClock } from '../../lib/raceTimeDisplay';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowDown, CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, Trophy } from 'lucide-react';
+import { ArrowDown, CalendarClock, Flag, Play, Send, UserPlus, UsersRound, Route, MapPin, LockKeyhole, MessageSquare, Dna, ChevronRight } from 'lucide-react';
 import { api } from '../api';
 import { Badge, Screen, Tabs, socialDistance, distanceLabels, modeName, profilePath, sec, stamp, useSocial,
   type Action,type Inbox,type Mode,type Person,type Post,type Result,type Thread } from './shared';
 import Voice from './Voice';
 import RunnerLookup from './RunnerLookup';
 import Runner from '../motion/Runner';
+
+const resultTime=(run:Result)=>run.mode==='route'?formatRaceClock(run.ms):sec(run.ms);
 
 export default function Chat({me,room}:{me:string,room:string}) {
   const [query]=useSearchParams();
@@ -162,7 +165,7 @@ export default function Chat({me,room}:{me:string,room:string}) {
                   const {recent}=await api<{recent:Result[]}>('social.profile');
                   const run=recent.find(r=>r.shareable);
                   if(!run) { setFeedback('Noch kein teilbarer Lauf.');return; }
-                  if(confirm(sec(run.ms)+' über '+Math.round(run.distance)+' m teilen?'))send('result',{run:run.id});
+                  if(confirm(resultTime(run)+' über '+km(run.distance)+' teilen?'))send('result',{run:run.id});
                 } catch {setFeedback('Ergebnis nicht verfügbar.')}
               }}>Letztes Ergebnis</button>
               <button className="aero-button" disabled={busy} onClick={async()=>{
@@ -235,7 +238,14 @@ function Bubble({p,room,me,act,report,portrait}:{portrait:string,p:Post,room:str
       {p.kind==='voice'&&(voice?audioFailed?<span role="status">Diese Sprachnachricht lässt sich hier nicht abspielen.</span>:
         <audio controls aria-label={'Sprachnachricht von '+p.name} src={voice} onError={()=>setAudioFailed(true)}/>:<button onClick={()=>act('voice',{post:p.id},r=>setVoice(r.voice))}><Play size={16}/> Audio laden</button>)}
       {p.kind==='profile'&&<Link to={profilePath(p.author)}><Dna size={20}/>Runner DNA ansehen ›</Link>}
-      {result&&<Link to={profilePath(p.author)}><Trophy size={18}/>{Math.round(result.distance)} m · {sec(result.ms)}{result.eligible===false||result.eligible===0?' · Persönlich':''} ›</Link>}
+      {result&&<Link className="soc-finish" data-mode={result.mode} to={profilePath(p.author)}>
+        <span>
+          <b>{modeName[result.mode]} · {km(result.distance)}</b>
+          <strong>{resultTime(result)}</strong>
+          {(result.eligible===false||result.eligible===0)&&<small>Persönlich</small>}
+        </span>
+        <ChevronRight size={20} aria-hidden/>
+      </Link>}
       {p.body.challenge&&(p.cancelled?<small>Ghost zurückgezogen</small>:<>
         <Link className="aero-cta" to={'/ghost-run?mode=ghost&distance='+p.body.challenge.distance+'&room='+encodeURIComponent(room)+'&post='+p.id}>
           Ghost · {p.body.challenge.distance} m · {sec(p.body.challenge.ms)}
