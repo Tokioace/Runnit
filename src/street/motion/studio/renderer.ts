@@ -274,9 +274,15 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
 // the athlete. Only the camera and garment visibility change. The offscreen
 // framebuffer is read bottom up, so flip the projection rather than pixels.
 const hems=[12,63,12,73,12,12,51,33];
-function productLens(field:Sample,look:Look):[Lens,number]{
+export type CataloguePart=Sample|'hair';
+function productLens(field:CataloguePart,look:Look):[Lens,number]{
   const fit=(x:number,y:number,width:number,angle:number,distance=300):[Lens,number]=>
     [{x,y,width,height:-width*1.25,distance},angle];
+  if(field==='hair'){
+    // A three-quarter view exposes the knot and the rear arc of the braids.
+    const tied=look.hair===2||look.hair===5;
+    return fit(tied?1.5:-1.6,look.hair===6?171:168,tied?36:look.hair===6?32:29,tied?-1.07:-.64,220);
+  }
   if(field==='face')return fit(-1.64,165.7,23,-.21,191);
   if(field==='shoes')return fit(-5.4,look.shoes===0?6.6:8,34,-1.15,101);
   if(field==='legs'){
@@ -440,11 +446,11 @@ export function renderer(canvas:HTMLCanvasElement) {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
     gl.bufferData(gl.PIXEL_PACK_BUFFER,bytes.byteLength,gl.STREAM_READ);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-    function take(field:Sample,look:Look){
+    function take(field:CataloguePart,look:Look){
       cancel?.();
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
       product.bind();
-      const {elements}=product.upload(look,field);
+      const {elements}=product.upload(look,field==='hair'?'face':field);
       const [lens,angle]=productLens(field,look);
       draw(lens,angle,0,width,height,elements);
       // Do not wait on this frame or on earlier athlete draws. Transfer only
@@ -484,7 +490,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     return {take,dispose};
   }
   let shelf:ReturnType<typeof catalogue>|undefined;
-  function sample(field:Sample,look:Look){
+  function sample(field:CataloguePart,look:Look){
     try {
       if(shelf===undefined)shelf=catalogue();
       return shelf?.take(field,look);

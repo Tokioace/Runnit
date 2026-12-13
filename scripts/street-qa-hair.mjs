@@ -39,6 +39,56 @@ try {
       }
     }
   }
+  // Inspect the actual shelf photos. A correctly recoloured live canvas
+  // can still leave the neutral catalogue or a stale cached colour on the rail.
+  await tap('Frau')
+  await tap('Haare')
+  await tap('High Braids')
+  async function hairStrip(tint,label){
+    await tap('Haarfarbe')
+    await tap(tint)
+    await tap('Frisur')
+    const rail=page.locator('.kit-samples[data-section="hair"]')
+    const photos=rail.locator('button[aria-label="High Braids"] img, button[aria-label="Top Knot"] img')
+    // Wait for each visible photo before comparing the two colours.
+    await rail.locator('button[aria-label="Top Knot"]').scrollIntoViewIfNeeded()
+    await page.waitForFunction(()=>{
+      const rail=document.querySelector('.kit-samples[data-section="hair"]')
+      return Array.from(rail.children).every(child=>{
+        const img=child.querySelector('img')
+        const y=child.offsetTop-rail.scrollTop
+        return y>=rail.clientHeight||y+child.offsetHeight<=0||
+          (img?.complete&&img.naturalWidth&&img.src.startsWith('data:image/'))
+      })
+    },null,{timeout:12000})
+    const results=await photos.evaluateAll(async images=>Promise.all(images.map(async img=>{
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=img.naturalWidth
+      canvas.height=img.naturalHeight
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(img,0,0)
+      const {data}=ctx.getImageData(0,0,canvas.width,Math.floor(canvas.height*.48))
+      let light=0,count=0
+      for(let p=0;p<data.length;p+=4)if(data[p+3]>200){
+        light+=(data[p]+2*data[p+1]+data[p+2])/4
+        count++
+      }
+      return {live:img.src.startsWith('data:image/'),light:light/count}
+    })))
+    if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'hair-strip-'+label+'.jpg'),quality:95})
+    await rail.evaluate(node=>{node.scrollTop=0})
+    await page.waitForFunction(()=>document.querySelectorAll('.kit-samples[data-section="hair"] img[src^="data:image/"]').length===7)
+    assert.equal(new Set(await rail.locator('img').evaluateAll(nodes=>nodes.map(img=>img.src))).size,7)
+    if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'hair-top-'+label+'.jpg'),quality:95})
+    return results
+  }
+  const brown=await hairStrip('Braun','brown')
+  const silver=await hairStrip('Silber','silver')
+  for(const [i,name] of ['High Braids','Top Knot'].entries()){
+    assert.ok(brown[i]?.live&&silver[i]?.live,name+' must use live shelf renders')
+    assert.ok(silver[i].light>brown[i].light+8,name+' must brighten when changing brown hair to silver')
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS seven live hair previews, two full rotations with three distinct views')
+  console.log('PASS seven live hair previews, two full rotations and brown-to-silver hair shelf pixels')
 }finally{await browser.close()}

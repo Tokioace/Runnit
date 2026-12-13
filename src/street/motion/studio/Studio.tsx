@@ -1,12 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
-import { frameFor, renderer, type Lens } from './renderer';
-import type { Sample } from './mesh';
+import { frameFor, renderer, type Lens, type CataloguePart } from './renderer';
 
 type Props = Identity & { look:Look; frame:Frame; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
-export type Capture = { ready:()=>boolean; sample:(field:Sample,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
+export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
 function animate(canvas:HTMLCanvasElement,gpu:Device){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');

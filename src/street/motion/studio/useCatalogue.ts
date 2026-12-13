@@ -1,10 +1,12 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {choices, type Look} from '../settings';
 import type {Capture} from './Studio';
-import type {Sample} from './mesh';
+import type {CataloguePart} from './renderer';
 
-function photoKey(field:Sample,look:Look,index:number) {
-  const pattern=field==='face'
+function photoKey(field:CataloguePart,look:Look,index:number) {
+  const pattern=field==='hair'
+    ? [look.model,look.face,look.tint,look.skin,look.accessory,look.accent,look.build]
+    : field==='face'
     ? [look.model,look.hair,look.tint,look.skin,look.accent]
     : [look.model,look.build,look.fabric,look.accent];
   return [field,index,...pattern].join('-');
@@ -17,7 +19,7 @@ export function useCatalogue(
 ){
   const cache=useRef(new Map<string,string>());
   const [,refresh]=useState(0);
-  const part=field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
+  const part=field==='hair'||field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;
     if(covered||!part||!rail||!active)return;
