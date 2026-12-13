@@ -234,3 +234,7 @@ Die Spiegelgläser nehmen in der Referenz eine zentrale Rolle ein, verdeckten ab
 ## V33 · E · Ergebnis nach Rückkehr
 
 Im ersten Versuch sah der zweite Läufer nach dem Wechsel in die Einstellungen nur seine Zeit und eine Fehlermeldung. Nach der Korrektur sind der direkte Vergleich und die eigene Laufspur im Ergebnis zu sehen. Der Vergleich zeigt verschiedene Testläufe unter simulierten Bedingungen. Die Platzierung im Duell und die Gesamtplatzierung der Distanz brauchen eine klarere Beschriftung.
+
+## V34 · E · Zieleinlauf und Navigation
+
+Der Bildausschnitt reicht bei den Live-Duellen bis zum Rand, die karierte Zielfläche schließt mit einer gebogenen Unterkante ab. Das Ergebnis nennt links den Duellplatz und rechts den Abstand. Der erste Entwurf beschnitt rechts das Gesicht der Läuferin. Nach der Korrektur liegt der Ausschnitt am rechten Rand des Motivs. Der Zeitvergleich ist breiter, die Ausweichdarstellung „DNA“ lässt bei 320 px den Platz für die Messwerte. Auf kurzen Displays bleibt der untere Teil des Replays scrollbar.
