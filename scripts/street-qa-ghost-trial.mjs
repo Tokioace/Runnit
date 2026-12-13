@@ -109,6 +109,7 @@ try{
   await btn('Zeitlupe').click()
   await btn('Pause').click()
   await shot('slow')
+  await compact('slow')
   await btn('Fortsetzen').click()
   await page.clock.fastForward(6500)
   await btn('Revanche').waitFor()

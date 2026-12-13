@@ -25,12 +25,14 @@ type PreviewProps = { distance:number, path?:Point[], userId?:string }
 // The local demo reuses the film rig. Its clock only advances while the
 // preview is running. Context loss and reduced motion keep a still reference.
 type DemoFrame={elapsed:number, gap:number, remaining:number, stadium:boolean, photo:boolean}
-function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame) {
+function render(track:NonNullable<ReturnType<typeof openTrack>>,node:HTMLCanvasElement,frame:DemoFrame,wide:boolean) {
   const {stadium,elapsed}=frame
-  const w=stadium?480:260
+  // Reframe both lanes with a wider lens surface on rotation. Keep
+  // the same pixel budget and the same pose, even when paused.
+  const w=stadium?(wide?640:480):260
   if(node.width!==w){
     node.width=w
-    node.height=stadium?920:430
+    node.height=stadium?(wide?690:920):430
   }
   if(stadium)track.paint(4,elapsed,frame)
   else track.paintGhost(elapsed)
@@ -40,13 +42,24 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
   const canvas=useRef<HTMLCanvasElement>(null)
   const track=useRef<ReturnType<typeof openTrack>>(null)
   const latest=useRef(frame)
+  const wide=useRef(false)
   useEffect(()=>{
     const node=canvas.current!
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    const layout=window.matchMedia('(min-width:540px) and (max-height:500px)')
+    function orient(){
+      wide.current=layout.matches
+      if(track.current)render(track.current,node,latest.current,wide.current)
+    }
     function close(){
       delete node.dataset.live
       track.current?.close()
       track.current=null
+    }
+    function lost(event:Event){
+      // Opt in to browser restoration. The CSS fallback stays visible until rebuilt.
+      event.preventDefault()
+      close()
     }
     function prepare(){
       close()
@@ -54,21 +67,26 @@ function Pacer({userId,opponent,...frame}:DemoFrame & {userId?:string,opponent?:
       track.current=openTrack(node,getLook(userId),true,opponent)
       if(track.current){
         node.dataset.live='true'
-        render(track.current,node,latest.current)
+        render(track.current,node,latest.current,wide.current)
       }
     }
+    orient()
     prepare()
+    layout.addEventListener('change',orient)
     media.addEventListener('change',prepare)
-    node.addEventListener('webglcontextlost',close)
+    node.addEventListener('webglcontextlost',lost)
+    node.addEventListener('webglcontextrestored',prepare)
     return ()=>{
+      layout.removeEventListener('change',orient)
       media.removeEventListener('change',prepare)
-      node.removeEventListener('webglcontextlost',close)
+      node.removeEventListener('webglcontextlost',lost)
+      node.removeEventListener('webglcontextrestored',prepare)
       close()
     }
   },[userId,opponent])
   useEffect(()=>{
     latest.current=frame
-    if(track.current && canvas.current)render(track.current,canvas.current,frame)
+    if(track.current && canvas.current)render(track.current,canvas.current,frame,wide.current)
   },[frame.elapsed,frame.stadium,frame.gap,frame.remaining,frame.photo])
   const approach=Math.min(1,Math.max(0,1-gap/.52))
   return <div className="demo-pacer" data-stadium={frame.stadium} aria-hidden style={{
@@ -220,7 +238,7 @@ function Playback({distance,path,userId,exit,trial}:PreviewProps & {exit:()=>voi
       {!path&&<Pacer opponent={trial?.rival?.look} photo={photo} remaining={distance*(1-progress)} stadium={stadium} elapsed={seconds-reaction/1000} gap={duel?Math.max(-.36,Math.min(.6,duel.lead*distance*.19)):gap} userId={userId}/>}
       <div className="demo-road" aria-hidden><i/><i/><i/></div>
       {path&&<div className="aero-glass demo-path"><RouteTrace path={path} progress={distance*progress}/></div>}
-      {photo&&paused&&<label className="demo-jog">
+      {photo&&<label className="demo-jog">
         <span>Zielsprint</span>
         <input aria-label="Zeitlupe spulen" type="range" min={finishClip} max={end-1} step={1}
           value={Math.round(time)} aria-valuetext={clock+' Sekunden'} onChange={e=>seek(e.currentTarget.valueAsNumber,true,true)}/>
