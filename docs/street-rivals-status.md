@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V118 · Code der Web-App `3403c8b2` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V119 · Code der Web-App `12c8feb7` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V118
+## Aktueller Prüfstand V119
+
+- Zwei Fehler mit zwei lokalen Testkonten und kontrollierter Antwortreihenfolge reproduziert. (1) Bei Beitritt und sofortigem Abbruch vor dem ersten Abruf blieb die eigene Challenge offen. Der bestehende Abruf erhält jetzt die lokal bestätigte ID bei noch unbekanntem Match. (2) Eine verspätete ältere Zusage öffnete anschließend die abgebrochene Lobby erneut. Für die eigenen bestätigten Abbrüche die ID auch ohne sichtbare Lobby als beendet merken. Keine neuen Abrufe, Ortsdaten oder Änderungen an der Zeitmessung.
+- host mit sechs Fällen, feed, offer und map-recovery bestanden. Nach der zweiten Korrektur early-abort mit verspäteter Antwort nochmals separat sowie sprint-duel über 60 m mit zwei Testkonten, synthetischen Messdaten, beiden Ergebnissen und gespeicherten Testspuren bestanden. 1.752 Tests, TypeScript und beide Builds bestanden. Die abschließenden Creator-Tests portraits, studio, hair und catalogue ebenfalls bestanden.
+- Nächster Schritt im isolierten Zweig ist die lokale Stummschaltung beim Wechsel aus dem Sprint zur Rennvorschau.
+
+## V118
 
 - Bei Markant einen tieferen Winkel des Kiefers mit breiterem Kinn geformt. Erste Fassung zu flach, zweite am Modell differenziert abgeschwächt. Bei geringer Höhe steht das Kinn frei über der Optik-Taste. Katalog und Porträts erneut aus dem Modell erzeugt.
 - Chromium mit STREET_QA_JAW=1 in eyewear. Beide Modelle in je drei Varianten, mit und ohne Visier und nach 45° Drehung aufgenommen, zusätzlich vier Größen und Kontextverlust geprüft. Der erste Entwurf bestand sieben Geometrietests. Finale Fassung im Street-Build und Browser geprüft.
 - Vercel hat den Stand V116 als isolierte Vorschau dpl_4zQahNpryRiFk56FRTp9An4dmKJv ausgeliefert. Fünf Einstiege lieferten HTTP 200 und das passende Skript. V117 und V118 lokal.
-- Nächster Schritt im isolierten Zweig ist die verpasste Absage zwischen Bestätigung und erstem Abruf der offenen 1v1-Challenge.
 
 ## V117
 
@@ -621,7 +626,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V118 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V119 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

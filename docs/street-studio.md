@@ -70,3 +70,7 @@ Mit `scripts/street-qa-styling.mjs` die Kleidungswahl, Abbruch, Doppeltipp, Verg
 ## V98 · Strähnen und Kammrichtung
 
 Für das Haar wird die Tangente aus den Ableitungen der bereits vorhandenen Augenraumposition und der U-Koordinate bestimmt. Das benötigt weder eine zusätzliche Textur noch einen weiteren Renderdurchgang. Unterhalb eines Pixels blendet die feine Struktur aus. Die gedrehten Strähnenpaare folgen der Tangente der Zopfkurve. Im Ausschnitt am Ohr sind die 22 schmalen Partien zwischen Nacken und Zopfband zu prüfen. Beim Undercut von hinten auf die Überlappung am Hinterkopf achten. Die umfangreichste stichprobenartig schichtweise aufgebaute Variante hatte 58.605 Vertices. Das ist keine obere Schranke für alle Outfits. Nach Änderungen Galerie, --city und --sets erzeugen und mit hair, studio, portraits, eyewear und catalogue prüfen.
+
+## V117 und V118 · Galerie und Kiefer
+
+Die neutralen Bilder von Körper, Gesicht, Frisur, Oberteil, Hose und Zubehör folgen dem gewählten Modell. Schuhe ohne Figur bleiben gemeinsam. Die Live-Aufnahme ersetzt das neutrale Bild, sobald sie fertig ist. Für das zweite Modell erzeugt der reguläre Galerieaufruf die 36 Dateien mit dem Präfix `f-`. Mit `STREET_QA_JAW=1` in eyewear beide Grundmodelle bei gleicher Kamera in drei Kopfformen mit und ohne Visier und nach 45° Drehung prüfen. Zusätzlich bei 320 × 504 die freie Kinnkante über dem Umschalter kontrollieren.

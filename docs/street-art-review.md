@@ -574,3 +574,7 @@ Die Porträts am rechten Rand zeigten beim Laden und bei Kontextverlust das fals
 ## V118 · Das Gesicht hinter dem Visier
 
 Die Kinnkante ist bei Markant jetzt unabhängig von der Augenfarbe erkennbar. Jeweils dieselbe Kamera, Optik und Frisur für den Blick auf alle sechs Köpfe verwenden. Bei 320 × 504 mehr Abstand zum Schalter. Bei einem Kontextverlust bleibt das vereinfachte 2D-Porträt.
+
+## V119 · Nach dem Ausstieg
+
+Nach einem frühen Abbruch muss die Wartestellung auf der Karte weichen. Ein verspäteter Stand darf keine neue Bereitschaftsabfrage zeigen. Vergleich mit zwei Testkonten auf synthetischer Karte in Chromium.
