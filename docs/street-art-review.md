@@ -534,3 +534,7 @@ Hochformat mit geringer Höhe zieht den Start vor die Wertung. Bei 568 × 320 un
 ## V108 · Ausklappbarer Streckenname
 
 Auf besonders kurzen Displays darf der vollständige Name auf Wunsch die Karte nach unten verschieben. Im Ausgangszustand bleibt die Strecke zusammen mit den Aktionen sichtbar. Im ersten Durchlauf beschnitt die Zeilenhöhe die Schrift. Der Titel hat jetzt mehr Zeilenhöhe ohne zusätzlichen Zwischenraum zur Sichtbarkeit.
+
+## V109 · Frisuren am eigenen Runner
+
+Die Haarfarbe der zentralen Figur und der Auswahl rechts gemeinsam prüfen. Die Perspektive in der Auswahl zeigt bei gebundenen Haaren mehr vom Hinterkopf. Im Chromium-Vergleich bei 390 × 844 bleiben Modell und Visier in beiden Ansichten erhalten. Die übergangsweise angezeigten festen Katalogbilder weichen noch ab.
