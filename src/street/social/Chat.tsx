@@ -136,7 +136,14 @@ export default function Chat({me,room}:{me:string,room:string}) {
     const list=log.current;
     if(!list || tab!=='Chat' || !linked || !last)return;
     const item=list.firstElementChild?.lastElementChild;
-    if(item)list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top-4;
+    if(!item)return;
+    const viewport=list.getBoundingClientRect();
+    const top=item.getBoundingClientRect().top-viewport.top-4;
+    // A linked 1v1 can be taller than the entire log. Keep the decision
+    // and its map button in view, without moving the page or newer posts.
+    const action=item.querySelector('.soc-poll[data-decided] .soc-tools');
+    const end=action? action.getBoundingClientRect().bottom-viewport.bottom+8 : top;
+    list.scrollTop+=Math.max(top,end);
   },[tab,linked,last]);
   useEffect(()=>{
     if(!accessLost)return;
@@ -325,7 +332,7 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
     post:p.id,room,slot,host:p.author,peer:reply.id,name:mine?reply.name:p.name,distance
   }:undefined
   const wait=slot?slot-Date.now():0
-  const plan=times&&<div className="soc-poll" data-private={privateDuel||undefined}>
+  const plan=times&&<div className="soc-poll" data-private={privateDuel||undefined} data-decided={!!invite||reply?.choice===-1||undefined}>
     {privateDuel&&<div className="soc-matchup">
       <small><LockKeyhole size={13} aria-hidden/> Privat · 1v1</small><strong>{distance} m</strong>
     </div>}
@@ -339,7 +346,7 @@ function Bubble({p,room,me,act,report,portrait,direct}:{direct:boolean,portrait:
       {privateDuel&&<div className="soc-private"><LockKeyhole size={17} aria-hidden/>
         <span>{legacy?'Dieser ältere Termin hat keinen Rennmodus. Plant ein neues Duell.':!slot?reply?.choice===-1?'Termin abgelehnt':reply?'Wählt dieselbe Startzeit.':mine?'Warte auf Zusage':'Tippe zur Zusage auf die Uhrzeit.':
           wait<=-3600000?'Termin vorbei':wait>=3600000?'Privater Start ab '+stamp(slot-3600000):
-          mine?'Nur ihr beide seht den Startpunkt.':'Den Startpunkt legt '+p.name+' fest.'}</span></div>}
+          mine?distance+' m · Startpunkt nur für euch.':distance+' m · '+p.name+' legt den Startpunkt fest.'}</span></div>}
       <div className="soc-tools">
         {mine?<button onClick={()=>act('cancel',{post:p.id})}>Absagen</button>:<button onClick={()=>act('vote',{post:p.id,choice:-1})}>Ablehnen</button>}
         {privateDuel?invite&&Math.abs(wait)<3600000&&

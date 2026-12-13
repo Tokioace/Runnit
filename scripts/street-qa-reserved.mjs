@@ -99,7 +99,17 @@ try{
     assert.equal(await p.locator('.soc-poll a,.soc-slots button:enabled').count(),0)
     await a.shot('legacy')
     await p.unroute('**/api/street',legacy)
-    await p.reload()
+    for(const [width,height] of [[320,504],[568,320],[390,615],[390,844]]){
+      await p.setViewportSize({width,height})
+      await p.reload()
+      const action=p.locator('.soc-poll a')
+      await action.waitFor()
+      await a.shot('link-'+height)
+      assert.ok(await action.evaluate(el=>{
+        const view=el.closest('.soc-log').getBoundingClientRect(),box=el.getBoundingClientRect()
+        return box.bottom<=view.bottom&&box.top>=view.top&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+      }),'the linked action must be reachable without scrolling at '+width+'x'+height)
+    }
   }
   await p.locator('.soc-poll a').tap()
   await p.locator('.runnit-map').waitFor()
@@ -145,6 +155,10 @@ try{
     assert.deepEqual(writes,['rpc/street_private_duel'])
     for(const runner of [a,b,third])assert.equal((await runner.nearby()).length,0)
     await a.shot('withdrawn')
+    assert.ok(await p.locator('.soc-private').evaluate(el=>{
+      const view=el.closest('.soc-log').getBoundingClientRect(),box=el.getBoundingClientRect()
+      return box.bottom<=view.bottom&&box.top>=view.top
+    }),'the reason must be visible after returning to a declined duel')
   }else{
     await modal.locator('.runnit-host-setup-create').tap()
     await p.locator('.st-host-label').waitFor()
