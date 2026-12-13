@@ -37,6 +37,7 @@ try {
   const saved = localStorage.getItem('runnit:sfx-volume');
   if (saved !== null && Number.isFinite(Number(saved))) effectsVolume = Math.max(0, Math.min(1, Number(saved)));
 } catch { /* Storage is optional. */ }
+export function raceSoundAllowed() { return !isMuted && effectsVolume > 0; }
 export function getEffectsVolume() { return effectsVolume; }
 export function setEffectsVolume(value: number) {
   if (!Number.isFinite(value)) return;

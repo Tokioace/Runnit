@@ -78,3 +78,14 @@ Die Stadionkamera ist eine lokale Simulation mit vereinfachtem Laufskelett. Sie 
 - **K, L** – Drei lokale Outfitplätze mit Vorschauen aus dem Creator. Anprobieren, zurücknehmen, gezielt löschen und aktiven Look speichern getrennt prüfen. Dieselbe Körpergeometrie bleibt beim Wechsel eines Kleidungsstücks erhalten. Vorschau ohne WebGL und wenig Speicher bleiben gesonderte Fälle.
 
 Die Browserchecks für den Reaktionsstart und die Rückkehr zur Disziplin stehen in `scripts/street-qa-reaction.mjs` und `scripts/street-qa-selection.mjs`. Zusätzlich kontrolliert `scripts/street-qa-preview.mjs` bei 60 m den Start und das Ende der Zeitlupe. Für die optische Kontrolle denselben Zoom und dieselbe Bewegungspräferenz verwenden. Die Hardwareprüfung auf dem iPhone bleibt offen.
+
+## Zieleinlauf nach Webversion 61eed115
+
+**Vorlagen B, C und J** – In der Vorschau stand auch beim Sieg nur „Im Ziel“. Der Übergang gab keinen akustischen Hinweis auf das Ergebnis. Die neue Komposition lässt die Arme des Läufers frei, setzt den Titel und die Zeit auf das karierte Zielband und hebt den Abstand zum Ghost darunter hervor. In der Demo startet `/demo?distance=60&view=stadium&finale=1` nach einer bewussten Eingabe die letzten 20 Meter. Die Werte der Demo werden weder gewertet noch gespeichert.
+
+- Der Vergleich bestimmt den Sieg. Eine bessere Zeit als der eigene bisherige Streckenwert ergibt eine getrennte Auszeichnung. Späte Bestätigungen ergänzen die Auszeichnung ohne zweite automatische Fanfare. Ein Rückstand bekommt einen konkreten Abstand zum Gleichstand. Die Rennhistorie startet keine Feier.
+- Die Folienstreifen drehen und verzögern sich einzeln. Das Canvas lässt Eingaben durch, ist auf 1,5 Megapixel begrenzt und gibt den Zeichenpuffer am Ende frei. Bei reduzierter Bewegung entfällt es. „Jubel“ startet den Effekt neu. Der Stadionklang wird lokal im Worker synthetisiert. Bei unterbrochenem Audiokontext oder beim Verlassen abbrechen.
+- Aufgezeichnete Läufe mit Spur bieten die letzten 1,5 Sekunden in Vierteltempo. Zwischenwerte sind interpoliert. Die Darstellung verwendet die vorhandene Spur und verändert keine Messdaten. Eine neue 3D-Kamera gibt es nur in der Simulation.
+- Das Reaktionstraining vergleicht drei Versuche mit der ersten Serie des aktuellen Besuchs. Die einzelnen Zeiten lassen sich antippen. Früh- und Fehlstarts unterbrechen die Serie erfolgreicher Treffer. Die Werte sind keine GPS-Messung und verlassen die Seite nicht.
+
+Für die Abnahme lokal `scripts/street-qa-celebration.mjs` gegen die kompilierte Street-Version ausführen. Die Standardprüfung in `scripts/street-qa-browser.mjs` kontrolliert einen langsameren Ghost-Lauf. Mit `STREET_QA_WIN_GHOST=1` prüft derselbe Ablauf den Sieg mit neuer Bestzeit und wiederholbarer Feier. Die Browserprüfung kontrolliert den Audio-Puffer und den Wiedergabestatus. Lautsprecher, physische Haptik und das Verhalten bei Stummschaltung auf dem iPhone separat prüfen.

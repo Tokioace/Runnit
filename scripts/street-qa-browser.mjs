@@ -12,6 +12,7 @@ assert.equal(target.href, target.origin + '/')
 const playwright = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const sprintDistance=Number(process.env.STREET_QA_DISTANCE||60)
 assert.ok([50,60,100].includes(sprintDistance))
+const winGhost = process.env.STREET_QA_WIN_GHOST === '1'
 const abortGhost = process.env.STREET_QA_ABORT_GHOST === '1'
 const engine = process.env.STREET_QA_ENGINE ?? 'chromium'
 assert.ok(['chromium', 'webkit'].includes(engine))
@@ -215,11 +216,21 @@ async function syntheticSprint(first, second) {
   await first.getByRole('button', { name: 'Replay starten' }).click()
   await first.waitForFunction(() => Number(document.querySelector('[aria-label="Zeit im Replay"]').value) > 0)
   await first.getByRole('button', { name: 'Pause', exact: true }).click()
+  const slow = first.getByRole('button',{name:'Zielsprint in Zeitlupe'})
+  await slow.click()
+  await first.waitForFunction(()=>{
+    const input=document.querySelector('[aria-label="Zeit im Replay"]')
+    return Number(input.max)-Number(input.value)<=1500 && document.querySelector('[aria-label="Wiedergabetempo"]').textContent==='0,25×'
+  })
+  await slow.click()
+  await first.getByRole('button',{name:'Pause',exact:true}).click()
+  await first.screenshot({path:join(output,'slow-finish.png')})
   const share = first.waitForEvent('download', { timeout: 5000 })
   await first.getByRole('button', { name: 'Karte teilen' }).click()
   const card = await share
   assert.equal(card.suggestedFilename(), 'RUNNIT.png')
   await card.saveAs(join(output, 'synthetic-result-card.png'))
+  if(winGhost)await first.emulateMedia({reducedMotion:'no-preference'})
   await first.goto(ghost)
   await first.getByText('Dein schnellster Ghost auf diesem Gerät', { exact: false }).waitFor()
   await begin('Ghost')
@@ -228,12 +239,22 @@ async function syntheticSprint(first, second) {
     await first.getByRole('button', { name: /^Lauf abbrechen$/i }).click()
     await first.getByRole('heading', { name: 'LAUF ABGEBROCHEN', exact: true }).waitFor()
   }else{
-    for(let meters=2.3;meters<=sprintDistance+16;meters+=2.3){
+    const stride=winGhost?4.4:2.3
+    for(let meters=stride;meters<=sprintDistance+16;meters+=stride){
       await delay(500)
       await first.evaluate(latitude=>{window.streetQaLatitude=latitude},10+meters/111195)
       if(await first.locator('main[data-sprint=finished]').count())break
     }
-    await first.getByText('Niederlage',{exact:true}).waitFor()
+    await first.getByText(winGhost?'Sieg!':'Niederlage',{exact:true}).waitFor()
+    if(winGhost){
+      await first.locator('.st-result[data-podium=win]').waitFor()
+      await first.getByText('Neue Bestzeit!',{exact:false}).waitFor()
+      await first.getByRole('button',{name:'Jubel wiederholen'}).click()
+      await first.locator('canvas.sr-confetti[data-event=win]').waitFor()
+      await delay(800)
+    }else{
+      assert.equal(await first.locator('.sr-roar').count(),0)
+    }
     await first.getByText('Messzusammenfassung privat im Konto gespeichert.',{exact:false}).waitFor()
     await first.screenshot({path:join(output,'Ghost-finish.png')})
   }

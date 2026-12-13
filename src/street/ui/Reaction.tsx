@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Flag, Hand, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, Flame, Hand, RotateCcw, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
+import { getEffectsVolume, raceSoundAllowed, sharedRaceAudioContext, unlockRaceAudio } from '../../lib/arcadeRaceAudio'
 import { requestedSprint } from '../../lib/sprintDistance'
 import { readPref, type Identity } from '../motion/settings'
 import { Wordmark } from './Home'
+import { Celebration } from './Celebration'
 import './reaction.css'
 
 type Phase='idle'|'set'|'go'|'early'|'paused'|'late'|'split'|'finish'
@@ -14,7 +16,7 @@ const names:Record<Phase,string>={
 }
 const labels:Record<Phase,string>={
   idle:'Training starten',set:'Noch warten',go:'Jetzt tippen',early:'Neu ansetzen',
-  paused:'Weiter',late:'Neu ansetzen',split:'Nächster Start',finish:'Neue Serie',
+  paused:'Weiter',late:'Neu ansetzen',split:'Nächster Start',finish:'Revanche',
 }
 const detail:Record<Phase,string>={
   idle:'Tippe bei Grün so schnell du kannst. Drei Starts.',
@@ -25,26 +27,42 @@ const detail:Record<Phase,string>={
 const lamps=[0,1,2,3,4]
 const rounds=[0,1,2]
 const timeoutMs=4000
+const average=(series:number[])=>Math.round(series.reduce((a,b)=>a+b,0)/series.length)
+function compare(delta:number,reference=''){
+  const speed=delta===0?'Gleich schnell':Math.abs(delta)+' ms '+(delta<0?'schneller':'langsamer')
+  if(!reference)return speed
+  return speed+(delta===0?' wie ':' als ')+reference
+}
 
 // One short optional starting tone. No sensor, ticket, GPS, score or race APIs.
-function signal(sound:AudioContext|undefined){
+function signal(){
+  if(!raceSoundAllowed())return
+  const sound=sharedRaceAudioContext()
   if(sound?.state!=='running')return
   const tone=sound.createOscillator(), envelope=sound.createGain(), now=sound.currentTime
   tone.frequency.value=988
   envelope.gain.setValueAtTime(0,now)
-  envelope.gain.linearRampToValueAtTime(.13,now+.004)
+  envelope.gain.linearRampToValueAtTime(.13*getEffectsVolume(),now+.004)
   envelope.gain.exponentialRampToValueAtTime(.0001,now+.19)
   tone.connect(envelope).connect(sound.destination)
   tone.start(now)
   tone.stop(now+.2)
+  return tone
 }
 
 export default function Reaction({userId}:Identity){
   const distance=requestedSprint(useLocation().search)
   const [phase,set]=useState<Phase>('idle')
   const [times,record]=useState<number[]>([])
+  // Only the first full series is kept as a benchmark, regardless of rematches.
+  // This is a local finger drill. Leaving the screen discards the whole visit.
+  const [first,benchmark]=useState<number[]>()
+  const [series,setSeries]=useState(1)
+  const [personal,setPersonal]=useState<number>()
+  const [streak,setStreak]=useState(0)
+  const [selected,inspect]=useState<number>()
   const [muted,mute]=useState(true)
-  const sound=useRef<AudioContext>()
+  const cue=useRef<OscillatorNode>()
   const opened=useRef(0)
   const current=useRef<Phase>('idle')
   const next=useRef(0)
@@ -61,6 +79,7 @@ export default function Reaction({userId}:Identity){
   }
   function change(p:Phase){
     cancel()
+    if(p==='early'||p==='late')setStreak(0)
     current.current=p
     set(p)
   }
@@ -77,15 +96,16 @@ export default function Reaction({userId}:Identity){
       window.removeEventListener('blur',pause)
       document.removeEventListener('visibilitychange',hide)
       window.removeEventListener('pagehide',pause)
-      void sound.current?.close().catch(()=>{})
+      cue.current?.disconnect()
     }
   },[])
   function toggle(){
-    if(!muted){mute(true);return}
-    try {
-      const ctx=sound.current??=new AudioContext()
-      void ctx.resume().then(()=>{if(ctx.state==='running')mute(false)}).catch(()=>mute(true))
-    } catch {mute(true)}
+    if(!muted){
+      cue.current?.disconnect()
+      mute(true)
+      return
+    }
+    void unlockRaceAudio().then(enabled=>mute(!enabled))
   }
   function hit(time:number){
     if(current.current==='go'){
@@ -94,13 +114,20 @@ export default function Reaction({userId}:Identity){
       const latency=Math.round(origin-opened.current)
       if(latency<=0)return change('early')
       if(latency>=timeoutMs)return change('late')
+      setPersonal(previous=>Math.min(previous??latency,latency))
+      setStreak(previous=>previous+1)
       record([...times,latency])
       change(times.length===2?'finish':'split')
       return
     }
     if(current.current==='set')return change('early')
-    if(current.current==='finish')record([])
-    if(!muted)void sound.current?.resume().catch(()=>{})
+    if(current.current==='finish'){
+      if(!first)benchmark(times)
+      setSeries(n=>n+1)
+      inspect(undefined)
+      record([])
+    }
+    if(!muted)void unlockRaceAudio()
     change('set')
     next.current=window.setTimeout(()=>{
       frame.current=requestAnimationFrame(()=>{
@@ -109,21 +136,37 @@ export default function Reaction({userId}:Identity){
         flushSync(()=>change('go'))
         opened.current=performance.now()
         next.current=window.setTimeout(()=>change('late'),timeoutMs)
-        if(!muted)signal(sound.current)
+        if(!muted)cue.current=signal()
         if(readPref(userId,'pulse')==='on')navigator.vibrate?.(26)
       })
     },1400+Math.random()*2450)
   }
-  const value=finish?best:last
-  const message=finish?'Mittelwert '+Math.round(times.reduce((a,b)=>a+b,0)/3)+' ms · Schnellster Start '+(times.indexOf(best)+1)
-    :split?(count===1?'Erste Zeit gesetzt. Noch zwei Starts.':last<times[0]?(times[0]-last)+' ms schneller als beim ersten Start.':'Noch ein Start. Hol dir die Bestzeit!')
-    :detail[phase]
+  const review=finish&&selected!==undefined
+  const value=review?times[selected]:finish?best:last
+  const spread=count?Math.max(...times)-best:0
+  function feedback(){
+    if(finish){
+      if(selected!==undefined){
+        const difference=times[selected]-best
+        const local=difference?difference+' ms hinter deiner Bestzeit':'Schnellster Start dieser Serie'
+        return first?<>Start {selected+1} in Serie 1 · {first[selected]} ms<br/>{compare(times[selected]-first[selected])} · Spanne {spread} ms</>:<>{local}<br/>Ø {average(times)} ms · Spanne {spread} ms</>
+      }
+      return <>Ø {average(times)} ms · {first?compare(average(times)-average(first),'Serie 1'):'Spanne '+spread+' ms'}<br/>Tippe auf eine Zeit zum Vergleichen.</>
+    }
+    if(split){
+      if(first)return <>Start {count} · {compare(last-first[count-1],'in Serie 1')}.<br/>Nächstes Ziel · unter {first[count]} ms</>
+      return count===1?'Erste Zeit gesetzt. Noch zwei Starts.':compare(last-times[0],'beim ersten Start')+'. Noch einer!'
+    }
+    if(phase==='set'&&first)return 'Bei Grün tippen. Ziel unter '+first[count]+' ms.'
+    return detail[phase]
+  }
   return <main className="rx" data-phase={phase}>
+    {finish&&<Celebration kind="training" userId={userId} sound={!muted}/>}
     <div className="rx-bay">
       <header>
         <Link className="aero-glass" to="/" aria-label="Zur Startseite"><ArrowLeft/></Link>
         <Wordmark/>
-        <button className="aero-glass" type="button" aria-label="Startton" aria-pressed={!muted} onClick={toggle} disabled={locked||typeof AudioContext==='undefined'}>
+        <button className="aero-glass" type="button" aria-label="Startton" title="Startsignal und Jubel" aria-pressed={!muted} onClick={toggle} disabled={locked||!raceSoundAllowed()||!('AudioContext' in window||'webkitAudioContext' in window)}>
           {muted?<VolumeX/>:<Volume2/>}
         </button>
       </header>
@@ -133,16 +176,23 @@ export default function Reaction({userId}:Identity){
         <div className="rx-rail" aria-hidden="true">
           {lamps.map(i=><i key={i}/>)}
         </div>
+        <div className="rx-scores">
+          <span><Trophy size={15} aria-hidden/>Bestzeit <b>{personal?personal+' ms':'—'}</b></span>
+          <b>Serie {series}</b>
+          <span><Flame size={15} aria-hidden/><b>{streak}</b> in Folge</span>
+        </div>
         <div role="status" aria-atomic="true" className="rx-display">
-          <div className="rx-call" key={phase}>
-            {finish&&<small>Beste Reaktion</small>}
+          <div className="rx-call" key={phase+String(selected)}>
+            {finish&&<small>{review?'Start '+(selected+1):'Beste Reaktion · Serie '+series}</small>}
             <strong>{split||finish?<>{value}<em> ms</em></>:names[phase]}</strong>
           </div>
-          <p>{message}</p>
+          <p>{feedback()}</p>
         </div>
         <ol className="rx-laps" aria-label="Reaktionszeiten">
           {rounds.map(i=><li key={i} data-best={finish&&times[i]===best} aria-current={i===count?'step':undefined}>
-            <span>0{i+1}</span> {times[i]!==undefined?times[i]+' ms':'—'}
+            {finish?<button type="button" aria-label={'Start '+(i+1)+', '+times[i]+' Millisekunden vergleichen'} aria-pressed={i===selected} onClick={()=>inspect(i===selected?undefined:i)}>
+              <span>0{i+1}</span> {times[i]} ms
+            </button>:<><span>0{i+1}</span> {times[i]!==undefined?times[i]+' ms':'—'}</>}
           </li>)}
         </ol>
         <button className="rx-pad aero-cta" type="button"
@@ -150,10 +200,10 @@ export default function Reaction({userId}:Identity){
           onClick={e=>{if(e.detail===0)hit(e.timeStamp)}}
           onKeyUp={e=>{if(e.key===' '||e.key==='Enter')e.preventDefault()}}
           onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)hit(e.timeStamp)}}}>
-          {finish?<RotateCcw/>:locked?<Hand/>:<Zap fill="currentColor"/>}{labels[phase]}
+          {finish?<RotateCcw/>:locked?<Hand/>:<Zap fill="currentColor"/>}{labels[phase]}{finish&&<small>gegen Serie 1</small>}
         </button>
         <Link to={'/races?distance='+distance} className="rx-next"><Flag size={16}/> Zum {distance}-m-Sprint <ChevronRight size={17}/></Link>
-        <p className="rx-note">Fingerreaktion · Ohne GPS oder Wertung</p>
+        <p className="rx-note">Fingerreaktion · Ohne GPS oder Speicherung</p>
       </section>
     </div>
   </main>

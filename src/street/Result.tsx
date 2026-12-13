@@ -6,7 +6,8 @@ import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
 import { formatRaceTime } from '../lib/runnerHistory'
 import Sprinter, { animateSprinter } from './motion/Sprinter'
-import { getLook } from './motion/settings'
+import { Celebration } from './ui/Celebration'
+import { getLook, readPref } from './motion/settings'
 import type { Account } from './Street'
 import './street.css'
 import './ui/timing.css'
@@ -69,6 +70,7 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
   const [elapsed,seek]=useState(0)
   const [playing,toggle]=useState(false)
   const [rate,speed]=useState(1)
+  const [cut,recut]=useState(0)
   const pos=useRef(0)
   const onCourse=path?.length>1
   const splits=useMemo(()=>{
@@ -90,16 +92,26 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
         last=now
       }
       if(pos.current<ms)frame=requestAnimationFrame(render)
-      else toggle(false)
+      else {
+        toggle(false)
+        if(rate===.25)speed(1)
+      }
     }
     const stop=()=>{if(document.hidden)toggle(false)}
     frame=requestAnimationFrame(render)
     document.addEventListener('visibilitychange',stop)
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',stop)}
-  },[playing,rate,ms])
+  },[playing,rate,ms,cut])
   if(!points || points.length<2)return <p>Keine vollständige Spur für das Replay.</p>
   const m=atTime(points,elapsed)
   const jump=(time:number)=>{toggle(false);pos.current=time;seek(time)}
+  function finale(){
+    pos.current=Math.max(0,ms-1500)
+    seek(pos.current)
+    speed(.25)
+    recut(n=>n+1)
+    toggle(true)
+  }
   const jumpDistance=(target:number)=>{
     const time=crossing(points,distance,ms,target)
     if(time!==null)jump(time)
@@ -125,7 +137,10 @@ export function Replay({points,distance,ms,userId,path}:Pick<Run,'path'|'points'
     <div className="st-transport">
       <button aria-label={playing?'Pause':'Replay starten'} onClick={()=>{if(elapsed>=ms)pos.current=0;toggle(!playing)}}>{playing?<Pause/>:<Play/>}</button>
       <input type="range" min={0} max={ms} step={1} aria-label="Zeit im Replay" aria-valuetext={replayTime(elapsed)+' · '+replayDistance(m)} value={elapsed} onChange={e=>jump(Number(e.target.value))}/>
-      <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{rate}×</button>
+      <button aria-label="Wiedergabetempo" onClick={()=>speed(rate===1?2:rate===2?5:rate===5?0.5:1)}>{String(rate).replace('.',',')}×</button>
+      <button className="st-slo" aria-label="Zielsprint in Zeitlupe" title="Letzte 1,5 Sekunden mit Vierteltempo" onClick={finale}>
+        <Flag size={14} aria-hidden/>Zeitlupe
+      </button>
     </div>
     <span className="st-reconstruction">Rekonstruktion · Zwischenwerte interpoliert</span>
   </section>
@@ -208,10 +223,32 @@ export default function Result(run:Run){
   const record=typeof pb==='number'&&ms<pb
   const heading=compared ? ms===opponentMs?'Gleichstand':ms<opponentMs?'Sieg!':'Niederlage': 'Im Ziel'
   const delta=compared ? Math.abs(ms-opponentMs) : 0
-  return <section className="st-result">
+  // A later review may still award a record badge. Do not start a second
+  // crowd or interrupt a victory if the server responds mid-celebration.
+  const [kind,celebrate]=useState<'win'|'record'|'finish'>()
+  const complete=review?.complete
+  useEffect(()=>{
+    if(kind||historic||complete===false)return
+    if(win)return celebrate('win')
+    if(record)return celebrate('record')
+    if(compared||mode==='duel')return
+    if(complete)return celebrate('finish')
+    const timer=setTimeout(()=>celebrate('finish'),550)
+    return ()=>clearTimeout(timer)
+  },[kind,historic,complete,win,record,compared,mode])
+  const gap=typeof pb==='number'?ms-pb:null
+  const focus=win?formatRaceTime(delta)+' Vorsprung':compared
+    ? delta===0?'Gleiche Zeit. Wer holt die Revanche?':formatRaceTime(delta)+' bis zum Gleichstand'
+    :review?.complete&&pb===null?'Erste Zeit über '+Math.round(distance)+' m'
+    :gap===0?'Bestzeit eingestellt!':gap>0?formatRaceTime(gap)+' bis zur Bestzeit':''
+  const cheer=kind && !historic && review?.complete!==false
+  return <section className="st-result" data-podium={cheer?kind:undefined}>
     <header className={win||!compared?'st-victory':'st-chase'}>
       <small><Flag size={16} aria-hidden/> {modeNames[mode]} · {Math.round(distance)} m · Web-Beta</small>
-      <div className="st-verdict">
+      {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
+        sound={mode!=='route'||readPref(run.userId,'audio')==='on'}/>}
+      {focus&&!record&&<span className="st-gap">{win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
+      <div className="st-verdict" role="status" aria-atomic="true">
         <h2>{heading}</h2><b>{formatRaceTime(ms)}</b>
       </div>
     </header>
@@ -242,7 +279,7 @@ export default function Result(run:Run){
     <Replay {...run}/>
     <div className="st-duo">
       <button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>
-      <Link className="aero-cta" to={routeId?'/routes?id='+routeId:mode==='duel'?'/map?distance='+distance:'/races?distance='+distance}><RotateCcw size={16}/>{compared?'Revanche':'Nochmal'}</Link>
+      <Link className="aero-cta" to={routeId?'/routes?id='+routeId:mode==='duel'?'/map?distance='+distance:'/races?distance='+distance+'&mode='+mode}><RotateCcw size={16}/>{compared?'Revanche':'Nochmal'}</Link>
     </div>
     {note&&<p role="status">{note}</p>}
   </section>

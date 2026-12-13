@@ -1,3 +1,4 @@
+import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint } from './sprintSelection';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -139,7 +140,7 @@ export default function Races({ userId }: { userId?:string }) {
   const start = <Link className={userId?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? mode.name+' starten' : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
-  const preview = <Link className={userId?"sr-demo-link":"aero-cta"} to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
+  const preview = <Link onClick={primeStadium} className={userId?"sr-demo-link":"aero-cta"} to={'/demo?distance='+distance+'&view=stadium'} state={{fromPicker:true}} aria-label="Rennvorschau ohne GPS">
     <Play size={16}/><span><span className="sr-demo-prefix">Renn</span>vorschau ohne GPS</span><ChevronRight size={17}/>
   </Link>;
   return <main className="aero-page sr-races">

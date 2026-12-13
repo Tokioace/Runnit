@@ -113,3 +113,77 @@ body:has(.demo-dialog[open]) {overflow:hidden}
   .sr-preview[data-sprint=finished] {gap:5px}
   .sr-preview .demo-finish {margin-bottom:6px}
 }
+.sr-preview>header .demo-sound {margin-left:auto;margin-right:6px}
+.sr-preview>header .demo-camera {margin-left:0}
+.sr-preview .demo-sound[aria-pressed=true] {color:var(--aero-cyan)}
+.sr-preview .demo-entry {width:min(98%,435px);margin-top:auto;margin-bottom:4svh;
+  text-shadow:0 2px 6px #001c37}
+.sr-preview .demo-entry h1 {font-size:clamp(2rem,12vw,4rem);text-transform:uppercase}
+.sr-preview .demo-entry p {margin:8px 0 18px;text-wrap:balance}
+.sr-preview .demo-entry button {width:100%;min-height:60px;font-size:1.28rem;text-transform:uppercase}
+.dark .sr-preview[data-sprint=finished] {
+  background:linear-gradient(180deg,#03215194,transparent 22%,transparent 41%,#002047 67%,#001634 81%,#012857),
+    url('/street/finish.webp') center top / auto 58% no-repeat,#012143
+}
+.sr-preview .demo-finish {position:relative;margin: auto 0 clamp(4px,2dvh,22px);width:min(100%,460px)}
+.sr-preview .demo-finish>.sr-roar {position:absolute;right:0;bottom:calc(100% + 13px);z-index:2}
+.sr-preview .demo-verdict {
+ position:relative;display:flex;align-items:center;justify-content:space-between;
+ padding:8px 16px 21px;isolation:isolate;
+}
+.demo-verdict::before,.demo-verdict::after {
+ content:"";position:absolute;inset:0 -16px;z-index:-1;
+ transform:skewY(-3deg);
+ background:linear-gradient(168deg,#83f7ff80,#034677da 20%,#001837ed 65%,#008ac5);
+ box-shadow:inset 0 2px 1px #bdefff,0 -3px 22px #24caff97,0 3px 0 #72d9ff
+}
+.demo-verdict::after {
+ background:repeating-conic-gradient(#fff 0 25%,#01172c 25% 50%) 0 0/32px 32px;
+ mask-image:linear-gradient(to right,#000,transparent 40%);
+ transform:skew(-20deg,-3deg);left:-32px
+}
+.demo-verdict>svg {
+ color:#dcff4c;position:absolute;top:-23px;left:15%;transform:rotate(-8deg);
+ filter:drop-shadow(0 3px 0 #174512) drop-shadow(0 0 7px #c3ff17)
+}
+.dark .sr-preview .demo-verdict h1 {
+ font:italic 950 clamp(46px,16vw,76px)/1.07 var(--aero-font);letter-spacing:-.05em;
+ text-transform:uppercase;text-shadow:0 3px 0 #234609,0 0 10px #02152f,0 0 18px #011530;transform:skewX(-6deg)
+}
+.demo-verdict b {
+ font:italic 930 clamp(38px,12.3vw,64px)/1.11 var(--aero-font);letter-spacing:-.04em;
+ background:var(--aero-silver);background-clip:text;color:transparent;filter:drop-shadow(0 3px 2px #021436);padding:0 4px 0 0
+}
+.demo-verdict b em {font-size:.67em}
+.sr-preview .demo-margin {
+ position:relative;display:flex;gap:7px;align-items:center;justify-content:center;
+ border:1px solid #eeffdc;color:#e3ffa3;
+ box-shadow:0 0 10px #acef2c99,inset 0 1px 5px #c9ff55;
+ border-radius:24px;padding:7px 8px;background:linear-gradient(#528b22,#144b41 40%,#0b382e 59%,#447a24);
+ margin:-16px auto 10px;width:97%;text-transform:uppercase;font-size:clamp(.8rem,3.85vw,1.08rem)
+}
+.sr-preview .demo-finish .demo-board {margin-top:11px}
+.demo-board i {display:block;margin:6px auto 0 6%;width:90%;height:6px;border-radius:10px;background:var(--aero-press);box-shadow:0 1px 4px #00112c}
+.demo-board div+div i {background:linear-gradient(#c0ffff,#35d9ff,#0076cc)}
+@media(max-height:700px) {
+  .sr-preview .demo-verdict {padding:5px 10px 16px}
+  .sr-preview .demo-margin {padding:5px 2px;gap:4px;font-size:.81rem}
+  .sr-preview .demo-finish .demo-board {margin:6px auto;padding:6px 0}
+  .sr-preview .demo-finish>.sr-roar {bottom:calc(100% + 7px)}
+  .sr-preview .demo-entry {margin-bottom:4px}
+}
+@media(max-width:360px) {
+ .sr-preview .sr-wordmark {width:39%}
+ .sr-preview>header .demo-camera {width:59px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sr-preview .demo-verdict h1 {animation:sr-stamp .57s .11s both}
+ .demo-verdict b,.demo-verdict::before,.demo-verdict::after {animation:demo-slide .39s ease-out backwards}
+ .demo-verdict>svg {animation:demo-crown .56s .36s backwards}
+ .sr-preview .demo-margin {animation:demo-unfurl .46s .46s ease-out backwards}
+ .demo-board i {transform-origin:left;animation:demo-bar .55s .52s backwards}
+ @keyframes demo-slide {from{translate:65%;opacity:0}}
+ @keyframes demo-crown {from{translate:5px -66px;opacity:0}70%{translate:0 7px}}
+ @keyframes demo-unfurl {from{clip-path:inset(0 49% round 20px)}to{clip-path:inset(0 round 20px)}}
+ @keyframes demo-bar {from{transform:scaleX(0)}}
+}

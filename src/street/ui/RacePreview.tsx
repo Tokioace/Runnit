@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { Crown, Trophy, Volume2, VolumeX, Clapperboard, Camera, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { requestedSprint } from '../../lib/sprintDistance'
 import type { Point } from '../geometry'
 import { getLook } from '../motion/settings'
 import { openTrack } from '../motion/introTrack'
 import Runner from '../motion/Runner'
 import RouteTrace from '../RouteTrace'
+import { Celebration, primeStadium } from './Celebration'
 import { Wordmark } from './Home'
 import './preview.css'
 
@@ -70,6 +71,8 @@ function Pacer({userId,...frame}:DemoFrame & {userId?:string}) {
 function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const {search}=useLocation()
   const [stadium,setStadium]=useState(()=>new URLSearchParams(search).get('view')==='stadium')
+  const [entry,enter]=useState(()=>!path&&new URLSearchParams(search).get('finale')==='1')
+  const [sound,enable]=useState(true)
   const [photo,closeUp]=useState(false)
   const [paused,pause]=useState(false)
   const [time,draw]=useState(0)
@@ -79,7 +82,7 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const finished=time>=end
   const counting=time<3000
   useLayoutEffect(()=>{
-    if(paused||finished)return
+    if(paused||finished||entry)return
     let frame=0
     const start=performance.now()
     const offset=position.current
@@ -97,7 +100,7 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
     document.addEventListener('visibilitychange',hide)
     frame=requestAnimationFrame(tick)
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide)}
-  },[paused,finished,end,photo])
+  },[paused,finished,end,photo,entry])
   const finishClip=end-1500
   function seek(ms:number,slow:boolean,freeze=false){
     position.current=ms
@@ -116,26 +119,51 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
   const gapLabel=(gap>0?'−':'+')+Math.abs(gap).toFixed(2).replace('.',',')+' s'
   const speed=distance*3600/runMs*(1-(1-fraction)**4*(1-6*fraction))
   const clock=seconds.toFixed(2).replace('.',',')
-  return <section className="sr-preview" data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label="Rennvorschau">
+  function audioButton(){
+    if(!sound)primeStadium()
+    enable(!sound)
+  }
+  return <section onPointerDown={()=>{if(sound&&!finished)primeStadium()}} className="sr-preview" data-sprint={phase} data-paused={paused} data-photo={photo&&!finished} aria-label="Rennvorschau">
     <header>
       <Wordmark/>
+      <button className="aero-button demo-sound" aria-label="Stadionton" aria-pressed={sound}
+        onClick={audioButton}>{sound?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
       {!path&&!finished&&<button className="aero-button demo-camera" aria-label="3D-Kamera" aria-pressed={stadium}
         onClick={()=>setStadium(value=>!value)}><Camera size={18}/>3D</button>}
       <button className="aero-button" aria-label="Vorschau schließen" onClick={exit}><X/></button>
     </header>
     <div className="demo-label">DEMO · {path?'STREET ROUTES':photo&&!finished?'ZIEL · 0,25×':'SPRINT'} · {total} m</div>
-    {counting?<div className="demo-count">
+    {entry?<div className="demo-entry">
+      <h1 className="aero-title">Zielsprint</h1>
+      <p>Die letzten 20 Meter gegen den Ghost</p>
+      <button className="aero-cta" onClick={()=>{
+        if(sound)primeStadium()
+        let lo=0,hi=1
+        for(let i=0;i<18;i++){
+          const mid=(hi+lo)/2
+          if(distance*mid*(1-(1-mid)**5)<distance-20)lo=mid
+          else hi=mid
+        }
+        enter(false)
+        seek(3000+hi*runMs,false)
+      }}><Play size={22} fill="currentColor"/> Finale ansehen</button>
+    </div>:counting?<div className="demo-count">
       <div className="race-arcade-caption">Start in</div>
       <div className="race-arcade-time-ring">
         <Runner userId={userId} className="st-clock-runner" portrait/>
         <div className="race-arcade-number" key={count}>{count}</div>
       </div>
-    </div>:finished?<div className="demo-finish">
-      <h1 className="aero-title">Im Ziel!</h1>
-      <p>Vorschau beendet · {total} m</p>
+    </div>:finished?<div className="demo-finish" data-victory={!path}>
+      <Celebration kind={path?'finish':'win'} userId={userId} sound={sound} auto={!photo} repeatable/>
+      {path?<><h1 className="aero-title">Im Ziel!</h1><p>Vorschau beendet · {total} m</p></>:<>
+        <div className="demo-verdict"><Crown size={37} fill="currentColor" aria-hidden/>
+          <h1 className="aero-title">Sieg!</h1><b>{clock}<em> s</em></b>
+        </div>
+        <p className="demo-margin"><Trophy size={19} aria-hidden/>Ghost geschlagen · {Math.abs(gap).toFixed(2).replace('.',',')} s vorn</p>
+      </>}
       {!path&&<div className="demo-board aero-glass">
-        <div><span>Deine Demozeit</span><strong>{clock} s</strong></div>
-        <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong></div>
+        <div><span>Deine Demozeit</span><strong>{clock} s</strong><i/></div>
+        <div><span>Ghost</span><strong>{(seconds-gap).toFixed(2).replace('.',',')} s</strong><i style={{width:(seconds/(seconds-gap))*90+'%'}}/></div>
       </div>}
     </div>:<>
       <div className="runnit-ghost-timer">{clock}<small> s</small></div>
@@ -166,8 +194,8 @@ function Playback({distance,path,userId,exit}:PreviewProps & {exit:()=>void}) {
       {finished&&!path&&<button className="aero-cta demo-slow" onClick={()=>{setStadium(true);seek(finishClip,true)}}>
         <Clapperboard/> Zielsprint in Zeitlupe
       </button>}
-      {finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
-        :<button className="aero-button" onClick={()=>pause(!paused)}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>}
+      {!entry&&(finished?<button className={path?'aero-cta':'aero-button'} onClick={()=>seek(0,false)}><RotateCcw/>Nochmal ansehen</button>
+        :<button className="aero-button" onClick={()=>pause(!paused)}>{paused?<><Play/>Fortsetzen</>:<><Pause/>Pause</>}</button>)}
       <button className="aero-button" onClick={exit}>Zurück zur Auswahl</button>
     </footer>
   </section>
