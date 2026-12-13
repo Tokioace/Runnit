@@ -14,3 +14,11 @@ export function readPlan(search:string,state:unknown,userId?:string):SprintPlan|
     p.host===p.peer||![p.host,p.peer].includes(userId))return
   return p
 }
+
+// Demo events have a room of their own. A saved crew plan instead points
+// to its post, including plans older than the most recent page of messages.
+export function eventPath(event:{room:string,id?:number}){
+  const query=new URLSearchParams({room:event.room});
+  if(event.id && Number.isSafeInteger(event.id) && event.id>0)query.set('post',String(event.id));
+  return '/rivals?'+query;
+}

@@ -1,4 +1,4 @@
-import type { SprintPlan } from '../street/privatePlan';
+import { eventPath, type SprintPlan } from '../street/privatePlan';
 import { pendingTrace } from '../street/live/pendingTrace';
 import { sessionOwner, sessionSignal } from '../street/api';
 import { streetAuthPulse } from '../street/sessionPulse';
@@ -474,6 +474,7 @@ function HostRunDialog({
   onDemo,
   defaultDistance,
   plannedPeer,
+  onReviewPlan,
   selectedLocationDistance,
   lastPosition,
   recovery,
@@ -484,6 +485,7 @@ function HostRunDialog({
   onDemo: () => void;
   defaultDistance?: number;
   plannedPeer?: string;
+  onReviewPlan?: VoidFunction;
   selectedLocationDistance?: number;
   lastPosition?: boolean;
   recovery?: { status: string; label: string; retry?: VoidFunction };
@@ -494,6 +496,7 @@ function HostRunDialog({
   const submittingRef = useRef(false);
   const panel = useStreetMapDialog(open);
   const [checkSession, setCheckSession] = useState(false);
+  const [checkPlan, setCheckPlan] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
   // A fast GPS fix can replace Retry with a public action under the finger.
   // Don't turn the second half of a double tap into a published challenge.
@@ -507,6 +510,7 @@ function HostRunDialog({
   useEffect(() => {
     if (open) {
       setCheckSession(false);
+      setCheckPlan(false);
       setDistance(defaultDistance ?? 50);
       setHostError(null);
     }
@@ -532,7 +536,8 @@ function HostRunDialog({
       } else if (street && (code === '429' || code.startsWith('5') || message.includes('deadline'))) {
         setHostError('Keine Bestätigung vom Testserver. Prüfe die Verbindung und deine offenen Rennen.');
       } else if (plannedPeer && code==='400') {
-        setHostError('Privater Start abgelehnt. Prüfe Termin und Zusage im Chat.');
+        setCheckPlan(true);
+        setHostError('Privater Start abgelehnt. Prüfe die Zusage im Chat.');
       } else if (code === '23505' || message.includes('aktives event') || message.includes('aktive challenge')) {
         setHostError('Du hast bereits ein aktives Event. Beende oder storniere es, bevor du ein neues erstellst.');
       } else if (code === '42501' || message.includes('row-level security') || message.includes('permission denied')) {
@@ -598,13 +603,15 @@ function HostRunDialog({
             ))}
           </div>
           </>}
-          <p className="runnit-host-setup-note">{plannedPeer
+          {!checkPlan && <p className="runnit-host-setup-note">{plannedPeer
             ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':street
             ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
-            : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>
+            : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>}
         </div>
         {hostError && <p role="alert" className="runnit-host-setup-error">{hostError}</p>}
-        {checkSession ? <button type="button" className="runnit-host-setup-create"
+        {checkPlan && onReviewPlan ? <button type="button" key="review" className="runnit-host-setup-create"
+          onClick={onReviewPlan}>TERMIN PRÜFEN ›</button> :
+        checkSession ? <button type="button" className="runnit-host-setup-create"
           onClick={() => plannedPeer?window.location.reload():window.location.replace('/map?distance=' + distance)}>KONTO PRÜFEN ›</button> :
         recovery && !submitting ? <button type="button" key="recover" className="runnit-host-setup-create uppercase"
           aria-label={recovery.label} disabled={!recovery.retry} onClick={() => {
@@ -3047,6 +3054,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         onDemo={() => { setHostOpen(false); navigate('/sprint-lab'); }}
         defaultDistance={plan?.distance??requestedSprint(window.location.search)}
         plannedPeer={plan?.name}
+        onReviewPlan={plan?()=>navigate(eventPath({room:plan.room,id:plan.post}),{replace:true}):undefined}
       />
 
       <AuthModal
