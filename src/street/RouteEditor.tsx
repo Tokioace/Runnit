@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
-import { api } from './api'
+import { useRouteSave } from './useRouteSave'
 import { lengthOf, meters, type Point } from './geometry'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
 import { keepPractice, onDevice } from './deviceCourses'
@@ -11,6 +11,7 @@ import Elevation from './ui/Elevation'
 
 const empty:Point[]=[]
 export default function RouteEditor({course,userId}:{course?:Course,userId?:string}){
+  const saveRoute=useRouteSave(userId)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
   const [choices,setChoices]=useState<Walk[]>([])
@@ -80,7 +81,7 @@ export default function RouteEditor({course,userId}:{course?:Course,userId?:stri
     lock(true);warn('')
     try{
       const data=visibility==='device'?keepPractice(userId,title,points,course?.id):
-        await api('routes.save',{points,name:title,public:visibility==='public',parent:onDevice(course?.id)?undefined:course?.id},c.signal)
+        await saveRoute({points,name:title,public:visibility==='public',parent:onDevice(course?.id)?undefined:course?.id},c.signal)
       if(!c.signal.aborted)navigate(start?{run:data.id}:{id:data.id},{replace:true})
     }catch(e){
       if(!c.signal.aborted){warn(e.message);lock(false);saving.current=undefined}

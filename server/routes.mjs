@@ -1,7 +1,21 @@
 import {hasTrace} from './social.mjs'
 import {isLobbyTicket, confirmRouteFinish, withdrawRoute} from './routeLobby.mjs'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {validPoint,lengthOf,routeTracker,meters} from '../src/street/geometry.ts'
+
+const uuid4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+function saveId(user,{nonce,ownerId}){
+  if(nonce===undefined) return randomUUID()
+  if(typeof nonce!=='string' || !uuid4.test(nonce)) throw Error('Ungültiger Speicherschlüssel')
+  if(ownerId!==undefined && ownerId!==user) throw Error('Konto geändert. Bitte neu laden.')
+  // UUIDv8 from the authenticated account and one save intent. The route
+  // primary key serializes retries without storing a nonce or hashing GPS.
+  const bytes=createHash('sha256').update(JSON.stringify(['routes.save',user,nonce.toLowerCase()])).digest()
+  bytes[6]=(bytes[6]&0x0f)|0x80
+  bytes[8]=(bytes[8]&0x3f)|0x80
+  const hex=bytes.toString('hex',0,16)
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
+}
 
 export function routes(db, user, action, data) {
   const get=id=>db.prepare('SELECT * FROM routes WHERE id=? AND (owner=? OR public=1)').get(id,user)
@@ -13,8 +27,18 @@ export function routes(db, user, action, data) {
     const distance=lengthOf(points)
     if(distance<50 || distance>50000) throw Error('Streckenlänge 50 m bis 50 km')
     if(parent && get(parent)?.owner!==user) throw Error('Keine eigene Version')
-    const id=randomUUID()
-    db.prepare('INSERT INTO routes VALUES(?,?,?,?,?,?,?)').run(id,user,name.trim(),Number(data.public===true),distance,JSON.stringify(points),parent||null)
+    const id=saveId(user,data)
+    const title=name.trim(), published=Number(data.public===true), path=JSON.stringify(points)
+    const {changes}=db.prepare('INSERT INTO routes VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+      .run(id,user,title,published,distance,path,parent||null)
+    // A replay may acknowledge the same owned version, never modify one
+    // or restore public access after routes.hide.
+    if(!changes){
+      const same=data.nonce!==undefined && db.prepare(
+        'SELECT 1 FROM routes WHERE id=? AND owner=? AND name=? AND public=? AND points=? AND parent IS ?'
+      ).get(id,user,title,published,path,parent||null)
+      if(!same) throw Error('Gespeicherte Version weicht ab. Bitte prüfe deine Strecken.')
+    }
     return {id}
   }
   if(action==='routes.list') return db.prepare('SELECT id,name,public,meters,owner=? AS mine,points FROM routes WHERE owner=? OR public=1 ORDER BY rowid DESC LIMIT 200').all(user,user)

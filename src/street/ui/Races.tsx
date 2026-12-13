@@ -7,7 +7,7 @@ import { SprintNumber, Wordmark } from './Home';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
 import { getSprintGhost, ghostKey } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
-import { api } from '../api';
+import { useRouteSave } from '../useRouteSave';
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
@@ -29,6 +29,7 @@ function TrackDetail({ track, distance, dismiss, userId }: {
   track: Track; distance: Distance; dismiss: () => void; userId?: string;
 }) {
   const navigate = useNavigate();
+  const saveRoute = useRouteSave(userId);
   const [checked, confirm] = useState(false);
   const [mapped, setMapped] = useState(false);
   const [status, setStatus] = useState('');
@@ -41,13 +42,13 @@ function TrackDetail({ track, distance, dismiss, userId }: {
     setSaving(true);
     setStatus('Speichern …');
     try {
-      const {id} = await api<{ id:string }>('routes.save', {
+      const {id} = await saveRoute({
         name:(distance+' m · '+track.name).slice(0,64), public:false,
         points:[track.start,sprintFinish(track,distance)],
       },controller.signal);
       if (!controller.signal.aborted) navigate('/routes?id='+encodeURIComponent(id));
-    } catch {
-      if (!controller.signal.aborted) setStatus('Speicherung unklar. Prüfe deine Street Routes.');
+    } catch (reason) {
+      if (!controller.signal.aborted) setStatus(reason instanceof Error ? reason.message : 'Speicherung unklar. Prüfe deine Street Routes.');
     } finally {
       if(!controller.signal.aborted) setSaving(false);
       if(request.current===controller)request.current = undefined;
