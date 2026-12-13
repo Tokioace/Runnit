@@ -1,17 +1,18 @@
 import { formatRaceClock as clock } from '../lib/raceTimeDisplay'
-import { useEffect, useState, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Flag, LockKeyhole, MapPin, Pencil, Plus, Share2, Zap, Trash2, Compass, Route, Navigation, LocateFixed, Search, Trophy, Timer, Swords, GitBranch, RouteOff } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navigation, LocateFixed, Search, RouteOff } from 'lucide-react'
 import { api } from './api'
-import RouteEditor from './RouteEditor'
-import { onDevice, practiceCourses, deletePractice } from './deviceCourses'
+import { onDevice, practiceCourses } from './deviceCourses'
 import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
-import { Replay } from './Result'
-import RouteMap from './RouteMap'
-import Elevation from './ui/Elevation'
-import RouteRun from './RouteRun'
 import './routes.css'
+
+// Course cards use only their geometry. Fetch the map engine, elevation
+// and race HUD when the corresponding view is actually opened.
+const Detail=lazy(()=>import('./RouteDetail'))
+const RouteEditor=lazy(()=>import('./RouteEditor'))
+const RouteRun=lazy(()=>import('./RouteRun'))
 
 export type Entry={id:string,user_id:string,name:string,ms:number,points:Progress[],created:number,eligible:number}
 export type Course={id:string,owner:string,name:string,public:number,meters:number,points:Point[],history:Entry[],parent?:string}
@@ -88,98 +89,6 @@ function Directory({userId}:Account){
 
   </>
 }
-function Detail({course:c,userId}:{course:Course,userId?:string}){
-  const local=onDevice(c.id)
-  const endpoints=useMemo(()=>[c.points[0],c.points[c.points.length-1]],[c.points])
-  const [,navigate]=useSearchParams()
-  const [ghost,pick]=useState('')
-  const [tab,view]=useState(local?'Verlauf':'Rangliste')
-  const [preview,load]=useState<Entry>()
-  const [error,warn]=useState('')
-  useEffect(()=>{
-    warn('');load(undefined)
-    if(!ghost)return
-    function choose(row?:Entry){
-      if(!row||!Array.isArray(row.points)||row.points.length<2)warn('Dieser Ghost ist nicht mehr verfügbar.')
-      else load(row)
-    }
-    if(local){choose(c.history.find(r=>r.id===ghost));return}
-    const request=new AbortController()
-    api<Course>('routes.detail',{id:c.id,ghost},request.signal).then(result=>{
-      if(!request.signal.aborted)choose(result.history.find(r=>r.id===ghost))
-    }).catch(e=>{if(!request.signal.aborted)warn(e.message)})
-    return ()=>request.abort()
-  },[ghost,c.id])
-  async function withdraw(run?:string){
-    const message=run?'Diesen Lauf aus Rangliste und Ghost-Auswahl entfernen?':'Diese Version privat machen? Laufende Duelle enden und die öffentliche Wertung entfällt. Persönliche Zeiten bleiben gespeichert.'
-    if(!confirm(message))return
-    try{
-      await api(run?'routes.unshare':'routes.hide',{id:c.id,run})
-      window.location.reload()
-    }catch(e){warn(e.message)}
-  }
-  const personal=c.history.filter(r=>r.user_id===(userId||'guest'))
-  const board=c.history.filter((r,i,rows)=>r.eligible && rows.findIndex(x=>x.eligible&&x.user_id===r.user_id)===i)
-  const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
-  const selected=preview?.id===ghost?preview:undefined
-  const destination=(mode:string)=>{
-    const target='/routes?run='+encodeURIComponent(c.id)+mode
-    return userId||local?target:'/login?next='+encodeURIComponent(target)
-  }
-  const start=destination(selected?'&ghost='+encodeURIComponent(selected.id):'')
-  return <>
-    <header className="rt-route-title">
-      <div className="rt-titlebar">
-        <Link to="/routes" aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
-        <div className="rt-venue">
-          <h1>{c.name}</h1>
-          <p>{local?'In diesem Tab':c.public?'Öffentlich':'Privat'} · Street Routes</p>
-        </div>
-        {(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+c.id}><Pencil size={18}/></Link>}
-      </div>
-      <div className="rt-spec aero-glass">
-        <b>{km(c.meters)}</b>
-        <span><Flag size={16}/>{meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</span>
-        <span><GitBranch size={18}/>{c.parent?'Version':'Original'}</span>
-      </div>
-    </header>
-    <RouteMap points={c.points} stops={endpoints}/>
-    <div className="rt-times">
-      {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>
-        <span><Trophy size={18}/>Streckenrekord</span>
-        <strong>{clock(board[0].ms)}</strong>
-        <small>{board[0].name} · Testwertung</small>
-      </button>}
-      <div className="aero-glass">
-        <span><Timer size={18}/>Deine Bestzeit</span>
-        {personal.length?<strong>{clock(personal[0].ms)}</strong>:<em>{c.history.length?'Noch keine eigene Zeit':'Noch keine Zeit'}</em>}
-      </div>
-    </div>
-    <div className="st-duo rt-starts">
-      {ghost&&!selected
-        ? <button className="aero-cta" disabled>{error?'Ghost nicht verfügbar':'Ghost wird geladen …'}</button>
-        : <Link className="aero-cta" to={start}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>}
-      {Boolean(c.public)&&<>
-        <Link className="aero-button" to={destination('&duel=1')}><Swords size={18}/>1v1 · Live-Duell</Link>
-        <Link className="aero-button" aria-label="Teilen" to={'/rivals?route='+c.id}><Share2 size={18}/></Link>
-      </>}
-    </div>
-    <Elevation points={c.points}/>
-    {c.history.length>0&&<section className="st-box aero-glass rt-history">
-      {local?<h2><Timer size={21}/>Zeiten &amp; Ghosts</h2>:<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
-      <p>{!rows.length?'Noch keine Zeiten.':local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
-      {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
-        <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
-      {ghost&&!selected&&!error&&<p role="status">Replay wird geladen …</p>}
-      {error&&<p role="alert">{error}</p>}
-      {selected&&<><h2>Ghost · {selected.name}</h2>
-      <Link className="aero-cta" to={start}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}</>}
-      {ghost&&<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button>}
-    </section>}
-    {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
-    {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
-  </>
-}
 export default function Streets({userId}:Account){
   const [q]=useSearchParams()
   const id=q.get('id')||q.get('run')||q.get('edit')
@@ -207,11 +116,13 @@ export default function Streets({userId}:Account){
   const unavailable=challenge&&active&&(!Array.isArray(selected?.points)||selected.points.length<2)
   const layout=q.has('create')||q.has('edit')?'editor':q.has('run')?'run':id?'detail':'directory'
   return <main className="aero-page rt-page" data-route-view={layout}><div className="aero-wrap st-stack">
+    <Suspense fallback={<p role="status">{layout==='editor'?'Karte laden …':'Strecke laden …'}</p>}>
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
       q.has('create')||q.has('edit')?<RouteEditor key={id||'new'} userId={userId} course={active}/>:
       unavailable?<><p role="alert">Dieser Ghost ist nicht mehr verfügbar.</p>
         <Link className="aero-button" to={'/routes?id='+active.id}>Zur Strecke</Link></>:
       q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={selected}/>:
       active?<Detail course={active} userId={userId}/>:<Directory userId={userId}/>}
+    </Suspense>
   </div></main>
 }
