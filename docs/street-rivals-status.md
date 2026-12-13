@@ -1,15 +1,20 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V65 · Code der Web-App `70e26cee` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V66 · Code der Web-App `077480aa` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V65
+## Aktueller Prüfstand V66
+
+- B sitzt als weißer Punkt exakt auf dem Ziel. Die Beschriftung weicht der gelb gestrichelten Auslaufzone aus. Der Endpunkt kennzeichnet das Ende der kartierten Geraden. Kein Nachweis der realen Sicherheit. Die Bestätigung schaltet den grünen Knopf frei. Bei einem Treffer entfällt die Auswahlliste.
+- Vierzehn Perspektiven mit synthetischen WebGL-Daten, sechs Richtungen, Hoch- und Querformat. Nach unabhängiger Kritik an der 320-px-Ansicht die Marker verkleinert und den Kamerarand angepasst. Auch Bahnsuche mit Antwortverlust und GPS-Abbruch, Gastregistrierung, Wegewahl, Editor-GPS, TypeScript, 1.736 Tests und beide Builds bestanden. Die Laufbahn und der Testbezirk sind unabhängige Testdaten.
+- Nächster Schritt im isolierten Zweig ist die kompakte Streckenplanung. Bei 375 × 667 liegen die Speichertasten hinter dem Dock und auf 568 × 320 ist nur die obere Kartenhälfte sichtbar.
+
+## V65
 
 - Nach verlorener Speicherantwort erzeugten Editor und Bahnsuche im lokalen Test jeweils eine Dublette. Beide nutzen jetzt einen zufälligen Schlüssel pro unverändertem Entwurf. Die Test-API vergleicht bei Wiederholung Besitzer und Inhalt unter der abgeleiteten Strecken-ID. Es gibt keine Änderung der Tabellen und kein Überschreiben bereits privatisierter Strecken.
 - Vergleich vor und nach dem Fix mit lokaler SQLite-Datenbank. Vier POSTs für zwei Speichervorgänge ergaben zuvor fünf Strecken inklusive Testvorlage, danach drei. Fortsetzung zum Start mit der richtigen ID geprüft. Der Schutz endet beim Schließen oder Neuladen des Editors und benötigt denselben Datenbestand. Die Vercel-Vorschau speichert Testdaten nicht instanzübergreifend.
 - TypeScript, beide Builds, 1.736 Tests, neun gebündelte API-Tests, Abbruch der Bahnsuche, Editor-GPS und ein lokales Streckenduell mit zwei Konten und synthetischen Koordinaten bestanden.
-- Nächster Schritt im isolierten Zweig ist die Sichtbarkeit des Auslaufs in der Bahnsuche, gefolgt von kompakter Bestätigung im Editor.
 
 ## V64
 
@@ -349,7 +354,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V65 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V66 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

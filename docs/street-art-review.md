@@ -362,3 +362,7 @@ Bei 568 × 320 verdeckte der Titel beide Visiere und die Starttaste lag unter de
 ## V65 · Verlorene Bestätigung
 
 Der Fehlertext nennt einen konkreten Weg zurück zum eigenen Entwurf. Im lokalen Browser wurden Editor, Fortsetzung zum Start und die private Bahnsuche nach unterbrochener Bestätigung geprüft. Bei der Bahnsuche ist der gestrichelte Abschnitt hinter B auf dunklem Hintergrund zu schwer erkennbar. Das bleibt für V66 offen.
+
+## V66 · Hinter der Ziellinie
+
+Bei einem kurzen Auslauf verdeckte die Zielflagge den entscheidenden Abschnitt. Punkt und seitliches B bleiben im projizierten Kartenbild getrennt, auf der Karte und in der Legende markiert Gelb den Auslauf. Die digitale Länge ist keine Freigabe und auch kleine Hindernisse bleiben vor Ort zu prüfen.
