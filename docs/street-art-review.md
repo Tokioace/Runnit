@@ -714,3 +714,7 @@ Beim Wechsel aus dem Startblock zur Startseite muss die letzte Kamera sofort ruh
 ## V153 · Creator nach Grafikverlust
 
 Nach dem Rückwechsel vom illustrierten Ersatzbild steht die Läuferin wieder seitlich auf dem Podest. Die Darstellung bleibt drehbar. Wird während des Ausfalls ein Schuh ausgewählt, wechselt die Kamera zur Produktansicht.
+
+## V154 · Coach im Querformat
+
+Das Logo rahmt den Coach von oben ein. Die Strecke bleibt bis zum unteren Fensterrand sichtbar. Verglichen bei 568 × 320 mit Zak und Zoe. Bei 390 × 615 und 390 × 633 ist die Sprechblase rechts neben dem Gesicht ohne inneres Scrollen bedienbar.
