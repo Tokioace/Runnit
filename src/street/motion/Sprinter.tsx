@@ -1,62 +1,133 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { choices, type Look } from './settings';
 import Mascot, { type CoachName } from './Mascot';
 import Runner from './Runner';
+import { filmPose } from './introPose';
 
-// Intro-only side view. Each joint rotates around a fixed pivot. Paired
-// limbs are half a stride apart and the upper arms counter the near knee.
+export type Rig = SVGSVGElement;
+// The entire shot is driven by one animation frame. Keep the 3 figures and
+// the moving track on the same display clock without React updates per frame.
+export function animateSprinter(rig: Rig, phase: number, ready: number, lean: number) {
+  const pose = filmPose(phase,ready,lean);
+  const joint = (node:Element, transform:string) => node.setAttribute('transform',transform);
+  const rotate = (angle:number) => 'rotate('+angle.toFixed(2)+')';
+  const base = rig.lastElementChild!;
+  joint(base,'translate(180 '+pose.y.toFixed(2)+')');
+  const [backArm,backLeg,body,frontLeg,frontArm] = Array.from(base.children);
+  joint(body,rotate(pose.tilt));
+  const head = body.lastElementChild!;
+  joint(head, 'translate(8 -111) '+rotate(pose.nod-pose.tilt));
+  if(head.firstElementChild?.localName==='path'){
+    joint(head.firstElementChild, 'rotate('+(-11 + Math.sin(4*Math.PI*phase)*4).toFixed(2)+' -7 -41)');
+  }
+  [frontLeg,backLeg].forEach((leg,n)=>{
+    const l = n ? pose.far : pose.near, arm = n ? backArm : frontArm;
+    const shin=leg.lastElementChild!, lower=arm.lastElementChild!;
+    joint(leg,rotate(l.hip));
+    joint(shin,'translate(0 91) '+rotate(l.knee-l.hip));
+    joint(shin.lastElementChild!,'translate(0 86) '+rotate(l.foot-l.knee));
+    joint(arm,'translate('+pose.shoulderX.toFixed(2)+' '+pose.shoulderY.toFixed(2)+') '+rotate(l.shoulder));
+    joint(lower,'translate(0 61) '+rotate(l.elbow-l.shoulder));
+  });
+}
+
 export default function Sprinter({ athlete }: { athlete: CoachName | Look }) {
+  const ref = useRef<Rig>(null);
+  useLayoutEffect(()=>{ if(ref.current) animateSprinter(ref.current,.08,1,0) },[]);
   const id = useId();
   const look = typeof athlete === 'string' ? null : athlete;
-  const skin = look ? choices.skin[look.skin] : athlete === 'Zak' ? '#ef9d55' : '#d97b38';
-  const trim = look ? choices.accent[look.accent] : athlete === 'Zak' ? '#00dcff' : '#fc28d5';
-  const cloth = look ? choices.fabric[look.fabric] : '#151d37';
-  const paint = (key: string) => 'url(#' + id + key + ')';
-  const top = paint('top'), leg = paint(look?.legs === 1 ? 'skin' : 'dark');
-  const suit = paint(look?.top === 0 ? 'top' : 'skin');
-  function arm(far: boolean) {
-    return <g className={'stride-arm' + (far ? ' stride-far' : '')}>
-      <path d="M111 74 Q113 63 129 69 Q138 74 134 87 L128 112 Q122 123 113 113 L110 93Z" fill={suit}/>
-      {look?.top !== 1 && <>
-        <path d="M110 76 Q112 59 129 66 Q139 70 135 86 L132 95 110 93Z" fill={top}/>
-        <path d="M111 87 134 89 132 95 110 93Z" fill={trim} stroke="none"/>
-        <path d="M116 85 118 72 H130 L132 76 126 79 129 85 H124 L121 78 127 76 H121 L120 85Z" fill="white" stroke="none"/>
+  const zoe = athlete === 'Zoe';
+  const skin = look ? choices.skin[look.skin] : zoe ? '#cf6b37' : '#f09659';
+  const trim = look ? choices.accent[look.accent] : zoe ? '#fa23d8' : '#00cfff';
+  const cloth = look ? choices.fabric[look.fabric] : '#151834';
+  const paint = (key:string) => 'url(#'+id+key+')';
+  const jacket = paint('top'), leg = paint(look?.legs===1||zoe ? 'skin' : 'dark');
+  const sleeve = paint(look?.top===0||zoe ? 'top' : 'skin');
+  const R = <path fill="#fff" stroke="none" d="M-10 -6H4Q15 -5 5 1L11 7H4L-3 -1H2Q7 -3 3 -3H-11ZM-7 -1H-2L-5 7H-11Z"/>;
+  const white = '#edfeff';
+  function arm(far:boolean) {
+    return <g opacity={far ? .94 : 1}>
+      <path d="M-16 0 Q-17-16-3-18 17-21 17 4Q15 16 17 28 16 44 12 49L11 61 Q2 75-10 65L-14 40-12 21Z" fill={sleeve}/>
+      <path d="M-13 22L5 27Q2 40-9 49L-12 47-5 60-10 63Z" fill="#060d2a" opacity=".54" stroke="none"/>
+      <path d="M13 21Q18 38 8 45L12 33Z" fill={white} opacity=".68" stroke="none"/>
+      {look?.top!==1 && <>
+        <path d="M-17 1Q-19-19 1-19 16-18 18-1L22 18 18 22 21 29 1 32-19 29-19 21-16 17Z" fill={jacket}/>
+        <path d="M-17 14L-5 21 14 14 0 23-19 25Z" fill={trim} stroke="none"/>
+        <path d="M-16-3Q-7-25 11-13L-3-7Z" fill="#a0dcff" opacity=".58" stroke="none"/>
+        <path d="M1 22L18 17 16 20Z M-17 24L3 25-16 27Z" fill="#a8e8ff" stroke="none"/>
+        <g transform="translate(0 6) scale(.93)">{R}</g>
       </>}
-      <path d="M113 108 Q123 95 138 100 L156 98 157 108 129 117 Q113 123 113 108Z" fill={suit}/>
-      <path d="M145 99 154 97 158 109 148 112Z M156 98 161 94 171 95 172 103 164 108 158 108Z" fill={top}/>
-      <path d="M150 98 153 110" stroke={trim} strokeWidth="3"/>
-    </g>;
-  }
-  function foot(far: boolean) {
-    return <g className={'stride-leg' + (far ? ' stride-far' : '')}>
-      <path d="M84 139 Q76 119 101 118 Q116 120 117 140 L109 184 90 184Z" fill={leg}/>
-      <path d="M81 134 Q93 112 114 126 L116 155 85 163Z" fill={top}/>
-      <path d="M85 145 92 156 115 148 115 155 86 162Z" fill={trim} stroke="none"/>
-      <g className="stride-shin">
-        <path d="M90 180 Q98 168 109 181 L106 226 95 228 Q94 211 88 199Z" fill={leg}/>
-        <path d="M96 214 106 212 107 224 94 227Z" fill="#eaffff"/>
-        <path d="M92 222 103 225 109 221 121 229 133 232 135 239 91 239Z" fill={look?.shoes === 1 ? top : '#d8edff'}/>
-        <path d="M92 230 104 233 119 228 110 234 135 235 135 239 91 239Z" fill={trim} strokeWidth="1"/>
+      <g>
+        <path d="M-11 0Q-10-12 4-9 17-5 14 17L9 46-8 45-13 21Z" fill={sleeve}/>
+        <path d="M-12 5Q-6 28 6 36L-7 39-12 20Z" fill="#091337" opacity=".65" stroke="none"/>
+        <path d="M8-4Q16 3 10 16L7 28Z" fill={white} opacity=".66" stroke="none"/>
+        <path d="M-11 34L10 36 11 49 15 56 10 74-8 73-16 60-10 46Z" fill={paint('dark')}/>
+        <path d="M-12 38L9 40 10 44-12 43Z M-9 51L7 53 11 60-9 57Z" stroke="none" fill={trim}/>
+        <path d="M-12 67L-12 62-4 60 11 67 9 75-6 75Z" fill={paint('skin')}/>
+        <path d="M-11 64L-2 68M-7 71L-2 67M0 74L4 69M9 73L11 68" fill="none" stroke="#432032"/>
+        <path d="M-9 32L8 35" stroke={white} strokeWidth="2"/>
       </g>
     </g>;
   }
-  return <svg className="stride" viewBox="0 0 220 252" aria-hidden="true" stroke="#041733" strokeWidth="2"
-    strokeLinejoin="round">
+  function foot(far:boolean) {
+    return <g opacity={far ? .94 : 1}>
+      <path d="M-24-4Q-20-26 8-20 25-14 25 14Q28 40 19 58L14 95Q-4 106-12 95L-16 62-22 44Z" fill={leg}/>
+      <path d="M-14 47Q-4 64 2 88L-9 91Z" stroke="none" fill="#061a37" opacity=".58"/>
+      <path d="M18 45Q26 57 9 83Z" stroke="none" fill="#eaffff" opacity=".56"/>
+      <path d="M-24-8L-11-18 16-18Q27-13 30 18L28 26 32 39 29 44 30 52-24 56-23 42-29 34-25 21Q-31 6-24-8" fill={jacket}/>
+      <path d="M-21-9Q-19 9-9 24L-1 35 24 11 14 38-20 44Z" fill="#050c22" opacity=".58" stroke="none"/>
+      <path d="M-19-13L-8-16-8 23 0 38 25 36 0 44-16 30Z" fill={trim} stroke="none"/>
+      <path d="M-14 7L-8 17-4 28 9 29-7 31Z M-23 48L30 44 29 48-23 52Z" fill={white} stroke="none"/>
+      <path d="M19-8L27 17 16 12Z" fill={white} stroke="none" opacity=".62"/>
+      <g transform="translate(11 22) scale(.8)">{R}</g>
+      <g>
+        <path d="M-11 0Q-10-10 5-9 16-7 14 7L10 28 7 87-10 86-12 64-19 35Q-20 22-12 16Z" fill={leg}/>
+        <path d="M-13 9L-4 23-10 43-7 75-17 30Z" fill="#050d2d" stroke="none" opacity=".7"/>
+        <path d="M7 5L13 2 6 50 0 70Z" fill={white} stroke="none" opacity=".5"/>
+        <path d="M-15 58L10 55 9 83-12 85Z" fill={paint('boot')}/>
+        <path d="M-13 63L9 61" stroke={trim} strokeWidth="4"/>
+        <g transform="translate(-2 72) scale(.6)" fill="#091737">{R}</g>
+        <g>
+          <path d="M-14-6L-7-10 3-5 11-11 23-2 36 2Q48 3 43 12L27 16 1 14-14 16Z" fill={paint('boot')}/>
+          <path d="M-12-5L0 0 15-6 9 4 25 4 13 9-6 9Z" fill={paint('dark')} stroke="none"/>
+          <path d="M-15 9L2 11 19 9 29 10 44 6 43 12 27 16 1 14-14 16Z" fill={trim}/>
+          <path d="M12-6L19-9M16-3L23-6M21 0L27-2" stroke="#183451" strokeWidth="2.4"/>
+          <path d="M-7 3L5 4-1 8Z" fill={trim} stroke="none"/>
+        </g>
+      </g>
+    </g>;
+  }
+  return <svg ref={ref} className="stride" viewBox="0 0 400 400" aria-hidden="true" stroke="#091634" strokeWidth="1.8" strokeLinejoin="round">
     <defs>
-      {Object.entries({ skin, top: cloth, dark: '#344967' }).map(([key, color]) =>
-        <linearGradient id={id + key} key={key} x2=".95" y2=".1">
-          <stop stopColor="#0d1931" /><stop offset=".17" stopColor={color}/>
-          <stop offset=".55" stopColor={color}/><stop offset="1" stopColor="#080e22"/>
+      {Object.entries({skin,top:cloth,dark:'#29355a',boot:look?.shoes===1?cloth:'#f1f8ff'}).map(([key,color])=>
+        <linearGradient id={id+key} key={key} x2=".95" y2=".15">
+          <stop stopColor="#52cfff"/><stop offset=".08" stopColor="#08102b"/>
+          <stop offset=".28" stopColor="#17203a"/><stop offset=".31" stopColor={color}/>
+          <stop offset=".72" stopColor={color}/><stop offset=".93" stopColor={color}/>
+          <stop offset="1" stopColor="#c4faff"/>
         </linearGradient>)}
     </defs>
-    <g className="stride-bob">
+    <g>
       {arm(true)}{foot(true)}
-      <path d="M83 125 97 82 Q106 55 131 57 L148 70 Q151 88 139 99 L114 136Z" fill={top}/>
-      <path d="M99 81 110 102 139 97 134 104 104 109 88 124Z" fill={trim} stroke="none"/>
-      <path d="M118 52 136 38 151 55 134 69 113 68Z" fill={skin}/>
-      <svg x="100" y="0" width="79" height="65" transform="rotate(19 137 41)">
-        {typeof athlete === 'string' ? <Mascot name={athlete} head/> : <Runner look={athlete} head/>}
-      </svg>
+      <g>
+        <path d="M-13-115L-14-130 19-128 25-96 1-84Z" fill={paint('skin')}/>
+        <path d="M-26 0L-29-8-23-18-27-23-20-33-29-73Q-36-102-20-110L7-115 30-102Q45-78 27-54L22-26 29-19 24-15 28-2 8 4Z" fill={jacket}/>
+        <path d="M-19-102L-3-77-5-51 8-34-11-43-13-18-26-6-21-28-28-65Z" fill="#060d24" opacity=".8" stroke="none"/>
+        <path d="M-29-78L-19-56 17-45 33-62 23-33-13-40-23-37Z" stroke="none" fill={trim}/>
+        <path d="M-22-47L18-39-5-37Z M2-16L20-26 26-19Z M-23-14L1-20-16-9Z" fill="#a6e2fc" stroke="none"/>
+        <path d="M27-101Q41-89 35-77L21-96Z M23-30L27-20 22-22Z" fill={white} stroke="none"/>
+        {look?.top!==1 && <>
+          <path d="M22-109Q-4-115-10-120-46-129-55-107L-34-104-44-99Q-29-91-6-103Z" fill={jacket}/>
+          <path d="M-53-109Q-49-121-26-121L7-113-31-114Z" fill={trim} stroke="none"/>
+          <path d="M23-99L35-83 25-62 20-30" fill="none" stroke="#cfdef3" strokeWidth="1"/>
+        </>}
+        <g>
+          {zoe && <path d="M-1-52Q-52-54-78-25T-124-2M-4-42Q-55-41-68-18T-112 12M-7-35Q-46-32-53-15T-100 23" fill="none" stroke="#391627" strokeWidth="7" strokeDasharray="5 .5"/>}
+          <svg x="-39" y="-70" width="87" height="76" stroke="none">
+            {typeof athlete==='string'?<Mascot name={athlete} head/>:<Runner look={athlete} head/>}
+          </svg>
+        </g>
+      </g>
       {foot(false)}{arm(false)}
     </g>
   </svg>;

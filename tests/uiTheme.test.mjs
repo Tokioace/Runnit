@@ -45,7 +45,8 @@ test('revised map keeps keyless OSM vector tiles, map state and real GPS control
   const map = read('src/screens/MapScreen.tsx');
   assert.match(map, /<ArcadeMapLibreView/);
   const vector = read('src/components/map/ArcadeMapLibreView.tsx');
-  assert.equal(getMapLibreStyleUrls(vector).STYLE_URL, 'https://tiles.openfreemap.org/styles/liberty');
+  assert.match(vector, /styleDaylight\(map\)/);
+  assert.equal(getMapLibreStyleUrls(read('src/lib/mapDaylight.ts')).STYLE_URL, 'https://tiles.openfreemap.org/styles/liberty');
   assert.match(map, /watchPosition/);
   assert.match(map, /<RaceOverlay/);
   assert.match(map, /submitDuelResult/);

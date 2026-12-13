@@ -145,6 +145,7 @@ function useUserLocation() {
   const [coords, setCoords] = useState<Coordinates | null>(null);
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
+  const [lookup, setLookup] = useState(0);
   const [insecureContext, setInsecureContext] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const watchIdRef = useRef<number | null>(null);
@@ -225,6 +226,7 @@ function useUserLocation() {
     locationLifetime.current.open();
     const isLive = locationLifetime.current.capture();
     setLocationError(null);
+    setLookup(attempt => attempt + 1);
     setLocating(true);
     try {
       const id = navigator.geolocation.watchPosition(
@@ -252,6 +254,38 @@ function useUserLocation() {
     requestOnce();
     return stopWatch;
   }, [requestOnce, stopWatch]);
+
+  // A stationary phone may send only the same cached position to a new
+  // watch. Ask once for uncached data if no usable response arrives.
+  useEffect(() => {
+    if (!locating) return;
+    const isLive = locationLifetime.current.capture();
+    const watermark = latestFixMs.current;
+    let active = true;
+    const pending = () => active && isLive() && latestFixMs.current === watermark;
+    const retry = window.setTimeout(() => {
+      if (!pending() || document.visibilityState !== 'visible') return;
+      try {
+        navigator.geolocation.getCurrentPosition(
+          pos => { if (pending()) onSuccess(pos); },
+          err => { if (pending() && err.code === 1) onError(err); },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 },
+        );
+      } catch { /* The original watch remains active. */ }
+    }, 5000);
+    // A cached duplicate counts as a browser response but cannot clear
+    // the ordering guard. Keep retry available even if the watch falls silent.
+    const deadline = window.setTimeout(() => {
+      if (!pending()) return;
+      setLocationError('timeout');
+      setLocating(false);
+    }, 20000);
+    return () => {
+      active = false;
+      window.clearTimeout(retry);
+      window.clearTimeout(deadline);
+    };
+  }, [locating, lookup, onSuccess, onError]);
 
   return { coords, locationError, locating, requestOnce, insecureContext, unsupported };
 }
@@ -563,7 +597,20 @@ function AuthModal({
 // Main Screen
 export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const navigate = useNavigate();
-  const { coords: userCoords, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const { coords, locationError, locating, requestOnce, insecureContext, unsupported } = useUserLocation();
+  const userCoords = validMapPoint(coords) ? coords : null;
+  const locationProblem = insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
+    : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
+    : locationError === 'denied' ? 'Erlaube dieser Website den Standort. Aktiviere auf dem iPhone „Genauer Standort“ unter Ortungsdienste → Safari-Websites.'
+    : locationError === 'timeout' ? 'Kein neues GPS-Signal. Geh ins Freie und versuche es erneut.'
+    : locationError || coords && !userCoords ? 'Standort nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
+    : null;
+  const accuracy = userCoords?.accuracyMeters;
+  const gpsStatus = locating ? 'GPS wird gesucht …'
+    : locationProblem ? userCoords ? 'Letzter Standort' : 'GPS nicht verfügbar'
+    : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
+      ? 'GPS ± ' + Math.ceil(accuracy) + ' m' : 'Standort ermittelt')
+    : 'Noch kein Standort ermittelt';
   const liveUserCoordsRef = useRef(userCoords);
   liveUserCoordsRef.current = userCoords;
   const { user: authUser, signIn, signUp, signOut } = auth;
@@ -2130,25 +2177,41 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         </section>
       )}
 
-      {mapTilesUnavailable && (
-        <div role="alert" className="runnit-arcade-alert pointer-events-auto absolute inset-x-4 top-24 z-[950] mx-auto max-w-sm rounded-2xl border border-rose-300/40 bg-[#1a1321]/95 p-4 text-sm text-white shadow-xl backdrop-blur">
-          <p className="font-bold">Die Karte kann gerade nicht geladen werden.</p>
-          <p className="mt-2 text-xs leading-5 text-white/70">
-            Prüfe deine Internetverbindung. Der Vektorkartendienst konnte gerade keine Kartendaten liefern.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount((count) => count + 1); }}
-              className="rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white">Erneut versuchen</button>
-            <a href="/" className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white">Zur Startseite</a>
-          </div>
-        </div>
-      )}
-      {!userCoords && !ipCoords && !locationError && !insecureContext && !unsupported && !locating && (
-        <div className="runnit-arcade-gps-prompt pointer-events-auto absolute inset-x-4 bottom-44 z-[950] mx-auto max-w-sm rounded-xl border border-white/20 bg-[#111827]/90 px-4 py-3 text-center text-xs leading-5 text-white/80 shadow-lg backdrop-blur">
-          <p className="font-semibold text-white">Noch kein Standort ermittelt</p>
-          <p className="mt-1">Du siehst die Weltübersicht. Für Herausforderungen in deiner Nähe kannst du deinen Standort aktivieren.</p>
-          <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }} className="mt-2 rounded-lg bg-violet-500 px-3 py-2 font-bold text-white">Standort erneut suchen</button>
-        </div>
+      {arcadeMapView === 'map' && !hostOpen && (
+        <>
+          <span role="status" style={{ top: 'calc(var(--runnit-map-tools-top) + 6px)' }}
+            className="pointer-events-none absolute left-3 z-[930] flex min-h-9 max-w-[calc(100%-155px)] items-center gap-2 rounded-xl border border-cyan-100/60 bg-[#092c55]/95 px-3 text-xs font-bold text-white shadow-md">
+            <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' +
+              (locationProblem ? 'bg-amber-300' : locating || !userCoords ? 'bg-cyan-200' : 'bg-lime-300')} />
+            {gpsStatus}
+          </span>
+          {locationProblem && (
+            <div role="alert" style={{ top: 'calc(var(--runnit-map-tools-top) + 56px)' }}
+              className="pointer-events-auto absolute inset-x-3 z-[950] mx-auto max-h-[34dvh] max-w-sm overflow-y-auto rounded-xl border border-cyan-300/60 bg-[#092c55]/95 p-3 text-sm text-white shadow-lg">
+              <p>{locationProblem}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {!insecureContext && !unsupported && (
+                  <button type="button" onClick={() => { requestOnce(); setRecenterTick(x => x + 1); }}
+                    className="min-h-11 rounded-xl bg-lime-300 px-4 text-xs font-extrabold text-[#092c55]">
+                    Standort erneut prüfen
+                  </button>
+                )}
+                {window.self !== window.top && (
+                  <a className="flex min-h-11 items-center rounded-xl bg-white/15 px-3 text-xs font-bold" href={window.location.href}
+                    target="_blank" rel="noopener noreferrer">Direkt im Browser öffnen</a>
+                )}
+              </div>
+            </div>
+          )}
+          {mapTilesUnavailable && (
+            <div role="alert" style={{ bottom: 'calc(130px + env(safe-area-inset-bottom,0px))' }}
+              className="pointer-events-auto absolute inset-x-3 z-[940] mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-cyan-300/60 bg-[#092c55]/95 px-3 py-1 text-xs text-white shadow-lg">
+              <span>Kartendaten fehlen.</span>
+              <button type="button" onClick={() => { setMapTilesUnavailable(false); setTileRetryCount(count => count + 1); }}
+                className="min-h-11 px-2 font-bold text-lime-200">Karte neu laden</button>
+            </div>
+          )}
+        </>
       )}
       {/* Background updates are silent; a fixed LIVE chip never shifts content. */}
       {arcadeMapView === 'map' && wideMapView && !hotspotDemoEnabled && (
@@ -2166,7 +2229,7 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
         view={arcadeMapView}
         onViewChange={setArcadeMapView}
         cityName={cityName}
-        hasGps={Boolean(userCoords)}
+        hasGps={Boolean(userCoords && !locationProblem && !locating)}
         camera={mapCamera}
         entries={arcadeRuns}
         selectedId={selectedRunId}
@@ -2187,49 +2250,6 @@ export default function MapScreen({ auth }: { auth: UseSupabaseUserReturn }) {
           <LocateFixed className="h-6 w-6" aria-hidden="true" />
         </button>
       </div>}
-
-      {/* Location notices */}
-      {insecureContext && (
-        <div className="pointer-events-auto absolute left-1/2 top-16 z-[950] -translate-x-1/2 rounded-lg bg-amber-600/90 px-4 py-2 text-sm text-white ring-1 ring-white/20">
-          <div className="flex items-center gap-3">
-            <span>Die Standortsuche benötigt eine sichere HTTPS-Verbindung. Bitte öffne Runnit über HTTPS und versuche es erneut.</span>
-            <button
-              onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
-              className="rounded-md bg-white/20 px-3 py-1 text-xs font-semibold hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-white/50"
-            >
-              Retry
-            </button>
-          </div>
-        </div>
-      )}
-      {unsupported && !insecureContext && (
-        <div className="pointer-events-auto absolute left-1/2 top-16 z-[950] -translate-x-1/2 rounded-lg bg-rose-600/90 px-4 py-2 text-sm text-white ring-1 ring-white/20">
-          <div className="flex items-center gap-3">
-            <span>Dieser Browser unterstützt keine Standortermittlung.</span>
-          </div>
-        </div>
-      )}
-      {!insecureContext && !unsupported && !userCoords && locationError && (
-        <div role="alert" className="runnit-arcade-alert pointer-events-auto absolute inset-x-4 top-28 z-[950] mx-auto max-w-sm rounded-2xl border border-rose-300/40 bg-[#201321]/95 p-4 text-sm text-white shadow-xl backdrop-blur">
-          <p className="font-extrabold">
-            {locationError === 'denied' ? 'Standortzugriff vom Gerät verweigert (GPS 1)' :
-              locationError === 'timeout' ? 'Standortsuche hat zu lange gedauert (GPS 3)' :
-              'Standort aktuell nicht verfügbar (GPS 2)'}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-white/85">
-            {locationError === 'denied'
-              ? 'Selbst wenn Safari für diese Website „Erlauben“ zeigt: Prüfe auf dem iPhone unter Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites, ob der Zugriff beim Verwenden erlaubt und „Genauer Standort“ aktiviert ist.'
-              : locationError === 'timeout'
-                ? 'Safari hat innerhalb von 20 Sekunden keine GPS-Position erhalten. Prüfe WLAN/Mobilfunk und versuche es möglichst draußen erneut.'
-                : 'Die Ortungsdienste konnten keine Position liefern. Prüfe die Ortungsdienste des iPhones, deine Verbindung und versuche es erneut.'}
-          </p>
-          <button type="button" disabled={locating}
-            onClick={() => { requestOnce(); setRecenterTick((x) => x + 1); }}
-            className="mt-3 min-h-11 rounded-xl bg-violet-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
-            {locating ? 'Standort wird gesucht …' : 'Standort erneut prüfen'}
-          </button>
-        </div>
-      )}
 
       {/* Server-confirmed matched lobby: explicit readiness on both phones.
           A matched duel is not a running race until the server supplies start_at. */}

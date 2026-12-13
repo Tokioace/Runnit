@@ -7,7 +7,7 @@ export function routes(db, user, action, data) {
   if(action==='routes.save'){
     const {name,points,parent}=data
     if(!user || typeof name!=='string' || !name.trim() || name.length>64 || !Array.isArray(points) ||
-      points.length<2 || points.length>256 || !points.every(validPoint) ||
+      points.length<2 || points.length>2048 || !points.every(validPoint) ||
       points.some((p,i)=>i && meters(points[i-1],p)<2)) throw Error('Name und eindeutige Wegpunkte erforderlich')
     const distance=lengthOf(points)
     if(distance<50 || distance>50000) throw Error('Streckenlänge 50 m bis 50 km')

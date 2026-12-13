@@ -34,7 +34,7 @@ test('at country zoom the GPS layer remains a visible blue center with cyan halo
 });
 
 test('country borders use the verified Liberty country layer, with a soft cyan edge', () => {
-  const renderer = read('src/components/map/ArcadeMapLibreView.tsx');
+  const renderer = read('src/lib/mapDaylight.ts');
   assert.match(renderer, /name === 'boundary_2'/);
   assert.match(renderer, /map\.setPaintProperty\(layer\.id, 'line-color', '#27e9ff'\)/);
   assert.match(renderer, /id: COUNTRY_GLOW_LAYER_ID/);
@@ -46,11 +46,11 @@ test('country borders use the verified Liberty country layer, with a soft cyan e
 });
 
 test('bright green park outlines and pale residential/landcover polygons are tuned directly', () => {
-  const renderer = read('src/components/map/ArcadeMapLibreView.tsx');
+  const renderer = read('src/lib/mapDaylight.ts');
   assert.match(renderer, /name === 'park_outline'/);
-  assert.match(renderer, /'line-color', '#285668'/);
+  assert.match(renderer, /'line-color', '#438c6d'/);
   assert.match(renderer, /name === 'park'/);
-  assert.match(renderer, /'fill-outline-color', '#285665'/);
+  assert.match(renderer, /'fill-outline-color', '#559e7b'/);
   assert.match(renderer, /name\.startsWith\('landuse_'\)/);
   assert.match(renderer, /name\.startsWith\('landcover_'\)/);
   assert.match(renderer, /name === 'natural_earth'/);

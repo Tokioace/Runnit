@@ -48,7 +48,7 @@ test('camera events update the heading without reinitializing MapLibre on every 
 });
 
 test('world border glow is dimmer than regional border emphasis', () => {
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(map, /name === 'boundary_2'/);
   assert.match(map, /0, 0\.65, 2, 0\.9, 4, 1\.25, 7, 1\.65/);
   assert.match(map, /0, 0\.34, 2, 0\.48, 4, 0\.66, 7, 0\.88/);
@@ -59,7 +59,7 @@ test('world border glow is dimmer than regional border emphasis', () => {
 });
 
 test('far-away landcover and roads lose contrast without harming street zoom', () => {
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(map, /name === 'natural_earth'/);
   assert.match(map, /0, 0\.035, 3, 0\.03, 6, 0\.01/);
   assert.match(map, /name === 'park_outline'/);

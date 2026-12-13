@@ -108,7 +108,7 @@ export default function Result(run:Run){
     {review?.complete===false&&<p>Kein bestätigter Vergleich. Keine Rangwertung.</p>}
     {typeof pb==='number' && <div className="st-row"><Trophy size={20}/>{record?'Neue Bestzeit!':'Bisherige Bestzeit'}<strong>{record?'−'+formatRaceTime(pb-ms):formatRaceTime(pb)}</strong></div>}
     {review?.rank&&<div className="st-row"><Flag size={20}/>Testrang bei Zielankunft<strong>{review.previous?'#'+review.previous+' → ':''}#{review.rank}</strong></div>}
-    <Link className="st-row st-metrics" to={'/community-profile/'+run.userId}><Dna size={20}/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>{run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={16}/></Link>
+    <Link className="st-row st-metrics" to={run.userId&&run.userId!=='guest'?'/community-profile/'+run.userId:'/profile'}><Dna size={20}/><span>Runner DNA<small>{run.speed>0?'Spitze '+(run.speed*3.6).toFixed(1).replace('.',',')+' km/h':review?.complete?'Ø '+(distance*3600/ms).toFixed(1).replace('.',',')+' km/h':'Zum Profil'}</small></span>{run.steps>0&&<span>{run.steps} Schritte</span>}<ChevronRight size={16}/></Link>
     <Replay {...run}/>
     <div className="st-duo">
       <button className="aero-button" onClick={()=>share(run).catch(e=>{if(e.name!=='AbortError')setNote('Teilen nicht möglich.')})}><Share2 size={16}/>Karte teilen</button>

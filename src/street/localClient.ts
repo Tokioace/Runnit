@@ -1,5 +1,5 @@
 import {createClient} from '@supabase/supabase-js'
-import {api,bindSession} from './api'
+import {api,bindSession,StreetError} from './api'
 
 // Reuse PostgREST query serialization for the existing screens. This local
 // transport explicitly implements only their sprint and recovery operations.
@@ -15,7 +15,8 @@ const local = createClient(location.origin,'isolated-web-preview',{
       if(single && Array.isArray(payload) && payload.length!==1) throw Error('Ergebnis nicht eindeutig')
       return new Response(JSON.stringify(single && Array.isArray(payload)?payload[0]:payload),{status:200})
     }catch(error){
-      return new Response(JSON.stringify({message:String(error)}),{status:400})
+      const status=error instanceof StreetError && error.status>=400 ? error.status : 400
+      return new Response(JSON.stringify({message:error.message||String(error),code:String(status)}),{status})
     }
   }}
 })

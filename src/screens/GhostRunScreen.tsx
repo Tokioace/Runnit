@@ -36,7 +36,7 @@ import { screenWakeLockMessage } from '../lib/screenWakeLock';
 import { unlockRaceAudio, playArcadeFinishSfx, setRaceAudioMuted } from '../lib/arcadeRaceAudio';
 import RaceCountdown, { ARCADE_COUNTDOWN_SECONDS } from '../components/race/RaceCountdown';
 
-type Phase = 'idle' | 'acquiring' | 'ready' | 'countdown' | 'running' | 'finished' | 'stopped' | 'error';
+type Phase = 'idle' | 'checking' | 'confirm-gps' | 'acquiring' | 'ready' | 'countdown' | 'running' | 'finished' | 'stopped' | 'error';
 
 type GpsTrace = { t_ms: number | null; east_m: number | null; north_m: number | null; accuracy_m: number | null; distance_m: number; decision: string };
 type MotionTrace = { t_ms: number; ax: number; ay: number; az: number; magnitude: number; steps: number };
@@ -51,6 +51,7 @@ const MAX_GPS_SAMPLES = 3000;
 export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUserReturn, shared?:SprintGhost & {name:string,distance:number} }) {
   const { user, loading, beginAccountMutation } = auth;
   const [phase, setPhase] = useState<Phase>('idle');
+  const [recovery, setRecovery] = useState<'session' | 'duel' | null>(null);
   const [target, setTarget] = useState<SprintDistance>(() => requestedSprint(window.location.search));
   const [mode, setMode] = useState<'solo' | 'ghost'>(() =>
     street && new URLSearchParams(window.location.search).get('mode') === 'ghost' ? 'ghost' : 'solo');
@@ -123,6 +124,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const lifetime = useRef(createMeasurementLifetime());
   const gpsLifetime = useRef(createMeasurementLifetime());
   const preparingRef = useRef(false);
+  const confirmGpsRef = useRef<(() => void) | null>(null);
+  const retryWatchRef = useRef<((after: number) => void) | null>(null);
+  const [watchRevision, setWatchRevision] = useState(0);
   const preparationRequestRef = useRef<AbortController | null>(null);
   const preparationLifetime = useRef(createMeasurementLifetime());
   const unmountedRef = useRef(false);
@@ -366,6 +370,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         readyRef.current = estimateGhostStartAnchor(startFixesRef.current, sample, observedNow);
         startFixesRef.current = [...startFixesRef.current.filter(fix => isFreshStartFix(fix, observedNow)), sample].slice(-8);
         if (current === 'acquiring') {
+          retryWatchRef.current = null;
           setCurrentPhase('ready');
           setNotice(street ? 'GPS bereit. Stell dich an die Startlinie.' : 'GPS bereit. An die Startlinie stellen und Ghost Run starten.');
         }
@@ -394,7 +399,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         east_m: fix.east_m,
         north_m: fix.north_m,
         accuracy_m: fix.accuracy_m,
-        distance_m: safeNumber(next.distanceM),
+        // Rounding 59.999 m to 60 before replay validation invents an
+        // earlier crossing if a second fix arrives at the same spot.
+        distance_m: next.distanceM,
         decision: next.lastDecision ?? 'unknown',
       });
     } else {
@@ -409,9 +416,17 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (unmountedRef.current) return;
     // Do not change preparation state from an already hidden page.
     if (phaseRef.current !== 'running' && document.visibilityState !== 'visible') return;
-    const text = err.code === 1 ? 'Standort verweigert. Bitte Safari-Ortungsfreigabe prüfen.'
-      : err.code === 2 ? 'GPS vorübergehend nicht verfügbar.'
+    const text = err.code === 1 ? 'Standort gesperrt. Erlaube dieser Website den Zugriff und aktiviere „Genauer Standort“ in den Ortungsdiensten.'
+      : err.code === 2 ? 'GPS nicht verfügbar. Prüfe die Ortungsdienste und versuche es im Freien erneut.'
         : 'GPS-Zeitüberschreitung. Bitte im Freien erneut versuchen.';
+    // Replacing a location provider can briefly report POSITION_UNAVAILABLE.
+    // Retry once during initial acquisition only. Never reuse an earlier fix.
+    if (phaseRef.current === 'acquiring' && err.code === 2 && retryWatchRef.current) {
+      const retry = retryWatchRef.current;
+      retryWatchRef.current = null;
+      retry(Date.now());
+      return;
+    }
     if (canRecoverGhostCountdownGpsError(phaseRef.current, err.code)) {
       const errorAtMs = Date.now();
       const clock = countdownClockRef.current;
@@ -440,6 +455,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
 
   const prepare = async () => {
     if (!user) { setNotice('Zum Speichern und Laufen bitte zuerst anmelden.'); return; }
+    setRecovery(null);
     if (!window.isSecureContext || !navigator.geolocation) {
       setCurrentPhase('error'); setNotice('GPS benötigt HTTPS und ein Gerät mit Ortungsdiensten.'); return;
     }
@@ -448,17 +464,25 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         (phaseRef.current !== 'idle' && phaseRef.current !== 'error')) return;
     const isScreenLive = lifetime.current.capture();
     let assertAccount: () => void;
-    try { assertAccount = beginAccountMutation(); } catch { return; }
+    try { assertAccount = beginAccountMutation(); } catch {
+      setRecovery('session');
+      setCurrentPhase('error');
+      setNotice('Deine Anmeldung hat sich geändert. Bitte lade die Seite neu.');
+      return;
+    }
     preparationLifetime.current.open();
     const isPreparing = preparationLifetime.current.capture();
     const isLive = () => isScreenLive() && isPreparing() && document.visibilityState === 'visible';
     preparingRef.current = true;
+    setCurrentPhase('checking');
+    setNotice('Bitte beantworte die Anfrage zum Bewegungssensor. GPS funktioniert auch ohne Schrittzählung.');
     try {
     // iOS gesture: request motion permission before any await or timers.
     const motion = await requestRaceMotionPermission();
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     motionPermissionRef.current = motion;
     setMotionPermission(motion);
+    setNotice('Prüfe, ob noch ein Duell aktiv ist …');
     const request = new AbortController();
     preparationRequestRef.current = request;
     const { data: activeDuels, error: duelsError } = await withRequestDeadline(signal => supabase.from('duels')
@@ -468,36 +492,66 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     });
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
     // Only a successful list response can confirm that no duel is active.
+    if (duelsError?.code === '401') setRecovery('session');
+    else if (!duelsError && Array.isArray(activeDuels) && activeDuels.length) setRecovery('duel');
     if (duelsError || !Array.isArray(activeDuels)) {
       setCurrentPhase('error');
-      setNotice('Aktive Rennen konnten nicht geprüft werden. Bitte erneut versuchen.');
+      setNotice(duelsError?.code === '401'
+        ? 'Deine Anmeldung ist nicht mehr gültig. Lade die Seite neu und melde dich wieder an.'
+        : 'Duellprüfung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.');
       return;
     }
     if (activeDuels.length) {
       setCurrentPhase('error');
-      setNotice('Du hast noch ein aktives 1v1-Duell. Beende oder storniere es vor deinem Solo-Test.');
+      setNotice('Du hast noch ein aktives 1v1-Duell. Beende es oder sage es vor dem Sprint ab.');
       return;
     }
     readyRef.current = null;
-    setFixTimestampMs(null);
-    setFixIssue('missing');
-    setAccuracyM(null);
-    setCurrentPhase('acquiring');
-    setNotice(motion === 'granted'
-      ? 'Sensormessung erlaubt. Warte auf einen aktuellen GPS-Fix.'
-      : 'Schrittmessung nicht verfügbar. GPS kann separat gemessen werden.');
-    stopGps();
-    gpsLifetime.current.open();
-    const isGpsLive = gpsLifetime.current.capture();
-    try {
-      watchRef.current = navigator.geolocation.watchPosition(
-        pos => { if (isGpsLive()) onGps(pos); },
-        err => { if (isGpsLive()) onGpsError(err); },
-        GPS_OPTIONS,
-      );
-    } catch {
-      failGpsPreparation('GPS konnte nicht gestartet werden.');
-    }
+    const startWatch = (after: number | null = null) => {
+      if (!measurementAccountCurrent(isLive, assertAccount)) return;
+      confirmGpsRef.current = null;
+      stopGps();
+      latestPreparationFixMs.current = after;
+      setWatchRevision(revision => revision + 1);
+      setFixTimestampMs(null);
+      setFixIssue('missing');
+      setAccuracyM(null);
+      setCurrentPhase('acquiring');
+      setNotice(after === null
+        ? 'GPS wird gesucht. Erlaube den genauen Standort und warte im Freien auf das Signal.'
+        : 'GPS kurz unterbrochen. Suche ein neues Signal …');
+      gpsLifetime.current.open();
+      const isGpsLive = gpsLifetime.current.capture();
+      try {
+        const id = navigator.geolocation.watchPosition(
+          pos => { if (isGpsLive()) onGps(pos); },
+          err => { if (isGpsLive()) onGpsError(err); },
+          GPS_OPTIONS,
+        );
+        if (isGpsLive()) watchRef.current = id;
+        else {
+          try { navigator.geolocation.clearWatch(id); } catch { /* Already retired. */ }
+        }
+      } catch {
+        failGpsPreparation('GPS konnte nicht gestartet werden.');
+      }
+    };
+    retryWatchRef.current = startWatch;
+    // A motion dialog or a slow account check may consume the original tap.
+    // In that case invoke the watch synchronously from a new gesture.
+    if (navigator.userActivation?.isActive === false) {
+      const checkedAt = performance.now();
+      confirmGpsRef.current = () => {
+        if (phaseRef.current !== 'confirm-gps' || !isLive()) return;
+        if (performance.now() - checkedAt > 15000) {
+          failGpsPreparation('Vorprüfung abgelaufen. Bitte Sensoren erneut freigeben.');
+          return;
+        }
+        startWatch();
+      };
+      setCurrentPhase('confirm-gps');
+      setNotice('Tippe auf „GPS aktivieren“ und erlaube den genauen Standort.');
+    } else startWatch();
     } catch {
       if (measurementAccountCurrent(isLive, assertAccount)) {
         setCurrentPhase('error');
@@ -520,7 +574,10 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       try {
         navigator.geolocation.getCurrentPosition(
           pos => { pending = false; if (!cancelled && isGpsLive() && phaseRef.current === 'acquiring') onGps(pos); },
-          () => { pending = false; },
+          err => {
+            pending = false;
+            if (err.code === 1 && !cancelled && isGpsLive() && phaseRef.current === 'acquiring') onGpsError(err);
+          },
           { enableHighAccuracy: true, maximumAge: 0, timeout: 7000 },
         );
       } catch { pending = false; }
@@ -528,7 +585,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     requestFreshFix();
     const interval = window.setInterval(requestFreshFix, 5000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [phase, onGps]);
+  }, [phase, watchRevision, onGps, onGpsError]);
 
   const expireReadyFix = useCallback((atMs: number): boolean => {
     if (phaseRef.current !== 'ready' || !gpsLifetime.current.isActive()) return false;
@@ -577,13 +634,14 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     const release = () => {
       if (manualGpsRequestRef.current === token) manualGpsRequestRef.current = null;
     };
-    const failed = () => {
+    const failed = (err?: GeolocationPositionError) => {
+      if (err?.code === 1 && stillPreparing() && phaseRef.current === 'acquiring') onGpsError(err);
       if (stillPreparing() && phaseRef.current === 'acquiring') {
         setNotice('Noch kein frischer GPS-Fix. Bitte möglichst draußen erneut versuchen.');
       }
       release();
     };
-    setNotice('Fordere eine neue GPS-Position an. Ein alter 4-m-Fix reicht für einen Sprintstart nicht aus.');
+    setNotice('Suche eine aktuelle GPS-Position …');
     try {
       navigator.geolocation.getCurrentPosition(
         pos => {
@@ -824,6 +882,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         readyRef.current = null;
         setCountdownAt(null);
         retirePreparation('Countdown nach Hintergrundwechsel gestoppt. Bitte Sensoren erneut freigeben.');
+      } else if (phaseRef.current === 'confirm-gps') {
+        retirePreparation('Standortanfrage unterbrochen. Bitte Sensoren erneut freigeben.');
       } else if (preparingRef.current || phaseRef.current === 'acquiring' || phaseRef.current === 'ready') {
         retirePreparation('GPS bei Hintergrundwechsel beendet. Bitte Sensoren erneut freigeben.');
       }
@@ -840,6 +900,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
         readyRef.current = null;
         setCountdownAt(null);
         retirePreparation('Countdown beim Verlassen der Seite gestoppt. Bitte Sensoren erneut freigeben.');
+      } else if (phaseRef.current === 'confirm-gps') {
+        retirePreparation('Standortanfrage unterbrochen. Bitte Sensoren erneut freigeben.');
       } else if (preparingRef.current || phaseRef.current === 'acquiring' || phaseRef.current === 'ready') {
         retirePreparation('GPS beim Verlassen der Seite beendet. Bitte Sensoren erneut freigeben.');
       }
@@ -956,7 +1018,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       native_diagnostic_pending: nativeTerminal.current?.pending === true,
       native_orientation_trace: null,
       native_diagnostic: ghostNativeDiagnostic(nativeTerminal.current?.report, summary.target_distance_m, phaseRef.current === 'finished', summary.elapsed_ms, nativeTerminal.current?.armTiming),
-      gps: gpsTraceRef.current,
+      gps: gpsTraceRef.current.map(fix => ({ ...fix, distance_m: safeNumber(fix.distance_m) })),
       motion: motionTraceRef.current,
     };
     const isLive = lifetime.current.capture();
@@ -1104,12 +1166,20 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   <span>LETZTER GPS-FIX</span>
                   <strong>{fixTimestampMs === null ? '—' : Math.max(0, (now - fixTimestampMs) / 1000).toFixed(1) + ' s alt'}</strong>
                 </div>
-                {fixIssue !== 'ready' && fixIssue !== 'missing' && (
+                {!street && fixIssue !== 'ready' && fixIssue !== 'missing' && (
                   <p className="runnit-ghost-small" role="status">{ghostGpsFixNotice({ issue: fixIssue,
                     ageMs: fixTimestampMs === null ? null : now - fixTimestampMs, accuracyM })}</p>
                 )}
                 <div className="runnit-ghost-metric"><span>BEWEGUNGSSENSOR</span><strong>{street ? motionPermission === 'granted' ? 'Freigegeben' : motionPermission === 'denied' ? 'Verweigert' : '—' : motionPermission.toUpperCase()}</strong></div>
-                {phase !== 'ready' ? (
+                {street && <p className="runnit-ghost-status" role="status">{notice}</p>}
+                {phase === 'confirm-gps' ? (
+                  <button className="race-arcade-primary" type="button" disabled={needsGhost}
+                    onClick={() => confirmGpsRef.current?.()}>GPS AKTIVIEREN »</button>
+                ) : phase === 'checking' ? (
+                  <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
+                ) : phase === 'error' && recovery === 'session' ? (
+                  <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
+                ) : phase !== 'ready' ? (
                   <button className="race-arcade-primary" type="button"
                     disabled={needsGhost} onClick={() => { if (phase === 'acquiring') requestGpsRefresh(); else void prepare(); }}>
                     {phase === 'acquiring' ? 'FRISCHEN GPS-FIX ANFORDERN »' : 'SENSOREN FREIGEBEN »'}
@@ -1118,6 +1188,12 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                   <button className="race-arcade-primary" type="button" disabled={needsGhost} onClick={beginCountdown}>
                     <Play size={20} className="inline mr-2" /> {street ? label + ' STARTEN »' : 'GHOST RUN STARTEN »'}
                   </button>
+                )}
+                {phase === 'error' && recovery === 'duel' && (
+                  <Link className="runnit-ghost-secondary" to="/map?view=list">ZUM AKTIVEN DUELL</Link>
+                )}
+                {phase === 'error' && !recovery && window.self !== window.top && (
+                  <a className="runnit-ghost-secondary" target="_blank" rel="noopener noreferrer" href={window.location.href}>DIREKT IM BROWSER ÖFFNEN</a>
                 )}
                 <button type="button" className="runnit-ghost-secondary"
                   onClick={toggleSound}>
@@ -1211,7 +1287,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 ))}
               </section>
             )}
-            {(!street || !isActive && !streetResult) && <p className="runnit-ghost-status" role="status">{notice}</p>}
+            {(!street || showSummary && !streetResult) && <p className="runnit-ghost-status" role="status">{notice}</p>}
             <details className="runnit-ghost-safety"><summary>Sicherheit &amp; Messhinweise</summary><p className="runnit-ghost-disclaimer"><ShieldCheck size={17} className="shrink-0" /> Nicht verifiziert. Schrittzahlen sind experimentell; fehlende Schritte beweisen keinen Stillstand. iOS kann die Messung bei gesperrtem Bildschirm unterbrechen. Bitte nur auf einer sicheren, freien Strecke laufen, nicht beim Rennen aufs Display schauen.</p></details>
           </>
         )}

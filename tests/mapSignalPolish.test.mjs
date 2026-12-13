@@ -58,7 +58,7 @@ test('mini-host label is clearly proximity, NOT a preselected race distance', ()
 
 test('country GPS stays visible as a separate blue location, while real races keep their signals', () => {
   const layers = read('src/lib/mapCommunityLayers.ts');
-  const map = read('src/components/map/ArcadeMapLibreView.tsx');
+  const map = read('src/lib/mapDaylight.ts');
   assert.match(layers,/COMMUNITY_SINGLE_SIGNAL_RING/);
   assert.match(layers,/COMMUNITY_SINGLE_HALO_LAYER/);
   assert.match(layers,/COMMUNITY_GPS_AURA_LAYER/);

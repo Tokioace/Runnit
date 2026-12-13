@@ -113,3 +113,21 @@ test('street results attach measured progress, gate competition on both eligible
   assert.match(solo,/if \(needsGhost\) return;/);
   assert.match(solo,/opponentMs=\{recorded \? rival\?\.timeMs : undefined\}/);
 });
+
+test('a brief pause just under the line is not a premature crossing in the replay',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const screen=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8')
+  assert.match(screen,/distance_m: next\.distanceM,/)
+  assert.match(screen,/gps: gpsTraceRef.current.map\(fix => \(\{ \.\.\.fix, distance_m: safeNumber\(fix.distance_m\)/)
+  const start=100000
+  let state=primeGpsSprint(createGpsSprint(60,start),syntheticPoint(0,start,3))
+  const trace=[]
+  for(const distance of [6,12,18,24,30,36,42,48,54,59.999,59.999,63,66]){
+    const ms=(trace.length+1)*1000
+    state=advanceLiveGpsSprint(state,syntheticPoint(distance,start+ms,3),start+ms)
+    trace.push({decision:state.lastDecision,t_ms:ms,distance_m:state.distanceM})
+  }
+  assert.ok(state.finishTimestampMs)
+  assert.equal(recordedSprint(state,trace.map(f=>({...f,distance_m:Number(f.distance_m.toFixed(2))}))),null)
+  assert.ok(recordedSprint(state,trace))
+})

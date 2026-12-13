@@ -1,99 +1,340 @@
-import { useEffect, useRef, useState } from 'react'
-import { Map as GLMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Crosshair, LocateFixed } from 'lucide-react'
-import type { Point } from './geometry'
+import { LocateFixed, MapPinPlus, Maximize, Minus, Plus, RefreshCw } from 'lucide-react'
+import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../lib/mapDaylight'
+import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
+import { validPoint, type Point } from './geometry'
+import { routePins } from './mapPins'
+import './routeMap.css'
 
 setWorkerUrl(workerUrl)
-type Props={points:Point[],change?:(p:Point[])=>void}
-export default function RouteMap(props:Props){
-  const host=useRef<HTMLDivElement>(null)
-  const map=useRef<GLMap>()
-  const latest=useRef(props)
-  const [ready,setReady]=useState(false)
-  const [notice,warn]=useState('')
-  const [manual,setManual]=useState('')
-  const [busy,wait]=useState(false)
-  latest.current=props
-  useEffect(()=>{
-    const {points}=latest.current
-    let m:GLMap
-    try{
-      m=new GLMap({
-        container:host.current!, center:points[0]||[10.45,51.15],zoom:points.length?15:5,
-        interactive:true,dragRotate:false,pitchWithRotate:false,doubleClickZoom:false,
-        style:{version:8,sources:{
-          osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
-          path:{type:'geojson',data:{type:'FeatureCollection',features:[]}}
-        },layers:[
-          {id:'base',type:'raster',source:'osm',paint:{'raster-saturation':-.33,'raster-brightness-max':.8}},
-          {id:'shadow',type:'line',source:'path',paint:{'line-color':'#022958','line-width':9}},
-          {id:'run',type:'line',source:'path',paint:{'line-color':'#caff17','line-width':5}}
-        ]}
-      })
-    }catch{warn('Karte nicht verfügbar. Koordinaten können manuell eingegeben werden.');return}
-    map.current=m
-    m.addControl(new NavigationControl({showCompass:false}),'top-right')
-    m.on('error',()=>warn('Kartendaten nicht verfügbar. Wege vor Ort prüfen.'))
-    m.on('style.load',()=>setReady(true))
-    if(points.length>=2){
-      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
-      m.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{duration:0,padding:40,maxZoom:18})
-    }
-    m.on('click',e=>{
-      if(!latest.current.change)return
-      if(m.getZoom()<14){warn('Bitte näher heranzoomen, um die Strecke genau zu zeichnen.');m.easeTo({center:e.lngLat,zoom:Math.min(15,m.getZoom()+4),duration:0});return}
-      const {lng,lat}=e.lngLat.wrap()
-      latest.current.change([...latest.current.points,[lng,lat]])
-    })
-    return ()=>{map.current=undefined;m.remove()}
-  },[])
-  useEffect(()=>{
-    const m=map.current
-    if(!m||!ready)return
-    const points=props.points
-    const source=m.getSource('path') as GeoJSONSource
-    source?.setData({type:'FeatureCollection',features:points.length<2?[]:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:points}}]})
-    const markers=points.map((p,i)=>{
-      const el=document.createElement('span')
-      el.className='rt-pin'
-      el.textContent=i===0?'A':i===points.length-1?'B':String(i)
-      const marker=new Marker({element:el,draggable:Boolean(props.change)}).setLngLat(p).addTo(m)
-      marker.on('dragend',()=>{
-        const {lng,lat}=marker.getLngLat().wrap()
-        latest.current.change?.(latest.current.points.map((pt,j)=>i===j?[lng,lat]:pt))
-      })
-      return marker
-    })
-    return ()=>markers.forEach(m=>m.remove())
-  },[props.points,ready,!!props.change])
-  function locate(){
-    if(!navigator.geolocation){warn('Standort nicht verfügbar');return}
-    const m=map.current
-    wait(true)
-    navigator.geolocation.getCurrentPosition(f=>{
-      if(!m||map.current!==m)return
-      m.jumpTo({center:[f.coords.longitude,f.coords.latitude],zoom:17})
-      wait(false);warn('')
-    },()=>{if(map.current===m){warn('Standort nicht verfügbar. Du kannst die Karte verschieben.');wait(false)}},{timeout:9000})
+
+type Props = {
+  points: Point[]
+  // Routed geometry can contain many vertices. Only stops are editable.
+  stops?: Point[]
+  change?: (stops: Point[]) => void
+  showLocation?: boolean
+  runout?: Point
+  onReady?: (mapped: boolean) => void
+}
+type Position = { point: Point, accuracy: number, sampledAt: number }
+type Status = 'loading' | 'mapped' | 'offline' | 'unsupported'
+const berlin: Point = [13.3822, 52.5175]
+
+function frame(map: GLMap, {points, stops = points, runout}: Props) {
+  const anchors = points.length ? [...points] : [...stops]
+  if (runout) anchors.push(runout)
+  if (!anchors.length) return
+  const bounds = new LngLatBounds()
+  for (const point of anchors) bounds.extend(point)
+  map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(), padding:{left:45, right:84, top:87, bottom:47}})
+}
+
+// Keep real route, waypoint and position geometry visible on browsers
+// without WebGL2. No streets, distances or other features are inferred.
+function LocalPlot({points, pins, position, runout}: {
+  points:Point[], pins:ReturnType<typeof routePins>['pins'], position?:Position, runout?:Point,
+}) {
+  const all = [...points, ...pins.map(p => p.point)]
+  if (position) all.push(position.point)
+  if (runout) all.push(runout)
+  if (!all.length) return <p className="rt-no-gl">Standort oder Koordinaten wählen</p>
+  const coords = all.map(p => MercatorCoordinate.fromLngLat(p))
+  const xs = coords.map(p => p.x), ys = coords.map(p => p.y)
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys)
+  const k = Math.min(244/(right-left), 120/(bottom-top), 1e9)
+  function project(point:Point) {
+    const {x,y} = MercatorCoordinate.fromLngLat(point)
+    return [150 + k*(x-(left+right)/2), 90 + k*(y-(top+bottom)/2)]
   }
-  return <section>
-    <div className="rt-map aero-glass"><div ref={host}/>{props.change&&<>
-      <button className="aero-button" aria-label="Standort zentrieren" disabled={busy} onClick={locate}><LocateFixed size={18}/></button>
-      <Crosshair size={20} className="rt-cross"/></>}</div>
-    {notice&&<p role="status" className="st-note">{notice}</p>}
-    {props.change&&<details className="rt-manual">
-      <summary>Wegpunkt per Koordinaten</summary>
-      <form className="st-box aero-glass" onSubmit={e=>{
-        e.preventDefault()
-        const [lat,lng,...extra]=manual.trim().split(/[,;\s]+/).map(Number)
-        if(extra.length||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>85||Math.abs(lng)>180){warn('Breiten- und Längengrad prüfen.');return}
-        props.change([...props.points,[lng,lat]])
-        map.current?.jumpTo({center:[lng,lat],zoom:17});setManual('');warn('')
-      }}>
-        <label>Breitengrad, Längengrad<input required placeholder="Breite, Länge" value={manual} onChange={e=>setManual(e.target.value)}/></label>
-        <button className="aero-button">Wegpunkt hinzufügen</button>
-      </form>
-    </details>}
+  return <svg viewBox="0 0 300 180" role="img" aria-label="Streckenskizze ohne Straßen">
+    {points.length > 1 && <polyline stroke="#caff17" fill="none" strokeWidth="4"
+      strokeLinejoin="round" points={points.map(p => project(p).join(',')).join(' ')}/>}
+    {runout && <polyline stroke="#fff" strokeWidth="3" strokeDasharray="5 5"
+      points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>}
+    {pins.map(({point,index,label}) => <g key={index} transform={'translate('+project(point)+')'}>
+      <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
+      <text y="4" fill="#012345" textAnchor="middle" fontSize="12" fontWeight="bold">{label}</text>
+    </g>)}
+    {position && <g transform={'translate('+project(position.point)+')'}>
+      <circle r="7" fill="#0369ef" stroke="white" strokeWidth="2"/>
+      <text y="23" textAnchor="middle" fill="white" fontSize="13" fontWeight="bold">DU</text>
+    </g>}
+  </svg>
+}
+
+function installCourse(map: GLMap, runout?: Point) {
+  const layout = { 'line-cap':'round', 'line-join':'round' } as const
+  if (runout) {
+    map.addSource('brake', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
+    map.addLayer({id:'runout', source:'brake', type:'line',
+      paint:{'line-color':'#022958', 'line-width':5, 'line-dasharray':[2,1]}})
+  }
+  map.addSource('path', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
+  map.addLayer({id:'shadow', source:'path', type:'line', layout,
+    paint:{'line-color':'#023467', 'line-width':10}})
+  map.addLayer({id:'run', source:'path', type:'line', layout,
+    paint:{'line-color':'#caff17', 'line-width':5}})
+}
+
+function updateLine(map: GLMap, id: string, coordinates: Point[]) {
+  const source = map.getSource<GeoJSONSource>(id)
+  source?.setData(coordinates.length < 2 ? {type:'FeatureCollection', features:[]} : {type:'LineString', coordinates})
+}
+
+export default function RouteMap(props: Props) {
+  const {points, stops = points, change, showLocation = true, runout} = props
+  const host = useRef<HTMLDivElement>(null)
+  const map = useRef<GLMap>()
+  const latest = useRef(props)
+  const [status, setStatus] = useState<Status>('loading')
+  const [revision, reset] = useState(0)
+  const [styleRevision, refresh] = useState(0)
+  const [notice, warn] = useState('')
+  const [manual, setManual] = useState('')
+  const [tilted, tilt] = useState(true)
+  const [busy, wait] = useState(false)
+  const [position, locateAt] = useState<Position>()
+  const [overview, setOverview] = useState(!points.length && !stops.length)
+  const active = useRef(false)
+  const positioned = useRef(false)
+  latest.current = props
+
+  useEffect(() => {
+    active.current = true
+    return () => {active.current = false}
+  }, [])
+
+  useEffect(() => {
+    const node = host.current!
+    const initial = latest.current
+    let m: GLMap
+    const update = (s: Status) => {
+      setStatus(s)
+      latest.current.onReady?.(s === 'mapped')
+    }
+    update('loading')
+    try {
+      m = new GLMap({
+        container:node, style:STYLE_URL, center:initial.points[0] ?? initial.stops?.[0] ?? position?.point ?? berlin,
+        zoom:16.5, pitch:tilted ? PITCH_DEGREES : 0, bearing:tilted ? BEARING_DEGREES : 0,
+        doubleClickZoom:false, dragRotate:false, pitchWithRotate:false, touchPitch:false,
+        attributionControl:false, maxZoom:20, canvasContextAttributes:{antialias:true},
+      })
+    } catch {
+      node.replaceChildren()
+      update('unsupported')
+      return
+    }
+    map.current = m
+    m.touchZoomRotate.disableRotation()
+    m.addControl(new ScaleControl({maxWidth:70}), 'bottom-left')
+    frame(m, initial)
+    let offline = false
+    let hasStreets = false
+    const fallback = () => {
+      if (map.current !== m || offline) return
+      offline = true
+      update('offline')
+      // The WebGL camera, GPS and course stay usable without sending the
+      // viewport to a second provider or pretending streets are available.
+      m.setStyle({version:8, sources:{}, layers:[]}, {diff:false})
+    }
+    const timer = window.setTimeout(fallback, 12000)
+    m.on('error', event => {
+      // A missing optional glyph or icon should never erase a usable street map.
+      if (!m.getStyle() || 'sourceId' in event) fallback()
+    })
+    m.on('style.load', () => {
+      if (map.current !== m) return
+      try {
+        if (!offline) styleDaylight(m)
+        installCourse(m, latest.current.runout)
+        refresh(n => n+1)
+      } catch { fallback() }
+    })
+    m.on('sourcedata', event => {
+      if (event.sourceId === 'openmaptiles' && event.tile)
+        hasStreets = true
+    })
+    m.on('idle', () => {
+      if (map.current !== m || offline) return
+      // A sprint location may only be confirmed after vector tiles arrived.
+      if (initial.runout && !hasStreets) return
+      window.clearTimeout(timer)
+      update('mapped')
+    })
+    m.on('webglcontextlost', () => update('loading'))
+    m.on('dragstart', () => setOverview(false))
+    m.on('pitchend', () => {
+      tilt(m.getPitch() > 0)
+      syncBuildings(m)
+    })
+    m.on('click', event => {
+      const current = latest.current
+      if (!current.change || map.current !== m) return
+      if ((offline || !m.getStyle()) && !(current.stops ?? current.points).length && !positioned.current) {
+        warn('Ohne Straßenkarte bitte zuerst Standort oder Koordinaten wählen.')
+        return
+      }
+      if (m.getZoom() < 14) {
+        warn('Für genauere Punkte bitte näher heranzoomen.')
+        m.jumpTo({center:event.lngLat, zoom:Math.min(15, m.getZoom()+4)})
+        return
+      }
+      const {lng, lat} = event.lngLat.wrap()
+      if (!validPoint([lng, lat])) return
+      warn('')
+      current.change([...(current.stops ?? current.points), [lng, lat]])
+    })
+    return () => {
+      window.clearTimeout(timer)
+      map.current = undefined
+      m.remove()
+    }
+    // Rebuild only on explicit retry. Edits and GPS fixes keep the user's camera.
+  }, [revision])
+
+  useEffect(() => {
+    const m = map.current
+    if (!m || !styleRevision) return
+    updateLine(m, 'path', points)
+    if (runout && points.length) updateLine(m, 'brake', [points[points.length-1],runout])
+  }, [styleRevision, points, runout])
+
+  // Planning or switching alternatives can move both endpoints and add a
+  // detour. Fit the entire returned geometry once, never during a manual drag.
+  useEffect(() => {
+    if (map.current && change && props.stops && points !== stops && points.length > 1) frame(map.current, props)
+  }, [points, stops])
+
+  const editable = Boolean(change)
+  const {pins, loop} = useMemo(() => routePins(points, stops, editable), [points, stops, editable])
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const last = stops.length-1
+    const markers: Marker[] = []
+    pins.forEach(({point,index:i,label}) => {
+      const el = document.createElement('span')
+      el.className = 'rt-pin' + (i === 0 ? ' is-start' : i === last ? ' is-end' : '')
+      el.textContent = label
+      el.setAttribute('role','img')
+      el.setAttribute('aria-label','Wegpunkt '+label)
+      el.addEventListener('click', event => event.stopPropagation())
+      const marker = new Marker({element:el, anchor:'bottom', offset:[0,-4], draggable:editable}).setLngLat(point).addTo(m)
+      marker.on('dragend', () => {
+        const {lng, lat} = marker.getLngLat().wrap()
+        if (!validPoint([lng, lat])) {marker.setLngLat(point); return}
+        const current = latest.current
+        current.change?.((current.stops ?? current.points).map((pt,j) =>
+          i === j || (loop && !i && j === last) ? [lng,lat] : pt))
+      })
+      markers.push(marker)
+    })
+    return () => markers.forEach(marker => marker.remove())
+  }, [pins, loop, stops, editable, revision])
+
+  useEffect(() => {
+    if (!position || !showLocation) return
+    const el = document.createElement('span')
+    el.className = 'rt-position'
+    el.setAttribute('role','img')
+    el.setAttribute('aria-label','Dein GPS-Standort')
+    const marker = map.current && new Marker({element:el}).setLngLat(position.point).addTo(map.current)
+    const expires = position.sampledAt + OWN_GPS_MAX_FIX_AGE_MS
+    const expire = () => {if (Date.now() >= expires) locateAt(undefined)}
+    const timer = window.setTimeout(() => locateAt(undefined), Math.max(0,expires-Date.now()))
+    document.addEventListener('visibilitychange', expire)
+    return () => {
+      marker?.remove()
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', expire)
+    }
+  }, [position, showLocation, revision])
+
+  function locate() {
+    if (!navigator.geolocation) {warn('Standort nicht verfügbar.');return}
+    const fail = () => {
+      if (!active.current) return
+      wait(false)
+      locateAt(undefined)
+      warn('Kein aktueller Standort. Prüfe deine GPS-Freigabe oder verschiebe die Karte.')
+    }
+    wait(true)
+    warn('')
+    try {
+      navigator.geolocation.getCurrentPosition(({coords,timestamp}) => {
+        if (!active.current) return
+        const point: Point = [coords.longitude,coords.latitude]
+        const age = Date.now()-timestamp
+        if (!validPoint(point) || !Number.isFinite(coords.accuracy) || coords.accuracy <= 0 ||
+          !Number.isFinite(age) || age < -5000 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
+        positioned.current = true
+        setOverview(false)
+        locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
+        map.current?.jumpTo({center:point, zoom:17})
+        wait(false)
+      }, fail, {timeout:10000, maximumAge:0, enableHighAccuracy:true})
+    } catch {fail()}
+  }
+
+  const supported = status !== 'unsupported'
+  return <section className="rt-view">
+    <div className="rt-map aero-glass" data-map={status}>
+      <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
+      {status === 'offline' && !stops.length && !positioned.current && editable &&
+        <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
+      {!supported && <LocalPlot points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {supported && <div className="rt-map-tools">
+        <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
+          onClick={() => map.current?.easeTo({pitch:tilted ? 0 : PITCH_DEGREES, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
+          {tilted ? '3D' : '2D'}
+        </button>
+        <button type="button" aria-label="Vergrößern" onClick={() => map.current?.zoomIn()}><Plus size={19}/></button>
+        <button type="button" aria-label="Verkleinern" onClick={() => map.current?.zoomOut()}><Minus size={19}/></button>
+        {(points.length > 0 || stops.length > 0) && <button type="button" aria-label="Ganze Strecke zeigen"
+          onClick={() => map.current && frame(map.current, props)}><Maximize size={17}/></button>}
+      </div>}
+      {showLocation && <button className="rt-locate" type="button" disabled={busy} onClick={locate} aria-label="Standort zentrieren">
+        <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+position.accuracy+' m' : 'Standort'}
+      </button>}
+      {status !== 'mapped' ? <div className="rt-state" role="status">
+        {status === 'loading' ? 'Karte lädt …' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}
+      </div> : overview && !stops.length && <div className="rt-state">Ansicht Berlin</div>}
+    </div>
+    {status === 'offline' || !supported ? <div className="rt-retry">
+      <span>{!supported ? 'WebGL fehlt.' : 'Keine Straßen sichtbar.'} {editable ? 'Punkte vor Ort prüfen.' : ''}</span>
+      <button type="button" onClick={() => reset(n => n+1)}><RefreshCw size={15}/>Erneut laden</button>
+    </div> : <div className="rt-attribution">
+      <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · {' '}
+      <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · {' '}
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+    </div>}
+    {notice && <p role="status" className="st-note">{notice}</p>}
+    {change && <>
+      {position && showLocation && <button type="button" className="aero-button" onClick={() => {
+        if (Date.now()-position.sampledAt > OWN_GPS_MAX_FIX_AGE_MS) {locateAt(undefined);warn('Bitte Standort aktualisieren.');return}
+        change([...stops,position.point])
+      }}><MapPinPlus size={17}/>Standort als {stops.length ? 'Wegpunkt' : 'Start'}</button>}
+      <details className="rt-manual">
+        <summary>Wegpunkt per Koordinaten</summary>
+        <form className="st-box aero-glass" onSubmit={event => {
+          event.preventDefault()
+          const parts = manual.trim().split(/[,;\s]+/)
+          const point: Point = [Number(parts[1]), Number(parts[0])]
+          if (parts.length !== 2 || parts.includes('') || !validPoint(point)) {warn('Breiten- und Längengrad prüfen.');return}
+          positioned.current = true
+          change([...stops,point])
+          if (map.current) frame(map.current, {points:[...stops, point]})
+          setManual(''); warn(''); setOverview(false)
+        }}>
+          <label>Breitengrad, Längengrad<input required placeholder="Breite, Länge" value={manual} onChange={event => setManual(event.target.value)}/></label>
+          <button className="aero-button">Wegpunkt hinzufügen</button>
+        </form>
+      </details>
+    </>}
   </section>
 }

@@ -23,7 +23,7 @@ test('style retry restores current GPS radar after the new source exists, not be
  const gps={current:point},writes=[];
  const map={
   getSource(id){assert.equal(id,radarId);return radar;},
-  getZoom:()=>16,getCenter:()=>({lat:48,lng:9}),
+  getStyle:()=>({name:'online'}),getZoom:()=>16,getCenter:()=>({lat:48,lng:9}),
   setStyle(url,options){assert.equal(url,'existing-style');assert.deepEqual(options,{diff:false});styleCalls++;if(throws)throw Error('style failed');radar=null;}
  };
  const mapRef={current:map},callbacks={current:{onTilesLoaded:()=>{loaded++;assert.ok(radar);},onTilesError:()=>errors++,onWideViewChange:()=>{},onCameraChange:()=>{}}};

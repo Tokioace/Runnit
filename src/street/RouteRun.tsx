@@ -1,6 +1,7 @@
 import { useState,useRef,useEffect,useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Flag, Satellite } from 'lucide-react'
+import { keepPracticeTime, onDevice } from './deviceCourses'
 import { api } from './api'
 import { atTime,cumulative,routeTracker,meters,type Fix,type Progress } from './geometry'
 import { MAX_ACCURACY_M,MAX_LIVE_FIX_AGE_MS,isFreshLiveGpsFix } from '../lib/sprintGps'
@@ -18,6 +19,8 @@ type Props={userId?:string,course:Course,ghost?:Entry,duel:boolean}
 type Standing={state:string,opponentMs?:number}
 type Phase='idle'|'waiting'|'running'|'saving'|'finished'|'error'
 export default function RouteRun({course,userId,ghost,duel}:Props){
+  const local=onDevice(course.id)
+  const [accuracy,signal]=useState<number>()
   const [phase,set]=useState<Phase>('idle')
   const [note,warn]=useState('')
   const [share,publish]=useState(false)
@@ -53,7 +56,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   async function start(race?:RouteStart){
     lifetime.current?.abort()
     const c=lifetime.current=new AbortController()
-    set('waiting');warn('GPS wird gesucht …');advance({m:0,ms:0});show(undefined)
+    signal(undefined);set('waiting');warn('GPS wird gesucht …');advance({m:0,ms:0});show(undefined)
     const offset=Date.now()-performance.now()
     const deadline=race?race.epoch-offset:0
     let ended=false,stored=false,beat:number,interval:number
@@ -75,8 +78,18 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
     }
     try{
       if(!navigator.geolocation)throw Error('Standortzugriff nicht verfügbar.')
-      ticket.current=race?.ticket??(await api('routes.start',{id:course.id},c.signal)).id
-      if(c.signal.aborted)return
+      // Request location inside the tap, before any network round trip.
+      // For account runs, only samples received after the start ticket count.
+      ticket.current=race?.ticket||''
+      let ticketReady=local||!!race
+      const settings={enableHighAccuracy:true,maximumAge:0,timeout:15000}
+      const onError=(err:GeolocationPositionError)=>{
+        if(c.signal.aborted||ended)return
+        if(err.code===1)return stop('Standort blockiert. Erlaube den Standort für diese Website und aktiviere auf dem iPhone „Genauer Standort“.')
+        // POSITION_UNAVAILABLE and TIMEOUT can be temporary. The watch
+        // remains active until the start deadline or the live gap limit.
+        if(!fixes.length){anchor=undefined;signal(undefined);warn('GPS kurzzeitig nicht verfügbar. Suche weiter bei A …')}
+      }
       const record=routeTracker(course.points)
       const fixes:Fix[]=[]
       let zero=0,started=0
@@ -98,16 +111,19 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           set('running');warn('')
         },50)
       }
-      const watch=navigator.geolocation.watchPosition(async position=>{
+      const receive=async (position:GeolocationPosition)=>{
+
         if(c.signal.aborted||ended)return
         const {longitude,latitude,accuracy}=position.coords
         const {timestamp}=position
+        if(!fixes.length)signal(Number.isFinite(accuracy)&&accuracy>0?Math.ceil(accuracy):undefined)
+        if(!ticketReady){warn('Standort empfangen. Bestätige den Start …');return}
         const point:Fix['point']=[longitude,latitude]
         const now=performance.now()
         if(document.hidden||duelClockDiscontinuous(offset,Date.now(),now))return stop('Zeitbasis unterbrochen. Keine Wertung.')
         if(!isFreshLiveGpsFix({timestampMs:timestamp,latitude,longitude,accuracyM:accuracy},Date.now()) ||
           !Number.isFinite(accuracy)||accuracy<=0||accuracy>MAX_ACCURACY_M){
-          if(!fixes.length){anchor=undefined;warn('Warte auf einen präziseren GPS-Fix …')}
+          if(!fixes.length){anchor=undefined;warn('Warte auf ein aktuelles Signal mit höchstens ± '+MAX_ACCURACY_M+' m. Aktiviere den genauen Standort und geh ins Freie.')}
           return
         }
         if(!fixes.length){
@@ -138,12 +154,35 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             await new Promise(resolve=>setTimeout(resolve,Math.ceil(race.uncertaintyMs)+3))
             if(c.signal.aborted)return
           }
+          if(local){
+            if(fixes.length<4)throw Error('Zu wenige Messpunkte für den Zieleinlauf.')
+            try{keepPracticeTime(userId,course.id,result.trace,ms);warn('')}
+            catch{warn('Dein Ergebnis konnte in diesem Tab nicht gespeichert werden.')}
+            saveTrace(result.trace);set('finished');return
+          }
           const answer=await api('routes.finish',{id:course.id,ticket:ticket.current,lobby:race?.lobby,fixes,share},c.signal)
           stored=true
           if(!c.signal.aborted){saveTrace(result.trace);show(answer.duel);set('finished')}
         }catch(e){if(!c.signal.aborted)stop(e.message)}
-      },err=>{if(!c.signal.aborted&&!ended)stop(err.code===1?'Standortzugriff verweigert.':'GPS nicht verfügbar. Keine Wertung.')},
-      {enableHighAccuracy:true,maximumAge:0,timeout:15000})
+      }
+      if(!race){
+        const expiry=setTimeout(()=>{
+          if(!c.signal.aborted&&!fixes.length)stop('Kein zuverlässiger Start bei A innerhalb von 45 Sekunden. Bitte erneut versuchen.')
+        },45000)
+        c.signal.addEventListener('abort',()=>clearTimeout(expiry),{once:true})
+      }
+      if(!ticketReady){
+        // Begin the permission prompt on the user's tap. Do not rely on a
+        // stationary watch firing twice if the first fix beats the server.
+        navigator.geolocation.getCurrentPosition(p=>{
+          if(!ticketReady)void receive(p)
+        },e=>{if(e.code===1&&!ticketReady)onError(e)},settings)
+        ticket.current=(await api('routes.start',{id:course.id},c.signal)).id
+        if(c.signal.aborted)return
+        ticketReady=true
+        warn('Warte auf GPS bei A …')
+      }
+      const watch=navigator.geolocation.watchPosition(receive,onError,settings)
       c.signal.addEventListener('abort',()=>navigator.geolocation.clearWatch(watch),{once:true})
     }catch(e){if(!c.signal.aborted)stop(e.message)}
   }
@@ -151,6 +190,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   return <section className="st-stack rt-run">
     <small>STREET ROUTES · {km(course.meters)}</small><h1>{course.name}</h1>
     {done?<>{duel&&standing?.state!=='completed'&&<p role="status">{standing?.state==='aborted'?'Kein Duellergebnis.':'Warte auf die zweite bestätigte Zeit …'}</p>}
+      {local&&<p role="status">{note||'Privates Training · nur in diesem Tab · keine Rangwertung'}</p>}
       <Result path={course.points} userId={userId} routeId={course.id} id={ticket.current} mode="route" ms={step.ms} distance={course.meters} points={trace} opponentMs={standing?.opponentMs??ghost?.ms}/></>:
       <div className="st-box aero-glass">
         {active||phase==='saving'?<>
@@ -168,14 +208,16 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
             <progress max={10} value={count} aria-label="Sekunden bis zum Start"/>
           </div>:<>
           <p>{duel?'Beide starten nach dem gemeinsamen Countdown bei A. Deine Zeit wird deinem Gegner angezeigt.':'Die Uhr startet mit dem ersten genauen GPS-Signal bei A.'} Lass den Bildschirm an und achte auf den Weg.</p>
-          <p>Zur Prüfung sendest du die GPS-Spur nach dem Ziel an den lokalen Testserver. Im Verlauf bleiben nur Zeit und Fortschritt.</p>
-          <label><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>
+          {local?<p>Training in diesem Tab. Die GPS-Messpunkte bleiben auf deinem Gerät.</p>:<p>Zur Prüfung sendest du die GPS-Spur nach dem Ziel an den Testserver. Im Verlauf bleiben Zeit und Fortschritt.</p>}
+          <label className="rt-verify"><input type="checkbox" checked={ready} disabled={busy} onChange={e=>{agree(e.target.checked);if(e.target.checked&&readPref(userId,'audio')==='on')void unlockRaceAudio()}}/> Strecke und Auslauf vor Ort geprüft</label>
           {Boolean(course.public)&&<label><input type="checkbox" disabled={busy} checked={share} onChange={e=>publish(e.target.checked)}/> Zeit und Ghost in der Testwertung öffentlich teilen</label>}
           </>}
         </>}
-        {note&&<p role="status">{note}</p>}
+        {note&&<div role="status" className={'rt-gps '+(accuracy&&accuracy<=MAX_ACCURACY_M?'ready':'')}>
+          <b><Satellite size={18}/>{phase==='error'?'Lauf gestoppt':accuracy?'GPS ± '+accuracy+' m':'GPS · Position suchen'}</b><p>{note}</p></div>}
+        {!busy&&!ready&&(local||userId)&&<p>Bestätige die Streckenprüfung, um den Start freizuschalten.</p>}
         {busy?<button className="aero-button" onClick={()=>stop('Abgebrochen. Keine Wertung.')}>Abbrechen</button>:phase!=='saving'&&
-          (!userId?<Link to="/login" className="aero-cta">Anmelden</Link>:duel?ready&&<RouteLobby routeId={course.id} userId={userId} onStart={start}/>:<button className="aero-cta" disabled={!ready} onClick={()=>start()}><Flag size={19}/>GPS aktivieren &amp; starten</button>)}
+          (!userId&&!local?<Link to="/login" className="aero-cta">Anmelden</Link>:duel?ready&&<RouteLobby routeId={course.id} userId={userId} onStart={start}/>:<button className="aero-cta" disabled={!ready} onClick={()=>start()}><Flag size={19}/>GPS aktivieren &amp; starten</button>)}
       </div>}
     {!busy&&phase!=='saving'&&<Link className="aero-button" to={'/routes?id='+course.id}>Zur Strecke</Link>}
   </section>

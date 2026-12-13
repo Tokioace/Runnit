@@ -1,3 +1,4 @@
+import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../../lib/mapDaylight';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as GLMap, Marker, Popup, setWorkerUrl } from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
@@ -17,13 +18,7 @@ import { HOTSPOT_TEST_CENTERS_SOURCE, HOTSPOT_TEST_CIRCLES, HOTSPOT_TEST_SCENARI
 // Without ?worker&url, production may show a blank map without a build failure.
 setWorkerUrl(workerUrl);
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-const BUILDING_TILES = 'https://tiles.openfreemap.org/planet';
 const RADAR_ID = 'runnit-gps-radar';
-const BUILDING_LAYER_ID = 'runnit-3d-buildings';
-const COUNTRY_GLOW_LAYER_ID = 'runnit-country-boundary-glow';
-const PITCH_DEGREES = 46;
-const BEARING_DEGREES = -13;
 
 type MapCoordinate = { lat: number; lng: number; accuracyMeters?: number; sampledAtMs?: number };
 export type ArcadeVectorRun = ArcadeMapEntry & { location: MapCoordinate };
@@ -90,168 +85,11 @@ function syncRadar(map: GLMap, userCoords: MapCoordinate | null) {
     radarPolygon(userCoords) : { type: 'FeatureCollection', features: [] });
 }
 
-/** Make bright blue-gray streets and visible extruded blocks, not a black raster. */
+/** Make bright streets and the local event layers share one map. */
 function styleArcadeMap(map: GLMap) {
-  for (const layer of map.getStyle().layers ?? []) {
-    const name = layer.id.toLowerCase();
-    try {
-      if (layer.type === 'raster' && name === 'natural_earth') {
-        // Default hillshading gives low-zoom land large grey patches. Preserve
-        // subtle relief while giving the network map its dark arcade contrast.
-        map.setPaintProperty(layer.id, 'raster-opacity',
-          ['interpolate', ['linear'], ['zoom'], 0, 0.035, 3, 0.03, 6, 0.01, 7, 0]);
-      } else if (layer.type === 'line' && name === 'boundary_2') {
-        // The OpenFreeMap Liberty country-border layer (admin_level=2).
-        map.setPaintProperty(layer.id, 'line-color', '#27e9ff');
-        map.setPaintProperty(layer.id, 'line-width',
-          ['interpolate', ['linear'], ['zoom'], 0, 0.65, 2, 0.9, 4, 1.25, 7, 1.65, 10, 1.15, 14, 0.7]);
-        map.setPaintProperty(layer.id, 'line-opacity',
-          ['interpolate', ['linear'], ['zoom'], 0, 0.34, 2, 0.48, 4, 0.66, 7, 0.88, 10, 0.70, 14, 0.33]);
-      } else if (layer.type === 'line' && name === 'boundary_3') {
-        // Internal states are much quieter so countries remain the hierarchy.
-        map.setPaintProperty(layer.id, 'line-color', '#3d8caa');
-        map.setPaintProperty(layer.id, 'line-opacity',
-          ['interpolate', ['linear'], ['zoom'], 4, 0.13, 9, 0.25, 13, 0.13]);
-        map.setPaintProperty(layer.id, 'line-width', 0.85);
-      } else if (layer.type === 'line' && name === 'boundary_disputed') {
-        // Preserve the style's dashed disputed-boundary semantics.
-        map.setPaintProperty(layer.id, 'line-color', '#3aa9c2');
-        map.setPaintProperty(layer.id, 'line-opacity', 0.55);
-      } else if (layer.type === 'line' && name === 'park_outline') {
-        // The bright mint/green perimeter seen around woodland park polygons
-        // is not a country border. Lower its intensity rather than highlighting it.
-        map.setPaintProperty(layer.id, 'line-color', '#285668');
-        map.setPaintProperty(layer.id, 'line-opacity',
-          ['interpolate', ['linear'], ['zoom'], 3, 0, 8, 0.02, 11, 0.10, 15, 0.29]);
-        map.setPaintProperty(layer.id, 'line-width', 0.75);
-      } else if (layer.type === 'fill' && name === 'park') {
-        map.setPaintProperty(layer.id, 'fill-color', '#153544');
-        map.setPaintProperty(layer.id, 'fill-outline-color', '#285665');
-        map.setPaintProperty(layer.id, 'fill-opacity',
-          ['interpolate', ['linear'], ['zoom'], 3, 0.012, 7, 0.04, 10, 0.15, 15, 0.56]);
-      } else if (layer.type === 'fill' && name.startsWith('landcover_')) {
-        const ice = name.includes('ice');
-        const sand = name.includes('sand');
-        const wetland = name.includes('wetland');
-        // Unify forest/grass/sand/wetland/ice silhouettes at far zoom.
-        // At street zoom retain subtle landscape differentiation.
-        if (wetland) map.setPaintProperty(layer.id, 'fill-pattern', null);
-        map.setPaintProperty(layer.id, 'fill-color',
-          ['interpolate', ['linear'], ['zoom'],
-            2, ice ? '#254252' : '#0b2439',
-            9, ice ? '#354f62' : '#133449',
-            14, ice ? '#517283' : sand ? '#30485a' : wetland ? '#17384b' : '#163746']);
-        map.setPaintProperty(layer.id, 'fill-opacity',
-          ['interpolate', ['linear'], ['zoom'], 2, ice ? 0.08 : 0.018, 7, 0.045, 10, 0.15, 14, 0.53]);
-      } else if (layer.type === 'fill' && name.startsWith('landuse_')) {
-        // Residential/industrial and amenities used to remain pale grey;
-        // quiet them down without hiding streets or actual buildings.
-        const residential = name === 'landuse_residential';
-        map.setPaintProperty(layer.id, 'fill-color', ['interpolate', ['linear'], ['zoom'],
-            2, '#0c273d', 9, residential ? '#143348' : '#17394b',
-            14, residential ? '#183b50' : '#214355']);
-        map.setPaintProperty(layer.id, 'fill-opacity',
-          ['interpolate', ['linear'], ['zoom'], 3, 0.012, 7, 0.045, 10, 0.14, 14, 0.56]);
-      } else if (layer.type === 'background') {
-        map.setPaintProperty(layer.id, 'background-color',
-          ['interpolate', ['linear'], ['zoom'],
-            0, '#1c3e53', 2, '#1b3b51', 4, '#1b3c50',
-            7, '#18394e', 10, '#17364c', 13, '#10243d']);
-      } else if (layer.type === 'fill' && /building/.test(name)) {
-        map.setPaintProperty(layer.id, 'fill-color', '#3d5c77');
-        map.setPaintProperty(layer.id, 'fill-opacity', 0.94);
-      } else if (layer.type === 'line' && /road|street|highway|transportation/.test(name)) {
-        const main = /motorway|trunk|primary|main/.test(name);
-        map.setPaintProperty(layer.id, 'line-color', main
-          ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, '#b9d8e9']
-          : ['interpolate', ['linear'], ['zoom'], 3, '#29435e', 8, '#416b86', 12, '#608caa', 16, '#779bb9']);
-        map.setPaintProperty(layer.id, 'line-opacity',
-          main ? ['interpolate', ['linear'], ['zoom'], 3, 0.20, 6, 0.38, 9, 0.68, 12, 0.94, 16, 1]
-            : ['interpolate', ['linear'], ['zoom'], 3, 0.06, 6, 0.12, 9, 0.35, 12, 0.82, 16, 0.96]);
-      } else if (layer.type === 'fill' && name === 'water') {
-        // The Liberty/OpenMapTiles water POLYGON covers seas, lakes and coastlines.
-        // Use its polygon edge, rather than inventing a water LineString layer.
-        // On world/Europe zoom, water must be substantially darker than land.
-        map.setPaintProperty(layer.id, 'fill-color',
-          ['interpolate', ['linear'], ['zoom'],
-            0, '#05101f', 2, '#061425', 4, '#071728',
-            7, '#0a2033', 10, '#0e2940', 13, '#123852']);
-        map.setPaintProperty(layer.id, 'fill-outline-color',
-          ['interpolate', ['linear'], ['zoom'],
-            0, 'rgba(104,213,245,0.56)',
-            3, 'rgba(112,226,250,0.72)',
-            5, 'rgba(113,232,254,0.78)',
-            8, 'rgba(80,205,238,0.42)',
-            11, 'rgba(80,205,238,0.08)',
-            13, 'rgba(80,205,238,0)']);
-      } else if (layer.type === 'fill' && /water/.test(name)) {
-        map.setPaintProperty(layer.id, 'fill-color',
-          ['interpolate', ['linear'], ['zoom'], 2, '#061425', 8, '#0a2033', 13, '#123852']);
-      } else if (layer.type === 'fill' && /park|wood|forest|landcover|grass/.test(name)) {
-        map.setPaintProperty(layer.id, 'fill-color',
-          ['interpolate', ['linear'], ['zoom'], 2, '#102b39', 8, '#113743', 13, '#193b49']);
-      } else if (layer.type === 'symbol' && /label|place|road/.test(name)) {
-        map.setPaintProperty(layer.id, 'text-color', '#bed6e9');
-        map.setPaintProperty(layer.id, 'text-halo-color', '#081a30');
-        map.setPaintProperty(layer.id, 'text-halo-width', 1.4);
-      }
-    } catch {
-      // Optional style layers can have data-driven paint; never break base-map load.
-    }
-  }
-  // Backlit cyan national borders reuse OpenFreeMap's actual boundary data,
-  // never hand-drawn approximations or fictional geometry. The verified
-  // Liberty style provides openmaptiles/boundary and boundary_2.
-  if (map.getSource('openmaptiles') && map.getLayer('boundary_2') &&
-      !map.getLayer(COUNTRY_GLOW_LAYER_ID)) {
-    map.addLayer({
-      id: COUNTRY_GLOW_LAYER_ID,
-      type: 'line',
-      source: 'openmaptiles',
-      'source-layer': 'boundary',
-      filter: ['all',
-        ['==', ['get', 'admin_level'], 2],
-        ['!=', ['get', 'maritime'], 1],
-        ['!=', ['get', 'disputed'], 1],
-        ['!', ['has', 'claimed_by']],
-      ],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': '#17d5ff',
-        'line-width': ['interpolate', ['linear'], ['zoom'],
-          1, 1.5, 3, 2.5, 5, 4, 8, 4.2, 12, 2],
-        'line-opacity': ['interpolate', ['linear'], ['zoom'],
-          1, 0.055, 3, 0.095, 5, 0.17, 8, 0.20, 12, 0.035],
-        'line-blur': 2.4,
-      },
-    }, 'boundary_2');
-  }
-  if (!map.getSource('runnit-buildings-source')) {
-    map.addSource('runnit-buildings-source', { type: 'vector', url: BUILDING_TILES });
-  }
-  if (!map.getLayer(BUILDING_LAYER_ID)) {
-    const firstLabelId = map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id;
-    map.addLayer({
-      id: BUILDING_LAYER_ID,
-      type: 'fill-extrusion',
-      source: 'runnit-buildings-source',
-      'source-layer': 'building',
-      minzoom: 14,
-      paint: {
-        'fill-extrusion-color': [
-          'interpolate', ['linear'],
-          ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height']], 10],
-          0, '#38556f', 70, '#648dad', 200, '#91aec5',
-        ],
-        'fill-extrusion-height': [
-          'interpolate', ['linear'], ['zoom'], 14, 0, 15.5,
-          ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height']], 10],
-        ],
-        'fill-extrusion-base': ['to-number', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.87,
-      },
-    }, firstLabelId);
-  }
+  const offline = map.getStyle().name === 'runnit-local';
+  map.getContainer().classList.toggle('is-offline', offline);
+  if (!offline) styleDaylight(map);
   if (!map.getSource(RADAR_ID)) {
     map.addSource(RADAR_ID, {
       type: 'geojson',
@@ -280,6 +118,7 @@ function styleArcadeMap(map: GLMap) {
   installCommunityLayers(map);
   installRealHotspotHeat(map, COMMUNITY_REAL_SOURCE, 'runnit-community-single-glows');
   installHotspotTestLayers(map);
+  return offline;
 }
 
 /** MapLibre geo clusters use the same race locations as the local HTML pins.
@@ -348,6 +187,7 @@ function markerElement(kind: 'gps' | 'runner' | 'run', color: string, isDemo = f
   el.setAttribute('aria-label', label);
   el.dataset.baseLabel = label;
   if (kind !== 'gps') el.appendChild(markerGlyph(kind));
+  else { el.tabIndex = -1; el.setAttribute('role','img'); }
   return el;
 }
 
@@ -455,6 +295,8 @@ export default function ArcadeMapLibreView({
   const firstGPS = useRef(false);
   const firstIP = useRef(false);
   const previousRecenter = useRef(recenterTick);
+  const recenterDeadline = useRef(0);
+  const [webglRetry, setWebglRetry] = useState(0);
   // A GPS fix may change every second. It must NEVER tear down an open race
   // popup or recreate distant race pins. The popup has its own event location.
   const playerMarkerKey = useMemo(() => JSON.stringify(players.map(person => [
@@ -468,26 +310,33 @@ export default function ArcadeMapLibreView({
 
   useEffect(() => {
     if (!canvasRef.current) return;
-    const map = new GLMap({
-      container: canvasRef.current,
-      style: STYLE_URL,
-      center: finiteCoords(initialCenter) ? [initialCenter.lng, initialCenter.lat] : [0, 22],
-      zoom: initialZoom,
-      pitch: PITCH_DEGREES,
-      bearing: BEARING_DEGREES,
-      maxPitch: 65,
-      attributionControl: { compact: false },
-      cooperativeGestures: false,
-    });
+    let map: GLMap;
+    try {
+      map = new GLMap({
+        container: canvasRef.current,
+        style: STYLE_URL,
+        center: finiteCoords(initialCenter) ? [initialCenter.lng, initialCenter.lat] : [0, 22],
+        zoom: initialZoom,
+        pitch: PITCH_DEGREES,
+        bearing: BEARING_DEGREES,
+        maxPitch: 65,
+        attributionControl: { compact: false },
+        cooperativeGestures: false,
+      });
+    } catch {
+      canvasRef.current.replaceChildren();
+      callbacks.current.onTilesError();
+      return;
+    }
     mapRef.current = map;
     const onStyle = () => {
       if (mapRef.current !== map) return;
       try {
-        styleArcadeMap(map);
+        const offline = styleArcadeMap(map);
         syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);
-        callbacks.current.onTilesLoaded();
+        if (!offline) callbacks.current.onTilesLoaded();
         callbacks.current.onWideViewChange(map.getZoom() <= 11.2);
         const camera = map.getCenter();
         callbacks.current.onCameraChange({ zoom: map.getZoom(), lat: camera.lat, lng: camera.lng });
@@ -497,8 +346,13 @@ export default function ArcadeMapLibreView({
       }
     };
     const onFailure = () => {
-      // A tile or style load failure is not an invented GPS fix.
-      if (mapRef.current === map) callbacks.current.onTilesError();
+      if (mapRef.current !== map) return;
+      callbacks.current.onTilesError();
+      // Keep GPS and local layers usable even if the style itself is offline.
+      // An individual tile failure should preserve the remaining streets.
+      if (!map.getStyle()) {
+        map.setStyle({version:8, name:'runnit-local', sources:{}, layers:[]}, {diff:false});
+      }
     };
     const onZoomEnd = () => callbacks.current.onWideViewChange(map.getZoom() <= 11.2);
     const onCameraIdle = () => {
@@ -515,6 +369,11 @@ export default function ArcadeMapLibreView({
     };
     map.on('style.load', onStyle);
     map.on('error', onFailure);
+    const onPitchEnd = () => {
+      setTilted(map.getPitch() > 0);
+      syncBuildings(map);
+    };
+    map.on('pitchend', onPitchEnd);
     map.on('zoomend', onZoomEnd);
     map.on('moveend', onCameraIdle);
     const updateAtmosphere = () => {
@@ -559,12 +418,13 @@ export default function ArcadeMapLibreView({
       map.easeTo({ center: target, zoom: Math.max(13.2, map.getZoom()), duration: 500 });
     };
     map.on('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
-    const retireHotspotClick = () => { hotspotClickRevision.current++; };
+    const retireHotspotClick = () => { hotspotClickRevision.current++; recenterDeadline.current = 0; };
     map.on('dragstart', retireHotspotClick);
     return () => {
       mapRef.current = null;
       map.off('style.load', onStyle);
       map.off('error', onFailure);
+      map.off('pitchend', onPitchEnd);
       map.off('zoomend', onZoomEnd);
       map.off('moveend', onCameraIdle);
       map.off('zoom', updateAtmosphere);
@@ -585,13 +445,19 @@ export default function ArcadeMapLibreView({
     };
     // Map object intentionally survives sensor polling and result updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [webglRetry]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    const requested = previousRecenter.current !== recenterTick;
+    // A locate tap replaces the watch. Center on an existing position now
+    // and follow the first incoming fix once, unless the user has panned.
+    const followFix = !requested && performance.now() < recenterDeadline.current;
+    if (requested) recenterDeadline.current = performance.now() + 20000;
     if (userCoords && finiteCoords(userCoords)) {
-      if (!firstGPS.current || previousRecenter.current !== recenterTick) {
+      if (!firstGPS.current || requested || followFix) {
+        if (followFix) recenterDeadline.current = 0;
         map.easeTo({ center: [userCoords.lng, userCoords.lat], zoom: Math.max(map.getZoom(), 16), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
         firstGPS.current = true;
       }
@@ -600,7 +466,7 @@ export default function ArcadeMapLibreView({
       firstIP.current = true;
     }
     previousRecenter.current = recenterTick;
-  }, [ready, userCoords?.lat, userCoords?.lng, ipCoords?.lat, ipCoords?.lng, recenterTick, tilted]);
+  }, [ready, userCoords?.lat, userCoords?.lng, userCoords?.sampledAtMs, ipCoords?.lat, ipCoords?.lng, recenterTick]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1225,6 +1091,10 @@ export default function ArcadeMapLibreView({
       hostPopupRef.current = null;
     }
   }, [view]);
+
+  useEffect(() => {
+    if (!mapRef.current && retryTick > 0) setWebglRetry(retryTick);
+  }, [retryTick]);
 
   useEffect(() => {
     // A retry reinitializes the vector style, then style.load rebuilds 3D + radar.

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Flag, Globe, LockKeyhole, MapPin, Pencil, Plus, RotateCcw, Share2, Undo2, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flag, LockKeyhole, MapPin, Pencil, Plus, Share2, Zap, Trash2, Compass, Route, Navigation, LocateFixed } from 'lucide-react'
 import { api } from './api'
-import { meters, lengthOf, type Point, type Progress } from './geometry'
+import RouteEditor from './RouteEditor'
+import { onDevice, practiceCourses, deletePractice } from './deviceCourses'
+import { meters, type Point, type Progress } from './geometry'
 import type { Account } from './Street'
 import { Replay } from './Result'
 import RouteMap from './RouteMap'
@@ -46,68 +48,49 @@ function Directory({userId}:Account){
     api('routes.list',{},c.signal).then(set).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
   },[])
-  const list=rows?.map(r=>({...r,away:here?meters(here,JSON.parse(r.points)[0]):0})).sort((a,b)=>a.away-b.away).filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const saved=useMemo(()=>practiceCourses(userId).map(r=>({name:r.name,id:r.id,owner:r.owner,public:0,meters:r.meters,mine:true,points:JSON.stringify(r.points)})),[userId])
+  const sorted=useMemo(()=>[...saved,...(rows||[])].map(r=>({...r,away:here?meters(here,JSON.parse(r.points)[0]):0})).sort((a,b)=>a.away-b.away),[saved,rows,here])
+  const list=sorted.filter(r=>(!mine||r.mine)&&r.name.toLowerCase().includes(filter.trim().toLowerCase()))
   return <>
+    <div className="rt-titlebar">
+      <Link to="/races" className="aero-glass" aria-label="Zurück zu Rennen"><ArrowLeft size={21}/></Link>
+      <img src="/runnit-metal-logo.svg" alt="RUNNIT"/>
+      <Link to="/map" className="aero-glass" aria-label="1v1 auf der Karte"><Navigation size={20}/></Link>
+    </div>
     <header className="rt-hero aero-glass"><h1>Street<br/>Routes</h1><p>Deine Strecken.<br/>Deine Rekorde.</p></header>
     <div className="rt-switch aero-glass"><Link to="/races"><Zap size={18}/>Sprint</Link><strong><Flag size={18}/>Street Routes</strong></div>
-    <Link className="aero-cta" to={userId?'?create=1':'/login?next=/routes'}><Plus/>Neue Strecke erstellen</Link>
+    <nav className="rt-actions" aria-label="Streckenverwaltung">
+      <Link to="?create=1" className="aero-glass"><Plus size={27}/>Neue Strecke erstellen</Link>
+      <button className="aero-glass" aria-pressed={!mine} onClick={()=>{own(false);search('')}}><Compass size={27}/>Strecken entdecken</button>
+      <button className="aero-glass" aria-pressed={mine} onClick={()=>{own(true);search('')}}><Route size={27}/>Meine Strecken</button>
+    </nav>
     <section className="aero-glass st-box">
-      <div className="rt-switch"><button aria-pressed={!mine} onClick={()=>own(false)}>Entdecken</button><button aria-pressed={mine} onClick={()=>own(true)}>Meine Strecken</button></div>
+      <h2 className="rt-heading"><MapPin size={20}/>{mine?'Meine Strecken':here?'In deiner Nähe':'Strecken entdecken'}</h2>
+      <div className="rt-search">
       <input type="search" aria-label="Strecken suchen" placeholder="Strecken suchen" value={filter} onChange={e=>search(e.target.value)}/>
-      <button className="aero-button" aria-pressed={!!here} onClick={nearby}><MapPin size={16}/>{here?'Entfernung ausblenden':'Nach Nähe sortieren'}</button>
+      <button className="aero-button" aria-label={here?'Entfernung ausblenden':'Nach Nähe sortieren'} aria-pressed={!!here} onClick={nearby}><LocateFixed size={19}/>Nähe</button>
+      </div>
       {locationNote&&<p role="status">{locationNote}</p>}
-      {error?<p role="alert">{error}</p>:!list?<p>Strecken laden …</p>:list.length===0?<p>{mine?'Keine eigene Strecke gefunden.':'Keine passenden öffentlichen oder eigenen Strecken gefunden.'}</p>:null}
+      {error?<p role="alert">{error} Du kannst in diesem Tab trainieren.</p>:!rows&&!saved.length?<p>Strecken laden …</p>:list.length===0?filter?<p>Keine passende Strecke gefunden.</p>:<Link className="rt-first" to="?create=1"><span>{mine?'Noch keine Strecke gespeichert':'Hier ist noch keine Strecke verfügbar'}</span><strong>Deinen ersten Lauf planen <ChevronRight size={17}/></strong></Link>:null}
       {list?.map(r=><Link className="st-row" key={r.id} to={'?id='+r.id}>
-        <Path json={r.points}/><span>{r.name}<small>{km(r.meters)} · {here&&km(r.away)+' entfernt · '}{r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
+        <Path json={r.points}/><span>{r.name}<small>{km(r.meters)} · {here&&km(r.away)+' entfernt · '}{onDevice(r.id)?'dieser Tab':r.public?'öffentlich':'privat'}</small></span><ChevronRight size={18}/>
       </Link>)}
     </section>
-    <Link className="aero-button" to="/map"><MapPin size={18}/>1v1 auf der Karte</Link>
-  </>
-}
-function Editor({course}:{course?:Course}){
-  const [points,move]=useState<Point[]>(course?.points||[])
-  const [name,rename]=useState(course?.name||'')
-  const [publish,toggle]=useState(false)
-  const [busy,lock]=useState(false)
-  const [error,warn]=useState('')
-  const [,navigate]=useSearchParams()
-  async function save(){
-    if(busy)return
-    lock(true);warn('')
-    try{
-      const data=await api('routes.save',{points,name,public:publish,parent:course?.id})
-      navigate({id:data.id},{replace:true})
-    }catch(e){warn(e.message);lock(false)}
-  }
-  return <>
-    <h1>{course?'Neue Version':'Neue Strecke'}</h1>
-    <p className="st-note">Karte vergrößern und Start A, Wegpunkte und Ziel B antippen. Ziehe einen Punkt zum Verschieben. Kartenausschnitte lädt OpenStreetMap.</p>
-    <RouteMap points={points} change={p=>{if(!busy&&p.length<=256)move(p)}}/>
-    <div className="st-duo">
-      <button className="aero-button" disabled={busy||!points.length} onClick={()=>move(points.slice(0,-1))}><Undo2 size={16}/>Zurück</button>
-      <button className="aero-button" disabled={busy||points.length<3||points.length>=256} onClick={()=>move([...points,points[0]])}><RotateCcw size={16}/>Rundkurs</button>
-    </div>
-    <section className="aero-glass st-box">
-      <h2>{km(lengthOf(points))} · {points.length} Punkte</h2>
-      <p>Direkte Linien zwischen Punkten. Setze an jeder Kurve einen Wegpunkt.</p>
-      {points.length>=2&&<Elevation points={points}/>}
-      <label>Streckenname<input maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder="Deine Strecke"/></label>
-      <label className="st-row"><input type="checkbox" disabled={busy} checked={publish} onChange={e=>toggle(e.target.checked)}/>{publish?<Globe/>:<LockKeyhole/>}{publish?'Öffentlich':'Privat'}</label>
-      {publish&&<p role="alert">Alle können den exakten Verlauf und Start und Ziel sehen. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>}
-      <p>Prüfe Zugänglichkeit, Verkehr und Auslauf vor Ort.</p>
-      {error&&<p role="alert">{error}</p>}
-      <button disabled={busy||!name.trim()||points.length<2} onClick={save} className="aero-cta">{busy?'Speichern …':'Strecke speichern'}</button>
-    </section>
+
   </>
 }
 function Detail({course:c,userId}:{course:Course,userId?:string}){
+  const local=onDevice(c.id)
+  const endpoints=useMemo(()=>[c.points[0],c.points[c.points.length-1]],[c.points])
+  const [,navigate]=useSearchParams()
   const [ghost,pick]=useState('')
-  const [tab,view]=useState('Rangliste')
+  const [tab,view]=useState(local?'Verlauf':'Rangliste')
   const [preview,load]=useState<Entry>()
   const [error,warn]=useState('')
   useEffect(()=>{
     warn('');load(undefined)
     if(!ghost)return
+    if(local){load(c.history.find(r=>r.id===ghost));return}
     const request=new AbortController()
     api<Course>('routes.detail',{id:c.id,ghost},request.signal).then(result=>{
       if(!request.signal.aborted)load(result.history.find(r=>r.id===ghost))
@@ -122,27 +105,27 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       window.location.reload()
     }catch(e){warn(e.message)}
   }
-  const personal=c.history.filter(r=>r.user_id===userId)
+  const personal=c.history.filter(r=>r.user_id===(userId||'guest'))
   const board=c.history.filter((r,i,rows)=>r.eligible && rows.findIndex(x=>x.eligible&&x.user_id===r.user_id)===i)
   const rows=tab==='Rangliste'?board:[...personal].sort((a,b)=>b.created-a.created)
   const selected=preview?.id===ghost?preview:undefined
   return <>
-    <div className="st-row"><h1>{c.name}</h1>{userId===c.owner&&<Link aria-label="Neue Version bearbeiten" className="aero-button" to={'?edit='+c.id}><Pencil size={17}/></Link>}</div>
-    <div className="st-note">{km(c.meters)} · {c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · A → B</div>
-    <RouteMap points={c.points}/>
+    <div className="st-row"><h1>{c.name}</h1>{(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-button" to={'?edit='+c.id}><Pencil size={17}/></Link>}</div>
+    <div className="st-note">{km(c.meters)} · {local?'In diesem Tab':c.public?'Öffentlich':'Privat'} · {c.parent?'Neue Version':'Original'} · {meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</div>
+    <RouteMap points={c.points} stops={endpoints}/>
     <Elevation points={c.points}/>
     {board.length>0&&<div className="st-box aero-glass"><small>STRECKENREKORD · TESTWERTUNG</small>
       <button className="st-row" onClick={()=>pick(board[0].id)}><span>{board[0].name}</span><strong>{clock(board[0].ms)}</strong><ChevronRight size={17}/></button>
     </div>}
     {Boolean(c.public)&&<Link className="aero-cta" to={userId?'?run='+c.id+'&duel=1':'/login?next=/routes'}>1v1 · Live-Duell</Link>}
     <div className="st-duo">
-      <Link className="aero-cta" to={userId?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
+      <Link className="aero-cta" to={userId||local?'?run='+c.id+(selected?'&ghost='+ghost:''):'/login?next=/routes'}><Flag size={18}/>{selected?'Gegen Ghost laufen':'Solo starten'}</Link>
       {Boolean(c.public)&&<Link className="aero-button" to={'/rivals?route='+c.id}><Share2 size={16}/>Teilen</Link>}
     </div>
     <section className="st-box aero-glass">
       <h2>{personal.length?'Deine Bestzeit · '+clock(personal[0].ms):'Noch keine eigene Zeit'}</h2>
-      <div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>
-      <p>{tab==='Rangliste'?'Freiwillig geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
+      {!local&&<div className="rt-switch">{['Rangliste','Verlauf'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>view(t)}>{t}</button>)}</div>}
+      <p>{local?'Deine zehn besten Trainingszeiten in diesem Tab':tab==='Rangliste'?'Freiwillig geteilte Bestzeiten · ungeprüfte Testwertung':'Eigene Aufzeichnungen dieser Version'}</p>
       {!rows.length&&<p>Keine Zeiten vorhanden.</p>}
       {rows.map((r,i)=><button className="st-row" key={r.id} onClick={()=>pick(r.id===ghost?'':r.id)} aria-pressed={ghost===r.id}>
         <span>{tab==='Rangliste'?(rows.findIndex(x=>x.ms===r.ms)+1)+'. '+r.name:new Date(r.created).toLocaleDateString('de-DE')}</span><strong>{clock(r.ms)}</strong><ChevronRight/></button>)}
@@ -151,6 +134,7 @@ function Detail({course:c,userId}:{course:Course,userId?:string}){
       {selected&&<><h2>Ghost · {selected.name}</h2>
       <Link className="aero-cta" to={userId?'?run='+c.id+'&ghost='+selected.id:'/login'}>Ghost herausfordern</Link><Replay key={selected.id} path={c.points} userId={selected.user_id} points={selected.points} distance={c.meters} ms={selected.ms}/>{selected.user_id===userId&&Boolean(selected.eligible)&&<button className="aero-button" onClick={()=>withdraw(selected.id)}>Zeit nicht mehr teilen</button>}<button className="aero-button" onClick={()=>pick('')}>Ghost abwählen</button></>}
     </section>
+    {local&&<button className="aero-button" onClick={()=>{if(confirm('Strecke und Trainingszeiten aus diesem Tab löschen?')){deletePractice(userId,c.id);navigate({},{replace:true})}}}><Trash2 size={16}/>Strecke löschen</button>}
     {c.owner===userId&&Boolean(c.public)&&<button className="aero-button" onClick={()=>withdraw()}><LockKeyhole size={18}/>Version privat machen</button>}
   </>
 }
@@ -160,17 +144,24 @@ export default function Streets({userId}:Account){
   const [course,set]=useState<Course>()
   const [error,warn]=useState('')
   useEffect(()=>{
+    window.scrollTo(0,0)
     warn('');set(undefined)
+    if(onDevice(id)){
+      const saved=practiceCourses(userId).find(c=>c.id===id)
+      if(saved)set(saved)
+      else warn('Diese private Strecke ist in diesem Tab nicht mehr verfügbar.')
+      return
+    }
     if(!id)return
     const c=new AbortController()
     api('routes.detail',{id,ghost:q.get('ghost')},c.signal).then(r=>{if(!c.signal.aborted)set(r)}).catch(e=>{if(!c.signal.aborted)warn(e.message)})
     return ()=>c.abort()
-  },[id,q.has('run'),q.get('ghost')])
+  },[id,q.has('run'),q.get('ghost'),q.has('create'),q.has('edit'),userId])
   const active=course&&course.id===id?course:null
   return <main className="aero-page rt-page"><div className="aero-wrap st-stack">
     {(id||q.has('create'))&& !q.has('run')&&<Link to="/routes" className="aero-button rt-back"><ArrowLeft size={17}/>Street Routes</Link>}
     {error?<><p role="alert">{error}</p><Link className="aero-button" to="/routes">Zurück</Link></>:id&&!active?<p role="status">Strecke laden …</p>:
-      q.has('create')||q.has('edit')?userId?<Editor key={id||'new'} course={active}/>:<Link to="/login" className="aero-cta">Anmelden</Link>:
+      q.has('create')||q.has('edit')?<RouteEditor key={id||'new'} userId={userId} course={active}/>:
       q.has('run')&&active?<RouteRun key={q.toString()} course={active} userId={userId} duel={!!active.public&&q.has('duel')} ghost={q.has('duel')?undefined:active.history.find(r=>r.id===q.get('ghost'))}/>:
       active?<Detail course={active} userId={userId}/>:<Directory userId={userId}/>}
   </div></main>
