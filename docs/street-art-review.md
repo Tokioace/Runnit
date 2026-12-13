@@ -350,3 +350,7 @@ Die unabhängige Prüfung identifizierte harte seitliche Bildkanten bei quadrati
 ## V62 · Modus und Distanz
 
 Im Querformat bleibt die Bahn links im Bild, rechts sitzen die Modustasten. Vorher endete das Bild bei 568 × 320 mitten in der Moduswahl. Die Gastansicht setzt den grünen Akzent jetzt auf das tatsächlich ausgewählte Angebot. Nach dem ersten Durchlauf Blasensitz korrigiert und den Zwei-Zeilen-Fuß der Demo separat vermessen.
+
+## V63 · Standortsuche nach Tabwechsel
+
+Die pausierte Suche nutzt den bestehenden Dialog und bietet den expliziten Neustart und eine selbst geplante Strecke an. Die Ansichten bei verweigerter Freigabe und bei Unterbrechung wurden mit 320 und 375 px Breite im lokalen Browser geprüft.
