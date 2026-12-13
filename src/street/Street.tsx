@@ -1,14 +1,14 @@
 import { cityMode } from './city/mode'
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Eye, EyeOff, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Dna, History, LogOut, Settings, GraduationCap, Clapperboard, PlayCircle, Shirt, UserPlus } from 'lucide-react'
 import { useSupabaseUser } from '../hooks/useSupabaseUser'
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './motion/announcer'
 import { stopFans } from './motion/openingAudio'
 import { mountButtonSounds } from './motion/interfaceSound'
 import { useRaceMusic } from '../hooks/useRaceMusic'
 import { configureLobby, mountBackgroundMusic } from '../lib/backgroundMusic'
-import { getAccountDisplayNameError, normalizeDisplayName } from '../lib/accountProfile'
+import { Login, ConfirmLogin, publicDestination, type SignInCheck } from './ui/Login'
 import { decodeGhost,type SprintGhost } from '../lib/sprintGhost'
 import { api, observeSession, sessionEnded } from './api'
 import { getCoach, shouldPlayIntro } from './motion/settings'
@@ -70,55 +70,6 @@ function Invitation({auth}:{auth:ReturnType<typeof useSupabaseUser>}){
   return ghost?<Ghost auth={auth} shared={ghost}/>:<Loading/>
 }
 
-function Login(){
-  const [query]=useSearchParams()
-  const register=query.get('register')==='1'
-  const [error,warn]=useState('')
-  const [busy,lock]=useState(false)
-  const [visible,reveal]=useState(false)
-  const next=query.get('next')
-  const target=next?.startsWith('/') && /^\/[a-z0-9-]+(?:\?[a-zA-Z0-9&=_-]+)?$/.test(next)?next:'/'
-  const [path,search='']=target.split('?')
-  const sprint=path==='/ghost-run'||path==='/map'
-  const mode=path==='/map'?'1v1':new URLSearchParams(search).get('mode')==='ghost'?'Ghost':'Solo'
-  const distance=requestedSprint(search)
-  const back=sprint?'/races?distance='+distance+'&mode='+(mode==='1v1'?'live':mode.toLowerCase()):'/'
-  return <main className="aero-page st-login">
-    <div className="aero-wrap">
-      <Link to={back} className="aero-glass st-back"><ArrowLeft size={18}/>{sprint?'Rennen':'Home'}</Link>
-      <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
-      <form className="aero-glass st-box" onSubmit={async e=>{
-        e.preventDefault()
-        if(busy)return
-        const fd=new FormData(e.currentTarget)
-        const name=normalizeDisplayName(String(fd.get('name')))
-        const invalid=getAccountDisplayNameError(name)
-        if(invalid){warn(invalid);return}
-        warn('');lock(true)
-        try{
-          await api(register?'register':'login',{name,password:fd.get('password')})
-          window.location.replace(target)
-        }catch(e){warn(e.message);lock(false)}
-      }}>
-        <small>WEB-BETA · {sprint?mode+' · '+distance+' m':'STREET RIVALS'}</small>
-        <h1 className="aero-title">{register?'Konto erstellen':'Anmelden'}</h1>
-        <label>Runner-Name<input name="name" autoComplete="username" required minLength={3} maxLength={24} placeholder="Dein Spitzname"/></label>
-        <div className="st-password">
-          <label htmlFor="test-secret">Testpasswort</label>
-          <input id="test-secret" name="password" type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} minLength={8} maxLength={128} required placeholder="Mindestens 8 Zeichen"/>
-          <button type="button" onClick={()=>reveal(!visible)} aria-label={visible?'Passwort ausblenden':'Passwort anzeigen'}>
-            {visible?<EyeOff size={20}/>:<Eye size={20}/>}
-          </button>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy} className="aero-cta">{busy?'Einen Moment …':register?'Konto erstellen':'Anmelden'} <ChevronRight size={18}/></button>
-        <Link className="st-switch" onClick={()=>{warn('');reveal(false)}} to={'/login?register='+(register?'0':'1')+'&next='+encodeURIComponent(target)}>
-          {register?'Ich habe ein Testkonto':'Neues Testkonto'}</Link>
-        <p>Nur Testdaten verwenden. Ein Serverneustart löscht Testkonten und Läufe.</p>
-      </form>
-    </div>
-  </main>
-}
 // The existing profile response includes the same chronological sprint
 // series shown in Form. Keep older snapshots without these fields usable.
 type PersonalStats={
@@ -212,12 +163,8 @@ export default function Street(){
   const ended=useSyncExternalStore(observeSession,sessionEnded)
   const {pathname,search}=useLocation()
   if(!ended)return <Session/>
-  // Never carry private route, room, post or runner IDs to another login.
-  const distance=requestedSprint(search)
+  const target=publicDestination(pathname,search)
   const ghost=pathname==='/ghost-run'
-  const mode=new URLSearchParams(search).get('mode')==='ghost'?'ghost':'solo'
-  const target=pathname==='/map'?'/map?distance='+distance:ghost?
-    '/ghost-run?mode='+mode+'&distance='+distance:'/'
   return <main className="aero-page st-center st-expired">
     <Wordmark/>
     <section className="aero-glass st-box" role="alert">
@@ -254,6 +201,8 @@ function Session(){
   },[pathname])
   useEffect(()=>{ if(pathname!=='/')mark(false) },[pathname])
   if(auth.loading)return <Loading/>
+  const check:SignInCheck|undefined=pathname==='/login'&&!cityMode?window.history.state?.signInCheck:undefined
+  if(check)return <ConfirmLogin check={check} id={auth.user?.id} offline={auth.loadError}/>
   if(auth.loadError)return <main className="aero-page st-center"><p role="alert">Testserver nicht erreichbar.</p><button className="aero-button" onClick={()=>location.reload()}>Erneut versuchen</button></main>
   if(opening)return <Navigate replace to="/intro"/>
   const account={userId:auth.user?.id,name:auth.user?.displayName}

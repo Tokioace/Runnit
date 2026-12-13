@@ -38,7 +38,13 @@
   .st-login .st-box input{min-height:44px;padding-block:9px}
 }
 @media(max-height:500px) and (orientation:landscape) {
-  .st-login.aero-page{--art-height:100svh;background-position:top left,top left;background-size:50% auto,auto 100svh}
+  .st-login.aero-page {
+    --art-height:100svh;
+    background:
+      linear-gradient(90deg,transparent 36%,#021c40 50%),
+      linear-gradient(0deg,#021633 0%,transparent 42%,transparent 86%,#031d40 100%),
+      url('/street/face-off.webp') calc(22vw - 100svh) top / auto 100svh no-repeat,#031d40;
+  }
   .st-login .aero-wrap{width:100%;max-width:920px;display:grid;grid-template-columns:1fr 1.24fr;align-items:start}
   .st-login .st-box{grid-column:2;grid-row:1/3}
   .st-login .st-brand{grid-row:2;align-self:end;margin-top:0;width:85%}
@@ -265,4 +271,18 @@
 @media (max-height:550px) {
   .st-club .st-shortcuts {padding-block:1px}
   .st-entry .st-form {margin-block:3px;padding-block:4px}
+}
+
+.st-confirm.st-login {
+  --art-height:clamp(195px,calc(100svh - 270px),520px);
+  display:grid;align-content:center;
+  padding-bottom:max(12px,env(safe-area-inset-bottom,0px));
+}
+.st-confirm .st-brand {margin-top:calc(var(--art-height) * .67 - 28px)}
+.st-confirm .st-box {border:1px solid #a2edff;text-align:center}
+.st-confirm .st-box>p {font-size:1rem;color:#e5f6ff;line-height:1.35}
+.st-confirm .st-switch {margin:0}
+@media (max-height:500px) and (orientation:landscape) {
+  .st-confirm .aero-wrap {align-items:center}
+  .st-confirm .st-brand {grid-row:1/3;align-self:end;margin:0 auto -6svh}
 }
