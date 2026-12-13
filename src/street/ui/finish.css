@@ -811,3 +811,18 @@ body:has(.st-theater[open]) {overflow:hidden}
     .dark .runnit-ghost-page[data-sprint=finished] .st-result header {--finish-photo:134px}
   }
 }
+
+.st-replay-runner {
+  position:absolute;bottom:4%;left:0;transform:translateX(-50%);
+  width:auto;height:97%;max-width:none;aspect-ratio:1;
+  pointer-events:none;visibility:hidden;
+}
+.st-replay-runner[data-live] {visibility:visible}
+.dark .st-pacer .st-replay-runner[data-live] + .stride {visibility:hidden}
+.st-theater .st-pacer:has([data-live])::before {
+  background:radial-gradient(ellipse,#000828eb,transparent 71%);
+  height:9%;bottom:6%;
+}
+.st-theater .st-replay-runner {
+  filter:drop-shadow(0 1px 2px #011534d4);
+}

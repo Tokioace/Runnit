@@ -8,7 +8,8 @@ assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
 const output=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'replay-'))
 await mkdir(output,{recursive:true})
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
-const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const gpu=process.env.STREET_QA_REPLAY_GL==='1'
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:gpu?['--enable-unsafe-swiftshader']:[]})
 const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},reducedMotion:'reduce',
   isMobile:true,hasTouch:true,serviceWorkers:'block'})
 page.setDefaultTimeout(9000)
@@ -69,6 +70,7 @@ async function closeReplay(escape){
   else await close.tap()
   await dialog.waitFor({state:'hidden'})
   await page.waitForSelector('.st-expand:focus')
+  await page.locator('.st-replay-runner').waitFor({state:'detached'})
   assert.deepEqual(await position(inline),before,'Closing the theater changed the paused replay')
 }
 async function inspect(distance,width,height){
@@ -108,7 +110,35 @@ try{
     assert.equal(paused.pace,'2×')
     assert.ok(Number(paused.ms)>0)
     assert.equal(Number(paused.metres),distance/2)
+    await page.screenshot({path:join(output,'inline-'+distance+'.jpg'),quality:92})
+    if(gpu)await page.emulateMedia({reducedMotion:'no-preference'})
     await openReplay(false)
+    if(gpu){
+      const canvas=large.locator('.st-replay-runner[data-live]')
+      await canvas.waitFor()
+      assert.equal(await large.locator('.stride').isVisible(),false)
+      for(let i=0;i<5;i++){
+        await cuts(large).nth(i).tap()
+        await page.waitForTimeout(110)
+        await large.locator('.st-lane').screenshot({path:join(output,'take-'+distance+'-'+i+'.jpg'),quality:96})
+      }
+      await cuts(large).nth(2).tap()
+      assert.deepEqual(await position(large),paused)
+      await canvas.evaluate(node=>{
+        window.loss=node.getContext('webgl2').getExtension('WEBGL_lose_context')
+        window.loss.loseContext()
+      })
+      await large.locator('.stride').waitFor()
+      assert.deepEqual(await position(large),paused)
+      await page.evaluate(()=>window.loss.restoreContext())
+      await canvas.waitFor()
+      assert.deepEqual(await position(large),paused)
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await large.locator('.stride').waitFor()
+      assert.equal(await canvas.count(),0)
+      await page.emulateMedia({reducedMotion:'no-preference'})
+      await canvas.waitFor()
+    }
     for(const [width,height] of [[320,504],[390,844]]){
       await inspect(distance,width,height)
       assert.deepEqual(await position(large),paused,'Resizing changed the replay')

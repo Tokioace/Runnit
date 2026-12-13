@@ -263,6 +263,10 @@ vec3 details(vec3 c){
   float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
+  if(part==1&&finishKind==.5&&x<=10.){
+    float arm=smoothstep(.35,2.,abs(y-27.+.23*x));
+    return mix(team,navy,.16+.79*arm);
+  }
   if(part==1&&x>10.&&finishKind!=.25){
     if(finishKind==.5){
       if(y<19.7+.033*w*w*.38||y>32.2+.22*w)return navy;
@@ -459,7 +463,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -518,8 +522,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
   // Each runner is one contiguous range. First-person selects a range
   // from the same buffer, without rebuilding the kit or moving the athlete.
   let opponentStart=0;
-  const first=ghost?1:0;
-  for(let n=first;n<3;n++){
+  const first=ghost||replay?1:0;
+  for(let n=first;n<(replay?2:3);n++){
     if(n===2)opponentStart=indices.length;
     const rival=n===2&&!!opponent;
     const look=rival?opponent:userLook;
@@ -528,7 +532,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
     // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
-    const shell=n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
+    const shell=!replay&&n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
     const hair=player?choices.tint[look.tint]:zoe&&!ghost?'#361b1a':'#23141f';
     const singlet=player&&look.top===1;
     const slim=zoe||player&&look.model===1;
@@ -586,7 +590,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
         for(const side of [-1,1]){
           lock(b+1,hair,[5,39,side*15],[0,30,side*23],[-4,13,side*24],[-6,6,side*20],2.7,true);
         }
-      }else if(!player){
+      }else if(!player||replay&&look.hair===0){
         // Zak's short, sharp fan, asymmetric at the hairline.
         for(let i=-3;i<=3;i++){
           const z=i*5,h=64-3*Math.abs(i)+4*Math.cos(i*3);
@@ -732,6 +736,8 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look) {
     }
   }
   const trailStart=indices.length;
+  if(replay)return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),trailStart,
+    opponentStart:trailStart,roadStart:trailStart,gateStart:trailStart,railStart:trailStart,ribbonStart:trailStart,splashStart:trailStart};
   for(let n=first;n<3;n++)for(const side of [-1,1]){
     const tint=pigment(['#01cfff',choices.accent[userLook.accent],opponent?choices.accent[opponent.accent]:'#f330bf'][n]);
     for(let i=0;i<=36;i++){
@@ -828,20 +834,20 @@ function finishTravel(t:number){
   return 1180*t-780*Math.max(0,t-.425)**2+1200*Math.max(0,t-.866)**2;
 }
 
-function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number,lead?:number) {
+function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:number,lead?:number,meters?:number) {
   const walk=shot===6;
   const finish=shot===5;
   const leader=finish&&n===1;
   const elapsed=finish?finishTravel(t)/1370:motionTime(t);
-  const phase=walk?t*.71+[.35,.81,.07][n]:
+  const phase=meters!==undefined?.08+meters/3.8:walk?t*.71+[.35,.81,.07][n]:
     elapsed/[.495,.489,.503][n]+(finish?[.17,.52,.055][n]:[.09,.61,.32][n]);
   const accel=.10+Math.max(0,1-t*.87);
-  const ready=Math.min(1,Math.max(0,-t*3.1));
+  const ready=meters!==undefined?Math.max(0,1-meters/2)**2:Math.min(1,Math.max(0,-t*3.1));
   // The coaches each have a shot at the line. Their lean comes a little
   // later, so all three are still attacking when the silver jacket breaks it.
   const attack=finish?easeBetween(t,leader?.54:.64,leader?.81:.94):0;
   const release=leader?easeBetween(t,.857,1.11):0;
-  const p=walk?victoryPose(phase):filmPose(phase,ready,finish?.21+attack*.94-release*1.98:accel);
+  const p=walk?victoryPose(phase):filmPose(phase,ready,meters!==undefined?Math.max(0,1-meters/16):finish?.21+attack*.94-release*1.98:accel);
   const base=14*n;
   const surge=n===0?-.03:.04;
   const x=lead!==undefined?lead:n===1?0:walk?-87:finish?
@@ -921,7 +927,12 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
 
 // No scene graph or persistent renderer. Each pass is one draw call and the
 // only streamed geometry is a palette of joint transforms.
-export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look){
+export function openReplayTrack(canvas:HTMLCanvasElement,look:Look){
+  const scene=openTrack(canvas,look,false,undefined,true);
+  return scene&&{paint:scene.paintReplay,close:scene.close};
+}
+
+export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look,replay=false){
   const opponent=ghost?opponentLook:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
@@ -941,7 +952,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay);
   const data=gl.createBuffer(),elements=gl.createBuffer();
   if(!data || !elements){
     gl.deleteBuffer(data);
@@ -1106,7 +1117,33 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const end=opponent?trailStart:opponentStart;
     gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
   };
-  return {paint,paintGhost,close(){
+  // The trace owns horizontal position. Distance also drives the joints
+  // and camera, so pausing or seeking does not advance another clock.
+  const paintReplay=(meters:number,total:number)=>{
+    const phase=pose(joints,twist,1,meters/7,3,0,meters);
+    gl.uniform2fv(angles,twist);
+    gl.uniform3f(cadence,0,phase,0);
+    const launch=1-easeBetween(meters,0,5);
+    const pan=easeBetween(meters/total,0,1);
+    // Keep the chest visible along the straight. Swing behind only
+    // when the runner crosses the last marked sector.
+    const angle=.76-.27*pan-.71*easeBetween(meters/total,.72,1);
+    const here:Vector=[640*Math.sin(angle),144+55*pan,640*Math.cos(angle)];
+    const f=unit([19-9*launch-here[0],193-21*launch-here[1],-here[2]]);
+    const right=unit(cross(f,[0,1,0])),up=cross(right,f);
+    gl.uniform3fv(eye,here);
+    gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
+    gl.uniform2f(focal,2.88,2.88);
+    gl.uniform4fv(bones,joints);
+    // Use the close-up materials but never trigger the film's winner pose.
+    gl.uniform1f(take,5);
+    gl.uniform1f(distance,0);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(pass,2);
+    gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+  };
+  return {paint,paintGhost,paintReplay,close(){
     gl.deleteBuffer(data);
     gl.deleteBuffer(elements);
     gl.useProgram(null);

@@ -112,3 +112,17 @@ test('each cinematic leg has a continuous weighted knee from the calf to the thi
     }
   }
 })
+
+test('expanded replay allocates one player without rival, trail, gate or road geometry',()=>{
+  for(const look of [initialLook,switchModel(initialLook,1)]){
+    const kit=introKit(look,false,undefined,true);
+    const count=kit.vertices.length/10;
+    assert.ok(count>0&&count<65536);
+    assert.ok(kit.vertices.every(Number.isFinite));
+    assert.ok(kit.vertices.every((value,i)=>i%10!==9||value>=14&&value<28));
+    assert.ok(kit.indices.length>0&&kit.indices.every(i=>i<count));
+    assert.equal(kit.indices.length,kit.trailStart);
+    assert.equal(kit.trailStart,kit.roadStart);
+    assert.ok(count<introKit(look,false).vertices.length/20);
+  }
+});

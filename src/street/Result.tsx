@@ -7,6 +7,7 @@ import { api, sessionOwner, sessionSignal, StreetError } from './api'
 import FormGraph from './social/FormGraph'
 import ResultCard from './ui/ResultCard'
 import Runner from './motion/Runner'
+import ReplayRunner from './motion/ReplayRunner'
 import { Badge, comparisonTime, duelRequestPath, type Person } from './social/shared'
 import RouteTrace from './RouteTrace'
 import { atTime,type Progress,type Point } from './geometry'
@@ -50,7 +51,7 @@ function crossing(points:Progress[],distance:number,ms:number,m:number){
 const Athlete=memo(Sprinter)
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
-function SprintLane({userId,m,distance,goTo}:{userId:string,m:number,distance:number,goTo:(m:number)=>void}){
+function SprintLane({userId,m,distance,goTo,expanded}:{expanded:boolean,userId:string,m:number,distance:number,goTo:(m:number)=>void}){
   const rig=useRef<HTMLDivElement>(null)
   const outfit=useMemo(()=>getLook(userId),[userId])
   // Horizontal position is trace data. The joint cycle is an illustration,
@@ -72,6 +73,7 @@ function SprintLane({userId,m,distance,goTo}:{userId:string,m:number,distance:nu
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+fraction*100+'%)'}} ref={rig}>
+        {expanded&&<ReplayRunner look={outfit} m={m} distance={distance}/>}
         <Athlete athlete={outfit}/>
       </div>
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -159,7 +161,7 @@ export function Replay({points,distance,ms,userId,path,mode}:Pick<Run,'path'|'po
   const readout=<span>{replayTime(elapsed)} · {replayDistance(m)}</span>
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
-      <SprintLane userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
+      <SprintLane expanded={expanded>0} userId={userId} m={m} distance={distance} goTo={jumpDistance}/>
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
           const next=splits[index+1]
