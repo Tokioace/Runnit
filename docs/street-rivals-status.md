@@ -1,14 +1,19 @@
 # RUNNIT Street Rivals · Übergabe der isolierten Web-Beta
 
-Stand 13. Dezember 2026 · V163 · Code der Web-App `8839574d` · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 13. Dezember 2026 · V164 · Code der Web-App `7c0c0fec` · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V163
+## Aktueller Prüfstand V164
+
+- Der Gesichtsschnitt bestimmt nun Lidöffnung, Augenwinkel und Brauen. Nach unabhängiger Kritik an der zu strengen Mimik wurden bei zwei Varianten die inneren Brauenenden angehoben. Sechs Köpfe frontal und halbseitlich mit und ohne Visier verglichen. Halsübergang ohne neue Lücke in diesen Ansichten.
+- Vier Bildschirmgrößen, Zubehör und gespeicherte Porträts, WebGL-Wiederherstellung, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Browser mit Softwaregrafik, keine echte iPhone-Abnahme.
+- Nächster Schritt im isolierten Zweig ist ein erreichbares Rangziel auf Home für Läufer außerhalb der ersten drei Zeilen.
+
+## V163
 
 - Bei Undercut und Kurz verschwinden die geraden Ansatzkanten hinter fünf versetzten Strähnen. Beide Körpermodelle frontal und seitlich in zwei Entwurfsrunden im 3D-Creator überprüft. Gespeicherte lokale Porträtbilder werden beim nächsten Speichern erneuert.
 - Wiederherstellung und Neuausrichtung, Größenlimit des 16-Bit-Indexpuffers, TypeScript, beide Builds, 1.784 lokale Tests und zehn paketierte API-Tests bestanden. Keine echte iPhone-Abnahme.
-- Nächster Schritt im isolierten Zweig ist die visuelle Kontrolle der drei Gesichtsschnitte ohne Visier und ihrer Übergänge zum Hals.
 
 ## V162
 
@@ -852,7 +857,7 @@ Die fünf Arbeitsstränge wurden integriert. Für den Kontostand gibt es hier ke
 
 ## Lokal nachvollziehen
 
-Für die inkrementellen Bundles V15 bis V163 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
+Für die inkrementellen Bundles V15 bis V164 ist der lokale V14-Commit `12bd16b6f1a46ccf107d9f8dfe08e2704b25a9eb` Voraussetzung. In den Befehlen den tatsächlichen Dateinamen einsetzen. Basis des ursprünglichen Git-Bundles ist `e9da9682030051a2d1bd31ba4f3fe7c1fad80f94` aus PR #913. Der bestehende Experiment-Commit `d5493deb` ist enthalten. In einer separaten Kopie des Repositories mit vorhandener Basis ausführen. Die Installation und Builds gehören in ein frisches Arbeitsverzeichnis, da im Repository auch ältere generierte Dateien liegen.
 
 ```bash
 git bundle verify /pfad/RUNNIT-Street-Rivals.bundle

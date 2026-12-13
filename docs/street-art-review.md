@@ -754,3 +754,7 @@ Im Browservergleich bleiben Ansicht und Framing bei simulierter Wiederherstellun
 ## V163 · Haaransatz im 3D-Creator
 
 Gerade Ansatzkante bei beiden Körpermodellen. Die erste Runde mit fünf ähnlichen Spitzen wirkte zu symmetrisch. In der zweiten sind Richtung, Breite, Länge und Ansatz an der Stirn versetzt. Der Kurzschnitt lässt mehr Stirn frei. Verglichen bei gleicher Kameraposition und im Seitenwinkel. Lokale Vorschaubilder bereits gespeicherter Looks bleiben erhalten.
+
+## V164 · Persönliche Augenpartie
+
+Markant bleibt fokussiert, Oval öffnet die Augen, Schmal bekommt stärker ansteigende äußere Lidwinkel. Die Pupillen bleiben am Zentrum der Verformung und der Lichtreflex folgt der Studiobeleuchtung. Die Prüfung des ersten Entwurfs zeigte zu strenge Brauen bei zwei der lächelnden Gesichter. Die zweite Runde hebt sie zur Nasenwurzel hin an. Die Textur nutzt die bestehende Geometrie, die Vorschau und das Profilbild. Keine zusätzliche Texturdatei.
