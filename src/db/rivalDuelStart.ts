@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
 import { isCurrentRivalPlan, type RivalDuelPlan } from './rivalDuelPlans.ts';
+import { readActiveDuelId } from '../lib/activeDuelStorage.ts';
 import { hasPendingDuelFinish } from '../lib/pendingDuelFinish.ts';
 import { duelClockDiscontinuous } from '../lib/duelClock.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
@@ -89,11 +90,12 @@ export async function rivalDuelStart(client:SupabaseClient,{userId,session,signa
     if ((action!=='arrive' && action!=='leave') || !uuid(attemptId) || attemptId[14]!=='4' ||
         !generationOk(generation) || last?.generation!==generation ||
         (last.nonce && last.nonce!==attemptId) || (action==='arrive' && !last.idle) ||
-        (!last.idle && !last.nonce)) throw failed();
+        (action==='leave' && !last.nonce)) throw failed();
     write={action,attemptId,generation};
   }
   const checkArrival=()=>{
-    if (write?.action==='arrive' && (Math.abs(slot-Date.now())>=hour || hasPendingDuelFinish(userId))) throw failed();
+    if (write?.action==='arrive' && (Math.abs(slot-Date.now())>=hour ||
+        hasPendingDuelFinish(userId) || readActiveDuelId(userId))) throw failed();
   };
   checkArrival();
   const task=new AbortController();

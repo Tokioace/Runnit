@@ -52,10 +52,11 @@ async function checkIn(route,args){
   if(action==='arrive'){
     assert.equal(attempt,undefined)
     assert.match(args.p_attempt_id,/^[a-f0-9-]{14}4[a-f0-9-]{21}$/)
-    if(delayed && generation===1)assert.equal(args.p_attempt_id,delayed)
+    if(delayed)assert.equal(args.p_attempt_id,delayed)
     attempt=args.p_attempt_id
     privateTokens.push(attempt)
   }
+  if(action==='leave' && !attempt)attempt=delayed
   if(action==='arrive'||action==='leave'){
     assert.ok(attempt)
     Object.assign(input,{p_generation:generation,p_attempt_id:attempt})
@@ -63,18 +64,18 @@ async function checkIn(route,args){
   assert.deepEqual(args,input)
   assert.equal(route.request().headers()['x-client-info'],'runnit/sprint-60-v1')
   arrivals.push(action)
-  if(action==='leave'){generation++;attempt=undefined}
+  if(action==='leave'){generation++;attempt=undefined;delayed=undefined}
   // First attempt did not arrive. A probe must not cause an automatic
   // retry. The next explicit attempt commits but its response is lost.
-  if(action==='arrive' && !delayed){
+  if(action==='arrive' && !delayed && generation<=2){
     delayed=attempt
     attempt=undefined
     return route.fulfill({status:502,json:{message:'offline'}})
   }
   // A fresh generation receives a match
   // on the next authorized read, without another arrival or a Ready call.
-  if(action==='arrive' && generation===1)return route.fulfill({status:502,json:{message:'offline'}})
-  if(action==='probe' && generation===2 && attempt)paired=true
+  if(action==='arrive' && generation===2)return route.fulfill({status:502,json:{message:'offline'}})
+  if(action==='probe' && generation===3 && attempt)paired=true
   const state=paired?'matched':attempt?'waiting':'idle'
   return route.fulfill({json:{ok:true,state,generation:paired?null:generation,
     ttl_ms:state==='waiting'?75000:0,duel_id:paired?duelId:null}})
@@ -289,11 +290,20 @@ try {
   await button('Check-in prüfen').waitFor()
   assert.deepEqual(arrivals,['probe','arrive'])
   await button('Check-in prüfen').click()
-  await button('Ich bin vor Ort').waitFor()
+  const leave=button('Check-in zurückziehen')
+  const retry=button('Erneut einchecken')
+  await retry.waitFor()
+  await leave.waitFor()
   assert.deepEqual(arrivals,['probe','arrive','probe'])
+  await capture('check-in-delayed',leave)
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.equal(await leave.count(),0)
+  assert.deepEqual(arrivals,['probe','arrive','probe','leave'])
   await button('Ich bin vor Ort').click()
   await button('Check-in prüfen').click()
-  const leave=button('Check-in zurückziehen')
+  await retry.click()
+  await button('Check-in prüfen').click()
   await leave.waitFor()
   await capture('arrived',leave)
   await leave.click()
@@ -304,7 +314,7 @@ try {
   await lobby.waitFor({timeout:12000})
   await capture('matched',lobby)
   assert.equal(await lobby.getAttribute('href'),'/map?view=list')
-  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','arrive','leave','arrive'])
+  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','leave','arrive','arrive','leave','arrive'])
   assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),duelId)
   await noStoredPlan()
   await chooseAccount(owner)

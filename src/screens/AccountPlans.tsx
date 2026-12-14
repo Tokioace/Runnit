@@ -97,6 +97,16 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
     };
   },[request,session]);
 
+  // Refresh at both check-in boundaries even if the next routine tick is
+  // still 15 seconds away. A throttled web view re-reads the plan on resume.
+  useEffect(()=>{
+    if(!plan?.slot)return;
+    const edge=[plan.slot-3600000+1,plan.slot+3600000].find(time=>time>now);
+    if(!edge || edge-now>15000)return;
+    const timer=window.setTimeout(()=>tick(Date.now()),Math.max(1,edge-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[now,plan]);
+
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
   const mine=plan?.host_id===userId;
   const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
@@ -140,7 +150,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
           <button className="aero-cta" disabled={!times||busy}>Anfrage senden</button>
         </div>
       </form>}
-      {plan===null && <Link className="aero-button" to="/map?view=list">Aktives Duell suchen</Link>}
+      {(plan===null || (elapsed && checkIn)) && <Link className="aero-button" to="/map?view=list">Aktives Duell suchen</Link>}
       {elapsed ? <p role="status">Der Termin ist abgelaufen. Bitte aktualisieren.</p> : plan && <>
         <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>

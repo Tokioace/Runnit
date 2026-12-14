@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { rivalDuelPlans, isCurrentRivalPlan } from '../src/db/rivalDuelPlans.ts';
-import { rivalDuelStart, RivalStartDenied, RivalStartUnavailable } from '../src/db/rivalDuelStart.ts';
+import { rivalAttemptId, rivalDuelStart, RivalStartDenied, RivalStartUnavailable } from '../src/db/rivalDuelStart.ts';
 
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const owner=id(1),peer={id:id(2),name:'Runner',state:'accepted',version:id(3)};
@@ -153,8 +153,17 @@ test('fresh idle generation and exact local nonce fence writes, including leave 
   for(const command of [null,{...arrive,generation:4},{...arrive,action:'renew'},
       {...arrive,attemptId:id(1).replace('4000','1000')},{...arrive,latitude:10}])
     await assert.rejects(f.run(command));
+  await assert.rejects(f.run(leave)); // No local arrival to revoke.
+  f.answer={status:502,data:null,error:{message:'fixture'}};
+  await assert.rejects(f.run(arrive));
+  f.answer=reply(idle);
+  await f.run();
+  assert.equal(rivalAttemptId(f.scope.session,peer,f.plan,5),arrive.attemptId);
+  await assert.rejects(f.run({...leave,attemptId:id(9)}));
   f.answer=reply({...idle,generation:6});
   assert.equal((await f.run(leave)).generation,6);
+  assert.equal(rivalAttemptId(f.scope.session,peer,f.plan,5),undefined);
+  assert.equal(rivalAttemptId(f.scope.session,peer,f.plan,6),undefined);
   await assert.rejects(f.run(arrive));
   f.answer=reply({...waiting,generation:6});
   const next={...arrive,attemptId:id(9),generation:6};
@@ -163,7 +172,7 @@ test('fresh idle generation and exact local nonce fence writes, including leave 
   await assert.rejects(f.run({...leave,generation:6}));
   t.mock.timers.tick(90001);
   await flush();
-  assert.deepEqual(f.actions(),['probe','leave','arrive']);
+  assert.deepEqual(f.actions(),['probe','arrive','probe','leave','arrive']);
   f.answer=reply({...idle,generation:7});
   assert.equal((await f.run({...next,action:'leave'})).generation,7);
 });
@@ -206,6 +215,28 @@ test('idle after an ambiguous arrival only permits an explicit retry with the or
   f.answer=reply(waiting);
   assert.equal((await f.run(arrive)).state,'waiting');
   assert.deepEqual(f.calls[3].args,f.calls[1].args);
+});
+
+test('a duel discovered during verification stops arrival but still allows recovery and withdrawal',async t=>{
+  const f=await setup(t);
+  const key='runnit:active-duel:v1:'+owner;
+  await f.run();
+  f.answer={status:502,data:null,error:{message:'fixture'}};
+  await assert.rejects(f.run(arrive));
+  f.answer=reply(idle);
+  await f.run();
+  f.client.auth.getUser=async()=>{
+    f.storage.set(key,id(10));
+    return {data:{user:{id:owner}},error:null};
+  };
+  await assert.rejects(f.run(arrive));
+  assert.deepEqual(f.actions(),['probe','arrive','probe']);
+  f.answer=reply(waiting);
+  await f.run();
+  f.answer=reply({...idle,generation:6});
+  await f.run(leave);
+  assert.deepEqual(f.actions(),['probe','arrive','probe','probe','leave']);
+  assert.equal(f.storage.get(key),id(10));
 });
 
 test('a pending finish, unavailable storage or a time outside the open ±1h window prevents arrival',async t=>{
