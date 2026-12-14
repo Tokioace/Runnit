@@ -17,6 +17,9 @@ import '../street/street.css';
 import '../street/routes.css';
 import '../styles/streetRoutes.css';
 
+const communityEnabled = import.meta.env.VITE_SHARED_COURSES_TEST === 'true';
+const SharedRoutes = lazy(() => import('./SharedRoutes'));
+const Publication = lazy(() => import('./SharedRoutes').then(m => ({default:m.Publication})));
 const Editor = lazy(() => import('../street/RouteEditor'));
 const Training = lazy(() => import('./AccountRouteTraining'));
 const RouteMap = lazy(() => import('../street/RouteMap'));
@@ -39,6 +42,13 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
     return <Navigate to="/routes" replace />;
   const id = query.get('run') ?? query.get('edit') ?? query.get('id');
   const editing = query.has('create') || query.has('edit');
+  if (query.has('discover') || id?.startsWith('shared-')) {
+    if (!communityEnabled || editing || (query.has('discover') && id !== null)) return <Navigate to="/routes" replace />;
+    return <Suspense fallback={<p role="status">Strecken laden …</p>}>
+      <SharedRoutes key={JSON.stringify([userId,id,training])} userId={userId} sessionSignal={sessionSignal}
+        beginAccountMutation={beginAccountMutation} id={id} training={training}/>
+    </Suspense>;
+  }
   return <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
     id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
 }
@@ -52,7 +62,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const [remote, setRemote] = useState<DraftCourse[]>([]);
   const cards = useMemo(() => [
     ...courses.map(c => courseCard(c, 'Entwurf', true)),
-    ...remote.map(c => courseCard(c, 'privat', true)),
+    ...remote.map(c => courseCard(c, 'eigene Version', true)),
   ], [courses,remote]);
   const [storage, setStorage] = useState<StorageState>('loading');
   const [revision, retry] = useState(0);
@@ -138,18 +148,20 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           accountStorage={storage} saveRoute={storage === 'ready' ? writePrivate : undefined}
           saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
-          <CourseHeading course={course} visibility={local?'Entwurf':'Privat'} editable/>
+          <CourseHeading course={course} visibility={local?'Entwurf':'Eigene Version'} editable/>
           <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
           <Elevation points={course.points} sessionSignal={sessionSignal}/>
-          <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
+          <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'In deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
+          {communityEnabled && !local && !confirm && <Publication course={course} userId={owner}
+            sessionSignal={sessionSignal} beginAccountMutation={beginAccountMutation}/>}
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
-            <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese private Version unwiderruflich aus deinem Konto löschen?'}</p>
+            <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese Version und ihre Freigabe unwiderruflich löschen?'}</p>
             <button type="button" className="aero-button" disabled={removing} onClick={()=>{setConfirm(false);setError('')}}>Behalten</button>
             <button type="button" className="aero-button" disabled={removing} onClick={remove}>Endgültig löschen</button>
             {error && <p role="alert">{error}</p>}
           </section> : <button type="button" className="aero-button" onClick={()=>setConfirm(true)}><Trash2 size={18}/> {local?'Entwurf löschen':'Version löschen'}</button>}
-        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal}
+        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal} discover={communityEnabled && storage==='ready'}
           waiting={!cards.length && (storage==='loading'||storage==='failed') ? notice : null}>
           {!!cards.length && notice}
           {!cards.length && storage==='unavailable' && notice}

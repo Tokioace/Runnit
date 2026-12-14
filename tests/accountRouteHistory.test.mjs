@@ -219,3 +219,12 @@ test('EXPLORER derives once from completed opt-in training and never changes spr
   assert.equal(pinRouteAward(login.signal,true),false);
   assert.deepEqual(routeAward(login.signal),{earned:false,pinned:false});
 });
+
+test('sharing an immutable route never mixes its training history with a private identifier',()=>{
+ const session=signal()
+ const id=crypto.randomUUID()
+ const version={id:'shared-'+id,meters:100}
+ finish(session,version)
+ assert.equal(readRouteHistory(session,version).best.ms,10000)
+ for(const prefix of ['','local-'])assert.equal(readRouteHistory(session,{id:prefix+id,meters:100}).best,undefined)
+})

@@ -32,6 +32,7 @@ export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
  const flags={
+  VITE_SHARED_COURSES_TEST:mode==='internal-beta'?'false':'true',
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
   VITE_LEGAL_PAGES_ENABLED:'false',
   VITE_IOS_PREVIEW_SMOKE:mode==='offline'||(mode==='test'&&env.RUNNIT_BUILD_SIMULATOR==='true'&&env.RUNNIT_BUILD_TESTFLIGHT==='false')?'true':'false',

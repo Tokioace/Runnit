@@ -10,7 +10,7 @@ export default function CourseHeading({course:c,visibility,editable}:{
 }) {
   return <header className="rt-route-title">
     <div className="rt-titlebar">
-      <Link to="/routes" aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
+      <Link to={c.id.startsWith('shared-')?'/routes?discover=1':'/routes'} aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
       <RouteTitle name={c.name} visibility={visibility}/>
       {editable&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+encodeURIComponent(c.id)}><Pencil size={18}/></Link>}
     </div>

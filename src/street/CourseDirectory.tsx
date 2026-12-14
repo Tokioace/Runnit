@@ -19,10 +19,9 @@ export function courseCard(course:{id:string,name:string,meters:number,points:Po
     loop:isClosedCourse(points)}
 }
 
-// Only personal courses are available in the regular app. Keep the original
-// directory and search controls without exposing that session to demo storage.
-export default function CourseDirectory({cards,sessionSignal,waiting,children}:{
-  cards:Card[],sessionSignal?:AbortSignal,waiting?:ReactNode,children?:ReactNode
+// The shared directory gets only explicitly published versions, never private rows.
+export default function CourseDirectory({cards,sessionSignal,waiting,children,community=false,discover=false}:{
+  cards:Card[],sessionSignal?:AbortSignal,waiting?:ReactNode,children?:ReactNode,community?:boolean,discover?:boolean
 }){
   const [filter,search]=useState('')
   const [alternate,select]=useState(false)
@@ -31,7 +30,7 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children}:{
   const sorted=useMemo(()=>cards.map(r=>({...r,away:here?meters(here,r.start):0})).sort((a,b)=>a.away-b.away),[cards,here])
   const term=filter.trim().normalize().toLowerCase()
   const list=sorted.filter(r=>(!alternate||(account?r.loop:r.mine))&&r.name.normalize().toLowerCase().includes(term))
-  const primary=account?'Meine Strecken':'Strecken entdecken'
+  const primary=community?'Community-Strecken':account?'Meine Strecken':'Strecken entdecken'
   const secondary=account?'Rundkurse':'Meine Strecken'
   return <>
     <header className="rt-hero">
@@ -52,6 +51,9 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children}:{
       <button className="aero-glass" aria-pressed={!alternate} onClick={()=>{select(false);search('')}}><Compass size={27}/>{primary}</button>
       <button className="aero-glass" aria-pressed={alternate} onClick={()=>{select(true);search('')}}><Route size={27}/>{secondary}</button>
     </nav>
+    {(discover||community)&&<Link className="aero-button rt-discover" to={community?'/routes':'?discover=1'}>
+      <Compass size={19}/>{community?'Meine Strecken':'Community-Strecken'}
+    </Link>}
     <section className="aero-glass st-box rt-directory">
       <h2 className="rt-heading"><MapPin size={20}/>{alternate?secondary:here?'In deiner Nähe':primary}</h2>
       <div className="rt-search">

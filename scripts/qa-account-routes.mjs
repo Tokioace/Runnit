@@ -95,6 +95,9 @@ try {
             return route.fulfill({json:owned?[row]:[]})
           }
         }
+        if (enabled && req.method()==='POST' && path==='/rest/v1/rpc/shared_courses' &&
+            isDeepStrictEqual(req.postDataJSON(),{p_action:'mine',p_id:null,p_course:null}))
+          return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing sharing interface'}})
         if (enabled && current===owner && req.method()==='POST' && path==='/rest/v1/rpc/save_private_course') {
           const body = req.postDataJSON()
           if (optedIn && ++writes===1 && /^[a-f0-9-]{36}$/.test(body.p_id) &&

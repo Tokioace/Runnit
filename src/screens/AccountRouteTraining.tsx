@@ -30,6 +30,7 @@ type Props = {
   userId: string;
   sessionSignal: AbortSignal;
   beginAccountMutation: () => () => void;
+  verifyAccess?: (signal: AbortSignal) => Promise<boolean>;
 };
 
 const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:document.visibilityState==='visible'});
@@ -38,7 +39,7 @@ const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
 const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
-export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation}: Props) {
+export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation, verifyAccess}: Props) {
   const [remember, setRemember] = useState(false);
   const [recorded, setRecorded] = useState(false);
   const [challenge, setChallenge] = useState(false);
@@ -174,6 +175,12 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     try {
       assertCurrent = beginAccountMutation();
       if (!valid() || !await identity()) return;
+      if (verifyAccess) {
+        issue = 'Streckenfreigabe nicht bestätigt. Öffne die Strecke erneut.';
+        const available = await verifyAccess(signal);
+        if (!valid()) return;
+        if (!available) return reset(issue);
+      }
       issue = 'Duellprüfung fehlgeschlagen. Prüfe deine Verbindung.';
       const {data, status, error} = await withRequestDeadline(s => supabase.from('duels')
         .select('id').or(`host_user_id.eq.${userId},challenger_user_id.eq.${userId}`)

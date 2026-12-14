@@ -71,7 +71,7 @@ export function createRouteRecorder(
   signal: AbortSignal, {id, meters}: Version, attempt: AbortSignal,
 ): (state: RouteTrainingState) => boolean {
   if (signal.aborted || attempt.aborted || typeof id !== 'string' ||
-      !/^(?:local-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) ||
+      !/^(?:local-|shared-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) ||
       !Number.isFinite(meters) || meters < 50 || meters > 50000) return () => false;
 
   const session = sessionFor(signal);

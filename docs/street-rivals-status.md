@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V241 · Zielzeit und Streckenende · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V242 · Freigaben für Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V241
+## Aktueller Prüfstand V242
+
+[Freigaben für Street Routes](street-qa.md#freigaben-für-street-routes-ab-v242) ergänzt die ausdrückliche Freigabe einer privaten Version, Suche, Meldung und Widerruf ausschließlich für den Testaufbau. Der interne Betabuild bleibt davon getrennt.
+
+## V241
 
 [Zielzeit und Streckenende](street-qa.md#zielzeit-und-streckenende-ab-v241) zeigt nach dem Neustart noch offene Zielzeiten und trennt im Streckeneditor nahe Start- und Zielpunkte. Alle fünf PR-Workflows für V240 waren erfolgreich.
 

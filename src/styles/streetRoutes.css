@@ -32,3 +32,12 @@
   .account-routes .rt-editor .rt-summary:has(.rt-storage){gap:4px;padding-block:7px}
   .account-routes .rt-editor .rt-summary:has(.rt-storage) p{font-size:.875rem;line-height:1.2}
 }
+.account-routes .rt-sharing{display:grid;gap:10px;line-height:1.35}
+.account-routes .rt-sharing strong{display:flex;align-items:center;justify-content:center;gap:8px}
+.account-routes .rt-sharing strong svg{flex:none;color:#ceff39}
+.account-routes .rt-sharing p{margin:0;font-size:.96rem}
+.account-routes :is(.rt-sharing button,.rt-sharing a,.rt-discover){min-height:46px;text-align:center}
+
+.account-routes .rt-share-list{display:grid;gap:7px;min-width:0}
+.account-routes .rt-share-list button{min-height:44px}
+.account-routes .rt-share-list .rt-course{grid-template-columns:24px minmax(0,1fr)}

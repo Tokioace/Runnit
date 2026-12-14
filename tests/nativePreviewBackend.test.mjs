@@ -230,3 +230,8 @@ test('device artifacts reject simulator code even in an unreferenced lazy asset'
  assert.throws(()=>verifyPreviewBundle(dir,offline,{externalBeta:true}),/Simulator configuration/);
  assert.throws(()=>verifyPreviewBundle(dir,{...offline,VITE_IOS_PREVIEW_SMOKE:'false'}),/Simulator code/);
 });
+
+test('community course access is limited to offline fixtures and the synthetic project',()=>{
+ for(const env of [{},testEnv])assert.equal(previewEnvironment(env).VITE_SHARED_COURSES_TEST,'true')
+ assert.equal(previewEnvironment({...internalEnv,VITE_SHARED_COURSES_TEST:'true'}).VITE_SHARED_COURSES_TEST,'false')
+})
