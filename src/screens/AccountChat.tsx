@@ -1,3 +1,4 @@
+import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
@@ -89,6 +90,8 @@ export default function AccountChat({userId,session,peer}:Props) {
   const automatic = useRef<AbortController>();
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const lastSeen = useRef(0);
+  const missingInbox = useRef(false);
   const reload = useCallback(async (outbound?:Outbound, background=false)=>{
     if (session.aborted || document.visibilityState!=='visible' || flight.current || submitted.current) return;
     const request = flight.current = new AbortController();
@@ -126,11 +129,9 @@ export default function AccountChat({userId,session,peer}:Props) {
         edit('');
         follow.current = true;
       }
-      display(previous=>previous && previous.more===result.more &&
-        previous.messages.length===result.messages.length &&
-        previous.messages.every((row,i)=>row.id===result.messages[i].id &&
-          row.client_id===result.messages[i].client_id && row.sender_id===result.messages[i].sender_id &&
-          row.text===result.messages[i].text && row.sent_at===result.messages[i].sent_at) ? previous : result);
+      // Every authenticated page carries a fresh message identity for
+      // the private read cursor, even when the text is unchanged.
+      display(result);
       show('ready');
     } catch(error) {
       if (current()) {
@@ -202,7 +203,67 @@ export default function AccountChat({userId,session,peer}:Props) {
       el.scrollTop=el.scrollHeight;
       mark(false);
     } else mark(true);
-  },[page]);
+  },[page?.messages[0]?.id,page?.more]);
+
+  // Advance only this account's private counter. Neither sending a message
+  // nor opening an older page is evidence that an incoming post was seen.
+  useEffect(()=>{
+    const list=log.current;
+    if(!list || view!=='ready' || !page || busy || pending.current || session.aborted || missingInbox.current)return;
+    const messages=page.messages.filter(item=>item.sender_id===peer.id);
+    const posts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .soc-message')).reverse();
+    if(!messages.length || messages.length!==posts.length)return;
+    const controller=new AbortController();
+    let timer:number|undefined;
+    let sending=false;
+    const visible=()=>{
+      if(sending || missingInbox.current || controller.signal.aborted || document.visibilityState!=='visible' ||
+        !document.hasFocus() || session.aborted || flight.current || reviewing.current || !gate.current)return;
+      // The newest incoming message may be above a long outgoing reply or
+      // on an older page. Pair the ordered incoming DOM nodes with this
+      // authenticated page, without putting IDs in markup or history.
+      return messages.find((item,index)=>{
+        const text=posts[index];
+        if(item.id<=lastSeen.current || !text.isConnected || !list.contains(text))return false;
+        const box=text.getBoundingClientRect();
+        const x=box.left+box.width/2, y=box.bottom-Math.min(8,box.height/2);
+        return box.height>0 && box.width>0 && text.contains(document.elementFromPoint(x,y));
+      });
+    };
+    const schedule=()=>{
+      clearTimeout(timer);
+      const incoming=visible();
+      if(!incoming)return;
+      timer=window.setTimeout(()=>{
+        if(visible()!==incoming)return;
+        sending=true;
+        void markRivalSeen(supabase,{userId,session,signal:controller.signal},peer,incoming).then(()=>{
+          if(!controller.signal.aborted && !session.aborted)lastSeen.current=Math.max(lastSeen.current,incoming.id);
+        }).catch(error=>{
+          if(error instanceof RivalInboxUnavailable)missingInbox.current=true;
+        }).finally(()=>{sending=false;});
+      },1200);
+    };
+    const retire=()=>{clearTimeout(timer);controller.abort();};
+    window.addEventListener('scroll',schedule,true);
+    window.addEventListener('focus',schedule);
+    window.addEventListener('blur',schedule);
+    window.addEventListener('resize',schedule);
+    window.addEventListener('pagehide',retire);
+    session.addEventListener('abort',retire);
+    document.addEventListener('visibilitychange',schedule);
+    schedule();
+    return ()=>{
+      retire();
+      session.removeEventListener('abort',retire);
+      window.removeEventListener('pagehide',retire);
+      window.removeEventListener('scroll',schedule,true);
+      window.removeEventListener('focus',schedule);
+      window.removeEventListener('blur',schedule);
+      window.removeEventListener('resize',schedule);
+      document.removeEventListener('visibilitychange',schedule);
+    };
+  },[page,view,busy,peer,userId,session]);
   const jump = ()=>{
     follow.current = true;
     if (log.current) log.current.scrollTop=log.current.scrollHeight;

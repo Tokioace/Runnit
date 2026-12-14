@@ -138,3 +138,19 @@ test('appointment inputs are distinct future instants, never normalized invalid 
   ['2027-01-01T12:00Z'],['2028-01-01T18:00'],[...values,'2027-01-03T12:00']])
   assert.equal(proposalTimes(bad,now),null)
 })
+
+test('an inbox counter belongs to exactly one accepted contact revision and never reveals IDs',()=>{
+  const contact={...available,state:'accepted',version:'private-revision'}
+  const thread={peer_id:contact.id,version:contact.version,unread:2,plan:true}
+  const render=(peer,row)=>list([peer],{inbox:{requests:1,plans:1,unread:row.unread,threads:[row]}})
+  const html=render(contact,thread)
+  assert.match(html,/class="ar-inbox"/)
+  assert.match(html,/>2 neu</)
+  assert.match(html,/>Termin</)
+  assert.doesNotMatch(html,/private-/)
+  assert.match(render(contact,{...thread,unread:147}),/>99\+ neu</)
+  for(const peer of [{...contact,version:'other'},{...contact,id:'other'},
+      {...contact,state:'blocked'},{...contact,state:'incoming'},available]){
+    assert.doesNotMatch(render(peer,thread),/ar-inbox|2 neu|Termin/)
+  }
+})

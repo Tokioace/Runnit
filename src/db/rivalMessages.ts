@@ -93,8 +93,22 @@ function decode(data:unknown, owner:string, peer:string, args:ReturnType<typeof 
 type Binding = {
   userId:string; client:SupabaseClient; auth:ReturnType<typeof createAuthSessionLifetime>;
   identity?:AbortSignal; sending:boolean;
+  read?:symbol;
+  latest?:{peer:string;version:string;rows:WeakSet<RivalMessage>};
 };
 const sessions = new WeakMap<AbortSignal,Binding>();
+
+// Only a verified object from the latest page may advance the private
+// unread counter. A stale tab, an outbound row or a cloned message cannot.
+export function isCurrentRivalMessage(client:SupabaseClient,{userId,session,signal}:Scope,
+  peer:RivalContact,message:RivalMessage,active?:Parameters<Binding['auth']['update']>[0]):boolean {
+  const binding=sessions.get(session);
+  if (!binding || session.aborted || !signal || signal.aborted || binding.sending ||
+      binding.userId!==userId || binding.client!==client || !binding.identity || binding.identity.aborted ||
+      peer?.state!=='accepted' || binding.latest?.peer!==peer.id || binding.latest.version!==peer.version ||
+      !binding.latest.rows.has(message) || message.sender_id!==peer.id) return false;
+  return active===undefined || binding.auth.update(active)===binding.identity;
+}
 
 export async function rivalMessages(
   client:SupabaseClient, {userId,session,signal}:Scope, peer:RivalContact, command?:Command,
@@ -111,6 +125,9 @@ export async function rivalMessages(
   }
   if (binding.userId!==userId || binding.client!==client || binding.identity?.aborted ||
       (send && binding.sending)) throw failed();
+  const read=Symbol();
+  binding.read=read;
+  binding.latest=undefined;
   if (send) binding.sending=true;
   const operation=new AbortController();
   const cancel=()=>operation.abort();
@@ -147,6 +164,8 @@ export async function rivalMessages(
       return decode(data,userId,peerId,args);
     },undefined,operation.signal);
     if (operation.signal.aborted || binding.identity?.aborted) throw failed();
+    if (!send && binding.read===read)
+      binding.latest={peer:peerId,version,rows:new WeakSet(page.messages)};
     return page;
   } catch (error) {
     if (!operation.signal.aborted && !binding.identity?.aborted &&

@@ -1,3 +1,4 @@
+import { useRivalInbox } from '../hooks/useRivalInbox';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useMemo, useState } from 'react';
 import { HomeView } from '../street/ui/Home';
@@ -17,7 +18,7 @@ import '../street/ui/home.css';
 import '../street/street.css';
 import '../street/motion/motion.css';
 
-type DashboardProps = { displayName?: string | null; userId?: string | null };
+type DashboardProps = { displayName?: string | null; userId?: string | null; sessionSignal?: AbortSignal };
 
 const accountStandings = createHomeStandingsLoader(supabase);
 
@@ -26,7 +27,7 @@ const formatDate = (date: string) => {
   return Number.isFinite(parsed.getTime()) ? parsed.toLocaleDateString('de-DE') : '—';
 };
 
-export default function DashboardScreen({ displayName, userId }: DashboardProps) {
+export default function DashboardScreen({ displayName, userId, sessionSignal }: DashboardProps) {
   const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId);
 
   const [messagesOpen, setMessagesOpen] = useState(false);
@@ -35,6 +36,8 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
   const completed = races.find(race => race.completed) ?? null;
   const pendingCount = races.filter(race => !race.completed && !race.archivedPersonal).length;
   const [params] = useSearchParams();
+  const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',params.get('classic')!=='1');
+  const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
   const snapshot = useMemo(() => ready ? {profile:accountSprintProfile(races,ghostSessions,now.getTime())} : undefined,
     [ready,races,ghostSessions,now]);
   const wins = ready ? totals.wins : null;
@@ -158,7 +161,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
   );
 
   return <>
-    <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot}
+    <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
       failed={!!error} refresh={refresh} load={accountStandings}/>
     <Nav userId={userId ?? undefined} account/>
   </>;

@@ -1,5 +1,6 @@
 // node scripts/qa-account-chat.mjs dist /tmp/account-chat
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -48,6 +49,24 @@ append(latest)
 
 let fault,hold,holdSend,denied=false,reporting=false,gateReady,expectedReport
 const blocked={...peer,version:uuid(5),state:'blocked'}
+async function visibleIncoming(frame){
+  assert.ok(gateReady && !denied && !reports.length && reads.length)
+  const before=reads.at(-1)
+  const incomingPage=history.filter(row=>before===null || row.id<before).slice(-30)
+    .filter(row=>row.sender_id===peer.id).reverse()
+  const index=await frame.evaluate(texts=>{
+    const posts=Array.from(document.querySelectorAll('.soc-post:not(.own) .soc-message')).reverse()
+    if(posts.length!==texts.length || document.visibilityState!=='visible' || !document.hasFocus())return -1
+    return posts.findIndex((post,i)=>{
+      const box=post.getBoundingClientRect()
+      return post.textContent===texts[i] &&
+        post.contains(document.elementFromPoint(box.left+box.width/2,box.bottom-Math.min(8,box.height/2)))
+    })
+  },incomingPage.map(row=>row.text))
+  assert.ok(index>=0)
+  const incoming=incomingPage[index]
+  return {peer,through:incoming.id}
+}
 async function chat(route,args){
   assert.equal(gateReady,true,'Messages requested before the reporting check')
   assert.equal(reports.length,0,'Messages requested after blocking')
@@ -83,6 +102,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if (path===inboxRPC) return unavailableInbox(route, owner, 'list', errors, visibleIncoming)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())

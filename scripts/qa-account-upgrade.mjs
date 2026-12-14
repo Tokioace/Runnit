@@ -1,5 +1,6 @@
 // Exercise the normal production entry, with all network traffic intercepted.
 // Use only the offline preview build. No live credentials, devices or backend.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { inspectAccountReplay } from './qa-account-duel.mjs'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -16,8 +17,10 @@ const origin = 'http://127.0.0.1:4173'
 const sessionKey = 'sb-runnit-preview-auth-token'
 function account(n, display_name, elapsed_ms) {
   const id = '10000000-0000-4000-8000-00000000000' + n
+  const claims = {sub:id,session_id:'30000000-0000-4000-8000-00000000000'+n}
+  const token = 'header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'
   return {
-    session: { access_token:'synthetic-'+n, refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
+    session: { access_token:token, refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
       user:{id, user_metadata:{display_name}, app_metadata:{provider:'email'}, aud:'authenticated'} },
     run:{id:'20000000-0000-4000-8000-00000000000'+n, user_id:id, created_at:'2026-09-10T12:00:00Z',
       target_distance_m:75, run_state:'finished', elapsed_ms, observed_distance_m:75, steps_count:36,
@@ -35,6 +38,7 @@ try {
   await context.routeWebSocket('**/*', socket => socket.close())
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
+    if (path===inboxRPC) return unavailableInbox(route, root===resolve(candidate) ? current.session : undefined, 'summary', errors)
     if (url.origin === origin && !path.startsWith('/api/')) {
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : '.'+path)
       if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(() => route.abort())

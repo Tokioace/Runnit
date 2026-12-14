@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V201 · Wiederaufnahme beim Wechsel von 951 · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V202 · Privates Postfach · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V201
+## Aktueller Prüfstand V202
+
+[Postfach und Lesepositionen](street-qa.md#privates-postfach-ab-v202) im regulären Einstieg mit Testkonten geprüft. Die Glocke führt zum Kontaktbereich. Eine frühere Nachricht lässt sich auch nach 30 eigenen Antworten als gelesen erfassen. Der Serverkandidat ist auf der produktiven Datenbank nicht installiert.
+
+## Prüfstand V201
 
 [Unterbrochene Zielbestätigung aus 951](street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) im Browser geprüft. Kein zweites Senden nach dem Wechsel. Der offene Lauf bleibt kontogebunden, der abgeschlossene Archivlauf hat keine Revanche. Die alte TestFlight-Beta bleibt unverändert. Der Standorttest im iOS-Simulator muss nach dem Fehlversuch aus V199 erneut ausgeführt werden.
 

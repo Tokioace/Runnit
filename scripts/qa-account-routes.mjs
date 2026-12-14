@@ -1,5 +1,6 @@
 // node scripts/qa-account-routes.mjs dist /tmp/routes
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { mkdir } from 'node:fs/promises'
@@ -47,6 +48,7 @@ try {
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
+      if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
       if (url.origin === backend && req.headers().authorization === 'Bearer '+current.access_token) {
         const query = url.searchParams
         if (req.method()==='GET' && path===table && query.get('user_id')==='eq.'+current.user.id) {

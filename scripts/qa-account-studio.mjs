@@ -1,6 +1,7 @@
 // node scripts/qa-account-studio.mjs dist /tmp/account-studio
 // Match the V172 profile, creator and intro-title captures from qa-v172-reference.mjs.
 // Settings and a second model are additional views. No external HTTP or WebSockets.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { access, mkdir } from 'node:fs/promises'
@@ -37,6 +38,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(async()=>{

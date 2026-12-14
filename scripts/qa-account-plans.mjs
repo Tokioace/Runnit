@@ -1,5 +1,6 @@
 // node scripts/qa-account-plans.mjs dist /tmp/account-plans
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -125,6 +126,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if (path===inboxRPC) return unavailableInbox(route, viewer, 'list', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())

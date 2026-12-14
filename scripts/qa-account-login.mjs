@@ -3,6 +3,7 @@
 // Chromium cannot host capacitor://. In the simulated run only, supply that URL to
 // the two Auth checks and preview smoke gate in memory. Keep the guards intact.
 // No changes to dist. This cannot verify WKWebView, the Keychain or email delivery.
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -106,6 +107,7 @@ try {
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
+      if (path===inboxRPC) return unavailableInbox(route, session, 'summary', errors)
       if (url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')) {
         if (native && path===entry) return route.fulfill({contentType:'application/javascript',body:iosEntry})
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -203,6 +205,7 @@ try {
       await page.waitForURL(origin+'/home')
       await page.locator('.sr-welcome h1').filter({hasText:user.user_metadata.display_name}).waitFor()
       await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+      assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
       const stored=await storage(sessionKey)
       if(native){
         assert.ok(vaultReads>0 && vaultWrites>0)
@@ -341,6 +344,7 @@ try {
     await button('Als Gast fortfahren').click()
     await page.waitForURL(origin+'/home')
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
+    assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals')
     assert.equal(await storage(pendingKey),null)
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),'1')
     await capture('guest')

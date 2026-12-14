@@ -9,3 +9,6 @@
 .account-contacts .ar-contact .soc-tools button {min-height:44px;flex:1 1 auto;padding-inline:10px;font-size:.91rem}
 .account-contacts .ar-contact [role=group] p {margin-bottom:10px;font-size:.96rem;line-height:1.35}
 .account-contacts .ar-contact-list button:disabled {opacity:.6}
+.account-contacts .ar-inbox {display:grid;justify-items:end;gap:4px;flex:none;font-size:.84rem;font-weight:850;font-style:italic}
+.account-contacts .ar-inbox strong {padding:3px 9px;border-radius:12px 5px;background:var(--aero-press);color:#03182e}
+.account-contacts .ar-inbox span {color:var(--aero-lime)}

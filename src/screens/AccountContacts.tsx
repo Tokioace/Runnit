@@ -1,3 +1,5 @@
+import { useRivalInbox } from '../hooks/useRivalInbox';
+import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { History, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
@@ -36,6 +38,7 @@ function message({peer,action}:Confirmation) {
 
 type ListProps = {
   contacts:RivalContact[];
+  inbox?:RivalInbox;
   confirmation?:Confirmation;
   busy:boolean;
   choose:(value?:Confirmation)=>void;
@@ -44,16 +47,27 @@ type ListProps = {
   openChat?:(peer:RivalContact)=>void;
 };
 
-export function ContactList({contacts, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
+export function ContactList({contacts, inbox, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
+  const threads=new Map(inbox?.threads.map(item=>[item.peer_id,item]));
+  const alerts=(peer:RivalContact)=>{
+    const thread=threads.get(peer.id);
+    return peer.state==='accepted' && thread?.version===peer.version ? thread : undefined;
+  };
   return <section className="aero-glass ar-contact-list">
     <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
     {!contacts.length && <p>Hier findest du Runner aus deinen abgeschlossenen Duellen.</p>}
-    {order.map(state=>contacts.filter(peer=>peer.state===state).map(peer=>{
+    {order.map(state=>contacts.filter(peer=>peer.state===state)
+      .sort((a,b)=>Number(!!alerts(b))-Number(!!alerts(a))).map(peer=>{
+      const counts=alerts(peer);
       const selected = confirmation?.peer===peer ? confirmation : undefined;
       return <article className="ar-contact" key={peer.id} data-state={state}>
         <div className="soc-line">
           <RaceCrest name={peer.name}/>
           <div className="soc-grow"><bdi>{peer.name}</bdi><small>{states[state]}</small></div>
+          {counts && <div className="ar-inbox">
+            {counts.unread>0 && <strong>{counts.unread>99?'99+':counts.unread} neu</strong>}
+            {counts.plan && <span>Termin</span>}
+          </div>}
           {state==='blocked' && <Shield size={19} aria-hidden/>}
         </div>
         {selected ? <div role="group" aria-label={label(selected.action,peer)}>
@@ -86,6 +100,7 @@ export default function AccountContacts({userId,session}:Props) {
   const flight = useRef<AbortController>();
   const [busy, setBusy] = useState(false);
   const [rows, display] = useState<RivalContact[]>();
+  const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows);
   const [error, warn] = useState('');
   const [confirmation, choose] = useState<Confirmation>();
   const load = useCallback(async (pending?:Confirmation)=>{
@@ -156,7 +171,7 @@ export default function AccountContacts({userId,session}:Props) {
     </div>
     {busy && <p role="status">Kontakte werden aktualisiert …</p>}
     {error && <p role="alert">{error}</p>}
-    {rows && <ContactList contacts={rows} busy={busy} confirmation={confirmation} choose={choose}
+    {rows && <ContactList contacts={rows} inbox={inbox} busy={busy} confirmation={confirmation} choose={choose}
       openPlan={peer=>{
         if (flight.current || confirmation || !rows.includes(peer) || peer.state!=='accepted') return;
         select({peer,owner:session});
