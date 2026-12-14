@@ -633,3 +633,11 @@ Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen u
 Der Debug-Simulator quittiert die vier Kontoaufnahmen in fester Reihenfolge. Der neue Bericht `runnit-ios-account-v3` verlangt zusammen mit dem Upgrade sieben verschiedene PNGs. Eine übersprungene Streckenaufnahme darf keinen Nachweis erzeugen. Die Testseite prüft Motiv, eigene Version und Platz oberhalb der Navigation.
 
 Build 951 aus `42b5e79a` mit geprüften Originalquellen erneut instrumentiert. Die Browserprobe erreichte alle Marker bis zum Logout. Beide Builds, TypeScript einschließlich Simulatoradapter, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Der Browser ersetzt die native Bridge. Die Simulatorprüfung bleibt separat.
+
+## Gastprofil und lokaler Creator ab V246
+
+[Vergleich Gastprofil und Creator bei 390 px](review/v246-guest.webp) von oben nach unten. Originaler Street-Build aus `1a000eda` mit `STREET_QA_GUEST=1`, regulärer Einstieg mit WebGL und Chromium mit simulierter iOS-Bridge ohne WebGL. Die unterste Zeile zeigt den illustrierten Ersatz. Im regulären Einstieg ersetzt das klassische Profil den Link zur isolierten Demo.
+
+Die Gastansicht lädt keine private Historie. Ein lokal gespeicherter Look übersteht den Neustart und bleibt beim Anmelden im getrennten Gastspeicher. Alle zehn Tutorialschritte sind erreichbar. Geschützte Kapitel werden Gästen über dem Rennmenü erklärt. Der Rückweg zum Profil bleibt beim Wechsel zwischen Registrierung und Login erhalten. Fremde Rücksprungadressen verfallen.
+
+Prüfung mit synthetischer Anmeldung, Einmalcode, Rückkehr zum Profil und getrennten Einstellungen. 320, 390, 440 und 844 px im Querformat geprüft. Auch die separate Creator-Probe mit privater Sicherung bestand. Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Geräteabnahme.

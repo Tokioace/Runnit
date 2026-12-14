@@ -3,6 +3,7 @@
 // Chromium cannot host capacitor://. In the simulated run only, supply that URL to
 // the two Auth checks and preview smoke gate in memory. Keep the guards intact.
 // No changes to dist. This cannot verify WKWebView, the Keychain or email delivery.
+import { settleStudioImages } from './qa-studio-images.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -142,7 +143,7 @@ try {
         req.method()==='POST' && path==='/rest/v1/rpc/list_beta_runnit_records') {
         if(offlineRanking)return route.fulfill({status:503,json:{message:'Offline'}})
         const body=req.postDataJSON()
-        if(Object.keys(body).length===3 && body.p_metric==='times' && body.p_limit===3 &&
+        if(Object.keys(body).length===3 && body.p_metric==='times' && (body.p_limit===3 || (body.p_limit===100 && new URL(req.frame().url()).pathname==='/leaderboard')) &&
           [50,60,100].includes(body.p_distance_m)) return route.fulfill({json:[]})
       }
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
@@ -217,13 +218,8 @@ try {
     async function capture(scene,focus) {
       for (const [width,height] of [[390,844],[320,568],[440,956],[844,390]]) {
         await page.setViewportSize({width,height})
-        await page.evaluate(async()=>{
-          document.activeElement?.blur()
-          scrollTo(0,0)
-          await document.fonts.ready
-          await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
-          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
-        })
+        await page.evaluate(()=>document.activeElement?.blur())
+        await page.evaluate(settleStudioImages)
         if(focus)await focus.scrollIntoViewIfNeeded()
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
         await page.screenshot({path:resolve(output,mode+'-'+scene+'-'+width+'.png'),animations:'disabled'})
@@ -348,8 +344,57 @@ try {
     assert.equal(await storage(pendingKey),null)
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),'1')
     await capture('guest')
-    await page.goto(origin+'/runner')
-    await page.waitForURL(origin+'/home')
+    // A local guest outfit must stay outside both the native vault and
+    // the account namespace. Also run the creator without a GPU.
+    const outfit=id=>'runnit:street:v1:'+JSON.stringify([id,'runner'])
+    await page.locator('.aero-dock a[href="/profile"]').click()
+    await page.locator('.st-guest').waitFor()
+    assert.doesNotMatch(await page.locator('.st-club').innerText(),/Testkonto|AeroPilot/)
+    assert.equal(await page.locator('.st-last,.st-shortcuts,.st-award,.st-entry progress').count(),0)
+    await capture('guest-profile')
+    if(native){
+      await page.addInitScript(()=>{
+        const get=HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext=function(name,...args){
+          return /webgl/.test(name)?null:get.call(this,name,...args)
+        }
+      })
+      await page.reload()
+    }
+    await page.locator('.st-entry a[href="/runner"]').click()
+    await button('Look speichern').waitFor()
+    assert.equal(await page.locator('.run-backup').count(),0)
+    await capture('guest-creator')
+    await button('Frau').click()
+    await button('Look speichern').click()
+    await page.reload()
+    await button('Frau').waitFor()
+    assert.equal(await button('Frau').getAttribute('aria-pressed'),'true')
+    assert.equal(JSON.parse(await storage(outfit(null))).model,1)
+    assert.equal(await storage(outfit(user.id)),null)
+    await page.getByRole('link',{name:'Zurück zum Profil'}).click()
+    await page.locator('.st-options a[href="/settings"]').click()
+    await page.locator('.run-prefs').waitFor()
+    await button('Zak').click()
+    await page.getByRole('link',{name:'Zum Profil',exact:true}).click()
+    await page.locator('.st-sound').filter({hasText:'Zak'}).waitFor()
+    await page.locator('.st-options a[href="/coach"]').click()
+    const lesson=page.getByRole('dialog',{name:'Tutorial'})
+    const headings=['Willkommen','Sprint','Street Routes','Solo','Ghost','1v1 auf der Karte','Rivalen','Ranglisten','Profil','Runner Creator']
+    for(const title of headings){
+      await lesson.getByRole('heading',{name:title,exact:true}).waitFor()
+      assert.ok(!['/routes','/rivals','/login'].includes(new URL(page.url()).pathname))
+      await lesson.locator('footer .aero-cta').click()
+    }
+    await lesson.waitFor({state:'hidden'})
+    await page.getByRole('link',{name:'Zurück zum Profil'}).click()
+    await page.getByRole('link',{name:'Anmelden oder registrieren'}).click()
+    await page.waitForURL(origin+'/login?next=%2Fprofile')
+    await page.getByRole('link',{name:'Jetzt registrieren'}).click()
+    await page.waitForURL(origin+'/register?next=%2Fprofile')
+    await page.getByRole('link',{name:'Jetzt anmelden'}).click()
+    await page.waitForURL(origin+'/login?next=%2Fprofile')
+    assert.deepEqual(calls,['password','signup'])
     await loggedOut()
 
     await page.goto(origin+'/login?next=https%3A%2F%2Fexample.invalid')
@@ -371,6 +416,9 @@ try {
     await signedIn()
     await page.reload()
     await signedIn()
+    assert.equal(JSON.parse(await storage(outfit(null))).model,1)
+    assert.equal(await storage(outfit(user.id)),null)
+    assert.equal(await storage('runnit:street:v1:'+JSON.stringify([user.id,'coach'])),null)
     // A restored account can also land on Home from '/'. It is not a guest smoke.
     if(native){
       await page.goto(origin)
@@ -382,10 +430,22 @@ try {
     vault.clear()
     await page.evaluate(key=>localStorage.removeItem(key),sessionKey)
     await page.goto(origin+'/login?next=%2F%2Fexample.invalid')
+    await page.getByRole('link',{name:'Jetzt registrieren'}).click()
+    await page.waitForURL(origin+'/register')
+    await page.goto(origin+'/profile')
+    await page.getByRole('link',{name:'Anmelden oder registrieren'}).click()
     await button('Anmelden').waitFor()
     await emailBox.fill(email)
     await pass.fill(password)
     await button('Anmelden').click()
+    await page.waitForURL(origin+'/profile')
+    await page.locator('.st-entry h1').filter({hasText:'AeroPilot'}).waitFor()
+    await page.locator('.st-entry a[href="/runner"]').click()
+    await button('Mann').waitFor()
+    assert.equal(await button('Mann').getAttribute('aria-pressed'),'true')
+    assert.equal(JSON.parse(await storage(outfit(null))).model,1)
+    assert.equal(await storage(outfit(user.id)),null)
+    await page.goto(origin+'/home')
     await signedIn()
     assert.deepEqual(calls,['password','signup','request','verify','password'])
     await context.close()

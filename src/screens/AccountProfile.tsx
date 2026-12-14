@@ -9,6 +9,12 @@ import { ProfileView } from '../street/ui/ProfileView';
 
 type Props = {userId:string; name:string; sessionSignal?:AbortSignal; signOut:()=>Promise<void>};
 
+// Keep the guest view outside every private history and session hook.
+export function GuestProfile() {
+  return <ProfileView account failed={false} refresh={()=>{}}
+    session={<Link className="aero-button" to="/profile?classic=1">Klassisches Profil</Link>}/>;
+}
+
 export default function AccountProfile({userId,name,sessionSignal,signOut}:Props) {
   const navigate=useNavigate();
   const {races,ghostSessions,loading,error,refresh,now}=useRunnerHistory(userId,false,sessionSignal);

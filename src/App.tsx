@@ -41,6 +41,7 @@ configureLobby('/street/murr-rush.mp3', .21);
 const AccountCreator = lazy(() => import('./screens/AccountCreator'));
 const AccountDNA = lazy(() => import('./screens/AccountDNA'));
 const AccountProfile = lazy(() => import('./screens/AccountProfile'));
+const GuestProfile = lazy(() => import('./screens/AccountProfile').then(m=>({default:m.GuestProfile})));
 const Intro = lazy(() => import('./street/motion/Intro'));
 const Preferences = lazy(() => import('./street/motion/Preferences'));
 const Coach = lazy(() => import('./street/motion/Coach'));
@@ -125,7 +126,7 @@ export default function App() {
   const previousSignedInId = useRef<string | null>(null);
   useEffect(() => mountBackgroundMusic(), []);
   const signedIn = Boolean(auth.user);
-  const streetSound = signedIn || location.pathname==='/intro';
+  const streetSound = signedIn || ['/intro','/coach','/runner','/profile','/settings','/home','/races','/leaderboard'].includes(location.pathname);
   const immersive = streetSound && ['/intro','/demo','/start'].includes(location.pathname);
   useRaceMusic(immersive ? 'running' : 'menu');
   useEffect(() => streetSound ? mountAnnouncer() : undefined, [streetSound]);
@@ -133,7 +134,7 @@ export default function App() {
   useEffect(() => {
     const path = location.pathname;
     if (!signedIn || path !== '/home') stopFans();
-    if (!signedIn || path !== '/races') leaveRaceMenu();
+    if (path !== '/races') leaveRaceMenu();
     if (streetSound && ['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(path)) warmAnnouncer();
   }, [signedIn, streetSound, location.pathname]);
 
@@ -220,6 +221,7 @@ export default function App() {
       <WelcomeAuthScreen
         key={accountMode}
         initialMode={accountMode}
+        returnPath={safeLoginReturnPath(location.search)}
         signInWithProvider={auth.signInWithProvider}
         sendMagicLink={auth.sendMagicLink}
         verifyEmailOtp={auth.verifyEmailOtp}
@@ -250,7 +252,7 @@ export default function App() {
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/login?next=/rivals" replace/>} />
           <Route path="/demo" element={<RacePreview key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
-          <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/> : <Navigate to="/home" replace/>} />
+          <Route path="/coach" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>} />
           <Route path="/start" element={<Reaction key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
@@ -265,25 +267,25 @@ export default function App() {
               <Nav userId={auth.user?.id} account/>
             </>}/>
           <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
-          <Route path="/settings" element={auth.user ? <>
+          <Route path="/settings" element={<>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">
               <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>
-              <Preferences key={auth.user.id} userId={auth.user.id}/>
+              <Preferences key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>
             </div></main>
-            <Nav userId={auth.user.id} account/>
-          </> : <Navigate to="/home" replace/>} />
-          <Route path="/runner" element={auth.user ? <>
-            <AccountCreator key={auth.user.id} auth={auth}/>
-            <Nav userId={auth.user.id} account/>
-          </> : <Navigate to="/home" replace/>} />
+            <Nav userId={auth.user?.id} account/>
+          </>} />
+          <Route path="/runner" element={<>
+            <AccountCreator key={auth.user?.id ?? 'guest'} auth={auth}/>
+            <Nav userId={auth.user?.id} account/>
+          </>} />
           <Route path="/dna" element={auth.user ? <>
             <AccountDNA key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} sessionSignal={auth.user.sessionSignal}/>
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/home" replace/>} />
-          <Route path="/profile" element={auth.user && new URLSearchParams(location.search).get('classic') !== '1' ? <>
-            <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'}
-              sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/>
-            <Nav userId={auth.user.id} account/>
+          <Route path="/profile" element={new URLSearchParams(location.search).get('classic') !== '1' ? <>
+            {auth.user ? <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'}
+              sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>}
+            <Nav userId={auth.user?.id} account/>
           </> : <ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/gps-lab" element={<GpsLabScreen />} />
           <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
@@ -294,8 +296,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      {auth.user && !(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
-        <Suspense fallback={null}><Coach key={auth.user.id} userId={auth.user.id}/></Suspense>}
+      {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
+        <Suspense fallback={null}><Coach key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/></Suspense>}
     </div>
   );
 }

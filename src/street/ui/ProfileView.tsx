@@ -113,7 +113,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
       <div className="st-entry">
         {!userId&&<small>RUNNER PROFIL</small>}
         <h1 className={(name?.length??0)>11?'st-long':''}>{name||'Gast'}</h1>
-        {!userId&&<p className="st-guest">Gestalte deinen Runner. Mit einem Testkonto kannst du Bestzeiten sammeln und Rivalen herausfordern.</p>}
+        {!userId&&<p className="st-guest">Gestalte deinen Runner. Mit einem {account?'RUNNIT-Konto':'Testkonto'} kannst du Bestzeiten sammeln und Rivalen herausfordern.</p>}
         {data && <div className="sr-welcome"><Level {...data}/></div>}
         {pin?<Link className="st-award" to={dna+'&tab=awards'}>
           <Crest award={pin}/>
@@ -132,7 +132,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
       <Link to={dna}><Dna/>Meine DNA &amp; Form</Link>
       <Link to="/stats"><History/>Meine Rennen</Link>
       <Link to="/routes"><PlayCircle/>Street Routes</Link>
-    </nav>:<Link to="/login" className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
+    </nav>:<Link to={account?'/login?next=%2Fprofile':'/login'} className="aero-cta"><UserPlus/>Anmelden oder registrieren</Link>}
     <nav className="st-options" aria-label="Profiloptionen">
       <Link to="/settings" className="aero-glass st-sound" aria-label="Coach und Sound">
         <Mascot name={coach} pointing className="st-trainer"/>

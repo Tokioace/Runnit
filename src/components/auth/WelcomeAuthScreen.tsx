@@ -14,7 +14,7 @@ import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 
 type Props = Pick<UseSupabaseUserReturn,
   'signInWithProvider' | 'sendMagicLink' | 'verifyEmailOtp' | 'signIn' | 'signUp' | 'loadError'
-> & { onContinueAsGuest: () => void; initialMode?: 'signin' | 'signup' };
+> & { onContinueAsGuest: () => void; returnPath?: string; initialMode?: 'signin' | 'signup' };
 
 type EmailMode = 'hidden' | 'magic-link' | 'password';
 
@@ -55,7 +55,7 @@ function authErrorMessage(error: unknown): string {
   return 'Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut oder nutze E-Mail.';
 }
 
-export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, onContinueAsGuest, initialMode = 'signin' }: Props) {
+export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, verifyEmailOtp, signIn, signUp, loadError, onContinueAsGuest, returnPath, initialMode = 'signin' }: Props) {
   const nativeAuth = isNativeAuthRuntime();
   const [emailMode, setEmailMode] = useState<EmailMode>('password');
   const [email, setEmail] = useState('');
@@ -221,7 +221,8 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
           {loadError && <p role="status">Der bisherige Kontostatus konnte nicht geladen werden. Versuche deine Anmeldung erneut.</p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
-          <Link to={initialMode === 'signin' ? '/register' : '/login'} onClick={initialMode === 'signup' ? forgetWebRegistration : undefined}
+          <Link to={{pathname:initialMode === 'signin' ? '/register' : '/login',
+            search:returnPath && returnPath!=='/home' ? '?next='+encodeURIComponent(returnPath) : ''}} onClick={initialMode === 'signup' ? forgetWebRegistration : undefined}
             className="st-switch">
             {initialMode === 'signin' ? 'Jetzt registrieren' : 'Jetzt anmelden'}
           </Link>

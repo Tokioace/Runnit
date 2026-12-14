@@ -116,10 +116,10 @@ test('secondary account views load on demand with their original account props a
     if (path === '/profile') {
       assert.ok(source.includes("const AccountProfile = lazy(() => import('./screens/AccountProfile'));"));
       assert.equal(route.get('element').replace(/\s+/g,' '),
-        "{auth.user && new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
-        "<AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
-        "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> " +
-        "<Nav userId={auth.user.id} account/> </> : " + original + "}");
+        "{new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
+        "{auth.user ? <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
+        "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>} " +
+        "<Nav userId={auth.user?.id} account/> </> : " + original + "}");
     } else if (path === '/stats') {
       assert.ok(source.includes("const AccountHistory = lazy(() => import('./screens/AccountHistory'));"));
       assert.equal(route.get('element').replace(/\s+/g,' '),

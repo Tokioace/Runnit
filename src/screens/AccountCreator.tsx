@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router-dom';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
 import { supabase } from '../lib/supabaseClient';
 import { outfitTransport, transferOutfit } from '../lib/accountOutfit';
@@ -6,7 +5,7 @@ import Creator, { type OutfitBackup } from '../street/motion/Creator';
 
 export default function AccountCreator({ auth }: { auth: UseSupabaseUserReturn }) {
   const { user, beginAccountMutation } = auth;
-  if (!user) return <Navigate to="/home" replace/>;
+  if (!user) return <Creator/>;
   const session = user.sessionSignal;
   const service: OutfitBackup | undefined = session && !session.aborted ? {
     target: 'Konto',

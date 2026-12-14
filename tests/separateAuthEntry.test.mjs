@@ -31,7 +31,9 @@ test('account page labels reflect the user intent and prioritize password form',
   assert.match(welcome, /initialMode === 'signup' \? 'Konto registrieren' : 'Bei RUNNIT anmelden'/);
   assert.match(welcome, /useState<EmailMode>\('password'\)/);
   assert.match(welcome, /<AccountAuthPanel signIn=\{signIn\} signUp=\{signUp\} initialMode=\{initialMode\} hideModeSwitch \/>/);
-  assert.match(welcome, /to=\{initialMode === 'signin' \? '\/register' : '\/login'\}/);
+  assert.match(welcome, /pathname:initialMode === 'signin' \? '\/register' : '\/login'/);
+  assert.ok(welcome.includes("'?next='+encodeURIComponent(returnPath)"));
+  assert.ok(read('src/App.tsx').includes('returnPath={safeLoginReturnPath(location.search)}'));
   assert.doesNotMatch(welcome, /Konto erstellen oder anmelden/);
 });
 

@@ -91,6 +91,14 @@ try {
     await page.goto('/login')
     await page.getByRole('button',{name:'Anmelden',exact:true}).waitFor()
     await capture('login')
+    if(process.env.STREET_QA_GUEST==='1'){
+      await page.goto('/profile')
+      await page.locator('.st-guest').waitFor()
+      await capture('guest-profile')
+      await page.locator('.st-entry a[href="/runner"]').click()
+      await page.getByRole('button',{name:'Look speichern'}).waitFor()
+      await capture('creator-guest')
+    }
     await page.goto('/login?register=1')
     const form = page.locator('form').first()
     await form.locator('input:not([type=password]):visible').first().fill('AeroPilot')
@@ -215,7 +223,7 @@ try {
     await writeFile(resolve(output,'reference.json'), JSON.stringify({revision,engine:'Chromium '+browser.version(),
       stats:process.env.STREET_QA_STATS==='1'?{empty:'stats-empty',seeded:'stats-75',
         fixture:'V172 in-memory SQLite only. One synthetic private 75 m solo in 12340 ms, 2026-09-10T12:00:00Z, start and finish only.'}:undefined,
-      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest. Any city-* images show the original isolated City demo history. Any routes-* images use the original no-WebGL fallback and a tab-only manual course with synthetic points.',frames},null,2))
+      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title, login and optional guest screens without an account. Any city-* images show the original isolated City demo history. Any routes-* images use the original no-WebGL fallback and a tab-only manual course with synthetic points.',frames},null,2))
     console.log(frames.length,'frames in',output)
   } finally {
     try { await browser?.close() } finally {

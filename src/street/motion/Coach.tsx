@@ -85,6 +85,13 @@ function Guide({ userId }: Identity) {
   const jumped = useRef(false);
   const completedHere = useRef(false);
   const returnTo = useRef<number>();
+  // Show these lessons over the public race menu. Guests must not enter
+  // private screens, trigger login redirects or read another session.
+  function lesson(index:number) {
+    const path=steps[index]?.[0];
+    return !userId && import.meta.env.MODE!=='street' && (path==='/routes' || path==='/rivals')
+      ? '/races' : path;
+  }
   function move(index: number, fromMenu=false) {
     returnTo.current=index===1&&jumped.current?step:undefined;
     jumped.current=fromMenu;
@@ -97,14 +104,14 @@ function Guide({ userId }: Identity) {
     // Keep an already mounted Home underneath the automatic welcome.
     // Leaving and remounting it would fetch the same profile twice.
     if (!done && index===0 && userId && welcome) return;
-    if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
+    if (!done) go(lesson(index), {replace:true,state:{tourPreview:true}});
     else if (pathname==='/coach') go(import.meta.env.MODE==='street'?'/':'/home',{replace:true});
     else if (pathname==='/races') go('/races',{replace:true});
   }
   useEffect(() => {
     if (inTour.current) {
       // Retire if browser history, a redirect or sign-out bypassed tour controls.
-      if (step !== null && !(step===0 && welcome) && steps[step]?.[0] !== pathname + search) { inTour.current = false; setStep(null); }
+      if (step !== null && !(step===0 && welcome) && lesson(step) !== pathname + search) { inTour.current = false; setStep(null); }
       return;
     }
     const progress = readPref(userId, 'tour');
