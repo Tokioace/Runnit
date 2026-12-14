@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { History, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
+  type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
+import { supabase } from '../lib/supabaseClient';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import { Screen } from '../street/social/RankingUI';
+import RaceCrest from '../street/ui/RaceCrest';
+import '../styles/accountContacts.css';
+
+type Props = {userId:string; session:AbortSignal};
+type Confirmation = {peer:RivalContact; action:RivalMutation};
+const states:Record<RivalState,string> = {
+  incoming:'Möchte dein Kontakt werden', outgoing:'Anfrage gesendet', accepted:'Kontakt',
+  available:'Früheres Duell', blocked:'Für Anfragen gesperrt',
+};
+const order:RivalState[] = ['incoming','accepted','outgoing','available','blocked'];
+const label = (action:RivalMutation, peer:RivalContact) => ({
+  request:'Anfragen', accept:'Annehmen', decline:'Ablehnen',
+  remove:peer.state==='outgoing'?'Zurückziehen':'Entfernen', block:'Sperren', unblock:'Entsperren',
+})[action];
+
+function message({peer,action}:Confirmation) {
+  return ({
+    request:'Deine Anfrage ist sieben Tage gültig.',
+    accept:'Ihr werdet gegenseitig als Kontakte angezeigt.',
+    decline:'Du lehnst diese Anfrage ab.',
+    remove:peer.state==='outgoing'?'Du ziehst deine Anfrage zurück.':'Ihr verschwindet aus euren Kontaktlisten.',
+    block:'Kontakt und Anfragen zwischen euch werden entfernt. Neue Anfragen sind in beide Richtungen gesperrt. Duelle und Ranglisten bleiben sichtbar.',
+    unblock:'Du hebst deine Sperre auf. Frühere Anfragen und Kontakte werden nicht wiederhergestellt.',
+  })[action];
+}
+
+type ListProps = {
+  contacts:RivalContact[];
+  confirmation?:Confirmation;
+  busy:boolean;
+  choose:(value?:Confirmation)=>void;
+  submit:(value:Confirmation)=>void;
+};
+
+export function ContactList({contacts, confirmation, busy, choose, submit}:ListProps) {
+  return <section className="aero-glass ar-contact-list">
+    <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
+    {!contacts.length && <p>Hier findest du Runner aus deinen abgeschlossenen Duellen.</p>}
+    {order.map(state=>contacts.filter(peer=>peer.state===state).map(peer=>{
+      const selected = confirmation?.peer===peer ? confirmation : undefined;
+      return <article className="ar-contact" key={peer.id} data-state={state}>
+        <div className="soc-line">
+          <RaceCrest name={peer.name}/>
+          <div className="soc-grow"><bdi>{peer.name}</bdi><small>{states[state]}</small></div>
+          {state==='blocked' && <Shield size={19} aria-hidden/>}
+        </div>
+        {selected ? <div role="group" aria-label={label(selected.action,peer)}>
+          <p><strong>{label(selected.action,peer)}?</strong> {message(selected)}</p>
+          <div className="soc-tools">
+            <button className="aero-button" disabled={busy} onClick={()=>choose()}>Abbrechen</button>
+            <button className="aero-cta" disabled={busy} onClick={()=>submit(selected)}>Bestätigen</button>
+          </div>
+        </div> : <div className="soc-tools">
+          {allowedRivalActions(state).map(action=>
+            <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
+              disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
+              {action==='request' && <UserRoundPlus size={17} aria-hidden/>}{label(action,peer)}
+            </button>)}
+        </div>}
+      </article>;
+    }))}
+  </section>;
+}
+
+export default function AccountContacts({userId,session}:Props) {
+  const flight = useRef<AbortController>();
+  const [busy, setBusy] = useState(false);
+  const [rows, display] = useState<RivalContact[]>();
+  const [error, warn] = useState('');
+  const [confirmation, choose] = useState<Confirmation>();
+  const load = useCallback(async (pending?:Confirmation)=>{
+    if (flight.current || session.aborted || document.visibilityState!=='visible') return;
+    const request = flight.current = new AbortController();
+    const current = () => flight.current===request && !session.aborted && !request.signal.aborted;
+    setBusy(true);
+    warn('');
+    choose(undefined);
+    try {
+      const result = await rivalContacts(supabase,{userId,session,signal:request.signal},pending?.action,pending?.peer);
+      if (current()) display(result);
+    } catch (e) {
+      if (current()) {
+        display(undefined);
+        warn(e instanceof RivalContactsUnavailable ? e.message : pending
+          ? 'Änderung nicht bestätigt. Lade zuerst den aktuellen Kontaktstatus.'
+          : 'Kontakte konnten nicht geladen werden.');
+      }
+    } finally {
+      if (current()) {
+        flight.current = undefined;
+        setBusy(false);
+      }
+    }
+  }, [userId,session]);
+  useEffect(()=>{
+    const retire = ()=>{
+      flight.current?.abort();
+      flight.current = undefined;
+    };
+    const hide = ()=>{
+      retire();
+      choose(undefined);
+      display(undefined);
+      setBusy(false);
+    };
+    const visibility = ()=>{ if(document.visibilityState!=='visible') hide(); };
+    const unsubscribe = subscribeVisibleRefresh(()=>void load(),window,document);
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',hide);
+    const restore = (event:PageTransitionEvent)=>{ if(event.persisted) void load(); };
+    window.addEventListener('pageshow',restore);
+    void load();
+    return ()=>{
+      retire();
+      unsubscribe();
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pageshow',restore);
+    };
+  },[load]);
+  if (session.aborted) return null;
+  return <Screen title="Kontakte" scene="rivals" className="account-contacts" back="/rivals"
+    caption={<Link to="/rivals"><History size={18} aria-hidden/>Duellbilanz</Link>}>
+    <div className="soc-tools">
+      <button className="aero-button" disabled={busy} onClick={()=>void load()}>
+        <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
+      </button>
+    </div>
+    {busy && <p role="status">Kontakte werden aktualisiert …</p>}
+    {error && <p role="alert">{error}</p>}
+    {rows && <ContactList contacts={rows} busy={busy} confirmation={confirmation} choose={choose}
+      submit={value=>{if(value===confirmation && rows.includes(value.peer)) void load(value);}}/>}
+  </Screen>;
+}

@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V183 · Trainingssperre und Rangliste · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V184 · Rivalenkontakte · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V183
+## Aktueller Prüfstand V184
+
+- Unter Rivals → Kontakte kann ein Konto frühere Gegner anfragen und Anfragen annehmen, ablehnen oder zurückziehen. Entfernen und Sperren erfordern eine Bestätigung. Ohne Serverunterstützung wird die fehlende Verfügbarkeit ausgewiesen.
+- Die Kontaktsperre verhindert Anfragen in beide Richtungen. Verlauf, öffentliche Ranglisten und die Teilnahme an Duellen sind davon unabhängig. [Prüfungen und Grenzen](street-qa.md#kontakte-ab-v184).
+
+## Prüfstand V183
 
 - Der reguläre Einstieg zeigt freigegebene globale Zeiten mit der V172-Rangliste. Der direkte Vergleich erfordert dieselbe aktuelle Liste. Die klassische Ansicht bleibt für Archiv, weitere Rekorde und frühere Einstellungen erhalten.
 - Ein Training startet erst nach einer bestätigten Reservierung für Konto und Sitzung. Ohne Serverunterstützung bleibt die Ortung für diesen Lauf aus. Die Kandidaten für die Datenbank sind nicht ausgerollt. [Nachweise und offene Tests](street-qa.md#streckentraining-und-rangliste-ab-v183).

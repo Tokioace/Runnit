@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { Readable } from 'node:stream'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
@@ -11,9 +12,34 @@ const password = 'Synthetic-Test-Only'
 const guest = { id: 'guest' }
 const points = [[0, 0], [0.001, 0]]
 
-async function fixture(t) {
-  const db = database()
-  const api = handler(db)
+// Optional in-process coverage for offline builders without a listening socket.
+// The normal gate still exercises the packaged API over real loopback HTTP.
+function inProcess(api) {
+  const origin = 'http://runner.invalid'
+  async function request(url, options) {
+    const address = new URL(url)
+    assert.equal(address.origin, origin)
+    const req = Object.assign(Readable.from([Buffer.from(options.body)]), {
+      url: address.pathname + address.search, method: options.method,
+      headers: {host: address.host, ...options.headers},
+    })
+    const headers = new Headers()
+    let response
+    await api(req, {
+      statusCode: 200,
+      setHeader(name, value) { headers.set(name, value) },
+      end(body) {
+        assert.equal(response, undefined)
+        response = new Response(body, {status: this.statusCode, headers})
+      },
+    }, () => assert.fail('Unexpected API path'))
+    assert.ok(response)
+    return response
+  }
+  return {origin, request}
+}
+
+async function loopback(t, api) {
   const server = createServer((req, res) => api(req, res, () => {
     res.statusCode = 404
     res.end()
@@ -22,15 +48,21 @@ async function fixture(t) {
   await once(server, 'listening')
   t.after(() => {
     server.closeAllConnections()
-    return new Promise(resolve => server.close(() => {
-      db.close()
-      resolve()
-    }))
+    return new Promise(resolve => server.close(resolve))
   })
-  const origin = 'http://127.0.0.1:' + server.address().port
+  return {origin: 'http://127.0.0.1:' + server.address().port, request: fetch}
+}
+
+async function fixture(t) {
+  const db = database()
+  const api = handler(db)
+  const direct = process.env.STREET_QA_IN_PROCESS === '1'
+  if (direct) t.diagnostic('In-process API only. HTTP transport not exercised.')
+  const {origin, request} = direct ? inProcess(api) : await loopback(t, api)
+  t.after(() => db.close())
 
   async function ask(account, action, data = {}, status = 200, headers = {}) {
-    const response = await fetch(origin + '/api/street', {
+    const response = await request(origin + '/api/street', {
       method: 'POST',
       headers: {
         origin,

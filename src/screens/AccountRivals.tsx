@@ -1,11 +1,12 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Crown, History, MapPinned, RefreshCw, Swords } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ChevronDown, Crown, History, MapPinned, RefreshCw, Swords, UsersRound } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { isRecordedBy, type RaceHistoryItem } from '../lib/runnerHistory';
 import { isRecordedDistance, RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance';
+import AccountContacts from './AccountContacts';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../street/ui/aero.css';
 import '../street/social/social.css';
@@ -16,6 +17,7 @@ type Filter = RecordedDistance | 'Alle';
 const date = new Intl.DateTimeFormat('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'});
 
 export default function AccountRivals({userId, sessionSignal}:Props) {
+  const [query] = useSearchParams();
   const expired = useSyncExternalStore(stop => {
     sessionSignal?.addEventListener('abort', stop);
     return () => sessionSignal?.removeEventListener('abort', stop);
@@ -24,6 +26,9 @@ export default function AccountRivals({userId, sessionSignal}:Props) {
     <p role="status">Bitte melde dich erneut an.</p>
     <Link className="aero-button" to="/home">Zurück zu Home</Link>
   </main>;
+  if (sessionSignal && query.get('tab')==='contacts') {
+    return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
+  }
   return <RivalHistory key={userId} userId={userId}/>;
 }
 
@@ -56,6 +61,7 @@ function RivalHistory({userId}:{userId:string}) {
         <div>
           <h1 className="aero-title">Rivals</h1>
           <div className="soc-caption">
+            <Link to="/rivals?tab=contacts"><UsersRound size={19} aria-hidden/>Kontakte</Link>
             <Link to="/stats"><History size={19} aria-hidden/>Verlauf</Link>
             <Link to="/leaderboard?tab=records"><Crown size={19} aria-hidden/>Rekorde</Link>
           </div>

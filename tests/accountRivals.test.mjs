@@ -9,13 +9,13 @@ import ts from 'typescript';
 import { raceHistoryFromServer, archivedPersonalTimes } from '../src/lib/runnerHistory.ts';
 
 // Render the actual account screen with the application history mapper.
-// Only replace the network hook. No Supabase project or browser is needed.
+// Replace the network hook and Supabase client. No Supabase project or browser is needed.
 const root = new URL('../src/', import.meta.url);
 const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (specifier.endsWith('RaceCrest')) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|RankingUI)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -23,6 +23,7 @@ const hooks = registerHooks({
   load(url, context, next) {
     if (!url.startsWith(root.href)) return next(url, context);
     const module = source => ({format:'module',source,shortCircuit:true});
+    if (url.endsWith('lib/supabaseClient.ts')) return module('export const supabase={}');
     if (url===historyURL) return module('export let history; export function set(data){history=data} export function useRunnerHistory(){return history}');
     if (url.endsWith('.css')) return module('');
     if (url.endsWith('.tsx')) return module(ts.transpileModule(readFileSync(new URL(url),'utf8'), {
@@ -75,4 +76,16 @@ test('Rivals hides names and stale history on anonymization, refresh, error or s
     assert.doesNotMatch(stale,/OldName|9,10 s/);
   }
   assert.match(render([{...older,occurredAt:'2026-11-20T01:00:00Z'}]),/ersten bestätigten/);
+});
+
+test('a contact deep link needs a live account session and never supplies an action or peer',()=>{
+  const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&action=accept&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal})));
+  const session=new AbortController();
+  assert.match(render([],{},session.signal),/href="\/rivals\?tab=contacts"/);
+  const html=screen(session.signal);
+  assert.match(html,/account-contacts/);
+  assert.doesNotMatch(html,/stranger|Annehmen|Bestätigen/);
+  session.abort();
+  assert.doesNotMatch(screen(session.signal),/account-contacts|Aktualisieren/);
 });
