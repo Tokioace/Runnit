@@ -92,6 +92,25 @@ INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,ela
  steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
  VALUES('20000000-0000-4000-8000-000000000075',auth.uid(),75,'finished',12340,75,36,13,0,300,0,'granted');
 RESET ROLE;
+-- This completed pair predates the 60 m delta. Only the disposable fixture
+-- may import such a row. Restore the lifecycle trigger before any probe.
+SET LOCAL test.history='30000000-0000-4000-8000-000000000075';
+ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distance_km,
+ target_distance_m,status,created_at,expires_at,matched_at,start_at,host_ready,challenger_ready)
+ VALUES(current_setting('test.history')::uuid,auth.uid(),'00000000-0000-4000-8000-000000000072',
+ 'SRID=4326;POINT(0 0)',1,75,'completed',now()-interval '2 hours',now()-interval '1 hour',
+ now()-interval '119 minutes',now()-interval '118 minutes',true,true);
+ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at,steps_count,distance_m)
+ SELECT d.id,v.runner,v.ms,d.start_at+interval '20 seconds',v.steps,v.meters
+ FROM public.duels d CROSS JOIN LATERAL
+ (VALUES (d.host_user_id,12581,48,75.25),(d.challenger_user_id,12582,51,75.5)) v(runner,ms,steps,meters)
+ WHERE d.id=current_setting('test.history')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT set_config('test.previous_pair',results::text,true) IS NOT NULL AS pair_read
+ FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]);
+RESET ROLE;
 CREATE TEMP VIEW sprint_snapshot AS
 SELECT
  (SELECT jsonb_agg(to_jsonb(p) ORDER BY oid) FROM pg_proc p
@@ -103,6 +122,11 @@ SELECT
   ('public.duels'::regclass,'public.ghost_run_sessions'::regclass)) AS policies,
  (SELECT jsonb_agg(to_jsonb(c) ORDER BY oid) FROM pg_constraint c
   WHERE conrelid='public.ghost_run_sessions'::regclass) AS constraints,
+ (SELECT jsonb_agg(to_jsonb(d) ORDER BY id) FROM public.duels d) AS races,
+ (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM public.duel_results r) AS finishes,
+ (SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM public.users u) AS profiles,
+ (SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM auth.users u) AS accounts,
+ (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM auth.sessions s) AS logins,
  (SELECT jsonb_agg(to_jsonb(g) ORDER BY id) FROM public.ghost_run_sessions g) AS runs;
 CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
 -- The generated statement must share our transaction, including all of
@@ -120,6 +144,9 @@ BEGIN
  SELECT * INTO STRICT prior FROM sprint_before;
  SELECT * INTO STRICT upgraded FROM sprint_snapshot;
  IF prior.triggers IS DISTINCT FROM upgraded.triggers OR prior.runs IS DISTINCT FROM upgraded.runs
+ OR prior.races IS DISTINCT FROM upgraded.races OR prior.finishes IS DISTINCT FROM upgraded.finishes
+ OR prior.accounts IS DISTINCT FROM upgraded.accounts OR prior.logins IS DISTINCT FROM upgraded.logins
+ OR prior.profiles IS DISTINCT FROM upgraded.profiles
  OR NOT upgraded.policies @> prior.policies
  OR jsonb_array_length(upgraded.policies)<>jsonb_array_length(prior.policies)+4
  OR NOT upgraded.functions @> (SELECT jsonb_agg(f - 'prosrc') FROM jsonb_array_elements(prior.functions) f)
@@ -134,6 +161,11 @@ SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
 DO $owner$
 DECLARE distance integer;
 BEGIN
+ IF jsonb_array_length(current_setting('test.previous_pair')::jsonb) IS DISTINCT FROM 2
+ OR (current_setting('test.previous_pair')::jsonb @> '[{"time_ms":12581},{"time_ms":12582}]') IS NOT TRUE
+ OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+    IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
+ THEN RAISE EXCEPTION 'Existing pair changed during compatibility upgrade'; END IF;
  FOREACH distance IN ARRAY ARRAY[50,60,75,100] LOOP
   PERFORM public.list_beta_duel_leaderboard(distance);
   PERFORM public.list_beta_runnit_records('times',distance);
@@ -150,6 +182,11 @@ BEGIN
    VALUES(auth.uid(),75,'finished',12340,75,36,13,0,300,0,'granted');
   RAISE EXCEPTION 'New 75 m run accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+   VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,75,'open');
+  RAISE EXCEPTION 'Archived distance accepted for a new lobby';
+ EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
  INSERT INTO public.ghost_run_sessions(user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
   steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
   VALUES(auth.uid(),60,'finished',9000,60,32,12,0,100,0,'granted');
@@ -164,7 +201,9 @@ DO $legacy$
 BEGIN
  IF (SELECT count(*) FROM public.ghost_run_sessions)<>1
  OR NOT EXISTS(SELECT 1 FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
- OR EXISTS(SELECT 1 FROM public.duels)
+ OR EXISTS(SELECT 1 FROM public.duels WHERE id=current_setting('test.race')::uuid)
+ OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+    IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
  THEN RAISE EXCEPTION 'Legacy device history or recovery mismatch'; END IF;
 END
 $legacy$;
@@ -180,6 +219,9 @@ BEGIN
  PERFORM set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);
  PERFORM public.join_duel(race);
  PERFORM public.ready_for_duel(race);
+ IF (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+    IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
+ THEN RAISE EXCEPTION 'Challenger lost original pair during 60 m admission'; END IF;
  IF EXISTS(SELECT 1 FROM public.ghost_run_sessions) THEN RAISE EXCEPTION 'Cross-account history leak'; END IF;
  BEGIN
   INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
@@ -187,6 +229,10 @@ BEGIN
   RAISE EXCEPTION 'Occupied challenger hosted another duel';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('test.session','',true);
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]);
+  RAISE EXCEPTION 'Stale session read duel history';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
   PERFORM public.submit_duel_result(race,9000,p_distance_m=>60);
   RAISE EXCEPTION 'Stale session submitted';
@@ -201,9 +247,9 @@ BEGIN
  OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
  THEN RAISE EXCEPTION 'Sprint rollback failed to restore caller transaction settings'; END IF;
  IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
- OR EXISTS(SELECT 1 FROM public.duels)
+ OR (SELECT count(*) FROM public.duels)<>1 OR (SELECT count(*) FROM public.duel_results)<>2
  THEN RAISE EXCEPTION 'Sprint rollback left catalog or data changes'; END IF;
 END
 $restored$;
 ROLLBACK;
-\echo [sprint-upgrade] synthetic inline RPCs, legacy history, compatibility and rollback verified
+\echo [sprint-upgrade] synthetic inline RPCs, accounts, legacy Ghost, paired history, compatibility and rollback verified

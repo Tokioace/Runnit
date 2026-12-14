@@ -467,3 +467,11 @@ Der V172-Schalter in „Coach und Sound“ war an die Vibrationsfunktion des Bro
 [Browservergleich](review/v223-haptics.webp) mit V172 links und synthetischer iOS-Brücke rechts bei abweichenden Bildmaßen, Lautstärke und Schalterstellung. In der 951-Upgradeprobe mit deaktiviertem navigator.vibrate genau ein Vorschauaufruf beim Einschalten. Ausschalten, erneute Wiederherstellung und Abmeldung ohne weitere Impulse. Der Simulator muss beim Kontostart die Plugin-Verfügbarkeit bestätigen. Ein iPhone muss tatsächliche Impulse, die Wirkung der Systemeinstellungen und das Verhalten bei laufender Messung bestätigen.
 
 Beide Webbuilds, TypeScript, 2.102 lokale Tests in 365 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Die Swift-Prüfungen waren lokal statisch.
+
+## Bestandsdaten vor dem 60-m-Upgrade ab V224
+
+Die isolierte Vorversion in db/release-candidates/test_upgrade_sprint_slots.sql enthält vor dem Sprint-Delta zwei synthetische Konten und Sitzungen, eine private Ghost-Zeit und ein abgeschlossenes 75-m-Duell mit 12.581 und 12.582 ms. Das historische Paar wird im abgeschotteten Test vor der Prüfung importiert. Die Lebenszyklusprüfung ist vor der ersten Abfrage und während des gesamten Upgrades aktiv. Das Delta selbst ist unverändert.
+
+Die Probe vergleicht komplette Konto-, Sitzungs-, Profil-, Duelldaten und Ergebnisse einschließlich Schritten und Messdistanz. Beide Teilnehmer lesen mit der bisherigen und der neuen Abfrage weiterhin die unveränderten Zeiten. Die alte Geräteansicht sieht die neue 60-m-Lobby nicht. Mit neuer Kompatibilitätsangabe ist der Beitritt möglich. Ein neuer Lauf oder eine neue Lobby über 75 m wird abgelehnt. Nach Sitzungsverlust werden auch Paarabfragen verweigert. Rollback stellt den ursprünglichen Stand einschließlich beider Ergebnisse wieder her.
+
+Lokal zweimal mit PostgreSQL 17 und PostGIS 3.5 in frischen Containern ohne Netzwerk ausgeführt. Beim zweiten Durchgang zusätzlich die Ablehnung der archivierten Distanz für neue Lobbys geprüft. Frisches Schema, kombinierte Erweiterungen, Vorprüfung, parallele Duell- und Trainingssperren, private Strecken und Sprint-Upgrade bestanden. Die vier synthetischen RPC-Rümpfe in dieser Probe testen Schutzbedingungen. Das Verhalten der installierten Ranglisten und der echten Ergebnisspeicherung erfordert weiterhin separate Abnahme.
