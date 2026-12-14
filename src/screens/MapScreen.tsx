@@ -1078,13 +1078,20 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   const latestFinishPayloadRef = useRef<PendingFinish | null>(null);
   const finishSubmittingRef = useRef<PendingFinish | null>(null);
   const duelWriteGate = useRef(createDuelWriteGate());
-  // App keys this screen by account. Retire the old instance synchronously
-  // during unmount, even before passive subscription cleanup runs.
+  // Auth may replace a login before React commits the next keyed instance.
+  // Fence late writes, recovery reads and Realtime synchronously on abort.
   const finishAccountRef = useRef<string | null>(authUser?.id ?? null);
   React.useLayoutEffect(() => {
     finishAccountRef.current = authUser?.id ?? null;
-    return () => { finishAccountRef.current = null; };
-  }, [authUser?.id]);
+    const session = authUser?.sessionSignal;
+    const retire = () => { finishAccountRef.current = null; };
+    if (session?.aborted) retire();
+    else session?.addEventListener('abort', retire, {once:true});
+    return () => {
+      session?.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [authUser?.id, authUser?.sessionSignal]);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);

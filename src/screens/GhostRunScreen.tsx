@@ -970,7 +970,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     preparingRef.current = false;
     exportPendingRef.current = false;
     setExportPending(false);
-    return () => {
+    const session = user?.sessionSignal;
+    const retire = () => {
+      if (unmountedRef.current) return;
       lifetime.current.close();
       unmountedRef.current = true;
       phaseRef.current = 'idle';
@@ -995,7 +997,13 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       firstMotionOmittedMsRef.current = null;
       uncertainSaveRef.current = null;
     };
-  }, [stopGps]);
+    if (session?.aborted) retire();
+    else session?.addEventListener('abort', retire, {once:true});
+    return () => {
+      session?.removeEventListener('abort', retire);
+      retire();
+    };
+  }, [stopGps, user?.sessionSignal]);
 
   // A lost response can also prevent the initial readback. Recheck only the
   // exact unresolved payload on reconnect or foreground, without new writes.

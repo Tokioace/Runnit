@@ -149,7 +149,7 @@ export function useSupabaseUser() {
     return data;
   }, []);
 
-  const beginAccountMutation = useCallback(() => mutationGuard.current.begin(user?.id ?? null), [user?.id]);
+  const beginAccountMutation = useCallback(() => mutationGuard.current.begin(user?.id ?? null, user?.sessionSignal), [user?.id, user?.sessionSignal]);
 
   const changePassword = useCallback(async (password: string) => {
     if (password.length < 8) throw new Error('Das Passwort muss mindestens 8 Zeichen lang sein.');

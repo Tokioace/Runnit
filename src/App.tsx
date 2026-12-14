@@ -29,6 +29,7 @@ import AuthCallbackScreen from './components/auth/AuthCallbackScreen';
 import { AUTH_CALLBACK_PATH, isNativeAuthRuntime } from './lib/authRedirect';
 import { hasPendingWebRegistration, forgetWebRegistration } from './lib/pendingRegistration';
 import { maybeRunPreviewSmoke } from './lib/nativePreviewSmoke';
+import { raceSessionKey } from './lib/authSessionLifetime';
 import { useSupabaseUser } from './hooks/useSupabaseUser';
 import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
@@ -254,8 +255,8 @@ export default function App() {
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
-          <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} onRematch={openRematch} />} />
-          <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
+          <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
           <Route path="/leaderboard" element={new URLSearchParams(location.search).get('classic') === '1' ||
             new URLSearchParams(location.search).get('distance') === '75'
             ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />

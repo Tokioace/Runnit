@@ -155,7 +155,7 @@ test('Ghost export lock belongs to the terminal run, not a delayed share from a 
  const source=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8');
  const action=source.slice(source.indexOf('const exportJson ='),source.indexOf('const reset ='));
  const reset=source.slice(source.indexOf('const reset ='),source.indexOf('const guardFinishExit ='));
- const layout=source.slice(source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),source.indexOf('}, [stopGps]);'));
+ const layout=source.slice(source.indexOf('useLayoutEffect(() => {\n    lifetime.current.open();'),source.indexOf('}, [stopGps, user?.sessionSignal]);'));
  assert.match(reset,/terminalReportRef.current = null;/);
  assert.match(reset,/exportPendingRef.current = false;\s*setExportPending\(false\);/);
  assert.match(layout,/lifetime.current.open\(\);[\s\S]*?exportPendingRef.current = false;\s*setExportPending\(false\);/);

@@ -1,6 +1,16 @@
 type SessionLike = { user: { id: string }; access_token: string } | null | undefined;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// React needs a primitive key. Use only an ephemeral ordinal, never a
+// bearer or session UUID. A refresh retains the same signal and ordinal.
+let nextScope = 0;
+const scopes = new WeakMap<AbortSignal,number>();
+export function raceSessionKey(user?: {id:string;sessionSignal?:AbortSignal} | null) {
+  if (!user) return 'guest';
+  const scope = user.sessionSignal && scopes.get(user.sessionSignal);
+  return JSON.stringify([user.id,scope ?? null]);
+}
+
 // Local lifetime correlation ONLY. The server verifies JWT signatures and
 // live sessions; this decoder is not an authentication/authorization check.
 function sessionIdentity(session: SessionLike): string | null {
@@ -31,6 +41,7 @@ export function createAuthSessionLifetime() {
       if (next !== identity) {
         controller?.abort();
         controller = next ? new AbortController() : undefined;
+        if (controller) scopes.set(controller.signal,++nextScope);
         identity = next;
       }
       return controller?.signal;

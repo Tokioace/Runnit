@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
 const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
 test('the account-keyed map reserves its saved duel before realtime and recovery run',()=>{
- assert.match(app,/<MapScreen key=\{auth.user\?\.id \?\? 'guest'\} auth=\{auth\}/);
+ assert.match(app,/<MapScreen key=\{raceSessionKey\(auth\.user\)\} auth=\{auth\}/);
  assert.match(map,/const \[initialActiveDuelId\] = useState\(\(\) => authUser \? readActiveDuelId\(authUser.id\) : null\);\s*const activeDuelIdRef = useRef<string \| null>\(initialActiveDuelId\);/);
  assert.ok(map.indexOf('const [initialActiveDuelId]')<map.indexOf('const queue = createDuelRecoveryQueue'));
  assert.ok(map.indexOf('const [initialActiveDuelId]')<map.indexOf(".channel('duels-realtime')"));
