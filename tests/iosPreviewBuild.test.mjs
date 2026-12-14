@@ -51,7 +51,8 @@ test('startup smoke is opt-in, simulator scoped and requires a fresh success mar
  const flow=read('.github/workflows/ios-preview.yml');
  const script=read('scripts/smoke-ios-preview.sh');
  const vault=read('native/ios-preview/RunnitSessionVault.swift');
- assert.match(script,/for surface in intro home/);
+ assert.match(script,/surfaces=\(intro home\)/);
+ assert.match(script,/for surface in "\$\{surfaces\[@\]\}"/);
  assert.match(script,/screenshot "smoke\/\$surface\.png"/);
  assert.match(script,/runnit-ios-smoke-v2/);
  assert.match(vault,/surface == "intro" \|\| surface == "home"/);
@@ -66,6 +67,26 @@ test('startup smoke is opt-in, simulator scoped and requires a fresh success mar
  assert.match(vault,/#if DEBUG && targetEnvironment\(simulator\)/);
  assert.match(vault,/RUNNIT_SMOKE_NONCE/);
  assert.match(read('src/App.tsx'),/maybeRunPreviewSmoke\(import.meta.env.VITE_IOS_PREVIEW_SMOKE\)/);
+});
+
+test('only the disposable offline simulator requires native location denial and a third verified screenshot',()=>{
+ const script=read('scripts/smoke-ios-preview.sh');
+ const vault=read('native/ios-preview/RunnitSessionVault.swift');
+ const sensor=read('native/ios-preview/RunnitSensorProbe.swift');
+ const smoke=read('src/lib/nativePreviewSmoke.ts');
+ assert.match(script,/simctl install[\s\S]*denied=0\s+if \[\[ "\$RUNNIT_SMOKE_MODE" == offline \]\]; then[\s\S]*simctl privacy "\$udid" revoke location "\$bundle"\s+denied=1\s+surfaces\+=\(denied\)\s+fi/);
+ assert.doesNotMatch(script,/simctl privacy .*grant|simctl location /);
+ assert.match(script,/SIMCTL_CHILD_RUNNIT_SMOKE_DENIED="\$denied"/);
+ assert.match(script,/if offline:\s+screens.append\(receipt\("denied"\)\)/);
+ assert.match(script,/runnit-ios-smoke-v3/);
+ assert.match(script,/touch "\$prefix-\$surface.captured"/);
+ assert.match(vault,/static var checkDenial: Bool \{\s+#if DEBUG && targetEnvironment\(simulator\)\s+return nonce\(\) != nil && ProcessInfo.processInfo.environment\["RUNNIT_SMOKE_DENIED"\] == "1"/);
+ assert.match(vault,/denialStage == \.initial,[\s\S]*?CLLocationManager\(\).authorizationStatus == \.denied[\s\S]*?denialStage = \.armed\s+call.resolve\(\["checkDeniedLocation": true\]\)/);
+ assert.match(vault,/denialStage == \.observed,[\s\S]*?CLLocationManager\(\).authorizationStatus == \.denied[\s\S]*?denialStage = \.finished/);
+ assert.match(sensor,/let authorization = self.gps.authorizationStatus\s+#if DEBUG && targetEnvironment\(simulator\)[\s\S]*?if RunnitPreviewSmoke.checkDenial \{\s+guard RunnitPreviewSmoke.denialStage == \.armed, authorization == \.denied,[\s\S]*?else \{ call.reject\("Expected simulator denial"\); return \}\s+RunnitPreviewSmoke.denialStage = \.observed\s+\}\s+#endif\s+switch authorization/);
+ assert.match(smoke,/VITE_SUPABASE_URL==='https:\/\/runnit-preview\.invalid'&&\s+import.meta.env.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key'/);
+ assert.doesNotMatch(smoke,/\bfetch\(|\.geolocation\b|\.startProbe\(|'startProbe'|localClient/);
+ assert.doesNotMatch(read('src/screens/NativeSensorScreen.tsx'),/\bfetch\(|supabase|localClient|\.geolocation\b/);
 });
 
 test('native dependency graph is committed, integrity checked and never regenerated during CI',()=>{

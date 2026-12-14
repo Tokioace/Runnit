@@ -339,7 +339,20 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             }
             guard self.status != "running" else { call.reject("Probe already running"); return }
             self.gps.delegate = self
-            switch self.gps.authorizationStatus {
+            let authorization = self.gps.authorizationStatus
+            #if DEBUG && targetEnvironment(simulator)
+            // The offline CI action must take the ordinary denial branch.
+            // Check the same snapshot the switch consumes, before any request
+            // or capture. Undetermined, restricted and granted all fail.
+            if RunnitPreviewSmoke.checkDenial {
+                guard RunnitPreviewSmoke.denialStage == .armed, authorization == .denied,
+                      self.bridge?.webView?.url?.absoluteString == "capacitor://localhost/native-sensors",
+                      self.runID == nil, call.getString("permissionMode") == nil
+                else { call.reject("Expected simulator denial"); return }
+                RunnitPreviewSmoke.denialStage = .observed
+            }
+            #endif
+            switch authorization {
             case .notDetermined:
                 if call.getString("permissionMode") == "passive" {
                     call.resolve(["status": "permission-denied"]); return

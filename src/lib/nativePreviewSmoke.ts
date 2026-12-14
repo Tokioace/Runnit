@@ -63,8 +63,53 @@ async function waitForEntry():Promise<Entry>{
  throw new Error('Missing visible Street entry');
 }
 
-/** No location or motion permissions. The native nonce check precedes all UI work. */
-export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEntry):Promise<void>{
+// Inspect the existing local diagnostic. A blocked button, a pending prompt,
+// a started probe or an unrelated GPS error cannot stand in for a denial.
+export function sensorEntry(view:Window,denied:boolean):HTMLButtonElement|null{
+ const doc=view.document;
+ if(view.location.href!=='capacitor://localhost/native-sensors'||doc.visibilityState!=='visible'||
+    doc.fonts.status!=='loaded'||doc.documentElement.scrollWidth>view.innerWidth)return null;
+ const root=doc.querySelector('main');
+ if(!root||root.querySelector('h1')?.textContent!=='Native Sensor-Diagnose'||
+    root.querySelector('input,select,section,dl'))return null;
+ const buttons=root.querySelectorAll('button');
+ const [start,stop]=Array.from(buttons);
+ const notice=root.querySelector<HTMLElement>('p[role="status"]');
+ const expected=denied?'Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.':
+   'Bereit für einen lokalen 30-Sekunden-Sensortest.';
+ if(buttons.length!==2||start.textContent!=='Sensortest starten'||start.disabled||!visible(view,start)||
+    stop.textContent!=='Beenden'||!stop.disabled||!visible(view,stop)||
+    !notice||notice.textContent!==expected||!visible(view,notice))return null;
+ const r=start.getBoundingClientRect();
+ return r.width>=40&&r.height>=40&&start.contains(doc.elementFromPoint(r.left+r.width/2,r.top+r.height/2))?start:null;
+}
+
+async function waitForSensor(denied:boolean):Promise<HTMLButtonElement>{
+ const deadline=performance.now()+15000;
+ let previous:HTMLButtonElement|null=null;
+ while(performance.now()<deadline){
+   await new Promise(resolve=>setTimeout(resolve,150));
+   const start=sensorEntry(window,denied);
+   if(start&&start===previous)return start;
+   previous=start;
+ }
+ throw new Error('Missing visible simulator sensor state');
+}
+
+async function checkDeniedLocation():Promise<void>{
+ if(streetEntry(window)?.surface!=='home')throw new Error('Home disappeared');
+ // Use the existing BrowserRouter without restarting Auth or adding a
+ // production navigation link. This route is local and accessible as guest.
+ window.history.replaceState(window.history.state,'','/native-sensors');
+ window.dispatchEvent(new PopStateEvent('popstate',{state:window.history.state}));
+ const start=await waitForSensor(false);
+ if(sensorEntry(window,false)!==start)throw new Error('Sensor screen changed');
+ start.click();
+ await waitForSensor(true);
+}
+
+/** No permissions requested. The native nonce check precedes all UI work. */
+export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEntry,offlineCheck?:()=>Promise<void>):Promise<void>{
  const ping=await bridge.nativePromise('RunnitSensorProbe','previewPing',{});
  if(!ping||typeof ping!=='object'||!('ready' in ping)||ping.ready!==true)
    throw new Error('Preview sensor bridge not ready');
@@ -84,7 +129,12 @@ export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEn
    entry.action.click();
    if((await probe()).surface!=='home')throw new Error('Start did not open Home');
  }else if(entry.surface!=='home')throw new Error('Unexpected preview surface');
- await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'home'});
+ const home=await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'home'});
+ if(home&&typeof home==='object'&&'checkDeniedLocation' in home&&home.checkDeniedLocation===true){
+   if(!offlineCheck)throw new Error('Offline simulator required');
+   await offlineCheck();
+   await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'denied'});
+ }
 }
 export function shouldRunPreviewSmoke(enabled:unknown,href:string):boolean{
  return enabled==='true'&&isBundledIosLocation(href);
@@ -96,5 +146,7 @@ export function maybeRunPreviewSmoke(enabled:unknown):void{
  if(!bridge||typeof bridge.nativePromise!=='function')return;
  attempted=true;
  // Deliberately do not log tokens, errors or private data. Missing marker fails CI.
- void runPreviewSmoke(bridge).catch(()=>{});
+ const offline=import.meta.env.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&
+   import.meta.env.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
+ void runPreviewSmoke(bridge,waitForEntry,offline?checkDeniedLocation:undefined).catch(()=>{});
 }

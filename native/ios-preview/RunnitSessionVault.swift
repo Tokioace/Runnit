@@ -7,6 +7,9 @@ import UIKit
 import WebKit
 import ImageIO
 import UniformTypeIdentifiers
+#if DEBUG && targetEnvironment(simulator)
+import CoreLocation
+#endif
 
 final class RunnitBridgeViewController: CAPBridgeViewController {
     private func configureAmbientAudio() {
@@ -209,25 +212,63 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func previewSmokeComplete(_ call: CAPPluginCall) {
-        guard let surface = call.getString("surface"), surface == "intro" || surface == "home"
-        else { call.reject("Unknown preview surface"); return }
         guard let nonce = RunnitPreviewSmoke.nonce() else { call.reject("Preview smoke disabled"); return }
+        guard let surface = call.getString("surface") else { call.reject("Unknown preview surface"); return }
+        #if DEBUG && targetEnvironment(simulator)
+        if surface == "denied" {
+            DispatchQueue.main.async {
+                guard RunnitPreviewSmoke.checkDenial, RunnitPreviewSmoke.denialStage == .observed,
+                      UIApplication.shared.applicationState == .active,
+                      self.bridge?.webView?.url?.absoluteString == "capacitor://localhost/native-sensors",
+                      CLLocationManager().authorizationStatus == .denied
+                else { call.reject("No simulator denial"); return }
+                RunnitPreviewSmoke.denialStage = .finished
+                self.writePreviewMarker(call, surface: surface, nonce: nonce)
+            }
+            return
+        }
+        #endif
+        guard surface == "intro" || surface == "home" else { call.reject("Unknown preview surface"); return }
+        writePreviewMarker(call, surface: surface, nonce: nonce)
+    }
+
+    private func writePreviewMarker(_ call: CAPPluginCall, surface: String, nonce: String) {
         do {
             let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true)
-            let data = try JSONSerialization.data(withJSONObject: [
-                "nonce": nonce, "schema": "runnit-ios-smoke-v2", "surface": surface,
+            var marker: [String: Any] = [
+                "nonce": nonce, "schema": RunnitPreviewSmoke.checkDenial ? "runnit-ios-smoke-v3" : "runnit-ios-smoke-v2",
+                "surface": surface,
                 "sensorBridge": true, "vaultRoundTrip": true
-            ])
+            ]
+            if surface == "denied" { marker["locationAuthorization"] = "denied" }
+            let data = try JSONSerialization.data(withJSONObject: marker)
             let prefix = "runnit-smoke-" + nonce + "-" + surface
             try data.write(to: folder.appendingPathComponent(prefix + ".json"), options: .atomic)
             RunnitPreviewSmoke.trace(surface)
-            if surface == "intro" {
+            if surface == "intro" || (surface == "home" && RunnitPreviewSmoke.checkDenial) {
                 let ack = folder.appendingPathComponent(prefix + ".captured")
-                // Keep the title still while simctl takes its screenshot. Never block the main thread.
+                // Keep each screen still until simctl captures it. Never block the main thread.
                 DispatchQueue.global(qos: .utility).async {
                     for _ in 0..<150 {
-                        if FileManager.default.fileExists(atPath: ack.path) { call.resolve(); return }
+                        if FileManager.default.fileExists(atPath: ack.path) {
+                            #if DEBUG && targetEnvironment(simulator)
+                            if surface == "home" {
+                                DispatchQueue.main.async {
+                                    guard RunnitPreviewSmoke.checkDenial, RunnitPreviewSmoke.denialStage == .initial,
+                                          UIApplication.shared.applicationState == .active,
+                                          self.bridge?.webView?.url?.absoluteString == "capacitor://localhost/home",
+                                          CLLocationManager().authorizationStatus == .denied
+                                    else { call.reject("Simulator must deny location"); return }
+                                    RunnitPreviewSmoke.denialStage = .armed
+                                    call.resolve(["checkDeniedLocation": true])
+                                }
+                                return
+                            }
+                            #endif
+                            call.resolve()
+                            return
+                        }
                         Thread.sleep(forTimeInterval: 0.1)
                     }
                     call.reject("Missing simulator screenshot")
@@ -295,6 +336,17 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
 
 // Only the CI-launched, debug simulator preview can create a smoke marker.
 enum RunnitPreviewSmoke {
+    #if DEBUG && targetEnvironment(simulator)
+    enum DenialStage { case initial, armed, observed, finished }
+    @MainActor static var denialStage = DenialStage.initial
+    #endif
+    static var checkDenial: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        return nonce() != nil && ProcessInfo.processInfo.environment["RUNNIT_SMOKE_DENIED"] == "1"
+        #else
+        return false
+        #endif
+    }
     static func trace(_ stage: String) {
         #if DEBUG && targetEnvironment(simulator)
         guard nonce() != nil else { return }

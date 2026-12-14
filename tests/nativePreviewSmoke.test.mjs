@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runPreviewSmoke,shouldRunPreviewSmoke,streetEntry} from '../src/lib/nativePreviewSmoke.ts';
+import {runPreviewSmoke,shouldRunPreviewSmoke,streetEntry,sensorEntry} from '../src/lib/nativePreviewSmoke.ts';
 test('smoke enabled only by explicit preview flag on bundled origin',()=>{
  assert.equal(shouldRunPreviewSmoke('true','capacitor://localhost/'),true);
  for(const url of ['https://localhost/','https://runnit.example/','capacitor://evil.test/'])assert.equal(shouldRunPreviewSmoke('true',url),false);
@@ -23,6 +23,29 @@ test('smoke marker requires native ping and write/read/delete/read',async()=>{
  assert.deepEqual(b.surfaces,[{surface:'home'}]);
  assert.deepEqual(b.calls,['previewPing','writeSession','readSession','removeSession','readSession','previewSmokeComplete']);
  assert.equal(b.values.size,0);
+});
+test('the offline check waits for the Home capture and never marks a failed, unarmed or non-offline denial',async()=>{
+ for(const scenario of ['observed','missing','unarmed','online','failed']){
+  const b=bridge(),ack=Promise.withResolvers(),calls=b.nativePromise;
+  let checked=false;
+  b.nativePromise=async(...args)=>{
+   const result=await calls(...args);
+   if(args[2].surface==='home')return ack.promise;
+   return result;
+  };
+  const smoke=runPreviewSmoke(b,async()=>({surface:'home'}),scenario==='online'?undefined:async()=>{
+   checked=true;
+   if(scenario==='failed')throw Error('Missing denial');
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(checked,false);
+  assert.deepEqual(b.surfaces,[{surface:'home'}]);
+  ack.resolve(scenario==='missing'?undefined:{checkDeniedLocation:scenario==='unarmed'?'true':true});
+  if(scenario==='online'||scenario==='failed')await assert.rejects(smoke);
+  else await smoke;
+  assert.equal(checked,scenario==='observed'||scenario==='failed');
+  assert.deepEqual(b.surfaces.map(item=>item.surface),scenario==='observed'?['home','denied']:['home']);
+ }
 });
 test('failed synthetic round trip cleans up and never records success',async()=>{
  const b=bridge(true);await assert.rejects(runPreviewSmoke(b),/mismatch/);
@@ -79,6 +102,35 @@ function surfaceFixture(pathname){
    backgroundImage:pathname==='/intro'?'url(/street/intro-hero.webp)':'url(/street/velocity.webp)'})};
  return {view,root,action,logo,doc,rect};
 }
+function sensorFixture(){
+ const f=surfaceFixture('/native-sensors');
+ f.view.location.href='capacitor://localhost/native-sensors';
+ f.action.textContent='Sensortest starten';
+ f.stop={textContent:'Beenden',disabled:true,getBoundingClientRect:()=>f.rect};
+ f.notice={textContent:'Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.',getBoundingClientRect:()=>f.rect};
+ f.root.querySelectorAll=()=>[f.action,f.stop];
+ f.root.querySelector=q=>q==='h1'?{textContent:'Native Sensor-Diagnose'}:q==='p[role="status"]'?f.notice:f.report;
+ return f;
+}
+test('denial must be visible in the actual local diagnostic with an enabled retry and no measurements',()=>{
+ const f=sensorFixture();
+ assert.equal(sensorEntry(f.view,true),f.action);
+ assert.equal(sensorEntry(f.view,false),null);
+ f.notice.textContent='Bereit für einen lokalen 30-Sekunden-Sensortest.';
+ assert.equal(sensorEntry(f.view,false),f.action);
+ assert.equal(sensorEntry(f.view,true),null);
+ for(const modify of [
+  f=>f.view.location.href+='?test=1', f=>f.view.location.href='https://localhost/native-sensors',
+  f=>f.doc.visibilityState='hidden', f=>f.doc.fonts.status='loading', f=>f.rect.bottom=945,
+  f=>f.action.disabled=true, f=>f.stop.disabled=false, f=>f.report={}, f=>f.doc.elementFromPoint=()=>null,
+  f=>f.notice.opacity=0, f=>f.notice.textContent='Standortberechtigung bestätigen und erneut starten.',
+  f=>f.notice.textContent='Sensoren konnten nicht gestartet werden.',f=>f.root.querySelectorAll=()=>[]
+ ]){
+  const fixture=sensorFixture();
+  modify(fixture);
+  assert.equal(sensorEntry(fixture.view,true),null);
+ }
+});
 test('both Street routes require visible artwork, hit target, viewport fit and loaded fonts',()=>{
  for(const path of ['/home','/intro']){
   assert.equal(streetEntry(surfaceFixture(path).view).surface,path.slice(1));

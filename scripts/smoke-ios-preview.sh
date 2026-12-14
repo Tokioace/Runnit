@@ -58,12 +58,22 @@ xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 echo "Simulator boot completed; installing preview"
 xcrun simctl install "$udid" "$app"
+surfaces=(intro home)
+denied=0
+if [[ "$RUNNIT_SMOKE_MODE" == offline ]]; then
+  # Deny only in this new, disposable simulator. Swift also verifies the
+  # actual authorization state before navigation and at the point of use.
+  xcrun simctl privacy "$udid" revoke location "$bundle"
+  denied=1
+  surfaces+=(denied)
+fi
 nonce="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
-SIMCTL_CHILD_RUNNIT_SMOKE_NONCE="$nonce" xcrun simctl launch --terminate-running-process "$udid" "$bundle"
+SIMCTL_CHILD_RUNNIT_SMOKE_NONCE="$nonce" SIMCTL_CHILD_RUNNIT_SMOKE_DENIED="$denied" \
+  xcrun simctl launch --terminate-running-process "$udid" "$bundle"
 echo "Preview launched; checking React/native marker"
 data="$(xcrun simctl get_app_container "$udid" "$bundle" data)"
 prefix="$data/Library/Caches/runnit-smoke-$nonce"
-for surface in intro home; do
+for surface in "${surfaces[@]}"; do
   marker="$prefix-$surface.json"
   for ((i=0;i<60;i++)); do
     [[ ! -f "$marker" ]] || break
@@ -71,16 +81,19 @@ for surface in intro home; do
   done
   [[ -f "$marker" ]] || { echo "No React/bridge/vault smoke marker for $surface"; exit 1; }
   xcrun simctl io "$udid" screenshot "smoke/$surface.png"
-  python3 - "$marker" "$nonce" "$surface" <<'PY'
+  python3 - "$marker" "$nonce" "$surface" "$RUNNIT_SMOKE_MODE" <<'PY'
 import json, sys
 from pathlib import Path
 result=json.loads(Path(sys.argv[1]).read_text())
-if result != {"nonce":sys.argv[2],"schema":"runnit-ios-smoke-v2",
-              "surface":sys.argv[3],"sensorBridge":True,"vaultRoundTrip":True}:
+schema="runnit-ios-smoke-v3" if sys.argv[4]=="offline" else "runnit-ios-smoke-v2"
+expected={"nonce":sys.argv[2],"schema":schema,"surface":sys.argv[3],"sensorBridge":True,"vaultRoundTrip":True}
+if sys.argv[3]=="denied":
+    expected["locationAuthorization"]="denied"
+if result != expected or result["sensorBridge"] is not True or result["vaultRoundTrip"] is not True:
     raise SystemExit("Simulator startup marker mismatch")
 PY
-  if [[ "$surface" == intro ]]; then
-    touch "$prefix-intro.captured"
+  if [[ "$surface" == intro || ( "$surface" == home && "$denied" == 1 ) ]]; then
+    touch "$prefix-$surface.captured"
   fi
 done
 python3 - "$GITHUB_SHA" "$RUNNIT_SMOKE_MODE" <<'PY'
@@ -110,11 +123,17 @@ def receipt(surface):
         raise SystemExit("Incomplete screenshot")
     return dict(surface=surface,width=width,height=height,sha256=hashlib.sha256(data).hexdigest())
 
-intro,home=receipt("intro"),receipt("home")
-if intro["sha256"]==home["sha256"] or any(intro[k]!=home[k] for k in ("width","height")):
+offline=sys.argv[2]=="offline"
+screens=[receipt("intro"),receipt("home")]
+if offline:
+    screens.append(receipt("denied"))
+if len({s["sha256"] for s in screens})!=len(screens) or len({(s["width"],s["height"]) for s in screens})!=1:
     raise SystemExit("Expected different screens on the same simulator")
-report=dict(schema="runnit-ios-smoke-v2",commit=sys.argv[1],mode=sys.argv[2],
-            sensorBridge=True,vaultRoundTrip=True,screens=[intro,home])
+report=dict(schema="runnit-ios-smoke-v3" if offline else "runnit-ios-smoke-v2",commit=sys.argv[1],mode=sys.argv[2],
+            sensorBridge=True,vaultRoundTrip=True,screens=screens)
+if offline:
+    report["locationAuthorization"]="denied"
+    print("Native sensor UI showed denied location in the offline simulator")
 Path("smoke/result.json").write_text(json.dumps(report,indent=2)+"\n")
 print("Intro and Home captured after bridge and synthetic Keychain checks")
 PY
