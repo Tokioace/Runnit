@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Flag, GitBranch, Pencil } from 'lucide-react'
-import { meters, type Point } from './geometry'
+import type { Point } from './geometry'
+import { isClosedCourse } from './courseShape'
 import { km } from './courseUnits'
 import RouteTitle from './RouteTitle'
 
@@ -15,7 +16,7 @@ export default function CourseHeading({course:c,visibility,editable}:{
     </div>
     <div className="rt-spec aero-glass">
       <b>{km(c.meters)}</b>
-      <span><Flag size={16}/>{meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</span>
+      <span><Flag size={16}/>{isClosedCourse(c.points)?'Rundkurs':'A → B'}</span>
       <span><GitBranch size={18}/>{c.parent?'Version':'Original'}</span>
     </div>
   </header>

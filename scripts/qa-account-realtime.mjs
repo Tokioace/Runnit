@@ -27,7 +27,7 @@ const duel={id:id(4),status:'matched',host_user_id:peer,challenger_user_id:viewe
 const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
-const admission=Promise.withResolvers(),terminal=Promise.withResolvers()
+const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
 
 // No connectToServer. Delay the second join acknowledgement so the test can
@@ -93,7 +93,8 @@ async function respond(route){
       }
       assert.equal(q.get('id'),'eq.'+duel.id)
       reads.push(phase+':exact')
-      if(phase==='restore'||phase==='unconfirmed')return send([])
+      if(['another-tab','restore','unconfirmed'].includes(phase))return send([])
+      if(phase==='manual'){await manual.promise;return send([])}
       assert.equal(phase,'rejoined')
       await terminal.promise
       return send([{...duel,status:'abandoned'}])
@@ -207,23 +208,45 @@ try{
     assert.deepEqual(reads.slice(initial),['insert:matched','rejoined:matched','rejoined:exact'])
     assert.equal(joins.length,2)
     assert.deepEqual(errors,[])
-    // Restart with only an unsent time. An otherwise coherent terminal
-    // notification cannot retire it while the exact row is still hidden.
-    phase='restore'
+    // A second tab saves a time while this map is open. No storage event
+    // or periodic poll is needed to protect it from a terminal notification.
+    phase='another-tab'
+    duel.id=id(8)
     const pending={userId:viewer,duelId:duel.id,startedAt:Date.now()-15000,timeMs:8214,targetDistanceM:60}
     const key='runnit:pending-finish:v1:'+viewer
     await page.evaluate(({key,pending})=>localStorage.setItem(key,JSON.stringify(pending)),{key,pending})
+    const completed={...duel,status:'completed',start_at:new Date(pending.startedAt).toISOString(),
+      host_ready:true,challenger_ready:true}
+    joins[1].update(completed)
+    await until(()=>reads.includes('another-tab:exact'),'check after storage changed')
+    const check=page.getByRole('button',{name:'Zielzeit lokal · Prüfen',exact:true})
+    await check.waitFor()
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    // A stale key for a different race must not hide the newer pending time.
+    phase='restore'
+    const otherDuel=id(9)
+    await page.evaluate(({viewer,otherDuel})=>localStorage.setItem('runnit:active-duel:v1:'+viewer,otherDuel),{viewer,otherDuel})
     await page.reload({waitUntil:'domcontentloaded'})
     await live.waitFor()
     await until(()=>reads.filter(r=>r==='restore:exact').length>=2,'restored finish and subscription')
     assert.equal(joins.length,3)
     phase='unconfirmed'
-    joins[2].update({...duel,status:'completed',start_at:new Date(pending.startedAt).toISOString(),
-      host_ready:true,challenger_ready:true})
+    joins[2].update(completed)
     await until(()=>reads.includes('unconfirmed:exact'),'confirmation after completion notification')
     await capture('realtime-pending')
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     assert.equal(await page.locator('.race-arcade-screen').count(),0)
+    assert.deepEqual(errors,[])
+    assert.equal(await active(),otherDuel)
+    phase='manual'
+    await check.click()
+    await until(()=>reads.includes('manual:exact'),'manual verification of the saved finish')
+    assert.equal(await page.locator('button.race-arcade-resume').isDisabled(),true)
+    manual.resolve()
+    await page.getByText(/Rennstatus noch offen/).waitFor()
+    assert.equal(await check.isEnabled(),true)
+    assert.deepEqual(reads.filter(r=>r.startsWith('manual:')),['manual:matched','manual:exact'])
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     assert.deepEqual(errors,[])
     console.log('Private INSERT, missed abandonment and unconfirmed completion checked without writes')
   }catch(error){
@@ -233,5 +256,6 @@ try{
   }finally{
     admission.resolve()
     terminal.resolve()
+    manual.resolve()
   }
 }finally{await browser.close()}

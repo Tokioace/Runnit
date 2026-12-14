@@ -1,4 +1,5 @@
 import type { Point } from './geometry'
+import { isClosedCourse } from './courseShape.ts'
 
 // Keep the index in the user's stops array even when routing moves an
 // endpoint onto a footway. A pending request has pins but no polyline.
@@ -6,8 +7,8 @@ export function routePins(points: Point[], stops: Point[], editable: boolean) {
   const last = stops.length-1
   const start = points[0] ?? stops[0]
   const end = points[points.length-1] ?? stops[last]
-  const together = last > 0 && start[0] === end[0] && start[1] === end[1]
-  const loop = last > 0 && stops[0][0] === stops[last][0] && stops[0][1] === stops[last][1]
+  const together = last > 0 && isClosedCourse(points.length ? points : stops)
+  const loop = isClosedCourse(stops)
   const pins: {index:number, point:Point, label:string}[] = []
   stops.forEach((point,index) => {
     if ((!editable && index !== 0 && index !== last) || (together && index === last)) return

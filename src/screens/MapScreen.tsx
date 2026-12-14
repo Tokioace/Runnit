@@ -73,7 +73,7 @@ function heldFinish(userId: string) {
   return street && sessionOwner() === userId ? pendingTrace.hint(userId) : undefined;
 }
 function readActiveDuelId(userId: string) {
-  return heldFinish(userId)?.duelId ?? storedDuelId(userId) ?? (street ? null : readPendingDuelId(userId));
+  return (street ? heldFinish(userId)?.duelId : readPendingDuelId(userId)) ?? storedDuelId(userId);
 }
 function readPendingFinish(userId: string, duelId: string) {
   const hint = heldFinish(userId);
@@ -1114,6 +1114,13 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   const [initialActiveDuelId] = useState(() => authUser ? readActiveDuelId(authUser.id) : null);
   const activeDuelIdRef = useRef<string | null>(initialActiveDuelId);
   const unconfirmedRecoveryHintRef = useRef<string | null>(initialActiveDuelId);
+  // Only a real account can recover a saved, still-unverified finish here.
+  // Never present its time as an accepted result or retry the write on tap.
+  const [recoveredFinishId, setRecoveredFinishId] = useState(() =>
+    !street && authUser && initialActiveDuelId && readPendingDuelId(authUser.id) === initialActiveDuelId
+      ? initialActiveDuelId : null);
+  const [checkingFinish, setCheckingFinish] = useState(false);
+  const checkRecoveryRef = useRef<(() => Promise<void>) | null>(null);
   const recoveryRevisionRef = useRef(0);
   const requestMatchRecoveryRef = useRef<(() => void) | null>(null);
   // Ignore late Realtime/poll responses for duels confirmed as terminated.
@@ -1123,6 +1130,18 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   const knownNonOpenRunIdsRef = useRef<Set<string>>(new Set());
   // Completed results remain visible until closed, but their lobby is already retired.
   const completedDuelIdsRef = useRef<Set<string>>(new Set());
+  // A second tab can save a time between mount, discovery and a socket
+  // event. A pending finish outranks a bare hint, never a confirmed race.
+  const reserveStoredDuel = React.useCallback(() => {
+    if (street || !authUser || finishAccountRef.current !== authUser.id ||
+        activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current) return;
+    const pending = readPendingDuelId(authUser.id);
+    const id = pending ?? activeDuelIdRef.current ?? storedDuelId(authUser.id);
+    if (!id || endedDuelIdsRef.current.has(id)) return;
+    activeDuelIdRef.current = id;
+    unconfirmedRecoveryHintRef.current = id;
+    setRecoveredFinishId(pending);
+  }, [authUser?.id]);
   const [race, setRace] = useState<
     | { status: 'idle' }
     | { status: 'countdown'; duelId: string; startsAt: number; targetDistanceM: number }
@@ -1274,7 +1293,8 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
     activeDuelIdRef.current = row.id;
-    rememberActiveDuelId(authUser.id, row.id);
+    // Do not overwrite a separate unread result while restoring a time.
+    if (!pending || !storedDuelId(authUser.id)) rememberActiveDuelId(authUser.id, row.id);
     forgetPendingFinish(authUser.id, row.id);
     clearLocalFinishState(row.id);
     clearDuelLobbyOverlays(row.id);
@@ -1330,7 +1350,8 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
     activeDuelIdRef.current = row.id;
-    rememberActiveDuelId(authUser.id, row.id);
+    // Do not overwrite a separate unread result while restoring a time.
+    if (!priorFinish || !storedDuelId(authUser.id)) rememberActiveDuelId(authUser.id, row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => removeRaceById(previous, row.id));
     removeDuelFromLocalDiscovery(row.id);
@@ -1854,6 +1875,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
       if (streetRace && (error || data) && current()) setPreviewMatchClear(null);
       if (!current() || error) return;
+      reserveStoredDuel();
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
           !endedDuelIdsRef.current.has(data.id) && !completedDuelIdsRef.current.has(data.id)) {
@@ -1876,6 +1898,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       const { data: latest, error: statusError } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, start_at, target_distance_m, host_ready, challenger_ready')
         .abortSignal(signal).eq('id', activeId).maybeSingle(), 15000, recoveryController.signal);
+      if (current()) reserveStoredDuel();
       if (!current() || statusError || activeDuelIdRef.current !== activeId) return;
       // A different row cannot confirm the state of this active duel.
       if (latest && latest.id !== activeId) return;
@@ -1909,6 +1932,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       }
     });
     requestMatchRecoveryRef.current = queue.request;
+    checkRecoveryRef.current = queue.requestAndWait;
     const whenVisible = () => {
       if (document.visibilityState === 'visible') {
         queue.request();
@@ -1926,9 +1950,10 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       stopVisibleRefresh();
       if (requestMatchRecoveryRef.current === queue.request) {
         requestMatchRecoveryRef.current = null;
+        checkRecoveryRef.current = null;
       }
     };
-  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel]);
+  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // No Realtime subscription while exploring as an unauthenticated guest.
   // Realtime updates for duels
@@ -2028,6 +2053,11 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
             // read the authorized row before showing the Ready controls.
             requestMatchRecoveryRef.current?.();
           }
+          if (payload.eventType === 'UPDATE' &&
+              (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) &&
+              (row.status === 'matched' || row.status === 'completed' || row.status === 'abandoned')) {
+            reserveStoredDuel();
+          }
           if (payload.eventType === 'UPDATE' && row.status === 'matched') {
             applyMatchedDuel(row);
           }
@@ -2116,7 +2146,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       lifetime.close();
       void supabase.removeChannel(channel);
     };
-  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel]);
+  }, [authUser?.id, applyMatchedDuel, clearAbortedDuel, showCompletedDuel, reserveStoredDuel]);
 
   // The server is the authority for expiration. Client-side pruning only
   // keeps the map truthful until a cron/realtime update arrives, even after
@@ -3121,6 +3151,25 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
           })}
           onClose={() => closeCompletedDuel(race.duelId)}
         />
+      )}
+
+      {authUser && recoveredFinishId && recoveredFinishId === unconfirmedRecoveryHintRef.current &&
+        race.status === 'idle' && !matchedDuel && !matchOverlay && (
+        <button type="button" className="race-arcade-resume" disabled={checkingFinish}
+          onClick={async () => {
+            const check = checkRecoveryRef.current;
+            if (!check || checkingFinish || finishAccountRef.current !== authUser.id ||
+                activeDuelIdRef.current !== recoveredFinishId) return;
+            setCheckingFinish(true);
+            await check();
+            if (checkRecoveryRef.current !== check || finishAccountRef.current !== authUser.id) return;
+            setCheckingFinish(false);
+            if (unconfirmedRecoveryHintRef.current !== recoveredFinishId) return;
+            if (readPendingDuelId(authUser.id) !== recoveredFinishId) {
+              setRecoveredFinishId(null);
+              setRaceNotice('Keine lokale Zielzeit mehr verfügbar.');
+            } else setRaceNotice('Rennstatus noch offen. Deine Zielzeit bleibt vorerst auf diesem Gerät.');
+          }}>{checkingFinish ? 'Prüfe Rennstatus …' : 'Zielzeit lokal · Prüfen'}</button>
       )}
 
       {raceNotice && (

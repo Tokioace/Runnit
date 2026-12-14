@@ -31,11 +31,12 @@ test('a direct private match requests a scoped read only for its own participant
  const from=map.indexOf("if (payload.eventType === 'INSERT' && row.status === 'matched'")
  const to=map.indexOf("if (payload.eventType === 'UPDATE' && row.status === 'matched'",from)
  assert.ok(from>=0 && to>from)
- const handle=new Function('payload','row','authUser','requestMatchRecoveryRef',map.slice(from,to))
+ const handle=new Function('payload','row','authUser','requestMatchRecoveryRef','reserveStoredDuel',map.slice(from,to))
  for(const eventType of ['INSERT','UPDATE'])for(const status of ['matched','open','completed']){
   for(const id of ['host','peer','outside']){
-   let reads=0
-   handle({eventType},{status,host_user_id:'host',challenger_user_id:'peer'},{id},{current:()=>reads++})
+   let reads=0,reservations=0
+   handle({eventType},{status,host_user_id:'host',challenger_user_id:'peer'},{id},{current:()=>reads++},()=>reservations++)
+   assert.equal(reservations,Number(eventType==='UPDATE' && status!=='open' && id!=='outside'))
    assert.equal(reads,Number(eventType==='INSERT' && status==='matched' && id!=='outside'))
   }
  }

@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
 import { cumulative, type Point } from './geometry'
+import { isClosedCourse } from './courseShape'
 
 // Use only the planned, versioned course and relative distance. Never render
 // raw user locations or request map tiles to play a recording.
@@ -18,7 +19,7 @@ export default function RouteTrace({path,progress,ghost,preview=false}:{path:Poi
   if(preview){
     const first=curve[0],last=curve[curve.length-1]
     const delta=Math.hypot(first[0]-last[0],first[1]-last[1])
-    const loop=delta===0
+    const loop=isClosedCourse(path)
     const near=delta<48
     const name=loop?'Gemeinsamer Start und Ziel':'Von Start A bis Ziel B'
     // Keep both pins on the course. Shift only the letter badges, even

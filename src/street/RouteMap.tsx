@@ -8,6 +8,7 @@ import { streetAuthPulse } from './sessionPulse'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
 import { validPoint, type Point } from './geometry'
 import { routePins } from './mapPins'
+import { sketchPins } from './sketchPins'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './routeMap.css'
 
@@ -60,10 +61,11 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
   const xs = coords.map(p => p.x), ys = coords.map(p => p.y)
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys)
   const k = Math.min(244/(right-left), 120/(bottom-top), 1e9)
-  function project(point:Point) {
+  function project(point:Point):Point {
     const {x,y} = MercatorCoordinate.fromLngLat(point)
     return [150 + k*(x-(left+right)/2), 90 + k*(y-(top+bottom)/2)]
   }
+  const marks=sketchPins(pins,project)
   return <svg viewBox="0 0 300 180" role="img" aria-label="Streckenskizze ohne Straßen">
     {alternatives?.map((path,i)=><polyline key={i} stroke="#8beaff" strokeWidth="3" strokeDasharray="5 4"
       fill="none" points={path.map(p => project(p).join(',')).join(' ')}/>)}
@@ -74,7 +76,11 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
         points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>
       <circle transform={'translate('+project(runout)+')'} r="5" fill="#ffce42" stroke="#001a39" strokeWidth="2"/>
     </g>}
-    {pins.map(({point,index,label}) => <g key={index} transform={'translate('+project(point)+')'}>
+    {marks.map(({index,x,y,cx,cy}) => (cx!==x||cy!==y)&&<g key={index}>
+      <line x1={x} y1={y} x2={cx} y2={cy} stroke="white" strokeWidth="2"/>
+      <circle cx={x} cy={y} r="3.5" fill="#caff17" stroke="#012345" strokeWidth="1.5"/>
+    </g>)}
+    {marks.map(({cx,cy,index,label}) => <g key={index} transform={'translate('+cx+','+cy+')'}>
       {pins.length>4 && /^\d+$/.test(label) ? <circle r="3" fill="#fff" stroke="#003965"/> : <>
         <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
         <text y="4" fill="#012345" textAnchor="middle" fontSize="12" fontWeight="bold">{label}</text>

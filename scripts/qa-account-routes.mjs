@@ -38,7 +38,9 @@ const legacy = {status:404,json:{code:'PGRST205',message:"Could not find the tab
 const fields = 'id,user_id,name,points,meters,parent_id,created_at'
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  for (const [width,height,enabled=false] of [[390,844],[320,568],[440,956],[844,390],[390,844,true]]) {
+  const sizes=[[390,844],[320,568],[440,956],[844,390],[390,844,true]]
+  const offset=process.env.STREET_QA_ROUTES_OFFSET==='1'
+  for (const [width,height,enabled=false] of offset?sizes.slice(0,4):sizes) {
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     const errors = []
     await context.grantPermissions(['geolocation'],{origin})
@@ -130,12 +132,15 @@ try {
               url.searchParams.get('user_id') === 'eq.'+current.user.id) return route.fulfill({json:[]})
         }
         if (requested && searches === 0 && url.origin === 'https://routing.openstreetmap.de' &&
-            path === '/routed-foot/route/v1/driving/0.000000,10.000000;0.002000,10.002000' &&
+            path === '/routed-foot/route/v1/driving/'+(offset?[...fast,start]:[start,end])
+              .map(p=>p.map(n=>n.toFixed(6)).join(',')).join(';') &&
             url.searchParams.get('alternatives') === 'true' && !req.headers().authorization) {
           searches++
           // The second path takes less time despite being longer.
           return route.fulfill({headers:{'access-control-allow-origin':origin},
-            json:{code:'Ok',routes:[walk(slow,420),walk(fast,240)]}})
+            json:{code:'Ok',routes:offset
+              ? [walk([...fast,start],420),walk([...fast,[0,10.00027]],240)]
+              : [walk(slow,420),walk(fast,240)]}})
         }
       }
       errors.push(req.method()+' '+url.origin+' '+req.resourceType())
@@ -179,7 +184,7 @@ try {
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
     await capture('new')
     await page.getByText('Wegpunkt per Koordinaten').click()
-    for (const [lon,lat] of [start,end]) {
+    for (const [lon,lat] of (offset?[...fast,start]:[start,end])) {
       await page.getByLabel('Breitengrad, Längengrad').fill(lat+', '+lon)
       await button('Wegpunkt hinzufügen').click()
     }
@@ -193,6 +198,34 @@ try {
     await page.getByText('Schnellster Fußweg',{exact:true}).waitFor()
     requested = false
     assert.match(await page.locator('.rt-choices [aria-pressed=true]').innerText(),/4 min/)
+    if(offset){
+      const name=page.getByLabel('Streckenname')
+      await page.locator('.rt-summary').evaluate(el=>el.scrollIntoView({block:'start'}))
+      await capture('offset')
+      assert.match(await name.getAttribute('placeholder'),/^Street Run · /)
+      await page.getByText(/Dieser Fußweg hat ein separates Ziel B/).waitFor()
+      await page.locator('.rt-choices button').nth(1).click()
+      assert.match(await name.getAttribute('placeholder'),/^Rundkurs · /)
+      assert.equal(await page.getByText(/Dieser Fußweg hat ein separates Ziel B/).count(),0)
+      await page.locator('.rt-choices button').first().click()
+      const selected=await name.getAttribute('placeholder')
+      assert.match(selected,/^Street Run · /)
+      await button('Strecke speichern').click()
+      await page.getByRole('heading',{name:selected,exact:true}).waitFor()
+      await page.getByText('A → B',{exact:true}).waitFor()
+      await capture('offset-detail')
+      const badges=await page.locator('svg[aria-label="Streckenskizze ohne Straßen"] g:has(text) circle')
+        .evaluateAll(els=>els.map(el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height}}))
+      assert.equal(badges.length,2)
+      const [a,b]=badges
+      assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>a.width,'Start and finish badges overlap')
+      assert.equal(searches,1)
+      assert.equal(writes,0)
+      await checkStorage()
+      await context.close()
+      console.log(width,'ok: separate B and closed alternative with the same requested stops')
+      continue
+    }
     await page.getByLabel('Streckenname').fill(title)
     await page.getByText('Privater Speicher wird geprüft …').waitFor({state:'hidden'})
     assert.ok(probes>0 && directories>0)

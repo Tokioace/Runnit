@@ -2,12 +2,57 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {footURL, pedestrianChoices, routeIssue,planWalk} from '../src/street/footRoute.ts'
 import {lengthOf} from '../src/street/geometry.ts'
+import {closeCourse,courseSummary,isClosedCourse} from '../src/street/courseShape.ts'
+import {routePins} from '../src/street/mapPins.ts'
 import {practiceCourses,keepPractice,keepPracticeTime,deletePractice} from '../src/street/deviceCourses.ts'
 
 const stops=[[9.4294,48.9460],[9.4310,48.9480]]
 const corner=[9.4294,48.9480]
 const primary=[stops[0],corner,stops[1]]
 const leg=(points,duration)=>({geometry:{type:'LineString',coordinates:points},distance:lengthOf(points),duration})
+const xy=(x,y)=>[x/111195,y/111195]
+const bent=[xy(0,0),xy(60,0),xy(60,80)]
+const loop=[...bent,xy(0,0)]
+const offset=[...bent,xy(0,30)]
+test('the selected footway controls the name, length and pins even if a requested loop ends 30 m away',()=>{
+  const [open,closed]=pedestrianChoices(loop,{code:'Ok',routes:[leg(offset,160),leg(loop,180)]})
+  assert.deepEqual(courseSummary(open.points,loop),{
+    distance:'218 m',defaultName:'Street Run · 218 m',loop:false,requestedLoop:true,
+  })
+  const {pins,loop:linkedStops}=routePins(open.points,loop,true)
+  assert.deepEqual(pins.map(p=>p.label),['A','1','2','B'])
+  assert.deepEqual(pins.at(-1).point,offset.at(-1))
+  assert.equal(linkedStops,true)
+  assert.deepEqual(courseSummary(closed.points,loop),{
+    distance:'240 m',defaultName:'Rundkurs · 240 m',loop:true,requestedLoop:true,
+  })
+})
+test('a footway that joins A and B leaves the original editable stops independent',()=>{
+  const [{points}]=pedestrianChoices(offset,{code:'Ok',routes:[leg(loop,180)]})
+  assert.deepEqual(courseSummary(points,offset),{
+    distance:'240 m',defaultName:'Rundkurs · 240 m',loop:true,requestedLoop:false,
+  })
+  assert.equal(routePins(points,offset,true).loop,false)
+  assert.deepEqual(routePins(points,offset,true).pins.map(p=>p.label),['A/B','1','2'])
+})
+test('A to B counts both legs and closing the course preserves its waypoints',()=>{
+  const [{points}]=pedestrianChoices(bent,{code:'Ok',routes:[leg(bent,100)]})
+  assert.deepEqual(courseSummary(points,bent),{
+    distance:'140 m',defaultName:'Street Run · 140 m',loop:false,requestedLoop:false,
+  })
+  assert.deepEqual(closeCourse(points),loop)
+  assert.deepEqual(points,bent)
+})
+test('distinct endpoints one metre apart stay open until explicitly joined without adding a short leg',()=>{
+  const near=[...bent,xy(0,1)]
+  assert.equal(isClosedCourse(near),false)
+  assert.deepEqual(routePins(near,near,false).pins.map(p=>p.label),['A','B'])
+  const closed=closeCourse(near)
+  assert.deepEqual(closed,loop)
+  assert.equal(routeIssue(closed),'')
+  assert.equal(isClosedCourse(closed),true)
+  assert.deepEqual(near.at(-1),xy(0,1))
+})
 test('routing requests the pedestrian instance with ordered stops, no credentials or other runner information',()=>{
   const url=footURL(stops)
   assert.equal(url.host,'routing.openstreetmap.de')
@@ -59,4 +104,11 @@ test('tab training is isolated by account and removable, keeps only progress for
   assert.throws(()=>keepPracticeTime('another',id,[],10000))
   deletePractice(undefined,id)
   assert.deepEqual(practiceCourses(),[])
+})
+
+test('a near finish cannot be snapped across another stop within two metres of the start',()=>{
+  const path=[xy(0,0),xy(100,0),xy(1.2,0),xy(-1.2,0)]
+  assert.equal(routeIssue(path),'')
+  assert.equal(closeCourse(path),path)
+  assert.equal(isClosedCourse(path),false)
 })

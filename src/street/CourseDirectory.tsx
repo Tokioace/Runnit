@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Flag, MapPin, Plus, Zap, Compass, Route, Navig
 import CoursePath from './CoursePath'
 import { km } from './courseUnits'
 import { courseSketch } from './courseSketch'
+import { isClosedCourse } from './courseShape'
 import { meters, type Point } from './geometry'
 import { useCourseLocation } from './useCourseLocation'
 
@@ -15,7 +16,7 @@ type Card = {
 export function courseCard(course:{id:string,name:string,meters:number,points:Point[]}, label:string, mine:boolean):Card {
   const {id,name,meters:distance,points}=course
   return {id,name,meters:distance,start:points[0],sketch:courseSketch(points),label,mine,
-    loop:meters(points[0],points[points.length-1])<2}
+    loop:isClosedCourse(points)}
 }
 
 // Only personal courses are available in the regular app. Keep the original

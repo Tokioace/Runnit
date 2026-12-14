@@ -1,7 +1,8 @@
 import { useState, useRef, useLayoutEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowDownUp, Check, ChevronDown, Flag, Globe, LockKeyhole, PencilLine, RotateCcw, Route, Smartphone, Undo2 } from 'lucide-react'
-import { lengthOf, meters, type Point } from './geometry'
+import type { Point } from './geometry'
+import { closeCourse, courseSummary } from './courseShape'
 import { planWalk, routeIssue, MAX_STOPS, type Walk } from './footRoute'
 
 import { km } from './courseUnits'
@@ -59,9 +60,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const stops=manual?(chosen?.points??draft):walkStops
   const points=manual?stops:chosen?.points||empty
   const issue=routeIssue(points)
-  const distance=points.length?km(lengthOf(points)):''
-  const completed=stops.length>2 && meters(stops[0],stops[stops.length-1])<2
-  const defaultName=(completed?'Rundkurs':'Street Run')+' · '+distance
+  const {distance,defaultName,loop,requestedLoop}=courseSummary(points,stops)
   const step=stops.length<2?0:!manual&&!chosen?1:2
   if(expired||sessionSignal?.aborted)return <p role="alert">Sitzung beendet. Bitte melde dich erneut an.</p>
   function cancelPlan(){
@@ -82,6 +81,14 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
     }
     cancelPlan()
     select(0);setChoices([]);move(next)
+  }
+  function closeLoop(){
+    const next=closeCourse(stops)
+    if(next===stops){
+      warn('Der vorletzte Wegpunkt liegt zu nah am Start. Verschiebe ihn vor dem Schließen.')
+      return
+    }
+    edit(next)
   }
   async function plan(){
     if(planning||busy||manual||sessionSignal?.aborted)return
@@ -140,7 +147,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         {stops.length>0&&<div className="rt-tools">
           <button title="Letzten Punkt entfernen" aria-label="Letzten Punkt entfernen" disabled={busy} onClick={()=>edit(stops.slice(0,-1))}><Undo2 size={19}/></button>
           <button title="Richtung umkehren" aria-label="Richtung umkehren" disabled={busy||stops.length<2} onClick={()=>edit([...stops].reverse())}><ArrowDownUp size={19}/></button>
-          <button title="Rundkurs schließen" aria-label="Rundkurs schließen" disabled={busy||stops.length<3||completed} onClick={()=>edit([...stops,stops[0]])}><RotateCcw size={19}/></button>
+          <button title="Rundkurs schließen" aria-label="Rundkurs schließen" disabled={busy||stops.length<3||requestedLoop} onClick={closeLoop}><RotateCcw size={19}/></button>
         </div>}
       </div>
       {step===0&&<p>{preloadMap?(manual?'Gerade Linien. Tippe auf jede Kurve.':'Tippe auf die Karte oder nutze deinen Standort.'):'Nutze deinen Standort, gib Koordinaten ein oder lade die Karte.'} Jeder neue Punkt wird zum Ziel.</p>}
@@ -156,7 +163,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
             <span>{i===0?'Schnellster Fußweg':'Alternative '+i}</span>
             <b>{km(walk.distance)} · ca. {Math.max(1,Math.round(walk.seconds/60))} min</b>
           </button>)}</div>}
-        <p>{chosen.snap>2&&<strong>Start und Ziel wie markiert. Versatz bis {Math.ceil(chosen.snap)} m. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
+        <p>{loop!==requestedLoop&&<strong>{loop?'Dieser Fußweg endet am Start. ':'Dieser Fußweg hat ein separates Ziel B. '}</strong>}{chosen.snap>2&&<strong>Start und Ziel wie markiert. Versatz bis {Math.ceil(chosen.snap)} m. </strong>}{!manual&&'Gehzeit geschätzt · '}FOSSGIS, © OpenStreetMap-Mitwirkende</p>
       </>}
       {step===2&&<>
         <label className="rt-name"><PencilLine size={18}/><input aria-label="Streckenname" maxLength={64} disabled={busy} value={name} onChange={e=>rename(e.target.value)} placeholder={defaultName}/></label>

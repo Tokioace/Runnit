@@ -477,7 +477,7 @@
 .dark [data-street-map]:has(> .race-arcade-resume) .runnit-map-alerts {
   max-height:calc(100% - var(--runnit-map-tools-top) - 122px)
 }
-.dark [data-street-map]:has(> .race-arcade-resume) :is(.runnit-arcade-map-list,.runnit-map-alerts:has(> .runnit-tile-alert:only-child)) {
+.dark [data-street-map]:has(> .race-arcade-resume) :is(.runnit-arcade-map-list,.runnit-map-alerts[data-provisional],.runnit-map-alerts:has(> .runnit-tile-alert:only-child)) {
   bottom:66px
 }
 .dark [data-street-map]:has(> .race-arcade-resume) .maplibregl-ctrl-bottom-right {bottom:66px}
