@@ -27,7 +27,7 @@ test('only a manual offline simulator compiles the pinned predecessor next to th
   assert.match(build,/if: \$\{\{ !inputs.test_backend \}\}/)
   assert.match(build,/"\$GITHUB_WORKSPACE\/source-951" "\$RUNNER_TEMP\/upgrade-951"/)
   const smoke=steps.find(s=>s.includes('bash smoke-ios-preview.sh'))
-  assert.match(smoke,/if \[\[ "\$RUNNIT_SMOKE_MODE" == offline \]\]; then\s+export RUNNIT_951_APP="\$RUNNER_TEMP\/upgrade-951\/derived\/Build\/Products\/Debug-iphonesimulator\/App.app"\s+test -d "\$RUNNIT_951_APP"\s+fi\s+bash smoke-ios-preview.sh/)
+  assert.match(smoke,/if \[\[ "\$RUNNIT_SMOKE_MODE" == offline \]\]; then\s+export RUNNIT_951_APP="\$RUNNER_TEMP\/upgrade-951\/derived\/Build\/Products\/Debug-iphonesimulator\/App.app"\s+test -d "\$RUNNIT_951_APP"\s+export RUNNIT_SMOKE_ACCOUNT=1\s+fi\s+bash smoke-ios-preview.sh/)
   assert.ok(steps.indexOf(smoke)>steps.indexOf(build))
   assert.doesNotMatch(signed,/source-951|upgrade-tools|RUNNIT_951_APP|upgrade-951/)
   assert.match(signed,/github.ref == 'refs\/heads\/develop'.*!inputs.build_simulator/)

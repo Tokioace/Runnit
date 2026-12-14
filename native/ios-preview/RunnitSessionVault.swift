@@ -215,6 +215,12 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
         guard let nonce = RunnitPreviewSmoke.nonce() else { call.reject("Preview smoke disabled"); return }
         guard let surface = call.getString("surface") else { call.reject("Unknown preview surface"); return }
         #if DEBUG && targetEnvironment(simulator)
+        if let mode = RunnitPreviewSmoke.accountMode {
+            DispatchQueue.main.async {
+                self.writeAccountMarker(call, mode: mode, surface: surface, nonce: nonce)
+            }
+            return
+        }
         if RunnitPreviewSmoke.upgrade951 && (surface == "intro" || surface == "home") {
             DispatchQueue.main.async {
                 guard UIApplication.shared.applicationState == .active,
@@ -248,6 +254,64 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
         guard surface == "intro" || surface == "home" else { call.reject("Unknown preview surface"); return }
         writePreviewMarker(call, surface: surface, nonce: nonce)
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor private func accountPage(_ surface: String) -> Bool {
+        guard UIApplication.shared.applicationState == .active,
+              let page = RunnitPreviewSmoke.localPage(bridge?.webView?.url) else { return false }
+        if surface == "account-seed" || surface == "account-exit" { return true }
+        guard page.fragment == nil, page.query == nil || surface == "account-sprint" else { return false }
+        switch surface {
+        case "account-home": return page.percentEncodedPath == "/home"
+        case "account-sprint": return page.percentEncodedPath == "/races"
+        case "account-profile": return page.percentEncodedPath == "/profile"
+        default: return false
+        }
+    }
+
+    @MainActor private func writeAccountMarker(_ call: CAPPluginCall, mode: String, surface: String, nonce: String) {
+        let order = mode == "seed" ? ["account-seed"] :
+            ["account-home", "account-sprint", "account-profile", "account-exit"]
+        let step = RunnitPreviewSmoke.accountStep
+        guard order.indices.contains(step), order[step] == surface, accountPage(surface)
+        else { call.reject("Unexpected account surface"); return }
+        // A second bridge instance must not advance a pending capture. Any
+        // failure leaves this process closed, even under a WebView reload.
+        RunnitPreviewSmoke.accountStep = -1
+        do {
+            let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true)
+            let prefix = "runnit-smoke-" + nonce + "-" + surface
+            let file = folder.appendingPathComponent(prefix + ".json")
+            let ack = folder.appendingPathComponent(prefix + ".captured")
+            guard !FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: ack.path)
+            else { call.reject("Stale account marker"); return }
+            let marker = ["schema": "runnit-ios-account-v1", "nonce": nonce, "surface": surface]
+            let data = try JSONSerialization.data(withJSONObject: marker)
+            try data.write(to: file, options: .atomic)
+            if surface == "account-seed" || surface == "account-exit" {
+                RunnitPreviewSmoke.accountStep = step + 1
+                call.resolve()
+                return
+            }
+            waitForAccountCapture(call, surface: surface, ack: ack, next: step + 1, remaining: 150)
+        } catch { call.reject("Account marker failed") }
+    }
+
+    @MainActor private func waitForAccountCapture(_ call: CAPPluginCall, surface: String, ack: URL,
+                                                   next: Int, remaining: Int) {
+        guard accountPage(surface) else { call.reject("Account surface changed"); return }
+        if FileManager.default.fileExists(atPath: ack.path) {
+            RunnitPreviewSmoke.accountStep = next
+            call.resolve()
+            return
+        }
+        guard remaining > 0 else { call.reject("Missing simulator screenshot"); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            self.waitForAccountCapture(call, surface: surface, ack: ack, next: next, remaining: remaining - 1)
+        }
+    }
+    #endif
 
     private func writePreviewMarker(_ call: CAPPluginCall, surface: String, nonce: String) {
         do {
@@ -361,6 +425,17 @@ enum RunnitPreviewSmoke {
     enum DenialStage { case initial, armed, observed, finished }
     @MainActor static var denialStage = DenialStage.initial
     @MainActor static var upgradeVerified = false
+    @MainActor static var accountStep = 0
+    static let accountMode = ProcessInfo.processInfo.environment["RUNNIT_SMOKE_ACCOUNT"]
+
+    static func localPage(_ url: URL?) -> URLComponents? {
+        guard let url = url, let page = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              page.scheme == "capacitor", page.percentEncodedHost == "localhost",
+              page.port == nil, page.user == nil, page.password == nil,
+              url.absoluteString == "capacitor://localhost" || url.absoluteString.hasPrefix("capacitor://localhost/")
+        else { return nil }
+        return page
+    }
     #endif
     static var upgrade951: Bool {
         #if DEBUG && targetEnvironment(simulator)
@@ -384,8 +459,17 @@ enum RunnitPreviewSmoke {
     }
     static func nonce() -> String? {
         #if DEBUG && targetEnvironment(simulator)
+        // Any present account flag selects this protocol exclusively. Invalid
+        // combinations must not fall through to a guest or upgrade marker.
+        if let mode = accountMode {
+            let environment = ProcessInfo.processInfo.environment
+            guard mode == "seed" || mode == "restore",
+                  environment["RUNNIT_SMOKE_DENIED"] == nil,
+                  environment["RUNNIT_SMOKE_UPGRADE_951"] == nil else { return nil }
+        }
         guard Bundle.main.bundleIdentifier == "app.runnit.ios",
               let value = ProcessInfo.processInfo.environment["RUNNIT_SMOKE_NONCE"],
+              value.utf8.count == 32,
               value.range(of: #"^[a-f0-9]{32}$"#, options: .regularExpression) != nil
         else { return nil }
         return value

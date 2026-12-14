@@ -8,11 +8,17 @@ app=derived/Build/Products/Debug-iphonesimulator/App.app
 [[ "${RUNNIT_SMOKE_MODE:-}" == offline || "${RUNNIT_SMOKE_MODE:-}" == synthetic ]]
 [[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]]
 unset SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951 SIMCTL_CHILD_RUNNIT_SMOKE_DENIED SIMCTL_CHILD_RUNNIT_SMOKE_NONCE
+unset SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT
 source_commit=42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
 upgrade=0
 if [[ -n "${RUNNIT_951_APP:-}" ]]; then
   [[ "$RUNNIT_SMOKE_MODE" == offline ]] || { echo "Upgrade requires offline smoke"; exit 1; }
   upgrade=1
+fi
+account="${RUNNIT_SMOKE_ACCOUNT:-0}"
+[[ "$account" == 0 || "$account" == 1 ]] || { echo "Invalid account smoke option"; exit 1; }
+if [[ "$account" == 1 ]]; then
+  [[ "$upgrade" == 1 && "$RUNNIT_SMOKE_MODE" == offline ]] || { echo "Account test requires offline upgrade"; exit 1; }
 fi
 # Check both manifests before booting anything. The old project embeds its
 # pinned source receipt before the verified Capacitor sync and simulator build.
@@ -142,6 +148,8 @@ except Exception:
 expected={"nonce":nonce,"sensorBridge":True,"vaultRoundTrip":True}
 if surface=="legacy":
     expected.update(schema="runnit-ios-smoke-v1",welcome=True)
+elif surface in ("account-seed","account-home","account-sprint","account-profile","account-exit"):
+    expected={"schema":"runnit-ios-account-v1","nonce":nonce,"surface":surface}
 else:
     expected.update(schema="runnit-ios-smoke-v3" if mode=="offline" else "runnit-ios-smoke-v2",surface=surface)
     if upgrade=="1":
@@ -204,7 +212,8 @@ for surface in "${surfaces[@]}"; do
     touch "$prefix-$surface.captured" 2>/dev/null
   fi
 done
-python3 - "$GITHUB_SHA" "$RUNNIT_SMOKE_MODE" "$upgrade" "$source_commit" <<'PY'
+write_report() {
+python3 - "$GITHUB_SHA" "$RUNNIT_SMOKE_MODE" "$upgrade" "$source_commit" "$1" <<'PY'
 import hashlib, json, sys, struct, zlib
 from pathlib import Path
 
@@ -232,6 +241,19 @@ def receipt(surface):
     return dict(surface=surface,width=width,height=height,sha256=hashlib.sha256(data).hexdigest())
 
 offline=sys.argv[2]=="offline"
+if sys.argv[5]=="account":
+    previous=json.loads(Path("smoke/result.json").read_text())
+    if not offline or sys.argv[3]!="1" or previous["schema"]!="runnit-ios-smoke-v4" or previous["commit"]!=sys.argv[1]:
+        raise SystemExit("Missing offline upgrade evidence")
+    screens=[receipt("account-home"),receipt("account-sprint"),receipt("account-profile")]
+    all_screens=previous["screens"]+screens
+    if len({s["sha256"] for s in all_screens})!=6 or len({(s["width"],s["height"]) for s in all_screens})!=1:
+        raise SystemExit("Expected distinct account screens on the original simulator")
+    report=dict(schema="runnit-ios-account-v1",commit=sys.argv[1],mode="offline",
+                sessionRestored=True,logout=True,screens=screens)
+    Path("smoke/account.json").write_text(json.dumps(report,indent=2)+"\n")
+    print("Offline session restored and logged out after three account screens")
+    sys.exit(0)
 screens=[receipt("intro"),receipt("home")]
 if offline:
     screens.append(receipt("denied"))
@@ -249,3 +271,57 @@ if sys.argv[3]=="1":
 Path("smoke/result.json").write_text(json.dumps(report,indent=2)+"\n")
 print("Intro and Home captured after bridge and synthetic Keychain checks")
 PY
+}
+write_report preview
+
+# The predecessor and v4 candidate are complete. Keep their evidence even
+# if the optional, separate account recovery check fails.
+if [[ "$account" != 1 ]]; then exit 0; fi
+seed_nonce=""
+account_surfaces=(account-seed account-home account-sprint account-profile account-exit)
+require_absent() {
+  [[ ! -e "$1" && ! -L "$1" ]] || { echo "Unexpected account evidence"; exit 1; }
+}
+restart_account() {
+  local step="$1" stage
+  verify_installation
+  xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1
+  resolve_container
+  verify_installation
+  challenge="$(new_nonce)"
+  [[ "$challenge" =~ ^[a-f0-9]{32}$ && "$challenge" != "$old_nonce" && "$challenge" != "$nonce" && "$challenge" != "$seed_nonce" ]]
+  account_prefix="$data/Library/Caches/runnit-smoke-$challenge"
+  for stage in "${account_surfaces[@]}"; do
+    require_absent "$account_prefix-$stage.json"
+    require_absent "$account_prefix-$stage.captured"
+  done
+  SIMCTL_CHILD_RUNNIT_SMOKE_NONCE="$challenge" SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT="$step" \
+    xcrun simctl launch "$udid" "$bundle" >/dev/null 2>&1
+}
+account_marker() {
+  local stage="$1" next
+  shift
+  verify_surface "$account_prefix-$stage.json" "$challenge" "$stage"
+  verify_installation
+  require_absent "$account_prefix-$stage.captured"
+  # Every later surface must wait until the current screenshot is acknowledged.
+  for next in "$@"; do
+    require_absent "$account_prefix-$next.json"
+    require_absent "$account_prefix-$next.captured"
+  done
+}
+restart_account seed
+seed_nonce="$challenge"
+account_marker "${account_surfaces[@]}"
+restart_account restore
+for index in 1 2 3; do
+  surface="${account_surfaces[$index]}"
+  account_marker "${account_surfaces[@]:$index}"
+  require_absent "$account_prefix-account-seed.json"
+  xcrun simctl io "$udid" screenshot "smoke/$surface.png" >/dev/null 2>&1
+  require_absent "$account_prefix-${account_surfaces[$((index+1))]}.json"
+  require_absent "$account_prefix-$surface.captured"
+  touch "$account_prefix-$surface.captured" 2>/dev/null
+done
+account_marker account-exit
+write_report account

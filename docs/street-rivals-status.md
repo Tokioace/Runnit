@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V209 · Revancheprobe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V210 · Kontostart im Simulator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V209
+## Aktueller Prüfstand V210
 
-[Isolierte Bestandsprobe](street-qa.md#revancheprobe-ab-v209) für die Revanche mit vorherigem Trainingsplatz und historischer Ergebnispaarung. Die Datenbankausführung im CI-Lauf steht noch aus.
+[Kontowiederherstellung](street-qa.md#kontostart-ab-v210) über das reguläre SDK in einer isolierten Quellkopie des Offline-Simulators. Lokaler Browserdurchlauf mit nachgebildeter Brücke bestanden. iOS-Lauf ausstehend. Keine echte Anmeldung oder Apple-Verteilung.
+
+## Prüfstand V209
+
+[Isolierte Bestandsprobe](street-qa.md#revancheprobe-ab-v209) für die Revanche mit vorherigem Trainingsplatz und historischer Ergebnispaarung. Die isolierte Datenbankausführung ist [bestanden](https://github.com/Tokioace/Runnit/actions/runs/49260744455).
 
 ## Prüfstand V208
 

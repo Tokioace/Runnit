@@ -86,7 +86,7 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
 // Inspect the actual build output, not only the environment supplied to Vite.
 // The Swift preview methods verify their runtime independently. No simulator
 // JS, fixture keys or receipts should survive a build for a physical phone.
-const smokeMarkers=['sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
+const smokeMarkers=['runnit-ios-offline-account-v1','account-seed','account-exit','sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
  'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete'];
 export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false}={}){
  const offline=config?.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&config?.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';

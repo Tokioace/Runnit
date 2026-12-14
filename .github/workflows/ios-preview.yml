@@ -13,6 +13,9 @@ on:
       - 'scripts/smoke-ios-preview.sh'
       - 'scripts/prepare-ios-951-simulator.sh'
       - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/ios-offline-account.ts'
+      - 'scripts/ios-account-run.ts'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -36,6 +39,9 @@ on:
       - 'scripts/smoke-ios-preview.sh'
       - 'scripts/prepare-ios-951-simulator.sh'
       - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/ios-offline-account.ts'
+      - 'scripts/ios-account-run.ts'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -107,10 +113,21 @@ jobs:
       - name: Test native web asset integrity checks
         run: python3 native/ios-preview/tests/test_verify_ios_assets.py
       - name: Build non-production preview assets
-        if: github.event_name != 'workflow_dispatch' || (!inputs.test_backend && !inputs.internal_beta)
+        if: github.event_name != 'workflow_dispatch' || (!inputs.test_backend && !inputs.internal_beta && !inputs.build_simulator)
         env:
           RUNNIT_NATIVE_BACKEND_MODE: offline
         run: node scripts/build-native-preview-web.mjs
+      - name: Build offline simulator with local account responses
+        if: github.event_name == 'workflow_dispatch' && inputs.build_simulator && !inputs.test_backend && !inputs.internal_beta && !inputs.build_testflight && !inputs.upload_testflight
+        env:
+          RUNNIT_NATIVE_BACKEND_MODE: offline
+          RUNNIT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
+          RUNNIT_UPLOAD_TESTFLIGHT: ${{ inputs.upload_testflight }}
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_TEST_BACKEND: ${{ inputs.test_backend }}
+          RUNNIT_NATIVE_INTERNAL_BETA: ${{ inputs.internal_beta }}
+        run: node scripts/build-ios-account-simulator.mjs
       - name: Build connected synthetic-only test preview
         if: github.event_name == 'workflow_dispatch' && inputs.test_backend
         env:
@@ -138,7 +155,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/runnit-ios-preview/www"
           cp native/ios-preview/package.json native/ios-preview/package-lock.json native/ios-preview/capacitor.config.json native/ios-preview/PrivacyInfo.xcprivacy native/ios-preview/Runnit-AppIcon.png "$RUNNER_TEMP/runnit-ios-preview/"
-          cp -R dist/. "$RUNNER_TEMP/runnit-ios-preview/www/"
+          web=dist
+          if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.build_simulator && !inputs.test_backend }}" == true ]]; then
+            web="$RUNNER_TEMP/runnit-ios-account/dist"
+          fi
+          cp -R "$web/." "$RUNNER_TEMP/runnit-ios-preview/www/"
           cp scripts/build-ios-preview.sh scripts/smoke-ios-preview.sh scripts/verify-ios-project.py scripts/install-ios-vault.py native/ios-preview/RunnitSessionVault.swift native/ios-preview/RunnitSensorProbe.swift native/ios-preview/RunnitSprintEstimator.swift "$RUNNER_TEMP/runnit-ios-preview/"
           cd "$RUNNER_TEMP/runnit-ios-preview"
           test -f www/index.html
@@ -214,6 +235,7 @@ jobs:
           if [[ "$RUNNIT_SMOKE_MODE" == offline ]]; then
             export RUNNIT_951_APP="$RUNNER_TEMP/upgrade-951/derived/Build/Products/Debug-iphonesimulator/App.app"
             test -d "$RUNNIT_951_APP"
+            export RUNNIT_SMOKE_ACCOUNT=1
           fi
           bash smoke-ios-preview.sh
       - name: Package simulator app with executable permissions
