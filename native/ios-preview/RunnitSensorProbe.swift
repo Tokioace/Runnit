@@ -27,6 +27,9 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var startedWall = Date.distantPast
     private var elapsed = 0.0
     private var status = "idle"
+    // Read on the same queue that starts and retires capture. The feedback
+    // bridge must drop even a result pulse while native motion is active.
+    @MainActor var isCollectingSamples: Bool { status == "running" }
     private var fixes = 0
     private var rejected = 0
     private var accuracy: Double?

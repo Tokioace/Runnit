@@ -39,6 +39,13 @@ class NativeBridgeTest(unittest.TestCase):
         self.assertEqual(card.count("self.cardPath()"), 3)
         self.assertNotIn('call.getString("path")', card)
 
+    def test_missing_or_duplicate_haptics_plugin_is_rejected(self):
+        for marker in ("registerPluginInstance(RunnitHaptics())",
+                       "class RunnitHaptics: CAPPlugin, CAPBridgedPlugin"):
+            for modified in (self.scene.replace(marker, ""), self.scene + marker):
+                with self.assertRaisesRegex(AssertionError, "missing or duplicate"):
+                    verifier.validate_bridge_scene(modified)
+
     def test_missing_or_duplicate_time_card_registration_is_rejected(self):
         registration = "registerPluginInstance(RunnitTimeCard())"
         for modified in (self.scene.replace(registration, ""), self.scene + registration):

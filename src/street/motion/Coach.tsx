@@ -72,7 +72,7 @@ function Guide({ userId }: Identity) {
   const tipKey = pathname === '/races' && mode ? '/races?mode=' + mode : pathname;
   const allowTip = !search || pathname === '/races';
   const [step, setStep] = useState<number | null>(null);
-  const { coach, audio, haptic, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
+  const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   const greeting = `Hey, ich bin ${coach}! Ich zeige dir, wie du dein erstes Rennen startest. Mit wem möchtest du trainieren?`;
   const [repeat, replay] = useState(0);
   const [voiceNotice, voiceError] = useState('');
@@ -244,7 +244,7 @@ function Guide({ userId }: Identity) {
               {audio ? 'Nochmal' : 'Stimme an'}
             </button>
             {audio && <button aria-label="Audio-Coach" title="Stimme ausschalten" onClick={toggleAudio}><VolumeX size={20}/></button>}
-            {typeof navigator.vibrate === 'function' && <button aria-pressed={haptic} aria-label="Haptik beim Rennen"
+            {hapticLabel && <button aria-pressed={haptic} aria-label={hapticLabel}
               onClick={toggleHaptics}><Vibrate size={20}/></button>}
           </div>
           {(notice || voiceNotice) && <small>{notice || voiceNotice}</small>}

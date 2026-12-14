@@ -1,3 +1,4 @@
+import { nativeHaptic, nativeHapticsAvailable, webVibrationAvailable } from '../../lib/nativeHaptics.ts';
 import { useEffect, useState } from 'react';
 import { getCoach, readPref, writePref } from './settings';
 import { pulse } from './useRaceCoach';
@@ -25,7 +26,10 @@ export function useCoachSettings(userId?: string) {
     warn(saved ? '' : 'Einstellung konnte nicht gespeichert werden.');
     return saved;
   }
+  const nativeFeedback = nativeHapticsAvailable();
   return {
+    hapticLabel: nativeFeedback ? 'Haptik · Reaktion & Ziel' :
+      webVibrationAvailable() ? 'Haptik beim Rennen' : null,
     coach, audio, haptic, notice, store,
     chooseCoach(name: 'Zak' | 'Zoe') {
       store('coach', name);
@@ -35,7 +39,9 @@ export function useCoachSettings(userId?: string) {
     },
     toggleHaptics() {
       if (!store('pulse', haptic ? 'off' : 'on')) return;
-      pulse(haptic ? 0 : 45);
+      if (nativeFeedback) {
+        if (!haptic) nativeHaptic('preview');
+      } else pulse(haptic ? 0 : 45);
     },
   };
 }

@@ -61,7 +61,7 @@ function Controls({ userId }: Identity) {
   const [style,select]=useState(buttonStyle);
   const [buttons,setButtons]=useState(buttonsEnabled);
   const [bends, enableBends] = useState(() => readPref(userId, 'bends') === 'on');
-  const { coach, audio, haptic, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
+  const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   return <section className="aero-glass run-prefs" aria-label="Coach und Sound">
     <h2 className="aero-title"><Headphones aria-hidden /> Coach und Sound</h2>
     <div role="group" aria-label="Coach auswählen" className="run-names">
@@ -82,8 +82,8 @@ function Controls({ userId }: Identity) {
       </label>
       {bends && <p>Nur deutliche Kurven aus deiner Street Route. Prüfe den Weg und den Verkehr selbst.</p>}
     </>}
-    {typeof navigator.vibrate === 'function' &&
-      <label>Haptik beim Rennen<input type="checkbox" checked={haptic} onChange={toggleHaptics}/></label>}
+    {hapticLabel &&
+      <label>{hapticLabel}<input type="checkbox" checked={haptic} onChange={toggleHaptics}/></label>}
     {notice && <p role="alert">{notice}</p>}
     <AudioSettings track={<Deck/>} />
     <label>Menüsounds

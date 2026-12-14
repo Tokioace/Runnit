@@ -30,7 +30,7 @@ try{
   ]){
     const page=await ctx.newPage()
     const root=resolve(phase==='951'?before:after)
-    const steps=[]
+    const steps=[], impacts=[]
     let errors=0
     page.on('pageerror',()=>errors++)
     await page.routeWebSocket('**/*',s=>{errors++;s.close()})
@@ -55,6 +55,10 @@ try{
     const done=Promise.withResolvers()
     await page.exposeFunction('qaBridge',async(plugin,method,options)=>{
       try{
+        if(plugin==='RunnitHaptics'){
+          impacts.push([method,options])
+          return {}
+        }
         if(plugin==='RunnitSensorProbe'){
           if(method==='previewPing'){
             if(phase==='951')return {ready:true}
@@ -106,13 +110,30 @@ try{
         throw Error('Bridge assertion failed')
       }
     })
-    await page.addInitScript(()=>window.Capacitor={nativePromise:window.qaBridge})
+    await page.addInitScript(()=>{
+      Object.defineProperty(navigator,'vibrate',{value:undefined})
+      window.Capacitor={nativePromise:window.qaBridge,isNativePlatform:()=>true,getPlatform:()=>'ios',
+        isPluginAvailable:name=>['RunnitSensorProbe','RunnitSessionVault','RunnitHaptics'].includes(name)}
+    })
     let timer
     try{
       await page.goto(origin+'/')
       await Promise.race([done.promise,new Promise((_,fail)=>{
         timer=setTimeout(()=>fail(Error('Missing marker in '+phase)),55000)
       })])
+      assert.deepEqual(impacts,[])
+      if(phase==='verify'){
+        // Separate browser-only check after the verify marker, before restart.
+        await page.locator('.sr-portrait').click()
+        await page.locator('.st-options a[href="/settings"]').click()
+        const control=page.getByRole('checkbox',{name:'Haptik · Reaktion & Ziel'})
+        await control.waitFor()
+        assert.equal(await control.isChecked(),false)
+        await control.check()
+        await page.screenshot({path:resolve(out,'account-haptics.png')})
+        await control.uncheck()
+        assert.deepEqual(impacts,[['feedback',{kind:'preview',page:'/settings'}]])
+      }
       assert.deepEqual(steps,expected)
       assert.equal(errors,0)
     }catch(error){

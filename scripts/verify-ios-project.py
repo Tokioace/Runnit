@@ -21,6 +21,7 @@ PURPOSES = {
 }
 REQUIRED = ("RunnitBridgeViewController()", "registerPluginInstance(RunnitSessionVault())",
             "registerPluginInstance(RunnitSensorProbe())", "registerPluginInstance(RunnitTimeCard())",
+            "registerPluginInstance(RunnitHaptics())", "class RunnitHaptics: CAPPlugin, CAPBridgedPlugin",
             "class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin", "struct RunnitSprintEstimator",
             "struct RunnitMotionCapture")
 

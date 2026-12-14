@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V222 · Gemeinsame Rivalenprobe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V223 · Haptik für Reaktion und Ziel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V222
+## Aktueller Prüfstand V223
+
+[Haptik im iOS-Paket](street-qa.md#optionale-ios-haptik-ab-v223) über den bestehenden Schalter in Coach und Sound. Kontogebundene Vorschau, Reaktionstraining und Zielrückmeldung. Die Prüfung am Gerät und die Messabnahme stehen aus.
+
+## V222
 
 [Gemeinsame Rivalenprobe](street-qa.md#gemeinsame-rivalenprobe-ab-v222) mit historischen Ergebnissen, Trainingsplatz, Kontaktsperren und Löschpfaden im lokalen, netzwerkisolierten PostGIS bestanden. Die Erweiterungen bleiben in der Probe auf den Rollbackpfad begrenzt. Keine Änderung des Backend-Installationsstands.
 

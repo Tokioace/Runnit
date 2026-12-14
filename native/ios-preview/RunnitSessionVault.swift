@@ -35,6 +35,7 @@ final class RunnitBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RunnitSessionVault())
         bridge?.registerPluginInstance(RunnitSensorProbe())
         bridge?.registerPluginInstance(RunnitTimeCard())
+        bridge?.registerPluginInstance(RunnitHaptics())
         #if DEBUG && targetEnvironment(simulator)
         NSLog("RUNNIT_SMOKE bridge registered; nonce %@", RunnitPreviewSmoke.nonce() == nil ? "missing" : "present")
         #endif
@@ -42,6 +43,65 @@ final class RunnitBridgeViewController: CAPBridgeViewController {
 
     deinit {
         NotificationCenter.default.removeObserver(self, name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    }
+}
+
+@objc(RunnitHaptics)
+public final class RunnitHaptics: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "RunnitHaptics"
+    public let jsName = "RunnitHaptics"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "feedback", returnType: CAPPluginReturnPromise)
+    ]
+    @MainActor private static var lastImpact: TimeInterval?
+
+    // Optional UI feedback only. The caller owns opt-in and must only send
+    // finish after measurement has ended. Never schedule a pulse for GO.
+    @objc public func feedback(_ call: CAPPluginCall) {
+        let requested = ProcessInfo.processInfo.systemUptime
+        guard let options = call.options as? [String: Any], options.count == 2,
+              let kind = options["kind"] as? String, let page = options["page"] as? String
+        else { call.reject("Invalid feedback"); return }
+        let style: UIImpactFeedbackGenerator.FeedbackStyle
+        switch (kind, page) {
+        case ("preview", "/settings"), ("preview", "/home"), ("preview", "/coach"):
+            style = .light
+        case ("reaction", "/start"):
+            style = .rigid
+        case ("finish", "/demo"), ("finish", "/ghost-run"), ("finish", "/map"), ("finish", "/routes"):
+            style = .medium
+        default:
+            call.reject("Invalid feedback")
+            return
+        }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.applicationState == .active,
+                  let controller = self.bridge?.viewController,
+                  let web = self.bridge?.webView, let window = web.window,
+                  controller.viewIfLoaded?.window === window, window.isKeyWindow,
+                  window.windowScene?.activationState == .foregroundActive,
+                  !controller.isBeingPresented, !controller.isBeingDismissed,
+                  controller.transitionCoordinator == nil, controller.presentedViewController == nil,
+                  !web.isLoading, !web.isHidden, web.alpha > 0, let url = web.url,
+                  url.absoluteString.hasPrefix("capacitor://localhost/"),
+                  let route = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  route.scheme == "capacitor", route.percentEncodedHost == "localhost",
+                  route.port == nil, route.user == nil, route.password == nil,
+                  route.fragment == nil, route.percentEncodedPath == page
+            else { call.reject("Feedback unavailable"); return }
+
+            // Drop stale or repeated requests across all bridge instances.
+            // A busy main queue must never turn feedback into a delayed cue.
+            let now = ProcessInfo.processInfo.systemUptime
+            guard let probe = self.bridge?.plugin(withName: "RunnitSensorProbe") as? RunnitSensorProbe,
+                  !probe.isCollectingSamples,
+                  now >= requested, now - requested <= 0.1,
+                  Self.lastImpact.map({ now - $0 >= 0.5 }) ?? true
+            else { call.reject("Feedback unavailable"); return }
+            Self.lastImpact = now
+            UIImpactFeedbackGenerator(style: style).impactOccurred()
+            call.resolve()
+        }
     }
 }
 

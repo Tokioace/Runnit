@@ -138,3 +138,39 @@ test('finish chimes and noise share a live fader and retire on hide or zero volu
   assert.equal(nodes.length, 6);
   assert.ok(nodes.every(n => !n.playing));
 });
+
+test('native finish requires current opt-in and a live result even when sound is muted', t => {
+  const { advance, pulses } = stage(t);
+  const calls = [];
+  window.location = { href: 'capacitor://localhost/map?duel=private', pathname: '/map' };
+  window.document = document;
+  document.visibilityState = 'visible';
+  window.Capacitor = {
+    getPlatform: () => 'ios', isNativePlatform: () => true,
+    isPluginAvailable: name => name === 'RunnitHaptics',
+    nativePromise: async (...args) => { calls.push(args); },
+  };
+  const skipped = scheduleCelebration('win', 'runner', false, 440);
+  skipped.close();
+  advance();
+  scheduleCelebration('training', 'runner', false, 440);
+  scheduleCelebration('win', 'other', false, 440);
+  advance();
+  assert.deepEqual(calls, []);
+  const win = scheduleCelebration('win', 'runner', false, 440);
+  advance();
+  win.close();
+  assert.deepEqual(calls, [['RunnitHaptics', 'feedback', { kind: 'finish', page: '/map' }]]);
+  assert.deepEqual(pulses, []);
+});
+
+test('a bundled WebView cannot bypass sampling protection via a vibration polyfill', async t => {
+  const { pulses } = stage(t);
+  const { webPulse, webVibrationAvailable } = await import('../src/lib/nativeHaptics.ts');
+  for (const pathname of ['/ghost-run', '/routes', '/map', '/demo', '/settings']) {
+    window.location = { href: 'capacitor://localhost'+pathname, pathname };
+    assert.equal(webVibrationAvailable(), false);
+    for (const pattern of [100, 35, 75, [90,60,90], 0]) assert.equal(webPulse(pattern), false);
+  }
+  assert.deepEqual(pulses, []);
+});

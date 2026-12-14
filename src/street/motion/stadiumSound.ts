@@ -1,3 +1,4 @@
+import { nativeHaptic, nativeHapticsAvailable, webPulse } from '../../lib/nativeHaptics.ts'
 import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio'
 import { announce, announcerEnabled } from './announcer'
 import { readPref } from './settings'
@@ -30,7 +31,7 @@ export function scheduleCelebration(kind:Finish,userId:string|undefined,sound:bo
     window.removeEventListener('pagehide',close)
     silence()
     if(pulseUntil>performance.now()){
-      try{navigator.vibrate?.(0)}catch{/* Optional feedback. */}
+      webPulse(0)
     }
     pulseUntil=0
   }
@@ -38,9 +39,8 @@ export function scheduleCelebration(kind:Finish,userId:string|undefined,sound:bo
     if(document.hidden)return close()
     if(kind!=='training'&&readPref(userId,'pulse')==='on'){
       const pattern=kind==='finish'?34:[45,75,90]
-      try{
-        if(navigator.vibrate?.(pattern))pulseUntil=performance.now()+(typeof pattern==='number'?pattern:pattern.reduce((a,b)=>a+b))
-      }catch{/* Optional feedback. */}
+      if(nativeHapticsAvailable())nativeHaptic('finish')
+      else if(webPulse(pattern))pulseUntil=performance.now()+(typeof pattern==='number'?pattern:pattern.reduce((a,b)=>a+b))
     }
     if(!audible||!raceSoundAllowed())return
     ctx=sharedRaceAudioContext()

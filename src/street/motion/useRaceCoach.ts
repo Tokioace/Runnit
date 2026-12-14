@@ -1,3 +1,4 @@
+import { nativeHaptic, webPulse } from '../../lib/nativeHaptics.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { getCoach, readPref } from './settings';
@@ -6,7 +7,7 @@ import { courseBends, distanceCue, initialCueState, type RouteComparison, type R
 import { routeVoice } from './voice';
 
 export function pulse(pattern: number | number[]) {
-  try { if (pattern === 0 || !document.hidden) navigator.vibrate?.(pattern); } catch { /* Unsupported on iOS Safari */ }
+  webPulse(pattern);
 }
 
 export function ping() {
@@ -82,6 +83,9 @@ export function useRaceCoach({
     cue.current = initialCueState();
     sound.current = readPref(userId, 'audio') === 'on';
     haptics.current = readPref(userId, 'pulse') === 'on';
+    // No native impact during GPS/IMU collection. Sprint and duel
+    // feedback belongs to the result celebration after measurement.
+    if (haptics.current && route && finished) nativeHaptic('finish');
     if (haptics.current) pulse(finished ? [90, 60, 90] : 100);
     document.addEventListener('visibilitychange', cancel);
     return () => {

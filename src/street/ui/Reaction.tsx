@@ -1,3 +1,4 @@
+import { nativeHaptic, nativeHapticsAvailable, webPulse } from '../../lib/nativeHaptics.ts'
 import { randomIndex } from '../../lib/randomIndex';
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -138,7 +139,10 @@ export default function Reaction({userId}:Identity){
         opened.current=performance.now()
         next.current=window.setTimeout(()=>change('late'),timeoutMs)
         if(!muted)cue.current=signal()
-        if(readPref(userId,'pulse')==='on')navigator.vibrate?.(26)
+        if(readPref(userId,'pulse')==='on'){
+          if(nativeHapticsAvailable())nativeHaptic('reaction')
+          else webPulse(26)
+        }
       })
     },1400+randomIndex(2450))
   }

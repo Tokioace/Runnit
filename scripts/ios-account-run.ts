@@ -1,6 +1,7 @@
 // Imported by the disposable, offline simulator source copy only.
 import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
+import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount } from './ios-offline-account.ts';
@@ -118,6 +119,7 @@ export async function startAccountSmoke():Promise<void>{
     },checkDeniedLocation);
   }
   await authenticatedHome();
+  if(!nativeHapticsAvailable())throw failure();
   if(account==='verify')return marker('account-verify');
   const distances=Array.from(document.querySelectorAll('.sr-distances button'),b=>b.getAttribute('aria-label'));
   if(distances.join(',')!=='50 Meter,60 Meter,100 Meter')throw failure();
