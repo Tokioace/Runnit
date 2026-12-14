@@ -42,7 +42,7 @@ export function Publication(props:Owner){
   const [open,setOpen]=useState(false);
   const visible=useVisibleSession(props.sessionSignal);
   if(!visible)return null;
-  return open?<OwnerAccess {...props}/>:<button type="button" className="aero-button"
+  return open?<OwnerAccess {...props}/>:<button type="button" className="aero-button rt-manage"
     onClick={()=>setOpen(true)}><Globe size={18}/> Freigabe verwalten</button>;
 }
 
@@ -209,10 +209,16 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
   if(!course)return null;
   if(training)return <Training course={course} userId={userId} sessionSignal={sessionSignal}
     beginAccountMutation={beginAccountMutation} verifyAccess={async signal=>{
-      const {courses}=await sharedCourses(supabase,userId,{action:'get',id:publicId!},signal);
-      const latest=courses[0];
-      return latest.name===course.name && latest.meters===course.meters &&
-        JSON.stringify(latest.points)===JSON.stringify(course.points);
+      // The owner can withdraw while the runner reads the safety notice.
+      // Discard the old preview before any GPS or slot request on failure.
+      try{
+        const {courses}=await sharedCourses(supabase,userId,{action:'get',id:publicId!},signal);
+        const latest=courses[0];
+        if(latest.name===course.name && latest.meters===course.meters &&
+           JSON.stringify(latest.points)===JSON.stringify(course.points))return true;
+      }catch{ /* a missing or inconclusive read cannot admit the attempt */ }
+      if(!signal.aborted && !sessionSignal.aborted){load(undefined);fail(true);}
+      return false;
     }}/>;
 
   async function sendReport(){

@@ -609,3 +609,11 @@ SQL-Kandidat `db/release-candidates/shared_courses.sql` nach privaten Strecken u
 [Oben V241, unten V242](review/v242-private.webp) zeigt bei 390 Pixeln die neue Verknüpfung und die eigene Version. Der Zugang zur Verwaltung liegt am unteren Rand teilweise hinter dem Dock und wird durch Scrollen erreichbar. Nächste Korrektur ist die sichtbare Höhe der Skizze.
 
 2.138 lokale Tests in 368 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests, beide Webbuilds und TypeScript bestanden. Die regulären Tests für private Strecken und alle zehn synthetischen Trainingsszenarien liefen erneut erfolgreich. Die SQL-Ausführung im Zweig steht noch aus.
+
+## Widerruf beim Trainingsstart ab V243
+
+[Vorher und nachher bei 390 Pixeln, rechts der Widerruf bei 320 Pixeln](review/v243-management.webp). Die Zeichnung nutzt weniger Höhe. Die obere und untere Kante der mindestens 44 Pixel hohen Verwaltungsaktion bestehen den Treffertest. Bei bereits geöffneter Startvorschau wird der Zugriff nach Betätigen der Starttaste erneut gelesen. Der Widerruf vor dem Versuch entfernt die Skizze, ohne GPS zu starten. Für einen Widerruf während der Reservierung fehlt noch eine weitere Prüfung.
+
+Der [isolierte PostGIS-Lauf V242](https://github.com/Tokioace/Runnit/actions/runs/49420160792/job/152118150639) bestätigt Freigabe, Projektion, beidseitige Sperren, Melden, Widerruf, Wiederholungen, Sichtbarkeit vor Begrenzung und Kontolöschung. Alle fünf PR-Workflows bestanden. Keine verbundene Datenbank wurde geändert.
+
+V243 bestand beide Builds, TypeScript, 2.138 lokale Tests, 46 iOS-Projektprüfungen, zehn paketierte API-Tests, Zwei-Konten-Freigaben und die regulären privaten Streckentests mit synthetischen Daten.

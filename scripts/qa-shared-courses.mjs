@@ -182,7 +182,18 @@ async function scenario(browser,width,height){
   try{
     await author.page.goto(privateURL)
     await author.heading(primary.name).waitFor()
-    await author.button('Freigabe verwalten').click()
+    const visibility=author.button('Freigabe verwalten')
+    await visibility.waitFor()
+    await author.page.evaluate(async()=>{await document.fonts.ready})
+    if(height>=800){
+      assert.ok(await visibility.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        const x=rect.left+rect.width/2
+        return rect.height>=44 && rect.top>=0 && rect.bottom<=innerHeight &&
+          [rect.top+3,rect.bottom-3].every(y=>el.contains(document.elementFromPoint(x,y)))
+      }),'Management must be fully reachable above the dock on first view')
+    }
+    await visibility.click()
     await publish.click()
     const confirm=author.button('Jetzt freigeben')
     await author.shot('confirm',confirm)
@@ -245,7 +256,13 @@ async function scenario(browser,width,height){
     assert.equal(await other.count(),0)
     await openPrimary()
 
-    // Leave the approved detail open on the second device during withdrawal.
+    // Test both the open detail and a stale pre-start screen on withdrawal.
+    if(width===320){
+      await train.click()
+      await start.waitFor()
+      await page.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft'}).check()
+      assert.equal(await start.isEnabled(),true)
+    }
     await author.page.goto(discover)
     await author.button('Meine Freigaben').click()
     const manage=author.page.getByRole('link',{name:'Aero Park verwalten'})
@@ -257,7 +274,8 @@ async function scenario(browser,width,height){
     await author.shot('withdrawn',publish)
     assert.equal(count('withdraw'),1)
     const before=count('get')
-    await train.click()
+    if(width===320)await start.click()
+    else await train.click()
     await unavailable('withdrawn-training')
     assert.ok(count('get')>before,'Stale detail must not admit GPS training')
     await page.goto(sharedURL(published))

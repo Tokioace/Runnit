@@ -41,3 +41,12 @@
 .account-routes .rt-share-list{display:grid;gap:7px;min-width:0}
 .account-routes .rt-share-list button{min-height:44px}
 .account-routes .rt-share-list .rt-course{grid-template-columns:24px minmax(0,1fr)}
+
+/* Keep the entire owner action above the fixed dock in portrait. The
+   underlying sketch keeps the same projection in both publication states. */
+@media(orientation:portrait){
+  .account-routes.rt-page[data-route-view=detail][data-can-share] .rt-view .rt-map[data-map=sketch]{
+    height:clamp(150px,calc(100dvh - 541px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),420px)
+  }
+  .account-routes .rt-manage{min-height:46px}
+}

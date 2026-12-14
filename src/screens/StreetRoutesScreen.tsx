@@ -136,7 +136,8 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   </> : storage === 'loading' ? <p role="status">Private Strecken laden …</p>
     : storage === 'unavailable' ? <p>Privater Speicher ist noch nicht verfügbar.</p> : null;
 
-  return <main className="aero-page rt-page account-routes" data-route-view={view}>
+  return <main className="aero-page rt-page account-routes" data-route-view={view}
+    data-can-share={communityEnabled && view==='detail' && !local || undefined}>
     <div className="aero-wrap st-stack">
       <Suspense fallback={<p role="status">Streckenansicht lädt …</p>}>
         {id !== null && !course ? <>
