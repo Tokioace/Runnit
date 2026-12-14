@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Download,Share2,X} from 'lucide-react'
+import { isBundledIosLocation } from '../../lib/authRedirect'
+import { shareTrainingCard } from '../../lib/timeCardShare'
 import './resultCard.css'
 
 // Only these display fields cross the export boundary. Never send a trace,
@@ -55,13 +57,14 @@ async function renderCard({event,time,training,art:scene}:Card){
   return new File([blob],'RUNNIT.png',{type:'image/png'})
 }
 
-type Preview={file:File,url:string,native:boolean,alt:string}
+type Preview={file:File,url:string,ios:boolean,webShare:boolean,alt:string}
 
 export default function ResultCard(props:Card){
   const modal=useRef<HTMLDialogElement>(null)
   const [card,set]=useState<Preview>()
   const [message,notify]=useState('')
   const [sending,busy]=useState(false)
+  const locked=!!card?.ios && sending
   const generation=useRef(0)
   const source=useRef('')
   function release(){
@@ -76,11 +79,12 @@ export default function ResultCard(props:Card){
     try{
       const file=await renderCard(props)
       if(id!==generation.current||!modal.current?.open)return
-      let native=false
-      try{native=typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
+      const ios=props.training===true && isBundledIosLocation(window.location.href)
+      let webShare=false
+      try{webShare=!ios && typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
       source.current=URL.createObjectURL(file)
       // A late opponent time may change the next export, never the open one.
-      set({file,url:source.current,native,alt:props.event+' · '+props.time+' · '+(props.training?'Training':'Web-Beta')+', ungeprüft'})
+      set({file,url:source.current,ios,webShare,alt:props.event+' · '+props.time+' · '+(props.training?'Training':'Web-Beta')+', ungeprüft'})
     }catch{
       if(id===generation.current)notify('Bild konnte nicht erstellt werden.')
     }
@@ -93,11 +97,16 @@ export default function ResultCard(props:Card){
     busy(true)
     notify('')
     try{
-      await navigator.share({files:[card.file]})
+      if(card.ios){
+        const completed=await shareTrainingCard(window,card.file,
+          ()=>id===generation.current && modal.current?.open===true && source.current===card.url)
+        if(!completed)return
+      }else if(card.webShare)await navigator.share({files:[card.file]})
+      else return
       if(id===generation.current)modal.current?.close()
     }catch(error){
       if(id===generation.current&&(error as Error)?.name!=='AbortError')
-        notify('Teilen blockiert. Du kannst das Bild speichern.')
+        notify(card.ios?'Teilen ist gerade nicht möglich. Versuche es erneut.':'Teilen blockiert. Du kannst das Bild speichern.')
     }finally{
       if(id===generation.current)busy(false)
     }
@@ -107,19 +116,20 @@ export default function ResultCard(props:Card){
       modal.current?.showModal()
       void prepare()
     }}><Share2 size={16}/>Karte teilen</button>
-    <dialog className="st-card" ref={modal} aria-label="Deine Zeitkarte" onClose={()=>{
+    <dialog className="st-card" ref={modal} aria-label="Deine Zeitkarte" aria-busy={locked}
+      onCancel={event=>{if(locked)event.preventDefault()}} onClose={()=>{
       if(!modal.current?.open){release();set(undefined);notify('');busy(false)}
     }}>
       <div className="st-card-name">
         <h3>Deine Zeitkarte</h3>
-        <button className="aero-glass" aria-label="Zeitkarte schließen" onClick={()=>modal.current.close()}><X/></button>
+        <button className="aero-glass" aria-label="Zeitkarte schließen" disabled={locked} onClick={()=>modal.current.close()}><X/></button>
       </div>
       {card&&<img src={card.url} alt={card.alt}/>}
       <p role="status">{message||(card?'Ohne Namen, Standort und GPS-Spur.':'Bild wird erstellt …')}</p>
       <div className="st-card-actions">
-        {card?<><a className={card.native?'aero-button':'aero-cta'} download={card.file.name} href={card.url}>
+        {card?<>{!card.ios&&<a className={card.webShare?'aero-button':'aero-cta'} download={card.file.name} href={card.url}>
           <Download size={18}/>PNG speichern
-        </a>{card.native&&<button className="aero-cta" disabled={sending} onClick={send}><Share2 size={18}/>Teilen</button>}</>
+        </a>}{(card.ios||card.webShare)&&<button className="aero-cta" disabled={sending} onClick={send}><Share2 size={18}/>{card.ios?'Teilen oder sichern':'Teilen'}</button>}</>
         :message&&<button className="aero-cta" onClick={prepare}>Erneut versuchen</button>}
       </div>
     </dialog>

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V189 · Sprintziel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V190 · Zeitkarte auf iOS · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V189
+## Aktueller Prüfstand V190
+
+Auf dem regulären iOS-Trainingspfad öffnet die Karte zuerst eine Vorschau. Erst die zweite Aktion fordert den iOS-Teilen-Dialog an. [Prüfgrenzen](street-qa.md#zeitkarte-ab-v190). Der native Dialog und das finale Bild im Empfänger bleiben auf Geräten zu prüfen.
+
+## Prüfstand V189
 
 Die Zielansichten der V172-Vorschau und der regulären Solo- und Ghost-Läufe verwenden dieselben Komponenten für Zielfoto, Zeitvergleich und Runner DNA. [Prüfstand](street-qa.md#sprintziel-ab-v189). Die Trainingskarte bleibt ungeprüft und ohne Namen oder Position. Die Konto- und Speicherlogik ist weiterhin getrennt.
 

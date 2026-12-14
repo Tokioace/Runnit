@@ -176,10 +176,16 @@ try {
     }
     assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance='+meters)
     await finishShots(mode+'-finish')
+    // Inspect the three text draws made to the exported square canvas, not
+    // just the screen reader description. Forward each call to the renderer.
+    await page.evaluate(()=>{window.qaCardLabels=[]})
     await result.getByRole('button',{name:/Karte teilen/i}).click()
     const dialog=page.getByRole('dialog',{name:/Zeitkarte/i})
     const image=dialog.locator('img')
     await image.waitFor()
+    assert.deepEqual(await page.evaluate(()=>window.qaCardLabels),[
+      mode.toUpperCase()+'  /  '+meters+' M',clock(ms),'Persönliche Laufzeit  ·  Training  ·  ungeprüft'
+    ])
     const alt=await image.getAttribute('alt')
     assert.ok(alt.includes(clock(ms))&&alt.toLowerCase().includes(meters+' m'))
     assert.match(alt,/Training, ungeprüft/)
@@ -233,6 +239,11 @@ try {
   await page.evaluate(() => {
     // Offer native file sharing without ever opening the system share sheet.
     window.shareCalls=0
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(...args){
+      if(this.canvas.width===1080 && this.canvas.height===1080)window.qaCardLabels?.push(args[0])
+      return draw.apply(this,args)
+    }
     Object.defineProperties(navigator,{
       canShare:{value:({files})=>files?.length===1&&files[0].type==='image/png'},
       share:{value:async()=>{window.shareCalls++}}

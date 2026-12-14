@@ -13,6 +13,30 @@ verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
 
 
+class NativeBridgeTest(unittest.TestCase):
+    def setUp(self):
+        folder = Path(__file__).resolve().parents[1]
+        install_spec = importlib.util.spec_from_file_location(
+            "install_ios_vault", folder.parents[1] / "scripts/install-ios-vault.py")
+        installer = importlib.util.module_from_spec(install_spec)
+        install_spec.loader.exec_module(installer)
+        with tempfile.TemporaryDirectory() as temp:
+            scene = Path(temp) / "SceneDelegate.swift"
+            scene.write_text("window?.rootViewController = CAPBridgeViewController()")
+            installer.install(scene, folder / "RunnitSessionVault.swift", folder / "RunnitSensorProbe.swift",
+                              folder / "RunnitSprintEstimator.swift")
+            self.scene = scene.read_text()
+
+    def test_installer_preserves_all_native_bridges(self):
+        verifier.validate_bridge_scene(self.scene)
+
+    def test_missing_or_duplicate_time_card_registration_is_rejected(self):
+        registration = "registerPluginInstance(RunnitTimeCard())"
+        for modified in (self.scene.replace(registration, ""), self.scene + registration):
+            with self.assertRaisesRegex(AssertionError, "missing or duplicate"):
+                verifier.validate_bridge_scene(modified)
+
+
 class BundledAssetsTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

@@ -20,7 +20,8 @@ PURPOSES = {
     "NSMotionUsageDescription": "RUNNIT verwendet Bewegungssensoren zur experimentellen Schritt- und Sprintmessung.",
 }
 REQUIRED = ("RunnitBridgeViewController()", "registerPluginInstance(RunnitSessionVault())",
-            "registerPluginInstance(RunnitSensorProbe())", "struct RunnitSprintEstimator",
+            "registerPluginInstance(RunnitSensorProbe())", "registerPluginInstance(RunnitTimeCard())",
+            "class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin", "struct RunnitSprintEstimator",
             "struct RunnitMotionCapture")
 
 def validate_bundled_assets(web: Path, bundled: Path, *, exact: bool = False):
@@ -183,10 +184,12 @@ def versioned_project(source, number):
         source = source.replace(setting, f"{name} = {new};")
     return source
 
+def validate_bridge_scene(scene: str):
+    assert all(scene.count(item) == 1 for item in REQUIRED), "native bridge/estimator missing or duplicate"
+
 def validate():
     validate_app_icon()
-    scene = SCENE.read_text()
-    assert all(scene.count(item) == 1 for item in REQUIRED), "native bridge/estimator missing or duplicate"
+    validate_bridge_scene(SCENE.read_text())
     assert "SceneDelegate.swift" in PROJECT.read_text(), "scene not registered in Xcode project"
     validate_native_config(ROOT / "capacitor.config.json", APP / "capacitor.config.json")
     validate_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)

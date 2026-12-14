@@ -3,6 +3,10 @@ import Foundation
 import Security
 import Capacitor
 import AVFoundation
+import UIKit
+import WebKit
+import ImageIO
+import UniformTypeIdentifiers
 
 final class RunnitBridgeViewController: CAPBridgeViewController {
     private func configureAmbientAudio() {
@@ -27,6 +31,7 @@ final class RunnitBridgeViewController: CAPBridgeViewController {
         configureAmbientAudio()
         bridge?.registerPluginInstance(RunnitSessionVault())
         bridge?.registerPluginInstance(RunnitSensorProbe())
+        bridge?.registerPluginInstance(RunnitTimeCard())
         #if DEBUG && targetEnvironment(simulator)
         NSLog("RUNNIT_SMOKE bridge registered; nonce %@", RunnitPreviewSmoke.nonce() == nil ? "missing" : "present")
         #endif
@@ -34,6 +39,112 @@ final class RunnitBridgeViewController: CAPBridgeViewController {
 
     deinit {
         NotificationCenter.default.removeObserver(self, name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    }
+}
+
+@objc(RunnitTimeCard)
+public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "RunnitTimeCard"
+    public let jsName = "RunnitTimeCard"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
+    ]
+    private static let byteLimit = 6 * 1024 * 1024
+    @MainActor private static weak var activeCall: CAPPluginCall?
+
+    // ImageIO may accept trailing bytes or expose only the default frame
+    // of an APNG. Require exactly one terminated, non-animated stream.
+    private static func singlePNG(_ data: Data) -> Bool {
+        guard data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]) else { return false }
+        var offset = 8
+        while offset <= data.count - 12 {
+            let size = data[offset..<(offset + 4)].reduce(0) { ($0 << 8) | Int($1) }
+            guard size <= data.count - offset - 12 else { return false }
+            let type = data[(offset + 4)..<(offset + 8)]
+            if type.elementsEqual("acTL".utf8) || type.elementsEqual("fcTL".utf8) ||
+                type.elementsEqual("fdAT".utf8) { return false }
+            if type.elementsEqual("IEND".utf8) { return size == 0 && offset + 12 == data.count }
+            offset += 12 + size
+        }
+        return false
+    }
+
+    private static func redraw(_ png: String) -> CGImage? {
+        guard let data = Data(base64Encoded: png), data.count <= byteLimit,
+              data.base64EncodedString() == png, singlePNG(data),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetType(source) as String? == UTType.png.identifier,
+              CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              info[kCGImagePropertyPixelWidth] as? Int == 1080,
+              info[kCGImagePropertyPixelHeight] as? Int == 1080,
+              let pixels = CGImageSourceCreateImageAtIndex(source, 0,
+                  [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+              pixels.width == 1080, pixels.height == 1080,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let canvas = CGContext(data: nil, width: 1080, height: 1080, bitsPerComponent: 8,
+                  bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        // Flatten transparency. Only fresh sRGB pixels enter UIKit.
+        let bounds = CGRect(x: 0, y: 0, width: 1080, height: 1080)
+        canvas.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        canvas.fill(bounds)
+        canvas.draw(pixels, in: bounds)
+        return canvas.makeImage()
+    }
+
+    @MainActor private func presenter() -> UIViewController? {
+        guard UIApplication.shared.applicationState == .active,
+              let url = bridge?.webView?.url, url.scheme == "capacitor", url.host == "localhost",
+              url.port == nil, url.user == nil, url.password == nil, url.path == "/ghost-run",
+              let controller = bridge?.viewController, let window = controller.viewIfLoaded?.window,
+              window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
+              !controller.isBeingPresented, !controller.isBeingDismissed,
+              controller.transitionCoordinator == nil, controller.presentedViewController == nil
+        else { return nil }
+        return controller
+    }
+
+    @objc public func share(_ call: CAPPluginCall) {
+        guard let png = call.getString("png"), !png.isEmpty, png.utf8.count <= Self.byteLimit / 3 * 4
+        else { call.reject("Invalid time card"); return }
+        DispatchQueue.main.async {
+            guard Self.activeCall == nil, self.presenter() != nil
+            else { call.reject("Sharing unavailable"); return }
+            Self.activeCall = call
+            DispatchQueue.global(qos: .userInitiated).async {
+                let image = autoreleasepool { Self.redraw(png) }
+                DispatchQueue.main.async {
+                    guard let image = image, let presenter = self.presenter() else {
+                        Self.activeCall = nil
+                        call.reject("Sharing unavailable")
+                        return
+                    }
+                    let activity = UIActivityViewController(activityItems: [UIImage(cgImage: image)], applicationActivities: nil)
+                    activity.excludedActivityTypes = [.saveToCameraRoll]
+                    if let popover = activity.popoverPresentationController {
+                        let bounds = presenter.view.bounds
+                        popover.sourceView = presenter.view
+                        popover.sourceRect = CGRect(x: bounds.midX, y: bounds.midY, width: 1, height: 1)
+                        popover.permittedArrowDirections = []
+                    }
+                    activity.completionWithItemsHandler = { _, completed, _, error in
+                        DispatchQueue.main.async {
+                            guard Self.activeCall === call else { return }
+                            Self.activeCall = nil
+                            if error != nil { call.reject("Sharing failed") }
+                            else { call.resolve(["completed": completed]) }
+                        }
+                    }
+                    presenter.present(activity, animated: true)
+                    if activity.presentingViewController == nil {
+                        Self.activeCall = nil
+                        call.reject("Sharing unavailable")
+                    }
+                }
+            }
+        }
     }
 }
 
