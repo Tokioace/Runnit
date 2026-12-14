@@ -1,10 +1,9 @@
-import RouteTitle from './RouteTitle'
+import CourseHeading from './CourseHeading'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Flag, GitBranch, LockKeyhole, Pencil, Share2, Swords, Timer, Trash2, Trophy } from 'lucide-react'
+import { ChevronRight, Flag, LockKeyhole, Share2, Swords, Timer, Trash2, Trophy } from 'lucide-react'
 import { api } from './api'
 import { deletePractice, onDevice } from './deviceCourses'
-import { meters } from './geometry'
 import RaceCrest from './ui/RaceCrest'
 import { Replay } from './Result'
 import RouteMap from './RouteMap'
@@ -66,18 +65,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
   }
   const start=destination(selected?'&ghost='+encodeURIComponent(selected.id):'')
   return <>
-    <header className="rt-route-title">
-      <div className="rt-titlebar">
-        <Link to="/routes" aria-label="Street Routes" className="aero-glass"><ArrowLeft size={21}/></Link>
-        <RouteTitle name={c.name} visibility={local?'In diesem Tab':c.public?'Öffentlich':'Privat'}/>
-        {(local||userId===c.owner)&&<Link aria-label="Neue Version bearbeiten" className="aero-glass" to={'?edit='+c.id}><Pencil size={18}/></Link>}
-      </div>
-      <div className="rt-spec aero-glass">
-        <b>{km(c.meters)}</b>
-        <span><Flag size={16}/>{meters(c.points[0],c.points[c.points.length-1])<2?'Rundkurs':'A → B'}</span>
-        <span><GitBranch size={18}/>{c.parent?'Version':'Original'}</span>
-      </div>
-    </header>
+    <CourseHeading course={c} visibility={local?'In diesem Tab':c.public?'Öffentlich':'Privat'} editable={local||userId===c.owner}/>
     <RouteMap points={c.points} stops={endpoints}/>
     <div className="rt-times">
       {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>

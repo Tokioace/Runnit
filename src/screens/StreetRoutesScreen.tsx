@@ -1,6 +1,6 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, LockKeyhole, MapPin, PencilLine, Plus, Route, Trash2 } from 'lucide-react';
+import { Flag, Trash2 } from 'lucide-react';
 import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
 import { supabase } from '../lib/supabaseClient';
@@ -8,9 +8,8 @@ import {
   checkPrivateCourses, deletePrivateCourse, getPrivateCourse, listPrivateCourses,
   privateCourseWriter, PrivateCoursesUnavailable,
 } from '../db/privateCourses';
-import { courseSketch } from '../street/courseSketch';
-import { km } from '../street/courseUnits';
-import CoursePath from '../street/CoursePath';
+import CourseDirectory, { courseCard } from '../street/CourseDirectory';
+import CourseHeading from '../street/CourseHeading';
 import '../street/street.css';
 import '../street/routes.css';
 import '../styles/streetRoutes.css';
@@ -41,13 +40,6 @@ export default function StreetRoutesScreen({userId, sessionSignal, beginAccountM
     id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
 }
 
-function CourseLinks({courses}: {courses: DraftCourse[]}) {
-  return <>{courses.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+encodeURIComponent(r.id)}>
-    <CoursePath sketch={courseSketch(r.points)} />
-    <span>{r.name}<small><b>{km(r.meters)}</b> · {r.points.length} Punkte</small></span><ChevronRight size={18}/>
-  </Link>)}</>;
-}
-
 function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation}: {
   training: boolean; beginAccountMutation: () => () => void;
   id: string | null; editing: boolean; owner: string; sessionSignal: AbortSignal
@@ -55,6 +47,10 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const [courses] = useState(() => sessionCourses(sessionSignal));
   const [writePrivate] = useState(() => privateCourseWriter(supabase, owner, sessionSignal));
   const [remote, setRemote] = useState<DraftCourse[]>([]);
+  const cards = useMemo(() => [
+    ...courses.map(c => courseCard(c, 'Entwurf', true)),
+    ...remote.map(c => courseCard(c, 'privat', true)),
+  ], [courses,remote]);
   const [storage, setStorage] = useState<StorageState>('loading');
   const [revision, retry] = useState(0);
   const [confirm, setConfirm] = useState(false);
@@ -65,6 +61,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
   const view = training ? 'run' : editing ? 'editor' : id !== null ? 'detail' : 'directory';
   const local = id?.startsWith('local-');
   const course = (local ? courses : remote).find(c => c.id === id);
+  const stops = useMemo(() => course && [course.points[0], course.points[course.points.length - 1]], [course]);
 
   useLayoutEffect(() => {
     const request = new AbortController();
@@ -137,51 +134,24 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           accountStorage={storage} saveRoute={storage === 'ready' ? writePrivate : undefined}
           saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
-          <header className="rt-titlebar">
-            <Link to="/routes" aria-label="Meine Strecken" className="aero-glass"><ArrowLeft /></Link>
-            <h1>{course.name}</h1><Route aria-hidden />
-          </header>
-          <section className="aero-glass st-box rt-summary">
-            <h2><MapPin size={20} aria-hidden /> {km(course.meters)} · {course.points.length} Punkte</h2>
-            <p>{local ? 'Nur bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
-          </section>
-          <RouteMap points={course.points} requireMapConsent sessionSignal={sessionSignal} />
-          <Link to={'?run='+encodeURIComponent(course.id)} className="aero-cta"><Route size={20}/> GPS-Training</Link>
-          <Link to={'?edit='+encodeURIComponent(course.id)} className="aero-button"><PencilLine size={20}/> Neue Version</Link>
+          <CourseHeading course={course} visibility={local?'Entwurf':'Privat'} editable/>
+          <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
+          <Link to={'?run='+encodeURIComponent(course.id)} className="aero-cta"><Flag size={18}/> GPS-Training</Link>
+          <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
             <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese private Version unwiderruflich aus deinem Konto löschen?'}</p>
             <button type="button" className="aero-button" disabled={removing} onClick={()=>{setConfirm(false);setError('')}}>Behalten</button>
             <button type="button" className="aero-button" disabled={removing} onClick={remove}>Endgültig löschen</button>
             {error && <p role="alert">{error}</p>}
           </section> : <button type="button" className="aero-button" onClick={()=>setConfirm(true)}><Trash2 size={18}/> {local?'Entwurf löschen':'Version löschen'}</button>}
-        </> : <>
-          <header className="rt-hero">
-            <img className="rt-hero-art" alt="" src="/street/courses.webp" width="1200" height="800"/>
-            <div className="rt-titlebar">
-              <Link to="/home" className="aero-glass" aria-label="Zurück zu Home"><ArrowLeft /></Link>
-              <img src="/street/wordmark.svg" alt="RUNNIT"/>
-              <Route aria-hidden />
-            </div>
-            <div className="rt-sign">
-              <h1><span>Street</span> <span>Routes</span></h1>
-              <p>Deine Stadt.<br/>Dein Kurs.</p>
-            </div>
-          </header>
-          <Link to="?create=1" className="aero-cta"><Plus /> Neue Strecke erstellen</Link>
-          <section className="aero-glass st-box rt-directory">
-            <h2 className="rt-heading"><MapPin size={20} aria-hidden /> Meine Entwürfe</h2>
-            <p>Lokale Entwürfe gehen beim Neuladen oder Abmelden verloren.</p>
-            {courses.length === 0 && <p>Plane einen Fußweg von A nach B oder zeichne einen Rundkurs.</p>}
-            <CourseLinks courses={courses}/>
-          </section>
-          <section className="aero-glass st-box rt-directory">
-            <h2 className="rt-heading"><LockKeyhole size={20} aria-hidden /> Private Strecken</h2>
-            {notice}
-            {storage === 'ready' && !remote.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
-            {remote.length === 100 && <p>Die letzten 100 Versionen</p>}
-            <CourseLinks courses={remote}/>
-          </section>
-        </>}
+        </> : <CourseDirectory cards={cards} sessionSignal={sessionSignal}
+          waiting={!cards.length && (storage==='loading'||storage==='failed') ? notice : null}>
+          {!!cards.length && notice}
+          {!cards.length && storage==='unavailable' && notice}
+          {storage === 'ready' && !remote.length && <p>Wähle beim Speichern „Privat“, um eine Strecke in deinem Konto zu sichern.</p>}
+          {!!courses.length && <p>Entwürfe gehen beim Neuladen oder Abmelden verloren.</p>}
+          {remote.length === 100 && <p>Die letzten 100 privaten Versionen</p>}
+        </CourseDirectory>}
       </Suspense>
     </div>
     {!training && <Nav userId={owner} account />}

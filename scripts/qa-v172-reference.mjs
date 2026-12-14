@@ -1,5 +1,6 @@
 // Node 24, installed lockfile dependencies and Playwright. No live services.
 // STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-v172-reference.mjs /tmp/v172-reference
+// Add STREET_QA_ROUTES=1 for the original directory and tab-only course.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -115,6 +116,41 @@ try {
     await page.goto('/leaderboard?distance=60&all=1')
     await page.locator('.soc-unclaimed').waitFor()
     await capture('rankings-empty')
+    if(process.env.STREET_QA_ROUTES==='1'){
+      // Exercise V172's own offline sketch without requesting a tile, GPS or routing.
+      await page.addInitScript(()=>{
+        if(location.pathname!=='/routes')return
+        const getContext=HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext=function(type,...args){
+          return /webgl/i.test(type)?null:getContext.call(this,type,...args)
+        }
+      })
+      await page.goto('/routes')
+      await page.locator('.rt-first').waitFor()
+      await capture('routes-directory')
+      await page.getByRole('link',{name:'Neue Strecke erstellen'}).click()
+      const sketch=page.getByRole('img',{name:'Streckenskizze ohne Straßen'})
+      await page.getByText('Standort oder Koordinaten wählen',{exact:true}).waitFor()
+      const button=name=>page.getByRole('button',{name,exact:true})
+      await button('Manuell').click()
+      const coordinates=page.locator('.rt-manual summary')
+      await coordinates.click()
+      // Same synthetic polyline as the fast fixture in qa-account-routes.mjs.
+      for(const [lon,lat] of [[0,10],[0,10.002],[0.002,10.002]]){
+        await page.getByLabel('Breitengrad, Längengrad').fill(lat+', '+lon)
+        await button('Wegpunkt hinzufügen').click()
+      }
+      await coordinates.click()
+      await page.getByRole('heading',{name:/3 Punkte/}).waitFor()
+      await page.getByLabel('Streckenname').fill('Aero Park')
+      await button('Dieser Tab').click()
+      await button('Strecke speichern').click()
+      await page.waitForURL(url=>url.pathname==='/routes'&&/^local-/.test(url.searchParams.get('id')))
+      await page.getByRole('heading',{name:'Aero Park',exact:true}).waitFor()
+      await page.getByText('In diesem Tab · Street Routes',{exact:true}).waitFor()
+      await sketch.waitFor()
+      await capture('routes-detail')
+    }
     if(process.env.STREET_QA_MAP==='1'){
       const {captureMapStates}=await import('./qa-account-map.mjs')
       const {createDistrict}=await import(pathToFileURL(resolve(app,'scripts/street-qa-district.mjs')).href)
@@ -132,7 +168,7 @@ try {
     await context.close()
     assert.deepEqual(errors,[])
     await writeFile(resolve(output,'reference.json'), JSON.stringify({revision,engine:'Chromium '+browser.version(),
-      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest. Any city-* images show the original isolated City demo history.',frames},null,2))
+      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest. Any city-* images show the original isolated City demo history. Any routes-* images use the original no-WebGL fallback and a tab-only manual course with synthetic points.',frames},null,2))
     console.log(frames.length,'frames in',output)
   } finally {
     try { await browser?.close() } finally {

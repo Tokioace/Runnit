@@ -41,6 +41,14 @@ try {
   for (const [width,height,enabled=false] of [[390,844],[320,568],[440,956],[844,390],[390,844,true]]) {
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     const errors = []
+    await context.grantPermissions(['geolocation'],{origin})
+    await context.addInitScript(()=>{
+      window.gps=[]
+      Object.defineProperty(navigator,'geolocation',{value:{
+        getCurrentPosition:(resolve,reject,options)=>window.gps.push({resolve,reject,options}),
+        watchPosition:()=>{throw Error('Unexpected location watch')}
+      }})
+    })
     let current = owner, requested = false, searches = 0
     let probes = 0, directories = 0, ownerReads = 0, otherReads = 0, writes = 0, deletes = 0
     let row, id, optedIn = false
@@ -59,7 +67,11 @@ try {
           }
           if (query.get('select')===fields && query.get('limit')==='100' && !query.has('id')) {
             directories++
-            return route.fulfill(enabled?{json:owned?[row]:[]}:legacy)
+            // Include another version with a closer start than the first row.
+            const loop=[[0.003,10.003],[0.005,10.003],[0.005,10.005],[0.003,10.003]]
+            const otherCourse={...row,id:'30000000-0000-4000-8000-000000000552',
+              name:'Küstenrunde',points:loop,meters:lengthOf(loop)}
+            return route.fulfill(enabled?{json:owned?[row,otherCourse]:[]}:legacy)
           }
           if (enabled && id && query.get('select')===fields && query.get('id')==='eq.'+id) {
             if (current===owner) {
@@ -215,6 +227,46 @@ try {
       await page.goto(origin+'/routes')
       await link(/Aero Park/).waitFor()
       await capture('saved')
+      const search=page.getByRole('searchbox',{name:'Strecken suchen'})
+      const cards=page.locator('.rt-directory .rt-course')
+      const near=button('Nach Nähe sortieren')
+      assert.equal(await page.evaluate(()=>window.gps.length),0)
+      assert.equal(await cards.count(),2)
+      assert.match(await cards.first().innerText(),/Aero Park/)
+      await search.fill('  KU\u0308sTE ')
+      assert.equal(await cards.count(),1)
+      assert.match(await cards.first().innerText(),/Küstenrunde/)
+      await search.fill('Kein Treffer')
+      await page.getByText('Keine passende Strecke gefunden.').waitFor()
+      await button('Rundkurse').click()
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await cards.count(),1)
+      assert.match(await cards.first().innerText(),/Küstenrunde/)
+      await button('Meine Strecken').click()
+      assert.equal(await page.evaluate(()=>window.gps.length),0)
+      const reads=directories
+      await near.click()
+      await button('Standortsuche abbrechen').click()
+      const fix=i=>page.evaluate(index=>{
+        const {options,resolve}=window.gps[index]
+        resolve({coords:{longitude:0.0031,latitude:10.0031,accuracy:8},timestamp:Date.now()})
+        return options.maximumAge
+      },i)
+      assert.equal(await fix(0),0)
+      await near.click()
+      assert.equal(await fix(1),0)
+      await page.getByText('Luftlinie zum Start · GPS ± 8 m').waitFor()
+      assert.match(await cards.first().innerText(),/Küstenrunde/)
+      assert.match(await cards.first().innerText(),/16 m entfernt/)
+      await capture('nearby')
+      await button('Entfernung ausblenden').click()
+      assert.match(await cards.first().innerText(),/Aero Park/)
+      assert.equal(await page.getByText(/m entfernt/).count(),0)
+      assert.equal(page.url(),origin+'/routes')
+      assert.equal(directories,reads)
+      assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(storage=>
+        Object.values(storage).some(value=>String(value).includes('10.0031')))),false)
+      await checkStorage()
       await switchSession(other,detail)
       await page.getByText(/Strecke nicht verfügbar/).first().waitFor()
       assert.ok(otherReads>0)
@@ -270,6 +322,8 @@ try {
     const vertices = (await trace.getAttribute('points')).trim().split(' ')
     assert.equal(vertices.length,4)
     assert.equal(vertices.at(-1),vertices[0])
+    await page.getByText('Rundkurs',{exact:true}).waitFor()
+    await page.getByText('Version',{exact:true}).waitFor()
     await capture('loop')
     await button('Entwurf löschen').click()
     await button('Behalten').click()

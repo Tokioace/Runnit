@@ -1,5 +1,5 @@
 .account-routes.aero-page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
-.account-routes .rt-titlebar h1{font:italic 900 clamp(1.2rem,6vw,1.9rem)/1.1 var(--aero-font);text-align:center;overflow-wrap:anywhere;min-width:0}
+.account-routes .rt-retention{padding:4px 8px;font-size:.9rem;text-align:center;line-height:1.35;color:#f3fbff;text-shadow:0 1px 3px #001834;background:#01274edb;border-radius:12px}
 .account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
 .account-routes .rt-directory p{line-height:1.35}
 .account-routes .rt-titlebar>svg{margin:8px}

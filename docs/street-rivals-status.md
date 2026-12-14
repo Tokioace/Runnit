@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V203 · Simulator-Upgrade aus Build 951 · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V204 · Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V203
+## Aktueller Prüfstand V204
+
+[Streckensuche und Bildvergleich](street-qa.md#streckensuche-ab-v204) mit der neu gerenderten Originalversion V172. Die Übersicht vereint Entwürfe und private Versionen. Standortabfrage nur auf Wunsch. Öffentliche Freigaben sind weiter offen.
+
+## Prüfstand V203
 
 Der [Simulatorlauf für V201 und der neue Upgrade-Test](street-qa.md#simulator-und-speicherwechsel-ab-v203) sind getrennt dokumentiert. Der erste Lauf bestätigt die Reaktion auf verweigerten Standort. Für das Update im selben Simulator sind bislang die lokalen Prüfungen grün. Geräte-, Konto- und TestFlight-Abnahme bleiben offen.
 
