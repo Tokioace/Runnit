@@ -12,12 +12,13 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(RankingUI|RaceCrest)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(RankingUI|RaceCrest|Runner|AccountChat)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
     if(!url.startsWith(root.href))return next(url,context)
     const module=source=>({format:'module',source,shortCircuit:true})
+    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
     if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
     if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account contacts')
     if(url.endsWith('.css'))return module('')
@@ -28,6 +29,7 @@ const hooks=registerHooks({
   },
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
+const {ChatLog}=await import('../src/screens/AccountChat.tsx')
 hooks.deregister()
 
 const available={id:'private-id',name:'Twilight',version:null,state:'available'}
@@ -69,4 +71,28 @@ test('expired sessions cannot render contact controls or private data',()=>{
   assert.match(html,/Duellbilanz/)
   assert.match(html,/Aktualisieren/)
   assert.doesNotMatch(html,/private-|Bestätigen|Anfragen/)
+})
+
+test('only confirmed contacts can open chat, removal warns both parties lose the conversation',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  for(const state of Object.keys(states)){
+    const html=list([{...peer,state}],{openChat:()=>{}})
+    assert.equal(html.includes('>Chat</button>'),state==='accepted')
+  }
+  for(const action of ['remove','block']){
+    const html=list([peer],{confirmation:{peer,action}})
+    assert.match(html,/Chat wird für beide gelöscht/)
+  }
+})
+
+test('private messages render oldest first as plain text without sender ids or nonces',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const first={sender_id:peer.id,sent_at:'2026-03-15T06:00:00.000Z',text:'<img src=x>hello',client_id:'private-nonce',id:1}
+  const last={...first,sender_id:'private-owner',id:2,text:'Bis morgen 🏁'}
+  const html=renderToStaticMarkup(h(ChatLog,{userId:'private-owner',peer,messages:[last,first]}))
+  assert.match(html,/Twilight/)
+  assert.match(html,/soc-post own/)
+  assert.match(html,/&lt;img src=x&gt;hello/)
+  assert.ok(html.indexOf('hello')<html.indexOf('🏁'))
+  assert.doesNotMatch(html,/private-|<img|<script|href="http/)
 })

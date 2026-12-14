@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V184 · Rivalenkontakte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V185 · Privater Textchat · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V184
+## Aktueller Prüfstand V185
+
+- Beide Seiten eines bestätigten Kontakts können einen privaten Textchat öffnen. Auf dem Gerät verbleibt die aktuelle Ansicht im Arbeitsspeicher. Bei verlorener Versandantwort erfolgt zunächst eine Leseprüfung. Der Serverkandidat ordnet eine manuelle Wiederholung demselben Sendeauftrag zu.
+- Zugriff und Nachrichten sind an die bestätigte Beziehung gebunden. Die Rückkehr aus dem Hintergrund erfordert einen neuen Lesezugriff. Die Bestätigung zum Entfernen und Sperren beschreibt den Verlust des Chats für beide Seiten. [Stand und offene Prüfungen](street-qa.md#privater-textchat-ab-v185).
+
+## Prüfstand V184
 
 - Unter Rivals → Kontakte kann ein Konto frühere Gegner anfragen und Anfragen annehmen, ablehnen oder zurückziehen. Entfernen und Sperren erfordern eine Bestätigung. Ohne Serverunterstützung wird die fehlende Verfügbarkeit ausgewiesen.
 - Die Kontaktsperre verhindert Anfragen in beide Richtungen. Verlauf, öffentliche Ranglisten und die Teilnahme an Duellen sind davon unabhängig. [Prüfungen und Grenzen](street-qa.md#kontakte-ab-v184).

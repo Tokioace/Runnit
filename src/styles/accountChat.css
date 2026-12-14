@@ -1,0 +1,11 @@
+.account-chat .ar-author {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;
+  font-size:.91rem;min-height:25px;color:#b4edff;
+}
+.account-chat .ar-author bdi {font-style:italic;font-weight:850;overflow-wrap:anywhere}
+.account-chat .own .ar-author {justify-content:end;color:#dbff83}
+.account-chat .soc-message {overflow-wrap:anywhere;unicode-bidi:plaintext}
+.account-chat .ar-retry {display:flex;flex-wrap:wrap;gap:6px}
+.account-chat .ar-retry p {width:100%}
+.account-chat .ar-retry button {min-height:44px;flex:1 1 auto}
+.account-chat .soc-compact input {font-size:16px;min-width:0}

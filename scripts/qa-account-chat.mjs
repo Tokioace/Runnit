@@ -1,0 +1,226 @@
+// node scripts/qa-account-chat.mjs dist /tmp/account-chat
+// Production entry, synthetic sessions, intercepted HTTP only. No live services.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const [dist, output] = process.argv.slice(2)
+assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
+await mkdir(output, {recursive:true})
+const root = resolve(dist)
+const origin = 'http://127.0.0.1:4173'
+const sessionKey = 'sb-runnit-preview-auth-token'
+function account(n, display_name) {
+  const id = '10000000-0000-4000-8000-00000000000'+n
+  const session_id = '20000000-0000-4000-8000-00000000000'+n
+  const payload = Buffer.from(JSON.stringify({sub:id,session_id})).toString('base64url')
+  return {
+    access_token:'header.'+payload+'.sig', refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
+    user:{id,user_metadata:{display_name},app_metadata:{provider:'email'},aud:'authenticated'}
+  }
+}
+const owner = account(1, 'AeroPilot')
+const uuid=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
+const pending={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
+const me=owner.user.id
+const rpc='/rest/v1/rpc/rival_messages'
+const sends=[],reads=[],history=[]
+const first='Freitag am Stadion?'
+const latest='Treffen wir uns vor dem Nordtor?'
+const replies=['Klar, ich bin dabei!','Dann um 18 Uhr?','Ja, das passt. 🏃']
+function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
+  const id=history.length+1
+  const sent_at=new Date(Date.UTC(2026,11,13,16,id)).toISOString()
+  const item={id,sender_id,client_id,text,sent_at}
+  history.push(item)
+  return item
+}
+append(first)
+append('Gerne, ich bringe Wasser mit.',me)
+for(let i=1;i<=26;i++)append('Training '+i+' geschafft!',i%2?peer.id:me)
+append('Eine Runde zum Aufwärmen?')
+append('Gute Idee!',me)
+append('Danach starten wir mit 60 m.',me)
+append(latest)
+
+let fault,hold,denied=false
+async function chat(route,args){
+  const pair={p_user_id:me,p_peer_id:peer.id,p_version:peer.version}
+  if(args.p_action==='list'){
+    const before=args.p_before
+    assert.deepEqual(args,{...pair,p_action:'list',p_text:null,p_client_id:null,p_before:before})
+    assert.ok(before===null || Number.isSafeInteger(before)&&before>0)
+    reads.push(before)
+    if(hold)await hold.promise
+    if(denied)return route.fulfill({json:{ok:false,messages:[],more:false}})
+    const items=history.filter(row=>before===null||row.id<before).reverse()
+    return route.fulfill({json:{ok:true,messages:items.slice(0,30),more:items.length>30}})
+  }
+  const client=args.p_client_id
+  assert.match(client,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  const text=replies[Math.min(sends.length,2)]
+  assert.deepEqual(args,{...pair,p_action:'send',p_text:text,p_client_id:client,p_before:null})
+  sends.push(client)
+  const lost=fault
+  fault=undefined
+  if(lost==='before')return route.abort('connectionreset')
+  const row=history.find(item=>item.client_id===client)??append(text,me,client)
+  if(lost==='after')return route.abort('connectionreset')
+  return route.fulfill({json:{ok:true,messages:[row],more:false}})
+}
+const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const errors = []
+  await context.routeWebSocket('**/*', socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
+      if(req.method()==='GET'){
+        if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
+      }
+      if(req.method()==='POST'){
+        const args=req.postDataJSON()
+        try {
+          if(path==='/rest/v1/rpc/rival_contacts'){
+            assert.deepEqual(args,{p_user_id:me,p_action:'list',p_peer_id:null,p_version:null})
+            return route.fulfill({json:{ok:true,contacts:[peer,pending]}})
+          }
+          if(path===rpc)return await chat(route,args)
+        } catch (error) {
+          errors.push(error.message)
+          return route.fulfill({status:400,json:{message:'Unexpected chat request'}})
+        }
+      }
+    }
+    errors.push(req.method()+' '+url.origin+' '+path+' '+req.resourceType())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  async function capture(scene,target){
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      if(target)await target.scrollIntoViewIfNeeded()
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      assert.deepEqual(errors,[])
+    }
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    console.log(scene,'ok')
+  }
+  const thread=page.locator('.account-chat')
+  const posts=thread.locator('.soc-log .soc-post')
+  const message=text=>posts.locator('.soc-message').filter({hasText:text})
+  const input=thread.getByLabel('Nachricht',{exact:true})
+  const button=label=>thread.getByRole('button',{name:new RegExp('^'+label+'$','i')})
+  const openChat=person=>page.locator('.ar-contact').filter({hasText:person.name}).getByRole('button',{name:/^Chat$/i})
+  await page.goto(origin)
+  await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,owner])
+  await page.goto(origin+'/rivals?tab=contacts')
+  await openChat(peer).waitFor()
+  assert.equal(await openChat(pending).count(),0)
+  await openChat(peer).click()
+  await thread.waitFor()
+  assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+  await message(latest).waitFor()
+  assert.equal(await posts.count(),30)
+  assert.deepEqual(await posts.locator('.soc-message').allTextContents(),history.slice(-30).map(item=>item.text))
+  assert.equal(await message(first).count(),0)
+  assert.equal(await button('Senden').isDisabled(),true)
+  await capture('chat')
+  await button('Frühere Nachrichten').click()
+  await message(first).waitFor()
+  assert.equal(reads.at(-1),3)
+  assert.equal(await posts.count(),2)
+  assert.equal(await input.count(),0)
+  await capture('chat-older')
+  await button('Zum aktuellen Chat').click()
+  await message(latest).waitFor()
+  assert.equal(reads.at(-1),null)
+
+  const submit=async(index,loss)=>{
+    fault=loss
+    await input.fill(replies[index])
+    await button('Senden').click()
+    if(loss)await button('Status neu prüfen').waitFor()
+    else await message(replies[index]).waitFor()
+    assert.equal(sends.length,index+1)
+    assert.deepEqual(errors,[])
+  }
+  await submit(0)
+  await submit(1,'after')
+  await capture('chat-uncertain')
+  await button('Status neu prüfen').click()
+  await message(replies[1]).waitFor()
+  assert.equal(sends.length,2)
+  assert.equal(await message(replies[1]).count(),1)
+  assert.equal(await button('Erneut senden').count(),0)
+
+  await submit(2,'before')
+  await button('Status neu prüfen').click()
+  await button('Erneut senden').waitFor()
+  assert.equal(sends.length,3)
+  assert.equal(await message(replies[2]).count(),0)
+  await capture('chat-retry')
+  await button('Erneut senden').click()
+  await message(replies[2]).waitFor()
+  assert.equal(sends[2],sends[3])
+  assert.equal(new Set(sends).size,3)
+  assert.equal(await message(replies[2]).count(),1)
+  await capture('chat-sent')
+
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await posts.first().waitFor({state:'detached'})
+  assert.doesNotMatch(await page.locator('body').textContent(),/Nordtor|18 Uhr/)
+  const returned=append('Bis Freitag!')
+  hold=Promise.withResolvers()
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>new URL(req.url()).pathname===rpc&&req.postDataJSON().p_action==='list'),
+      page.evaluate(()=>{
+        delete document.visibilityState
+        document.dispatchEvent(new Event('visibilitychange'))
+        window.dispatchEvent(new Event('focus'))
+      })
+    ])
+    assert.equal(await posts.count(),0)
+  } finally {
+    hold.resolve()
+    hold=undefined
+  }
+  await message(returned.text).waitFor()
+  assert.equal(sends.length,4)
+  assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+    tokens.some(token=>JSON.stringify(store).includes(token))),[latest,...replies,...sends]),false)
+  await capture('chat-resumed')
+  // Revoked access must retire both the log and composer on the next verification.
+  denied=true
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await thread.getByText('Chat nicht verfügbar',{exact:true}).waitFor()
+  assert.equal(await posts.count(),0)
+  assert.equal(await input.count(),0)
+  assert.equal(sends.length,4)
+  await capture('chat-revoked')
+  await context.close()
+  assert.deepEqual(errors,[])
+} finally { await browser.close() }

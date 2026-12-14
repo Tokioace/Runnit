@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|RankingUI)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|RankingUI|Runner|AccountChat)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -23,6 +23,7 @@ const hooks = registerHooks({
   load(url, context, next) {
     if (!url.startsWith(root.href)) return next(url, context);
     const module = source => ({format:'module',source,shortCircuit:true});
+    if (url.endsWith('street/motion/Runner.tsx')) return module('export default function Runner(){return null}');
     if (url.endsWith('lib/supabaseClient.ts')) return module('export const supabase={}');
     if (url===historyURL) return module('export let history; export function set(data){history=data} export function useRunnerHistory(){return history}');
     if (url.endsWith('.css')) return module('');
