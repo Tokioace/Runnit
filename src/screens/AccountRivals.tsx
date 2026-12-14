@@ -44,11 +44,11 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     }
     return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
   }
-  return <RivalHistory key={userId} userId={userId}/>;
+  return <RivalHistory key={userId} userId={userId} sessionSignal={sessionSignal}/>;
 }
 
-function RivalHistory({userId}:{userId:string}) {
-  const {races, now, loading, error, refresh} = useRunnerHistory(userId);
+function RivalHistory({userId,sessionSignal}:Props) {
+  const {races, now, loading, error, refresh} = useRunnerHistory(userId, false, sessionSignal);
   const [filter, select] = useState<Filter>('Alle');
   const confirmed = useMemo(() => {
     const paired = races.filter(race =>

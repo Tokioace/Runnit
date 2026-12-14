@@ -103,7 +103,7 @@ test('diagnostic and calibration routes load on demand without changing their ro
 test('secondary account views load on demand with their original account props and static CSS ordering', () => {
   const expected = [
     ['/stats', 'StatsScreen', "userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}"],
-    ['/leaderboard', 'LeaderboardScreen', "userId={auth.user?.id} displayName={auth.user?.displayName}"],
+    ['/leaderboard', 'LeaderboardScreen', "userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal}"],
     ['/profile', 'ProfileScreen', "auth={auth}"],
   ];
   const routes = collectRoutes();

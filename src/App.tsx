@@ -245,7 +245,7 @@ export default function App() {
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/login?next=/rivals" replace/>} />
           <Route path="/demo" element={<RacePreview key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
-          <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/> : <Navigate to="/home" replace/>} />
           <Route path="/start" element={<Reaction key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
@@ -254,7 +254,7 @@ export default function App() {
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/leaderboard" element={new URLSearchParams(location.search).get('classic') === '1' ||
             new URLSearchParams(location.search).get('distance') === '75'
-            ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />
+            ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
             : <>
               <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
               <Nav userId={auth.user?.id} account/>

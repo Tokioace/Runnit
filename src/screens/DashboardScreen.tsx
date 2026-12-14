@@ -28,7 +28,7 @@ const formatDate = (date: string) => {
 };
 
 export default function DashboardScreen({ displayName, userId, sessionSignal }: DashboardProps) {
-  const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId);
+  const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal);
 
   const [messagesOpen, setMessagesOpen] = useState(false);
   const name = userId ? displayName?.trim() || 'RUNNER' : 'GAST';

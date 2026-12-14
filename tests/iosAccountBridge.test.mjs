@@ -51,3 +51,10 @@ test('process-wide ordered markers close during capture, reject stale files and 
   assert.match(marker, /guard remaining > 0 else \{ call.reject\("Missing simulator screenshot"\); return \}/);
   assert.doesNotMatch(marker, /call\.get|call\.options|NSLog|userId|token|locationAuthorization|Thread.sleep/i);
 });
+
+test('slow simulator captures remain bounded and recheck both the route and the action', () => {
+  assert.match(marker, /next: step \+ 1, remaining: 900/);
+  assert.match(marker, /guard accountPage\(surface\)[\s\S]*?fileExists\(atPath: ack.path\)[\s\S]*?remaining: remaining - 1/);
+  const script = readFileSync(new URL('../scripts/ios-account-run.ts',import.meta.url),'utf8');
+  assert.match(script, /const race=\(\)=>ready\([^\n]*distance=60[^\n]*\n  await until\(race\);\s+await marker\('account-home'\);[\s\S]*?\(await until\(race\)\).click\(\)/);
+});

@@ -60,7 +60,7 @@ cleanup() {
     # Retain only known stage labels. Raw Simulator logs can contain device
     # identifiers, file paths and nonce-bearing marker names.
     xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate 'eventMessage BEGINSWITH "RUNNIT_SMOKE"' 2>/dev/null |
-      sed -nE 's/^.*RUNNIT_SMOKE (bridge registered; nonce (missing|present)|sensor ping|vault (read|write|remove)( failed)?|intro|home|denied|completion)$/\1/p' > smoke/native-stages.log || true
+      sed -nE 's/^.*RUNNIT_SMOKE (bridge registered; nonce (missing|present)|sensor ping|vault (read|write|remove)( failed)?|intro|home|denied|completion|capture (waiting|deadline|changed|accepted))$/\1/p' > smoke/native-stages.log || true
     cat smoke/native-stages.log 2>/dev/null || true
     if [[ "$code" != 0 ]]; then
       xcrun simctl io "$udid" screenshot smoke/failure.png >/dev/null 2>&1 || true

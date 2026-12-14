@@ -71,7 +71,7 @@ function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBA
  </section>;
 }
 
-export default function LeaderboardScreen({userId,displayName}:{userId?:string|null;displayName?:string|null}) {
+export default function LeaderboardScreen({userId,displayName,sessionSignal}:{userId?:string|null;displayName?:string|null;sessionSignal?:AbortSignal}) {
  const location = useLocation();
  const [tab,setTab]=useState<PageTab>(() => new URLSearchParams(location.search).get('tab') === 'records' ? 'records' : 'rivals');
  const [metric,setMetric]=useState<Metric>('times');
@@ -209,7 +209,7 @@ export default function LeaderboardScreen({userId,displayName}:{userId?:string|n
  const loading=tab!=='rivals'&&!currentBoard;
  const consent=currentLeaderboardSnapshot(consentResult,consentKey)?.value??null;
  const contentRef=useRef<HTMLDivElement>(null);
- const history=useRunnerHistory(userId);
+ const history=useRunnerHistory(userId, false, sessionSignal);
  const rivals=useMemo(()=>summarizeRivals(history.races),[history.races]);
  const finished=useMemo(()=>history.races.filter(r=>r.completed).slice(0,5),[history.races]);
  const currentName=displayName?.trim()||'DU';

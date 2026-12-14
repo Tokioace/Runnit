@@ -82,10 +82,12 @@ export async function startAccountSmoke():Promise<void>{
   const distances=Array.from(document.querySelectorAll('.sr-distances button'),b=>b.getAttribute('aria-label'));
   if(distances.join(',')!=='50 Meter,60 Meter,100 Meter')throw failure();
   (await until(()=>ready('.sr-distances [aria-label="60 Meter"]'))).click();
-  const race=await until(()=>ready('.sr-action a.aero-cta[href^="/races?"][href*="distance=60"]'));
+  const race=()=>ready('.sr-action a.aero-cta[href^="/races?"][href*="distance=60"]');
+  await until(race);
   await marker('account-home');
-  if(!race.isConnected)throw failure();
-  race.click();
+  // A visible refresh during simctl capture can replace the link.
+  // Only activate a currently visible, hit-tested 60 m action, once.
+  (await until(race)).click();
   await until(()=>location.pathname==='/races' && ready('.sr-race-setup a.aero-cta'));
   const picks=Array.from(document.querySelectorAll('.sr-race-picks[aria-label="Sprintdistanz"] button'));
   if(picks.map(b=>b.textContent).join(',')!=='50 m,60 m,100 m' ||

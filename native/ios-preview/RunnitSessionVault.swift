@@ -294,14 +294,23 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
                 call.resolve()
                 return
             }
-            waitForAccountCapture(call, surface: surface, ack: ack, next: step + 1, remaining: 150)
+            waitForAccountCapture(call, surface: surface, ack: ack, next: step + 1, remaining: 900)
         } catch { call.reject("Account marker failed") }
     }
 
     @MainActor private func waitForAccountCapture(_ call: CAPPluginCall, surface: String, ack: URL,
                                                    next: Int, remaining: Int) {
-        guard accountPage(surface) else { call.reject("Account surface changed"); return }
+        // simctl may take more than 15 seconds to return after saving
+        // the PNG. Keep verifying the frontmost local route until the ack.
+        if remaining == 900 { RunnitPreviewSmoke.trace("capture waiting") }
+        if remaining == 0 { RunnitPreviewSmoke.trace("capture deadline") }
+        guard accountPage(surface) else {
+            RunnitPreviewSmoke.trace("capture changed")
+            call.reject("Account surface changed")
+            return
+        }
         if FileManager.default.fileExists(atPath: ack.path) {
+            RunnitPreviewSmoke.trace("capture accepted")
             RunnitPreviewSmoke.accountStep = next
             call.resolve()
             return
@@ -335,7 +344,7 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
                 let ack = folder.appendingPathComponent(prefix + ".captured")
                 // Keep each screen still until simctl captures it. Never block the main thread.
                 DispatchQueue.global(qos: .utility).async {
-                    for _ in 0..<150 {
+                    for _ in 0..<900 {
                         if FileManager.default.fileExists(atPath: ack.path) {
                             #if DEBUG && targetEnvironment(simulator)
                             if surface == "home" {

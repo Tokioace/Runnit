@@ -73,7 +73,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
   const [query,update] = useSearchParams();
   const tab = tabs.find(([key])=>key===query.get('tab'))?.[0] ?? 'dna';
   const distance = SPRINT_DISTANCES.find(d=>String(d)===query.get('distance')) ?? 100;
-  const {races,ghostSessions,now,loading,error,refresh} = useRunnerHistory(userId);
+  const {races,ghostSessions,now,loading,error,refresh} = useRunnerHistory(userId, false, sessionSignal);
   const [notice,notify] = useState('');
   const profile = useMemo(()=>!loading && !error ? accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal) : null,
     [loading,error,races,ghostSessions,now,sessionSignal]);

@@ -32,7 +32,8 @@ const LOADING: HistoryState = { ...EMPTY, loading: true };
  * A failed request stays visible as an error instead of becoming false zeroes. */
 // Explicit opt-in only. Current screens still use the bounded default.
 export function useRunnerHistory(userId: string | null | undefined, completeMode = false, sessionSignal?: AbortSignal) {
-  const sessionScope = completeMode ? sessionSignal : undefined;
+  // A fresh login to the same account must also retire bounded reads.
+  const sessionScope = sessionSignal;
   const [state, setState] = useState<HistoryState>(() => userId ? { ...LOADING, ownerId: userId, completeMode, sessionScope } : EMPTY);
   const requestRefresh = useRef<(() => void) | null>(null);
   const [clockRevision, tickClock] = useState(0);
@@ -48,7 +49,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
     const controller = new AbortController();
     async function read() {
       if (!active) return;
-      setState(prev => ({ ...(prev.ownerId === userId && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, sessionScope, loading: true, error: null }));
+      setState(prev => ({ ...(prev.ownerId === userId && prev.sessionScope === sessionScope && !completeMode && !prev.completeMode ? prev : EMPTY), ownerId: userId!, completeMode, sessionScope, loading: true, error: null }));
       const batch = new AbortController();
       const retireBatch = () => batch.abort();
       controller.signal.addEventListener('abort', retireBatch, { once: true });
