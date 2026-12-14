@@ -19,6 +19,18 @@ type Binding = {
 };
 const sessions = new WeakMap<AbortSignal,Binding>();
 
+// A start must use the accepted object from the last successful plan read.
+// When Auth has just been reread, correlate its login with that same read.
+export function isCurrentRivalPlan(client:SupabaseClient,{userId,session,signal}:Scope,
+  peer:RivalContact,plan:RivalDuelPlan,active?:Parameters<Binding['auth']['update']>[0]):boolean {
+  const binding=sessions.get(session);
+  if (!binding || session.aborted || !signal || signal.aborted || binding.pending ||
+      binding.userId!==userId || binding.client!==client || !binding.identity || binding.identity.aborted ||
+      peer?.state!=='accepted' || binding.latest?.peer!==peer.id || binding.latest.version!==peer.version ||
+      !binding.latest.plan?.has(plan) || plan.slot===null) return false;
+  return active===undefined || binding.auth.update(active)===binding.identity;
+}
+
 export class RivalPlansUnavailable extends Error {
   constructor() {
     super('Duelltermine sind noch nicht verfügbar.');

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {Link} from 'react-router-dom';
 import {CalendarClock, Check, LockKeyhole, RefreshCw, X} from 'lucide-react';
 import {Screen} from '../street/social/RankingUI';
 import {supabase} from '../lib/supabaseClient';
@@ -6,6 +7,7 @@ import {SPRINT_DISTANCES, type SprintDistance} from '../lib/sprintDistance';
 import type {RivalContact} from '../db/rivalContacts';
 import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
   type RivalDuelPlan, type RivalPlanCommand} from '../db/rivalDuelPlans';
+import AccountDuelCheckIn from './AccountDuelCheckIn';
 import '../styles/accountPlans.css';
 
 type Props={userId:string;session:AbortSignal;peer:RivalContact};
@@ -30,6 +32,7 @@ export default function AccountPlans({userId,session,peer}:Props) {
   const [busy,working]=useState(false);
   const [error,warn]=useState('');
   const [confirm,ask]=useState(false);
+  const [checkIn,enter]=useState(false);
   const [distance,select]=useState<SprintDistance>(60);
   const [slots,edit]=useState(['']);
   const [now,tick]=useState(Date.now);
@@ -41,6 +44,7 @@ export default function AccountPlans({userId,session,peer}:Props) {
     const current=()=>flight.current===task && !task.signal.aborted && !session.aborted && document.visibilityState==='visible';
     working(true);
     ask(false);
+    enter(false);
     warn('');
     try {
       const next=await rivalDuelPlans(supabase,{userId,session,signal:task.signal},peer,command);
@@ -67,7 +71,7 @@ export default function AccountPlans({userId,session,peer}:Props) {
       paused=true;
       flight.current?.abort();
       flight.current=undefined;
-      show(undefined);ask(false);working(false);warn('');edit(['']);
+      show(undefined);ask(false);enter(false);working(false);warn('');edit(['']);
     };
     const resume=()=>{
       if(!paused || document.visibilityState!=='visible')return;
@@ -103,8 +107,8 @@ export default function AccountPlans({userId,session,peer}:Props) {
     <section className="aero-glass plan-board" aria-busy={busy}>
       <header>
         <h2><CalendarClock size={22} aria-hidden/>{plan===undefined?'Termin':<bdi>{peer.name}</bdi>}</h2>
-        <button className="aero-button plan-refresh" disabled={busy} aria-label={error?'Status neu prüfen':'Aktualisieren'}
-          onClick={()=>void request()}>
+        <button className="aero-button plan-refresh" disabled={busy || (checkIn && !elapsed)} aria-label={error?'Status neu prüfen':'Aktualisieren'}
+          hidden={checkIn && !elapsed} onClick={()=>void request()}>
           <RefreshCw size={16} aria-hidden/>{error?'Status neu prüfen':<span>Aktualisieren</span>}
         </button>
       </header>
@@ -136,6 +140,7 @@ export default function AccountPlans({userId,session,peer}:Props) {
           <button className="aero-cta" disabled={!times||busy}>Anfrage senden</button>
         </div>
       </form>}
+      {plan===null && <Link className="aero-button" to="/map?view=list">Aktives Duell suchen</Link>}
       {elapsed ? <p role="status">Der Termin ist abgelaufen. Bitte aktualisieren.</p> : plan && <>
         <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
@@ -145,13 +150,19 @@ export default function AccountPlans({userId,session,peer}:Props) {
             <button className="aero-cta" disabled={busy||confirm}
               onClick={()=>void request({action:'accept',plan,slot:time})}>Zusagen</button>}
         </div>)}
+        {checkIn ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
+          plan={plan} close={()=>enter(false)}/> : <>
+        {plan.slot && !confirm && (Math.abs(plan.slot-now)<3600000 ?
+          <button className="aero-cta" disabled={busy} onClick={()=>enter(true)}>Zum Check-in</button> :
+          <p>Check-in ab {format.format(plan.slot-3600000)}</p>)}
         {confirm ? <div className="soc-tools">
           <button className="aero-button" disabled={busy} onClick={()=>ask(false)}>Abbrechen</button>
           <button className="aero-cta" disabled={busy}
             onClick={()=>void request({action:mine?'cancel':'decline',plan})}>Bestätigen</button>
         </div>:<button className="aero-button" disabled={busy} onClick={()=>ask(true)}>{closing}</button>}
+        </>}
       </>}
-      {plan!==undefined && <small>Ihr vereinbart nur die Zeit. Der Termin startet kein Rennen und teilt keinen Standort.</small>}
+      {plan!==undefined && !checkIn && <small>Der Termin enthält keinen Standort. Der Check-in ist von einer Stunde vor bis eine Stunde nach dem Termin möglich.</small>}
     </section>
   </Screen>;
 }

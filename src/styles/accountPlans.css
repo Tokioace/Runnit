@@ -34,3 +34,9 @@
   .account-plans .plan-board p {font-size:.9rem}
   .account-plans .plan-board .soc-tools button {font-size:.84rem;padding-inline:8px}
 }
+.account-plans .plan-refresh[hidden] {display:none}
+.account-plans .plan-check {display:grid;gap:10px;text-align:left}
+.account-plans .plan-check strong {font:italic 850 1.2rem var(--aero-font)}
+.account-plans .plan-clock {display:flex;gap:8px;align-items:center;justify-content:center;
+  font:italic 950 2rem var(--aero-font);font-variant-numeric:tabular-nums;
+  color:var(--aero-lime);text-shadow:0 2px 3px #001c33}

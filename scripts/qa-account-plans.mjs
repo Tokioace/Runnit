@@ -39,6 +39,45 @@ const slots=[tomorrow+18*3600000,tomorrow+day+19*3600000]
 const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UTC.
 let viewer=owner, plan=null, expected, held
 const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
+const arrivals=[]
+const duelId=version()
+let attempt, delayed, generation=1, paired=false
+async function checkIn(route,args){
+  assert.equal(viewer,owner)
+  assert.ok(plan?.slot && plan.distance===60)
+  const action=args.p_action
+  const input={p_user_id:owner.user.id,p_action:action,p_peer_id:wave.id,p_version:wave.version,
+    p_plan_id:plan.id,p_revision:plan.revision,p_generation:null,p_attempt_id:null}
+  if(action==='arrive'){
+    assert.equal(attempt,undefined)
+    assert.match(args.p_attempt_id,/^[a-f0-9-]{14}4[a-f0-9-]{21}$/)
+    if(delayed && generation===1)assert.equal(args.p_attempt_id,delayed)
+    attempt=args.p_attempt_id
+    privateTokens.push(attempt)
+  }
+  if(action==='arrive'||action==='leave'){
+    assert.ok(attempt)
+    Object.assign(input,{p_generation:generation,p_attempt_id:attempt})
+  }else assert.equal(action,'probe')
+  assert.deepEqual(args,input)
+  assert.equal(route.request().headers()['x-client-info'],'runnit/sprint-60-v1')
+  arrivals.push(action)
+  if(action==='leave'){generation++;attempt=undefined}
+  // First attempt did not arrive. A probe must not cause an automatic
+  // retry. The next explicit attempt commits but its response is lost.
+  if(action==='arrive' && !delayed){
+    delayed=attempt
+    attempt=undefined
+    return route.fulfill({status:502,json:{message:'offline'}})
+  }
+  // A fresh generation receives a match
+  // on the next authorized read, without another arrival or a Ready call.
+  if(action==='arrive' && generation===1)return route.fulfill({status:502,json:{message:'offline'}})
+  if(action==='probe' && generation===2 && attempt)paired=true
+  const state=paired?'matched':attempt?'waiting':'idle'
+  return route.fulfill({json:{ok:true,state,generation:paired?null:generation,
+    ttl_ms:state==='waiting'?75000:0,duel_id:paired?duelId:null}})
+}
 async function reply(route,args){
   const peer=viewer===owner?wave:other
   const base={p_user_id:viewer.user.id,p_peer_id:peer.id,p_version:peer.version,p_action:'list',
@@ -102,6 +141,7 @@ try {
             return route.fulfill({json:{ok:true,contacts:viewer===owner?[wave,pending]:[other]}})
           }
           if(path===plans)return await reply(route,args)
+          if(path==='/rest/v1/rpc/rival_duel_start')return await checkIn(route,args)
         }catch(error){
           errors.push(error.message)
           return route.fulfill({status:400,json:{message:'Unexpected plan request'}})
@@ -234,6 +274,40 @@ try {
   await noStoredPlan()
   await revoke('Absagen','decline')
   await capture('plans-cancelled')
+
+  const slot=Math.floor(Date.now()/60000)*60000+600000
+  plan={id:version(),revision:version(),host_id:wave.id,distance:60,slots:[slot],slot}
+  privateTokens.push(plan.id,plan.revision,String(slot))
+  await button('Aktualisieren').click()
+  await button('Zum Check-in').click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.deepEqual(arrivals,['probe'])
+  await capture('check-in',button('Ich bin vor Ort'))
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').waitFor()
+  assert.deepEqual(arrivals,['probe','arrive'])
+  await button('Check-in prüfen').click()
+  await button('Ich bin vor Ort').waitFor()
+  assert.deepEqual(arrivals,['probe','arrive','probe'])
+  await button('Ich bin vor Ort').click()
+  await button('Check-in prüfen').click()
+  const leave=button('Check-in zurückziehen')
+  await leave.waitFor()
+  await capture('arrived',leave)
+  await leave.click()
+  await button('Ich bin vor Ort').waitFor()
+  await button('Ich bin vor Ort').click()
+  await leave.waitFor()
+  const lobby=panel.getByRole('link',{name:'Zum Duell'})
+  await lobby.waitFor({timeout:12000})
+  await capture('matched',lobby)
+  assert.equal(await lobby.getAttribute('href'),'/map?view=list')
+  assert.deepEqual(arrivals.filter(a=>a!=='probe'),['arrive','arrive','leave','arrive'])
+  assert.equal(await page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),owner.user.id),duelId)
+  await noStoredPlan()
+  await chooseAccount(owner)
+  await open(wave).click()
+  await button('Absagen').waitFor()
 
   // Switch while another plan is visible so the second account has something
   // private to lose if the contact or previous response leaked across sessions.
