@@ -133,6 +133,7 @@ async function exerciseDuels(browser,root,output) {
   for (const distance of (paired60?[60]:accepted?[75,50,60,100]:[100])) {
     const paired = paired60 || distance === 100
     const results = new Map()
+    const hiddenStatus=paired60 && process.env.STREET_QA_DUEL_HIDDEN==='1' ? Promise.withResolvers() : null
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
@@ -146,6 +147,7 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
+      let hideDuel=false
       let planning=false, ranking=false, rankingReads=0
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
@@ -207,6 +209,7 @@ async function exerciseDuels(browser,root,output) {
             if (path==='/rest/v1/duels') {
               const exact=url.searchParams.get('id')==='eq.'+duel.id
               const matched=url.searchParams.get('status')==='eq.matched'
+              if (hideDuel && (exact || matched)) return route.fulfill({json:[]})
               if (paired60 && matched) {
                 if (url.searchParams.get('or')!=='(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')' ||
                     url.searchParams.get('limit')!=='1') failures.push('Unscoped match recovery')
@@ -278,6 +281,9 @@ async function exerciseDuels(browser,root,output) {
                 // The confirming GPS fix can be beyond the target line.
                 if (paired60 && (!Number.isFinite(distance_m) || distance_m<distance))
                   failures.push('Missing or short GPS finish')
+                // Delay the second confirmation until the first runner has
+                // recovered the pending time through the normal status reads.
+                if(hiddenStatus && actor===peer)await hiddenStatus.promise
                 results.set(actor,{user_id:actor,username:names[actor],time_ms,distance_m})
                 if (results.size===2) duel.status='completed'
                 // Simulate a lost response after committing the first time.
@@ -326,6 +332,46 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.locator('.race-arcade-result-runner.winner').count(),0)
               assert.equal(await finish.locator('.st-result').count(),0)
               await capture('waiting')
+              if(hiddenStatus){
+                const readLocal=()=>page.evaluate(id=>[
+                  localStorage.getItem('runnit:active-duel:v1:'+id),
+                  localStorage.getItem('runnit:pending-finish:v1:'+id)
+                ],actor)
+                const before=await readLocal()
+                assert.equal(before[0],duel.id)
+                assert.equal(JSON.parse(before[1]).timeMs,results.get(actor).time_ms)
+                hideDuel=true
+                await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+                const minimize=finish.getByRole('button',{name:/Zur Karte .*weiter prüfen/i})
+                await minimize.waitFor()
+                assert.doesNotMatch(await finish.innerText(),/AeroPilot|NeonRush|Zielzeit erneut speichern/i)
+                await capture('hidden')
+                await minimize.click()
+                const resume=page.getByRole('button',{name:/1v1 .*Ergebnis prüfen/i})
+                await resume.waitFor()
+                for(const [width,height] of [[320,568],[440,956],[844,390],[390,844]]){
+                  await page.setViewportSize({width,height})
+                  await resume.evaluate(async el=>{
+                    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+                    const r=el.getBoundingClientRect()
+                    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+                    if(!el.contains(hit) || r.top<0 || r.bottom>innerHeight || r.height<44)
+                      throw Error('Finish recovery button is not reachable')
+                    for(const panel of document.querySelectorAll('.runnit-map-alerts, .runnit-arcade-map-list, nav')){
+                      const a=panel.getBoundingClientRect()
+                      if(a.width && a.height && a.top<r.bottom && a.bottom>r.top && a.left<r.right && a.right>r.left)
+                        throw Error('Finish recovery overlaps '+panel.className)
+                    }
+                  })
+                  await capture('minimized-'+width)
+                }
+                assert.deepEqual(await readLocal(),before)
+                hideDuel=false
+                await resume.click()
+                await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+                assert.deepEqual(await readLocal(),before)
+                hiddenStatus.resolve()
+              }
             }
             const result=finish.locator('.st-result')
             const title=result.locator('.st-verdict h2#duel-finish-title')
@@ -462,6 +508,7 @@ async function exerciseDuels(browser,root,output) {
         assert.deepEqual(failures,[])
         console.log(distance,'ok')
       } catch (error) {
+        hiddenStatus?.resolve()
         await capture('failure')
         console.error(failures,mutations)
         throw error

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V235 · Widerruf beim privaten Check-in · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V236 · Zielzeit bei Netzwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V235
+## Aktueller Prüfstand V236
+
+[Zielzeit bei Netzwechsel](street-qa.md#zielzeit-bei-netzwechsel-ab-v236) hält private Zeiten beim Wechsel zur Karte vor und prüft im Hintergrund weiter, solange die Karte geöffnet bleibt. Die Kontrolle auf widersprüchliche Endmeldungen folgt.
+
+## V235
 
 [Widerruf beim privaten Check-in](street-qa.md#widerruf-beim-privaten-check-in-ab-v235) ermöglicht das Zurückziehen nach einer unklaren Antwort und erneuter Statusprüfung. Ein zwischenzeitlicher Duellhinweis verhindert eine weitere Ankunft.
 

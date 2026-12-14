@@ -467,3 +467,18 @@
   .dark [data-street-map] .st-private-sprint {min-height:60px;padding:7px 12px}
   .dark [data-street-map] .st-private-sprint strong {font-size:2rem}
 }
+
+/* The result stays mounted during a missing status read. Reserve its row
+   inside the map, which already ends above the dock and safe area. */
+.dark [data-street-map] > .race-arcade-resume {
+  position:absolute;bottom:8px;z-index:960;
+  border-radius:22px 10px;background:var(--aero-press);box-shadow:var(--aero-rim)
+}
+.dark [data-street-map]:has(> .race-arcade-resume) .runnit-map-alerts {
+  max-height:calc(100% - var(--runnit-map-tools-top) - 122px)
+}
+.dark [data-street-map]:has(> .race-arcade-resume) :is(.runnit-arcade-map-list,.runnit-map-alerts:has(> .runnit-tile-alert:only-child)) {
+  bottom:66px
+}
+.dark [data-street-map]:has(> .race-arcade-resume) .maplibregl-ctrl-bottom-right {bottom:66px}
+.dark [data-street-map]:has(> .race-arcade-resume):has(.runnit-tile-alert) .maplibregl-ctrl-bottom-right {bottom:138px}

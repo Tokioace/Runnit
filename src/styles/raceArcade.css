@@ -284,3 +284,13 @@
   }
   .dark .race-arcade-finish[data-verdict][data-podium] .st-duo>button{font-size:.88rem}
 }
+
+.race-arcade-resume {
+  position:fixed;z-index:950;left:50%;transform:translateX(-50%);
+  bottom:calc(108px + env(safe-area-inset-bottom,0px));
+  min-height:48px;width:min(90vw,320px);padding:10px 16px;
+  border-radius:18px;border:2px solid #dcff83;
+  background:linear-gradient(#dbff61,#98ed18);color:#042855;
+  box-shadow:0 4px 18px #00204ac9;
+  font:italic 900 1rem/1.2 var(--aero-font,system-ui);text-transform:uppercase
+}

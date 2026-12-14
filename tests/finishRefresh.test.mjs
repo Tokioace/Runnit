@@ -66,12 +66,16 @@ test('confirmed abandonment never depends on a result RPC',()=>{
  assert.match(abandoned,/setStatus\('abandoned'\);\s*setFetchError\(null\);\s*return;/);
  assert.ok(s.indexOf("if (duel.status === 'abandoned')")<s.indexOf('await getDuelResults(supabase, duelId, recoveryController.signal)'));
 });
-test('terminal absence and cancellation allow a local exit without retrying or aborting the duel',()=>{
+test('missing results can be minimized and cancellation allows a local exit without retrying or aborting the duel',()=>{
  const s=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  assert.match(s,/const terminalWithoutResult = status === 'abandoned' \|\| status === 'unavailable' \|\|\s*\(status === 'completed' && !completed\);/);
  assert.match(s,/submissionError && !completed && !terminalWithoutResult/);
  assert.match(s,/!completed && !terminalWithoutResult && \(/);
  assert.match(s,/\) : terminalWithoutResult \? \(\s*<button[^>]*onClick=\{onClose\}/);
+ const missing=s.slice(s.indexOf(") : status === 'unavailable' ? ("),s.indexOf(") : terminalWithoutResult ? ("));
+ assert.match(missing,/minimize\(true\)/);
+ assert.doesNotMatch(missing,/onClose|onAbort|onRetrySubmit/);
+ assert.doesNotMatch(s,/status === 'unavailable'[^\n]*\n\s*pendingTrace\.discard/);
  assert.match(s,/status === 'abandoned' \? 'ABGEBROCHEN · ZUR KARTE »' : 'ZUR KARTE »'/);
 });
 test('an unexpected server status is not treated as confirmed absence',()=>{
@@ -139,6 +143,31 @@ test('contradictory participant snapshots cannot replace confirmed finish rows',
  for(const rows of [[],[a],[a,b],[b,a]]) assert.equal(check({data:rows},duel,validateDuelResultRows,()=>assert.fail('valid rows rejected')),true);
 });
 
+test('a temporarily invisible duel can recover only the same pair and exact prior times',async()=>{
+ for(const target of [50,60,100,75]){
+  const s=finishHarness(target);
+  const original={...s.duel};
+  const first={user_id:'host',time_ms:9000};
+  s.results=[first];await s.read();
+  assert.equal(s.status,'matched');
+  for(const hidden of [null,{...original,host_user_id:'different'}]){
+   s.duel=hidden;await s.read();
+   assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);
+   assert.equal(s.host,null);assert.equal(s.rival,null);assert.equal(s.distance,undefined);
+  }
+  s.duel={...original,challenger_user_id:'other'};await s.read();
+  assert.equal(s.status,'unavailable');assert.equal(s.reads,1);
+  s.duel=original;s.results=[];await s.read();
+  assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);
+  s.results=[first];await s.read();
+  assert.equal(s.status,'matched');assert.deepEqual(s.shown,[first]);assert.equal(s.error,null);
+  s.duel={...original,status:'completed'};
+  s.results=[first,{user_id:'rival',time_ms:9001}];await s.read();
+  assert.equal(s.status,'completed');assert.equal(s.distance,target);
+  assert.deepEqual(s.shown,s.results);
+ }
+});
+
 test('confirmed terminal finish states cannot regress to waiting or enable another write',async()=>{
  const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];
  for(const terminal of ['completed','abandoned']){
@@ -157,7 +186,12 @@ test('confirmed terminal finish states cannot regress to waiting or enable anoth
    assert.match(s.error,/Rennstatus ist widersprüchlich/);
   }
   s.duel.status=terminal;await s.read();assert.equal(s.error,null);
+  const prior=s.duel;
   s.duel=null;await s.read();assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);
+  assert.equal(s.distance,undefined);
+  s.duel={...prior,status:'matched'};await s.read();assert.equal(s.status,'unavailable');
+  s.duel=prior;await s.read();assert.equal(s.status,terminal);assert.equal(s.error,null);
+  assert.deepEqual(s.shown,terminal==='completed'?rows:[]);
  }
 });
 

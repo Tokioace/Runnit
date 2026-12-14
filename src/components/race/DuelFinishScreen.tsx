@@ -87,6 +87,7 @@ export default function DuelFinishScreen({
     ? pendingTrace.read({userId, duelId, startedAt, targetDistanceM}) : undefined,
     [streetFinish, userId, duelId, startedAt, targetDistanceM]);
   const replay = restored ?? liveReplay;
+  const [minimized, minimize] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [savedMs, setSavedMs] = useState<number>();
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -112,6 +113,11 @@ export default function DuelFinishScreen({
   }, [audioEnabled]);
 
   useEffect(() => {
+    if (status !== 'unavailable') minimize(false);
+    else setConfirmAbort(false);
+  }, [status]);
+
+  useEffect(() => {
     if (isDemo) return;
     let active = true;
     let terminalConfirmed = '';
@@ -134,13 +140,14 @@ export default function DuelFinishScreen({
         return;
       }
       if (!duel || (duel.host_user_id !== userId && duel.challenger_user_id !== userId)) {
-        // Confirmed absence or loss of membership invalidates the old snapshot.
-        terminalConfirmed = 'unavailable';
+        // A hidden row invalidates the display, never the pending finish.
+        // Keep the last terminal state and evidence across temporary RLS gaps.
+        setConfirmedTarget(undefined);
         setRows([]);
         setHostId(null);
         setChallengerId(null);
         setStatus('unavailable');
-        setFetchError(duel ? 'Du bist kein Teilnehmer dieses Rennens.' : 'Dieses Rennen ist nicht mehr verfügbar.');
+        setFetchError(duel ? 'Du bist kein Teilnehmer dieses Rennens.' : 'Der Rennstatus fehlt gerade. Wir prüfen ihn erneut.');
         return;
       }
       // Terminal server states are mutually exclusive. Retain the exact first
@@ -250,7 +257,7 @@ export default function DuelFinishScreen({
   const comparable = mine?.eligible === 1 && other?.eligible === 1;
   const traceAtRisk = streetFinish && status === 'completed' && replay && !hasReceipt && !comparable;
   useEffect(() => {
-    if (streetFinish && (hasReceipt || comparable || status === 'abandoned' || status === 'unavailable')) {
+    if (streetFinish && (hasReceipt || comparable || status === 'abandoned')) {
       pendingTrace.discard(userId, duelId);
     }
   }, [status, hasReceipt, comparable, streetFinish, userId, duelId]);
@@ -261,7 +268,7 @@ export default function DuelFinishScreen({
   const resultTitle = isDemo ? 'TESTLAUF!' : outcome === 'won' ? 'DU GEWINNST!'
     : outcome === 'lost' ? 'DU VERLIERST!' : outcome === 'tie' ? 'UNENTSCHIEDEN!'
       : status === 'abandoned' ? 'DUELL ABGEBROCHEN!'
-        : status === 'unavailable' ? 'RENNEN NICHT VERFÜGBAR' : 'ZIEL ERREICHT!';
+        : status === 'unavailable' ? 'STATUS OFFEN' : 'ZIEL ERREICHT!';
   // Only the validated two-row snapshot can award a podium. Keep the
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
@@ -313,6 +320,15 @@ export default function DuelFinishScreen({
     }
   };
 
+  // Stay mounted on the map so a reconnect can restore the same result
+  // without retiring the active duel, pending time or in-memory replay.
+  if (status === 'unavailable' && minimized) return (
+    <button type="button" className="race-arcade-resume" onClick={()=>{
+      minimize(false);
+      void refreshResults.current();
+    }}>1v1 · Ergebnis prüfen</button>
+  );
+
   return (
     <div className="race-arcade-screen race-arcade-finish"
       data-verdict={regular ? outcome : undefined}
@@ -362,7 +378,7 @@ export default function DuelFinishScreen({
         <div className="race-arcade-finish-flag" aria-hidden="true">🏁</div>
         <h2 id="duel-finish-title" className="race-arcade-finish-title">{resultTitle}</h2>
         <p className="race-arcade-sound-caption">
-          {completed ? 'RESULTS // RACE COMPLETE' : terminalWithoutResult ? 'RESULTS // CLOSED' : 'FINISH // WAITING FOR RIVAL'}
+          {completed ? 'RESULTS // RACE COMPLETE' : status === 'unavailable' ? 'STATUS OFFEN' : terminalWithoutResult ? 'RESULTS // CLOSED' : 'FINISH // WAITING FOR RIVAL'}
         </p>
 
         <div className="race-arcade-finish-result">
@@ -446,6 +462,10 @@ export default function DuelFinishScreen({
         ) : podium || pair ? null : completed ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             {regular ? 'ZUR KARTE »' : 'ERGEBNIS SCHLIESSEN · ZUR KARTE »'}
+          </button>
+        ) : status === 'unavailable' ? (
+          <button type="button" className="race-arcade-primary" onClick={() => minimize(true)}>
+            ZUR KARTE · WEITER PRÜFEN »
           </button>
         ) : terminalWithoutResult ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
