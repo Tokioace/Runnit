@@ -7,7 +7,7 @@ Current RPC accepts any positive time once the duel has started. The candidate p
 ## Required gate before activation
 1. Run the included PostgreSQL fixture in a **fresh disposable** database with psql (never the live project), plus real-schema RLS, privilege, two-device, concurrency, clock and retry checks. Node source-contract tests do not execute SQL.
 2. Create an isolated Supabase development database/branch with approval, inspect the effective RPC and migrations, then generate a versioned migration with Supabase CLI. Review the SQL diff, test it and run advisors. Do not apply to live data automatically.
-3. Verify client UX for rejected times and clock mismatch; test 50/75/100 m, older clients, missing sensors, weak GPS, and network retries.
+3. Verify client UX for rejected times and clock mismatch; test 50/60/100 m, older clients, missing sensors, weak GPS, and network retries.
 4. Design a separate trusted result eligibility layer for public rankings, including existing unverified results, without falsely certifying client telemetry.
 
 ## Isolated CI test

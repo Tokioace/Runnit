@@ -648,3 +648,24 @@ test('paired comparison treats observed zero as data and unfinished or missing c
  assert.throws(()=>summarizeFieldTrials(plan(),'browser',true),/Rhythm comparison requires/);
  assert.throws(()=>summarizeFieldTrials(trials,'ghost','true'),/Rhythm comparison requires/);
 });
+
+test('current trial plans and archived records stay distinct in every measurement mode',()=>{
+ for(const mode of ['browser','ghost','duel']){
+  for(const middle of [60,75]){
+   const trials=createFieldTrialPlan(mode)
+   assert.deepEqual([...new Set(trials.map(t=>t.distanceMeters))],[50,60,100])
+   for(const t of trials)if(t.distanceMeters===60)t.distanceMeters=middle
+   attach(trials[10],mode==='browser'?finished(middle,12,11):mode==='ghost'?ghostReport(middle,12000):duelReport(middle,12))
+   if(mode!=='browser')trials[10].referenceSeconds=11
+   trials[11].outcome='failed-no-export'
+   const result=summarizeFieldTrials(trials,mode)
+   assert.equal(result.distanceSet,middle===60?'active-50-60-100':'archive-50-75-100')
+   assert.equal(result.acceptance,'not-assessed')
+   assert.deepEqual(result.coverage,{planned:30,attempted:2,timedWithReference:1,withoutTimingComparison:1,notRun:28})
+   assert.equal(result.distances[1].distance,middle)
+   assert.equal(result.distances[1].compared,1)
+   trials[11].distanceMeters=middle===60?75:60
+   assert.throws(()=>summarizeFieldTrials(trials,mode),/Invalid trial distance/)
+  }
+ }
+})

@@ -487,3 +487,9 @@ Das ist ein unsignierter, isolierter Simulatorlauf ohne Zugriff auf reale Konten
 [Vergleich mit V172 und V218](review/v225-rankings.webp) von links nach rechts. Bei fehlendem eigenen Eintrag führt die V172-Kachel zur Freigabe. Ein fehlender Top-100-Platz belegt keine private Einstellung. Der obere Link bleibt auch bei belegtem Platz erreichbar. Die neue Ansicht teilt sich die bestätigte Einstellung mit dem bisherigen Profil. Sie lädt weder Laufhistorie noch Profilentwürfe. Der Rückweg erhält die Distanz. Sichtbarkeitswechsel lösen einen erneuten Abruf aus. Fehlende Bestätigung oder fremde Antwort sperrt den Schalter bis zum erneuten Abruf. Bei abgelaufener Sitzung werden alte Antworten verworfen. Keine automatische Wiederholung einer Änderung.
 
 [320-Pixel-Vergleich](review/v225-consent.webp) mit der zunächst abgeschnittenen Rückkehr links und der Korrektur für beide Zustände und eine unbestätigte Änderung. Browserprüfung über scripts/qa-account-rankings.mjs mit abgefangenen Anfragen, synthetischem Konto und beiden Fenstergrößen bestanden. Die Prüfung umfasst Ein- und Ausschalten, fremde Antwort, erneutes Lesen, Archiv, Gastzugriff und die Trefferfläche des Rückwegs. Beide Webbuilds, TypeScript, 2.103 Tests in 365 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden.
+
+## Aktive Sprintdistanzen ab V226
+
+Die Anleitungen für iOS, GPS, Ghost und Duelle verwenden bei neuen Läufen 50, 60 und 100 m. Die Auswertung trennt archivierte Reihen mit 75 m und lehnt gemischte Pläne ab. Der neue Abschnitt `coverage` unterscheidet geplante Versuche, erfolgte Versuche, vorhandene und fehlende Zeitvergleiche sowie noch nicht gelaufene Slots. Der leere Ghost-Plan erzeugte im CLI-Test 30 geplante und null erfolgte Versuche. Kein Messnachweis.
+
+34 gezielte Prüfungen des Auswerters, 2.104 lokale Tests, 46 iOS-Projektprüfungen, 10 paketierte API-Tests, beide Webbuilds und TypeScript bestanden.

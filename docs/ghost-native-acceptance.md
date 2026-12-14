@@ -8,9 +8,12 @@ Status: offen. CI ist kein Gerätebeleg. Keine Produktionsänderungen.
 - Vermessene gerade Strecke, unabhängige Zeitmessung mit gemeinsamem GO und Ziellinie; Referenzunsicherheit dokumentieren.
 
 ## Funktionale Matrix
+
+Aktive Sprints sind 50, 60 und 100 m. Die Prüfung historischer Daten erfolgt mit bereits gespeicherten Läufen und Exporten. Bei einem Upgrade müssen Distanz und Messwerte erhalten bleiben. Ein historischer Lauf darf keine Startoption erzeugen.
+
 | Fall | Erwartung |
 | --- | --- |
-| 50, 75, 100 m | Countdown, GO, Lauf, Abschluss, Export; Ziel korrekt |
+| 50, 60, 100 m | Countdown, GO, Lauf, Abschluss, Export; Ziel korrekt |
 | GPS vor GO fehlt | Kein ungültiger Start; erneute Vorbereitung möglich |
 | Standort verweigert oder reduziert | Kein unerwarteter nativer Dialog im Countdown; keine verifizierte Fusion |
 | Abbruch während Countdown/GO/Lauf | Kein alter nativer Lauf im Folgelauf |
@@ -103,7 +106,7 @@ separat; die Ergebnisse sind ausschließlich diagnostisch.
 ### V12.1-Preflight für die native Offline-Auswertung
 
 `nativePreflight` weist die native Terminalfensterprüfung separat aus:
-gültiges Ziel 50/75/100 m, terminaler nativer Status, gültiger Startoffset,
+gültiges Ziel 50/60/100 m oder ein archivierter 75-m-Export, terminaler nativer Status, gültiger Startoffset,
 nicht invalider Sprint und native Spurdauer höchstens Probezeit minus
 Arm-Offset plus 0,001 ms. Kein Abgleich mit Web-Elapsed, keine Gleichsetzung
 eines abgeschlossenen Probevorgangs mit einem erfolgreichen Rennfinish.
@@ -162,7 +165,7 @@ node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --plan du
 node --experimental-strip-types scripts/summarize-gps-field-trials.mjs --duel --rhythm private-duel-plan.json
 ```
 
-30–50 vorab geplante Versuche je Abnahmemodus, mindestens zehn je 50/75/100 m.
+30–50 vorab geplante Versuche je Abnahmemodus, mindestens zehn je 50/60/100 m.
 Innerhalb jeder Distanz langsames Laufen und Sprinten sowie unterschiedliche
 Hand-/Taschenpositionen vorab verteilen; nicht nur erfolgreiche Exporte
 auswählen. Ghost und Solo im Ghost-Plan lokal kennzeichnen; für 1v1 beide

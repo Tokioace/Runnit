@@ -281,7 +281,8 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
   // Legacy manifests are evaluated separately, never pooled with 60 m.
-  const planDistances = trials.some(trial => trial?.distanceMeters === 75) ? [50, 75, 100] : distances;
+  const archived = trials.some(trial => trial?.distanceMeters === 75);
+  const planDistances = archived ? [50, 75, 100] : distances;
   const groups = planDistances.map(distance => ({distance,planned:0,attempted:0,notRun:0,
     noExport:0,invalidExport:0,referencesWithoutReport:0,unfinished:0,finished:0,withoutReference:0,withObservationGap:0,
     interpolated:0,observedAfterGap:0,stopReasons:{},errors:[],gapErrors:[],continuousErrors:[],
@@ -382,6 +383,16 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
   return {
     scope:ghost ? 'experimental-ghost-web-gps-only' : duel ? 'experimental-duel-web-gps-only' : 'experimental-browser-gps-only',
     acceptance:'not-assessed',
+    // No pass/fail judgement. An archived series and even a fully
+    // populated current series cannot certify independent measurements.
+    distanceSet:archived ? 'archive-50-75-100' : 'active-50-60-100',
+    coverage:{
+      planned:trials.length,
+      attempted:groups.reduce((n,g)=>n+g.attempted,0),
+      timedWithReference:groups.reduce((n,g)=>n+g.errors.length,0),
+      withoutTimingComparison:groups.reduce((n,g)=>n+g.attempted-g.errors.length,0),
+      notRun:groups.reduce((n,g)=>n+g.notRun,0),
+    },
     distances:groups.map(({errors,gapErrors,continuousErrors,explicitRecoveries,recoveryErrors,noRecoveryErrors,performance,rhythm,...g}) => ({
       ...g, ...errorSummary(errors),
       withObservationGapErrors:errorSummary(gapErrors),

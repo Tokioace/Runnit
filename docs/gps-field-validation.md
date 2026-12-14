@@ -8,7 +8,7 @@
 - Der optionale Export enthält nur zusammengefasste Kennzahlen und eine ggf. eingegebene Referenzzeit; keine rohen Breiten-/Längengrade, keine Laufspur, keine Benutzerkennung.
 
 ## Testablauf auf einem iPhone
-1. Eine freie, möglichst gerade Strecke mit unabhängiger Messmethode über 50, 75 oder 100 Meter festlegen und Start/Ziel eindeutig markieren. Nicht auf Straßen oder in gefährlichen Bereichen testen.
+1. Eine freie, möglichst gerade Strecke mit unabhängiger Messmethode über 50, 60 oder 100 Meter festlegen und Start/Ziel eindeutig markieren. Nicht auf Straßen oder in gefährlichen Bereichen testen.
 2. Im Browser die sichere Preview öffnen, `/gps-field-test` wählen und das Telefon im Vordergrund mit eingeschaltetem Bildschirm lassen.
 3. Am Startpunkt warten und **GPS vorbereiten** drücken. Der Browser fragt dabei erstmals nach der Ortsfreigabe. Start ist nur bei einem maximal 3 Sekunden alten Fix mit angegebener Genauigkeit von höchstens 15 m möglich.
 4. **Jetzt Testlauf starten** drücken; der Referenzzeitnehmer soll einen unabhängig erfassten, eindeutig definierten Startzeitpunkt messen. Die Differenz zwischen Klick und tatsächlichem Bewegungsbeginn muss bei der Interpretation berücksichtigt werden.
@@ -68,9 +68,13 @@ Native Kernpfade (erneut geprüft auf `f1d142e03178ff2f153bfe013f372f331fcd1976`
 
 
 ## Auswertung der geplanten Feldtestserie (R06)
-Vor dem ersten Test 30–50 Versuchsslots festlegen, mindestens zehn je Distanz (50/75/100 m). Die Aufteilung ist ein vorgeschlagenes Testdesign, kein statistischer Genauigkeitsnachweis. Gerät/OS, Empfangsbedingungen, unabhängige Referenzmethode, vergleichbare Start-/Zielereignisse und zulässige Fehler- sowie Ausfallgrenzen vor Beginn dokumentieren und freigeben. Keine Grenzwerte nach Sichtung der Ergebnisse anpassen. Browser-GPS und native GPS/IMU getrennt auswerten.
+Vor dem ersten Test 30–50 Versuchsslots festlegen, mindestens zehn je Distanz (50/60/100 m). Die Aufteilung ist ein vorgeschlagenes Testdesign, kein statistischer Genauigkeitsnachweis. Gerät/OS, Empfangsbedingungen, unabhängige Referenzmethode, vergleichbare Start-/Zielereignisse und zulässige Fehler- sowie Ausfallgrenzen vor Beginn dokumentieren und freigeben. Keine Grenzwerte nach Sichtung der Ergebnisse anpassen. Browser-GPS und native GPS/IMU getrennt auswerten.
  
 Für die Browser-GPS-Serie eine lokale JSON-Datei mit einem Array aller geplanten Slots führen. Jeder Slot hat genau `id` (T01 bis T50, eindeutig), `distanceMeters`, `outcome` und `report`. Initial steht jeder Slot auf `not-run` und `report: null`. Nach einem begonnenen Versuch den Original-JSON-Export als Objekt unter `report` übernehmen und `outcome: "report"` setzen. Wenn kein Export möglich war, den Slot als `failed-no-export` mit `report: null` erfassen. Existiert ein unlesbarer, inkompatibler oder nachweislich inkonsistenter Export, nach Prüfung ausdrücklich `failed-invalid-export` mit `report: null` setzen. Das Original getrennt lokal aufbewahren und die konkrete Ursache im Testprotokoll notieren. Ein ungültiges `report`-Objekt wird weiterhin abgelehnt, niemals automatisch zum fehlgeschlagenen Versuch umgedeutet. Keine abgebrochenen oder ungünstigen Versuche entfernen. Keine Namen, Koordinaten oder sonstigen Identifikatoren in diese Datei übernehmen.
+
+Das Feld `distanceSet` im Auswertungsbericht unterscheidet `active-50-60-100` von `archive-50-75-100`. Alte Reihen bleiben separat auswertbar. Der Auswerter lehnt eine Mischung von 60 und 75 m ab. Die bisherigen Nachweistabellen weiter unten beziehen sich auf die jeweils angegebenen früheren Commits.
+
+Unter `coverage` stehen geplante und durchgeführte Versuche, Ziele mit auswertbarem Zeitvergleich, Versuche ohne auswertbaren Zeitvergleich und nicht gelaufene Slots. Auch eine vollständige Reihe liefert keine Bestätigung der Unabhängigkeit oder Messgenauigkeit. Das Feld `acceptance` bleibt `not-assessed`.
 
 ### Leere Versuchsserie erzeugen
 
@@ -82,7 +86,7 @@ node scripts/summarize-gps-field-trials.mjs --plan ghost > ghost-plan.json
 node scripts/summarize-gps-field-trials.mjs --plan duel 10 15 15 > duel-plan.json
 ```
 
-Standard: je zehn Slots pro Distanz (30 insgesamt). Optional genau drei ganzzahlige Slotzahlen in der Reihenfolge 50/75/100 m, je mindestens zehn, insgesamt höchstens 50. Vor Beginn festlegen; nur neue Dateinamen verwenden, da die Shell-Umleitung bestehende Dateien überschreiben kann. Jeder Slot beginnt mit `not-run` und `report: null`, Ghost/Duel zusätzlich mit `referenceSeconds: null` und `referencePerformance: null`. Keine automatisch gestarteten oder als erfolgreich markierten Versuche. Pro Modus/Gerät eine getrennte Serie; unabhängige Referenz und Grenzwerte weiterhin vorab festlegen.
+Standard: je zehn Slots pro Distanz (30 insgesamt). Optional genau drei ganzzahlige Slotzahlen in der Reihenfolge 50/60/100 m, je mindestens zehn, insgesamt höchstens 50. Vor Beginn festlegen; nur neue Dateinamen verwenden, da die Shell-Umleitung bestehende Dateien überschreiben kann. Jeder Slot beginnt mit `not-run` und `report: null`, Ghost/Duel zusätzlich mit `referenceSeconds: null` und `referencePerformance: null`. Keine automatisch gestarteten oder als erfolgreich markierten Versuche. Pro Modus/Gerät eine getrennte Serie; unabhängige Referenz und Grenzwerte weiterhin vorab festlegen.
 
 Auswertung ohne Netzwerk: `node scripts/summarize-gps-field-trials.mjs pfad-zur-lokalen-datei.json`. Die Ausgabe zeigt pro Distanz geplante, durchgeführte, nicht gestartete, nicht exportierte, ungültig exportierte und unvollständige Versuche, bestätigte Ziele, fehlende Referenzen, auswertbare Vergleiche, Anteil ohne bestätigtes Ziel sowie Anteil ohne Referenzvergleich (Nenner: alle begonnenen Versuche). Zeitfehler werden ausschließlich aus bestätigten Zielzeiten mit unabhängiger Referenz berechnet, nicht aus Abbrüchen. `noExport` und `invalidExport` bleiben getrennt. Beide zählen im Nenner aller begonnenen Versuche und im Anteil ohne belegten Zielabschluss; ein fehlender oder ungültiger Export ist kein Beweis für einen tatsächlich gescheiterten Lauf. `referencesWithoutReport` zählt vorhandene unabhängige Zeitreferenzen ohne verwertbaren Export (Ghost/Duel), ohne diese in die Fehlerstatistik aufzunehmen.
 
