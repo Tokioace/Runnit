@@ -22,8 +22,8 @@ function Trace({form,caption}:{form:number[],caption?:ReactNode}) {
   const interactive=caption===undefined&&form.length>1;
   const [x,y]=points[index];
   // Show stored precision consistently if two otherwise identical labels
-  // can refer to distinct samples. Keep compact summaries in centiseconds.
-  const precise=caption===undefined && form.some(ms=>ms%10!==0);
+  // can refer to distinct samples, including compact SVG titles and labels.
+  const precise=form.some(ms=>ms%10!==0);
   const time=(ms:number)=>precise?(ms/1000).toFixed(3).replace('.',',')+' s':sec(ms);
   const current=form[index];
   const delta=index>0?current-form[index-1]:0;

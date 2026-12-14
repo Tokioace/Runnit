@@ -315,14 +315,16 @@ try {
     }
     await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.st-last a').first().filter({hasText:meters+' m'}).waitFor()
-    const expected = (Math.round(row.elapsed_ms/10)/100).toFixed(2).replace('.',',')
-    assert.ok((await page.locator('.st-last a').first().innerText()).includes(expected))
+    const precise=mode==='ghost' && Math.abs(writes[0].elapsed_ms-row.elapsed_ms)%10!==0
+    const profileTime=ms=>(precise?(ms/1000).toFixed(3):(Math.round(ms/10)/100).toFixed(2)).replace('.',',')+' s'
+    assert.equal(await page.locator('.st-last a strong').first().textContent(),profileTime(row.elapsed_ms))
     const recordCard=page.locator('.st-records')
     assert.equal(await recordCard.getAttribute('href'),'/dna?distance='+meters+'&tab=form')
     assert.equal(await recordCard.locator('dt').first().textContent(),'Bestzeit · '+meters+' m')
     const best=Math.min(...writes.map(run=>run.elapsed_ms))
-    assert.ok((await recordCard.locator('dd').first().textContent()).includes((Math.round(best/10)/100).toFixed(2).replace('.',',')))
+    assert.equal(await recordCard.locator('dd').first().textContent(),profileTime(best))
     if(mode==='ghost'){
+      assert.equal(await page.locator('.st-last a strong').nth(1).textContent(),profileTime(writes[0].elapsed_ms))
       await page.locator('.st-form').filter({hasText:'Form · '+meters+' m'}).waitFor()
       assert.equal(await page.locator('.st-form').getAttribute('href'),'/dna?distance='+meters+'&tab=form')
     }

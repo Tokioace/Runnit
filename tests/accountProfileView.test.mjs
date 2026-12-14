@@ -63,3 +63,20 @@ test('a 951 archive by itself never directs a runner to a retired sprint',()=>{
   assert.match(html,/href="\/races\?mode=solo&amp;distance=100"/);
   assert.doesNotMatch(html,/distance=75|Form · 75|Bestzeit · 75/);
 });
+
+test('the profile pairs exact times with the millisecond margin and keeps the chart readable',()=>{
+  for(const [previous,delta] of [[8124,'1 ms'],[8146,'23 ms']]){
+    const html=render([solo(1,8123,60),solo(2,previous,60)]);
+    const before=(previous/1000).toFixed(3).replace('.',',')+' s';
+    assert.match(html,/<dd>8,123 s<\/dd>/);
+    assert.ok(html.includes('<strong>'+before+'</strong>'));
+    assert.ok(html.includes('Zeiten in chronologischer Reihenfolge: '+before+', 8,123 s'));
+    assert.ok(html.includes(delta+' schneller'));
+  }
+  const mixed=render([solo(1,8123,60),solo(2,8124,50),solo(3,8146,60)]);
+  assert.match(mixed,/<strong>8,12 s<\/strong>/);
+  assert.doesNotMatch(mixed,/8,124 s/);
+  const older=render([solo(30,8123,60),solo(31,8124,60)]);
+  assert.match(older,/<strong>8,124 s<\/strong>/);
+  assert.doesNotMatch(older,/Form · 60 m/);
+});

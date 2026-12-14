@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V233 · Von Runner DNA zum Lauf · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V234 · Knappe Zeiten im Profil · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V233
+## Aktueller Prüfstand V234
+
+[Knappe Zeiten im Profil](street-qa.md#knappe-zeiten-im-profil-ab-v234) stimmt Bestzeit, letzte Trainings und den Text der Formkurve auf den gespeicherten Abstand ab. Die erneute Sichtprüfung ist offen.
+
+## V233
 
 [Von Runner DNA zum Lauf](street-qa.md#von-runner-dna-zum-lauf-ab-v233) öffnet aktive Bestzeiten in der passenden Liste und einzelne Läufe über eine sitzungsgebundene Auswahl. Die drei Upgrade-Wege über Solo und Ghost sind im Offline-Browser geprüft.
 

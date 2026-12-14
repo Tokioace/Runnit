@@ -6,15 +6,31 @@ import { getCoach } from '../motion/settings'
 import Runner from '../motion/Runner'
 import Mascot from '../motion/Mascot'
 import { Level, Wordmark, type ProfileSnapshot } from './Home'
-import { formatRaceClock } from '../../lib/raceTimeDisplay'
+import { comparisonSeconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { Crest, pinnedAward } from './Award'
 import { profilePath } from '../social/shared'
 import FormGraph from '../social/FormGraph'
 
+// Use one clock for the record and the two recent sprint rows. Never
+// compare different distances, route times or unrelated archive records.
+function profileClock(data:ProfileSnapshot){
+  const {distance,form=[],records}=data
+  const values=data.recent?.slice(0,2).filter(r=>r.distance===distance&&r.mode!=='route'&&!r.routeId).map(r=>r.ms)??[]
+  const best=records[distance]
+  const last=form[form.length-1],previous=form[form.length-2]
+  if(last && previous && Math.abs(last-previous)%10!==0)return comparisonSeconds(last,previous,true)
+  if(best)values.push(best)
+  for(let i=0;i<values.length;i++)for(let j=0;j<i;j++){
+    const gap=Math.abs(values[i]-values[j])
+    if(gap>0 && gap<10)return comparisonSeconds(values[i],values[j])
+  }
+  return formatRaceTime
+}
+
 // The existing profile response includes the same chronological sprint
 // series shown in Form. Keep older snapshots without these fields usable.
-function ProfileForm({data,href}:{data:ProfileSnapshot,href:string}){
+function ProfileForm({data,href,clock}:{data:ProfileSnapshot,href:string,clock:(ms:number)=>string}){
   const {distance,records,dna,form=[]}=data
   const best=records[distance]
   if(!best&&!form.length&&!dna.duels&&dna.speed==null&&dna.acceleration==null){
@@ -31,7 +47,7 @@ function ProfileForm({data,href}:{data:ProfileSnapshot,href:string}){
   }
   return <Link className="st-records" to={href+'&tab=form'}>
     <dl>
-      <div><dt>Bestzeit · {distance} m</dt><dd>{best ? formatRaceTime(best) : 'Noch offen'}</dd></div>
+      <div><dt>Bestzeit · {distance} m</dt><dd>{best ? clock(best) : 'Noch offen'}</dd></div>
       <div><dt>Top-Speed</dt><dd>{metric(dna.speed,'km/h',3.6)}</dd></div>
       <div><dt>Antritt</dt><dd>{metric(dna.acceleration,'m/s²')}</dd></div>
       <div><dt>1v1-Siege</dt><dd>{dna.duels?dna.wins+' / '+dna.duels:'Offen'}</dd></div>
@@ -41,7 +57,7 @@ function ProfileForm({data,href}:{data:ProfileSnapshot,href:string}){
   </Link>
 }
 type OpenRun=(mode:string,id:string)=>void
-function ProfileHighlights({data,href,userId,account,openRun}:{openRun?:OpenRun;account:boolean;data:ProfileSnapshot,href:string,userId:string}) {
+function ProfileHighlights({data,href,userId,account,openRun,clock}:{clock:(ms:number)=>string;openRun?:OpenRun;account:boolean;data:ProfileSnapshot,href:string,userId:string}) {
   const {distance,form=[]}=data
   const recent=data.recent?.filter(r=>r.id&&r.ms>0&&r.distance>0).slice(0,2)??[]
   const last=form[form.length-1]
@@ -67,7 +83,7 @@ function ProfileHighlights({data,href,userId,account,openRun}:{openRun?:OpenRun;
             openRun(row.mode,row.id)
           }:undefined} state={account?undefined:{profileOwner:userId,personalRun:row.id}}>
           <span>{account&&row.distance===75?'Archiv · ':null}{Math.round(row.distance)} m <small>{mode}</small></span>
-          <strong>{course?formatRaceClock(row.ms):formatRaceTime(row.ms)}</strong>
+          <strong>{course?formatRaceClock(row.ms):row.distance===distance?clock(row.ms):formatRaceTime(row.ms)}</strong>
           <PlayCircle aria-hidden/>
         </Link>
       })}
@@ -81,6 +97,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
   const pin = pinnedAward(userId,data?.medals,account ? !!sessionRoute : undefined)
   const earned = data?.medals?.filter(m=>m.earned).length ?? 0
   const dna = userId ? (account ? '/dna' : profilePath(userId))+(data?'?distance='+data.distance:'') : ''
+  const clock=account&&data?profileClock(data):formatRaceTime
   const coach=getCoach(userId)
   return <main className="aero-page st-club"><div className="aero-wrap st-stack">
     <div className="st-podium">
@@ -104,13 +121,13 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
           <ChevronRight size={17} aria-hidden="true"/>
         </Link>:null}
         {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
-        {data && <ProfileForm data={data} href={dna}/>}
+        {data && <ProfileForm data={data} href={dna} clock={clock}/>}
         <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
       </div>
     </section>
     </div>
     <div className="st-locker">
-    {userId&&data&&<ProfileHighlights openRun={openRun} account={account} data={data} href={dna} userId={userId}/>}
+    {userId&&data&&<ProfileHighlights clock={clock} openRun={openRun} account={account} data={data} href={dna} userId={userId}/>}
     {userId ? <nav className="aero-glass st-shortcuts" aria-label="Mein Runner">
       <Link to={dna}><Dna/>Meine DNA &amp; Form</Link>
       <Link to="/stats"><History/>Meine Rennen</Link>
