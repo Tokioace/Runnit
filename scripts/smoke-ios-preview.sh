@@ -151,7 +151,7 @@ except Exception:
 expected={"nonce":nonce,"sensorBridge":True,"vaultRoundTrip":True}
 if surface=="legacy":
     expected.update(schema="runnit-ios-smoke-v1",welcome=True)
-elif surface in ("account-verify","account-home","account-sprint","account-profile","account-exit"):
+elif surface in ("account-verify","account-home","account-sprint","account-routes","account-profile","account-exit"):
     expected={"schema":"runnit-ios-account-v1","nonce":nonce,"surface":surface}
 else:
     expected.update(schema="runnit-ios-smoke-v3" if mode=="offline" else "runnit-ios-smoke-v2",surface=surface)
@@ -251,7 +251,7 @@ def receipt(surface):
             raise SystemExit(75)
     return dict(surface=surface,width=width,height=height,sha256=hashlib.sha256(data).hexdigest())
 
-if sys.argv[5] in ("account-home","account-sprint","account-profile"):
+if sys.argv[5] in ("account-home","account-sprint","account-routes","account-profile"):
     receipt(sys.argv[5])
     sys.exit(0)
 offline=sys.argv[2]=="offline"
@@ -262,12 +262,12 @@ if sys.argv[5]=="account":
             or previous["upgrade951"] is not True or previous["mode"]!="offline"
             or previous["screens"]!=[receipt(s) for s in ("intro","home","denied")]):
         raise SystemExit("Missing offline upgrade evidence")
-    screens=[receipt("account-home"),receipt("account-sprint"),receipt("account-profile")]
+    screens=[receipt("account-home"),receipt("account-sprint"),receipt("account-routes"),receipt("account-profile")]
     all_screens=previous["screens"]+screens
     # V4 Home shows 100 m. The restored account must show its 60 m selection.
-    if len({s["sha256"] for s in all_screens})!=6 or len({(s["width"],s["height"]) for s in all_screens})!=1:
+    if len({s["sha256"] for s in all_screens})!=7 or len({(s["width"],s["height"]) for s in all_screens})!=1:
         raise SystemExit("Expected distinct account screens on the original simulator")
-    report=dict(schema="runnit-ios-account-v2",commit=sys.argv[1],mode="offline",
+    report=dict(schema="runnit-ios-account-v3",commit=sys.argv[1],mode="offline",
                 sourceCommit=sys.argv[4],sessionFrom951=True,archive75=True,
                 sessionRestored=True,logout=True,screens=screens)
     Path("smoke/account.json").write_text(json.dumps(report,indent=2)+"\n")
@@ -297,7 +297,7 @@ write_report preview
 # if the optional, separate account recovery check fails.
 if [[ "$account" != 1 ]]; then exit 0; fi
 verify_nonce=""
-account_surfaces=(account-verify account-home account-sprint account-profile account-exit)
+account_surfaces=(account-verify account-home account-sprint account-routes account-profile account-exit)
 require_absent() {
   [[ ! -e "$1" && ! -L "$1" ]] || { echo "Unexpected account evidence"; exit 1; }
 }
@@ -348,7 +348,7 @@ capture_account() {
   echo "Account screenshot still lacks artwork on $surface" >&2
   return 1
 }
-for index in 1 2 3; do
+for index in 1 2 3 4; do
   surface="${account_surfaces[$index]}"
   account_marker "${account_surfaces[@]:$index}"
   require_absent "$account_prefix-account-verify.json"

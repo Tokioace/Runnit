@@ -73,6 +73,11 @@ function read(path:string,query:URLSearchParams):Response {
   if(path==='/auth/v1/user' && matches(query,{}))return Response.json(user);
   if(path==='/rest/v1/users' && matches(query,{id:user_id,select:'id,leaderboard_opt_in'}))
     return Response.json([{id:owner,leaderboard_opt_in:false}]);
+  if(path==='/rest/v1/private_courses' && matches(query,{user_id,order:'created_at.desc,id.asc',
+    limit:'100',select:'id,user_id,name,points,meters,parent_id,created_at'}))
+    return Response.json([{id:'20000000-0000-4000-8000-000000000953',user_id:owner,name:'Aero Park',
+      points:[[0,0],[0,0.001],[0.001,0.002],[0.002,0.002],[0.002,0.003]],meters:490.83815316580586,
+      parent_id:null,created_at:'2026-09-01T12:00:00Z'}]);
   if(path==='/rest/v1/duels' && matches(query,{select:'id',status:'in.(open,matched)',limit:'1',
     or:'(host_user_id.eq.'+owner+',challenger_user_id.eq.'+owner+')'}))return Response.json([]);
   if(path==='/rest/v1/duel_results'){

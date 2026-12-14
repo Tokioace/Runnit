@@ -26,7 +26,7 @@ try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
   for(const [phase,expected] of [
     ['951',['legacy']],['upgrade',['intro','home','denied']],
-    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-profile','account-exit']]
+    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-profile','account-exit']]
   ]){
     const page=await ctx.newPage()
     if(phase==='restore'){
@@ -108,6 +108,15 @@ try{
           const button=await page.getByRole('button',{name:'In der Nähe suchen'}).boundingBox()
           const dock=await page.locator('.aero-base').boundingBox()
           assert.ok(button && dock && button.height>=44 && button.y+button.height<=dock.y)
+        }
+        if(label==='account-routes'){
+          assert.equal(new URL(page.url()).pathname,'/routes')
+          assert.equal(await page.getByRole('navigation',{name:'Streckenverwaltung'}).count(),1)
+          const course=page.getByRole('link',{name:/Aero Park.*491 m.*eigene Version/})
+          assert.equal(await course.count(),1)
+          const box=await course.boundingBox()
+          const dock=await page.locator('.aero-base').boundingBox()
+          assert.ok(box && dock && box.y+box.height<=dock.y)
         }
         if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
         await page.screenshot({path:resolve(out,label+'.png')})

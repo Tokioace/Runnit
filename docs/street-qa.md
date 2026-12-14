@@ -625,3 +625,11 @@ Der Code bezeichnet ausschließlich eine öffentliche Freigabeversion. Kopieren 
 Chromium mit zwei synthetischen Konten bei 320, 390 und 440 px. [Oben die erste Fassung, unten der vollständig lesbare Code bei 320 px](review/v244-code.webp). Die Probe bei 440 px hält die Reservierung bis zum Widerruf zurück. Danach folgen eine erneute Prüfung, genau eine Freigabe des Trainingsplatzes und kein GPS-Start. [Verwaltung und abgewiesener Trainingsstart](review/v244-revoke.webp). Ein Widerruf nach der letzten Prüfung bleibt eine Grenze dieser clientseitigen Kontrolle.
 
 Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Kein Nachweis für den produktiven Dienst oder ein Gerät.
+
+## Private Strecken nach dem iOS-Upgrade ab V245
+
+[Chromium-Vergleich](review/v245-routes.webp) von links nach rechts. V172 mit leerem Verzeichnis bei 390 px, dann regulärer Sprint, Strecken und Profil mit simulierten iOS-Rändern bei 402 px. Gleiche Illustration und Schalter. Die Kontoansicht zeigt zuerst die eigenen Strecken, getrennt von der Community. Im separaten Offline-Test liefert der SDK-Transport nur für die exakte eigene Verzeichnisabfrage eine künstliche Strecke von 491 m. Fremde Konten, andere Felder und Schreibversuche werden abgewiesen.
+
+Der Debug-Simulator quittiert die vier Kontoaufnahmen in fester Reihenfolge. Der neue Bericht `runnit-ios-account-v3` verlangt zusammen mit dem Upgrade sieben verschiedene PNGs. Eine übersprungene Streckenaufnahme darf keinen Nachweis erzeugen. Die Testseite prüft Motiv, eigene Version und Platz oberhalb der Navigation.
+
+Build 951 aus `42b5e79a` mit geprüften Originalquellen erneut instrumentiert. Die Browserprobe erreichte alle Marker bis zum Logout. Beide Builds, TypeScript einschließlich Simulatoradapter, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Der Browser ersetzt die native Bridge. Die Simulatorprüfung bleibt separat.

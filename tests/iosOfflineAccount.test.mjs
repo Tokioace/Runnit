@@ -81,6 +81,11 @@ test('the SDK loads guest ranking, logs in, reads its own 75 m archive and resta
     assert.deepEqual(Object.keys(row),select.split(','));
     assert.deepEqual([row.user_id,row.target_distance_m,row.elapsed_ms],[owner,75,12340]);
   }
+  const courses=await restored.from('private_courses').select('id,user_id,name,points,meters,parent_id,created_at')
+    .eq('user_id',owner).order('created_at',{ascending:false}).order('id',{ascending:true}).limit(100);
+  assert.equal(courses.error,null);
+  assert.deepEqual(courses.data.map(r=>[r.user_id,r.id,r.name,Math.round(r.meters)]),
+    [[owner,'20000000-0000-4000-8000-000000000953','Aero Park',491]]);
   const open=await restored.from('duels').select('id').or('host_user_id.eq.'+owner+',challenger_user_id.eq.'+owner)
     .in('status',['open','matched']).limit(1);
   assert.deepEqual(open.data,[]);
@@ -124,6 +129,8 @@ test('an unknown request poisons the proof without forwarding anything or exposi
   const rank=host+'/rest/v1/rpc/list_beta_runnit_records';
   const ranking={p_metric:'times',p_distance_m:60,p_limit:3};
   const user=host+'/auth/v1/user';
+  const courses=host+'/rest/v1/private_courses?select=id,user_id,name,points,meters,parent_id,created_at'+
+    '&order=created_at.desc,id.asc&limit=100&user_id=eq.'+owner;
   const profile=host+'/rest/v1/users?select=id,leaderboard_opt_in&id=eq.'+owner;
   for(const [url,options] of [
     ['https://other.invalid/auth/v1/user'],['http://runnit-preview.invalid/auth/v1/user'],
@@ -133,6 +140,8 @@ test('an unknown request poisons the proof without forwarding anything or exposi
     [host+'/auth/v1/logout?scope=global',{method:'POST',headers:headers(bearer)}],
     [host+'/rest/v1/ghost_run_sessions',post({})],
     [host+'/rest/v1/duel_results?user_id=eq.'+owner],
+    [courses.replace('953','951')],[courses.replace('id,user_id,name','*')],[courses,post({})],
+    [courses.replace('100','101')],[courses+'&user_id=eq.'+owner],
     [profile.replace('953','951')],[profile+'&id=eq.'+owner],[profile+'&limit=1'],
     [rank,post({...ranking,p_distance_m:75},guest)],[rank,post({...ranking,p_limit:100})],
     [rank,post({...ranking,user_id:owner})],[host+'/rest/v1/rpc/rival_inbox',post({p_action:'seen'})],

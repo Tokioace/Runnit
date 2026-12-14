@@ -9,7 +9,7 @@ import { assertOfflineAccount } from './ios-offline-account.ts';
 const accountId='00000000-0000-4000-8000-000000000953';
 const key='sb-runnit-preview-auth-token';
 type Bridge=Parameters<typeof runPreviewSmoke>[0];
-type Surface='account-verify'|'account-home'|'account-sprint'|'account-profile'|'account-exit';
+type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-profile'|'account-exit';
 const failure=()=>new Error('Offline account evidence unavailable');
 const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
 
@@ -65,6 +65,15 @@ export async function startAccountSmoke():Promise<void>{
       return location.pathname==='/races' && locationActionVisible() && !!ready('.sr-race-setup a.aero-cta') &&
         !!art?.complete && art.naturalWidth>0 &&
         document.querySelector('.sr-race-picks[aria-label="Sprintdistanz"] [aria-pressed=true]')?.textContent==='60 m';
+    }
+    if(surface==='account-routes'){
+      const art=document.querySelector<HTMLImageElement>('.rt-hero-art');
+      const course=ready('a.rt-course[href="/routes?id=20000000-0000-4000-8000-000000000953"]');
+      const dock=document.querySelector('.aero-base');
+      if(!course || !dock || course.getBoundingClientRect().bottom>dock.getBoundingClientRect().top)return false;
+      return location.pathname==='/routes' && !!art?.complete && art.naturalWidth>0 &&
+        !!ready('.rt-actions a[href="/routes?create=1"]') && !!ready('a.rt-discover[href="/routes?discover=1"]') &&
+        !!course.textContent?.includes('Aero Park') && course.textContent.includes('eigene Version');
     }
     return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
       document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
@@ -145,6 +154,8 @@ export async function startAccountSmoke():Promise<void>{
   if(picks.map(b=>b.textContent).join(',')!=='50 m,60 m,100 m' ||
      picks[1].getAttribute('aria-pressed')!=='true')throw failure();
   await marker('account-sprint');
+  (await until(()=>ready('.sr-race-tabs a[href="/routes"]'))).click();
+  await marker('account-routes');
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
   await marker('account-profile');
   const logout=await supabase.auth.signOut({scope:'local'});

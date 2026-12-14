@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V244 · Streckencodes und Trainingszugriff · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V245 · Private Strecken nach dem iOS-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V244
+## Aktueller Prüfstand V245
+
+[Private Strecken nach dem iOS-Upgrade](street-qa.md#private-strecken-nach-dem-ios-upgrade-ab-v245) erweitert den Offline-Test von Build 951 um den Weg aus dem Sprint in die Streckenübersicht und zurück ins Profil.
+
+## V244
 
 [Streckencodes und Trainingszugriff](street-qa.md#streckencodes-und-trainingszugriff-ab-v244) ermöglicht das gezielte Öffnen freigegebener Strecken über einen widerrufbaren Code im Testbetrieb. Der Zugriff wird nach der Reservierung erneut geprüft.
 
