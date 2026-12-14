@@ -119,6 +119,13 @@ test('secondary account views load on demand with their original account props a
         "<AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
         "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> " +
         "<Nav userId={auth.user.id} account/> </> : " + original + "}");
+    } else if (path === '/leaderboard') {
+      assert.ok(source.includes("const AccountRankings = lazy(() => import('./screens/AccountRankings'));"));
+      assert.equal(route.get('element').replace(/\s+/g,' '),
+        "{new URLSearchParams(location.search).get('classic') === '1' || " +
+        "new URLSearchParams(location.search).get('distance') === '75' ? " + original +
+        " : <> <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/> " +
+        "<Nav userId={auth.user?.id} account/> </>}");
     } else assert.equal(route.get('element'), "{" + original + "}");
   }
   const styles = [

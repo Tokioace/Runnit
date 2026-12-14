@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHomeStandingsLoader } from '../src/db/homeStandings.ts'
+import { createHomeStandingsLoader, createAccountRankingsLoader, rankedOpponent } from '../src/db/homeStandings.ts'
 
 const leader={user_id:'one',username:'First',races_count:1,wins_count:1,rank_position:1,metric_value:8100}
 const second={...leader,user_id:'two',username:'Second',rank_position:2,metric_value:8300}
-function setup(reply){
+function setup(reply,loader=createHomeStandingsLoader){
   const calls=[]
-  const load=createHomeStandingsLoader({
+  const load=loader({
     rpc(name,args){
       calls.push({name,args})
       return {abortSignal:async signal=>{
@@ -55,4 +55,54 @@ test('retired visits and unsupported sprint selections cannot start a home ranki
   await assert.rejects(load(undefined,60,AbortSignal.abort()))
   await assert.rejects(load(undefined,75,signal))
   assert.deepEqual(calls,[])
+})
+
+test('public account ranking uses the same server placements as Home, up to 100 runners',async()=>{
+  const data=Array.from({length:100},(_,i)=>({...leader,user_id:'id'+i,rank_position:i+1,metric_value:8100+Math.floor(i/2)}))
+  for(const distance of [50,60,100]){
+    const {calls,load,signal}=setup({data:data.slice().reverse()},createAccountRankingsLoader)
+    const board=await load('id99',distance,signal)
+    assert.equal(board.scores.length,100)
+    assert.equal(board.mine,board.scores[99])
+    assert.equal(board.mine.rank,100)
+    assert.equal(board.mine.ms,8149)
+    assert.equal(board.scores[98].ms,8149)
+    assert.equal((await load(undefined,distance,signal)).mine,undefined)
+    assert.equal((await load('id100',distance,signal)).mine,undefined)
+    assert.equal(calls.length,3)
+    for(const call of calls)assert.deepEqual(call,{
+      name:'list_beta_runnit_records',args:{p_metric:'times',p_distance_m:distance,p_limit:100}
+    })
+  }
+  const {load,signal}=setup({data},createAccountRankingsLoader)
+  await assert.rejects(load('id99',75,signal))
+  await assert.rejects(load('id99',60,AbortSignal.abort()))
+  for(const rows of [
+    [...data,{...leader,user_id:'id100',rank_position:101}],
+    [second],[leader,leader],[leader,{...second,metric_value:8000}],
+    [{...leader,metric_value:8100.5}],[{...leader,metric_value:null}]
+  ])await assert.rejects(setup({data:rows},createAccountRankingsLoader).load(undefined,60,signal))
+})
+
+test('comparison requires both listed times from the same response and does not replace stale selections',async()=>{
+  const {load,signal}=setup({data:[leader,second,{...second,user_id:'three',rank_position:3,metric_value:8301}]},createAccountRankingsLoader)
+  const board=await load('two',60,signal)
+  assert.equal(rankedOpponent(board),board.scores[2])
+  assert.equal(rankedOpponent(board,'one'),board.scores[0])
+  assert.equal(rankedOpponent(board,'two'),undefined)
+  assert.equal(rankedOpponent(board,'missing'),undefined)
+  assert.equal(rankedOpponent(await load(undefined,60,signal),'one'),undefined)
+  assert.equal(rankedOpponent(await load('absent',60,signal)),undefined)
+  assert.equal(rankedOpponent({...board,mine:(await load('two',50,signal)).mine},'one'),undefined)
+})
+
+test('retiring a ranking rejects a late response even when transport ignores abort',async()=>{
+  let finish
+  const deferred=new Promise(resolve=>{finish=resolve})
+  const controller=new AbortController()
+  const {load}=setup(deferred,createAccountRankingsLoader)
+  const request=load('one',50,controller.signal)
+  controller.abort()
+  finish({data:[leader]})
+  await assert.rejects(request,/aborted/)
 })

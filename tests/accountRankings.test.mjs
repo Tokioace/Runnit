@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { StaticRouter } from 'react-router-dom'
+import ts from 'typescript'
+
+// Render the production UI without browser portrait storage or live network.
+const root=new URL('../src/',import.meta.url)
+const hooks=registerHooks({
+  resolve(specifier,context,next){
+    if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
+      specifier+=/\/(RankingUI|Runner|RaceCrest)$/.test(specifier)?'.tsx':'.ts'
+    return next(specifier,context)
+  },
+  load(url,context,next){
+    if(!url.startsWith(root.href))return next(url,context)
+    const module=source=>({format:'module',source,shortCircuit:true})
+    if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
+    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
+    if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account ranking')
+    if(url.endsWith('.css'))return module('')
+    if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText)
+    return next(url,context)
+  },
+})
+const {default:Screen,RankedResults}=await import('../src/screens/AccountRankings.tsx')
+hooks.deregister()
+
+const scores=[
+  {id:'private-first',name:'First',ms:8101,rank:1},
+  {id:'private-second',name:'Second',ms:8102,rank:2},
+  {id:'private-third',name:'Third',ms:8102,rank:3},
+]
+const render=(child,search='')=>renderToStaticMarkup(h(StaticRouter,{location:'/leaderboard'+search},child))
+const results=(mine,chosen)=>render(h(RankedResults,{board:{scores,mine},chosen,distance:60,compare:()=>{}}))
+
+test('ranking shell preserves active distances, classic access and guest controls on session retirement',()=>{
+  const shell=render(h(Screen,{userId:'private-second'}),'?distance=100')
+  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?classic=1','/profile?classic=1','/map?distance=100','Rangliste wird geladen'])
+    assert.ok(shell.includes(label),label)
+  assert.doesNotMatch(shell,/75 m|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
+  for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
+    const guest=render(h(Screen,props))
+    assert.match(guest,/Anmelden/)
+    assert.match(guest,/\/map\?distance=60/)
+    assert.doesNotMatch(guest,/Freigaben|private-second/)
+  }
+})
+
+test('verified places survive ties, comparisons preserve milliseconds and reveal no private identifiers',()=>{
+  const html=results(scores[1],'private-first')
+  for(const label of ['8,101 s','8,102 s','1 ms zurück','Dein Rang','<strong>#2</strong>','/map?distance=60','Duell finden'])
+    assert.ok(html.includes(label),label)
+  assert.doesNotMatch(html,/private-|community-profile|Duell anfragen|Gleichstand/)
+  assert.match(results(scores[0],'private-second'),/1 ms vorn/)
+  assert.match(results(scores[1]),/Gleichstand/)
+})
+
+test('unlisted viewers and unavailable rivals never receive a fabricated comparison',()=>{
+  assert.doesNotMatch(results(undefined),/Dein Rang|vergleichen|Zeitvergleich|Gleichstand/)
+  const stale=results(scores[1],'no-longer-listed')
+  assert.match(stale,/nicht mehr verfügbar/)
+  assert.doesNotMatch(stale,/Direkter Zeitvergleich|Gleichstand/)
+  const empty=render(h(RankedResults,{board:{scores:[]},distance:50,compare:()=>{}}))
+  assert.match(empty,/Hol dir Platz 1/)
+  assert.match(empty,/\/map\?distance=50/)
+})

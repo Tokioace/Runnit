@@ -53,6 +53,7 @@ const FusionLabScreen = lazy(() => import('./screens/FusionLabScreen'));
 const SprintArenaLabScreen = lazy(() => import('./screens/SprintArenaLabScreen'));
 const NativeSensorScreen = lazy(() => import('./screens/NativeSensorScreen'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen'));
+const AccountRankings = lazy(() => import('./screens/AccountRankings'));
 const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
@@ -76,7 +77,7 @@ function safeLoginReturnPath(search: string): string {
   const next = new URLSearchParams(search).get('next');
   // Only restore the exact public sprint choices. Never carry invite data,
   // arbitrary URLs or query parameters across an authentication boundary.
-  if (next && /^\/(?:map\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
+  if (next && /^\/(?:(?:map|leaderboard)\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
   return next && APP_PATHS.has(next) ? next : '/home';
 }
 
@@ -224,7 +225,13 @@ export default function App() {
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
           <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
-          <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />
+          <Route path="/leaderboard" element={new URLSearchParams(location.search).get('classic') === '1' ||
+            new URLSearchParams(location.search).get('distance') === '75'
+            ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />
+            : <>
+              <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
+              <Nav userId={auth.user?.id} account/>
+            </>}/>
           <Route path="/intro" element={auth.user ? <Intro key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
           <Route path="/settings" element={auth.user ? <>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">

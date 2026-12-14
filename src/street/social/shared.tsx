@@ -1,14 +1,15 @@
 import RaceCrest from '../ui/RaceCrest';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Flag, Swords, MessageCircle, UserRoundPlus } from 'lucide-react';
+import { ChevronRight, Flag, Swords, MessageCircle, UserRoundPlus } from 'lucide-react';
 import { cityMode } from '../city/mode';
 import { api, StreetError } from '../api';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
-import { formatRaceSeconds, formatRaceClock } from '../../lib/raceTimeDisplay';
+import { formatRaceClock } from '../../lib/raceTimeDisplay';
 import { SPRINT_DISTANCES, requestedSprint } from '../../lib/sprintDistance';
-import './social.css';
+import { Screen, sec } from './RankingUI';
+export { Screen, sec, Tabs, boardClock, boardMargin, comparisonTime } from './RankingUI';
 
 export type Account = {userId?:string,name?:string};
 export type Person = {id:string,name:string};
@@ -28,25 +29,7 @@ export type Post = {
 export type Result={id:string,distance:number,ms:number,mode:Mode,created:number,eligible?:boolean|number,shareable?:boolean};
 export type Thread = {id:string,title:string,direct:boolean,pending:boolean,owner:string,listed:boolean,posts:Post[],people:(Person & {joined?:number})[]};
 export type Action=(action:string,data?:object,done?:(result:any)=>void)=>void;
-// Keep the decimal places consistent within a photo finish. This is
-// the stored difference, not a claim about sensor accuracy.
-const thousandths=(ms:number)=>(ms/1000).toFixed(3).replace('.',',')+' s';
-export function comparisonTime(ms:number,gap:number) {
-  return gap>0&&gap<10 ? thousandths(ms) : sec(ms);
-}
-export const sec=(ms?:number)=>ms ? formatRaceSeconds(ms).replace('.',',')+' s' : '–';
 export const noticeTime=(n:{route?:string|null,ms:number})=>n.route?formatRaceClock(n.ms):sec(n.ms);
-export const boardMargin=(gap:number)=>gap%10===0?sec(gap):gap+' ms';
-// A tie on the clock should never hide the reason for different places.
-// Check the two neighbours on the sorted board, including equal-time groups.
-export function boardClock(scores:{ms:number}[]){
-  const close=new Set<number>();
-  for(let i=1;i<scores.length;i++){
-    const a=scores[i-1].ms,b=scores[i].ms;
-    if(b>a&&b-a<10){close.add(a);close.add(b)}
-  }
-  return (ms:number,gap=0)=>close.has(ms)||gap%10!==0?thousandths(ms):sec(ms);
-}
 export const stamp=(n:number)=>new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
 const zonedClock=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
@@ -165,33 +148,6 @@ export function useSocial<T>(action:string,data:object={},delay=0) {
     feedback?<p role="alert">{feedback}</p>:null;
   return {value:snapshot?.key===key ? snapshot.value : undefined,lastValue:snapshot?.value,status,accessLost,act,busy,setFeedback};
 }
-type Scene = 'rivals' | 'crew' | 'standings' | 'identity' | 'chat';
-type ScreenProps = {
-  team?:boolean;
-  title:string;
-  scene:Scene;
-  back?:string;
-  caption?:ReactNode;
-  children:ReactNode;
-};
-
-export function Screen({title,scene,back='/',caption,team,children}:ScreenProps) {
-  return <main className={'aero-page soc-scene soc-'+scene}>
-    <div className="aero-wrap soc">
-      {scene==='chat'&&<img className="soc-brand" src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>}
-      <header className="soc-head">
-        <Link to={back} aria-label="Zurück" className="aero-glass"><ArrowLeft/></Link>
-        {team&&<span className="soc-team-emblem" aria-hidden="true"/>}
-        <div>
-          <h1 className="aero-title">{title}</h1>
-          {caption&&<div className="soc-caption">{caption}</div>}
-        </div>
-      </header>
-      {children}
-    </div>
-  </main>;
-}
-
 export function Login({rankings=false}:{rankings?:boolean}) {
   const {search}=useLocation();
   const next=encodeURIComponent((rankings?'/leaderboard':'/rivals')+search);
@@ -208,7 +164,4 @@ export function Badge({name}:{name:string}) {
   if(cityMode&&/^(JonasM|TimK|ElenaR|MaiS|LeoB|NiaK|AlexJ)$/.test(name))
     return <img alt="" className="soc-badge" src={'/street/kit/city-'+name+'.webp'}/>;
   return <RaceCrest name={name} className="soc-badge"/>;
-}
-export function Tabs({options,current,set}:{options:string[],current:string,set:(label:string)=>void}) {
-  return <div className="soc-tabs aero-glass">{options.map(o=><button type="button" key={o} aria-pressed={o===current} onClick={()=>set(o)}>{o}</button>)}</div>;
 }

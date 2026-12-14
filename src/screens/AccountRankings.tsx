@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { CalendarDays, Crown, Flag, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy } from 'lucide-react';
+import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
+import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { supabase } from '../lib/supabaseClient';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import Runner from '../street/motion/Runner';
+import RaceCrest from '../street/ui/RaceCrest';
+import '../street/ui/aero.css';
+import { Screen, Tabs, boardClock, boardMargin } from '../street/social/RankingUI';
+import '../styles/accountRankings.css';
+
+type Props = {userId?:string|null; sessionSignal?:AbortSignal};
+const loadRankings = createAccountRankingsLoader(supabase);
+const labels = SPRINT_DISTANCES.map(m=>m+' m');
+
+export default function AccountRankings({userId,sessionSignal}:Props) {
+  const [query,update] = useSearchParams();
+  const {state,key} = useLocation();
+  const expired = useSyncExternalStore(stop=>{
+    sessionSignal?.addEventListener('abort',stop);
+    return ()=>sessionSignal?.removeEventListener('abort',stop);
+  },()=>!!sessionSignal?.aborted,()=>!!sessionSignal?.aborted);
+  // Public reading remains available after sign-out. Drop all personalization.
+  const viewer = expired ? undefined : userId || undefined;
+  const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
+  const podium = state?.podium;
+  const selected = viewer && podium?.viewer===viewer && podium.distance===distance &&
+    typeof podium.rival==='string' && podium.rival!==viewer ? podium.rival : undefined;
+  return <Screen title="Street Rankings" scene="standings" className="account-rankings" back="/home" caption={<>
+    <span className="soc-season"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
+    <Link to="/routes"><MapPin size={16} aria-hidden/>Routen</Link>
+  </>}>
+    <Tabs options={labels} current={distance+' m'} set={label=>{
+      const meters = SPRINT_DISTANCES[labels.indexOf(label)];
+      if (meters && meters!==distance) update({tab:'records',distance:String(meters)},{replace:true});
+    }}/>
+    <div className="soc-tabs aero-glass ranking-tools">
+      <Link to="/leaderboard?classic=1"><Trophy size={17} aria-hidden/>Klassisch</Link>
+      {viewer ? <Link to="/profile?classic=1"><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
+        <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
+      <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>
+    </div>
+    <Results key={JSON.stringify([key,viewer,distance])} viewer={viewer} distance={distance} selected={selected}/>
+  </Screen>;
+}
+
+function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDistance;selected?:string}) {
+  const [board,setBoard] = useState<PublicStandings|null>();
+  const [attempt,retry] = useState(0);
+  const [selection,select] = useState<{id:string}>();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const controller = new AbortController();
+    const refresh = ()=>{ controller.abort(); setBoard(undefined); retry(n=>n+1); };
+    const close = subscribeVisibleRefresh(refresh,window,document);
+    loadRankings(viewer,distance,controller.signal).then(result=>{
+      if (!controller.signal.aborted) setBoard(result);
+    },()=>{
+      if (!controller.signal.aborted) setBoard(null);
+    });
+    return ()=>{close();controller.abort();};
+  },[viewer,distance,attempt]);
+  useEffect(()=>{
+    if (!selection) return;
+    panel.current?.scrollTo(0,0);
+    panel.current?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
+  },[selection]);
+  return <div ref={panel} className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0}>
+    {board===undefined ? <section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section> :
+      board===null ? <div role="alert">Rangliste konnte nicht geladen werden.
+        <button className="aero-button" onClick={()=>{setBoard(undefined);retry(n=>n+1);}}>
+          <RefreshCw size={18} aria-hidden/>Erneut laden
+        </button>
+      </div> :
+      <RankedResults board={board} distance={distance} chosen={selection?.id ?? selected} compare={id=>select({id})}/>}
+  </div>;
+}
+
+// Both sides must be listed together in this exact response. Home supplies an
+// optional ID, never a time, rank or fallback when an opt-in has disappeared.
+export function RankedResults({board,distance,chosen,compare}:{
+  board:PublicStandings;distance:SprintDistance;chosen?:string;compare:(id:string)=>void;
+}) {
+  const {mine,scores} = board;
+  const rival = rankedOpponent(board,chosen);
+  const clock = boardClock(scores);
+  const delta = mine && rival ? mine.ms-rival.ms : 0;
+  const gap = Math.abs(delta);
+  const map = '/map?distance='+distance;
+  return <>
+    {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
+    {mine && rival && <section className="aero-glass soc-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
+      <div className="soc-duo">
+        <Link to="/profile"><Runner userId={mine.id} head className="soc-badge"/>
+          <span>Du<strong>{clock(mine.ms,gap)}</strong></span></Link>
+        <b aria-hidden>VS</b>
+        <div className="ranking-rival"><span><bdi className="soc-duo-name">{rival.name}</bdi>
+          <strong>{clock(rival.ms,gap)}</strong></span>
+          <RaceCrest name={rival.name} className="soc-badge"/>
+        </div>
+      </div>
+      <div className="soc-pressure">
+        <strong role="status" aria-atomic="true">{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
+        <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>Duell finden</Link>
+      </div>
+    </section>}
+    <section className="aero-glass soc-league">
+      <header>
+        <h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2>
+        {mine && <span className="soc-standing">Dein Rang <strong>#{mine.rank}</strong></span>}
+      </header>
+      {!scores.length && <div className="soc-unclaimed">
+        <div className="soc-open-cup"><strong>Hol dir Platz 1</strong><p>Hier ist noch keine 1v1-Zeit sichtbar.</p></div>
+        <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · Duell finden</Link>
+      </div>}
+      {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>
+        <div className="soc-line" data-rank={s.rank}>
+          <b className="soc-rank">{s.rank===1 && <Crown size={19} aria-hidden/>}{s.rank}</b>
+          {s===mine ? <Runner userId={mine.id} head className="soc-badge"/> :
+            <RaceCrest name={s.name} className="soc-badge"/>}
+          <div className="soc-grow"><b><bdi>{s.name}</bdi></b></div>
+          <strong>{clock(s.ms,s===mine||s===rival?gap:0)}</strong>
+        </div>
+        {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
+          aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
+      </div>)}
+    </section>
+    <p className="soc-note">Top 100 · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
+  </>;
+}

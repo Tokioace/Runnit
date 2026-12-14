@@ -31,7 +31,7 @@ test('ties, incomplete results, unknown users and non-completed duels are not de
 test('duel result screen fetches authoritative status/results on both devices and waits before dismissing', () => {
   const finish = read('src/components/race/DuelFinishScreen.tsx');
   assert.match(finish, /getDuelResults\(supabase, duelId, recoveryController\.signal\)/);
-  assert.match(finish, /\.select\('id, status, host_user_id, challenger_user_id'\)/);
+  assert.match(finish, /\.select\('id, status, host_user_id, challenger_user_id, target_distance_m'\)/);
   assert.match(finish, /window\.setInterval\(\(\) =>/);
   assert.match(finish, /const stopVisibleRefresh = subscribeVisibleRefresh\(onVisible, window, document\)/);
   assert.match(finish, /const onVisible = \(\) => \{ if \(document.visibilityState === 'visible'\) void refresh\(true\); \};/);

@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V182 · Rennwiederholung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V183 · Trainingssperre und Rangliste · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V182
+## Aktueller Prüfstand V183
+
+- Der reguläre Einstieg zeigt freigegebene globale Zeiten mit der V172-Rangliste. Der direkte Vergleich erfordert dieselbe aktuelle Liste. Die klassische Ansicht bleibt für Archiv, weitere Rekorde und frühere Einstellungen erhalten.
+- Ein Training startet erst nach einer bestätigten Reservierung für Konto und Sitzung. Ohne Serverunterstützung bleibt die Ortung für diesen Lauf aus. Die Kandidaten für die Datenbank sind nicht ausgerollt. [Nachweise und offene Tests](street-qa.md#streckentraining-und-rangliste-ab-v183).
+
+## Prüfstand V182
 
 - Die V172-Wiedergabe ist in bestätigten Solo-, Ghost- und Duellergebnissen verfügbar. Sie zeigt die eigene Laufspur mit Zwischenzeiten, Tempoauswahl und Zeitlupe. Nur der relative Verlauf der aktuellen Messung wird verwendet. [Vergleich und Prüfumfang](street-qa.md#rennwiederholung-ab-v182).
 - Der letzte GPS-Messpunkt kann hinter dem Ziel liegen. Die Abgleichdistanz stammt deshalb aus dem bestätigten Duell. Zeit und Platzierung bleiben unverändert.

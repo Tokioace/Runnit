@@ -112,6 +112,9 @@ try {
     await capture('creator')
     await page.getByRole('button',{name:'Frau',exact:true}).click()
     await capture('creator-second')
+    await page.goto('/leaderboard?distance=60&all=1')
+    await page.locator('.soc-unclaimed').waitFor()
+    await capture('rankings-empty')
     if(process.env.STREET_QA_MAP==='1'){
       const {captureMapStates}=await import('./qa-account-map.mjs')
       const {createDistrict}=await import(pathToFileURL(resolve(app,'scripts/street-qa-district.mjs')).href)

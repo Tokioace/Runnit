@@ -1,0 +1,30 @@
+.account-rankings .ranking-tools a {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:1 1 auto;
+  min-height:44px;
+  padding:4px;
+  gap:5px;
+  border-radius:22px;
+  font:italic 770 clamp(.84rem,3.92vw,1rem)/1.12 var(--aero-font);
+  color:#e7faff;
+}
+.account-rankings .ranking-tools a:active { background:var(--aero-press); color:var(--aero-navy); }
+.account-rankings .ranking-tools a:first-child svg { color:#ffe75f; }
+.account-rankings .ranking-rival {
+  display:flex;
+  align-items:center;
+  justify-content:end;
+  min-width:0;
+  text-align:right;
+  gap:6px;
+  text-shadow:0 2px 3px #011330;
+  font:italic 780 clamp(.89rem,4vw,1.12rem)/1.16 var(--aero-font);
+}
+.account-rankings .ranking-rival > span:first-child { min-width:0; }
+.account-rankings .soc-grow b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.account-rankings .soc-line strong { white-space:nowrap; }
+@container standings (max-width:350px) {
+  .account-rankings .ranking-rival { gap:3px; font-size:.9rem; }
+}

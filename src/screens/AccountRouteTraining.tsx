@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Flag, Play, RotateCcw, Satellite } from 'lucide-react';
+import { acquireRouteTrainingSlot, type RouteTrainingSlot } from '../db/routeTrainingSlot';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
@@ -32,6 +33,7 @@ type Props = {
 const clock = () => ({wallMs:Date.now(), monoMs:performance.now(), visible:document.visibilityState==='visible'});
 const gpsOptions = {enableHighAccuracy:true, maximumAge:0, timeout:15000};
 const sessionError = 'Anmeldung nicht bestätigt. Bitte melde dich erneut an.';
+const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbindung und starte erneut.';
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation}: Props) {
@@ -79,6 +81,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     check(true);
     warn('');
     let training: ReturnType<typeof createAccountRouteTraining> | undefined;
+    let slot: RouteTrainingSlot | undefined;
     let watch: number | undefined;
     let timer: number | undefined;
     let assertCurrent: () => void;
@@ -109,7 +112,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (document.visibilityState !== 'visible') { background(); return false; }
       try { assertCurrent(); } catch { reset(sessionError); return false; }
       if (readActiveDuelId(userId) || hasPendingDuelFinish(userId)) { reset(duelError); return false; }
-      return true;
+      return !slot || slot.valid();
     }
     async function identity() {
       const result = await withRequestDeadline(()=>supabase.auth.getUser(), 15000, signal);
@@ -159,6 +162,14 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (data.length) return reset(duelError);
       issue = sessionError;
       if (!await identity() || !valid()) return;
+
+      // A lookup cannot exclude a duel opened concurrently on a second device.
+      // Acquire the session-bound slot before requesting any location data.
+      issue = 'Trainingsplatz nicht verfügbar. Prüfe deine Verbindung und aktive Läufe auf anderen Geräten.';
+      slot = await acquireRouteTrainingSlot(supabase, userId, signal, () => {
+        if (!signal.aborted && current.current === attempt) reset(slotError);
+      });
+      if (!valid()) return;
 
       issue = 'Training konnte nicht gestartet werden. Prüfe Strecke und Standortzugriff.';
       training = createAccountRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
@@ -238,7 +249,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         {failure===duelError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
           <h2 className="rt-format"><Play size={22}/>Solo-Training</h2>}
         <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
-        <p>GPS und Zeit bleiben im Arbeitsspeicher. Keine Rangwertung.</p>
+        <p>Dein Konto wird für das Training reserviert. GPS und Zeit bleiben im Arbeitsspeicher. Keine Rangwertung.</p>
         <label className="rt-verify"><input type="checkbox" checked={confirmed} onChange={event=>{
           agree(event.target.checked);
           if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();

@@ -1,0 +1,196 @@
+// node scripts/qa-account-rankings.mjs dist /tmp/account-rankings
+// Production entry, synthetic sessions, intercepted HTTP only. No writes or live services.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const [dist, output] = process.argv.slice(2)
+assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
+await mkdir(output, {recursive:true})
+const root = resolve(dist)
+const origin = 'http://127.0.0.1:4173'
+const sessionKey = 'sb-runnit-preview-auth-token'
+function account(n, display_name) {
+  const id = '10000000-0000-4000-8000-00000000000'+n
+  const session_id = '20000000-0000-4000-8000-00000000000'+n
+  const payload = Buffer.from(JSON.stringify({sub:id,session_id})).toString('base64url')
+  return {
+    access_token:'header.'+payload+'.sig', refresh_token:'fixture-'+n, expires_at:Math.floor(Date.now()/1000)+3600,
+    user:{id,user_metadata:{display_name},app_metadata:{provider:'email'},aud:'authenticated'}
+  }
+}
+const owner = account(1, 'AeroPilot')
+const neon = account(2, 'NeonRush')
+const sky = account(3, 'Skyline')
+function score(rank_position, runner, metric_value) {
+  return {rank_position, user_id:runner.user.id, username:runner.user.user_metadata.display_name,
+    metric_value, races_count:1, wins_count:1}
+}
+const rpc = '/rest/v1/rpc/list_beta_runnit_records'
+const standings = new Map([
+  [50,[score(1,owner,7020),score(2,sky,7230)]],
+  [60,[]],
+  [100,[score(1,sky,13200),score(1,neon,13900)]], // Duplicate place must never be shown.
+])
+const race = [score(1,neon,8100),score(2,owner,8104),score(3,sky,8420)]
+const distances = []
+let viewer = owner
+let holdFifty = null
+const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const errors = []
+  await context.routeWebSocket('**/*', socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+    }
+    if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+(viewer?.access_token ?? 'preview-not-a-real-key')){
+      if(viewer&&req.method()==='GET'){
+        if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
+        if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:true}]})
+        if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
+        if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
+          url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
+      }
+      if(req.method()==='POST'&&path===rpc){
+        const args=req.postDataJSON()
+        const distance=args.p_distance_m
+        if(new URL(req.frame().url()).pathname==='/home'&&distance===60&&args.p_metric==='times'&&
+          args.p_limit===3&&Object.keys(args).length===3)return route.fulfill({json:race})
+        if(standings.has(distance)&&args.p_limit===100&&args.p_metric==='times'&&Object.keys(args).length===3){
+          distances.push(distance)
+          const json=standings.get(distance)
+          if(distance===50&&holdFifty)await holdFifty.promise
+          return route.fulfill({json})
+        }
+      }
+    }
+    errors.push(req.method()+' '+url.origin+' '+path+' '+req.resourceType())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  async function capture(scene){
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      assert.deepEqual(errors,[])
+    }
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    console.log(scene,'ok')
+  }
+  const board=page.locator('.account-rankings')
+  const rows=board.locator('.soc-row .soc-line[data-rank]')
+  const match=board.locator('.soc-match')
+  const standing=board.locator('.soc-standing')
+  const tabs=board.locator('.soc-tabs button[aria-pressed]')
+  const tab=distance=>tabs.filter({hasText:new RegExp('^'+distance+'\\s*m$','i')})
+  const noComparison=async()=>{
+    assert.equal(await match.count(),0)
+    assert.equal(await board.locator('.soc-versus').count(),0)
+    assert.equal(await standing.count(),0)
+  }
+  await page.goto(origin)
+  await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  await page.goto(origin+'/leaderboard?all=1')
+  await board.locator('.soc-unclaimed').waitFor()
+  assert.equal(distances.at(-1),60)
+  assert.equal(await tabs.count(),3)
+  for(const distance of [50,60,100])assert.equal(await tab(distance).getAttribute('aria-pressed'),String(distance===60))
+  await noComparison()
+  await capture('rankings-empty')
+
+  // A rival visible on Home has opted out by the time the full list arrives.
+  standings.set(60,[score(1,owner,8104),score(2,sky,8420)])
+  await page.goto(origin+'/home?distance=60&mode=solo')
+  await page.locator('.sr-board-title[aria-label*="NeonRush"]').click()
+  await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
+  assert.equal(await match.count(),0)
+  assert.equal(await rows.count(),2)
+  assert.doesNotMatch(await board.textContent(),/NeonRush/)
+  await capture('rankings-unavailable')
+
+  standings.set(60,race)
+  await page.goto(origin+'/leaderboard?distance=60&all=1')
+  await match.filter({hasText:'NeonRush'}).waitFor()
+  assert.match(await match.textContent(),/4\s*ms/)
+  assert.deepEqual(await match.locator('.soc-duo strong').allTextContents(),['8,104 s','8,100 s'])
+  assert.match(await standing.textContent(),/#2/)
+  assert.deepEqual(await rows.evaluateAll(lines=>lines.map(line=>line.dataset.rank)),['1','2','3'])
+  await capture('rankings')
+  const versus=board.locator('.soc-versus[aria-label="Mit Skyline vergleichen"]')
+  await versus.click()
+  await match.filter({hasText:'Skyline'}).waitFor()
+  assert.equal(await versus.getAttribute('aria-pressed'),'true')
+  assert.match(await match.textContent(),/316\s*ms/)
+  await capture('rankings-versus')
+
+  // Hold 50 m while switching again. Neither stale data nor invalid ranks can be displayed.
+  holdFifty=Promise.withResolvers()
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>req.method()==='POST'&&new URL(req.url()).pathname===rpc&&req.postDataJSON().p_distance_m===50),
+      tab(50).click()
+    ])
+    await board.locator('.soc-rank-loading').waitFor()
+    assert.equal(await rows.count(),0)
+    await noComparison()
+    await tab(100).click()
+    await board.getByRole('alert').filter({hasText:'Rangliste konnte nicht geladen werden'}).waitFor()
+  } finally {
+    holdFifty.resolve()
+    holdFifty=null
+  }
+  assert.equal(await board.locator('.soc-unclaimed').count(),0)
+  assert.equal(await rows.count(),0)
+  await noComparison()
+  await capture('rankings-error')
+  standings.set(100,[score(1,sky,13200),score(2,neon,13900)])
+  await board.getByRole('button',{name:/Erneut laden/i}).click()
+  await rows.first().filter({hasText:'Skyline'}).waitFor()
+  assert.equal(await tab(100).getAttribute('aria-pressed'),'true')
+  await noComparison()
+  await tab(50).click()
+  await rows.first().filter({hasText:'AeroPilot'}).waitFor()
+  assert.match(await standing.textContent(),/#1/)
+  assert.equal(distances.at(-1),50)
+  assert.ok(!distances.includes(75))
+
+  await board.locator('a[href="/leaderboard?classic=1"]').click()
+  await page.locator('.arena-tabs').waitFor()
+  assert.equal(await board.count(),0)
+  standings.set(75,[score(1,owner,10210)])
+  await page.goto(origin+'/leaderboard?distance=75&tab=records')
+  const archive=page.locator('.arena-live-board[aria-busy=false]')
+  await archive.locator('.arena-board-row.is-current').filter({hasText:'AeroPilot'}).waitFor()
+  assert.match(await archive.getAttribute('aria-label'),/\(ARCHIV\)/)
+  assert.equal(await page.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'75 M*')
+  assert.equal(await board.count(),0)
+  assert.equal(distances.at(-1),75)
+  await capture('rankings-archive')
+
+  await page.evaluate(key=>localStorage.removeItem(key),sessionKey)
+  viewer=null
+  await page.goto(origin+'/leaderboard?distance=60&all=1')
+  await rows.nth(1).filter({hasText:'AeroPilot'}).waitFor()
+  await noComparison()
+  assert.equal(distances.at(-1),60)
+  await capture('rankings-guest')
+  await context.close()
+  assert.deepEqual(errors,[])
+} finally { await browser.close() }
