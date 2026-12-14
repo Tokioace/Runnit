@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V190 · Zeitkarte auf iOS · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V191 · Stabiler Duellabschluss · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V190
+## Aktueller Prüfstand V191
+
+[1v1 und Bilder](street-qa.md#duellnachweis-ab-v191). Bestätigte Zeiten überstehen fehlerhafte Folgeantworten. V190 bestand fünf GitHub-Workflows inklusive der isolierten SQL-Prüfung. Für die Chatprüfung steht nach vorzeitiger Wiederholungsanzeige ein neuer Lauf aus.
+
+## Prüfstand V190
 
 Auf dem regulären iOS-Trainingspfad öffnet die Karte zuerst eine Vorschau. Erst die zweite Aktion fordert den iOS-Teilen-Dialog an. [Prüfgrenzen](street-qa.md#zeitkarte-ab-v190). Der native Dialog und das finale Bild im Empfänger bleiben auf Geräten zu prüfen.
 

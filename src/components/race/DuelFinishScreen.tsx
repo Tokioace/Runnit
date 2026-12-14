@@ -17,6 +17,7 @@ import { getDuelResults } from '../../db/getDuelResults';
 import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
+import { createDuelFinishEvidence } from '../../lib/duelFinishEvidence';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
 import { withRequestDeadline } from '../../lib/requestDeadline';
@@ -114,6 +115,7 @@ export default function DuelFinishScreen({
     if (isDemo) return;
     let active = true;
     let terminalConfirmed = '';
+    const evidence = createDuelFinishEvidence(targetDistanceM);
     const recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
@@ -133,6 +135,7 @@ export default function DuelFinishScreen({
       }
       if (!duel || (duel.host_user_id !== userId && duel.challenger_user_id !== userId)) {
         // Confirmed absence or loss of membership invalidates the old snapshot.
+        terminalConfirmed = 'unavailable';
         setRows([]);
         setHostId(null);
         setChallengerId(null);
@@ -159,10 +162,23 @@ export default function DuelFinishScreen({
       // Completion is authoritative even if the results request fails or hangs.
       // Allow a local exit while continuing to poll for the two stored times.
       if (duel.status === 'completed') {
+        // A matched RPC can race the server transition and return two times.
+        // Clear that display before announcing completion, retaining the
+        // observed times in evidence for the next consistency check.
+        if (!terminalConfirmed) setRows([]);
         terminalConfirmed = 'completed';
+        if (!evidence.acceptsRace(duel)) {
+          setStatus('completed');
+          setFetchError('Distanz oder Teilnehmer des Rennens sind widersprüchlich.');
+          return;
+        }
         setHostId(duel.host_user_id);
         setChallengerId(duel.challenger_user_id);
         setStatus('completed');
+      }
+      if (duel.status !== 'completed' && (duel.status !== 'matched' || !evidence.acceptsRace(duel))) {
+        setFetchError('Rennstatus, Distanz oder Teilnehmer konnten nicht bestätigt werden.');
+        return;
       }
       const resultsResponse = await getDuelResults(supabase, duelId, recoveryController.signal);
       if (!active) return;
@@ -177,6 +193,10 @@ export default function DuelFinishScreen({
       // Do not replace a confirmed snapshot with contradictory participant rows.
       if (validateDuelResultRows(resultsResponse.data as DuelResultRow[], duel.host_user_id, duel.challenger_user_id) === null) {
         setFetchError('Widersprüchliche Rennergebnisse. Die Anzeige versucht es erneut.');
+        return;
+      }
+      if (!evidence.acceptsTimes(resultsResponse.data)) {
+        setFetchError('Bereits bestätigte Zeiten fehlen oder weichen ab. Erneute Prüfung läuft.');
         return;
       }
       setHostId(duel.host_user_id);
@@ -206,7 +226,7 @@ export default function DuelFinishScreen({
       window.clearInterval(timer);
       stopVisibleRefresh();
     };
-  }, [supabase, duelId, userId, isDemo]);
+  }, [supabase, duelId, userId, isDemo, targetDistanceM]);
 
   const validatedResults = validateDuelResultRows(rows, hostId, challengerId);
   const uniqueResults = validatedResults ?? [];
@@ -267,6 +287,7 @@ export default function DuelFinishScreen({
   };
   const retrySubmission = async () => {
     if (retryBusy || completed || terminalWithoutResult || ownTimeConfirmed) return;
+    if (status !== 'matched' || fetchError || resultDataError) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'retry';
     setRetryBusy(true);
@@ -386,7 +407,8 @@ export default function DuelFinishScreen({
           </p>
         )}
         {(fetchError || resultDataError) && <p className="race-arcade-error" role="alert">{fetchError || resultDataError}</p>}
-        {submissionError && !completed && !terminalWithoutResult && !ownTimeConfirmed && (
+        {submissionError && !completed && !terminalWithoutResult && !ownTimeConfirmed &&
+          status === 'matched' && !fetchError && !resultDataError && (
           <div className="race-arcade-result-retry">
             <p className="race-arcade-error" role="alert">{submissionError}</p>
             <button type="button" onClick={() => { void retrySubmission(); }} disabled={retryBusy || abortBusy}

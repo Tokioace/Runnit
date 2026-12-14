@@ -1,3 +1,4 @@
+import {createDuelFinishEvidence} from '../src/lib/duelFinishEvidence.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -121,7 +122,7 @@ test('malformed optional participant names cannot crash the result display',()=>
 test('contradictory participant snapshots cannot replace confirmed finish rows',()=>{
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
  const start=source.indexOf('if (validateDuelResultRows(resultsResponse.data');
- const end=source.indexOf('setHostId(duel.host_user_id);',start);
+ const end=source.indexOf('if (!evidence.acceptsTimes',start);
  assert.ok(start>=0&&end>start);
  const guard=source.slice(start,end);
  assert.doesNotMatch(guard,/setRows|setStatus|setHostId|setChallengerId/);
@@ -138,32 +139,24 @@ test('contradictory participant snapshots cannot replace confirmed finish rows',
 });
 
 test('confirmed terminal finish states cannot regress to waiting or enable another write',async()=>{
- const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
- const start=source.indexOf("let terminalConfirmed = '';");
- const end=source.indexOf('}, () => {',start);
- assert.ok(start>=0&&end>start);
- const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
- const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','let active = true;'+block);
  const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];
  for(const terminal of ['completed','abandoned']){
-  let next={id:'duel',host_user_id:'host',challenger_user_id:'rival',status:'matched',target_distance_m:60};
-  let status='loading',error=null,shown=[],reads=0,distance;
-  const supabase={from:()=>({select:()=>({abortSignal:()=>({eq:()=>({maybeSingle:async()=>({data:next,error:null})})})})})};
-  const read=createRead(supabase,'duel','host',async()=>{reads++;return {data:rows,error:null};},fn=>fn(new AbortController().signal),validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>{error=x;},x=>{distance=x;});
-  await read();assert.equal(status,'matched');assert.equal(distance,undefined);
-  next={...next,status:terminal};await read();
-  assert.equal(status,terminal);assert.deepEqual(shown,terminal==='completed'?rows:[]);
-  assert.equal(distance,terminal==='completed'?60:undefined);
-  const before=reads;
+  const s=finishHarness();
+  s.results=rows;
+  await s.read();assert.equal(s.status,'matched');assert.equal(s.distance,undefined);
+  s.duel.status=terminal;await s.read();
+  assert.equal(s.status,terminal);assert.deepEqual(s.shown,terminal==='completed'?rows:[]);
+  assert.equal(s.distance,terminal==='completed'?60:undefined);
+  const before=s.reads;
   for(const stale of ['matched','open','unknown',null,terminal==='completed'?'abandoned':'completed']){
-   next={...next,status:stale};await read();
-   assert.equal(status,terminal);
-   assert.equal(reads,before);
-   assert.deepEqual(shown,terminal==='completed'?rows:[]);
-   assert.match(error,/Rennstatus ist widersprüchlich/);
+   s.duel.status=stale;await s.read();
+   assert.equal(s.status,terminal);
+   assert.equal(s.reads,before);
+   assert.deepEqual(s.shown,terminal==='completed'?rows:[]);
+   assert.match(s.error,/Rennstatus ist widersprüchlich/);
   }
-  next={...next,status:terminal};await read();assert.equal(error,null);
-  next=null;await read();assert.equal(status,'unavailable');assert.deepEqual(shown,[]);
+  s.duel.status=terminal;await s.read();assert.equal(s.error,null);
+  s.duel=null;await s.read();assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);
  }
 });
 
@@ -178,7 +171,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
  const end=source.indexOf('const refresh = request.refresh;',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','let active = true;'+block+'return request;');
+ const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','let active = true;'+block+'return request;');
  for(const target of [50,60,100])for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
   const rows=[{user_id:'runner',time_ms:8000},{user_id:'rival',time_ms:9000}];
@@ -203,7 +196,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
    assert.equal(name,'get_duel_results');assert.deepEqual(args,{p_duel_id:'duel'});
    return {abortSignal:signal=>read('results',signal)};
   }};
-  const request=setup(supabase,'duel','runner',bounded,getDuelResults,createFinishRefresh,validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>errors.push(x),x=>distances.push(x));
+  const request=setup(supabase,'duel','runner',bounded,getDuelResults,createFinishRefresh,validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>errors.push(x),x=>distances.push(x),createDuelFinishEvidence,target);
   const first=request.refresh();
   await started;
   assert.equal(status,stalled==='results'?'completed':'loading');
@@ -234,9 +227,9 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
  const end=source.indexOf('  const validatedResults =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh','refreshResults',block);
+ const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh','refreshResults','createDuelFinishEvidence','targetDistanceM',block);
  for(const stalled of ['status','results']){
-  const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival'};
+  const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:60};
   const calls=[],changes=[],listeners=new Map();
   let release,markStarted,child,cleanup;
   const started=new Promise(resolve=>{markStarted=resolve;});
@@ -251,7 +244,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
   const events={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
   const setter=key=>value=>changes.push([key,value]);
   const refreshResults={};
-  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh,refreshResults);
+  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh,refreshResults,createDuelFinishEvidence,60);
   await started;
   const queued=listeners.get('online');queued();
   assert.equal(typeof refreshResults.current,'function');
@@ -282,4 +275,79 @@ test('a receipt must wait for the fresh read behind an older poll',async()=>{
  await Promise.all([checks,poll]);
  assert.equal(recovered,2);
  assert.equal(reads.length,2);
+});
+
+function finishHarness(target=60) {
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ const start=source.indexOf("let terminalConfirmed = '';");
+ const end=source.indexOf('}, () => {',start);
+ assert.ok(start>=0&&end>start);
+ const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
+ const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','let active = true;'+block);
+ const state={duel:{id:'duel',host_user_id:'host',challenger_user_id:'rival',status:'matched',target_distance_m:target},
+   status:'loading',error:null,shown:[],reads:0,results:[]};
+ const supabase={from:()=>({select:()=>({abortSignal:()=>({eq:()=>({maybeSingle:async()=>({data:state.duel,error:null})})})})})};
+ state.read=createRead(supabase,'duel','host',async()=>{
+   state.reads++;
+   return state.rpc ? state.rpc() : {data:state.results,error:null};
+ },fn=>fn(new AbortController().signal),validateDuelResultRows,x=>{state.shown=x;},x=>{state.host=x;},x=>{state.rival=x;},
+   x=>{state.status=x;},x=>{state.error=x;},x=>{state.distance=x;},createDuelFinishEvidence,target);
+ return state;
+}
+
+test('a matched pair cannot become a win on a mismatched completion or a stalled final read',async()=>{
+ const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];
+ for (const conflict of [{target_distance_m:100},{target_distance_m:undefined},{target_distance_m:'60'},
+   {host_user_id:'rival',challenger_user_id:'host'},{challenger_user_id:'substitute'}]){
+  const s=finishHarness();
+  s.results=rows;
+  await s.read();
+  assert.deepEqual(s.shown,rows);
+  const valid={...s.duel,status:'completed'};
+  s.duel={...valid,...conflict};
+  await s.read();
+  assert.equal(s.status,'completed');assert.deepEqual(s.shown,[]);assert.ok(s.error);assert.equal(s.reads,1);
+  s.duel=valid;
+  await s.read();
+  assert.deepEqual(s.shown,rows);assert.equal(s.distance,60);assert.equal(s.error,null);
+ }
+ const s=finishHarness();
+ s.results=rows;await s.read();
+ s.duel.status='completed';
+ let release,started;
+ const reading=new Promise(resolve=>{started=resolve;});
+ s.rpc=()=>new Promise(resolve=>{release=resolve;started();});
+ const request=s.read();await reading;
+ assert.equal(s.status,'completed');assert.deepEqual(s.shown,[]);assert.equal(s.distance,undefined);
+ release({error:{message:'timeout'}});await request;
+ assert.deepEqual(s.shown,[]);assert.ok(s.error);
+});
+
+test('stored times cannot be erased, spliced or changed by later reads, including archive recovery',async()=>{
+ for (const target of [50,60,100,75]) {
+  const s=finishHarness(target);
+  const a={user_id:'host',time_ms:9000}, b={user_id:'rival',time_ms:10000};
+  s.results=[a];await s.read();
+  for (const rows of [[],[b],[{...a,time_ms:11000}]]) {
+   s.results=rows;await s.read();assert.deepEqual(s.shown,[a]);assert.ok(s.error);
+  }
+  s.duel.status='completed';
+  s.results=[b];await s.read();assert.deepEqual(s.shown,[]);assert.ok(s.error);
+  s.results=[a,b];await s.read();assert.equal(s.error,null);assert.equal(s.distance,target);
+  for(const rows of [[],[a],[b],[{...a,time_ms:11000},b],[a,{...b,time_ms:9000}]]){
+   s.results=rows;await s.read();assert.deepEqual(s.shown,[a,b]);assert.ok(s.error);
+  }
+  s.results=[b,{...a,trace_complete:true}];await s.read();
+  assert.equal(s.error,null);assert.deepEqual(s.shown,s.results);
+  s.duel.host_user_id='replacement';await s.read();
+  assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);
+ }
+});
+
+test('unconfirmed or invalid reads cannot enable a new write or declare a fractional result',()=>{
+ const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
+ assert.match(source,/if \(status !== 'matched' \|\| fetchError \|\| resultDataError\) return;/);
+ assert.match(source,/status === 'matched' && !fetchError && !resultDataError && \(/);
+ for (const time_ms of [0.9,8000.5,Number.MAX_SAFE_INTEGER+1])
+  assert.equal(validateDuelResultRows([{user_id:'host',time_ms}],'host','rival'),null);
 });

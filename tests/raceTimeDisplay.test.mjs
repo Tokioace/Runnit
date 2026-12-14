@@ -43,3 +43,17 @@ test('duel photo finishes remain distinguishable on both screens', async () => {
   assert.deepEqual(duelComparison(10000,10000), {mine:'10,00 s',rival:'10,00 s',gap:null});
   assert.deepEqual(duelComparison(12235,10000), {mine:'12,24 s',rival:'10,00 s',gap:'2,24 s'});
 });
+
+test('displayed 1v1 margins match both finish times across rounding boundaries', async () => {
+  const {duelComparison, comparisonSeconds} = await import('../src/lib/raceTimeDisplay.ts');
+  assert.deepEqual(duelComparison(10004,10015), {mine:'10,004 s',rival:'10,015 s',gap:'11 ms'});
+  assert.deepEqual(duelComparison(10011,10000), {mine:'10,011 s',rival:'10,000 s',gap:'11 ms'});
+  assert.deepEqual(duelComparison(11015,10004), {mine:'11,015 s',rival:'10,004 s',gap:'1,011 s'});
+  assert.equal(comparisonSeconds(11015,10004)(11015),'11,015 s');
+  assert.equal(comparisonSeconds(11015,null)(11015),'11,02 s');
+  const millis = s => Math.round(parseFloat(s.replace(',','.')) * (s.endsWith(' ms') ? 1 : 1000));
+  for (let a=9995; a<10005; a++) for (let b=9990; b<=11020; b++) {
+    const {mine,rival,gap}=duelComparison(a,b);
+    assert.equal(Math.abs(millis(mine)-millis(rival)),gap===null?0:millis(gap));
+  }
+});

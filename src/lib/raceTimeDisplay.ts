@@ -21,10 +21,17 @@ export function formatRaceClock(ms: number) {
 
 /** Duo displays share a precision. A photo finish must not look like a tie.
  * The gap is computed from stored times, never rounded string differences. */
+export function comparisonSeconds(mine: number, rival: number | null, gapInMs = false) {
+  const gap = rival === null ? 0 : Math.abs(mine - rival);
+  const precise = rival !== null && gap > 0 && (gap < 10 ||
+    (gapInMs && gap % 10 !== 0) ||
+    Math.abs(raceCentiseconds(mine) - raceCentiseconds(rival)) !== raceCentiseconds(gap));
+  return (ms: number) => (precise ? (ms / 1000).toFixed(3) : formatRaceSeconds(ms)).replace('.', ',') + ' s';
+}
+
 export function duelComparison(mine: number, rival: number) {
   const gap = Math.abs(mine - rival);
-  const close = gap > 0 && gap < 10;
-  const seconds = (ms: number) => (close ? (ms / 1000).toFixed(3) : formatRaceSeconds(ms)).replace('.', ',') + ' s';
+  const seconds = comparisonSeconds(mine, rival, gap < 1000);
   return {
     mine: seconds(mine), rival: seconds(rival),
     gap: gap === 0 ? null : gap < 1000 ? gap + ' ms' : seconds(gap)

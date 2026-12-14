@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { SprintDistance } from '../../lib/sprintDistance';
-import { formatRaceSeconds, raceCentiseconds } from '../../lib/raceTimeDisplay';
+import { comparisonSeconds } from '../../lib/raceTimeDisplay';
 import { raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import { announce, announcerEnabled } from '../../street/motion/announcer';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
@@ -25,10 +25,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const win=opponent!==null && ms<opponent;
   const kind=interrupted ? undefined : win ? 'win' : opponent===null ? 'finish' : undefined;
   const heading=opponent===null ? 'Im Ziel' : win ? 'Sieg!' : delta ? 'Niederlage' : 'Gleichstand';
-  // Independent rounding of finish times can otherwise contradict the displayed margin.
-  const precise=opponent!==null && delta>0 && (delta<10 ||
-    Math.abs(raceCentiseconds(ms)-raceCentiseconds(opponent))!==raceCentiseconds(delta));
-  const time=(value:number)=>(precise ? (value/1000).toFixed(3) : formatRaceSeconds(value)).replace('.',',')+' s';
+  const time=comparisonSeconds(ms,opponent);
   const margin=delta<10 ? delta+' ms' : time(delta);
   const focus=opponent===null ? '' : !delta ? 'Auf die Millisekunde gleich' :
     margin+(win?' Vorsprung':' Rückstand');
