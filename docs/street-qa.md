@@ -380,3 +380,11 @@ Der neue Vertrag sieht bis zu zwölf Personen und acht Crews einschließlich Ein
 Vor einem echten Einsatz sind die implizite Bestätigung gegenseitiger Kontakte bei erfolgreicher Einladung, Moderation und Meldung von Crew-Namen nach Beitritt sowie Bereinigung abgelaufener Sperren zu prüfen. Die Crew-Funktion ist im realen Backend nicht freigeschaltet. Der direkte private Chat bleibt separat abgesichert. Crew-Chat, Gruppenplanung und Crew-Rangliste folgen getrennt.
 
 Beide Web-Builds, TypeScript, 2.053 lokale Tests in 360 Dateien, 45 iOS-Projektprüfungen und zehn paketierte API-Tests im Prozess bestanden. Keine Geräte- oder Serverfreigabe.
+
+## Startseite und Bildvergleich ab V213
+
+[Home bei 390 und 320 Pixeln Breite](review/v213-home.webp) zeigt je Zeile die Referenz, V211 und V213. Die Rivalenkachel öffnet bei leerem Postfach die private Terminübersicht. Meldungen führen weiter zu den Kontakten. Das Plus öffnet die Crews, ohne deren Daten bereits auf Home anzufordern. Die Tür des Haus-Symbols erhält auch auf `/home` die Füllung aus V172.
+
+[Messprotokoll der 20 Browserbilder](review/v213-pixels.json) über `node scripts/qa-v172-parity.mjs REFERENZ STREET STUDIO` mit ImageMagick und den Ausgaben von `qa-v172-reference.mjs`, `qa-account-street.mjs` und `qa-account-studio.mjs`. Chromium 156, reduzierte Bewegung, leeres synthetisches Konto. Jedes RGBA-Pixel der PNGs wird in Originalgröße gezählt. Home mit 60 m, Sprint Solo, Ghost und 1v1, Titel und erste Creator-Ansicht waren in beiden Größen identisch. Zweites Modell bei 320, Einstellungen, Profil und Tutorial zeigen Unterschiede. Der reguläre Profilweg führt zu Kontoschutz statt Demowelt. Keine Folgerung zu anderen Zuständen, Animation, iOS oder sportlicher Qualität. Beide Builds, TypeScript, 2.053 lokale Tests, 45 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden.
+
+Die [isolierte SQL-Prüfung V212](https://github.com/Tokioace/Runnit/actions/runs/49265181478) bestätigte Rollen, Kapazität, Kontolöschung, Kontaktverlust und Sitzungen. `test_rival_crews_race.sh` ergänzt den Test um konkurrierende Einladungen und Sitzungswiderruf beim Warten im Wegwerf-Container.

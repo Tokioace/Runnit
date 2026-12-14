@@ -230,6 +230,9 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
   const takeover = inbox?.notices?.[0];
   const alerts = account && userId ? accountAlerts ?? 0 : unread + (inbox?.invites.length ?? 0) + (inbox?.notices?.length ?? 0);
+  const rivals = account && userId
+    ? alerts ? '/rivals?tab=contacts' : '/rivals?tab=calendar'
+    : '/rivals';
   const best = profile?.records[distance];
   const speed = profile?.speeds ? profile.speeds[distance]
     : profile?.distance === distance ? profile.dna.speed : null;
@@ -255,8 +258,8 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
               <path fill="#fff" d="M29 70 31 79 47 80 31 82 29 92 27 82 12 80 27 79Z"/>
             </svg>
             <Wordmark />
-            <Link to={guest ? '/register' : account ? '/rivals' : userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon"
-              aria-label={guest ? 'Registrieren' : account ? 'Rivalen' : userId ? 'Crew finden' : 'Anmelden'}>
+            <Link to={guest ? '/register' : userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon"
+              aria-label={guest ? 'Registrieren' : userId ? 'Crew finden' : 'Anmelden'}>
               <UserRoundPlus aria-hidden />
             </Link>
           </div>
@@ -293,12 +296,12 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
               <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>
             </div>
           </section>
-          <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : account && alerts ? '/rivals?tab=contacts' : '/rivals'}
+          <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals}
             data-art={pending ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
-            <strong>{next ? next.title : takeover ? takeover.name : alerts ? (account && alerts>99?'99+':alerts)+' neu' : account ? 'Duelle' : 'Deine Crew'}</strong>
-            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : account ? 'Zur Bilanz' : 'Duell planen'}</p>
+            <strong>{next ? next.title : takeover ? takeover.name : alerts ? (account && alerts>99?'99+':alerts)+' neu' : guest ? 'Duelle' : 'Deine Crew'}</strong>
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : 'Duell planen'}</p>
             {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"

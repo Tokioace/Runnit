@@ -183,7 +183,7 @@
 .aero-dock a[aria-current]:last-child::before {
   transform:none;border-radius:19px 27px 27px 12px
 }
-.aero-dock a[aria-current][href$="/"] svg path:first-child {fill:currentColor}
+.aero-dock a[aria-current]:is([href$="/"],[href$="/home"]) svg path:first-child {fill:currentColor}
 .aero-dock :is(a,.city-toggle) span {max-width:100%;overflow-wrap:anywhere}
 .aero-dock .city-toggle {color:#bffaff;font:inherit}
 .aero-dock .city-toggle svg {stroke:var(--aero-cyan)}

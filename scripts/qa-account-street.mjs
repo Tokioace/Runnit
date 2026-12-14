@@ -28,6 +28,7 @@ try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors = []
+  const socialReads = []
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -43,6 +44,25 @@ try {
         if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
+      }
+      if(req.method()==='POST'&&path.startsWith('/rest/v1/rpc/rival_')){
+        const name=path.split('/').at(-1)
+        const common={p_user_id:owner.user.id}
+        const list={...common,p_action:'list',p_peer_id:null,p_version:null}
+        const reads={
+          rival_contacts:[list,{ok:true,contacts:[]}],
+          rival_calendar:[common,{ok:true,entries:[]}],
+          rival_crews:[{...list,p_crew_id:null,p_revision:null,p_title:null},{ok:true,crews:[]}]
+        }
+        if(Object.hasOwn(reads,name)){
+          const [contract,json]=reads[name]
+          try{assert.deepEqual(req.postDataJSON(),contract)}catch{
+            errors.push('Unexpected action '+name)
+            return route.abort()
+          }
+          socialReads.push(name)
+          return route.fulfill({json})
+        }
       }
       if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_runnit_records'&&
         [50,60,100].includes(req.postDataJSON().p_distance_m))return route.fulfill({json:[]})
@@ -78,7 +98,29 @@ try {
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
   assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
   assert.equal(await page.locator('.sr-welcome progress').getAttribute('value'),'0')
+  assert.ok(await page.locator('.aero-dock a[aria-current=page] svg path:first-child').evaluate(el=>{
+    const style=getComputedStyle(el)
+    return style.fill===style.color && style.fill!=='none'
+  }),'The active Home icon should have the original filled door')
   await capture('home')
+  const crew=page.getByRole('link',{name:'Crew finden',exact:true})
+  const planning=page.locator('a.sr-rivals')
+  assert.equal(await crew.getAttribute('href'),'/rivals?tab=crew')
+  assert.equal(await planning.getAttribute('href'),'/rivals?tab=calendar')
+  assert.equal(await planning.locator('strong').textContent(),'Deine Crew')
+  assert.equal(await planning.locator('p').textContent(),'Duell planen')
+  assert.deepEqual(socialReads,[],'Home cannot prefetch private rosters or appointments')
+  await crew.click()
+  await page.getByRole('textbox',{name:'Crew-Name'}).waitFor()
+  assert.deepEqual(socialReads,['rival_crews'])
+  await page.goBack()
+  await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+  await planning.click()
+  await page.getByRole('heading',{name:'Noch keine Termine'}).waitFor()
+  assert.deepEqual(socialReads,['rival_crews','rival_contacts','rival_calendar'])
+  await page.goBack()
+  await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+  assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
   await page.locator('.sr-action .aero-cta').click()
   for(const mode of ['solo','ghost','live']){
     if(mode!=='solo')await page.getByRole('group',{name:'Rennmodus'}).locator('button').nth(mode==='ghost'?1:2).click()
