@@ -14,10 +14,13 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
   const recent = [
     ...duels.map(r=>({id:r.id, distance:r.distanceM, ms:r.timeMs, mode:'duel', at:Date.parse(r.occurredAt)})),
     ...solo.map(g=>({id:g.id,distance:g.target_distance_m,ms:g.elapsed_ms!,mode:'ghost',at:Date.parse(g.created_at)})),
-  ].sort((a,b)=>a.at-b.at);
+  ].sort((a,b)=>b.at-a.at);
   const records: Record<number, number> = {};
   let improved = false;
-  for (const row of recent) {
+  // Keep equal timestamps in the same order as Meine Rennen. Only walk
+  // backwards to reconstruct improvements from the oldest result.
+  for (let i=recent.length-1; i>=0; i--) {
+    const row=recent[i];
     if (row.ms < records[row.distance]) improved = true;
     records[row.distance] = Math.min(row.ms,records[row.distance] ?? Infinity);
   }
@@ -36,7 +39,6 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
   );
   // The profile opens on the latest active discipline, even if a historical
   // finish was imported later. Preserve the original 100 m empty state.
-  recent.reverse();
   const last = recent.find(row=>isSprintDistance(row.distance));
   const distance = isSprintDistance(last?.distance) ? last.distance : 100;
   const metrics = {50:performance(50),60:performance(60),100:performance(100)};

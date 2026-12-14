@@ -61,3 +61,11 @@ test('archive-only, incomplete and future runs never select a new discipline',()
   assert.equal(data.dna.speed,null)
   assert.equal(accountSprintProfile([],[],now).distance,100)
 })
+test('equal timestamps keep the same source order as the history ledger',()=>{
+  const rows=[solo('first',8200,1),solo('second',7900,1),solo('third',6900,1,50)]
+  const profile=accountSprintProfile([],rows,now)
+  assert.equal(profile.distance,60)
+  assert.deepEqual(profile.recent.map(r=>r.id),['first','second','third'])
+  assert.equal(profile.records[60],7900)
+  assert.equal(profile.medals.find(m=>m.id==='record').earned,false)
+})

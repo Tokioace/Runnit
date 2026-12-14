@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier,context,next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !/\.(css|tsx?)$/.test(specifier)) {
-      specifier += /\/(Award|Runner|FormGraph|DnaRadar|shared)$/.test(specifier) ? '.tsx' : '.ts';
+      specifier += /\/(Award|Runner|FormGraph|DnaRadar|RankingUI|shared)$/.test(specifier) ? '.tsx' : '.ts';
     }
     return next(specifier,context);
   },
@@ -104,4 +104,19 @@ test('Account DNA hides prior measurements while loading, on failure and after s
     assert.match(html,expected);
     assert.doesNotMatch(html,/FIRST WIN|Testpilot|100 XP/);
   }
+});
+
+test('private DNA links keep exact finishes distinct and never put identities in the address',()=>{
+  const ghostSessions=[solo('private-1',1,8123,60),solo('private-2',2,8124,60),solo('private-3',3,12340,75)];
+  const html=render('tab=history',{ghostSessions,races:[duel]},{sessionSignal:new AbortController().signal});
+  assert.match(html,/href="\/stats\?distance=60"/);
+  assert.match(html,/href="\/stats\?distance=100"/);
+  assert.match(html,/Archivzeit über 75 m anzeigen, 12,34 s/);
+  assert.match(html,/Training · 60 m/);
+  assert.match(html,/1v1 · 100 m/);
+  assert.match(html,/8,123 s/);
+  assert.match(html,/8,124 s/);
+  assert.equal((html.match(/class="soc-line"/g)||[]).length,4);
+  assert.equal((html.match(/href="\/stats\?history=1"/g)||[]).length,6);
+  assert.doesNotMatch(html,/distance=75|distance=50|private-[123]|historyTicket|personalRun/);
 });

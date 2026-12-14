@@ -1,8 +1,12 @@
 import { pinRouteAward, routeAward } from '../lib/accountRouteHistory';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowLeft, Gauge, History, Medal, Pin, PinOff, RefreshCw, Timer, Trophy, Zap } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Activity, ArrowLeft, ChevronRight, Gauge, History, Medal, Pin, PinOff, Play, RefreshCw, Timer, Trophy, Zap } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import type { MouseEvent } from 'react';
+import { historySelection } from '../lib/historySelection';
+import { closestTimeGap } from '../street/resultPrecision';
+import { comparisonTime } from '../street/social/RankingUI';
 import { accountSprintProfile } from '../lib/accountSprintProfile';
 import { profilePerformance } from '../lib/profilePerformance';
 import { formatRaceTime, type RaceHistoryItem, type StoredGhostSession } from '../lib/runnerHistory';
@@ -145,7 +149,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
               <p className="soc-note">Konstanz ab drei Läufen im Diagramm. Duellsiege über alle Distanzen.</p>
             </section>
           </>}
-          {tab==='history' && <HistoryPanel profile={profile}/>}
+          {tab==='history' && <HistoryPanel profile={profile} session={sessionSignal}/>}
           {tab==='awards' && <section className="aero-glass soc-awards">
             <h2><Medal size={22}/>{profile.medals.every(m=>m.earned)?'Alle Medaillen gesammelt':
               'Noch '+(100-profile.xp%100)+' XP bis Level '+(profile.level+1)}</h2>
@@ -182,25 +186,52 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
   </main>;
 }
 
-function HistoryPanel({profile}: {profile:Profile}) {
+function HistoryPanel({profile,session}: {profile:Profile;session?:AbortSignal}) {
+  const navigate=useNavigate();
+  const gaps=new Map<number,number>(RECORDED_DISTANCES.map(d=>[d,closestTimeGap(
+    profile.recent.filter(r=>r.distance===d).map(r=>r.ms)
+  )]));
+  type Row=Profile['recent'][number];
+  function open(row:Row) {
+    return (event:MouseEvent<HTMLAnchorElement>)=>{
+      if(!session || event.defaultPrevented || event.button!==0 || event.altKey || event.metaKey ||
+        event.ctrlKey || event.shiftKey)return;
+      event.preventDefault();
+      const state=historySelection(session,row.mode,row.id);
+      if(state)navigate('/stats?history=1',{state});
+    };
+  }
   return <>
-    <section className="aero-glass soc-best">
+    <section className="aero-glass soc-best" aria-label="Bestzeiten">
       <h2><Trophy size={20}/>Bestzeiten</h2>
       <dl className="soc-metrics">
-        {RECORDED_DISTANCES.map(d=>(d!==75 || !!profile.records[d]) && <div key={d}>
-          <dt>{d} m{d===75?' · Archiv':''}</dt><dd>{formatRaceTime(profile.records[d])}</dd>
-        </div>)}
+        {RECORDED_DISTANCES.map(d=>{
+          const best=profile.records[d];
+          if(d===75 && !best)return null;
+          const record=best && profile.recent.find(r=>r.distance===d && r.ms===best);
+          const time=record && comparisonTime(record.ms,gaps.get(d)??0);
+          return <div key={d}>
+            <dt>{d} m{d===75?' · Archiv':''}</dt>
+            <dd>{record?<Link to={d===75?'/stats?history=1':'/stats?distance='+d}
+              onClick={d===75?open(record):undefined}
+              aria-label={(d===75?'Archivzeit':'Bestzeit')+' über '+d+' m anzeigen, '+time}>
+              {time}<ChevronRight size={16} aria-hidden/>
+            </Link>:'—'}</dd>
+          </div>;
+        })}
       </dl>
     </section>
     <section className="aero-glass soc-recent">
       <h2><History size={21}/>Letzte Läufe<Link to="/stats?history=1">Alle</Link></h2>
       {!profile.recent.length && <p>Hier erscheinen deine abgeschlossenen Läufe.</p>}
-      {profile.recent.slice(0,8).map(r=><div key={r.mode+r.id} className="soc-line">
+      {profile.recent.slice(0,8).map(r=><Link key={r.mode+r.id} className="soc-line"
+        to="/stats?history=1" onClick={open(r)}>
         <i className="soc-split" data-mode={r.mode} aria-hidden/>
-        <div className="soc-grow"><b>{r.mode==='duel'?'1v1':'Solo'} · {r.distance} m{r.distance===75?' · Archiv':''}</b>
+        <div className="soc-grow"><b>{r.mode==='duel'?'1v1':'Training'} · {r.distance} m{r.distance===75?' · Archiv':''}</b>
           <small>{date.format(r.at)}</small></div>
-        <strong>{formatRaceTime(r.ms)}</strong>
-      </div>)}
+        <strong>{comparisonTime(r.ms,gaps.get(r.distance)??0)}</strong>
+        <Play size={16} fill="currentColor" aria-hidden/>
+      </Link>)}
     </section>
   </>;
 }
