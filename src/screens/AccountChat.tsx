@@ -319,6 +319,7 @@ export default function AccountChat({userId,session,peer}:Props) {
       </div>
       {limit && <p role="status">{limit}</p>}
       {before.current ? <button className="aero-button" disabled={busy} onClick={()=>changePage()}>Zum aktuellen Chat</button>
+        : pending.current && busy ? <p role="status">Nachrichten werden abgeglichen …</p>
         : pending.current ? <div className="ar-retry">
           <p role="status">Noch keine Bestätigung in den letzten Nachrichten.</p>
           <button className="aero-button" disabled={busy} onClick={()=>{interruptPoll();void reload();}}>Status neu prüfen</button>

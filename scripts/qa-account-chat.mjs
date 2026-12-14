@@ -46,7 +46,7 @@ append('Gute Idee!',me)
 append('Danach starten wir mit 60 m.',me)
 append(latest)
 
-let fault,hold,denied=false,reporting=false,gateReady,expectedReport
+let fault,hold,holdSend,denied=false,reporting=false,gateReady,expectedReport
 const blocked={...peer,version:uuid(5),state:'blocked'}
 async function chat(route,args){
   assert.equal(gateReady,true,'Messages requested before the reporting check')
@@ -67,6 +67,7 @@ async function chat(route,args){
   const text=replies[Math.min(sends.length,2)]
   assert.deepEqual(args,{...pair,p_action:'send',p_text:text,p_client_id:client,p_before:null})
   sends.push(client)
+  if(holdSend)await holdSend.promise
   const lost=fault
   fault=undefined
   if(lost==='before')return route.abort('connectionreset')
@@ -190,11 +191,27 @@ try {
   const submit=async(index,loss)=>{
     fault=loss
     await input.fill(replies[index])
-    await button('Senden').click()
-    if(loss)await button('Status neu prüfen').waitFor()
-    else await message(replies[index]).waitFor()
-    assert.equal(sends.length,index+1)
+    if(loss)holdSend=Promise.withResolvers()
+    try {
+      await button('Senden').click()
+      if(loss){
+        // While the POST is unresolved, no retry control should appear.
+        await thread.getByRole('status').filter({hasText:'Nachrichten werden abgeglichen'}).waitFor()
+        assert.equal(await button('Status neu prüfen').count(),0)
+        assert.equal(await button('Erneut senden').count(),0)
+      }
+    } finally {
+      holdSend?.resolve()
+      holdSend=undefined
+    }
+    if(loss){
+      await thread.getByRole('alert').filter({hasText:'Versand nicht bestätigt'}).waitFor()
+      assert.equal(await button('Status neu prüfen').isEnabled(),true)
+      assert.equal(await button('Erneut senden').count(),0)
+    } else await message(replies[index]).waitFor()
     assert.deepEqual(errors,[])
+    assert.equal(sends.length,index+1)
+    assert.equal(history.filter(row=>row.sender_id===me&&row.text===replies[index]).length,loss==='before'?0:1)
   }
   await submit(0)
   await submit(1,'after')
