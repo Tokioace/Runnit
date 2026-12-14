@@ -3,6 +3,7 @@ import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
+import type { RivalCrew } from '../db/rivalCrews';
 import type { RivalContact } from '../db/rivalContacts';
 import { rivalMessages, RivalMessageLimit, RivalMessagesDenied, RivalMessagesUnavailable, validRivalText, type RivalMessage } from '../db/rivalMessages';
 import { reportRivalMessage, rivalReportingAvailable, type RivalReportReason } from '../db/rivalReporting';
@@ -27,8 +28,9 @@ export function ReportForm({message,cancel,submit}:ReportFormProps) {
   return <AccountReport text={message.text} cancel={cancel} submit={submit}/>;
 }
 
-export function ChatLog({messages,userId,peer,report}:{messages:RivalMessage[];userId:string;peer:RivalContact;
-  report?:(message:RivalMessage)=>void}) {
+type Conversation={messages:readonly RivalMessage[];userId:string;report?:(message:RivalMessage)=>void}
+  & ({peer:RivalContact;crew?:never}|{peer?:never;crew:RivalCrew});
+export function ChatLog({messages,userId,peer,crew,report}:Conversation) {
   const portrait = useId();
   if (!messages.length) return <div className="soc-hello">
     <MessageSquare size={34} aria-hidden/><b>Noch keine Nachrichten.</b>
@@ -39,14 +41,16 @@ export function ChatLog({messages,userId,peer,report}:{messages:RivalMessage[];u
     </svg>
     {messages.slice().reverse().map(message=>{
       const mine = message.sender_id===userId;
+      const author=peer ?? crew.members.find(m=>m.id===message.sender_id && m.state!=='invited');
+      if(!mine && author?.id!==message.sender_id)return null;
       return <article className={mine?'soc-post own':'soc-post'} key={message.id}>
         <div className="ar-author">
           {mine?<svg className="soc-badge" aria-hidden viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>:
-            <RaceCrest className="soc-badge" name={peer.name}/>}
-          <bdi>{mine?'Du':peer.name}</bdi>
+            <RaceCrest className="soc-badge" name={author?.name ?? 'Runner'}/>}
+          <bdi>{mine?'Du':author?.name}</bdi>
           <time dateTime={message.sent_at}>{stamp.format(new Date(message.sent_at))}</time>
         </div>
-        {!mine && message.sender_id===peer.id && report && <button type="button" className="soc-report"
+        {!mine && report && <button type="button" className="soc-report"
           aria-label="Nachricht melden" onClick={()=>report(message)}><Flag size={17} aria-hidden/></button>}
         <div className="soc-text soc-message" dir="auto">{message.text}</div>
       </article>;

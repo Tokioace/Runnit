@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V216 · Crew-Namen melden · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V217 · Crew-Chat · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V216
+## Aktueller Prüfstand V217
+
+[Gruppenunterhaltung](street-qa.md#crew-chat-ab-v217) mit bestätigter Mitgliedschaft, Verlauf und Meldung im regulären Einstieg. Offline mit synthetischen Konten geprüft. Lesezugriff, Versand und Meldung benötigen serverseitige Freigaben. Kein Livebetrieb.
+
+## V216
 
 [Geschützte Anzeige von Crew-Namen](street-qa.md#crew-namen-melden-ab-v216) im regulären Konto. Meldeweg und gemeinsame Sperre im isolierten Kandidaten. Das Freigabefenster für die Moderation bleibt geschlossen.
 

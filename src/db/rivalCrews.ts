@@ -249,3 +249,14 @@ export async function reportRivalCrew(client:SupabaseClient,scope:Scope,
   if(typeof result!=='boolean')throw failed();
   return result;
 }
+
+// Chat must refer to an actual participant from the latest authenticated
+// roster, including when a login changes between proof and dispatch.
+export function isCurrentCrew(client:SupabaseClient,{userId,session,signal}:Scope,
+  crew:RivalCrew,active?:Parameters<Binding['auth']['update']>[0]):boolean {
+  const binding=sessions.get(session);
+  if(!binding || session.aborted || !signal || signal.aborted || binding.pending ||
+      binding.client!==client || binding.userId!==userId || !binding.identity || binding.identity.aborted ||
+      !binding.latest?.crews.has(crew) || (crew.role!=='owner' && crew.role!=='member'))return false;
+  return active===undefined || binding.auth.update(active)===binding.identity;
+}

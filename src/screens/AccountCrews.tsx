@@ -1,11 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crown, Flag, LockKeyhole, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown, Flag, LockKeyhole, MessageCircle, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
 import { rivalContacts, type RivalContact } from '../db/rivalContacts';
 import { reportRivalCrew, rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle,
   type RivalCrew, type RivalCrewCommand } from '../db/rivalCrews';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { supabase } from '../lib/supabaseClient';
 import type { RivalReportReason } from '../db/rivalReporting';
+import AccountCrewChat from './AccountCrewChat';
 import AccountReport from './AccountReport';
 import AccountSocial from './AccountSocial';
 import '../styles/accountCrews.css';
@@ -22,7 +23,7 @@ function question(choice:Decision) {
     case 'remove': return <>Möchtest du <bdi>{crew.members.find(m=>m.id===choice.peerId)?.name}</bdi> aus der Crew oder der Einladungsliste entfernen? {next}</>;
     case 'leave': return 'Möchtest du die Crew verlassen? Für die Rückkehr brauchst du eine neue Einladung. '+next;
     case 'disband': return 'Möchtest du die Crew für alle auflösen? Alle Mitgliedschaften und Einladungen enden. '+next;
-    case 'accept': return 'Möchtest du beitreten? Die anderen Mitglieder sehen deinen Namen. Du siehst dann die anderen Mitglieder. Crew-Namen erscheinen nur bei aktiver Moderation.';
+    case 'accept': return 'Möchtest du beitreten? Die anderen Mitglieder sehen deinen Namen. Du siehst dann die anderen Mitglieder und frühere Chatbeiträge. Auch spätere Mitglieder können deine Beiträge lesen. Crew-Namen erscheinen nur bei aktiver Moderation.';
     case 'decline': return 'Möchtest du diese Einladung ablehnen? '+next;
   }
 }
@@ -60,8 +61,8 @@ function Directory({crews,open,submit}:{crews:readonly RivalCrew[];open:(crew:Ri
   </>;
 }
 
-function Detail({crew,userId,session,back,ask,report}:Props & {
-  crew:RivalCrew;back:()=>void;report:()=>void;ask:(choice:Decision)=>void;
+function Detail({crew,userId,session,back,ask,report,openChat}:Props & {
+  crew:RivalCrew;back:()=>void;report:()=>void;openChat:()=>void;ask:(choice:Decision)=>void;
 }){
   const owner=crew.role==='owner';
   const [contacts,show]=useState<readonly RivalContact[]|null>();
@@ -81,6 +82,8 @@ function Detail({crew,userId,session,back,ask,report}:Props & {
     </div>
     <section className="aero-glass">
       <h2><UsersRound size={20} aria-hidden/><bdi>{crew.title}</bdi></h2>
+      {crew.role!=='invited' && crew.members.filter(m=>m.state!=='invited').length>1 &&
+        <button className="aero-cta" onClick={openChat}><MessageCircle size={20} aria-hidden/>Crew-Chat</button>}
       {crew.members.map(m=><div className="soc-line crew-runner" key={m.id}>
         {m.state==='owner'?<Crown size={18} aria-hidden/>:<UsersRound size={18} aria-hidden/>}
         <span className="soc-grow">
@@ -94,7 +97,7 @@ function Detail({crew,userId,session,back,ask,report}:Props & {
         <button className="aero-button" onClick={report}><Flag size={17} aria-hidden/>Crew-Namen melden</button>:
         <p className="soc-note">Der Crew-Name bleibt verborgen, solange die Moderation nicht erreichbar ist.</p>)}
       {crew.role==='invited'?<>
-        <p>Du bist eingeladen. Wenn du beitrittst, sehen die anderen Mitglieder deinen Namen.</p>
+        <p>Du bist eingeladen. Wenn du beitrittst, sehen die anderen Mitglieder deinen Namen. Neue Mitglieder sehen frühere Chatbeiträge.</p>
         <div className="soc-tools">
           <button className="aero-cta" onClick={()=>ask({action:'accept',crew})}>Annehmen</button>
           <button className="aero-button" onClick={()=>ask({action:'decline',crew})}>Ablehnen</button>
@@ -123,6 +126,7 @@ export default function AccountCrews({userId,session}:Props){
   const [crews,show]=useState<readonly RivalCrew[]>();
   const [selected,select]=useState<RivalCrew>();
   const [choice,ask]=useState<Decision>();
+  const [chat,openChat]=useState(false);
   const [reporting,report]=useState(false);
   const [reported,done]=useState(false);
   const [error,warn]=useState('');
@@ -138,6 +142,7 @@ export default function AccountCrews({userId,session}:Props){
     const task=flight.current=new AbortController();
     const current=()=>!session.aborted && flight.current===task && !task.signal.aborted && document.visibilityState==='visible';
     warn('');
+    openChat(false);
     report(false);
     done(false);
     ask(undefined);
@@ -170,6 +175,7 @@ export default function AccountCrews({userId,session}:Props){
       show(undefined);
       select(undefined);
       ask(undefined);
+      openChat(false);
       report(false);
       done(false);
       warn('');
@@ -193,6 +199,8 @@ export default function AccountCrews({userId,session}:Props){
     };
   },[session,submit]);
   if(session.aborted)return null;
+  if(chat && selected && selected.role!=='invited')return <AccountCrewChat crew={selected} userId={userId}
+    session={session} back={()=>void submit()}/>;
   return <AccountSocial tab="crew">
     {error?<section className="aero-glass">
       <p role="alert">{error}</p>
@@ -210,7 +218,7 @@ export default function AccountCrews({userId,session}:Props){
     </section>:reporting && selected?.can_report?
       <AccountReport crew text={selected.title} cancel={()=>report(false)}
         submit={reason=>void submit({action:'report',crew:selected,reason})}/>:
-      selected?<Detail report={()=>report(true)} crew={selected} userId={userId} session={session} back={()=>select(undefined)} ask={ask}/>:
+      selected?<Detail openChat={()=>openChat(true)} report={()=>report(true)} crew={selected} userId={userId} session={session} back={()=>select(undefined)} ask={ask}/>:
       <Directory crews={crews} open={select} submit={submit}/>}
   </AccountSocial>;
 }
