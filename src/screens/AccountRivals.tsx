@@ -1,4 +1,5 @@
 import type { DuelRematch } from '../hooks/useDuelRematch';
+import AccountCrews from './AccountCrews';
 import AccountCalendar from './AccountCalendar';
 import AccountPlans from './AccountPlans';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -29,6 +30,9 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     <p role="status">Bitte melde dich erneut an.</p>
     <Link className="aero-button" to="/home">Zurück zu Home</Link>
   </main>;
+  if (sessionSignal && query.get('tab')==='crew') {
+    return <AccountCrews key={userId} userId={userId} session={sessionSignal}/>;
+  }
   if (sessionSignal && query.get('tab')==='calendar') {
     return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;
   }

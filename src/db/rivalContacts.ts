@@ -63,19 +63,27 @@ type SessionState = {
 };
 const sessions = new WeakMap<AbortSignal, SessionState>();
 
+// Cross-feature invitations must refer to an accepted object from the latest
+// contact read on this login. The server separately verifies the relationship.
+export function isCurrentRivalContact(client:SupabaseClient,{userId,session,signal}:Scope,
+  peer:RivalContact,active?:Parameters<SessionState['auth']['update']>[0]):boolean {
+  const state=sessions.get(session);
+  if(!state || session.aborted || !signal || signal.aborted || state.pending ||
+      state.client!==client || state.userId!==userId || !state.identity || state.identity.aborted ||
+      peer?.state!=='accepted' || !state.latest?.has(peer))return false;
+  return active===undefined || state.auth.update(active)===state.identity;
+}
+
 export async function rivalContacts(
   client:SupabaseClient, {userId,session,signal}:Scope, action:RivalAction='list', peer?:RivalContact,
 ):Promise<RivalContact[]> {
   if (!session || session.aborted || !signal || signal.aborted || !uuid(userId)) throw failed();
-  let state = sessions.get(session);
-  if (!state) {
-    state = {userId,client,auth:createAuthSessionLifetime()};
-    sessions.set(session,state);
-  }
+  const state:SessionState = sessions.get(session) ?? {userId,client,auth:createAuthSessionLifetime()};
+  sessions.set(session,state);
   if (state.userId!==userId || state.client!==client || state.identity?.aborted ||
       (state.pending && !state.pending.signal.aborted)) throw failed();
-  if (action==='list' ? peer!==undefined :
-      !peer || !state.latest?.has(peer) || !allowedRivalActions(peer.state).includes(action)) throw failed();
+  if (action==='list' && peer!==undefined) throw failed();
+  if (action!=='list' && (!peer || !state.latest?.has(peer) || !allowedRivalActions(peer.state).includes(action))) throw failed();
 
   const operation = new AbortController();
   const cancel = () => operation.abort();
@@ -113,7 +121,7 @@ export async function rivalContacts(
         throw new RivalContactsUnavailable();
       if (status!==200 || error!==null) throw failed();
       const rows = decode(data,userId);
-      if (action!=='list') {
+      if (action!=='list' && peer) {
         const updated = rows.find(row=>row.id===peer.id);
         if (!updated || updated.state!==nextState[action] || !updated.version || updated.version===peer.version)
           throw failed();

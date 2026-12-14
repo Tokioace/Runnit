@@ -123,15 +123,15 @@
 .soc h2 { display:flex; align-items:center; gap:8px; margin:0 0 .45rem; font-size:clamp(1.19rem,5vw,1.55rem); font-weight:850; font-style:italic; }
 .soc p { margin:.4em 0; }
 .soc h2 svg { flex:none; color:var(--soc-light); }
-.soc > :is([role=status],[role=alert]),.soc > .soc-note {
+:is(.soc,.account-social-body) > :is([role=status],[role=alert]),.soc > .soc-note {
   padding:12px 15px;
   background:linear-gradient(105deg,#021f40de,#00284bb8);
   border-inline-start:3px solid var(--soc-light);
   border-radius:4px 15px 15px 4px;
   margin:0;
 }
-.soc > [role=alert] { border-color:#ffda70; }
-.soc > [role=alert] button { margin-top:8px; }
+:is(.soc,.account-social-body) > [role=alert] { border-color:#ffda70; }
+:is(.soc,.account-social-body) > [role=alert] button { margin-top:8px; }
 .soc section > .soc-tools, .soc section > a:not(.soc-line), .soc section > details { margin-top:8px; }
 .soc-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .soc-tools > input { flex:1 1 11rem; }
@@ -159,8 +159,8 @@
 .soc input[type='checkbox']:checked::before { transform:translateX(20px); background:linear-gradient(150deg,#024b7a,#031e3f); }
 .soc input::placeholder { color:#baddf5; }
 .soc-tabs { display:flex; flex-wrap:wrap; gap:2px; padding:3px; border-radius:27px; }
-.soc-tabs button { flex:1 1 auto; min-height:44px; min-width:0; padding:6px 5px; border-radius:22px; font:italic 770 clamp(.84rem,3.92vw,1rem)/1.12 var(--aero-font); color:#e7faff; }
-.soc-tabs button[aria-pressed='true'],.soc [aria-pressed='true'].aero-button {
+.soc-tabs :is(button,a) { flex:1 1 auto; min-height:44px; min-width:0; padding:6px 5px; border-radius:22px; font:italic 770 clamp(.84rem,3.92vw,1rem)/1.12 var(--aero-font); color:#e7faff; }
+.soc-tabs a[aria-current='page'],.soc-tabs button[aria-pressed='true'],.soc [aria-pressed='true'].aero-button {
   color:var(--aero-navy); background:var(--aero-press); text-shadow:none; box-shadow:inset 0 1px 2px white,0 1px 4px #072046;
 }
 .soc-standings .soc-head + .soc-tabs button[aria-pressed=true] {

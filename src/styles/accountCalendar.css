@@ -1,8 +1,6 @@
-.account-calendar {padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-.account-calendar .soc-caption span,.account-calendar .calendar-note {
+.account-calendar .calendar-note {
   display:flex;align-items:center;gap:6px;text-shadow:0 2px 4px #00132c
 }
-.account-calendar .soc-caption span {background:#002a51d1;padding:6px 12px;border-radius:16px}
 .account-calendar .calendar-event {width:100%;border-radius:12px 4px;text-align:left}
 .account-calendar .calendar-event[data-choice=window] {
   background:linear-gradient(100deg,#034d67 8%,#003866f2 49%,#063b5ab0),url('/street/live-track.webp') center / cover
@@ -11,14 +9,6 @@
 .account-calendar .soc-tools>* {flex:1 1 auto;min-width:44px;min-height:44px}
 .account-calendar .calendar-note {font-size:.85rem;justify-content:center;background:#002345e8;padding:8px;border-radius:12px}
 @media (max-width:370px),(max-height:660px) {
-  .account-calendar.soc-rivals .soc-head {min-height:0}
   .account-calendar .soc-tools button span {display:none}
   .account-calendar .soc-tools button {flex:0 0 48px}
-}
-@media (max-height:480px) and (min-width:520px) {
-  .account-calendar.soc-rivals .soc-head > div {margin-top:0;align-self:center}
-  .account-calendar.soc-rivals .soc-head h1 {font-size:2rem}
-  .account-calendar.soc-rivals .soc-caption {display:none}
-  .account-calendar .soc-head {background:#00234587;border-radius:24px}
-  .account-calendar .soc-head > a {position:relative}
 }

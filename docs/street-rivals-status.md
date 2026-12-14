@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V211 · Private Duelltermine · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V212 · Private Crews · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V211
+## Aktueller Prüfstand V212
+
+[Private Crews](street-qa.md#private-crews-ab-v212) unter Rivalen → Kontakte → Crew mit Rollen, persönlichen Einladungen und 24 Stunden Schutz vor Wiederholung. Die gemeinsame V172-Navigation führt zu Kontakten, Terminen, Crews und Bilanz. Der Serververtrag ist ausschließlich für die isolierte Prüfung vorgesehen. Gruppenchat, Crew-Termine, Teamwertung und Meldeweg für Crew-Namen bleiben offen.
+
+## Prüfstand V211
+
+[Isolierte Datenbankprobe](https://github.com/Tokioace/Runnit/actions/runs/49263710886) und alle vier weiteren automatischen Workflows für `c0055954` bestanden.
 
 [Kalender](street-qa.md#privater-kalender-ab-v211) im regulären Einstieg unter Rivalen → Kontakte → Termine. Zugesagte Zeiten, Anfragen und eigene Vorschläge bleiben getrennt. Eine Auswahl lädt den aktuellen Kontakt und Plan neu. Die private Datenbankfunktion ist nur ein Kandidat für die isolierte Prüfung.
 

@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|AccountCalendar|RankingUI|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|AccountCalendar|AccountCrews|AccountSocial|RankingUI|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -116,4 +116,14 @@ test('a calendar URL without a live selection cannot open a plan or reveal a pee
   assert.doesNotMatch(html,/stranger|account-plans|Check-in/);
   session.abort();
   assert.doesNotMatch(screen(session.signal),/account-calendar|Termine laden/);
+});
+
+test('crew navigation cannot replay a membership decision or select by URL',()=>{
+  const render=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=crew&action=accept&crew=some-id&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal})));
+  const html=render(new AbortController().signal);
+  assert.match(html,/account-crews/);
+  assert.match(html,/Crews laden/);
+  assert.doesNotMatch(html,/some-id|stranger|Bestätigen|Annehmen|Erstellen/);
+  assert.doesNotMatch(render(AbortSignal.abort()),/account-crews|Crews laden/);
 });

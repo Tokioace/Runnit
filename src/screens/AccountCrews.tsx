@@ -1,0 +1,191 @@
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Crown, LockKeyhole, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
+import { rivalContacts, type RivalContact } from '../db/rivalContacts';
+import { rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle,
+  type RivalCrew, type RivalCrewCommand } from '../db/rivalCrews';
+import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
+import { supabase } from '../lib/supabaseClient';
+import AccountSocial from './AccountSocial';
+import '../styles/accountCrews.css';
+
+type Props={userId:string;session:AbortSignal};
+type Decision=Exclude<RivalCrewCommand,{action:'create'}>;
+const labels={owner:'Leitung',invited:'Eingeladen',member:'Mitglied'};
+
+function question(choice:Decision) {
+  const crew=choice.crew;
+  const next='Eine neue Einladung durch dieselbe Leitung ist erst nach 24 Stunden möglich.';
+  switch(choice.action){
+    case 'invite': return <>Möchtest du <bdi>{choice.peer.name}</bdi> einladen? Die Einladung zeigt deinen Namen. Der Crew-Name wird erst nach dem Beitritt sichtbar.</>;
+    case 'remove': return <>Möchtest du <bdi>{crew.members.find(m=>m.id===choice.peerId)?.name}</bdi> aus der Crew oder der Einladungsliste entfernen? {next}</>;
+    case 'leave': return 'Möchtest du die Crew verlassen? Für die Rückkehr brauchst du eine neue Einladung. '+next;
+    case 'disband': return 'Möchtest du die Crew für alle auflösen? Alle Mitgliedschaften und Einladungen enden. '+next;
+    case 'accept': return 'Möchtest du beitreten? Die anderen Mitglieder sehen deinen Namen. Du siehst dann den Crew-Namen und die anderen Mitglieder.';
+    case 'decline': return 'Möchtest du diese Einladung ablehnen? '+next;
+  }
+}
+
+function Directory({crews,open,submit}:{crews:readonly RivalCrew[];open:(crew:RivalCrew)=>void;submit:(command:RivalCrewCommand)=>void}){
+  const [title,setTitle]=useState('');
+  const name=title.trim();
+  const valid=validCrewTitle(name);
+  return <>
+    <section className="aero-glass">
+      <h2><UsersRound size={22} aria-hidden/>Deine Crew gründen</h2>
+      {crews.length<8?<>
+        <p>Eine private Crew für bis zu zwölf Runner. Alle müssen untereinander Kontakte sein.</p>
+        <form className="soc-tools soc-compact" onSubmit={event=>{
+          event.preventDefault();
+          if(valid)submit({action:'create',title:name});
+        }}>
+          <input required autoComplete="off" placeholder="Crew-Name" aria-label="Crew-Name" maxLength={96}
+            value={title} onChange={e=>setTitle(e.target.value)}/>
+          <button className="aero-cta" disabled={!valid}>Erstellen</button>
+        </form>
+        {title&&!valid&&<p role="alert">Wähle einen Namen mit 1 bis 48 Zeichen ohne Steuerzeichen.</p>}
+      </>:<p>Deine acht Plätze für Crews und Einladungen sind belegt.</p>}
+    </section>
+    {!!crews.length&&<section className="aero-glass">
+      <h2><LockKeyhole size={19} aria-hidden/>Deine Crews</h2>
+      {crews.map(crew=><button className="soc-line crew-entry" key={crew.id} onClick={()=>open(crew)}>
+        <UsersRound size={20} aria-hidden/>
+        <span className="soc-grow"><b><bdi>{crew.title}</bdi></b>
+          <small>{crew.role==='invited'?'Einladung von '+crew.members[0].name:labels[crew.role]}</small>
+        </span>
+        <ChevronRight size={19} aria-hidden/>
+      </button>)}
+    </section>}
+  </>;
+}
+
+function Detail({crew,userId,session,back,ask}:Props & {
+  crew:RivalCrew;back:()=>void;ask:(choice:Decision)=>void;
+}){
+  const owner=crew.role==='owner';
+  const [contacts,show]=useState<readonly RivalContact[]|null>();
+  useLayoutEffect(()=>{
+    if(!owner || session.aborted || document.visibilityState!=='visible')return;
+    const task=new AbortController();
+    const current=()=>!session.aborted && !task.signal.aborted && document.visibilityState==='visible';
+    rivalContacts(supabase,{userId,session,signal:task.signal}).then(
+      peers=>{if(current())show(peers.filter(p=>p.state==='accepted'))},
+      ()=>{if(current())show(null)});
+    return ()=>task.abort();
+  },[owner,session,userId]);
+  const candidates=contacts?.filter(p=>!crew.members.some(member=>member.id===p.id));
+  return <>
+    <div className="soc-tools">
+      <button type="button" className="aero-button" onClick={back}><ChevronLeft size={18} aria-hidden/>Alle Crews</button>
+    </div>
+    <section className="aero-glass">
+      <h2><UsersRound size={20} aria-hidden/><bdi>{crew.title}</bdi></h2>
+      {crew.members.map(m=><div className="soc-line crew-runner" key={m.id}>
+        {m.state==='owner'?<Crown size={18} aria-hidden/>:<UsersRound size={18} aria-hidden/>}
+        <span className="soc-grow">
+          <b><bdi>{m.name}</bdi></b>
+          <small>{labels[m.state]}{m.id===userId?' · Du':''}</small>
+        </span>
+        {owner&&m.id!==userId&&<button className="aero-button"
+          onClick={()=>ask({action:'remove',crew,peerId:m.id})}>Entfernen</button>}
+      </div>)}
+      {crew.role==='invited'?<>
+        <p>Du bist eingeladen. Wenn du beitrittst, sehen die anderen Mitglieder deinen Namen.</p>
+        <div className="soc-tools">
+          <button className="aero-cta" onClick={()=>ask({action:'accept',crew})}>Annehmen</button>
+          <button className="aero-button" onClick={()=>ask({action:'decline',crew})}>Ablehnen</button>
+        </div>
+      </>:<p className="soc-note">Endet ein Kontakt zur Leitung, verlässt die andere Person die Crew. Endet ein Kontakt zwischen zwei Mitgliedern ohne Leitungsrolle, scheiden beide aus. Bei einer offenen Einladung verfällt nur die Einladung.</p>}
+    </section>
+    {owner&&<section className="aero-glass">
+      <h2><UserRoundPlus size={20} aria-hidden/>Kontakte einladen</h2>
+      {contacts===null?<p role="alert">Kontakte konnten nicht bestätigt werden. Öffne die Crew erneut.</p>:
+        !candidates?<p role="status">Kontakte laden …</p>:
+        crew.members.length>=12?<p>Alle zwölf Plätze sind belegt.</p>:
+        candidates.length===0?<p>Keine weiteren bestätigten Kontakte.</p>:<>
+          <p className="soc-note">Du kannst nur Personen einladen, die mit allen in der Crew Kontakt haben. Eine erfolgreiche Einladung bestätigt diese Kontakte.</p>
+          {candidates.map(peer=><div className="soc-line crew-runner" key={peer.id}>
+            <b className="soc-grow"><bdi>{peer.name}</bdi></b>
+            <button className="aero-cta" onClick={()=>ask({action:'invite',crew,peer})}>Einladen</button>
+          </div>)}
+        </>}
+    </section>}
+    {crew.role!=='invited'&&<button className="aero-button"
+      onClick={()=>ask({action:owner?'disband':'leave',crew})}>{owner?'Auflösen':'Verlassen'}</button>}
+  </>;
+}
+
+export default function AccountCrews({userId,session}:Props){
+  const [crews,show]=useState<readonly RivalCrew[]>();
+  const [selected,select]=useState<RivalCrew>();
+  const [choice,ask]=useState<Decision>();
+  const [error,warn]=useState('');
+  const flight=useRef<AbortController>();
+  const review=useRef<HTMLElement>(null);
+  useLayoutEffect(()=>{
+    if(!choice || !review.current)return;
+    review.current.focus({preventScroll:true});
+    review.current.scrollIntoView({block:'center'});
+  },[choice]);
+  const submit=useCallback(async(command?:RivalCrewCommand)=>{
+    if(session.aborted || flight.current || document.visibilityState!=='visible')return;
+    const task=flight.current=new AbortController();
+    const current=()=>!session.aborted && flight.current===task && !task.signal.aborted && document.visibilityState==='visible';
+    warn('');
+    ask(undefined);
+    show(undefined);
+    select(undefined);
+    try{
+      const next=await rivalCrews(supabase,{userId,session,signal:task.signal},command);
+      if(!current())return;
+      show(next);
+      if(command && command.action!=='create')select(next.find(c=>c.id===command.crew.id));
+    }catch(reason){
+      if(current())warn(reason instanceof RivalCrewsUnavailable || reason instanceof RivalCrewsDenied
+        ?reason.message:command?'Änderung nicht bestätigt. Lade zuerst die aktuelle Liste.':'Crews konnten nicht geladen werden.');
+    }finally{
+      if(flight.current===task)flight.current=undefined;
+    }
+  },[session,userId]);
+  useLayoutEffect(()=>{
+    const clear=()=>{
+      flight.current?.abort();
+      flight.current=undefined;
+      show(undefined);
+      select(undefined);
+      ask(undefined);
+      warn('');
+    };
+    const visibility=()=>{if(document.visibilityState!=='visible')clear()};
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)void submit()};
+    const off=subscribeVisibleRefresh(()=>void submit(),window,document);
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',clear);
+    window.addEventListener('pageshow',restore);
+    session.addEventListener('abort',clear);
+    void submit();
+    return ()=>{
+      off();
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',clear);
+      window.removeEventListener('pageshow',restore);
+      session.removeEventListener('abort',clear);
+      flight.current?.abort();
+      flight.current=undefined;
+    };
+  },[session,submit]);
+  if(session.aborted)return null;
+  return <AccountSocial tab="crew">
+    {error?<section className="aero-glass">
+      <p role="alert">{error}</p>
+      <button className="aero-button" onClick={()=>void submit()}><RefreshCw size={18} aria-hidden/>Neu laden</button>
+    </section>:!crews?<p role="status">Crews laden …</p>:choice?<section className="aero-glass" tabIndex={-1} ref={review} aria-label="Entscheidung prüfen">
+      <h2><LockKeyhole size={18} aria-hidden/><bdi>{choice.crew.title}</bdi></h2>
+      <p>{question(choice)}</p>
+      <div className="soc-tools">
+        <button className="aero-cta" onClick={()=>void submit(choice)}>Bestätigen</button>
+        <button className="aero-button" onClick={()=>ask(undefined)}>Abbrechen</button>
+      </div>
+    </section>:selected?<Detail crew={selected} userId={userId} session={session} back={()=>select(undefined)} ask={ask}/>:
+      <Directory crews={crews} open={select} submit={submit}/>}
+  </AccountSocial>;
+}

@@ -1,13 +1,13 @@
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarClock, History, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
-import { Screen } from '../street/social/RankingUI';
+import AccountSocial from './AccountSocial';
 import AccountChat from './AccountChat';
 import AccountPlans from './AccountPlans';
 import RaceCrest from '../street/ui/RaceCrest';
@@ -30,8 +30,8 @@ function message({peer,action}:Confirmation) {
     request:'Deine Anfrage ist sieben Tage gültig.',
     accept:'Ihr werdet gegenseitig als Kontakte angezeigt.',
     decline:'Du lehnst diese Anfrage ab.',
-    remove:peer.state==='outgoing'?'Du ziehst deine Anfrage zurück.':'Ihr verschwindet aus euren Kontaktlisten. Der gemeinsame Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben.',
-    block:'Kontakt und Anfragen zwischen euch werden entfernt. Ein gemeinsamer Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben. Neue Anfragen sind in beide Richtungen gesperrt. Duelle und Ranglisten bleiben sichtbar.',
+    remove:peer.state==='outgoing'?'Du ziehst deine Anfrage zurück.':'Ihr verschwindet aus euren Kontaktlisten. Gemeinsame Crew-Zugänge können für euch beide enden. Der gemeinsame Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben.',
+    block:'Kontakt und Anfragen zwischen euch werden entfernt. Gemeinsame Crew-Zugänge können für euch beide enden. Ein gemeinsamer Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben. Neue Anfragen sind in beide Richtungen gesperrt. Duelle und Ranglisten bleiben sichtbar.',
     unblock:'Du hebst deine Sperre auf. Frühere Anfragen und Kontakte werden nicht wiederhergestellt.',
   })[action];
 }
@@ -162,9 +162,7 @@ export default function AccountContacts({userId,session}:Props) {
   if (session.aborted) return null;
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
-  return <Screen title="Kontakte" scene="rivals" className="account-contacts" back="/rivals"
-    caption={<><Link to="/rivals"><History size={18} aria-hidden/>Duellbilanz</Link>
-      <Link to="/rivals?tab=calendar"><CalendarClock size={18} aria-hidden/>Termine</Link></>}>
+  return <AccountSocial tab="contacts">
     <div className="soc-tools">
       <button className="aero-button" disabled={busy} onClick={()=>void load()}>
         <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
@@ -184,5 +182,5 @@ export default function AccountContacts({userId,session}:Props) {
         navigate({tab:'contacts',chat:'1'});
       }}
       submit={value=>{if(value===confirmation && rows.includes(value.peer)) void load(value);}}/>}
-  </Screen>;
+  </AccountSocial>;
 }

@@ -12,7 +12,7 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(RankingUI|RaceCrest|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(RankingUI|AccountSocial|RaceCrest|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){

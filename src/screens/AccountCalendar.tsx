@@ -5,7 +5,7 @@ import { rivalContacts, RivalContactsUnavailable, type RivalContact } from '../d
 import { rivalCalendar, RivalCalendarUnavailable, type RivalCalendarEntry } from '../db/rivalCalendar';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { supabase } from '../lib/supabaseClient';
-import { Screen } from '../street/social/RankingUI';
+import AccountSocial from './AccountSocial';
 import AccountPlans from './AccountPlans';
 import '../styles/accountCalendar.css';
 
@@ -99,8 +99,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     const options=plan.slots.filter(t=>t>now).length;
     return [{entry,time,group,active,options}];
   }).sort((a,b)=>a.time-b.time);
-  return <Screen title="Termine" scene="rivals" className="account-calendar" back="/rivals?tab=contacts"
-    caption={<span><LockKeyhole size={16} aria-hidden/> Private Duelle</span>}>
+  return <AccountSocial tab="calendar">
     <div className="soc-tools">
       <Link to="/rivals?tab=contacts" className="aero-cta"><UsersRound size={18} aria-hidden/>1v1 planen</Link>
       <button className="aero-button" disabled={!entries&&!error} onClick={()=>void refresh()} aria-label="Aktualisieren">
@@ -138,7 +137,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
         })}
         <p className="calendar-note"><Clock size={16} aria-hidden/>Ortszeit auf deinem Gerät · ohne Standort</p>
       </>}
-  </Screen>;
+  </AccountSocial>;
 }
 
 export default function AccountCalendar({userId,session}:Props){
