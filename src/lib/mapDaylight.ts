@@ -17,10 +17,9 @@ export function syncBuildings(map: GLMap) {
 }
 
 /** Preserve Liberty’s roads, paths, boundaries and labels. Fade into daylight at city zoom. */
-export function styleDaylight(map: GLMap) {
+export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'street') {
   // Street uses the same vector sources and geometry with a cooler key
   // light. Steel roofs and darker ground keep white roads and lime paths distinct.
-  const street = import.meta.env?.MODE === 'street';
   map.setLight(street
     ? { anchor: 'viewport', color: '#fff9ee', intensity: 0.76, position: [1.45, 235, 52] }
     : { anchor: 'viewport', color: '#fffdf3', intensity: 0.72, position: [1.4, 215, 42] });

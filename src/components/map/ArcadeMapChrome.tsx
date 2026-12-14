@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { mapHeadingForCamera, type MapCameraScope } from '../../lib/mapHeadingScope';
 import OpenEventCountdown from './OpenEventCountdown';
 
-const street = import.meta.env.MODE === 'street';
+const preview = import.meta.env.MODE === 'street';
 
 export type ArcadeMapView = 'map' | 'list';
 export type ArcadeMapEntry = {
@@ -18,6 +18,7 @@ export type ArcadeMapEntry = {
   expiresAt?: string;
 };
 type Props = {
+  street?: boolean;
   view: ArcadeMapView;
   onViewChange: (next: ArcadeMapView) => void;
   cityName: string | null;
@@ -40,7 +41,8 @@ function distanceLabel(meters: number | null): string {
   if (meters >= 1000) return (meters / 1000).toFixed(1).replace('.', ',') + ' km entfernt';
   return Math.round(meters) + ' m entfernt';
 }
-function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'list' }: {
+function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, variant = 'list' }: {
+  street: boolean;
   entry: ArcadeMapEntry;
   onJoin: (id: string) => void;
   onCancel: (id: string) => void;
@@ -75,7 +77,7 @@ function ArcadeRunCard({ entry, onJoin, onCancel, selected = false, variant = 'l
   );
 }
 export default function ArcadeMapChrome({
-  view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false, privatePeer, invited, conflicting,
+  street=preview, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false, privatePeer, invited, conflicting,
 }: Props) {
   // Never reorder the list on an event tap: that moves the reader's scroll position.
   const ownIndex = street ? entries.findIndex(entry => entry.isOwn) : -1;
@@ -107,7 +109,7 @@ export default function ArcadeMapChrome({
         <section aria-label="Rennen als Liste" className="runnit-arcade-map-list">
           <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> {conflicting?'DEIN AKTIVES DUELL':privatePeer?'EURE VERABREDUNG':'OFFENE HERAUSFORDERUNGEN'} <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{entries.length} angezeigt</small></div>
           {!street && <p className="runnit-arcade-map-list-hint">Neues Rennen? Halte einen Punkt innerhalb deines 500-m-Radars in der Karte gedrückt.</p>}
-          {import.meta.env.MODE !== 'street' && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
+          {!street && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
           {loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden erstmalig geladen …</p>}
           {!loading && entries.length === 0 && (
             <div className="runnit-arcade-map-empty">
@@ -120,7 +122,7 @@ export default function ArcadeMapChrome({
             </div>
           )}
           {orderedEntries.map((entry) => (
-            <ArcadeRunCard key={entry.id} entry={entry} selected={entry.id === selectedId} onJoin={onJoin} onCancel={onCancel} />
+            <ArcadeRunCard street={street} key={entry.id} entry={entry} selected={entry.id === selectedId} onJoin={onJoin} onCancel={onCancel} />
           ))}
           {ownIndex === 0 && entries.length === 1 &&
             <div className="st-host-next">

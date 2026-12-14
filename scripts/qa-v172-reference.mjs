@@ -112,6 +112,11 @@ try {
     await capture('creator')
     await page.getByRole('button',{name:'Frau',exact:true}).click()
     await capture('creator-second')
+    if(process.env.STREET_QA_MAP==='1'){
+      const {captureMapStates}=await import('./qa-account-map.mjs')
+      const {createDistrict}=await import(pathToFileURL(resolve(app,'scripts/street-qa-district.mjs')).href)
+      await captureMapStates(page,origin,capture,createDistrict)
+    }
     await context.close()
     assert.deepEqual(errors,[])
     await writeFile(resolve(output,'reference.json'), JSON.stringify({revision,engine:'Chromium '+browser.version(),

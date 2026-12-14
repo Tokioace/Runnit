@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V180 · Anmeldung und GPS-Training · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V181 · Gast und Duellkarte · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V180
+## Aktueller Prüfstand V181
+
+- Die reguläre App verwendet auch für Gäste das Home von V172. Nach Anmeldung bleibt die gewählte Sprintdistanz erhalten. Die Duellkarte übernimmt Beleuchtung, Fassaden, Standortanzeige und Startpunktauswahl. [Vergleich beider Versionen](street-qa.md#gast-und-duellkarte-ab-v181).
+- Die Planung ist mit ungenauem oder altem Standort möglich. Vor Veröffentlichung wird die Position erneut geprüft. Bei fehlendem Standort gibt es eine Rennvorschau ohne Wertung.
+- Beim Streckentraining kann eine verspätete erste Positionsabfrage einen laufenden GPS-Watch nicht mehr unterbrechen. Die Zielprüfung berücksichtigt die Laufrichtung und das letzte Segment.
+
+## Prüfstand V180
 
 - Anmeldung und Registrierung übernehmen das Motiv und den Aufbau von V172. Der reguläre Zugang bleibt beim bisherigen Auth-Dienst. Die Browserprüfung deckt Passwort, OTP, Gast, sichere Rückkehr und Neustart ab. Die simulierte iOS-Umgebung verwendet einen flüchtigen Testspeicher.
 - Private und lokale Strecken erhalten einen Zugang zum ungewerteten GPS-Training. Nach Prüfung des Weges, der Identität, der lokalen Wiederherstellung und aktiver Duelle beginnt die Ortung. Hintergrund, GPS-Ausfall beim Lauf oder Abbruch beenden den Versuch. Keine Speicherung der Trainingszeit. [Browserprüfung und Grenzen](street-qa.md#anmeldung-und-streckentraining-ab-v180).

@@ -2,7 +2,8 @@ import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useMemo, useState } from 'react';
 import { HomeView } from '../street/ui/Home';
 import { accountSprintProfile } from '../lib/accountSprintProfile';
-import { accountStandings } from '../db/homeStandings';
+import { createHomeStandingsLoader } from '../db/homeStandings';
+import { supabase } from '../lib/supabaseClient';
 import Nav from '../street/ui/Nav';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bell, Play, UserRound, X, ChevronRight, Flag, RefreshCw, Swords, Target, Timer, Trophy, Zap } from 'lucide-react';
@@ -18,6 +19,7 @@ import '../street/motion/motion.css';
 
 type DashboardProps = { displayName?: string | null; userId?: string | null };
 
+const accountStandings = createHomeStandingsLoader(supabase);
 
 const formatDate = (date: string) => {
   const parsed = new Date(date);
@@ -28,7 +30,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
   const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId);
 
   const [messagesOpen, setMessagesOpen] = useState(false);
-  const name = displayName?.trim() || (userId ? 'RUNNER' : 'GAST');
+  const name = userId ? displayName?.trim() || 'RUNNER' : 'GAST';
   const ready = Boolean(userId) && !loading && !error;
   const completed = races.find(race => race.completed) ?? null;
   const pendingCount = races.filter(race => !race.completed && !race.archivedPersonal).length;
@@ -47,7 +49,7 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
     : completed?.outcome === 'lost' ? 'NIEDERLAGE'
       : completed?.outcome === 'tie' ? 'REMIS' : 'ABGESCHLOSSEN';
 
-  if (!userId || params.get('classic') === '1') return (
+  if (params.get('classic') === '1') return (
     <main className="runnit-game-home runnit-showcase-home min-h-[100dvh] w-full overflow-x-clip text-white">
       <div className="runnit-showcase-stage">
         <header className="runnit-showcase-hero" aria-label="RUNNIT Home">
@@ -156,8 +158,8 @@ export default function DashboardScreen({ displayName, userId }: DashboardProps)
   );
 
   return <>
-    <HomeView key={userId} userId={userId} name={name} account snapshot={snapshot}
+    <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot}
       failed={!!error} refresh={refresh} load={accountStandings}/>
-    <Nav userId={userId} account/>
+    <Nav userId={userId ?? undefined} account/>
   </>;
 }

@@ -32,7 +32,7 @@ import LegalScreen from './screens/LegalScreen';
 import { legalPages } from './lib/legalPages';
 
 import Nav from './street/ui/Nav';
-const AccountRaces = lazy(() => import('./street/ui/AccountRaces'));
+const AccountRaces = lazy(() => import('./street/ui/AccountRaces').then(m=>({default:m.SprintMenu})));
 const AccountRivals = lazy(() => import('./screens/AccountRivals'));
 configureLobby('/street/murr-rush.mp3', .21);
 const AccountCreator = lazy(() => import('./screens/AccountCreator'));
@@ -57,7 +57,7 @@ const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
 const GUEST_SESSION_KEY = 'runnit:guest-mode';
-const APP_PATHS = new Set(['/', '/home', '/stats', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
+const APP_PATHS = new Set(['/', '/home', '/rivals', '/routes', '/races', '/stats', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
 
 /**
  * Guest mode is a local UI preference, NOT a Supabase authentication identity.
@@ -74,6 +74,9 @@ function wasGuestModeChosen(): boolean {
 
 function safeLoginReturnPath(search: string): string {
   const next = new URLSearchParams(search).get('next');
+  // Only restore the exact public sprint choices. Never carry invite data,
+  // arbitrary URLs or query parameters across an authentication boundary.
+  if (next && /^\/(?:map\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
   return next && APP_PATHS.has(next) ? next : '/home';
 }
 
@@ -205,20 +208,20 @@ export default function App() {
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} />} />
           <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
-          <Route path="/races" element={auth.user ? <>
-            <AccountRaces key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
-            <Nav userId={auth.user.id} account/>
-          </> : <Navigate to="/home" replace/>} />
+          <Route path="/races" element={<>
+            <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
+            <Nav userId={auth.user?.id} account/>
+          </>} />
           <Route path="/rivals" element={auth.user ? <>
             <AccountRivals key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
             <Nav userId={auth.user.id} account/>
-          </> : <Navigate to="/home" replace/>} />
-          <Route path="/demo" element={auth.user ? <RacePreview key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          </> : <Navigate to="/login?next=/rivals" replace/>} />
+          <Route path="/demo" element={<RacePreview key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
-          <Route path="/start" element={auth.user ? <Reaction key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/start" element={<Reaction key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
-            : <Navigate to="/home" replace />} />
+            : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
           <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />

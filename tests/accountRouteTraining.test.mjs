@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
-import { lengthOf } from '../src/street/geometry.ts';
+import { lengthOf, routeTracker } from '../src/street/geometry.ts';
 import { MAX_ACCURACY_M, MAX_LIVE_FIX_AGE_MS } from '../src/lib/sprintGps.ts';
 
 const path = [[0,0],[.001,0]];
@@ -94,6 +94,82 @@ test('off-course and implausible fixes terminate, loops cannot finish by standin
   const loop = createAccountRouteTraining([...path,path[0]],admission());
   for (let i=0;i<60;i++) assert.equal(loop.fix(sample(i*1000),clock(i*1000)).phase,'running');
   assert.equal(loop.snapshot().distanceM,0);
+});
+
+test('only private training accepts a directed finish crossing between observations, timed at the later fix',()=>{
+  for (const [x,y] of [[1,0],[0,-1],[-.6,.8]]) {
+    const point = m => [m*x/111195,m*y/111195];
+    const line = [point(0),point(100)];
+    const run = createAccountRouteTraining(line,admission());
+    const standard = routeTracker(line);
+    for (const [i,m] of [0,10,20,30,40,50,60,70,80,90,98,108].entries()) {
+      const ms = i*1000;
+      const [longitude,latitude] = point(m);
+      const current = run.fix({...sample(ms),longitude,latitude},clock(ms));
+      const observe = () => standard({point:point(m),accuracy:3,ms});
+      if (m<100) {
+        assert.equal(current.phase,'running');
+        assert.equal(observe().trace.length,i+1);
+      } else {
+        assert.throws(observe,/Strecke verlassen/);
+        assert.equal(current.phase,'finished');
+        assert.equal(current.distanceM,lengthOf(line));
+        assert.equal(current.elapsedMs,11000);
+        assert.equal(current.eligibility,'not-eligible');
+      }
+    }
+  }
+});
+
+test('passing beside B, skipping a bend or jumping beyond reach cannot release the finish',()=>{
+  const point = (m,n=0) => [m/111195,n/111195];
+  const line = [point(0),point(100)];
+  const bend = [point(0),point(90),point(90,10),point(100,10)];
+  for (const [route,offsetM,x,y,ms,reason] of [
+    [line,6,108,6,11000,/Strecke verlassen/],
+    [line,0,120,0,11000,/Unplausible/],
+    [bend,0,108,10,11000,/Kurve/],
+  ]) {
+    const run = createAccountRouteTraining(route,admission());
+    for (let i=0;i<=9;i++) {
+      assert.equal(run.fix({...sample(i*1000,10*i),latitude:offsetM/111195},clock(i*1000)).phase,'running');
+    }
+    if (route===line) assert.equal(run.fix({...sample(10000,98),latitude:offsetM/111195},clock(10000)).phase,'running');
+    const state = run.fix({...sample(ms,x),latitude:y/111195},clock(ms));
+    assert.equal(state.phase,'stopped');
+    assert.match(state.notice,reason);
+  }
+});
+
+test('private training keeps no replay and supports more than 15000 observations at different rates',()=>{
+  for (const [interval,step] of [[1000,3],[100,.3]]) {
+    const line = [[0,0],[16000*step/111195,0]];
+    const run = createAccountRouteTraining(line,admission());
+    const tracker = routeTracker(line,'private-training');
+    for (let i=0;i<=16000;i++) {
+      const ms = i*interval;
+      const gps = sample(ms,step*i);
+      const state = run.fix(gps,clock(ms));
+      assert.equal(tracker({point:[gps.longitude,0],accuracy:3,ms}).trace.length,0);
+      if (state.phase==='finished') break;
+      assert.equal(state.phase,'running');
+    }
+    assert.equal(run.snapshot().phase,'finished');
+    assert.equal(run.snapshot().distanceM,lengthOf(line));
+  }
+});
+
+test('the training time limit uses monotonic elapsed time from A, including ticks without fixes',()=>{
+  const run = begin();
+  const start = 10_000;
+  const end = start+12*60*60*1000;
+  for (let ms=start;ms<end;ms+=3000)
+    assert.equal(run.fix(sample(ms),clock(ms)).phase,'running');
+  assert.equal(run.tick(clock(end-1)).phase,'running');
+  const stopped = run.tick(clock(end));
+  assert.equal(stopped.phase,'stopped');
+  assert.match(stopped.notice,/Trainingslimit/);
+  assert.equal(run.fix(sample(end,1),clock(end)),stopped);
 });
 
 test('background, explicit cancellation and account retirement suppress queued fixes',()=>{

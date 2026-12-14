@@ -30,7 +30,7 @@ export default function Nav({userId,account=false}:{userId?:string;account?:bool
   // Home changes its selection in place. Keep the link current without scrolling.
   const distance = useSyncExternalStore(watchSprint, () => sprintSelection(pathname === '/' || pathname === '/home' ? '' : search).distance);
   const map = reserved?pathname+search:'/map?distance='+distance;
-  const mapHref = userId || cityMode ? map : '/login?next='+encodeURIComponent(map);
+  const mapHref = account || userId || cityMode ? map : '/login?next='+encodeURIComponent(map);
   const panel = useRef<HTMLDialogElement>(null);
   const close = () => panel.current?.close();
   const ownProfile = userId && pathname==='/community-profile/'+encodeURIComponent(userId);

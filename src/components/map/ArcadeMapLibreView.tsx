@@ -32,6 +32,7 @@ type ArcadeVectorPlayer = {
 };
 
 type ArcadeMapLibreProps = {
+  streetMap?: boolean;
   initialCenter: MapCoordinate;
   initialZoom: number;
   userCoords: MapCoordinate | null;
@@ -91,10 +92,13 @@ function syncRadar(map: GLMap, userCoords: MapCoordinate | null) {
 }
 
 /** Make bright streets and the local event layers share one map. */
-function styleArcadeMap(map: GLMap) {
+function styleArcadeMap(map: GLMap, streetMap: boolean) {
   const offline = map.getStyle().name === 'runnit-local';
   map.getContainer().classList.toggle('is-offline', offline);
-  if (!offline) styleDaylight(map);
+  if (!offline) {
+    if (streetMap) styleDaylight(map, true);
+    else styleDaylight(map);
+  }
   if (!map.getSource(RADAR_ID)) {
     map.addSource(RADAR_ID, {
       type: 'geojson',
@@ -262,7 +266,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
+  streetMap=import.meta.env.MODE === 'street', initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
@@ -304,8 +308,8 @@ export default function ArcadeMapLibreView({
   const mapCanHost = useRef(false);
   mapCanHost.current = mapped && !!canPickStart;
   const confirmPoint = (position:MapCoordinate) => {
-    if (import.meta.env.MODE === 'street' && !mapCanHost.current) return false;
-    if (import.meta.env.MODE !== 'street' || coverage.current?.covers(position)) return true;
+    if (streetMap && !mapCanHost.current) return false;
+    if (!streetMap || coverage.current?.covers(position)) return true;
     callbacks.current.onInvalidHostAt('Hier fehlen Kartendetails. Verschiebe die Karte zu einem sichtbaren Weg.');
     return false;
   };
@@ -343,7 +347,7 @@ export default function ArcadeMapLibreView({
         maxPitch: 65,
         // Small, low-density displays benefit most from multisampling.
         canvasContextAttributes: {
-          antialias: import.meta.env.MODE === 'street' && window.devicePixelRatio < 2,
+          antialias: streetMap && window.devicePixelRatio < 2,
         },
         attributionControl: { compact: false },
         cooperativeGestures: false,
@@ -354,7 +358,7 @@ export default function ArcadeMapLibreView({
       return;
     }
     mapRef.current = map;
-    if (import.meta.env.MODE === 'street') {
+    if (streetMap) {
       coverage.current = observeCoverage(map, available => {
         if (mapRef.current !== map) return;
         setMapped(available);
@@ -368,7 +372,7 @@ export default function ArcadeMapLibreView({
     const onStyle = () => {
       if (mapRef.current !== map) return;
       try {
-        const offline = styleArcadeMap(map);
+        const offline = styleArcadeMap(map, streetMap);
         syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);
@@ -487,7 +491,7 @@ export default function ArcadeMapLibreView({
     };
     // Map object intentionally survives sensor polling and result updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglRetry]);
+  }, [webglRetry, streetMap]);
 
   // Camera and marker only. Hosting, radar, and community layers must
   // never infer live GPS from this provisional point.
@@ -1186,7 +1190,7 @@ export default function ArcadeMapLibreView({
     <>
       <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label="Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten." />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
-      {import.meta.env.MODE === 'street' && view === 'map' && ready && mapped && canPickStart &&
+      {streetMap && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&
         <MapStart aiming={aiming} gps={userCoords} map={mapRef.current} onChoose={position => { if (confirmPoint(position)) onHostAt(position); }} />}
       {view === 'map' && <button

@@ -139,7 +139,7 @@ test('stalled owned discovery releases the serialized queue and discards its lat
  const end=map.indexOf('requestHostedDiscoveryRef.current = hostedDiscoveryQueue.request;',start);
  assert.ok(start>=0&&end>start);
  const body=map.slice(start,end).replace('const restored: OpenRun[]','const restored').replace('run.location!','run.location');
- const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError','hostedDiscoveryController','retainRaceSnapshot','street','setPreviewHostChecked',body+'return hostedDiscoveryQueue;');
+ const setup=new Function('createDuelRecoveryQueue','hostedCreationRevisionRef','active','finishAccountRef','authUser','listHostedOpenDuels','supabase','knownNonOpenRunIdsRef','isOpenEventAvailable','setHostedOpenDuels','setOpenRuns','setHostedDuelsLoadError','hostedDiscoveryController','retainRaceSnapshot','streetRace','setPreviewHostChecked',body+'return hostedDiscoveryQueue;');
  const host='d7c19625-40ac-4c53-a52f-b0657a412b8e',id='1c4ee7a1-3af8-498c-969a-fbb79d9b0a51';
  const row={id,host_user_id:host,target_distance_m:75,location:null};
  const signals=[],snapshots=[],errors=[],checked=[];

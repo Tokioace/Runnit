@@ -23,7 +23,9 @@ const stops = {
   gps:'GPS-Signal verloren.',
 };
 const acquisitionLimitMs = 45_000;
-const maxObservations = 15_000;
+// Cap sensor use by time, independently of the provider's sample rate.
+// Twelve hours covers a full 50 km route at ordinary walking speed.
+const trainingLimitMs = 12 * 60 * 60 * 1000;
 
 /**
  * One explicitly admitted, unranked practice attempt. The caller owns account
@@ -40,7 +42,7 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
   const {sessionSignal, wallMs:openedWall, monoMs:openedMono} = start;
   const path = structuredClone(points);
   const origin = path[0];
-  let track: ReturnType<typeof routeTracker> | undefined = routeTracker(path);
+  let track: ReturnType<typeof routeTracker> | undefined = routeTracker(path,'private-training');
   const empty = {distanceM:0, elapsedMs:null, accuracyM:null, fixAgeMs:null, eligibility:'not-eligible'} as const;
   let state:RouteTrainingState = Object.freeze({...empty, phase:'waiting', notice:'GPS bei Start A suchen …'});
   let lastWall = openedWall;
@@ -51,7 +53,6 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
   let lastAcceptedAt = 0;
   let lastArrival = 0;
   let firstArrival = 0;
-  let observations = 0;
   let retired = false;
 
   function end(notice:string): RouteTrainingState {
@@ -76,6 +77,8 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
     lastMono = monoMs;
     if (state.phase === 'waiting' && monoMs-openedMono >= acquisitionLimitMs)
       return end('Innerhalb von 45 Sekunden kein zuverlässiger Start bei A.');
+    if (state.phase === 'running' && monoMs-firstArrival >= trainingLimitMs)
+      return end('Trainingslimit von 12 Stunden erreicht.');
     // Check delivery gaps even when the watchdog itself was delayed. Sensor
     // acquisition gaps are checked independently below, before rounding.
     if (state.phase === 'running' && monoMs-lastArrival > MAX_LIVE_FIX_AGE_MS) return stop('gps');
@@ -124,10 +127,8 @@ export function createAccountRouteTraining(points:Point[], start:Admission) {
     if (state.elapsedMs !== null && ms <= state.elapsedMs) return state;
     if (Math.abs(clock.monoMs-firstArrival-(timestampMs-firstTimestamp)) > MAX_LIVE_FIX_AGE_MS)
       return end('Zeitbasis unterbrochen.');
-    if (observations >= maxObservations) return end('Aufzeichnungslimit erreicht.');
     try {
       const progress = track({point, accuracy:accuracyM, ms});
-      observations++;
       displayedAt = timestampMs;
       lastAcceptedAt = timestampMs;
       lastArrival = clock.monoMs;

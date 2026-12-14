@@ -32,7 +32,9 @@ const session = {
 const entry = (await readFile(resolve(root,'index.html'),'utf8')).match(/<script type="module"[^>]+src="(\/assets\/[\w.-]+\.js)"/)?.[1]
 assert.ok(entry,'Offline application entry missing')
 const bundle = await readFile(resolve(root,'.'+entry),'utf8')
-assert.ok(bundle.includes(backend),'Expected the offline preview build')
+const configured = [...bundle.matchAll(/VITE_SUPABASE_URL:(["'`])([^"'`]+)\1/g)]
+assert.equal(configured.length,1,'Expected one offline preview endpoint')
+assert.equal(configured[0][2],backend,'Expected the exact offline preview endpoint')
 
 function simulateLocation(js) {
   const simulated = "('capacitor://localhost'+window.location.pathname+window.location.search+window.location.hash)"
@@ -98,6 +100,12 @@ try {
             return route.fulfill({json:session})
           }
         }
+      }
+      if(url.origin===backend && req.headers().authorization==='Bearer preview-not-a-real-key' &&
+        req.method()==='POST' && path==='/rest/v1/rpc/list_beta_runnit_records') {
+        const body=req.postDataJSON()
+        if(Object.keys(body).length===3 && body.p_metric==='times' && body.p_limit===3 &&
+          [50,60,100].includes(body.p_distance_m)) return route.fulfill({json:[]})
       }
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
         if(req.method()==='GET'){

@@ -178,8 +178,13 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         // Stationary devices may deliver the initial watch sample only once.
         pending = true;
         nextRead = now.monoMs+2000;
-        readPosition(position => { pending=false; receive(position); },
-          error => { pending=false; failed(error); }, gpsOptions, signal);
+        // The watch can start a run or report a new outage during a one-shot.
+        // Neither the old fix nor its timeout belongs to the new phase.
+        const requested = generation;
+        const stillWaiting = () => !signal.aborted && requested === generation &&
+          training?.snapshot().phase === 'waiting';
+        readPosition(position => { pending=false; if (stillWaiting()) receive(position); },
+          error => { pending=false; if (stillWaiting()) failed(error); }, gpsOptions, signal);
       }, 500);
     } catch {
       if (!signal.aborted) reset(issue);

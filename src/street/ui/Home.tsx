@@ -218,7 +218,8 @@ function Dashboard(props: HomeProps) {
 export function HomeView({userId,name,snapshot,failed,refresh,load,account=false}:HomeProps & {
   snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean;
 }) {
-  const { profile, inbox } = snapshot ?? {};
+  const guest = account && !userId;
+  const { profile, inbox } = guest ? {} : snapshot ?? {};
   const { search } = useLocation();
   const [{ distance, mode }, choose] = useState(() => sprintSelection(search));
   const race = 'distance='+distance+'&mode='+mode.id;
@@ -234,6 +235,8 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
     : profile?.distance === distance ? profile.dna.speed : null;
   const last = profile?.recent.find(run => run.distance === distance && run.mode !== 'route' && !run.routeId);
   const map='/map?distance='+distance;
+  const records = account ? '/leaderboard?tab=records&distance='+distance : '/leaderboard?distance='+distance+'&all=1';
+  const dna = guest ? '/stats' : account ? '/dna?distance='+distance : userId ? profilePath(userId)+'?distance='+distance : '/runner';
   return (
     <main className="sr-home" aria-busy={pending}>
       <div className="sr-stage">
@@ -252,7 +255,8 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
               <path fill="#fff" d="M29 70 31 79 47 80 31 82 29 92 27 82 12 80 27 79Z"/>
             </svg>
             <Wordmark />
-            <Link to={account ? '/rivals' : userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon" aria-label={account ? 'Rivalen' : userId ? 'Crew finden' : 'Anmelden'}>
+            <Link to={guest ? '/register' : account ? '/rivals' : userId ? '/rivals?tab=crew' : '/login'} className="aero-glass sr-icon"
+              aria-label={guest ? 'Registrieren' : account ? 'Rivalen' : userId ? 'Crew finden' : 'Anmelden'}>
               <UserRoundPlus aria-hidden />
             </Link>
           </div>
@@ -261,10 +265,10 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
               <Runner userId={userId} portrait />
             </Link>
             <div className="sr-welcome">
-              <h1 data-long={nickname.length > 10 || undefined}><i>Hey, </i>{nickname}!</h1>
+              <h1 aria-label={guest ? nickname : undefined} data-long={nickname.length > 10 || undefined}><i>Hey, </i>{nickname}!</h1>
               {profile ? <Level level={profile.level} xp={profile.xp}/> : <Link to={userId ? '/profile' : '/login'}>{userId ? 'Mein Profil' : 'Jetzt anmelden'} <ChevronRight size={16} aria-hidden /></Link>}
             </div>
-            <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label={profile?.city ? profile.city+', Duellkarte öffnen' : 'Duellkarte öffnen'}>
+            <Link to={account||userId?map:'/login?next='+encodeURIComponent(map)} className="sr-area" aria-label={profile?.city ? profile.city+', Duellkarte öffnen' : 'Duellkarte öffnen'}>
               <MapPin size={16} fill="#91efff" stroke="#075497" aria-hidden/><span>{profile?.city || 'Karte'}</span>
             </Link>
           </div>
@@ -294,23 +298,23 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? alerts+' neu' : account ? 'Duelle' : 'Deine Crew'}</strong>
-            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : account ? 'Zur Bilanz' : 'Duell planen'}</p>
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : account ? 'Zur Bilanz' : 'Duell planen'}</p>
             {(next || !takeover) && <ChevronRight aria-hidden />}
           </Link>
           <Link className="aero-glass sr-tile sr-records"
-            to={userId ? '/stats?distance='+distance : '/leaderboard?distance='+distance+'&all=1'}
+            to={userId ? '/stats?distance='+distance : records}
             state={userId ? {fromHome:true} : undefined}>
             <h2><Crown fill="currentColor" aria-hidden />{userId ? 'Bestzeit' : 'Rekorde'}</h2>
             <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}</p>
           </Link>
-          <Link className="aero-glass sr-tile sr-dna" to={account?'/dna?distance='+distance:userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
+          <Link className="aero-glass sr-tile sr-dna" to={dna}>
             <h2><Dna aria-hidden />Runner DNA</h2>
-            <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
+            <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : guest ? 'Statistik' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
               {userId && <span>{distance} m</span>}
             </p>
             <strong>{speed ? (speed*3.6).toFixed(1).replace('.',',')+' km/h'
-              : last ? formatRaceTime(last.ms) : userId ? 'Ansehen' : 'Erstellen'}</strong>
+              : last ? formatRaceTime(last.ms) : userId || guest ? 'Ansehen' : 'Erstellen'}</strong>
             {profile && profile.dna.duels>0 && <small><Crown size={13} aria-hidden /> {profile.dna.wins} von {profile.dna.duels} gewonnen</small>}
           </Link>
           <Link className="aero-glass sr-tile sr-routes" to="/routes">

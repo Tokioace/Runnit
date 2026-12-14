@@ -67,7 +67,7 @@ try {
       localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(session))
       const calls=window.gpsCalls={watch:0,clear:[],single:0}
       Object.defineProperty(navigator,'geolocation',{value:{
-        getCurrentPosition(){ calls.single++ },
+        getCurrentPosition(ok,fail){ calls.single++; window.expireOneShot=()=>fail({code:3}) },
         watchPosition(ok,fail,options){
           calls.watch++
           calls.maximumAge=options?.maximumAge
@@ -126,10 +126,16 @@ try {
       await phase('waiting')
       await fix(3)
       await panel.getByText(/bis Start A/).waitFor()
-      if (scenario==='finish') await capture('waiting')
+      if (scenario==='finish') {
+        await capture('waiting')
+        await page.clock.fastForward(2100)
+        assert.equal((await calls()).single,1)
+      }
       await fix(0)
       await phase('running')
       if (scenario==='finish') {
+        await page.evaluate(()=>window.expireOneShot())
+        await phase('running')
         for(let i=1;i<=12;i++){
           await fix(i)
           if(i===6){

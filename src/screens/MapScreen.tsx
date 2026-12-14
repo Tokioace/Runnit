@@ -32,6 +32,8 @@ import { joinDuel } from '../db/joinDuel';
 import { getTopGhostRuns } from '../db/getTopGhostRuns';
 import { submitDuelResult, type DuelMetrics } from '../db/submitDuelResult';
 import { readyForDuel } from '../db/readyForDuel';
+import Nav from '../street/ui/Nav';
+import '../street/challengeMap.css';
 import BottomNav from '../components/ui/BottomNav';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { LeaderboardSheet } from '../components/leaderboard/Sheet';
@@ -457,20 +459,21 @@ function colorForUsernameToHex(username: string): string {
   return colorToHex(hashStringToHsl(username || 'runner'));
 }
 
-function useStreetMapDialog(open: boolean) {
+function useStreetMapDialog(open: boolean, enabled=street) {
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const modal = panel.current;
-    if (!street || !open || !modal) return;
+    if (!enabled || !open || !modal || !(modal instanceof HTMLDialogElement)) return;
     if (!modal.open) modal.showModal();
     return () => modal.close();
-  }, [open]);
+  }, [open, enabled]);
 
   return panel;
 }
 
 // Host Run Dialog
 function HostRunDialog({
+  streetLayout,
   open,
   onClose,
   onHost,
@@ -484,6 +487,7 @@ function HostRunDialog({
   refreshGps,
   recovery,
 }: {
+  streetLayout: boolean;
   open: boolean;
   onClose: () => void;
   onHost: (distanceMeters: number) => Promise<void>;
@@ -501,7 +505,7 @@ function HostRunDialog({
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const panel = useStreetMapDialog(open);
+  const panel = useStreetMapDialog(open, streetLayout);
   const [checkSession, setCheckSession] = useState(false);
   const [checkPlan, setCheckPlan] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
@@ -565,23 +569,23 @@ function HostRunDialog({
   };
 
   if (!open) return null;
-  const Surface = street ? 'dialog' : 'section';
+  const Surface = streetLayout ? 'dialog' : 'section';
   return (
     <div className="runnit-host-setup-backdrop" role="presentation">
       <Surface ref={panel} onCancel={event => {
         event.preventDefault();
         if (!submittingRef.current) onClose();
       }} className="runnit-host-setup-panel" role="dialog" aria-modal="true" aria-labelledby="runnit-host-setup-title">
-        <header className="runnit-host-setup-top" data-match={(street && !plannedPeer && !hostError && !recovery) || undefined}>
+        <header className="runnit-host-setup-top" data-match={(streetLayout && !plannedPeer && !hostError && !recovery) || undefined}>
           <span className="runnit-host-setup-eyebrow" data-private={Boolean(plannedPeer)}>
-            {!street ? 'RUNNIT // STREET CHALLENGE' : plannedPeer
+            {!streetLayout ? 'RUNNIT // STREET CHALLENGE' : plannedPeer
               ? <><LockKeyhole size={14} aria-hidden/> Privat</>
               : <><Globe2 size={14} aria-hidden/> Öffentlich</>}
           </span>
           <button type="button" onClick={onClose} disabled={submitting}
             className="runnit-host-setup-close" aria-label="Rennen-Dialog schließen">✕</button>
           <h2 id="runnit-host-setup-title">1V1 <span>DUELL</span></h2>
-          {!street && <p>SETZE DEINE CHALLENGE</p>}
+          {!streetLayout && <p>SETZE DEINE CHALLENGE</p>}
         </header>
         {recovery && !checkSession && !submitting ? (
           <div className="runnit-host-setup-location" data-last role="status">
@@ -590,9 +594,9 @@ function HostRunDialog({
           </div>
         ) : selectedLocationDistance !== undefined && (
           <div className="runnit-host-setup-location" data-last={lastPosition || undefined}
-            tabIndex={street ? -1 : undefined}>
+            tabIndex={streetLayout ? -1 : undefined}>
             <span className="runnit-host-setup-beacon" aria-hidden="true" />
-            {street ? <>
+            {streetLayout ? <>
               <div>{lastPosition ? 'LETZTER GPS-PUNKT' : 'STARTPUNKT FIXIERT'}
                 <span className="st-pin-detail">{Math.round(selectedLocationDistance)} m entfernt</span>
               </div>
@@ -615,7 +619,7 @@ function HostRunDialog({
           </div> : <>
           <div className="runnit-host-setup-heading">
             <label id="runnit-host-distance-label">{t('host.distanceLabel').toUpperCase()}</label>
-            {!street && <small>01 / DISTANZ</small>}
+            {!streetLayout && <small>01 / DISTANZ</small>}
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
             {SPRINT_DISTANCES.map(value => (
@@ -629,7 +633,7 @@ function HostRunDialog({
           </div>
           </>}
           {!checkPlan && <p className="runnit-host-setup-note">{plannedPeer
-            ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':street
+            ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
             ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
             : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>}
         </div>
@@ -645,10 +649,11 @@ function HostRunDialog({
             recovery.retry?.();
           }}>{recovery.label}</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
-          disabled={submitting || retryAt !== null}>{submitting ? 'RENNEN WIRD GESPEICHERT …' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
+          disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition)}>
+          {submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
-          {!street && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
+          {!streetLayout && <button type="button" onClick={onDemo} disabled={submitting}>SIMULATION TESTEN ↗</button>}
         </div>
       </Surface>
     </div>
@@ -875,7 +880,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   const provisional = street && !userCoords && locationError === 'unavailable' && validMapPoint(mapPin) ? mapPin : null;
   const candidate = locationError || locating ? null : recentFixes[0] ?? null;
   const displayedGps = useDisplayedGps(streetRace ? candidate : null);
-  const oldPin = Boolean(street && userCoords && displayedGps.issue !== 'ready');
+  const oldPin = Boolean(streetRace && userCoords && displayedGps.issue !== 'ready');
   const locationProblem = sessionProblem ? 'Sitzung nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.'
     : insecureContext ? 'Öffne RUNNIT über HTTPS, um GPS zu verwenden.'
     : unsupported ? 'Dieser Browser unterstützt keine Standortermittlung.'
@@ -892,6 +897,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     : userCoords ? (accuracy != null && Number.isFinite(accuracy) && accuracy >= 0
       ? 'GPS ± ' + Math.ceil(accuracy) + ' m' : 'Standort ermittelt')
     : 'Noch kein Standort ermittelt';
+  const hostFix = useRef(candidate);
+  hostFix.current = candidate;
   const liveUserCoordsRef = useRef(userCoords);
   liveUserCoordsRef.current = userCoords;
   const { user: authUser, signIn, signUp, signOut } = auth;
@@ -1180,7 +1187,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       ? requestOnce : undefined}/> : null;
   // The host modal hides the map's recovery controls. Keep the chosen point
   // and distance through a wake-up check. Retrying must never submit a duel.
-  const hostRecovery = !street || !hostOpen || userCoords ? undefined
+  const hostRecovery = !streetRace || !hostOpen || userCoords ? undefined
     : sessionChecking ? { status: 'GPS pausiert · Startpunkt bleibt gewählt', label: 'Sitzung wird geprüft …' }
     : sessionProblem ? { status: 'Sitzung nicht bestätigt · GPS pausiert', label: 'Sitzung erneut prüfen', retry: requestOnce }
     : (insecureContext || unsupported) && locationProblem ? { status: locationProblem, label: 'GPS nicht verfügbar' }
@@ -1510,7 +1517,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
   // Approximate IP fallback is display-only, never GPS evidence.
   useEffect(() => {
-    if (street || userCoords || ipCoords || typeof window === 'undefined') return;
+    if (streetRace || userCoords || ipCoords || typeof window === 'undefined') return;
     let cancelled = false;
     const controller = new AbortController();
     void (async () => {
@@ -1534,7 +1541,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
   // One city lookup for either location source. Keep the existing GPS throttle.
   const lastGeocodeRef = useRef<{ lat: number; lng: number; source: 'gps' | 'ip'; at: number } | null>(null);
-  const cityCoords = street ? null : userCoords ?? ipCoords;
+  const cityCoords = streetRace ? null : userCoords ?? ipCoords;
   const citySource = userCoords ? 'gps' : 'ip';
   useEffect(() => {
     if (!cityCoords) {
@@ -1782,7 +1789,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
             return retainRaceSnapshot(previous, [...restored, ...others]);
           });
           setHostedDuelsLoadError(false);
-          if (street) setPreviewHostChecked(authUser.id);
+          if (streetRace) setPreviewHostChecked(authUser.id);
         })
         .catch(() => {
           if (!hostedReadCurrent()) return;
@@ -1832,7 +1839,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         .order('created_at', { ascending: false })
         .limit(1)
         .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
-      if (street && (error || data) && current()) setPreviewMatchClear(null);
+      if (streetRace && (error || data) && current()) setPreviewMatchClear(null);
       if (!current() || error) return;
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1849,7 +1856,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       const activeId = activeDuelIdRef.current || readActiveDuelId(authUser.id);
       if (activeId) activeDuelIdRef.current = activeId;
       if (!activeId) {
-        if (street && !data) setPreviewMatchClear(authUser.id);
+        if (streetRace && !data) setPreviewMatchClear(authUser.id);
         setMatchedDuel(null);
         return;
       }
@@ -2162,7 +2169,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   // failure even if the next read retains the same hostedOpenDuels array.
   // Never unlock a second write just because a feed message arrived.
   useEffect(() => {
-    if (!street || !hostOpen || !authUser || hostingRunPendingRef.current) return;
+    if (!streetRace || !hostOpen || !authUser || hostingRunPendingRef.current) return;
     const existing = hostedOpenDuels.find(run => run.hostUserId === authUser.id &&
       run.expiresAt && isOpenEventAvailable(run.expiresAt) && !knownNonOpenRunIdsRef.current.has(run.id));
     if (!existing && !matchedDuel) return;
@@ -2184,6 +2191,12 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     }
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
+    }
+    if (!street && new URLSearchParams(window.location.search).has('private')) {
+      throw new Error('Ein privater Termin kann hier nicht öffentlich erstellt werden.');
+    }
+    if (!street && streetRace && mapGpsQuality(hostFix.current, Date.now()).issue !== 'ready') {
+      throw new Error('Aktualisiere GPS vor dem Erstellen.');
     }
     if (!userCoords || !hostLocation || !currentUser) {
       throw new Error('GPS-Standort oder gewählter Kartenpunkt nicht verfügbar.');
@@ -2225,6 +2238,9 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       }
       // GPS can change during the preflight. Do not submit a point that is
       // outside the placement radius of the latest observed position.
+      if (!street && streetRace && (document.hidden || mapGpsQuality(hostFix.current, Date.now()).issue !== 'ready')) {
+        throw new Error('GPS erneut prüfen und Startpunkt bestätigen.');
+      }
       const latestCoords = liveUserCoordsRef.current;
       if (!latestCoords || !canHostAt(latestCoords, hostLocation)) {
         throw new Error('Der gewählte Punkt liegt jetzt außerhalb deines 500-m-Radars. Bitte wähle erneut einen Punkt.');
@@ -2279,7 +2295,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         ...previous.filter(run => run.id !== created.id),
       ]);
       setHostedDuelsLoadError(false);
-      if (street) {
+      if (streetRace) {
         // Use the same confirmed card for a normal response and a recovered
         // insert. A toast over the map would obscure the start marker.
         setRaceNotice(null);
@@ -2293,7 +2309,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       // owned events without retrying the write or claiming success.
       if (finishAccountRef.current === authUser.id) {
         hostedCreationRevisionRef.current += 1;
-        if (street) setHostRecheck(hostedCreationRevisionRef.current);
+        if (streetRace) setHostRecheck(hostedCreationRevisionRef.current);
         requestHostedDiscoveryRef.current?.();
       }
       throw error;
@@ -2674,17 +2690,15 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     !unsupported && locationError !== 'denied';
   // This is a separate, unranked playback. Never take a runner away
   // from a private plan, open offer, lobby or interrupted session.
-  const previewDistance = street && locationProblem && !provisional && !sessionProblem &&
+  const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem &&
     authUser && previewHostChecked === authUser.id && !hostedDuelsLoadError &&
     previewMatchClear === authUser.id && !activeDuelIdRef.current &&
     !plan && !hasOpenOffer && !matchOverlay && !matchedDuel && !raceNotice && race.status === 'idle'
     ? requestedSprint(window.location.search) : null;
   return (
-    <div data-street-map={street || (streetRace && (
-      (matchedDuel && dismissedMatchId !== matchedDuel.id && race.status === 'idle') ||
-      matchOverlay || ((race.status === 'running' || race.status === 'finished') && !race.duelId.startsWith('demo-run-'))
-    )) ? true : undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
+    <div data-street-map={streetRace || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       <ArcadeMapLibreView
+        streetMap={streetRace}
         initialCenter={center}
         initialZoom={initialZoom}
         userCoords={userCoords}
@@ -2700,7 +2714,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         hotspotFocus={hotspotFocus}
         onWideViewChange={setWideMapView}
         onCameraChange={setMapCamera}
-        canPickStart={Boolean(street && !invited && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
+        canPickStart={Boolean(streetRace && !invited && authUser && !hostOpen && !hasOpenOffer && !matchedDuel &&
           !mapTilesUnavailable && !locationProblem && !locating && !raceNotice &&
           race.status === 'idle' && !wideMapView)}
         hostDialogOpen={hostOpen}
@@ -2856,6 +2870,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
       {/* KARTE stays unobstructed. LISTE contains the interactive run cards. */}
       <ArcadeMapChrome
+        street={streetRace}
         view={arcadeMapView}
         onViewChange={setArcadeMapView}
         cityName={cityName}
@@ -3131,11 +3146,12 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       )}
 
       <HostRunDialog
+        streetLayout={streetRace}
         open={hostOpen && Boolean(authUser)}
         onClose={() => { setHostOpen(false); setHostLocation(null); }}
         onHost={handleHostRun}
         lastPosition={oldPin}
-        gpsStatus={street ? gpsStatus : undefined}
+        gpsStatus={streetRace ? gpsStatus : undefined}
         refreshGps={canRefreshDraft ? requestOnce : undefined}
         recovery={hostRecovery}
         selectedLocationDistance={hostLocation && userCoords ? mapDistanceMeters(userCoords, hostLocation) : undefined}
@@ -3163,7 +3179,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       />
       
       {/* Bottom Navigation */}
-      {!street && <BottomNav />}
+      {!street && (streetRace ? <Nav account userId={authUser?.id}/> : <BottomNav />)}
     </div>
   );
 }

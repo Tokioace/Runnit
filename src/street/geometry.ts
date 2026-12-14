@@ -15,9 +15,24 @@ export function cumulative(points:Point[]) {
 export function lengthOf(points:Point[]) {
   return cumulative(points).pop() || 0
 }
+// An unranked runner may pass B between fixes. Test the crossing of the
+// perpendicular finish line, retaining the actual later fix as the time.
+function crossesFinish(a:Point, b:Point, last:Fix, fix:Fix) {
+  const scale=Math.cos(b[1]*Math.PI/180)
+  const x=(b[0]-a[0])*scale, y=b[1]-a[1]
+  const side=(p:Point)=>(p[0]-b[0])*scale*x+(p[1]-b[1])*y
+  const before=side(last.point), after=side(fix.point)
+  if(before>=0 || after<0) return false
+  const t=-before/(after-before)
+  const crossing:Point=[
+    last.point[0]+t*(fix.point[0]-last.point[0]),
+    last.point[1]+t*(fix.point[1]-last.point[1]),
+  ]
+  return meters(crossing,b)<=Math.min(last.accuracy,fix.accuracy)+2
+}
 // Directional projection on the next reachable segment. Keep the earliest
 // projection at a crossing, including at the shared start/end of loops.
-export function routeTracker(path:Point[]) {
+export function routeTracker(path:Point[], mode?:'private-training') {
   if(path.length<2 || !path.every(validPoint)) throw Error('Strecke unvollständig')
   const distances=cumulative(path)
   const total=distances[path.length-1]
@@ -46,7 +61,11 @@ export function routeTracker(path:Point[]) {
         const off=meters(fix.point,[a[0]+t*(b[0]-a[0]),a[1]+t*y])
         if(off<best){best=off;next=along}
       }
-      if(best>fix.accuracy+4 || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
+      // Only relax proximity to B if the nearest reachable projection is
+      // already the endpoint. Keep speed, direction and all bend checks.
+      const crossed=mode==='private-training' && next===total && fix.ms*.012>=total &&
+        crossesFinish(path[path.length-2],path[path.length-1],last,fix)
+      if((!crossed && best>fix.accuracy+4) || next>fix.ms*.012+fix.accuracy) throw Error('Strecke verlassen oder abgekürzt')
       // Endpoints alone can match opposite sides of a narrow bend. Require
       // any crossed waypoint to be near the segment between observations.
       for(let i=1;i<path.length-1 && distances[i]<next;i++){
@@ -58,11 +77,11 @@ export function routeTracker(path:Point[]) {
         if(off>Math.max(last.accuracy,fix.accuracy)+4)throw Error('Kurve nicht ausreichend erfasst')
       }
       m=Math.max(m,next)
-      finished=m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total
+      finished=crossed || (m>=total-1 && meters(fix.point,path[path.length-1])<=fix.accuracy+2 && fix.ms*.012>=total)
       if(finished) m=total
     }
     last=fix
-    trace.push({m,ms:fix.ms})
+    if(mode!=='private-training') trace.push({m,ms:fix.ms})
     return {m,finished,trace}
   }
 }

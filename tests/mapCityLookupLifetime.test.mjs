@@ -13,7 +13,7 @@ test('map IP and shared reverse lookup bound fetch and body, retire old sources 
  assert.equal((body.match(/nominatim\.openstreetmap\.org\/reverse/g)||[]).length,1);
  assert.equal((body.match(/withRequestDeadline\(/g)||[]).length,2);
  assert.equal((body.match(/cancelled = true; controller.abort\(\)/g)||[]).length,2);
- const create=new Function('useEffect','useRef','userCoords','ipCoords','window','fetch','withRequestDeadline','validMapPoint','setIpCoords','setCityName','AbortController','street',body);
+ const create=new Function('useEffect','useRef','userCoords','ipCoords','window','fetch','withRequestDeadline','validMapPoint','setIpCoords','setCityName','AbortController','streetRace',body);
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  const wait=()=>new Promise(resolve=>setTimeout(resolve,35));
  const point={lat:48,lng:9},other={lat:50,lng:10};
