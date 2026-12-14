@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|RankingUI|Runner|AccountChat)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|RankingUI|Runner|AccountChat|AccountPlans)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);

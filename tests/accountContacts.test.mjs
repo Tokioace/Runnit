@@ -12,7 +12,7 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(RankingUI|RaceCrest|Runner|AccountChat)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(RankingUI|RaceCrest|Runner|AccountChat|AccountPlans)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
@@ -30,6 +30,7 @@ const hooks=registerHooks({
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
 const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
+const {proposalTimes}=await import('../src/screens/AccountPlans.tsx')
 hooks.deregister()
 
 const available={id:'private-id',name:'Twilight',version:null,state:'available'}
@@ -120,4 +121,20 @@ test('report confirmation shows one escaped message, retention, block and erasur
   assert.match(html,/<button[^>]*disabled=""[^>]*>Melden und sperren/)
   assert.equal(html.match(/<option /g)?.length,5)
   for(const reason of ['spam','abuse','threat','other'])assert.ok(html.includes('value="'+reason+'"'))
+})
+
+test('only accepted contacts can open a private appointment without disclosing keys',()=>{
+ for (const state of Object.keys(states)) {
+  const html=list([{...available,state,version:'private-revision'}],{openPlan:()=>{}})
+  assert.equal(html.includes('1v1 planen'),state==='accepted')
+  assert.doesNotMatch(html,/private-id|private-revision/)
+ }
+})
+test('appointment inputs are distinct future instants, never normalized invalid calendar dates',()=>{
+ const now=new Date('2026-12-14T12:00').getTime()
+ const values=['2026-12-16T18:00','2026-12-15T12:00','2026-12-16T17:00','2027-01-01T19:50']
+ assert.deepEqual(proposalTimes(values,now),values.map(v=>new Date(v).getTime()).sort((a,b)=>a-b))
+ for(const bad of [[],[''],[values[1],values[1]],['2026-12-14T12:00'],['2027-02-29T12:00'],
+  ['2027-01-01T12:00Z'],['2028-01-01T18:00'],[...values,'2027-01-03T12:00']])
+  assert.equal(proposalTimes(bad,now),null)
 })

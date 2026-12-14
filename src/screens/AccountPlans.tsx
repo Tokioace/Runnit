@@ -1,0 +1,157 @@
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {CalendarClock, Check, LockKeyhole, RefreshCw, X} from 'lucide-react';
+import {Screen} from '../street/social/RankingUI';
+import {supabase} from '../lib/supabaseClient';
+import {SPRINT_DISTANCES, type SprintDistance} from '../lib/sprintDistance';
+import type {RivalContact} from '../db/rivalContacts';
+import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
+  type RivalDuelPlan, type RivalPlanCommand} from '../db/rivalDuelPlans';
+import '../styles/accountPlans.css';
+
+type Props={userId:string;session:AbortSignal;peer:RivalContact};
+const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'short',year:'numeric',
+  hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+
+// Reject nonexistent local times (including the spring clock change).
+export function proposalTimes(values:string[],now:number):number[]|null {
+  if(!values.length || values.length>4)return null;
+  const times=values.map(value=>{
+    const date=new Date(value);
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)||!Number.isFinite(date.getTime()))return NaN;
+    const local=new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    return local===value ? date.getTime() : NaN;
+  });
+  if(new Set(times).size!==times.length || !times.every(time=>time>now && time<=now+366*86400000))return null;
+  return times.sort((a,b)=>a-b);
+}
+
+export default function AccountPlans({userId,session,peer}:Props) {
+  const [plan,show]=useState<RivalDuelPlan|null>();
+  const [busy,working]=useState(false);
+  const [error,warn]=useState('');
+  const [confirm,ask]=useState(false);
+  const [distance,select]=useState<SprintDistance>(60);
+  const [slots,edit]=useState(['']);
+  const [now,tick]=useState(Date.now);
+  const flight=useRef<AbortController>();
+  const request=useCallback(async(command?:RivalPlanCommand)=>{
+    if(flight.current || session.aborted || document.visibilityState!=='visible')return;
+    const task=new AbortController();
+    flight.current=task;
+    const current=()=>flight.current===task && !task.signal.aborted && !session.aborted && document.visibilityState==='visible';
+    working(true);
+    ask(false);
+    warn('');
+    try {
+      const next=await rivalDuelPlans(supabase,{userId,session,signal:task.signal},peer,command);
+      if(!current())return;
+      tick(Date.now());
+      if(command || next)edit(['']);
+      show(next);
+    } catch(e) {
+      if(!current())return;
+      show(undefined);
+      warn(e instanceof RivalPlansUnavailable || e instanceof RivalPlanDenied ? e.message :
+        command?'Keine Bestätigung erhalten. Prüfe den Termin, bevor du etwas änderst.':'Termin konnte nicht geladen werden.');
+    } finally {
+      if(current()){
+        flight.current=undefined;
+        working(false);
+      }
+    }
+  },[userId,session,peer]);
+
+  useEffect(()=>{
+    let paused=false;
+    const hide=()=>{
+      paused=true;
+      flight.current?.abort();
+      flight.current=undefined;
+      show(undefined);ask(false);working(false);warn('');edit(['']);
+    };
+    const resume=()=>{
+      if(!paused || document.visibilityState!=='visible')return;
+      paused=false;
+      void request();
+    };
+    const visibility=()=>document.visibilityState==='visible'?resume():hide();
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',hide);
+    window.addEventListener('pageshow',resume);
+    session.addEventListener('abort',hide);
+    const timer=window.setInterval(()=>tick(Date.now()),15000);
+    if(document.visibilityState==='visible')void request();
+    else paused=true;
+    return ()=>{
+      window.clearInterval(timer);
+      flight.current?.abort();
+      flight.current=undefined;
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pageshow',resume);
+      session.removeEventListener('abort',hide);
+    };
+  },[request,session]);
+
+  if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
+  const mine=plan?.host_id===userId;
+  const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
+  const times=proposalTimes(slots,now);
+  const elapsed=plan && (plan.slot ? plan.slot+3600000 : plan.slots[plan.slots.length-1])<=now;
+  return <Screen title="1v1 planen" scene="rivals" className="account-plans" back="/rivals?tab=contacts"
+    caption={<span><LockKeyhole size={16} aria-hidden/>Privater Termin</span>}>
+    <section className="aero-glass plan-board" aria-busy={busy}>
+      <header>
+        <h2><CalendarClock size={22} aria-hidden/>{plan===undefined?'Termin':<bdi>{peer.name}</bdi>}</h2>
+        <button className="aero-button plan-refresh" disabled={busy} aria-label={error?'Status neu prüfen':'Aktualisieren'}
+          onClick={()=>void request()}>
+          <RefreshCw size={16} aria-hidden/>{error?'Status neu prüfen':<span>Aktualisieren</span>}
+        </button>
+      </header>
+      {busy && <p role="status">Termin wird geprüft …</p>}
+      {error && <p role="alert">{error}</p>}
+      {plan===null && <form onSubmit={event=>{
+        event.preventDefault();
+        const sorted=proposalTimes(slots,Date.now());
+        if(!sorted){tick(Date.now());return;}
+        if(typeof crypto?.randomUUID!=='function'){warn('Für eine sichere Anfrage ist ein aktueller Browser erforderlich.');return;}
+        void request({action:'propose',id:crypto.randomUUID(),distance,slots:sorted});
+      }}>
+        <div className="soc-tabs aero-glass" role="group" aria-label="Distanz">
+          {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy}
+            aria-pressed={m===distance} onClick={()=>select(m)}>{m} m</button>)}
+        </div>
+        <p>Schlag bis zu vier Startzeiten vor. Ihr seht die Uhrzeiten jeweils in eurer Ortszeit.</p>
+        {slots.map((value,i)=><div className="plan-input" key={i}>
+          <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}
+            onChange={e=>edit(slots.map((old,j)=>i===j?e.target.value:old))}/>
+          {slots.length>1 && <button type="button" disabled={busy} className="aero-button"
+            aria-label={'Termin '+(i+1)+' entfernen'} onClick={()=>edit(slots.filter((_,j)=>j!==i))}><X size={18}/></button>}
+        </div>)}
+        {!times && slots.every(Boolean) && <p role="alert">Wähle unterschiedliche Startzeiten innerhalb der nächsten 366 Tage.</p>}
+        {times && <small>{times.map(value=>format.format(value)).join(' · ')}</small>}
+        <div className="soc-tools">
+          {slots.length<4 && <button type="button" className="aero-button" disabled={busy}
+            onClick={()=>edit([...slots,''])}>+ Termin</button>}
+          <button className="aero-cta" disabled={!times||busy}>Anfrage senden</button>
+        </div>
+      </form>}
+      {elapsed ? <p role="status">Der Termin ist abgelaufen. Bitte aktualisieren.</p> : plan && <>
+        <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
+          <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
+        {(plan.slot?[plan.slot]:plan.slots).map(time=><div className="plan-slot aero-glass" key={time}>
+          <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
+          {plan.slot?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&
+            <button className="aero-cta" disabled={busy||confirm}
+              onClick={()=>void request({action:'accept',plan,slot:time})}>Zusagen</button>}
+        </div>)}
+        {confirm ? <div className="soc-tools">
+          <button className="aero-button" disabled={busy} onClick={()=>ask(false)}>Abbrechen</button>
+          <button className="aero-cta" disabled={busy}
+            onClick={()=>void request({action:mine?'cancel':'decline',plan})}>Bestätigen</button>
+        </div>:<button className="aero-button" disabled={busy} onClick={()=>ask(true)}>{closing}</button>}
+      </>}
+      {plan!==undefined && <small>Ihr vereinbart nur die Zeit. Der Termin startet kein Rennen und teilt keinen Standort.</small>}
+    </section>
+  </Screen>;
+}

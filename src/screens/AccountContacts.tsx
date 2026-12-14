@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabaseClient';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { Screen } from '../street/social/RankingUI';
 import AccountChat from './AccountChat';
+import AccountPlans from './AccountPlans';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../styles/accountContacts.css';
 
@@ -39,10 +40,11 @@ type ListProps = {
   busy:boolean;
   choose:(value?:Confirmation)=>void;
   submit:(value:Confirmation)=>void;
+  openPlan?:(peer:RivalContact)=>void;
   openChat?:(peer:RivalContact)=>void;
 };
 
-export function ContactList({contacts, confirmation, busy, choose, submit, openChat}:ListProps) {
+export function ContactList({contacts, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
   return <section className="aero-glass ar-contact-list">
     <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
     {!contacts.length && <p>Hier findest du Runner aus deinen abgeschlossenen Duellen.</p>}
@@ -63,6 +65,8 @@ export function ContactList({contacts, confirmation, busy, choose, submit, openC
         </div> : <div className="soc-tools">
           {state==='accepted' && openChat && <button className="aero-cta" disabled={busy || !!confirmation}
             onClick={()=>openChat(peer)}>Chat</button>}
+          {state==='accepted' && openPlan && <button className="aero-button" disabled={busy || !!confirmation}
+            onClick={()=>openPlan(peer)}>1v1 planen</button>}
           {allowedRivalActions(state).map(action=>
             <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
               disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
@@ -77,7 +81,8 @@ export function ContactList({contacts, confirmation, busy, choose, submit, openC
 export default function AccountContacts({userId,session}:Props) {
   const [query,navigate] = useSearchParams();
   const [selected,select] = useState<{peer:RivalContact; owner:AbortSignal}>();
-  const chat = query.get('chat')==='1' && selected?.owner===session ? selected.peer : undefined;
+  const planning = query.get('plan')==='1';
+  const chat = (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
   const flight = useRef<AbortController>();
   const [busy, setBusy] = useState(false);
   const [rows, display] = useState<RivalContact[]>();
@@ -140,6 +145,7 @@ export default function AccountContacts({userId,session}:Props) {
     };
   },[load,chat]);
   if (session.aborted) return null;
+  if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
   return <Screen title="Kontakte" scene="rivals" className="account-contacts" back="/rivals"
     caption={<Link to="/rivals"><History size={18} aria-hidden/>Duellbilanz</Link>}>
@@ -151,6 +157,11 @@ export default function AccountContacts({userId,session}:Props) {
     {busy && <p role="status">Kontakte werden aktualisiert …</p>}
     {error && <p role="alert">{error}</p>}
     {rows && <ContactList contacts={rows} busy={busy} confirmation={confirmation} choose={choose}
+      openPlan={peer=>{
+        if (flight.current || confirmation || !rows.includes(peer) || peer.state!=='accepted') return;
+        select({peer,owner:session});
+        navigate({tab:'contacts',plan:'1'});
+      }}
       openChat={peer=>{
         if (flight.current || confirmation || !rows.includes(peer) || peer.state!=='accepted') return;
         select({peer,owner:session});
