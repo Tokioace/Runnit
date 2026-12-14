@@ -34,3 +34,30 @@ test('the 100 m profile reports measured acceleration only, with the same bounds
   assert.equal(data.dna.speed,null)
   assert.equal(accountSprintProfile([race],[],now).dna.acceleration,null)
 })
+test('the most recent active finish selects a discipline and keeps its records and sensors together',()=>{
+  const past={...solo('older',13800,6,100),max_speed_mps:11,max_accel_mps2:6}
+  const fifty={...solo('newest',7210,2,50),max_speed_mps:7.8,max_accel_mps2:3}
+  const best={...solo('record',6860,4,50),max_speed_mps:8.1,max_accel_mps2:2}
+  const archive={...solo('archive',11800,1,75),max_speed_mps:12,max_accel_mps2:9}
+  const afterTraining=accountSprintProfile([],[archive,past,fifty,best],now)
+  assert.equal(afterTraining.distance,50)
+  assert.equal(afterTraining.records[afterTraining.distance],6860)
+  assert.equal(afterTraining.recent[0].distance,75)
+  assert.equal(afterTraining.dna.speed,8.1)
+  assert.equal(afterTraining.dna.acceleration,3)
+  assert.deepEqual(afterTraining.speeds,{50:8.1,60:null,100:11})
+  const afterDuel=accountSprintProfile([{...race,maxSpeedMps:9.4}],[past,fifty,archive],now)
+  assert.equal(afterDuel.distance,60)
+  assert.equal(afterDuel.dna.speed,9.4)
+  assert.equal(afterDuel.dna.acceleration,null)
+  assert.equal(afterDuel.records[60],8200)
+})
+test('archive-only, incomplete and future runs never select a new discipline',()=>{
+  const unfinished={...solo('aborted',8410,2),run_state:'aborted'}
+  const data=accountSprintProfile([{...race,archivedPersonal:true}],
+    [solo('archive',12340,1,75),solo('future',7250,-1,50),unfinished],now)
+  assert.equal(data.distance,100)
+  assert.deepEqual(data.records,{75:12340})
+  assert.equal(data.dna.speed,null)
+  assert.equal(accountSprintProfile([],[],now).distance,100)
+})

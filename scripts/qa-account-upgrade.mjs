@@ -317,6 +317,15 @@ try {
     await page.locator('.st-last a').first().filter({hasText:meters+' m'}).waitFor()
     const expected = (Math.round(row.elapsed_ms/10)/100).toFixed(2).replace('.',',')
     assert.ok((await page.locator('.st-last a').first().innerText()).includes(expected))
+    const recordCard=page.locator('.st-records')
+    assert.equal(await recordCard.getAttribute('href'),'/dna?distance='+meters+'&tab=form')
+    assert.equal(await recordCard.locator('dt').first().textContent(),'Bestzeit · '+meters+' m')
+    const best=Math.min(...writes.map(run=>run.elapsed_ms))
+    assert.ok((await recordCard.locator('dd').first().textContent()).includes((Math.round(best/10)/100).toFixed(2).replace('.',',')))
+    if(mode==='ghost'){
+      await page.locator('.st-form').filter({hasText:'Form · '+meters+' m'}).waitFor()
+      assert.equal(await page.locator('.st-form').getAttribute('href'),'/dna?distance='+meters+'&tab=form')
+    }
     await capture(mode+'-profile')
     await page.locator('.st-sign a[aria-label=Home]').click()
     await page.locator('.sr-home[aria-busy=false]').waitFor()

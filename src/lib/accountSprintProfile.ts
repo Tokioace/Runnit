@@ -1,6 +1,6 @@
 import { routeAward } from './accountRouteHistory.ts';
 import { runnerMedals } from './runnerMedals.ts';
-import { isRecordedDistance } from './sprintDistance.ts';
+import { isRecordedDistance, isSprintDistance } from './sprintDistance.ts';
 import { profilePerformance } from './profilePerformance.ts';
 import type { RaceHistoryItem, StoredGhostSession } from './runnerHistory.ts';
 
@@ -34,8 +34,14 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
     duels.filter(r=>r.distanceM===d).map(r=>({max_speed_mps:r.maxSpeedMps,max_accel_mps2:r.maxAccelMps2})),
     solo.filter(g=>g.target_distance_m===d)
   );
-  const {speed,acceleration} = performance(100);
-  return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent:recent.reverse(),
-    distance:100,speeds:{50:performance(50).speed,60:performance(60).speed,100:speed},
+  // The profile opens on the latest active discipline, even if a historical
+  // finish was imported later. Preserve the original 100 m empty state.
+  recent.reverse();
+  const last = recent.find(row=>isSprintDistance(row.distance));
+  const distance = isSprintDistance(last?.distance) ? last.distance : 100;
+  const metrics = {50:performance(50),60:performance(60),100:performance(100)};
+  const {speed,acceleration} = metrics[distance];
+  return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent,
+    distance,speeds:{50:metrics[50].speed,60:metrics[60].speed,100:metrics[100].speed},
     dna:{speed,acceleration,wins:duels.filter(d=>d.outcome==='won').length,duels:duels.length}};
 }

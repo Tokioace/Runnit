@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V231 · Sichtprüfung beim Konto-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V232 · Profil nach dem Zieleinlauf · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V231
+## Aktueller Prüfstand V232
+
+[Profil nach dem Zieleinlauf](street-qa.md#profil-nach-dem-zieleinlauf-ab-v232) zeigt die Bestzeit und die Form der zuletzt abgeschlossenen aktiven Sprintdistanz. Nur historische Zeiten lassen den bisherigen leeren 100-m-Einstieg unverändert.
+
+## V231
 
 [Sichtprüfung beim Konto-Upgrade](street-qa.md#sichtprüfung-beim-konto-upgrade-ab-v231) bindet die Standortsuche an den iOS-Simulatornachweis. Die isolierte SQL-Probe von V230 ist grün.
 
