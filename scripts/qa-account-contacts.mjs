@@ -193,6 +193,12 @@ try {
   })
   await rows.first().waitFor({state:'detached'})
   assert.equal(await confirm.count(),0)
+  // A refreshed list starts a separate authenticated inbox read. Await its
+  // response before replacing the mock's single active account on navigation.
+  const resumedInbox=page.waitForResponse(response=>
+    response.url()==='https://runnit-preview.invalid'+inboxRPC &&
+    response.request().headers().authorization==='Bearer '+owner.access_token &&
+    response.request().postDataJSON().p_user_id===owner.user.id && response.status()===404)
   await page.evaluate(()=>{
     delete document.visibilityState
     document.dispatchEvent(new Event('visibilitychange'))
@@ -202,6 +208,7 @@ try {
   assert.deepEqual(calls.slice(last),['list','list','list'])
   await noStoredContacts()
 
+  await resumedInbox
   await open(second)
   await person(otherRoster[0]).waitFor()
   assert.equal(await rows.count(),1)

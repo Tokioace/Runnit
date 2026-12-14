@@ -10,7 +10,7 @@ import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
 import AccountDuelCheckIn from './AccountDuelCheckIn';
 import '../styles/accountPlans.css';
 
-type Props={userId:string;session:AbortSignal;peer:RivalContact;initialDistance?:SprintDistance};
+type Props={userId:string;session:AbortSignal;peer:RivalContact;fromCalendar?:boolean;initialDistance?:SprintDistance};
 const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'short',year:'numeric',
   hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 
@@ -27,7 +27,7 @@ export function proposalTimes(values:string[],now:number):number[]|null {
   return times.sort((a,b)=>a-b);
 }
 
-export default function AccountPlans({userId,session,peer,initialDistance=60}:Props) {
+export default function AccountPlans({userId,session,peer,fromCalendar,initialDistance=60}:Props) {
   const [plan,show]=useState<RivalDuelPlan|null>();
   const [busy,working]=useState(false);
   const [error,warn]=useState('');
@@ -102,7 +102,7 @@ export default function AccountPlans({userId,session,peer,initialDistance=60}:Pr
   const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
   const times=proposalTimes(slots,now);
   const elapsed=plan && (plan.slot ? plan.slot+3600000 : plan.slots[plan.slots.length-1])<=now;
-  return <Screen title="1v1 planen" scene="rivals" className="account-plans" back="/rivals?tab=contacts"
+  return <Screen title="1v1 planen" scene="rivals" className="account-plans" back={fromCalendar?"/rivals?tab=calendar":"/rivals?tab=contacts"}
     caption={<span><LockKeyhole size={16} aria-hidden/>Privater Termin</span>}>
     <section className="aero-glass plan-board" aria-busy={busy}>
       <header>

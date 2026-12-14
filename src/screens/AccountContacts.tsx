@@ -2,7 +2,7 @@ import { useRivalInbox } from '../hooks/useRivalInbox';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { History, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { CalendarClock, History, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
@@ -163,7 +163,8 @@ export default function AccountContacts({userId,session}:Props) {
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
   return <Screen title="Kontakte" scene="rivals" className="account-contacts" back="/rivals"
-    caption={<Link to="/rivals"><History size={18} aria-hidden/>Duellbilanz</Link>}>
+    caption={<><Link to="/rivals"><History size={18} aria-hidden/>Duellbilanz</Link>
+      <Link to="/rivals?tab=calendar"><CalendarClock size={18} aria-hidden/>Termine</Link></>}>
     <div className="soc-tools">
       <button className="aero-button" disabled={busy} onClick={()=>void load()}>
         <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}

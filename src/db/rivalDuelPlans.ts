@@ -72,12 +72,18 @@ function decode(data:unknown,owner:string,peer:string):RivalDuelPlan|null {
   if (data.ok===false && data.plan===null) throw new RivalPlanDenied();
   if (data.ok!==true) throw failed();
   if (data.plan===null) return null;
-  if (!fields(data.plan,'distance,host_id,id,revision,slot,slots')) throw failed();
-  const {id,revision,host_id,distance}=data.plan;
-  const slot=typeof data.plan.slot==='number'?data.plan.slot:null;
-  const slots=times(data.plan.slots);
+  return decodeRivalDuelPlan(data.plan,owner,peer);
+}
+
+// Decoding alone grants no action or start capability. Only rivalDuelPlans
+// registers the latest result for a verified pair and session.
+export function decodeRivalDuelPlan(plan:unknown,owner:string,peer:string):RivalDuelPlan {
+  if (!fields(plan,'distance,host_id,id,revision,slot,slots')) throw failed();
+  const {id,revision,host_id,distance}=plan;
+  const slot=typeof plan.slot==='number'?plan.slot:null;
+  const slots=times(plan.slots);
   if (!v4(id) || !v4(revision) || (host_id!==owner && host_id!==peer) || !isSprintDistance(distance) ||
-      data.plan.slot!==slot || (slot!==null && !slots.includes(slot))) throw failed();
+      plan.slot!==slot || (slot!==null && !slots.includes(slot))) throw failed();
   if (expired(slots,slot)) throw failed();
   return Object.freeze({id,revision,host_id,distance,slots,slot});
 }

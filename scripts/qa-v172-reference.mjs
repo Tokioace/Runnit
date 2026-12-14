@@ -1,5 +1,6 @@
 // Node 24, installed lockfile dependencies and Playwright. No live services.
 // STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-v172-reference.mjs /tmp/v172-reference
+// Add STREET_QA_SOCIAL=1 for the original appointment and Crew screens.
 // Add STREET_QA_ROUTES=1 for the original directory and tab-only course.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -62,7 +63,16 @@ try {
         await page.evaluate(async () => {
           scrollTo(0,0)
           await document.fonts.ready
-          await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+          // A look switch can replace an in-flight portrait. Only retry when
+          // its source actually changed. A broken current asset still fails.
+          await Promise.all([...document.images].filter(el=>el.currentSrc).map(async el=>{
+            const src=el.currentSrc
+            try {await el.decode()} catch (error) {
+              if(!el.isConnected)return
+              if(el.currentSrc===src)throw error
+              await el.decode()
+            }
+          }))
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         if (scene.startsWith('creator')) await page.locator('canvas.kit-canvas:visible').waitFor()
@@ -116,6 +126,15 @@ try {
     await page.goto('/leaderboard?distance=60&all=1')
     await page.locator('.soc-unclaimed').waitFor()
     await capture('rankings-empty')
+    if(process.env.STREET_QA_SOCIAL==='1'){
+      await page.goto('/rivals')
+      await page.getByRole('button',{name:'Termine',exact:true}).click()
+      await page.getByText(/Rennanfragen und Crew-Termine/).waitFor()
+      await capture('calendar-empty')
+      await page.getByRole('button',{name:'Crew',exact:true}).click()
+      await page.getByPlaceholder('Crew-Name').waitFor()
+      await capture('crews-empty')
+    }
     if(process.env.STREET_QA_ROUTES==='1'){
       // Exercise V172's own offline sketch without requesting a tile, GPS or routing.
       await page.addInitScript(()=>{

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V210 · Kontostart im Simulator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V211 · Private Duelltermine · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V210
+## Aktueller Prüfstand V211
+
+[Kalender](street-qa.md#privater-kalender-ab-v211) im regulären Einstieg unter Rivalen → Kontakte → Termine. Zugesagte Zeiten, Anfragen und eigene Vorschläge bleiben getrennt. Eine Auswahl lädt den aktuellen Kontakt und Plan neu. Die private Datenbankfunktion ist nur ein Kandidat für die isolierte Prüfung.
+
+## Prüfstand V210
 
 [Kontowiederherstellung](street-qa.md#kontostart-ab-v210) über das reguläre SDK in einer isolierten Quellkopie des Offline-Simulators. Lokaler Browserdurchlauf mit nachgebildeter Brücke bestanden. iOS-Lauf ausstehend. Keine echte Anmeldung oder Apple-Verteilung.
 

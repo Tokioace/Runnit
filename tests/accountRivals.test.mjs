@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|RankingUI|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|AccountCalendar|RankingUI|Runner|AccountChat|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -104,4 +104,16 @@ test('a rematch cannot be rehydrated from a route or another login, even for the
     assert.doesNotMatch(html,/1v1 planen|Secret Runner/);
   }
   assert.match(renderPlan(draft),/1v1 planen/);
+});
+
+test('a calendar URL without a live selection cannot open a plan or reveal a peer',()=>{
+  const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=calendar&plan=1&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal})));
+  const session=new AbortController();
+  const html=screen(session.signal);
+  assert.match(html,/account-calendar/);
+  assert.match(html,/Termine laden/);
+  assert.doesNotMatch(html,/stranger|account-plans|Check-in/);
+  session.abort();
+  assert.doesNotMatch(screen(session.signal),/account-calendar|Termine laden/);
 });
