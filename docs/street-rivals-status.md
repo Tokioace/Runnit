@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V200 · Revanche und Realtime · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V201 · Wiederaufnahme beim Wechsel von 951 · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V200
+## Aktueller Prüfstand V201
+
+[Unterbrochene Zielbestätigung aus 951](street-qa.md#unterbrochene-zielbestätigung-beim-update-ab-v201) im Browser geprüft. Kein zweites Senden nach dem Wechsel. Der offene Lauf bleibt kontogebunden, der abgeschlossene Archivlauf hat keine Revanche. Die alte TestFlight-Beta bleibt unverändert. Der Standorttest im iOS-Simulator muss nach dem Fehlversuch aus V199 erneut ausgeführt werden.
+
+## Prüfstand V200
 
 Die [private Revanche](street-qa.md#revanche-und-realtime-ab-v200) führt nach einer bestätigten Paarung mit freigegebenem Kontakt zur Terminauswahl. Beim Wiederverbinden prüft die App den Status einer privaten Lobby erneut. Die isolierten [vier konkurrierenden Datenbankverbindungen](https://github.com/Tokioace/Runnit/actions/runs/49250255695) aus V199 haben genau ein privates Duell erzeugt. Noch offen sind unter anderem ein Live-Test mit zwei Geräten und ein realer Upgrade-Nachweis über TestFlight.
 

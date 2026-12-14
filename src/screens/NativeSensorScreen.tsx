@@ -101,9 +101,11 @@ export default function NativeSensorScreen(){
  const consistency=report&&report.status!=='running'&&sprint?assessNativeConsistency(report):null;
  const stepDifference=analysis?nativeStepDifference(analysis.candidates,manualSteps):null;
  const difference=nativeReferenceDifference(sprint?.finishMs??null,reference);
- return <main className="min-h-[100dvh] bg-[#080b13] px-4 py-8 text-white">
+ return <main className="min-h-[100dvh] bg-[#080b13] px-4 py-8 text-white"
+  style={{paddingTop:'max(2rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))',
+          paddingBottom:'calc(2rem + env(safe-area-inset-bottom, 0px))'}}>
   <div className="mx-auto max-w-xl space-y-5">
-   <Link to="/gps-field-test" className="text-sm text-cyan-200 underline">Zurück zum GPS-Feldtest</Link>
+   <Link to="/gps-field-test" className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">Zurück zum GPS-Feldtest</Link>
    <h1 className="text-3xl font-black">Native Sensor-Diagnose</h1>
    <p className="text-sm leading-6 text-white/75">Core Location und Core Motion · 30 Sekunden · nur im Vordergrund. Keine Koordinaten, Rohmesswerte oder Ergebnisse werden an den Server gesendet. Experimenteller Test, keine Ranglistenwertung. Für die Zeitmessung eine sichere, gerade und abgemessene Strecke verwenden.</p>
    <button type="button" disabled={busy||Boolean(run.current)} onClick={()=>{void start();}} className="min-h-14 w-full rounded-xl bg-cyan-400 font-bold text-slate-950 disabled:opacity-50">Sensortest starten</button>

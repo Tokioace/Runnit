@@ -9,10 +9,10 @@ type Surface = 'intro'|'home';
 type Entry = {surface:Surface; action:HTMLElement};
 const backgrounds={intro:'/street/intro-hero.webp',home:'/street/velocity.webp'};
 
-function visible(view:Window, element:HTMLElement):boolean {
+function visible(view:Window, element:HTMLElement,minOpacity=.95):boolean {
  for(let node:HTMLElement|null=element;node;node=node.parentElement){
    const css=view.getComputedStyle(node);
-   if(css.display==='none'||css.visibility!=='visible'||Number(css.opacity)<.95)return false;
+   if(css.display==='none'||css.visibility!=='visible'||Number(css.opacity)<(node===element?minOpacity:.95))return false;
  }
  const r=element.getBoundingClientRect();
  return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=view.innerHeight&&r.left>=0&&r.right<=view.innerWidth;
@@ -78,7 +78,8 @@ export function sensorEntry(view:Window,denied:boolean):HTMLButtonElement|null{
  const expected=denied?'Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.':
    'Bereit für einen lokalen 30-Sekunden-Sensortest.';
  if(buttons.length!==2||start.textContent!=='Sensortest starten'||start.disabled||!visible(view,start)||
-    stop.textContent!=='Beenden'||!stop.disabled||!visible(view,stop)||
+    // NativeSensorScreen deliberately dims just the inactive stop control.
+    stop.textContent!=='Beenden'||!stop.disabled||!visible(view,stop,.5)||
     !notice||notice.textContent!==expected||!visible(view,notice))return null;
  const r=start.getBoundingClientRect();
  return r.width>=40&&r.height>=40&&start.contains(doc.elementFromPoint(r.left+r.width/2,r.top+r.height/2))?start:null;

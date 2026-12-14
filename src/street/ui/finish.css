@@ -74,6 +74,7 @@
 .dark .st-record :is(svg,strong) { color:var(--aero-lime); }
 
 .dark :is(.st-race-pair,.st-standing,.st-metrics,.st-timeline) { border-radius:17px; padding:7px 10px; min-width:0; }
+.dark .st-classification > .st-race-pair:only-child { grid-column:1/-1; }
 .dark .st-classification { display:grid; gap:6px; grid-template-columns:minmax(0,1fr); font-style:italic; }
 .dark .st-race-pair {
   background:linear-gradient(150deg,#125689cd,#001c3bea 75%),url('/street/lanes.webp') center / cover;

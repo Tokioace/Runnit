@@ -106,7 +106,7 @@ function sensorFixture(){
  const f=surfaceFixture('/native-sensors');
  f.view.location.href='capacitor://localhost/native-sensors';
  f.action.textContent='Sensortest starten';
- f.stop={textContent:'Beenden',disabled:true,getBoundingClientRect:()=>f.rect};
+ f.stop={textContent:'Beenden',disabled:true,opacity:'.5',getBoundingClientRect:()=>f.rect};
  f.notice={textContent:'Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.',getBoundingClientRect:()=>f.rect};
  f.root.querySelectorAll=()=>[f.action,f.stop];
  f.root.querySelector=q=>q==='h1'?{textContent:'Native Sensor-Diagnose'}:q==='p[role="status"]'?f.notice:f.report;
@@ -123,6 +123,7 @@ test('denial must be visible in the actual local diagnostic with an enabled retr
   f=>f.view.location.href+='?test=1', f=>f.view.location.href='https://localhost/native-sensors',
   f=>f.doc.visibilityState='hidden', f=>f.doc.fonts.status='loading', f=>f.rect.bottom=945,
   f=>f.action.disabled=true, f=>f.stop.disabled=false, f=>f.report={}, f=>f.doc.elementFromPoint=()=>null,
+  f=>f.stop.opacity='.49', f=>f.stop.parentElement={opacity:'.5'}, f=>f.action.opacity='.5',
   f=>f.notice.opacity=0, f=>f.notice.textContent='Standortberechtigung bestätigen und erneut starten.',
   f=>f.notice.textContent='Sensoren konnten nicht gestartet werden.',f=>f.root.querySelectorAll=()=>[]
  ]){

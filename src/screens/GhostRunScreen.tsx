@@ -1288,6 +1288,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                       onClick={() => confirmGpsRef.current?.()}>GPS AKTIVIEREN »</button>
                   ) : phase === 'checking' ? (
                     <button className="race-arcade-primary" type="button" disabled aria-busy="true">VORBEREITUNG …</button>
+                  ) : phase === 'error' && recovery === 'duel' ? (
+                    <Link className="race-arcade-primary text-center" to="/map?view=list">ZUM AKTIVEN DUELL »</Link>
                   ) : phase === 'error' && recovery === 'session' ? (
                     <button className="race-arcade-primary" type="button" onClick={() => window.location.reload()}>ANMELDUNG NEU LADEN »</button>
                   ) : phase !== 'ready' ? (
@@ -1299,9 +1301,6 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                     <button className="race-arcade-primary" type="button" disabled={needsGhost} onClick={beginCountdown}>
                       <Play size={20} className="inline mr-2" /> {street ? label + ' STARTEN »' : 'GHOST RUN STARTEN »'}
                     </button>
-                  )}
-                  {phase === 'error' && recovery === 'duel' && (
-                    <Link className="runnit-ghost-secondary" to="/map?view=list">ZUM AKTIVEN DUELL</Link>
                   )}
                   {phase === 'error' && !recovery && window.self !== window.top && (
                     <a className="runnit-ghost-secondary" target="_blank" rel="noopener noreferrer" href={window.location.href}>DIREKT IM BROWSER ÖFFNEN</a>
