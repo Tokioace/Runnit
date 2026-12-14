@@ -102,6 +102,7 @@ try {
       await context.addInitScript(()=>{window.Capacitor={nativePromise:window.qaVault}})
     }
 
+    let offlineRanking=false
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
@@ -137,6 +138,7 @@ try {
       }
       if(url.origin===backend && req.headers().authorization==='Bearer preview-not-a-real-key' &&
         req.method()==='POST' && path==='/rest/v1/rpc/list_beta_runnit_records') {
+        if(offlineRanking)return route.fulfill({status:503,json:{message:'Offline'}})
         const body=req.postDataJSON()
         if(Object.keys(body).length===3 && body.p_metric==='times' && body.p_limit===3 &&
           [50,60,100].includes(body.p_distance_m)) return route.fulfill({json:[]})
@@ -254,6 +256,41 @@ try {
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
     await page.locator('.sr-board-body[aria-busy=false]').waitFor()
     await capture('cold-home')
+    if(native){
+      // Reproduce the offline simulator with a real CSS safe-area override.
+      const cdp=await context.newCDPSession(page)
+      offlineRanking=true
+      await page.getByRole('button',{name:'60 Meter',exact:true}).click()
+      const retry=page.getByRole('button',{name:'Rangliste neu laden'})
+      await retry.waitFor()
+      for(const [width,height,top,bottom] of [[402,874,62,34],[390,844,47,34],[393,852,59,34],[430,932,59,34]]){
+        await page.setViewportSize({width,height})
+        await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+        await page.evaluate(async()=>{scrollTo(0,0);await document.fonts.ready
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))})
+        await page.screenshot({path:resolve(output,'insets-'+width+'.png'),animations:'disabled'})
+        const layout=await page.evaluate(()=>{
+          const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+          const stage=parseFloat(getComputedStyle(document.querySelector('.sr-stage')).paddingTop)
+          const controls=[...document.querySelectorAll('.sr-board-body button,.sr-lights')].map(el=>{
+            const r=el.getBoundingClientRect()
+            return {bottom:r.bottom,hit:el.contains(document.elementFromPoint(r.left+r.width/2,r.bottom-3))}
+          })
+          return {dock,stage,controls}
+        })
+        console.log('insets',width,JSON.stringify(layout))
+        assert.equal(layout.stage,top)
+        assert.equal(layout.controls.length,2)
+        for(const control of layout.controls)assert.ok(control.hit && control.bottom<=layout.dock,'Home action behind dock at '+width)
+      }
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+      await cdp.detach()
+      await page.setViewportSize({width:390,height:844})
+      offlineRanking=false
+      await retry.click()
+      await page.locator('.sr-board-body p').filter({hasText:'Der erste Platz ist noch frei'}).waitFor()
+      await page.getByRole('button',{name:'100 Meter',exact:true}).click()
+    }
     await loggedOut()
     assert.deepEqual(calls,[])
     await page.locator('a.sr-portrait[href="/login"]').click()

@@ -641,3 +641,27 @@
   .dark .sr-home .sr-stage .sr-dna {gap:0}
   .dark .sr-home .sr-stage .sr-tile {line-height:1.11}
 }
+
+/* The portrait WebView includes both system insets in 100dvh. Distribute
+   that space across the header and artwork, keeping full-size hit targets. */
+@media (max-width:619px) and (min-height:736px) and (orientation:portrait) {
+  .sr-home {
+    --system-space:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));
+    --gap:clamp(5px,calc(1dvh - var(--system-space)*.04),9px);
+  }
+  .sr-home .sr-head {
+    min-height:clamp(128px,calc(min(22dvh,49vw) - var(--system-space)*.38),210px);
+  }
+  .sr-home .sr-stage .sr-sprint {
+    min-height:calc(min(20dvh,43vw) - var(--system-space)*.2);
+    padding:clamp(6px,calc(1.15dvh - var(--system-space)*.05),12px);
+  }
+  .sr-home .sr-stage .sr-tile {
+    min-height:clamp(77px,calc(10dvh - var(--system-space)*.12),100px);
+    padding-block:max(5px,calc(8px - var(--system-space)*.035));
+  }
+  .sr-home .sr-stage :is(.sr-routes,.sr-dna) {
+    min-height:clamp(89px,calc(14dvh - var(--system-space)*.28),136px);
+  }
+  .sr-home .sr-standings {--board-row:clamp(33px,calc(4.25dvh - var(--system-space)*.05),44px)}
+}

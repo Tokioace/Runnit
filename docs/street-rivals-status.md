@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V194 · Private Termine · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V196 · Simulator, Replay und Home · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V194
+## Aktueller Prüfstand V196
+
+[Simulator und Replay](street-qa.md#simulator-und-replay-ab-v195) sowie [Home](street-qa.md#platz-für-home-ab-v196). V192 startete auf dem iOS-Simulator mit Offline-Daten. V195 zeigt das pausierte Replay direkt. V196 korrigiert überdeckte Aktionen bei der Rangliste. Kein signiertes Archiv oder Apple-Upload.
+
+## Prüfstand V194
 
 [Private Termine](street-qa.md#private-termine-ab-v194). Die neue Ansicht vereinbart nur die Zeit. Einen privaten Rennstart, den regelmäßigen Bereinigungslauf und die Freigabe des Serverdienstes gesondert prüfen. Der isolierte Testdienst bleibt vom regulären Einstieg getrennt.
 
