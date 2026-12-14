@@ -29,6 +29,10 @@ try{
     ['verify',['account-verify']],['restore',['account-home','account-sprint','account-profile','account-exit']]
   ]){
     const page=await ctx.newPage()
+    if(phase==='restore'){
+      const cdp=await ctx.newCDPSession(page)
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:62,bottom:34,left:0,right:0}})
+    }
     const root=resolve(phase==='951'?before:after)
     const steps=[], impacts=[]
     let errors=0
@@ -98,6 +102,12 @@ try{
           assert.match(await page.locator('.sr-home h1').innerText(),/AeroPilot/)
           assert.equal(await page.locator('.sr-distances [aria-pressed=true]').getAttribute('aria-label'),
             label==='home'?'100 Meter':'60 Meter')
+        }
+        if(label==='account-sprint'){
+          assert.equal(await page.locator('.sr-races').evaluate(el=>getComputedStyle(el).paddingTop),'62px')
+          const button=await page.getByRole('button',{name:'In der Nähe suchen'}).boundingBox()
+          const dock=await page.locator('.aero-base').boundingBox()
+          assert.ok(button && dock && button.height>=44 && button.y+button.height<=dock.y)
         }
         if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
         await page.screenshot({path:resolve(out,label+'.png')})

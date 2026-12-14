@@ -21,6 +21,16 @@ function ready(selector:string) {
   return box.width>0 && box.height>0 && box.bottom<=innerHeight && box.top>=0 &&
     box.left>=0 && box.right<=innerWidth && center && item.contains(center) ? item : null;
 }
+// The 951 upgrade must leave the entire location action above the dock.
+// Hit-test the edges too, without triggering a permission prompt or OSM call.
+function locationActionVisible():boolean {
+  const button=ready('.sr-loc>button[aria-haspopup="dialog"]');
+  const dock=document.querySelector('.aero-base');
+  if(!button || !dock || window.scrollY!==0)return false;
+  const box=button.getBoundingClientRect();
+  return box.height>=44 && box.bottom<=dock.getBoundingClientRect().top &&
+    [box.top+3,box.bottom-3].every(y=>button.contains(document.elementFromPoint(box.left+box.width/2,y)));
+}
 async function until<T>(read:()=>T | null | false | undefined):Promise<T> {
   for(let n=0;n<240;n++){
     if(document.visibilityState==='visible' && document.fonts.status==='loaded'){
@@ -52,7 +62,7 @@ export async function startAccountSmoke():Promise<void>{
     if(surface==='account-home')return !!ready('.sr-action a.aero-cta[href*="distance=60"]');
     if(surface==='account-sprint'){
       const art=document.querySelector<HTMLImageElement>('.sr-mode-art');
-      return location.pathname==='/races' && !!ready('.sr-race-setup a.aero-cta') &&
+      return location.pathname==='/races' && locationActionVisible() && !!ready('.sr-race-setup a.aero-cta') &&
         !!art?.complete && art.naturalWidth>0 &&
         document.querySelector('.sr-race-picks[aria-label="Sprintdistanz"] [aria-pressed=true]')?.textContent==='60 m';
     }
