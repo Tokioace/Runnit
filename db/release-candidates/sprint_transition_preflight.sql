@@ -86,11 +86,13 @@ WITH roles AS (
    AND (kind NOT IN ('slot','training','entry') OR p.provolatile='v')
    AND (kind='inline' OR p.proconfig=CASE WHEN kind='entry' THEN ARRAY['search_path=pg_catalog, public'] ELSE ARRAY['search_path=pg_catalog'] END)
    AND encode(sha256(convert_to(CASE WHEN kind<>'inline' THEN p.prosrc
-     WHEN cardinality(string_to_array(p.prosrc,x.new_list))=CASE WHEN guest_exec THEN 3 ELSE 2 END
-     THEN replace(p.prosrc,x.new_list,replace(x.new_list,'50,60,','50,')) END,'UTF8')),'hex')=digest
+     WHEN cardinality(string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count
+      AND cardinality(string_to_array(p.prosrc,'(50,60,75,100)'))=(CASE WHEN guest_exec THEN 3 ELSE 2 END)-x.spaced_count
+     THEN replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)') END,'UTF8')),'hex')=digest
  ) IS TRUE) AS ok
  FROM expected e CROSS JOIN roles r LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e.signature)
- CROSS JOIN LATERAL (SELECT CASE WHEN e.signature LIKE 'public.list_beta_runnit_%' THEN '(50,60, 75, 100)' ELSE '(50,60,75,100)' END AS new_list) x
+ CROSS JOIN LATERAL (VALUES (CASE WHEN split_part(e.signature,'(',1) IN
+   ('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END)) x(spaced_count)
  GROUP BY kind
 ), duel_acl AS (
  -- Same effective table and column allowlist as verify_installed_acl.sql.

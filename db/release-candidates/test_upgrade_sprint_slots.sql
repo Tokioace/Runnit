@@ -58,14 +58,14 @@ $list_beta_duel_leaderboard$),
  ('list_beta_runnit_records',$list_beta_runnit_records$
 BEGIN
  IF p_distance_m NOT IN (50, 75, 100) THEN RAISE EXCEPTION 'Distance'; END IF;
- IF p_distance_m IN (50, 75, 100) THEN RETURN; END IF;
+ IF p_distance_m IN (50,75,100) THEN RETURN; END IF;
  RAISE EXCEPTION 'Eligibility';
 END;
 $list_beta_runnit_records$),
  ('list_beta_runnit_regional_records',$list_beta_runnit_regional_records$
 BEGIN
  IF p_distance_m NOT IN (50, 75, 100) THEN RAISE EXCEPTION 'Distance'; END IF;
- IF p_distance_m IN (50, 75, 100) THEN RETURN; END IF;
+ IF p_distance_m IN (50,75,100) THEN RETURN; END IF;
  RAISE EXCEPTION 'Regional eligibility';
 END;
 $list_beta_runnit_regional_records$)
@@ -133,6 +133,7 @@ CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
 -- its local settings. A nested COMMIT would invalidate this savepoint.
 CREATE TEMP TABLE sprint_caller AS SELECT pg_current_xact_id() AS caller_xid,
  coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') AS previous_marker;
+\ir sprint_slot_input_fixture.sql
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$
@@ -141,6 +142,8 @@ BEGIN
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
  THEN RAISE EXCEPTION 'Sprint upgrade left its caller transaction'; END IF;
+ IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Installed synthetic ranking transition failed'; END IF;
  SELECT * INTO STRICT prior FROM sprint_before;
  SELECT * INTO STRICT upgraded FROM sprint_snapshot;
  IF prior.triggers IS DISTINCT FROM upgraded.triggers OR prior.runs IS DISTINCT FROM upgraded.runs
@@ -246,6 +249,8 @@ BEGIN
  IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
  OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
  THEN RAISE EXCEPTION 'Sprint rollback failed to restore caller transaction settings'; END IF;
+ IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Ranking transition remained active after rollback'; END IF;
  IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
  OR (SELECT count(*) FROM public.duels)<>1 OR (SELECT count(*) FROM public.duel_results)<>2
  THEN RAISE EXCEPTION 'Sprint rollback left catalog or data changes'; END IF;

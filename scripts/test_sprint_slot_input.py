@@ -1,0 +1,176 @@
+"""Offline regression checks against the actual legacy upgrade generator."""
+from hashlib import sha256
+from pathlib import Path
+import re
+import runpy
+import sys
+import unittest
+
+
+builder = runpy.run_path(str(Path(__file__).with_name('build-sprint-slot-upgrade.py')))
+query = (builder['SOURCE'] / 'sprint_slot_input_preflight.sql').read_text(encoding='utf-8')
+real = builder['upgrade']()
+synthetic = builder['upgrade'](fixture=True)
+controls = ('operator_context', 'session_schema_acl', 'no_slot_helpers', 'inline_baseline',
+            'no_distance_policies', 'ghost_history_domain', 'duel_triggers',
+            'inflight_host_index', 'live_session_rls')
+rpc_names = tuple(sig.split('.')[1].split('(')[0] for sig, _, _ in builder['CONTRACT'])
+
+
+def contract(sql):
+    return sql.split('FOR entry IN SELECT * FROM (VALUES\n')[1].split('\n ) AS expected(')[0]
+
+
+class SprintInputTest(unittest.TestCase):
+    def test_fixture_runs_once_before_install_and_preserves_rollback(self):
+        fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text()
+        self.assertEqual(fixture.count(r'\ir sprint_slot_input_fixture.sql'), 1)
+        self.assertIn('\\ir sprint_slot_input_fixture.sql\nSAVEPOINT before_upgrade;\n'
+                      '\\ir upgrade_sprint_slots_fixture.sql', fixture)
+        self.assertIn('ROLLBACK TO SAVEPOINT before_upgrade;', fixture)
+        probe = fixture_probe()
+        self.assertEqual(probe.count(contract(real)), 1)
+        self.assertEqual(probe.count(contract(synthetic)), 1)
+        self.assertIn('INTO STRICT status', probe)
+
+    def test_transition_reverses_both_spellings_and_preserves_real_pins(self):
+        transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
+        self.assertIn("replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)')", transition)
+        self.assertIn("string_to_array(p.prosrc,'(50, 60, 75, 100)'))=1+x.spaced_count", transition)
+        self.assertIn("string_to_array(p.prosrc,'(50,60,75,100)'))=(CASE WHEN guest_exec THEN 3 ELSE 2 END)-x.spaced_count", transition)
+        fixture = fixture_probe().split('CREATE TEMP VIEW sprint_fixture_transition AS')[1]
+        for _, digest, count in builder['CONTRACT']:
+            if count:
+                self.assertIn(digest, transition)
+                self.assertNotIn(digest, fixture)
+
+    def test_exact_seven_reviewed_input_contracts(self):
+        self.assertEqual(query.split(' VALUES\n')[1].split('\n), roles AS')[0], contract(real))
+        self.assertEqual(len(set(rpc_names)), 7)
+        self.assertEqual(len(re.findall(r"'[0-9a-f]{64}'", query)), 7)
+        fixture = set(re.findall(r"'[0-9a-f]{64}'", contract(synthetic)))
+        self.assertEqual(len(fixture.difference(re.findall(r"'[0-9a-f]{64}'", query))), 4)
+        for name in rpc_names:
+            self.assertIn(f"EXISTS(SELECT 1 FROM checked WHERE rpc='{name}' AND ok) AS {name}", query)
+
+    def test_read_only_catalog_and_only_boolean_statuses(self):
+        sql = re.sub(r'(?m)^--.*\n', '', query)
+        self.assertTrue(sql.startswith('WITH expected('))
+        self.assertTrue(sql.endswith('FROM roles r;\n'))
+        self.assertEqual(sql.count(';'), 1)
+        self.assertNotRegex(sql.replace("'CREATE'", "''"), r'(?im)^\s*\\|\b(?:DO|CALL|SET|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|LOCK|COPY|INTO|set_config|pg_current_xact_id)\b')
+        relations = set(re.findall(r'(?i)\b(?:FROM|JOIN)\s+([\w.]+)', sql))
+        self.assertEqual(relations, {'expected', 'roles', 'checked', 'session_tables',
+            'pg_catalog.pg_proc', 'pg_catalog.pg_language', 'pg_catalog.pg_class',
+            'pg_catalog.pg_policy', 'pg_catalog.pg_trigger', 'pg_catalog.pg_constraint',
+            'pg_catalog.pg_index', 'pg_catalog.unnest', 'pg_catalog.aclexplode', 'LATERAL'})
+        projection = sql.split('\nSELECT\n')[1]
+        self.assertEqual(tuple(re.findall(r' AS (\w+)(?:,|\n)', projection)), controls + rpc_names)
+        self.assertNotRegex(projection, r'(?i)\b(?:prosrc|pg_get_functiondef|signature|hash|current_database)\b|SELECT \*')
+
+    def test_rpc_grants_and_replacement_guards(self):
+        original = real.split('FROM pg_proc p WHERE p.oid=fn')[1].split('   changed:=')[0]
+        checked = query.split('), checked AS (')[1].split('), session_tables AS (')[0]
+        checked = checked.replace('pg_catalog.', '')
+        normalized = checked.replace('p.prosrc', 'src').replace('e.signature', 'entry.signature')
+        for guard in ("p.prokind='f' AND p.prosecdef", 'p.proowner=current_user::regrole',
+                      "p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')",
+                      '(SELECT count(*) FROM pg_proc other WHERE other.pronamespace=p.pronamespace AND other.proname=p.proname)=1',
+                      "NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0)",
+                      "encode(sha256(convert_to(src,'UTF8')),'hex')",
+                      "CASE WHEN split_part(entry.signature,'(',1) IN",
+                      "('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END"):
+            self.assertIn(guard, original)
+            self.assertIn(guard, normalized)
+        self.assertIn("has_function_privilege(r.guest,p.oid,'EXECUTE')=(e.occurrences=2)", checked)
+        self.assertIn("has_function_privilege(r.app,p.oid,'EXECUTE')", checked)
+        self.assertIn('THEN CASE WHEN e.occurrences=0 THEN true ELSE', checked)
+        self.assertIn("string_to_array(p.prosrc,'(50, 75, 100)'))=1+spacing.spaced_count", checked)
+        self.assertIn("string_to_array(p.prosrc,'(50,75,100)'))=1+e.occurrences-spacing.spaced_count", checked)
+        self.assertIn("string_to_array(src,'(50, 75, 100)'))<>spaced_count+1", original)
+        self.assertIn("string_to_array(src,'(50,75,100)'))<>entry.occurrences-spaced_count+1", original)
+        self.assertIn("replace(replace(src,'(50, 75, 100)','(50, 60, 75, 100)'),'(50,75,100)','(50,60,75,100)')", real)
+        self.assertIn('cardinality(string_to_array(pg_get_functiondef(p.oid),p.prosrc))=2', checked)
+        self.assertIn('END ELSE false END IS TRUE AS ok', checked)
+
+    def test_session_and_legacy_catalog_requirements(self):
+        # Require explicit review if the generator adds, removes or changes any
+        # prerequisite, including the nested policy block imported from disk.
+        before_ddl = real[real.index(' LOCK TABLE'):real.index('   changed:=')]
+        self.assertEqual(sha256(before_ddl.encode()).hexdigest(),
+                         '63b2015678a8c650c88ee4bd001e258c5ebddbb4164297286300dcc8da85e904')
+        tables = before_ddl.split('FOREACH tab IN ARRAY ')[1].split(' LOOP')[0]
+        self.assertIn('unnest(' + tables + ')', query)
+        self.assertEqual(query.count("'(SELECTrunnit_session_private.has_live_session()AShas_live_session)'"), 2)
+        self.assertIn('p.polroles=ARRAY[r.app]', query)
+        self.assertIn('=9 AS live_session_rls', query)
+        for guard in ("current_user='postgres' AND current_setting('transaction_isolation')='read committed'",
+                      "NOT has_schema_privilege(r.guest,r.session_schema,'USAGE')",
+                      "AND has_schema_privilege(r.app,r.session_schema,'USAGE')",
+                      "NOT has_schema_privilege(r.app,r.session_schema,'CREATE')",
+                      "('guard_duel_cancellation',to_regprocedure('public.guard_duel_cancellation()'),19)",
+                      "('runnit_duel_lifecycle_guard',to_regprocedure('public.runnit_duel_lifecycle_guard()'),23)"):
+            self.assertIn(guard, query.replace('pg_catalog.', ''))
+        for guard in ("('supports_sprint_60','can_enter_duel')",
+                      "('submit_duel_result_core','beta_eligible_pairs','beta_record_scores')",
+                      "('runnit_active_distance','runnit_compatible_read')",
+                      "c.contype='c' AND c.convalidated", "'(target_distance_m=ANY(ARRAY[50,75,100]))'",
+                      "NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgqual IS NULL",
+                      "i.indexrelid=to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique",
+                      "p.polname='runnit_live_session' AND NOT p.polpermissive", "p.polcmd='*'"):
+            self.assertIn(guard, before_ddl)
+            self.assertIn(guard, query.replace('pg_catalog.', ''))
+
+
+def fixture_probe():
+    """Only for the guarded, disposable sprint fixture in test_upgrade_sprint_slots.sql."""
+    baseline = contract(real)
+    if query.count(baseline) != 1:
+        raise ValueError('Preflight no longer matches generator')
+    stub_query = query.replace(baseline, contract(synthetic))
+    # Exactly four stub bodies must be refused by the unmodified inventory.
+    # Run both queries directly, without copying stored procedure definitions.
+    transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
+    for signature, digest, count in builder['CONTRACT']:
+        if not count:
+            continue
+        if transition.count(digest) != 1:
+            raise ValueError(f'Legacy transition digest missing or ambiguous: {signature}')
+        fixture_digest = contract(synthetic).split(f"('{signature}','")[1].split("'")[0]
+        transition = transition.replace(digest, fixture_digest)
+    return f"""DO $slot_input$
+DECLARE status jsonb;
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR to_regclass('pg_temp.sprint_before') IS NULL
+ THEN RAISE EXCEPTION 'Missing disposable sprint fixture'; END IF;
+ SELECT to_jsonb(probe) INTO STRICT status FROM (
+{query.rstrip()[:-1]}
+ ) probe;
+ IF (SELECT array_agg(key ORDER BY key) FROM jsonb_each(status) WHERE value IS DISTINCT FROM 'true'::jsonb)
+    IS DISTINCT FROM ARRAY['list_beta_duel_leaderboard','list_beta_runnit_records',
+                           'list_beta_runnit_regional_records','submit_duel_result']::text[]
+ THEN RAISE EXCEPTION 'Incorrect legacy / synthetic distinction %',status; END IF;
+ SELECT to_jsonb(probe) INTO STRICT status FROM (
+{stub_query.rstrip()[:-1]}
+ ) probe;
+ IF (SELECT count(*) FROM jsonb_each(status) WHERE value='true'::jsonb)<>16
+ THEN RAISE EXCEPTION 'Incorrect legacy sprint input status %',status; END IF;
+END
+$slot_input$;
+CREATE TEMP VIEW sprint_fixture_transition AS
+{transition}
+DO $before_slots$
+BEGIN
+ IF (SELECT distance_result_and_ranking_rpcs FROM sprint_fixture_transition) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'Pre-upgrade fixture passed post-upgrade ranking checks'; END IF;
+END
+$before_slots$;
+\\echo [sprint-input] 16 checks passed with pinned fixture, four synthetic bodies rejected by real contract
+"""
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['--print-fixture']:
+        print(fixture_probe())
+    else:
+        unittest.main()

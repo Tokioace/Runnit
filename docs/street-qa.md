@@ -505,3 +505,11 @@ Der [Simulatorlauf V225](https://github.com/Tokioace/Runnit/actions/runs/4928045
 ## Rollen und Standardrechte ab V228
 
 [PostGIS V227](https://github.com/Tokioace/Runnit/actions/runs/49286992775) brach beim Erstellen der temporären Ansicht ab. PostgreSQL verbietet eine regrole-Konstante in der gespeicherten Abfrage. Die Eigentümerprüfung löst die Rolle jetzt zur Laufzeit auf. Zusätzlich prüft sie Schema-USAGE, NULL-Verhalten und Volatilität. In der isolierten Transaktion werden breite Standardrechte simuliert und ihre vollständige Rücknahme geprüft. Vier lokale SQL-Kandidaten entziehen explizite Ausführungs- und Tabellenrechte für service_role. 10 + 16 Python-Tests bestanden. Die korrigierte PostGIS-Probe bleibt bis zur Ausführung offen.
+
+## 60 m im bestehenden Ranglistensystem ab V229
+
+Am 14.12.2026 ergab die rein lesende Bestandsprüfung auf RUNNIT-BETA zunächst 14 von 16 passenden Bedingungen. Die Prüfsummen aller sieben Funktionen stimmten. In den beiden Rekordfunktionen steht die alte Distanzliste jeweils einmal mit und einmal ohne Leerzeichen. Der Upgrade-Generator erwartete zwei Vorkommen mit Leerzeichen. Er hätte vor der Ausführung abgebrochen. Die nachgelagerte Kontrolle erwartete ebenfalls eine andere Schreibweise.
+
+Eingangskontrolle, Generator, synthetische Rekordfunktionen und Rückrechnung verlangen jetzt die exakten getrennten Anzahlen. Alle sieben Prüfsummen bleiben unverändert. Die erneute Katalogabfrage meldete 16 von 16. Eine reine SELECT-Probe mit der Ersetzung im Speicher und der umgekehrten Prüfung ergab für alle vier betroffenen Funktionen zusammen true. Kein Aufruf von Anwendungsfunktionen, keine Benutzerzeilen, keine Datenbankänderung. Die separate Bestandsabfrage fand keine der 15 privaten Strecken- und Rivalensignaturen. Die 16 Eingangswerte belegen den erwarteten Altbestand vor der Umstellung.
+
+6 + 2 Python-Tests bestanden. Die neue isolierte PostGIS-Probe muss die vier synthetischen Rümpfe mit echten Prüfsummen ablehnen, die passende Testversion akzeptieren und den Übergang vor, während und nach der Rücknahme nachweisen. [Anleitung](fresh-database-rehearsal.md#legacy-sprint-inventory-and-transition). Wiederherstellbarkeit, laufende Rennen, ausstehende Einreichungen, echte Wertung und Geräte bleiben separat zu prüfen.

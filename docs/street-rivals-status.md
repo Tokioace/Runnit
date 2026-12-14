@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V228 · Rollen und Standardrechte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V229 · 60 m im bestehenden Ranglistensystem · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V228
+## Aktueller Prüfstand V229
+
+[60 m im bestehenden Ranglistensystem](street-qa.md#60-m-im-bestehenden-ranglistensystem-ab-v229) korrigiert die zweifache Ersetzung für beide Rekordfunktionen. Der Altbestand erfüllt die 16 Katalogbedingungen. Die 60-m-Freigabe und 15 private Schnittstellen fehlen weiterhin auf RUNNIT-BETA.
+
+## V228
 
 [Rollen und Standardrechte](street-qa.md#rollen-und-standardrechte-ab-v228) korrigiert den Fehler in der temporären Ansicht der isolierten PostgreSQL-Probe und prüft explizite Dienstrollenrechte.
 

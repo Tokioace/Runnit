@@ -32,7 +32,7 @@ SELECT pg_catalog.set_config('runnit.sprint_upgrade_xid',pg_catalog.pg_current_x
 DO $sprint$
 DECLARE
  entry record; fn oid; src text; ddl text; changed text;
- old_list text; new_list text;
+ spaced_count integer;
 BEGIN
  IF pg_catalog.current_setting('runnit.sprint_upgrade_xid',true)
       IS DISTINCT FROM pg_catalog.pg_current_xact_id()::text
@@ -81,12 +81,15 @@ BEGIN
       OR NOT has_function_privilege('authenticated',fn,'EXECUTE')
    THEN RAISE EXCEPTION 'Unexpected sprint RPC or grants: %',entry.signature; END IF;
    IF entry.occurrences=0 THEN CONTINUE; END IF;
-   old_list:=CASE WHEN entry.signature LIKE 'public.list_beta_runnit_%' THEN '(50, 75, 100)' ELSE '(50,75,100)' END;
-   new_list:=replace(old_list,'50,','50,60,');
-   IF cardinality(string_to_array(src,old_list))<>entry.occurrences+1 OR
+   -- Each legacy records function has one spaced and one compact list.
+   -- The exact body digest and both occurrence counts must agree.
+   spaced_count:=CASE WHEN split_part(entry.signature,'(',1) IN
+     ('public.list_beta_runnit_records','public.list_beta_runnit_regional_records') THEN 1 ELSE 0 END;
+   IF cardinality(string_to_array(src,'(50, 75, 100)'))<>spaced_count+1 OR
+      cardinality(string_to_array(src,'(50,75,100)'))<>entry.occurrences-spaced_count+1 OR
       cardinality(string_to_array(ddl,src))<>2
    THEN RAISE EXCEPTION 'Unexpected sprint distance expression: %',entry.signature; END IF;
-   changed:=replace(src,old_list,new_list);
+   changed:=replace(replace(src,'(50, 75, 100)','(50, 60, 75, 100)'),'(50,75,100)','(50,60,75,100)');
    EXECUTE replace(ddl,src,changed);
    IF (SELECT prosrc FROM pg_proc WHERE oid=fn) IS DISTINCT FROM changed
    THEN RAISE EXCEPTION 'Sprint RPC replacement failed: %',entry.signature; END IF;

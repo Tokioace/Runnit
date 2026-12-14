@@ -104,3 +104,11 @@ Generate the partial-install read-only preflight with `python3 scripts/build-rel
 Run `python3 -B scripts/test_sprint_slot_upgrade.py` offline to check the review and synthetic SQL outputs. The generator leaves transaction ownership with the caller. Both outputs require an explicit transaction, set local timeouts and record its transaction ID in a local setting. Autocommit loses that setting before the guarded statement and raises SQLSTATE `25P01`. The guards, locks, RPC replacements, constraint, policies and grants share one PostgreSQL statement. Even a client that continues after a failed check cannot apply subsequent DDL separately.
 
 Only the synthetic output belongs in the disposable PostGIS rehearsal. `test_upgrade_sprint_slots.sql` includes it inside a savepoint, checks the original transaction ID and verifies restoration of local settings, catalog state and synthetic rows after rollback. This rehearsal does not authorize a hosted rollout.
+
+### Legacy sprint inventory and transition
+
+Run `sprint_slot_input_preflight.sql` as a read-only catalog query against the intended 951 baseline. Expect one row of 16 true values. The checks include all seven pinned procedure bodies, effective access, the original Ghost constraint, triggers, index and nine restrictive session policies. They do not prove recoverability or a safe maintenance window. The guarded transaction repeats its own checks under lock.
+
+The two legacy records functions each contain one spaced and one compact list. The legacy submit function has one compact list and the duel leaderboard has two. Both replacements and the inverse verification in `sprint_transition_preflight.sql` require the exact reviewed counts and digests. Never normalize a body to make a mismatch pass.
+
+For the disposable fixture, run `python3 -B scripts/test_sprint_slot_input.py` and place the output of `python3 -B scripts/test_sprint_slot_input.py --print-fixture` alongside the existing generated upgrade as `sprint_slot_input_fixture.sql` in the test container. The unmodified query must reject the four synthetic bodies. The test-specific copy changes only those four digests and verifies the catalog before, during and after the rollback rehearsal. The generated fixture must stay out of deployment bundles.
