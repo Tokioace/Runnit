@@ -177,4 +177,12 @@ Im Kontaktbereich öffnet nur ein bestätigter Eintrag die Ansicht. Die URL trä
 
 Der SQL-Kandidat entfernt beim Beenden der Beziehung den zugehörigen privaten Chat. Eine neue Verbindung beginnt leer. Dieser Vertrag ist vor einem Einsatz mit Meldungen, Moderation, Aufbewahrung und Datenschutz abzugleichen. Es wurde kein echtes Konto bearbeitet und keine Datenbank umgestellt. Noch offen sind die isolierte Ausführung von test_rival_messages.sql, der Browserlauf mit scripts/qa-account-chat.mjs, Geräteabnahme, Meldungen, Crew, Sprachnachrichten und geteilte Inhalte.
 
-Lokal beide Builds, TypeScript, 42 iOS-Projektprüfungen und 10 direkte Handler-Tests bestanden. `node scripts/qa-offline-suite.mjs` prüft mit dem bestehenden TAP-Prüfer jede Datei einzeln, wenn der Sammellauf nur die Anzahl der Dateien ausgibt. Auf dem geprüften Stand 1894 bestandene Fälle in 343 Dateien. Keine Aussage über Netzwerk, WebKit oder das Verhalten im Freien.
+Lokal beide Builds, TypeScript, 42 iOS-Projektprüfungen und 10 direkte Handler-Tests bestanden. `node scripts/qa-offline-suite.mjs` prüft mit dem bestehenden TAP-Prüfer jede Datei einzeln, wenn der Sammellauf nur die Anzahl der Dateien ausgibt. Die erste Addition im parallelen Testskript meldete 1894. Die Wiederholung mit korrigierter Addition ergab 1899 bestandene Fälle in 343 Dateien. Keine Aussage über Netzwerk, WebKit oder das Verhalten im Freien.
+
+## Gaststart ab V186
+
+Der Eintritt über die unveränderte Wurzel wartet auf die Kontowiederherstellung. Die Rückkehr von einer Registrierung, URLs mit Suchparametern, Wiederherstellungslinks und Fehler bei der Anmeldung lösen kein automatisches Intro aus. Bei reduzierter Bewegung wird das Intro wie in V172 übersprungen. Öffentliche Navigation legt kein Supabase-Konto an und setzt keine Gastpräferenz. Die ausdrücklich gewählte Gastoption in der Anmeldung bleibt erhalten.
+
+Die vorhandenen Originalaufnahmen der Titelkarte aus V172 und dem Studio-Durchlauf V179 waren bei 320 und 390 Pixel Breite jeweils pixelgleich. [Übersicht](review/v172-studio.webp). Diese Messung betrifft nur die beiden früher gerenderten Titelkarten. Die ergänzten Schritte in scripts/qa-account-login.mjs prüfen den neuen Weg ab Kaltstart mit und ohne Bewegungsreduktion. Für V186 steht der Browserlauf noch aus.
+
+Das Offline-Testskript addiert die Fälle pro Datei nun erst nach abgeschlossenem Lesen. So überschreiben zeitgleich gelesene Zusammenfassungen keinen früheren Zählerstand. Zwei vollständige Läufe bestätigten je 1902 bestandene Fälle in 344 Dateien. TypeScript, beide Builds, 42 iOS-Projektprüfungen und zehn API-Fälle im Speicher bestanden.

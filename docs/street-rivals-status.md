@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V185 · Privater Textchat · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V186 · Erster App-Start · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V185
+## Aktueller Prüfstand V186
+
+- Der erste Start an der App-Wurzel verwendet die V172-Eröffnung auch ohne Anmeldung. Bereits gesehenes Intro und reduzierte Bewegung führen zu Home. Die Anmeldung wird zuerst wiederhergestellt. Der bisherige Start ist mit /?classic=1 erreichbar.
+- [Nachweise zum Gaststart](street-qa.md#gaststart-ab-v186) trennen den älteren Bildvergleich vom noch offenen Kaltstart auf dem Gerät.
+
+## Prüfstand V185
 
 - Beide Seiten eines bestätigten Kontakts können einen privaten Textchat öffnen. Auf dem Gerät verbleibt die aktuelle Ansicht im Arbeitsspeicher. Bei verlorener Versandantwort erfolgt zunächst eine Leseprüfung. Der Serverkandidat ordnet eine manuelle Wiederholung demselben Sendeauftrag zu.
 - Zugriff und Nachrichten sind an die bestätigte Beziehung gebunden. Die Rückkehr aus dem Hintergrund erfordert einen neuen Lesezugriff. Die Bestätigung zum Entfernen und Sperren beschreibt den Verlust des Chats für beide Seiten. [Stand und offene Prüfungen](street-qa.md#privater-textchat-ab-v185).

@@ -135,7 +135,7 @@ try {
     assert.deepEqual(errors,[])
   }
 
-  await page.goto(origin)
+  await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,owner])
   await page.goto(origin+'/rivals')
   await page.getByRole('link',{name:/Kontakte/i}).click()

@@ -147,7 +147,7 @@ try {
     await backup.waitFor()
   }
   const deviceLook=()=>page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'runner']))),owner.user.id)
-  await page.goto(origin)
+  await page.goto(origin+'/?classic=1')
   await switchSession(owner)
   await capture('profile')
   await page.locator('.st-options a[href="/settings"]').click()

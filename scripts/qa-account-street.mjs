@@ -68,7 +68,7 @@ try {
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
     console.log(scene,'ok')
   }
-  await page.goto(origin)
+  await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
   await page.goto(origin+'/home?distance=60&mode=solo')
   await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()

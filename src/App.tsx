@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
+import { launchDestination } from './lib/launchDestination';
 import { shouldPlayIntro } from './street/motion/settings';
 import { mountButtonSounds } from './street/motion/interfaceSound';
 import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './street/motion/announcer';
@@ -97,20 +98,25 @@ export default function App() {
   const auth = useSupabaseUser();
   const location = useLocation();
   const navigate = useNavigate();
+  // Match V172's one cold opening. Navigating back or signing out must
+  // not trigger another film if local storage is unavailable.
+  const opening = useRef(location.pathname==='/' && !location.search && !location.hash);
+  useEffect(()=>{ if (location.pathname!=='/') opening.current=false; },[location.pathname]);
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
   const previousSignedInId = useRef<string | null>(null);
   useEffect(() => mountBackgroundMusic(), []);
   const signedIn = Boolean(auth.user);
-  const immersive = signedIn && ['/intro','/demo','/start'].includes(location.pathname);
+  const streetSound = signedIn || location.pathname==='/intro';
+  const immersive = streetSound && ['/intro','/demo','/start'].includes(location.pathname);
   useRaceMusic(immersive ? 'running' : 'menu');
-  useEffect(() => signedIn ? mountAnnouncer() : undefined, [signedIn]);
-  useEffect(() => signedIn ? mountButtonSounds() : undefined, [signedIn]);
+  useEffect(() => streetSound ? mountAnnouncer() : undefined, [streetSound]);
+  useEffect(() => streetSound ? mountButtonSounds() : undefined, [streetSound]);
   useEffect(() => {
     const path = location.pathname;
     if (!signedIn || path !== '/home') stopFans();
     if (!signedIn || path !== '/races') leaveRaceMenu();
-    if (signedIn && ['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(path)) warmAnnouncer();
-  }, [signedIn, location.pathname]);
+    if (streetSound && ['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(path)) warmAnnouncer();
+  }, [signedIn, streetSound, location.pathname]);
 
   // On navigation, do not retain the previous screen's scroll position.
   useEffect(() => {
@@ -177,9 +183,10 @@ export default function App() {
     new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin';
 
   // Never redirect native callbacks, account-recovery URLs or pending registrations.
-  if (auth.user && location.pathname === '/' && !location.search && !location.hash) {
-    return <Navigate to={shouldPlayIntro() ? '/intro' : '/home'} replace />;
-  }
+  const destination = launchDestination(location, {
+    loadError:auth.loadError, opening:opening.current, playIntro:shouldPlayIntro,
+  });
+  if (destination) return <Navigate to={destination} replace />;
 
   // Authenticated users do not need a second account or login.
   if (auth.user && accountPage) {
@@ -232,7 +239,7 @@ export default function App() {
               <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
               <Nav userId={auth.user?.id} account/>
             </>}/>
-          <Route path="/intro" element={auth.user ? <Intro key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/settings" element={auth.user ? <>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">
               <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>

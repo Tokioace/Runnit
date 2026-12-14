@@ -105,7 +105,7 @@ try {
     assert.equal(await board.locator('.soc-versus').count(),0)
     assert.equal(await standing.count(),0)
   }
-  await page.goto(origin)
+  await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
   await page.goto(origin+'/leaderboard?all=1')
   await board.locator('.soc-unclaimed').waitFor()

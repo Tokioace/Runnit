@@ -131,7 +131,7 @@ try {
   const input=thread.getByLabel('Nachricht',{exact:true})
   const button=label=>thread.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const openChat=person=>page.locator('.ar-contact').filter({hasText:person.name}).getByRole('button',{name:/^Chat$/i})
-  await page.goto(origin)
+  await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,owner])
   await page.goto(origin+'/rivals?tab=contacts')
   await openChat(peer).waitFor()

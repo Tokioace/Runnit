@@ -136,7 +136,7 @@ try {
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
-    await page.goto(origin)
+    await page.goto(origin+'/?classic=1')
     await switchSession(owner,origin+'/home')
     await page.locator('h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.sr-home[aria-busy=false]').waitFor()

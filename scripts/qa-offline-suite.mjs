@@ -23,7 +23,8 @@ async function worker() {
         {stdio:['ignore',out.fd,'ignore'],timeout:180_000,env:{...process.env,NO_COLOR:'1'}})
       const [code] = await once(child,'close')
       if (code!==0) throw Error('Test process failed')
-      passed += verifyTestSummary(await readFile(path,'utf8')).pass
+      const summary = verifyTestSummary(await readFile(path,'utf8'))
+      passed += summary.pass
     } catch {
       // Report only filenames by default. Do not print arbitrary fixtures.
       failed++
