@@ -15,10 +15,8 @@ import { isSprintDistance, SPRINT_DISTANCES, RECORDED_DISTANCES } from '../lib/s
 import { closestTimeGap,courseTime } from './resultPrecision'
 import { raceSoundAllowed, sharedRaceAudioContext } from '../lib/arcadeRaceAudio'
 import { announce } from './motion/announcer'
-import { SprintNumber } from './ui/Home'
-import SprintPicker from './ui/SprintPicker'
-import { sprintSelection } from './ui/sprintSelection'
-import { Celebration, primeStadium } from './ui/Celebration'
+import FirstRun from './ui/FirstRun'
+import { Celebration } from './ui/Celebration'
 import { readPref } from './motion/settings'
 import type { Account } from './Street'
 import './street.css'
@@ -216,26 +214,6 @@ const historyState=(run:Stored)=>{
   if(run.mode==='duel'&&!run.eligible)return 'Ohne Vergleich'
   if(cityMode)return 'Demo'
   return run.eligible?'Testlauf':'Persönlich'
-}
-
-function FirstRun({search}:{search:string}){
-  const [meters,select]=useState(()=>sprintSelection(search,60).distance)
-  return <section className="st-debut" aria-label="Erster Sprint">
-    <div className="st-debut-call">
-      <h2 className="aero-title">Deine erste Zeit</h2>
-      <SprintNumber distance={meters}/>
-      <p>Starte solo. Dein schnellster Lauf wird dein Ghost auf diesem Gerät.</p>
-    </div>
-    <div className="st-debut-picks">
-      <SprintPicker distance={meters} select={select}/>
-      <Link to={'/ghost-run?mode=solo&distance='+meters} className="aero-cta">
-        <Flag size={19} fill="currentColor" aria-hidden/>Zur Solo-Lobby<ChevronRight size={21} aria-hidden/>
-      </Link>
-      <Link className="aero-glass" to={'/demo?distance='+meters+'&view=stadium'} onClick={primeStadium}>
-        <Play fill="currentColor" size={18} aria-hidden/>Stadion-Demo <span>Ohne GPS</span>
-      </Link>
-    </div>
-  </section>
 }
 
 export function HistoryView({userId}:Account){

@@ -1,0 +1,8 @@
+.account-history {position:relative}
+.account-history>footer {
+  position:absolute;inset:calc(100% - var(--dock-height)) 0 auto;
+  background:linear-gradient(transparent,#021a34 42%);
+  padding:1px max(12px,env(safe-area-inset-right)) var(--aero-bottom) max(12px,env(safe-area-inset-left));
+}
+.account-history .account-stats {display:flex;align-items:center;justify-content:center;gap:9px;width:min(100%,480px);margin:14px auto 0;min-height:48px;border-radius:18px;color:white;font-style:italic;font-weight:800}
+.account-history .st-ledger .st-row>span:not(.st-keepsake){overflow-wrap:anywhere}

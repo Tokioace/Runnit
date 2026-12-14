@@ -50,7 +50,8 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RunnitTimeCard"
     public let jsName = "RunnitTimeCard"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareStats", returnType: CAPPluginReturnPromise)
     ]
     private static let byteLimit = 6 * 1024 * 1024
     @MainActor private static weak var activeCall: CAPPluginCall?
@@ -103,7 +104,7 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
         guard let url = bridge?.webView?.url, url.scheme == "capacitor", url.host == "localhost",
               url.port == nil, url.user == nil, url.password == nil,
               let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath,
-              path == "/ghost-run" || path == "/map"
+              path == "/ghost-run" || path == "/map" || path == "/stats"
         else { return nil }
         return path
     }
@@ -119,10 +120,19 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func share(_ call: CAPPluginCall) {
+        presentCard(call, fromStats: false)
+    }
+
+    @objc public func shareStats(_ call: CAPPluginCall) {
+        presentCard(call, fromStats: true)
+    }
+
+    private func presentCard(_ call: CAPPluginCall, fromStats: Bool) {
         guard let png = call.getString("png"), !png.isEmpty, png.utf8.count <= Self.byteLimit / 3 * 4
         else { call.reject("Invalid time card"); return }
         DispatchQueue.main.async {
-            guard Self.activeCall == nil, let path = self.cardPath(), self.presenter() != nil
+            guard Self.activeCall == nil, let path = self.cardPath(),
+                  (path == "/stats") == fromStats, self.presenter() != nil
             else { call.reject("Sharing unavailable"); return }
             Self.activeCall = call
             DispatchQueue.global(qos: .userInitiated).async {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32,deflateSync} from 'node:zlib'
-import {isTimeCardLocation,shareDuelCard,shareTrainingCard} from '../src/lib/timeCardShare.ts'
+import {isTimeCardLocation,timeCardPath,shareDuelCard,shareTrainingCard} from '../src/lib/timeCardShare.ts'
 
 function chunk(name,data){
   const result=Buffer.alloc(data.length+12)
@@ -53,6 +53,41 @@ for(const [mode,path,other,share] of [
   ['training','/ghost-run','/map',shareTrainingCard],
   ['duel','/map','/ghost-run',shareDuelCard]
 ]){
+  test(mode+' on the exact stats page uses the dedicated method with PNG bytes only',async()=>{
+    const win=host()
+    win.location.href='capacitor://localhost/stats?distance=75&record=synthetic#history'
+    assert.equal(timeCardPath(win.location.href,mode),'/stats')
+    assert.equal(isTimeCardLocation(win.location.href,'unknown'),false)
+    assert.equal(await share(win,card(),open),true)
+    assert.deepEqual(win.calls,[['RunnitTimeCard','shareStats',{png:bytes.toString('base64')}]])
+    win.Capacitor.nativePromise=async()=>({completed:false})
+    assert.equal(await share(win,card(),open),false)
+  })
+
+  test(mode+' cannot switch between the stats and finish paths while reading or sharing',async()=>{
+    for(const [from,to] of [[path,'/stats'],['/stats',path]]){
+      const win=host()
+      const select=route=>{win.location.href='capacitor://localhost'+route}
+      select(from)
+      const preparing=share(win,card(),open)
+      select(to)
+      await assert.rejects(preparing)
+      assert.equal(win.calls.length,0)
+      select(from)
+      const sheet=Promise.withResolvers()
+      const shown=Promise.withResolvers()
+      win.Capacitor.nativePromise=async(plugin,method)=>{
+        shown.resolve(method)
+        return sheet.promise
+      }
+      const sending=share(win,card(),open)
+      assert.equal(await shown.promise,from==='/stats'?'shareStats':'share')
+      select(to)
+      sheet.resolve({completed:true})
+      await assert.rejects(sending)
+    }
+  })
+
   test(mode+' rejects the other mode, remote origins and non-exact paths',async()=>{
     const win=host()
     for(const href of [
@@ -60,7 +95,11 @@ for(const [mode,path,other,share] of [
       'capacitor://test@localhost'+path,'capacitor://localhost'+other,
       'capacitor://localhost'+path+'/','capacitor://localhost'+path+'/finish',
       'capacitor://localhost'+path.toUpperCase(),'capacitor://localhost'+path+'%2F',
-      'capacitor://localhost/'+(mode==='training'?'%67host-run':'%6dap')
+      'capacitor://localhost/'+(mode==='training'?'%67host-run':'%6dap'),
+      'capacitor://localhost/stats/','capacitor://localhost/stats/finish','capacitor://localhost/%73tats',
+      'capacitor://localhost/STATS','capacitor://localhost/stats%2F','capacitor://localhost//stats',
+      'capacitor://localhost/path/../stats','capacitor://localhost/%2e/stats','capacitor://other.test/stats?x=1',
+      'capacitor://localhost:8080/stats','capacitor://test@localhost/stats','https://localhost/stats'
     ]){
       win.location.href=href
       assert.equal(isTimeCardLocation(href,mode),false)

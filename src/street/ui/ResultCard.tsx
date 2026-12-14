@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Download,Share2,X} from 'lucide-react'
 import { isBundledIosLocation } from '../../lib/authRedirect'
-import { isTimeCardLocation, shareDuelCard, shareTrainingCard, type TimeCardMode } from '../../lib/timeCardShare'
+import { timeCardPath, shareDuelCard, shareTrainingCard, type TimeCardMode } from '../../lib/timeCardShare'
 import './resultCard.css'
 
 // Only these display fields cross the export boundary. Never send a trace,
@@ -14,7 +14,7 @@ function label({training,duel}:Card){
   return duel?'1v1':training?'Training':'Web-Beta'
 }
 
-async function renderCard(props:Card){
+async function renderCard(props:Card,current:()=>boolean){
   const {event,time,art:scene}=props
   const canvas=document.createElement('canvas')
   canvas.width=1080;canvas.height=1080
@@ -25,6 +25,7 @@ async function renderCard(props:Card){
   logo.src='/street/wordmark.svg'
   art.src='/street/'+scene+'.webp'
   await Promise.all([logo.decode(),art.decode(),document.fonts.ready])
+  if(!current())throw Error()
   const scale=1080/Math.min(art.width,art.height)
   const anchor=scene==='duel'||scene==='skyline-sprint'?1:scene==='river'?.77:.5
   c.drawImage(art,(1080-scale*art.width)*anchor,0,art.width*scale,art.height*scale)
@@ -61,10 +62,11 @@ async function renderCard(props:Card){
   c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  '+label(props)+'  ·  ungeprüft',68,988)
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
   canvas.width=canvas.height=1
+  if(!current())throw Error()
   return new File([blob],'RUNNIT.png',{type:'image/png'})
 }
 
-type Preview={file:File,url:string,ios?:TimeCardMode,webShare:boolean,alt:string}
+type Preview={file:File,url:string,ios?:TimeCardMode,path?:string,webShare:boolean,alt:string}
 
 export default function ResultCard(props:Card){
   const modal=useRef<HTMLDialogElement>(null)
@@ -88,18 +90,19 @@ export default function ResultCard(props:Card){
     try{
       const bundled=isBundledIosLocation(window.location.href)
       const ios=bundled?mode:undefined
-      const allowed=()=>bundled
-        ? ios && document.visibilityState==='visible' && isTimeCardLocation(window.location.href,ios)
-        : !isBundledIosLocation(window.location.href)
+      const path=ios && timeCardPath(window.location.href,ios)
+      const allowed=()=>id===generation.current && modal.current?.open===true && (bundled
+        ? !!ios && !!path && document.visibilityState==='visible' && timeCardPath(window.location.href,ios)===path
+        : !isBundledIosLocation(window.location.href))
       if(!allowed())throw Error()
-      const file=await renderCard(props)
+      const file=await renderCard(props,allowed)
       if(id!==generation.current||!modal.current?.open)return
       if(!allowed())throw Error()
       let webShare=false
       try{webShare=!ios && typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
       source.current=URL.createObjectURL(file)
       // A late opponent time may change the next export, never the open one.
-      set({file,url:source.current,ios,webShare,alt:props.event+' · '+props.time+' · '+label(props)+', ungeprüft'})
+      set({file,url:source.current,ios,path,webShare,alt:props.event+' · '+props.time+' · '+label(props)+', ungeprüft'})
     }catch{
       if(id===generation.current)notify('Bild konnte nicht erstellt werden.')
     }
@@ -113,10 +116,13 @@ export default function ResultCard(props:Card){
     notify('')
     try{
       if(card.ios){
-        if(mode!==card.ios)throw Error()
-        const share=card.ios==='duel'?shareDuelCard:shareTrainingCard
-        const completed=await share(window,card.file,
-          ()=>id===generation.current && modal.current?.open===true && source.current===card.url)
+        const {ios,path}=card
+        const current=()=>id===generation.current && modal.current?.open===true && source.current===card.url &&
+          mode===ios && !!path && timeCardPath(window.location.href,ios)===path
+        if(!current())throw Error()
+        const share=ios==='duel'?shareDuelCard:shareTrainingCard
+        const completed=await share(window,card.file,current)
+        if(!current())throw Error()
         if(!completed)return
       }else if(card.webShare)await navigator.share({files:[card.file]})
       else return

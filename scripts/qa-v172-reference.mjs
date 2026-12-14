@@ -2,6 +2,7 @@
 // STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-v172-reference.mjs /tmp/v172-reference
 // Add STREET_QA_SOCIAL=1 for the original appointment and Crew screens.
 // Add STREET_QA_ROUTES=1 for the original directory and tab-only course.
+// Add STREET_QA_STATS=1 for /stats before and after a synthetic legacy run.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -184,9 +185,36 @@ try {
         await capture('city-'+scene)
       }
     }
+    if(process.env.STREET_QA_STATS==='1'){
+      await page.goto('/stats')
+      await page.locator('.st-history .st-debut').waitFor()
+      assert.equal(await page.locator('.st-row').count(),0)
+      await capture('stats-empty')
+
+      // Seed only the ephemeral V172 database. A retired distance cannot be
+      // raced again. Both /stats loads use the original handler and HistoryView.
+      // Match AeroPilot in qa-account-upgrade.mjs with a two-endpoint legacy trace.
+      const id='20000000-0000-4000-8000-000000000001'
+      const created='2026-09-10T12:00:00Z'
+      const trace=JSON.stringify([{ms:0,m:0},{ms:12340,m:75}])
+      const inserted=db.prepare(`INSERT INTO runs(id,user_id,distance,ms,speed,accel,steps,mode,created,points,eligible)
+        SELECT ?,id,75,12340,8,2,36,'solo',?,?,0 FROM users WHERE name='AeroPilot'`)
+        .run(id,Date.parse(created),trace)
+      assert.equal(inserted.changes,1)
+      await page.reload()
+      const row=page.locator(`.st-row[data-run="${id}"] .st-keepsake[data-mode="solo"]`)
+      await row.waitFor()
+      assert.equal(await page.locator('.st-row').count(),1)
+      assert.match(await row.innerText(),/12,34\s*s/i)
+      assert.equal(await row.locator('time').getAttribute('datetime'),new Date(created).toISOString())
+      await page.getByRole('button',{name:'75 m',exact:true}).waitFor()
+      await capture('stats-75')
+    }
     await context.close()
     assert.deepEqual(errors,[])
     await writeFile(resolve(output,'reference.json'), JSON.stringify({revision,engine:'Chromium '+browser.version(),
+      stats:process.env.STREET_QA_STATS==='1'?{empty:'stats-empty',seeded:'stats-75',
+        fixture:'V172 in-memory SQLite only. One synthetic private 75 m solo in 12340 ms, 2026-09-10T12:00:00Z, start and finish only.'}:undefined,
       reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest. Any city-* images show the original isolated City demo history. Any routes-* images use the original no-WebGL fallback and a tab-only manual course with synthetic points.',frames},null,2))
     console.log(frames.length,'frames in',output)
   } finally {

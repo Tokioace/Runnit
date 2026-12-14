@@ -1,0 +1,30 @@
+{
+  "schema": "runnit-ios-smoke-v4",
+  "commit": "d6af1b72cb6f550d88401d918ea5adb60b0359b4",
+  "mode": "offline",
+  "sensorBridge": true,
+  "vaultRoundTrip": true,
+  "screens": [
+    {
+      "surface": "intro",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "cfae7479319e8dd0ed6f3a2df8fe6deb75d41ce54a3d8051161d911835d46309"
+    },
+    {
+      "surface": "home",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "405a9809904a044193327ae424ff72fd4d9bead4bbfdb61078bfdf35bb604b1c"
+    },
+    {
+      "surface": "denied",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "572d0985c80ef5494f8e976be2edcef008b99b92c12e2b68d228f7afdb746a99"
+    }
+  ],
+  "locationAuthorization": "denied",
+  "upgrade951": true,
+  "sourceCommit": "42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5"
+}

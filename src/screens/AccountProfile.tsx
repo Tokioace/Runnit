@@ -1,6 +1,7 @@
+import { historySelection } from '../lib/historySelection';
 import { routeAward } from '../lib/accountRouteHistory';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { accountSprintProfile } from '../lib/accountSprintProfile';
@@ -9,6 +10,7 @@ import { ProfileView } from '../street/ui/ProfileView';
 type Props = {userId:string; name:string; sessionSignal?:AbortSignal; signOut:()=>Promise<void>};
 
 export default function AccountProfile({userId,name,sessionSignal,signOut}:Props) {
+  const navigate=useNavigate();
   const {races,ghostSessions,loading,error,refresh,now}=useRunnerHistory(userId,false,sessionSignal);
   const [leaving,leave]=useState(false);
   const [failed,warn]=useState(false);
@@ -27,7 +29,10 @@ export default function AccountProfile({userId,name,sessionSignal,signOut}:Props
     try { await signOut(); }
     catch { warn(true); leave(false); }
   }
-  return <ProfileView userId={userId} name={name} data={data} account sessionRoute={routeAward(sessionSignal).pinned} failed={!!error} refresh={refresh} session={<>
+  return <ProfileView userId={userId} name={name} data={data} account
+    openRun={sessionSignal?(mode,id)=>{
+      if(!sessionSignal.aborted)navigate('/stats?history=1',{state:historySelection(sessionSignal,mode,id)});
+    }:undefined} sessionRoute={routeAward(sessionSignal).pinned} failed={!!error} refresh={refresh} session={<>
     <Link className="aero-cta" to="/profile?classic=1">Konto &amp; Datenschutz</Link>
     <footer className="st-session">
       <small>{routeAward(sessionSignal).earned?'Inkl. 50 XP für diese Sitzung':'Privater Fortschritt · Geladene Läufe'}</small>

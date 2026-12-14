@@ -17,13 +17,16 @@ function ordered(text,...parts){
   }
 }
 
-test('the existing bridge registers one separate time-card plugin with just the share promise',()=>{
+test('one time-card plugin exposes only the finish and stats share promises with PNG input',()=>{
   const bridge=source.slice(0,source.indexOf('@objc(RunnitTimeCard)'));
   for(const plugin of ['RunnitSessionVault','RunnitSensorProbe','RunnitTimeCard'])
     assert.equal(bridge.split('bridge?.registerPluginInstance('+plugin+'())').length,2);
   assert.match(card,/class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin/);
   assert.match(card,/let jsName = "RunnitTimeCard"/);
-  assert.deepEqual(card.match(/CAPPluginMethod\(.+\)/g),['CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)']);
+  assert.deepEqual(card.match(/CAPPluginMethod\(.+\)/g),[
+    'CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)',
+    'CAPPluginMethod(name: "shareStats", returnType: CAPPluginReturnPromise)',
+  ]);
   assert.deepEqual(card.match(/call\.get\w+\(.+?\)/g),['call.getString("png")']);
   assert.match(read('scripts/build-ios-preview.sh'),/python3 install-ios-vault.py/);
   assert.equal(JSON.parse(read('native/ios-preview/capacitor.config.json')).loggingBehavior,'none');
@@ -54,13 +57,28 @@ test('only fresh opaque pixels enter UIKit without files, photos access, metadat
   assert.doesNotMatch(source,/^import Photos/m);
 });
 
-test('training and 1v1 share only on their original exact bundled path, including after decoding and completion',()=>{
+test('the exact bundled path is pinned at the bridge hop, after decoding and on completion',()=>{
   ordered(card,'url.scheme == "capacitor"','url.host == "localhost"','url.port == nil','url.user == nil',
     'url.password == nil','URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath',
-    'path == "/ghost-run" || path == "/map"','else { return nil }','return path');
-  ordered(share,'let path = self.cardPath()','Self.redraw(png)','self.cardPath() == path',
+    'path == "/ghost-run" || path == "/map" || path == "/stats"','else { return nil }','return path');
+  ordered(share,'@objc public func share(', 'presentCard(call, fromStats: false)',
+    '@objc public func shareStats(', 'presentCard(call, fromStats: true)',
+    'private func presentCard(', 'DispatchQueue.main.async', 'let path = self.cardPath()',
+    '(path == "/stats") == fromStats','Self.activeCall = call','Self.redraw(png)','self.cardPath() == path',
     'UIActivityViewController','activity.completionWithItemsHandler','self.cardPath() != path',
     'call.reject("Sharing failed")','call.resolve(["completed": completed])');
+});
+
+test('the original dialog path survives asset loading, PNG encoding and the second gesture',()=>{
+  const dialog=read('src/street/ui/ResultCard.tsx');
+  ordered(dialog,'await Promise.all([logo.decode(),art.decode(),document.fonts.ready])',
+    'if(!current())throw Error()','canvas.toBlob','if(!current())throw Error()','return new File');
+  ordered(dialog,'async function prepare()', 'const path=ios && timeCardPath(window.location.href,ios)',
+    'timeCardPath(window.location.href,ios)===path','if(!allowed())throw Error()',
+    'await renderCard(props,allowed)','if(!allowed())throw Error()','set({file,url:source.current,ios,path,',
+    'async function send()', 'const {ios,path}=card','source.current===card.url',
+    'timeCardPath(window.location.href,ios)===path','if(!current())throw Error()',
+    'await share(window,card.file,current)','if(!current())throw Error()');
 });
 
 test('a single foreground sheet rechecks the active scene after background decoding and handles iPad and cancellation',()=>{

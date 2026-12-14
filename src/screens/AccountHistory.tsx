@@ -1,0 +1,200 @@
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ChartNoAxesCombined, ChevronRight, Crown, Flag, History, Play, RotateCcw } from 'lucide-react';
+import { useRunnerHistory } from '../hooks/useRunnerHistory';
+import { accountHistory, type HistoryRun } from '../lib/accountHistory';
+import { closeHistorySelection, selectedRun } from '../lib/historySelection';
+import { isSprintDistance, RECORDED_DISTANCES, SPRINT_DISTANCES } from '../lib/sprintDistance';
+import { closestTimeGap } from '../street/resultPrecision';
+import { boardMargin, comparisonTime } from '../street/social/RankingUI';
+import FormGraph from '../street/social/FormGraph';
+import { FinishHero, FinishMetrics, FinishPair } from '../street/ui/FinishBoard';
+import FirstRun from '../street/ui/FirstRun';
+import ResultCard from '../street/ui/ResultCard';
+import '../street/street.css';
+import '../styles/accountHistory.css';
+
+type Props={userId:string;session:AbortSignal};
+const mode=(run:HistoryRun)=>run.mode==='duel'?'1v1':run.mode==='archive'?'Eigenzeit':'Training';
+const archived=(run:HistoryRun)=>run.distance===75||run.mode==='archive';
+const stamp=(run:HistoryRun)=>new Date(run.created).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+const rowKey=(run:HistoryRun)=>run.mode+':'+run.id;
+const status=(run:HistoryRun)=>archived(run)?'Archiv':run.outcome==='won'?'Sieg':run.outcome==='lost'?'Niederlage':
+  run.outcome==='tie'?'Gleichstand':'Persönlich';
+function next(run:HistoryRun){
+  if(!isSprintDistance(run.distance))return '/races';
+  return run.mode==='duel'?'/map?distance='+run.distance:'/races?mode=solo&distance='+run.distance;
+}
+
+// Only the confirmed measurements survive a historical read. No derived
+// trace, simulated opponent, inferred peak speed or new result submission.
+function HistoricalFinish({run,gap}:{run:HistoryRun;gap:number}){
+  const {opponentMs,ms,distance,outcome}=run;
+  const finishTime=(value:number)=>comparisonTime(value,gap);
+  const difference=opponentMs===null?0:Math.abs(ms-opponentMs);
+  const winner=outcome==='won';
+  const heading=winner?'Sieg':outcome==='lost'?'Niederlage':outcome==='tie'?'Gleichstand':'Deine Zeit';
+  const focus=difference?boardMargin(difference)+(winner?' voraus':' zurück'):'';
+  return <section className="st-result">
+    <FinishHero mode={mode(run)} distance={distance} label={archived(run)?'Archiv':'Gespeichert'}
+      heading={heading} time={finishTime(ms)} compared={opponentMs!==null} win={winner} focus={focus}/>
+    <div className="st-classification">
+      {opponentMs!==null&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={finishTime}
+        label="Zeitvergleich" opponent="Rivale"/>}
+      <FinishMetrics profile={distance===75?'/dna?tab=history':'/dna?distance='+distance}
+        steps={run.steps} speed={null} peak={false}/>
+    </div>
+    <div className="st-duo">
+      {archived(run)?<Link className="aero-button" to="/profile">Profil</Link>:
+        run.mode==='duel'?<ResultCard duel event={'1V1  /  '+distance+' M'} art="duel" time={finishTime(ms)}/>:
+        <ResultCard training event={'TRAINING  /  '+distance+' M'} art="finish" time={finishTime(ms)}/>}
+      <Link className="aero-cta" to={next(run)}><RotateCcw size={16}/>
+        {distance===75?'Sprint wählen':run.mode==='duel'?'Neues 1v1':'Nochmal'}</Link>
+    </div>
+  </section>;
+}
+
+export default function AccountHistory({userId,session}:Props){
+  const expired=useSyncExternalStore(stop=>{
+    session.addEventListener('abort',stop);
+    return ()=>session.removeEventListener('abort',stop);
+  },()=>session.aborted,()=>session.aborted);
+  if(!userId||expired)return <main className="aero-page"><p role="alert">Bitte erneut anmelden.</p></main>;
+  return <PersonalRuns userId={userId} session={session}/>;
+}
+
+function PersonalRuns({userId,session}:Props){
+  const {races,ghostSessions,now,loading,error,refresh}=useRunnerHistory(userId,false,session);
+  const [query,change]=useSearchParams();
+  const {state}=useLocation();
+  const distance=RECORDED_DISTANCES.find(d=>String(d)===query.get('distance'));
+  const routes=!distance&&query.has('routes');
+  const runs=useMemo(()=>accountHistory(races,ghostSessions,now.getTime()),[races,ghostSessions,now]);
+  const visible=runs.filter(row=>distance?row.distance===distance:!routes);
+  const hint=query.get('history')==='1'?selectedRun(session,state):undefined;
+  const [selection,choose]=useState<{session:AbortSignal;key:string}|null>();
+  const key=selection===undefined&&hint?hint.mode+':'+hint.id:selection?.session===session?selection.key:null;
+  const ready=!loading&&!error;
+  const selected=ready&&key?visible.find(row=>rowKey(row)===key):undefined;
+  const archive=distance===75||runs.some(row=>row.distance===75);
+  const choice=distance?distance+' m':routes?'Routen':'Alle';
+  const options=['Alle',...SPRINT_DISTANCES.map(d=>d+' m'),...(archive?['75 m']:[]),'Routen'];
+  const feature=!selected&&!distance&&!routes&&runs.length===1?runs[0]:undefined;
+  // Loaded windows are bounded. Never claim an all-time PB or compare
+  // unrelated distances, removed opponents or unconfirmed performances.
+  const comparable=distance?visible.filter(row=>row.mode!=='archive'):[];
+  const fastest=comparable.reduce<HistoryRun|undefined>((best,row)=>!best||row.ms<best.ms?row:best,undefined);
+  const trend=comparable.slice(0,10).map(r=>r.ms).reverse();
+  const delta=trend.length>1?comparable[0].ms-comparable[1].ms:null;
+  // Keep close finishes distinguishable on the unfiltered list too.
+  const gaps=useMemo(()=>new Map(RECORDED_DISTANCES.map(meters=>[meters,
+    closestTimeGap(runs.filter(r=>r.distance===meters).map(r=>r.ms))
+  ])),[runs]);
+  const gap=(row:HistoryRun)=>{
+    const listedGap=gaps.get(row.distance)??0;
+    const diff=row.opponentMs?Math.abs(row.ms-row.opponentMs):0;
+    return diff&&(!listedGap||diff<listedGap)?diff:listedGap;
+  };
+  const time=(row:HistoryRun)=>comparisonTime(row.ms,gap(row));
+  const quick=useRef<HTMLButtonElement>(null);
+  const exit=useRef<HTMLButtonElement>(null);
+  const buttons=useRef(new Map<string,HTMLButtonElement>());
+  const anchor=useRef<{key:string;top:number;quick?:boolean}>();
+  const restoring=useRef(false);
+  function open(row:HistoryRun,button:HTMLButtonElement){
+    anchor.current={key:rowKey(row),top:button.getBoundingClientRect().top,quick:button===quick.current};
+    choose({session,key:rowKey(row)});
+  }
+  function close(){
+    closeHistorySelection(session,state);
+    restoring.current=true;
+    if(!anchor.current && selected)anchor.current={key:rowKey(selected),top:80};
+    choose(null);
+  }
+  useLayoutEffect(()=>{
+    if(selected){
+      exit.current?.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }else if(restoring.current&&anchor.current&&ready){
+      const {key,top,quick:fromQuick}=anchor.current;
+      restoring.current=false;
+      anchor.current=undefined;
+      const button=(fromQuick&&quick.current)||buttons.current.get(key);
+      if(!button)return;
+      const box=button.getBoundingClientRect();
+      const bottom=document.querySelector('.aero-base')?.getBoundingClientRect().top||innerHeight;
+      const page=button.closest('main');
+      const safeTop=page?parseFloat(getComputedStyle(page).paddingTop):10;
+      window.scrollBy(0,box.top-Math.max(safeTop,Math.min(top,bottom-box.height-4)));
+      button.focus({preventScroll:true});
+    }
+  },[selected,ready]);
+  function filter(label:string){
+    if(label===choice)return;
+    closeHistorySelection(session,state);
+    choose(null);
+    anchor.current=undefined;
+    const params=new URLSearchParams();
+    if(label==='Routen')params.set('routes','1');
+    else if(label!=='Alle')params.set('distance',label.split(' ')[0]);
+    change(params,{replace:true,state:state?.fromHome?{fromHome:true}:null});
+  }
+  return <main className="aero-page st-history account-history"><div className="aero-wrap st-stack">
+    <header className="st-history-head">
+      {selected?<button className="aero-glass" aria-label="Zurück zum Verlauf" ref={exit} onClick={close}><ArrowLeft/></button>:
+        <Link className="aero-glass" to={state?.fromHome?'/home':'/profile'} aria-label={state?.fromHome?'Home':'Profil'}><ArrowLeft/></Link>}
+      <div><small><History size={17} aria-hidden/>{distance===75?'Archiv':choice==='Alle'?'Verlauf':choice}</small><h1>Meine Rennen</h1></div>
+      {selected?<time dateTime={new Date(selected.created).toISOString()}>{stamp(selected)}</time>:
+        ready&&fastest&&<button ref={quick} className="st-quickest" onClick={e=>open(fastest,e.currentTarget)}
+          aria-label={'Schnellsten Lauf der Liste öffnen, '+time(fastest)}>
+          <span><Crown size={16}/>Beste Zeit der Liste</span><strong>{time(fastest)}<Play size={16} fill="currentColor"/></strong>
+        </button>}
+    </header>
+    {error?<p role="alert">{error} <button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
+      loading?<p role="status">Läufe werden geladen …</p>:<>
+      {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
+      {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
+      {runs.length>0&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">
+        {options.map(label=><button key={label} aria-pressed={choice===label} onClick={()=>filter(label)}>{label}</button>)}
+      </div>}
+      {!selected&&delta!==null&&<section className="aero-glass st-trend">
+        <FormGraph form={trend} caption={<>
+          <span>Letzter Vergleich<small>{distance} m · {trend.length} Zeiten</small></span>
+          <strong>{delta===0?'Gleich schnell':boardMargin(Math.abs(delta))+(delta<0?' schneller':' langsamer')}</strong>
+        </>}/>
+      </section>}
+      {!runs.length&&!routes&&distance!==75?<FirstRun key={distance??0} search={query.toString()}/>:
+        <section className="aero-glass st-box st-ledger">
+          {!feature&&visible.length>0&&<small>{visible.length} {visible.length===1?'Lauf':'Läufe'} · Geladene Zeiten</small>}
+          {!visible.length&&<>
+            <h2>{routes?'Deine Street Routes':distance?'Keine geladene Zeit über '+distance+' m':'Keine Läufe geladen'}</h2>
+            {routes&&<p>Gemerkte Trainings findest du bei der jeweiligen Strecke in dieser Sitzung.</p>}
+            {distance===75?<button className="aero-button" onClick={()=>filter('Alle')}>Alle Läufe</button>:
+              <Link to={routes?'/routes':distance?'/races?distance='+distance:'/races'} className="aero-cta">
+                <Flag/>{routes?'Strecken öffnen':'Zum Start'}</Link>}
+          </>}
+          {visible.map(row=><button className="st-row" key={rowKey(row)} aria-pressed={row===selected}
+            ref={el=>{if(el)buttons.current.set(rowKey(row),el);else buttons.current.delete(rowKey(row));}}
+            onClick={e=>open(row,e.currentTarget)}>
+            {feature?<span className="st-keepsake" data-mode={row.mode==='duel'?'duel':'solo'}>
+              <small><Flag size={14} aria-hidden/>{status(row)}</small>
+              <span className="st-verdict"><em>{row.distance} m · {mode(row)}</em><b>{time(row)}</b></span>
+              <span className="st-stamp"><time dateTime={new Date(row.created).toISOString()}>{stamp(row)}</time>
+                Ergebnis öffnen<ChevronRight size={18} aria-hidden/></span>
+            </span>:<>
+              <i data-mode={row.mode} aria-hidden/>
+              <span>{row.distance} m · {mode(row)}<small>{stamp(row)}</small></span>
+              <strong>{row===fastest&&<Crown size={15} aria-label="Beste Zeit der Liste"/>}{time(row)}<small>{status(row)}</small></strong>
+              <ChevronRight size={16}/>
+            </>}
+          </button>)}
+          {feature&&<Link className="aero-cta" to={next(feature)}><RotateCcw size={19} aria-hidden/>
+            {feature.distance===75?'Sprint wählen':feature.mode==='duel'?'Neues 1v1 · '+feature.distance+' m':feature.distance+' m erneut laufen'}
+            <ChevronRight size={18} aria-hidden/>
+          </Link>}
+        </section>}
+    </>}
+  </div>
+  <footer><Link to="/stats?classic=1" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link></footer>
+  </main>;
+}

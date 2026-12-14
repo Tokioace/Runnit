@@ -120,6 +120,12 @@ test('secondary account views load on demand with their original account props a
         "<AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
         "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> " +
         "<Nav userId={auth.user.id} account/> </> : " + original + "}");
+    } else if (path === '/stats') {
+      assert.ok(source.includes("const AccountHistory = lazy(() => import('./screens/AccountHistory'));"));
+      assert.equal(route.get('element').replace(/\s+/g,' '),
+        "{auth.user?.sessionSignal && new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
+        "<AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/> " +
+        "<Nav userId={auth.user.id} account/> </> : " + original + "}");
     } else if (path === '/leaderboard') {
       assert.ok(source.includes("const AccountRankings = lazy(() => import('./screens/AccountRankings'));"));
       assert.equal(route.get('element').replace(/\s+/g,' '),

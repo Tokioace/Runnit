@@ -40,7 +40,8 @@ function ProfileForm({data,href}:{data:ProfileSnapshot,href:string}){
     <ChevronRight className="st-records-next" size={18} aria-hidden/>
   </Link>
 }
-function ProfileHighlights({data,href,userId,account}:{account:boolean;data:ProfileSnapshot,href:string,userId:string}) {
+type OpenRun=(mode:string,id:string)=>void
+function ProfileHighlights({data,href,userId,account,openRun}:{openRun?:OpenRun;account:boolean;data:ProfileSnapshot,href:string,userId:string}) {
   const {distance,form=[]}=data
   const recent=data.recent?.filter(r=>r.id&&r.ms>0&&r.distance>0).slice(0,2)??[]
   const last=form[form.length-1]
@@ -60,7 +61,11 @@ function ProfileHighlights({data,href,userId,account}:{account:boolean;data:Prof
       {recent.map(row=>{
         const course=!!row.routeId||row.mode==='route'
         const mode=course?'Route':row.mode==='duel'?'1v1':account?'Training':row.mode==='ghost'?'Ghost':'Solo'
-        return <Link key={row.mode+row.id} to={account?'/stats?history=1':'/stats'} state={account?undefined:{profileOwner:userId,personalRun:row.id}}>
+        return <Link key={row.mode+row.id} to={account?'/stats?history=1':'/stats'} onClick={account && openRun ? e=>{
+            if(!row.id || e.defaultPrevented || e.button!==0 || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)return
+            e.preventDefault()
+            openRun(row.mode,row.id)
+          }:undefined} state={account?undefined:{profileOwner:userId,personalRun:row.id}}>
           <span>{account&&row.distance===75?'Archiv · ':null}{Math.round(row.distance)} m <small>{mode}</small></span>
           <strong>{course?formatRaceClock(row.ms):formatRaceTime(row.ms)}</strong>
           <PlayCircle aria-hidden/>
@@ -70,8 +75,8 @@ function ProfileHighlights({data,href,userId,account}:{account:boolean;data:Prof
   </section>
 }
 
-export function ProfileView({userId,name,data,failed,refresh,account=false,session,sessionRoute}:{
-  userId?:string;name?:string;data?:ProfileSnapshot;failed:boolean;refresh:()=>void;account?:boolean;session:ReactNode;sessionRoute?:boolean
+export function ProfileView({userId,name,data,failed,refresh,account=false,session,sessionRoute,openRun}:{
+  userId?:string;name?:string;data?:ProfileSnapshot;failed:boolean;refresh:()=>void;account?:boolean;session:ReactNode;sessionRoute?:boolean;openRun?:OpenRun
 }){
   const pin = pinnedAward(userId,data?.medals,account ? !!sessionRoute : undefined)
   const earned = data?.medals?.filter(m=>m.earned).length ?? 0
@@ -105,7 +110,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
     </section>
     </div>
     <div className="st-locker">
-    {userId&&data&&<ProfileHighlights account={account} data={data} href={dna} userId={userId}/>}
+    {userId&&data&&<ProfileHighlights openRun={openRun} account={account} data={data} href={dna} userId={userId}/>}
     {userId ? <nav className="aero-glass st-shortcuts" aria-label="Mein Runner">
       <Link to={dna}><Dna/>Meine DNA &amp; Form</Link>
       <Link to="/stats"><History/>Meine Rennen</Link>

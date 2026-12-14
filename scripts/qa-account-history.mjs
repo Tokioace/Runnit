@@ -1,0 +1,316 @@
+// node scripts/qa-account-history.mjs dist /tmp/account-history
+// Regular app, synthetic accounts and history. Only asset and scoped history reads.
+import assert from 'node:assert/strict'
+import { access, mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+
+const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
+const [dist,output]=process.argv.slice(2)
+assert.ok(dist&&output,'Expected offline build and screenshot directory')
+await mkdir(output,{recursive:true})
+const root=resolve(dist)
+const origin='http://127.0.0.1:4173'
+const backend='https://runnit-preview.invalid'
+const sessionKey='sb-runnit-preview-auth-token'
+const uuid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0')
+function account(n,display_name){
+  const id=uuid(n)
+  const payload=Buffer.from(JSON.stringify({sub:id,session_id:uuid(10+n)})).toString('base64url')
+  return {access_token:'header.'+payload+'.sig',refresh_token:'fixture-'+n,expires_at:Math.floor(Date.now()/1000)+3600,
+    user:{id,user_metadata:{display_name},app_metadata:{provider:'email'},aud:'authenticated'}}
+}
+const owner=account(1,'AeroPilot'),second=account(2,'SecondRunner')
+function training(n,target_distance_m,elapsed_ms){
+  return {id:uuid(100+n),user_id:owner.user.id,created_at:new Date(Date.UTC(2026,8,30-n,12)).toISOString(),
+    target_distance_m,elapsed_ms,run_state:'finished',observed_distance_m:target_distance_m,
+    steps_count:0,motion_permission:'denied',motion_samples:0,max_speed_mps:null,max_accel_mps2:null}
+}
+// Same retired run as qa-account-upgrade and the V172 stats reference.
+const archive={...training(20,75,12340),id:'20000000-0000-4000-8000-000000000001',
+  steps_count:36,motion_permission:'granted',motion_samples:300,max_speed_mps:8,max_accel_mps2:2}
+const mixed=[
+  training(0,100,12740),training(1,50,6910),
+  training(2,60,8123),training(3,60,8124),
+  ...Array.from({length:12},(_,n)=>training(4+n,100,13100+n*30)),archive,
+]
+const duelId=uuid(640)
+let duel=false
+const ids=[duelId,owner.user.id,second.user.id,uuid(11),uuid(12),uuid(500),...mixed.map(row=>row.id)]
+let viewer=owner,runs=[],foreign=false,classic=false
+const reads=[],errors=[]
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try{
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  // Check every SPA entry, including selection hints replaced before rendering.
+  await context.addInitScript(ids=>{
+    for(const method of ['pushState','replaceState']){
+      const apply=history[method].bind(history)
+      history[method]=(...args)=>{
+        const target=JSON.stringify([args[0],args[2]])
+        if(ids.some(id=>target.includes(id)))window.historyIdentityLeak=true
+        return apply(...args)
+      }
+    }
+  },ids)
+  await context.routeWebSocket('**/*',socket=>socket.close())
+  await context.route('**/*',async route=>{
+    const req=route.request(),target=new URL(req.url()),path=target.pathname,q=target.searchParams
+    if(req.method()==='GET'&&target.origin===origin&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(async()=>{
+        await access(file).catch(()=>errors.push('Missing offline asset '+path))
+        await route.abort().catch(()=>{})
+      })
+    }
+    if(duel && target.origin===backend && req.headers().authorization==='Bearer '+owner.access_token){
+      if(path==='/rest/v1/duels'&&req.method()==='GET'&&q.get('id')==='in.('+duelId+')')
+        return route.fulfill({json:[{id:duelId,status:'completed',target_distance_m:60,host_user_id:owner.user.id,
+          challenger_user_id:second.user.id,created_at:mixed[0].created_at}]})
+      if(path==='/rest/v1/rpc/get_duel_results'&&req.method()==='POST'){
+        assert.deepEqual(req.postDataJSON(),{p_duel_id:duelId})
+        return route.fulfill({json:[{user_id:owner.user.id,time_ms:8123},{user_id:second.user.id,time_ms:8124}]})
+      }
+    }
+    if(req.method()==='GET'&&target.origin===backend&&req.headers().authorization==='Bearer '+viewer.access_token){
+      if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
+      if(q.get('user_id')==='eq.'+viewer.user.id){
+        if(classic&&path==='/rest/v1/runner_stats_preferences'){
+          reads.push('goal')
+          return route.fulfill({json:[{user_id:viewer.user.id,weekly_distance_goal_m:3000}]})
+        }
+        if(q.get('limit')==='150'&&!q.has('id')&&!q.has('duel_id')){
+          if(path==='/rest/v1/duel_results'||path==='/rest/v1/archived_personal_duel_times'){
+            reads.push(path)
+            if(duel&&path==='/rest/v1/duel_results')return route.fulfill({json:[{duel_id:duelId,
+              user_id:owner.user.id,time_ms:8123,steps_count:29,distance_m:60,created_at:mixed[0].created_at}]})
+            return route.fulfill({json:[]})
+          }
+          if(path==='/rest/v1/ghost_run_sessions'){
+            reads.push('training')
+            const rows=runs.filter(row=>row.user_id===viewer.user.id)
+            if(foreign)rows.push({...archive,id:uuid(500),user_id:second.user.id})
+            return route.fulfill({json:rows})
+          }
+        }
+      }
+    }
+    errors.push(req.method()+' '+path)
+    return route.abort()
+  })
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.name))
+  page.setDefaultTimeout(10000)
+  const ledger=page.locator('.st-history')
+  const rows=ledger.locator('.st-ledger .st-row')
+  const filters=ledger.locator('.st-filters')
+  const trend=ledger.locator('.st-trend')
+  const quickest=ledger.locator('.st-quickest')
+  const result=ledger.locator('.st-result')
+  const time=result.locator('.st-verdict b')
+  const close=ledger.getByRole('button',{name:'Zurück zum Verlauf',exact:true})
+  const debut=ledger.locator('.st-debut')
+  const picks=debut.locator('.sr-race-picks')
+  const recent=page.locator('.st-last a')
+  const frame=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+  async function privacy(){
+    const leak=await page.evaluate(ids=>{
+      const text=JSON.stringify([location.href,history.state,document.documentElement.outerHTML])
+      return !!window.historyIdentityLeak||ids.some(id=>text.includes(id))
+    },ids)
+    assert.equal(leak,false,'Account, session or run ID in the page, URL or navigation state')
+    assert.deepEqual(errors,[])
+  }
+  async function capture(name){
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.isConnected&&el.currentSrc).map(el=>el.decode()))
+      })
+      await frame()
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
+      await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      await privacy()
+    }
+    await page.setViewportSize({width:390,height:844})
+    await frame()
+    console.log(name,'ok')
+  }
+  async function login(account){
+    viewer=account
+    await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,viewer])
+  }
+  async function filter(name){
+    const button=filters.getByRole('button',{name,exact:true})
+    await button.click()
+    await filters.getByRole('button',{name,exact:true,pressed:true}).waitFor()
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    await privacy()
+  }
+  async function opened(pattern){
+    await time.waitFor()
+    assert.match(await time.textContent(),pattern)
+    assert.equal(await result.locator('.st-timeline,.st-race-pair,.account-replay').count(),0,
+      'A saved training time has no trace or opponent')
+    await privacy()
+  }
+  async function closeTo(row){
+    await close.click()
+    await result.waitFor({state:'detached'})
+    await frame()
+    assert.ok(await row.evaluate(el=>{
+      const b=el.getBoundingClientRect()
+      return document.activeElement===el && b.top>=0 && b.bottom<=innerHeight &&
+        el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
+    }),'Closing history must restore an unobscured, focused row')
+    await privacy()
+  }
+  async function archiveOnly(){
+    assert.match(await rows.first().textContent(),/75\s*m/i)
+    assert.match(await ledger.textContent(),/Archiv/i)
+    assert.equal(await ledger.locator('a[href*="distance=75"]').count(),0,'Archive offers a new 75 m start')
+  }
+  try{
+    await page.goto(origin+'/?classic=1')
+    await login(owner)
+    await page.goto(origin+'/stats')
+    await debut.waitFor()
+    assert.deepEqual(await picks.locator('button').allTextContents(),['50 m','60 m','100 m'])
+    assert.equal(await rows.count(),0)
+    await capture('stats-empty')
+    for(const d of [50,60,100]){
+      await picks.getByRole('button',{name:d+' m',exact:true}).click()
+      const href=new URL(await debut.locator('.aero-cta').getAttribute('href'),origin)
+      assert.equal(href.searchParams.get('distance'),String(d))
+      assert.equal(href.searchParams.get('mode'),'solo')
+    }
+
+    runs=[archive]
+    await page.goto(origin+'/stats')
+    await rows.first().waitFor()
+    assert.equal(await rows.count(),1)
+    await archiveOnly()
+    await capture('stats-75')
+    await rows.first().click()
+    await opened(/12,34(?:0)? s/)
+    await archiveOnly()
+    await closeTo(rows.first())
+
+    runs=mixed
+    await page.goto(origin+'/stats')
+    await rows.first().waitFor()
+    assert.equal(await rows.count(),mixed.length)
+    assert.equal(await trend.count()+await quickest.count(),0)
+    const before=reads.length
+    assert.match(await ledger.textContent(),/8,123 s/)
+    assert.match(await ledger.textContent(),/8,124 s/)
+    await capture('history-all')
+    await filter('60 m')
+    await trend.waitFor()
+    assert.equal(await rows.count(),2)
+    assert.match(await rows.nth(0).textContent(),/8,123 s/)
+    assert.match(await rows.nth(1).textContent(),/8,124 s/)
+    assert.match(await quickest.textContent(),/8,123 s/)
+    assert.match(await trend.textContent(),/1 ms schneller/i)
+    await capture('history-trend')
+    await quickest.click()
+    await opened(/8,12(?:3)? s/)
+    await close.click()
+    await trend.waitFor()
+    await frame()
+    assert.ok(await quickest.evaluate(el=>document.activeElement===el))
+    await filter('50 m')
+    assert.equal(await rows.count(),1)
+    assert.match(await rows.first().textContent(),/6,91(?:0)? s/)
+    await filter('100 m')
+    assert.equal(await rows.count(),13)
+    await filter('75 m')
+    await archiveOnly()
+    await filter('Routen')
+    assert.equal(await quickest.count()+await trend.count()+await rows.count(),0)
+    await ledger.locator('a[href="/routes"]').first().waitFor()
+    await filter('Alle')
+    const deep=rows.nth(11)
+    await deep.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    await frame()
+    const top=(await deep.boundingBox()).y
+    await deep.click()
+    await opened(/13,31(?:0)? s/)
+    await closeTo(deep)
+    assert.ok(Math.abs((await deep.boundingBox()).y-top)<3,'Scroll position lost on return')
+    assert.equal(reads.length,before,'Selecting or filtering unexpectedly fetched data')
+
+    await page.goto(origin+'/profile')
+    await recent.first().waitFor()
+    assert.equal(await recent.count(),2)
+    await capture('history-profile')
+    for(const [index,pattern] of [[1,/6,91(?:0)? s/],[0,/12,74(?:0)? s/]]){
+      if(index===0)await page.goto(origin+'/profile')
+      const link=recent.nth(index)
+      assert.equal(await link.getAttribute('href'),'/stats?history=1')
+      await link.click()
+      await opened(pattern)
+      if(index===1)await capture('history-detail')
+      await close.click()
+      await result.waitFor({state:'detached'})
+      await rows.first().waitFor()
+    }
+    await privacy()
+
+    classic=true
+    await ledger.locator('a[href="/stats?classic=1"]').first().click()
+    const stats=page.locator('.runnit-stats-v2')
+    await stats.locator('#stats-week').waitFor()
+    await stats.locator('.stats-v2-loading').waitFor({state:'detached'})
+    assert.equal(await stats.locator('#stats-goal-select').inputValue(),'3000')
+    assert.equal(await stats.getByRole('alert').count()+await ledger.count(),0)
+    assert.equal(reads.filter(read=>read==='goal').length,1)
+    await capture('history-classic')
+    classic=false
+    await page.goBack()
+    await rows.first().waitFor()
+    assert.equal(await result.count(),0,'Closed profile selection reopened from browser history')
+    await privacy()
+
+    duel=true
+    runs=[]
+    await page.goto(origin+'/stats?distance=60')
+    await rows.first().click()
+    await result.locator('.st-race-pair').waitFor()
+    assert.match(await result.innerText(),/1 ms voraus/i)
+    assert.match(await result.innerText(),/8,123 s/i)
+    assert.match(await result.innerText(),/8,124 s/i)
+    await capture('history-duel')
+    await result.getByRole('button',{name:'Karte teilen'}).click()
+    const picture=result.locator('dialog[open] img')
+    await picture.waitFor()
+    assert.deepEqual(await picture.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1080,1080])
+    await privacy()
+    duel=false
+    runs=mixed
+
+    // A foreign row invalidates the response, even among valid own entries.
+    foreign=true
+    await page.goto(origin+'/stats')
+    await ledger.getByRole('alert').waitFor()
+    assert.equal(await rows.count()+await result.count()+await debut.count(),0)
+    await privacy()
+    foreign=false
+    await login(second)
+    await page.goto(origin+'/stats?history=1')
+    await debut.waitFor()
+    assert.equal(await result.count()+await rows.count(),0)
+    assert.doesNotMatch(await ledger.textContent(),/12,74|6,91|8,123|AeroPilot/)
+    assert.ok(reads.includes('training')&&reads.includes('/rest/v1/duel_results'))
+    await privacy()
+    await context.close()
+    assert.deepEqual(errors,[])
+  }catch(error){
+    await page.screenshot({path:resolve(output,'history-failure.png')}).catch(()=>{})
+    console.error({reads,errors})
+    throw error
+  }
+}finally{await browser.close()}

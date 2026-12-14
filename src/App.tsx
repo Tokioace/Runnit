@@ -54,6 +54,7 @@ const StrideCalibrationScreen = lazy(() => import('./screens/StrideCalibrationSc
 const FusionLabScreen = lazy(() => import('./screens/FusionLabScreen'));
 const SprintArenaLabScreen = lazy(() => import('./screens/SprintArenaLabScreen'));
 const NativeSensorScreen = lazy(() => import('./screens/NativeSensorScreen'));
+const AccountHistory = lazy(() => import('./screens/AccountHistory'));
 const StatsScreen = lazy(() => import('./screens/StatsScreen'));
 const AccountRankings = lazy(() => import('./screens/AccountRankings'));
 const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
@@ -235,7 +236,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
-          <Route path="/stats" element={<StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/stats" element={auth.user?.sessionSignal && new URLSearchParams(location.search).get('classic') !== '1' ? <>
+            <AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
           <Route path="/races" element={<>
             <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
             <Nav userId={auth.user?.id} account/>

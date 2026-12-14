@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 
-const [reference,street,studio]=process.argv.slice(2)
+const [reference,street,studio,history]=process.argv.slice(2)
 assert.ok(reference&&street&&studio,'Expected reference, account-street and account-studio directories')
 const manifest=JSON.parse(readFileSync(resolve(reference,'reference.json'),'utf8'))
 assert.equal(manifest.revision,'1a000edaa10e642893cf4a7b80707caffd632c52')
@@ -24,7 +24,8 @@ function read(directory,file,width,height){
 }
 const frames=[]
 for(const [directory,scenes] of [[street,['home','races-solo','races-ghost','races-live']],
-  [studio,['intro-title','creator','creator-second','profile','settings','tutorial']]]){
+  [studio,['intro-title','creator','creator-second','profile','settings','tutorial']],
+  ...(history?[[history,['stats-empty','stats-75']]]:[])]){
   for(const scene of scenes)for(const [width,height] of [[390,844],[320,568]]){
     const file=scene+'-'+width+'.png'
     assert.ok(manifest.frames.some(f=>f.file===file && f.width===width && f.height===height),file)

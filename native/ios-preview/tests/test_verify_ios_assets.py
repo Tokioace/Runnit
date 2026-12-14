@@ -30,9 +30,12 @@ class NativeBridgeTest(unittest.TestCase):
     def test_installer_preserves_all_native_bridges(self):
         verifier.validate_bridge_scene(self.scene)
 
-    def test_installed_card_keeps_only_exact_training_and_duel_routes(self):
+    def test_installed_card_pins_stats_separately_from_training_and_duel_routes(self):
         card = self.scene.split("@objc(RunnitTimeCard)", 1)[1].split("@objc(RunnitSessionVault)", 1)[0]
-        self.assertRegex(card, r'\?\.percentEncodedPath,\s+path == "/ghost-run" \|\| path == "/map"\s+else')
+        self.assertRegex(card, r'\?\.percentEncodedPath,\s+path == "/ghost-run" \|\| path == "/map" \|\| path == "/stats"\s+else')
+        self.assertRegex(card, r'func share\(_ call: CAPPluginCall\) \{\s+presentCard\(call, fromStats: false\)')
+        self.assertRegex(card, r'func shareStats\(_ call: CAPPluginCall\) \{\s+presentCard\(call, fromStats: true\)')
+        self.assertRegex(card, r'let path = self.cardPath\(\),\s+\(path == "/stats"\) == fromStats,')
         self.assertEqual(card.count("self.cardPath()"), 3)
         self.assertNotIn('call.getString("path")', card)
 
