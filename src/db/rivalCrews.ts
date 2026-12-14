@@ -1,12 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isCurrentRivalContact, type RivalContact } from './rivalContacts.ts';
+import type { RivalReportReason } from './rivalReporting.ts';
 import { createAuthSessionLifetime } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 type Role='owner'|'invited'|'member';
 type Member=Readonly<{id:string;name:string;state:Role}>;
 export type RivalCrew=Readonly<{
-  id:string;revision:string;title:string;role:Role;members:readonly Member[];
+  id:string;revision:string;title:string;role:Role;members:readonly Member[];can_report?:boolean;
 }>;
 export type RivalCrewCommand=
   | {action:'create';title:string}
@@ -14,6 +15,8 @@ export type RivalCrewCommand=
   | {action:'remove';crew:RivalCrew;peerId:string}
   | {action:'accept'|'decline'|'leave'|'disband';crew:RivalCrew};
 type Scope={userId:string;session:AbortSignal;signal:AbortSignal};
+type Report={crew:RivalCrew;reason:RivalReportReason};
+const reasons:readonly RivalReportReason[]=['spam','abuse','threat','other'];
 type Snapshot={crews:WeakSet<RivalCrew>;ids:Set<string>};
 type Binding={
   userId:string;client:SupabaseClient;auth:ReturnType<typeof createAuthSessionLifetime>;
@@ -77,13 +80,27 @@ function decode(data:unknown,viewer:string):readonly RivalCrew[]{
   if(!fields(data,'crews,ok') || data.ok!==true || !Array.isArray(data.crews) || data.crews.length>8)throw failed();
   const crews:RivalCrew[]=[];
   for(const row of data.crews){
-    if(!fields(row,'id,members,revision,role,title'))throw failed();
+    if(!fields(row,row?.role==='member'?'can_report,id,members,revision,role,title':'id,members,revision,role,title'))throw failed();
     const {id,revision,title,role:access}=row;
     if(!v4(id) || !v4(revision) || crews.some(crew=>crew.id===id) || !role(access) || !validCrewTitle(title))throw failed();
-    if(access==='invited' && title!=='Private Crew')throw failed();
-    crews.push(Object.freeze({id,revision,title,role:access,members:roster(row.members,viewer,access)}));
+    const crew={id,revision,title,role:access,members:roster(row.members,viewer,access)};
+    if(access==='member'){
+      const allowed=row.can_report;
+      if(typeof allowed!=='boolean' || (!allowed && title!=='Private Crew'))throw failed();
+      crews.push(Object.freeze({...crew,can_report:allowed}));
+    }else{
+      if(access==='invited' && title!=='Private Crew')throw failed();
+      crews.push(Object.freeze(crew));
+    }
   }
   return Object.freeze(crews);
+}
+
+function reportParameters(userId:string,latest:Snapshot|undefined,{crew,reason}:Report){
+  if(!latest?.crews.has(crew) || crew.role!=='member' || crew.can_report!==true || !reasons.includes(reason))throw failed();
+  // The server resolves the owner from this revision, records the title and
+  // blocks the owner atomically. Never forward a local title or roster.
+  return {p_user_id:userId,p_crew_id:crew.id,p_revision:crew.revision,p_reason:reason};
 }
 
 function parameters(userId:string,latest?:Snapshot,command?:RivalCrewCommand){
@@ -145,8 +162,8 @@ function confirm(rows:readonly RivalCrew[],args:ReturnType<typeof parameters>,la
         !updated.members.some(m=>m.id===before.id && m.state===before.state)))throw failed();
 }
 
-export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:Scope,
-  command?:RivalCrewCommand):Promise<readonly RivalCrew[]>{
+async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,
+  command?:RivalCrewCommand,report?:Report):Promise<readonly RivalCrew[]|boolean>{
   if(!session || session.aborted || !signal || signal.aborted || !uuid(userId))throw failed();
   const scope={userId,session,signal};
   const binding:Binding=sessions.get(session)??{userId,client,auth:createAuthSessionLifetime()};
@@ -157,11 +174,11 @@ export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:S
   if(binding.userId!==userId || binding.client!==client || binding.identity?.aborted ||
       (binding.pending && !binding.pending.signal.aborted))throw failed();
   const latest=binding.latest;
-  const args=parameters(userId,latest,command);
+  const args=report?reportParameters(userId,latest,report):parameters(userId,latest,command);
   const prior=command && command.action!=='create'?command.crew:undefined;
   const peer=command?.action==='invite'?command.peer:undefined;
   const current=(active?:Parameters<typeof binding.auth.update>[0])=>
-    args.p_action!=='invite' || (!!peer && peer.id===args.p_peer_id && peer.version===args.p_version &&
+    !('p_action' in args) || args.p_action!=='invite' || (!!peer && peer.id===args.p_peer_id && peer.version===args.p_version &&
       isCurrentRivalContact(client,scope,peer,active));
   if(!current())throw failed();
   const task=new AbortController();
@@ -169,8 +186,8 @@ export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:S
   session.addEventListener('abort',cancel);
   signal.addEventListener('abort',cancel);
   binding.pending=task;
-  // Also retire create eligibility. A gateway failure can hide a committed
-  // creation. Require a fresh explicit read before any further mutation.
+  // A gateway failure can hide a committed creation or report. Consume the
+  // entire snapshot before dispatch. Reports never return a replacement list.
   binding.latest=undefined;
   try{
     const rows=await withRequestDeadline(async request=>{
@@ -190,9 +207,13 @@ export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:S
       const verified=await client.auth.getUser(token);
       if(request.aborted || verified.error || verified.data.user?.id!==userId ||
           token!==await bearer() || request.aborted || !current())throw failed();
-      const {data,error,status}=await client.rpc('rival_crews',args)
-        .setHeader('Authorization','Bearer '+token).abortSignal(request);
+      const rpc='p_reason' in args ? client.rpc('report_rival_crew',args) : client.rpc('rival_crews',args);
+      const {data,error,status}=await rpc.setHeader('Authorization','Bearer '+token).abortSignal(request);
       if(request.aborted || token!==await bearer() || request.aborted || !current())throw failed();
+      if('p_reason' in args){
+        if(status!==200 || error!==null || typeof data!=='boolean')throw failed();
+        return data;
+      }
       if(status===404 && data===null && error?.code==='PGRST202' &&
           error.message==='Could not find the function public.rival_crews(p_action, p_crew_id, p_peer_id, p_revision, p_title, p_user_id, p_version) in the schema cache')
         throw new RivalCrewsUnavailable();
@@ -202,7 +223,7 @@ export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:S
       return result;
     },undefined,task.signal);
     if(task.signal.aborted || binding.pending!==task || binding.identity?.aborted || !current())throw failed();
-    binding.latest={crews:new WeakSet(rows),ids:new Set(rows.map(row=>row.id))};
+    if(typeof rows!=='boolean')binding.latest={crews:new WeakSet(rows),ids:new Set(rows.map(row=>row.id))};
     return rows;
   }catch(error){
     if(!task.signal.aborted && !binding.identity?.aborted && current() &&
@@ -213,4 +234,18 @@ export async function rivalCrews(client:SupabaseClient,{userId,session,signal}:S
     session.removeEventListener('abort',cancel);
     signal.removeEventListener('abort',cancel);
   }
+}
+
+export async function rivalCrews(client:SupabaseClient,scope:Scope,
+  command?:RivalCrewCommand):Promise<readonly RivalCrew[]>{
+  const rows=await invoke(client,scope,command);
+  if(typeof rows==='boolean')throw failed();
+  return rows;
+}
+
+export async function reportRivalCrew(client:SupabaseClient,scope:Scope,
+  crew:RivalCrew,reason:RivalReportReason):Promise<boolean>{
+  const result=await invoke(client,scope,undefined,{crew,reason});
+  if(typeof result!=='boolean')throw failed();
+  return result;
 }

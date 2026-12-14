@@ -155,6 +155,7 @@ jobs:
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_rival_calendar.sql
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_rival_crews.sql
           bash db/release-candidates/test_rival_crews_race.sh "$DB_CONTAINER"
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_rival_crew_reporting.sql
       - name: Benchmark 150 complete synthetic duel pairs
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { isCurrentRivalContact, rivalContacts } from '../src/db/rivalContacts.ts';
-import { rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle } from '../src/db/rivalCrews.ts';
+import { rivalCrews, reportRivalCrew, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle } from '../src/db/rivalCrews.ts';
 
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const userId=id(1),peerId=id(2),other=id(3);
@@ -12,7 +12,8 @@ const me=person(userId,'owner'),host=person(other,'owner'),guest=person(peerId,'
 const owned={id:id(5),title:'Street 🌃',revision:id(6),role:'owner',members:[me]};
 const pending={...owned,revision:id(7),members:[me,guest]};
 const received={...owned,id:id(8),revision:id(9),title:'Private Crew',role:'invited',members:[host]};
-const joined={...received,revision:id(10),title:'Street 🌃',role:'member',members:[host,person(userId,'member')]};
+const joined={...received,revision:id(10),title:'Street 🌃',role:'member',members:[host,person(userId,'member')],can_report:true};
+const hidden={...joined,can_report:false,title:'Private Crew'};
 const create={action:'create',title:owned.title};
 const reply=data=>({status:200,error:null,data});
 const list=(...crews)=>reply({ok:true,crews});
@@ -43,14 +44,15 @@ function fixture(...crews){
         return {abortSignal(signal){
           assert.ok(!signal.aborted);
           if(name==='rival_contacts')return reply({ok:true,contacts:f.contacts});
-          assert.equal(name,'rival_crews');
-          f.calls.push({args,signal});
+          assert.ok(name==='rival_crews' || name==='report_rival_crew');
+          f.calls.push({name,args,signal});
           return f.answer;
         }};
       }};
     },
   };
   f.read=command=>rivalCrews(f.client,scope,command);
+  f.report=(crew,reason)=>reportRivalCrew(f.client,scope,crew,reason);
   f.contact=async()=>(await rivalContacts(f.client,scope))[0];
   return f;
 }
@@ -139,6 +141,137 @@ test('only owners see pending invitations and every accepted view identifies the
   f.answer=list({...owned,members:[me,...[null,'','bad@name',' Runner','X\u202eY','a'.repeat(25)]
     .map((name,i)=>({id:id(80+i),state:'member',name}))]});
   assert.ok((await f.read())[0].members.every(m=>m.name==='Runner'));
+});
+
+test('only members receive a mandatory boolean reporting decision and hidden titles must be exact',async()=>{
+  const f=fixture(owned,hidden,{...received,id:id(14)});
+  const rows=await f.read();
+  assert.deepEqual(rows,[owned,hidden,{...received,id:id(14)}]);
+  assert.ok(!('can_report' in rows[0]) && !('can_report' in rows[2]));
+  assert.equal(rows[1].can_report,false);
+  assert.ok(Object.isFrozen(rows[1]));
+  const legacy={...joined};
+  delete legacy.can_report;
+  for(const bad of [legacy,{...legacy,title:'Private Crew'},{...joined,can_report:false},
+    {...hidden,title:'Private crew'},{...hidden,can_report:null},{...hidden,can_report:0},
+    {...joined,can_report:'true'},{...joined,can_report:1},{...joined,extra:'private'},
+    ...[owned,received].flatMap(row=>[true,false,null].map(can_report=>({...row,can_report})))]){
+    f.answer=list({...owned,id:id(16)},bad);
+    await assert.rejects(f.read(),generic);
+  }
+  f.answer=list(received);
+  const [invitation]=await f.read();
+  f.answer=list(hidden);
+  const [member]=await f.read({action:'accept',crew:invitation});
+  assert.deepEqual(member,hidden);
+  await assert.rejects(f.report(member,'spam'),generic);
+  f.answer=list();
+  assert.deepEqual(await f.read({action:'leave',crew:member}),[]);
+});
+
+test('real SDK reports exactly one current crew revision and reason without title, roster or separate block',async()=>{
+  const {active,scope}=fixture(),calls=[];
+  const fetch=async(url,init)=>{
+    const target=new URL(url);
+    assert.equal(target.search,'');
+    assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+active.access_token);
+    calls.push([init.method,target.pathname]);
+    if(init.method==='GET')return Response.json(active.user);
+    if(target.pathname==='/rest/v1/rpc/rival_crews')return Response.json(list(joined).data);
+    assert.deepEqual(JSON.parse(init.body),{p_user_id:userId,p_crew_id:joined.id,
+      p_revision:joined.revision,p_reason:'threat'});
+    return Response.json(true);
+  };
+  const client=createClient('https://crews.invalid','fixture',{
+    auth:{detectSessionInUrl:false,autoRefreshToken:false,persistSession:true,
+      storage:{getItem:()=>JSON.stringify(active),setItem:()=>{},removeItem:()=>{}}},
+    global:{fetch},
+  });
+  const [crew]=await rivalCrews(client,scope);
+  assert.equal(await reportRivalCrew(client,scope,crew,'threat'),true);
+  await assert.rejects(reportRivalCrew(client,scope,crew,'threat'),generic);
+  assert.deepEqual(calls,[['GET','/auth/v1/user'],['POST','/rest/v1/rpc/rival_crews'],
+    ['GET','/auth/v1/user'],['POST','/rest/v1/rpc/report_rival_crew']]);
+});
+
+test('an invitation, owner, hidden title, copied or stale member cannot authorize a report',async()=>{
+  const f=fixture(joined,owned,{...received,id:id(19)},{...hidden,id:id(20)});
+  const [stale]=await f.read();
+  const [crew,owner,invitation,masked]=await f.read();
+  for(const bad of [undefined,null,joined,stale,{...crew},owner,invitation,masked,{...masked,can_report:true}])
+    await assert.rejects(f.report(bad,'spam'),generic);
+  for(const reason of [undefined,null,'','Spam','spam ','private','constructor',{},['threat']])
+    await assert.rejects(f.report(crew,reason),generic);
+  await assert.rejects(f.read({action:'report',crew,reason:'abuse'}),generic);
+  await assert.rejects(reportRivalCrew({...f.client},f.scope,crew,'abuse'),generic);
+  await assert.rejects(reportRivalCrew(f.client,fixture().scope,crew,'abuse'),generic);
+  await assert.rejects(reportRivalCrew(f.client,{...f.scope,userId:other},crew,'abuse'),generic);
+  assert.equal(f.calls.length,2);
+  f.answer=reply(false);
+  assert.equal(await f.report(crew,'other'),false);
+  await assert.rejects(f.report(crew,'other'),generic);
+  await assert.rejects(f.read({action:'disband',crew:owner}),generic);
+  await assert.rejects(f.read(create),generic);
+  assert.deepEqual(f.calls.map(c=>c.name),['rival_crews','rival_crews','report_rival_crew']);
+  f.answer=list({...joined,title:'Private Crew'});
+  const [literal]=await f.read();
+  f.answer=reply(true);
+  assert.equal(await f.report(literal,'abuse'),true);
+});
+
+test('malformed or lost reports consume the snapshot and cannot be replayed',async()=>{
+  for(const answer of [reply(null),reply(1),reply('true'),reply({ok:true}),reply([false]),
+    {...reply(true),status:201},{...reply(false),error:{message:'private'}},
+    {status:502,data:null,error:{message:'private'}},{status:404,data:null,error:{code:'PGRST202'}}]){
+    const f=fixture(joined),[crew]=await f.read();
+    f.answer=answer;
+    await assert.rejects(f.report(crew,'spam'),generic);
+    await assert.rejects(f.report(crew,'spam'),generic);
+    await assert.rejects(f.read({action:'leave',crew}),generic);
+    f.answer=list(joined);
+    await f.read();
+    await assert.rejects(f.report(crew,'spam'),generic);
+    assert.deepEqual(f.calls.map(c=>c.name),['rival_crews','report_rival_crew','rival_crews']);
+  }
+});
+
+test('reports reject login changes before dispatch and suppress late or simultaneous operations',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  for(const event of ['login','proof','screen','auth','account','rotation','lost','timeout']){
+    const f=fixture(joined),[crew]=await f.read(),late=Promise.withResolvers();
+    if(event==='login')f.active=login(id(23));
+    if(event==='proof')f.client.auth.getUser=async()=>({data:{user:{id:other}},error:null});
+    f.answer=late.promise;
+    const result=assert.rejects(f.report(crew,'abuse'),generic);
+    await flush();
+    if(event==='login' || event==='proof'){
+      await result;
+      assert.equal(f.calls.length,1);
+      continue;
+    }
+    await assert.rejects(f.read(),generic);
+    await assert.rejects(f.report(crew,'threat'),generic);
+    await assert.rejects(f.read({action:'leave',crew}),generic);
+    if(event==='auth' || event==='screen'){
+      f[event].abort();
+      assert.ok(f.calls[1].signal.aborted);
+    }
+    if(event==='account')f.active=login(id(24),other);
+    if(event==='rotation')f.active=login(id(11),userId,1);
+    if(event==='timeout'){
+      t.mock.timers.tick(15001);
+      await result;
+      assert.ok(f.calls[1].signal.aborted);
+    }
+    if(event==='lost')late.reject(new Error('private'));
+    else late.resolve(reply(true));
+    await result;
+    await flush();
+    f.active=login();
+    f.scope.signal=new AbortController().signal;
+    await assert.rejects(f.report(crew,'abuse'),generic);
+    assert.deepEqual(f.calls.map(c=>c.name),['rival_crews','report_rival_crew']);
+  }
 });
 
 test('limits include pending invitations and the owner, but a full roster can still remove a member',async()=>{

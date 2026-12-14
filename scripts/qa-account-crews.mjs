@@ -1,5 +1,5 @@
 // node scripts/qa-account-crews.mjs dist /tmp/account-crews
-// Normal app, two synthetic logins and one shared crew. No live requests.
+// Normal app, two synthetic logins and synthetic memberships. No live requests.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -15,6 +15,7 @@ const backend='https://runnit-preview.invalid'
 const url=origin+'/rivals?tab=crew'
 const sessionKey='sb-runnit-preview-auth-token'
 const rpc='/rest/v1/rpc/rival_crews'
+const reportRPC='/rest/v1/rpc/report_rival_crew'
 const contacts='/rest/v1/rpc/rival_contacts'
 const title='Neon Pulse'
 const privateData=[title]
@@ -43,6 +44,7 @@ const available=contact('StreetFox','available')
 const roster=[north,wave,sky,blocked,pending,available]
 const leader={id:owner.user.id,name:owner.user.user_metadata.display_name,state:'owner'}
 let viewer=owner,crew,expected,holdList
+let reporting=true
 let contactAccess=false,failContacts=false,proofs=0
 const calls=[],errors=[]
 // Server-only clock. Do not advance the browser, JWT expiry or real timers.
@@ -59,7 +61,14 @@ function snapshot(){
   const order={owner:0,member:1,invited:2}
   const members=crew.members.filter(row=>role==='owner'||row.state==='owner'||
     (role==='member'&&row.state==='member')).sort((a,b)=>order[a.state]-order[b.state]||a.id.localeCompare(b.id))
-  return {ok:true,crews:[{...crew,title:role==='invited'?'Private Crew':crew.title,role,members}]}
+  const masked=role==='invited'||(role==='member'&&!reporting)
+  return {ok:true,crews:[{...crew,title:masked?'Private Crew':crew.title,role,members,
+    ...(role==='member'?{can_report:reporting}:{})}]}
+}
+function membership(host){
+  crew={id:uuid(),revision:uuid(),title,members:[
+    {id:host.id,name:host.name,state:'owner'},{id:north.id,name:north.name,state:'member'}
+  ]}
 }
 function change(action,peer){
   if(action==='create'){
@@ -110,8 +119,21 @@ async function intercept(route){
     calls.push('contacts')
     return route.fulfill({json:failContacts?{ok:false}:{ok:true,contacts:roster}})
   }
-  assert.equal(path,rpc)
   const {action='list',peer,fault}=expected??{}
+  if(path===reportRPC){
+    assert.equal(action,'report')
+    assert.equal(viewer,guest)
+    assert.equal(snapshot().crews[0].can_report,true)
+    assert.deepEqual(args,{p_user_id,p_crew_id:crew.id,p_revision:crew.revision,p_reason:expected.reason})
+    calls.push(action)
+    expected=undefined
+    if(fault==='denied')return route.fulfill({json:false})
+    // Blocking removes this membership even if the response is lost.
+    crew.members=crew.members.filter(m=>m.id!==p_user_id)
+    crew.revision=uuid()
+    return fault==='lost'?route.abort('connectionreset'):route.fulfill({json:true})
+  }
+  assert.equal(path,rpc)
   const input={p_user_id,p_action:action,p_crew_id:null,p_revision:null,p_title:null,p_peer_id:null,p_version:null}
   if(action==='create')input.p_title=title
   else if(action!=='list'){
@@ -130,6 +152,15 @@ async function intercept(route){
   }
   assert.notEqual(fault,'cooldown')
   if(fault==='denied')return route.fulfill({json:{ok:false}})
+  if(fault==='leaked-title'||fault==='missing-gate'){
+    const json=snapshot()
+    const member=json.crews[0]
+    assert.equal(member.role,'member')
+    assert.equal(member.can_report,false)
+    member.title=crew.title
+    if(fault==='missing-gate')delete member.can_report
+    return route.fulfill({json})
+  }
   if(fault==='leaked-roster'){
     assert.equal(viewer,guest)
     const json=snapshot()
@@ -178,6 +209,9 @@ try{
   const remove=peer=>button('Entfernen',row(peer))
   const confirm=button('Bestätigen')
   const retry=button('Neu laden')
+  const report=button('Crew-Namen melden')
+  const reason=panel.getByRole('combobox',{name:'Meldegrund',exact:true})
+  const send=button('Melden und sperren')
   const writes=()=>calls.filter(action=>action!=='list'&&action!=='contacts')
   async function privateOnly(){
     assert.equal(page.url(),url)
@@ -222,7 +256,7 @@ try{
     if(fault){
       await retry.waitFor()
       assert.equal(await rows.count()+await open.count(),0)
-      assert.doesNotMatch(await panel.textContent(),/WaveRunner|Skyline|AeroPilot/)
+      assert.doesNotMatch(await panel.textContent(),/WaveRunner|Skyline|AeroPilot|Neon Pulse/)
       assert.deepEqual(calls.slice(start),['list'])
       await privateOnly()
       await retry.click()
@@ -230,6 +264,11 @@ try{
     await (snapshot().crews.length?open:input).waitFor()
     assert.deepEqual(calls.slice(start),fault?['list','list']:['list'])
     assert.equal(await rows.count(),0)
+    assert.equal(await report.count(),0)
+    if(snapshot().crews.length){
+      assert.equal(await open.locator('bdi').textContent(),snapshot().crews[0].title)
+      if(snapshot().crews[0].title!==title)assert.ok(!(await panel.textContent()).includes(title))
+    }
     await privateOnly()
   }
   async function ownerRoster(){
@@ -251,10 +290,11 @@ try{
       else await ownerRoster()
       assert.deepEqual(calls.slice(start),['contacts'])
     }else{
-      await row(leader).waitFor()
+      await row(crew.members.find(m=>m.state==='owner')).waitFor()
       assert.deepEqual(calls.slice(start),[])
       assert.equal(await button('Auflösen').count()+await button('Einladen').count()+await button('Entfernen').count(),0)
     }
+    assert.equal(await report.count(),snapshot().crews[0].can_report?1:0)
     await privateOnly()
   }
   async function ask(control){
@@ -302,6 +342,43 @@ try{
     assert.ok(!crew.members.some(member=>member.id===peer.id))
     if(advance)serverTime+=day+1
     await detail()
+  }
+  async function reportCrew(value,fault){
+    const before=calls.length
+    await report.click()
+    await reason.waitFor()
+    assert.equal(await reason.inputValue(),'')
+    assert.ok(await send.isDisabled())
+    assert.deepEqual(await reason.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value).filter(Boolean).sort()),
+      ['abuse','other','spam','threat'])
+    await reason.selectOption(value)
+    assert.ok(await send.isEnabled())
+    assert.deepEqual(calls.slice(before),[])
+    if(fault==='cancel'){
+      await capture('crew-report',send)
+      await button('Abbrechen').click()
+      await report.waitFor()
+      assert.deepEqual(calls.slice(before),[])
+      return
+    }
+    expected={action:'report',reason:value,fault}
+    await Promise.all([page.waitForRequest(backend+reportRPC),send.click()])
+    if(fault){
+      await panel.getByRole('alert').waitFor()
+      await retry.waitFor()
+    }else{
+      await panel.getByText('Crew-Name gemeldet. Die Leitung ist gesperrt.',{exact:true}).waitFor()
+      await back.waitFor()
+    }
+    assert.equal(await rows.count()+await open.count()+await reason.count()+await send.count()+await report.count(),0)
+    assert.doesNotMatch(await panel.textContent(),/Neon Pulse|WaveRunner|Skyline|AeroPilot/)
+    if(fault!=='denied')await capture(fault?'crew-report-uncertain':'crew-reported')
+    assert.deepEqual(calls.slice(before),['report'])
+    await (fault?retry:back).click()
+    await (fault==='denied'?open:input).waitFor()
+    assert.equal(await open.count(),fault==='denied'?1:0)
+    assert.deepEqual(calls.slice(before),['report','list'])
+    await privateOnly()
   }
   try{
     await page.goto(origin+'/?classic=1')
@@ -389,6 +466,7 @@ try{
     assert.doesNotMatch(await panel.textContent(),/Skyline/)
     assert.equal(await button('Entfernen').count()+await button('Einladen').count()+await button('Auflösen').count(),0)
     assert.ok((await panel.textContent()).includes(title))
+    await report.waitFor()
     await capture('crew-member')
     await perform(button('Verlassen'),'leave')
     await login(owner)
@@ -401,6 +479,31 @@ try{
     assert.equal(crew,undefined)
     assert.deepEqual(writes(),['create','invite','remove','invite','invite','invite','invite','decline',
       'invite','invite','accept','leave','invite','remove','remove','disband'])
+
+    // Independent memberships. A blocked leader cannot invite the guest
+    // back just to exercise a second reporting response.
+    membership(wave)
+    reporting=false
+    await login(guest,'missing-gate')
+    await login(guest,'leaked-title')
+    await detail()
+    assert.ok((await panel.textContent()).includes('Private Crew'))
+    assert.ok(!(await panel.textContent()).includes(title))
+    await button('Verlassen').waitFor()
+    await capture('crew-member-private')
+    reporting=true
+    await login(guest)
+    await detail()
+    assert.ok((await panel.textContent()).includes(title))
+    await reportCrew('spam','cancel')
+    await reportCrew('abuse','denied')
+    await detail()
+    await reportCrew('threat','lost')
+    membership(sky)
+    await login(guest)
+    await detail()
+    await reportCrew('other')
+    assert.equal(calls.filter(action=>action==='report').length,3)
     assert.equal(expected,undefined)
     await context.close()
     assert.deepEqual(errors,[])

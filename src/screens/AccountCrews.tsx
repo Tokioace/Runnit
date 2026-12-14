@@ -1,10 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crown, LockKeyhole, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown, Flag, LockKeyhole, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
 import { rivalContacts, type RivalContact } from '../db/rivalContacts';
-import { rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle,
+import { reportRivalCrew, rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle,
   type RivalCrew, type RivalCrewCommand } from '../db/rivalCrews';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { supabase } from '../lib/supabaseClient';
+import type { RivalReportReason } from '../db/rivalReporting';
+import AccountReport from './AccountReport';
 import AccountSocial from './AccountSocial';
 import '../styles/accountCrews.css';
 
@@ -16,11 +18,11 @@ function question(choice:Decision) {
   const crew=choice.crew;
   const next='Eine neue Einladung durch dieselbe Leitung ist erst nach 24 Stunden möglich.';
   switch(choice.action){
-    case 'invite': return <>Möchtest du <bdi>{choice.peer.name}</bdi> einladen? Die Einladung zeigt deinen Namen. Der Crew-Name wird erst nach dem Beitritt sichtbar.</>;
+    case 'invite': return <>Möchtest du <bdi>{choice.peer.name}</bdi> einladen? Die Einladung zeigt deinen Namen. Der Crew-Name ist für Mitglieder nur bei aktiver Moderation sichtbar.</>;
     case 'remove': return <>Möchtest du <bdi>{crew.members.find(m=>m.id===choice.peerId)?.name}</bdi> aus der Crew oder der Einladungsliste entfernen? {next}</>;
     case 'leave': return 'Möchtest du die Crew verlassen? Für die Rückkehr brauchst du eine neue Einladung. '+next;
     case 'disband': return 'Möchtest du die Crew für alle auflösen? Alle Mitgliedschaften und Einladungen enden. '+next;
-    case 'accept': return 'Möchtest du beitreten? Die anderen Mitglieder sehen deinen Namen. Du siehst dann den Crew-Namen und die anderen Mitglieder.';
+    case 'accept': return 'Möchtest du beitreten? Die anderen Mitglieder sehen deinen Namen. Du siehst dann die anderen Mitglieder. Crew-Namen erscheinen nur bei aktiver Moderation.';
     case 'decline': return 'Möchtest du diese Einladung ablehnen? '+next;
   }
 }
@@ -58,8 +60,8 @@ function Directory({crews,open,submit}:{crews:readonly RivalCrew[];open:(crew:Ri
   </>;
 }
 
-function Detail({crew,userId,session,back,ask}:Props & {
-  crew:RivalCrew;back:()=>void;ask:(choice:Decision)=>void;
+function Detail({crew,userId,session,back,ask,report}:Props & {
+  crew:RivalCrew;back:()=>void;report:()=>void;ask:(choice:Decision)=>void;
 }){
   const owner=crew.role==='owner';
   const [contacts,show]=useState<readonly RivalContact[]|null>();
@@ -88,6 +90,9 @@ function Detail({crew,userId,session,back,ask}:Props & {
         {owner&&m.id!==userId&&<button className="aero-button"
           onClick={()=>ask({action:'remove',crew,peerId:m.id})}>Entfernen</button>}
       </div>)}
+      {crew.role==='member'&&(crew.can_report?
+        <button className="aero-button" onClick={report}><Flag size={17} aria-hidden/>Crew-Namen melden</button>:
+        <p className="soc-note">Der Crew-Name bleibt verborgen, solange die Moderation nicht erreichbar ist.</p>)}
       {crew.role==='invited'?<>
         <p>Du bist eingeladen. Wenn du beitrittst, sehen die anderen Mitglieder deinen Namen.</p>
         <div className="soc-tools">
@@ -118,6 +123,8 @@ export default function AccountCrews({userId,session}:Props){
   const [crews,show]=useState<readonly RivalCrew[]>();
   const [selected,select]=useState<RivalCrew>();
   const [choice,ask]=useState<Decision>();
+  const [reporting,report]=useState(false);
+  const [reported,done]=useState(false);
   const [error,warn]=useState('');
   const flight=useRef<AbortController>();
   const review=useRef<HTMLElement>(null);
@@ -126,21 +133,31 @@ export default function AccountCrews({userId,session}:Props){
     review.current.focus({preventScroll:true});
     review.current.scrollIntoView({block:'center'});
   },[choice]);
-  const submit=useCallback(async(command?:RivalCrewCommand)=>{
+  const submit=useCallback(async(command?:RivalCrewCommand|{action:'report';crew:RivalCrew;reason:RivalReportReason})=>{
     if(session.aborted || flight.current || document.visibilityState!=='visible')return;
     const task=flight.current=new AbortController();
     const current=()=>!session.aborted && flight.current===task && !task.signal.aborted && document.visibilityState==='visible';
     warn('');
+    report(false);
+    done(false);
     ask(undefined);
     show(undefined);
     select(undefined);
     try{
-      const next=await rivalCrews(supabase,{userId,session,signal:task.signal},command);
+      const scope={userId,session,signal:task.signal};
+      if(command?.action==='report'){
+        const receipt=await reportRivalCrew(supabase,scope,command.crew,command.reason);
+        if(!receipt)throw new Error();
+        if(current())done(true);
+        return;
+      }
+      const next=await rivalCrews(supabase,scope,command);
       if(!current())return;
       show(next);
       if(command && command.action!=='create')select(next.find(c=>c.id===command.crew.id));
     }catch(reason){
-      if(current())warn(reason instanceof RivalCrewsUnavailable || reason instanceof RivalCrewsDenied
+      if(current())warn(command?.action==='report'?'Meldung und Sperre nicht bestätigt. Prüfe die aktuelle Liste.':
+        reason instanceof RivalCrewsUnavailable || reason instanceof RivalCrewsDenied
         ?reason.message:command?'Änderung nicht bestätigt. Lade zuerst die aktuelle Liste.':'Crews konnten nicht geladen werden.');
     }finally{
       if(flight.current===task)flight.current=undefined;
@@ -153,6 +170,8 @@ export default function AccountCrews({userId,session}:Props){
       show(undefined);
       select(undefined);
       ask(undefined);
+      report(false);
+      done(false);
       warn('');
     };
     const visibility=()=>{if(document.visibilityState!=='visible')clear()};
@@ -178,6 +197,9 @@ export default function AccountCrews({userId,session}:Props){
     {error?<section className="aero-glass">
       <p role="alert">{error}</p>
       <button className="aero-button" onClick={()=>void submit()}><RefreshCw size={18} aria-hidden/>Neu laden</button>
+    </section>:reported?<section className="aero-glass">
+      <p role="status">Crew-Name gemeldet. Die Leitung ist gesperrt.</p>
+      <button className="aero-button" onClick={()=>void submit()}>Alle Crews</button>
     </section>:!crews?<p role="status">Crews laden …</p>:choice?<section className="aero-glass" tabIndex={-1} ref={review} aria-label="Entscheidung prüfen">
       <h2><LockKeyhole size={18} aria-hidden/><bdi>{choice.crew.title}</bdi></h2>
       <p>{question(choice)}</p>
@@ -185,7 +207,10 @@ export default function AccountCrews({userId,session}:Props){
         <button className="aero-cta" onClick={()=>void submit(choice)}>Bestätigen</button>
         <button className="aero-button" onClick={()=>ask(undefined)}>Abbrechen</button>
       </div>
-    </section>:selected?<Detail crew={selected} userId={userId} session={session} back={()=>select(undefined)} ask={ask}/>:
+    </section>:reporting && selected?.can_report?
+      <AccountReport crew text={selected.title} cancel={()=>report(false)}
+        submit={reason=>void submit({action:'report',crew:selected,reason})}/>:
+      selected?<Detail report={()=>report(true)} crew={selected} userId={userId} session={session} back={()=>select(undefined)} ask={ask}/>:
       <Directory crews={crews} open={select} submit={submit}/>}
   </AccountSocial>;
 }

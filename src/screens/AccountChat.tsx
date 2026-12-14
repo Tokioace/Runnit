@@ -1,3 +1,4 @@
+import AccountReport from './AccountReport';
 import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -23,26 +24,7 @@ type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
 type Submission={target:Target; reason:RivalReportReason};
 type ReportFormProps={message:RivalMessage; cancel:()=>void; submit:(reason:RivalReportReason)=>void};
 export function ReportForm({message,cancel,submit}:ReportFormProps) {
-  const [reason,select]=useState<RivalReportReason|''>('');
-  return <section className="aero-glass ar-report">
-    <h2><Flag size={21} aria-hidden/> Nachricht melden</h2>
-    <blockquote className="soc-text" dir="auto">{message.text}</blockquote>
-    <label>Meldegrund
-      <select aria-label="Meldegrund" value={reason} onChange={event=>select(event.target.value as RivalReportReason|'')}>
-        <option value="" disabled>Bitte auswählen</option>
-        <option value="spam">Spam oder Betrug</option>
-        <option value="abuse">Belästigung oder Beleidigung</option>
-        <option value="threat">Bedrohung</option>
-        <option value="other">Sonstiges</option>
-      </select>
-    </label>
-    <p>Die Moderation erhält diese Nachricht, den Grund und eure Kontokennungen. Die Meldung wird für bis zu 30 Tage zur Prüfung gespeichert.</p>
-    <p>Du sperrst den Kontakt. Der Chat wird für euch beide gelöscht. Duelle und Ranglisten bleiben sichtbar.</p>
-    <div className="soc-tools">
-      <button className="aero-button" onClick={cancel}>Abbrechen</button>
-      <button className="aero-cta" disabled={!reason} onClick={()=>{if(reason) submit(reason);}}>Melden und sperren</button>
-    </div>
-  </section>;
+  return <AccountReport text={message.text} cancel={cancel} submit={submit}/>;
 }
 
 export function ChatLog({messages,userId,peer,report}:{messages:RivalMessage[];userId:string;peer:RivalContact;
