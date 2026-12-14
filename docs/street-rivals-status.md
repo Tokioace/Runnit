@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V206 · Höhenprofil und iOS-Nachweis · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V207 · Paketprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V206
+## Aktueller Prüfstand V207
+
+[Gerätepaket und Simulatorprüfung](street-qa.md#paketgrenze-ab-v207) beim Build getrennt. Vergleich lokal mit Testkonfiguration, ohne Apple-Signierung.
+
+## Prüfstand V206
 
 [Höhenprofil und Streckenansicht](street-qa.md#höhenprofil-ab-v206) mit synthetischen Geländedaten geprüft. Der [Offline-Wechsel von 951 auf V203](street-qa.md#simulator-und-speicherwechsel-ab-v203) bestand im selben iOS-Simulator. Die Home-Aufnahme zeigt den Gast. Echte Konten auf iPhones und TestFlight bleiben offen.
 

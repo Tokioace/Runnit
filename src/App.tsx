@@ -169,7 +169,9 @@ export default function App() {
 
   // Arm only on clean guest startup. The smoke waits for the lazy route itself.
   useEffect(() => {
-    if (opening.current && !auth.loading && !auth.user && !auth.loadError && location.pathname === '/' &&
+    // A static Vite condition removes the entire simulator module from signed
+    // bundles. A runtime check inside the module alone would still ship it.
+    if (import.meta.env.VITE_IOS_PREVIEW_SMOKE === 'true' && opening.current && !auth.loading && !auth.user && !auth.loadError && location.pathname === '/' &&
         !location.search && !location.hash && !hasPendingWebRegistration()) {
       maybeRunPreviewSmoke(import.meta.env.VITE_IOS_PREVIEW_SMOKE);
     }

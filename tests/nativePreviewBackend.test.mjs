@@ -207,3 +207,25 @@ test('only offline and explicitly unsigned simulator previews arm the native smo
     simulator==='true' && signed==='false' ? 'true':'false');
  }
 });
+
+test('device artifacts reject simulator code even in an unreferenced lazy asset',t=>{
+ const synthetic=previewEnvironment(testEnv);
+ const config=previewEnvironment(internalEnv);
+ for(const [settings,options] of [[synthetic,{}],[config,{internalBeta:true}],[config,{externalBeta:true}]]){
+  const {dir}=bundleFixture(t,settings);
+  verifyPreviewBundle(dir,settings,options);
+  for(const marker of ['sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
+    'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete']){
+   writeFileSync(join(dir,'assets','stale.js'),JSON.stringify(marker));
+   assert.throws(()=>verifyPreviewBundle(dir,settings,options),/Simulator code found in device bundle/);
+  }
+  if(options.internalBeta||options.externalBeta)
+   assert.throws(()=>verifyPreviewBundle(dir,{...settings,VITE_IOS_PREVIEW_SMOKE:'true'},options),/Simulator configuration/);
+ }
+ const offline=previewEnvironment({});
+ const {dir}=bundleFixture(t,offline);
+ writeFileSync(join(dir,'index.html'),'<script>previewSmokeComplete()</script>');
+ verifyPreviewBundle(dir,offline);
+ assert.throws(()=>verifyPreviewBundle(dir,offline,{externalBeta:true}),/Simulator configuration/);
+ assert.throws(()=>verifyPreviewBundle(dir,{...offline,VITE_IOS_PREVIEW_SMOKE:'false'}),/Simulator code/);
+});

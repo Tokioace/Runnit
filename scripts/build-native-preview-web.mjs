@@ -84,9 +84,16 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false}
  if(!response.ok)throw Error('Test backend rejected public credential');
 }
 // Inspect the actual build output, not only the environment supplied to Vite.
+// The Swift preview methods verify their runtime independently. No simulator
+// JS, fixture keys or receipts should survive a build for a physical phone.
+const smokeMarkers=['sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
+ 'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete'];
 export function verifyPreviewBundle(directory,config,{externalBeta=false,internalBeta=false}={}){
  const offline=config?.VITE_SUPABASE_URL==='https://runnit-preview.invalid'&&config?.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
  if((internalBeta||!offline)&&!isApprovedTestConfig(config,{externalBeta,internalBeta}))throw Error('Invalid preview backend configuration');
+ const beta=internalBeta||externalBeta;
+ if(beta&&(offline||config.VITE_IOS_PREVIEW_SMOKE==='true'))throw Error('Simulator configuration forbidden in beta');
+ const allowSmoke=!beta && config.VITE_IOS_PREVIEW_SMOKE==='true';
  const root=lstatSync(directory);
  if(!root.isDirectory()||root.isSymbolicLink())throw Error('Invalid preview output directory');
  if(!lstatSync(join(directory,'index.html')).isFile())throw Error('Missing preview entry');
@@ -98,6 +105,7 @@ export function verifyPreviewBundle(directory,config,{externalBeta=false,interna
    if(entry.isDirectory()){walk(file);continue;}
    if(!entry.isFile())throw Error('Invalid preview asset');
    const bytes=readFileSync(file);
+   if(!allowSmoke && smokeMarkers.some(marker=>bytes.includes(marker)))throw Error('Simulator code found in device bundle');
    if(bytes.includes(PRODUCTION_REF))throw Error('Production project reference found in preview');
    if(!externalBeta&&!internalBeta&&bytes.includes(MIXED_BETA_REF))throw Error('Mixed-data beta project reference found in synthetic preview');
    // Expected configuration alone is not enough: another embedded project
