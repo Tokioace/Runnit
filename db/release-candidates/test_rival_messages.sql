@@ -14,6 +14,8 @@ END
 $guard$;
 \ir rival_contacts.sql
 \ir rival_messages.sql
+-- Exercise the underlying transport only inside this disposable rollback.
+GRANT EXECUTE ON FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) TO authenticated;
 DO $acl$
 DECLARE role_name text; tbl text;
  rpc regprocedure:='public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint)'::regprocedure;

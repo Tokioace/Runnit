@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, LockKeyhole, MessageSquare, Send } from 'lucide-react';
+import { ArrowDown, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
 import type { RivalContact } from '../db/rivalContacts';
 import { rivalMessages, RivalMessageLimit, RivalMessagesDenied, RivalMessagesUnavailable, validRivalText, type RivalMessage } from '../db/rivalMessages';
+import { reportRivalMessage, rivalReportingAvailable, type RivalReportReason } from '../db/rivalReporting';
 import { supabase } from '../lib/supabaseClient';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import Runner from '../street/motion/Runner';
@@ -13,11 +14,38 @@ import '../styles/accountChat.css';
 type Props = {userId:string; session:AbortSignal; peer:RivalContact};
 type Outbound = Readonly<{clientId:string; text:string}>;
 type Page = {messages:RivalMessage[]; more:boolean};
-type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden';
+type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden'|'report'|'sendingReport'|'reported'|'reportUnknown';
 const stamp = new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const contacts = '/rivals?tab=contacts';
 
-export function ChatLog({messages,userId,peer}:{messages:RivalMessage[];userId:string;peer:RivalContact}) {
+type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
+type Submission={target:Target; reason:RivalReportReason};
+type ReportFormProps={message:RivalMessage; cancel:()=>void; submit:(reason:RivalReportReason)=>void};
+export function ReportForm({message,cancel,submit}:ReportFormProps) {
+  const [reason,select]=useState<RivalReportReason|''>('');
+  return <section className="aero-glass ar-report">
+    <h2><Flag size={21} aria-hidden/> Nachricht melden</h2>
+    <blockquote className="soc-text" dir="auto">{message.text}</blockquote>
+    <label>Meldegrund
+      <select aria-label="Meldegrund" value={reason} onChange={event=>select(event.target.value as RivalReportReason|'')}>
+        <option value="" disabled>Bitte auswählen</option>
+        <option value="spam">Spam oder Betrug</option>
+        <option value="abuse">Belästigung oder Beleidigung</option>
+        <option value="threat">Bedrohung</option>
+        <option value="other">Sonstiges</option>
+      </select>
+    </label>
+    <p>Die Moderation erhält diese Nachricht, den Grund und eure Kontokennungen. Die Meldung wird für bis zu 30 Tage zur Prüfung gespeichert.</p>
+    <p>Du sperrst den Kontakt. Der Chat wird für euch beide gelöscht. Duelle und Ranglisten bleiben sichtbar.</p>
+    <div className="soc-tools">
+      <button className="aero-button" onClick={cancel}>Abbrechen</button>
+      <button className="aero-cta" disabled={!reason} onClick={()=>{if(reason) submit(reason);}}>Melden und sperren</button>
+    </div>
+  </section>;
+}
+
+export function ChatLog({messages,userId,peer,report}:{messages:RivalMessage[];userId:string;peer:RivalContact;
+  report?:(message:RivalMessage)=>void}) {
   const portrait = useId();
   if (!messages.length) return <div className="soc-hello">
     <MessageSquare size={34} aria-hidden/><b>Noch keine Nachrichten.</b>
@@ -35,6 +63,8 @@ export function ChatLog({messages,userId,peer}:{messages:RivalMessage[];userId:s
           <bdi>{mine?'Du':peer.name}</bdi>
           <time dateTime={message.sent_at}>{stamp.format(new Date(message.sent_at))}</time>
         </div>
+        {!mine && message.sender_id===peer.id && report && <button type="button" className="soc-report"
+          aria-label="Nachricht melden" onClick={()=>report(message)}><Flag size={17} aria-hidden/></button>}
         <div className="soc-text soc-message" dir="auto">{message.text}</div>
       </article>;
     })}
@@ -49,19 +79,30 @@ export default function AccountChat({userId,session,peer}:Props) {
   const [busy,setBusy] = useState(false);
   const [unread,mark] = useState(false);
   const pending = useRef<Outbound>();
+  const gate = useRef(false);
+  const reviewing = useRef(false);
+  const submitted = useRef(false);
+  const [selected,selectMessage] = useState<RivalMessage>();
+  const submission = useRef<Submission>();
   const before = useRef<number>();
   const flight = useRef<AbortController>();
   const automatic = useRef<AbortController>();
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const reload = useCallback(async (outbound?:Outbound, background=false)=>{
-    if (session.aborted || document.visibilityState!=='visible' || flight.current) return;
+    if (session.aborted || document.visibilityState!=='visible' || flight.current || submitted.current) return;
     const request = flight.current = new AbortController();
-    if (background) automatic.current = request;
+    if (background || reviewing.current) automatic.current = request;
     const scope = {userId,session,signal:request.signal};
     const current = () => flight.current===request && !request.signal.aborted && !session.aborted;
-    if (!background) setBusy(true);
+    if (!background && !reviewing.current) setBusy(true);
     try {
+      if (!gate.current) {
+        const ready=await rivalReportingAvailable(supabase,scope);
+        if (!current()) return;
+        if (!ready) throw new RivalMessagesUnavailable();
+        gate.current=true;
+      }
       if (outbound) {
         // The same frozen payload and nonce survive a lost acknowledgement.
         warn('');
@@ -75,6 +116,9 @@ export default function AccountChat({userId,session,peer}:Props) {
       }
       const result = await rivalMessages(supabase,scope,peer,before.current ? {before:before.current} : undefined);
       if (!current()) return;
+      // Keep checking access while a private message is quoted in the report form.
+      // Membership is tied to this exact revision even if new posts shift the page.
+      if (reviewing.current) return;
       const uncertain = pending.current;
       if (uncertain && result.messages.some(row=>row.sender_id===userId &&
         row.client_id===uncertain.clientId && row.text===uncertain.text)) {
@@ -95,6 +139,8 @@ export default function AccountChat({userId,session,peer}:Props) {
           warn(error.message);
           return;
         }
+        reviewing.current=false;
+        selectMessage(undefined);
         display(undefined);
         const missing = error instanceof RivalMessagesUnavailable;
         if (missing || error instanceof RivalMessagesDenied) {
@@ -120,7 +166,13 @@ export default function AccountChat({userId,session,peer}:Props) {
       retire();
       setBusy(false);
       display(undefined);
-      show('hidden');
+      gate.current=false;
+      selectMessage(undefined);
+      if (submission.current) show('reportUnknown');
+      else if (!submitted.current) {
+        reviewing.current=false;
+        show('hidden');
+      }
     };
     const visibility = ()=>{ if(document.visibilityState!=='visible') hide(); };
     const restore = (event:PageTransitionEvent)=>{ if(event.persisted) void reload(); };
@@ -138,7 +190,7 @@ export default function AccountChat({userId,session,peer}:Props) {
     };
   },[reload]);
   useEffect(()=>{
-    if (view!=='ready' || busy) return;
+    if ((view!=='ready' && view!=='report') || busy) return;
     // The private table is not published. Recheck access on each visible read.
     const timer = window.setInterval(()=>void reload(undefined,true),10000);
     return ()=>window.clearInterval(timer);
@@ -173,11 +225,76 @@ export default function AccountChat({userId,session,peer}:Props) {
     void reload();
   };
 
+  function chooseReport(message:RivalMessage){
+    interruptPoll();
+    if(flight.current || reviewing.current || submitted.current || view!=='ready' ||
+      !page?.messages.includes(message) || message.sender_id!==peer.id || session.aborted) return;
+    reviewing.current=true;
+    selectMessage(message);
+    display(undefined);
+    show('report');
+  }
+  function cancelReport(){
+    interruptPoll();
+    reviewing.current=false;
+    selectMessage(undefined);
+    show('loading');
+    void reload();
+  }
+  async function sendReport(reason?:RivalReportReason){
+    interruptPoll();
+    if ((!reviewing.current && !submission.current) || flight.current || session.aborted || document.visibilityState!=='visible') return;
+    if (reason && selected && view==='report' && reviewing.current) {
+      reviewing.current=false;
+      submitted.current=true;
+      pending.current=undefined;
+      // Retain only the identifiers and reason for an explicit, idempotent retry.
+      submission.current={target:{sender_id:selected.sender_id,client_id:selected.client_id},reason};
+      selectMessage(undefined);
+      edit('');
+      warn('');
+    }
+    const data=submission.current;
+    if (!data) return;
+    const request=flight.current=new AbortController();
+    const scope={userId,session,signal:request.signal};
+    const current=()=>flight.current===request && !session.aborted && !request.signal.aborted;
+    show('sendingReport');
+    try {
+      if(!gate.current){
+        const ready=await rivalReportingAvailable(supabase,scope);
+        if(!current()) return;
+        if(!ready) throw new Error('Reporting unavailable');
+        gate.current=true;
+      }
+      const confirmed=await reportRivalMessage(supabase,scope,peer,data.target,data.reason);
+      if(!current()) return;
+      if (confirmed) {
+        submission.current=undefined;
+        show('reported');
+      } else show('reportUnknown');
+    } catch {
+      if(current()) show('reportUnknown');
+    } finally {
+      if(current()) flight.current=undefined;
+    }
+  }
+
   if (session.aborted || peer.state!=='accepted' || !peer.version || peer.id===userId) return null;
   const text = draft.trim();
   const allowed = validRivalText(text);
   return <Screen title={page?peer.name:'Chat'} scene="chat" className="account-chat" back={contacts}
     caption={<><LockKeyhole size={15} aria-hidden/> Privater Chat</>}>
+    {view==='report' && selected && <ReportForm message={selected} cancel={cancelReport} submit={reason=>void sendReport(reason)}/>}
+    {view==='sendingReport' && <p role="status">Meldung wird übermittelt …</p>}
+    {(view==='reported'||view==='reportUnknown') && <section className="aero-glass soc-locked">
+      <Flag size={32} aria-hidden/>
+      {view==='reported' ? <p role="status">Meldung eingegangen. Der Kontakt ist gesperrt.</p> : <>
+        <p role="alert">Meldung nicht bestätigt. Beim erneuten Prüfen wird dieselbe Meldung mit Sperre nochmals angefordert.</p>
+        <button className="aero-button" onClick={()=>void sendReport()}>Erneut prüfen</button>
+      </>}
+      <Link className="aero-cta" to={contacts}>Zurück zu Kontakten</Link>
+    </section>}
     {view==='loading' && <p role="status">Chat wird geladen …</p>}
     {(view==='missing'||view==='lost') && <section className="aero-glass soc-locked">
       <LockKeyhole size={32} aria-hidden/>
@@ -197,7 +314,7 @@ export default function AccountChat({userId,session,peer}:Props) {
         <div className="soc-window">
           {page.more && !pending.current && <button className="aero-button" disabled={busy}
             onClick={()=>changePage(page.messages[page.messages.length-1]?.id)}>Frühere Nachrichten</button>}
-          <ChatLog messages={page.messages} userId={userId} peer={peer}/>
+          <ChatLog messages={page.messages} userId={userId} peer={peer} report={busy?undefined:chooseReport}/>
         </div>
       </div>
       {limit && <p role="status">{limit}</p>}

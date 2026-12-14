@@ -27,7 +27,7 @@ const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
 const pending={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
 const me=owner.user.id
 const rpc='/rest/v1/rpc/rival_messages'
-const sends=[],reads=[],history=[]
+const sends=[],reads=[],history=[],reports=[]
 const first='Freitag am Stadion?'
 const latest='Treffen wir uns vor dem Nordtor?'
 const replies=['Klar, ich bin dabei!','Dann um 18 Uhr?','Ja, das passt. 🏃']
@@ -46,8 +46,11 @@ append('Gute Idee!',me)
 append('Danach starten wir mit 60 m.',me)
 append(latest)
 
-let fault,hold,denied=false
+let fault,hold,denied=false,reporting=false,gateReady,expectedReport
+const blocked={...peer,version:uuid(5),state:'blocked'}
 async function chat(route,args){
+  assert.equal(gateReady,true,'Messages requested before the reporting check')
+  assert.equal(reports.length,0,'Messages requested after blocking')
   const pair={p_user_id:me,p_peer_id:peer.id,p_version:peer.version}
   if(args.p_action==='list'){
     const before=args.p_before
@@ -92,7 +95,20 @@ try {
         try {
           if(path==='/rest/v1/rpc/rival_contacts'){
             assert.deepEqual(args,{p_user_id:me,p_action:'list',p_peer_id:null,p_version:null})
-            return route.fulfill({json:{ok:true,contacts:[peer,pending]}})
+            return route.fulfill({json:{ok:true,contacts:[reports.length?blocked:peer,pending]}})
+          }
+          if(path==='/rest/v1/rpc/rival_reporting_available'){
+            assert.deepEqual(args,{})
+            gateReady=reporting
+            return route.fulfill({json:reporting})
+          }
+          if(path==='/rest/v1/rpc/report_rival_message'){
+            assert.equal(gateReady,true)
+            assert.deepEqual(args,expectedReport)
+            reports.push(args)
+            // The first report blocked the rival. Its acknowledgement was lost.
+            if(reports.length===1)return route.abort('connectionreset')
+            return route.fulfill({json:true})
           }
           if(path===rpc)return await chat(route,args)
         } catch (error) {
@@ -131,17 +147,33 @@ try {
   const input=thread.getByLabel('Nachricht',{exact:true})
   const button=label=>thread.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const openChat=person=>page.locator('.ar-contact').filter({hasText:person.name}).getByRole('button',{name:/^Chat$/i})
+  const back=()=>thread.locator('a[href="/rivals?tab=contacts"]').first().click()
+  const enter=async()=>{
+    gateReady=undefined
+    await openChat(peer).click()
+    await thread.waitFor()
+    assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+  }
   await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,owner])
   await page.goto(origin+'/rivals?tab=contacts')
   await openChat(peer).waitFor()
   assert.equal(await openChat(pending).count(),0)
-  await openChat(peer).click()
-  await thread.waitFor()
-  assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+  await enter()
+  await thread.getByText('Chat noch nicht verfügbar',{exact:true}).waitFor()
+  assert.equal(gateReady,false)
+  assert.equal(reads.length+sends.length,0)
+  assert.equal(await input.count(),0)
+  await capture('chat-unavailable')
+  await back()
+  reporting=true
+  await enter()
   await message(latest).waitFor()
   assert.equal(await posts.count(),30)
   assert.deepEqual(await posts.locator('.soc-message').allTextContents(),history.slice(-30).map(item=>item.text))
+  assert.deepEqual(await posts.evaluateAll(rows=>rows.map(row=>
+    row.querySelectorAll('button[aria-label="Nachricht melden"]').length)),
+    history.slice(-30).map(item=>item.sender_id===me?0:1))
   assert.equal(await message(first).count(),0)
   assert.equal(await button('Senden').isDisabled(),true)
   await capture('chat')
@@ -178,6 +210,11 @@ try {
   await button('Erneut senden').waitFor()
   assert.equal(sends.length,3)
   assert.equal(await message(replies[2]).count(),0)
+  await posts.filter({hasText:latest}).locator('button[aria-label="Nachricht melden"]').click()
+  await button('Abbrechen').click()
+  await button('Erneut senden').waitFor()
+  assert.equal(sends.length,3)
+  assert.equal(reports.length,0)
   await capture('chat-retry')
   await button('Erneut senden').click()
   await message(replies[2]).waitFor()
@@ -193,6 +230,7 @@ try {
   await posts.first().waitFor({state:'detached'})
   assert.doesNotMatch(await page.locator('body').textContent(),/Nordtor|18 Uhr/)
   const returned=append('Bis Freitag!')
+  gateReady=undefined
   hold=Promise.withResolvers()
   try {
     await Promise.all([
@@ -213,14 +251,58 @@ try {
   assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
     tokens.some(token=>JSON.stringify(store).includes(token))),[latest,...replies,...sends]),false)
   await capture('chat-resumed')
-  // Revoked access must retire both the log and composer on the next verification.
+  // A quoted post also disappears when membership is withdrawn during review.
+  await posts.filter({hasText:returned.text}).locator('button[aria-label="Nachricht melden"]').click()
+  await thread.locator('blockquote').waitFor()
   denied=true
   await page.evaluate(()=>window.dispatchEvent(new Event('online')))
   await thread.getByText('Chat nicht verfügbar',{exact:true}).waitFor()
   assert.equal(await posts.count(),0)
   assert.equal(await input.count(),0)
   assert.equal(sends.length,4)
+  assert.equal(await thread.locator('blockquote').count(),0)
+  assert.doesNotMatch(await thread.textContent(),/Bis Freitag/)
   await capture('chat-revoked')
+
+  // Reopen after restored access. Cancelling never transmits a reason or a post.
+  await back()
+  denied=false
+  await enter()
+  await message(returned.text).waitFor()
+  const report=posts.filter({hasText:returned.text}).locator('button[aria-label="Nachricht melden"]')
+  const reason=thread.locator('select[aria-label="Meldegrund"]')
+  const sendReport=button('Melden und sperren')
+  await report.click()
+  await reason.waitFor()
+  assert.deepEqual(await reason.locator('option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean).sort()),
+    ['abuse','other','spam','threat'])
+  assert.ok(!await sendReport.count()||await sendReport.isDisabled())
+  await reason.selectOption('abuse')
+  await button('Abbrechen').click()
+  await report.waitFor()
+  assert.equal(reports.length,0)
+  await report.click()
+  assert.equal(await reason.inputValue(),'')
+  await reason.selectOption('spam')
+  await capture('chat-report',sendReport)
+  expectedReport={p_rival_id:peer.id,p_revision:peer.version,p_message_id:returned.client_id,p_reason:'spam'}
+  await sendReport.click()
+  await thread.getByText(/Meldung nicht bestätigt/i).first().waitFor()
+  assert.equal(await input.count(),0)
+  await capture('chat-report-uncertain')
+  assert.deepEqual(reports,[expectedReport])
+  await button('Erneut prüfen').click()
+  await thread.getByText(/Meldung eingegangen/i).first().waitFor()
+  assert.deepEqual(reports,[expectedReport,expectedReport])
+  assert.equal(await posts.count()+await input.count(),0)
+  await capture('chat-reported')
+  await back()
+  await page.locator('.ar-contact').filter({hasText:peer.name}).getByRole('button',{name:/^Entsperren$/i}).waitFor()
+  assert.equal(await openChat(peer).count(),0)
+  assert.equal(sends.length,4)
+  assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+    tokens.some(token=>JSON.stringify(store).includes(token))),[returned.client_id,returned.text,peer.version]),false)
+  await capture('chat-blocked')
   await context.close()
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

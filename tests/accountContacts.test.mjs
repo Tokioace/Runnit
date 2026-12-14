@@ -29,7 +29,7 @@ const hooks=registerHooks({
   },
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
-const {ChatLog}=await import('../src/screens/AccountChat.tsx')
+const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
 hooks.deregister()
 
 const available={id:'private-id',name:'Twilight',version:null,state:'available'}
@@ -95,4 +95,29 @@ test('private messages render oldest first as plain text without sender ids or n
   assert.match(html,/&lt;img src=x&gt;hello/)
   assert.ok(html.indexOf('hello')<html.indexOf('🏁'))
   assert.doesNotMatch(html,/private-|<img|<script|href="http/)
+})
+
+test('only the confirmed peer message offers a report, even with duplicate sender nonces',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const first={sender_id:peer.id,sent_at:'2026-03-15T06:00:00.000Z',text:'hello',client_id:'private-nonce',id:1}
+  const mine={...first,sender_id:'private-owner',id:2}
+  const render=(messages,report)=>renderToStaticMarkup(h(ChatLog,{userId:'private-owner',peer,messages,report}))
+  assert.doesNotMatch(render([mine],()=>{}),/Nachricht melden/)
+  assert.doesNotMatch(render([first]),/Nachricht melden/)
+  const html=render([mine,first],()=>{})
+  assert.equal(html.match(/aria-label="Nachricht melden"/g)?.length,1)
+  assert.doesNotMatch(html,/private-/)
+})
+
+test('report confirmation shows one escaped message, retention, block and erasure before opt-in',()=>{
+  const message={text:'<svg onload=bad()>',id:1,client_id:'private-nonce',sender_id:'private-peer'}
+  const html=renderToStaticMarkup(h(ReportForm,{message,submit:()=>assert.fail(),cancel:()=>assert.fail()}))
+  assert.match(html,/&lt;svg onload=bad\(\)&gt;/)
+  assert.doesNotMatch(html,/private-|<textarea|<input|<script/)
+  assert.match(html,/30 Tage/)
+  assert.match(html,/für euch beide gelöscht/)
+  assert.match(html,/Abbrechen/)
+  assert.match(html,/<button[^>]*disabled=""[^>]*>Melden und sperren/)
+  assert.equal(html.match(/<option /g)?.length,5)
+  for(const reason of ['spam','abuse','threat','other'])assert.ok(html.includes('value="'+reason+'"'))
 })

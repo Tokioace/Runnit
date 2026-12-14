@@ -27,8 +27,8 @@ function message({peer,action}:Confirmation) {
     request:'Deine Anfrage ist sieben Tage gültig.',
     accept:'Ihr werdet gegenseitig als Kontakte angezeigt.',
     decline:'Du lehnst diese Anfrage ab.',
-    remove:peer.state==='outgoing'?'Du ziehst deine Anfrage zurück.':'Ihr verschwindet aus euren Kontaktlisten. Der gemeinsame Chat wird für beide gelöscht.',
-    block:'Kontakt und Anfragen zwischen euch werden entfernt. Ein gemeinsamer Chat wird für beide gelöscht. Neue Anfragen sind in beide Richtungen gesperrt. Duelle und Ranglisten bleiben sichtbar.',
+    remove:peer.state==='outgoing'?'Du ziehst deine Anfrage zurück.':'Ihr verschwindet aus euren Kontaktlisten. Der gemeinsame Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben.',
+    block:'Kontakt und Anfragen zwischen euch werden entfernt. Ein gemeinsamer Chat wird für beide gelöscht. Bereits gemeldete Nachrichten können für die Prüfung gespeichert bleiben. Neue Anfragen sind in beide Richtungen gesperrt. Duelle und Ranglisten bleiben sichtbar.',
     unblock:'Du hebst deine Sperre auf. Frühere Anfragen und Kontakte werden nicht wiederhergestellt.',
   })[action];
 }

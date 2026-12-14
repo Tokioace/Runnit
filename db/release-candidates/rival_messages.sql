@@ -172,5 +172,6 @@ BEGIN
  RETURN response;
 END
 $messages$;
-REVOKE ALL ON FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) TO authenticated;
+-- Keep the standalone implementation inaccessible. Only the gated
+-- wrapper installed by rival_reports.sql is a client-facing endpoint.
+REVOKE ALL ON FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) FROM PUBLIC, anon, authenticated, service_role;

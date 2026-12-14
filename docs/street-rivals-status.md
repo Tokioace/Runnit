@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V187 · Simulatorstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V188 · Meldeschutz · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V187
+## Aktueller Prüfstand V188
+
+Der reguläre Chat wartet auf einen erreichbaren Meldedienst. Der [SQL-Kandidat und seine Abnahmen](street-qa.md#meldeschutz-ab-v188) bleiben vollständig lokal. Es gibt keine aktivierte Moderationsstelle und keine Freigabe für echte Nachrichten.
+
+## Prüfstand V187
 
 Der manuelle Simulatortest benötigt das sichtbare Intro, den Übergang per Starttaste und Home mit den drei aktiven Sprintdistanzen. [Prüfweg](street-qa.md#simulatorstart-ab-v187). Kein neuer macOS-Lauf, kein Gerätetest und kein Upload.
 
