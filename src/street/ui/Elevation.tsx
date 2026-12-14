@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, MountainSnow } from 'lucide-react';
 import type { Point } from '../geometry';
 import { loadTerrain, type Profile } from './terrain';
@@ -42,27 +42,32 @@ function Plot({ profile }: { profile: Profile }) {
   </div>;
 }
 
-function Lookup({ points }: { points: Point[] }) {
+type Props = { points: Point[]; sessionSignal?: AbortSignal };
+
+function Lookup({ points, sessionSignal }: Props) {
   const [profile, show] = useState<Profile>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController>();
-  useEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => () => {
+    request.current?.abort();
+    request.current = undefined;
+  }, []);
   function cancel() {
     request.current?.abort();
     request.current = undefined;
     setBusy(false);
   }
   async function load() {
-    if (request.current) return;
+    if (request.current || sessionSignal?.aborted) return;
     const controller = request.current = new AbortController();
     setBusy(true);
     setFailed(false);
     try {
-      const data = await loadTerrain(points,controller.signal);
-      if (!controller.signal.aborted) show(data);
+      const data = await loadTerrain(points,controller.signal,sessionSignal);
+      if (!controller.signal.aborted && !sessionSignal?.aborted) show(data);
     } catch {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted && !sessionSignal?.aborted) setFailed(true);
     } finally {
       if (request.current === controller) {
         request.current=undefined;
@@ -84,7 +89,18 @@ function Lookup({ points }: { points: Point[] }) {
   </details>;
 }
 
-export default function Elevation({ points }: { points: Point[] }) {
-  // An edited route retires the previous lookup, including its consent.
-  return <Lookup key={JSON.stringify(points)} points={points} />;
+export default function Elevation({ points, sessionSignal }: Props) {
+  const expired = useSyncExternalStore(stop => {
+    sessionSignal?.addEventListener('abort',stop);
+    return () => sessionSignal?.removeEventListener('abort',stop);
+  }, () => !!sessionSignal?.aborted, () => !!sessionSignal?.aborted);
+  // Retire both the profile and its consent before rendering a new session,
+  // even if the next user opens a route with exactly the same points.
+  const [owner, bind] = useState({ sessionSignal, generation:0 });
+  if (owner.sessionSignal !== sessionSignal) {
+    bind({ sessionSignal, generation:owner.generation+1 });
+    return null;
+  }
+  if (expired) return null;
+  return <Lookup key={owner.generation+':'+JSON.stringify(points)} points={points} sessionSignal={sessionSignal} />;
 }

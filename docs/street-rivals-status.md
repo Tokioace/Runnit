@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V205 · Ghost im Streckentraining · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V206 · Höhenprofil und iOS-Nachweis · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V205
+## Aktueller Prüfstand V206
+
+[Höhenprofil und Streckenansicht](street-qa.md#höhenprofil-ab-v206) mit synthetischen Geländedaten geprüft. Der [Offline-Wechsel von 951 auf V203](street-qa.md#simulator-und-speicherwechsel-ab-v203) bestand im selben iOS-Simulator. Die Home-Aufnahme zeigt den Gast. Echte Konten auf iPhones und TestFlight bleiben offen.
+
+## Prüfstand V205
 
 [Bestzeit, Replay und Training gegen den eigenen Ghost](street-qa.md#ghost-im-streckentraining-ab-v205) mit zwei GPS-Testläufen im regulären Einstieg geprüft. Das Speichern der relativen Spur ist freiwillig und gilt pro Versuch. Ein Ghost ist nur in derselben Sitzung und Streckenversion verfügbar. Die Freigabe für reale Trainings bleibt offen.
 
@@ -14,7 +18,7 @@ Stand 14. Dezember 2026 · V205 · Ghost im Streckentraining · Branch `experime
 
 ## Prüfstand V203
 
-Der [Simulatorlauf für V201 und der neue Upgrade-Test](street-qa.md#simulator-und-speicherwechsel-ab-v203) sind getrennt dokumentiert. Der erste Lauf bestätigt die Reaktion auf verweigerten Standort. Für das Update im selben Simulator sind bislang die lokalen Prüfungen grün. Geräte-, Konto- und TestFlight-Abnahme bleiben offen.
+Der [Simulatorlauf für V201 und der neue Upgrade-Test](street-qa.md#simulator-und-speicherwechsel-ab-v203) sind getrennt dokumentiert. Der erste Lauf bestätigt die Reaktion auf verweigerten Standort. Das Update im selben Simulator wurde anschließend auf GitHub bestätigt. Geräte-, Konto- und TestFlight-Abnahme bleiben offen.
 
 ## Prüfstand V202
 

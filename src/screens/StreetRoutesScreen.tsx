@@ -11,6 +11,7 @@ import {
   privateCourseWriter, PrivateCoursesUnavailable,
 } from '../db/privateCourses';
 import CourseDirectory, { courseCard } from '../street/CourseDirectory';
+import Elevation from '../street/ui/Elevation';
 import CourseHeading from '../street/CourseHeading';
 import '../street/street.css';
 import '../street/routes.css';
@@ -140,6 +141,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           <CourseHeading course={course} visibility={local?'Entwurf':'Privat'} editable/>
           <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
+          <Elevation points={course.points} sessionSignal={sessionSignal}/>
           <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
             <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese private Version unwiderruflich aus deinem Konto löschen?'}</p>

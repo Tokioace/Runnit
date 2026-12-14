@@ -53,9 +53,21 @@ try {
     let probes = 0, directories = 0, ownerReads = 0, otherReads = 0, writes = 0, deletes = 0
     let row, id, optedIn = false
     const readback = Promise.withResolvers()
+    const resumeTile = Promise.withResolvers()
+    let tile, terrainLoads=0, allowTerrain=false
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
+      if (allowTerrain && req.method()==='GET' &&
+          url.href==='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/4096/3867.png' &&
+          !req.headers().authorization && !req.headers().referer && !req.headers().cookie) {
+        const index=++terrainLoads
+        if(index===1) {
+          await resumeTile.promise
+        }
+        return route.fulfill({headers:{'access-control-allow-origin':origin},contentType:'image/png',
+          body:index===2?Buffer.from('invalid'):tile}).catch(()=>{})
+      }
       if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
       if (url.origin === backend && req.headers().authorization === 'Bearer '+current.access_token) {
         const query = url.searchParams
@@ -223,6 +235,44 @@ try {
       await heading.waitFor()
       assert.equal((await trace.getAttribute('points')).trim().split(' ').length,3)
       await capture('detail')
+      // Synthetic Terrarium samples. The tile contains no location metadata.
+      tile=Buffer.from(await page.evaluate(()=>{
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=256
+        const ctx=canvas.getContext('2d')
+        for(let y=0;y<256;y++) {
+          ctx.fillStyle='rgb(128,'+(255-y)+',0)'
+          ctx.fillRect(0,y,256,1)
+        }
+        return canvas.toDataURL().split(',')[1]
+      }),'base64')
+      const section=page.locator('.sr-height')
+      await section.locator('summary').click()
+      await section.getByText(/Amazon Web Services/).waitFor()
+      assert.equal(terrainLoads,0)
+      const load=button('Höhen von AWS laden')
+      allowTerrain=true
+      try {
+        await Promise.all([page.waitForRequest("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/4096/3867.png"), load.click()])
+        await button('Laden abbrechen').click()
+        await load.waitFor()
+      } finally { resumeTile.resolve() }
+      await load.click()
+      await section.getByText(/Keine vollständigen Höhendaten/).waitFor()
+      assert.equal(await section.locator('output').count(),0)
+      await load.click()
+      const heightSlider=page.getByRole('slider',{name:'Stelle auf der Strecke'})
+      await heightSlider.waitFor()
+      allowTerrain=false
+      assert.equal(terrainLoads,3)
+      const first=await heightSlider.getAttribute('aria-valuetext')
+      assert.match(first,/^0 m ab Start/)
+      await heightSlider.press('End')
+      const last=await heightSlider.getAttribute('aria-valuetext')
+      assert.match(last,/^441 m ab Start/)
+      assert.notEqual(last.split('ca. ')[1],first.split('ca. ')[1])
+      await section.evaluate(el=>el.scrollIntoView({block:'center'}))
+      await capture('height')
       await checkStorage()
       await page.goto(origin+'/routes')
       await link(/Aero Park/).waitFor()
@@ -277,6 +327,9 @@ try {
       await switchSession(owner,detail)
       await heading.waitFor()
       assert.ok(ownerReads>=2)
+      assert.equal(await section.locator('output').count(),0)
+      assert.equal(await section.getAttribute('open'),null)
+      assert.equal(terrainLoads,3)
       await button('Version löschen').click()
       await button('Behalten').click()
       assert.equal(deletes,0)

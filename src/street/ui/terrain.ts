@@ -8,11 +8,12 @@ export type Profile = {
 };
 
 const side = 256;
+const maxTileBytes = 1024*1024;
 
 // Sample uniformly along the drawn line. Only coarse integer tile indices
 // are used in requests. Pixel offsets and route positions stay on device.
 export function planTerrain(points: Point[]) {
-  if (points.length < 2 || points.length > 256 || !points.every(validPoint)) throw Error('Strecke unvollständig');
+  if (points.length < 2 || points.length > 2048 || !points.every(validPoint)) throw Error('Strecke unvollständig');
   const offsets = cumulative(points);
   const length = offsets[offsets.length-1];
   if (!Number.isFinite(length) || length < 50 || length > 50000 ||
@@ -72,34 +73,77 @@ export function terrainProfile(values: number[], length: number): Profile {
   return { heights,length,ascent,descent,min:Math.min(...heights),max:Math.max(...heights) };
 }
 
-export async function loadTerrain(points: Point[], parent: AbortSignal) {
+async function readTile(response: Response, signal: AbortSignal, buffer: ArrayBuffer) {
+  if (!response.body) throw Error('Geländedaten nicht verfügbar');
+  const reader = response.body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort',cancel);
+  try {
+    if (signal.aborted || !response.ok || Number(response.headers.get('content-length')) > maxTileBytes)
+      throw Error('Geländedaten nicht verfügbar');
+    // A missing or compressed Content-Length must not bypass the byte limit.
+    const bytes = new Uint8Array(buffer);
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) throw Error('Abgebrochen');
+      if (done) break;
+      if (size + value.byteLength > maxTileBytes) throw Error('Kachel zu groß');
+      bytes.set(value,size);
+      size += value.byteLength;
+    }
+    if (size < 24) throw Error('Ungültige Kachel');
+    const blob = new Blob([bytes.subarray(0,size)],{type:'image/png'});
+    const header = new DataView(await blob.slice(0,24).arrayBuffer());
+    if (signal.aborted || header.getUint32(0)!==0x89504e47 || header.getUint32(4)!==0x0d0a1a0a ||
+        header.getUint32(8)!==13 || header.getUint32(12)!==0x49484452 ||
+        header.getUint32(16)!==side || header.getUint32(20)!==side) throw Error('Ungültige Bildgröße');
+    return blob;
+  } catch (error) {
+    cancel();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort',cancel);
+    reader.releaseLock();
+  }
+}
+
+export async function loadTerrain(points: Point[], parent: AbortSignal, sessionSignal?: AbortSignal) {
+  if (parent.aborted || sessionSignal?.aborted) throw Error('Abgebrochen');
   const {tiles,length} = planTerrain(points);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = side;
   const ctx = canvas.getContext('2d',{willReadFrequently:true});
   if (!ctx || typeof createImageBitmap !== 'function') throw Error('Bilddekodierung nicht verfügbar');
-  return withRequestDeadline(async signal => {
-    const values: number[] = [];
-    for (const [tile,pixels] of tiles) {
-      if (signal.aborted) throw Error('Abgebrochen');
-      const response = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+tile+'.png',{
-        signal, credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', cache:'no-store',
-      });
-      if (!response.ok) throw Error('Geländedaten nicht verfügbar');
-      const blob = await response.blob();
-      if (signal.aborted || blob.size > 1024*1024 || blob.size < 24) throw Error('Ungültige Kachel');
-      const header = new DataView(await blob.slice(0,24).arrayBuffer());
-      if (header.getUint32(0)!==0x89504e47 || header.getUint32(16)!==side || header.getUint32(20)!==side)
-        throw Error('Ungültige Bildgröße');
-      const image = await createImageBitmap(blob,{ colorSpaceConversion:'none' });
-      try {
-        if (signal.aborted || image.width!==side || image.height!==side) throw Error('Kachel unvollständig');
-        ctx.clearRect(0,0,side,side);
-        ctx.drawImage(image,0,0);
-        const { data } = ctx.getImageData(0,0,side,side);
-        for (const {index,offset} of pixels) values[index] = decodeHeight(data,offset);
-      } finally { image.close(); }
-    }
-    return terrainProfile(values,length);
-  },15000,parent);
+  // Combine explicit cancellation with session retirement on older iOS too.
+  const request = new AbortController();
+  const stop = () => request.abort();
+  parent.addEventListener('abort',stop);
+  sessionSignal?.addEventListener('abort',stop);
+  try {
+    return await withRequestDeadline(async signal => {
+      const buffer = new ArrayBuffer(maxTileBytes);
+      const values: number[] = [];
+      for (const [tile,pixels] of tiles) {
+        if (signal.aborted) throw Error('Abgebrochen');
+        const response = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+tile+'.png',{
+          signal, credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', cache:'no-store',
+        });
+        const blob = await readTile(response,signal,buffer);
+        if (signal.aborted) throw Error('Abgebrochen');
+        const image = await createImageBitmap(blob,{ colorSpaceConversion:'none' });
+        try {
+          if (signal.aborted || image.width!==side || image.height!==side) throw Error('Kachel unvollständig');
+          ctx.clearRect(0,0,side,side);
+          ctx.drawImage(image,0,0);
+          const { data } = ctx.getImageData(0,0,side,side);
+          for (const {index,offset} of pixels) values[index] = decodeHeight(data,offset);
+        } finally { image.close(); }
+      }
+      return terrainProfile(values,length);
+    },15000,request.signal);
+  } finally {
+    parent.removeEventListener('abort',stop);
+    sessionSignal?.removeEventListener('abort',stop);
+  }
 }

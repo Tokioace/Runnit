@@ -181,6 +181,6 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
         </div>
       </>}
     </div>
-    {step===2&&<Elevation points={points}/>}
+    {step===2&&<Elevation points={points} sessionSignal={sessionSignal}/>}
   </section>
 }
