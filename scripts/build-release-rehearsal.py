@@ -15,6 +15,10 @@ ORDER = (
     "beta_elo.sql", "regional_elo.sql", "regional_records.sql", "regional_session_guard.sql",
 )
 
+# Only the rolled-back partial-beta path exercises these candidates. They
+# must never become part of ORDER, the commit path or the archived bundle.
+REMATCH_ORDER = ("rival_contacts.sql", "rival_duel_plans.sql", "rival_duel_start.sql")
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -106,6 +110,58 @@ def split_candidate(sql, anchor):
     if not before.rstrip().endswith(";"):
         raise ValueError("Partial rehearsal boundary must follow a statement")
     return before.rstrip(), anchor + after
+
+
+def partial_rematch_probe(source):
+    """Upgrade two synthetic former opponents with an occupied training slot."""
+    def reviewed(name):
+        return "-- Rematch probe: " + name + "\n" + read_candidate(source, name)[1] + "\n"
+    return r"""
+DO $rematch_guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR current_setting('transaction_isolation')<>'read committed'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+ OR to_regclass('pg_temp.partial_rows_before') IS NULL
+ OR (SELECT evidence FROM partial_beta_rows) IS DISTINCT FROM (SELECT evidence FROM partial_rows_before)
+ OR (SELECT count(*) FROM auth.users)<>1
+ OR NOT EXISTS(SELECT FROM auth.users WHERE id='90000000-0000-4000-8000-000000000081'
+                AND email='partial-beta@example.invalid')
+ OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.duel_results)
+ THEN RAISE EXCEPTION 'Expected isolated partial-beta account'; END IF;
+END
+$rematch_guard$;
+CREATE TEMP TABLE rematch_base AS TABLE release_catalog_snapshot;
+SAVEPOINT rematch_fixture;
+""" + reviewed("route_training_slots.sql") + reviewed("partial_rematch_fixture.sql") + r"""
+SAVEPOINT rematch_upgrade;
+""" + "".join(reviewed(name) for name in REMATCH_ORDER) + reviewed("partial_rematch_assertions.sql") + r"""
+ROLLBACK TO SAVEPOINT rematch_upgrade;
+DO $rematch_restored$
+BEGIN
+ IF (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
+ OR (SELECT catalog FROM release_catalog_snapshot) IS DISTINCT FROM (SELECT catalog FROM rematch_before)
+ OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace
+           AND relname IN ('rival_contacts','rival_duel_plans','rival_duel_arrivals','rival_duel_matches'))
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace
+           AND proname IN ('rival_contacts','rival_duel_plans','rival_duel_start'))
+ THEN RAISE EXCEPTION 'Rematch rollback changed accounts, history, slots or schema'; END IF;
+END
+$rematch_restored$;
+ROLLBACK TO SAVEPOINT rematch_fixture;
+RELEASE SAVEPOINT rematch_fixture;
+DO $rematch_clean$
+BEGIN
+ IF (SELECT catalog FROM release_catalog_snapshot) IS DISTINCT FROM (SELECT catalog FROM rematch_base)
+ OR (SELECT evidence FROM partial_beta_rows) IS DISTINCT FROM (SELECT evidence FROM partial_rows_before)
+ OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.duel_results)
+ OR to_regclass('runnit_private.route_training_slots') IS NOT NULL
+ OR to_regprocedure('public.route_training_slot(uuid,text,uuid,integer)') IS NOT NULL
+ THEN RAISE EXCEPTION 'Rematch fixture changed partial-beta baseline'; END IF;
+END
+$rematch_clean$;
+\echo [partial-rematch] synthetic accounts, history, training slot, private pairing and rollback verified
+"""
 
 
 def partial_rehearsal(source, *, commit=False):
@@ -205,7 +261,7 @@ DROP TABLE partial_rows_before;
 DROP VIEW partial_beta_rows;
 \echo [partial-beta-commit] committed delta reverified and synthetic fixture removed; full suite follows
 """
-    return payload + r"""
+    return payload + partial_rematch_probe(source) + r"""
 ROLLBACK TO SAVEPOINT partial_delta;
 DO $partial_restored$
 BEGIN
