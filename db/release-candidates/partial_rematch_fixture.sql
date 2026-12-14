@@ -28,9 +28,9 @@ BEGIN
   'SRID=4326;POINT(0 0)',1,75,'completed',now()-interval '2 hours',now()-interval '1 hour',
   now()-interval '119 minutes',now()-interval '118 minutes',true,true);
  ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
- INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at)
-  SELECT d.id,v.runner,v.ms,d.start_at+interval '20 seconds'
-  FROM public.duels d CROSS JOIN LATERAL (VALUES (d.host_user_id,12340),(d.challenger_user_id,12800)) v(runner,ms);
+ INSERT INTO public.duel_results(duel_id,user_id,time_ms,created_at,steps_count,distance_m)
+  SELECT d.id,v.runner,v.ms,d.start_at+interval '20 seconds',v.steps,v.meters
+  FROM public.duels d CROSS JOIN LATERAL (VALUES (d.host_user_id,12340,48,75.25),(d.challenger_user_id,12800,51,75.5)) v(runner,ms,steps,meters);
 END
 $fixture$;
 

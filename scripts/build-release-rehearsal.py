@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import runpy
 import tempfile
 
 ORDER = (
@@ -110,6 +111,13 @@ def split_candidate(sql, anchor):
     if not before.rstrip().endswith(";"):
         raise ValueError("Partial rehearsal boundary must follow a statement")
     return before.rstrip(), anchor + after
+
+
+def partial_rival_probe(source):
+    # Load the fixed sibling only on the rollback path. Neither the source
+    # directory nor the archived bundle can select the probe implementation.
+    probe = runpy.run_path(str(Path(__file__).with_name("rival_upgrade_probe.py")))
+    return probe["generate"](source, read_candidate)
 
 
 def partial_rematch_probe(source):
@@ -261,7 +269,7 @@ DROP TABLE partial_rows_before;
 DROP VIEW partial_beta_rows;
 \echo [partial-beta-commit] committed delta reverified and synthetic fixture removed; full suite follows
 """
-    return payload + partial_rematch_probe(source) + r"""
+    return payload + partial_rival_probe(source) + partial_rematch_probe(source) + r"""
 ROLLBACK TO SAVEPOINT partial_delta;
 DO $partial_restored$
 BEGIN

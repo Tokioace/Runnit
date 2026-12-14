@@ -124,6 +124,7 @@ jobs:
           docker cp /tmp/runnit-preflight-ci.sql "$DB_CONTAINER:/tmp/db/release-candidates/release_preflight_ci.sql"
           python3 scripts/build-release-rehearsal.py --output "$RUNNER_TEMP/release_bundle"
           python3 scripts/test_release_rehearsal.py
+          python3 -B scripts/test_rival_upgrade_probe.py
           python3 scripts/build-release-rehearsal.py --verify "$RUNNER_TEMP/release_bundle"
           docker cp "$RUNNER_TEMP/release_bundle" "$DB_CONTAINER:/tmp/db/release-candidates/release_bundle"
           python3 scripts/build-release-rehearsal.py --partial-output "$RUNNER_TEMP/partial_beta_rehearsal.sql"

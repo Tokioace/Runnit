@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V221 · Simulatorbilder · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V222 · Gemeinsame Rivalenprobe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V221
+## Aktueller Prüfstand V222
+
+[Gemeinsame Rivalenprobe](street-qa.md#gemeinsame-rivalenprobe-ab-v222) mit historischen Ergebnissen, Trainingsplatz, Kontaktsperren und Löschpfaden im lokalen, netzwerkisolierten PostGIS bestanden. Die Erweiterungen bleiben in der Probe auf den Rollbackpfad begrenzt. Keine Änderung des Backend-Installationsstands.
+
+## V221
 
 [Kontobilder](street-qa.md#simulatorbilder-ab-v221) werden vor dem nächsten Schritt auf Ladezustände geprüft. Die lokale Browserprobe zeigt das wiederhergestellte Konto, den 60-m-Sprint und das Archiv. Die iOS-Aufnahmen des neuen Ablaufs stehen aus.
 
