@@ -1,5 +1,6 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -27,11 +28,28 @@ const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROW
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const center={latitude:48.761,longitude:10.237}
+  const district=createDistrict(origin,center)
+  let looking=false,consent=false,queries=0,styles=0
   const errors = []
   const socialReads = []
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
+    if(looking && url.href==='https://overpass-api.de/api/interpreter'){
+      queries++
+      const query=new URLSearchParams(req.postData()).get('data')
+      if(!query?.includes('around:3500,48.76,10.24') || /48\.761|10\.237/.test(query) ||
+         req.headers().authorization || req.headers().referer)errors.push('Unexpected location data')
+      return route.fulfill({json:{elements:[{type:'way',id:12345,
+        tags:{name:'Testoval',leisure:'track',sport:'running',surface:'tartan',access:'yes'},
+        geometry:[{lat:center.latitude,lon:center.longitude},{lat:48.7623,lon:center.longitude}]}]}})
+    }
+    if(path.startsWith('/qa/') || url.href==='https://tiles.openfreemap.org/styles/liberty'){
+      if(!consent || req.headers().authorization)errors.push('Unexpected map request')
+      if(url.hostname==='tiles.openfreemap.org')styles++
+      return district.handle(route)
+    }
     if (path===inboxRPC) return unavailableInbox(route, owner, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -174,5 +192,48 @@ try {
   await page.goto(origin+'/rivals')
   await page.getByRole('heading',{name:/Rivals/i}).first().waitFor()
   await capture('rivals')
+  // Only a rounded search point may leave the picker. Consent to load the
+  // map and inspection on site are separate from creating the local draft.
+  await page.goto(origin+'/races?distance=60&mode=solo')
+  await page.evaluate(coords=>{
+    navigator.geolocation.getCurrentPosition=success=>success({coords:{...coords,accuracy:3},timestamp:Date.now()})
+  },center)
+  looking=true
+  await page.locator('.sr-loc>button').click()
+  const detail=page.locator('.sr-loc-detail')
+  const load=detail.getByRole('button',{name:'Karte laden',exact:true})
+  const draft=detail.getByRole('button',{name:'Als Entwurf öffnen'})
+  await load.waitFor()
+  assert.equal(queries,1)
+  assert.equal(styles,0)
+  assert.equal(await draft.count(),0)
+  consent=true
+  await load.click()
+  await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+  assert.ok(styles>0 && district.tiles>0)
+  assert.equal(await draft.isDisabled(),true)
+  // Resizing can invalidate the mapped state until the new tiles arrive.
+  // Inspect each fully rendered map independently, just like a runner.
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    await detail.locator('.rt-map[data-map=mapped]').waitFor({timeout:20000})
+    await detail.getByRole('checkbox').check()
+    await draft.scrollIntoViewIfNeeded()
+    assert.ok(await draft.isEnabled())
+    assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    await page.screenshot({path:resolve(output,'track-confirm-'+width+'.png'),animations:'disabled'})
+  }
+  await draft.click()
+  await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]{36}$/)
+  await page.getByRole('heading',{name:'60 m · Testoval',exact:true}).waitFor()
+  assert.equal(await page.locator('.rt-spec b').textContent(),'60 m')
+  assert.equal(await page.locator('.rt-map').getAttribute('data-map'),'sketch')
+  assert.ok(!await page.evaluate(()=>/Testoval|48\.761|10\.237/.test(
+    JSON.stringify([localStorage,sessionStorage,history.state,location.href]))))
+  await capture('track-draft')
+  await page.reload()
+  await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
+  assert.deepEqual(errors,[])
   await context.close()
 } finally { await browser.close() }

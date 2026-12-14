@@ -48,3 +48,29 @@ test('incomplete hazard data and partial Overpass failures fail closed', () => {
   assert.throws(() => parse(track,{type:'way',id:2,tags:{highway:'service'}}));
   assert.throws(() => readTracks({remark:'timeout',elements:[track]},center));
 });
+
+test('account draft preserves the sprint only, is session-bound and drops its runout',async()=>{
+  const {saveTrackDraft}=await import('../src/lib/trackDraft.ts');
+  const {sessionCourses}=await import('../src/lib/sessionCourses.ts');
+  const session=new AbortController();
+  const [lane]=parse(track);
+  for (const distance of distances) {
+    const {id}=saveTrackDraft(session.signal,{...lane,name:'Oval\u202e'+ '🚀'.repeat(45)},distance);
+    assert.match(id,/^local-[0-9a-f-]{36}$/);
+    const [draft]=sessionCourses(session.signal);
+    assert.deepEqual(draft.points,[lane.start,sprintFinish(lane,distance)]);
+    assert.notDeepEqual(draft.points[1],lane.end);
+    assert.ok(draft.name.length<=64 && draft.name.isWellFormed() && !draft.name.includes('\u202e'));
+    assert.ok(draft.meters>=distance && draft.meters<distance+.002);
+  }
+  assert.throws(()=>saveTrackDraft(session.signal,lane,75));
+  assert.throws(()=>saveTrackDraft(session.signal,{...lane,length:Infinity},60));
+  assert.throws(()=>saveTrackDraft(session.signal,{...lane,end:lane.start},60));
+  const [short]=parse({...track,geometry:[a,{lat:.0008,lon:0}]});
+  assert.throws(()=>saveTrackDraft(session.signal,short,100));
+  assert.equal(sessionCourses(session.signal).length,3);
+  assert.deepEqual(sessionCourses(new AbortController().signal),[]);
+  session.abort();
+  assert.deepEqual(sessionCourses(session.signal),[]);
+  assert.throws(()=>saveTrackDraft(session.signal,lane,60));
+});

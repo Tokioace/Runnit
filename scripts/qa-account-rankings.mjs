@@ -164,6 +164,23 @@ try {
   await board.locator('.soc-unclaimed').waitFor()
   assert.deepEqual(changes,[false,true,true])
 
+  // The selected third row wins over the nearest time. Revocation during
+  // navigation must not silently replace this runner with another.
+  for(const available of [true,false]){
+    standings.set(60,available?race:race.slice(0,2))
+    await page.goto(origin+'/home?distance=60&mode=solo')
+    await page.locator('.sr-board-body a').filter({hasText:'Skyline'}).click()
+    if(available){
+      await match.filter({hasText:'Skyline'}).waitFor()
+      assert.match(await match.textContent(),/316\s*ms/)
+      await capture('rankings-picked')
+    }else{
+      await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
+      assert.equal(await match.count(),0)
+      assert.doesNotMatch(await board.textContent(),/Skyline/)
+    }
+  }
+
   // A rival visible on Home has opted out by the time the full list arrives.
   standings.set(60,[score(1,owner,8104),score(2,sky,8420)])
   await page.goto(origin+'/home?distance=60&mode=solo')

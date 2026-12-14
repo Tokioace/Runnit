@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V238 · Sitzungswechsel im Rennen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V239 · Vom Sprint zu Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V238
+## Aktueller Prüfstand V239
+
+[Vom Sprint zu Street Routes](street-qa.md#vom-sprint-zu-street-routes-ab-v239) öffnet eine vor Ort geprüfte Bahn als privaten Sitzungsentwurf. Die Rangliste übernimmt die auf Home angetippte Person, solange beide Zeiten weiter sichtbar sind.
+
+## V238
 
 [Sitzungswechsel im Rennen](street-qa.md#sitzungswechsel-im-rennen-ab-v238) trennt zwei Anmeldungen desselben Kontos und erhält den Lauf beim Tokenwechsel. Die Ergebnisprüfung auf der Karte ist bei vier Größen erreichbar. Offene nächste Prüfung ist der native Wiederanlauf im iOS-Simulator.
 

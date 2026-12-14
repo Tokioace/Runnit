@@ -1,7 +1,7 @@
 import { primeStadium } from './Celebration';
 import { sprintSelection, rememberSprint } from './sprintSelection';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
@@ -10,6 +10,8 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
+import { raceSessionKey } from '../../lib/authSessionLifetime';
+import { saveTrackDraft } from '../../lib/trackDraft';
 import { nearbyTracks, type Track } from './sprintLocations';
 import './races.css';
 
@@ -38,8 +40,37 @@ type Preview = {
   cityTarget?:(distance:Distance)=>React.ReactNode;
 };
 
-function TrackDetail({ track, distance, dismiss, userId, action:Action }: {
-  track: Track; distance: Distance; dismiss: () => void; userId?: string; action?: TrackAction;
+// Mounted only after explicit map consent and a fully loaded track. Losing
+// that view also clears the inspection checkbox. No account write here.
+function TrackDraft({track,distance,session}:{track:Track;distance:Distance;session:AbortSignal}) {
+  const navigate=useNavigate();
+  const [checked,confirm]=useState(false);
+  const [error,warn]=useState('');
+  const submitted=useRef(false);
+  const open=()=>{
+    if(!checked || session.aborted || submitted.current || document.visibilityState!=='visible')return;
+    submitted.current=true;
+    try {
+      const {id}=saveTrackDraft(session,track,distance);
+      navigate('/routes?id='+encodeURIComponent(id));
+    }catch{
+      submitted.current=false;
+      warn('Entwurf konnte nicht angelegt werden. Prüfe die Bahn erneut.');
+    }
+  };
+  return <>
+    <label><input type="checkbox" checked={checked} onChange={event=>confirm(event.target.checked)}/>
+      Vor Ort geprüft – Zugang, Belag, freie Bahn und ausreichend Auslauf.</label>
+    <button type="button" className="aero-button" disabled={!checked} onClick={open}>
+      <Route size={18} aria-hidden/>Als Entwurf öffnen
+    </button>
+    {error && <p role="alert">{error}</p>}
+    <p>Street Routes · Nur bis zum Neuladen oder Abmelden. Im Editor kannst du die Strecke privat speichern.</p>
+  </>;
+}
+
+function TrackDetail({ track, distance, dismiss, userId, action:Action, sessionSignal }: {
+  track: Track; distance: Distance; dismiss: () => void; userId?: string; action?: TrackAction; sessionSignal?: AbortSignal;
 }) {
   const [mapped, setMapped] = useState(false);
   const [loadMap, consent] = useState(!!Action);
@@ -50,7 +81,7 @@ function TrackDetail({ track, distance, dismiss, userId, action:Action }: {
       <strong>A → B · {distance} m</strong>
       <span>Auslauf ca. {Math.floor(track.length-distance)} m</span>
     </div>
-    {loadMap ? <Suspense fallback={<p>Karte wird geladen …</p>}><TrackMap track={track} distance={distance} onReady={setMapped} /></Suspense> :
+    {loadMap ? <Suspense fallback={<p>Karte wird geladen …</p>}><TrackMap track={track} distance={distance} onReady={setMapped} sessionSignal={sessionSignal} /></Suspense> :
       <><p>OpenFreeMap erhält deine IP-Adresse und den Kartenausschnitt der Bahn.</p>
         <button type="button" className="aero-button" onClick={()=>consent(true)}>Karte laden</button></>}
     <p>Ungeprüfte Bahn. Prüfe vor Ort, wie viel Platz zum Bremsen bleibt.</p>
@@ -60,6 +91,8 @@ function TrackDetail({ track, distance, dismiss, userId, action:Action }: {
       <button onClick={dismiss}>Ausblenden</button>
     </div>
 
+    {!Action && mapped && userId && sessionSignal && !sessionSignal.aborted &&
+      <TrackDraft track={track} distance={distance} session={sessionSignal}/>}
     {Action && userId && <Action userId={userId} track={track} distance={distance} mapped={mapped} />}
   </article>;
 }
@@ -165,7 +198,7 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
           {eligible.map(t => <option key={t.id} value={t.id}>{t.name} · {awayLabel(t.away)}</option>)}
         </select>
       </label>}
-      <TrackDetail key={track.id+'-'+distance} track={track} distance={distance} userId={userId} action={action} dismiss={() => hide(ids => [...ids,track.id])} />
+      <TrackDetail key={track.id+'-'+distance} track={track} distance={distance} userId={userId} action={action} sessionSignal={sessionSignal} dismiss={() => hide(ids => [...ids,track.id])} />
     </>}
     </dialog>
   </section>;
@@ -206,7 +239,7 @@ export function practiceActions({userId, distance, mode, start}:SprintChoice) {
 }
 
 export default function AccountRaces({userId,sessionSignal}:{userId:string;sessionSignal?:AbortSignal}) {
-  return <SprintMenu key={userId} userId={userId} sessionSignal={sessionSignal}/>;
+  return <SprintMenu key={raceSessionKey({id:userId,sessionSignal})} userId={userId} sessionSignal={sessionSignal}/>;
 }
 
 export function SprintMenu({userId,sessionSignal,preview}:{

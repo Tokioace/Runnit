@@ -190,7 +190,9 @@ function Standings({userId,distance,load,account}:{userId?:string;distance:Sprin
     <div className="sr-board-body" aria-busy={board === undefined}>
       {scores?.length ? <ol>{scores.map(entry => (
         <li key={entry.id}>
-          <Link to={account?(entry.id===userId?'/profile':'/leaderboard?tab=records&distance='+distance):profilePath(entry.id)+'?distance='+distance} className={entry.id===userId ? 'sr-me' : ''}>
+          <Link to={account?(entry.id===userId?'/profile':'/leaderboard?tab=records&distance='+distance):profilePath(entry.id)+'?distance='+distance}
+            state={account && mine && entry.id!==userId ? {podium:{viewer:userId,distance,rival:entry.id}} : undefined}
+            className={entry.id===userId ? 'sr-me' : ''}>
             <span className="sr-place">{entry.rank}</span>
             <span className="sr-racer" aria-hidden>
               {entry.id===userId ? <Runner userId={userId} head className="soc-badge"/> : <Badge name={entry.name}/>}
