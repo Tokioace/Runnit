@@ -259,9 +259,10 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
     @MainActor private func accountPage(_ surface: String) -> Bool {
         guard UIApplication.shared.applicationState == .active,
               let page = RunnitPreviewSmoke.localPage(bridge?.webView?.url) else { return false }
-        if surface == "account-seed" || surface == "account-exit" { return true }
+        if surface == "account-exit" { return true }
         guard page.fragment == nil, page.query == nil || surface == "account-sprint" else { return false }
         switch surface {
+        case "account-verify": return page.percentEncodedPath == "/home"
         case "account-home": return page.percentEncodedPath == "/home"
         case "account-sprint": return page.percentEncodedPath == "/races"
         case "account-profile": return page.percentEncodedPath == "/profile"
@@ -270,7 +271,7 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
     }
 
     @MainActor private func writeAccountMarker(_ call: CAPPluginCall, mode: String, surface: String, nonce: String) {
-        let order = mode == "seed" ? ["account-seed"] :
+        let order = mode == "verify" ? ["account-verify"] :
             ["account-home", "account-sprint", "account-profile", "account-exit"]
         let step = RunnitPreviewSmoke.accountStep
         guard order.indices.contains(step), order[step] == surface, accountPage(surface)
@@ -289,7 +290,7 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
             let marker = ["schema": "runnit-ios-account-v1", "nonce": nonce, "surface": surface]
             let data = try JSONSerialization.data(withJSONObject: marker)
             try data.write(to: file, options: .atomic)
-            if surface == "account-seed" || surface == "account-exit" {
+            if surface == "account-verify" || surface == "account-exit" {
                 RunnitPreviewSmoke.accountStep = step + 1
                 call.resolve()
                 return
@@ -472,7 +473,7 @@ enum RunnitPreviewSmoke {
         // combinations must not fall through to a guest or upgrade marker.
         if let mode = accountMode {
             let environment = ProcessInfo.processInfo.environment
-            guard mode == "seed" || mode == "restore",
+            guard mode == "verify" || mode == "restore",
                   environment["RUNNIT_SMOKE_DENIED"] == nil,
                   environment["RUNNIT_SMOKE_UPGRADE_951"] == nil else { return nil }
         }

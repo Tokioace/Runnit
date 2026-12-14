@@ -48,7 +48,7 @@ export function streetEntry(view:Window):Entry|null{
  return {surface,action};
 }
 
-async function waitForEntry():Promise<Entry>{
+export async function waitForEntry():Promise<Entry>{
  const deadline=performance.now()+40000;
  let previous:Entry|null=null,frames=0;
  const image=new Image();
@@ -100,7 +100,7 @@ async function waitForSensor(denied:boolean):Promise<HTMLButtonElement>{
  throw new Error('Missing visible simulator sensor state');
 }
 
-async function checkDeniedLocation():Promise<void>{
+export async function checkDeniedLocation():Promise<void>{
  if(streetEntry(window)?.surface!=='home')throw new Error('Home disappeared');
  // Use the existing BrowserRouter without restarting Auth or adding a
  // production navigation link. This route is local and accessible as guest.

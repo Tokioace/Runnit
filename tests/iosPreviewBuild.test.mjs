@@ -100,8 +100,9 @@ const simulatorDouble=String.raw`
 uname() { echo Darwin; }
 accountFixture() (
   local stage="$1" token="$2" prefix="$3" extra=""
-  if [[ "$stage" == account-seed && "$FAULT" == stale-seed ]]; then token="$(cat candidate-nonce)"; fi
-  if [[ "$stage" == account-sprint && "$FAULT" == wrong-session ]]; then token="$(cat seeded)"; fi
+  if [[ "$stage" == account-verify && "$FAULT" == stale-verify ]]; then token="$(cat candidate-nonce)"; fi
+  if [[ "$stage" == account-verify && "$FAULT" == missing-verify ]]; then exit 0; fi
+  if [[ "$stage" == account-sprint && "$FAULT" == wrong-session ]]; then token="$(cat verified)"; fi
   if [[ "$stage" == account-profile && "$FAULT" == extra-field ]]; then extra=',"unexpected":"private-data"'; fi
   if [[ "$stage" == account-exit && "$FAULT" == missing-logout ]]; then exit 0; fi
   echo "{\"schema\":\"runnit-ios-account-v1\",\"surface\":\"$stage\",\"nonce\":\"$token\"$extra}" > "$prefix-$stage.json"
@@ -174,13 +175,14 @@ xcrun() (
         [[ -z "$SIMCTL_CHILD_RUNNIT_SMOKE_DENIED" && -z "$SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951" ]]
         [[ "$RUNNIT_SMOKE_ACCOUNT" == 1 && "$RUNNIT_SMOKE_MODE" == offline && -s smoke/result.json ]]
         [[ -f stopped-v4 && -f "$file" && "$n" != "$(cat candidate-nonce)" && "$n" != "$(cat previous)" ]]
-        if [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT" == seed ]]; then
-          [[ ! -e seeded ]]
-          echo "$n" >seeded
-          echo account-seed >>steps
-          accountFixture account-seed "$n" "$prefix"
+        [[ ! -e smoke/account.json ]]
+        if [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT" == verify ]]; then
+          [[ ! -e verified ]]
+          echo "$n" >verified
+          echo account-verify >>steps
+          accountFixture account-verify "$n" "$prefix"
         else
-          [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT" == restore && -f stopped-seed && "$n" != "$(cat seeded)" ]]
+          [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT" == restore && -f stopped-verify && "$n" != "$(cat verified)" ]]
           echo "$n" >restored
           echo account-restore >>steps
           accountFixture account-home "$n" "$prefix"
@@ -217,10 +219,10 @@ xcrun() (
       if [[ ! -f terminated ]]; then touch terminated
       elif [[ ! -f stopped-v4 ]]; then touch stopped-v4
       else
-        [[ -f seeded && ! -f restored ]]
-        [[ ! -e "$dir/Library/Caches/runnit-smoke-$(cat seeded)-account-seed.captured" ]]
-        touch stopped-seed
-        if [[ "$FAULT" == lost-after-seed ]]; then mv "$file" "$file.lost"; fi
+        [[ -f verified && ! -f restored ]]
+        [[ ! -e "$dir/Library/Caches/runnit-smoke-$(cat verified)-account-verify.captured" ]]
+        touch stopped-verify
+        if [[ "$FAULT" == lost-after-verify ]]; then mv "$file" "$file.lost"; fi
       fi
       echo terminated >>steps ;;
     io)
@@ -231,6 +233,7 @@ xcrun() (
         local current="$dir/Library/Caches/runnit-smoke-$(cat restored)-$stage"
         [[ -f "$current.json" && ! -e "$current.captured" ]]
         echo "$stage" >>steps
+        if [[ "$FAULT" == duplicate-home && "$stage" == account-home ]]; then cp home.png "$5"; exit 0; fi
         if [[ "$FAULT" == duplicate-screen && "$stage" == account-profile ]]; then cp account-home.png "$5"; exit 0; fi
         if [[ "$FAULT" == damaged-vault && "$stage" == account-profile ]]; then printf '\002' > "$file"; fi
       fi
@@ -275,7 +278,7 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    ['intro','home','denied','account-home','account-sprint','account-profile']
      .forEach((name,i)=>writeFileSync(file(name+'.png'),fixturePng(i)));
    const env={PATH:process.env.PATH,TMPDIR:cwd,GITHUB_SHA:'a'.repeat(40),RUNNIT_SMOKE_MODE:mode,
-     SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951:'1',SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT:'seed',FAULT:fault};
+     SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951:'1',SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT:'verify',FAULT:fault};
    if(account!==undefined)env.RUNNIT_SMOKE_ACCOUNT=account;
    if(upgrade)env.RUNNIT_951_APP=previous;
    const log=openSync(file('log'),'wx',0o600);
@@ -337,18 +340,22 @@ test('stale 951 evidence, changed vault installation or invalid later evidence f
  }
 });
 
-test('separate process restarts verify offline session restoration, three ordered capture ACKs and logout',()=>{
+test('separate process restarts verify the 951 session and archive before restore, three capture ACKs and logout',()=>{
  const {status,steps,report,evidence}=simulate({account:'1'});
  assert.equal(status,0);
  assert.deepEqual(steps,['created','predecessor','seed','terminated','candidate','denied','v4',
-   'terminated','account-seed','terminated','account-restore','account-home','account-sprint','account-profile',
+   'terminated','account-verify','terminated','account-restore','account-home','account-sprint','account-profile',
    'shutdown','delete']);
  assert.equal(report.schema,'runnit-ios-smoke-v4');
  assert.deepEqual(report.screens.map(s=>s.surface),['intro','home','denied']);
- assert.deepEqual(Object.keys(evidence).sort(),['commit','logout','mode','schema','screens','sessionRestored']);
+ assert.deepEqual(Object.keys(evidence).sort(),['archive75','commit','logout','mode','schema','screens',
+   'sessionFrom951','sessionRestored','sourceCommit']);
  assert.equal(evidence.commit,'a'.repeat(40));
  assert.equal(evidence.mode,'offline');
- assert.equal(evidence.schema,'runnit-ios-account-v1');
+ assert.equal(evidence.schema,'runnit-ios-account-v2');
+ assert.equal(evidence.sourceCommit,pinned951);
+ assert.equal(evidence.sessionFrom951,true);
+ assert.equal(evidence.archive75,true);
  assert.equal(evidence.sessionRestored,true);
  assert.equal(evidence.logout,true);
  assert.deepEqual(evidence.screens.map(s=>s.surface),['account-home','account-sprint','account-profile']);
@@ -372,13 +379,13 @@ test('account smoke requires an explicit offline upgrade before simulator creati
 });
 
 test('stale, missing or malformed account evidence cannot overwrite the earlier v4 result',()=>{
- for(const fault of ['stale-seed','lost-after-seed','early','stale-ack','wrong-session',
-   'extra-field','damaged-vault','missing-logout','duplicate-screen']){
+ for(const fault of ['stale-verify','missing-verify','lost-after-verify','early','stale-ack','wrong-session',
+   'extra-field','damaged-vault','missing-logout','duplicate-screen','duplicate-home']){
    const {status,steps,report,evidence}=simulate({account:'1',fault});
    assert.notEqual(status,0,fault);
    assert.equal(report.schema,'runnit-ios-smoke-v4',fault);
    assert.equal(evidence,'',fault);
-   assert.equal(steps.includes('account-restore'),!['stale-seed','lost-after-seed'].includes(fault),fault);
+   assert.equal(steps.includes('account-restore'),!['stale-verify','missing-verify','lost-after-verify'].includes(fault),fault);
    assert.deepEqual(steps.slice(-2),['shutdown','delete']);
  }
 });

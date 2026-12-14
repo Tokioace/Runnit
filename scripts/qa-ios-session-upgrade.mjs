@@ -1,0 +1,126 @@
+// Browser rehearsal of two disposable offline simulator web builds. The
+// transport, SDK, React entry and history remain real. The bridge and the URL
+// scheme are local stand-ins. This does not certify Keychain or an iOS build.
+import assert from 'node:assert/strict'
+import {mkdir,readFile} from 'node:fs/promises'
+import {createRequire} from 'node:module'
+import {resolve,sep} from 'node:path'
+
+const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
+const [before,after,out]=process.argv.slice(2)
+assert.ok(before&&after&&out,'Expected 951 dist, simulator dist and output directory')
+await mkdir(out,{recursive:true})
+for(const build of [before,after]){
+  const html=await readFile(resolve(build,'index.html'),'utf8')
+  assert.ok(html.includes('Content-Security-Policy') && html.includes("connect-src 'self' capacitor://localhost"))
+  assert.ok(html.indexOf('Content-Security-Policy')<html.indexOf('<script'))
+}
+const key='sb-runnit-preview-auth-token'
+const proof='sb-runnit-upgrade951-auth-token'
+const smoke='sb-runnit-preview-smoke-auth-token'
+const vault=new Map()
+const origin='http://localhost'
+let original
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER||undefined})
+try{
+  const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
+  for(const [phase,expected] of [
+    ['951',['legacy']],['upgrade',['intro','home','denied']],
+    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-profile','account-exit']]
+  ]){
+    const page=await ctx.newPage()
+    const root=resolve(phase==='951'?before:after)
+    const steps=[]
+    let errors=0
+    page.on('pageerror',()=>errors++)
+    await page.routeWebSocket('**/*',s=>{errors++;s.close()})
+    await page.route('**/*',async route=>{
+      const request=route.request()
+      const url=new URL(request.url())
+      const file=resolve(root,request.isNavigationRequest()?'index.html':'.'+url.pathname)
+      if(!file.startsWith(root+sep)||url.origin!==origin||request.method()!=='GET'){
+        errors++
+        return route.abort()
+      }
+      if(!file.endsWith('.js'))return route.fulfill({path:file})
+      // Chromium cannot navigate to an iOS custom scheme. Only adapt
+      // the exact local scheme comparisons in the intercepted JS response.
+      const body=(await readFile(file,'utf8'))
+        .replaceAll('`capacitor:`','`http:`')
+        .replaceAll('`capacitor://localhost`','`http://localhost`')
+        .replaceAll('`capacitor://localhost/`','`http://localhost/`')
+        .replaceAll('`capacitor://localhost/native-sensors`','`http://localhost/native-sensors`')
+      return route.fulfill({contentType:'text/javascript',body})
+    })
+    const done=Promise.withResolvers()
+    await page.exposeFunction('qaBridge',async(plugin,method,options)=>{
+      try{
+        if(plugin==='RunnitSensorProbe'){
+          if(method==='previewPing'){
+            if(phase==='951')return {ready:true}
+            if(phase==='upgrade')return {ready:true,upgrade951:true}
+            return {ready:false,account:phase}
+          }
+          assert.equal(method,'startProbe')
+          assert.equal(phase,'upgrade')
+          assert.equal(steps.at(-1),'home')
+          return {status:'permission-denied'}
+        }
+        assert.equal(plugin,'RunnitSessionVault')
+        if(method!=='previewSmokeComplete'){
+          const k=options.key
+          assert.ok([key,proof,smoke,key+'-code-verifier',key+'-user'].includes(k))
+          if(method==='readSession')return {value:vault.get(k)??null}
+          if(method==='writeSession'){
+            assert.ok(phase==='951'||k===smoke,'Candidate must recover the session without replacing it')
+            vault.set(k,options.value)
+          }else{
+            assert.equal(method,'removeSession')
+            if(k===key)assert.equal(steps.at(-1),'account-profile')
+            vault.delete(k)
+          }
+          return {}
+        }
+        const label=phase==='951'?'legacy':options.surface
+        assert.equal(label,expected[steps.length])
+        if(label==='legacy'){
+          assert.ok(vault.has(proof)&&vault.has(key))
+          original=vault.get(key)
+          assert.equal(JSON.parse(original).user.id,'00000000-0000-4000-8000-000000000953')
+        }
+        assert.ok(label==='account-exit'?!vault.has(key):vault.get(key)===original)
+        assert.ok(!await page.evaluate(k=>localStorage.getItem(k)!==null||sessionStorage.getItem(k)!==null,key))
+        if(label==='home'||label==='account-home'){
+          assert.match(await page.locator('.sr-home h1').innerText(),/AeroPilot/)
+          assert.equal(await page.locator('.sr-distances [aria-pressed=true]').getAttribute('aria-label'),
+            label==='home'?'100 Meter':'60 Meter')
+        }
+        if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
+        await page.screenshot({path:resolve(out,label+'.png')})
+        steps.push(label)
+        console.log(label,'ok')
+        if(steps.length===expected.length)done.resolve()
+        return label==='home'?{checkDeniedLocation:true}:{}
+      }catch(error){
+        done.reject(error)
+        throw Error('Bridge assertion failed')
+      }
+    })
+    await page.addInitScript(()=>window.Capacitor={nativePromise:window.qaBridge})
+    let timer
+    try{
+      await page.goto(origin+'/')
+      await Promise.race([done.promise,new Promise((_,fail)=>{
+        timer=setTimeout(()=>fail(Error('Missing marker in '+phase)),55000)
+      })])
+      assert.deepEqual(steps,expected)
+      assert.equal(errors,0)
+    }catch(error){
+      await page.screenshot({path:resolve(out,phase+'-failure.png')}).catch(()=>{})
+      throw error
+    }finally{clearTimeout(timer)}
+    await page.close()
+  }
+  assert.deepEqual([...vault.keys()],[proof])
+  await ctx.close()
+}finally{await browser.close()}

@@ -33,7 +33,10 @@ python3 -B "$tools/instrument-ios-951.py" "$work"
   clean=(env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=${TMPDIR:-/tmp}" CI=true RUNNIT_NATIVE_BACKEND_MODE=offline)
   "${clean[@]}" npm ci --ignore-scripts --no-fund --no-audit
   "${clean[@]}" node scripts/build-native-preview-web.mjs
+  python3 -B "$tools/instrument-ios-951.py" "$work" --verify-built-web
   grep -q -F 'sb-runnit-upgrade951-auth-token' dist/assets/*.js
+  grep -q -F 'sb-runnit-preview-auth-token' dist/assets/*.js
+  grep -q -F 'runnit-ios-offline-account-v1' dist/assets/*.js
   cp -R dist/. "$target/www/"
 )
 cd "$target"
@@ -66,4 +69,5 @@ codesign --verify "$app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" == 1.0 ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" == 951 ]]
 cmp www/upgrade-951-source.json "$app/public/upgrade-951-source.json"
+cmp www/index.html "$app/public/index.html"
 echo "Verified offline simulator predecessor 1.0 (951), original native sources and instrumented web build."

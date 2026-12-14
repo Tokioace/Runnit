@@ -14,10 +14,10 @@ const marker = complete.slice(complete.indexOf('private func writeAccountMarker'
 test('account protocol is absent outside Debug simulator and cannot mix with any guest smoke flags', () => {
   for (const swift of [vault, sensor]) {
     const outside = swift.replace(/#if DEBUG && targetEnvironment\(simulator\)[\s\S]*?#endif/g, '');
-    assert.doesNotMatch(outside, /RUNNIT_SMOKE_ACCOUNT|accountMode|accountStep|account-(seed|home|profile|sprint|exit)|runnit-ios-account/);
+    assert.doesNotMatch(outside, /RUNNIT_SMOKE_ACCOUNT|accountMode|accountStep|account-(verify|home|profile|sprint|exit)|runnit-ios-account/);
   }
   const nonce = vault.slice(vault.indexOf('static func nonce()'));
-  assert.match(nonce, /if let mode = accountMode[\s\S]*guard mode == "seed" \|\| mode == "restore",\s+environment\["RUNNIT_SMOKE_DENIED"\] == nil,\s+environment\["RUNNIT_SMOKE_UPGRADE_951"\] == nil else \{ return nil \}/);
+  assert.match(nonce, /if let mode = accountMode[\s\S]*guard mode == "verify" \|\| mode == "restore",\s+environment\["RUNNIT_SMOKE_DENIED"\] == nil,\s+environment\["RUNNIT_SMOKE_UPGRADE_951"\] == nil else \{ return nil \}/);
   assert.match(nonce, /Bundle.main.bundleIdentifier == "app.runnit.ios",\s+let value = ProcessInfo.processInfo.environment\["RUNNIT_SMOKE_NONCE"\],\s+value.utf8.count == 32/);
   assert.ok(nonce.includes('^[a-f0-9]{32}$'));
   for (const entry of [ping, complete]) {
@@ -35,7 +35,7 @@ test('exact bundled paths, no fragments, sprint-only query and active foreground
   }
   assert.match(complete, /UIApplication.shared.applicationState == \.active,\s+let page = RunnitPreviewSmoke.localPage\(bridge\?\.webView\?\.url\)/);
   assert.match(complete, /guard page.fragment == nil, page.query == nil \|\| surface == "account-sprint"/);
-  for (const [surface, path] of [['home', 'home'], ['sprint', 'races'], ['profile', 'profile']]) {
+  for (const [surface, path] of [['verify','home'], ['home', 'home'], ['sprint', 'races'], ['profile', 'profile']]) {
     assert.ok(complete.includes('case "account-' + surface + '": return page.percentEncodedPath == "/' + path + '"'));
   }
   assert.match(marker, /private func waitForAccountCapture[\s\S]*?guard accountPage\(surface\)[\s\S]*?fileExists\(atPath: ack.path\)[\s\S]*?accountStep = next\s+call.resolve\(\)/);
@@ -43,11 +43,11 @@ test('exact bundled paths, no fragments, sprint-only query and active foreground
 
 test('process-wide ordered markers close during capture, reject stale files and carry only schema, nonce and surface', () => {
   assert.match(vault, /@MainActor static var accountStep = 0/);
-  assert.match(marker, /mode == "seed" \? \["account-seed"\] :\s+\["account-home", "account-sprint", "account-profile", "account-exit"\]/);
+  assert.match(marker, /mode == "verify" \? \["account-verify"\] :\s+\["account-home", "account-sprint", "account-profile", "account-exit"\]/);
   assert.match(marker, /guard order.indices.contains\(step\), order\[step\] == surface, accountPage\(surface\)[\s\S]*?accountStep = -1[\s\S]*?let prefix = "runnit-smoke-" \+ nonce \+ "-" \+ surface/);
   assert.match(marker, /!FileManager.default.fileExists\(atPath: file.path\), !FileManager.default.fileExists\(atPath: ack.path\)/);
   assert.match(marker, /let marker = \["schema": "runnit-ios-account-v1", "nonce": nonce, "surface": surface\]\s+let data = try JSONSerialization.data\(withJSONObject: marker\)\s+try data.write\(to: file, options: .atomic\)/);
-  assert.match(marker, /if surface == "account-seed" \|\| surface == "account-exit" \{\s+RunnitPreviewSmoke.accountStep = step \+ 1\s+call.resolve\(\)\s+return\s+\}\s+waitForAccountCapture/);
+  assert.match(marker, /if surface == "account-verify" \|\| surface == "account-exit" \{\s+RunnitPreviewSmoke.accountStep = step \+ 1\s+call.resolve\(\)\s+return\s+\}\s+waitForAccountCapture/);
   assert.match(marker, /guard remaining > 0 else \{ call.reject\("Missing simulator screenshot"\); return \}/);
   assert.doesNotMatch(marker, /call\.get|call\.options|NSLog|userId|token|locationAuthorization|Thread.sleep/i);
 });
@@ -57,4 +57,13 @@ test('slow simulator captures remain bounded and recheck both the route and the 
   assert.match(marker, /guard accountPage\(surface\)[\s\S]*?fileExists\(atPath: ack.path\)[\s\S]*?remaining: remaining - 1/);
   const script = readFileSync(new URL('../scripts/ios-account-run.ts',import.meta.url),'utf8');
   assert.match(script, /const race=\(\)=>ready\([^\n]*distance=60[^\n]*\n  await until\(race\);\s+await marker\('account-home'\);[\s\S]*?\(await until\(race\)\).click\(\)/);
+});
+
+test('only 951 can establish the SDK session, all later launches require the same archived finish', () => {
+  const script=readFileSync(new URL('../scripts/ios-account-run.ts',import.meta.url),'utf8');
+  assert.doesNotMatch(script,/getOfflineSession|setSession|signIn|setItem|writeSession/);
+  assert.match(script,/saved\.refresh_token!==restored\.refresh_token/);
+  assert.match(script,/saved\.access_token!==restored\.access_token/);
+  assert.match(script,/supabase\.auth\.getUser\(\)[\s\S]*?record\.target_distance_m!==75[\s\S]*?record\.elapsed_ms!==12340[\s\S]*?if\(upgrade\)[\s\S]*?runPreviewSmoke\(bridge/);
+  assert.match(script,/marker\('account-verify'\)[\s\S]*?12,34 s[\s\S]*?marker\('account-profile'\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
 });

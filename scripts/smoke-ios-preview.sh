@@ -151,7 +151,7 @@ except Exception:
 expected={"nonce":nonce,"sensorBridge":True,"vaultRoundTrip":True}
 if surface=="legacy":
     expected.update(schema="runnit-ios-smoke-v1",welcome=True)
-elif surface in ("account-seed","account-home","account-sprint","account-profile","account-exit"):
+elif surface in ("account-verify","account-home","account-sprint","account-profile","account-exit"):
     expected={"schema":"runnit-ios-account-v1","nonce":nonce,"surface":surface}
 else:
     expected.update(schema="runnit-ios-smoke-v3" if mode=="offline" else "runnit-ios-smoke-v2",surface=surface)
@@ -247,16 +247,21 @@ def receipt(surface):
 offline=sys.argv[2]=="offline"
 if sys.argv[5]=="account":
     previous=json.loads(Path("smoke/result.json").read_text())
-    if not offline or sys.argv[3]!="1" or previous["schema"]!="runnit-ios-smoke-v4" or previous["commit"]!=sys.argv[1]:
+    if (not offline or sys.argv[3]!="1" or previous["schema"]!="runnit-ios-smoke-v4"
+            or previous["commit"]!=sys.argv[1] or previous["sourceCommit"]!=sys.argv[4]
+            or previous["upgrade951"] is not True or previous["mode"]!="offline"
+            or previous["screens"]!=[receipt(s) for s in ("intro","home","denied")]):
         raise SystemExit("Missing offline upgrade evidence")
     screens=[receipt("account-home"),receipt("account-sprint"),receipt("account-profile")]
     all_screens=previous["screens"]+screens
+    # V4 Home shows 100 m. The restored account must show its 60 m selection.
     if len({s["sha256"] for s in all_screens})!=6 or len({(s["width"],s["height"]) for s in all_screens})!=1:
         raise SystemExit("Expected distinct account screens on the original simulator")
-    report=dict(schema="runnit-ios-account-v1",commit=sys.argv[1],mode="offline",
+    report=dict(schema="runnit-ios-account-v2",commit=sys.argv[1],mode="offline",
+                sourceCommit=sys.argv[4],sessionFrom951=True,archive75=True,
                 sessionRestored=True,logout=True,screens=screens)
     Path("smoke/account.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("Offline session restored and logged out after three account screens")
+    print("Offline 951 session and 75 m archive verified, restored and logged out")
     sys.exit(0)
 screens=[receipt("intro"),receipt("home")]
 if offline:
@@ -281,8 +286,8 @@ write_report preview
 # The predecessor and v4 candidate are complete. Keep their evidence even
 # if the optional, separate account recovery check fails.
 if [[ "$account" != 1 ]]; then exit 0; fi
-seed_nonce=""
-account_surfaces=(account-seed account-home account-sprint account-profile account-exit)
+verify_nonce=""
+account_surfaces=(account-verify account-home account-sprint account-profile account-exit)
 require_absent() {
   [[ ! -e "$1" && ! -L "$1" ]] || { echo "Unexpected account evidence"; exit 1; }
 }
@@ -293,7 +298,7 @@ restart_account() {
   resolve_container
   verify_installation
   challenge="$(new_nonce)"
-  [[ "$challenge" =~ ^[a-f0-9]{32}$ && "$challenge" != "$old_nonce" && "$challenge" != "$nonce" && "$challenge" != "$seed_nonce" ]]
+  [[ "$challenge" =~ ^[a-f0-9]{32}$ && "$challenge" != "$old_nonce" && "$challenge" != "$nonce" && "$challenge" != "$verify_nonce" ]]
   account_prefix="$data/Library/Caches/runnit-smoke-$challenge"
   for stage in "${account_surfaces[@]}"; do
     require_absent "$account_prefix-$stage.json"
@@ -314,14 +319,15 @@ account_marker() {
     require_absent "$account_prefix-$next.captured"
   done
 }
-restart_account seed
-seed_nonce="$challenge"
+# Only the predecessor creates the synthetic SDK session and archived time.
+restart_account verify
+verify_nonce="$challenge"
 account_marker "${account_surfaces[@]}"
 restart_account restore
 for index in 1 2 3; do
   surface="${account_surfaces[$index]}"
   account_marker "${account_surfaces[@]:$index}"
-  require_absent "$account_prefix-account-seed.json"
+  require_absent "$account_prefix-account-verify.json"
   xcrun simctl io "$udid" screenshot "smoke/$surface.png" >/dev/null 2>&1
   require_absent "$account_prefix-${account_surfaces[$((index+1))]}.json"
   require_absent "$account_prefix-$surface.captured"

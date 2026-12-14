@@ -2,12 +2,13 @@
 import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
-import { assertOfflineAccount, getOfflineSession } from './ios-offline-account.ts';
+import { runPreviewSmoke, waitForEntry, checkDeniedLocation } from '../src/lib/nativePreviewSmoke.ts';
+import { assertOfflineAccount } from './ios-offline-account.ts';
 
 const accountId='00000000-0000-4000-8000-000000000953';
 const key='sb-runnit-preview-auth-token';
-type Bridge=NonNullable<Parameters<typeof createNativeAuthStorage>[0]>;
-type Surface='account-seed'|'account-home'|'account-sprint'|'account-profile'|'account-exit';
+type Bridge=Parameters<typeof runPreviewSmoke>[0];
+type Surface='account-verify'|'account-home'|'account-sprint'|'account-profile'|'account-exit';
 const failure=()=>new Error('Offline account evidence unavailable');
 const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
 
@@ -36,9 +37,11 @@ export async function startAccountSmoke():Promise<void>{
     location.search || location.hash || import.meta.env.VITE_SUPABASE_URL!=='https://runnit-preview.invalid' ||
     import.meta.env.VITE_IOS_PREVIEW_SMOKE!=='true')return;
   const ping=await bridge.nativePromise('RunnitSensorProbe','previewPing',{});
-  if(!ping || typeof ping!=='object' || !('ready' in ping) || ping.ready!==false ||
-    !('account' in ping) || !['seed','restore'].includes(String(ping.account)) ||
-    Object.keys(ping).sort().join(',')!=='account,ready')return;
+  if(!ping || typeof ping!=='object' || !('ready' in ping))return;
+  const keys=Object.keys(ping).sort().join(',');
+  const upgrade=ping.ready===true && keys==='ready,upgrade951' && 'upgrade951' in ping && ping.upgrade951===true;
+  const account=ping.ready===false && keys==='account,ready' && 'account' in ping ? ping.account : null;
+  if(!upgrade && account!=='verify' && account!=='restore')return;
   const storage=createNativeAuthStorage(bridge);
   const legacy=await storage.getItem('sb-runnit-upgrade951-auth-token');
   if(!legacy || JSON.parse(legacy).schema!=='runnit-951-upgrade-v1')throw failure();
@@ -53,32 +56,48 @@ export async function startAccountSmoke():Promise<void>{
   }
   const session=await supabase.auth.getSession();
   if(session.error)throw failure();
-  if(ping.account==='seed'){
-    if(session.data.session || await storage.getItem(key)!==null)throw failure();
-    // The SDK obtains the synthetic user through its ordinary auth request,
-    // and persists the session using its production Keychain adapter.
-    await until(()=>document.querySelector('main.sr-home,main.run-film'));
-    const created=await supabase.auth.setSession(getOfflineSession());
-    if(created.error || created.data.user?.id!==accountId ||
-      JSON.parse(await storage.getItem(key)??'null')?.user?.id!==accountId)throw failure();
-    return marker('account-seed');
-  }
-  // No setSession on the new process. A failed restore must not be repaired here.
+  // The original SDK in the 951 export is the only source of the
+  // synthetic session. Never repair a missing login in this installation.
   const restored=session.data.session;
-  if(restored?.user.id!==accountId ||
-      JSON.parse(await storage.getItem(key)??'null')?.access_token!==restored.access_token)throw failure();
+  const saved=JSON.parse(await storage.getItem(key)??'null');
+  if(restored?.user.id!==accountId || saved?.user?.id!==accountId ||
+      !restored.refresh_token || saved.refresh_token!==restored.refresh_token ||
+      saved.access_token!==restored.access_token || localStorage.getItem(key)!==null ||
+      sessionStorage.getItem(key)!==null)throw failure();
   const user=await supabase.auth.getUser();
   if(user.error || user.data.user?.id!==accountId)throw failure();
-  let intro=false, dismissed=false;
-  await until(()=>{
-    const play=ready('.run-film.shot-8 .run-start');
-    if(play && !intro){intro=true;play.click();return null;}
+  const archive=await supabase.from('ghost_run_sessions')
+    .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,steps_count,observed_distance_m')
+    .eq('user_id',accountId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(6);
+  const record=archive.data?.[0];
+  if(archive.error || archive.data?.length!==1 || record?.user_id!==accountId ||
+      record.id!=='10000000-0000-4000-8000-000000000953' || record.run_state!=='finished' ||
+      record.target_distance_m!==75 || record.observed_distance_m!==75 || record.elapsed_ms!==12340)throw failure();
+  assertOfflineAccount();
+  let dismissed=false;
+  const authenticatedHome=()=>until(()=>{
     const skip=ready('dialog[open] button[aria-label="Tutorial überspringen"]');
     if(skip && !dismissed){dismissed=true;skip.click();return null;}
     const home=document.querySelector('main.sr-home[aria-busy=false]');
     return !document.querySelector('dialog[open]') && home?.querySelector('h1')?.textContent?.includes('AeroPilot') &&
       ready('.sr-action .aero-cta');
   });
+  if(upgrade){
+    // Run the same intro, vault, historical finish and denied-location
+    // assertions on the signed-in cold launch. Only the tutorial is new.
+    let first=true;
+    return runPreviewSmoke(bridge,async()=>{
+      if(first){first=false;return waitForEntry();}
+      await authenticatedHome();
+      const distance=await until(()=>ready('.sr-distances [aria-label="100 Meter"]'));
+      if(distance.getAttribute('aria-pressed')!=='true')distance.click();
+      await until(()=>ready('.sr-action a.aero-cta[href*="distance=100"]'));
+      assertOfflineAccount();
+      return waitForEntry();
+    },checkDeniedLocation);
+  }
+  await authenticatedHome();
+  if(account==='verify')return marker('account-verify');
   const distances=Array.from(document.querySelectorAll('.sr-distances button'),b=>b.getAttribute('aria-label'));
   if(distances.join(',')!=='50 Meter,60 Meter,100 Meter')throw failure();
   (await until(()=>ready('.sr-distances [aria-label="60 Meter"]'))).click();
@@ -96,7 +115,7 @@ export async function startAccountSmoke():Promise<void>{
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
   await until(()=>location.pathname==='/profile' &&
     document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
-    Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'')));
+    Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'') && a.querySelector('strong')?.textContent==='12,34 s'));
   await marker('account-profile');
   const logout=await supabase.auth.signOut({scope:'local'});
   const after=await supabase.auth.getSession();
