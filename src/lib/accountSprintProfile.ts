@@ -1,3 +1,4 @@
+import { routeAward } from './accountRouteHistory.ts';
 import { runnerMedals } from './runnerMedals.ts';
 import { isRecordedDistance } from './sprintDistance.ts';
 import { profilePerformance } from './profilePerformance.ts';
@@ -5,7 +6,7 @@ import type { RaceHistoryItem, StoredGhostSession } from './runnerHistory.ts';
 
 // Same presentation rules as the Street profile. Derive local progress only
 // from loaded, finished races. Never write XP, publish a score, or infer a city.
-export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number) {
+export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number, session?: AbortSignal) {
   const duels = races.filter(r => r.completed && !r.archivedPersonal && isRecordedDistance(r.distanceM) &&
     r.timeMs > 0 && Number.isFinite(r.timeMs) && Date.parse(r.occurredAt) <= now);
   const solo = ghosts.filter(g => g.run_state === 'finished' && isRecordedDistance(g.target_distance_m) &&
@@ -24,7 +25,9 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
   medals.push(
     {id:'record',name:'PERSONAL BEST',description:'Eigene Sprintzeit verbessert',earned:improved,xp:100},
     {id:'steady',name:'RHYTHM',description:'An drei verschiedenen UTC-Tagen aktiv',
-      earned:new Set(recent.map(r=>Math.floor(r.at/86400000))).size>=3,xp:75}
+      earned:new Set(recent.map(r=>Math.floor(r.at/86400000))).size>=3,xp:75},
+    {id:'route',name:'EXPLORER',description:'Erste gemerkte Street Route · nur diese Sitzung',
+      earned:routeAward(session).earned,xp:50}
   );
   const xp = medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
   const performance = (d:number) => profilePerformance(

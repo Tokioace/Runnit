@@ -7,6 +7,7 @@ export type RouteHistory = { times: number[]; best?: { ms: number; points: Progr
 type Version = Pick<DraftCourse, 'id' | 'meters'>;
 type Session = {
   entries: Map<string, { meters: number; history: RouteHistory }>;
+  explorerPinned?: boolean;
   active?: { id: string; discard: () => void };
 };
 
@@ -43,6 +44,22 @@ export function clearRouteHistory(signal: AbortSignal, id: string) {
   const session = sessions.get(signal);
   if (session?.active?.id === id) session.active.discard();
   session?.entries.delete(id);
+  if (session && !session.entries.size) session.explorerPinned = false;
+}
+
+// Only the opt-in recorder below can create an entry, and only after a
+// verified finish. Do not expose the course version, time or replay to Home.
+export function routeAward(signal?: AbortSignal) {
+  const session = signal && !signal.aborted ? sessions.get(signal) : undefined;
+  const earned = !!session?.entries.size;
+  return { earned, pinned: earned && !!session?.explorerPinned };
+}
+
+export function pinRouteAward(signal: AbortSignal | undefined, pinned: boolean) {
+  const session = signal && !signal.aborted ? sessions.get(signal) : undefined;
+  if (!session?.entries.size) return false;
+  session.explorerPinned = pinned;
+  return true;
 }
 
 /**

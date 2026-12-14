@@ -1,3 +1,4 @@
+import { routeAward } from '../lib/accountRouteHistory';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
@@ -13,12 +14,12 @@ export default function AccountProfile({userId,name,sessionSignal,signOut}:Props
   const [failed,warn]=useState(false);
   const data=useMemo(()=>{
     if(loading||error)return;
-    const profile=accountSprintProfile(races,ghostSessions,now.getTime());
+    const profile=accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal);
     const from=now.getTime()-28*86400000;
     const form=profile.recent.filter(row=>row.distance===profile.distance&&row.at>from)
       .slice(0,10).reverse().map(row=>row.ms);
     return {...profile,form};
-  },[loading,error,now,races,ghostSessions]);
+  },[loading,error,now,races,ghostSessions,sessionSignal]);
   async function logout(){
     if(leaving||sessionSignal?.aborted)return;
     leave(true);
@@ -26,10 +27,10 @@ export default function AccountProfile({userId,name,sessionSignal,signOut}:Props
     try { await signOut(); }
     catch { warn(true); leave(false); }
   }
-  return <ProfileView userId={userId} name={name} data={data} account failed={!!error} refresh={refresh} session={<>
+  return <ProfileView userId={userId} name={name} data={data} account sessionRoute={routeAward(sessionSignal).pinned} failed={!!error} refresh={refresh} session={<>
     <Link className="aero-cta" to="/profile?classic=1">Konto &amp; Datenschutz</Link>
     <footer className="st-session">
-      <small>Privater Fortschritt · Geladene Läufe</small>
+      <small>{routeAward(sessionSignal).earned?'Inkl. 50 XP für diese Sitzung':'Privater Fortschritt · Geladene Läufe'}</small>
       <button onClick={logout} disabled={leaving}><LogOut size={18}/> Abmelden</button>
       {failed&&<p role="alert">Abmeldung fehlgeschlagen. Verbindung prüfen.</p>}
     </footer>

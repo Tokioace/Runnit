@@ -8,9 +8,12 @@ const symbols = new Map<string,typeof Medal>([
 ])
 
 // A preference may nominate a medal, but only the latest profile can award one.
-export function pinnedAward(userId:string|undefined, medals?:Award[]) {
+export function pinnedAward(userId:string|undefined, medals?:Award[], sessionRoute?:boolean) {
   if(!userId || !medals?.length)return
-  const pin=readPref(userId,'medal')
+  // The regular account may only display EXPLORER from its current
+  // in-memory selection. Preserve an earlier permanent sprint pin.
+  const pin=sessionRoute ? 'route' : readPref(userId,'medal')
+  if(sessionRoute===false && pin==='route')return
   return medals.find(a=>a.earned && a.id===pin)
 }
 

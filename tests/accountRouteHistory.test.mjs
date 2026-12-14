@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearRouteHistory, createRouteRecorder, readRouteHistory } from '../src/lib/accountRouteHistory.ts';
+import { accountSprintProfile } from '../src/lib/accountSprintProfile.ts';
+import { clearRouteHistory, createRouteRecorder, pinRouteAward, readRouteHistory, routeAward } from '../src/lib/accountRouteHistory.ts';
 import { createAccountRouteTraining } from '../src/lib/accountRouteTraining.ts';
 import { atTime, lengthOf } from '../src/street/geometry.ts';
 
@@ -180,4 +181,41 @@ test('50 km at 10 Hz stays bounded, preserves both endpoints and checks omitted 
   for (let i=0; i<10000; i++) broken(state(i, i===4097 ? 0 : i/100));
   assert.equal(broken(end), false);
   assert.deepEqual(readRouteHistory(session, course), {times:[]});
+});
+
+test('EXPLORER derives once from completed opt-in training and never changes sprint evidence',()=>{
+  const login=new AbortController(), other=signal();
+  const profile=()=>accountSprintProfile([],[],1800000000000,login.signal);
+  const before=profile();
+  assert.equal(before.medals.length,7);
+  assert.equal(before.medals.at(-1).id,'route');
+  assert.equal(before.medals.at(-1).earned,false);
+  assert.equal(pinRouteAward(login.signal,true),false);
+  const record=createRouteRecorder(login.signal,course,signal());
+  record(start);
+  record(state(1000,10));
+  assert.equal(profile().xp,0);
+  finish(login.signal);
+  const first=profile();
+  assert.deepEqual(first.medals.filter(m=>m.earned).map(m=>m.name),['EXPLORER']);
+  assert.equal(first.xp,50);
+  assert.equal(pinRouteAward(login.signal,true),true);
+  assert.deepEqual(routeAward(other),{earned:false,pinned:false});
+  for(const field of ['records','recent','dna','speeds'])assert.deepEqual(first[field],before[field]);
+  finish(login.signal);
+  const second={...course,id:crypto.randomUUID()};
+  finish(login.signal,second);
+  assert.deepEqual(profile(),first);
+  clearRouteHistory(login.signal,course.id);
+  assert.deepEqual(routeAward(login.signal),{earned:true,pinned:true});
+  clearRouteHistory(login.signal,second.id);
+  assert.deepEqual(profile(),before);
+  assert.deepEqual(routeAward(login.signal),{earned:false,pinned:false});
+  finish(login.signal);
+  assert.deepEqual(routeAward(login.signal),{earned:true,pinned:false});
+  assert.ok(pinRouteAward(login.signal,true));
+  login.abort();
+  assert.deepEqual(profile(),before);
+  assert.equal(pinRouteAward(login.signal,true),false);
+  assert.deepEqual(routeAward(login.signal),{earned:false,pinned:false});
 });

@@ -263,7 +263,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         </strong>}
         {done ? <>
           <p role="status">{state.notice} GPS-Schätzung bis zum letzten Messpunkt. {recorded
-            ? <span>Training für diese Sitzung gemerkt.</span>
+            ? <span>Training gemerkt · EXPLORER für diese Sitzung.</span>
             : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
           <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
           <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
@@ -289,7 +289,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
           <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
           Training für diese Sitzung merken
         </label>
-        {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Keine GPS-Positionen.</p>}
+        {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Im Ziel erhältst du einmal 50 XP für diese Sitzung. Keine GPS-Positionen.</p>}
         <label className="rt-verify"><input type="checkbox" checked={confirmed} onChange={event=>{
           agree(event.target.checked);
           if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();

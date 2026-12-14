@@ -39,7 +39,8 @@ try {
       isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     page.setDefaultTimeout(7500)
     const errors = [], checks = []
-    let reads = 0, attempt, generation=8
+    let reads = 0, attempt, generation=8, documents=0
+    const profileReads=[]
     const attempts=[]
     const claimGate=Promise.withResolvers()
     page.on('pageerror',()=>errors.push('page error'))
@@ -72,10 +73,21 @@ try {
       }
       if (req.method()==='GET') {
         if (url.origin===origin && !path.startsWith('/api/')) {
+          if(req.isNavigationRequest())documents++
           const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
           if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(()=>route.abort())
         }
         if (url.origin===backend && req.headers().authorization==='Bearer '+session.access_token) {
+          if(completes && query.get('user_id')==='eq.'+owner){
+            if(query.get('limit')==='150' && ['/rest/v1/duel_results','/rest/v1/ghost_run_sessions',
+              '/rest/v1/archived_personal_duel_times'].includes(path)){
+              // No server sprints. Only the remembered route can award XP.
+              profileReads.push(path)
+              return route.fulfill({json:[]})
+            }
+            if(history && path==='/rest/v1/private_courses' && !query.has('id') && query.get('limit')==='100')
+              return route.fulfill({json:[course]})
+          }
           if (path==='/rest/v1/private_courses' && query.get('id')==='eq.'+id && query.get('user_id')==='eq.'+owner) {
             reads++
             return route.fulfill({json:[course]})
@@ -127,7 +139,7 @@ try {
     const replay=button('Replay ansehen')
     const timeline=page.locator('section.st-timeline')
     const erase=button('Verlauf löschen')
-    const saved='Training für diese Sitzung gemerkt.'
+    const saved='Training gemerkt · EXPLORER für diese Sitzung.'
     const train=page.getByRole('link',{name:'GPS-Training',exact:true})
     const back=page.getByRole('link',{name:'Zur Strecke',exact:true})
     const fix=async (step,interval=1000)=>{
@@ -166,8 +178,80 @@ try {
         Object.keys(storage).some(key=>{
           const text=key+' '+storage.getItem(key)
           return attempts.some(attempt=>text.includes(attempt))||text.includes(id)||text.includes(name)||
-            /longitude|latitude|gps_trace|\[0\.001,0\]|"ms":(?:12000|18000|10800)\b/i.test(text)
-        })),{...course,attempts}),false,'Private path, slot identifier, trace or GPS in browser storage')
+            /explorer|"medal"|longitude|latitude|gps_trace|\[0\.001,0\]|"ms":(?:12000|18000|10800)\b/i.test(text)
+        })),{...course,attempts}),false,'Session award, private path, slot identifier, trace or GPS in browser storage')
+    }
+    async function explorer(earned){
+      const before=await calls(),slotChecks=checks.slice(),readCount=profileReads.length
+      const profile=page.locator('.st-club')
+      const pin=profile.locator('.st-award').filter({hasText:'EXPLORER'})
+      const xp=earned?50:0
+      async function verifyProfile(pinned){
+        await page.waitForURL(origin+'/profile')
+        await profile.locator('.st-entry progress').waitFor()
+        assert.equal(await profile.locator('.st-entry .sr-welcome span').textContent(),'Level 1 · '+xp+' XP')
+        assert.equal(await profile.locator('.st-last').count(),0,'Training became a sprint result')
+        assert.equal(await pin.count(),pinned?1:0)
+        await noStorage()
+      }
+      async function shots(name,target){
+        for(const [width,height] of [[320,568],[390,844]]){
+          await page.setViewportSize({width,height})
+          await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          assert.ok(await target.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.top>=0 && box.bottom<=document.querySelector('.aero-dock').getBoundingClientRect().top
+          }),name+' clipped at '+width)
+          await capture(name,true)
+        }
+      }
+      await page.locator('.aero-dock a[href="/profile"]').click()
+      await verifyProfile(false)
+      await profile.locator('.st-shortcuts a[href^="/dna"]').click()
+      await button('Belohnungen').click()
+      const medal=page.locator('.soc-awards .soc-line').filter({hasText:'EXPLORER'})
+      await medal.waitFor()
+      assert.equal(new URL(page.url()).pathname,'/dna')
+      assert.equal(new URL(page.url()).searchParams.get('tab'),'awards')
+      assert.equal(await page.locator('.soc-progress span').textContent(),xp+' XP')
+      assert.equal(await page.locator('.soc-awards .soc-earned').count(),earned?1:0)
+      assert.match(await medal.textContent(),/Erste gemerkte Street Route · nur diese Sitzung/)
+      const choose=button('EXPLORER im Profil')
+      const badge=page.getByRole('img',{name:'Dein Abzeichen · EXPLORER',exact:true})
+      assert.equal(await badge.count(),0)
+      if(earned){
+        assert.match(await medal.textContent(),/\+50 XP/)
+        assert.equal(await choose.getAttribute('aria-pressed'),'false')
+        const storage=()=>page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))
+        const prior=await storage()
+        await choose.click()
+        await badge.waitFor()
+        assert.equal(await choose.getAttribute('aria-pressed'),'true')
+        assert.equal(await storage()===prior,true,'Pinning EXPLORER changed browser storage')
+        await shots('history-explorer',medal)
+      }else{
+        assert.equal(await choose.count(),0)
+        assert.match(await medal.textContent(),/Offen/)
+        if(history)await shots('history-explorer-cleared',medal)
+      }
+      await noStorage()
+      await page.getByRole('link',{name:'Zurück zum Profil',exact:true}).click()
+      await verifyProfile(earned)
+      if(earned){
+        await shots('history-explorer-profile',pin)
+        await profile.locator('.st-shortcuts a[href="/routes"]').click()
+        const detailReads=reads
+        await page.locator('.rt-course[href="/routes?id='+id+'"]').click()
+        await train.waitFor()
+        assert.ok(reads>detailReads)
+        await erase.waitFor()
+      }
+      for(const path of ['/rest/v1/duel_results','/rest/v1/ghost_run_sessions'])
+        assert.equal(profileReads.slice(readCount).filter(p=>p===path).length,3)
+      assert.deepEqual(await calls(),before,'Profile triggered GPS')
+      assert.deepEqual(checks,slotChecks,'Profile changed training admission')
+      assert.equal(documents,1,'Navigating to an award reloaded the session')
+      assert.deepEqual(errors,[])
     }
 
     await page.goto(origin+'/routes?run='+id)
@@ -339,6 +423,7 @@ try {
       if(checks.at(-1)!=='release')await page.waitForRequest(sent('release'))
       await page.clock.fastForward(61000)
       await detail()
+      await explorer(true)
       await openReplay()
       await erase.click()
       const confirm=button('Verlauf endgültig löschen')
@@ -364,6 +449,7 @@ try {
     assert.equal(await erase.count(),0)
     assert.equal(await page.locator('.rt-history').count(),0)
     assert.equal(await page.locator('.rt-times em').textContent(),'Noch keine Zeit')
+    if(completes)await explorer(false)
     assert.deepEqual(errors,[])
     await page.close()
     console.log(scenario,'ok')

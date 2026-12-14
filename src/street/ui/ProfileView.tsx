@@ -70,10 +70,10 @@ function ProfileHighlights({data,href,userId,account}:{account:boolean;data:Prof
   </section>
 }
 
-export function ProfileView({userId,name,data,failed,refresh,account=false,session}:{
-  userId?:string;name?:string;data?:ProfileSnapshot;failed:boolean;refresh:()=>void;account?:boolean;session:ReactNode
+export function ProfileView({userId,name,data,failed,refresh,account=false,session,sessionRoute}:{
+  userId?:string;name?:string;data?:ProfileSnapshot;failed:boolean;refresh:()=>void;account?:boolean;session:ReactNode;sessionRoute?:boolean
 }){
-  const pin = pinnedAward(userId,data?.medals)
+  const pin = pinnedAward(userId,data?.medals,account ? !!sessionRoute : undefined)
   const earned = data?.medals?.filter(m=>m.earned).length ?? 0
   const dna = userId ? (account ? '/dna' : profilePath(userId))+(data?'?distance='+data.distance:'') : ''
   const coach=getCoach(userId)

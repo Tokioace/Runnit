@@ -1,3 +1,4 @@
+import { pinRouteAward, routeAward } from '../lib/accountRouteHistory';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, Gauge, History, Medal, Pin, PinOff, RefreshCw, Timer, Trophy, Zap } from 'lucide-react';
@@ -74,11 +75,11 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
   const distance = SPRINT_DISTANCES.find(d=>String(d)===query.get('distance')) ?? 100;
   const {races,ghostSessions,now,loading,error,refresh} = useRunnerHistory(userId);
   const [notice,notify] = useState('');
-  const profile = useMemo(()=>!loading && !error ? accountSprintProfile(races,ghostSessions,now.getTime()) : null,
-    [loading,error,races,ghostSessions,now]);
+  const profile = useMemo(()=>!loading && !error ? accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal) : null,
+    [loading,error,races,ghostSessions,now,sessionSignal]);
   const data = useMemo(()=>profile && measurements(profile,races,ghostSessions,distance,now.getTime()),
     [profile,races,ghostSessions,distance,now]);
-  const pin = pinnedAward(userId,profile?.medals);
+  const pin = pinnedAward(userId,profile?.medals,routeAward(sessionSignal).pinned);
   function select(key:string,value:string) {
     notify('');
     const next = new URLSearchParams(query);
@@ -160,7 +161,12 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
                 {a.earned ? <button className="aero-glass soc-pin" aria-label={a.name+' im Profil'} aria-pressed={pinned}
                   onClick={()=>{
                     if (sessionSignal?.aborted) return;
+                    if(a.id==='route'){
+                      if(pinRouteAward(sessionSignal,!pinned))notify(pinned?'Temporäres Abzeichen entfernt.':'EXPLORER ist für diese Sitzung dein Abzeichen.');
+                      return;
+                    }
                     const saved=writePref(userId,'medal',pinned?'':a.id);
+                    if(saved)pinRouteAward(sessionSignal,false);
                     notify(saved ? (pinned?'Abzeichen entfernt.':a.name+' ist jetzt dein Abzeichen.') : 'Abzeichen konnte nicht gespeichert werden.');
                   }}>{pinned?<PinOff size={19}/>:<Pin size={19}/>}</button>
                   :<strong><small>Offen</small>{a.xp} XP</strong>}
