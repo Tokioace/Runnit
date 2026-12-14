@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / 'db/release-candidates'
 BUILDER = runpy.run_path(str(HERE / 'build-release-rehearsal.py'))
 MODULE = runpy.run_path(str(HERE / 'rival_upgrade_probe.py'))
-SOURCES = ('route_training_slots.sql', 'partial_rematch_fixture.sql', *MODULE['ORDER'],
+SOURCES = ('street_contract_preflight.sql', 'route_training_slots.sql', 'partial_rematch_fixture.sql',
+           'private_courses.sql', *MODULE['ORDER'],
            'partial_rematch_assertions.sql')
 
 
@@ -34,6 +35,18 @@ class RivalUpgradeProbeTest(unittest.TestCase):
                         *(file.read_text(encoding='utf-8') for file in bundle.iterdir())]:
                 self.assertNotIn('combined_fixture', sql)
                 self.assertNotRegex(sql, r'\brival_\w+')
+
+    def test_inventory_matches_all_public_rpcs_without_reading_user_data(self):
+        inventory = (SOURCE / "street_contract_preflight.sql").read_text()
+        query = re.sub(r'--.*', '', inventory).strip()
+        self.assertEqual(query.count(';'), 1)
+        self.assertTrue(query.startswith('WITH expected('))
+        self.assertNotRegex(query, r'(?i)\b(insert|update|delete|execute|do|alter|drop|create|call|copy|grant|revoke)\b(?!\x27)')
+        self.assertNotRegex(query, r'(?i)\b(public|auth|runnit_private)\.\w')
+        functions = set(re.findall(r'CREATE FUNCTION public\.(\w+)\(', self.sql))
+        expected = re.findall(r"^  \('(\w+)',", query, re.M)
+        self.assertEqual(len(expected), 15)
+        self.assertEqual(set(expected), functions)
 
     def test_exact_candidate_sources_in_order(self):
         self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')})
@@ -66,7 +79,7 @@ class RivalUpgradeProbeTest(unittest.TestCase):
                       'partial-beta@example.invalid', 'pg_temp.partial_rows_before'):
             self.assertIn(token, guard)
         self.assertNotRegex(self.sql, r'(?im)^\s*(BEGIN|ROLLBACK|COMMIT|END TRANSACTION)\s*;')
-        self.assertEqual(re.findall(r'^\\(\w+)', self.sql, re.M), ['ir', 'ir', 'echo'])
+        self.assertEqual(re.findall(r'^\\(\w+)', self.sql, re.M), ['echo', 'ir', 'ir', 'echo'])
         stack = []
         for op, name in re.findall(r'^(ROLLBACK TO |RELEASE |)SAVEPOINT (\w+);', self.sql, re.M):
             if not op:

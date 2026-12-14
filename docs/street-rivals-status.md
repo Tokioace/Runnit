@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V226 · Aktive Sprintdistanzen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V227 · Private Schnittstellen und Simulatornachweis · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V226
+## Aktueller Prüfstand V227
+
+[Private Schnittstellen und Simulatornachweis](street-qa.md#private-schnittstellen-und-simulatornachweis-ab-v227) verbindet eine rein lesende Bestandsprüfung mit der isolierten Upgrade-Probe. Der Simulatorlauf von V225 bestätigt die synthetische Übernahme von 951. Die Standortsuche im Sprint liegt auf iOS tiefer als in V172.
+
+## V226
 
 [Aktive Sprintdistanzen](street-qa.md#aktive-sprintdistanzen-ab-v226) in den Anleitungen für die Geräteabnahme korrigiert. Auswertungen kennzeichnen Altserien und führen fehlende Zeitvergleiche separat auf. Die reale Geräteabnahme bleibt offen.
 

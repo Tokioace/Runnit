@@ -36,7 +36,52 @@ SAVEPOINT combined_fixture;
 CREATE TEMP TABLE rematch_base AS TABLE release_catalog_snapshot;
 """
 
+BEFORE = r"""
+DO $missing$
+BEGIN
+ IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM false
+ OR EXISTS(SELECT FROM combined_api_status, LATERAL jsonb_each_text(function_status)
+     WHERE value<>'missing-signature')
+ THEN RAISE EXCEPTION 'Unexpected private API before upgrade'; END IF;
+END
+$missing$;
+"""
+
 INSTALLED = r"""
+DO $installed_api$
+BEGIN
+ IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Incomplete installed API %', (SELECT function_status FROM combined_api_status); END IF;
+END
+$installed_api$;
+-- Isolated savepoint. Never execute these intentionally broken functions.
+SAVEPOINT incompatible_api;
+GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
+CREATE FUNCTION public.rival_inbox(uuid) RETURNS integer LANGUAGE sql AS 'SELECT 1';
+ALTER FUNCTION public.report_rival_crew(uuid,uuid,uuid,text) RESET search_path;
+DROP FUNCTION public.delete_private_course(uuid,uuid);
+CREATE FUNCTION public.delete_private_course(p_wrong uuid,p_id uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false';
+DROP FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid);
+DO $mismatch$
+BEGIN
+ IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM false
+ OR (SELECT function_status FROM combined_api_status) @>
+  '{"rival_calendar":"unexpected-grants","rival_inbox":"overloaded",
+    "report_rival_crew":"unsafe-definition","delete_private_course":"incompatible",
+    "save_private_course":"missing-signature"}'::jsonb IS NOT TRUE
+ THEN RAISE EXCEPTION 'API inventory failed to detect a contract mismatch'; END IF;
+END
+$mismatch$;
+ROLLBACK TO SAVEPOINT incompatible_api;
+RELEASE SAVEPOINT incompatible_api;
+DO $restored_api$
+BEGIN
+ IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'API not restored after negative control'; END IF;
+END
+$restored_api$;
+\echo [street-contract] 15 private API signatures and negative controls verified
+
 \ir verify_installed_acl.sql
 \ir verify_installed_session_policies.sql
 DO $combined_contract$
@@ -264,7 +309,8 @@ def generate(source, read_candidate):
     def reviewed(name):
         return "-- Combined probe: " + name + "\n" + read_candidate(source, name)[1] + "\n"
 
-    return (START + reviewed("route_training_slots.sql") + reviewed("partial_rematch_fixture.sql")
-            + "\nSAVEPOINT combined_upgrade;\n" + "".join(reviewed(name) for name in ORDER)
+    return (START + "\nCREATE TEMP VIEW combined_api_status AS\n"
+            + reviewed("street_contract_preflight.sql") + BEFORE + reviewed("route_training_slots.sql") + reviewed("partial_rematch_fixture.sql")
+            + "\nSAVEPOINT combined_upgrade;\n" + reviewed("private_courses.sql") + "".join(reviewed(name) for name in ORDER)
             + INSTALLED + reviewed("partial_rematch_assertions.sql") + SOCIAL
             + "".join(report_branch(*case) for case in REPORTS) + END)
