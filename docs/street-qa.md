@@ -146,3 +146,9 @@ Lokal 1849 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript,
 Zum Vergleich die V172-Webfassung von 1a000eda mit STREET_QA_MAP=1 und dem aktuellen scripts/qa-v172-reference.mjs aufnehmen. Den regulären Build mit `node scripts/qa-account-map.mjs dist /tmp/map` gegen dieselbe Szene bei 320 und 390 Pixel Breite prüfen. Die Startpunktauswahl bleibt bei schwachem oder altem GPS verfügbar. Die Veröffentlichung verlangt frisches und genaues GPS. Die Prüfung umfasst keine reale Kartenauslieferung, Ortung oder Serverfreigabe.
 
 Lokal 1856 Tests, 10 paketierte API-Tests, 42 iOS-Projektprüfungen, TypeScript und beide Builds bestanden. Die Browserläufe für Login, Duell und Training erfolgten vor der letzten Anpassung der Kartenansicht. Die sechs Kartenansichten wurden danach erneut geprüft.
+
+## Rennwiederholung ab V182
+
+[Oben Duellabschluss V181 und V182 sowie aufgeklappte Wiedergabe, unten Duell, Solo und Ghost im Vollbild](review/account-replay.webp). Synthetische Browserläufe mit variablen Zeiten, keine Geräteabnahme. Der aus V172 übernommene Player illustriert eine Laufbewegung und interpoliert zwischen den Messpunkten. Wiedergegeben werden ausschließlich relative Zeit und Distanz. Kein Upload der lokalen Spur und kein Rückgriff auf frühere Bestzeiten.
+
+Die drei Upgrade-Läufe ab Build 951 bestanden mit jeweils Solo und Ghost in 50, 60 und 100 m. Sie prüfen Start, Pause, Zwischenwert, Zielzeit, Schließen und Ausbleiben weiterer Schreibzugriffe. Beim 1v1 schlug der erste Test am Vergleich des letzten Messpunkts mit der Nenndistanz fehl. Nach Korrektur bestanden beide Seiten des 100-m-Duells mit verlorener erster Antwort sowie die übrigen Fälle in scripts/qa-account-duel.mjs. Der separate Negativlauf mit STREET_QA_REPLAY_GAP=1 ist nach der Korrektur noch zu wiederholen. Vor der Korrektur bestanden 1859 lokale Tests und 10 paketierte API-Tests. Danach waren beide Builds, TypeScript und 42 iOS-Projektprüfungen erfolgreich.

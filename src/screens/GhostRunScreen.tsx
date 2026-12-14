@@ -1,3 +1,4 @@
+import AccountReplay from '../components/race/AccountReplay';
 import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { readPosition } from '../street/position';
 import LiveSprint from '../street/ui/LiveSprint';
@@ -1374,6 +1375,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && saveStatus !== 'saving' &&
                   <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}
+                {accountResult && user && recorded && !interrupted && saveStatus === 'saved' && showSummary.elapsed_ms !== null &&
+                  <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}/>}
                 {!stoppedReport && exportAction}
                 <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
                   onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>

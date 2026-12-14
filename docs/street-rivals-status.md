@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V181 · Gast und Duellkarte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V182 · Rennwiederholung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V181
+## Aktueller Prüfstand V182
+
+- Die V172-Wiedergabe ist in bestätigten Solo-, Ghost- und Duellergebnissen verfügbar. Sie zeigt die eigene Laufspur mit Zwischenzeiten, Tempoauswahl und Zeitlupe. Nur der relative Verlauf der aktuellen Messung wird verwendet. [Vergleich und Prüfumfang](street-qa.md#rennwiederholung-ab-v182).
+- Der letzte GPS-Messpunkt kann hinter dem Ziel liegen. Die Abgleichdistanz stammt deshalb aus dem bestätigten Duell. Zeit und Platzierung bleiben unverändert.
+
+## Prüfstand V181
 
 - Die reguläre App verwendet auch für Gäste das Home von V172. Nach Anmeldung bleibt die gewählte Sprintdistanz erhalten. Die Duellkarte übernimmt Beleuchtung, Fassaden, Standortanzeige und Startpunktauswahl. [Vergleich beider Versionen](street-qa.md#gast-und-duellkarte-ab-v181).
 - Die Planung ist mit ungenauem oder altem Standort möglich. Vor Veröffentlichung wird die Position erneut geprüft. Bei fehlendem Standort gibt es eine Rennvorschau ohne Wertung.

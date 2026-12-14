@@ -1,6 +1,7 @@
 // Exercise the normal production entry, with all network traffic intercepted.
 // Use only the offline preview build. No live credentials, devices or backend.
 import assert from 'node:assert/strict'
+import { inspectAccountReplay } from './qa-account-duel.mjs'
 import { mkdir } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { createRequire } from 'node:module'
@@ -184,6 +185,11 @@ try {
     assert.ok(row.elapsed_ms>0)
     assert.doesNotMatch(JSON.stringify(row),/latitude|longitude|gps_trace/)
     assert.equal(confirmed,1)
+    const saved=writes.length
+    await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name))
+    assert.equal(writes.length,saved,'Playback must not resubmit a training run')
+    assert.equal(confirmed,1)
+    assert.deepEqual(errors,[])
     await page.locator('.runnit-ghost-finish a[href="/profile"]').click()
     await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.st-last a').first().filter({hasText:meters+' m'}).waitFor()
@@ -220,5 +226,6 @@ try {
   assert.equal(await page.locator('.st-award').filter({hasText:'GHOST RUNNER'}).count(),0)
   await page.goto(origin+'/ghost-run?mode=ghost&distance='+meters)
   await page.getByText('Noch kein Ghost für '+meters+' m').waitFor()
+  assert.equal(await page.locator('details.account-replay').count(),0)
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

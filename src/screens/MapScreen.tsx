@@ -1122,7 +1122,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     | { status: 'finished'; duelId: string; startedAt: number; endedAt: number; targetDistanceM: number; referenceReport?: DuelReferenceReport; rhythmDiagnosticReader?: RhythmDiagnosticReader }
   >({ status: 'idle' });
   const replayId = race.status === 'idle' ? null : race.duelId;
-  const replay = useMemo(() => street && replayId ? createDuelReplay() : null, [authUser?.id, replayId]);
+  const replay = useMemo(() => streetRace && replayId ? createDuelReplay() : null, [streetRace, authUser?.id, replayId]);
   const lastCandidate = useRef(candidate);
   React.useLayoutEffect(() => { lastCandidate.current = candidate; }, [candidate]);
   // A resumed watch can still be searching at GO. Its general five-second
@@ -3030,7 +3030,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
           audioEnabled={raceSoundEnabled}
           // Never use a post-GO observation as the origin or skip a poor
           // pre-GO fix. RaceOverlay still verifies clock, age and accuracy.
-          startFix={locationError || locating || !userCoords ? null : street
+          startFix={locationError || locating || !userCoords ? null : streetRace
             ? recentFixes.find(fix => (fix.sampledAtMs ?? Infinity) <= (race.measurementStartedAt ?? race.startedAt)) ?? null
             : userCoords}
           wakeStatus={wakeStatus}
@@ -3415,7 +3415,7 @@ function RaceOverlay({ replay, streetRace, runnerId, audioEnabled, startedAt, cl
   const seconds = formatRaceSeconds(elapsedMs);
   const gpsNotice = duelGpsLiveNotice(measurementRef.current.sprint, Date.now(), gpsErrorNotice);
   const observed = measurementRef.current;
-  useRaceCoach({ userId: runnerId, active: street && !abortBusy && !clockInvalidRef.current,
+  useRaceCoach({ userId: runnerId, active: streetRace && !abortBusy && !clockInvalidRef.current,
     remainingM: gpsNotice || observed.recoveryEpisodes || observed.sprint.observationGapCount
       ? null : Math.max(0, targetDistanceM - observed.sprint.distanceM), audioEnabled });
   const progress = Math.max(0, Math.min(100, displayDistanceM / targetDistanceM * 100));

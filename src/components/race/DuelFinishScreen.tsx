@@ -1,3 +1,4 @@
+import AccountReplay from './AccountReplay';
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
 import { ArrowLeft } from 'lucide-react';
 import Result from '../../street/Result';
@@ -72,6 +73,7 @@ export default function DuelFinishScreen({
   onRetrySubmit, onAbort, onClose, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
+  const [confirmedTarget, setConfirmedTarget] = useState<number>();
   const [rows, setRows] = useState<DuelResultRow[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
   const [challengerId, setChallengerId] = useState<string | null>(null);
@@ -115,7 +117,7 @@ export default function DuelFinishScreen({
     const recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
-        .select('id, status, host_user_id, challenger_user_id')
+        .select('id, status, host_user_id, challenger_user_id, target_distance_m')
         .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
       if (!active) return;
       if (duelResponse.error) {
@@ -181,6 +183,9 @@ export default function DuelFinishScreen({
       setChallengerId(duel.challenger_user_id);
       setStatus(duel.status === 'completed' ? 'completed'
         : duel.status === 'matched' ? 'matched' : 'unexpected');
+      // A reported distance_m is the observed fix beyond the line. Only the
+      // duel itself defines the target at the interpolated finish time.
+      setConfirmedTarget(duel.status === 'completed' ? duel.target_distance_m : undefined);
       setRows(resultsResponse.data as DuelResultRow[]);
       setFetchError(null);
     }, () => {
@@ -394,6 +399,10 @@ export default function DuelFinishScreen({
           {podium || regular ? 'GPS und Zeitmessung experimentell · Keine offizielle Wertung' :
             'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
         </p>
+        {regular && status === 'completed' && pair && mine && confirmedTarget === targetDistanceM &&
+          (consistent && liveReplay && !replayIssue
+            ? <AccountReplay userId={userId} distance={targetDistanceM} ms={mine.time_ms} mode="duel" run={liveReplay}/>
+            : <p className="race-arcade-finish-note">Kein vollständiger GPS-Verlauf für das Replay. {replayIssue && replayHelp[replayIssue]}</p>)}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
             {exportPending ? 'DIAGNOSE WIRD EXPORTIERT …' : 'DIAGNOSE EXPORTIEREN »'}
