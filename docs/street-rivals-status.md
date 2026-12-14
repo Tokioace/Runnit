@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V198 · Privater Duellstart und Home im Simulator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V200 · Revanche und Realtime · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V198
+## Aktueller Prüfstand V200
+
+Die [private Revanche](street-qa.md#revanche-und-realtime-ab-v200) führt nach einer bestätigten Paarung mit freigegebenem Kontakt zur Terminauswahl. Beim Wiederverbinden prüft die App den Status einer privaten Lobby erneut. Die isolierten [vier konkurrierenden Datenbankverbindungen](https://github.com/Tokioace/Runnit/actions/runs/49250255695) aus V199 haben genau ein privates Duell erzeugt. Noch offen sind unter anderem ein Live-Test mit zwei Geräten und ein realer Upgrade-Nachweis über TestFlight.
+
+## Prüfstand V198
 
 Im [zweiten Simulatorlauf](street-qa.md#platz-für-home-ab-v196) sind beide unteren Aktionen auf Home sichtbar. V197 sichert unbestätigte Ziele vor dem nächsten Einzelstart. V198 bringt den [privaten Check-in](street-qa.md#privater-check-in-ab-v198) über den vereinbarten Termin in die reguläre Lobby. Der Serverteil ist ein separater Prüfkandidat. Ein Rennen zwischen zwei iPhones, die bestehende Beta-Datenbank und TestFlight sind noch offen.
 

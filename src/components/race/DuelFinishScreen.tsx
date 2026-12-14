@@ -1,3 +1,5 @@
+import { displayRunnerName } from '../../lib/displayRunnerName';
+import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
 import { ArrowLeft } from 'lucide-react';
@@ -52,6 +54,8 @@ type Props = {
   onRetrySubmit: () => Promise<void>;
   onAbort: () => Promise<void>;
   onClose: () => void;
+  rematchSession?: AbortSignal;
+  onRematch?: (draft:DuelRematch)=>void;
 };
 
 const replayHelp: Record<ReplayIssue, string> = {
@@ -65,13 +69,9 @@ function displayTime(ms: number | null | undefined) {
   return Number.isFinite(ms) && (ms ?? 0) > 0 ? formatRaceSeconds(ms as number) + 's' : '—';
 }
 
-function displayRunnerName(value: unknown): string {
-  return typeof value === 'string' ? value.trim() || 'RUNNER' : 'RUNNER';
-}
-
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, streetRace, audioEnabled, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose, startedAt, replay: liveReplay, replayIssue,
+  onRetrySubmit, onAbort, onClose, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [confirmedTarget, setConfirmedTarget] = useState<number>();
@@ -267,6 +267,8 @@ export default function DuelFinishScreen({
   const regular = streetRace && !isDemo && !streetFinish;
   const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
     outcome !== 'pending' && mine && other;
+  const rematch=useDuelRematch(supabase,userId,rematchSession,
+    pair && onRematch ? other.user_id : undefined,targetDistanceM);
   const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
   const exportJson = async () => {
     if (!canExportDiagnostic || !referenceReport || exportPendingRef.current || !exportLifetime.current.isActive()) return;
@@ -338,7 +340,8 @@ export default function DuelFinishScreen({
           stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
         {pair && mine && other ? <AccountDuelFinish key={JSON.stringify([userId,duelId])}
           userId={userId} distance={targetDistanceM} ms={mine.time_ms} opponentMs={other.time_ms}
-          opponent={displayRunnerName(other.username)} peakMps={mine.max_speed_mps} steps={mine.steps_count}
+          opponent={displayRunnerName(rematch?.peer.name ?? other.username)} peakMps={mine.max_speed_mps} steps={mine.steps_count}
+          onRematch={rematch && onRematch ? ()=>onRematch(rematch) : undefined}
           sound={audioEnabled} onClose={onClose}/>
         : regular ? <div className="duel-finish-hero" aria-live="polite">
           <h2 id="duel-finish-title">{resultTitle}</h2>

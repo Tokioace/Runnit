@@ -13,7 +13,7 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(FinishBoard|ResultCard|Celebration)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(FinishBoard|ResultCard|Celebration|Runner|RaceCrest)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
@@ -94,6 +94,9 @@ test('regular duel uses the shared podium for win, loss and tie without inventin
       const html=render({distance,ms,opponentMs:10000,opponent:'Rival <name>'},Duel)
       assert.ok(html.includes('id="duel-finish-title">'+title+'</h2>'))
       assert.ok(html.includes('Rival &lt;name&gt;'))
+      assert.equal(html.match(/class="st-face"/g)?.length,2)
+      assert.match(html,/data-view="head"/)
+      assert.match(html,/class="sr-crest /)
       assert.ok(html.includes('/dna?distance='+distance+'"'))
       assert.ok(html.includes('Karte teilen')&&html.includes('Zur Karte'))
       assert.doesNotMatch(html,/private-owner|Web-Beta|Demo-Rang|Bestzeit|Training|Revanche/)
@@ -114,4 +117,18 @@ test('archive duel shows the original result without current distance actions or
   assert.doesNotMatch(html,/\/dna|Karte teilen|Revanche/)
   const blank=render({distance:60,opponent:'Rival',opponentMs:8100,peakMps:Infinity,steps:0.5},Duel)
   assert.doesNotMatch(blank,/km\/h|Schritte|NaN|Infinity/)
+})
+
+test('private rematch replaces the map action only on an active sprint with a verified contact',()=>{
+  for(const distance of [50,60,100,75]){
+    const html=render({distance,ms:8200,opponentMs:8200,opponent:'Wave',onRematch:()=>{}},Duel)
+    if(distance===75){
+      assert.doesNotMatch(html,/Revanche/)
+      assert.match(html,/Zur Karte/)
+    }else{
+      assert.ok(html.includes('Revanche mit Wave über '+distance+' m planen'))
+      assert.match(html,/Karte teilen/)
+      assert.doesNotMatch(html,/Zur Karte|plan=|peer=|rematch=/)
+    }
+  }
 })

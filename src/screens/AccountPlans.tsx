@@ -10,7 +10,7 @@ import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
 import AccountDuelCheckIn from './AccountDuelCheckIn';
 import '../styles/accountPlans.css';
 
-type Props={userId:string;session:AbortSignal;peer:RivalContact};
+type Props={userId:string;session:AbortSignal;peer:RivalContact;initialDistance?:SprintDistance};
 const format=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'short',year:'numeric',
   hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 
@@ -27,13 +27,13 @@ export function proposalTimes(values:string[],now:number):number[]|null {
   return times.sort((a,b)=>a-b);
 }
 
-export default function AccountPlans({userId,session,peer}:Props) {
+export default function AccountPlans({userId,session,peer,initialDistance=60}:Props) {
   const [plan,show]=useState<RivalDuelPlan|null>();
   const [busy,working]=useState(false);
   const [error,warn]=useState('');
   const [confirm,ask]=useState(false);
   const [checkIn,enter]=useState(false);
-  const [distance,select]=useState<SprintDistance>(60);
+  const [distance,select]=useState<SprintDistance>(initialDistance);
   const [slots,edit]=useState(['']);
   const [now,tick]=useState(Date.now);
   const flight=useRef<AbortController>();

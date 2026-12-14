@@ -1,0 +1,218 @@
+// node scripts/qa-account-realtime.mjs dist /tmp/account-realtime
+// Regular entry and SDK. Playwright answers every HTTP and Phoenix frame locally.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+import { createDistrict } from './street-qa-district.mjs'
+
+const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
+const [dist,output]=process.argv.slice(2)
+assert.ok(dist&&output,'Expected offline preview dist and screenshot directory')
+await mkdir(output,{recursive:true})
+const root=resolve(dist)
+const origin='http://127.0.0.1:4173'
+const backend='https://runnit-preview.invalid'
+const coords={latitude:48.761,longitude:10.237,accuracy:3,altitude:null,altitudeAccuracy:null,heading:null,speed:null}
+const district=createDistrict(origin,coords)
+const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const viewer=id(1),peer=id(2)
+const claims=Buffer.from(JSON.stringify({sub:viewer,session_id:id(3)})).toString('base64url')
+const session={
+  access_token:'header.'+claims+'.sig',refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,
+  user:{id:viewer,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}
+}
+const duel={id:id(4),status:'matched',host_user_id:peer,challenger_user_id:viewer,
+  target_distance_m:60,host_ready:false,challenger_ready:false,start_at:null}
+const topic='realtime:duels-realtime'
+const changes={event:'*',schema:'public',table:'duels'}
+const errors=[],reads=[],joins=[]
+const admission=Promise.withResolvers(),terminal=Promise.withResolvers()
+let phase='initial'
+
+// No connectToServer. Delay the second join acknowledgement so the test can
+// distinguish a re-subscription from a socket merely opening.
+function intercept(socket){
+  const url=new URL(socket.url())
+  if(url.origin!=='wss://runnit-preview.invalid'||url.pathname!=='/realtime/v1/websocket'||
+     url.searchParams.get('vsn')!=='1.0.0'){
+    errors.push('Unexpected WebSocket endpoint')
+    return socket.close()
+  }
+  socket.onMessage(raw=>{
+    try{
+      const frame=JSON.parse(raw.toString())
+      const {event,ref,join_ref,payload}=frame
+      const reply=response=>socket.send(JSON.stringify({event:'phx_reply',topic:frame.topic,ref,join_ref,
+        payload:{status:'ok',response}}))
+      if(event==='heartbeat'&&frame.topic==='phoenix')return reply({})
+      assert.equal(frame.topic,topic)
+      if(event==='phx_leave')return reply({})
+      if(event==='access_token'||payload.access_token)assert.ok(payload.access_token===session.access_token)
+      if(event==='access_token')return reply({})
+      assert.equal(event,'phx_join')
+      assert.deepEqual(payload.config.postgres_changes,[changes])
+      const binding=101+joins.length
+      const acknowledge=()=>reply({postgres_changes:[{...changes,id:binding}]})
+      const insert=record=>socket.send(JSON.stringify({topic,event:'postgres_changes',ref:null,join_ref,
+        payload:{ids:[binding],data:{schema:'public',table:'duels',type:'INSERT',errors:null,
+          commit_timestamp:new Date().toISOString(),columns:[],record:{...record,location:null}}}}))
+      joins.push({socket,acknowledge,insert})
+      if(joins.length===1)acknowledge()
+    }catch(error){errors.push(error.message)}
+  })
+}
+
+async function respond(route){
+  const req=route.request(),url=new URL(req.url()),path=url.pathname,q=url.searchParams
+  const send=json=>route.fulfill({json})
+  if(req.method()==='GET'){
+    if(url.href==='https://tiles.openfreemap.org/styles/liberty'||
+       (url.origin===origin&&/^\/qa\/\d+\/\d+\/\d+\.pbf$/.test(path)))return district.handle(route)
+    if(url.origin===origin&&!path.startsWith('/api/')){
+      const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+      if(file.startsWith(root+sep))return route.fulfill({path:file})
+    }
+  }
+  assert.equal(url.origin,backend)
+  assert.ok(req.headers().authorization==='Bearer '+session.access_token)
+  if(req.method()==='GET'){
+    if(path==='/auth/v1/user')return send(session.user)
+    if(path==='/rest/v1/users')return send([{id:viewer,username:'AeroPilot'},{id:peer,username:'NeonRush'}])
+    if(path==='/rest/v1/duels'){
+      if(q.get('status')==='eq.open')return send([])
+      if(q.get('status')==='eq.matched'){
+        assert.equal(q.get('or'),'('+'host_user_id.eq.'+viewer+',challenger_user_id.eq.'+viewer+')')
+        assert.equal(q.get('limit'),'1')
+        reads.push(phase+':matched')
+        if(phase==='insert'){
+          await admission.promise
+          return send([duel])
+        }
+        return send([])
+      }
+      assert.equal(q.get('id'),'eq.'+duel.id)
+      assert.equal(phase,'rejoined')
+      reads.push(phase+':exact')
+      await terminal.promise
+      return send([{...duel,status:'abandoned'}])
+    }
+  }else if(req.method()==='POST'){
+    if(['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path))return send([])
+    if(path==='/rest/v1/rpc/duel_server_clock')return send(Date.now())
+  }
+  throw new Error('Unexpected request or automatic write: '+req.method()+' '+path)
+}
+
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try{
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
+    isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
+  await context.routeWebSocket('**/*',intercept)
+  await context.route('**/*',async route=>{
+    try{await respond(route)}
+    catch(error){errors.push(error.message);await route.abort().catch(()=>{})}
+  })
+  await context.addInitScript(({session,coords})=>{
+    localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(session))
+    localStorage.setItem('runnit:street:v1:'+JSON.stringify([session.user.id,'tour']),'done')
+    // Isolate socket recovery. Keep SDK reconnect timers and GPS running.
+    const every=window.setInterval.bind(window)
+    window.setInterval=(fn,ms,...args)=>every(fn,ms===4000?60000:ms,...args)
+    const fix=cb=>cb({timestamp:Date.now(),coords})
+    Object.defineProperty(navigator,'geolocation',{value:{
+      getCurrentPosition(cb){setTimeout(()=>fix(cb),0)},
+      watchPosition(cb){setTimeout(()=>fix(cb),0);return every(()=>fix(cb),500)},
+      clearWatch(id){clearInterval(id)}
+    }})
+  },{session,coords})
+  const page=await context.newPage()
+  page.setDefaultTimeout(12000)
+  page.on('pageerror',error=>errors.push(error.message))
+  const lobby=page.locator('.race-arcade-lobby')
+  const live=page.locator('.runnit-arcade-live-dot')
+  const empty=page.locator('.runnit-arcade-map-empty')
+  const active=()=>page.evaluate(id=>localStorage.getItem('runnit:active-duel:v1:'+id),viewer)
+  async function until(condition,label){
+    const end=Date.now()+10000
+    while(!condition()){
+      assert.deepEqual(errors,[])
+      assert.ok(Date.now()<end,'Missing '+label)
+      await page.waitForTimeout(25)
+    }
+  }
+  async function capture(scene){
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      assert.deepEqual(errors,[])
+    }
+    await page.setViewportSize({width:390,height:844})
+  }
+  try{
+    await page.goto(origin+'/map?view=list',{waitUntil:'domcontentloaded'})
+    await live.waitFor()
+    await empty.waitFor()
+    await until(()=>reads.length>=2,'mount and subscription recovery')
+    await capture('realtime-list')
+    assert.equal(joins.length,1)
+    const initial=reads.length
+    phase='foreign'
+    joins[0].insert({...duel,id:id(5),host_user_id:id(6),challenger_user_id:id(7)})
+    await page.waitForTimeout(300)
+    assert.equal(reads.length,initial,'Unrelated match triggered recovery')
+    assert.equal(await page.locator('.race-arcade-screen').count(),0)
+    assert.equal(await active(),null)
+    phase='insert'
+    // Neither the stale distance nor the Ready bits in the notification
+    // may be displayed. Only the held authenticated response can admit us.
+    joins[0].insert({...duel,target_distance_m:100,host_ready:true,challenger_ready:true})
+    await until(()=>reads.includes('insert:matched'),'participant-scoped read after INSERT')
+    assert.equal(await lobby.count(),0)
+    assert.equal(await active(),null)
+    admission.resolve()
+    await lobby.getByText('NeonRush',{exact:true}).waitFor()
+    await lobby.locator('.race-arcade-primary:enabled').waitFor()
+    assert.equal(await lobby.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
+    assert.equal(await lobby.locator('.race-arcade-help strong').textContent(),'0 / 2 bereit')
+    assert.equal(await active(),duel.id)
+    await capture('realtime-private')
+    phase='disconnected'
+    await joins[0].socket.close({code:4001,reason:'fixture disconnect'})
+    await live.waitFor({state:'detached'})
+    // The other participant abandoned the duel. No UPDATE is delivered.
+    await until(()=>joins.length===2,'new socket and channel join')
+    assert.notEqual(joins[1].socket,joins[0].socket)
+    assert.equal(await lobby.isVisible(),true)
+    assert.deepEqual(reads.slice(initial),['insert:matched'])
+    phase='rejoined'
+    joins[1].acknowledge()
+    await until(()=>reads.includes('rejoined:exact'),'exact duel read after re-subscription')
+    assert.equal(await lobby.isVisible(),true,'An empty matched list cannot prove termination')
+    assert.equal(await active(),duel.id)
+    terminal.resolve()
+    await lobby.waitFor({state:'detached'})
+    await live.waitFor()
+    await empty.waitFor()
+    await page.locator('.runnit-arcade-race-notice').filter({hasText:'Dein Gegner hat das Duell abgebrochen'}).waitFor()
+    assert.equal(await active(),null)
+    assert.equal(await page.locator('.race-arcade-screen').count(),0)
+    await capture('realtime-abandoned')
+    assert.deepEqual(reads.slice(initial),['insert:matched','rejoined:matched','rejoined:exact'])
+    assert.equal(joins.length,2)
+    assert.deepEqual(errors,[])
+    console.log('Private INSERT and missed abandonment recovered without Ready or any writes')
+  }catch(error){
+    await page.screenshot({path:resolve(output,'realtime-failure.png')}).catch(()=>{})
+    console.error({phase,joins:joins.length,reads,errors})
+    throw error
+  }finally{
+    admission.resolve()
+    terminal.resolve()
+  }
+}finally{await browser.close()}

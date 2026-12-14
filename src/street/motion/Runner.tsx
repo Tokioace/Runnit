@@ -28,7 +28,7 @@ const faces = [
 
 type Props = Identity & { look?: Look; portrait?: boolean; head?: boolean; className?: string; frame?:Frame };
 export default function Runner({ userId, look, portrait, head, className, frame }: Props) {
-  const change = useSyncExternalStore(subscribe, snapshot);
+  const change = useSyncExternalStore(subscribe, snapshot, snapshot);
   const saved = useMemo(() => getLook(userId), [userId, change]);
   const kit = look ?? saved;
   const id = useId();

@@ -64,7 +64,8 @@ test('both race routes defer their modules, preserve account keys and share the 
     assert.ok(source.includes("const " + screen + " = lazy(() => import('./screens/" + screen + "'));"));
     assert.ok(!source.includes("import " + screen + " from"));
     const route = collectRoutes().find(r => r.get('path') === (screen === 'MapScreen' ? '/map' : '/ghost-run'));
-    assert.equal(route.get('element'), "{<" + screen + " key={auth.user?.id ?? 'guest'} auth={auth} />}");
+    const extra = screen==='MapScreen' ? ' onRematch={openRematch}' : '';
+    assert.equal(route.get('element'), "{<" + screen + " key={auth.user?.id ?? 'guest'} auth={auth}" + extra + " />}");
   }
   // A new route boundary may show its fallback rather than retaining the
   // previous revealed race screen while React Router loads a different route.

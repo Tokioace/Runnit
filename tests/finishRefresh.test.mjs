@@ -1,3 +1,4 @@
+import {displayRunnerName as display} from '../src/lib/displayRunnerName.ts';
 import {createDuelFinishEvidence} from '../src/lib/duelFinishEvidence.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,10 +111,10 @@ test('missing or malformed result lists are read failures and retain prior resul
 });
 test('malformed optional participant names cannot crash the result display',()=>{
  const source=readFileSync(new URL('../src/components/race/DuelFinishScreen.tsx',import.meta.url),'utf8');
- const name=source.match(/function displayRunnerName\(value: unknown\): string \{\s*return ([^;]+);\s*\}/);
- assert.ok(name);
- const display=new Function('value','return '+name[1]);
- for(const invalid of [undefined,null,42,{},[],false,'','  ']) assert.equal(display(invalid),'RUNNER');
+ for(const invalid of [undefined,null,42,{},[],false,'','  ','runner@example.invalid','X\u202eAdmin',
+   '10000000-0000-4000-8000-000000000001','X'.repeat(25)]) assert.equal(display(invalid),'RUNNER');
+ assert.equal(display('🚀'.repeat(24)),'🚀'.repeat(24));
+ assert.match(source,/displayRunnerName\(rematch\?\.peer.name \?\? other.username\)/);
  assert.equal(display(' Runner A '),'Runner A');
  assert.match(source,/displayRunnerName\(mine\?\.username\)/);
  assert.match(source,/displayRunnerName\(other\?\.username\)/);

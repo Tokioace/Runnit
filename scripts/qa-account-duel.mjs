@@ -124,7 +124,10 @@ if(import.meta.main){
 }
 
 async function exerciseDuels(browser,root,output) {
-  for (const distance of [75,50,60,100]) {
+  // Run both clients against one shared contact state. A separate negative
+  // run simulates a revoked contact instead of inventing asymmetric consent.
+  const accepted=process.env.STREET_QA_REMATCH_BLOCKED!=='1'
+  for (const distance of (accepted?[75,50,60,100]:[100])) {
     const paired = distance === 100
     const results = new Map()
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
@@ -133,15 +136,21 @@ async function exerciseDuels(browser,root,output) {
     async function participant(actor) {
       const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
       const failures = [], mutations = []
+      const other=actor===host?peer:host
+      const version='30000000-0000-4000-8000-000000000001'
+      const session_id='40000000-0000-4000-8000-'+actor.slice(-12)
+      const token='header.'+Buffer.from(JSON.stringify({sub:actor,session_id})).toString('base64url')+'.sig'
+      const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
+      const reads=[]
+      let planning=false
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
       // Optional negative run. One interrupted participant still finishes,
       // but their own summary cannot support a full replay.
       const interrupt=paired && actor===peer && process.env.STREET_QA_REPLAY_GAP==='1'
-      await page.addInitScript(([id,denied,name,speed,interrupt])=>{
+      await page.addInitScript(([user,token,denied,speed,interrupt])=>{
         localStorage.setItem('sb-runnit-preview-auth-token', JSON.stringify({
-          access_token:'synthetic-'+id,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,
-          user:{id,user_metadata:{display_name:name},app_metadata:{provider:'email'},aud:'authenticated'}
+          access_token:token,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,user
         }))
         let start
         const fix = ()=>{
@@ -166,20 +175,52 @@ async function exerciseDuels(browser,root,output) {
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[actor,distance===50,names[actor],actor===host?8:6,interrupt])
+      },[user,token,distance===50,actor===host?8:6,interrupt])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
           const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
           if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(()=>route.abort())
         }
-        if (url.origin==='https://runnit-preview.invalid' && req.headers().authorization==='Bearer synthetic-'+actor) {
+        if (url.origin==='https://runnit-preview.invalid' && req.headers().authorization==='Bearer '+token) {
           if (req.method()==='GET') {
+            if (paired && path==='/auth/v1/user') {
+              if(duel.status!=='completed')failures.push('Premature contact lookup')
+              reads.push('auth')
+              return route.fulfill({json:user})
+            }
             if (path==='/rest/v1/duels') return route.fulfill({json:
               url.searchParams.get('id')==='eq.'+duel.id || (url.searchParams.get('status')==='eq.matched' && duel.status==='matched') ? [duel] : []})
             if (path==='/rest/v1/users') return route.fulfill({json:[host,peer].map(id=>({id,username:names[id]}))})
           }
           if (req.method()==='POST') {
+            if(paired && ['/rest/v1/rpc/rival_contacts','/rest/v1/rpc/rival_duel_plans'].includes(path)){
+              try{
+                assert.equal(duel.status,'completed')
+                assert.equal(url.search,'')
+                assert.equal(reads.at(-1),'auth')
+                const base={p_user_id:actor,p_action:'list'}
+                if(path.endsWith('/rival_contacts')){
+                  assert.deepEqual(req.postDataJSON(),{...base,p_peer_id:null,p_version:null})
+                  reads.push('contacts')
+                  // An unrelated accepted contact must never enable a rematch.
+                  return route.fulfill({json:{ok:true,contacts:[
+                    {id:'10000000-0000-4000-8000-000000000003',name:'NorthWing',state:'accepted',
+                      version:'30000000-0000-4000-8000-000000000002'},
+                    ...accepted?[{id:other,name:names[other],state:'accepted',version}]:
+                      actor===host?[{id:other,name:names[other],state:'blocked',version}]:[]
+                  ]}})
+                }
+                assert.ok(accepted && planning)
+                assert.deepEqual(req.postDataJSON(),{...base,p_peer_id:other,p_version:version,
+                  p_plan_id:null,p_revision:null,p_distance:null,p_slots:null,p_slot:null})
+                reads.push('plans')
+                return route.fulfill({json:{ok:true,plan:null}})
+              }catch(error){
+                failures.push(error.message)
+                return route.fulfill({status:400,json:{message:'Unexpected rematch request'}})
+              }
+            }
             if (['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path)) return route.fulfill({json:[]})
             if (path==='/rest/v1/rpc/duel_server_clock') return route.fulfill({json:Date.now()})
             if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id)
@@ -273,7 +314,12 @@ async function exerciseDuels(browser,root,output) {
             assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/km\/h|Schritte/)
             assert.equal(await finish.locator('.race-arcade-result-vs,.race-arcade-primary').count(),0)
             if(!interrupt)await finish.getByRole('button',{name:'Replay starten'}).waitFor()
-            const back=result.locator('.st-duo > button.aero-cta').filter({hasText:/Zur Karte/i})
+            assert.equal(await result.locator('.st-face [data-view="head"]').count(),1)
+            assert.equal(await result.locator('.st-face .sr-crest').count(),1)
+            const primary=result.locator('.st-duo > button.aero-cta')
+            const action=primary.filter({hasText:accepted?/Revanche/i:/Zur Karte/i})
+            await action.waitFor()
+            if(accepted)assert.equal(await action.getAttribute('aria-label'),'Revanche mit '+names[other]+' über 100 m planen')
             for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
               await page.setViewportSize({width,height})
               await finish.evaluate(async el=>{
@@ -283,7 +329,7 @@ async function exerciseDuels(browser,root,output) {
               })
               await capture(width===390?'result':'result-'+width)
               assert.ok(await finish.evaluate(el=>el.scrollWidth<=el.clientWidth),'Horizontal overflow at '+width)
-              for(const control of [back,result.getByRole('button',{name:/^Karte teilen$/i})]){
+              for(const control of [action,result.getByRole('button',{name:/^Karte teilen$/i})]){
                 assert.ok(await control.evaluate(el=>{
                   const r=el.getBoundingClientRect()
                   return !el.disabled && r.width>=40 && r.height>=40 && r.top>=0 && r.left>=0 &&
@@ -310,8 +356,38 @@ async function exerciseDuels(browser,root,output) {
             assert.equal(diagnostic.targetMeters,distance)
             assert.equal(Math.round(diagnostic.durationSeconds*1000),mine)
             assert.doesNotMatch(report.bytes.toString('utf8'),/AeroPilot|NeonRush|latitude|longitude|user_id/i)
-            await back.click()
+            assert.deepEqual(reads,['auth','contacts'])
+            assert.equal(await result.getByRole('button',{name:/Revanche/i}).count(),accepted?1:0)
+            assert.equal(await result.getByRole('button',{name:/Zur Karte/i}).count(),accepted?0:1)
+            if(accepted){
+              await page.evaluate(()=>{
+                window.qaNavigation=[]
+                for(const name of ['pushState','replaceState']){
+                  const original=history[name]
+                  history[name]=function(...args){
+                    const value=original.apply(this,args)
+                    window.qaNavigation.push([location.href,history.state])
+                    return value
+                  }
+                }
+              })
+              planning=true
+            }
+            await action.click()
             await finish.waitFor({state:'hidden'})
+            if(accepted){
+              const planner=page.locator('.account-plans')
+              await planner.locator('form').waitFor()
+              assert.equal(page.url(),origin+'/rivals?tab=contacts&plan=1')
+              assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
+              assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),['100 m'])
+              assert.equal(await planner.locator('input[type=datetime-local]').inputValue(),'')
+              assert.ok(await planner.getByRole('button',{name:/^Anfrage senden$/i}).isDisabled())
+              await capture('rematch')
+              const navigation=await page.evaluate(()=>[...window.qaNavigation,[location.href,history.state]])
+              assert.doesNotMatch(JSON.stringify(navigation),/[a-f0-9]{8}-[a-f0-9]{4}-|AeroPilot|NeonRush|NorthWing/i)
+              assert.deepEqual(reads.filter(step=>step==='plans'),['plans'])
+            }else assert.equal(await page.locator('.account-plans').count(),0)
             assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
             assert.deepEqual(failures,[])
             console.log(distance,names[actor],'ok')

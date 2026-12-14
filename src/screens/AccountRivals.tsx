@@ -1,3 +1,5 @@
+import type { DuelRematch } from '../hooks/useDuelRematch';
+import AccountPlans from './AccountPlans';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, Crown, History, MapPinned, RefreshCw, Swords, UsersRound } from 'lucide-react';
@@ -5,18 +7,18 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { isRecordedBy, type RaceHistoryItem } from '../lib/runnerHistory';
-import { isRecordedDistance, RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance';
+import { isRecordedDistance, isSprintDistance, RECORDED_DISTANCES, type RecordedDistance } from '../lib/sprintDistance';
 import AccountContacts from './AccountContacts';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../street/ui/aero.css';
 import '../street/social/social.css';
 import '../styles/accountRivals.css';
 
-type Props = {userId:string; sessionSignal?:AbortSignal};
+type Props = {userId:string; sessionSignal?:AbortSignal; rematch?:DuelRematch};
 type Filter = RecordedDistance | 'Alle';
 const date = new Intl.DateTimeFormat('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'});
 
-export default function AccountRivals({userId, sessionSignal}:Props) {
+export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
   const [query] = useSearchParams();
   const expired = useSyncExternalStore(stop => {
     sessionSignal?.addEventListener('abort', stop);
@@ -27,6 +29,11 @@ export default function AccountRivals({userId, sessionSignal}:Props) {
     <Link className="aero-button" to="/home">Zurück zu Home</Link>
   </main>;
   if (sessionSignal && query.get('tab')==='contacts') {
+    if(query.get('plan')==='1' && rematch?.session===sessionSignal && rematch.userId===userId &&
+       isSprintDistance(rematch.distance) && rematch.peer.id!==userId && rematch.peer.state==='accepted' && rematch.peer.version) {
+      return <AccountPlans key={rematch.peer.version} userId={userId} session={sessionSignal}
+        peer={rematch.peer} initialDistance={rematch.distance}/>;
+    }
     return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
   }
   return <RivalHistory key={userId} userId={userId}/>;

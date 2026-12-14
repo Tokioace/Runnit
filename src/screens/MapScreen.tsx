@@ -1,3 +1,4 @@
+import type { DuelRematch } from '../hooks/useDuelRematch';
 import { randomIndex } from '../lib/randomIndex';
 import { eventPath, type SprintPlan } from '../street/privatePlan';
 import { pendingTrace } from '../street/live/pendingTrace';
@@ -864,7 +865,7 @@ function DuelGpsSignal({ fix, problem, retry }: {
 }
 
 // Main Screen
-export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn; plan?: SprintPlan }) {
+export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void }) {
   const navigate = useNavigate();
   // Presentation only. Keep the Supabase session, Realtime and GPS owners
   // separate from the preview's local client and its demo/routing behavior.
@@ -1296,6 +1297,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     resetRaceForDuel(duelId);
     removeDuelFromLocalDiscovery(duelId);
     setDiscoveryRefreshTick(tick => tick + 1);
+    return true;
   }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState, resetRaceForDuel]);
 
   // A DB-confirmed match is authoritative. Realtime, a join response and
@@ -3104,6 +3106,11 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
           rhythmDiagnosticReader={race.rhythmDiagnosticReader}
           onRetrySubmit={() => retryFinishedTime(race.duelId)}
           onAbort={() => confirmAbortMatchedDuel(race.duelId)}
+          rematchSession={onRematch ? authUser.sessionSignal : undefined}
+          onRematch={onRematch && (draft=>{
+            if(draft.session===authUser.sessionSignal && !draft.session.aborted && draft.userId===authUser.id &&
+               document.visibilityState==='visible' && closeCompletedDuel(race.duelId)) onRematch(draft);
+          })}
           onClose={() => closeCompletedDuel(race.duelId)}
         />
       )}

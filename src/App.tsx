@@ -1,3 +1,4 @@
+import type { DuelRematch } from './hooks/useDuelRematch';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -98,6 +99,22 @@ export default function App() {
   const auth = useSupabaseUser();
   const location = useLocation();
   const navigate = useNavigate();
+  // The route contains no participant, duel or contact identifier. Discard
+  // the selection as soon as the plan or this exact login is left.
+  const [rematch,selectRematch]=useState<DuelRematch>();
+  const planPath='/rivals?tab=contacts&plan=1';
+  const atPlan=location.pathname+location.search===planPath;
+  useEffect(()=>{
+    // Router navigation can commit after the selection. Clear on an actual
+    // route or login change, never on the selection render still on /map.
+    selectRematch(value=>atPlan && value?.session===auth.user?.sessionSignal ? value : undefined);
+  },[atPlan,location.key,auth.user?.sessionSignal]);
+  const openRematch=(draft:DuelRematch)=>{
+    if(draft.userId!==auth.user?.id || draft.session!==auth.user.sessionSignal ||
+       draft.session.aborted || document.visibilityState!=='visible') return;
+    selectRematch(draft);
+    navigate(planPath);
+  };
   // Match V172's one cold opening. Navigating back or signing out must
   // not trigger another film if local storage is unavailable.
   const opening = useRef(location.pathname==='/' && !location.search && !location.hash);
@@ -222,7 +239,7 @@ export default function App() {
             <Nav userId={auth.user?.id} account/>
           </>} />
           <Route path="/rivals" element={auth.user ? <>
-            <AccountRivals key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
+            <AccountRivals rematch={atPlan?rematch:undefined} key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal}/>
             <Nav userId={auth.user.id} account/>
           </> : <Navigate to="/login?next=/rivals" replace/>} />
           <Route path="/demo" element={<RacePreview key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
@@ -231,7 +248,7 @@ export default function App() {
           <Route path="/routes" element={auth.user?.sessionSignal
             ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
-          <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} onRematch={openRematch} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/leaderboard" element={new URLSearchParams(location.search).get('classic') === '1' ||
             new URLSearchParams(location.search).get('distance') === '75'

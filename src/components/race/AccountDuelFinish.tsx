@@ -1,4 +1,6 @@
-import { MapPin } from 'lucide-react';
+import Runner from '../../street/motion/Runner';
+import RaceCrest from '../../street/ui/RaceCrest';
+import { MapPin, RotateCcw } from 'lucide-react';
 import { duelComparison } from '../../lib/raceTimeDisplay';
 import { isSprintDistance } from '../../lib/sprintDistance';
 import { FinishHero, FinishMetrics, FinishPair } from '../../street/ui/FinishBoard';
@@ -7,12 +9,12 @@ import ResultCard from '../../street/ui/ResultCard';
 
 type Props = {
   userId:string; distance:number; ms:number; opponentMs:number; opponent:string;
-  peakMps?:number|null; steps?:number|null; sound:boolean; onClose:()=>void;
+  peakMps?:number|null; steps?:number|null; sound:boolean; onClose:()=>void; onRematch?:()=>void;
 };
 
 // Mounted only for a complete, validated server pair. Neither the export
 // nor the artwork receives an opponent ID, raw trace or location.
-export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponent,peakMps,steps,sound,onClose}:Props) {
+export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponent,peakMps,steps,sound,onClose,onRematch}:Props) {
   const {mine,rival,gap}=duelComparison(ms,opponentMs);
   const win=ms<opponentMs;
   const place=gap ? (win ? 1 : 2) : null;
@@ -27,6 +29,7 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
     </FinishHero>
     <div className="st-classification">
       <FinishPair ms={ms} opponentMs={opponentMs} opponent={opponent} label="Zeitvergleich"
+        faces={[<Runner userId={userId} head/>,<RaceCrest name={opponent}/>]}
         finishTime={value=>value===ms?mine:rival}/>
       {active && <FinishMetrics profile={'/dna?distance='+distance} speed={speed} peak={speed!==null}
         steps={Number.isSafeInteger(steps) && steps>0 ? steps : null} onExit={event=>{
@@ -36,7 +39,10 @@ export default function AccountDuelFinish({userId,distance,ms,opponentMs,opponen
     </div>
     <div className="st-duo">
       {active && <ResultCard duel event={'1V1  /  '+distance+' M'} time={mine} art={win?'finish':'duel'}/>}
-      <button type="button" className="aero-cta" onClick={onClose}><MapPin size={18} aria-hidden/>Zur Karte</button>
+      {active && onRematch ?
+        <button type="button" className="aero-cta" onClick={onRematch}
+          aria-label={'Revanche mit '+opponent+' über '+distance+' m planen'}><RotateCcw size={16} aria-hidden/>Revanche</button> :
+        <button type="button" className="aero-cta" onClick={onClose}><MapPin size={18} aria-hidden/>Zur Karte</button>}
     </div>
   </section>;
 }
