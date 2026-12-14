@@ -24,7 +24,7 @@ AS $valid$
  AND body=btrim(body,U&'\000A\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000')
  AND body COLLATE "C" !~ U&'[\0001-\0009\000B-\001F\007F-\009F\200B\200E-\200F\202A-\202E\2066-\2069\FEFF]'
 $valid$;
-REVOKE ALL ON FUNCTION runnit_private.rival_text_valid(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.rival_text_valid(text) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Conversation-local numbers avoid leaking activity of unrelated pairs.
 -- The nonce is scoped to the sender and to this exact contact incarnation.
@@ -49,7 +49,7 @@ CREATE TABLE runnit_private.rival_send_window (
 );
 ALTER TABLE runnit_private.rival_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE runnit_private.rival_send_window ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON runnit_private.rival_messages,runnit_private.rival_send_window FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON runnit_private.rival_messages,runnit_private.rival_send_window FROM PUBLIC, anon, authenticated, service_role;
 DO $publication$
 BEGIN
  IF EXISTS(SELECT 1 FROM pg_publication_tables WHERE schemaname='runnit_private'
@@ -69,7 +69,7 @@ BEGIN
  RETURN NULL;
 END
 $purge$;
-REVOKE ALL ON FUNCTION runnit_private.purge_rival_messages() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.purge_rival_messages() FROM PUBLIC, anon, authenticated, service_role;
 CREATE TRIGGER rival_messages_contact_changed AFTER UPDATE ON runnit_private.rival_contacts
  FOR EACH ROW WHEN (OLD.accepted AND (
   NOT NEW.accepted OR NEW.stopped_lo OR NEW.stopped_hi

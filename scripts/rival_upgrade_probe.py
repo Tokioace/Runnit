@@ -29,8 +29,26 @@ BEGIN
  THEN RAISE EXCEPTION 'Isolated partially upgraded 951 fixture required'; END IF;
 END
 $combined_guard$;
-CREATE TEMP TABLE combined_catalog AS TABLE release_catalog_snapshot;
+CREATE TEMP TABLE combined_catalog AS
+ SELECT catalog,(SELECT jsonb_agg(to_jsonb(d) ORDER BY d.oid) FROM pg_default_acl d) AS defaults_before
+ FROM release_catalog_snapshot;
 SAVEPOINT combined_fixture;
+-- Model explicit client grants in addition to PostgreSQL's implicit PUBLIC
+-- EXECUTE. The candidates must revoke these even when PUBLIC is removed.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public, runnit_private
+ GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public, runnit_private
+ GRANT ALL ON TABLES TO anon, authenticated, service_role;
+DO $combined_defaults$
+BEGIN
+ IF (SELECT count(DISTINCT (d.defaclnamespace,d.defaclobjtype)) FROM pg_default_acl d
+     CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+     WHERE d.defaclrole='postgres'::regrole AND a.grantee='service_role'::regrole
+       AND d.defaclnamespace IN ('public'::regnamespace,'runnit_private'::regnamespace)
+       AND (d.defaclobjtype,a.privilege_type) IN (('f','EXECUTE'),('r','SELECT')))<>4
+ THEN RAISE EXCEPTION 'Explicit service defaults not exercised'; END IF;
+END
+$combined_defaults$;
 -- The historical rematch fixture requires this sentinel. All its temporary
 -- objects disappear before the independent narrower rehearsal runs.
 CREATE TEMP TABLE rematch_base AS TABLE release_catalog_snapshot;
@@ -57,6 +75,9 @@ $installed_api$;
 -- Isolated savepoint. Never execute these intentionally broken functions.
 SAVEPOINT incompatible_api;
 GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
+GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO service_role;
+ALTER FUNCTION public.rival_contacts(uuid,text,uuid,uuid) STRICT;
+ALTER FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) STABLE;
 CREATE FUNCTION public.rival_inbox(uuid) RETURNS integer LANGUAGE sql AS 'SELECT 1';
 ALTER FUNCTION public.report_rival_crew(uuid,uuid,uuid,text) RESET search_path;
 DROP FUNCTION public.delete_private_course(uuid,uuid);
@@ -67,11 +88,23 @@ BEGIN
  IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM false
  OR (SELECT function_status FROM combined_api_status) @>
   '{"rival_calendar":"unexpected-grants","rival_inbox":"overloaded",
+    "route_training_slot":"unexpected-grants","rival_contacts":"incompatible",
+    "rival_messages":"incompatible",
     "report_rival_crew":"unsafe-definition","delete_private_course":"incompatible",
     "save_private_course":"missing-signature"}'::jsonb IS NOT TRUE
  THEN RAISE EXCEPTION 'API inventory failed to detect a contract mismatch'; END IF;
 END
 $mismatch$;
+ROLLBACK TO SAVEPOINT incompatible_api;
+REVOKE USAGE ON SCHEMA public FROM PUBLIC, authenticated;
+DO $missing_usage$
+BEGIN
+ IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM false
+ OR (SELECT count(*) FROM combined_api_status, LATERAL jsonb_each_text(function_status)
+     WHERE value='unexpected-grants')<>15
+ THEN RAISE EXCEPTION 'Inventory missed loss of schema usage'; END IF;
+END
+$missing_usage$;
 ROLLBACK TO SAVEPOINT incompatible_api;
 RELEASE SAVEPOINT incompatible_api;
 DO $restored_api$
@@ -89,19 +122,27 @@ BEGIN
  IF (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
  OR EXISTS(SELECT FROM pg_publication_tables WHERE schemaname='runnit_private')
  OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace='runnit_private'::regnamespace
-    AND c.relkind IN ('r','v') AND c.relname ~ '^rival_'
+    AND c.relkind IN ('r','v') AND (c.relname ~ '^rival_' OR c.relname IN ('course_keys','route_training_slots'))
     AND ((c.relkind='r' AND NOT c.relrowsecurity)
       OR EXISTS(SELECT FROM pg_policy WHERE polrelid=c.oid)
       OR EXISTS(SELECT FROM unnest(ARRAY['anon','authenticated','service_role']) AS roles(client_role)
         WHERE has_table_privilege(client_role::name,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
         OR has_any_column_privilege(client_role::name,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))))
+ OR NOT has_table_privilege('authenticated','public.private_courses','SELECT')
+ OR has_table_privilege('authenticated','public.private_courses','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+ OR has_any_column_privilege('authenticated','public.private_courses','INSERT,UPDATE,REFERENCES')
+ OR EXISTS(SELECT FROM unnest(ARRAY['anon','service_role']) AS roles(client_role)
+    WHERE has_table_privilege(client_role::name,'public.private_courses','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+       OR has_any_column_privilege(client_role::name,'public.private_courses','SELECT,INSERT,UPDATE,REFERENCES'))
  OR (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname ~ '^(report_)?rival_')<>12
  OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname ~ '^(report_)?rival_'
     AND (p.proowner<>'postgres'::regrole OR NOT p.prosecdef OR NOT coalesce('search_path=pg_catalog'=ANY(p.proconfig),false)
      OR NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
      OR has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('service_role',p.oid,'EXECUTE')))
  OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace='runnit_private'::regnamespace
-    AND p.proname LIKE '%rival%' AND (p.proowner<>'postgres'::regrole
+    AND (p.proname LIKE '%rival%' OR p.proname LIKE '%crew%'
+         OR p.proname IN ('course_meters','lock_course_owner','lock_race_actor','retire_duel_arrivals'))
+    AND (p.proowner<>'postgres'::regrole
       OR has_function_privilege('anon',p.oid,'EXECUTE')
       OR has_function_privilege('authenticated',p.oid,'EXECUTE')
       OR has_function_privilege('service_role',p.oid,'EXECUTE')))
@@ -291,6 +332,8 @@ RELEASE SAVEPOINT combined_fixture;
 DO $combined_clean$
 BEGIN
  IF (SELECT catalog FROM release_catalog_snapshot) IS DISTINCT FROM (SELECT catalog FROM combined_catalog)
+ OR (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.oid) FROM pg_default_acl d)
+    IS DISTINCT FROM (SELECT defaults_before FROM combined_catalog)
  OR (SELECT evidence FROM partial_beta_rows) IS DISTINCT FROM (SELECT evidence FROM partial_rows_before)
  OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.duel_results)
  OR to_regclass('runnit_private.route_training_slots') IS NOT NULL

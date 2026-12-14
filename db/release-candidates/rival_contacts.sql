@@ -41,7 +41,7 @@ CREATE TABLE runnit_private.rival_contacts (
 );
 CREATE INDEX rival_contacts_hi_idx ON runnit_private.rival_contacts(hi,lo);
 ALTER TABLE runnit_private.rival_contacts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON runnit_private.rival_contacts FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON runnit_private.rival_contacts FROM PUBLIC, anon, authenticated, service_role;
 
 -- The caller may only see previous opponents, never a user directory. Like
 -- runnerHistory, require the two distinct recorded participants and positive
@@ -63,7 +63,7 @@ AS $opponents$
  AND (SELECT count(*) FROM public.duel_results x WHERE x.duel_id=d.id)=2
  GROUP BY r.user_id
 $opponents$;
-REVOKE ALL ON FUNCTION runnit_private.rival_opponents(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.rival_opponents(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- list(NULL,NULL) returns the caller's private state. Mutations echo the
 -- exact opaque peer revision from that list. A stale/denied operation gets
@@ -183,5 +183,5 @@ BEGIN
  RETURN jsonb_build_object('ok',true,'contacts',entries);
 END
 $contacts$;
-REVOKE ALL ON FUNCTION public.rival_contacts(uuid,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.rival_contacts(uuid,text,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.rival_contacts(uuid,text,uuid,uuid) TO authenticated;

@@ -48,6 +48,43 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertEqual(len(expected), 15)
         self.assertEqual(set(expected), functions)
 
+    def test_default_acl_simulation_is_scoped_to_the_disposable_savepoint(self):
+        before, inside = self.sql.split('SAVEPOINT combined_fixture;', 1)
+        inside, after = inside.split('ROLLBACK TO SAVEPOINT combined_fixture;', 1)
+        self.assertIn('FROM pg_default_acl', before)
+        self.assertIn('FROM pg_default_acl', after)
+        self.assertIn('IS DISTINCT FROM (SELECT defaults_before FROM combined_catalog)', after)
+        setup, installed = inside.split('-- Combined probe: route_training_slots.sql', 1)
+        defaults = 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public, runnit_private'
+        for grant in ('EXECUTE ON FUNCTIONS', 'ALL ON TABLES'):
+            self.assertIn(f'{defaults}\n GRANT {grant} TO anon, authenticated, service_role;', setup)
+        for scope in (before, installed, after, BUILDER['partial_rehearsal'](SOURCE, commit=True)):
+            self.assertNotIn(defaults, scope)
+        for name in ('route_training_slots.sql', 'private_courses.sql', *MODULE['ORDER']):
+            raw = (SOURCE / name).read_text()
+            for revoke in re.findall(r'^REVOKE ALL ON [^;]+;', raw, re.M):
+                with self.subTest(name=name, revoke=revoke):
+                    self.assertRegex(revoke, r'\bservice_role\b')
+
+    def test_negative_controls_cover_invocation_and_effective_access(self):
+        inventory = (SOURCE / 'street_contract_preflight.sql').read_text()
+        self.assertIn("pg_catalog.to_regrole('postgres')", inventory)
+        self.assertNotIn('::regrole', inventory)
+        self.assertIn("p.proisstrict OR p.provolatile<>'v'", inventory)
+        self.assertIn("has_schema_privilege('authenticated',p.pronamespace,'USAGE')", inventory)
+        negative = self.sql.split('SAVEPOINT incompatible_api;', 1)[1].split(
+            'RELEASE SAVEPOINT incompatible_api;', 1)[0]
+        calls, usage, end = negative.split('ROLLBACK TO SAVEPOINT incompatible_api;')
+        self.assertIn('ALTER FUNCTION public.rival_contacts(uuid,text,uuid,uuid) STRICT;', calls)
+        self.assertIn('ALTER FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) STABLE;', calls)
+        self.assertIn('GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO service_role;', calls)
+        self.assertIn('"rival_contacts":"incompatible"', calls)
+        self.assertIn('"rival_messages":"incompatible"', calls)
+        self.assertIn('"route_training_slot":"unexpected-grants"', calls)
+        self.assertIn('REVOKE USAGE ON SCHEMA public FROM PUBLIC, authenticated;', usage)
+        self.assertIn("WHERE value='unexpected-grants')<>15", usage)
+        self.assertFalse(end.strip())
+
     def test_exact_candidate_sources_in_order(self):
         self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')})
         self.assertEqual(re.findall(r'^-- Combined probe: (.+)$', self.sql, re.M), list(SOURCES))

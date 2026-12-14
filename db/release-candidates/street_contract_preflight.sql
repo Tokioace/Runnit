@@ -39,12 +39,16 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
    CASE WHEN p.oid IS NULL THEN 'missing-signature'
         WHEN (SELECT count(*) FROM pg_catalog.pg_proc x
               WHERE x.pronamespace=p.pronamespace AND x.proname=p.proname)<>1 THEN 'overloaded'
+        -- Optional arguments are sent as NULL. STRICT suppresses their entire
+        -- call; STABLE or IMMUTABLE cannot perform writes or acquire row locks.
         WHEN p.prokind<>'f' OR p.proretset OR p.prorettype<>e.result_type
+          OR p.proisstrict OR p.provolatile<>'v'
           OR p.pronargdefaults<>e.defaults OR p.proargmodes IS NOT NULL
           OR coalesce(p.proargnames,'{}'::text[]) IS DISTINCT FROM e.arguments THEN 'incompatible'
-        WHEN NOT p.prosecdef OR p.proowner<>'postgres'::regrole
+        WHEN NOT p.prosecdef OR p.proowner IS DISTINCT FROM pg_catalog.to_regrole('postgres')
           OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog'] THEN 'unsafe-definition'
-        WHEN NOT pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
+        WHEN NOT pg_catalog.has_schema_privilege('authenticated',p.pronamespace,'USAGE')
+          OR NOT pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
           OR pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
           OR pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
           OR EXISTS(SELECT FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a

@@ -8,7 +8,7 @@ CREATE TABLE runnit_private.course_keys (
   PRIMARY KEY (user_id,id)
 );
 ALTER TABLE runnit_private.course_keys ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON runnit_private.course_keys FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON runnit_private.course_keys FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE public.private_courses (
   user_id uuid NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE public.private_courses (
 );
 CREATE INDEX private_courses_owner_recent_idx ON public.private_courses(user_id,created_at DESC,id);
 ALTER TABLE public.private_courses ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.private_courses FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.private_courses FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON public.private_courses TO authenticated;
 CREATE POLICY read_own_courses ON public.private_courses FOR SELECT TO authenticated
  USING (user_id=(SELECT auth.uid()) AND (SELECT runnit_session_private.has_live_session()));
@@ -73,7 +73,7 @@ BEGIN
   RETURN total;
 END
 $length$;
-REVOKE ALL ON FUNCTION runnit_private.course_meters(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.course_meters(jsonb) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Serialize only this account's private course mutations. A parent has to
 -- exist when creating its child. Removing that parent later must neither
@@ -94,7 +94,7 @@ BEGIN
   END IF;
 END
 $owner$;
-REVOKE ALL ON FUNCTION runnit_private.lock_course_owner(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.lock_course_owner(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE FUNCTION public.save_private_course(
   p_user_id uuid, p_id uuid, p_name text, p_points jsonb, p_parent_id uuid DEFAULT NULL
@@ -130,7 +130,7 @@ BEGIN
   RETURN p_id;
 END
 $save$;
-REVOKE ALL ON FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.save_private_course(uuid,uuid,text,jsonb,uuid) TO authenticated;
 
 CREATE FUNCTION public.delete_private_course(p_user_id uuid, p_id uuid)
@@ -142,5 +142,5 @@ BEGIN
   RETURN FOUND;
 END
 $remove$;
-REVOKE ALL ON FUNCTION public.delete_private_course(uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.delete_private_course(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.delete_private_course(uuid,uuid) TO authenticated;

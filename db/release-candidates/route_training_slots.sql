@@ -37,7 +37,7 @@ CREATE TABLE runnit_private.route_training_slots (
  CHECK ((binding IS NULL)=(expires_at IS NULL))
 );
 ALTER TABLE runnit_private.route_training_slots ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON runnit_private.route_training_slots FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON runnit_private.route_training_slots FROM PUBLIC, anon, authenticated, service_role;
 
 -- One lock for both entry paths. After waiting, a VOLATILE read under READ
 -- COMMITTED sees the winning transaction and rechecks session revocation.
@@ -55,7 +55,7 @@ BEGIN
  RETURN true;
 END
 $lock$;
-REVOKE ALL ON FUNCTION runnit_private.lock_race_actor() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION runnit_private.lock_race_actor() FROM PUBLIC, anon, authenticated, service_role;
 
 -- Replace only the policy helper, preserving its OID, existing grants, the
 -- 951 compatibility filters, Join/Ready signatures and pending finish paths.
@@ -139,5 +139,5 @@ BEGIN
  RETURN jsonb_build_object('ok',true,'generation',p_generation,'ttl_ms',ttl);
 END
 $training$;
-REVOKE ALL ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO authenticated;
