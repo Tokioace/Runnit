@@ -45,14 +45,35 @@ export async function startAccountSmoke():Promise<void>{
   const storage=createNativeAuthStorage(bridge);
   const legacy=await storage.getItem('sb-runnit-upgrade951-auth-token');
   if(!legacy || JSON.parse(legacy).schema!=='runnit-951-upgrade-v1')throw failure();
+  function rendered(surface:Surface){
+    if(surface==='account-exit' || surface==='account-verify')return true;
+    if(document.visibilityState!=='visible' || document.querySelector('main[role="status"]'))return false;
+    if(surface==='account-home')return !!ready('.sr-action a.aero-cta[href*="distance=60"]');
+    if(surface==='account-sprint'){
+      const art=document.querySelector<HTMLImageElement>('.sr-mode-art');
+      return location.pathname==='/races' && !!ready('.sr-race-setup a.aero-cta') &&
+        !!art?.complete && art.naturalWidth>0 &&
+        document.querySelector('.sr-race-picks[aria-label="Sprintdistanz"] [aria-pressed=true]')?.textContent==='60 m';
+    }
+    return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
+      document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
+      Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'') &&
+        a.querySelector('strong')?.textContent==='12,34 s');
+  }
   async function marker(surface:Surface){
     await document.fonts.ready;
     await wait(350);
+    await until(()=>rendered(surface));
+    for(let i=0;i<3;i++){
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      if(!rendered(surface))throw failure();
+    }
     if(document.visibilityState!=='visible' || localStorage.getItem(key)!==null ||
        sessionStorage.getItem(key)!==null || document.documentElement.scrollWidth>innerWidth ||
        await storage.getItem('sb-runnit-upgrade951-auth-token')!==legacy)throw failure();
     assertOfflineAccount();
     await bridge!.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface});
+    if(!rendered(surface))throw failure();
   }
   const session=await supabase.auth.getSession();
   if(session.error)throw failure();
@@ -113,9 +134,6 @@ export async function startAccountSmoke():Promise<void>{
      picks[1].getAttribute('aria-pressed')!=='true')throw failure();
   await marker('account-sprint');
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
-  await until(()=>location.pathname==='/profile' &&
-    document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
-    Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'') && a.querySelector('strong')?.textContent==='12,34 s'));
   await marker('account-profile');
   const logout=await supabase.auth.signOut({scope:'local'});
   const after=await supabase.auth.getSession();

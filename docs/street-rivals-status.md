@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V220 · Meine Rennen · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V221 · Simulatorbilder · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V220
+## Aktueller Prüfstand V221
+
+[Kontobilder](street-qa.md#simulatorbilder-ab-v221) werden vor dem nächsten Schritt auf Ladezustände geprüft. Die lokale Browserprobe zeigt das wiederhergestellte Konto, den 60-m-Sprint und das Archiv. Die iOS-Aufnahmen des neuen Ablaufs stehen aus.
+
+## V220
 
 [Meine Rennen](street-qa.md#meine-rennen-ab-v220) zeigt persönliche Zeiten und abgeschlossene Duelle im regulären Konto. Der V218-Simulatorlauf hat den technischen Übergang bestanden. Zwei Aufnahmen zeigen den Ladezustand und bleiben zur visuellen Prüfung offen.
 

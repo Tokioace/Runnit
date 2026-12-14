@@ -233,6 +233,13 @@ xcrun() (
         local current="$dir/Library/Caches/runnit-smoke-$(cat restored)-$stage"
         [[ -f "$current.json" && ! -e "$current.captured" ]]
         echo "$stage" >>steps
+        if [[ "$stage" == account-sprint ]]; then
+          if [[ "$FAULT" == spinner || ( "$FAULT" == slow && ! -e stale-frame ) ]]; then
+            touch stale-frame
+            cp spinner.png "$5"
+            exit 0
+          fi
+        fi
         if [[ "$FAULT" == duplicate-home && "$stage" == account-home ]]; then cp home.png "$5"; exit 0; fi
         if [[ "$FAULT" == duplicate-screen && "$stage" == account-profile ]]; then cp account-home.png "$5"; exit 0; fi
         if [[ "$FAULT" == damaged-vault && "$stage" == account-profile ]]; then printf '\002' > "$file"; fi
@@ -245,13 +252,20 @@ xcrun() (
 )
 `;
 
-function fixturePng(tone){
+function fixturePng(tone,solid=false){
  function number(n){const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
  function chunk(name,data){
    const body=Buffer.concat([Buffer.from(name),data]);
    return Buffer.concat([number(data.length),body,number(crc32(body))]);
  }
  const rows=Buffer.alloc(321*568,tone);
+ if(!solid){
+   let seed=tone+1;
+   for(let i=0;i<rows.length;i++){
+     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+     rows[i]=seed>>>24;
+   }
+ }
  for(let y=0;y<568;y++)rows[y*321]=0;
  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),
    chunk('IHDR',Buffer.concat([number(320),number(568),Buffer.from([8,0,0,0,0])])),
@@ -277,6 +291,7 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    }));
    ['intro','home','denied','account-home','account-sprint','account-profile']
      .forEach((name,i)=>writeFileSync(file(name+'.png'),fixturePng(i)));
+   writeFileSync(file('spinner.png'),fixturePng(11,true));
    const env={PATH:process.env.PATH,TMPDIR:cwd,GITHUB_SHA:'a'.repeat(40),RUNNIT_SMOKE_MODE:mode,
      SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951:'1',SIMCTL_CHILD_RUNNIT_SMOKE_ACCOUNT:'verify',FAULT:fault};
    if(account!==undefined)env.RUNNIT_SMOKE_ACCOUNT=account;
@@ -367,6 +382,18 @@ test('separate process restarts verify the 951 session and archive before restor
    assert.equal(screen.width,320);
    assert.equal(screen.height,568);
  }
+});
+
+test('the simulator waits for artwork before acknowledging screenshots and rejects a stuck loader',()=>{
+ const slow=simulate({account:'1',fault:'slow'});
+ assert.equal(slow.status,0);
+ assert.equal(slow.steps.filter(s=>s==='account-sprint').length,2);
+ assert.equal(slow.evidence.screens.length,3);
+ const stuck=simulate({account:'1',fault:'spinner'});
+ assert.notEqual(stuck.status,0);
+ assert.equal(stuck.steps.filter(s=>s==='account-sprint').length,6);
+ assert.equal(stuck.steps.includes('account-profile'),false);
+ assert.equal(stuck.evidence,'');
 });
 
 test('account smoke requires an explicit offline upgrade before simulator creation',()=>{

@@ -242,8 +242,18 @@ def receipt(surface):
             break
     if i!=len(data) or kind!=b'IEND' or not zlib.decompress(compressed):
         raise SystemExit("Incomplete screenshot")
+    if surface.startswith("account-"):
+        # All three account pages have full-bleed artwork. A moving spinner
+        # can produce distinct hashes on a nearly uniform background. Use
+        # normalized compressed bytes per pixel as a cheap rejection filter.
+        # This does not replace visual review or identify the page.
+        if len(zlib.compress(zlib.decompress(compressed), 1))*8 < width*height:
+            raise SystemExit(75)
     return dict(surface=surface,width=width,height=height,sha256=hashlib.sha256(data).hexdigest())
 
+if sys.argv[5] in ("account-home","account-sprint","account-profile"):
+    receipt(sys.argv[5])
+    sys.exit(0)
 offline=sys.argv[2]=="offline"
 if sys.argv[5]=="account":
     previous=json.loads(Path("smoke/result.json").read_text())
@@ -324,11 +334,25 @@ restart_account verify
 verify_nonce="$challenge"
 account_marker "${account_surfaces[@]}"
 restart_account restore
+capture_account() {
+  local surface="$1" attempt status
+  # The WebKit compositor may lag behind the visible DOM. Only retry
+  # low-detail frames, keeping the native marker pending throughout.
+  for attempt in 1 2 3 4 5 6; do
+    xcrun simctl io "$udid" screenshot "smoke/$surface.png" >/dev/null 2>&1
+    if write_report "$surface"; then return 0; else status=$?; fi
+    if [[ "$status" != 75 ]]; then return "$status"; fi
+    echo "Waiting for rendered artwork on $surface"
+    if [[ "$attempt" != 6 ]]; then sleep 1; fi
+  done
+  echo "Account screenshot still lacks artwork on $surface" >&2
+  return 1
+}
 for index in 1 2 3; do
   surface="${account_surfaces[$index]}"
   account_marker "${account_surfaces[@]:$index}"
   require_absent "$account_prefix-account-verify.json"
-  xcrun simctl io "$udid" screenshot "smoke/$surface.png" >/dev/null 2>&1
+  capture_account "$surface"
   require_absent "$account_prefix-${account_surfaces[$((index+1))]}.json"
   require_absent "$account_prefix-$surface.captured"
   touch "$account_prefix-$surface.captured" 2>/dev/null

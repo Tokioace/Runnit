@@ -65,5 +65,5 @@ test('only 951 can establish the SDK session, all later launches require the sam
   assert.match(script,/saved\.refresh_token!==restored\.refresh_token/);
   assert.match(script,/saved\.access_token!==restored\.access_token/);
   assert.match(script,/supabase\.auth\.getUser\(\)[\s\S]*?record\.target_distance_m!==75[\s\S]*?record\.elapsed_ms!==12340[\s\S]*?if\(upgrade\)[\s\S]*?runPreviewSmoke\(bridge/);
-  assert.match(script,/marker\('account-verify'\)[\s\S]*?12,34 s[\s\S]*?marker\('account-profile'\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
+  assert.match(script,/12,34 s[\s\S]*?marker\('account-verify'\)[\s\S]*?marker\('account-profile'\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
 });
