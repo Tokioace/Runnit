@@ -21,7 +21,22 @@ test('visible websocket resubscription requests the existing scoped match recove
   assert.match(recovery, /requestMatchRecoveryRef.current = queue.request;/);
   assert.match(recovery, /if \(requestMatchRecoveryRef.current === queue.request\) \{\s*requestMatchRecoveryRef.current = null;/);
   assert.match(realtime, /\.subscribe\(status => \{\s*if \(!lifetime.isActive\(\) \|\| finishAccountRef.current !== authUser.id\) return;[\s\S]*?if \(status === 'SUBSCRIBED' && document.visibilityState === 'visible'\) \{\s*requestMatchRecoveryRef.current\?\.\(\);\s*\}/);
-  // Unconfirmed withdrawal and resubscription each enqueue one exact read.
+  // Direct matches, unconfirmed withdrawals and resubscriptions each request recovery.
   assert.match(realtime,/unconfirmedRecoveryHintRef.current === row.id[\s\S]*?requestMatchRecoveryRef.current\?\.\(\);/)
-  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 2);
+  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 3);
 });
+
+test('a direct private match requests a scoped read only for its own participants',()=>{
+ const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+ const from=map.indexOf("if (payload.eventType === 'INSERT' && row.status === 'matched'")
+ const to=map.indexOf("if (payload.eventType === 'UPDATE' && row.status === 'matched'",from)
+ assert.ok(from>=0 && to>from)
+ const handle=new Function('payload','row','authUser','requestMatchRecoveryRef',map.slice(from,to))
+ for(const eventType of ['INSERT','UPDATE'])for(const status of ['matched','open','completed']){
+  for(const id of ['host','peer','outside']){
+   let reads=0
+   handle({eventType},{status,host_user_id:'host',challenger_user_id:'peer'},{id},{current:()=>reads++})
+   assert.equal(reads,Number(eventType==='INSERT' && status==='matched' && id!=='outside'))
+  }
+ }
+})

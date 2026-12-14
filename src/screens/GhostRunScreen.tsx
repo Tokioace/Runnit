@@ -1,3 +1,4 @@
+import { readPendingDuelId } from '../lib/pendingDuelFinish';
 import AccountSprintFinish from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
 import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
@@ -472,6 +473,15 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     }
   }, [stopRun, failGpsPreparation]);
 
+  // The current device may still hold the only copy of a duel finish.
+  // Guard both sides of asynchronous preparation and the hand-off at GO.
+  const pendingDuel = () => {
+    if (preview || !user || !readPendingDuelId(user.id)) return false;
+    setRecovery('duel');
+    failGpsPreparation('Eine Zielzeit wartet auf Bestätigung. Prüfe dein Duell vor dem nächsten Sprint.');
+    return true;
+  };
+
   const prepare = async () => {
     if (!user) { setNotice('Zum Speichern und Laufen bitte zuerst anmelden.'); return; }
     setRecovery(null);
@@ -481,6 +491,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (preparingRef.current || !lifetime.current.isActive()) return;
     if (document.visibilityState !== 'visible' ||
         (phaseRef.current !== 'idle' && phaseRef.current !== 'error')) return;
+    if (pendingDuel()) return;
     const isScreenLive = lifetime.current.capture();
     let assertAccount: () => void;
     try { assertAccount = beginAccountMutation(); } catch {
@@ -510,6 +521,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       if (preparationRequestRef.current === request) preparationRequestRef.current = null;
     });
     if (!measurementAccountCurrent(isLive, assertAccount)) return;
+    if (pendingDuel()) return;
     // Only a successful list response can confirm that no duel is active.
     if (duelsError?.code === '401') setRecovery('session');
     else if (!duelsError && Array.isArray(activeDuels) && activeDuels.length) setRecovery('duel');
@@ -694,6 +706,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (needsGhost) return;
     if (!lifetime.current.isActive() || phaseRef.current !== 'ready') return;
     if (!gpsLifetime.current.isActive() || document.visibilityState !== 'visible') return;
+    if (pendingDuel()) return;
     if (expireReadyFix(Date.now())) return;
     if (soundEnabledRef.current) unlockRaceAudio(); // User gesture; do not require sound permission later.
     // Optional native diagnostic preparation; never delay the existing GO clock.
@@ -740,6 +753,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const beginRun = (): boolean => {
     if (!lifetime.current.isActive() || phaseRef.current !== 'countdown') return false;
     if (countdownAt === null || countdownAtRef.current !== countdownAt) return false;
+    if (pendingDuel()) return false;
     if (!gpsLifetime.current.isActive()) {
       failGpsPreparation('GPS-Aufzeichnung beendet. Bitte Sensoren erneut freigeben.');
       return false;

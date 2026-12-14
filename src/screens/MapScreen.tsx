@@ -2010,6 +2010,12 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
 
           // Do not invent a 3-second countdown when the database is only
           // matched. A real start_at is created after BOTH players confirm ready.
+          if (payload.eventType === 'INSERT' && row.status === 'matched' &&
+              (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id)) {
+            // A private pair enters directly without a public lobby. Always
+            // read the authorized row before showing the Ready controls.
+            requestMatchRecoveryRef.current?.();
+          }
           if (payload.eventType === 'UPDATE' && row.status === 'matched') {
             applyMatchedDuel(row);
           }

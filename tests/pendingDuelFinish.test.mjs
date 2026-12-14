@@ -234,3 +234,27 @@ test('unavailable recovery storage blocks new route training',()=>{
  try { assert.equal(hasPendingDuelFinish(userId),true); }
  finally { delete globalThis.window; }
 });
+
+test('Solo and Ghost stop for an unresolved own finish before sensors, after the read and at countdown and GO',()=>{
+ const src=readFileSync(new URL('../src/screens/GhostRunScreen.tsx',import.meta.url),'utf8')
+ const from=src.indexOf('const pendingDuel = () =>')
+ const prepare=src.indexOf('const prepare = async',from)
+ assert.ok(from>=0 && prepare>from)
+ const check=new Function('preview','user','readPendingDuelId','setRecovery','failGpsPreparation',
+   src.slice(from,prepare)+'return pendingDuel()')
+ for(const preview of [false,true])for(const owner of [userId,other]){
+  const calls=[]
+  const blocked=check(preview,{id:owner},id=>id===userId?duelId:null,v=>calls.push(v),v=>calls.push(v))
+  assert.equal(blocked,!preview&&owner===userId)
+  if(blocked){assert.equal(calls[0],'duel');assert.match(calls[1],/Zielzeit/)}
+  else assert.deepEqual(calls,[])
+ }
+ for(const [before,after] of [['const prepare = async','requestRaceMotionPermission()'],
+   ['const { data: activeDuels','navigator.geolocation.watchPosition('],
+   ['const beginCountdown =','nativePreparation.current?.prepare()'],['const beginRun =','primeGpsSprint(']]){
+   const start=src.indexOf(before,prepare)
+   const end=src.indexOf(after,start)
+   assert.ok(start>=0 && end>start)
+   assert.match(src.slice(start,end),/if \(pendingDuel\(\)\) return(?: false)?;/)
+ }
+})
