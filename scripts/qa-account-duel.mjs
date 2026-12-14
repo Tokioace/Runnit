@@ -127,8 +127,11 @@ async function exerciseDuels(browser,root,output) {
   // Run both clients against one shared contact state. A separate negative
   // run simulates a revoked contact instead of inventing asymmetric consent.
   const accepted=process.env.STREET_QA_REMATCH_BLOCKED!=='1'
-  for (const distance of (accepted?[75,50,60,100]:[100])) {
-    const paired = distance === 100
+  // STREET_QA_DUEL_60=1 isolates the two-account 60 m race. Keep the default
+  // 60 m abort case intact and use a separate output directory for this run.
+  const paired60=process.env.STREET_QA_DUEL_60==='1'
+  for (const distance of (paired60?[60]:accepted?[75,50,60,100]:[100])) {
+    const paired = paired60 || distance === 100
     const results = new Map()
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
@@ -142,12 +145,16 @@ async function exerciseDuels(browser,root,output) {
       const token='header.'+Buffer.from(JSON.stringify({sub:actor,session_id})).toString('base64url')+'.sig'
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
-      let planning=false
+      const recovery=new Set()
+      let planning=false, ranking=false, rankingReads=0
       page.on('pageerror', e=>failures.push(e.message))
       await page.routeWebSocket('**/*', socket=>socket.close())
       // Optional negative run. One interrupted participant still finishes,
       // but their own summary cannot support a full replay.
       const interrupt=paired && actor===peer && process.env.STREET_QA_REPLAY_GAP==='1'
+      // Allow time for the first runner's lost response and subsequent
+      // authenticated read before the shorter race is complete.
+      const speed=actor===host?8:paired60?5:6
       await page.addInitScript(([user,token,denied,speed,interrupt])=>{
         localStorage.setItem('sb-runnit-preview-auth-token', JSON.stringify({
           access_token:token,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,user
@@ -175,7 +182,7 @@ async function exerciseDuels(browser,root,output) {
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[user,token,distance===50,actor===host?8:6,interrupt])
+      },[user,token,distance===50,speed,interrupt])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -183,17 +190,45 @@ async function exerciseDuels(browser,root,output) {
           if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(()=>route.abort())
         }
         if (url.origin==='https://runnit-preview.invalid' && req.headers().authorization==='Bearer '+token) {
+          if (paired60 && path.startsWith('/rest/v1/') && req.headers()['x-client-info']!=='runnit/sprint-60-v1')
+            failures.push('Missing client capability on '+path)
+          if (ranking && req.method()==='GET') {
+            if(path==='/rest/v1/users' && url.searchParams.get('id')==='eq.'+actor)
+              return route.fulfill({json:[{id:actor,leaderboard_opt_in:actor===host}]})
+            if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
+                url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
+          }
           if (req.method()==='GET') {
             if (paired && path==='/auth/v1/user') {
               if(duel.status!=='completed')failures.push('Premature contact lookup')
               reads.push('auth')
               return route.fulfill({json:user})
             }
-            if (path==='/rest/v1/duels') return route.fulfill({json:
-              url.searchParams.get('id')==='eq.'+duel.id || (url.searchParams.get('status')==='eq.matched' && duel.status==='matched') ? [duel] : []})
+            if (path==='/rest/v1/duels') {
+              const exact=url.searchParams.get('id')==='eq.'+duel.id
+              const matched=url.searchParams.get('status')==='eq.matched'
+              if (paired60 && matched) {
+                if (url.searchParams.get('or')!=='(host_user_id.eq.'+actor+',challenger_user_id.eq.'+actor+')' ||
+                    url.searchParams.get('limit')!=='1') failures.push('Unscoped match recovery')
+                if(duel.status==='matched')recovery.add('matched')
+              }
+              if (paired60 && exact && duel.status==='completed') recovery.add('completed')
+              return route.fulfill({json:exact || (matched && duel.status==='matched') ? [duel] : []})
+            }
             if (path==='/rest/v1/users') return route.fulfill({json:[host,peer].map(id=>({id,username:names[id]}))})
           }
           if (req.method()==='POST') {
+            if(ranking && path==='/rest/v1/rpc/list_beta_runnit_records'){
+              const args=req.postDataJSON()
+              if(args.p_limit!==100 || args.p_distance_m!==60 || args.p_metric!=='times' ||
+                 Object.keys(args).length!==3 || duel.status!=='completed' || results.size!==2)
+                failures.push('Unexpected post-finish ranking request')
+              rankingReads++
+              // An account can appear in the private finish pair without
+              // consenting to public results. The server returns one row.
+              return route.fulfill({json:[{rank_position:1,user_id:host,username:names[host],
+                metric_value:results.get(host).time_ms,races_count:1,wins_count:1}]})
+            }
             if(paired && ['/rest/v1/rpc/rival_contacts','/rest/v1/rpc/rival_duel_plans'].includes(path)){
               try{
                 assert.equal(duel.status,'completed')
@@ -223,8 +258,11 @@ async function exerciseDuels(browser,root,output) {
             }
             if (['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path)) return route.fulfill({json:[]})
             if (path==='/rest/v1/rpc/duel_server_clock') return route.fulfill({json:Date.now()})
-            if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id)
+            if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id) {
+              if (paired60 && results.size===1 && results.has(actor)) recovery.add('receipt')
+              if (paired60 && results.size===2) recovery.add('pair')
               return route.fulfill({json:[...results.values()]})
+            }
             mutations.push(path)
             if (req.postDataJSON().p_duel_id===duel.id) {
               if (path==='/rest/v1/rpc/ready_for_duel' && (paired || distance===60)) {
@@ -237,6 +275,9 @@ async function exerciseDuels(browser,root,output) {
                 const {p_time_ms:time_ms,p_distance_m:distance_m} = req.postDataJSON()
                 if (results.has(actor) || !Number.isInteger(time_ms) || time_ms<=0 || Date.now()<Date.parse(duel.start_at))
                   failures.push('Invalid or duplicate finish')
+                // The confirming GPS fix can be beyond the target line.
+                if (paired60 && (!Number.isFinite(distance_m) || distance_m<distance))
+                  failures.push('Missing or short GPS finish')
                 results.set(actor,{user_id:actor,username:names[actor],time_ms,distance_m})
                 if (results.size===2) duel.status='completed'
                 // Simulate a lost response after committing the first time.
@@ -258,6 +299,7 @@ async function exerciseDuels(browser,root,output) {
       try {
         await page.goto(origin+'/map?distance='+distance,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
+        if(paired60)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · 60 m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
         if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
         await capture('lobby')
@@ -289,6 +331,8 @@ async function exerciseDuels(browser,root,output) {
             const title=result.locator('.st-verdict h2#duel-finish-title')
             await title.waitFor({timeout:15000})
             assert.equal(results.size,2)
+            if(paired60)assert.deepEqual(recovery,new Set(actor===host
+              ? ['matched','receipt','completed','pair'] : ['matched','completed','pair']))
             const mine=results.get(actor).time_ms
             const rival=results.get(actor===host?peer:host).time_ms
             const pair=duelComparison(mine,rival)
@@ -319,7 +363,7 @@ async function exerciseDuels(browser,root,output) {
             const primary=result.locator('.st-duo > button.aero-cta')
             const action=primary.filter({hasText:accepted?/Revanche/i:/Zur Karte/i})
             await action.waitFor()
-            if(accepted)assert.equal(await action.getAttribute('aria-label'),'Revanche mit '+names[other]+' über 100 m planen')
+            if(accepted)assert.equal(await action.getAttribute('aria-label'),'Revanche mit '+names[other]+' über '+distance+' m planen')
             for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
               await page.setViewportSize({width,height})
               await finish.evaluate(async el=>{
@@ -375,12 +419,16 @@ async function exerciseDuels(browser,root,output) {
             }
             await action.click()
             await finish.waitFor({state:'hidden'})
+            if(paired60)assert.deepEqual(await page.evaluate(id=>[
+              localStorage.getItem('runnit:active-duel:v1:'+id),
+              localStorage.getItem('runnit:pending-finish:v1:'+id)
+            ],actor),[null,null])
             if(accepted){
               const planner=page.locator('.account-plans')
               await planner.locator('form').waitFor()
               assert.equal(page.url(),origin+'/rivals?tab=contacts&plan=1')
               assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
-              assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),['100 m'])
+              assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),[distance+' m'])
               assert.equal(await planner.locator('input[type=datetime-local]').inputValue(),'')
               assert.ok(await planner.getByRole('button',{name:/^Anfrage senden$/i}).isDisabled())
               await capture('rematch')
@@ -388,6 +436,19 @@ async function exerciseDuels(browser,root,output) {
               assert.doesNotMatch(JSON.stringify(navigation),/[a-f0-9]{8}-[a-f0-9]{4}-|AeroPilot|NeonRush|NorthWing/i)
               assert.deepEqual(reads.filter(step=>step==='plans'),['plans'])
             }else assert.equal(await page.locator('.account-plans').count(),0)
+            if(paired60 && accepted){
+              ranking=true
+              await page.goto(origin+'/leaderboard?distance=60&all=1')
+              const board=page.locator('.account-rankings')
+              const rows=board.locator('.soc-row .soc-line[data-rank]')
+              await rows.first().waitFor()
+              assert.equal(rankingReads,1)
+              assert.equal(await rows.count(),1)
+              assert.match(await rows.first().textContent(),/AeroPilot/)
+              assert.doesNotMatch(await rows.first().textContent(),/NeonRush/)
+              assert.equal(await board.locator('.soc-tabs button[aria-pressed="true"]').filter({hasText:/^60\s*m$/i}).count(),1)
+              await capture('rankings')
+            }
             assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
             assert.deepEqual(failures,[])
             console.log(distance,names[actor],'ok')
