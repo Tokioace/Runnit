@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {closeSync,existsSync,mkdirSync,mkdtempSync,openSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {crc32,deflateSync} from 'node:zlib';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('native shell uses local bundled app and exact matched runtime versions',()=>{
  const c=JSON.parse(read('native/ios-preview/capacitor.config.json'));
@@ -74,7 +78,7 @@ test('only the disposable offline simulator requires native location denial and 
  const vault=read('native/ios-preview/RunnitSessionVault.swift');
  const sensor=read('native/ios-preview/RunnitSensorProbe.swift');
  const smoke=read('src/lib/nativePreviewSmoke.ts');
- assert.match(script,/simctl install[\s\S]*denied=0\s+if \[\[ "\$RUNNIT_SMOKE_MODE" == offline \]\]; then[\s\S]*simctl privacy "\$udid" revoke location "\$bundle"\s+denied=1\s+surfaces\+=\(denied\)\s+fi/);
+ assert.match(script,/simctl install[\s\S]*denied=0\s+if \[\[ "\$RUNNIT_SMOKE_MODE" == offline \]\]; then[\s\S]*simctl privacy "\$udid" revoke location "\$bundle" >\/dev\/null 2>&1\s+denied=1\s+surfaces\+=\(denied\)\s+fi/);
  assert.doesNotMatch(script,/simctl privacy .*grant|simctl location /);
  assert.match(script,/SIMCTL_CHILD_RUNNIT_SMOKE_DENIED="\$denied"/);
  assert.match(script,/if offline:\s+screens.append\(receipt\("denied"\)\)/);
@@ -87,6 +91,185 @@ test('only the disposable offline simulator requires native location denial and 
  assert.match(smoke,/VITE_SUPABASE_URL==='https:\/\/runnit-preview\.invalid'&&\s+import.meta.env.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key'/);
  assert.doesNotMatch(smoke,/\bfetch\(|\.geolocation\b|\.startProbe\(|'startProbe'|localClient/);
  assert.doesNotMatch(read('src/screens/NativeSensorScreen.tsx'),/\bfetch\(|supabase|localClient|\.geolocation\b/);
+});
+
+// Run the real Bash and Python checks against a disposable simctl double.
+// Its second install relocates the container, just as iOS may do on update.
+// This tests harness behavior only. CI still needs an actual Apple simulator.
+const simulatorDouble=String.raw`
+uname() { echo Darwin; }
+sleep() { :; }
+xcrun() (
+  set +u
+  [[ "$1" == simctl ]]
+  local dir="$PWD/private-device-data" n="$SIMCTL_CHILD_RUNNIT_SMOKE_NONCE"
+  [[ ! -d "$dir-new" ]] || dir="$dir-new"
+  local file="$dir/Library/Application Support/RunnitAuth/installation-v1"
+  local prefix="$dir/Library/Caches/runnit-smoke-$n"
+  case "$2" in
+    list)
+      if [[ "$3" == runtimes ]]; then
+        echo '{"runtimes":[{"version":"26.0","isAvailable":true,"identifier":"runtime.iOS-26"}]}'
+      else
+        echo '{"devicetypes":[{"productFamily":"iPhone","identifier":"phone","name":"iPhone 17"}]}'
+      fi ;;
+    create) echo private-simulator; echo created >>steps ;;
+    boot|bootstatus) [[ "$3" == private-simulator ]] ;;
+    install)
+      [[ "$3" == private-simulator ]]
+      if [[ "$4" == "$RUNNIT_951_APP" ]]; then
+        echo predecessor >>steps
+      else
+        [[ "$4" == derived/Build/Products/Debug-iphonesimulator/App.app ]]
+        echo candidate >>steps
+        if [[ -n "$RUNNIT_951_APP" ]]; then
+          [[ -f terminated && -f "$file" ]]
+          if [[ "$FAULT" == replaced ]]; then touch -t 200001010000 "$file"; fi
+          if [[ "$FAULT" == lost ]]; then mv "$file" "$file.lost"; fi
+          mv "$dir" "$dir-new"
+          dir="$dir-new"
+        fi
+      fi
+      mkdir -p "$dir/Library/Caches" "$dir/Library/Application Support/RunnitAuth"
+      echo private-install >&2 ;;
+    get_app_container)
+      [[ "$3" == private-simulator && "$4" == app.runnit.ios && "$5" == data ]]
+      echo "$dir" ;;
+    privacy) [[ "$4" == revoke && "$5" == location && "$6" == app.runnit.ios ]]; echo denied >>steps ;;
+    launch)
+      [[ "$n" =~ ^[0-9a-f]{32}$ ]]
+      echo "private-launch $n"
+      if [[ -n "$RUNNIT_951_APP" && ! -f terminated ]]; then
+        [[ "$3" == private-simulator && "$4" == app.runnit.ios && -z "$SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951" ]]
+        echo seed >>steps
+        printf '\001' > "$file"
+        echo "$n" >previous
+        if [[ "$FAULT" == stale ]]; then n=stale; fi
+        echo "{\"schema\":\"runnit-ios-smoke-v1\",\"welcome\":true,\"sensorBridge\":true,\"vaultRoundTrip\":true,\"nonce\":\"$n\"}" >"$prefix.json"
+      else
+        [[ "$3" == --terminate-running-process && "$4" == private-simulator && "$5" == app.runnit.ios ]]
+        local extra="" schema=v2 stages="intro home"
+        if [[ "$RUNNIT_SMOKE_MODE" == offline ]]; then
+          [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_DENIED" == 1 ]]
+          schema=v3; stages="intro home denied"
+        else
+          [[ "$SIMCTL_CHILD_RUNNIT_SMOKE_DENIED" == 0 ]]
+        fi
+        if [[ -n "$RUNNIT_951_APP" ]]; then
+          [[ "$n" != "$(cat previous)" && "$SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951" == 1 ]]
+          schema=v4; extra=',"upgrade951":true'
+        else
+          [[ -z "$SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951" ]]
+        fi
+        echo "$schema" >>steps
+        for stage in $stages; do
+          if [[ "$FAULT" == downgrade && "$stage" == home ]]; then schema=v3; extra=""; fi
+          if [[ "$FAULT" == numeric && "$stage" == denied ]]; then extra=',"upgrade951":1'; fi
+          if [[ "$stage" == denied ]]; then extra="$extra,\"locationAuthorization\":\"denied\""; fi
+          echo "{\"schema\":\"runnit-ios-smoke-$schema\",\"nonce\":\"$n\",\"sensorBridge\":true,\"vaultRoundTrip\":true,\"surface\":\"$stage\"$extra}" >"$prefix-$stage.json"
+        done
+      fi ;;
+    terminate) [[ "$3" == private-simulator && "$4" == app.runnit.ios ]]; touch terminated; echo terminated >>steps ;;
+    io)
+      [[ "$4" == screenshot ]]
+      if [[ "$FAULT" == corrupt && "$5" == smoke/intro.png ]]; then printf '\002' > "$file"; fi
+      [[ "$5" == smoke/failure.png ]] || cp "$(basename "$5")" "$5" ;;
+    spawn) echo 'RUNNIT_SMOKE private-device-data'; echo 'private-id RUNNIT_SMOKE sensor ping' ;;
+    shutdown|delete) echo "$2" >>steps ;;
+    *) exit 1 ;;
+  esac
+)
+`;
+
+function fixturePng(tone){
+ function number(n){const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
+ function chunk(name,data){
+   const body=Buffer.concat([Buffer.from(name),data]);
+   return Buffer.concat([number(data.length),body,number(crc32(body))]);
+ }
+ const rows=Buffer.alloc(321*568,tone);
+ for(let y=0;y<568;y++)rows[y*321]=0;
+ return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),
+   chunk('IHDR',Buffer.concat([number(320),number(568),Buffer.from([8,0,0,0,0])])),
+   chunk('IDAT',deflateSync(rows)),chunk('IEND',Buffer.alloc(0))]);
+}
+
+const pinned951='42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5';
+function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',source=pinned951,bundle='app.runnit.ios'}={}){
+ const cwd=mkdtempSync(join(tmpdir(),'runnit-upgrade-'));
+ const file=name=>join(cwd,name);
+ const previous=file('isolated 951/App.app');
+ function app(path,identifier,version,build){
+   mkdirSync(join(path,'public'),{recursive:true});
+   const info={CFBundleIdentifier:identifier,CFBundleShortVersionString:version,CFBundleVersion:build};
+   const entries=Object.entries(info).map(([key,value])=>'<key>'+key+'</key><string>'+value+'</string>').join('');
+   writeFileSync(join(path,'Info.plist'),'<plist version="1.0"><dict>'+entries+'</dict></plist>');
+ }
+ try{
+   app(previous,bundle,'1.0',old);
+   app(file('derived/Build/Products/Debug-iphonesimulator/App.app'),'app.runnit.ios','1.1',next);
+   writeFileSync(join(previous,'public/upgrade-951-source.json'),JSON.stringify({
+     schema:'runnit-ios-upgrade-source-v1',commit:source,webInstrumented:true,
+   }));
+   ['intro','home','denied'].forEach((name,i)=>writeFileSync(file(name+'.png'),fixturePng(i)));
+   const env={PATH:process.env.PATH,TMPDIR:cwd,GITHUB_SHA:'a'.repeat(40),RUNNIT_SMOKE_MODE:mode,
+     SIMCTL_CHILD_RUNNIT_SMOKE_UPGRADE_951:'1',FAULT:fault};
+   if(upgrade)env.RUNNIT_951_APP=previous;
+   const log=openSync(file('log'),'wx',0o600);
+   let result;
+   try{
+     result=spawnSync('bash',['-c',simulatorDouble+read('scripts/smoke-ios-preview.sh')],
+       {cwd,env,stdio:['ignore',log,log],timeout:15000});
+   }finally{closeSync(log)}
+   assert.equal(result.error?.code,undefined);
+   const get=name=>existsSync(file(name))?readFileSync(file(name),'utf8'):'';
+   const report=get('smoke/result.json');
+   assert.ok(!/private-|[a-f0-9]{32}|runnit-smoke-/i.test(get('log')+get('smoke/native-stages.log')));
+   assert.ok(!/private-|nonce|[a-f0-9]{8}-[a-f0-9]{4}-/i.test(report));
+   return {status:result.status,steps:get('steps').trim().split('\n').filter(Boolean),report:report&&JSON.parse(report)};
+ }finally{rmSync(cwd,{recursive:true,force:true})}
+}
+
+test('offline simulator overlays the pinned predecessor in place before the three v4 receipts',()=>{
+ const script=read('scripts/smoke-ios-preview.sh');
+ assert.doesNotMatch(script,/simctl (?:uninstall|erase)|simctl privacy .*reset/);
+ const {status,steps,report}=simulate();
+ assert.equal(status,0);
+ assert.deepEqual(steps,['created','predecessor','seed','terminated','candidate','denied','v4','shutdown','delete']);
+ assert.equal(report.schema,'runnit-ios-smoke-v4');
+ assert.equal(report.upgrade951,true);
+ assert.equal(report.sourceCommit,pinned951);
+ assert.equal(report.commit,'a'.repeat(40));
+ assert.equal(report.locationAuthorization,'denied');
+ assert.deepEqual(report.screens.map(s=>s.surface),['intro','home','denied']);
+});
+test('ordinary offline and synthetic launches never claim predecessor evidence',()=>{
+ for(const mode of ['offline','synthetic']){
+   const {status,steps,report}=simulate({mode,upgrade:false});
+   assert.equal(status,0);
+   assert.deepEqual(steps,['created','candidate',...mode==='offline'?['denied','v3']:['v2'],'shutdown','delete']);
+   assert.equal(report.schema,mode==='offline'?'runnit-ios-smoke-v3':'runnit-ios-smoke-v2');
+   assert.equal('upgrade951' in report,false);
+   assert.equal('sourceCommit' in report,false);
+ }
+});
+test('wrong mode, source receipt, bundle or build prevents simulator creation',()=>{
+ for(const config of [{mode:'synthetic'},{source:'a'.repeat(40)},{bundle:'app.invalid'},{old:'952'},{next:'951'},{next:'952.1'}]){
+   const {status,steps,report}=simulate(config);
+   assert.notEqual(status,0);
+   assert.deepEqual(steps,[]);
+   assert.equal(report,'');
+ }
+});
+test('stale 951 evidence, changed vault installation or invalid later evidence fails closed and cleans up',()=>{
+ for(const fault of ['stale','lost','replaced','corrupt','downgrade','numeric']){
+   const {status,steps,report}=simulate({fault});
+   assert.notEqual(status,0,fault);
+   assert.equal(steps.includes('candidate'),fault!=='stale',fault);
+   assert.equal(steps.includes('v4'),['corrupt','downgrade','numeric'].includes(fault),fault);
+   assert.deepEqual(steps.slice(-2),['shutdown','delete']);
+   assert.equal(report,'');
+ }
 });
 
 test('native dependency graph is committed, integrity checked and never regenerated during CI',()=>{

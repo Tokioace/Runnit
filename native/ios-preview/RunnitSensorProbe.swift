@@ -329,6 +329,10 @@ public class RunnitSensorProbe: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         RunnitPreviewSmoke.trace("sensor ping")
         guard RunnitPreviewSmoke.nonce() != nil else { call.reject("Preview smoke disabled"); return }
         // Intentionally do not access CLLocationManager or motion permissions.
+        if RunnitPreviewSmoke.upgrade951 {
+            call.resolve(["ready": true, "upgrade951": true])
+            return
+        }
         call.resolve(["ready": true])
     }
 

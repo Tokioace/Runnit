@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V202 · Privates Postfach · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V203 · Simulator-Upgrade aus Build 951 · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V202
+## Aktueller Prüfstand V203
+
+Der [Simulatorlauf für V201 und der neue Upgrade-Test](street-qa.md#simulator-und-speicherwechsel-ab-v203) sind getrennt dokumentiert. Der erste Lauf bestätigt die Reaktion auf verweigerten Standort. Für das Update im selben Simulator sind bislang die lokalen Prüfungen grün. Geräte-, Konto- und TestFlight-Abnahme bleiben offen.
+
+## Prüfstand V202
 
 [Postfach und Lesepositionen](street-qa.md#privates-postfach-ab-v202) im regulären Einstieg mit Testkonten geprüft. Die Glocke führt zum Kontaktbereich. Eine frühere Nachricht lässt sich auch nach 30 eigenen Antworten als gelesen erfassen. Der Serverkandidat ist auf der produktiven Datenbank nicht installiert.
 

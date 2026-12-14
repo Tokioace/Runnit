@@ -215,6 +215,23 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
         guard let nonce = RunnitPreviewSmoke.nonce() else { call.reject("Preview smoke disabled"); return }
         guard let surface = call.getString("surface") else { call.reject("Unknown preview surface"); return }
         #if DEBUG && targetEnvironment(simulator)
+        if RunnitPreviewSmoke.upgrade951 && (surface == "intro" || surface == "home") {
+            DispatchQueue.main.async {
+                guard UIApplication.shared.applicationState == .active,
+                      RunnitPreviewSmoke.denialStage == .initial,
+                      self.bridge?.webView?.url?.absoluteString == "capacitor://localhost/" + surface
+                else { call.reject("Unexpected upgrade surface"); return }
+                if surface == "intro" {
+                    guard !RunnitPreviewSmoke.upgradeVerified, call.getBool("upgrade951") == true
+                    else { call.reject("Missing upgrade readback"); return }
+                    RunnitPreviewSmoke.upgradeVerified = true
+                } else if !RunnitPreviewSmoke.upgradeVerified {
+                    call.reject("Upgrade intro required"); return
+                }
+                self.writePreviewMarker(call, surface: surface, nonce: nonce)
+            }
+            return
+        }
         if surface == "denied" {
             DispatchQueue.main.async {
                 guard RunnitPreviewSmoke.checkDenial, RunnitPreviewSmoke.denialStage == .observed,
@@ -241,6 +258,10 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
                 "surface": surface,
                 "sensorBridge": true, "vaultRoundTrip": true
             ]
+            if RunnitPreviewSmoke.upgrade951 {
+                marker["schema"] = "runnit-ios-smoke-v4"
+                marker["upgrade951"] = true
+            }
             if surface == "denied" { marker["locationAuthorization"] = "denied" }
             let data = try JSONSerialization.data(withJSONObject: marker)
             let prefix = "runnit-smoke-" + nonce + "-" + surface
@@ -339,7 +360,15 @@ enum RunnitPreviewSmoke {
     #if DEBUG && targetEnvironment(simulator)
     enum DenialStage { case initial, armed, observed, finished }
     @MainActor static var denialStage = DenialStage.initial
+    @MainActor static var upgradeVerified = false
     #endif
+    static var upgrade951: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        return checkDenial && ProcessInfo.processInfo.environment["RUNNIT_SMOKE_UPGRADE_951"] == "1"
+        #else
+        return false
+        #endif
+    }
     static var checkDenial: Bool {
         #if DEBUG && targetEnvironment(simulator)
         return nonce() != nil && ProcessInfo.processInfo.environment["RUNNIT_SMOKE_DENIED"] == "1"

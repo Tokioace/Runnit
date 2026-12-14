@@ -1,7 +1,10 @@
 import {createNativeAuthStorage} from './nativeAuthStorage.ts';
 import {isBundledIosLocation} from './authRedirect.ts';
+import {readActiveDuelId} from './activeDuelStorage.ts';
+import {parsePendingFinish,readPendingDuelId} from './pendingDuelFinish.ts';
+import {getEffectsVolume} from './arcadeRaceAudio.ts';
 
-type Bridge = Parameters<typeof createNativeAuthStorage>[0];
+type Bridge = {nativePromise(plugin:string,method:string,options:Record<string,string|boolean>):Promise<unknown>};
 const key='sb-runnit-preview-smoke-auth-token';
 const payload='synthetic-simulator-smoke-v1';
 
@@ -109,11 +112,47 @@ async function checkDeniedLocation():Promise<void>{
  await waitForSensor(true);
 }
 
+// The old installation alone creates these synthetic records. The random
+// duel ID must still correlate the original Keychain and WebView stores.
+// Do not use the recovery sweep or its destructive invalid-record cleanup.
+async function verifyUpgrade951(storage:ReturnType<typeof createNativeAuthStorage>):Promise<void>{
+ const vaultKey='sb-runnit-upgrade951-auth-token';
+ const owner='00000000-0000-4000-8000-000000000951';
+ const other='00000000-0000-4000-8000-000000000952';
+ const failed=()=>new Error('Unconfirmed simulator upgrade');
+ try{
+   const vault=JSON.parse(await storage.getItem(vaultKey)??'null');
+   if(!vault||Object.keys(vault).sort().join(',')!=='duelId,schema,startedAt,userId'||
+      vault.schema!=='runnit-951-upgrade-v1'||vault.userId!==owner||
+      typeof vault.duelId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(vault.duelId)||
+      vault.duelId===owner||vault.duelId===other||!Number.isSafeInteger(vault.startedAt)||
+      Date.now()-vault.startedAt<30000)throw failed();
+   const local=window.localStorage;
+   if(local.getItem(vaultKey)!==null||window.sessionStorage.getItem(vaultKey)!==null||
+      local.getItem('runnit:sfx-volume')!=='0.37'||getEffectsVolume()!==.37||
+      readActiveDuelId(owner)!==vault.duelId||readPendingDuelId(owner)!==vault.duelId||
+      readActiveDuelId(other)!==null||readPendingDuelId(other)!==null||
+      local.getItem('runnit:active-duel:v1:'+other)!==null||
+      local.getItem('runnit:pending-finish:v1:'+other)!==null)throw failed();
+   const raw=JSON.parse(local.getItem('runnit:pending-finish:v1:'+owner)??'null');
+   const finish=parsePendingFinish(raw,owner,vault.duelId);
+   if(!finish||Object.keys(raw).sort().join(',')!=='duelId,startedAt,targetDistanceM,timeMs,userId'||
+      finish.startedAt!==vault.startedAt||finish.timeMs!==12900||finish.targetDistanceM!==75||
+      parsePendingFinish(raw,other,vault.duelId)!==null)throw failed();
+ }catch{
+   // Never surface parser fragments, storage values or bridge exceptions.
+   throw failed();
+ }
+}
+
 /** No permissions requested. The native nonce check precedes all UI work. */
-export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEntry,offlineCheck?:()=>Promise<void>):Promise<void>{
+export async function runPreviewSmoke(bridge:Bridge,probe=waitForEntry,offlineCheck?:()=>Promise<void>):Promise<void>{
  const ping=await bridge.nativePromise('RunnitSensorProbe','previewPing',{});
  if(!ping||typeof ping!=='object'||!('ready' in ping)||ping.ready!==true)
    throw new Error('Preview sensor bridge not ready');
+ const upgrade='upgrade951' in ping;
+ if(upgrade&&(ping.upgrade951!==true||typeof offlineCheck!=='function'||
+    Object.keys(ping).sort().join(',')!=='ready,upgrade951'))throw new Error('Offline simulator upgrade required');
  const storage=createNativeAuthStorage(bridge);
  try{
    await storage.setItem(key,payload);
@@ -122,10 +161,12 @@ export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEn
    await storage.removeItem(key);
  }
  if(await storage.getItem(key)!==null)throw new Error('Preview vault removal mismatch');
+ if(upgrade)await verifyUpgrade951(storage);
  const entry=await probe();
+ if(upgrade&&(entry.surface!=='intro'||!entry.action.isConnected))throw new Error('Missing simulator upgrade intro');
  if(entry.surface==='intro'){
    // Swift resolves only after the simulator has saved the intro screenshot.
-   await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'intro'});
+   await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',upgrade?{surface:'intro',upgrade951:true}:{surface:'intro'});
    if(!entry.action.isConnected)throw new Error('Intro disappeared');
    entry.action.click();
    if((await probe()).surface!=='home')throw new Error('Start did not open Home');
@@ -135,7 +176,7 @@ export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEn
    if(!offlineCheck)throw new Error('Offline simulator required');
    await offlineCheck();
    await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'denied'});
- }
+ }else if(upgrade)throw new Error('Missing simulator upgrade denial check');
 }
 export function shouldRunPreviewSmoke(enabled:unknown,href:string):boolean{
  return enabled==='true'&&isBundledIosLocation(href);

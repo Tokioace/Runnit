@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {getEffectsVolume,setEffectsVolume} from '../src/lib/arcadeRaceAudio.ts';
 import {runPreviewSmoke,shouldRunPreviewSmoke,streetEntry,sensorEntry} from '../src/lib/nativePreviewSmoke.ts';
 test('smoke enabled only by explicit preview flag on bundled origin',()=>{
  assert.equal(shouldRunPreviewSmoke('true','capacitor://localhost/'),true);
@@ -152,4 +153,154 @@ test('both Street routes require visible artwork, hit target, viewport fit and l
  const home=surfaceFixture('/home');
  home.root.querySelectorAll=()=>[50,75,100].map(d=>({getAttribute:()=>d+' Meter'}));
  assert.equal(streetEntry(home.view),null);
+});
+
+// The old build's frozen wire format. No call to the new application's
+// writers may repair a missing vault or WebView record during the check.
+const originalKey='sb-runnit-upgrade951-auth-token';
+const roundTripKey='sb-runnit-preview-smoke-auth-token';
+const userId='00000000-0000-4000-8000-000000000951';
+const other='00000000-0000-4000-8000-000000000952';
+const duelId='766a3d21-bd91-4951-8417-12daeb88ba95';
+const active='runnit:active-duel:v1:';
+const pending='runnit:pending-finish:v1:';
+const sound='runnit:sfx-volume';
+
+function upgradeFixture(t){
+ const previous=globalThis.window;
+ const saved=getEffectsVolume();
+ const now=1_800_000_000_000;
+ t.mock.method(Date,'now',()=>now);
+ const startedAt=now-30000;
+ const fixture={schema:'runnit-951-upgrade-v1',userId,duelId,startedAt};
+ const finish={userId,duelId,startedAt,timeMs:12900,targetDistanceM:75};
+ const original=new Map([[active+userId,duelId],[pending+userId,JSON.stringify(finish)],[sound,'0.37']]);
+ const calls=[],markers=[],writes=[];
+ let temporary=null;
+ const failWrite=()=>{writes.push(true);throw Error('Upgrade fixture is read-only');};
+ const localStorage={getItem:key=>state.local.get(key)??null,setItem:failWrite,removeItem:failWrite};
+ const sessionStorage={getItem:key=>state.session.get(key)??null,setItem:failWrite,removeItem:failWrite};
+ // The audio module reads its initial setting once at module load, which
+ // precedes installation of this mock in the Node test runner.
+ setEffectsVolume(.37);
+ globalThis.window={localStorage,sessionStorage};
+ t.after(()=>{
+   if(previous===undefined)delete globalThis.window;
+   else globalThis.window=previous;
+   setEffectsVolume(saved);
+   assert.equal(writes.length,0);
+ });
+ const state={
+  fixture,finish,calls,markers,
+  reset(){
+    calls.length=markers.length=0;
+    state.local=new Map(original);
+    state.session=new Map();
+    state.value=JSON.stringify(fixture);
+    state.ping={ready:true,upgrade951:true};
+    state.home={checkDeniedLocation:true};
+    state.started=false;
+  },
+  async nativePromise(plugin,method,options){
+    calls.push(method);
+    if(method==='previewPing'){
+      assert.equal(plugin,'RunnitSensorProbe');
+      assert.deepEqual(options,{});
+      return state.ping;
+    }
+    assert.equal(plugin,'RunnitSessionVault');
+    if(method==='previewSmokeComplete'){
+      markers.push(options);
+      if(options.surface==='home')return state.home;
+      return;
+    }
+    if(options.key===originalKey){
+      if(method!=='readSession')return failWrite();
+      assert.deepEqual(options,{key:originalKey});
+      return {value:state.value};
+    }
+    assert.equal(options.key,roundTripKey);
+    if(method==='writeSession'){temporary=options.value;return;}
+    if(method==='removeSession'){temporary=null;return;}
+    assert.equal(method,'readSession');
+    return {value:temporary};
+  },
+  async probe(){
+    calls.push('probe');
+    if(state.started)return {surface:'home'};
+    return {surface:'intro',action:{isConnected:true,click(){state.started=true;calls.push('click');}}};
+  },
+  async offline(){calls.push('offline');},
+  run(){return runPreviewSmoke(state,state.probe,state.offline);}
+ };
+ state.reset();
+ return state;
+}
+
+test('offline simulator upgrade reads 951 state before Intro and discloses only the boolean on its first marker',async t=>{
+ const f=upgradeFixture(t);
+ const original=new Map(f.local),vault=f.value;
+ await f.run();
+ assert.deepEqual(f.calls,['previewPing','writeSession','readSession','removeSession','readSession','readSession',
+   'probe','previewSmokeComplete','click','probe','previewSmokeComplete','offline','previewSmokeComplete']);
+ assert.deepEqual(f.markers,[{surface:'intro',upgrade951:true},{surface:'home'},{surface:'denied'}]);
+ assert.equal(f.value,vault);
+ assert.deepEqual(f.local,original);
+});
+
+test('disabled upgrade, ambiguous ping or non-offline mode cannot access 951 evidence',async t=>{
+ const f=upgradeFixture(t);
+ for(const ping of [{ready:true,upgrade951:'true'},{ready:true,upgrade951:null},{ready:false,upgrade951:true},
+   {ready:true,upgrade951:true,userId},{ready:true,upgrade951:true,extra:'unexpected'}]){
+   f.reset();
+   f.ping=ping;
+   await assert.rejects(f.run());
+   assert.deepEqual(f.calls,['previewPing']);
+ }
+ f.reset();
+ await assert.rejects(runPreviewSmoke(f,f.probe),/Offline/);
+ assert.deepEqual(f.calls,['previewPing']);
+});
+
+test('upgrade rejects missing, stale, crossed and malformed 951 records without mutating or exposing them',async t=>{
+ const f=upgradeFixture(t);
+ const vault=patch=>()=>{f.value=JSON.stringify({...f.fixture,...patch});};
+ const local=patch=>()=>{f.local.set(pending+userId,JSON.stringify({...f.finish,...patch}));};
+ const shifted=startedAt=>()=>{vault({startedAt})();local({startedAt})();};
+ for(const breakIt of [
+   ()=>{f.value=null;},()=>{f.value='not-json-private';},()=>{f.value='{}';},
+   vault({schema:'v2'}),vault({userId:other}),vault({duelId:other}),vault({extra:'unexpected'}),
+   vault({startedAt:f.fixture.startedAt-1}),shifted(Date.now()-29999),shifted(Date.now()-14400001),
+   local({userId:other}),local({duelId:other}),local({timeMs:12901}),local({timeMs:'12900'}),
+   local({targetDistanceM:60}),local({metrics:{}}),local({measurementStartedAt:f.finish.startedAt}),
+   ()=>f.local.set(pending+userId,'not-json-private'),()=>f.local.delete(pending+userId),
+   ()=>f.local.delete(active+userId),()=>f.local.set(active+userId,other),
+   ()=>f.local.set(active+other,duelId),()=>f.local.set(pending+other,JSON.stringify(f.finish)),
+   ()=>f.local.delete(sound),()=>f.local.set(sound,'0.5'),
+   ()=>f.local.set(originalKey,f.value),()=>f.session.set(originalKey,f.value),
+   ()=>{const id=duelId.replace('-4951-','-1951-');vault({duelId:id})();local({duelId:id})();f.local.set(active+userId,id);},
+   ()=>{f.local.get=()=>{throw Error('blocked private storage');};},
+ ]){
+   f.reset();
+   breakIt();
+   await assert.rejects(f.run(),{message:'Unconfirmed simulator upgrade'});
+   assert.ok(!f.calls.includes('probe'));
+   assert.deepEqual(f.markers,[]);
+ }
+ f.reset();
+ setEffectsVolume(1);
+ await assert.rejects(f.run(),{message:'Unconfirmed simulator upgrade'});
+ assert.deepEqual(f.markers,[]);
+});
+
+test('upgrade requires the Intro action and armed denial even with valid 951 storage',async t=>{
+ const f=upgradeFixture(t);
+ for(const entry of [{surface:'home'},{surface:'intro',action:{isConnected:false}}]){
+   await assert.rejects(runPreviewSmoke(f,async()=>entry,f.offline),/upgrade intro/);
+   assert.deepEqual(f.markers,[]);
+ }
+ f.home={checkDeniedLocation:'true'};
+ await assert.rejects(f.run(),/upgrade denial/);
+ assert.deepEqual(f.markers,[{surface:'intro',upgrade951:true},{surface:'home'}]);
+ assert.ok(!f.calls.includes('offline'));
 });

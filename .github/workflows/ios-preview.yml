@@ -11,6 +11,8 @@ on:
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
+      - 'scripts/prepare-ios-951-simulator.sh'
+      - 'scripts/instrument-ios-951.py'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -32,6 +34,8 @@ on:
       - 'scripts/synthetic-test-target.mjs'
       - 'scripts/verify-ios-project.py'
       - 'scripts/smoke-ios-preview.sh'
+      - 'scripts/prepare-ios-951-simulator.sh'
+      - 'scripts/instrument-ios-951.py'
       - 'scripts/install-ios-vault.py'
       - 'src/**'
       - 'public/**'
@@ -179,11 +183,39 @@ jobs:
       - name: Compile the checked native shell
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: bash build-ios-preview.sh --compile-only
+      - name: Check out pinned 951 sources without old build products
+        if: ${{ !inputs.test_backend }}
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          path: source-951
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            src
+            native/ios-preview
+            scripts
+      - name: Check out upgrade instrumentation at the selected candidate
+        if: ${{ !inputs.test_backend }}
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          path: upgrade-tools
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Compile original 951 native sources with offline web instrumentation
+        if: ${{ !inputs.test_backend }}
+        run: bash upgrade-tools/scripts/prepare-ios-951-simulator.sh "$GITHUB_WORKSPACE/source-951" "$RUNNER_TEMP/upgrade-951"
       - name: Boot fresh simulator and test React/native bridges
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         env:
           RUNNIT_SMOKE_MODE: ${{ inputs.test_backend && 'synthetic' || 'offline' }}
-        run: bash smoke-ios-preview.sh
+        run: |
+          if [[ "$RUNNIT_SMOKE_MODE" == offline ]]; then
+            export RUNNIT_951_APP="$RUNNER_TEMP/upgrade-951/derived/Build/Products/Debug-iphonesimulator/App.app"
+            test -d "$RUNNIT_951_APP"
+          fi
+          bash smoke-ios-preview.sh
       - name: Package simulator app with executable permissions
         working-directory: ${{ runner.temp }}/runnit-ios-preview
         run: tar -czf runnit-ios-simulator-app.tar.gz -C derived/Build/Products/Debug-iphonesimulator App.app
