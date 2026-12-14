@@ -17,6 +17,7 @@ type EditorProps = {
   sessionSignal?:AbortSignal
   saveLocal:(name:string,points:Point[],parent?:string)=>{id:string}
   saveRoute?:(draft:{name:string;points:Point[];public:boolean;parent?:string},signal:AbortSignal)=>Promise<{id:string}>
+  accountStorage?:'loading' | 'ready' | 'unavailable' | 'failed'
   allowPublic?:boolean
   allowStart?:boolean
   preloadMap?:boolean
@@ -24,14 +25,14 @@ type EditorProps = {
 
 // The host supplies account persistence. Without it only a temporary,
 // account-scoped draft can be saved. Remount for each owner and course.
-export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,allowPublic,allowStart,preloadMap}:EditorProps){
+export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveRoute,accountStorage,allowPublic,allowStart,preloadMap}:EditorProps){
   const [expired,expire]=useState(false)
   const [draft,move]=useState<Point[]>(course?.points||[])
   const [manual,draw]=useState(!!course)
   const [choices,setChoices]=useState<Walk[]>([])
   const [selected,select]=useState(0)
   const [name,rename]=useState(course?.name||'')
-  const [visibility,share]=useState<'device'|'private'|'public'>(!userId||!saveRoute||onDevice(course?.id)?'device':'private')
+  const [visibility,share]=useState<'device'|'private'|'public'>(accountStorage||!userId||!saveRoute||onDevice(course?.id)?'device':'private')
   const [busy,lock]=useState(false)
   const [planning,wait]=useState(false)
   const [error,warn]=useState('')
@@ -164,15 +165,18 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
           <button aria-pressed={visibility==='private'} disabled={busy} onClick={()=>{share('private');warn('')}}><LockKeyhole size={17}/>Privat</button>
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
+        {accountStorage==='loading'&&<p role="status">Privater Speicher wird geprüft …</p>}
+        {accountStorage==='failed'&&<p role="alert">Privater Speicher nicht erreichbar. Lokales Zeichnen bleibt möglich.</p>}
         {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
          visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur im Arbeitsspeicher. Beim Neuladen oder Abmelden geht der Entwurf verloren.'}</p>:
+         accountStorage?<p>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
       {step===2&&<>
         <div className="rt-commit">
-          <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'} aria-label="Strecke speichern">Speichern</button>
+          <button disabled={busy||!!issue} onClick={()=>save(false)} className={allowStart?'aero-button':'aero-cta'} aria-label="Strecke speichern">{accountStorage?(busy?'Speichern …':visibility==='private'?'Privat speichern':'Lokal speichern'):'Speichern'}</button>
           {allowStart&&<button disabled={busy||!!issue} onClick={()=>save(true)} className="aero-cta"><Flag size={18}/>{busy?'Speichern …':'Speichern & zum Start'}</button>}
         </div>
       </>}

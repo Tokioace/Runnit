@@ -39,8 +39,8 @@ function point(i:number,radius:number) {
   const angle=(i-2)*Math.PI/3;
   return [Math.cos(angle)*radius,Math.sin(angle)*radius];
 }
-type RadarProps={comparison?:Comparison,children:ReactNode,rival?:{name:string,versus:boolean,toggle:()=>void}};
-export default function DnaRadar({comparison:source,children,rival}:RadarProps) {
+type RadarProps={privateHistory?:boolean,comparison?:Comparison,children:ReactNode,rival?:{name:string,versus:boolean,toggle:()=>void}};
+export default function DnaRadar({comparison:source,children,rival,privateHistory}:RadarProps) {
   const versus=rival?.versus;
   // Never label a previous period as the viewer if comparison data is missing.
   const comparison=versus ? source?.viewer && {current:source.current,baseline:source.viewer} : source;
@@ -126,9 +126,9 @@ export default function DnaRadar({comparison:source,children,rival}:RadarProps) 
     </p>}
     <div id={id+'-info'} className="soc-note" hidden={!explain}>
       <p>{versus?'Die Felder am Rand zeigen die Werte von '+rival.name+'. Wähle einen Wert für den direkten Vergleich. Das Netz zeigt nur Achsen mit zwei Messungen. Private Routen sind ausgenommen.':'Wähle einen Wert, um die letzten 28 Tage mit den 28 Tagen davor zu vergleichen.'}
-      {' '}Es zählen freigegebene Wettkampfwerte. Der stärkere Wert liegt außen. Bei Reaktion und Zeitstreuung ist der kleinere Wert besser.</p>
+      {' '}{privateHistory?'Es zählen deine abgeschlossenen Läufe im geladenen Verlauf.':'Es zählen freigegebene Wettkampfwerte.'} Der stärkere Wert liegt außen. Bei Reaktion und Zeitstreuung ist der kleinere Wert besser.</p>
       <p>Tempo, Antritt und Konstanz beziehen sich auf die gewählte Distanz. Konstanz zeigt die Zeitstreuung ab drei Läufen.
-      Ausdauer zeigt die längste Strecke, Duell die Siegquote über alle Distanzen. Ohne Messung bleibt der Wert offen.</p>
+      {privateHistory?'Reaktion und Ausdauer liegen für diese Sprints nicht vor. Duell zeigt die Siegquote über alle Distanzen.':'Ausdauer zeigt die längste Strecke, Duell die Siegquote über alle Distanzen.'} Ohne Messung bleibt der Wert offen.</p>
     </div>
   </section>;
 }

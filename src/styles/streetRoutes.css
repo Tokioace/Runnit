@@ -27,3 +27,8 @@
   .account-routes.rt-page .rt-editor .rt-view .rt-map[data-map=sketch]{height:clamp(145px,43dvh,225px)}
   .account-routes.rt-page .rt-editor .rt-view:has([data-map=sketch]){grid-template-rows:auto;}
 }
+/* Keep the additional explicit storage choice and save button together. */
+@media(orientation:portrait) and (max-height:900px) {
+  .account-routes .rt-editor .rt-summary:has(.rt-storage){gap:4px;padding-block:7px}
+  .account-routes .rt-editor .rt-summary:has(.rt-storage) p{font-size:.875rem;line-height:1.2}
+}

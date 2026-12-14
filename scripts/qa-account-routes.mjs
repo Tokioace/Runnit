@@ -1,6 +1,7 @@
 // node scripts/qa-account-routes.mjs dist /tmp/routes
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -29,16 +30,63 @@ const slow = [start,[0.0014,10.001],end]
 const walk = (coordinates,duration) => ({
   geometry:{type:'LineString',coordinates}, distance:lengthOf(coordinates), duration
 })
+const title = 'Aero Park'
+const backend = 'https://runnit-preview.invalid'
+const table = '/rest/v1/private_courses'
+const legacy = {status:404,json:{code:'PGRST205',message:"Could not find the table 'public.private_courses' in the schema cache"}}
+const fields = 'id,user_id,name,points,meters,parent_id,created_at'
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  for (const [width,height] of [[390,844],[320,568],[440,956],[844,390]]) {
+  for (const [width,height,enabled=false] of [[390,844],[320,568],[440,956],[844,390],[390,844,true]]) {
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     const errors = []
     let current = owner, requested = false, searches = 0
+    let probes = 0, directories = 0, ownerReads = 0, otherReads = 0, writes = 0, deletes = 0
+    let row, id, optedIn = false
+    const readback = Promise.withResolvers()
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
-      if (url.origin === 'https://runnit-preview.invalid' && path==='/rest/v1/rpc/list_beta_runnit_records' &&
+      if (url.origin === backend && req.headers().authorization === 'Bearer '+current.access_token) {
+        const query = url.searchParams
+        if (req.method()==='GET' && path===table && query.get('user_id')==='eq.'+current.user.id) {
+          const owned = row?.user_id===current.user.id
+          if (query.get('select')==='id,user_id' && query.get('limit')==='1' && !query.has('id')) {
+            probes++
+            return route.fulfill(enabled?{json:owned?[{id,user_id:current.user.id}]:[]}:legacy)
+          }
+          if (query.get('select')===fields && query.get('limit')==='100' && !query.has('id')) {
+            directories++
+            return route.fulfill(enabled?{json:owned?[row]:[]}:legacy)
+          }
+          if (enabled && id && query.get('select')===fields && query.get('id')==='eq.'+id) {
+            if (current===owner) {
+              ownerReads++
+              if (ownerReads===1) await readback.promise
+            } else otherReads++
+            return route.fulfill({json:owned?[row]:[]})
+          }
+        }
+        if (enabled && current===owner && req.method()==='POST' && path==='/rest/v1/rpc/save_private_course') {
+          const body = req.postDataJSON()
+          if (optedIn && ++writes===1 && /^[a-f0-9-]{36}$/.test(body.p_id) &&
+              isDeepStrictEqual(body,{p_id:body.p_id,p_user_id:owner.user.id,p_name:title,p_points:fast,p_parent_id:null})) {
+            // Server committed the version. The gateway lost its acknowledgement.
+            id = body.p_id
+            row = {id,user_id:owner.user.id,name:title,points:fast,parent_id:null,
+              meters:lengthOf(fast),created_at:'2026-03-01T10:00:00Z'}
+            return route.fulfill({status:502,json:{message:'Bad Gateway'}})
+          }
+        }
+        if (enabled && current===owner && row && req.method()==='POST' && path==='/rest/v1/rpc/delete_private_course' &&
+            isDeepStrictEqual(req.postDataJSON(),{p_id:id,p_user_id:owner.user.id})) {
+          // A negative acknowledgement must leave the saved version on screen.
+          if (++deletes===1) return route.fulfill({json:false})
+          row = undefined
+          return route.fulfill({json:true})
+        }
+      }
+      if (url.origin === backend && path==='/rest/v1/rpc/list_beta_runnit_records' &&
           req.method()==='POST' && req.headers().authorization==='Bearer '+current.access_token)
         return route.fulfill({json:[]})
       if (req.method() === 'GET') {
@@ -46,7 +94,7 @@ try {
           const file = resolve(root,req.isNavigationRequest() ? 'index.html' : '.'+path)
           if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(() => route.abort())
         }
-        if (url.origin === 'https://runnit-preview.invalid' &&
+        if (url.origin === backend &&
             req.headers().authorization === 'Bearer '+current.access_token) {
           if (path === '/auth/v1/user') return route.fulfill({json:current.user})
           if (path === '/rest/v1/users') return route.fulfill({json:[{id:current.user.id,leaderboard_opt_in:false}]})
@@ -77,7 +125,12 @@ try {
       await page.evaluate(([key, session]) => localStorage.setItem(key,JSON.stringify(session)), [sessionKey,next])
       await page.goto(url)
     }
+    const checkStorage = async () => assert.equal(await page.evaluate(() =>
+      [localStorage,sessionStorage].some(storage => Object.keys(storage).some(key =>
+        key.startsWith('runnit:practice:') || /Aero Park|10[.]002/.test(storage.getItem(key))))),false)
+    const trace = page.locator('svg[aria-label="Streckenskizze ohne Straßen"] polyline').last()
     async function capture(name) {
+      if (enabled) name='private-'+name
       await page.evaluate(async () => { await document.fonts.ready })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),name+' overflow at '+width)
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
@@ -87,10 +140,14 @@ try {
     await switchSession(owner,origin+'/home')
     await page.locator('h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.sr-home[aria-busy=false]').waitFor()
+    await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await capture('home')
     await link(/Street Routes/i).click()
     await page.waitForURL(origin+'/routes')
     await link('Neue Strecke erstellen').waitFor()
+    const emptyPrivate = page.getByText(/Wähle beim Speichern.*Privat/)
+    if (enabled) await emptyPrivate.waitFor()
+    else await page.getByText('Privater Speicher ist noch nicht verfügbar.',{exact:true}).waitFor()
     await capture('directory')
     await link('Neue Strecke erstellen').click()
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
@@ -110,14 +167,84 @@ try {
     await page.getByText('Schnellster Fußweg',{exact:true}).waitFor()
     requested = false
     assert.match(await page.locator('.rt-choices [aria-pressed=true]').innerText(),/4 min/)
-    const title = 'Aero Park'
     await page.getByLabel('Streckenname').fill(title)
+    await page.getByText('Privater Speicher wird geprüft …').waitFor({state:'hidden'})
+    assert.ok(probes>0 && directories>0)
+    assert.equal(await button('Öffentlich').count(),0)
+    if (enabled) {
+      await button('Privat').waitFor()
+      assert.equal(await button('Dieser Tab').getAttribute('aria-pressed'),'true')
+      assert.equal(await button('Privat').getAttribute('aria-pressed'),'false')
+      assert.equal(writes,0)
+      await button('Privat').click()
+      assert.equal(await button('Privat').getAttribute('aria-pressed'),'true')
+      assert.equal(writes,0)
+      optedIn=true
+    } else {
+      assert.equal(await button('Privat').count(),0)
+      assert.equal(await page.locator('.rt-editor [role=alert]').count(),0)
+    }
     await page.evaluate(() => window.scrollTo(0,0))
     await capture('editor')
-    if (width>=390 && height>530) {
+    if (!enabled && width>=390 && height>530) {
       const save=await button('Strecke speichern').boundingBox()
-      const dock=await page.locator('.runnit-game-dock').boundingBox()
+      const dock=await page.locator('.runnit-game-dock,.aero-dock').boundingBox()
       assert.ok(save.y+save.height<=dock.y,'Save hidden by dock at '+width)
+    }
+    if (enabled) {
+      const editor = page.url()
+      const exactRead = page.waitForRequest(req=>{
+        const url=new URL(req.url())
+        return id && req.method()==='GET' && url.origin===backend && url.pathname===table &&
+          url.searchParams.get('id')==='eq.'+id && url.searchParams.get('user_id')==='eq.'+owner.user.id
+      })
+      try {
+        await Promise.all([button('Strecke speichern').click(),exactRead])
+        assert.equal(page.url(),editor,'Must await readback before leaving editor')
+        assert.equal(writes,1)
+      } finally { readback.resolve() }
+      const detail=origin+'/routes?id='+id
+      const heading=page.getByRole('heading',{name:title,exact:true})
+      await page.waitForURL(detail)
+      await heading.waitFor()
+      assert.equal((await trace.getAttribute('points')).trim().split(' ').length,3)
+      await capture('detail')
+      await checkStorage()
+      await page.goto(origin+'/routes')
+      await link(/Aero Park/).waitFor()
+      await capture('saved')
+      await switchSession(other,detail)
+      await page.getByText(/Strecke nicht verfügbar/).first().waitFor()
+      assert.ok(otherReads>0)
+      assert.doesNotMatch(await page.locator('body').innerText(),/Aero Park/)
+      assert.equal(await link(/Neue Version/).count(),0)
+      assert.equal(await button('Version löschen').count(),0)
+      await checkStorage()
+      await switchSession(owner,detail)
+      await heading.waitFor()
+      assert.ok(ownerReads>=2)
+      await button('Version löschen').click()
+      await button('Behalten').click()
+      assert.equal(deletes,0)
+      await button('Version löschen').click()
+      await button('Endgültig löschen').click()
+      await page.getByText(/Löschung nicht bestätigt/).waitFor()
+      assert.equal(page.url(),detail)
+      assert.equal(deletes,1)
+      await button('Endgültig löschen').click()
+      await page.waitForURL(origin+'/routes')
+      await emptyPrivate.waitFor()
+      assert.equal(await link(/Aero Park/).count(),0)
+      await page.goto(detail)
+      await page.getByText(/Strecke nicht verfügbar/).first().waitFor()
+      assert.equal(deletes,2)
+      assert.equal(writes,1)
+      assert.equal(searches,1)
+      await checkStorage()
+      assert.deepEqual(errors,[])
+      await context.close()
+      console.log(width,'ok: private opt-in, lost acknowledgement, owner readback, account switch and delete')
+      continue
     }
     await button('Strecke speichern').click()
     await page.waitForURL(/^http:\/\/127\.0\.0\.1:4173\/routes\?id=local-[a-f0-9-]+$/)
@@ -137,11 +264,7 @@ try {
     const version = new URL(page.url()).searchParams.get('id')
     assert.match(version,/^local-[a-f0-9-]+$/)
     assert.notEqual(version,original)
-    const checkStorage = async () => assert.equal(await page.evaluate(() =>
-      [localStorage,sessionStorage].some(storage => Object.keys(storage).some(key =>
-        key.startsWith('runnit:practice:') || storage.getItem(key)?.includes('Aero Park')))),false)
     await checkStorage()
-    const trace = page.locator('svg[aria-label="Streckenskizze ohne Straßen"] polyline').last()
     const vertices = (await trace.getAttribute('points')).trim().split(' ')
     assert.equal(vertices.length,4)
     assert.equal(vertices.at(-1),vertices[0])

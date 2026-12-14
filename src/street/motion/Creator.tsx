@@ -6,7 +6,6 @@ import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronL
   Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { catalogueKey, choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
-import { api } from '../api';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -82,10 +81,16 @@ function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,fiel
   },[rail,index,field]);
 }
 
-export default function Creator({ userId }: Identity) {
-  return <Editor key={userId} userId={userId}/>;
+export type OutfitBackup = {
+  target: string;
+  description: string;
+  transfer: (action:'save'|'load'|'clear', look:Look, signal:AbortSignal) => Promise<unknown>;
+};
+type Props = Identity & { service?: OutfitBackup };
+export default function Creator(props: Props) {
+  return <Editor key={props.userId} {...props}/>;
 }
-function Editor({ userId }: Identity) {
+function Editor({ userId, service }: Props) {
   const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
   const [covered,cover]=useState(false);
@@ -96,20 +101,29 @@ function Editor({ userId }: Identity) {
   const [message, notify] = useState('');
   const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
+  const pending=useRef<AbortController>();
+  useLayoutEffect(()=>()=>{pending.current?.abort();pending.current=undefined},[]);
   async function account(action:'save'|'load'|'clear'){
-    if(!userId||syncing)return;
-    if(action==='clear'&&!confirm('Gesicherten Look aus dem Testkonto entfernen? Dein Look auf diesem Gerät bleibt erhalten.'))return;
+    if(!service||!userId||pending.current)return;
+    if(action==='clear'&&!confirm('Gesicherten Look aus dem '+service.target+' entfernen? Dein Look auf diesem Gerät bleibt erhalten.'))return;
+    const request=new AbortController();
+    pending.current=request;
     lock(true);
+    report('');
     try{
-      const answer=await api('outfit.'+action,action==='save'?{look}:{});
+      const answer=await service.transfer(action,look,request.signal);
+      if(request.signal.aborted||!backup.current?.open)return;
       if(action==='load'){
-        if(!answer){report('Noch kein Look im Testkonto.');return}
+        if(!answer){report('Noch kein Look im '+service.target+'.');return}
         update(parseLook(answer));
-        backup.current?.close();
+        backup.current.close();
         notify('Vorschau aus dem Konto geladen. Mit „Look speichern“ übernehmen.');
-      }else report(action==='save'?'Privat im Testkonto gesichert.':'Sicherung entfernt.');
-    }catch{report('Konto nicht erreichbar. Dein lokaler Look bleibt erhalten.')}
-    finally{lock(false)}
+      }else report(action==='save'?'Privat im '+service.target+' gesichert.':'Sicherung entfernt.');
+    }catch{
+      if(!request.signal.aborted)report('Aktion nicht bestätigt. Dein lokaler Look bleibt erhalten.');
+    }finally{
+      if(pending.current===request){pending.current=undefined;lock(false)}
+    }
   }
   const [detail, zoom] = useState(false);
   const [showOptics,setOptics] = useState(false);
@@ -301,15 +315,15 @@ function Editor({ userId }: Identity) {
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
-        {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId?<button className="kit-glass" aria-label="Privates Outfit im Testkonto" onClick={()=>{
+        {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId&&service?<button className="kit-glass" aria-label={'Privates Outfit im '+service.target} onClick={()=>{
           report('');backup.current?.showModal();cover(true);
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}</>}
       </div>
       <p role="status">{fitting?(comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'):message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
-      {userId&&!cityMode&&<dialog ref={backup} onClose={()=>cover(false)} className="run-backup aero-glass" aria-label="Outfit sichern">
+      {userId&&service&&!cityMode&&<dialog ref={backup} onClose={()=>{pending.current?.abort();cover(false)}} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>
-        <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. Die Sicherung gilt bis zum Neustart des Testservers.</p>
+        <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. {service.description}</p>
         <div><button disabled={syncing} onClick={()=>account('save')}>Look sichern</button>
         <button disabled={syncing} onClick={()=>account('load')}>Vorschau laden</button>
         <button disabled={syncing} onClick={()=>account('clear')}>Sicherung löschen</button></div>

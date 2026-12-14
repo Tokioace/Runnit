@@ -21,7 +21,7 @@ const tabs = [
   { href: '/races', label: 'Rennen', icon: RaceFlag, also: ['/routes', '/ghost-run'] },
   { href: '/leaderboard', label: 'Rangliste', icon: Trophy, also: [] },
   { href: '/rivals', label: 'Rivalen', icon: UsersRound, also: ['/community-profile'] },
-  { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/stats', '/coach', '/settings'] },
+  { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/dna', '/stats', '/coach', '/settings'] },
 ];
 
 export default function Nav({userId,account=false}:{userId?:string;account?:boolean}) {

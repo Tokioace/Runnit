@@ -27,11 +27,12 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
       earned:new Set(recent.map(r=>Math.floor(r.at/86400000))).size>=3,xp:75}
   );
   const xp = medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
-  const speed = (d:number) => profilePerformance(
-    duels.filter(r=>r.distanceM===d).map(r=>({max_speed_mps:r.maxSpeedMps})),
+  const performance = (d:number) => profilePerformance(
+    duels.filter(r=>r.distanceM===d).map(r=>({max_speed_mps:r.maxSpeedMps,max_accel_mps2:r.maxAccelMps2})),
     solo.filter(g=>g.target_distance_m===d)
-  ).speed;
+  );
+  const {speed,acceleration} = performance(100);
   return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent:recent.reverse(),
-    distance:100,speeds:{50:speed(50),60:speed(60),100:speed(100)},
-    dna:{speed:speed(100),wins:duels.filter(d=>d.outcome==='won').length,duels:duels.length}};
+    distance:100,speeds:{50:performance(50).speed,60:performance(60).speed,100:speed},
+    dna:{speed,acceleration,wins:duels.filter(d=>d.outcome==='won').length,duels:duels.length}};
 }

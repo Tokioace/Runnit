@@ -1,5 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { mountBackgroundMusic } from './lib/backgroundMusic';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Wordmark } from './street/ui/Home';
+import { shouldPlayIntro } from './street/motion/settings';
+import { mountButtonSounds } from './street/motion/interfaceSound';
+import { leaveRaceMenu, mountAnnouncer, warmAnnouncer } from './street/motion/announcer';
+import { stopFans } from './street/motion/openingAudio';
+import { useRaceMusic } from './hooks/useRaceMusic';
+import { configureLobby, mountBackgroundMusic } from './lib/backgroundMusic';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Footprints, LoaderCircle } from 'lucide-react';
 // Keep the original stylesheet order independent of the order in which
@@ -26,6 +34,12 @@ import { legalPages } from './lib/legalPages';
 import Nav from './street/ui/Nav';
 const AccountRaces = lazy(() => import('./street/ui/AccountRaces'));
 const AccountRivals = lazy(() => import('./screens/AccountRivals'));
+configureLobby('/street/murr-rush.mp3', .21);
+const AccountCreator = lazy(() => import('./screens/AccountCreator'));
+const AccountDNA = lazy(() => import('./screens/AccountDNA'));
+const AccountProfile = lazy(() => import('./screens/AccountProfile'));
+const Intro = lazy(() => import('./street/motion/Intro'));
+const Preferences = lazy(() => import('./street/motion/Preferences'));
 const Coach = lazy(() => import('./street/motion/Coach'));
 const RacePreview = lazy(() => import('./street/ui/RacePreview'));
 const Reaction = lazy(() => import('./street/ui/Reaction'));
@@ -82,6 +96,17 @@ export default function App() {
   const [guestAccess, setGuestAccess] = useState(wasGuestModeChosen);
   const previousSignedInId = useRef<string | null>(null);
   useEffect(() => mountBackgroundMusic(), []);
+  const signedIn = Boolean(auth.user);
+  const immersive = signedIn && ['/intro','/demo','/start'].includes(location.pathname);
+  useRaceMusic(immersive ? 'running' : 'menu');
+  useEffect(() => signedIn ? mountAnnouncer() : undefined, [signedIn]);
+  useEffect(() => signedIn ? mountButtonSounds() : undefined, [signedIn]);
+  useEffect(() => {
+    const path = location.pathname;
+    if (!signedIn || path !== '/home') stopFans();
+    if (!signedIn || path !== '/races') leaveRaceMenu();
+    if (signedIn && ['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(path)) warmAnnouncer();
+  }, [signedIn, location.pathname]);
 
   // On navigation, do not retain the previous screen's scroll position.
   useEffect(() => {
@@ -147,6 +172,11 @@ export default function App() {
   const accountMode = location.pathname === '/register' ||
     new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'signin';
 
+  // Never redirect native callbacks, account-recovery URLs or pending registrations.
+  if (auth.user && location.pathname === '/' && !location.search && !location.hash) {
+    return <Navigate to={shouldPlayIntro() ? '/intro' : '/home'} replace />;
+  }
+
   // Authenticated users do not need a second account or login.
   if (auth.user && accountPage) {
     return <Navigate to={safeLoginReturnPath(location.search)} replace />;
@@ -192,7 +222,27 @@ export default function App() {
           <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/leaderboard" element={<LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} />} />
-          <Route path="/profile" element={<ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
+          <Route path="/intro" element={auth.user ? <Intro key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
+          <Route path="/settings" element={auth.user ? <>
+            <main className="aero-page st-settings"><div className="aero-wrap st-stack">
+              <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>
+              <Preferences key={auth.user.id} userId={auth.user.id}/>
+            </div></main>
+            <Nav userId={auth.user.id} account/>
+          </> : <Navigate to="/home" replace/>} />
+          <Route path="/runner" element={auth.user ? <>
+            <AccountCreator key={auth.user.id} auth={auth}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <Navigate to="/home" replace/>} />
+          <Route path="/dna" element={auth.user ? <>
+            <AccountDNA key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} sessionSignal={auth.user.sessionSignal}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <Navigate to="/home" replace/>} />
+          <Route path="/profile" element={auth.user && new URLSearchParams(location.search).get('classic') !== '1' ? <>
+            <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'}
+              sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/>
+            <Nav userId={auth.user.id} account/>
+          </> : <ProfileScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/gps-lab" element={<GpsLabScreen />} />
           <Route path="/gps-field-test" element={<GpsFieldTestScreen />} />
           {isNativeAuthRuntime() && <Route path="/native-sensors" element={<NativeSensorScreen />} />}

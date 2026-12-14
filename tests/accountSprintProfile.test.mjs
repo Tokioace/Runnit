@@ -27,3 +27,10 @@ test('chronological improvement is distance-specific and archived times stay sep
   assert.equal(after.recent[0].id,'duel')
   assert.equal(after.speeds[75],undefined)
 })
+test('the 100 m profile reports measured acceleration only, with the same bounds as DNA',()=>{
+  const data = accountSprintProfile([{...race,distanceM:100,maxAccelMps2:4.7}],
+    [{...solo('other',8200,1),max_accel_mps2:8},{...solo('bad',11000,2,100),max_accel_mps2:16}],now)
+  assert.equal(data.dna.acceleration,4.7)
+  assert.equal(data.dna.speed,null)
+  assert.equal(accountSprintProfile([race],[],now).dna.acceleration,null)
+})

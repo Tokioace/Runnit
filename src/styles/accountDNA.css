@@ -1,0 +1,15 @@
+.account-dna {padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+.account-dna .ad-pin {float:right;margin:0 0 2px 6px}
+.account-dna .soc-records dd {margin:0}
+.account-dna .soc-power .soc-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+.account-dna .soc-recent h2 a {min-width:44px;min-height:44px}
+.account-dna .soc-awards .soc-line>strong {font-size:.92rem}
+.account-dna .soc-awards .soc-grow b {color:#ebf9ff}
+.account-dna .soc-awards .soc-earned .soc-grow b {color:#ffeb94}
+.account-dna .soc-awards .soc-earned:has([aria-pressed=true]) .soc-grow b {color:var(--aero-lime)}
+@media(max-width:365px){
+  .account-dna .soc-best .soc-metrics:has(> div:nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .account-dna .soc-awards .soc-line {gap:6px}
+  .account-dna .soc-awards .soc-grow b {font-size:.94rem}
+}
+.account-dna .soc > .soc-note {order:2}

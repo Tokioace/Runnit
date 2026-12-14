@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 13. Dezember 2026 · V178 · Home und Rennmenü · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V179 · Profil, Studio und private Strecken · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V178
+## Aktueller Prüfstand V179
+
+- Der reguläre Einstieg zeigt Profil, Runner DNA, Medaillen, beide Creator-Modelle, Coach, Hintergrundmusik, Ansagen und Intro. Das bisherige Profil mit den Kontofunktionen bleibt über „Konto & Datenschutz“ erreichbar. Die private Outfit-Sicherung überträgt nur die ausgewählten Merkmale. Bei Wechsel der Sitzung vor der Übertragung bricht sie ab.
+- Die eigene Auswahl „Privat“ setzt einen bestätigten Speicherdienst voraus. Sonst bleibt der Entwurf in der aktiven Sitzung. Der SQL-Kandidat ist ausschließlich isoliert erprobt. [Vergleich und Abnahmegrenzen](street-qa.md#profil-und-studio-ab-v179).
+- Die bisherige Beta 951 kann noch alte Distanzen anbieten, während die geplanten Schreibregeln neue Sprints auf 50, 60 und 100 m begrenzen. Vor Umschaltung den Übergang einschließlich offener Rennen und unbestätigter Ergebnisse absichern. Bisher keine Änderung an der aktiven Installation.
+
+## Prüfstand V178
 
 - Angemeldete Konten sehen die V172-Komponenten für Home und Rennmenü mit echter Kontenanbindung. Die Bilanz bezieht sich auf eigene Duelle. Medaillen und Level werden privat aus geladenen Abschlüssen berechnet und sind keine serverseitigen Ranglistenwerte. Keine erfundenen Nachrichten oder Crew-Einladungen. Reaktionsspiel und Vorschau erzeugen keine bewerteten Läufe.
 - [Browservergleich und Datenbankgrenzen](street-qa.md#bildvergleich-ab-v178). SQL für private Streckenversionen mit Besitzerprüfung, Sitzungsschutz und Löschpfad wurde in einer isolierten Datenbank geprüft. Der Dienst ist in der Beta noch nicht installiert. 60 m und die erweiterte Duellsperre sind vor dem Rollout ebenfalls abzugleichen.

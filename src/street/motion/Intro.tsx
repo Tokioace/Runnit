@@ -238,7 +238,7 @@ export default function Intro({ userId }: Identity) {
     logoStop.current=shot===7 && voice && !reduce
       ? hearLogo(started.current,track,cutTimes[shot]) : undefined;
   },[shot,voice,reduce,track]);
-  const home = () => go('/', {replace:true});
+  const home = () => go(import.meta.env.MODE==='street'?'/':'/home', {replace:true});
   return <main className={`run-film shot-${shot}`} aria-label="RUNNIT Intro" data-paused={!visible}
     onClickCapture={event=>{
       if (audible && blocked && !(event.target as Element).closest('button,a')) unlockScore();

@@ -66,6 +66,8 @@ type HintVoice = {key:string; playing:boolean; dismiss:VoidFunction; onEnd?:Void
 function Guide({ userId }: Identity) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
+  const home = import.meta.env.MODE==='street' ? '/' : '/home';
+  const welcome = pathname===home && !search;
   const mode = new URLSearchParams(search).get('mode');
   const tipKey = pathname === '/races' && mode ? '/races?mode=' + mode : pathname;
   const allowTip = !search || pathname === '/races';
@@ -94,7 +96,7 @@ function Guide({ userId }: Identity) {
     setStep(done ? null : index);
     // Keep an already mounted Home underneath the automatic welcome.
     // Leaving and remounting it would fetch the same profile twice.
-    if (!done && index===0 && userId && pathname==='/' && !search) return;
+    if (!done && index===0 && userId && welcome) return;
     if (!done) go(steps[index][0], {replace:true,state:{tourPreview:true}});
     else if (pathname==='/coach') go(import.meta.env.MODE==='street'?'/':'/home',{replace:true});
     else if (pathname==='/races') go('/races',{replace:true});
@@ -102,14 +104,14 @@ function Guide({ userId }: Identity) {
   useEffect(() => {
     if (inTour.current) {
       // Retire if browser history, a redirect or sign-out bypassed tour controls.
-      if (step !== null && steps[step]?.[0] !== pathname + search) { inTour.current = false; setStep(null); }
+      if (step !== null && !(step===0 && welcome) && steps[step]?.[0] !== pathname + search) { inTour.current = false; setStep(null); }
       return;
     }
     const progress = readPref(userId, 'tour');
     if (pathname === '/coach') { move(0); return; }
     if (!userId) return;
     const resume = steps[Number(progress)] ? Number(progress) : 0;
-    if (!completedHere.current && progress !== 'done' && (pathname + search === '/' || steps[resume][0] === pathname + search)) {
+    if (!completedHere.current && progress !== 'done' && (welcome || steps[resume][0] === pathname + search)) {
       move(resume);
       return;
     }

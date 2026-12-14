@@ -111,7 +111,15 @@ test('secondary account views load on demand with their original account props a
     assert.ok(!source.includes("import " + screen + " from"));
     const route = routes.find(r => r.get('path') === path);
     assert.ok(route, path);
-    assert.equal(route.get('element'), "{<" + screen + " key={auth.user?.id ?? 'guest'} " + props + " />}");
+    const original = "<" + screen + " key={auth.user?.id ?? 'guest'} " + props + " />";
+    if (path === '/profile') {
+      assert.ok(source.includes("const AccountProfile = lazy(() => import('./screens/AccountProfile'));"));
+      assert.equal(route.get('element').replace(/\s+/g,' '),
+        "{auth.user && new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
+        "<AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
+        "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> " +
+        "<Nav userId={auth.user.id} account/> </> : " + original + "}");
+    } else assert.equal(route.get('element'), "{" + original + "}");
   }
   const styles = [
     "import DashboardScreen from './screens/DashboardScreen';",

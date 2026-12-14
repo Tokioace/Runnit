@@ -304,7 +304,7 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
             <strong data-record={!!best}>{best ? formatRaceTime(best) : distance+' m'}</strong>
             <p>{best ? distance+' m · Sprint' : userId ? 'Deine Läufe' : 'Zur Rangliste'}</p>
           </Link>
-          <Link className="aero-glass sr-tile sr-dna" to={account?'/stats?distance='+distance:userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
+          <Link className="aero-glass sr-tile sr-dna" to={account?'/dna?distance='+distance:userId ? profilePath(userId)+'?distance='+distance : '/runner'}>
             <h2><Dna aria-hidden />Runner DNA</h2>
             <p>{speed ? 'Top-Speed' : last ? 'Letzter Lauf' : userId ? 'Deine Form' : 'Dein Runner'}{' '}
               {userId && <span>{distance} m</span>}

@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { sec } from './shared';
+import { formatRaceTime as sec } from '../../lib/runnerHistory';
 
 // Keep profile links and the history summary free of nested controls. Reset
 // the detailed selection only when the sequence actually changes on refresh.
