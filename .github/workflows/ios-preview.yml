@@ -111,6 +111,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.test_backend
         env:
           RUNNIT_NATIVE_BACKEND_MODE: test
+          RUNNIT_BUILD_SIMULATOR: ${{ inputs.build_simulator }}
+          RUNNIT_BUILD_TESTFLIGHT: ${{ inputs.build_testflight }}
           RUNNIT_NATIVE_TEST_REF: ${{ vars.RUNNIT_NATIVE_TEST_REF }}
           RUNNIT_NATIVE_TEST_DATA_CONFIRMED: ${{ vars.RUNNIT_NATIVE_TEST_DATA_CONFIRMED }}
           RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY: ${{ secrets.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY }}
@@ -179,6 +181,8 @@ jobs:
         run: bash build-ios-preview.sh --compile-only
       - name: Boot fresh simulator and test React/native bridges
         working-directory: ${{ runner.temp }}/runnit-ios-preview
+        env:
+          RUNNIT_SMOKE_MODE: ${{ inputs.test_backend && 'synthetic' || 'offline' }}
         run: bash smoke-ios-preview.sh
       - name: Package simulator app with executable permissions
         working-directory: ${{ runner.temp }}/runnit-ios-preview
@@ -195,7 +199,7 @@ jobs:
           name: runnit-ios-smoke-diagnostics
           path: ${{ runner.temp }}/runnit-ios-preview/smoke/
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload

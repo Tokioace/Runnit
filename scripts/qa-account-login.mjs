@@ -1,7 +1,7 @@
 // node scripts/qa-account-login.mjs dist /tmp/account-login
 // Offline production entry only. Synthetic Auth responses and vault in process memory.
 // Chromium cannot host capacitor://. In the simulated run only, supply that URL to
-// the two Auth location checks in memory. Keep the SDK and the actual guards intact.
+// the two Auth checks and preview smoke gate in memory. Keep the guards intact.
 // No changes to dist. This cannot verify WKWebView, the Keychain or email delivery.
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -16,6 +16,8 @@ const root = resolve(dist)
 const origin = 'http://127.0.0.1:4173'
 const backend = 'https://runnit-preview.invalid'
 const sessionKey = 'sb-runnit-preview-auth-token'
+const smokeKey = 'sb-runnit-preview-smoke-auth-token'
+const smokeValue = 'synthetic-simulator-smoke-v1'
 const pendingKey = 'runnit:pending-registration-v1'
 const email = 'aeropilot@example.invalid'
 const password = 'Test-Only-42'
@@ -40,8 +42,9 @@ function simulateLocation(js) {
   const simulated = "('capacitor://localhost'+window.location.pathname+window.location.search+window.location.hash)"
   const locationGuard = /typeof window[^;{}]{1,24}&&[\w$]+\(window\.location\.href\)(?=\}function [\w$]+\([\w$]+,[\w$]+\)\{return [\w$]+\([\w$]+\)\?\{shouldCreateUser:)/
   const otpOptions = /\.signInWithOtp\(\{email:[\w$]+\.trim\(\),options:[\w$]+\(window\.location\.href,window\.location\.origin\)/
-  for (const pattern of [locationGuard,otpOptions]) {
-    assert.equal(js.match(new RegExp(pattern,'g'))?.length,1,'Check Auth location arguments in the new bundle')
+  const smokeGuard = /typeof window>`u`\|\|![\w$]+\([\w$]+,window\.location\.href\)(?=\)return;let [\w$]+=window\.Capacitor;)/
+  for (const pattern of [locationGuard,otpOptions,smokeGuard]) {
+    assert.equal(js.match(new RegExp(pattern,'g'))?.length,1,'Check Auth and smoke location arguments in the new bundle')
     js=js.replace(pattern,part=>part.replace('window.location.href',simulated))
   }
   return js
@@ -53,12 +56,43 @@ try {
     const mode=native?'ios-sim':'web'
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
       timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
-    const errors=[], calls=[]
+    const errors=[], calls=[], surfaces=[]
     const vault=new Map()
-    let vaultReads=0, vaultWrites=0
+    let vaultReads=0, vaultWrites=0, smoke, releaseIntro
+    const introCaptured=new Promise(resolve=>{releaseIntro=resolve})
     if (native) {
-      await context.exposeBinding('qaVault',({frame},plugin,method,{key,value})=>{
-        if(new URL(frame.url()).origin!==origin||plugin!=='RunnitSessionVault'||key!==sessionKey)
+      await context.exposeBinding('qaVault',async({frame},plugin,method,options)=>{
+        const url=new URL(frame.url())
+        const {key,value}=options
+        if(plugin==='RunnitSensorProbe'||method==='previewSmokeComplete'||key===smokeKey){
+          // The app deliberately suppresses bridge errors. Record unexpected
+          // calls here even when there is no pending cold-start assertion.
+          try {
+            assert.ok(smoke,'Smoke outside an expected guest launch')
+            // Ping and vault roundtrip can precede the lazy route redirect.
+            assert.ok(url.href===origin+'/'||url.href===origin+'/'+smoke.surface)
+            assert.deepEqual([plugin,method,options],smoke.steps.shift())
+            if(method==='previewPing')return {ready:true}
+            if(method==='writeSession')vault.set(key,value)
+            if(method==='readSession')return {value:vault.get(key)??null}
+            if(method==='removeSession')vault.delete(key)
+            if(method==='previewSmokeComplete'){
+              assert.equal(url.pathname,'/'+smoke.surface)
+              assert.equal(vault.size,0)
+              const selector=smoke.surface==='intro'?'.run-film.shot-8 .run-start':'.sr-action a.aero-cta'
+              assert.ok(await frame.locator(selector).isVisible(),'Smoke before render')
+              surfaces.push(options.surface)
+              smoke.finish()
+              if(options.surface==='intro')await introCaptured
+            }
+            return {}
+          } catch(error) {
+            errors.push(error.message)
+            smoke?.finish()
+            throw error
+          }
+        }
+        if(url.origin!==origin||plugin!=='RunnitSessionVault'||key!==sessionKey)
           throw Error('Unexpected simulated vault request')
         if(method==='readSession'){vaultReads++;return {value:vault.get(key)??null}}
         if(method==='writeSession'){vaultWrites++;vault.set(key,value);return {}}
@@ -128,6 +162,34 @@ try {
     const pass=page.locator('#account-password')
     const emailBox=page.locator('#account-email')
     const storage=key=>page.evaluate(key=>localStorage.getItem(key),key)
+    async function expectSmoke(surface,trigger){
+      if(!native)return trigger()
+      const bridge='RunnitSessionVault'
+      const steps=trigger===releaseIntro?[]:[
+        ['RunnitSensorProbe','previewPing',{}],
+        [bridge,'writeSession',{key:smokeKey,value:smokeValue}],
+        [bridge,'readSession',{key:smokeKey}],
+        [bridge,'removeSession',{key:smokeKey}],
+        [bridge,'readSession',{key:smokeKey}]
+      ]
+      steps.push([bridge,'previewSmokeComplete',{surface}])
+      const complete=new Promise(finish=>{smoke={surface,steps,finish}})
+      let timer
+      try {
+        await trigger()
+        await Promise.race([complete,new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error('Missing previewSmokeComplete for '+surface)),42000)
+        })])
+        assert.deepEqual(errors,[])
+        assert.deepEqual(steps,[])
+        assert.equal(vault.size,0)
+        assert.equal(await page.evaluate(([key,value])=>[localStorage,sessionStorage].some(store=>
+          store.getItem(key)!==null||Object.values(store).some(entry=>entry.includes(value))),[smokeKey,smokeValue]),false)
+      } finally {
+        clearTimeout(timer)
+        smoke=undefined
+      }
+    }
     const loggedOut=async()=>{
       assert.equal(await storage(sessionKey)===null,true)
       assert.equal(vault.size,0)
@@ -169,19 +231,24 @@ try {
     // Exercise a cold guest launch with motion enabled. The reduced-motion
     // switch must still cut immediately to the same V172 title and shortcuts.
     await page.emulateMedia({reducedMotion:'no-preference'})
-    await page.goto(origin)
-    await page.waitForURL(origin+'/intro')
-    await page.locator('.run-film').waitFor()
-    await page.emulateMedia({reducedMotion:'reduce'})
+    await expectSmoke('intro',async()=>{
+      await page.goto(origin)
+      await page.waitForURL(origin+'/intro')
+      await page.locator('.run-film').waitFor()
+      await page.emulateMedia({reducedMotion:'reduce'})
+    })
     await page.locator('.run-film.shot-8').waitFor()
     await capture('cold-intro')
-    await page.locator('.run-start').click()
+    // Release the iOS marker only after the title shots. The simulator smoke
+    // itself must activate the real Start button and reach guest Home.
+    if(native)await expectSmoke('home',releaseIntro)
+    else await page.locator('.run-start').click()
     await page.waitForURL(origin+'/home')
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
     await loggedOut()
-    await page.emulateMedia({reducedMotion:'no-preference'})
-    await page.goto(origin)
+    if(!native)await page.emulateMedia({reducedMotion:'no-preference'})
+    await expectSmoke('home',()=>page.goto(origin))
     await page.waitForURL(origin+'/home')
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
@@ -263,6 +330,11 @@ try {
     await signedIn()
     await page.reload()
     await signedIn()
+    // A restored account can also land on Home from '/'. It is not a guest smoke.
+    if(native){
+      await page.goto(origin)
+      await signedIn()
+    }
 
     // Start a fresh synthetic session for successful password login.
     // These are isolated Chromium context fixtures, never a real Keychain.
@@ -276,6 +348,7 @@ try {
     await signedIn()
     assert.deepEqual(calls,['password','signup','request','verify','password'])
     await context.close()
+    assert.deepEqual(surfaces,native?['intro','home','home']:[])
     assert.deepEqual(errors,[])
     console.log(mode,'password, signup, guest, OTP, session restore and safe return ok')
   }

@@ -89,17 +89,32 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func previewSmokeComplete(_ call: CAPPluginCall) {
-        RunnitPreviewSmoke.trace("completion")
+        guard let surface = call.getString("surface"), surface == "intro" || surface == "home"
+        else { call.reject("Unknown preview surface"); return }
         guard let nonce = RunnitPreviewSmoke.nonce() else { call.reject("Preview smoke disabled"); return }
         do {
             let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
                 appropriateFor: nil, create: true)
             let data = try JSONSerialization.data(withJSONObject: [
-                "nonce": nonce, "schema": "runnit-ios-smoke-v1", "welcome": true,
+                "nonce": nonce, "schema": "runnit-ios-smoke-v2", "surface": surface,
                 "sensorBridge": true, "vaultRoundTrip": true
             ])
-            try data.write(to: folder.appendingPathComponent("runnit-smoke-" + nonce + ".json"), options: .atomic)
-            call.resolve()
+            let prefix = "runnit-smoke-" + nonce + "-" + surface
+            try data.write(to: folder.appendingPathComponent(prefix + ".json"), options: .atomic)
+            RunnitPreviewSmoke.trace(surface)
+            if surface == "intro" {
+                let ack = folder.appendingPathComponent(prefix + ".captured")
+                // Keep the title still while simctl takes its screenshot. Never block the main thread.
+                DispatchQueue.global(qos: .utility).async {
+                    for _ in 0..<150 {
+                        if FileManager.default.fileExists(atPath: ack.path) { call.resolve(); return }
+                        Thread.sleep(forTimeInterval: 0.1)
+                    }
+                    call.reject("Missing simulator screenshot")
+                }
+            } else {
+                call.resolve()
+            }
         } catch { call.reject("Preview smoke marker failed") }
     }
 

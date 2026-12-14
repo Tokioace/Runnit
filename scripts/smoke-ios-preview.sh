@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Optional macOS CI only. Fresh simulator, preview bundle, no real backend.
+# Optional macOS CI only. Fresh simulator, offline or approved synthetic backend.
 set -euo pipefail
 [[ "$(uname -s)" == Darwin ]]
 bundle=app.runnit.ios
 app=derived/Build/Products/Debug-iphonesimulator/App.app
 [[ -d "$app" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle" ]]
-mkdir -p smoke
+[[ "${RUNNIT_SMOKE_MODE:-}" == offline || "${RUNNIT_SMOKE_MODE:-}" == synthetic ]]
+[[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]]
+mkdir smoke
 runtime_json="$(mktemp)"
 device_json="$(mktemp)"
 udid=""
@@ -16,7 +18,9 @@ cleanup() {
   if [[ -n "$udid" ]]; then
     xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate 'eventMessage BEGINSWITH "RUNNIT_SMOKE"' > smoke/native-stages.log 2>/dev/null || true
     cat smoke/native-stages.log 2>/dev/null || true
-    xcrun simctl io "$udid" screenshot smoke/simulator.png >/dev/null 2>&1 || true
+    if [[ "$code" != 0 ]]; then
+      xcrun simctl io "$udid" screenshot smoke/failure.png >/dev/null 2>&1 || true
+    fi
     xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
     xcrun simctl delete "$udid" >/dev/null 2>&1 || true
   fi
@@ -58,20 +62,59 @@ nonce="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
 SIMCTL_CHILD_RUNNIT_SMOKE_NONCE="$nonce" xcrun simctl launch --terminate-running-process "$udid" "$bundle"
 echo "Preview launched; checking React/native marker"
 data="$(xcrun simctl get_app_container "$udid" "$bundle" data)"
-marker="$data/Library/Caches/runnit-smoke-$nonce.json"
-for ((i=0;i<60;i++)); do
-  [[ ! -f "$marker" ]] || break
-  sleep 1
-done
-[[ -f "$marker" ]] || { echo "No React/bridge/vault smoke marker"; exit 1; }
-python3 - "$marker" "$nonce" <<'PY'
+prefix="$data/Library/Caches/runnit-smoke-$nonce"
+for surface in intro home; do
+  marker="$prefix-$surface.json"
+  for ((i=0;i<60;i++)); do
+    [[ ! -f "$marker" ]] || break
+    sleep 1
+  done
+  [[ -f "$marker" ]] || { echo "No React/bridge/vault smoke marker for $surface"; exit 1; }
+  xcrun simctl io "$udid" screenshot "smoke/$surface.png"
+  python3 - "$marker" "$nonce" "$surface" <<'PY'
 import json, sys
 from pathlib import Path
 result=json.loads(Path(sys.argv[1]).read_text())
-assert result == {"nonce":sys.argv[2],"schema":"runnit-ios-smoke-v1",
-                  "welcome":True,"sensorBridge":True,"vaultRoundTrip":True}
-# Do not retain the one-time nonce in the downloadable report.
-del result["nonce"]
-Path("smoke/result.json").write_text(json.dumps(result,indent=2)+"\n")
-print("Welcome route, sensor bridge and synthetic Keychain round trip passed")
+if result != {"nonce":sys.argv[2],"schema":"runnit-ios-smoke-v2",
+              "surface":sys.argv[3],"sensorBridge":True,"vaultRoundTrip":True}:
+    raise SystemExit("Simulator startup marker mismatch")
+PY
+  if [[ "$surface" == intro ]]; then
+    touch "$prefix-intro.captured"
+  fi
+done
+python3 - "$GITHUB_SHA" "$RUNNIT_SMOKE_MODE" <<'PY'
+import hashlib, json, sys, struct, zlib
+from pathlib import Path
+
+def receipt(surface):
+    data=Path("smoke",surface+".png").read_bytes()
+    if data[:8]!=b"\x89PNG\r\n\x1a\n" or data[12:16]!=b"IHDR":
+        raise SystemExit("Missing PNG header")
+    width,height=struct.unpack(">II",data[16:24])
+    if width<320 or height<=width:
+        raise SystemExit("Expected portrait iPhone evidence")
+    i=8
+    compressed=bytearray()
+    while i<len(data):
+        size,kind=struct.unpack(">I4s",data[i:i+8])
+        end=i+8+size
+        if zlib.crc32(data[i+4:end])!=struct.unpack(">I",data[end:end+4])[0]:
+            raise SystemExit("Screenshot checksum mismatch")
+        if kind==b'IDAT':
+            compressed.extend(data[i+8:end])
+        i=end+4
+        if kind==b'IEND':
+            break
+    if i!=len(data) or kind!=b'IEND' or not zlib.decompress(compressed):
+        raise SystemExit("Incomplete screenshot")
+    return dict(surface=surface,width=width,height=height,sha256=hashlib.sha256(data).hexdigest())
+
+intro,home=receipt("intro"),receipt("home")
+if intro["sha256"]==home["sha256"] or any(intro[k]!=home[k] for k in ("width","height")):
+    raise SystemExit("Expected different screens on the same simulator")
+report=dict(schema="runnit-ios-smoke-v2",commit=sys.argv[1],mode=sys.argv[2],
+            sensorBridge=True,vaultRoundTrip=True,screens=[intro,home])
+Path("smoke/result.json").write_text(json.dumps(report,indent=2)+"\n")
+print("Intro and Home captured after bridge and synthetic Keychain checks")
 PY

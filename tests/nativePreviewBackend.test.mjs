@@ -198,3 +198,12 @@ test('internal beta preflight and bundle permit only exact mixed-data target, no
  writeFileSync(join(fixture.dir,'assets','extra.bin'),'fcbffqcmvgdojsdfwgyt');
  assert.throws(()=>verifyPreviewBundle(fixture.dir,config,{internalBeta:true}),/Production project reference/);
 });
+test('only offline and explicitly unsigned simulator previews arm the native smoke',()=>{
+ assert.equal(previewEnvironment({}).VITE_IOS_PREVIEW_SMOKE,'true');
+ assert.equal(previewEnvironment(internalEnv).VITE_IOS_PREVIEW_SMOKE,'false');
+ for (const simulator of ['true','false',undefined]) for (const signed of ['true','false',undefined]){
+  const env={...testEnv,RUNNIT_BUILD_SIMULATOR:simulator,RUNNIT_BUILD_TESTFLIGHT:signed};
+  assert.equal(previewEnvironment(env).VITE_IOS_PREVIEW_SMOKE,
+    simulator==='true' && signed==='false' ? 'true':'false');
+ }
+});

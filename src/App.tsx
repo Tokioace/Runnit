@@ -150,12 +150,13 @@ export default function App() {
     previousSignedInId.current = auth.user?.id ?? null;
   }, [auth.loading, auth.user?.id, navigate]);
 
-  // React effects run only after a successful commit of the welcome route.
+  // Arm only on clean guest startup. The smoke waits for the lazy route itself.
   useEffect(() => {
-    if (!auth.loading && !auth.user && location.pathname === '/') {
+    if (opening.current && !auth.loading && !auth.user && !auth.loadError && location.pathname === '/' &&
+        !location.search && !location.hash && !hasPendingWebRegistration()) {
       maybeRunPreviewSmoke(import.meta.env.VITE_IOS_PREVIEW_SMOKE);
     }
-  }, [auth.loading, auth.user, location.pathname]);
+  }, [auth.loading, auth.user, auth.loadError, location.pathname, location.search, location.hash]);
 
   // Public legal pages must work without a completed authentication request.
   if (legalPages && (location.pathname === '/privacy' || location.pathname === '/terms' || location.pathname === '/imprint')) {

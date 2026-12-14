@@ -5,9 +5,66 @@ type Bridge = Parameters<typeof createNativeAuthStorage>[0];
 const key='sb-runnit-preview-smoke-auth-token';
 const payload='synthetic-simulator-smoke-v1';
 
-/** Runs only in a prepared simulator preview after the welcome screen commits.
- * No real session, account, location or motion permission is used. */
-export async function runPreviewSmoke(bridge:NonNullable<Bridge>):Promise<void>{
+type Surface = 'intro'|'home';
+type Entry = {surface:Surface; action:HTMLElement};
+const backgrounds={intro:'/street/intro-hero.webp',home:'/street/velocity.webp'};
+
+function visible(view:Window, element:HTMLElement):boolean {
+ for(let node:HTMLElement|null=element;node;node=node.parentElement){
+   const css=view.getComputedStyle(node);
+   if(css.display==='none'||css.visibility!=='visible'||Number(css.opacity)<.95)return false;
+ }
+ const r=element.getBoundingClientRect();
+ return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=view.innerHeight&&r.left>=0&&r.right<=view.innerWidth;
+}
+
+// Inspect the actual lazy route, including its artwork and the hit-tested CTA.
+// Never copy text, URLs from the page, or account details into the marker.
+export function streetEntry(view:Window):Entry|null{
+ const doc=view.document;
+ if(doc.visibilityState!=='visible'||doc.fonts.status!=='loaded'||
+    doc.documentElement.scrollWidth>view.innerWidth||view.location.search||view.location.hash)return null;
+ const intro=view.location.pathname==='/intro';
+ if(!intro&&view.location.pathname!=='/home')return null;
+ const surface=intro?'intro':'home';
+ const root=doc.querySelector<HTMLElement>(intro?'main.run-film.shot-8':'main.sr-home');
+ if(!root)return null;
+ const art=intro?root.querySelector<HTMLElement>('.run-print'):root;
+ const logo=root.querySelector<HTMLImageElement>(intro?'img.run-logo':'.sr-wordmark img');
+ const action=root.querySelector<HTMLElement>(intro?'button.run-start':'.sr-action a.aero-cta[href^="/races?"]');
+ if(!art||!view.getComputedStyle(art).backgroundImage.includes(backgrounds[surface])||
+    !logo||logo.getAttribute('src')!=='/street/wordmark.svg'||!logo.complete||
+    !logo.naturalWidth||!logo.naturalHeight||!visible(view,logo)||
+    !action||action.matches(':disabled,[aria-disabled=true]')||!visible(view,action))return null;
+ if(!intro) {
+   const distances=Array.from(root.querySelectorAll('.sr-distances button'),b=>b.getAttribute('aria-label'));
+   if(distances.join(',')!=='50 Meter,60 Meter,100 Meter')return null;
+ }
+ const r=action.getBoundingClientRect();
+ if(r.width<40||r.height<40||!action.contains(doc.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return null;
+ return {surface,action};
+}
+
+async function waitForEntry():Promise<Entry>{
+ const deadline=performance.now()+40000;
+ let previous:Entry|null=null,frames=0;
+ const image=new Image();
+ while(performance.now()<deadline){
+   await new Promise(resolve=>setTimeout(resolve,150));
+   const entry=streetEntry(window);
+   if(!entry){previous=null;continue;}
+   if(previous?.action!==entry.action||previous.surface!==entry.surface){
+     previous=entry;
+     frames=0;
+     image.src=backgrounds[entry.surface];
+   }
+   if(image.complete&&image.naturalWidth&&image.naturalHeight&&++frames>=3)return entry;
+ }
+ throw new Error('Missing visible Street entry');
+}
+
+/** No location or motion permissions. The native nonce check precedes all UI work. */
+export async function runPreviewSmoke(bridge:NonNullable<Bridge>,probe=waitForEntry):Promise<void>{
  const ping=await bridge.nativePromise('RunnitSensorProbe','previewPing',{});
  if(!ping||typeof ping!=='object'||!('ready' in ping)||ping.ready!==true)
    throw new Error('Preview sensor bridge not ready');
@@ -19,7 +76,15 @@ export async function runPreviewSmoke(bridge:NonNullable<Bridge>):Promise<void>{
    await storage.removeItem(key);
  }
  if(await storage.getItem(key)!==null)throw new Error('Preview vault removal mismatch');
- await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{});
+ const entry=await probe();
+ if(entry.surface==='intro'){
+   // Swift resolves only after the simulator has saved the intro screenshot.
+   await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'intro'});
+   if(!entry.action.isConnected)throw new Error('Intro disappeared');
+   entry.action.click();
+   if((await probe()).surface!=='home')throw new Error('Start did not open Home');
+ }else if(entry.surface!=='home')throw new Error('Unexpected preview surface');
+ await bridge.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface:'home'});
 }
 export function shouldRunPreviewSmoke(enabled:unknown,href:string):boolean{
  return enabled==='true'&&isBundledIosLocation(href);

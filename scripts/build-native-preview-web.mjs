@@ -34,7 +34,7 @@ export function previewEnvironment(env){
  const flags={
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
   VITE_LEGAL_PAGES_ENABLED:'false',
-  VITE_IOS_PREVIEW_SMOKE:'true',
+  VITE_IOS_PREVIEW_SMOKE:mode==='offline'||(mode==='test'&&env.RUNNIT_BUILD_SIMULATOR==='true'&&env.RUNNIT_BUILD_TESTFLIGHT==='false')?'true':'false',
   VITE_BETA_ELO_ENABLED:'false',
   VITE_BETA_REGIONS_ENABLED:'false',
  };

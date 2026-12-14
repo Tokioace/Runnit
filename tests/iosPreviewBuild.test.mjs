@@ -51,7 +51,13 @@ test('startup smoke is opt-in, simulator scoped and requires a fresh success mar
  const flow=read('.github/workflows/ios-preview.yml');
  const script=read('scripts/smoke-ios-preview.sh');
  const vault=read('native/ios-preview/RunnitSessionVault.swift');
- assert.match(read('scripts/build-native-preview-web.mjs'),/VITE_IOS_PREVIEW_SMOKE:'true'/);
+ assert.match(script,/for surface in intro home/);
+ assert.match(script,/screenshot "smoke\/\$surface\.png"/);
+ assert.match(script,/runnit-ios-smoke-v2/);
+ assert.match(vault,/surface == "intro" \|\| surface == "home"/);
+ assert.match(vault,/runnit-ios-smoke-v2/);
+ assert.match(vault,/fileExists\(atPath: ack.path\)/);
+ assert.doesNotMatch(vault,/"welcome": true/);
  assert.match(flow,/bash smoke-ios-preview.sh/);
  assert.match(script,/simctl create/);
  assert.match(script,/simctl launch/);
