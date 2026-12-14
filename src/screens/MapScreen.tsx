@@ -2045,7 +2045,10 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
             if (activeDuelIdRef.current === row.id) requestMatchRecoveryRef.current?.();
           }
           if (payload.eventType === 'UPDATE' && row.status === 'completed') {
-            showCompletedDuel(row);
+            // An active or restored race can own the only local finish.
+            // Confirm its terminal status before consuming that receipt.
+            if (activeDuelIdRef.current === row.id) requestMatchRecoveryRef.current?.();
+            else if (activeDuelIdRef.current === null) showCompletedDuel(row);
           }
 
           setOpenRuns((prev) => {

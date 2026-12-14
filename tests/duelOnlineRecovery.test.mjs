@@ -21,9 +21,9 @@ test('visible websocket resubscription requests the existing scoped match recove
   assert.match(recovery, /requestMatchRecoveryRef.current = queue.request;/);
   assert.match(recovery, /if \(requestMatchRecoveryRef.current === queue.request\) \{\s*requestMatchRecoveryRef.current = null;/);
   assert.match(realtime, /\.subscribe\(status => \{\s*if \(!lifetime.isActive\(\) \|\| finishAccountRef.current !== authUser.id\) return;[\s\S]*?if \(status === 'SUBSCRIBED' && document.visibilityState === 'visible'\) \{\s*requestMatchRecoveryRef.current\?\.\(\);\s*\}/);
-  // Direct matches, all active withdrawals and resubscriptions each request recovery.
+  // Direct matches, both active terminal events and resubscriptions each request recovery.
   assert.match(realtime,/row.status === 'abandoned'[\s\S]*?if \(activeDuelIdRef.current === row.id\) requestMatchRecoveryRef.current\?\.\(\);/)
-  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 3);
+  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 4);
 });
 
 test('a direct private match requests a scoped read only for its own participants',()=>{
@@ -38,5 +38,18 @@ test('a direct private match requests a scoped read only for its own participant
    handle({eventType},{status,host_user_id:'host',challenger_user_id:'peer'},{id},{current:()=>reads++})
    assert.equal(reads,Number(eventType==='INSERT' && status==='matched' && id!=='outside'))
   }
+ }
+})
+
+test('completion checks an active race but still admits results from a second device',()=>{
+ const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+ const start=source.indexOf("if (payload.eventType === 'UPDATE' && row.status === 'completed')")
+ const end=source.indexOf('setOpenRuns((prev)',start)
+ assert.ok(start>=0 && end>start)
+ const handle=new Function('payload','row','activeDuelIdRef','requestMatchRecoveryRef','showCompletedDuel',source.slice(start,end))
+ for(const active of [null,'race','other'])for(const eventType of ['UPDATE','INSERT','DELETE']){
+  const calls=[]
+  handle({eventType},{id:'race',status:'completed'},{current:active},{current:()=>calls.push('check')},()=>calls.push('show'))
+  assert.deepEqual(calls,eventType!=='UPDATE'||active==='other'?[]:[active?'check':'show'])
  }
 })

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V239 · Vom Sprint zu Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V240 · Bestätigung beim Duellabschluss · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V239
+## Aktueller Prüfstand V240
+
+[Bestätigung beim Duellabschluss](street-qa.md#bestätigung-beim-duellabschluss-ab-v240) schützt eine lokale Zielzeit bei widersprüchlichen Abschlussmeldungen. Der iOS-Simulator hat das Offline-Upgrade von 951 auf V238 bestanden.
+
+## V239
 
 [Vom Sprint zu Street Routes](street-qa.md#vom-sprint-zu-street-routes-ab-v239) öffnet eine vor Ort geprüfte Bahn als privaten Sitzungsentwurf. Die Rangliste übernimmt die auf Home angetippte Person, solange beide Zeiten weiter sichtbar sind.
 

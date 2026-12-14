@@ -54,11 +54,11 @@ function intercept(socket){
       assert.deepEqual(payload.config.postgres_changes,[changes])
       const binding=101+joins.length
       const acknowledge=()=>reply({postgres_changes:[{...changes,id:binding}]})
-      const insert=record=>socket.send(JSON.stringify({topic,event:'postgres_changes',ref:null,join_ref,
-        payload:{ids:[binding],data:{schema:'public',table:'duels',type:'INSERT',errors:null,
-          commit_timestamp:new Date().toISOString(),columns:[],record:{...record,location:null}}}}))
-      joins.push({socket,acknowledge,insert})
-      if(joins.length===1)acknowledge()
+      const notify=(type,record)=>socket.send(JSON.stringify({topic,event:'postgres_changes',ref:null,join_ref,
+        payload:{ids:[binding],data:{schema:'public',table:'duels',type,errors:null,
+          commit_timestamp:new Date().toISOString(),columns:[],old_record:{id:record.id},record:{...record,location:null}}}}))
+      joins.push({socket,acknowledge,insert:row=>notify('INSERT',row),update:row=>notify('UPDATE',row)})
+      if(joins.length!==2)acknowledge()
     }catch(error){errors.push(error.message)}
   })
 }
@@ -92,8 +92,9 @@ async function respond(route){
         return send([])
       }
       assert.equal(q.get('id'),'eq.'+duel.id)
-      assert.equal(phase,'rejoined')
       reads.push(phase+':exact')
+      if(phase==='restore'||phase==='unconfirmed')return send([])
+      assert.equal(phase,'rejoined')
       await terminal.promise
       return send([{...duel,status:'abandoned'}])
     }
@@ -206,7 +207,25 @@ try{
     assert.deepEqual(reads.slice(initial),['insert:matched','rejoined:matched','rejoined:exact'])
     assert.equal(joins.length,2)
     assert.deepEqual(errors,[])
-    console.log('Private INSERT and missed abandonment recovered without Ready or any writes')
+    // Restart with only an unsent time. An otherwise coherent terminal
+    // notification cannot retire it while the exact row is still hidden.
+    phase='restore'
+    const pending={userId:viewer,duelId:duel.id,startedAt:Date.now()-15000,timeMs:8214,targetDistanceM:60}
+    const key='runnit:pending-finish:v1:'+viewer
+    await page.evaluate(({key,pending})=>localStorage.setItem(key,JSON.stringify(pending)),{key,pending})
+    await page.reload({waitUntil:'domcontentloaded'})
+    await live.waitFor()
+    await until(()=>reads.filter(r=>r==='restore:exact').length>=2,'restored finish and subscription')
+    assert.equal(joins.length,3)
+    phase='unconfirmed'
+    joins[2].update({...duel,status:'completed',start_at:new Date(pending.startedAt).toISOString(),
+      host_ready:true,challenger_ready:true})
+    await until(()=>reads.includes('unconfirmed:exact'),'confirmation after completion notification')
+    await capture('realtime-pending')
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    assert.equal(await page.locator('.race-arcade-screen').count(),0)
+    assert.deepEqual(errors,[])
+    console.log('Private INSERT, missed abandonment and unconfirmed completion checked without writes')
   }catch(error){
     await page.screenshot({path:resolve(output,'realtime-failure.png')}).catch(()=>{})
     console.error({phase,joins:joins.length,reads,errors})
