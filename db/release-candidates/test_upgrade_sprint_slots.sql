@@ -105,11 +105,18 @@ SELECT
   WHERE conrelid='public.ghost_run_sessions'::regclass) AS constraints,
  (SELECT jsonb_agg(to_jsonb(g) ORDER BY id) FROM public.ghost_run_sessions g) AS runs;
 CREATE TEMP TABLE sprint_before AS SELECT * FROM sprint_snapshot;
+-- The generated statement must share our transaction, including all of
+-- its local settings. A nested COMMIT would invalidate this savepoint.
+CREATE TEMP TABLE sprint_caller AS SELECT pg_current_xact_id() AS caller_xid,
+ coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') AS previous_marker;
 SAVEPOINT before_upgrade;
 \ir upgrade_sprint_slots_fixture.sql
 DO $preserved$
 DECLARE prior record; upgraded record;
 BEGIN
+ IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
+ OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
+ THEN RAISE EXCEPTION 'Sprint upgrade left its caller transaction'; END IF;
  SELECT * INTO STRICT prior FROM sprint_before;
  SELECT * INTO STRICT upgraded FROM sprint_snapshot;
  IF prior.triggers IS DISTINCT FROM upgraded.triggers OR prior.runs IS DISTINCT FROM upgraded.runs
@@ -190,6 +197,9 @@ RESET ROLE;
 ROLLBACK TO SAVEPOINT before_upgrade;
 DO $restored$
 BEGIN
+ IF pg_current_xact_id() IS DISTINCT FROM (SELECT caller_xid FROM sprint_caller)
+ OR coalesce(current_setting('runnit.sprint_upgrade_xid',true),'') IS DISTINCT FROM (SELECT previous_marker FROM sprint_caller)
+ THEN RAISE EXCEPTION 'Sprint rollback failed to restore caller transaction settings'; END IF;
  IF (SELECT to_jsonb(s) FROM sprint_snapshot s) IS DISTINCT FROM (SELECT to_jsonb(b) FROM sprint_before b)
  OR EXISTS(SELECT 1 FROM public.duels)
  THEN RAISE EXCEPTION 'Sprint rollback left catalog or data changes'; END IF;

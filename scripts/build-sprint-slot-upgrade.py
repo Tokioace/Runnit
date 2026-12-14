@@ -21,17 +21,24 @@ CONTRACT = (
      '17b02217826acf2f7ff85132865f65d97bb4ddee50d9d4e24390533ccb7bd4d8', 2),
 )
 
-PREFLIGHT = """-- Candidate only. Use inside ONE explicit transaction with fail-fast execution.
--- No COMMIT here. LOCK rejects autocommit. The replacement Ghost check validates
--- existing rows, so budget an exclusive maintenance window for that scan.
+PREFLIGHT = """-- Review candidate only. Supply ONE explicit transaction and fail-fast execution.
+-- Transaction ownership remains with the caller, including a rehearsal savepoint.
+-- Autocommit loses the local marker. Keep all guards and DDL in ONE statement
+-- so a client continuing after an error cannot run a later fragment of the delta.
+-- The Ghost constraint validates existing rows under an exclusive lock.
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
-LOCK TABLE public.duels, public.ghost_run_sessions IN ACCESS EXCLUSIVE MODE;
+SELECT pg_catalog.set_config('runnit.sprint_upgrade_xid',pg_catalog.pg_current_xact_id()::text,true);
 DO $sprint$
 DECLARE
  entry record; fn oid; src text; ddl text; changed text;
  old_list text; new_list text;
 BEGIN
+ IF pg_catalog.current_setting('runnit.sprint_upgrade_xid',true)
+      IS DISTINCT FROM pg_catalog.pg_current_xact_id()::text
+ THEN RAISE EXCEPTION 'Explicit sprint upgrade transaction required' USING ERRCODE='25P01'; END IF;
+@FIXTURE_GUARD@
+ LOCK TABLE public.duels, public.ghost_run_sessions IN ACCESS EXCLUSIVE MODE;
  IF current_user<>'postgres' OR current_setting('transaction_isolation')<>'read committed'
  OR has_schema_privilege('anon','runnit_session_private','USAGE')
  OR NOT has_schema_privilege('authenticated','runnit_session_private','USAGE')
@@ -57,6 +64,7 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid='public.duels'::regclass
      AND i.indexrelid=to_regclass('public.duels_one_inflight_host_uidx') AND i.indisvalid AND i.indisunique)
  THEN RAISE EXCEPTION 'Duel lifecycle enforcement missing'; END IF;
+@SESSION_POLICY@
  -- Deparse only pinned PL/pgSQL bodies. Keep the original argument names,
  -- defaults, ownership, security settings and grants. No new ranking RPC.
  FOR entry IN SELECT * FROM (VALUES
@@ -83,18 +91,15 @@ BEGIN
    IF (SELECT prosrc FROM pg_proc WHERE oid=fn) IS DISTINCT FROM changed
    THEN RAISE EXCEPTION 'Sprint RPC replacement failed: %',entry.signature; END IF;
  END LOOP;
+@DELTA@
 END
 $sprint$;
 """
 
 FIXTURE_ONLY = """-- SYNTHETIC DIGESTS. Disposable CI database only.
-DO $guard$
-BEGIN
  IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
  OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
  THEN RAISE EXCEPTION 'Disposable sprint fixture required'; END IF;
-END
-$guard$;
 """
 
 
@@ -124,7 +129,16 @@ def upgrade(*, fixture=False):
         raise ValueError('Unexpected transaction control or psql command')
     if delta.count('CREATE POLICY ') != 4 or delta.count('CREATE OR REPLACE FUNCTION ') != 4:
         raise ValueError('Unexpected sprint candidate boundaries')
-    return (FIXTURE_ONLY if fixture else '') + guard + policies + delta
+    # Embed the reviewed session assertions as a nested PL/pgSQL block.
+    # A new closing tag in either input could expose DDL outside the guard.
+    policy_block = re.fullmatch(
+        r'(?:--[^\n]*\n)*DO \$session_policy_contract\$\n(DECLARE tab text;\nBEGIN\n.*\nEND)\n\$session_policy_contract\$;\n?',
+        policies, re.DOTALL)
+    if not policy_block or '$sprint$' in policies + delta:
+        raise ValueError('Unexpected sprint transaction boundary')
+    return (guard.replace('@FIXTURE_GUARD@', FIXTURE_ONLY if fixture else '')
+            .replace('@SESSION_POLICY@', policy_block[1] + ';')
+            .replace('@DELTA@', delta.rstrip()))
 
 
 if __name__ == '__main__':

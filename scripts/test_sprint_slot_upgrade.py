@@ -1,0 +1,60 @@
+"""Offline checks for transaction boundaries in both legacy upgrade outputs."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('sprint', Path(__file__).with_name('build-sprint-slot-upgrade.py'))
+sprint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sprint)
+
+
+class SprintTransactionTest(unittest.TestCase):
+    def test_only_local_settings_precede_one_guarded_statement(self):
+        for fixture in (False, True):
+            with self.subTest(fixture=fixture):
+                sql = sprint.upgrade(fixture=fixture)
+                before, body, after = sql.split('$sprint$')
+                self.assertEqual([line for line in before.splitlines() if not line.startswith('--')], [
+                    "SET LOCAL lock_timeout='5s';",
+                    "SET LOCAL statement_timeout='60s';",
+                    "SELECT pg_catalog.set_config('runnit.sprint_upgrade_xid',pg_catalog.pg_current_xact_id()::text,true);",
+                    'DO ',
+                ])
+                self.assertEqual(after, ';\n')
+                self.assertNotRegex(body, r'(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|END TRANSACTION|SAVEPOINT)\b[^\n]*;')
+                order = ["current_setting('runnit.sprint_upgrade_xid',true)", 'IS DISTINCT FROM pg_catalog.pg_current_xact_id()',
+                         "ERRCODE='25P01'", 'LOCK TABLE', 'Installed session policy mismatch',
+                         'Unexpected sprint RPC or grants', 'EXECUTE replace(ddl,src,changed)',
+                         'ALTER TABLE', 'CREATE POLICY', 'GRANT EXECUTE ON FUNCTION public.ready_for_duel']
+                if fixture:
+                    order.insert(3, 'Disposable sprint fixture required')
+                else:
+                    self.assertNotIn('runnit_rehearsal_fixture', body)
+                positions = [body.index(text) for text in order]
+                self.assertEqual(positions, sorted(positions))
+
+    def test_source_cannot_end_the_guard_early(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            for name in ('session_access_guard.sql', 'verify_installed_session_policies.sql'):
+                (source / name).write_bytes((sprint.SOURCE / name).read_bytes())
+            with patch.object(sprint, 'SOURCE', source):
+                guard = source / 'session_access_guard.sql'
+                original = guard.read_text()
+                for unexpected in ('-- $sprint$;', 'COMMIT;', r'\quit'):
+                    with self.subTest(unexpected=unexpected):
+                        guard.write_text(original.replace('ALTER TABLE public.ghost_run_sessions',
+                                                         unexpected + '\nALTER TABLE public.ghost_run_sessions'))
+                        with self.assertRaises(ValueError):
+                            sprint.upgrade()
+                guard.write_text(original)
+                with (source / 'verify_installed_session_policies.sql').open('a') as output:
+                    output.write('SELECT true;\n')
+                with self.assertRaisesRegex(ValueError, 'transaction boundary'):
+                    sprint.upgrade()
+
+
+if __name__ == '__main__':
+    unittest.main()
