@@ -1,23 +1,16 @@
-.dark details.account-replay {
-  width: 100%;
-  min-width: 0;
-  color: #fff;
-  text-align: left;
+.dark .account-replay {
+  width:100%;
+  min-width:0;
+  color:white;
+  text-align:left;
+  font:500 .92rem/1.26 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+  container-type:inline-size;
 }
-.dark .account-replay > summary {
-  cursor: pointer;
-  min-height: 44px;
-  padding: 11px 6px;
-  text-align: center;
-  font-weight: 900;
-  font-size: 14px;
-  font-style: italic;
-  line-height: 20px;
-  text-transform: uppercase;
-  border-radius: 22px;
-  border: 1px solid #87eaff;
-  background: linear-gradient(#1277ac, #064171 48%, #00254d 52%, #075c84);
-  box-shadow: inset 0 1px 3px #fff9, inset 0 -2px 6px #65d8ff6e;
+.dark .account-replay > p[role=status] {min-height:48px;text-align:center}
+.dark [data-verdict] .account-replay button:focus-visible {outline-offset:0}
+@media(min-width:650px) and (orientation:landscape) {
+  .dark .race-arcade-finish[data-verdict][data-podium] .account-replay {
+    grid-row:2/7;
+  }
 }
-.dark .account-replay[open] > summary { margin-bottom: 8px; }
-.dark .account-replay > summary:focus-visible { outline: 2px solid #caff00; }

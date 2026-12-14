@@ -275,6 +275,7 @@ try {
       if (await page.locator('[data-sprint=finished]').count()) break
     }
     await page.getByText(/Messzusammenfassung privat im Konto gespeichert.*Keine Ranglistenwertung/).waitFor()
+    await page.getByRole('button',{name:'Replay starten'}).waitFor()
     await capture(mode+'-finish')
     const row = writes.at(-1)
     assert.equal(row.user_id,a.session.user.id)
@@ -302,7 +303,7 @@ try {
       await page.getByRole('button',{name:/Sensoren freigeben/i}).waitFor()
       assert.equal(await page.locator('.sprint-mode [aria-pressed=true]').textContent(),'Ghost')
       assert.equal(parseInt(await page.locator('.runnit-ghost-targets [aria-pressed=true]').textContent()),distance)
-      assert.equal(await page.locator('.st-result,details.account-replay').count(),0)
+      assert.equal(await page.locator('.st-result,section.account-replay').count(),0)
       assert.equal(writes.length,saved)
       await page.getByRole('link',{name:'Zur Startseite'}).click()
       await page.locator('.sr-home[aria-busy=false]').waitFor()
@@ -343,6 +344,6 @@ try {
   assert.equal(await page.locator('.st-award').filter({hasText:'GHOST RUNNER'}).count(),0)
   await page.goto(origin+'/ghost-run?mode=ghost&distance='+meters)
   await page.getByText('Noch kein Ghost für '+meters+' m').waitFor()
-  assert.equal(await page.locator('details.account-replay').count(),0)
+  assert.equal(await page.locator('section.account-replay').count(),0)
   assert.deepEqual(errors,[])
 } finally { await browser.close() }

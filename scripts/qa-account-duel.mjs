@@ -12,8 +12,8 @@ const peer = '10000000-0000-4000-8000-000000000002'
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
 export async function inspectAccountReplay(page,ms,distance,capture) {
-  const panel=page.locator('details.account-replay')
-  const summary=panel.locator('summary').filter({hasText:'Rennwiederholung'})
+  const panel=page.locator('section.account-replay')
+  assert.equal(await panel.getAttribute('aria-label'),'Rennwiederholung')
   const replay=panel.locator('section.st-timeline').first()
   const button=(within,name)=>within.getByRole('button',{name,exact:true})
   const slider=(within,name)=>within.getByRole('slider',{name,exact:true})
@@ -21,7 +21,6 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   const lane=within=>slider(within,'Streckenposition im Replay')
   const cuts=within=>within.locator('.st-cuts button')
   const box=page.viewportSize()
-  await summary.click()
   await button(replay,'Replay starten').waitFor()
   assert.equal(await time(replay).getAttribute('max'),String(ms))
   assert.equal(await lane(replay).getAttribute('max'),String(distance))
@@ -29,7 +28,7 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   assert.equal(await lane(replay).inputValue(),'0')
   assert.equal(await cuts(replay).count(),5)
   await button(replay,'Replay starten').click()
-  await page.waitForFunction(()=>Number(document.querySelector('details.account-replay .st-transport input')?.value)>0)
+  await page.waitForFunction(()=>Number(document.querySelector('section.account-replay .st-transport input')?.value)>0)
   await button(replay,'Pause').click()
   await cuts(replay).nth(2).click()
   const split=Number(await time(replay).inputValue())
@@ -61,8 +60,7 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   await theater.waitFor({state:'hidden'})
   await page.setViewportSize(box)
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
-  await summary.click()
-  await replay.waitFor({state:'hidden'})
+  assert.equal(await replay.isVisible(),true)
 }
 
 async function download(page,control){
@@ -274,6 +272,7 @@ async function exerciseDuels(browser,root,output) {
             assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance='+distance)
             assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/km\/h|Schritte/)
             assert.equal(await finish.locator('.race-arcade-result-vs,.race-arcade-primary').count(),0)
+            if(!interrupt)await finish.getByRole('button',{name:'Replay starten'}).waitFor()
             const back=result.locator('.st-duo > button.aero-cta').filter({hasText:/Zur Karte/i})
             for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
               await page.setViewportSize({width,height})
@@ -297,7 +296,7 @@ async function exerciseDuels(browser,root,output) {
             await inspectDuelCard(page,result,pair.mine,distance,capture)
             if(interrupt){
               assert.equal(await page.evaluate(()=>window.qaInterrupted),true)
-              assert.equal(await finish.locator('details.account-replay').count(),0)
+              assert.equal(await finish.locator('section.account-replay').count(),0)
               assert.match(await finish.innerText(),/kein.*(Replay|Wiederholung)|unvollständig|unterbrochen/i)
               await capture('no-replay')
             }else{
