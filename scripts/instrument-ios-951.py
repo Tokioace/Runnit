@@ -15,7 +15,7 @@ import {setEffectsVolume} from './arcadeRaceAudio.ts';
 # and a valid launch nonce. Neither the separate challenge nor a session reaches
 # the marker. The production Supabase storage key is never used by this fixture.
 SEED = """
- for(let i=0;i<50&&document.visibilityState!=='visible';i++)
+ for(let i=0;i<300&&document.visibilityState!=='visible';i++)
    await new Promise(resolve=>setTimeout(resolve,100));
  if(import.meta.env.VITE_IOS_PREVIEW_SMOKE!=='true'||
     import.meta.env.VITE_SUPABASE_URL!=='https://runnit-preview.invalid'||
@@ -53,6 +53,42 @@ SEED = """
 """
 
 
+# Only a fixed phase name can appear in the offline failure screenshot.
+# Neither exceptions nor native arguments ever enter the page or CI log.
+PHASES = (
+    (" const bridge=(window", "bridge"),
+    (" const ping=await bridge.", "sensor"),
+    ("   await storage.setItem(key,payload);", "vault-write"),
+    ("   if(await storage.getItem(key)", "vault-read"),
+    ("   await storage.removeItem(key);", "vault-remove"),
+    (" if(await storage.getItem(key)!==null)", "vault-empty"),
+    (" for(let i=0;i<300&&", "foreground"),
+    (" if(import.meta.env.VITE_IOS_PREVIEW_SMOKE", "origin"),
+    (" if(await storage.getItem(upgradeKey)!==null", "empty-install"),
+    (" rememberActiveDuelId(userId,duelId);", "pending-finish"),
+    (" await storage.setItem(upgradeKey,proof);", "upgrade-write"),
+    (" if(await storage.getItem(upgradeKey)!==proof", "readback"),
+    (MARKER, "complete"),
+)
+
+DIAGNOSTIC = """
+function showUpgradePhase(phase:string):void {
+ if(import.meta.env.VITE_IOS_PREVIEW_SMOKE!=='true'||
+    import.meta.env.VITE_SUPABASE_URL!=='https://runnit-preview.invalid'||
+    !isBundledIosLocation(window.location.href))return;
+ const id='runnit-951-offline-phase';
+ let badge=document.getElementById(id);
+ if(!badge){
+   badge=document.createElement('div');
+   badge.id=id;
+   badge.style.cssText='position:fixed;bottom:12%;left:6%;z-index:2147483647;background:#001930;color:#fff;padding:10px;font:16px monospace;pointer-events:none';
+   document.body.appendChild(badge);
+ }
+ badge.textContent='951 TEST / '+phase;
+}
+"""
+
+
 def instrument(tree: Path):
     smoke = tree / "src/lib/nativePreviewSmoke.ts"
     if smoke.is_symlink() or hashlib.sha256(smoke.read_bytes()).hexdigest() != ORIGINAL:
@@ -60,7 +96,12 @@ def instrument(tree: Path):
     source = smoke.read_text()
     if source.count(MARKER) != 1:
         raise ValueError("Expected a single 951 completion")
-    smoke.write_text(IMPORTS + source.replace(MARKER, SEED + MARKER))
+    source = source.replace(MARKER, SEED + MARKER)
+    for anchor, phase in PHASES:
+        if source.count(anchor) != 1:
+            raise ValueError("Expected unique phase anchor")
+        source = source.replace(anchor, f" showUpgradePhase('{phase}');\n" + anchor)
+    smoke.write_text(IMPORTS + source + DIAGNOSTIC)
 
 
 if __name__ == "__main__":

@@ -107,11 +107,22 @@ test('951 waits briefly for a cold WebView to reach the foreground before seedin
   f.context.setTimeout=(resolve,delay)=>{
     if(delay===100){
       assert.equal(f.local.size+f.vault.size,0);
-      if(++ticks===3)f.context.document.visibilityState='visible';
+      if(++ticks===90)f.context.document.visibilityState='visible';
     }
     resolve();
   };
   await f.run();
-  assert.equal(ticks,3);
+  assert.equal(ticks,90);
   assert.equal(f.vault.size,1);
+});
+
+test('cold 951 diagnostics contain only fixed stages and never complete on a timeout',()=>{
+  const source=instrument.match(/^DIAGNOSTIC = """\n([\s\S]*?)\n"""$/m)[1];
+  assert.match(source,/isBundledIosLocation/);
+  assert.match(source,/runnit-preview\.invalid/);
+  assert.doesNotMatch(source,/localStorage|sessionStorage|nativePromise|\.innerHTML|\b(error|nonce|payload|proof|key|userId)\b/);
+  assert.match(source,/textContent='951 TEST \/ '\+phase/);
+  const smoke=read('smoke-ios-preview.sh');
+  assert.match(smoke,/if \[\[ "\$stage" == legacy \]\]; then limit=180; fi/);
+  assert.match(smoke,/i<limit[\s\S]*No React\/bridge\/vault smoke marker[\s\S]*exit 1/);
 });

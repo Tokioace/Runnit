@@ -60,7 +60,7 @@ cleanup() {
     # Retain only known stage labels. Raw Simulator logs can contain device
     # identifiers, file paths and nonce-bearing marker names.
     xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate 'eventMessage BEGINSWITH "RUNNIT_SMOKE"' 2>/dev/null |
-      sed -nE 's/^.*RUNNIT_SMOKE (sensor ping|vault (read|write|remove)( failed)?|intro|home|denied|completion)$/\1/p' > smoke/native-stages.log || true
+      sed -nE 's/^.*RUNNIT_SMOKE (bridge registered; nonce (missing|present)|sensor ping|vault (read|write|remove)( failed)?|intro|home|denied|completion)$/\1/p' > smoke/native-stages.log || true
     cat smoke/native-stages.log 2>/dev/null || true
     if [[ "$code" != 0 ]]; then
       xcrun simctl io "$udid" screenshot smoke/failure.png >/dev/null 2>&1 || true
@@ -127,8 +127,11 @@ PY
   installation_stamp="$stamp"
 }
 verify_surface() {
-  local marker="$1" challenge="$2" stage="$3" i
-  for ((i=0;i<60;i++)); do
+  local marker="$1" challenge="$2" stage="$3" i limit=60
+  # Only 951 starts on the freshly booted simulator. A slow first WebKit
+  # launch gets more time, without a relaunch or replaying any writes.
+  if [[ "$stage" == legacy ]]; then limit=180; fi
+  for ((i=0;i<limit;i++)); do
     [[ ! -f "$marker" ]] || break
     sleep 1
   done
@@ -173,6 +176,7 @@ if [[ "$upgrade" == 1 ]]; then
   old_marker="$data/Library/Caches/runnit-smoke-$old_nonce.json"
   [[ ! -e "$old_marker" ]]
   SIMCTL_CHILD_RUNNIT_SMOKE_NONCE="$old_nonce" xcrun simctl launch "$udid" "$bundle" >/dev/null 2>&1
+  echo "Predecessor launched; awaiting the original vault and upgrade checks"
   verify_surface "$old_marker" "$old_nonce" legacy
   verify_installation
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1
