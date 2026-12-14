@@ -21,5 +21,7 @@ test('visible websocket resubscription requests the existing scoped match recove
   assert.match(recovery, /requestMatchRecoveryRef.current = queue.request;/);
   assert.match(recovery, /if \(requestMatchRecoveryRef.current === queue.request\) \{\s*requestMatchRecoveryRef.current = null;/);
   assert.match(realtime, /\.subscribe\(status => \{\s*if \(!lifetime.isActive\(\) \|\| finishAccountRef.current !== authUser.id\) return;[\s\S]*?if \(status === 'SUBSCRIBED' && document.visibilityState === 'visible'\) \{\s*requestMatchRecoveryRef.current\?\.\(\);\s*\}/);
-  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 1);
+  // Unconfirmed withdrawal and resubscription each enqueue one exact read.
+  assert.match(realtime,/unconfirmedRecoveryHintRef.current === row.id[\s\S]*?requestMatchRecoveryRef.current\?\.\(\);/)
+  assert.equal((realtime.match(/requestMatchRecoveryRef.current\?\.\(\)/g) ?? []).length, 2);
 });

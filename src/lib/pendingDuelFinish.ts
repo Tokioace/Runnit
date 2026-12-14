@@ -67,17 +67,32 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
   try { window.localStorage.setItem(PREFIX + payload.userId, JSON.stringify(clean)); return true; }
   catch { return false; }
 }
+function decodeStoredFinish(raw: string | null, userId: string, now: number): PendingFinish | null {
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw);
+    return typeof value?.duelId === 'string' ? parsePendingFinish(value, userId, value.duelId, now) : null;
+  } catch { return null; }
+}
+
+/** Read-only fallback when the active-duel key is missing. The ID only
+ * selects the server row to check. Re-read the matching finish after
+ * confirming membership, start and distance, even if this hint was valid. */
+export function readPendingDuelId(userId: string): string | null {
+  if (typeof userId !== 'string' || !UUID.test(userId) || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PREFIX + userId);
+    return decodeStoredFinish(raw, userId, Date.now())?.duelId ?? null;
+  } catch { return null; }
+}
+
 // Validate the stored identity before matching the requested duel. Expired
 // or malformed records must not survive merely because another duel is read.
 function readStoredPendingFinish(storage: Storage, userId: string, now: number): PendingFinish | null {
   const key = PREFIX + userId;
   const raw = storage.getItem(key);
   if (raw === null) return null;
-  let clean: PendingFinish | null = null;
-  try {
-    const value = JSON.parse(raw);
-    if (typeof value?.duelId === 'string') clean = parsePendingFinish(value, userId, value.duelId, now);
-  } catch { /* Invalid persisted JSON. */ }
+  const clean = decodeStoredFinish(raw, userId, now);
   // Best effort: do not intentionally remove a replacement from another tab.
   if (!clean && storage.getItem(key) === raw) storage.removeItem(key);
   return clean;

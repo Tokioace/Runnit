@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hasPendingDuelFinish, parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
+import { hasPendingDuelFinish, parsePendingFinish, rememberPendingFinish, readPendingFinish, readPendingDuelId, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
@@ -36,6 +36,52 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
   assert.equal(readPendingFinish(userId,newer).timeMs,6000);
   forgetPendingFinish(userId,newer); assert.equal(readPendingFinish(userId,newer),null);
  } finally { delete globalThis.window; }
+});
+test('a missing active key can recover only the signed-in runner’s pending duel ID without writing storage',()=>{
+ const prefix='runnit:pending-finish:v1:';
+ const localStart=Date.now()-10000;
+ const own={...payload,startedAt:localStart,targetDistanceM:75};
+ const store=new Map([[prefix+userId,JSON.stringify(own)]]);
+ const calls=[];
+ globalThis.window={localStorage:{
+  getItem:key=>{calls.push(key);return store.get(key)??null;},
+  setItem:()=>calls.push('write'), removeItem:()=>calls.push('delete'),
+ }};
+ try {
+  assert.equal(readPendingDuelId(userId),duelId);
+  assert.equal(readPendingDuelId(other),null);
+  assert.equal(readPendingDuelId('invalid'),null);
+  assert.deepEqual(calls,[prefix+userId,prefix+other]);
+  // Another tab can replace a pending measurement while the status read is in flight.
+  for(const targetDistanceM of [50,60,100]){
+   store.set(prefix+userId,JSON.stringify({...own,duelId:newer,targetDistanceM,
+    startedAt:localStart-5*3600000,measurementStartedAt:localStart}));
+   assert.equal(readPendingFinish(userId,duelId),null);
+   assert.equal(readPendingDuelId(userId),newer);
+   assert.equal(readPendingFinish(userId,newer).targetDistanceM,targetDistanceM);
+  }
+  assert.ok(calls.every(key=>key===prefix+userId || key===prefix+other));
+ } finally {delete globalThis.window;}
+});
+test('a pending hint never deletes malformed, foreign or expired records or trusts partial IDs',()=>{
+ const now=Date.now();
+ let raw,reads=0,writes=0;
+ globalThis.window={localStorage:{
+  getItem:()=>{reads++;return raw;},setItem:()=>writes++,removeItem:()=>writes++,
+ }};
+ try {
+  const inputs=['{broken','null',null,...[
+   {duelId}, {...payload,userId:other}, {...payload,duelId:'not-a-uuid'}, {...payload,duelId:[duelId]},
+   {...payload,startedAt:now-4*3600000-1}, {...payload,measurementStartedAt:now+10000},
+   {...payload,targetDistanceM:'75'}, {...payload,timeMs:0},
+  ].map(value=>JSON.stringify(value))];
+  for(raw of inputs) assert.equal(readPendingDuelId(userId),null);
+  assert.equal(reads,inputs.length);
+  assert.equal(writes,0);
+  globalThis.window.localStorage.getItem=()=>{throw Error('denied');};
+  assert.equal(readPendingDuelId(userId),null);
+ } finally {delete globalThis.window;}
+ assert.equal(readPendingDuelId(userId),null);
 });
 test('startup and reads remove expired or malformed pending finishes without erasing valid accounts',()=>{
  const prefix='runnit:pending-finish:v1:';

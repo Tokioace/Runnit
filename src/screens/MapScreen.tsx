@@ -49,7 +49,7 @@ import { cancelHostedOpenDuel, cancelHostedDuelMessage, listHostedOpenDuels, typ
 import { abortMatchedDuel } from '../db/abortMatchedDuel';
 import { readActiveDuelId as storedDuelId, rememberActiveDuelId, forgetActiveDuelId } from '../lib/activeDuelStorage';
 import { LiveStepPeakCounter, raceStepTimestamps } from '../lib/liveStepPeaks';
-import { readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
+import { readPendingDuelId, readPendingFinish as storedFinish, rememberPendingFinish, forgetPendingFinish, type PendingFinish } from '../lib/pendingDuelFinish.ts';
 import { DuelMotionCapture, requestDuelMotionPermission, motionEventSample } from '../lib/duelMotionEvidence';
 import type { RhythmDiagnosticReader } from '../lib/rhythmRaceDiagnostic';
 import { createDuelGpsMeasurement, advanceDuelGpsMeasurement, duelGpsMetrics, resumeDuelGpsMeasurement, duelReferenceReport, type DuelReferenceReport } from '../lib/duelGpsMeasurement';
@@ -72,7 +72,7 @@ function heldFinish(userId: string) {
   return street && sessionOwner() === userId ? pendingTrace.hint(userId) : undefined;
 }
 function readActiveDuelId(userId: string) {
-  return heldFinish(userId)?.duelId ?? storedDuelId(userId);
+  return heldFinish(userId)?.duelId ?? storedDuelId(userId) ?? (street ? null : readPendingDuelId(userId));
 }
 function readPendingFinish(userId: string, duelId: string) {
   const hint = heldFinish(userId);
@@ -1256,6 +1256,9 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
         (row.host_user_id !== authUser.id && row.challenger_user_id !== authUser.id)) return;
     const active = activeDuelIdRef.current;
     if (active && active !== row.id) return;
+    const pending = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, row.id);
+    if (typeof row.start_at !== 'string' || !duelStartLatch.current.acceptsIdentity(row, pending) ||
+        !duelStartLatch.current.accept(row.id, row.start_at)) return;
     completedDuelIdsRef.current.add(row.id);
     knownNonOpenRunIdsRef.current.add(row.id);
     setRegionalRuns(previous => removeRaceById(previous, row.id));
@@ -1268,9 +1271,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     clearLocalFinishState(row.id);
     clearDuelLobbyOverlays(row.id);
     setDismissedMatchId(null);
-    const start = typeof row.start_at === 'string' ? Date.parse(row.start_at) : NaN;
-    const startedAt = Number.isFinite(start) ? start : Date.now();
-    const targetDistanceM = Number(row.target_distance_m) > 0 ? Number(row.target_distance_m) : 50;
+    const startedAt = Date.parse(row.start_at);
+    const targetDistanceM = row.target_distance_m;
     setRace(previous => previous.status === 'finished' && previous.duelId === row.id
       ? previous : { status: 'finished', duelId: row.id, startedAt,
         endedAt: Date.now(), targetDistanceM });
@@ -1313,6 +1315,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     const startAt = typeof row.start_at === 'string' ? row.start_at : null;
     if (startAt !== null && (row.host_ready !== true || row.challenger_ready !== true)) return;
     // Once a server start is observed, an older lobby row cannot reset it.
+    const priorFinish = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, row.id);
+    if (!duelStartLatch.current.acceptsIdentity(row, priorFinish)) return;
     if (!duelStartLatch.current.accept(row.id, startAt)) return;
     unconfirmedRecoveryHintRef.current = null;
     recoveryRevisionRef.current += 1;
@@ -1323,7 +1327,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     removeDuelFromLocalDiscovery(row.id);
     setCancelConfirmation(previous => previous?.id === row.id ? null : previous);
     setSelectedRunId(previous => previous === row.id ? null : previous);
-    const targetDistanceM = Number(row.target_distance_m) > 0 ? Number(row.target_distance_m) : 50;
+    const targetDistanceM = row.target_distance_m;
     if (startAt) {
       const serverStart = Date.parse(startAt);
       const key = row.id + ':' + serverStart;
@@ -2018,7 +2022,15 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
                 !completedDuelIdsRef.current.has(row.id)) {
               endedDuelIdsRef.current.add(row.id);
             }
-            clearAbortedDuel(row.id, true);
+            // An ID recovered from storage has no confirmed participants yet.
+            // Never discard a pending finish from a broadcast alone.
+            if (activeDuelIdRef.current === row.id &&
+                (unconfirmedRecoveryHintRef.current === row.id ||
+                 (row.host_user_id !== authUser.id && row.challenger_user_id !== authUser.id))) {
+              requestMatchRecoveryRef.current?.();
+            } else if (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) {
+              clearAbortedDuel(row.id, true);
+            }
           }
           if (payload.eventType === 'UPDATE' && row.status === 'completed') {
             showCompletedDuel(row);
@@ -2138,7 +2150,9 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
   // A confirmed participant match reserves the local race flow regardless
   // of whether this account is the host or challenger. An unconfirmed
   // recovery hint alone does not prove that a match is still active.
-  const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null ||
+  const awaitingFinish = () => !!authUser && (latestFinishPayloadRef.current?.userId === authUser.id ||
+    (street ? !!heldFinish(authUser.id) : !!readPendingDuelId(authUser.id)));
+  const hasConfirmedOrJoiningDuel = () => joiningRunRef.current !== null || awaitingFinish() ||
     (activeDuelIdRef.current !== null &&
       activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current);
 
@@ -2509,7 +2523,8 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
       if (!data || data.id !== matchedDuel.id || data.status !== 'matched') {
         throw new Error('Der Server hat den Bereitschaftsstatus nicht bestätigt.');
       }
-      if (data.host_user_id !== matchedDuel.hostUserId ||
+      if (data.target_distance_m !== matchedDuel.targetDistanceM ||
+          data.host_user_id !== matchedDuel.hostUserId ||
           data.challenger_user_id !== matchedDuel.challengerUserId ||
           (authUser.id === matchedDuel.hostUserId ? data.host_ready !== true : data.challenger_ready !== true)) {
         throw new Error('Der Server hat die eigene Bereitschaft nicht eindeutig bestätigt.');
@@ -2533,7 +2548,7 @@ export default function MapScreen({ auth, plan }: { auth: UseSupabaseUserReturn;
     if (!requireRaceAccount()) return;
     if (!currentUser || !authUser || joiningRunRef.current ||
         finishAccountRef.current !== authUser.id) return;
-    if (race.status !== 'idle' || (activeDuelIdRef.current !== null &&
+    if (race.status !== 'idle' || awaitingFinish() || (activeDuelIdRef.current !== null &&
         activeDuelIdRef.current !== unconfirmedRecoveryHintRef.current)) {
       setRaceNotice('Du hast bereits ein aktives Duell. Schließe es zuerst ab.');
       return;

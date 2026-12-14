@@ -43,7 +43,7 @@ test('timed-out Ready releases its duel gate without a local start or stale UI u
   const lobby={id:'race',hostUserId:'runner',challengerUserId:'rival',hostReady:false,challengerReady:false,startAt:null,targetDistanceM:target};
   const active={current:'race'},ended={current:new Set()},completed={current:new Set()},gate=createDuelWriteGate(),errors=[],reads=[],transitions=[],calls=[];
   let busy=null,release,signal;
-  const row={id:'race',status:'matched',host_user_id:'runner',challenger_user_id:'rival',host_ready:true,challenger_ready:true,start_at:'2026-12-08T21:15:00Z'};
+  const row={id:'race',status:'matched',target_distance_m:target,host_user_id:'runner',challenger_user_id:'rival',host_ready:true,challenger_ready:true,start_at:'2026-12-08T21:15:00Z'};
   const supabase={rpc:(name,args)=>({abortSignal:s=>{signal=s;calls.push({name,args});return calls.length===1?new Promise(r=>{release=r;}):Promise.resolve({data:row,error:null});}})};
   const confirm=setup(lobby,{id:'runner'},false,{current:'runner'},active,ended,completed,{current:gate},v=>{busy=typeof v==='function'?v(busy):v;},v=>errors.push(v),supabase,readyForDuel,v=>transitions.push(v),{current:()=>reads.push(active.current)},clearReadyRequest,isSprintDistance);
   const first=confirm();assert.equal(busy,'race');assert.ok(signal instanceof AbortSignal);
@@ -61,3 +61,19 @@ test('timed-out Ready releases its duel gate without a local start or stale UI u
   else {await confirm();assert.equal(calls.length,1);}
  }
 });
+
+test('a Ready acknowledgement must match the exact lobby before any countdown',async()=>{
+ const block=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'))
+ const lobby={id:'race',hostUserId:'host',challengerUserId:'peer',targetDistanceM:60}
+ for(const target_distance_m of [undefined,null,0,'60',50,75,100,60]){
+  const events=[]
+  const scope={matchedDuel:lobby,authUser:{id:'host'},readyBusy:false,finishAccountRef:{current:'host'},
+   activeDuelIdRef:{current:'race'},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
+   duelWriteGate:{current:{tryAcquire:()=>()=>events.push('release')}},setReadyBusy:()=>{},setReadyError:()=>{},
+   supabase:{},readyForDuel:async()=>({data:{id:'race',status:'matched',host_user_id:'host',challenger_user_id:'peer',
+    target_distance_m,host_ready:true,challenger_ready:true,start_at:'2026-12-08T21:15:00Z'}}),
+   applyMatchedDuel:()=>events.push('apply'),requestMatchRecoveryRef:{current:()=>events.push('reread')},isSprintDistance}
+  await new Function(...Object.keys(scope),block+'return confirmMatchReady();')(...Object.values(scope))
+  assert.deepEqual(events,[target_distance_m===60?'apply':'reread','release'])
+ }
+})

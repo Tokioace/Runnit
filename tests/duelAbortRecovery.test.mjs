@@ -115,3 +115,17 @@ test('a late contradictory abandonment cannot retire an already completed duel',
  assert.match(ghost,/const stopRun = useCallback\([\s\S]*?if \(!lifetime.current.isActive\(\) \|\| phaseRef.current !== 'running'\) return;/);
  assert.ok(ghost.indexOf('setCurrentPhase(reason);')<ghost.indexOf('void saveSummary(summaryRow);'));
 });
+
+test('Realtime cannot erase a recovered pending finish based on the ID alone',()=>{
+ const source=read('src/screens/MapScreen.tsx')
+ const start=source.indexOf("if (payload.eventType === 'UPDATE' && row.status === 'abandoned')")
+ const end=source.indexOf("if (payload.eventType === 'UPDATE' && row.status === 'completed')",start)
+ assert.ok(start>=0&&end>start)
+ const run=new Function('payload','row','activeDuelIdRef','authUser','unconfirmedRecoveryHintRef','requestMatchRecoveryRef','clearAbortedDuel',source.slice(start,end))
+ for(const hint of ['race',null])for(const member of [true,false]){
+   const calls=[]
+   run({eventType:'UPDATE'},{id:'race',status:'abandoned',host_user_id:member?'me':'other'},
+    {current:'race'},{id:'me'},{current:hint},{current:()=>calls.push('read')},()=>calls.push('retire'))
+   assert.deepEqual(calls,[hint||!member?'read':'retire'])
+ }
+})

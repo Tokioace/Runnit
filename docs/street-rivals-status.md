@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V192 · 1v1-Ziel und Zeitkarte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V193 · 1v1-Wiederaufnahme · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V192
+## Aktueller Prüfstand V193
+
+[Kontogebundene Wiederaufnahme](street-qa.md#wiederaufnahme-ab-v193). Widersprüche zwischen Lobby, Realtime, Ready-Antwort und lokalem Zieleinlauf dürfen keinen neuen Countdown auslösen.
+
+## Prüfstand V192
 
 [Zielvergleich und Prüfungen](street-qa.md#1v1-ziel-ab-v192). Beide Perspektiven nutzen die V172-Zielkomponenten im regulären Einstieg. Der Chat zeigt beim ersten Versand den laufenden Abgleich. Die synthetischen Browserläufe bestanden. Keine produktive Aktivierung und kein Apple-Upload.
 
