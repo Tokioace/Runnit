@@ -156,7 +156,7 @@ test('profile consent accepts only a confirmed account Boolean and cannot turn u
 
 test('profile consent save confirms both owner and value and leaves uncertain responses unknown',async()=>{
  const start=source.indexOf('  async function saveConsent(');
- const end=source.indexOf('  async function toggleGoal',start);
+ const end=source.indexOf('  return { optedIn, consentLoading',start);
  assert.ok(start>=0&&end>start);
  const body=source.slice(start,end).replace('next: boolean','next');
  for(const [prior,data,error,expected] of [
@@ -171,11 +171,11 @@ test('profile consent save confirms both owner and value and leaves uncertain re
  ]){
   let value=prior,message='',saving=false;const calls=[];
   const gate=createStatsGoalRequests();gate.open();
-  const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({single:async()=>{
+  const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({abortSignal:signal=>({single:async()=>{
    calls.push({table,payload,key,id,columns});return {data,error};
-  }})})})})};
-  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests',body+'\nreturn saveConsent;')(
-   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate});
+  }})})})})})};
+  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
+   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
   await save(!prior);
   assert.equal(value,expected);assert.equal(saving,false);
   assert.equal(calls.length,prior===null?0:1);

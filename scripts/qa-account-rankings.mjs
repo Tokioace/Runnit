@@ -1,5 +1,5 @@
 // node scripts/qa-account-rankings.mjs dist /tmp/account-rankings
-// Production entry, synthetic sessions, intercepted HTTP only. No writes or live services.
+// Production entry, synthetic sessions, intercepted HTTP only. Consent changes only in the local double. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -38,6 +38,8 @@ const standings = new Map([
 const race = [score(1,neon,8100),score(2,owner,8104),score(3,sky,8420)]
 const distances = []
 let viewer = owner
+let listed=true, mismatch=false
+const changes=[]
 let holdFifty = null
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
@@ -53,9 +55,19 @@ try {
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
     }
     if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+(viewer?.access_token ?? 'preview-not-a-real-key')){
+      if(viewer && req.method()==='PATCH' && path==='/rest/v1/users'){
+        const data=req.postDataJSON()
+        assert.deepEqual(Object.keys(data),['leaderboard_opt_in'])
+        assert.equal(typeof data.leaderboard_opt_in,'boolean')
+        assert.equal(url.searchParams.get('id'),'eq.'+owner.user.id)
+        assert.equal(url.searchParams.get('select'),'id,leaderboard_opt_in')
+        changes.push(data.leaderboard_opt_in)
+        if(!mismatch)listed=data.leaderboard_opt_in
+        return route.fulfill({json:{id:mismatch?sky.user.id:owner.user.id,...data}})
+      }
       if(viewer&&req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
-        if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:true}]})
+        if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:listed}]})
         if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
@@ -89,6 +101,12 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='ranking-consent'||scene==='ranking-private'){
+        assert.ok(await page.locator('.ranking-consent .aero-cta').evaluate(link=>{
+          const box=link.getBoundingClientRect()
+          return [box.top+2,box.bottom-2].every(y=>link.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),scene+' return link clipped at '+width)
+      }
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
@@ -116,6 +134,35 @@ try {
   for(const distance of [50,60,100])assert.equal(await tab(distance).getAttribute('aria-pressed'),String(distance===60))
   await noComparison()
   await capture('rankings-empty')
+
+  // No inference from absence on the board. The actual consent is on.
+  assert.doesNotMatch(await board.textContent(),/Profil ist privat/)
+  await board.getByText('Freigaben prüfen').click()
+  const privacy=page.locator('.ranking-privacy')
+  const toggle=privacy.getByRole('checkbox')
+  await privacy.getByText('Veröffentlichung erlaubt',{exact:true}).waitFor()
+  assert.equal(await toggle.isChecked(),true)
+  assert.deepEqual(changes,[])
+  await capture('ranking-consent')
+  await toggle.click()
+  await privacy.getByText('Privat',{exact:true}).waitFor()
+  assert.equal(await toggle.isChecked(),false)
+  await capture('ranking-private')
+  mismatch=true
+  await toggle.click()
+  await privacy.getByRole('alert').waitFor()
+  assert.equal(await toggle.isDisabled(),true)
+  await capture('ranking-uncertain')
+  mismatch=false
+  await privacy.getByText('Erneut laden').click()
+  await privacy.getByText('Privat',{exact:true}).waitFor()
+  assert.deepEqual(changes,[false,true])
+  await toggle.click()
+  await privacy.getByText('Veröffentlichung erlaubt',{exact:true}).waitFor()
+  assert.equal(await toggle.isChecked(),true)
+  await privacy.getByText('Zur Rangliste · 60 m').click()
+  await board.locator('.soc-unclaimed').waitFor()
+  assert.deepEqual(changes,[false,true,true])
 
   // A rival visible on Home has opted out by the time the full list arrives.
   standings.set(60,[score(1,owner,8104),score(2,sky,8420)])

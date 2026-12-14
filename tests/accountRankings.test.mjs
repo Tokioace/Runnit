@@ -41,7 +41,7 @@ const results=(mine,chosen)=>render(h(RankedResults,{board:{scores,mine},chosen,
 
 test('ranking shell preserves active distances, classic access and guest controls on session retirement',()=>{
   const shell=render(h(Screen,{userId:'private-second'}),'?distance=100')
-  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?classic=1','/profile?classic=1','/map?distance=100','Rangliste wird geladen'])
+  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?classic=1','/profile?classic=1&amp;privacy=ranking&amp;distance=100','/map?distance=100','Rangliste wird geladen'])
     assert.ok(shell.includes(label),label)
   assert.doesNotMatch(shell,/75 m|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
   for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
@@ -69,4 +69,13 @@ test('unlisted viewers and unavailable rivals never receive a fabricated compari
   const empty=render(h(RankedResults,{board:{scores:[]},distance:50,compare:()=>{}}))
   assert.match(empty,/Hol dir Platz 1/)
   assert.match(empty,/\/map\?distance=50/)
+})
+
+test('unlisted runners can check visibility without inferring their consent or disclosing their id',()=>{
+  const shell=(showConsent,mine)=>render(h(RankedResults,{board:{scores,mine},distance:100,showConsent,compare:()=>{}}))
+  assert.match(shell(true),/Deine Sichtbarkeit.*Freigaben prüfen/)
+  assert.match(shell(true),/classic=1&amp;privacy=ranking&amp;distance=100/)
+  assert.doesNotMatch(shell(true),/Profil ist privat|Veröffentlichung erlaubt|private-second/)
+  assert.doesNotMatch(shell(false),/Freigaben prüfen/)
+  assert.doesNotMatch(shell(true,scores[1]),/Freigaben prüfen/)
 })

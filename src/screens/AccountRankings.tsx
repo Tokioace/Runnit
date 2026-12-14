@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Crown, Flag, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy } from 'lucide-react';
+import { CalendarDays, ChevronRight, Crown, Flag, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { supabase } from '../lib/supabaseClient';
@@ -13,6 +13,7 @@ import '../styles/accountRankings.css';
 
 type Props = {userId?:string|null; sessionSignal?:AbortSignal};
 const loadRankings = createAccountRankingsLoader(supabase);
+const rankingPrivacy = (distance:SprintDistance) => '/profile?classic=1&privacy=ranking&distance='+distance;
 const labels = SPRINT_DISTANCES.map(m=>m+' m');
 
 export default function AccountRankings({userId,sessionSignal}:Props) {
@@ -38,7 +39,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
     }}/>
     <div className="soc-tabs aero-glass ranking-tools">
       <Link to="/leaderboard?classic=1"><Trophy size={17} aria-hidden/>Klassisch</Link>
-      {viewer ? <Link to="/profile?classic=1"><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
+      {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
       <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>
     </div>
@@ -74,14 +75,14 @@ function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDista
           <RefreshCw size={18} aria-hidden/>Erneut laden
         </button>
       </div> :
-      <RankedResults board={board} distance={distance} chosen={selection?.id ?? selected} compare={id=>select({id})}/>}
+      <RankedResults showConsent={!!viewer} board={board} distance={distance} chosen={selection?.id ?? selected} compare={id=>select({id})}/>}
   </div>;
 }
 
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
-export function RankedResults({board,distance,chosen,compare}:{
-  board:PublicStandings;distance:SprintDistance;chosen?:string;compare:(id:string)=>void;
+export function RankedResults({board,distance,chosen,compare,showConsent=false}:{
+  showConsent?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string;compare:(id:string)=>void;
 }) {
   const {mine,scores} = board;
   const rival = rankedOpponent(board,chosen);
@@ -127,6 +128,11 @@ export function RankedResults({board,distance,chosen,compare}:{
           aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
       </div>)}
     </section>
+    {/* Missing from a top-100 response says nothing about consent. */}
+    {showConsent && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
+      <LockKeyhole size={21} aria-hidden/>
+      <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
+    </Link>}
     <p className="soc-note">Top 100 · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
   </>;
 }

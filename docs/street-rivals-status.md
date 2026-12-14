@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V224 · Vorhandene Konten und Ergebnisse · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V225 · Ranglistenfreigabe und iOS-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V224
+## Aktueller Prüfstand V225
+
+[Freigaben](street-qa.md#ranglistenfreigabe-ab-v225) führt aus der Rangliste direkt zur Veröffentlichungseinstellung des eigenen Kontos. Der [iOS-Simulatorlauf für V221](street-qa.md#ios-upgrade-auf-v221) hat den Übergang der synthetischen SDK-Anmeldung aus dem instrumentierten 951-Build bestanden. Alle sechs Aufnahmen visuell geprüft. Neuere Änderungen wie die native Haptik benötigen einen eigenen Durchlauf.
+
+## V224
 
 [Upgradeprobe für vorhandene Konten](street-qa.md#bestandsdaten-vor-dem-60-m-upgrade-ab-v224) prüft nun auch bereits abgeschlossene Duelle vor der Einführung von 60 m. Getrennte Konten, Sitzungssperre, frühere Trainingszeit und unveränderte Millisekunden im isolierten Datenbanktest belegt. Der reale Beta-Stand bleibt unverändert.
 

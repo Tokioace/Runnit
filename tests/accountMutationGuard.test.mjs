@@ -212,7 +212,7 @@ test('profile dialog transitions share the existing write gate and close only be
  const end=src.indexOf('  useEffect(',start);
  const openStart=src.indexOf('  const open = (next:');
  const saveStart=src.indexOf('  const saveProfile = useCallback',openStart);
- const submitEnd=src.indexOf('  async function saveConsent',saveStart);
+ const submitEnd=src.indexOf('  async function toggleGoal',saveStart);
  assert.ok(start>=0&&end>start&&openStart>end&&saveStart>openStart&&submitEnd>saveStart);
  const transitions=src.slice(start,end).replace('next: Pane','next')+src.slice(openStart,saveStart).replace('next: Exclude<Pane, null>','next').replace('next: RunnerProfile','next');
  const gate=createStatsGoalRequests();gate.open();
