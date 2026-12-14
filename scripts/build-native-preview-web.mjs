@@ -28,6 +28,20 @@ export function validateNativeDispatch(env,checkoutCommit){
    throw Error('Selected commit differs from workflow commit');
  }
 }
+// Do not let a .env file enable an experimental surface on a web or beta build.
+// The native wrapper validates the synthetic project before dropping its inputs.
+export function assertSharedCourseBuild(system,config){
+ if(config.VITE_SHARED_COURSES_TEST!=='true')return;
+ const offline=config.VITE_SUPABASE_URL==='https://runnit-preview.invalid' &&
+   config.VITE_SUPABASE_ANON_KEY==='preview-not-a-real-key';
+ const synthetic=system.RUNNIT_NATIVE_BACKEND_MODE==='test' &&
+   system.GITHUB_EVENT_NAME==='workflow_dispatch' && system.GITHUB_REF==='refs/heads/develop' &&
+   isApprovedTestConfig(config) &&
+   config.VITE_SUPABASE_URL==='https://'+system.RUNNIT_VERIFIED_COURSE_REF+'.supabase.co';
+ if(system.RUNNIT_EXTERNAL_BETA==='true'||system.RUNNIT_NATIVE_INTERNAL_BETA==='true'||
+    system.RUNNIT_NATIVE_BACKEND_MODE==='internal-beta'||(!offline&&!synthetic))
+   throw Error('Street Routes sharing requires the offline fixture or verified synthetic project');
+}
 export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
@@ -146,6 +160,8 @@ async function main(){
  if(internalBeta||process.env.RUNNIT_NATIVE_BACKEND_MODE==='test')await checkTestBackend(config,fetch,{internalBeta});
  // Do not pass build credential source variables into the build subprocess.
  const env={...process.env,...config};
+ delete env.RUNNIT_VERIFIED_COURSE_REF;
+ if(env.RUNNIT_NATIVE_BACKEND_MODE==='test')env.RUNNIT_VERIFIED_COURSE_REF=env.RUNNIT_NATIVE_TEST_REF;
  for(const key of Object.keys(env))if(key.startsWith('RUNNIT_NATIVE_TEST_'))delete env[key];
  const run=spawnSync('npm',['run','build'],{env,stdio:'inherit'});
  if(run.error||run.status!==0)throw Error('Native preview web build failed');

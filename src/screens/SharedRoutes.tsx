@@ -8,6 +8,7 @@ import type {DraftCourse} from '../lib/sessionCourses';
 import CourseDirectory, {courseCard} from '../street/CourseDirectory';
 import CourseHeading from '../street/CourseHeading';
 import Nav from '../street/ui/Nav';
+import {CopyCourseCode,OpenCourseCode} from './SharedCourseCode';
 import Elevation from '../street/ui/Elevation';
 import AccountCourseHistory from './AccountCourseHistory';
 
@@ -106,6 +107,7 @@ function OwnerAccess({course,userId,sessionSignal,beginAccountMutation}:Owner) {
   if(state==='checking'||state==='saving')return <p role="status" className="rt-retention">Freigabe wird geprüft …</p>;
   return <section className="aero-glass st-box rt-sharing" aria-label="Sichtbarkeit">
     {published?<><strong><Globe size={20}/>Für RUNNIT-Mitglieder sichtbar</strong>
+      <CopyCourseCode key={published} id={published} session={sessionSignal}/>
       <Link className="aero-button" to={'?id=shared-'+published}>Community-Ansicht</Link>
       <button className="aero-button" onClick={change}>Freigabe zurückziehen</button></>
     :state==='confirm'?<>
@@ -198,12 +200,17 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
   const stops=useMemo(()=>course&&[course.points[0],course.points[course.points.length-1]],[course]);
   if(failed)return <section className="aero-glass st-box rt-sharing">
     <h1>{id?'Strecke nicht verfügbar':'Community-Strecken nicht verfügbar'}</h1>
+    {!id&&<>
+      <OpenCourseCode session={sessionSignal}/>
+      <MyShares userId={userId} sessionSignal={sessionSignal}/>
+    </>}
     <button className="aero-button" onClick={retry}>Erneut prüfen</button>
     <Link className="aero-button" to="/routes">Meine Strecken</Link>
   </section>;
   if(!rows)return <p role="status" className="rt-retention">Strecken laden …</p>;
   if(!id)return <CourseDirectory community cards={cards} sessionSignal={sessionSignal}>
     <p>Bis zu 50 neue Freigaben. Prüfe jeden Weg vor Ort.</p>
+    <OpenCourseCode session={sessionSignal}/>
     <MyShares userId={userId} sessionSignal={sessionSignal}/>
   </CourseDirectory>;
   if(!course)return null;

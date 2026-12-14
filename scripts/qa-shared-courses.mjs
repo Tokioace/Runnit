@@ -36,7 +36,10 @@ const privateURL=routes+'?id='+primary.id
 const sharedURL=id=>routes+'?id=shared-'+id
 
 async function scenario(browser,width,height){
-  const errors=[], calls=[]
+  const errors=[], calls=[],slots=[]
+  const gate=Promise.withResolvers()
+  const delayed=width===440
+  let failList=false, attempt
   let published,withdrawn=false,reported=false,deniedPrivateReads=0
   const count=action=>calls.filter(c=>c===action).length
   function shared(session,args){
@@ -64,6 +67,7 @@ async function scenario(browser,width,height){
         assert.equal(id,published)
         assert.equal(withdrawn,false)
         withdrawn=true
+        gate.resolve()
         return ok([])
       case 'report':
         assert.equal(session,guest)
@@ -88,6 +92,15 @@ async function scenario(browser,width,height){
   async function open(session){
     const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     await context.exposeBinding('unexpectedGPS',()=>errors.push('GPS before consent'))
+    await context.addInitScript(deny=>{
+      window.copied=[]
+      Object.defineProperty(navigator,'clipboard',{value:{
+        async writeText(value){
+          window.copied.push(value)
+          if(deny)throw Error('Unavailable')
+        }
+      }})
+    },width===320)
     await context.addInitScript(auth=>{
       localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(auth))
       const unexpected=()=>{window.unexpectedGPS();throw Error('GPS before consent')}
@@ -102,10 +115,32 @@ async function scenario(browser,width,height){
         if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
       }
       if(url.origin===backend&&req.headers().authorization==='Bearer '+session.access_token){
+        if(delayed && session===guest){
+          if(get && path==='/rest/v1/duels' && q.get('select')==='id' &&
+              q.get('status')==='in.(open,matched)' && q.get('limit')==='1' &&
+              q.get('or')==='(host_user_id.eq.'+guest.user.id+',challenger_user_id.eq.'+guest.user.id+')')
+            return route.fulfill({json:[]})
+          if(req.method()==='POST' && path==='/rest/v1/rpc/route_training_slot'){
+            const body=req.postDataJSON(),action=body.p_action
+            if(action==='claim')attempt=body.p_attempt_id
+            const expected=['probe','claim','release'][slots.length]
+            try{
+              assert.equal(action,expected)
+              if(action!=='probe')assert.match(attempt,/^[0-9a-f-]{36}$/)
+              assert.deepEqual(body,{p_action:action,p_user_id:guest.user.id,
+                p_generation:action==='probe'?null:8,p_attempt_id:action==='probe'?null:attempt})
+            }catch(error){errors.push(error.message);return route.abort()}
+            slots.push(action)
+            if(action==='claim')await gate.promise
+            return route.fulfill({json:{ok:true,generation:8,ttl_ms:action==='claim'?60000:0}})
+          }
+        }
         if(path===inboxRPC)return unavailableInbox(route,session,'summary',errors)
         if(req.method()==='POST'&&path===rpc&&!url.search){
           try{
-            const args=req.postDataJSON(),json=shared(session,args)
+            const args=req.postDataJSON()
+            if(failList && args.p_action==='list')return route.fulfill({status:503,json:{message:'Offline'}})
+            const json=shared(session,args)
             // A lost response must not replay a write. Require exact readback.
             if(width===320 && ['publish','withdraw'].includes(args.p_action))
               return route.fulfill({status:502,json:{message:'Gateway timeout'}})
@@ -138,6 +173,10 @@ async function scenario(browser,width,height){
     const heading=name=>page.getByRole('heading',{level:1,name,exact:true})
     async function shot(name,target){
       await target.waitFor()
+      if(['open-code','manual-code'].includes(name)){
+        assert.ok(await target.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
+          'Code must be readable without scrolling')
+      }
       await page.evaluate(async()=>{await document.fonts.ready})
       await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow at '+width)
@@ -203,6 +242,15 @@ async function scenario(browser,width,height){
     await author.page.getByText(/Für RUNNIT-Mitglieder sichtbar/).first().waitFor()
     await author.shot('published',withdraw)
     assert.equal(count('publish'),1)
+    assert.deepEqual(await author.page.evaluate(()=>window.copied),[])
+    await author.button('Streckencode kopieren').click()
+    const copied=await author.page.evaluate(()=>window.copied)
+    assert.deepEqual(copied,[published])
+    if(width===320){
+      const manual=author.page.getByLabel('Streckencode zum Kopieren')
+      assert.equal(await manual.inputValue(),published)
+      await author.shot('manual-code',manual)
+    }else await author.page.getByText(/Code kopiert/).waitFor()
 
     await page.goto(privateURL)
     await unavailable('private-denied')
@@ -214,6 +262,22 @@ async function scenario(browser,width,height){
     await other.waitFor()
     const search=page.getByRole('searchbox')
     await shot('discover',first)
+    const beforeCode=count('get')
+    await page.getByText('Streckencode eingeben',{exact:true}).click()
+    const input=page.getByLabel('Streckencode',{exact:true})
+    await input.fill('https://example.invalid/routes?id='+primary.id)
+    await button('Strecke öffnen').click()
+    await page.getByText(/Prüfe den vollständigen Code/).waitFor()
+    assert.equal(count('get'),beforeCode)
+    await input.fill(' '+copied[0].toUpperCase()+' ')
+    await shot('open-code',input)
+    await button('Strecke öffnen').click()
+    await page.waitForURL(sharedURL(published))
+    await heading(primary.name).waitFor()
+    await readOnly()
+    assert.ok(count('get')>beforeCode)
+    await page.goto(discover)
+    await first.waitFor()
     const lists=count('list')
     assert.ok(lists>0)
     await search.fill('Kein Treffer')
@@ -257,26 +321,35 @@ async function scenario(browser,width,height){
     await openPrimary()
 
     // Test both the open detail and a stale pre-start screen on withdrawal.
-    if(width===320){
+    if(width===320||delayed){
       await train.click()
       await start.waitFor()
       await page.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft'}).check()
       assert.equal(await start.isEnabled(),true)
     }
+    failList=delayed
     await author.page.goto(discover)
+    if(delayed)await author.page.getByText('Community-Strecken nicht verfügbar',{exact:true}).waitFor()
     await author.button('Meine Freigaben').click()
     const manage=author.page.getByRole('link',{name:'Aero Park verwalten'})
     await author.shot('management',manage)
     await manage.click()
     await author.page.waitForURL(privateURL)
     await author.button('Freigabe verwalten').click()
+    if(delayed){
+      const claim=page.waitForRequest(req=>req.url()===backend+'/rest/v1/rpc/route_training_slot' &&
+        req.postDataJSON().p_action==='claim')
+      await start.click()
+      await claim
+    }
+    const before=count('get')
     await withdraw.click()
     await author.shot('withdrawn',publish)
     assert.equal(count('withdraw'),1)
-    const before=count('get')
     if(width===320)await start.click()
-    else await train.click()
+    else if(!delayed)await train.click()
     await unavailable('withdrawn-training')
+    assert.deepEqual(slots,delayed?['probe','claim','release']:[])
     assert.ok(count('get')>before,'Stale detail must not admit GPS training')
     await page.goto(sharedURL(published))
     await unavailable('withdrawn-detail')
@@ -289,6 +362,7 @@ async function scenario(browser,width,height){
       await target.page.screenshot({path:resolve(output,'failure-'+label+'.png')}).catch(()=>{})
     throw error
   }finally{
+    gate.resolve()
     await viewer.context.close()
     await author.context.close()
   }
@@ -296,5 +370,5 @@ async function scenario(browser,width,height){
 
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try{
-  for(const [width,height] of [[390,844],[320,568]])await scenario(browser,width,height)
+  for(const [width,height] of [[390,844],[320,568],[440,956]])await scenario(browser,width,height)
 }finally{await browser.close()}

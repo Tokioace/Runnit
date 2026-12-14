@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V243 · Widerruf beim Trainingsstart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V244 · Streckencodes und Trainingszugriff · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V243
+## Aktueller Prüfstand V244
+
+[Streckencodes und Trainingszugriff](street-qa.md#streckencodes-und-trainingszugriff-ab-v244) ermöglicht das gezielte Öffnen freigegebener Strecken über einen widerrufbaren Code im Testbetrieb. Der Zugriff wird nach der Reservierung erneut geprüft.
+
+## V243
 
 [Widerruf beim Trainingsstart](street-qa.md#widerruf-beim-trainingsstart-ab-v243) hält die Schaltfläche zur Freigabe über der Navigation. Bei fehlendem Zugriff vor der Reservierung schließt sich die Vorschau.
 

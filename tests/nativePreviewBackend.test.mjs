@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {previewEnvironment,checkTestBackend,verifyPreviewBundle,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
+import {assertSharedCourseBuild,previewEnvironment,checkTestBackend,verifyPreviewBundle,validateNativeDispatch} from '../scripts/build-native-preview-web.mjs';
 const testEnv={RUNNIT_NATIVE_BACKEND_MODE:'test',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',RUNNIT_NATIVE_TEST_REF:'abcdefghijklmnopqrst',RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:'sb_publishable_synthetic_test_key_123456',RUNNIT_NATIVE_TEST_DATA_CONFIRMED:'synthetic-only'};
 test('default build uses offline preview even if other test variables exist',()=>{
  const out=previewEnvironment({...testEnv,RUNNIT_NATIVE_BACKEND_MODE:'offline'});
@@ -234,4 +234,19 @@ test('device artifacts reject simulator code even in an unreferenced lazy asset'
 test('community course access is limited to offline fixtures and the synthetic project',()=>{
  for(const env of [{},testEnv])assert.equal(previewEnvironment(env).VITE_SHARED_COURSES_TEST,'true')
  assert.equal(previewEnvironment({...internalEnv,VITE_SHARED_COURSES_TEST:'true'}).VITE_SHARED_COURSES_TEST,'false')
+})
+
+test('a public flag alone cannot enable community routes against an unverified backend',()=>{
+ const offline=previewEnvironment({})
+ const connected=previewEnvironment(testEnv)
+ const verified={...testEnv,RUNNIT_VERIFIED_COURSE_REF:testEnv.RUNNIT_NATIVE_TEST_REF}
+ assert.doesNotThrow(()=>assertSharedCourseBuild({},offline))
+ assert.doesNotThrow(()=>assertSharedCourseBuild(verified,connected))
+ assert.doesNotThrow(()=>assertSharedCourseBuild(internalEnv,previewEnvironment(internalEnv)))
+ for(const [system,config] of [[{},connected],[testEnv,connected],[verified,{...offline,VITE_SUPABASE_ANON_KEY:'other'}],
+  [verified,{...previewEnvironment(internalEnv),VITE_SHARED_COURSES_TEST:'true'}],
+  [{...verified,GITHUB_REF:'refs/heads/main'},connected],[{...verified,GITHUB_EVENT_NAME:'push'},connected],
+  [{...verified,RUNNIT_VERIFIED_COURSE_REF:'other'},connected],
+  [{...verified,RUNNIT_EXTERNAL_BETA:'true'},connected],[internalEnv,offline]])
+   assert.throws(()=>assertSharedCourseBuild(system,config),/verified synthetic project/)
 })

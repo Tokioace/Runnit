@@ -50,3 +50,10 @@
   }
   .account-routes .rt-manage{min-height:46px}
 }
+
+.account-routes .rt-invite summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;cursor:pointer;
+  color:#e7ff8b;font-weight:850;background:#03264bd9;border-radius:16px;border:1px solid #80d5ff99}
+.account-routes .rt-invite form{display:grid;gap:8px;margin:8px 0}
+.account-routes .rt-code{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:60px;word-break:break-all;resize:vertical;padding:7px 12px;border:1px solid #80d5ff;
+  color:white;background:#001833;border-radius:13px;font:normal 1rem/1.2 monospace;text-transform:none}
+.account-routes .rt-code::placeholder{color:#cbebff}

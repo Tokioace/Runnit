@@ -617,3 +617,11 @@ SQL-Kandidat `db/release-candidates/shared_courses.sql` nach privaten Strecken u
 Der [isolierte PostGIS-Lauf V242](https://github.com/Tokioace/Runnit/actions/runs/49420160792/job/152118150639) bestätigt Freigabe, Projektion, beidseitige Sperren, Melden, Widerruf, Wiederholungen, Sichtbarkeit vor Begrenzung und Kontolöschung. Alle fünf PR-Workflows bestanden. Keine verbundene Datenbank wurde geändert.
 
 V243 bestand beide Builds, TypeScript, 2.138 lokale Tests, 46 iOS-Projektprüfungen, zehn paketierte API-Tests, Zwei-Konten-Freigaben und die regulären privaten Streckentests mit synthetischen Daten.
+
+## Streckencodes und Trainingszugriff ab V244
+
+Der Code bezeichnet ausschließlich eine öffentliche Freigabeversion. Kopieren erfolgt auf Wunsch. Ohne Zugriff auf die Zwischenablage lässt sich der Code vollständig markieren. Auch bei ausgefallener Liste bleiben Eingabe und Verwaltung erreichbar. Keine automatische Weitergabe und keine Aktivierung in der internen Beta.
+
+Chromium mit zwei synthetischen Konten bei 320, 390 und 440 px. [Oben die erste Fassung, unten der vollständig lesbare Code bei 320 px](review/v244-code.webp). Die Probe bei 440 px hält die Reservierung bis zum Widerruf zurück. Danach folgen eine erneute Prüfung, genau eine Freigabe des Trainingsplatzes und kein GPS-Start. [Verwaltung und abgewiesener Trainingsstart](review/v244-revoke.webp). Ein Widerruf nach der letzten Prüfung bleibt eine Grenze dieser clientseitigen Kontrolle.
+
+Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Kein Nachweis für den produktiven Dienst oder ein Gerät.

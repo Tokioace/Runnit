@@ -172,15 +172,17 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     };
 
     let issue = sessionError;
+    async function admitted(){
+      issue = 'Streckenfreigabe nicht bestätigt. Öffne die Strecke erneut.';
+      const available = await verifyAccess!(signal);
+      if (!valid()) return false;
+      if (!available) reset(issue);
+      return available;
+    }
     try {
       assertCurrent = beginAccountMutation();
       if (!valid() || !await identity()) return;
-      if (verifyAccess) {
-        issue = 'Streckenfreigabe nicht bestätigt. Öffne die Strecke erneut.';
-        const available = await verifyAccess(signal);
-        if (!valid()) return;
-        if (!available) return reset(issue);
-      }
+      if (verifyAccess && !await admitted()) return;
       issue = 'Duellprüfung fehlgeschlagen. Prüfe deine Verbindung.';
       const {data, status, error} = await withRequestDeadline(s => supabase.from('duels')
         .select('id').or(`host_user_id.eq.${userId},challenger_user_id.eq.${userId}`)
@@ -199,6 +201,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       });
       if (!valid()) return;
 
+      // Access can change while the server is reserving this slot. A failed
+      // second check retires the exact attempt and releases its reservation.
+      if (verifyAccess && !await admitted()) return;
       issue = 'Training konnte nicht gestartet werden. Prüfe Strecke und Standortzugriff.';
       training = createAccountRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
       if (remember) record = createRouteRecorder(sessionSignal,course,signal);
