@@ -1,0 +1,22 @@
+/* The run owns the full screen. Leave the home indicator clear. */
+.account-routes.rt-page[data-route-view=run] {
+  --aero-bottom:max(12px,env(safe-area-inset-bottom,0px));
+  padding-bottom:var(--aero-bottom);
+}
+.account-training .rt-stop {min-height:48px}
+.account-training[data-phase=finished]>.st-box {text-align:center;gap:12px}
+.account-training[data-phase=finished] .rt-live-label::before {background:var(--aero-lime);box-shadow:0 0 0 3px #beff0533}
+.account-training[data-phase=finished] .rt-live-trace svg {height:clamp(110px,21dvh,210px)}
+.account-training[data-phase=finished] .rt-clock {color:var(--aero-lime);font-size:min(15vw,5.6rem)}
+.account-training[data-phase=finished] .rt-clock[data-long] {font-size:min(13vw,4.7rem)}
+@media(orientation:landscape) and (max-height:520px) {
+  .account-training[data-phase=finished]>.rt-venue{min-height:48px}
+  .account-training[data-phase=finished]>.st-box{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:6px;padding:8px;
+  }
+  .account-training[data-phase=finished] .rt-live-trace{grid-area:1/2/4/3;align-self:stretch;margin:0}
+  .account-training[data-phase=finished] .rt-live-trace svg{height:104px}
+  .account-training[data-phase=finished] .rt-clock{font-size:min(7vw,3.8rem)}
+  .account-training[data-phase=finished] .rt-clock[data-long]{font-size:6.4vw}
+  .account-training[data-phase=finished] p{font-size:.87rem;line-height:1.2}
+}

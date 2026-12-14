@@ -1,0 +1,41 @@
+/* V172 supplies the artwork, type, card and controls. The regular entry
+   also supports passwordless access, OAuth and continuing as a guest. */
+.account-login .auth-form,
+.account-login .auth-options {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.account-login .auth-fields input { min-height:44px; }
+.account-login .auth-fields .st-password input { padding-right:49px; }
+.account-login .auth-fields input:focus-visible { outline:2px solid #7bfaff; outline-offset:1px; }
+.account-login .auth-fields input::placeholder { color:#b5cbe0; }
+.account-login .auth-alternatives { display:grid; }
+.account-login .auth-alternatives button,
+.account-login .auth-footer summary {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:44px;
+  padding:4px;
+  color:#d5f3ff;
+  font-size:.88rem;
+  font-weight:650;
+  line-height:1.2;
+  text-align:center;
+}
+.account-login .auth-alternatives button+button { border-top:1px solid #a6e8ff40; }
+.account-login .auth-footer { color:#c5e7ff; font-size:.88rem; line-height:1.4; }
+.account-login .auth-footer summary { cursor:pointer; }
+.account-login .auth-footer summary::-webkit-details-marker { display:none; }
+.account-login .auth-footer summary::after { content:'+'; color:var(--aero-cyan); }
+.account-login .auth-footer details[open] summary::after { content:'−'; }
+.account-login .auth-footer p { margin:8px; }
+.account-login .auth-footer nav { margin-top:0; }
+@media (max-height:740px) {
+  .account-login .auth-form { gap:6px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .account-login .auth-footer { grid-column:2; }
+}

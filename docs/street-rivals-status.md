@@ -1,10 +1,15 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V179 · Profil, Studio und private Strecken · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V180 · Anmeldung und GPS-Training · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V179
+## Aktueller Prüfstand V180
+
+- Anmeldung und Registrierung übernehmen das Motiv und den Aufbau von V172. Der reguläre Zugang bleibt beim bisherigen Auth-Dienst. Die Browserprüfung deckt Passwort, OTP, Gast, sichere Rückkehr und Neustart ab. Die simulierte iOS-Umgebung verwendet einen flüchtigen Testspeicher.
+- Private und lokale Strecken erhalten einen Zugang zum ungewerteten GPS-Training. Nach Prüfung des Weges, der Identität, der lokalen Wiederherstellung und aktiver Duelle beginnt die Ortung. Hintergrund, GPS-Ausfall beim Lauf oder Abbruch beenden den Versuch. Keine Speicherung der Trainingszeit. [Browserprüfung und Grenzen](street-qa.md#anmeldung-und-streckentraining-ab-v180).
+
+## Prüfstand V179
 
 - Der reguläre Einstieg zeigt Profil, Runner DNA, Medaillen, beide Creator-Modelle, Coach, Hintergrundmusik, Ansagen und Intro. Das bisherige Profil mit den Kontofunktionen bleibt über „Konto & Datenschutz“ erreichbar. Die private Outfit-Sicherung überträgt nur die ausgewählten Merkmale. Bei Wechsel der Sitzung vor der Übertragung bricht sie ab.
 - Die eigene Auswahl „Privat“ setzt einen bestätigten Speicherdienst voraus. Sonst bleibt der Entwurf in der aktiven Sitzung. Der SQL-Kandidat ist ausschließlich isoliert erprobt. [Vergleich und Abnahmegrenzen](street-qa.md#profil-und-studio-ab-v179).

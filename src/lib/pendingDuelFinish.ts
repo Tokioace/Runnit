@@ -83,6 +83,13 @@ function readStoredPendingFinish(storage: Storage, userId: string, now: number):
   return clean;
 }
 
+/** A new route attempt must never take precedence over a pending finish. */
+export function hasPendingDuelFinish(userId: string): boolean {
+  if (!UUID.test(userId)) return true;
+  try { return readStoredPendingFinish(window.localStorage, userId, Date.now()) !== null; }
+  catch { return true; }
+}
+
 /** One startup sweep for account-keyed race recovery records.
  * Keep valid records for every account; never clear unrelated storage. */
 export function pruneRaceRecoveryStorage(now = Date.now()): void {

@@ -16,12 +16,13 @@ import '../street/routes.css';
 import '../styles/streetRoutes.css';
 
 const Editor = lazy(() => import('../street/RouteEditor'));
+const Training = lazy(() => import('./AccountRouteTraining'));
 const RouteMap = lazy(() => import('../street/RouteMap'));
 
-type Props = {userId: string; sessionSignal: AbortSignal};
+type Props = {userId: string; sessionSignal: AbortSignal; beginAccountMutation: () => () => void};
 type StorageState = 'loading' | 'ready' | 'unavailable' | 'failed';
 
-export default function StreetRoutesScreen({userId, sessionSignal}: Props) {
+export default function StreetRoutesScreen({userId, sessionSignal, beginAccountMutation}: Props) {
   const [query] = useSearchParams();
   const [lifetime] = useState(sessionSignal);
   const [expired, setExpired] = useState(false);
@@ -31,10 +32,13 @@ export default function StreetRoutesScreen({userId, sessionSignal}: Props) {
     return () => sessionSignal.removeEventListener('abort', retire);
   }, [sessionSignal]);
   if (expired || sessionSignal.aborted || lifetime !== sessionSignal) return <Navigate to="/home" replace />;
-  const id = query.get('edit') ?? query.get('id');
+  const training = query.has('run');
+  if (training && (query.has('edit') || query.has('create') || query.has('id') || !query.get('run')))
+    return <Navigate to="/routes" replace />;
+  const id = query.get('run') ?? query.get('edit') ?? query.get('id');
   const editing = query.has('create') || query.has('edit');
-  return <Drafts key={JSON.stringify([userId, id, editing])} owner={userId}
-    id={id} editing={editing} sessionSignal={sessionSignal} />;
+  return <Drafts key={JSON.stringify([userId, id, editing, training])} owner={userId}
+    id={id} editing={editing} training={training} beginAccountMutation={beginAccountMutation} sessionSignal={sessionSignal} />;
 }
 
 function CourseLinks({courses}: {courses: DraftCourse[]}) {
@@ -44,7 +48,8 @@ function CourseLinks({courses}: {courses: DraftCourse[]}) {
   </Link>)}</>;
 }
 
-function Drafts({id, editing, owner, sessionSignal}: {
+function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutation}: {
+  training: boolean; beginAccountMutation: () => () => void;
   id: string | null; editing: boolean; owner: string; sessionSignal: AbortSignal
 }) {
   const [courses] = useState(() => sessionCourses(sessionSignal));
@@ -57,7 +62,7 @@ function Drafts({id, editing, owner, sessionSignal}: {
   const [removing, setRemoving] = useState(false);
   const deletion = useRef<AbortController>();
   const navigate = useNavigate();
-  const view = editing ? 'editor' : id !== null ? 'detail' : 'directory';
+  const view = training ? 'run' : editing ? 'editor' : id !== null ? 'detail' : 'directory';
   const local = id?.startsWith('local-');
   const course = (local ? courses : remote).find(c => c.id === id);
 
@@ -126,7 +131,9 @@ function Drafts({id, editing, owner, sessionSignal}: {
         {id !== null && !course ? <>
           {local || storage === 'ready' ? <h1>Strecke nicht verfügbar</h1> : notice}
           <Link className="aero-button" to="/routes">Meine Entwürfe</Link>
-        </> : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
+        </> : training && course ? <Training course={course} userId={owner} sessionSignal={sessionSignal}
+          beginAccountMutation={beginAccountMutation}/>
+        : editing ? <Editor userId={owner} course={course} sessionSignal={sessionSignal}
           accountStorage={storage} saveRoute={storage === 'ready' ? writePrivate : undefined}
           saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
@@ -139,7 +146,8 @@ function Drafts({id, editing, owner, sessionSignal}: {
             <p>{local ? 'Nur bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
           </section>
           <RouteMap points={course.points} requireMapConsent sessionSignal={sessionSignal} />
-          <Link to={'?edit='+encodeURIComponent(course.id)} className="aero-cta"><PencilLine size={20}/> Neue Version</Link>
+          <Link to={'?run='+encodeURIComponent(course.id)} className="aero-cta"><Route size={20}/> GPS-Training</Link>
+          <Link to={'?edit='+encodeURIComponent(course.id)} className="aero-button"><PencilLine size={20}/> Neue Version</Link>
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
             <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese private Version unwiderruflich aus deinem Konto löschen?'}</p>
             <button type="button" className="aero-button" disabled={removing} onClick={()=>{setConfirm(false);setError('')}}>Behalten</button>
@@ -176,6 +184,6 @@ function Drafts({id, editing, owner, sessionSignal}: {
         </>}
       </Suspense>
     </div>
-    <Nav userId={owner} account />
+    {!training && <Nav userId={owner} account />}
   </main>;
 }

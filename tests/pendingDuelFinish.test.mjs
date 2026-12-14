@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
+import { hasPendingDuelFinish, parsePendingFinish, rememberPendingFinish, readPendingFinish, forgetPendingFinish, pruneRaceRecoveryStorage } from '../src/lib/pendingDuelFinish.ts';
 import { SPRINT_STEP_COUNTER_VERSION } from '../src/lib/liveStepPeaks.ts';
 const userId='00000000-0000-4000-8000-000000000011';
 const other='00000000-0000-4000-8000-000000000012';
@@ -24,6 +24,8 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
  globalThis.window={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
  try {
   assert.equal(rememberPendingFinish(payload),true);
+  assert.equal(hasPendingDuelFinish(userId),true);
+  assert.equal(hasPendingDuelFinish(other),false);
   const restored = readPendingFinish(userId,duelId);
   assert.equal(restored.timeMs,6000);
   assert.equal(restored.metrics.metricsJson.stepCounterVersion,SPRINT_STEP_COUNTER_VERSION);
@@ -179,4 +181,10 @@ test('recovery drops malformed step counts without discarding the measured time'
  const absent=parsePendingFinish({...payload,metrics:{stepsCount:25,stepLengthAvgM:2,metricsJson:{motionSamples:0}}},userId,duelId);
  assert.equal(absent.metrics.stepsCount,undefined);
  assert.equal(absent.metrics.stepLengthAvgM,undefined);
+});
+
+test('unavailable recovery storage blocks new route training',()=>{
+ globalThis.window={get localStorage(){throw new Error('disabled')}};
+ try { assert.equal(hasPendingDuelFinish(userId),true); }
+ finally { delete globalThis.window; }
 });

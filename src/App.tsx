@@ -217,7 +217,7 @@ export default function App() {
           <Route path="/coach" element={auth.user ? <DashboardScreen key={auth.user.id} displayName={auth.user.displayName} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
           <Route path="/start" element={auth.user ? <Reaction key={auth.user.id} userId={auth.user.id}/> : <Navigate to="/home" replace/>} />
           <Route path="/routes" element={auth.user?.sessionSignal
-            ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} sessionSignal={auth.user.sessionSignal} />
+            ? <StreetRoutesScreen key={auth.user.id} userId={auth.user.id} beginAccountMutation={auth.beginAccountMutation} sessionSignal={auth.user.sessionSignal} />
             : <Navigate to="/home" replace />} />
           <Route path="/map" element={<MapScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={auth.user?.id ?? 'guest'} auth={auth} />} />
@@ -252,7 +252,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      {auth.user && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
+      {auth.user && !(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
         <Suspense fallback={null}><Coach key={auth.user.id} userId={auth.user.id}/></Suspense>}
     </div>
   );
