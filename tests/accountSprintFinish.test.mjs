@@ -29,13 +29,14 @@ const hooks=registerHooks({
   },
 })
 const {default:Finish}=await import('../src/components/race/AccountSprintFinish.tsx')
+const {default:Duel}=await import('../src/components/race/AccountDuelFinish.tsx')
 hooks.deregister()
-const render=props=>{
+const render=(props,Component=Finish)=>{
   const old=globalThis.matchMedia
   globalThis.matchMedia=()=>({matches:true})
   try {
     return renderToStaticMarkup(h(StaticRouter,{location:'/ghost-run'},
-      h(Finish,{userId:'private-owner',mode:'solo',distance:60,ms:8012,peakMps:7,steps:48,
+      h(Component,{userId:'private-owner',mode:'solo',distance:60,ms:8012,peakMps:7,steps:48,
         completeTrace:true,interrupted:false,sound:false,saving:false,...props})))
   }finally{
     if(old)globalThis.matchMedia=old
@@ -85,4 +86,32 @@ test('another sprint is disabled while the save is pending',()=>{
 test('rounding cannot turn an 11 ms Ghost gap into a displayed 20 ms difference',()=>{
   const html=render({mode:'ghost',ms:8014,ghostMs:8025})
   for(const value of ['8,014 s','8,025 s','0,011 s Vorsprung'])assert.ok(html.includes(value))
+})
+
+test('regular duel uses the shared podium for win, loss and tie without inventing a ranking',()=>{
+  for(const distance of [50,60,100]){
+    for(const [ms,title,place] of [[9999,'Sieg!',1],[10001,'Niederlage',2],[10000,'Gleichstand',null]]){
+      const html=render({distance,ms,opponentMs:10000,opponent:'Rival <name>'},Duel)
+      assert.ok(html.includes('id="duel-finish-title">'+title+'</h2>'))
+      assert.ok(html.includes('Rival &lt;name&gt;'))
+      assert.ok(html.includes('/dna?distance='+distance+'"'))
+      assert.ok(html.includes('Karte teilen')&&html.includes('Zur Karte'))
+      assert.doesNotMatch(html,/private-owner|Web-Beta|Demo-Rang|Bestzeit|Training|Revanche/)
+      if(place){
+        assert.ok(html.includes(place+'. Platz · 1v1'))
+        assert.ok(html.includes(place===1?'1 ms Vorsprung':'1 ms Rückstand'))
+        assert.ok(html.includes('10,000 s'))
+      }else{
+        assert.doesNotMatch(html,/Platz|lucide-crown|Vorsprung|Rückstand|data-podium=/)
+      }
+    }
+  }
+})
+
+test('archive duel shows the original result without current distance actions or fabricated metrics',()=>{
+  const html=render({distance:75,ms:8001,opponent:'Rival',opponentMs:8100},Duel)
+  assert.ok(html.includes('75 m · Archiv')&&html.includes('Zur Karte'))
+  assert.doesNotMatch(html,/\/dna|Karte teilen|Revanche/)
+  const blank=render({distance:60,opponent:'Rival',opponentMs:8100,peakMps:Infinity,steps:0.5},Duel)
+  assert.doesNotMatch(blank,/km\/h|Schritte|NaN|Infinity/)
 })

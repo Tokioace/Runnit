@@ -1,14 +1,21 @@
 import {useEffect,useRef,useState} from 'react'
 import {Download,Share2,X} from 'lucide-react'
 import { isBundledIosLocation } from '../../lib/authRedirect'
-import { shareTrainingCard } from '../../lib/timeCardShare'
+import { isTimeCardLocation, shareDuelCard, shareTrainingCard, type TimeCardMode } from '../../lib/timeCardShare'
 import './resultCard.css'
 
 // Only these display fields cross the export boundary. Never send a trace,
 // a runner, opponent, location, account ID, date or URL to the image encoder.
-type Card={training?:boolean,event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'}
+type Card={event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'} & (
+  {training:true,duel?:false}|{training?:false,duel:true}|{training?:false,duel?:false}
+)
 
-async function renderCard({event,time,training,art:scene}:Card){
+function label({training,duel}:Card){
+  return duel?'1v1':training?'Training':'Web-Beta'
+}
+
+async function renderCard(props:Card){
+  const {event,time,art:scene}=props
   const canvas=document.createElement('canvas')
   canvas.width=1080;canvas.height=1080
   const c=canvas.getContext('2d')
@@ -51,13 +58,13 @@ async function renderCard({event,time,training,art:scene}:Card){
   c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
   c.fillText(time,60,885,732)
   c.fillStyle='#fff'
-  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  '+(training?'Training':'Web-Beta')+'  ·  ungeprüft',68,988)
+  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  '+label(props)+'  ·  ungeprüft',68,988)
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
   canvas.width=canvas.height=1
   return new File([blob],'RUNNIT.png',{type:'image/png'})
 }
 
-type Preview={file:File,url:string,ios:boolean,webShare:boolean,alt:string}
+type Preview={file:File,url:string,ios?:TimeCardMode,webShare:boolean,alt:string}
 
 export default function ResultCard(props:Card){
   const modal=useRef<HTMLDialogElement>(null)
@@ -73,18 +80,26 @@ export default function ResultCard(props:Card){
     source.current=''
   }
   useEffect(()=>release,[])
+  if(props.training && props.duel)return null
+  const mode=props.duel===true?'duel':props.training===true?'training':undefined
   async function prepare(){
     const id=++generation.current
     notify('')
     try{
+      const bundled=isBundledIosLocation(window.location.href)
+      const ios=bundled?mode:undefined
+      const allowed=()=>bundled
+        ? ios && document.visibilityState==='visible' && isTimeCardLocation(window.location.href,ios)
+        : !isBundledIosLocation(window.location.href)
+      if(!allowed())throw Error()
       const file=await renderCard(props)
       if(id!==generation.current||!modal.current?.open)return
-      const ios=props.training===true && isBundledIosLocation(window.location.href)
+      if(!allowed())throw Error()
       let webShare=false
       try{webShare=!ios && typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
       source.current=URL.createObjectURL(file)
       // A late opponent time may change the next export, never the open one.
-      set({file,url:source.current,ios,webShare,alt:props.event+' · '+props.time+' · '+(props.training?'Training':'Web-Beta')+', ungeprüft'})
+      set({file,url:source.current,ios,webShare,alt:props.event+' · '+props.time+' · '+label(props)+', ungeprüft'})
     }catch{
       if(id===generation.current)notify('Bild konnte nicht erstellt werden.')
     }
@@ -98,7 +113,9 @@ export default function ResultCard(props:Card){
     notify('')
     try{
       if(card.ios){
-        const completed=await shareTrainingCard(window,card.file,
+        if(mode!==card.ios)throw Error()
+        const share=card.ios==='duel'?shareDuelCard:shareTrainingCard
+        const completed=await share(window,card.file,
           ()=>id===generation.current && modal.current?.open===true && source.current===card.url)
         if(!completed)return
       }else if(card.webShare)await navigator.share({files:[card.file]})

@@ -5,8 +5,8 @@ import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
-import { Celebration } from '../../street/ui/Celebration';
-import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import AccountDuelFinish from './AccountDuelFinish';
+import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
@@ -265,8 +265,8 @@ export default function DuelFinishScreen({
   // Only the validated two-row snapshot can award a podium. Keep the
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
-  const pair = regular && outcome !== 'pending' && mine && other
-    ? duelComparison(mine.time_ms, other.time_ms) : null;
+  const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
+    outcome !== 'pending' && mine && other;
   const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
   const exportJson = async () => {
     if (!canExportDiagnostic || !referenceReport || exportPendingRef.current || !exportLifetime.current.isActive()) return;
@@ -314,14 +314,14 @@ export default function DuelFinishScreen({
   return (
     <div className="race-arcade-screen race-arcade-finish"
       data-verdict={regular ? outcome : undefined}
-      data-podium={podium || undefined} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
+      data-podium={podium || (pair ? true : undefined)} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
       <div className="race-arcade-light race-arcade-light-b" aria-hidden="true" />
       <div className="race-arcade-shell">
-        {regular ? <div className="duel-finish-brand">
+        {regular && !pair ? <div className="duel-finish-brand">
           <img alt="RUNNIT" src="/street/wordmark.svg" />
           <span>1V1 · {targetDistanceM} m</span>
-        </div> : podium ? <div className="st-finish-nav">
+        </div> : podium || pair ? <div className="st-finish-nav">
           <button type="button" className="aero-glass" onClick={onClose} aria-label="Ergebnis schließen und zur Karte">
             <ArrowLeft size={24} aria-hidden/>
           </button>
@@ -336,14 +336,14 @@ export default function DuelFinishScreen({
         {showReceipt && !comparable && <DuelReceipt key={JSON.stringify([userId,duelId,mine.time_ms])}
           userId={userId} duelId={duelId} distance={targetDistanceM} replay={consistent && (liveReplay || mine.trace_complete === false) ? replay : undefined}
           stored={hasReceipt} onSaved={setSavedMs} waiting={waiting} check={refreshResults.current}/>}
-        {regular ? <>
-          <div className="duel-finish-hero" aria-live="polite">
-            <h2 id="duel-finish-title">{outcome === 'lost' ? '2. PLATZ' : resultTitle}</h2>
-            {pair ? <p>{pair.gap ? pair.gap + (outcome === 'won' ? ' Vorsprung' : ' Rückstand') : 'Zeitgleich im Ziel'}</p>
-              : !terminalWithoutResult && <p>{ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Zeit wird geprüft'}</p>}
-          </div>
-          {outcome === 'won' && <Celebration kind="win" userId={userId} race sound={audioEnabled}/>}
-        </> : showFinishStage ? null : confirmed ? <>
+        {pair && mine && other ? <AccountDuelFinish key={JSON.stringify([userId,duelId])}
+          userId={userId} distance={targetDistanceM} ms={mine.time_ms} opponentMs={other.time_ms}
+          opponent={displayRunnerName(other.username)} peakMps={mine.max_speed_mps} steps={mine.steps_count}
+          sound={audioEnabled} onClose={onClose}/>
+        : regular ? <div className="duel-finish-hero" aria-live="polite">
+          <h2 id="duel-finish-title">{resultTitle}</h2>
+          {!terminalWithoutResult && <p>{ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Zeit wird geprüft'}</p>}
+        </div> : showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
           <Result onExitDuel={podium ? onClose : undefined} userId={userId} duelId={duelId} mode="duel" distance={targetDistanceM}
             ms={mine.time_ms} points={consistent ? replay.points : undefined}
@@ -375,17 +375,17 @@ export default function DuelFinishScreen({
         </div>
 
         </>}
-        {!isDemo && !confirmed && !showFinishStage && (
+        {!isDemo && !confirmed && !pair && !showFinishStage && (
           <div className="race-arcade-result-versus" aria-live="polite">
             <div className={'race-arcade-result-runner ' + (outcome === 'won' ? 'winner' : '')}>
               <span>DU · {displayRunnerName(mine?.username)}</span>
-              <strong>{pair?.mine ?? (regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms))}</strong>
+              <strong>{regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms)}</strong>
               <small>{outcome === 'won' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'DEINE ZEIT'}</small>
             </div>
             <div className="race-arcade-result-vs">VS</div>
             <div className={'race-arcade-result-runner ' + (outcome === 'lost' ? 'winner' : '')}>
               <span>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</span>
-              <strong>{pair?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>
+              <strong>{regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms)}</strong>
               <small>{outcome === 'lost' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'GEGNERZEIT'}</small>
             </div>
           </div>
@@ -440,7 +440,7 @@ export default function DuelFinishScreen({
           </div> : <button type="button" className="race-arcade-link" onClick={() => setConfirmLeave(true)}>
             Zur Karte ohne Bestätigung
           </button>
-        ) : podium ? null : completed ? (
+        ) : podium || pair ? null : completed ? (
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             {regular ? 'ZUR KARTE »' : 'ERGEBNIS SCHLIESSEN · ZUR KARTE »'}
           </button>

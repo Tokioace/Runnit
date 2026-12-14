@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32,deflateSync} from 'node:zlib'
-import {shareTrainingCard} from '../src/lib/timeCardShare.ts'
+import {isTimeCardLocation,shareDuelCard,shareTrainingCard} from '../src/lib/timeCardShare.ts'
 
 function chunk(name,data){
   const result=Buffer.alloc(data.length+12)
@@ -40,6 +40,60 @@ test('native sharing receives only the exact bytes of the selected square card',
   assert.ok(Buffer.from(data.png,'base64').equals(bytes))
   assert.equal(data.png===bytes.toString('base64'),true)
 })
+test('1v1 sends only the image, never the duel, map parameters or mode',async()=>{
+  const win=host()
+  win.location.href='capacitor://localhost/map?duel=synthetic&lat=0#finish'
+  assert.equal(await shareDuelCard(win,card(),open),true)
+  const [plugin,method,data]=win.calls[0]
+  assert.deepEqual([plugin,method,Object.keys(data)],['RunnitTimeCard','share',['png']])
+  assert.ok(Buffer.from(data.png,'base64').equals(bytes))
+})
+
+for(const [mode,path,other,share] of [
+  ['training','/ghost-run','/map',shareTrainingCard],
+  ['duel','/map','/ghost-run',shareDuelCard]
+]){
+  test(mode+' rejects the other mode, remote origins and non-exact paths',async()=>{
+    const win=host()
+    for(const href of [
+      'https://localhost'+path,'capacitor://other.test'+path,'capacitor://localhost:8080'+path,
+      'capacitor://test@localhost'+path,'capacitor://localhost'+other,
+      'capacitor://localhost'+path+'/','capacitor://localhost'+path+'/finish',
+      'capacitor://localhost'+path.toUpperCase(),'capacitor://localhost'+path+'%2F',
+      'capacitor://localhost/'+(mode==='training'?'%67host-run':'%6dap')
+    ]){
+      win.location.href=href
+      assert.equal(isTimeCardLocation(href,mode),false)
+      await assert.rejects(share(win,card(),open))
+    }
+    assert.equal(win.calls.length,0)
+  })
+
+  test(mode+' rechecks the same route before presenting and after the sheet returns',async()=>{
+    const win=host()
+    const select=route=>{win.location.href='capacitor://localhost'+route}
+    select(path)
+    const preparing=share(win,card(),open)
+    select(other)
+    await assert.rejects(preparing)
+    assert.equal(win.calls.length,0)
+    for(const change of ['route','hidden','retired','bridge']){
+      const bridge=win.Capacitor
+      select(path)
+      let current=true
+      bridge.nativePromise=async()=>{
+        if(change==='route')select(other)
+        if(change==='hidden')win.document.visibilityState='hidden'
+        if(change==='retired')current=false
+        if(change==='bridge')win.Capacitor=host().Capacitor
+        return {completed:true}
+      }
+      await assert.rejects(share(win,card(),()=>current))
+      win.document.visibilityState='visible'
+    }
+    assert.equal(await share(win,card(),open),true)
+  })
+}
 test('no handoff from a remote site, stale preview, hidden tab, or mismatched native platform',async()=>{
   for(const change of [
     win=>win.location.href='https://localhost/', win=>win.location.href='capacitor://attacker.test/',

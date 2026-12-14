@@ -120,10 +120,19 @@ try {
       const {createDistrict}=await import(pathToFileURL(resolve(app,'scripts/street-qa-district.mjs')).href)
       await captureMapStates(page,origin,capture,createDistrict)
     }
+    if(process.env.STREET_QA_FINISH==='1'){
+      // V172 ships historical examples only in its isolated City view.
+      await page.goto('/city/stats')
+      for(const [index,title,scene] of [[0,'Sieg!','duel-win'],[1,'Niederlage','duel-loss'],[3,'Im Ziel','solo']]){
+        await page.locator('.st-ledger button').nth(index).click()
+        await page.locator('.st-result').getByText(title,{exact:true}).waitFor()
+        await capture('city-'+scene)
+      }
+    }
     await context.close()
     assert.deepEqual(errors,[])
     await writeFile(resolve(output,'reference.json'), JSON.stringify({revision,engine:'Chromium '+browser.version(),
-      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest.',frames},null,2))
+      reducedMotion:true,account:'AeroPilot',data:'Empty synthetic Street account, default look. Intro title and login as guest. Any city-* images show the original isolated City demo history.',frames},null,2))
     console.log(frames.length,'frames in',output)
   } finally {
     try { await browser?.close() } finally {

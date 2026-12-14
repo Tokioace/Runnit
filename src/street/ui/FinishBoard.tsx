@@ -7,15 +7,15 @@ import './finish.css'
 // V172 visual components only. Callers decide which results have evidence,
 // where the athlete may navigate, and whether the celebration may play.
 type Hero = {
-  mode:string; distance:number; label:string; time:string; heading:string;
+  mode:string; distance:number; label:string; time:string; heading:string; headingId?:string;
   win:boolean; compared:boolean; focus:string; place?:number|null; children?:ReactNode
 }
-export function FinishHero({mode,distance,label,time,heading,win,compared,focus,place,children}:Hero) {
+export function FinishHero({mode,distance,label,time,heading,headingId,win,compared,focus,place,children}:Hero) {
   return <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
     <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{mode} · </span>{km(distance)} · {label}</span></small>
     {children}
     <div className="st-verdict" role="status" aria-atomic="true">
-      <h2>{heading}</h2><b>{time}</b>
+      <h2 id={headingId}>{heading}</h2><b>{time}</b>
       {focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
         {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
     </div>

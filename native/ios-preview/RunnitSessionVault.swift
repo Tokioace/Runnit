@@ -94,10 +94,19 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
         return canvas.makeImage()
     }
 
+    // URL.path can normalise a trailing slash or an encoded separator.
+    // Pin the exact bundled route for the whole lifetime of one sheet.
+    @MainActor private func cardPath() -> String? {
+        guard let url = bridge?.webView?.url, url.scheme == "capacitor", url.host == "localhost",
+              url.port == nil, url.user == nil, url.password == nil,
+              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath,
+              path == "/ghost-run" || path == "/map"
+        else { return nil }
+        return path
+    }
+
     @MainActor private func presenter() -> UIViewController? {
         guard UIApplication.shared.applicationState == .active,
-              let url = bridge?.webView?.url, url.scheme == "capacitor", url.host == "localhost",
-              url.port == nil, url.user == nil, url.password == nil, url.path == "/ghost-run",
               let controller = bridge?.viewController, let window = controller.viewIfLoaded?.window,
               window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
               !controller.isBeingPresented, !controller.isBeingDismissed,
@@ -110,13 +119,13 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
         guard let png = call.getString("png"), !png.isEmpty, png.utf8.count <= Self.byteLimit / 3 * 4
         else { call.reject("Invalid time card"); return }
         DispatchQueue.main.async {
-            guard Self.activeCall == nil, self.presenter() != nil
+            guard Self.activeCall == nil, let path = self.cardPath(), self.presenter() != nil
             else { call.reject("Sharing unavailable"); return }
             Self.activeCall = call
             DispatchQueue.global(qos: .userInitiated).async {
                 let image = autoreleasepool { Self.redraw(png) }
                 DispatchQueue.main.async {
-                    guard let image = image, let presenter = self.presenter() else {
+                    guard let image = image, self.cardPath() == path, let presenter = self.presenter() else {
                         Self.activeCall = nil
                         call.reject("Sharing unavailable")
                         return
@@ -133,7 +142,7 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
                         DispatchQueue.main.async {
                             guard Self.activeCall === call else { return }
                             Self.activeCall = nil
-                            if error != nil { call.reject("Sharing failed") }
+                            if error != nil || self.cardPath() != path { call.reject("Sharing failed") }
                             else { call.resolve(["completed": completed]) }
                         }
                     }

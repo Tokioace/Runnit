@@ -1,8 +1,8 @@
 // Recovered 1v1 on the normal entry. Intercept all HTTP and WebSocket traffic.
 // Use a synthetic PostgREST peer and server clock, not the Street preview API.
-import { formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -63,6 +63,56 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
   await summary.click()
   await replay.waitFor({state:'hidden'})
+}
+
+async function download(page,control){
+  const [file]=await Promise.all([page.waitForEvent('download'),control.click()])
+  assert.equal(await file.failure(),null)
+  return {name:file.suggestedFilename(),bytes:await readFile(await file.path())}
+}
+
+async function inspectDuelCard(page,result,time,distance,capture){
+  // Record the real canvas text and prevent any external share sheet.
+  await page.evaluate(()=>{
+    window.qaCardLabels=[]
+    window.qaShares=0
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(...args){
+      if(this.canvas.width===1080&&this.canvas.height===1080)window.qaCardLabels.push(args[0])
+      return draw.apply(this,args)
+    }
+    Object.defineProperties(navigator,{
+      canShare:{value:({files})=>files?.length===1&&files[0].type==='image/png'},
+      share:{value:async()=>{window.qaShares++}}
+    })
+  })
+  await result.getByRole('button',{name:/^Karte teilen$/i}).click()
+  const dialog=page.getByRole('dialog',{name:/Zeitkarte/i})
+  const image=dialog.locator('img')
+  await image.waitFor()
+  assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)))
+  const labels=await page.evaluate(()=>window.qaCardLabels)
+  const alt=await image.getAttribute('alt')
+  assert.equal(labels.length,3)
+  assert.equal(labels[0],'1V1  /  '+distance+' M')
+  assert.equal(labels[1],time)
+  assert.equal(labels[2],'Persönliche Laufzeit  ·  1v1  ·  ungeprüft')
+  assert.equal(alt,labels[0]+' · '+time+' · 1v1, ungeprüft')
+  assert.doesNotMatch([...labels,alt].join(' '),/AeroPilot|NeonRush|[a-f0-9]{8}-[a-f0-9]{4}-|latitude|longitude|https?:/i)
+  assert.deepEqual(await image.evaluate(async img=>{
+    await img.decode()
+    return [img.naturalWidth,img.naturalHeight]
+  }),[1080,1080])
+  const link=dialog.locator('a[download]')
+  assert.equal(await link.getAttribute('href'),await image.getAttribute('src'))
+  await capture('card')
+  const png=await download(page,link)
+  assert.match(png.name,/\.png$/i)
+  assert.equal(png.bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+  assert.deepEqual([png.bytes.readUInt32BE(16),png.bytes.readUInt32BE(20)],[1080,1080])
+  await dialog.getByRole('button',{name:/Zeitkarte schließen/i}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>window.qaShares),0)
 }
 
 if(import.meta.main){
@@ -193,14 +243,58 @@ async function exerciseDuels(browser,root,output) {
               await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
               assert.equal(await finish.getAttribute('data-verdict'),'pending')
               assert.equal(await finish.locator('.race-arcade-result-runner.winner').count(),0)
+              assert.equal(await finish.locator('.st-result').count(),0)
               await capture('waiting')
             }
-            await finish.locator('h2').filter({hasText:/DU GEWINNST|2. PLATZ/}).waitFor({timeout:15000})
-            await capture('result')
+            const result=finish.locator('.st-result')
+            const title=result.locator('.st-verdict h2#duel-finish-title')
+            await title.waitFor({timeout:15000})
             assert.equal(results.size,2)
-            const winner = results.get(host).time_ms < results.get(peer).time_ms ? host : peer
-            assert.equal(await finish.locator('h2').innerText(),actor===winner?'DU GEWINNST!':'2. PLATZ')
-            for (const row of results.values()) assert.ok((await finish.innerText()).includes(formatRaceSeconds(row.time_ms).replace('.',',')))
+            const mine=results.get(actor).time_ms
+            const rival=results.get(actor===host?peer:host).time_ms
+            const pair=duelComparison(mine,rival)
+            const verdict=mine===rival?'tie':mine<rival?'won':'lost'
+            assert.equal(await finish.getAttribute('data-verdict'),verdict)
+            assert.equal(await finish.getAttribute('aria-labelledby'),'duel-finish-title')
+            assert.equal(await page.locator('#duel-finish-title').count(),1)
+            assert.equal(await title.textContent(),{won:'Sieg!',lost:'Niederlage',tie:'Gleichstand'}[verdict])
+            assert.equal(await result.locator('.st-verdict b').textContent(),pair.mine)
+            assert.deepEqual(await result.locator('.st-split b').allTextContents(),[pair.mine,pair.rival])
+            assert.deepEqual(await result.locator('.st-split strong span').allTextContents(),
+              ['Du',names[actor===host?peer:host]])
+            const gap=result.locator('.st-gap')
+            if(pair.gap){
+              assert.ok((await gap.textContent()).includes(pair.gap+(mine<rival?' Vorsprung':' Rückstand')))
+              assert.ok((await gap.textContent()).includes(mine<rival?'1. Platz':'2. Platz'))
+            }else{
+              assert.equal(await gap.textContent(),'Auf die Millisekunde gleich')
+              assert.equal(await gap.locator('strong').count(),0)
+              assert.equal(await result.locator('.st-split strong svg').count(),0)
+            }
+            assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance='+distance)
+            assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/km\/h|Schritte/)
+            assert.equal(await finish.locator('.race-arcade-result-vs,.race-arcade-primary').count(),0)
+            const back=result.locator('.st-duo > button.aero-cta').filter({hasText:/Zur Karte/i})
+            for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
+              await page.setViewportSize({width,height})
+              await finish.evaluate(async el=>{
+                el.scrollTop=0
+                await document.fonts.ready
+                await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+              })
+              await capture(width===390?'result':'result-'+width)
+              assert.ok(await finish.evaluate(el=>el.scrollWidth<=el.clientWidth),'Horizontal overflow at '+width)
+              for(const control of [back,result.getByRole('button',{name:/^Karte teilen$/i})]){
+                assert.ok(await control.evaluate(el=>{
+                  const r=el.getBoundingClientRect()
+                  return !el.disabled && r.width>=40 && r.height>=40 && r.top>=0 && r.left>=0 &&
+                    r.bottom<=innerHeight && r.right<=innerWidth &&
+                    el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+                }),'Finish action clipped or obscured at '+width)
+              }
+            }
+            await page.setViewportSize({width:390,height:844})
+            await inspectDuelCard(page,result,pair.mine,distance,capture)
             if(interrupt){
               assert.equal(await page.evaluate(()=>window.qaInterrupted),true)
               assert.equal(await finish.locator('details.account-replay').count(),0)
@@ -209,14 +303,15 @@ async function exerciseDuels(browser,root,output) {
             }else{
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture)
             }
-            for (const [width,height] of [[320,568],[440,956],[844,390]]) {
-              await page.setViewportSize({width,height})
-              await capture('result-'+width)
-              assert.ok(await finish.evaluate(el=>el.scrollWidth<=el.clientWidth))
-              assert.ok(await finish.locator('.race-arcade-result-vs').evaluate(el=>el.clientHeight<40))
-              if (width>=390) assert.ok(await finish.locator('.race-arcade-primary').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
-            }
-            await finish.locator('.race-arcade-primary').click()
+            const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
+            assert.equal(report.name,'runnit-duel-run-'+distance+'m.json')
+            const diagnostic=JSON.parse(report.bytes.toString('utf8'))
+            assert.equal(diagnostic.schema,'runnit-duel-diagnostic-v1')
+            assert.equal(diagnostic.raw_location_included,false)
+            assert.equal(diagnostic.targetMeters,distance)
+            assert.equal(Math.round(diagnostic.durationSeconds*1000),mine)
+            assert.doesNotMatch(report.bytes.toString('utf8'),/AeroPilot|NeonRush|latitude|longitude|user_id/i)
+            await back.click()
             await finish.waitFor({state:'hidden'})
             assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
             assert.deepEqual(failures,[])

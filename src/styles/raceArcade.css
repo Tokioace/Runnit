@@ -263,3 +263,24 @@
   [data-verdict] .race-arcade-result-runner strong{font-size:clamp(1.125rem,3vw,1.65rem)}
   [data-verdict] .race-arcade-result-runner{padding:10px 6px}
 }
+
+/* The shared finish board owns both primary actions. Keep them beside
+   the diagnostic and replay controls on short landscape displays. */
+.dark .race-arcade-finish[data-verdict][data-podium] .st-duo {
+  display:flex;gap:7px;flex-wrap:wrap
+}
+.dark .race-arcade-finish[data-verdict][data-podium] .st-duo>button {
+  flex:1 1 auto;min-height:44px
+}
+@media(min-width:650px) and (orientation:landscape) {
+  .dark .race-arcade-finish[data-verdict][data-podium] .race-arcade-shell {
+    grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+    column-gap:18px;align-items:start;align-content:start
+  }
+  [data-verdict] .race-arcade-shell>.st-finish-nav{grid-area:1/1}
+  [data-verdict] .race-arcade-shell>.st-result{grid-area:2/1/9/2}
+  .dark .race-arcade-finish[data-verdict][data-podium] .st-result header {
+    min-height:clamp(112px,34dvh,210px);margin-inline:0
+  }
+  .dark .race-arcade-finish[data-verdict][data-podium] .st-duo>button{font-size:.88rem}
+}

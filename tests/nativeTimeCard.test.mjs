@@ -54,9 +54,17 @@ test('only fresh opaque pixels enter UIKit without files, photos access, metadat
   assert.doesNotMatch(source,/^import Photos/m);
 });
 
-test('a single foreground training sheet rechecks the active scene after background decoding and handles iPad and cancellation',()=>{
-  ordered(card,'UIApplication.shared.applicationState == .active','url.scheme == "capacitor"',
-    'url.host == "localhost"','url.port == nil','url.user == nil','url.password == nil','url.path == "/ghost-run"',
+test('training and 1v1 share only on their original exact bundled path, including after decoding and completion',()=>{
+  ordered(card,'url.scheme == "capacitor"','url.host == "localhost"','url.port == nil','url.user == nil',
+    'url.password == nil','URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath',
+    'path == "/ghost-run" || path == "/map"','else { return nil }','return path');
+  ordered(share,'let path = self.cardPath()','Self.redraw(png)','self.cardPath() == path',
+    'UIActivityViewController','activity.completionWithItemsHandler','self.cardPath() != path',
+    'call.reject("Sharing failed")','call.resolve(["completed": completed])');
+});
+
+test('a single foreground sheet rechecks the active scene after background decoding and handles iPad and cancellation',()=>{
+  ordered(card,'UIApplication.shared.applicationState == .active',
     'controller.viewIfLoaded?.window','window.isKeyWindow','window.windowScene?.activationState == .foregroundActive',
     '!controller.isBeingPresented','!controller.isBeingDismissed','controller.transitionCoordinator == nil',
     'controller.presentedViewController == nil');
