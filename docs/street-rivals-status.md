@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V204 · Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V205 · Ghost im Streckentraining · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V204
+## Aktueller Prüfstand V205
+
+[Bestzeit, Replay und Training gegen den eigenen Ghost](street-qa.md#ghost-im-streckentraining-ab-v205) mit zwei GPS-Testläufen im regulären Einstieg geprüft. Das Speichern der relativen Spur ist freiwillig und gilt pro Versuch. Ein Ghost ist nur in derselben Sitzung und Streckenversion verfügbar. Die Freigabe für reale Trainings bleibt offen.
+
+## Prüfstand V204
 
 [Streckensuche und Bildvergleich](street-qa.md#streckensuche-ab-v204) mit der neu gerenderten Originalversion V172. Die Übersicht vereint Entwürfe und private Versionen. Standortabfrage nur auf Wunsch. Öffentliche Freigaben sind weiter offen.
 

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Flag, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import AccountCourseHistory from './AccountCourseHistory';
+import { clearRouteHistory } from '../lib/accountRouteHistory';
 import Nav from '../street/ui/Nav';
 import { deleteDraft, saveDraft, sessionCourses, type DraftCourse } from '../lib/sessionCourses';
 import { supabase } from '../lib/supabaseClient';
@@ -106,6 +108,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
     try {
       if (local) deleteDraft(sessionSignal, course.id);
       else await deletePrivateCourse(supabase, owner, course.id, request.signal);
+      clearRouteHistory(sessionSignal,course.id);
       if (!request.signal.aborted) navigate('/routes', {replace:true});
     } catch {
       if (request.signal.aborted) return;
@@ -136,7 +139,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
         : course ? <>
           <CourseHeading course={course} visibility={local?'Entwurf':'Privat'} editable/>
           <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
-          <Link to={'?run='+encodeURIComponent(course.id)} className="aero-cta"><Flag size={18}/> GPS-Training</Link>
+          <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
           <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'Privat in deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
             <p>{local?'Nur diesen Entwurf unwiderruflich löschen?':'Diese private Version unwiderruflich aus deinem Konto löschen?'}</p>

@@ -1,19 +1,21 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Flag, Play, RotateCcw, Satellite } from 'lucide-react';
+import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react';
 import { acquireRouteTrainingSlot, type RouteTrainingSlot } from '../db/routeTrainingSlot';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
+import { createRouteRecorder, readRouteHistory } from '../lib/accountRouteHistory';
 import { readActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
 import { hasPendingDuelFinish } from '../lib/pendingDuelFinish';
 import { formatRaceClock } from '../lib/raceTimeDisplay';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
+import { MAX_ACCURACY_M } from '../lib/sprintGps';
 import { supabase } from '../lib/supabaseClient';
 import { km } from '../street/courseUnits';
-import { cumulative } from '../street/geometry';
+import { atTime, cumulative } from '../street/geometry';
 import Runner from '../street/motion/Runner';
 import { readPref } from '../street/motion/settings';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
@@ -37,6 +39,11 @@ const slotError = 'Trainingsplatz nicht mehr bestätigt. Bitte prüfe die Verbin
 const duelError = 'Prüfe zuerst dein Duell und den letzten Zieleinlauf auf der Karte.';
 
 export default function AccountRouteTraining({course, userId, sessionSignal, beginAccountMutation}: Props) {
+  const [remember, setRemember] = useState(false);
+  const [recorded, setRecorded] = useState(false);
+  const [challenge, setChallenge] = useState(false);
+  // Fix the opponent until reset, including when this finish beats that time.
+  const [best, setBest] = useState(() => readRouteHistory(sessionSignal,course).best);
   const [confirmed, agree] = useState(false);
   const [checking, check] = useState(false);
   const [failure, warn] = useState('');
@@ -50,9 +57,16 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const distance = state?.distanceM ?? 0;
   const remaining = Math.max(0, course.meters-distance);
   const routeDistances = useMemo(()=>cumulative(course.points), [course.points]);
+  const opponent = challenge ? best : undefined;
+  const ghostM = opponent && running && gps && state.elapsedMs < opponent.ms
+    ? atTime(opponent.points,state.elapsedMs) : undefined;
+  // A visual comparison on a planned path, using the last accepted fix
+  // only. Match the V172 HUD and coach threshold for two uncertain fixes.
+  const gap = ghostM == null ? undefined : distance - ghostM;
+  const resolved = gap != null && Math.abs(gap) > 2 * MAX_ACCURACY_M;
   const wake = useScreenWakeLock(busy);
   useRaceMusic(busy ? 'running' : 'menu');
-  useRaceCoach({userId, route:true, active:running, finished:done, audioEnabled:gps,
+  useRaceCoach({userId, route:true, active:running, ghostGapM:resolved ? gap : null, finished:done, audioEnabled:gps,
     routePoints:course.points, routeDistances, progressM:distance, remainingM:running && gps ? remaining : null});
 
   const back = '/routes?id='+encodeURIComponent(course.id);
@@ -71,6 +85,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     display(undefined);
     warn(message);
     agree(false);
+    setRemember(false);
+    setRecorded(false);
+    setChallenge(false);
+    setBest(readRouteHistory(sessionSignal,course).best);
   }
 
   async function start() {
@@ -80,6 +98,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     const {signal} = attempt;
     check(true);
     warn('');
+    let record: ReturnType<typeof createRouteRecorder> | undefined;
     let training: ReturnType<typeof createAccountRouteTraining> | undefined;
     let slot: RouteTrainingSlot | undefined;
     let watch: number | undefined;
@@ -136,7 +155,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       if (interruptedAt !== undefined && !(position.timestamp > interruptedAt)) return;
       interruptedAt = undefined;
       const {longitude, latitude, accuracy} = position.coords;
-      update(training.fix({longitude,latitude,accuracyM:accuracy,timestampMs:position.timestamp}, clock()));
+      const next = training.fix({longitude,latitude,accuracyM:accuracy,timestampMs:position.timestamp}, clock());
+      if (record?.(next)) setRecorded(true);
+      update(next);
     };
     const failed = (error?:GeolocationPositionError) => {
       if (!valid() || !training) return;
@@ -173,6 +194,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
 
       issue = 'Training konnte nicht gestartet werden. Prüfe Strecke und Standortzugriff.';
       training = createAccountRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
+      if (remember) record = createRouteRecorder(sessionSignal,course,signal);
       check(false);
       update(training.snapshot());
       watch = navigator.geolocation.watchPosition(receive, failed, gpsOptions);
@@ -203,7 +225,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   }
 
   if (sessionSignal.aborted) return null;
-  return <section className="st-stack rt-run account-training" data-phase={phase}>
+  return <section className="st-stack rt-run account-training" data-phase={phase} data-best={!!best||undefined}>
     <header className="rt-venue">
       {!busy && !done && <Link className="aero-glass rt-back" aria-label="Zur Strecke" to={back} replace><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
@@ -225,15 +247,24 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         </div>
         <b className="rt-clock" role="timer" data-long={state.elapsedMs>=5_999_995||undefined}>{formatRaceClock(state.elapsedMs)}</b>
         <div className="rt-live-trace" data-stale={!gps||undefined}>
-          <RouteTrace path={course.points} progress={distance}/>
+          <RouteTrace path={course.points} progress={distance} ghost={resolved?ghostM:undefined}/>
           <div className="rt-live-progress">
             <span><small>Distanz</small>{km(distance)}</span>
             <progress value={distance} max={course.meters} aria-label="Streckenfortschritt"/>
             <span><small>Noch</small>{km(remaining)}</span>
           </div>
         </div>
+        {running && gps && opponent && <strong className="rt-gap rt-ghost">
+          <span>Ghost</span>
+          {ghostM == null?'im Ziel':!resolved?'Abstand unklar':gap<0?'Etwa '+km(-gap)+' zurück':'Etwa '+km(gap)+' vorn'}
+        </strong>}
+        {done && opponent && <strong className="rt-gap rt-comparison">
+          <span>Ghost</span>{formatRaceClock(opponent.ms)}
+        </strong>}
         {done ? <>
-          <p role="status">{state.notice} GPS-Schätzung bis zum letzten Messpunkt. Die Trainingszeit wird nicht gespeichert.</p>
+          <p role="status">{state.notice} GPS-Schätzung bis zum letzten Messpunkt. {recorded
+            ? <span>Training für diese Sitzung gemerkt.</span>
+            : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
           <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
           <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
         </> : <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>}
@@ -247,9 +278,18 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         </div>
       </> : <>
         {failure===duelError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
-          <h2 className="rt-format"><Play size={22}/>Solo-Training</h2>}
+          <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}
         <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
-        <p>Dein Konto wird für das Training reserviert. GPS und Zeit bleiben im Arbeitsspeicher. Keine Rangwertung.</p>
+        <p>Dein Konto wird für das Training reserviert. Keine Rangwertung.</p>
+        {best && <label className="rt-verify">
+          <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)} aria-label="Gegen meinen Ghost laufen"/>
+          <Ghost size={17} aria-hidden/> Gegen meinen Ghost laufen · {formatRaceClock(best.ms)}
+        </label>}
+        <label className="rt-verify">
+          <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
+          Training für diese Sitzung merken
+        </label>
+        {remember && <p>Bis zum Neuladen oder Abmelden bleiben fünf Zeiten und dein bester Ghost im Speicher. Keine GPS-Positionen.</p>}
         <label className="rt-verify"><input type="checkbox" checked={confirmed} onChange={event=>{
           agree(event.target.checked);
           if (event.target.checked && readPref(userId,'audio')==='on') void unlockRaceAudio();

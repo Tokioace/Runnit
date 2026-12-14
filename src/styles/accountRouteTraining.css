@@ -20,3 +20,14 @@
   .account-training[data-phase=finished] .rt-clock[data-long]{font-size:6.4vw}
   .account-training[data-phase=finished] p{font-size:.87rem;line-height:1.2}
 }
+
+/* Keep the opt-in and safety check in reach, including a second run with
+   a saved ghost. The preview art gives way first on short phone screens. */
+@media (orientation:portrait) and (min-height:640px) {
+  .account-training .rt-pregame {
+    --controls:554px;
+    min-height:clamp(158px,calc(100dvh - var(--controls) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),380px);
+  }
+  .account-training[data-best] .rt-pregame {--controls:620px}
+  .account-training .rt-pregame>.rt-briefing {max-height:clamp(55px,calc(100dvh - var(--controls) - 120px),206px)}
+}

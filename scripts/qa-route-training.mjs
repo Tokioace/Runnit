@@ -28,17 +28,19 @@ const session = {
 const points = [[0,0],[.001,0]]
 const course = {id,user_id:owner,name:'Aero Park',points,parent_id:null,meters:lengthOf(points),created_at:'2026-03-01T10:00:00Z'}
 const slotUrl = backend+'/rest/v1/rpc/route_training_slot'
-const generation = 8
 const preflight = ['identity','duel','identity']
 const sent = action => req => req.url()===slotUrl && req.method()==='POST' && req.postDataJSON().p_action===action
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  for (const scenario of ['finish','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background']) {
+  for (const scenario of ['finish','duel','missing-slot','claim-denied','renew-denied','expired-slot','lost','cancel','background','history']) {
+    const history=scenario==='history'
+    const completes=history || scenario==='finish'
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',
       isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     page.setDefaultTimeout(7500)
     const errors = [], checks = []
-    let reads = 0, attempt
+    let reads = 0, attempt, generation=8
+    const attempts=[]
     const claimGate=Promise.withResolvers()
     page.on('pageerror',()=>errors.push('page error'))
     await page.routeWebSocket('**/*',socket=>socket.close())
@@ -47,7 +49,11 @@ try {
       if (req.method()==='POST' && url.href===slotUrl && req.headers().authorization==='Bearer '+session.access_token) {
         const body=req.postDataJSON()
         const action=body.p_action
-        if(action==='claim' && attempt===undefined)attempt=body.p_attempt_id
+        if(action==='claim' && attempt===undefined){
+          attempt=body.p_attempt_id
+          if(attempts.includes(attempt))errors.push('Reused training attempt')
+          attempts.push(attempt)
+        }
         const probing=action==='probe'
         if(!['probe','claim','renew','release'].includes(action) ||
            (!probing && !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(attempt)) ||
@@ -115,26 +121,71 @@ try {
     const calls=()=>page.evaluate(()=>window.gpsCalls)
     const button=name=>page.getByRole('button',{name,exact:true})
     const start=button('GPS aktivieren & starten')
+    const remember=panel.getByRole('checkbox',{name:'Training für diese Sitzung merken',exact:true})
+    const ghost=panel.getByRole('checkbox',{name:'Gegen meinen Ghost laufen',exact:true})
+    const safety=page.getByLabel('Strecke und Auslauf vor Ort geprüft')
+    const replay=button('Replay ansehen')
+    const timeline=page.locator('section.st-timeline')
+    const erase=button('Verlauf löschen')
+    const saved='Training für diese Sitzung gemerkt.'
+    const train=page.getByRole('link',{name:'GPS-Training',exact:true})
     const back=page.getByRole('link',{name:'Zur Strecke',exact:true})
-    const fix=async step=>{
-      await page.clock.fastForward(1000)
+    const fix=async (step,interval=1000)=>{
+      await page.clock.fastForward(interval)
       await page.evaluate(n=>window.fix(n),step)
     }
-    async function capture(name) {
+    async function capture(name,detail=false) {
       await page.evaluate(async()=>{await document.fonts.ready})
       const {width}=page.viewportSize()
-      assert.equal(await page.locator('.aero-dock,.runnit-game-dock').count(),0)
+      if(!detail)assert.equal(await page.locator('.aero-dock,.runnit-game-dock').count(),0)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow at '+width)
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
+    }
+    async function detail(){
+      const before=reads
+      await back.click()
+      await page.waitForURL(origin+'/routes?id='+id)
+      await page.getByRole('heading',{name:course.name,exact:true}).waitFor()
+      await train.waitFor()
+      assert.ok(reads>before,'Detail must revalidate the private course')
+      assert.equal(await timeline.count(),0,'No automatic replay')
+    }
+    async function training(){
+      const before=reads
+      await train.click()
+      await page.waitForURL(origin+'/routes?run='+id)
+      await phase('idle')
+      assert.ok(reads>before,'Training must revalidate the private course')
+      assert.equal(await safety.isChecked(),false)
+      assert.equal(await remember.isChecked(),false)
+      assert.ok(await start.isDisabled())
+    }
+    async function noStorage(){
+      assert.equal(await page.evaluate(({name,id,attempts})=>[localStorage,sessionStorage].some(storage=>
+        Object.keys(storage).some(key=>{
+          const text=key+' '+storage.getItem(key)
+          return attempts.some(attempt=>text.includes(attempt))||text.includes(id)||text.includes(name)||
+            /longitude|latitude|gps_trace|\[0\.001,0\]|"ms":(?:12000|18000|10800)\b/i.test(text)
+        })),{...course,attempts}),false,'Private path, slot identifier, trace or GPS in browser storage')
     }
 
     await page.goto(origin+'/routes?run='+id)
     await phase('idle')
     assert.ok(reads>0)
     assert.ok(await start.isDisabled())
+    assert.equal(await remember.isChecked(),false)
+    assert.equal(await ghost.count(),0)
+    if(history){
+      await remember.check()
+      assert.ok(await start.isDisabled(),'Remembering a run is not start consent')
+      await capture('history-opt-in')
+      const box=await start.boundingBox()
+      assert.ok(box.y+box.height<=page.viewportSize().height,'Start action clipped after opt-in')
+    }
     if (scenario==='finish') await capture('ready')
-    await page.getByLabel('Strecke und Auslauf vor Ort geprüft').check()
+    await safety.check()
+    assert.equal(await remember.isChecked(),history)
     assert.deepEqual(await calls(),{watch:0,clear:[],single:0})
     assert.equal(checks.length,0,'No admission before explicit consent and start')
     if(scenario==='finish'){
@@ -171,15 +222,17 @@ try {
       }
       await fix(0)
       await phase('running')
-      if (scenario==='finish') {
-        await page.evaluate(()=>window.expireOneShot())
+      if (completes) {
+        if(!history)await page.evaluate(()=>window.expireOneShot())
         await phase('running')
+        assert.equal(await panel.locator('.rt-ghost').count(),0)
         for(let i=1;i<=12;i++){
-          // Waiting at A used 4100 ms. The eleventh fix crosses the
-          // 15-second renewal deadline, still before the final observation.
-          if(i===11)await Promise.all([page.waitForResponse(r=>sent('renew')(r.request())),fix(i)])
-          else await fix(i)
-          if(i===6){
+          // Both first attempts reach the 15 s renewal deadline, one after
+          // an extra wait at A and the other with a slower training pace.
+          const advance=()=>fix(i,history?1500:1000)
+          if(i===(history?9:11))await Promise.all([page.waitForResponse(r=>sent('renew')(r.request())),advance()])
+          else await advance()
+          if(i===6 && !history){
             await phase('running')
             for (const [width,height] of [[320,568],[844,390],[390,844]]) {
               await page.setViewportSize({width,height})
@@ -190,7 +243,8 @@ try {
         }
         await phase('finished')
         assert.match(await panel.innerText(),/ohne Wertung/i)
-        assert.match(await panel.innerText(),/12[.,]00/)
+        assert.match(await panel.innerText(),history?/18[.,]00/:/12[.,]00/)
+        assert.equal((await panel.textContent()).includes(saved),history)
       } else {
         if (scenario==='renew-denied') {
           // Continue feeding fresh samples until the renewal is denied.
@@ -208,26 +262,108 @@ try {
           'renew-denied':/Trainingsplatz/,'expired-slot':/Trainingsplatz/}[scenario])
       }
       await fix(12)
-      await phase(scenario==='finish'?'finished':'error')
+      await phase(completes?'finished':'error')
       assert.equal((await calls()).watch,1)
       assert.deepEqual((await calls()).clear,[0])
       await capture(scenario)
     }
     const expected=scenario==='duel'?['identity','duel']:scenario==='missing-slot'?[...preflight,'probe']:
-      [...preflight,'probe','claim',...(['finish','renew-denied'].includes(scenario)?['renew']:[]),'release']
+      [...preflight,'probe','claim',...(['finish','history','renew-denied'].includes(scenario)?['renew']:[]),'release']
     if(expected.includes('release')&&!checks.includes('release'))await page.waitForRequest(sent('release'))
     // No deferred retries after expiry, cancellation, failure or completion.
     await page.clock.fastForward(61000)
     assert.deepEqual(checks,expected)
-    assert.equal(await page.evaluate(({name,id,attempt})=>[localStorage,sessionStorage].some(storage=>
-      Object.keys(storage).some(key=>{
-        const text=key+' '+storage.getItem(key)
-        return (attempt&&text.includes(attempt))||text.includes(id)||text.includes(name)||/longitude|latitude|gps_trace|\[0\.001,0\]/i.test(text)
-      })),{...course,attempt}),false,'Private path, slot identifier or GPS in browser storage')
-    await back.click()
-    await page.waitForURL(origin+'/routes?id='+id)
-    await page.getByRole('heading',{name:course.name,exact:true}).waitFor()
+    await noStorage()
+    await detail()
     assert.deepEqual(checks,expected,'Unexpected slot request after leaving training')
+    if(history){
+      const slider=timeline.getByRole('slider',{name:'Zeit im Replay',exact:true})
+      const openReplay=async()=>{
+        assert.equal(await page.locator('.rt-times strong').textContent(),'0:18,00')
+        assert.deepEqual(await page.locator('.rt-history .st-row strong').allTextContents(),['0:18,00'])
+        assert.equal(await replay.getAttribute('aria-expanded'),'false')
+        await replay.click()
+        await slider.waitFor()
+        assert.equal(await slider.getAttribute('max'),'18000')
+        assert.equal(await slider.inputValue(),'0')
+        assert.match(await timeline.textContent(),/Rekonstruktion/)
+      }
+      await erase.waitFor()
+      await openReplay()
+      await slider.press('End')
+      assert.equal(await slider.inputValue(),'18000')
+      assert.equal(await slider.getAttribute('aria-valuetext'),'0:18,00 · '+course.meters.toFixed(1).replace('.',',')+' m')
+      await timeline.evaluate(el=>el.scrollIntoView({block:'center'}))
+      await capture('history-replay',true)
+      await noStorage()
+
+      // A ghost is a comparison, not permission to save a new personal best.
+      await training()
+      assert.equal(await ghost.isChecked(),false)
+      await ghost.check()
+      await capture('history-challenge')
+      assert.equal(await remember.isChecked(),false)
+      assert.ok(await start.isDisabled())
+      await safety.check()
+      assert.equal((await calls()).watch,1)
+      assert.deepEqual(checks,expected)
+      generation++
+      attempt=undefined
+      await start.click()
+      await phase('waiting')
+      assert.deepEqual(checks,[...expected,...preflight,'probe','claim'])
+      assert.equal(attempts.length,2)
+      assert.equal((await calls()).watch,2)
+      await fix(0)
+      await phase('running')
+      for(let i=1;i<=12;i++){
+        await fix(i,900)
+        // Never announce a lead inside the V172 combined accuracy margin.
+        if(i===1||i===8)await panel.locator('.rt-ghost').filter({hasText:/Abstand unklar/}).waitFor()
+        if(i===9){
+          // At 8.1 s the two recorded progress values differ by 33.36 m.
+          await panel.locator('.rt-ghost').filter({hasText:/Ghost.*Etwa 33 m vorn/i}).waitFor()
+          await panel.locator('.rt-telemetry [data-ready="true"]').waitFor()
+          for(const [width,height] of [[320,568],[390,844]]){
+            await page.setViewportSize({width,height})
+            await capture('history-ghost')
+          }
+        }
+      }
+      await phase('finished')
+      assert.equal(await panel.locator('.rt-clock').textContent(),'0:10,80')
+      assert.equal((await panel.textContent()).includes(saved),false)
+      assert.deepEqual((await calls()).clear,[0,0])
+      assert.equal(await panel.locator('.rt-comparison').textContent(),'Ghost0:18,00')
+      await capture('history-ghost-finish')
+      if(checks.at(-1)!=='release')await page.waitForRequest(sent('release'))
+      await page.clock.fastForward(61000)
+      await detail()
+      await openReplay()
+      await erase.click()
+      const confirm=button('Verlauf endgültig löschen')
+      await confirm.waitFor()
+      await button('Behalten').click()
+      assert.equal(await slider.getAttribute('max'),'18000','Cancelled deletion lost the ghost')
+      await erase.click()
+      await confirm.waitFor()
+      await capture('history-confirm',true)
+      await confirm.click()
+      await erase.waitFor({state:'detached'})
+      await confirm.waitFor({state:'detached'})
+      assert.equal(await timeline.count(),0)
+      assert.equal(await replay.count(),0)
+      await training()
+      assert.equal(await ghost.count(),0,'Deleted history still offers a ghost')
+      await detail()
+      assert.deepEqual(checks,[...expected,...expected.filter(step=>step!=='renew')],'Replay, comparison or deletion caused a slot request')
+      assert.equal((await calls()).watch,2)
+      await noStorage()
+    }
+    assert.equal(await replay.count(),0)
+    assert.equal(await erase.count(),0)
+    assert.equal(await page.locator('.rt-history').count(),0)
+    assert.equal(await page.locator('.rt-times em').textContent(),'Noch keine Zeit')
     assert.deepEqual(errors,[])
     await page.close()
     console.log(scenario,'ok')
