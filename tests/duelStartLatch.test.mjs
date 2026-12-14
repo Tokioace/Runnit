@@ -79,3 +79,16 @@ test('a pending finish takes precedence before fixing the server target or accep
  }
  assert.doesNotMatch(src,/Number\(row.target_distance_m\) : 50/)
 })
+
+test('a result must match both runners, distance and canonical start from admission',()=>{
+ const latch=createDuelStartLatch();
+ const row={id:'r',host_user_id:'a',challenger_user_id:'b',target_distance_m:60,start_at:'2026-12-01T00:00:00Z'};
+ assert.equal(latch.matchesStartedRace(row),false);
+ assert.equal(latch.acceptsIdentity(row),true);
+ assert.equal(latch.matchesStartedRace(row),false);
+ assert.equal(latch.accept(row.id,row.start_at),true);
+ for(const change of [{id:'s'},{host_user_id:'b',challenger_user_id:'a'},{challenger_user_id:'c'},
+    {target_distance_m:100},{start_at:null},{start_at:'2026-12-01T00:00:00.001Z'}])
+   assert.equal(latch.matchesStartedRace({...row,...change}),false);
+ assert.equal(latch.matchesStartedRace({...row,start_at:'2026-12-01T01:00:00+01:00'}),true);
+});

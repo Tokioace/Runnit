@@ -13,6 +13,14 @@ export function createDuelStartLatch() {
   const starts = new Map<string, number>();
   const participants = new Map<string, {host:string; challenger:string; distance:number}>();
   return {
+    // A finish read may only confirm a race already admitted on this map.
+    // Never learn a different pair or a new start from the result overlay.
+    matchesStartedRace(row:RaceIdentity):boolean {
+      const pair=participants.get(row.id);
+      return !!pair && pair.host===row.host_user_id && pair.challenger===row.challenger_user_id &&
+        pair.distance===row.target_distance_m && typeof row.start_at==='string' &&
+        starts.get(row.id)===Date.parse(row.start_at);
+    },
     // Account-scoped via the keyed map screen. Reject contradictory rows
     // before they can alter a latch or retire the only pending finish.
     acceptsIdentity(row:RaceIdentity, pending?:Pending|null):boolean {

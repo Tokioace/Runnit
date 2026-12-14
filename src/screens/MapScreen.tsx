@@ -1891,6 +1891,9 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       // Never infer termination from a missing row or a failed/RLS-hidden read.
       if (latest && (latest.host_user_id !== authUser.id && latest.challenger_user_id !== authUser.id)) return;
       if (latest?.status === 'abandoned') {
+        const pending = latestFinishPayloadRef.current ?? readPendingFinish(authUser.id, activeId);
+        if (!duelStartLatch.current.acceptsIdentity(latest, pending) ||
+            !duelStartLatch.current.accept(activeId, latest.start_at)) return;
         clearAbortedDuel(activeId, true);
       } else if (latest?.status === 'completed') {
         showCompletedDuel(latest);
@@ -2030,15 +2033,9 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
                 !completedDuelIdsRef.current.has(row.id)) {
               endedDuelIdsRef.current.add(row.id);
             }
-            // An ID recovered from storage has no confirmed participants yet.
-            // Never discard a pending finish from a broadcast alone.
-            if (activeDuelIdRef.current === row.id &&
-                (unconfirmedRecoveryHintRef.current === row.id ||
-                 (row.host_user_id !== authUser.id && row.challenger_user_id !== authUser.id))) {
-              requestMatchRecoveryRef.current?.();
-            } else if (row.host_user_id === authUser.id || row.challenger_user_id === authUser.id) {
-              clearAbortedDuel(row.id, true);
-            }
+            // Realtime can be partial or stale. Only the exact authenticated
+            // read may clear the active duel and its pending finish.
+            if (activeDuelIdRef.current === row.id) requestMatchRecoveryRef.current?.();
           }
           if (payload.eventType === 'UPDATE' && row.status === 'completed') {
             showCompletedDuel(row);
@@ -3093,6 +3090,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
           key={race.duelId}
           supabase={supabase}
           duelId={race.duelId}
+          matchesStartedRace={duelStartLatch.current.matchesStartedRace}
           userId={authUser.id}
           targetDistanceM={race.targetDistanceM}
           isDemo={race.duelId.startsWith('demo-run-')}

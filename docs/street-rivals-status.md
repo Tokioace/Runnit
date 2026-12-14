@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V236 · Zielzeit bei Netzwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V237 · Verbindliche Duellzuordnung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V236
+## Aktueller Prüfstand V237
+
+[Verbindliche Duellzuordnung](street-qa.md#verbindliche-duellzuordnung-ab-v237) vergleicht das Ergebnis mit der beim Start bestätigten Paarung, Distanz und Startzeit. Bei einem gemeldeten Abbruch muss die eigene Abfrage die Zuordnung bestätigen.
+
+## V236
 
 [Zielzeit bei Netzwechsel](street-qa.md#zielzeit-bei-netzwechsel-ab-v236) hält private Zeiten beim Wechsel zur Karte vor und prüft im Hintergrund weiter, solange die Karte geöffnet bleibt. Die Kontrolle auf widersprüchliche Endmeldungen folgt.
 

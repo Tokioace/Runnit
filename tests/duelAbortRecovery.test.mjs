@@ -126,6 +126,6 @@ test('Realtime cannot erase a recovered pending finish based on the ID alone',()
    const calls=[]
    run({eventType:'UPDATE'},{id:'race',status:'abandoned',host_user_id:member?'me':'other'},
     {current:'race'},{id:'me'},{current:hint},{current:()=>calls.push('read')},()=>calls.push('retire'))
-   assert.deepEqual(calls,[hint||!member?'read':'retire'])
+   assert.deepEqual(calls,['read'])
  }
 })

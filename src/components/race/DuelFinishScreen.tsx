@@ -19,6 +19,7 @@ import { getDuelResults } from '../../db/getDuelResults';
 import { playArcadeFinishSfx } from '../../lib/arcadeRaceAudio';
 
 import { determineDuelOutcome, validateDuelResultRows } from '../../lib/duelOutcome';
+import type { createDuelStartLatch } from '../../lib/duelStartLatch';
 import { createDuelFinishEvidence } from '../../lib/duelFinishEvidence';
 import { createFinishRefresh } from '../../lib/finishRefresh';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh';
@@ -54,6 +55,7 @@ type Props = {
   onRetrySubmit: () => Promise<void>;
   onAbort: () => Promise<void>;
   onClose: () => void;
+  matchesStartedRace: ReturnType<typeof createDuelStartLatch>['matchesStartedRace'];
   rematchSession?: AbortSignal;
   onRematch?: (draft:DuelRematch)=>void;
 };
@@ -71,7 +73,7 @@ function displayTime(ms: number | null | undefined) {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, streetRace, audioEnabled, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
+  onRetrySubmit, onAbort, onClose, matchesStartedRace, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [confirmedTarget, setConfirmedTarget] = useState<number>();
@@ -125,7 +127,7 @@ export default function DuelFinishScreen({
     const recoveryController = new AbortController();
     const request = createFinishRefresh(async () => {
       const duelResponse = await withRequestDeadline(signal => supabase.from('duels')
-        .select('id, status, host_user_id, challenger_user_id, target_distance_m')
+        .select('id, status, host_user_id, challenger_user_id, target_distance_m, start_at')
         .abortSignal(signal).eq('id', duelId).maybeSingle(), 15000, recoveryController.signal);
       if (!active) return;
       if (duelResponse.error) {
@@ -156,6 +158,19 @@ export default function DuelFinishScreen({
         setFetchError('Der Rennstatus ist widersprüchlich. Die Anzeige versucht es erneut.');
         return;
       }
+      if (duel.status !== 'matched' && duel.status !== 'completed' && duel.status !== 'abandoned') {
+        setFetchError('Rennstatus konnte nicht bestätigt werden.');
+        return;
+      }
+      if (!matchesStartedRace(duel) || !evidence.acceptsRace(duel)) {
+        setConfirmedTarget(undefined);
+        setRows([]);
+        setHostId(null);
+        setChallengerId(null);
+        setStatus('unavailable');
+        setFetchError('Start, Distanz oder Teilnehmer sind widersprüchlich. Wir prüfen erneut.');
+        return;
+      }
       // A confirmed cancellation is terminal even if the results RPC is unavailable.
       if (duel.status === 'abandoned') {
         terminalConfirmed = 'abandoned';
@@ -174,18 +189,9 @@ export default function DuelFinishScreen({
         // observed times in evidence for the next consistency check.
         if (!terminalConfirmed) setRows([]);
         terminalConfirmed = 'completed';
-        if (!evidence.acceptsRace(duel)) {
-          setStatus('completed');
-          setFetchError('Distanz oder Teilnehmer des Rennens sind widersprüchlich.');
-          return;
-        }
         setHostId(duel.host_user_id);
         setChallengerId(duel.challenger_user_id);
         setStatus('completed');
-      }
-      if (duel.status !== 'completed' && (duel.status !== 'matched' || !evidence.acceptsRace(duel))) {
-        setFetchError('Rennstatus, Distanz oder Teilnehmer konnten nicht bestätigt werden.');
-        return;
       }
       const resultsResponse = await getDuelResults(supabase, duelId, recoveryController.signal);
       if (!active) return;
@@ -233,7 +239,7 @@ export default function DuelFinishScreen({
       window.clearInterval(timer);
       stopVisibleRefresh();
     };
-  }, [supabase, duelId, userId, isDemo, targetDistanceM]);
+  }, [supabase, duelId, userId, isDemo, targetDistanceM, matchesStartedRace]);
 
   const validatedResults = validateDuelResultRows(rows, hostId, challengerId);
   const uniqueResults = validatedResults ?? [];

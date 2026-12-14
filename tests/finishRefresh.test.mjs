@@ -168,6 +168,19 @@ test('a temporarily invisible duel can recover only the same pair and exact prio
  }
 });
 
+test('contradictory terminal responses cannot retire or poison a temporarily missing finish',async()=>{
+ for(const status of ['completed','abandoned']){
+  const s=finishHarness();
+  const race=s.duel;
+  await s.read();
+  s.duel=null;await s.read();
+  s.duel={...race,status,challenger_user_id:'substitute'};await s.read();
+  assert.equal(s.status,'unavailable');assert.equal(s.reads,1);
+  s.duel=race;await s.read();
+  assert.equal(s.status,'matched');assert.equal(s.error,null);
+ }
+});
+
 test('confirmed terminal finish states cannot regress to waiting or enable another write',async()=>{
  const rows=[{user_id:'host',time_ms:9000},{user_id:'rival',time_ms:10000}];
  for(const terminal of ['completed','abandoned']){
@@ -206,7 +219,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
  const end=source.indexOf('const refresh = request.refresh;',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','let active = true;'+block+'return request;');
+ const setup=new Function('supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','matchesStartedRace','let active = true;'+block+'return request;');
  for(const target of [50,60,100])for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:target};
   const rows=[{user_id:'runner',time_ms:8000},{user_id:'rival',time_ms:9000}];
@@ -231,7 +244,7 @@ test('finish reads time out independently, retain confirmed state and recover wi
    assert.equal(name,'get_duel_results');assert.deepEqual(args,{p_duel_id:'duel'});
    return {abortSignal:signal=>read('results',signal)};
   }};
-  const request=setup(supabase,'duel','runner',bounded,getDuelResults,createFinishRefresh,validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>errors.push(x),x=>distances.push(x),createDuelFinishEvidence,target);
+  const request=setup(supabase,'duel','runner',bounded,getDuelResults,createFinishRefresh,validateDuelResultRows,x=>{shown=x;},()=>{},()=>{},x=>{status=x;},x=>errors.push(x),x=>distances.push(x),createDuelFinishEvidence,target,()=>true);
   const first=request.refresh();
   await started;
   assert.equal(status,stalled==='results'?'completed':'loading');
@@ -262,7 +275,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
  const end=source.indexOf('  const validatedResults =',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replaceAll(' as DuelResultRow[]','');
- const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh','refreshResults','createDuelFinishEvidence','targetDistanceM',block);
+ const setup=new Function('useEffect','isDemo','supabase','duelId','userId','withRequestDeadline','getDuelResults','createFinishRefresh','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','document','window','subscribeVisibleRefresh','refreshResults','createDuelFinishEvidence','targetDistanceM','matchesStartedRace',block);
  for(const stalled of ['status','results']){
   const duel={id:'duel',status:'completed',host_user_id:'runner',challenger_user_id:'rival',target_distance_m:60};
   const calls=[],changes=[],listeners=new Map();
@@ -279,7 +292,7 @@ test('retiring a duel finish effect aborts either read and suppresses queued ref
   const events={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
   const setter=key=>value=>changes.push([key,value]);
   const refreshResults={};
-  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh,refreshResults,createDuelFinishEvidence,60);
+  setup(fn=>{cleanup=fn();},false,supabase,'duel','runner',withRequestDeadline,getDuelResults,createFinishRefresh,validateDuelResultRows,setter('rows'),setter('host'),setter('challenger'),setter('status'),setter('error'),{...events,visibilityState:'visible'},{...events,setInterval:()=>1,clearInterval:()=>{}},subscribeVisibleRefresh,refreshResults,createDuelFinishEvidence,60,()=>true);
   await started;
   const queued=listeners.get('online');queued();
   assert.equal(typeof refreshResults.current,'function');
@@ -318,7 +331,7 @@ function finishHarness(target=60) {
  const end=source.indexOf('}, () => {',start);
  assert.ok(start>=0&&end>start);
  const block=source.slice(start,end).replace('const request = createFinishRefresh(async () => {','return async () => {').replaceAll(' as DuelResultRow[]','')+'};';
- const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','let active = true;'+block);
+ const createRead=new Function('supabase','duelId','userId','getDuelResults','withRequestDeadline','validateDuelResultRows','setRows','setHostId','setChallengerId','setStatus','setFetchError','setConfirmedTarget','createDuelFinishEvidence','targetDistanceM','matchesStartedRace','let active = true;'+block);
  const state={duel:{id:'duel',host_user_id:'host',challenger_user_id:'rival',status:'matched',target_distance_m:target},
    status:'loading',error:null,shown:[],reads:0,results:[]};
  const supabase={from:()=>({select:()=>({abortSignal:()=>({eq:()=>({maybeSingle:async()=>({data:state.duel,error:null})})})})})};
@@ -326,7 +339,7 @@ function finishHarness(target=60) {
    state.reads++;
    return state.rpc ? state.rpc() : {data:state.results,error:null};
  },fn=>fn(new AbortController().signal),validateDuelResultRows,x=>{state.shown=x;},x=>{state.host=x;},x=>{state.rival=x;},
-   x=>{state.status=x;},x=>{state.error=x;},x=>{state.distance=x;},createDuelFinishEvidence,target);
+   x=>{state.status=x;},x=>{state.error=x;},x=>{state.distance=x;},createDuelFinishEvidence,target,()=>true);
  return state;
 }
 
@@ -341,7 +354,7 @@ test('a matched pair cannot become a win on a mismatched completion or a stalled
   const valid={...s.duel,status:'completed'};
   s.duel={...valid,...conflict};
   await s.read();
-  assert.equal(s.status,'completed');assert.deepEqual(s.shown,[]);assert.ok(s.error);assert.equal(s.reads,1);
+  assert.equal(s.status,'unavailable');assert.deepEqual(s.shown,[]);assert.ok(s.error);assert.equal(s.reads,1);
   s.duel=valid;
   await s.read();
   assert.deepEqual(s.shown,rows);assert.equal(s.distance,60);assert.equal(s.error,null);
