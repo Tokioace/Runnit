@@ -122,6 +122,8 @@ try {
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
   assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
   await page.locator('.sr-action .aero-cta').click()
+  const cdp=await context.newCDPSession(page)
+  const obscured=[]
   for(const mode of ['solo','ghost','live']){
     if(mode!=='solo')await page.getByRole('group',{name:'Rennmodus'}).locator('button').nth(mode==='ghost'?1:2).click()
     await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor().catch(async error=>{
@@ -132,7 +134,31 @@ try {
     assert.equal(await page.locator('.sr-race-setup a.aero-cta').getAttribute('href'),
       mode==='live'?'/map?distance=60':'/ghost-run?mode=solo&distance=60')
     await capture('races-'+mode)
+    for(const [width,height,top,bottom] of [[402,874,62,34],[375,812,44,34],[390,844,47,34],[393,852,59,34],[440,956,62,34]]){
+      await page.setViewportSize({width,height})
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+      const layout=await page.evaluate(async()=>{
+        scrollTo(0,0)
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        const dock=document.querySelector('.aero-base').getBoundingClientRect().top
+        const stage=parseFloat(getComputedStyle(document.querySelector('.sr-races')).paddingTop)
+        const button=document.querySelector('.sr-loc>button')
+        const r=button.getBoundingClientRect()
+        const hit=[r.top+3,r.bottom-3].every(y=>button.contains(document.elementFromPoint(r.left+r.width/2,y)))
+        return {stage,hit,height:r.height,clearance:dock-r.bottom}
+      })
+      console.log('sprint insets',mode,width,JSON.stringify(layout))
+      assert.equal(layout.stage,top)
+      assert.ok(layout.height>=44)
+      if(!layout.hit || layout.clearance<0)obscured.push([mode,width,layout])
+      await page.screenshot({path:resolve(output,'insets-'+mode+'-'+width+'.png'),animations:'disabled'})
+    }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+    await page.setViewportSize({width:390,height:844})
   }
+  await cdp.detach()
+  assert.deepEqual(obscured,[],'Location search behind the dock')
   await page.getByRole('link',{name:/Ghost-Duell/}).click()
   await page.locator('.gt-pad').waitFor()
   await capture('trial')

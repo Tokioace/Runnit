@@ -157,6 +157,18 @@ body:has(.sr-search[open]) {overflow:hidden}
   .sr-loc {min-height:clamp(135px,17svh,178px);align-content:center}
 }
 
+/* Portrait iPhones reserve space above the header and below the dock.
+   Keep the location action visible without shrinking any touch target. */
+@media (orientation:portrait) and (min-height:741px) and (max-width:619px) {
+  .sr-races.aero-page:not([data-city]) {
+    --race-insets:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));
+    --race-gap:clamp(5px,calc(1dvh - var(--race-insets)*.035),10px);
+  }
+  .sr-races.aero-page:not([data-city]) .sr-race-hero {
+    min-height:clamp(150px,calc(27svh - var(--race-insets)*.7),268px);
+  }
+}
+
 @media(max-width:359px) {
   .sr-race-setup .aero-cta {padding-inline:7px;gap:6px}
 }
