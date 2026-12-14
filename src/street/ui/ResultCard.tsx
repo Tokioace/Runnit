@@ -4,9 +4,9 @@ import './resultCard.css'
 
 // Only these display fields cross the export boundary. Never send a trace,
 // a runner, opponent, location, account ID, date or URL to the image encoder.
-type Card={event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'}
+type Card={training?:boolean,event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'}
 
-async function renderCard({event,time,art:scene}:Card){
+async function renderCard({event,time,training,art:scene}:Card){
   const canvas=document.createElement('canvas')
   canvas.width=1080;canvas.height=1080
   const c=canvas.getContext('2d')
@@ -49,7 +49,7 @@ async function renderCard({event,time,art:scene}:Card){
   c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
   c.fillText(time,60,885,732)
   c.fillStyle='#fff'
-  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  Web-Beta  ·  ungeprüft',68,988)
+  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  '+(training?'Training':'Web-Beta')+'  ·  ungeprüft',68,988)
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
   canvas.width=canvas.height=1
   return new File([blob],'RUNNIT.png',{type:'image/png'})
@@ -80,7 +80,7 @@ export default function ResultCard(props:Card){
       try{native=typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
       source.current=URL.createObjectURL(file)
       // A late opponent time may change the next export, never the open one.
-      set({file,url:source.current,native,alt:props.event+' · '+props.time+' · Web-Beta, ungeprüft'})
+      set({file,url:source.current,native,alt:props.event+' · '+props.time+' · '+(props.training?'Training':'Web-Beta')+', ungeprüft'})
     }catch{
       if(id===generation.current)notify('Bild konnte nicht erstellt werden.')
     }

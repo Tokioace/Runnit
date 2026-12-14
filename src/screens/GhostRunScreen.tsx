@@ -1,3 +1,4 @@
+import AccountSprintFinish from '../components/race/AccountSprintFinish';
 import AccountReplay from '../components/race/AccountReplay';
 import { type SprintGhost, getSprintGhost, keepSprintGhost, recordedSprint, sprintDeltaSeconds } from '../lib/sprintGhost';
 import { readPosition } from '../street/position';
@@ -1178,7 +1179,8 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   );
   const label = mode === 'ghost' ? 'GHOST' : 'SOLO';
   const streetResult = preview && finished && summary?.elapsed_ms !== null;
-  const accountResult = !preview && street && finished;
+  const accountResult = !preview && street && finished && summary?.elapsed_ms !== null;
+  const completeTrace = !!recorded && recorded.timeMs === summary?.elapsed_ms && !interrupted && !summary?.interrupted;
   const stoppedReport = street && phase === 'stopped';
   const exportAction = (
     <button type="button" className={stoppedReport ? 'runnit-ghost-secondary' : 'race-arcade-primary'}
@@ -1341,21 +1343,25 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 steps={summary.motion_samples ? summary.steps_count : null} />
               </div>
             )}
+            {accountResult && summary?.elapsed_ms != null && (
+              <AccountSprintFinish userId={user.id} mode={mode} distance={target} ms={summary.elapsed_ms}
+                ghostMs={rival?.timeMs} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
+                peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
+                steps={summary.motion_samples ? summary.steps_count : null}
+                saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
+            )}
             {showSummary && (
               <section className="runnit-ghost-card runnit-ghost-finish">
                 {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
                 {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
-                {!streetResult && <>
-                  {accountResult && showSummary.elapsed_ms !== null ? (
-                    <header className="account-finish">
-                      <p>Ziel erreicht · {label} · {target} m</p>
-                      <h1>{formatRaceSeconds(showSummary.elapsed_ms).replace('.', ',')} <small>s</small></h1>
-                      {rival && recorded && <p>{recorded.timeMs === rival.timeMs ? 'Gleichauf mit deinem Ghost' :
-                        (Math.abs(recorded.timeMs - rival.timeMs) < 10 ? '< 0,01' : formatRaceSeconds(Math.abs(recorded.timeMs - rival.timeMs)).replace('.', ',')) +
-                        (recorded.timeMs < rival.timeMs ? ' s vor deinem Ghost' : ' s hinter deinem Ghost')}</p>}
-                      {!recorded && <p>Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich.</p>}
-                    </header>
-                  ) : street ? <div className="st-stop-distance">
+                {accountResult && <details className="account-fixes">
+                  <summary>GPS und Bewegung</summary>
+                  <p>{showSummary.gps_accepted} GPS-Messpunkte akzeptiert · {showSummary.gps_rejected} verworfen</p>
+                  <p>{showSummary.motion_samples ? showSummary.steps_count+' Schritte · '+showSummary.motion_gaps+' Messlücken' : 'Keine Schrittwerte verfügbar'}</p>
+                </details>}
+                {accountResult && !completeTrace && <p role="status">Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich oder Replay.</p>}
+                {!streetResult && !accountResult && <>
+                  {street ? <div className="st-stop-distance">
                     <span>Erfasste Distanz</span>
                     <strong>{showSummary.gps_accepted >= 2 ? showSummary.observed_distance_m.toFixed(1).replace('.', ',') : '—'} <small>/ {target} m</small></strong>
                   </div> : <>
@@ -1378,11 +1384,11 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {accountResult && user && recorded && !interrupted && saveStatus === 'saved' && showSummary.elapsed_ms !== null &&
                   <AccountReplay userId={user.id} distance={target} ms={showSummary.elapsed_ms} mode={mode} run={recorded}/>}
                 {!stoppedReport && exportAction}
-                <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
-                  onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>
+                {!accountResult && <button type="button" className={stoppedReport ? 'race-arcade-primary' : 'runnit-ghost-secondary'}
+                  onClick={reset} disabled={saveStatus === 'saving'}>{street ? 'NEUER SPRINT' : 'NEUER GHOST RUN'}</button>}
                 {stoppedReport && exportAction}
                 {saveStatus === 'saving' ? <button type="button" className="runnit-ghost-secondary" disabled>SPEICHERUNG LÄUFT …</button>
-                  : <Link to="/map" className="runnit-ghost-secondary" onClick={guardFinishExit}>ZUR KARTE</Link>}
+                  : <Link to="/map" className={accountResult ? "runnit-ghost-secondary account-map" : "runnit-ghost-secondary"} onClick={guardFinishExit}>ZUR KARTE</Link>}
               </section>
             )}
 

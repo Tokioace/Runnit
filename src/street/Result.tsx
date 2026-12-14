@@ -5,6 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Crown, Flag, History, Play, RotateCcw, Timer, Trophy } from 'lucide-react'
 import { api, sessionOwner, sessionSignal, StreetError } from './api'
 import FormGraph from './social/FormGraph'
+import { FinishHero, FinishMetrics, FinishPair } from './ui/FinishBoard'
 import ResultCard from './ui/ResultCard'
 import Runner from './motion/Runner'
 import { Badge, comparisonTime, duelRequestPath, type Person } from './social/shared'
@@ -149,35 +150,17 @@ export default function Result(run:Run){
   const place=mode==='duel'&&compared&&delta>0?(win?1:2):null
   const cheer=kind && !historic && review?.complete!==false
   return <section className="st-result" data-podium={cheer?kind:undefined}>
-    <header data-place={place??undefined} className={win||!compared?'st-victory':'st-chase'}>
-      <small><Flag size={15} aria-hidden/><span><span className="st-event-mode">{modeNames[mode]} · </span>{km(distance)} · {cityMode?'Demo':'Web-Beta'}</span></small>
-      {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race
-        sound={sound}/>}
-      <div className="st-verdict" role="status" aria-atomic="true">
-        <h2>{heading}</h2><b>{finishTime(ms)}</b>
-        {focus&&<span className="st-gap">{place&&<strong>{place}. Platz · 1v1</strong>}
-          {win&&<Trophy size={15} aria-hidden/>}{focus}</span>}
-      </div>
-    </header>
+    <FinishHero mode={modeNames[mode]} distance={distance} label={cityMode?'Demo':'Web-Beta'} time={finishTime(ms)}
+      heading={heading} win={win} compared={compared} focus={focus} place={place}>
+      {cheer&&<Celebration kind={kind} userId={run.userId} repeatable race sound={sound}/>}
+    </FinishHero>
     {record&&<div className="st-record"><Trophy size={20} aria-hidden/>Neue Bestzeit!{pb!==opponentMs&&<strong>{margin(pb-ms)} schneller</strong>}</div>}
     {review?.complete===false&&<p>Kein bestätigter Vergleich. Keine Rangwertung.</p>}
     <div className="st-classification">
-      {compared&&<section className="st-race-pair aero-glass">
-        <div className="st-readout">
-          <small><Timer size={16} aria-hidden/>{ghostAtBest?'Du vs. Bestzeit':mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}</small>
-        </div>
-        {/* Bar length is relative speed over this same course, never a rank. */}
-        {[ms,opponentMs].map((time,i)=><div className="st-split" key={i}>
-          {opponent&&<span className="st-face" aria-hidden="true">
-            {i===0?<Runner userId={run.userId} head/>:<Badge name={opponent.name}/>}
-          </span>}
-          <strong><span>{i===0?'Du':opponent?.name??(mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich')}</span>
-            {delta>0&&time===Math.min(ms,opponentMs)&&<Crown size={14} fill="currentColor" aria-hidden/>}
-          </strong>
-          <div aria-hidden><i style={{width:Math.min(ms,opponentMs)/time*100+'%'}}/></div>
-          <b>{finishTime(time)}</b>
-        </div>)}
-      </section>}
+      {compared&&<FinishPair ms={ms} opponentMs={opponentMs} finishTime={finishTime}
+        label={ghostAtBest?'Du vs. Bestzeit':mode==='ghost'?'Du vs. Ghost':'Zeitvergleich'}
+        opponent={opponent?.name??(mode==='ghost'?'Ghost':mode==='duel'?'Rivale':'Vergleich')}
+        faces={opponent?[<Runner userId={run.userId} head/>,<Badge name={opponent.name}/>]:undefined}/>}
       {progress&&<dl className="st-standing aero-glass">
         {review?.rank&&<div>
           <dt><Flag size={14} aria-hidden/>{cityMode?'Demo-Rang':routeId?'Streckenrang':Math.round(distance)+' m-Rangliste'}</dt>
@@ -197,12 +180,7 @@ export default function Result(run:Run){
           {compared&&gap>0&&!review.rank&&<small>+{margin(gap)} zur Bestzeit</small>}
         </div>}
       </dl>}
-      <Link className="st-metrics aero-glass" to={profile}>
-        <span className="st-dna"><img src="/street/finish-helix.webp" width={39} height={52} alt=""/><b><em>Runner </em>DNA</b></span>
-        {speed!==null&&<span><small>{run.speed>0?'Spitze':'Durchschnitt'}</small>{speed.toFixed(1).replace('.',',')} km/h</span>}
-        {run.steps>0&&<span><small>Schritte</small>{run.steps}</span>}
-        <ChevronRight size={17} aria-hidden/>
-      </Link>
+      <FinishMetrics profile={profile} speed={speed} peak={run.speed>0} steps={run.steps}/>
     </div>
     <div className="st-duo">
       {cityMode?<Link className="aero-button" to="/rivals">Demo-Crew</Link>:<ResultCard key={[id,ms,distance].join('/')}

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 14. Dezember 2026 · V188 · Meldeschutz · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 14. Dezember 2026 · V189 · Sprintziel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V188
+## Aktueller Prüfstand V189
+
+Die Zielansichten der V172-Vorschau und der regulären Solo- und Ghost-Läufe verwenden dieselben Komponenten für Zielfoto, Zeitvergleich und Runner DNA. [Prüfstand](street-qa.md#sprintziel-ab-v189). Die Trainingskarte bleibt ungeprüft und ohne Namen oder Position. Die Konto- und Speicherlogik ist weiterhin getrennt.
+
+## Prüfstand V188
 
 Der reguläre Chat wartet auf einen erreichbaren Meldedienst. Der [SQL-Kandidat und seine Abnahmen](street-qa.md#meldeschutz-ab-v188) bleiben vollständig lokal. Es gibt keine aktivierte Moderationsstelle und keine Freigabe für echte Nachrichten.
 

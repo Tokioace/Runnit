@@ -2,7 +2,7 @@
 // Use only the offline preview build. No live credentials, devices or backend.
 import assert from 'node:assert/strict'
 import { inspectAccountReplay } from './qa-account-duel.mjs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { createRequire } from 'node:module'
 
@@ -131,6 +131,87 @@ try {
     await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor()
     return page.locator('.sr-race-setup a.aero-cta')
   }
+  async function finishShots(name){
+    for (const [width,height] of [[320,568],[390,844]]) {
+      await page.setViewportSize({width,height})
+      await page.evaluate(async()=>{
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      })
+      await capture(name+'-'+width)
+    }
+  }
+  async function download(link){
+    const [file]=await Promise.all([page.waitForEvent('download'),link.click()])
+    assert.equal(await file.failure(),null)
+    return {name:file.suggestedFilename(),bytes:await readFile(await file.path())}
+  }
+  async function inspectFinish(mode,row){
+    const result=page.locator('[data-sprint=finished] .st-result')
+    await result.waitFor()
+    const ms=row.elapsed_ms
+    const solo=writes[0].elapsed_ms
+    const difference=mode==='ghost'?ms-solo:0
+    const precise=difference!==0 && (Math.abs(difference)<10 ||
+      Math.abs(Math.round(ms/10)-Math.round(solo/10))!==Math.round(Math.abs(difference)/10))
+    const clock=value=>(precise
+      ? (value/1000).toFixed(3) : (Math.round(value/10)/100).toFixed(2)).replace('.',',')+' s'
+    const verdict=mode==='solo'?'Im Ziel':difference<0?'Sieg!':difference>0?'Niederlage':'Gleichstand'
+    const badge=page.locator('[data-sprint=finished] .runnit-ghost-top .runnit-ghost-beta')
+    assert.ok(await badge.isVisible())
+    assert.equal(await badge.innerText(),mode.toUpperCase())
+    assert.match(await result.locator('header > small').innerText(),new RegExp(meters+' m · Training','i'))
+    assert.equal(await result.locator('.st-verdict h2').textContent(),verdict)
+    assert.equal(await result.locator('.st-verdict b').textContent(),clock(ms))
+    const splits=result.locator('.st-race-pair .st-split')
+    assert.equal(await splits.count(),mode==='ghost'?2:0)
+    if(mode==='ghost'){
+      assert.deepEqual(await splits.locator('b').allTextContents(),[clock(ms),clock(solo)])
+      assert.match(await splits.first().textContent(),/Du/)
+      assert.match(await splits.last().textContent(),/Ghost/)
+      const delta=Math.abs(difference)
+      const gap=delta<10?delta+' ms':clock(delta)
+      assert.equal(await result.locator('.st-gap').textContent(),delta===0?'Auf die Millisekunde gleich':
+        gap+(difference<0?' Vorsprung':' Rückstand'))
+    }
+    assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance='+meters)
+    await finishShots(mode+'-finish')
+    await result.getByRole('button',{name:/Karte teilen/i}).click()
+    const dialog=page.getByRole('dialog',{name:/Zeitkarte/i})
+    const image=dialog.locator('img')
+    await image.waitFor()
+    const alt=await image.getAttribute('alt')
+    assert.ok(alt.includes(clock(ms))&&alt.toLowerCase().includes(meters+' m'))
+    assert.match(alt,/Training, ungeprüft/)
+    assert.ok(alt.toLowerCase().includes(mode))
+    assert.doesNotMatch(alt,/AeroPilot|NeonRush|latitude|longitude|https?:/i)
+    assert.deepEqual(await image.evaluate(async img=>{
+      await img.decode()
+      return [img.naturalWidth,img.naturalHeight]
+    }),[1080,1080])
+    const link=dialog.locator('a[download]')
+    await dialog.getByRole('button',{name:/^Teilen$/i}).waitFor()
+    assert.equal(await link.getAttribute('href'),await image.getAttribute('src'))
+    await finishShots(mode+'-card')
+    const png=await download(link)
+    assert.match(png.name,/\.png$/i)
+    assert.equal(png.bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+    assert.deepEqual([png.bytes.readUInt32BE(16),png.bytes.readUInt32BE(20)],[1080,1080])
+    await dialog.getByRole('button',{name:/Zeitkarte schließen/i}).click()
+    await dialog.waitFor({state:'hidden'})
+    assert.equal(await page.evaluate(()=>window.shareCalls),0)
+
+    const report=await download(page.getByRole('button',{name:/Diagnose exportieren/i}))
+    assert.equal(report.name,'runnit-ghost-run-'+meters+'m.json')
+    const diagnostic=JSON.parse(report.bytes.toString('utf8'))
+    assert.equal(diagnostic.schema,'runnit-ghost-diagnostic-v1')
+    assert.equal(diagnostic.raw_location_included,false)
+    assert.equal(diagnostic.run_state,'finished')
+    assert.equal(diagnostic.elapsed_ms,ms)
+    assert.equal(diagnostic.target_distance_m,distance)
+    assert.ok(diagnostic.gps.some(sample=>sample.decision==='accepted'))
+    assert.doesNotMatch(JSON.stringify(diagnostic),/latitude|longitude|user_id|AeroPilot/i)
+  }
   await page.goto(origin+'/home')
   await page.locator('.sr-home[aria-busy=false]').waitFor()
   for (const [width,height] of [[320,568],[440,956],[568,320],[390,844]]) {
@@ -150,6 +231,12 @@ try {
     await page.locator('.sr-home[aria-busy=false]').waitFor()
   }
   await page.evaluate(() => {
+    // Offer native file sharing without ever opening the system share sheet.
+    window.shareCalls=0
+    Object.defineProperties(navigator,{
+      canShare:{value:({files})=>files?.length===1&&files[0].type==='image/png'},
+      share:{value:async()=>{window.shareCalls++}}
+    })
     const fix = () => ({timestamp:Date.now(),coords:{latitude:10+(window.meters||0)/111195, longitude:0,accuracy:3,
       altitude:null,altitudeAccuracy:null,heading:null,speed:null}})
     Object.defineProperty(navigator,'geolocation',{value:{
@@ -176,7 +263,7 @@ try {
       if (m===30) await capture(mode+'-live')
       if (await page.locator('[data-sprint=finished]').count()) break
     }
-    await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor()
+    await page.getByText(/Messzusammenfassung privat im Konto gespeichert.*Keine Ranglistenwertung/).waitFor()
     await capture(mode+'-finish')
     const row = writes.at(-1)
     assert.equal(row.user_id,a.session.user.id)
@@ -186,11 +273,30 @@ try {
     assert.doesNotMatch(JSON.stringify(row),/latitude|longitude|gps_trace/)
     assert.equal(confirmed,1)
     const saved=writes.length
+    assert.equal(saved,mode==='solo'?1:2)
+    await inspectFinish(mode,row)
+    assert.equal(writes.length,saved,'Preview and export must not resubmit the run')
     await inspectAccountReplay(page,row.elapsed_ms,distance,name=>capture(mode+'-'+name))
     assert.equal(writes.length,saved,'Playback must not resubmit a training run')
     assert.equal(confirmed,1)
     assert.deepEqual(errors,[])
-    await page.locator('.runnit-ghost-finish a[href="/profile"]').click()
+    const profile=page.locator('.runnit-ghost-finish a[href="/profile"]')
+    await profile.waitFor()
+    const again=page.getByRole('button',{name:/^Nochmal$/i})
+    await again.waitFor()
+    if(mode==='solo')await profile.click()
+    else {
+      await again.click()
+      await page.locator('[data-sprint=idle]').waitFor()
+      await page.getByRole('button',{name:/Sensoren freigeben/i}).waitFor()
+      assert.equal(await page.locator('.sprint-mode [aria-pressed=true]').textContent(),'Ghost')
+      assert.equal(parseInt(await page.locator('.runnit-ghost-targets [aria-pressed=true]').textContent()),distance)
+      assert.equal(await page.locator('.st-result,details.account-replay').count(),0)
+      assert.equal(writes.length,saved)
+      await page.getByRole('link',{name:'Zur Startseite'}).click()
+      await page.locator('.sr-home[aria-busy=false]').waitFor()
+      await page.locator('.sr-portrait[href="/profile"]').click()
+    }
     await page.locator('.st-identity h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.st-last a').first().filter({hasText:meters+' m'}).waitFor()
     const expected = (Math.round(row.elapsed_ms/10)/100).toFixed(2).replace('.',',')
