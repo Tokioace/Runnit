@@ -215,6 +215,30 @@ try {
       assert.equal(JSON.parse(native?vault.get(sessionKey):stored)?.user?.id,user.id)
       assert.deepEqual(errors,[])
     }
+    async function checkEmptyBoard(scene){
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        for(const distance of [50,60,100]){
+          await page.getByRole('button',{name:distance+' Meter',exact:true}).click()
+          const note=page.locator('.sr-board-body p').filter({hasText:'Noch keine öffentliche 1v1-Zeit.'})
+          await note.waitFor()
+          assert.equal(await page.locator('a.sr-board-title').getAttribute('href'),
+            '/leaderboard?tab=records&distance='+distance)
+          assert.ok(await note.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            const lights=document.querySelector('.sr-lights').getBoundingClientRect()
+            return el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight&&
+              (box.right<=lights.left||box.bottom<=lights.top||lights.bottom<=box.top)
+          }),scene+' ranking text overlaps at '+width)
+          if(distance===100){
+            await page.evaluate(settleStudioImages)
+            await page.screenshot({path:resolve(output,mode+'-'+scene+'-'+width+'.png'),animations:'disabled'})
+          }
+        }
+      }
+      await page.setViewportSize({width:390,height:844})
+    }
+
     async function capture(scene,focus) {
       for (const [width,height] of [[390,844],[320,568],[440,956],[844,390]]) {
         await page.setViewportSize({width,height})
@@ -274,6 +298,7 @@ try {
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
     await page.locator('.sr-board-body[aria-busy=false]').waitFor()
     await capture('cold-home')
+    await checkEmptyBoard('guest-ranking')
     if(native){
       // Reproduce the offline simulator with a real CSS safe-area override.
       const cdp=await context.newCDPSession(page)
@@ -306,7 +331,7 @@ try {
       await page.setViewportSize({width:390,height:844})
       offlineRanking=false
       await retry.click()
-      await page.locator('.sr-board-body p').filter({hasText:'Der erste Platz ist noch frei'}).waitFor()
+      await page.locator('.sr-board-body p').filter({hasText:'Noch keine öffentliche 1v1-Zeit.'}).waitFor()
       await page.getByRole('button',{name:'100 Meter',exact:true}).click()
     }
     await loggedOut()
@@ -466,6 +491,8 @@ try {
     assert.equal(await storage(outfit(user.id)),null)
     await page.goto(origin+'/home')
     await signedIn()
+    await button('Tutorial überspringen').click()
+    await checkEmptyBoard('member-ranking')
     assert.deepEqual(calls,['password','signup','request','verify','password'])
     await context.close()
     assert.deepEqual(surfaces,native?['intro','home','home']:[])

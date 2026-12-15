@@ -92,7 +92,8 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
   async function capture(scene){
-    for(const [width,height] of (scene.startsWith('dna-')?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
+    const allSizes=scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
+    for(const [width,height] of (allSizes?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         scrollTo(0,0)
@@ -101,6 +102,15 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='rankings-error'){
+        assert.ok(await page.locator('.ranking-retry').evaluate(panel=>{
+          const line=panel.querySelector('p').getBoundingClientRect()
+          const retry=panel.querySelector('button')
+          const box=retry.getBoundingClientRect()
+          return panel.textContent.includes('100 m')&&box.top-line.bottom>=8&&box.height>=44&&
+            [box.top+3,box.bottom-3].every(y=>retry.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),'Retry is hidden or crowded at '+width)
+      }
       if(scene==='dna-form'){
         assert.ok(await page.locator('.account-dna .soc-access').evaluate(link=>{
           const box=link.getBoundingClientRect()
@@ -156,6 +166,8 @@ try {
   assert.equal(await tabs.count(),3)
   for(const distance of [50,60,100])assert.equal(await tab(distance).getAttribute('aria-pressed'),String(distance===60))
   await noComparison()
+  assert.match(await board.textContent(),/Noch keine öffentliche Zeit über 60 m/)
+  assert.doesNotMatch(await board.textContent(),/Platz 1/)
   await capture('rankings-empty')
 
   // No inference from absence on the board. The actual consent is on.
@@ -240,11 +252,36 @@ try {
   assert.deepEqual(await rows.evaluateAll(lines=>lines.map(line=>line.dataset.rank)),['1','2','3'])
   await capture('rankings')
   const versus=board.locator('.soc-versus[aria-label="Mit Skyline vergleichen"]')
+  const beforeChoice=distances.length
+  const historyLength=await page.evaluate(()=>history.length)
   await versus.click()
   await match.filter({hasText:'Skyline'}).waitFor()
   assert.equal(await versus.getAttribute('aria-pressed'),'true')
   assert.match(await match.textContent(),/316\s*ms/)
   await capture('rankings-versus')
+  await checkComparisonState()
+  assert.equal(await page.evaluate(()=>history.length),historyLength)
+  assert.equal(distances.length,beforeChoice,'Selecting another runner refetched the board')
+  assert.ok(await match.evaluate(el=>document.activeElement===el))
+  await page.reload()
+  await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
+  assert.equal(await match.count(),0)
+  assert.equal(await board.locator('.soc-versus[aria-pressed=true]').count(),0)
+  await versus.click()
+  await match.filter({hasText:'Skyline'}).waitFor()
+
+  // Another board entry for the same distance must not inherit this pick.
+  await page.locator('.aero-dock a[href="/leaderboard"]').click()
+  await page.waitForURL(origin+'/leaderboard')
+  await match.filter({hasText:'NeonRush'}).waitFor()
+  await board.getByRole('button',{name:'Mit NeonRush vergleichen'}).click()
+  await page.waitForFunction(()=>!!history.state?.usr?.rankingTicket)
+  await checkComparisonState()
+  await page.goBack()
+  await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
+  assert.equal(await match.count(),0)
+  await page.goForward()
+  await match.filter({hasText:'NeonRush'}).waitFor()
 
   // Hold 50 m while switching again. Neither stale data nor invalid ranks can be displayed.
   holdFifty=Promise.withResolvers()

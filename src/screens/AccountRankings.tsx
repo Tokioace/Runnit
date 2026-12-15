@@ -1,4 +1,4 @@
-import { selectedRival } from '../lib/rankingSelection';
+import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -19,7 +19,7 @@ const labels = SPRINT_DISTANCES.map(m=>m+' m');
 
 export default function AccountRankings({userId,sessionSignal}:Props) {
   const [query,update] = useSearchParams();
-  const {state,key} = useLocation();
+  const {state} = useLocation();
   const expired = useSyncExternalStore(stop=>{
     sessionSignal?.addEventListener('abort',stop);
     return ()=>sessionSignal?.removeEventListener('abort',stop);
@@ -45,14 +45,25 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
       <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>
     </div>
-    <Results key={JSON.stringify([key,viewer,distance])} viewer={viewer} distance={distance} selected={selected}/>
+    <Results key={JSON.stringify([viewer,distance])} viewer={viewer} distance={distance} selected={selected}
+      remember={id=>{
+        if (!viewer || !sessionSignal || sessionSignal.aborted) return;
+        // Keep the current response and focus. Replace only this history entry.
+        const ticket = rankingSelection(sessionSignal,viewer,distance,id);
+        if (!ticket) return;
+        update(query,{replace:true,state:ticket});
+        return ticket.rankingTicket;
+      }}/>
   </Screen>;
 }
 
-function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDistance;selected?:string|null}) {
+function Results({viewer,distance,selected,remember}:{
+  viewer?:string;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
+}) {
   const [board,setBoard] = useState<PublicStandings|null>();
   const [attempt,retry] = useState(0);
-  const [selection,select] = useState<{id:string}>();
+  const {state} = useLocation();
+  const focusTicket = useRef<string|undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const controller = new AbortController();
@@ -66,18 +77,22 @@ function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDista
     return ()=>{close();controller.abort();};
   },[viewer,distance,attempt]);
   useEffect(()=>{
-    if (!selection) return;
+    if (!focusTicket.current || focusTicket.current!==state?.rankingTicket) return;
+    focusTicket.current=undefined;
     panel.current?.scrollTo(0,0);
     panel.current?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
-  },[selection]);
+  },[state]);
   return <div ref={panel} className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0}>
     {board===undefined ? <section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section> :
-      board===null ? <div role="alert">Rangliste konnte nicht geladen werden.
+      board===null ? <div className="aero-glass ranking-retry" role="alert">
+        <strong><Globe2 size={23} aria-hidden/>Global · {distance} m</strong>
+        <p>Rangliste konnte nicht geladen werden.</p>
         <button className="aero-button" onClick={()=>{setBoard(undefined);retry(n=>n+1);}}>
           <RefreshCw size={18} aria-hidden/>Erneut laden
         </button>
       </div> :
-      <RankedResults showConsent={!!viewer} board={board} distance={distance} chosen={selection?.id ?? selected} compare={id=>select({id})}/>}
+      <RankedResults showConsent={!!viewer} board={board} distance={distance} chosen={selected}
+        compare={id=>{focusTicket.current=remember(id);}}/>}
   </div>;
 }
 
@@ -115,7 +130,7 @@ export function RankedResults({board,distance,chosen,compare,showConsent=false}:
         {mine && <span className="soc-standing">Dein Rang <strong>#{mine.rank}</strong></span>}
       </header>
       {!scores.length && <div className="soc-unclaimed">
-        <div className="soc-open-cup"><strong>Hol dir Platz 1</strong><p>Hier ist noch keine 1v1-Zeit sichtbar.</p></div>
+        <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · Duell finden</Link>
       </div>}
       {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>

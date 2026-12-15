@@ -217,7 +217,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
         </li>
       ))}</ol> : board === null
         ? <button className="aero-button" onClick={()=>{setResult(undefined);retry(i=>i+1)}}>Rangliste neu laden</button>
-        : <p role="status">{scores ? 'Der erste Platz ist noch frei.' : 'Lade Rangliste …'}</p>}
+        : <p role="status">{!scores ? 'Lade Rangliste …' : account ? 'Noch keine öffentliche 1v1-Zeit.' : 'Der erste Platz ist noch frei.'}</p>}
     </div>
     <Link className="sr-lights" to={'/start?distance='+distance}>
       <span className="sr-lamps" aria-hidden><i/><i/><i/></span>

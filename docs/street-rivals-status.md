@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V258 · Streckenvorschau · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V259 · Öffentliche Zeiten und Vergleiche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V258
+## Aktueller Prüfstand V259
+
+[Öffentliche Zeiten und Vergleiche](street-qa.md#öffentliche-zeiten-und-vergleiche-ab-v259) erklärt die leere 1v1-Liste und hält die Gegnerwahl beim Vor- und Zurückgehen an die aktuelle Sitzung gebunden.
+
+## V258
 
 [Streckenvorschau](street-qa.md#streckenvorschau-ab-v258) vergrößert den Verlauf eines einzelnen Treffers und trennt im Querformat den Coach von der Suche.
 

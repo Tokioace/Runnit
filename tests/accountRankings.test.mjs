@@ -67,7 +67,8 @@ test('unlisted viewers and unavailable rivals never receive a fabricated compari
   assert.match(stale,/nicht mehr verfügbar/)
   assert.doesNotMatch(stale,/Direkter Zeitvergleich|Gleichstand/)
   const empty=render(h(RankedResults,{board:{scores:[]},distance:50,compare:()=>{}}))
-  assert.match(empty,/Hol dir Platz 1/)
+  assert.match(empty,/Noch keine öffentliche Zeit über 50 m/)
+  assert.doesNotMatch(empty,/Platz 1|Dein Rang|Profil ist privat/)
   assert.match(empty,/\/map\?distance=50/)
 })
 
