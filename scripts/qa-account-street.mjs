@@ -2,6 +2,7 @@
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -140,6 +141,8 @@ try {
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
   assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
   await page.locator('.sr-action .aero-cta').click()
+  await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
+  await checkInPageChoices(page,[['Sprintdistanz',0],['Sprintdistanz',1],['Rennmodus',1],['Rennmodus',0]])
   const cdp=await context.newCDPSession(page)
   const obscured=[]
   for(const mode of ['solo','ghost','live']){

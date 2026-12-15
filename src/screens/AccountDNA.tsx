@@ -88,7 +88,7 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
     notify('');
     const next = new URLSearchParams(query);
     next.set(key,value);
-    update(next,{replace:true,preventScrollReset:true});
+    update(next,{replace:true,preventScrollReset:true,state:{inPageChoice:true}});
   }
   const distances = <div className="soc-tabs aero-glass" role="group" aria-label="Sprintdistanz">
     {SPRINT_DISTANCES.map(d=><button key={d} aria-pressed={d===distance} onClick={()=>select('distance',String(d))}>{d} m</button>)}

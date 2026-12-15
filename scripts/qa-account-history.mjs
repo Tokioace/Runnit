@@ -1,5 +1,6 @@
 // node scripts/qa-account-history.mjs dist /tmp/account-history
 // Regular app, synthetic accounts and history. Only asset and scoped history reads.
+import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { access, mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -259,6 +260,7 @@ try{
     assert.equal(await trainingLinks.count(),8)
     assert.match(await trainingLinks.nth(2).innerText(),/8,123 s/)
     assert.match(await trainingLinks.nth(3).innerText(),/8,124 s/)
+    await checkInPageChoices(page,[['Profilansicht',1],['Sprintdistanz',1],['Profilansicht',2]])
     await capture('dna-history')
     await trainingLinks.nth(3).click()
     await opened(/8,124 s/)

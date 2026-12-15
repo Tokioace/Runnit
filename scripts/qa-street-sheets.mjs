@@ -30,13 +30,6 @@ try{
       return canvas.toDataURL('image/webp',.86).split(',')[1]
     },{sources,width})
     await writeFile(resolve(root,name+'.webp'),Buffer.from(result,'base64'))
-    // A small inline preview for reviewers who can read the CI job but
-    // cannot open its archive. Keep the full PNGs in the review artifact.
-    if(process.env.STREET_QA_INLINE===name && result.length<175000){
-      console.log('::group::Synthetic '+name+' WebP preview')
-      for(const part of result.match(/.{1,4000}/g))console.log('preview-'+name+' '+part)
-      console.log('::endgroup::')
-    }
   }
   await sheet('finish',['training/history-ghost-finish-390','training/route-card-390','training/history-ghost-finish-insets-390','training/route-card-320'],222)
   await sheet('account',['account/account-profile','account/account-creator'],240)

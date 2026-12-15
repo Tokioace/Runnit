@@ -287,12 +287,12 @@ export function SprintMenu({userId,sessionSignal,preview}:{
             <img className="sr-mode-art" key={mode.id} alt="" src={'/street/'+mode.art+'.webp'}/>
             <h2 className="aero-title">{mode.title}</h2>
             <SprintNumber distance={distance}/>
-            <SprintPicker distance={distance} select={d => setParams({distance:String(d),mode:mode.id},{replace:true})}/>
+            <SprintPicker distance={distance} select={d => setParams({distance:String(d),mode:mode.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}})}/>
           </div>
           <div className="sr-race-setup">
             <h2 className="sr-only">Rennmodus</h2>
             <div className="sr-race-picks" role="group" aria-label="Rennmodus">
-              {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => setParams({distance:String(distance),mode:m.id},{replace:true})}>
+              {modes.map(m => <button key={m.id} aria-pressed={mode===m} onClick={() => setParams({distance:String(distance),mode:m.id},{replace:true,preventScrollReset:true,state:{inPageChoice:true}})}>
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>

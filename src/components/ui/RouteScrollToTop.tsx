@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { resetPageScrollToTop } from '../../lib/pageScroll';
 
 /**
@@ -14,13 +14,19 @@ import { resetPageScrollToTop } from '../../lib/pageScroll';
  * to the open iPhone PWA from another app.
  */
 export default function RouteScrollToTop() {
-  const { pathname, key: entry } = useLocation();
+  const { pathname, key: entry, state } = useLocation();
+  const navigation = useNavigationType();
   // Street manages its own in-page sprint choice and history row anchors.
   // A location-state replacement must not reset those again on the next frame.
   const inPage = import.meta.env.MODE === 'street' && (pathname === '/races' || pathname === '/stats');
-  const key = inPage ? pathname : entry;
+  // Only explicit in-page choices keep the viewport. Back and forward
+  // are still page entries even if their history state includes this flag.
+  const choice = import.meta.env.MODE !== 'street' && navigation === 'REPLACE' &&
+    (pathname === '/races' || pathname === '/dna') && state?.inPageChoice === true;
+  const key = choice ? null : inPage ? pathname : entry;
 
   useLayoutEffect(() => {
+    if (key === null) return;
     const reset = () => resetPageScrollToTop(window, document);
     reset();
     const frame = window.requestAnimationFrame(reset);

@@ -8,6 +8,9 @@ on:
       - 'public/street/**'
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-street-sheets.mjs'
+      - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-account-history.mjs'
+      - 'scripts/qa-in-page-choice.mjs'
       - 'scripts/qa-ios-session-upgrade.mjs'
       - 'scripts/ios-*.ts'
       - 'scripts/instrument-ios-951.py'
@@ -85,11 +88,12 @@ jobs:
         working-directory: candidate
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
-          STREET_QA_INLINE: finish
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account
           node scripts/qa-route-training.mjs dist ../screens/training
+          node scripts/qa-account-street.mjs dist ../screens/menus
+          node scripts/qa-account-history.mjs dist ../screens/history
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -99,6 +103,8 @@ jobs:
           if-no-files-found: error
           path: |
             screens/*.webp
+            screens/menus/races-*.png
+            screens/history/dna-history-*.png
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png

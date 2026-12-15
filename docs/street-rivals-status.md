@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V252 · Zielansicht und Zeitkarte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V253 · Stabile Sprint- und DNA-Auswahl · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V252
+## Aktueller Prüfstand V253
+
+[Stabile Sprint- und DNA-Auswahl](street-qa.md#stabile-sprint--und-dna-auswahl-ab-v253) erhält Scrollposition und Tastaturfokus beim Wechsel der Distanz, des Rennmodus oder der persönlichen Ansicht.
+
+## V252
 
 [Zielansicht und Zeitkarte](street-qa.md#zielansicht-und-zeitkarte-ab-v252) nutzt die verfügbare Höhe im Hochformat bis zum sicheren unteren Rand. Die Zeitkarte zeigt beide Hände und hebt den Trainingshinweis hervor.
 
