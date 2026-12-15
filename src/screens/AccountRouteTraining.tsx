@@ -22,6 +22,7 @@ import { useRaceCoach } from '../street/motion/useRaceCoach';
 import { readPosition } from '../street/position';
 import RouteTitle from '../street/RouteTitle';
 import RouteTrace from '../street/RouteTrace';
+import { FinishHero } from '../street/ui/FinishBoard';
 import { CoursePreview } from '../street/ui/RacePreview';
 import '../styles/accountRouteTraining.css';
 
@@ -237,6 +238,34 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   }
 
   if (sessionSignal.aborted) return null;
+  // Use the V172 finish artwork without implying a verified race, rank or win.
+  // The result is the observed finish fix, never an extrapolated crossing time.
+  if (done && state?.elapsedMs != null) return <section className="st-stack rt-run account-training" data-phase="finished">
+    <header className="rt-venue">
+      <span className="rt-self"><Runner userId={userId} portrait/></span>
+      <RouteTitle name={course.name} kicker="STREET ROUTES"/>
+    </header>
+    <div className="st-result">
+      <FinishHero mode="Training" distance={course.meters} label="Ohne Wertung"
+        time={formatRaceClock(state.elapsedMs)} heading="Im Ziel" win={false} compared={false} focus="GPS-Schätzung"/>
+    </div>
+    <div className="st-box aero-glass rt-finish-summary">
+      <div className="rt-finish-course">
+        <RouteTrace path={course.points} progress={state.distanceM} preview/>
+        <dl>
+          <div><dt><Flag size={16} aria-hidden/>Distanz</dt><dd>{km(state.distanceM)}</dd></div>
+          {state.accuracyM != null && <div><dt><Satellite size={16} aria-hidden/>Letzter Fix</dt><dd>± {Math.ceil(state.accuracyM)} m</dd></div>}
+          {opponent && <div className="rt-comparison"><dt><Ghost size={16} aria-hidden/>Ghost</dt><dd>{formatRaceClock(opponent.ms)}</dd></div>}
+        </dl>
+      </div>
+      <p role="status">Zeit bis zum letzten Messpunkt. {recorded
+        ? <span>Training gemerkt · EXPLORER für diese Sitzung.</span>
+        : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
+      <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
+      <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
+    </div>
+  </section>;
+
   return <section className="st-stack rt-run account-training" data-phase={phase} data-best={!!best||undefined}>
     <header className="rt-venue">
       {!busy && !done && <Link className="aero-glass rt-back" aria-label="Zur Strecke" to={back} replace><ArrowLeft size={21}/></Link>}
@@ -252,10 +281,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
       {!busy && <CoursePreview path={course.points} distance={course.meters} userId={userId}/>}
     </div>}
     <div className="st-box aero-glass">
-      {running || done ? <>
+      {running ? <>
         <div className="rt-telemetry">
-          <small className="rt-live-label">{done?'ZIEL · TRAINING':'LIVE · TRAINING'}</small>
-          <span data-ready={gps}><Satellite size={16} aria-hidden/>{gps?(done?'Letzter Fix ± ':'GPS ± ')+Math.ceil(state.accuracyM)+' m':'GPS wartet'}</span>
+          <small className="rt-live-label">LIVE · TRAINING</small>
+          <span data-ready={gps}><Satellite size={16} aria-hidden/>{gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS wartet'}</span>
         </div>
         <b className="rt-clock" role="timer" data-long={state.elapsedMs>=5_999_995||undefined}>{formatRaceClock(state.elapsedMs)}</b>
         <div className="rt-live-trace" data-stale={!gps||undefined}>
@@ -266,20 +295,11 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
             <span><small>Noch</small>{km(remaining)}</span>
           </div>
         </div>
-        {running && gps && opponent && <strong className="rt-gap rt-ghost">
+        {gps && opponent && <strong className="rt-gap rt-ghost">
           <span>Ghost</span>
           {ghostM == null?'im Ziel':!resolved?'Abstand unklar':gap<0?'Etwa '+km(-gap)+' zurück':'Etwa '+km(gap)+' vorn'}
         </strong>}
-        {done && opponent && <strong className="rt-gap rt-comparison">
-          <span>Ghost</span>{formatRaceClock(opponent.ms)}
-        </strong>}
-        {done ? <>
-          <p role="status">{state.notice} GPS-Schätzung bis zum letzten Messpunkt. {recorded
-            ? <span>Training gemerkt · EXPLORER für diese Sitzung.</span>
-            : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
-          <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
-          <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
-        </> : <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>}
+        <small className="rt-screen">{!gps?'Letzter Messstand · Warte auf GPS':wake==='held'?'Display bleibt an · Blick auf die Strecke':'Display aktiv lassen · Nicht sperren'}</small>
       </> : busy ? <>
         <p className="rt-consent">Privates Training · Automatischer Start bei A</p>
         <div className={'rt-gps '+(gps?'ready':'')}>

@@ -659,3 +659,11 @@ Die bestehende Katalogabfrage prüft jetzt auch `public.shared_courses(text,uuid
 Nur im zurückgerollten Teilupgrade mit synthetischen Konten wird eine private Strecke unter einem eigenen Link veröffentlicht. Eine fremde Sitzung muss scheitern. Nach jeder der drei Meldungen zu Chat oder Crew müssen der direkte Zugriff und die Sichtbarkeit in der Liste entfallen, während der Eintrag des Eigentümers erhalten bleibt. Die separate Probe zur Kontolöschung prüft vorab Meldung, Version, Eigentümer und verknüpften Schlüssel. Nachher muss nur der anonymisierte Sperrwert des Links bleiben. Die Prüfung des historischen Duellergebnisses bleibt bestehen. Kein Einbau in das auslieferbare SQL-Paket.
 
 35 lokale Generatortests bestanden. Die Ausführung des kombinierten SQL in PostgreSQL 17 mit PostGIS ist separat über GitHub nachzuweisen. [GitHub-Prüfstand V247](https://github.com/Tokioace/Runnit/commit/779903def65f1d96f4de79234fbb7ca921ec9e7b) mit fünf erfolgreichen Workflows.
+
+## Trainingsziel in Street Routes ab V249
+
+[Vorher, erster Entwurf und finale Ansicht](review/v249-training.webp) bei 390 px. Die Markierungen A und B oder A/B verdeutlichen die Laufrichtung. Der Streckenausschnitt zeigt ausschließlich den geplanten Verlauf. Die Zeit endet wie zuvor beim letzten akzeptierten Messpunkt. Die Genauigkeitsangabe bezieht sich auf diesen Standort. Weder Rang noch Sieg werden daraus abgeleitet. [Vergleich mit dem eigenen Ghost bei 320 und 390 px](review/v249-ghost.webp). Der zweite Lauf ohne Einwilligung überschreibt den gespeicherten Ghost nicht.
+
+Zehn synthetische Trainingsszenarien im regulären Chromium-Einstieg bestanden. Beide Zielaktionen sind bei 320, 390, 440 und 844 px vollständig sichtbar und antippbar. „Noch einmal“ kehrt ohne neue GPS-Anforderung zur Startprüfung zurück. Die Einwilligung zur Speicherung und die Sicherheitsbestätigung sind zurückgesetzt. Beide Builds, TypeScript, 2.140 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Messabnahme im Feld.
+
+[PostGIS-Lauf zu V248](https://github.com/Tokioace/Runnit/actions/runs/49427765061/job/152144556546) bestätigt die 16 Signaturen mit Negativkontrollen, das gemeinsame Teilupgrade, Sperren, getrennte Moderation, Entfernung des synthetischen Gegenkontos und vollständiges Zurückrollen. Alle fünf PR-Workflows waren erfolgreich.

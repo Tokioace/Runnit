@@ -154,6 +154,26 @@ try {
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
     }
+    async function result(name,time) {
+      const hero=panel.locator('.st-result header')
+      assert.equal(await hero.locator('.st-verdict b').textContent(),time)
+      assert.match(await hero.textContent(),/Ohne Wertung.*Im Ziel.*GPS-Schätzung/)
+      assert.equal(await panel.locator('.st-record,.st-race-pair,.st-standing,[data-podium]').count(),0)
+      assert.equal(await panel.getByRole('img',{name:/Streckenverlauf · Von Start A bis Ziel B/}).count(),1)
+      assert.equal(await panel.locator('.rt-finish-course dt').filter({hasText:'Letzter Fix'}).count(),1)
+      for (const [width,height] of [[320,568],[844,390],[440,956],[390,844]]) {
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await capture(name)
+        for (const control of [back,button('Noch einmal')]) {
+          assert.ok(await control.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && box.top>=0 && box.bottom<=innerHeight &&
+              [box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          }),name+' action clipped at '+width)
+        }
+      }
+    }
     async function detail(){
       const before=reads
       await back.click()
@@ -349,7 +369,8 @@ try {
       await phase(completes?'finished':'error')
       assert.equal((await calls()).watch,1)
       assert.deepEqual((await calls()).clear,[0])
-      await capture(scenario)
+      if(completes)await result(scenario,history?'0:18,00':'0:12,00')
+      else await capture(scenario)
     }
     const expected=scenario==='duel'?['identity','duel']:scenario==='missing-slot'?[...preflight,'probe']:
       [...preflight,'probe','claim',...(['finish','history','renew-denied'].includes(scenario)?['renew']:[]),'release']
@@ -358,6 +379,15 @@ try {
     await page.clock.fastForward(61000)
     assert.deepEqual(checks,expected)
     await noStorage()
+    if(scenario==='finish'){
+      await button('Noch einmal').click()
+      await phase('idle')
+      assert.equal(await safety.isChecked(),false)
+      assert.equal(await remember.isChecked(),false)
+      assert.equal(await start.isDisabled(),true)
+      assert.equal(await panel.locator('.st-result').count(),0)
+      assert.equal((await calls()).watch,1)
+    }
     await detail()
     assert.deepEqual(checks,expected,'Unexpected slot request after leaving training')
     if(history){
@@ -415,11 +445,10 @@ try {
         }
       }
       await phase('finished')
-      assert.equal(await panel.locator('.rt-clock').textContent(),'0:10,80')
       assert.equal((await panel.textContent()).includes(saved),false)
       assert.deepEqual((await calls()).clear,[0,0])
       assert.equal(await panel.locator('.rt-comparison').textContent(),'Ghost0:18,00')
-      await capture('history-ghost-finish')
+      await result('history-ghost-finish','0:10,80')
       if(checks.at(-1)!=='release')await page.waitForRequest(sent('release'))
       await page.clock.fastForward(61000)
       await detail()
