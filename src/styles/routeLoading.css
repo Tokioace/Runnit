@@ -2,7 +2,8 @@
 .aero-page.run-loading {
   display:grid;place-items:center;
   background:
-    linear-gradient(162deg,#06478315,#0325488a 42%,#011736eb 85%),
+    radial-gradient(ellipse 340px 150px at 50% 55%,#001633ed,transparent),
+    linear-gradient(#0647830a,#03254840 35%,#011736aa 63%,#011736d6),
     url('/street/riverside.webp') center / cover,#074477;
 }
 .aero-page.run-loading:not([data-menu]) {
@@ -10,21 +11,22 @@
 }
 .run-loading-center {
   display:grid;justify-items:center;width:min(100%,360px);gap:17px;
+  /* Keep the skyline and vanishing point clear above the logo. */
+  padding-top:clamp(0px,22dvh - 42px,162px);
   text-align:center;color:white;font:italic 750 1rem/1.3 var(--aero-font);
   text-shadow:0 1px 4px #001731;
 }
 .run-loading-center .sr-wordmark {width:min(84%,298px)}
 .run-loading-track {
   width:68%;height:7px;overflow:hidden;transform:skewX(-24deg);
-  border-block:1px solid #adfaffaa;background:#051e42;
+  border-block:1px solid #adfaffaa;background:linear-gradient(90deg,#051e42,#0574a8,#051e42);
+  box-shadow:0 0 13px #05bdff85;
 }
 .run-loading-track::before {
   content:"";display:block;width:40%;height:100%;margin:auto;
   background:linear-gradient(90deg,#00c2ff,var(--aero-cyan) 36%,white 66%,var(--aero-lime));
 }
 @media (prefers-reduced-motion:no-preference) {
-  .run-loading-center {animation:run-loading-enter .18s ease-out}
-  .run-loading-track::before {animation:run-loading-pass 1.15s ease-in-out infinite}
-  @keyframes run-loading-enter {from{opacity:0;transform:translateY(5px)}}
-  @keyframes run-loading-pass {from{transform:translateX(-180%)}to{transform:translateX(180%)}}
+  .run-loading-track::before {animation:run-loading-pass 1.15s ease-in-out 4}
+  @keyframes run-loading-pass {from{transform:translateX(-110%)}to{transform:translateX(110%)}}
 }

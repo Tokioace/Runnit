@@ -1,14 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V262 · Kompatibilität im regulären Client · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V263 · Übergang ins Sprintmenü · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V262
+## Aktueller Prüfstand V263
+
+[Übergang ins Sprintmenü](street-qa.md#übergang-ins-sprintmenü-ab-v263) mit sofort sichtbarem Ziel und ruhigem Logo. Die unabhängige Prüfung hat bei verzögertem Laden zwei falsche Sprintziele und einen Fokusverlust gefunden. Reproduktion und Vergleichsbilder sind dokumentiert.
+
+## V262
 
 [Kompatibilität im regulären Client](street-qa.md#kompatibilität-im-regulären-client-ab-v262) prüft das tatsächlich vom Supabase-SDK gesendete 60-m-Merkmal. Der nächste Simulatorlauf soll dieselbe Prüfung im gebauten Kandidaten ausführen. Keine Änderung an der aktiven Datenbank.
 
-Zuletzt bestätigter GitHub-Stand ist V258 bei `4ed92fb3`. V259 bis V262 liegen beim Erstellen dieser Übergabe lokal vor. Nach Wiederherstellung der Verbindung zuerst den PR-Stand und die Vorfahren vergleichen. Anschließend die offenen Änderungen auf dem Experiment-Branch sichern und die Browserprüfung einschließlich der beiden Menüaufnahmen auswerten. Der nächste iOS-Lauf bleibt bis zum Nachweis aller Freigabekriterien unsigniert.
+V259 bis V262 sind in PR #914 bei `cf2717a2` gesichert. Alle sechs PR-Prüfungen waren erfolgreich. [iOS-Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49496975337) ohne Live-Zugang und Upload gestartet.
 
 ## V261
 

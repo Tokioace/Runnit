@@ -162,6 +162,7 @@ try {
   try{
     await page.locator('.sr-action .aero-cta').click()
     await waiting.waitFor()
+    assert.equal(await waiting.locator('p').innerText(),'Sprint wird geladen …')
     assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot/)
     assert.equal(await page.locator('.aero-dock [aria-current=page]').getAttribute('aria-label'),'Rennen')
     assert.equal(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length),0)
@@ -188,12 +189,19 @@ try {
     await page.evaluate(()=>{
       window.dockEntries=[]
       document.addEventListener('animationstart',event=>{
-        if(!event.pseudoElement&&event.target.matches('.aero-dock a[aria-label=Rennen][aria-current=page]'))
+        if(!event.pseudoElement&&event.target.matches('.aero-dock a[aria-label=Rennen][aria-current=page], .run-loading, .run-loading *'))
           window.dockEntries.push(event.animationName)
       })
     })
     await page.locator('.sr-action .aero-cta').click()
     await waiting.waitFor()
+    assert.ok(await waiting.locator('.run-loading-center').evaluate(el=>{
+      const style=getComputedStyle(el)
+      const bounds=el.getBoundingClientRect()
+      return style.opacity==='1' && style.transform==='none' &&
+        bounds.bottom<document.querySelector('.aero-dock').getBoundingClientRect().top &&
+        getComputedStyle(el.querySelector('.run-loading-track'),'::before').animationName==='run-loading-pass'
+    }),'The loading label must be steady and immediately readable with motion enabled')
     loadingTab=await dockPosition()
     assert.ok(loadingTab.hit && loadingTab.stationary && loadingTab.height>=44 && loadingTab.width>=44)
     await page.screenshot({path:resolve(output,'dock-loading.png')})
@@ -204,7 +212,7 @@ try {
   await page.screenshot({path:resolve(output,'dock-ready.png')})
   const entries=await page.evaluate(()=>window.dockEntries)
   console.log('Dock transition',JSON.stringify({entries,loadingTab,loadedTab}))
-  assert.deepEqual(entries,[],'The active tab must not animate on mount')
+  assert.deepEqual(entries,[],'The active tab, logo and message must stay still on mount')
   assert.deepEqual(loadedTab,loadingTab,'The race target moved during the module handoff')
   await page.emulateMedia({reducedMotion:'reduce'})
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})

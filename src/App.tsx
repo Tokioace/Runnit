@@ -101,10 +101,22 @@ function AppLoadingScreen({ message, menu = false }: { message: string; menu?: b
 
 // Keep ordinary menus navigable while their code loads. The auth gate,
 // intro, live races and map flows must never inherit this dock.
-function loadingMenu(path: string, search: string) {
-  if (!['/races','/routes','/rivals','/leaderboard','/profile','/runner','/settings','/stats','/dna'].includes(path)) return false;
+const loadingMessages = new Map([
+  ['/races', 'Sprint wird geladen …'],
+  ['/routes', 'Street Routes werden geladen …'],
+  ['/rivals', 'Rivalen werden geladen …'],
+  ['/leaderboard', 'Rangliste wird geladen …'],
+  ['/profile', 'Profil wird geladen …'],
+  ['/runner', 'Runner Creator wird geladen …'],
+  ['/settings', 'Einstellungen werden geladen …'],
+  ['/stats', 'Deine Rennen werden geladen …'],
+  ['/dna', 'Runner DNA wird geladen …'],
+]);
+
+function loadingMenu(pathname: string, search: string) {
   const query = new URLSearchParams(search);
-  return !query.has('run') && query.get('classic') !== '1' && query.get('distance') !== '75';
+  return !query.has('run') && query.get('classic') !== '1' && query.get('distance') !== '75'
+    ? loadingMessages.get(pathname) : undefined;
 }
 
 // React runs this only when the primary Suspense tree has committed.
@@ -255,9 +267,10 @@ export default function App() {
     );
   }
 
+  const loadingMessage = loadingMenu(location.pathname, location.search);
   return (
     <div className="dark">
-      <Suspense key={location.pathname} fallback={<AppLoadingScreen message="Ansicht wird geladen …" menu={loadingMenu(location.pathname, location.search)} />}>
+      <Suspense key={location.pathname} fallback={<AppLoadingScreen message={loadingMessage ?? 'Ansicht wird geladen …'} menu={Boolean(loadingMessage)} />}>
         <RouteReady onReady={setReadyRoute}/>
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
