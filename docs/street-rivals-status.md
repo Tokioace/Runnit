@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V267 · 1v1-Ergebnis ohne Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V268 · Rangliste in der iOS-Probe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V267
+## Aktueller Prüfstand V268
+
+[Rangliste in der iOS-Probe](street-qa.md#rangliste-in-der-ios-probe-ab-v268). Der Browsertest mit der isolierten Simulatoranbindung erreicht über die normale Navigation die vollständige Rangliste bei 60 m. V267 ist in PR #914 bei `31ffda22` mit sechs grünen Prüfungen gesichert. Der letzte belegte iOS-Simulatorlauf betrifft V262.
+
+## V267
 
 [1v1-Ergebnis ohne Replay](street-qa.md#1v1-ergebnis-ohne-replay-ab-v267) nutzt den verfügbaren Platz für das Zielfoto, die beiden Zeiten und die Aktionen. Die sechs PR-Prüfungen für V266 bei `a991857a` einschließlich der [Wiederaufnahme im Browser](https://github.com/Tokioace/Runnit/actions/runs/49501751809) sind grün.
 

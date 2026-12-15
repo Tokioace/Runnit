@@ -14,7 +14,7 @@ const marker = complete.slice(complete.indexOf('private func writeAccountMarker'
 test('account protocol is absent outside Debug simulator and cannot mix with any guest smoke flags', () => {
   for (const swift of [vault, sensor]) {
     const outside = swift.replace(/#if DEBUG && targetEnvironment\(simulator\)[\s\S]*?#endif/g, '');
-    assert.doesNotMatch(outside, /RUNNIT_SMOKE_ACCOUNT|accountMode|accountStep|account-(verify|home|profile|sprint|routes|creator|exit)|runnit-ios-account/);
+    assert.doesNotMatch(outside, /RUNNIT_SMOKE_ACCOUNT|accountMode|accountStep|account-(verify|home|profile|sprint|routes|rankings|creator|exit)|runnit-ios-account/);
   }
   const nonce = vault.slice(vault.indexOf('static func nonce()'));
   assert.match(nonce, /if let mode = accountMode[\s\S]*guard mode == "verify" \|\| mode == "restore",\s+environment\["RUNNIT_SMOKE_DENIED"\] == nil,\s+environment\["RUNNIT_SMOKE_UPGRADE_951"\] == nil else \{ return nil \}/);
@@ -35,7 +35,7 @@ test('exact bundled paths, no fragments, sprint-only query and active foreground
   }
   assert.match(complete, /UIApplication.shared.applicationState == \.active,\s+let page = RunnitPreviewSmoke.localPage\(bridge\?\.webView\?\.url\)/);
   assert.match(complete, /guard page.fragment == nil, page.query == nil \|\| surface == "account-sprint"/);
-  for (const [surface, path] of [['verify','home'], ['home', 'home'], ['sprint', 'races'], ['routes', 'routes'], ['profile', 'profile'], ['creator','runner']]) {
+  for (const [surface, path] of [['verify','home'], ['home', 'home'], ['sprint', 'races'], ['routes', 'routes'], ['rankings', 'leaderboard'], ['profile', 'profile'], ['creator','runner']]) {
     assert.ok(complete.includes('case "account-' + surface + '": return page.percentEncodedPath == "/' + path + '"'));
   }
   assert.match(marker, /private func waitForAccountCapture[\s\S]*?guard accountPage\(surface\)[\s\S]*?fileExists\(atPath: ack.path\)[\s\S]*?accountStep = next\s+call.resolve\(\)/);
@@ -43,7 +43,7 @@ test('exact bundled paths, no fragments, sprint-only query and active foreground
 
 test('process-wide ordered markers close during capture, reject stale files and carry only schema, nonce and surface', () => {
   assert.match(vault, /@MainActor static var accountStep = 0/);
-  assert.match(marker, /mode == "verify" \? \["account-verify"\] :\s+\["account-home", "account-sprint", "account-routes", "account-profile", "account-creator", "account-exit"\]/);
+  assert.match(marker, /mode == "verify" \? \["account-verify"\] :\s+\["account-home", "account-sprint", "account-routes", "account-rankings", "account-profile", "account-creator", "account-exit"\]/);
   assert.match(marker, /guard order.indices.contains\(step\), order\[step\] == surface, accountPage\(surface\)[\s\S]*?accountStep = -1[\s\S]*?let prefix = "runnit-smoke-" \+ nonce \+ "-" \+ surface/);
   assert.match(marker, /!FileManager.default.fileExists\(atPath: file.path\), !FileManager.default.fileExists\(atPath: ack.path\)/);
   assert.match(marker, /let marker = \["schema": "runnit-ios-account-v1", "nonce": nonce, "surface": surface\]\s+let data = try JSONSerialization.data\(withJSONObject: marker\)\s+try data.write\(to: file, options: .atomic\)/);

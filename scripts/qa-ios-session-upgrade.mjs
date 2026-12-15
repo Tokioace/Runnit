@@ -26,7 +26,7 @@ try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
   for(const [phase,expected] of [
     ['951',['legacy']],['upgrade',['intro','home','denied']],
-    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-profile','account-creator','account-exit']]
+    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator','account-exit']]
   ]){
     const page=await ctx.newPage()
     if(phase==='restore'){
@@ -117,6 +117,15 @@ try{
           const box=await course.boundingBox()
           const dock=await page.locator('.aero-base').boundingBox()
           assert.ok(box && dock && box.y+box.height<=dock.y)
+        }
+        if(label==='account-rankings'){
+          assert.equal(new URL(page.url()).pathname,'/leaderboard')
+          const board=page.locator('.account-rankings')
+          assert.equal(await board.locator('.soc-tabs button[aria-pressed=true]').textContent(),'60 m')
+          assert.equal(await board.locator('.soc-line[data-rank] bdi').textContent(),'NeonRush')
+          assert.equal(await board.locator('.soc-line[data-rank] strong').textContent(),'8,42 s')
+          assert.equal(await board.locator('.ranking-tools a,.soc-board-lock').count(),4)
+          assert.doesNotMatch(await board.innerText(),/AeroPilot|Dein Rang|75 m/)
         }
         if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
         if(label==='account-creator'){

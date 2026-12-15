@@ -4,12 +4,12 @@ import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation } from '../src/lib/nativePreviewSmoke.ts';
-import { assertOfflineAccount } from './ios-candidate-transport.ts';
+import { assertOfflineAccount, hasFullBoard } from './ios-candidate-transport.ts';
 
 const accountId='00000000-0000-4000-8000-000000000953';
 const key='sb-runnit-preview-auth-token';
 type Bridge=Parameters<typeof runPreviewSmoke>[0];
-type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-profile'|'account-creator'|'account-exit';
+type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-rankings'|'account-profile'|'account-creator'|'account-exit';
 const failure=()=>new Error('Offline account evidence unavailable');
 const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
 
@@ -78,6 +78,21 @@ export async function startAccountSmoke():Promise<void>{
       return location.pathname==='/routes' && !!art?.complete && art.naturalWidth>0 &&
         !!ready('.rt-actions a[href="/routes?create=1"]') && !!ready('a.rt-discover[href="/routes?discover=1"]') &&
         !!course.textContent?.includes('Aero Park') && course.textContent.includes('eigene Version');
+    }
+    if(surface==='account-rankings'){
+      const board=document.querySelector('.account-rankings');
+      const row=ready('.account-rankings .soc-row .soc-line[data-rank="1"]');
+      const dock=document.querySelector('.aero-dock');
+      if(!hasFullBoard() || !row || !dock || row.getBoundingClientRect().bottom>dock.getBoundingClientRect().top)return false;
+      const privacy=ready('.ranking-tools a[href="/profile?classic=1&privacy=ranking&distance=60"]');
+      return location.pathname==='/leaderboard' && !location.search && !!board &&
+        !!ready('.aero-dock a[aria-current="page"][href="/leaderboard"]') &&
+        board.querySelector('.soc-tabs button[aria-pressed=true]')?.textContent==='60 m' &&
+        board.querySelectorAll('.soc-row').length===1 && row.querySelector('bdi')?.textContent==='NeonRush' &&
+        row.querySelector('strong')?.textContent==='8,42 s' &&
+        !board.querySelector('.soc-earned,.soc-standing,.soc-match,.ranking-retry,.soc-rank-loading') &&
+        !board.textContent?.includes('AeroPilot') && !!privacy &&
+        !!ready('.soc-results a.soc-board-lock[href="/profile?classic=1&privacy=ranking&distance=60"]');
     }
     if(surface==='account-creator'){
       const preview=document.querySelector('svg.kit-model') ?? document.querySelector('canvas.kit-canvas');
@@ -167,6 +182,8 @@ export async function startAccountSmoke():Promise<void>{
   await marker('account-sprint');
   (await until(()=>ready('.sr-race-tabs a[href="/routes"]'))).click();
   await marker('account-routes');
+  (await until(()=>ready('.aero-dock a[href="/leaderboard"]'))).click();
+  await marker('account-rankings');
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
   await marker('account-profile');
   const openCreator=async()=>{(await until(()=>ready('.st-entry a[href="/runner"]'))).click();};

@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {accountDispatch,withAccountSimulator} from '../scripts/build-ios-account-simulator.mjs'
 
 const sha='d'.repeat(40)
@@ -29,13 +30,16 @@ test('the offline overlay blocks remote traffic, keeps native storage, and resto
   const root=mkdtempSync(join(tmpdir(),'runnit-sim-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   mkdirSync(join(root,'src/lib'),{recursive:true})
-  const files=['index.html','src/lib/supabaseClient.ts','src/main.tsx']
+  mkdirSync(join(root,'scripts'))
+  const files=['index.html','src/lib/supabaseClient.ts','src/main.tsx','scripts/ios-offline-account.ts']
   const originals=files.map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'))
   files.forEach((name,i)=>writeFileSync(join(root,name),originals[i]))
   const read=()=>files.map(f=>readFileSync(join(root,f),'utf8'))
   for(const fail of [false,true]){
     const build=()=>withAccountSimulator(root,()=>{
-      const [html,client,entry]=read()
+      const [html,client,entry,fixture]=read()
+      assert.match(fixture,/signedIn && pathname==='\/rest\/v1\/rpc\/list_beta_runnit_records'/)
+      assert.match(fixture,/NeonRush/)
       assert.ok(html.indexOf('Content-Security-Policy')<html.indexOf('<script'))
       assert.match(html,/default-src 'none'; connect-src 'self' capacitor:\/\/localhost;/)
       assert.doesNotMatch(html,/https?:|wss?:|unsafe-eval/)
@@ -54,4 +58,45 @@ test('the offline overlay blocks remote traffic, keeps native storage, and resto
   writeFileSync(join(root,files[2]),'modified')
   assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)
   assert.deepEqual(read().slice(0,2),originals.slice(0,2))
+})
+
+test('only a full 60 m ranking read with the restored synthetic session certifies the candidate',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'runnit-rankings-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  mkdirSync(join(root,'src/lib'),{recursive:true})
+  mkdirSync(join(root,'scripts'))
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
+  for(const file of ['index.html','src/lib/supabaseClient.ts','src/main.tsx','scripts/ios-offline-account.ts'])
+    writeFileSync(join(root,file),read(file))
+  const fixture='ios-offline-account.ts'
+  const candidate='ios-candidate-transport.ts'
+  const load=file=>import(pathToFileURL(join(root,file)).href)
+  withAccountSimulator(root,()=>{
+    writeFileSync(join(root,fixture),readFileSync(join(root,'scripts',fixture)))
+    writeFileSync(join(root,candidate),read('scripts/'+candidate))
+  })
+  const {getOfflineSession}=await load(fixture)
+  const {access_token}=getOfflineSession()
+  const key='preview-not-a-real-key'
+  const request=(client,limit,distance=60,bearer=access_token)=>client.offlineFetch(
+    'https://runnit-preview.invalid/rest/v1/rpc/list_beta_runnit_records',{
+      method:'POST',headers:{apikey:key,authorization:'Bearer '+bearer,
+        'X-Client-Info':'runnit/sprint-60-v1','Content-Type':'application/json'},
+      body:JSON.stringify({p_limit:limit,p_metric:'times',p_distance_m:distance})
+    })
+  const client=await load(candidate)
+  const preview=await (await request(client,3)).json()
+  assert.equal(preview[0].username,'NeonRush')
+  assert.equal(client.hasFullBoard(),false)
+  assert.deepEqual(await (await request(client,100)).json(),preview)
+  client.assertOfflineAccount()
+  assert.equal(client.hasFullBoard(),true)
+  for(const [limit,distance,bearer] of [[100,60,key],[100,75],[100,50],[99,60]]){
+    const isolated=await import(pathToFileURL(join(root,candidate)).href+'?case='+limit+'-'+distance)
+    await assert.rejects(request(isolated,limit,distance,bearer))
+    assert.equal(isolated.hasFullBoard(),false)
+    assert.throws(isolated.assertOfflineAccount)
+  }
+  writeFileSync(join(root,'scripts',fixture),read('scripts/'+fixture)+'\n')
+  assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)
 })

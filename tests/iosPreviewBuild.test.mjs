@@ -104,6 +104,7 @@ accountFixture() (
   if [[ "$stage" == account-verify && "$FAULT" == missing-verify ]]; then exit 0; fi
   if [[ "$stage" == account-sprint && "$FAULT" == wrong-session ]]; then token="$(cat verified)"; fi
   if [[ "$stage" == account-routes && "$FAULT" == skipped-routes ]]; then stage=account-profile; fi
+  if [[ "$stage" == account-rankings && "$FAULT" == skipped-rankings ]]; then stage=account-profile; fi
   if [[ "$stage" == account-profile && "$FAULT" == extra-field ]]; then extra=',"unexpected":"private-data"'; fi
   if [[ "$stage" == account-exit && "$FAULT" == missing-logout ]]; then exit 0; fi
   echo "{\"schema\":\"runnit-ios-account-v1\",\"surface\":\"$stage\",\"nonce\":\"$token\"$extra}" > "$prefix-$stage.json"
@@ -114,7 +115,7 @@ sleep() (
   local token="$(cat restored)"
   local prefix="$PWD/private-device-data-new/Library/Caches/runnit-smoke-$token"
   local previous=account-home next
-  for next in account-sprint account-routes account-profile account-creator account-exit; do
+  for next in account-sprint account-routes account-rankings account-profile account-creator account-exit; do
     [[ -f "$prefix-$previous.captured" && -s "smoke/$previous.png" ]] || exit 0
     if [[ ! -e "$prefix-$next.json" ]]; then
       accountFixture "$next" "$token" "$prefix"
@@ -290,7 +291,7 @@ function simulate({mode='offline',upgrade=true,fault='',old='951',next='952',sou
    writeFileSync(join(previous,'public/upgrade-951-source.json'),JSON.stringify({
      schema:'runnit-ios-upgrade-source-v1',commit:source,webInstrumented:true,
    }));
-   ['intro','home','denied','account-home','account-sprint','account-routes','account-profile','account-creator']
+   ['intro','home','denied','account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator']
      .forEach((name,i)=>writeFileSync(file(name+'.png'),fixturePng(i)));
    writeFileSync(file('spinner.png'),fixturePng(11,true));
    const env={PATH:process.env.PATH,TMPDIR:cwd,GITHUB_SHA:'a'.repeat(40),RUNNIT_SMOKE_MODE:mode,
@@ -356,11 +357,11 @@ test('stale 951 evidence, changed vault installation or invalid later evidence f
  }
 });
 
-test('separate process restarts verify the 951 session and archive before restore, five capture ACKs and logout',()=>{
+test('separate process restarts verify the 951 session and archive before restore, six capture ACKs and logout',()=>{
  const {status,steps,report,evidence}=simulate({account:'1'});
  assert.equal(status,0);
  assert.deepEqual(steps,['created','predecessor','seed','terminated','candidate','denied','v4',
-   'terminated','account-verify','terminated','account-restore','account-home','account-sprint','account-routes','account-profile','account-creator',
+   'terminated','account-verify','terminated','account-restore','account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator',
    'shutdown','delete']);
  assert.equal(report.schema,'runnit-ios-smoke-v4');
  assert.deepEqual(report.screens.map(s=>s.surface),['intro','home','denied']);
@@ -368,15 +369,15 @@ test('separate process restarts verify the 951 session and archive before restor
    'sessionFrom951','sessionRestored','sourceCommit']);
  assert.equal(evidence.commit,'a'.repeat(40));
  assert.equal(evidence.mode,'offline');
- assert.equal(evidence.schema,'runnit-ios-account-v4');
+ assert.equal(evidence.schema,'runnit-ios-account-v5');
  assert.equal(evidence.sourceCommit,pinned951);
  assert.equal(evidence.sessionFrom951,true);
  assert.equal(evidence.archive75,true);
  assert.equal(evidence.sessionRestored,true);
  assert.equal(evidence.logout,true);
- assert.deepEqual(evidence.screens.map(s=>s.surface),['account-home','account-sprint','account-routes','account-profile','account-creator']);
+ assert.deepEqual(evidence.screens.map(s=>s.surface),['account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator']);
  const screens=[...report.screens,...evidence.screens];
- assert.equal(new Set(screens.map(s=>s.sha256)).size,8);
+ assert.equal(new Set(screens.map(s=>s.sha256)).size,9);
  for(const screen of screens){
    assert.deepEqual(Object.keys(screen).sort(),['height','sha256','surface','width']);
    assert.match(screen.sha256,/^[0-9a-f]{64}$/);
@@ -390,7 +391,7 @@ test('the simulator waits for artwork before acknowledging screenshots and rejec
  assert.equal(slow.status,0);
  assert.equal(slow.steps.filter(s=>s==='account-sprint').length,2);
  assert.deepEqual(slow.evidence.screens.map(s=>s.surface),[
-   'account-home','account-sprint','account-routes','account-profile','account-creator'
+   'account-home','account-sprint','account-routes','account-rankings','account-profile','account-creator'
  ]);
  const stuck=simulate({account:'1',fault:'spinner'});
  assert.notEqual(stuck.status,0);
@@ -410,7 +411,7 @@ test('account smoke requires an explicit offline upgrade before simulator creati
 
 test('stale, missing or malformed account evidence cannot overwrite the earlier v4 result',()=>{
  for(const fault of ['stale-verify','missing-verify','lost-after-verify','early','stale-ack','wrong-session',
-   'skipped-routes','extra-field','damaged-vault','missing-logout','duplicate-screen','duplicate-home']){
+   'skipped-routes','skipped-rankings','extra-field','damaged-vault','missing-logout','duplicate-screen','duplicate-home']){
    const {status,steps,report,evidence}=simulate({account:'1',fault});
    assert.notEqual(status,0,fault);
    assert.equal(report.schema,'runnit-ios-smoke-v4',fault);

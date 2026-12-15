@@ -1,5 +1,6 @@
 // Only the manually dispatched offline simulator uses this source overlay.
 // It is absent from regular builds and never uses an external Supabase service.
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -28,7 +29,10 @@ export function withAccountSimulator(root,build) {
     const path=resolve(root,name)
     if(!lstatSync(path).isFile())throw Error('Expected regular source')
     const before=readFileSync(path,'utf8')
-    if(before.split(match).length!==2 || before.includes('ios-offline-account') ||
+    const fixture=name==='scripts/ios-offline-account.ts'
+    if(fixture && createHash('sha256').update(before).digest('hex')!=='33a137c74924add136f3b4de389f33a89412f6cdb53e865d684d9e62f01973f1')
+      throw Error('Unexpected account simulator source')
+    if(before.split(match).length!==2 || (!fixture && before.includes('ios-offline-account')) ||
        before.includes('ios-account-run') || before.includes('ios-candidate-transport') || before.includes('Content-Security-Policy'))
       throw Error('Unexpected account simulator source')
     files.push([path,before,before.replace(match,replacement)])
@@ -38,6 +42,15 @@ export function withAccountSimulator(root,build) {
   files[1][2]+="\nimport { offlineFetch } from '../../scripts/ios-candidate-transport';\n"
   change('src/main.tsx',"import React from 'react'", "import { startAccountSmoke } from '../scripts/ios-account-run'\nimport React from 'react'")
   files[2][2]+='\nvoid startAccountSmoke().catch(()=>{})\n'
+  // Only the disposable candidate can request the full public board. The
+  // same fictional peer appears on Home. No account consent is inferred.
+  const lookup="  if(pathname==='/rest/v1/rpc/list_beta_runnit_records' &&"
+  change('scripts/ios-offline-account.ts',lookup,`  if(signedIn && pathname==='/rest/v1/rpc/list_beta_runnit_records' &&
+     [3,100].some(p_limit=>fields(body,{p_distance_m:60,p_metric:'times',p_limit}))){
+    return Response.json([{rank_position:1,user_id:'10000000-0000-4000-8000-000000000954',
+      username:'NeonRush',metric_value:8420,races_count:1,wins_count:1}]);
+  }
+`+lookup)
   try{
     for(const [path,,after] of files)writeFileSync(path,after)
     build()
