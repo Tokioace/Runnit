@@ -267,8 +267,14 @@ try {
   await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
   assert.equal(await match.count(),0)
   assert.equal(await board.locator('.soc-versus[aria-pressed=true]').count(),0)
-  await versus.click()
-  await match.filter({hasText:'Skyline'}).waitFor()
+  await page.evaluate(()=>{Object.defineProperty(crypto,'randomUUID',{value:undefined,configurable:true})})
+  try {
+    await versus.click()
+    await match.filter({hasText:'Skyline'}).waitFor()
+    assert.match(await page.evaluate(()=>history.state.usr.rankingTicket),/^[0-9a-f]{32}$/)
+  } finally {
+    await page.evaluate(()=>Reflect.deleteProperty(crypto,'randomUUID'))
+  }
 
   // Another board entry for the same distance must not inherit this pick.
   await page.locator('.aero-dock a[href="/leaderboard"]').click()

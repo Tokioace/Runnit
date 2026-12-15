@@ -1,3 +1,4 @@
+import { navigationTicket } from './navigationTicket.ts';
 import type { SprintDistance } from './sprintDistance.ts';
 
 // A comparison belongs to one login and one distance. History may outlive
@@ -6,8 +7,13 @@ type Pick = { ticket: string; viewer: string; distance: SprintDistance; rival: s
 const picks = new WeakMap<AbortSignal, Pick>();
 
 export function rankingSelection(session: AbortSignal, viewer: string, distance: SprintDistance, rival: string) {
-  if (session.aborted || !viewer || !rival || viewer === rival || !globalThis.crypto?.randomUUID) return;
-  const ticket = crypto.randomUUID();
+  if (session.aborted || !viewer || !rival || viewer === rival) return;
+  const ticket = navigationTicket();
+  if (!ticket) {
+    picks.delete(session);
+    // An explicit but unavailable choice is different from a fresh board.
+    return { rankingTicket: null };
+  }
   picks.set(session, { ticket, viewer, distance, rival });
   return { rankingTicket: ticket };
 }

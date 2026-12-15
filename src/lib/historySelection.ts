@@ -1,3 +1,5 @@
+import { navigationTicket } from './navigationTicket.ts';
+
 // Keep the row identity out of the URL and the browser's persistent history.
 // A navigation hint is valid only for this login and its most recent click.
 type Hint={ticket:string;mode:string;id:string};
@@ -5,7 +7,11 @@ const hints=new WeakMap<AbortSignal,Hint>();
 
 export function historySelection(session:AbortSignal,mode:string,id:string) {
   if(session.aborted || !id || (mode!=='ghost' && mode!=='duel'))return;
-  const ticket=crypto.randomUUID();
+  const ticket=navigationTicket();
+  if(!ticket){
+    hints.delete(session);
+    return {historyTicket:null};
+  }
   hints.set(session,{ticket,mode,id});
   return {historyTicket:ticket};
 }

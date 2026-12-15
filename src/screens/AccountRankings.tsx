@@ -29,7 +29,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
   // An expired choice is different from opening the board without a
   // choice. Never silently substitute the nearest rival after a reload.
-  const selected = viewer && typeof state?.rankingTicket==='string'
+  const selected = viewer && state?.rankingTicket!==undefined
     ? selectedRival(sessionSignal, viewer, distance, state) ?? null : undefined;
   return <Screen title="Street Rankings" scene="standings" className="account-rankings" back="/home" caption={<>
     <span className="soc-season"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
@@ -52,7 +52,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         const ticket = rankingSelection(sessionSignal,viewer,distance,id);
         if (!ticket) return;
         update(query,{replace:true,state:ticket});
-        return ticket.rankingTicket;
+        return ticket.rankingTicket ?? undefined;
       }}/>
   </Screen>;
 }

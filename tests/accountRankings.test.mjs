@@ -63,6 +63,9 @@ test('verified places survive ties, comparisons preserve milliseconds and reveal
 
 test('unlisted viewers and unavailable rivals never receive a fabricated comparison',()=>{
   assert.doesNotMatch(results(undefined),/Dein Rang|vergleichen|Zeitvergleich|Gleichstand/)
+  const unavailable=results(scores[1],null)
+  assert.match(unavailable,/nicht mehr verfügbar/)
+  assert.doesNotMatch(unavailable,/Direkter Zeitvergleich|aria-pressed="true"/)
   const stale=results(scores[1],'no-longer-listed')
   assert.match(stale,/nicht mehr verfügbar/)
   assert.doesNotMatch(stale,/Direkter Zeitvergleich|Gleichstand/)

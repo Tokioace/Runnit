@@ -318,8 +318,16 @@ try{
       if(index===0)await page.goto(origin+'/profile')
       const link=recent.nth(index)
       assert.equal(await link.getAttribute('href'),'/stats?history=1')
-      await link.click()
-      await opened(pattern)
+      // Simulate a WebView with getRandomValues but without randomUUID.
+      if(index===0)await page.evaluate(()=>{Object.defineProperty(crypto,'randomUUID',
+        {value:undefined,configurable:true})})
+      try {
+        await link.click()
+        await opened(pattern)
+        if(index===0)assert.match(await page.evaluate(()=>history.state.usr.historyTicket),/^[0-9a-f]{32}$/)
+      } finally {
+        if(index===0)await page.evaluate(()=>Reflect.deleteProperty(crypto,'randomUUID'))
+      }
       if(index===1)await capture('history-detail')
       await close.click()
       await result.waitFor({state:'detached'})

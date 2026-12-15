@@ -152,6 +152,8 @@ function PersonalRuns({userId,session}:Props){
     </header>
     {error?<p role="alert">{error} <button className="aero-button" onClick={refresh}>Erneut laden</button></p>:
       loading?<p role="status">Läufe werden geladen …</p>:<>
+      {selection===undefined&&query.get('history')==='1'&&state?.historyTicket===null&&
+        <p role="status">Direktauswahl nicht verfügbar.{visible.length>0?' Wähle einen Lauf aus der Liste.':''}</p>}
       {key&&!selected&&<p role="status">Der Lauf ist nicht mehr in der aktuellen Liste.</p>}
       {selected&&<HistoricalFinish key={rowKey(selected)} run={selected} gap={gap(selected)}/>}
       {runs.length>0&&<div className="aero-glass st-filters" role="group" aria-label="Läufe anzeigen">

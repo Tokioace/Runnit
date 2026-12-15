@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V260
+Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V261
 
 ## Jetzt einsteigen
 
@@ -16,8 +16,9 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V261 [Auswahl früherer Läufe und Vergleiche](docs/street-qa.md#auswahl-ohne-randomuuid-ab-v261) ohne UUID-Funktion im Browser nachprüfen. Die Auswahl darf bei fehlendem Zufallsgenerator keine andere Person oder einen älteren Lauf öffnen.
 - V260 [Stabile Navigation](docs/street-qa.md#stabile-navigation-ab-v260) im regulären Build prüfen. Nach dem Laden des Sprintmoduls bei beiden Bewegungseinstellungen auf den aktiven Tab, dessen Trefffläche und den Coach achten. Den gerenderten Vergleich nachholen.
-- V259 [Rangliste](docs/street-qa.md#öffentliche-zeiten-und-vergleiche-ab-v259) und V260 vor dem Weiterarbeiten mit PR #914 abgleichen. Letzter bestätigter GitHub-Stand bei der Übergabe ist V258, `4ed92fb3`. [iOS-Simulator](docs/review/v258-simulator.webp) und [Profil und Strecken im Vergleich](docs/review/v258-upgrade.webp) mit synthetischer Sitzung aus 951 geprüft. Signierung, echte Konten und Gerätetests bleiben offen.
+- V259 [Rangliste](docs/street-qa.md#öffentliche-zeiten-und-vergleiche-ab-v259) bis V261 vor dem Weiterarbeiten mit PR #914 abgleichen. Letzter bestätigter GitHub-Stand bei der Übergabe ist V258, `4ed92fb3`. [iOS-Simulator](docs/review/v258-simulator.webp) und [Profil und Strecken im Vergleich](docs/review/v258-upgrade.webp) mit synthetischer Sitzung aus 951 geprüft. Signierung, echte Konten und Gerätetests bleiben offen.
 - Lokale Entwürfe und freiwilliges Trainings-Ghost nur im Speicher der aktiven Sitzung. Höhenprofil und Standort nur auf Anforderung. Offene Zielmeldungen vor einem neuen Start abgleichen. Bei Revanche nur das bestätigte Paar und die aktive Distanz übernehmen. Zusage und Check-in starten kein Rennen.
 - [Mischbetrieb mit 951](docs/street-qa.md#gemischte-geräte-und-wiederaufnahme-ab-v174) einschließlich Realtime prüfen. RPC- und SQL-Kandidaten getrennt vom Produktivbetrieb halten. Meldewege, Moderation, Löschlauf und Sichtbarkeit von Crew und Nachrichten vor Aktivierung nachweisen. Die klassische Ansicht bleibt über `/home?classic=1` und `/ghost-run?classic=1` erreichbar.
 

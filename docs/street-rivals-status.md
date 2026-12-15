@@ -1,14 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V260 · Stabile Navigation · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V261 · Auswahl ohne randomUUID · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V260
+## Aktueller Prüfstand V261
+
+[Auswahl ohne randomUUID](street-qa.md#auswahl-ohne-randomuuid-ab-v261) erhält die Navigation zu Läufen und Vergleichen über die sichere Zufallsquelle des Browsers. Ohne sicheren Zufall öffnet sich die Liste ohne Detailauswahl oder Ersatzgegner.
+
+Zuletzt bestätigter GitHub-Stand ist V258 bei `4ed92fb3`. V259 bis V261 liegen beim Erstellen dieser Übergabe lokal vor. Nach Wiederherstellung der Verbindung zuerst den PR-Stand und die Vorfahren vergleichen. Anschließend die offenen Änderungen auf dem Experiment-Branch sichern und die Browserprüfung einschließlich der beiden Menüaufnahmen auswerten. Der nächste iOS-Lauf bleibt bis zum Nachweis aller Freigabekriterien unsigniert.
+
+## V260
 
 [Stabile Navigation](street-qa.md#stabile-navigation-ab-v260) hält die aktive Schaltfläche beim Laden an ihrem Platz. Das Symbol behält bei aktivierter Bewegung seine Rückmeldung. Die Sichtprüfung mit verzögertem Sprintmodul steht aus.
-
-Zuletzt bestätigter GitHub-Stand ist V258 bei `4ed92fb3`. V259 und V260 liegen beim Erstellen dieser Übergabe lokal vor. Nach Wiederherstellung der Verbindung zuerst den PR-Stand und die Vorfahren vergleichen, anschließend die offenen Änderungen auf dem Experiment-Branch sichern und die Browserprüfung einschließlich der beiden Menüaufnahmen prüfen.
 
 ## V259
 
