@@ -1,3 +1,4 @@
+import { selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -26,9 +27,10 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   // Public reading remains available after sign-out. Drop all personalization.
   const viewer = expired ? undefined : userId || undefined;
   const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
-  const podium = state?.podium;
-  const selected = viewer && podium?.viewer===viewer && podium.distance===distance &&
-    typeof podium.rival==='string' && podium.rival!==viewer ? podium.rival : undefined;
+  // An expired choice is different from opening the board without a
+  // choice. Never silently substitute the nearest rival after a reload.
+  const selected = viewer && typeof state?.rankingTicket==='string'
+    ? selectedRival(sessionSignal, viewer, distance, state) ?? null : undefined;
   return <Screen title="Street Rankings" scene="standings" className="account-rankings" back="/home" caption={<>
     <span className="soc-season"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
     <Link to="/routes"><MapPin size={16} aria-hidden/>Routen</Link>
@@ -47,7 +49,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   </Screen>;
 }
 
-function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDistance;selected?:string}) {
+function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDistance;selected?:string|null}) {
   const [board,setBoard] = useState<PublicStandings|null>();
   const [attempt,retry] = useState(0);
   const [selection,select] = useState<{id:string}>();
@@ -82,10 +84,10 @@ function Results({viewer,distance,selected}:{viewer?:string;distance:SprintDista
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
 export function RankedResults({board,distance,chosen,compare,showConsent=false}:{
-  showConsent?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string;compare:(id:string)=>void;
+  showConsent?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
 }) {
   const {mine,scores} = board;
-  const rival = rankedOpponent(board,chosen);
+  const rival = chosen===null ? undefined : rankedOpponent(board,chosen);
   const clock = boardClock(scores);
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);

@@ -162,7 +162,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal }: 
 
   return <>
     <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
-      failed={!!error} refresh={refresh} load={accountStandings}/>
+      failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal}/>
     <Nav userId={userId ?? undefined} account/>
   </>;
 }

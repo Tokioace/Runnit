@@ -2,7 +2,8 @@ import { km } from '../courseUnits';
 import { letsRace } from '../motion/announcer'
 import { disciplines, sprintSelection, rememberSprint } from './sprintSelection';
 import { useEffect, useId, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { rankingSelection } from '../../lib/rankingSelection';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChartNoAxesColumnIncreasing, ChevronDown, ChevronRight, ChevronsRight, Crown, Dna, LockKeyhole, MapPin, Play, Route, UserRoundPlus, Zap } from 'lucide-react';
 import { api } from '../api';
 import Runner from '../motion/Runner';
@@ -14,7 +15,7 @@ import { SPRINT_DISTANCES, type SprintDistance } from '../../lib/sprintDistance'
 import type { Award } from './Award';
 import './home.css';
 
-type HomeProps = { userId?: string; name?: string };
+type HomeProps = { userId?: string; name?: string; sessionSignal?: AbortSignal };
 type Summary = {
   leaders: { name: string; user_id: string; ms: number; distance: number }[];
 };
@@ -154,7 +155,19 @@ const previewBoard:BoardLoader=async(userId,distance,signal)=>{
           }))};
 };
 
-function Standings({userId,distance,load,account}:{userId?:string;distance:SprintDistance;load:BoardLoader;account:boolean}){
+function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {distance:SprintDistance;load:BoardLoader;account:boolean}){
+  const navigate = useNavigate();
+  const records = '/leaderboard?tab=records&distance='+distance;
+  function compare(rivalId?:string) {
+    if (!account || !sessionSignal || !userId || !rivalId || rivalId===userId) return;
+    return (event:React.MouseEvent<HTMLAnchorElement>)=>{
+      if (event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const state = rankingSelection(sessionSignal,userId,distance,rivalId);
+      if (!state) return;
+      event.preventDefault();
+      navigate(records,{state});
+    };
+  }
   // Keep the panel and its actions mounted, but never render a previous
   // distance's scores or error under the newly selected heading.
   const [result, setResult] = useState<{distance:SprintDistance; board:ReturnType<typeof homeStandings>|null}>();
@@ -180,8 +193,9 @@ function Standings({userId,distance,load,account}:{userId?:string;distance:Sprin
   const delta=rival&&mine?mine.ms-rival.ms:0;
   const split=delta===0?'Gleichauf':boardMargin(Math.abs(delta))+(delta>0?' bis #'+rival?.rank:' vorn');
   return <section className="aero-glass sr-standings">
-    <Link className="sr-board-title" to={account?'/leaderboard?tab=records&distance='+distance:'/leaderboard?distance='+distance+'&all=1'}
-      state={rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
+    <Link className="sr-board-title" to={account?records:'/leaderboard?distance='+distance+'&all=1'}
+      state={!account && rival?{podium:{viewer:userId,distance,rival:rival.id}}:undefined}
+      onClick={compare(rival?.id)}
       aria-label={rival?'Rangliste · '+distance+' m · Global · '+split+' · Mit '+rival.name+' vergleichen':undefined}>
       <h2><ChartNoAxesColumnIncreasing strokeWidth={4} aria-hidden />Rangliste <span>{distance} m · <em>Global</em>{rival&&<i className="sr-split">{split}</i>}</span></h2>
       {mine&&!scores?.some(s=>s.id===userId)&&<b>Du #{mine.rank}</b>}
@@ -190,8 +204,8 @@ function Standings({userId,distance,load,account}:{userId?:string;distance:Sprin
     <div className="sr-board-body" aria-busy={board === undefined}>
       {scores?.length ? <ol>{scores.map(entry => (
         <li key={entry.id}>
-          <Link to={account?(entry.id===userId?'/profile':'/leaderboard?tab=records&distance='+distance):profilePath(entry.id)+'?distance='+distance}
-            state={account && mine && entry.id!==userId ? {podium:{viewer:userId,distance,rival:entry.id}} : undefined}
+          <Link to={account?(entry.id===userId?'/profile':records):profilePath(entry.id)+'?distance='+distance}
+            onClick={compare(mine ? entry.id : undefined)}
             className={entry.id===userId ? 'sr-me' : ''}>
             <span className="sr-place">{entry.rank}</span>
             <span className="sr-racer" aria-hidden>
@@ -217,7 +231,7 @@ function Dashboard(props: HomeProps) {
   return <HomeView {...props} {...state} load={previewBoard}/>;
 }
 
-export function HomeView({userId,name,snapshot,failed,refresh,load,account=false,accountAlerts}:HomeProps & {
+export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts}:HomeProps & {
   snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:number;
 }) {
   const guest = account && !userId;
@@ -326,7 +340,7 @@ export function HomeView({userId,name,snapshot,failed,refresh,load,account=false
             <h2><MapPin aria-hidden />Street Routes</h2>
             <strong><Route size={16} aria-hidden /> Strecken finden</strong>
           </Link>
-          <Standings userId={userId} distance={distance} load={load} account={account}/>
+          <Standings userId={userId} sessionSignal={sessionSignal} distance={distance} load={load} account={account}/>
         </div>
       </div>
     </main>

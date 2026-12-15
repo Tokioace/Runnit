@@ -10,6 +10,7 @@ on:
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
       - 'scripts/qa-account-history.mjs'
+      - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-in-page-choice.mjs'
       - 'scripts/qa-ios-session-upgrade.mjs'
       - 'scripts/ios-*.ts'
@@ -94,6 +95,7 @@ jobs:
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
           node scripts/qa-account-history.mjs dist ../screens/history
+          node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

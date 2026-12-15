@@ -1,0 +1,42 @@
+{
+  "schema": "runnit-ios-account-v4",
+  "commit": "6623fd391c5addebae935ba18131955c83b1268a",
+  "mode": "offline",
+  "sourceCommit": "42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5",
+  "sessionFrom951": true,
+  "archive75": true,
+  "sessionRestored": true,
+  "logout": true,
+  "screens": [
+    {
+      "surface": "account-home",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "076380bb7b55ffb9a77ada58611bdf6d51a55bea0795ae2928365eda15bd7bb7"
+    },
+    {
+      "surface": "account-sprint",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "f175669f316340131c99783904e838cf0d3663f230f30c731891d3e14753b205"
+    },
+    {
+      "surface": "account-routes",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "433b8def036d99e19fe9b6a44935815da42effbcfc5fd8529715e8f5a69ffd53"
+    },
+    {
+      "surface": "account-profile",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "26cd1288ab32f96eec6289242653f20108665035cb2c266275ba146a002f3095"
+    },
+    {
+      "surface": "account-creator",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "8f6b153071435a1c1e6679806eb44d63f3d396c2864f3304a8185ba0a754d6f0"
+    }
+  ]
+}

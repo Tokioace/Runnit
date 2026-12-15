@@ -187,16 +187,32 @@ try {
   await board.locator('.soc-unclaimed').waitFor()
   assert.deepEqual(changes,[false,true,true])
 
+  async function checkComparisonState(){
+    await page.waitForURL(url=>url.pathname==='/leaderboard')
+    const [href,state]=await page.evaluate(()=>[location.href,history.state])
+    assert.deepEqual(Object.keys(state.usr),['rankingTicket'])
+    assert.match(state.usr.rankingTicket,/^[a-f0-9-]{36}$/)
+    for(const {user} of [owner,neon,sky]){
+      assert.ok(!JSON.stringify([href,state]).includes(user.id),'Account ID in navigation state')
+    }
+  }
   // The selected third row wins over the nearest time. Revocation during
   // navigation must not silently replace this runner with another.
   for(const available of [true,false]){
     standings.set(60,available?race:race.slice(0,2))
     await page.goto(origin+'/home?distance=60&mode=solo')
     await page.locator('.sr-board-body a').filter({hasText:'Skyline'}).click()
+    await checkComparisonState()
     if(available){
       await match.filter({hasText:'Skyline'}).waitFor()
       assert.match(await match.textContent(),/316\s*ms/)
       await capture('rankings-picked')
+      await page.reload()
+      await checkComparisonState()
+      await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
+      assert.equal(await match.count(),0)
+      await board.getByRole('button',{name:'Mit Skyline vergleichen'}).click()
+      await match.filter({hasText:'Skyline'}).waitFor()
     }else{
       await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
       assert.equal(await match.count(),0)
@@ -208,6 +224,7 @@ try {
   standings.set(60,[score(1,owner,8104),score(2,sky,8420)])
   await page.goto(origin+'/home?distance=60&mode=solo')
   await page.locator('.sr-board-title[aria-label*="NeonRush"]').click()
+  await checkComparisonState()
   await board.getByText('Dieser Vergleich ist nicht mehr verfügbar.').waitFor()
   assert.equal(await match.count(),0)
   assert.equal(await rows.count(),2)
