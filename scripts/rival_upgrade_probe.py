@@ -8,7 +8,7 @@ ORDER = (
     "rival_contacts.sql", "rival_messages.sql", "rival_reports.sql",
     "rival_duel_plans.sql", "rival_duel_start.sql", "rival_inbox.sql",
     "rival_calendar.sql", "rival_crews.sql", "rival_crew_reporting.sql",
-    "rival_crew_messages.sql",
+    "rival_crew_messages.sql", "shared_courses.sql",
 )
 
 START = r"""
@@ -24,7 +24,7 @@ BEGIN
  OR NOT EXISTS(SELECT FROM auth.users WHERE id='90000000-0000-4000-8000-000000000081'
                 AND email='partial-beta@example.invalid')
  OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.duel_results)
- OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace AND relname ~ '^rival_')
+ OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace AND relname ~ '^(rival_|shared_course)')
  OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname ~ '^(report_)?rival_')
  THEN RAISE EXCEPTION 'Isolated partially upgraded 951 fixture required'; END IF;
 END
@@ -77,6 +77,7 @@ SAVEPOINT incompatible_api;
 GRANT EXECUTE ON FUNCTION public.rival_calendar(uuid) TO anon;
 GRANT EXECUTE ON FUNCTION public.route_training_slot(uuid,text,uuid,integer) TO service_role;
 ALTER FUNCTION public.rival_contacts(uuid,text,uuid,uuid) STRICT;
+ALTER FUNCTION public.shared_courses(text,uuid,uuid) STRICT;
 ALTER FUNCTION public.rival_messages(uuid,text,uuid,uuid,uuid,text,bigint) STABLE;
 CREATE FUNCTION public.rival_inbox(uuid) RETURNS integer LANGUAGE sql AS 'SELECT 1';
 ALTER FUNCTION public.report_rival_crew(uuid,uuid,uuid,text) RESET search_path;
@@ -89,7 +90,7 @@ BEGIN
  OR (SELECT function_status FROM combined_api_status) @>
   '{"rival_calendar":"unexpected-grants","rival_inbox":"overloaded",
     "route_training_slot":"unexpected-grants","rival_contacts":"incompatible",
-    "rival_messages":"incompatible",
+    "rival_messages":"incompatible","shared_courses":"incompatible",
     "report_rival_crew":"unsafe-definition","delete_private_course":"incompatible",
     "save_private_course":"missing-signature"}'::jsonb IS NOT TRUE
  THEN RAISE EXCEPTION 'API inventory failed to detect a contract mismatch'; END IF;
@@ -101,7 +102,7 @@ DO $missing_usage$
 BEGIN
  IF (SELECT all_signatures_match FROM combined_api_status) IS DISTINCT FROM false
  OR (SELECT count(*) FROM combined_api_status, LATERAL jsonb_each_text(function_status)
-     WHERE value='unexpected-grants')<>15
+     WHERE value='unexpected-grants')<>16
  THEN RAISE EXCEPTION 'Inventory missed loss of schema usage'; END IF;
 END
 $missing_usage$;
@@ -113,7 +114,7 @@ BEGIN
  THEN RAISE EXCEPTION 'API not restored after negative control'; END IF;
 END
 $restored_api$;
-\echo [street-contract] 15 private API signatures and negative controls verified
+\echo [street-contract] 16 private API signatures and negative controls verified
 
 \ir verify_installed_acl.sql
 \ir verify_installed_session_policies.sql
@@ -122,7 +123,7 @@ BEGIN
  IF (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
  OR EXISTS(SELECT FROM pg_publication_tables WHERE schemaname='runnit_private')
  OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace='runnit_private'::regnamespace
-    AND c.relkind IN ('r','v') AND (c.relname ~ '^rival_' OR c.relname IN ('course_keys','route_training_slots'))
+    AND c.relkind IN ('r','v') AND (c.relname ~ '^(rival_|shared_course)' OR c.relname IN ('course_keys','route_training_slots'))
     AND ((c.relkind='r' AND NOT c.relrowsecurity)
       OR EXISTS(SELECT FROM pg_policy WHERE polrelid=c.oid)
       OR EXISTS(SELECT FROM unnest(ARRAY['anon','authenticated','service_role']) AS roles(client_role)
@@ -209,20 +210,30 @@ SELECT runnit_private.purge_expired_rival_crew_message_reports();
 SET LOCAL ROLE authenticated;
 DO $conversation$
 DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.peer')::uuid;
+ course_id uuid:=gen_random_uuid(); link_id uuid:=gen_random_uuid();
  version uuid:=current_setting('test.version')::uuid; nonce uuid:=current_setting('test.nonce')::uuid;
  crew uuid:=current_setting('test.crew')::uuid; rev uuid:=current_setting('test.rev')::uuid;
 BEGIN
  PERFORM set_config('test.session',current_setting('test.peer_session'),true);
- IF public.rival_calendar(a) IS DISTINCT FROM '{"ok":false}'::jsonb
+ IF public.shared_courses('list') IS DISTINCT FROM '{"ok":false,"items":[]}'::jsonb
+ OR public.rival_calendar(a) IS DISTINCT FROM '{"ok":false}'::jsonb
  OR public.rival_crews(a,'list',NULL,NULL,NULL,NULL,NULL) IS DISTINCT FROM '{"ok":false}'::jsonb
  OR public.rival_crew_messages(a,'list',crew,rev,NULL,NULL,NULL)->>'ok' IS DISTINCT FROM 'false'
  THEN RAISE EXCEPTION 'Foreign login crossed rival account boundary'; END IF;
  PERFORM set_config('test.actor',b::text,true);
+ PERFORM public.save_private_course(b,course_id,'Peer park','[[0,0],[0.001,0]]');
+ IF public.shared_courses('publish',link_id,course_id)#>>'{items,0,id}' IS DISTINCT FROM link_id::text
+ THEN RAISE EXCEPTION 'Combined publication failed'; END IF;
+ PERFORM set_config('test.shared_link',link_id::text,true);
  IF public.rival_messages(b,'send',a,version,nonce,'Direct only',NULL)#>>'{messages,0,id}' IS DISTINCT FROM '1'
  OR public.rival_crew_messages(b,'send',crew,rev,nonce,'Group only',NULL)#>>'{messages,0,id}' IS DISTINCT FROM '1'
  THEN RAISE EXCEPTION 'Independent direct and crew message identity failed'; END IF;
  PERFORM set_config('test.actor',a::text,true);
  PERFORM set_config('test.session',current_setting('test.original_session'),true);
+ IF public.shared_courses('get',link_id)#>>'{items,0,name}' IS DISTINCT FROM 'Peer park'
+ OR public.shared_courses('list')#>>'{items,0,id}' IS DISTINCT FROM link_id::text
+ OR EXISTS(SELECT FROM public.private_courses)
+ THEN RAISE EXCEPTION 'Shared path missing or private version exposed'; END IF;
  IF public.rival_crews(a,'list',NULL,NULL,NULL,NULL,NULL)#>>'{crews,0,can_report}' IS DISTINCT FROM 'true'
  OR public.rival_messages(a,'list',b,version,NULL,NULL,NULL)#>>'{messages,0,text}' IS DISTINCT FROM 'Direct only'
  OR public.rival_crew_messages(a,'list',crew,rev,NULL,NULL,NULL)#>>'{messages,0,text}' IS DISTINCT FROM 'Group only'
@@ -261,6 +272,10 @@ DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.peer')::uuid;
  crew uuid:=current_setting('test.crew')::uuid; rev uuid:=current_setting('test.rev')::uuid;
 BEGIN
  IF {call} IS DISTINCT FROM true THEN RAISE EXCEPTION 'Combined stop failed for {table}'; END IF;
+ IF public.shared_courses('get',current_setting('test.shared_link')::uuid)
+      IS DISTINCT FROM '{{"ok":false,"items":[]}}'::jsonb
+ OR public.shared_courses('list') IS DISTINCT FROM '{{"ok":true,"items":[]}}'::jsonb
+ THEN RAISE EXCEPTION 'Combined stop left course visible after {table}'; END IF;
  IF public.rival_calendar(a) IS DISTINCT FROM '{{"ok":true,"entries":[]}}'::jsonb
  OR public.rival_crews(a,'list',NULL,NULL,NULL,NULL,NULL) IS DISTINCT FROM '{{"ok":true,"crews":[]}}'::jsonb
  OR public.rival_contacts(a,'list',NULL,NULL)#>>'{{contacts,0,state}}' IS DISTINCT FROM 'blocked'
@@ -273,6 +288,7 @@ BEGIN
  IF (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
  OR EXISTS(SELECT FROM runnit_private.rival_messages) OR EXISTS(SELECT FROM runnit_private.rival_inbox_seen)
  OR EXISTS(SELECT FROM runnit_private.rival_duel_plans) OR EXISTS(SELECT FROM runnit_private.rival_crew_guests)
+ OR (SELECT count(*) FROM runnit_private.shared_courses)<>1
  OR (SELECT count(*) FROM runnit_private.rival_crew_messages)<>1
  OR NOT EXISTS(SELECT FROM runnit_private.rival_crew_messages WHERE body='Group only'
        AND sender_id=current_setting('test.peer')::uuid)
@@ -292,6 +308,27 @@ RELEASE SAVEPOINT check_{table};
 
 END = r"""
 SAVEPOINT combined_erasure;
+SET LOCAL ROLE authenticated;
+DO $report_course$
+BEGIN
+ IF public.shared_courses('report',current_setting('test.shared_link')::uuid)
+     IS DISTINCT FROM '{"ok":true,"items":[]}'::jsonb
+ THEN RAISE EXCEPTION 'Shared version absent after rollback'; END IF;
+END
+$report_course$;
+RESET ROLE;
+DO $report_stored$
+BEGIN
+ IF (SELECT count(*) FROM runnit_private.shared_course_reports)<>1
+ OR NOT EXISTS(
+   SELECT FROM runnit_private.shared_course_reports r
+   JOIN runnit_private.shared_courses s USING(owner_id,course_id)
+   JOIN runnit_private.shared_course_keys k ON k.owner_id=s.owner_id AND k.digest=sha256(uuid_send(s.id))
+   WHERE r.reporter_id=current_setting('test.original')::uuid
+     AND r.owner_id=current_setting('test.peer')::uuid AND s.id=current_setting('test.shared_link')::uuid)
+ THEN RAISE EXCEPTION 'Expected stored course report and linked peer key before erasure'; END IF;
+END
+$report_stored$;
 -- Delete only the synthetic peer, never the partial-beta account.
 DELETE FROM auth.users WHERE id=current_setting('test.peer')::uuid AND email='rematch-beta@example.invalid';
 DO $survivor$
@@ -301,6 +338,11 @@ BEGIN
  OR EXISTS(SELECT FROM runnit_private.rival_messages) OR EXISTS(SELECT FROM runnit_private.rival_crews)
  OR EXISTS(SELECT FROM runnit_private.rival_crew_sequences) OR EXISTS(SELECT FROM runnit_private.rival_crew_messages)
  OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.duel_results)
+ OR EXISTS(SELECT FROM public.private_courses) OR EXISTS(SELECT FROM runnit_private.course_keys)
+ OR EXISTS(SELECT FROM runnit_private.shared_courses) OR EXISTS(SELECT FROM runnit_private.shared_course_reports)
+ OR (SELECT count(*) FROM runnit_private.shared_course_keys)<>1
+ OR NOT EXISTS(SELECT FROM runnit_private.shared_course_keys WHERE owner_id IS NULL
+      AND digest=sha256(uuid_send(current_setting('test.shared_link')::uuid)))
  OR (SELECT evidence-'archive' FROM partial_beta_rows) IS DISTINCT FROM (SELECT evidence-'archive' FROM partial_rows_before)
  OR (SELECT count(*) FROM public.archived_personal_duel_times)<>2
  OR NOT (SELECT evidence->'archive' FROM partial_beta_rows) @> (SELECT evidence->'archive' FROM partial_rows_before)
@@ -322,8 +364,9 @@ DO $combined_restored$
 BEGIN
  IF (SELECT evidence FROM rematch_snapshot) IS DISTINCT FROM (SELECT evidence FROM rematch_before)
  OR (SELECT catalog FROM release_catalog_snapshot) IS DISTINCT FROM (SELECT catalog FROM rematch_before)
- OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace AND relname ~ '^rival_')
+ OR EXISTS(SELECT FROM pg_class WHERE relnamespace='runnit_private'::regnamespace AND relname ~ '^(rival_|shared_course)')
  OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname ~ '^(report_)?rival_')
+ OR to_regprocedure('public.shared_courses(text,uuid,uuid)') IS NOT NULL
  THEN RAISE EXCEPTION 'Combined candidate rollback failed'; END IF;
 END
 $combined_restored$;

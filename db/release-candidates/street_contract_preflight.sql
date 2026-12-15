@@ -8,6 +8,8 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
     '{p_user_id,p_id,p_name,p_points,p_parent_id}'::text[], 'uuid'::regtype, 1),
   ('delete_private_course', '(uuid,uuid)',
     '{p_user_id,p_id}'::text[], 'boolean'::regtype, 0),
+  ('shared_courses', '(text,uuid,uuid)',
+    '{p_action,p_id,p_course}'::text[], 'jsonb'::regtype, 2),
   ('route_training_slot', '(uuid,text,uuid,integer)',
     '{p_user_id,p_action,p_attempt_id,p_generation}'::text[], 'jsonb'::regtype, 0),
   ('rival_contacts', '(uuid,text,uuid,uuid)',
@@ -57,6 +59,6 @@ WITH expected(fn, signature, arguments, result_type, defaults) AS (
  FROM expected e
  LEFT JOIN pg_catalog.pg_proc p ON p.oid=pg_catalog.to_regprocedure('public.'||e.fn||e.signature)
 )
-SELECT count(*)=15 AND bool_and(status='matched') AS all_signatures_match,
+SELECT count(*)=16 AND bool_and(status='matched') AS all_signatures_match,
        jsonb_object_agg(fn,status ORDER BY fn) AS function_status
 FROM contract;

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V247 · Ranglistenfreigabe aus der Runner DNA · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V248 · Streckenfreigaben im gemeinsamen Upgrade-Test · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V247
+## Aktueller Prüfstand V248
+
+[Streckenfreigaben im gemeinsamen Upgrade-Test](street-qa.md#streckenfreigaben-im-gemeinsamen-upgrade-test-ab-v248) ergänzt die isolierte Übung und die lesende Vertragsprüfung um die sechzehnte Funktion. RUNNIT-BETA meldete am 15.12.2026 für alle 16 Signaturen einen fehlenden Eintrag.
+
+## V247
 
 [Ranglistenfreigabe aus der Runner DNA](street-qa.md#ranglistenfreigabe-aus-der-runner-dna-ab-v247) verknüpft die persönliche Ansicht mit der bestehenden Ergebnisfreigabe. Sieben Aufnahmen aus dem unsignierten iOS-Upgrade V245 sind verifiziert.
 

@@ -651,3 +651,11 @@ Das Schild öffnet die bestehende Freigabe für 1v1-Ergebnisse. Der Rückweg ste
 ### Simulatornachweis für V245
 
 [Apple-Runner](https://github.com/Tokioace/Runnit/actions/runs/49422954621/job/152128343505) mit `491a7aaa` über dem instrumentierten Vorgänger `42b5e79a`. Sieben unterschiedliche PNGs von 1206 × 2622 mit geprüften SHA-256-Werten aus [Upgrade](review/v245-simulator.json) und [Kontobericht](review/v245-account.json). [Intro, Home und verweigerte Standortfreigabe](review/v245-ios-launch.webp). [Oben V172 in Chromium, unten iOS-Simulator](review/v245-ios-reference.webp). Konto, 60-m-Auswahl, Streckenübersicht einschließlich eigener Version und Archivlauf von 12,34 s sind sichtbar. Im Profil steht der Archivlauf oberhalb der Schnellzugriffe. Im Simulator sind die temporären Coach-Hinweise bei der Aufnahme bereits verschwunden. Motiv, Rennwahl und Navigation bleiben erkennbar. Die Offline-Probe belegt weder den Live-Dienst noch die späteren Änderungen ab V246 oder TestFlight.
+
+## Streckenfreigaben im gemeinsamen Upgrade-Test ab V248
+
+Die bestehende Katalogabfrage prüft jetzt auch `public.shared_courses(text,uuid,uuid)` mit zwei optionalen Parametern. Bei der erneuten Abfrage in RUNNIT-BETA fehlten alle 16 erwarteten Signaturen. Keine Kontozeilen gelesen, keine DDL- oder Datenänderung. Ein Web- oder Simulatorerfolg reicht weiterhin nicht für die Freigabe.
+
+Nur im zurückgerollten Teilupgrade mit synthetischen Konten wird eine private Strecke unter einem eigenen Link veröffentlicht. Eine fremde Sitzung muss scheitern. Nach jeder der drei Meldungen zu Chat oder Crew müssen der direkte Zugriff und die Sichtbarkeit in der Liste entfallen, während der Eintrag des Eigentümers erhalten bleibt. Die separate Probe zur Kontolöschung prüft vorab Meldung, Version, Eigentümer und verknüpften Schlüssel. Nachher muss nur der anonymisierte Sperrwert des Links bleiben. Die Prüfung des historischen Duellergebnisses bleibt bestehen. Kein Einbau in das auslieferbare SQL-Paket.
+
+35 lokale Generatortests bestanden. Die Ausführung des kombinierten SQL in PostgreSQL 17 mit PostGIS ist separat über GitHub nachzuweisen. [GitHub-Prüfstand V247](https://github.com/Tokioace/Runnit/commit/779903def65f1d96f4de79234fbb7ca921ec9e7b) mit fünf erfolgreichen Workflows.

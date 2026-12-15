@@ -34,6 +34,7 @@ class RivalUpgradeProbeTest(unittest.TestCase):
             for sql in [BUILDER['partial_rehearsal'](SOURCE, commit=True),
                         *(file.read_text(encoding='utf-8') for file in bundle.iterdir())]:
                 self.assertNotIn('combined_fixture', sql)
+                self.assertNotIn('shared_courses', sql)
                 self.assertNotRegex(sql, r'\brival_\w+')
 
     def test_inventory_matches_all_public_rpcs_without_reading_user_data(self):
@@ -45,7 +46,7 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertNotRegex(query, r'(?i)\b(public|auth|runnit_private)\.\w')
         functions = set(re.findall(r'CREATE FUNCTION public\.(\w+)\(', self.sql))
         expected = re.findall(r"^  \('(\w+)',", query, re.M)
-        self.assertEqual(len(expected), 15)
+        self.assertEqual(len(expected), 16)
         self.assertEqual(set(expected), functions)
 
     def test_default_acl_simulation_is_scoped_to_the_disposable_savepoint(self):
@@ -82,11 +83,11 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn('"rival_messages":"incompatible"', calls)
         self.assertIn('"route_training_slot":"unexpected-grants"', calls)
         self.assertIn('REVOKE USAGE ON SCHEMA public FROM PUBLIC, authenticated;', usage)
-        self.assertIn("WHERE value='unexpected-grants')<>15", usage)
+        self.assertIn("WHERE value='unexpected-grants')<>16", usage)
         self.assertFalse(end.strip())
 
     def test_exact_candidate_sources_in_order(self):
-        self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')})
+        self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')} | {'shared_courses.sql'})
         self.assertEqual(re.findall(r'^-- Combined probe: (.+)$', self.sql, re.M), list(SOURCES))
         for name in SOURCES:
             raw = (SOURCE / name).read_text(encoding='utf-8').strip()
@@ -154,6 +155,22 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn("b.evidence->'results'", erased)
         for key in ('created_at', 'time_ms', 'steps_count', 'distance_m'):
             self.assertIn(f"(r->>'{key}')", erased)
+
+    def test_course_link_is_retired_only_after_synthetic_peer_erasure(self):
+        self.assertIn('ALTER FUNCTION public.shared_courses(text,uuid,uuid) STRICT;', self.sql)
+        self.assertIn('"shared_courses":"incompatible"', self.sql)
+        social, erased = self.sql.split('SAVEPOINT combined_erasure;', 1)
+        self.assertIn("public.shared_courses('publish',link_id,course_id)", social)
+        self.assertIn("public.shared_courses('get',link_id)", social)
+        self.assertEqual(social.count('Combined stop left course visible'), 3)
+        self.assertEqual(social.count('FROM runnit_private.shared_courses)<>1'), 3)
+        self.assertIn("public.shared_courses('report',current_setting('test.shared_link')::uuid)", erased)
+        reported, removed = erased.split('DELETE FROM auth.users WHERE', 1)
+        self.assertIn('JOIN runnit_private.shared_courses s USING(owner_id,course_id)', reported)
+        self.assertIn('k.owner_id=s.owner_id AND k.digest=sha256(uuid_send(s.id))', reported)
+        self.assertIn('FROM runnit_private.shared_course_keys WHERE owner_id IS NULL', removed)
+        self.assertIn('EXISTS(SELECT FROM runnit_private.shared_course_reports)', erased)
+        self.assertIn("to_regprocedure('public.shared_courses(text,uuid,uuid)') IS NOT NULL", erased)
 
     def test_each_report_restores_the_same_pre_stop_state(self):
         for table, body, retention in [('rival_reports', 'Direct only', 24),
