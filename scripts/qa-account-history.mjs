@@ -284,6 +284,36 @@ try{
     await recent.first().waitFor()
     assert.equal(await recent.count(),2)
     await capture('history-profile')
+    const insets=await context.newCDPSession(page)
+    try{
+      for(const [width,height,top,bottom] of [[375,812,44,34],[390,844,47,34],[402,874,62,34],[440,956,62,34],[320,568,0,0]]){
+        await page.setViewportSize({width,height})
+        await insets.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+        await page.evaluate(()=>scrollTo(0,0))
+        await frame()
+        const options=page.locator('.st-options')
+        const dock=page.locator('.aero-base')
+        const clearance=(await dock.boundingBox()).y-(await options.boundingBox()).y-(await options.boundingBox()).height
+        if(width>=375)assert.ok(clearance>=44,'Profile options obstructed at '+width)
+        await page.screenshot({path:resolve(output,'profile-safe-'+width+'.png'),animations:'disabled'})
+        for(const link of await page.locator('.st-options a,.st-session a,.st-session button').all()){
+          await link.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          await frame()
+          const hit=await link.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && [box.top+4,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          })
+          assert.ok(hit,'Profile control covered at '+width+' '+await link.innerText())
+        }
+      }
+    }finally{
+      await insets.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+      await insets.detach()
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(()=>scrollTo(0,0))
+      await frame()
+    }
+
     for(const [index,pattern] of [[1,/6,91(?:0)? s/],[0,/12,74(?:0)? s/]]){
       if(index===0)await page.goto(origin+'/profile')
       const link=recent.nth(index)

@@ -38,12 +38,10 @@ export default function AccountProfile({userId,name,sessionSignal,signOut}:Props
   return <ProfileView userId={userId} name={name} data={data} account
     openRun={sessionSignal?(mode,id)=>{
       if(!sessionSignal.aborted)navigate('/stats?history=1',{state:historySelection(sessionSignal,mode,id)});
-    }:undefined} sessionRoute={routeAward(sessionSignal).pinned} failed={!!error} refresh={refresh} session={<>
-    <Link className="aero-cta" to="/profile?classic=1">Konto &amp; Datenschutz</Link>
-    <footer className="st-session">
+    }:undefined} sessionRoute={routeAward(sessionSignal).pinned} failed={!!error} refresh={refresh} session={<footer className="st-session">
+      <Link className="aero-button" to="/profile?classic=1">Konto &amp; Datenschutz</Link>
       <small>{routeAward(sessionSignal).earned?'Inkl. 50 XP für diese Sitzung':'Privater Fortschritt · Geladene Läufe'}</small>
       <button onClick={logout} disabled={leaving}><LogOut size={18}/> Abmelden</button>
       {failed&&<p role="alert">Abmeldung fehlgeschlagen. Verbindung prüfen.</p>}
-    </footer>
-  </>}/>;
+    </footer>}/>;
 }
