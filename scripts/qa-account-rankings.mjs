@@ -91,8 +91,9 @@ try {
   const page=await context.newPage()
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
+  const requestBounds=new Map()
   async function capture(scene){
-    const allSizes=scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
+    const allSizes=scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
     for(const [width,height] of (allSizes?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -102,12 +103,25 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(['rankings-error','rankings-loading','rankings-empty'].includes(scene)){
+        const meters={'rankings-error':100,'rankings-loading':50,'rankings-empty':60}[scene]
+        assert.ok(await page.locator('.soc-results > .soc-league').evaluate((card,m)=>{
+          const panel=card.closest('.soc-results').getBoundingClientRect()
+          const box=card.getBoundingClientRect()
+          return Math.abs(box.top-panel.top)<=2 && card.querySelector('h2').textContent.includes(m+' m')
+        },meters),'Unexpected gap or heading at '+width+' in '+scene)
+      }
+      if(scene==='rankings-loading'||scene==='rankings-error'){
+        const box=await board.locator('.ranking-request').boundingBox()
+        if(scene==='rankings-loading')requestBounds.set(width,box)
+        else assert.deepEqual(box,requestBounds.get(width),'Request card moved at '+width)
+      }
       if(scene==='rankings-error'){
         assert.ok(await page.locator('.ranking-retry').evaluate(panel=>{
           const line=panel.querySelector('p').getBoundingClientRect()
           const retry=panel.querySelector('button')
           const box=retry.getBoundingClientRect()
-          return panel.textContent.includes('100 m')&&box.top-line.bottom>=8&&box.height>=44&&
+          return box.top-line.bottom>=8&&box.height>=44&&
             [box.top+3,box.bottom-3].every(y=>retry.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),'Retry is hidden or crowded at '+width)
       }
@@ -297,6 +311,8 @@ try {
       tab(50).click()
     ])
     await board.locator('.soc-rank-loading').waitFor()
+    await board.getByRole('status').filter({hasText:'Rangliste wird geladen'}).waitFor()
+    await capture('rankings-loading')
     assert.equal(await rows.count(),0)
     await noComparison()
     await tab(100).click()
@@ -310,8 +326,10 @@ try {
   await noComparison()
   await capture('rankings-error')
   standings.set(100,[score(1,sky,13200),score(2,neon,13900)])
-  await board.getByRole('button',{name:/Erneut laden/i}).click()
+  await board.getByRole('button',{name:/Erneut laden/i}).press('Enter')
   await rows.first().filter({hasText:'Skyline'}).waitFor()
+  assert.ok(await board.locator('.soc-results').evaluate(el=>el===document.activeElement),
+    'Retry lost focus when the button was removed')
   assert.equal(await tab(100).getAttribute('aria-pressed'),'true')
   await noComparison()
   await tab(50).click()

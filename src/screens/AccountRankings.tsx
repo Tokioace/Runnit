@@ -32,7 +32,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   const selected = viewer && state?.rankingTicket!==undefined
     ? selectedRival(sessionSignal, viewer, distance, state) ?? null : undefined;
   return <Screen title="Street Rankings" scene="standings" className="account-rankings" back="/home" caption={<>
-    <span className="soc-season"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
+    <span className="ranking-period"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
     <Link to="/routes"><MapPin size={16} aria-hidden/>Routen</Link>
   </>}>
     <Tabs options={labels} current={distance+' m'} set={label=>{
@@ -83,14 +83,23 @@ function Results({viewer,distance,selected,remember}:{
     panel.current?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
   },[state]);
   return <div ref={panel} className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0}>
-    {board===undefined ? <section className="aero-glass soc-rank-loading" role="status">Rangliste wird geladen …</section> :
-      board===null ? <div className="aero-glass ranking-retry" role="alert">
-        <strong><Globe2 size={23} aria-hidden/>Global · {distance} m</strong>
-        <p>Rangliste konnte nicht geladen werden.</p>
-        <button className="aero-button" onClick={()=>{setBoard(undefined);retry(n=>n+1);}}>
+    {board===undefined || board===null ? <section className="aero-glass soc-league ranking-request">
+      <header><h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2></header>
+      {board===undefined ? <div className="soc-rank-loading" role="status">
+        <p>Rangliste wird geladen …</p>
+        <span aria-hidden="true" className="run-loading-track"/>
+      </div> : <div className="ranking-retry">
+        <p role="alert">Rangliste konnte nicht geladen werden.</p>
+        <button className="aero-button" onClick={()=>{
+          // Keep keyboard focus inside this region when the button disappears.
+          panel.current?.focus({preventScroll:true});
+          setBoard(undefined);
+          retry(n=>n+1);
+        }}>
           <RefreshCw size={18} aria-hidden/>Erneut laden
         </button>
-      </div> :
+      </div>}
+    </section> :
       <RankedResults showConsent={!!viewer} board={board} distance={distance} chosen={selected}
         compare={id=>{focusTicket.current=remember(id);}}/>}
   </div>;

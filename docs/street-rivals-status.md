@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V264 · Distanz und Fokus · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V265 · Rangliste und iOS-Nachweis · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V264
+## Aktueller Prüfstand V265
 
-[Distanz und Fokus](street-qa.md#distanz-und-fokus-ab-v264) korrigiert. Zwei zusätzliche Chromium-Szenarien prüfen die unabhängigen Befunde aus V263. Zuletzt bestätigter GitHub-Stand bei dieser Prüfung ist V262. Nächste visuelle Korrektur betrifft das Springen der Rangliste zwischen Laden und Fehler sowie die Lesbarkeit der leeren Rangliste auf kleinen Geräten.
+[Rangliste und iOS-Nachweis](street-qa.md#rangliste-und-ios-nachweis-ab-v265). Stabiler Wechsel von der Ladeanzeige zum Hinweis bei einem Fehler. V264 ist bei `6d52e05a` mit sechs erfolgreichen PR-Prüfungen gesichert. V262 ist bei `cf2717a2` im unsignierten iOS-Simulator mit der synthetischen Vorgängersitzung aus 951 geprüft. Bei der nächsten 1v1-Probe die Wiederaufnahme mit einer nicht verfügbaren Matchliste untersuchen.
+
+## V264
+
+[Distanz und Fokus](street-qa.md#distanz-und-fokus-ab-v264) korrigiert. Zwei zusätzliche Chromium-Szenarien prüfen die unabhängigen Befunde aus V263.
 
 ## V263
 
@@ -14,9 +18,9 @@ Stand 15. Dezember 2026 · V264 · Distanz und Fokus · Branch `experiment/runni
 
 ## V262
 
-[Kompatibilität im regulären Client](street-qa.md#kompatibilität-im-regulären-client-ab-v262) prüft das tatsächlich vom Supabase-SDK gesendete 60-m-Merkmal. Der nächste Simulatorlauf soll dieselbe Prüfung im gebauten Kandidaten ausführen. Keine Änderung an der aktiven Datenbank.
+[Kompatibilität im regulären Client](street-qa.md#kompatibilität-im-regulären-client-ab-v262) prüft das tatsächlich vom Supabase-SDK gesendete 60-m-Merkmal. Der Simulatorlauf hat dieselbe Prüfung im gebauten Kandidaten ausgeführt. Keine Änderung an der aktiven Datenbank.
 
-V259 bis V262 sind in PR #914 bei `cf2717a2` gesichert. Alle sechs PR-Prüfungen waren erfolgreich. [iOS-Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49496975337) ohne Live-Zugang und Upload gestartet.
+V259 bis V262 sind in PR #914 bei `cf2717a2` gesichert. Alle sechs PR-Prüfungen waren erfolgreich. [iOS-Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49496975337) ohne Live-Zugang und Upload bestanden.
 
 ## V261
 
