@@ -164,6 +164,14 @@ try {
         key.startsWith('runnit:practice:') || /Aero Park|10[.]002/.test(storage.getItem(key))))),false)
     const trace = page.locator('svg[aria-label="Streckenskizze ohne Straßen"] polyline').last()
     async function capture(name) {
+      if (width>height && (name==='editor'||name==='detail')) {
+        const header=page.locator('.rt-titlebar')
+        const controls=header.locator(':scope > a,:scope > button')
+        assert.equal(await controls.count(),2)
+        for(const control of await controls.all())await control.click({trial:true,timeout:2000})
+        assert.ok(await header.evaluate(el=>el.getBoundingClientRect().width<innerWidth*.6),
+          'Title bar overlaps the other column in '+name)
+      }
       if (enabled) name='private-'+name
       await page.evaluate(async () => { await document.fonts.ready })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),name+' overflow at '+width)
@@ -318,12 +326,57 @@ try {
       const near=button('Nach Nähe sortieren')
       assert.equal(await page.evaluate(()=>window.gps.length),0)
       assert.equal(await cards.count(),2)
+      const single=page.locator('.rt-course[data-single]')
+      assert.equal(await single.count(),0)
+      const cdp=await context.newCDPSession(page)
+      try{
+        await search.fill('Aero Park')
+        await single.waitFor()
+        assert.match(await single.innerText(),/441 m · A → B/)
+        await single.getByText('Strecke prüfen').waitFor()
+        for(const [w,h,top,bottom] of [[320,568,0,0],[375,812,44,34],[390,844,47,34],[402,874,62,34],[440,956,62,34],[844,390,0,0]]){
+          await page.setViewportSize({width:w,height:h})
+          await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}})
+          await page.evaluate(async()=>{
+            scrollTo(0,0)
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+          })
+          const layout=await single.evaluate(el=>{
+            const dock=document.querySelector('.aero-base').getBoundingClientRect()
+            const box=el.getBoundingClientRect()
+            const corners=[box.left+14,box.right-14].every(x=>[box.top+14,box.bottom-14]
+              .every(y=>el.contains(document.elementFromPoint(x,y))))
+            const community=document.querySelector('.rt-discover').getBoundingClientRect()
+            const tip=document.querySelector('.run-tip')?.getBoundingClientRect()
+            const heading=document.querySelector('.rt-heading').getBoundingClientRect()
+            return {clear:!tip || tip.bottom<=Math.min(community.top,heading.top),
+              gap:dock.top-Math.max(box.bottom,community.bottom),overflow:document.documentElement.scrollWidth-innerWidth,
+              corners,sketch:el.querySelector('.rt-sketch').getBoundingClientRect().width}
+          })
+          assert.ok(layout.overflow<=0,'Horizontal overflow at '+w)
+          assert.ok(layout.clear,'Coach covers directory at '+w)
+          assert.ok(layout.corners,'Corners must open the route at '+w)
+          assert.ok(layout.gap>=6,'Single result covered by dock at '+w+' gap '+layout.gap)
+          if(h>=812){
+            assert.ok(layout.sketch>=125,'Sketch too small at '+w)
+          }
+          assert.equal(await page.evaluate(()=>window.gps.length),0)
+          await page.screenshot({path:resolve(output,'single-'+w+'.png'),animations:'disabled'})
+        }
+      }finally{
+        await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+        await cdp.detach()
+        await page.setViewportSize({width,height})
+        await search.fill('')
+      }
       assert.match(await cards.first().innerText(),/Aero Park/)
       await search.fill('  KU\u0308sTE ')
       assert.equal(await cards.count(),1)
       assert.match(await cards.first().innerText(),/Küstenrunde/)
+      assert.match(await single.innerText(),/Rundkurs/)
       await search.fill('Kein Treffer')
       await page.getByText('Keine passende Strecke gefunden.').waitFor()
+      assert.equal(await single.count(),0)
       await button('Rundkurse').click()
       assert.equal(await search.inputValue(),'')
       assert.equal(await cards.count(),1)

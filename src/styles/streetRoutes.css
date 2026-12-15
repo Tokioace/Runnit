@@ -1,6 +1,21 @@
 .account-routes.aero-page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .account-routes .rt-retention{padding:4px 8px;font-size:.9rem;text-align:center;line-height:1.35;color:#f3fbff;text-shadow:0 1px 3px #001834;background:#01274edb;border-radius:12px}
 .account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
+/* A single private result has room for the local sketch and a clear destination. */
+.account-routes .rt-course[data-single]{
+  display:grid;grid-template-columns:43% minmax(0,1fr);gap:12px;
+  min-height:clamp(116px,calc(26dvh - 84px),174px);padding:8px;
+  background:linear-gradient(117deg,#126da2bd,#02224bf2 55%,#063e6ee8);
+}
+.account-routes .rt-course[data-single] .rt-sketch{width:100%;max-width:none;aspect-ratio:auto;height:100%;min-height:80px}
+.account-routes .rt-course[data-single]>span{margin:0;font-size:clamp(1.12rem,5.1vw,1.5rem)}
+.account-routes .rt-course[data-single] small{line-height:1.35}
+.account-routes .rt-course[data-single] strong{display:flex;align-items:center;gap:4px;margin-top:7px;font-size:1rem}
+.account-routes .rt-course[data-single] strong svg{width:20px;height:20px;padding:0;color:inherit;border:0;background:none}
+@media(max-height:740px),(max-width:354px){
+  .account-routes .rt-course[data-single]{grid-template-columns:34% minmax(0,1fr);min-height:0;padding:5px;gap:8px}
+  .account-routes .rt-course[data-single] :is(small,strong){margin-top:2px}
+}
 .account-routes .rt-directory p{line-height:1.35}
 .account-routes .rt-titlebar>svg{margin:8px}
 .account-routes .rt-editor .rt-commit:has(>button:only-child){grid-template-columns:1fr}
@@ -57,3 +72,24 @@
 .account-routes .rt-code{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:60px;word-break:break-all;resize:vertical;padding:7px 12px;border:1px solid #80d5ff;
   color:white;background:#001833;border-radius:13px;font:normal 1rem/1.2 monospace;text-transform:none}
 .account-routes .rt-code::placeholder{color:#cbebff}
+
+/* In landscape the wordmark (or coach) needs a full row of its own.
+   Keep discovery with the search column and the race switch with the hero. */
+@media(min-width:550px) and (max-height:590px) and (orientation:landscape){
+  .account-routes.rt-page[data-route-view=directory]{background-size:auto,cover,auto}
+  .account-routes.rt-page[data-route-view=directory] .aero-wrap{
+    padding-top:52px;grid-template-rows:auto auto auto auto;row-gap:4px;
+  }
+  .account-routes .rt-hero{position:static;grid-area:1/1/3/2;min-height:0}
+  .account-routes .rt-hero > .rt-titlebar{position:absolute;inset:0 0 auto}
+  .account-routes .rt-hero-art{left:0;top:18px;width:46%;height:clamp(142px,47dvh,228px);object-position:55% 27%}
+  .account-routes .rt-sign{margin-top:7px}
+  .account-routes .rt-modes{grid-area:3/1}
+  .account-routes .rt-actions{grid-area:4/1}
+  .account-routes .rt-discover{grid-area:1/2}
+  .account-routes .rt-directory{grid-area:2/2/5/3}
+  .account-routes .rt-directory .rt-heading{font-size:1.1rem}
+  .account-routes .rt-directory .rt-search button{min-height:44px}
+  .account-routes .rt-directory .rt-course[data-single] .rt-sketch{min-height:68px}
+  .account-routes .rt-directory .rt-course[data-single]>span{font-size:1.05rem}
+}

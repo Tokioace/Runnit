@@ -30,6 +30,7 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children,co
   const sorted=useMemo(()=>cards.map(r=>({...r,away:here?meters(here,r.start):0})).sort((a,b)=>a.away-b.away),[cards,here])
   const term=filter.trim().normalize().toLowerCase()
   const list=sorted.filter(r=>(!alternate||(account?r.loop:r.mine))&&r.name.normalize().toLowerCase().includes(term))
+  const single=account&&!community&&!waiting&&list.length===1
   const primary=community?'Community-Strecken':account?'Meine Strecken':'Strecken entdecken'
   const secondary=account?'Rundkurse':'Meine Strecken'
   return <>
@@ -64,8 +65,14 @@ export default function CourseDirectory({cards,sessionSignal,waiting,children,co
       {waiting || (!list.length && (term?<p className="rt-empty" role="status"><RouteOff size={20}/>Keine passende Strecke gefunden.</p>:
         <Link className="rt-first" to="?create=1"><span>{account&&alternate?'Noch kein Rundkurs':alternate?'Noch keine Strecke gespeichert':'Noch keine Strecke verfügbar'}</span>
           <strong>{account&&alternate?'Rundkurs planen':'Deinen ersten Lauf planen'} <ChevronRight size={17}/></strong></Link>))}
-      {list.map(r=><Link className="st-row rt-course" key={r.id} to={'?id='+encodeURIComponent(r.id)}>
-        <CoursePath sketch={r.sketch}/><span>{r.name}<small><b>{km(r.meters)}</b> · {here&&km(r.away)+' entfernt · '}{r.label}</small></span><ChevronRight size={18}/>
+      {list.map(r=><Link className="st-row rt-course" data-single={single||undefined} key={r.id} to={'?id='+encodeURIComponent(r.id)}>
+        <CoursePath sketch={r.sketch}/>
+        <span>
+          {r.name}
+          <small><b>{km(r.meters)}</b> · {single&&(r.loop?'Rundkurs':'A → B')}{single?<br/>:null}{here&&km(r.away)+' entfernt · '}{r.label}</small>
+          {single&&<strong>Strecke prüfen <ChevronRight size={18}/></strong>}
+        </span>
+        {!single&&<ChevronRight size={18}/>}
       </Link>)}
       {children}
     </section>
