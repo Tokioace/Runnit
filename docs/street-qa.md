@@ -683,3 +683,11 @@ Nach dem synthetischen Upgrade von 1.0 (951) führt die Probe vom Profil in den 
 Der DEBUG-Lauf verlangt acht unterschiedliche Aufnahmen (runnit-ios-account-v4). Ein sichtbares SVG ist für die Prüfung der lokalen Auswahl zulässig. Die Qualität der WebGL-Darstellung ist separat zu bewerten.
 
 Beim Übertragen des lokal geprüften Zwischenstands brach die Cloud-Verbindung ab. Der hier rekonstruierte Test benötigt eine eigene Prüfung. Keine Übertragung der lokalen Prüfergebnisse, keine Apple-Abnahme. Die fünf Workflows zum Vorgänger a14598ee waren erfolgreich.
+
+## Zielansicht und Zeitkarte ab V252
+
+V251 ist auf 45ec6299 mit allen sechs Workflows bestätigt. [Chromium-Upgradetest](https://github.com/Tokioace/Runnit/actions/runs/49432142078) mit instrumentierter 951, synthetischem Konto, lokalem Creator, Rückkehr zum Profil und Abmeldung bestanden.
+
+[Vorher](review/v250-card.webp) · [Erste Fassung](review/v252-draft.webp) · [Überarbeitet](review/v252-finish.webp). Selbe Teststrecke, derselbe Ghost, dieselbe Zeit. Erste zwei Spalten bei 390 × 844. Im letzten Vergleich zusätzlich dieselbe Zielansicht mit simulierten oberen und unteren Rändern von 47 und 34 px sowie der Dialog bei 320 × 568. Ergebnis und Streckenverlauf erhalten mehr Raum. Die zweite Fassung verwendet ein dezentes Raster für die schematische Strecke. Die Zeitkarte passt das Motiv in der Breite ein und vergrößert den Trainingshinweis. GPS-Schätzung und exportierte Felder bleiben unverändert.
+
+[Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49433143441) auf 6623fd39 bestanden. Zielansicht bei 320, 360, 390, 440 und 844 px, zusätzlich 125 % Schriftgröße bei 390 px, Fokus nach Escape, Alt-Text und Trefferflächen im Dialog geprüft. Beide Varianten haben sechs grüne Workflows. Die CI-Aufnahmen sind synthetisch. Keine Gerätemessung, kein Nachweis des iOS-Teilen-Dialogs und keine pauschale visuelle Freigabe.
