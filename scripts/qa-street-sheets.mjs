@@ -38,6 +38,6 @@ try{
       console.log('::endgroup::')
     }
   }
-  await sheet('finish',['training/history-ghost-finish-390','training/route-card-390','training/route-card-320'],222)
+  await sheet('finish',['training/history-ghost-finish-390','training/route-card-390','training/history-ghost-finish-insets-390','training/route-card-320'],222)
   await sheet('account',['account/account-profile','account/account-creator'],240)
 }finally{await browser.close()}

@@ -183,7 +183,7 @@ try {
       assert.equal(await panel.locator('.st-record,.st-race-pair,.st-standing,[data-podium]').count(),0)
       assert.equal(await panel.getByRole('img',{name:/Streckenverlauf · Von Start A bis Ziel B/}).count(),1)
       assert.equal(await panel.locator('.rt-finish-course dt').filter({hasText:'Letzter Fix'}).count(),1)
-      for (const [width,height] of [[320,568],[844,390],[440,956],[390,844]]) {
+      for (const [width,height] of [[320,568],[844,390],[360,740],[440,956],[390,844]]) {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>window.scrollTo(0,0))
         await capture(name)
@@ -199,6 +199,28 @@ try {
           }),name+' action clipped at '+width)
         }
       }
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34,left:0,right:0}})
+        await capture(name+'-insets')
+        assert.ok(await panel.evaluate(el=>{
+          const bounds=el.getBoundingClientRect()
+          return bounds.top>=47 && bounds.bottom<=innerHeight-33 && bounds.bottom>=innerHeight-42
+        }),'Result outside the safe area')
+        await page.evaluate(()=>{document.documentElement.style.fontSize='125%'})
+        await capture(name+'-zoom')
+        for(const control of [back,button('Noch einmal'),button('Zeitkarte')]){
+          await control.scrollIntoViewIfNeeded()
+          assert.ok(await control.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),'Result action unreachable with large type')
+        }
+      }finally{
+        await page.evaluate(()=>{document.documentElement.style.removeProperty('font-size');scrollTo(0,0)})
+        await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+        await cdp.detach()
+      }
     }
     async function previewCard(){
       // Never open the actual OS sheet. Inspect only the fixture PNG and
@@ -209,6 +231,7 @@ try {
       const dialog=page.getByRole('dialog',{name:'Deine Zeitkarte'})
       const png=dialog.locator('img')
       await png.waitFor()
+      assert.match(await png.getAttribute('alt'),/0:10,80.*Training, ungeprüft/)
       await png.evaluate(async img=>img.decode())
       assert.deepEqual(await png.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1080,1080])
       assert.deepEqual(await page.evaluate(()=>window.exportLabels),[
@@ -226,6 +249,11 @@ try {
           }),name+' clipped at '+width)
         }
       }
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({state:'hidden'})
+      assert.ok(await button('Zeitkarte').evaluate(el=>document.activeElement===el))
+      await button('Zeitkarte').click()
+      await png.waitFor()
       await button('Zeitkarte schließen').click()
       await dialog.waitFor({state:'hidden'})
       assert.deepEqual(await page.evaluate(()=>window.outgoing),[])
