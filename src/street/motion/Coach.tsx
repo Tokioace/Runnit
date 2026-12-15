@@ -50,27 +50,28 @@ function ModeMenu({jump}:{jump:(index:number)=>void}) {
 const contextual: Record<string, string> = {
   '/races':'Wähle eine Distanz und prüfe die Strecke vor Ort.',
   '/routes':'Prüfe die Wege und halte private Startorte geheim.',
-  '/races?mode=solo':'Du läufst allein. Warte vor dem Start auf guten GPS-Empfang.',
+  '/races?mode=solo':'Warte auf guten GPS-Empfang.',
   '/races?mode=ghost':'Ein Ghost braucht eine passende Aufzeichnung.',
   '/races?mode=live':'Öffne nur an einem sicheren Ort ein Duell.',
   '/rivals':'Finde andere Runner über ihren Namen und vereinbare ein Duell.',
   '/leaderboard':'Vergleiche Zeiten über dieselbe Distanz.',
 };
 
-export default function Coach({ userId }: Identity) {
-  return <Guide key={userId} userId={userId} />;
+type CoachProps = Identity & { hintsReady?: boolean };
+export default function Coach({ userId, hintsReady }: CoachProps) {
+  return <Guide key={userId} userId={userId} hintsReady={hintsReady} />;
 }
 
 type HintVoice = {key:string; playing:boolean; dismiss:VoidFunction; onEnd?:VoidFunction};
 
-function Guide({ userId }: Identity) {
+function Guide({ userId, hintsReady = true }: CoachProps) {
   const { pathname, search } = useLocation();
   const go = useNavigate();
   const home = import.meta.env.MODE==='street' ? '/' : '/home';
   const welcome = pathname===home && !search;
   const mode = new URLSearchParams(search).get('mode');
   const tipKey = pathname === '/races' && mode ? '/races?mode=' + mode : pathname;
-  const allowTip = !search || pathname === '/races';
+  const allowTip = hintsReady && (!search || pathname === '/races');
   const [step, setStep] = useState<number | null>(null);
   const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
   const greeting = `Hey, ich bin ${coach}! Ich zeige dir, wie du dein erstes Rennen startest. Mit wem möchtest du trainieren?`;

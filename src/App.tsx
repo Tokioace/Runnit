@@ -1,5 +1,5 @@
 import type { DuelRematch } from './hooks/useDuelRematch';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
@@ -107,7 +107,19 @@ function loadingMenu(path: string, search: string) {
   return !query.has('run') && query.get('classic') !== '1' && query.get('distance') !== '75';
 }
 
+// React runs this only when the primary Suspense tree has committed.
+// Keep the tutorial mounted across routes, but delay its contextual tips.
+function RouteReady({onReady}: {onReady: (path:string|null)=>void}) {
+  const {pathname} = useLocation();
+  useLayoutEffect(()=>{
+    onReady(pathname);
+    return ()=>onReady(null);
+  }, [pathname, onReady]);
+  return null;
+}
+
 export default function App() {
+  const [readyRoute, setReadyRoute] = useState<string|null>(null);
   const auth = useSupabaseUser();
   const location = useLocation();
   const navigate = useNavigate();
@@ -127,7 +139,7 @@ export default function App() {
     selectRematch(draft);
     navigate(planPath);
   };
-  // Match V172's one cold opening. Navigating back or signing out must
+  // Play the opening once on cold launch. Back navigation and sign-out must
   // not trigger another film if local storage is unavailable.
   const opening = useRef(location.pathname==='/' && !location.search && !location.hash);
   useEffect(()=>{ if (location.pathname!=='/') opening.current=false; },[location.pathname]);
@@ -142,7 +154,7 @@ export default function App() {
   useEffect(() => streetSound ? mountButtonSounds() : undefined, [streetSound]);
   useEffect(() => {
     const path = location.pathname;
-    if (!signedIn || path !== '/home') stopFans();
+    if (path !== '/home') stopFans();
     if (path !== '/races') leaveRaceMenu();
     if (streetSound && ['/intro','/races','/demo','/settings','/map','/ghost-run','/routes'].includes(path)) warmAnnouncer();
   }, [signedIn, streetSound, location.pathname]);
@@ -172,6 +184,7 @@ export default function App() {
     if (auth.loading) return;
     // Only a real signed-in -> signed-out transition returns to the welcome
     // screen. An unauthenticated first launch is not an implicit logout.
+    if (previousSignedInId.current && previousSignedInId.current !== auth.user?.id) stopFans();
     if (previousSignedInId.current && !auth.user) {
       navigate('/', { replace: true });
     }
@@ -245,6 +258,7 @@ export default function App() {
   return (
     <div className="dark">
       <Suspense key={location.pathname} fallback={<AppLoadingScreen message="Ansicht wird geladen …" menu={loadingMenu(location.pathname, location.search)} />}>
+        <RouteReady onReady={setReadyRoute}/>
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
@@ -306,7 +320,7 @@ export default function App() {
         </Routes>
       </Suspense>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
-        <Suspense fallback={null}><Coach key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/></Suspense>}
+        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/></Suspense>}
     </div>
   );
 }

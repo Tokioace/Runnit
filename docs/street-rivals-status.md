@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V256 · Private Auswahl im Zeitvergleich · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V257 · Coach nach dem Laden · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V256
+## Aktueller Prüfstand V257
+
+[Coach nach dem Laden](street-qa.md#coach-nach-dem-laden-ab-v257) startet Hinweise erst auf der sichtbaren Zielseite und erhält den kurzen Jubel beim Gaststart.
+
+## V256
 
 [Private Auswahl im Zeitvergleich](street-qa.md#private-auswahl-im-zeitvergleich-ab-v256) ersetzt die Konto-IDs im regulären Ranglistenverlauf durch ein zufälliges, an die Sitzung gebundenes Ticket. Die [Simulatorprüfung V252](https://github.com/Tokioace/Runnit/actions/runs/49437729710) ist abgeschlossen.
 

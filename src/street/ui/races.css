@@ -289,7 +289,7 @@ body:has(.sr-search[open]) {overflow:hidden}
 
 @media (max-width:440px) {
   .sr-races:not([data-city]) .aero-wrap>header {min-height:59px}
-  .dark .run-tip[data-view="/races"] {line-height:1.08;padding-block:0}
+  .dark .run-tip[data-view="/races"] {top:max(6px,env(safe-area-inset-top,0px));line-height:1.12;padding-block:3px}
 }
 
 .sr-lane-key {

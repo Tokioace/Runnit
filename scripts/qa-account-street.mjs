@@ -147,13 +147,21 @@ try {
     await route.fallback()
   })
   const waiting=page.locator('main.run-loading[data-menu]')
+  const soloHint=page.locator('.run-tip[data-view="/races"]')
+  const seen=()=>page.evaluate(id=>localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,'tip:/races?mode=solo'])),owner.user.id)
   try{
     await page.locator('.sr-action .aero-cta').click()
     await waiting.waitFor()
     assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot/)
     assert.equal(await page.locator('.aero-dock [aria-current=page]').getAttribute('aria-label'),'Rennen')
     assert.equal(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+    // Hold past the 4.5 s hint timeout. No message, voice or seen flag
+    // should be consumed on the loading screen.
+    assert.equal(await soloHint.count(),0)
     await capture('loading')
+    await page.waitForTimeout(4800)
+    assert.equal(await soloHint.count(),0)
+    assert.equal(await seen(),null)
     await page.locator('.aero-dock [aria-label=Home]').click()
     // This fixture entered through a deep link. Its first bare Home
     // navigation legitimately offers the tutorial.
@@ -165,6 +173,24 @@ try {
     await waiting.waitFor()
   }finally{raceChunk.resolve()}
   await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
+  await soloHint.waitFor()
+  assert.match(await soloHint.innerText(),/Warte auf guten GPS-Empfang/)
+  assert.equal(await seen(),null)
+  for(const [width,height] of [[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    assert.ok(await soloHint.evaluate(el=>{
+      const bounds=el.getBoundingClientRect()
+      const coach=el.querySelector('.run-tip-coach').getBoundingClientRect()
+      const tabs=document.querySelector('.sr-race-tabs').getBoundingClientRect()
+      const [back,map]=Array.from(document.querySelectorAll('.sr-races header a'),item=>item.getBoundingClientRect())
+      return coach.left>=back.right && bounds.right<=map.left &&
+        coach.top>=0 && coach.bottom<=tabs.top && bounds.bottom<=tabs.top &&
+        el.scrollWidth<=el.clientWidth
+    }),'Coach tip overlaps the sprint controls at '+width)
+    await page.screenshot({path:resolve(output,'solo-tip-'+width+'.png'),animations:'disabled'})
+  }
+  await soloHint.getByRole('button',{name:'Hinweis schließen'}).click()
+  assert.equal(await seen(),'seen')
   await checkInPageChoices(page,[['Sprintdistanz',0],['Sprintdistanz',1],['Rennmodus',1],['Rennmodus',0]])
   const cdp=await context.newCDPSession(page)
   const obscured=[]

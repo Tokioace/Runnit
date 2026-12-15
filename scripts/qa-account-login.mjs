@@ -229,8 +229,21 @@ try {
       console.log(mode,scene,'ok')
     }
 
-    // Exercise a cold guest launch with motion enabled. The reduced-motion
-    // switch must still cut immediately to the same V172 title and shortcuts.
+    // Exercise a real guest tap. Record only the lifetime of the decoded
+    // entrance sound, without collecting any audio or altering playback.
+    if(!native)await page.addInitScript(()=>{
+      window.crowd=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer && Math.round(this.buffer.duration*1000)===2840){
+          const row={started:performance.now(),stopped:null}
+          window.crowd.push(row)
+          const stop=this.stop.bind(this)
+          this.stop=(...params)=>{row.stopped=performance.now();return stop(...params)}
+        }
+        return start.call(this,...args)
+      }
+    })
     await page.emulateMedia({reducedMotion:'no-preference'})
     await expectSmoke('intro',async()=>{
       await page.goto(origin)
@@ -248,7 +261,13 @@ try {
     await page.getByRole('heading',{name:'GAST',exact:true}).waitFor()
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
     await loggedOut()
-    if(!native)await page.emulateMedia({reducedMotion:'no-preference'})
+    if(!native){
+      await page.waitForFunction(()=>window.crowd.length===1)
+      await page.waitForFunction(()=>window.crowd[0].stopped!==null)
+      const [entry]=await page.evaluate(()=>window.crowd)
+      assert.ok(entry.stopped-entry.started>2400,'Guest Home cut off the entrance crowd')
+      await page.emulateMedia({reducedMotion:'no-preference'})
+    }
     await expectSmoke('home',()=>page.goto(origin))
     await page.waitForURL(origin+'/home')
     await page.emulateMedia({reducedMotion:'reduce'})
