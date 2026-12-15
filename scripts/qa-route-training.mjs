@@ -110,6 +110,14 @@ try {
     await page.addInitScript(session=>{
       localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(session))
       const draw=CanvasRenderingContext2D.prototype.fillText
+      const paint=CanvasRenderingContext2D.prototype.drawImage
+      window.finishBounds=[]
+      CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+        if(this.canvas.width===1080 && this.canvas.height===1080 && image.src?.endsWith('/street/finish.webp')){
+          window.finishBounds.push(args)
+        }
+        return paint.call(this,image,...args)
+      }
       window.exportLabels=[]
       CanvasRenderingContext2D.prototype.fillText=function(text,...args){
         if(this.canvas.width===1080 && this.canvas.height===1080)window.exportLabels.push(text)
@@ -179,6 +187,10 @@ try {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>window.scrollTo(0,0))
         await capture(name)
+        if(height>=740){
+          const bottom=await panel.locator('.rt-finish-summary').evaluate(el=>el.getBoundingClientRect().bottom)
+          assert.ok(height-bottom>=8 && height-bottom<=36,name+' bottom gap '+(height-bottom)+' at '+width)
+        }
         for (const control of [back,button('Noch einmal'),button('Zeitkarte')]) {
           assert.ok(await control.evaluate(el=>{
             const box=el.getBoundingClientRect()
@@ -202,13 +214,17 @@ try {
       assert.deepEqual(await page.evaluate(()=>window.exportLabels),[
         'Street Routes · GPS','0:10,80','Persönliche Laufzeit  ·  Training  ·  ungeprüft'])
       assert.deepEqual(await page.evaluate(()=>window.outgoing),[])
-      for (const [width,height] of [[320,568],[844,390],[390,844]]){
+      assert.deepEqual(await page.evaluate(()=>window.finishBounds),[[0,0,1080,720]])
+      for (const [width,height] of [[320,568],[844,390],[440,956],[390,844]]){
         await page.setViewportSize({width,height})
         await capture('route-card')
-        assert.ok(await dialog.getByRole('button',{name:'Teilen',exact:true}).evaluate(el=>{
-          const box=el.getBoundingClientRect()
-          return box.top>=0 && box.bottom<=innerHeight && box.height>=44
-        }))
+        for(const [role,name] of [['button','Zeitkarte schließen'],['link','PNG speichern'],['button','Teilen']]){
+          assert.ok(await dialog.getByRole(role,{name,exact:true}).evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.top>=0 && box.bottom<=innerHeight && box.height>=44 && box.width>=44 &&
+              [box.top+4,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          }),name+' clipped at '+width)
+        }
       }
       await button('Zeitkarte schließen').click()
       await dialog.waitFor({state:'hidden'})

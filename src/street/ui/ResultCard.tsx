@@ -27,13 +27,17 @@ async function renderCard(props:Card,current:()=>boolean){
   art.src='/street/'+scene+'.webp'
   await Promise.all([logo.decode(),art.decode(),document.fonts.ready])
   if(!current())throw Error()
-  const scale=1080/Math.min(art.width,art.height)
+  // Keep the complete finish arch above the angled time strip. A square
+  // cover crop cuts both arms off the 3:2 training artwork.
+  const scale=1080/(props.route ? art.width : Math.min(art.width,art.height))
   const anchor=scene==='duel'||scene==='skyline-sprint'?1:scene==='river'?.77:.5
+  if(props.route){c.fillStyle='#001435';c.fillRect(0,0,1080,1080)}
   c.drawImage(art,(1080-scale*art.width)*anchor,0,art.width*scale,art.height*scale)
   const shade=c.createLinearGradient(0,0,0,1080)
   shade.addColorStop(0,'#02458180');shade.addColorStop(.4,'#00123533');shade.addColorStop(1,'#001435ff')
   c.fillStyle=shade;c.fillRect(0,0,1080,1080)
-  c.drawImage(logo,52,52,560,144)
+  if(props.route)c.drawImage(logo,46,34,424,109)
+  else c.drawImage(logo,52,52,560,144)
   c.save()
   c.transform(1,-.034,-.24,1,0,660)
   const foil=c.createLinearGradient(0,0,0,287)
@@ -60,7 +64,14 @@ async function renderCard(props:Card,current:()=>boolean){
   c.fillStyle=chrome;c.font='italic 900 158px "Exo 2", sans-serif'
   c.fillText(time,60,885,732)
   c.fillStyle='#fff'
-  c.font='500 33px "Exo 2", sans-serif';c.fillText('Persönliche Laufzeit  ·  '+label(props)+'  ·  ungeprüft',68,988)
+  const note='Persönliche Laufzeit  ·  '+label(props)+'  ·  ungeprüft'
+  if(props.route){
+    c.font='700 44px "Exo 2", sans-serif'
+    c.fillText(note,68,1011,944)
+  }else{
+    c.font='500 33px "Exo 2", sans-serif'
+    c.fillText(note,68,988)
+  }
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject()))
   canvas.width=canvas.height=1
   if(!current())throw Error()
