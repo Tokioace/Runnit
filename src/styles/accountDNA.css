@@ -13,3 +13,7 @@
   .account-dna .soc-awards .soc-grow b {font-size:.94rem}
 }
 .account-dna .soc > .soc-note {order:2}
+@media (max-height:605px) {
+  /* Anchor the second control to the portrait column even in landscape. */
+  .account-dna .soc-head:has(+ .soc-bio) {position:relative}
+}

@@ -2,7 +2,7 @@ import { profilePerformance, isMissingGhostAccelerationRead, type Performance, t
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Screen } from '../street/social/RankingUI';
-import { requestedSprint, type SprintDistance } from '../lib/sprintDistance';
+import { privacyReturn } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/rankingPrivacy.css';
 import {
@@ -131,7 +131,7 @@ import AudioSettings from '../components/ui/AudioSettings';
 export default function ProfileScreen({ auth }: { auth: UseSupabaseUserReturn }) {
   const [query] = useSearchParams();
   if (auth.user && query.get('classic') === '1' && query.get('privacy') === 'ranking') {
-    return <RankingPrivacy auth={auth} distance={requestedSprint(query.toString())}/>;
+    return <RankingPrivacy auth={auth} back={privacyReturn(query)}/>;
   }
   return <ProfileHub auth={auth}/>;
 }
@@ -687,11 +687,10 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
   return { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent };
 }
 
-function RankingPrivacy({auth,distance}:{auth:UseSupabaseUserReturn;distance:SprintDistance}) {
+function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<typeof privacyReturn>}) {
   const { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent } = useRankingConsent(auth, 'privacy');
   const pending = consentLoading || consentSaving || optedIn === null;
-  const back = '/leaderboard?distance='+distance;
-  return <Screen title="Freigaben" scene="standings" className="ranking-privacy" back={back}
+  return <Screen title="Freigaben" scene="standings" className="ranking-privacy" back={back.href}
     caption={<span>Alle Distanzen</span>}>
     <div className="soc-results" role="region" aria-label="Ranglistenfreigabe" tabIndex={0}>
       <section className="aero-glass ranking-consent" aria-labelledby="ranking-consent-title">
@@ -708,7 +707,7 @@ function RankingPrivacy({auth,distance}:{auth:UseSupabaseUserReturn;distance:Spr
           <button type="button" className="aero-button" disabled={consentLoading || consentSaving}
             onClick={refreshConsent}>Erneut laden</button></>}
         <p>Solo- und Ghost-Zeiten bleiben privat. Du kannst deine Freigabe hier jederzeit zurücknehmen.</p>
-        <Link className="aero-cta" to={back}>Zur Rangliste · {distance} m</Link>
+        <Link className="aero-cta" to={back.href}>{back.label}</Link>
         <LegalLinks/>
       </section>
     </div>

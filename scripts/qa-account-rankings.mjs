@@ -92,7 +92,7 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
   async function capture(scene){
-    for(const [width,height] of [[390,844],[320,568]]){
+    for(const [width,height] of (scene.startsWith('dna-')?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         scrollTo(0,0)
@@ -101,7 +101,16 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-      if(scene==='ranking-consent'||scene==='ranking-private'){
+      if(scene==='dna-form'){
+        assert.ok(await page.locator('.account-dna .soc-access').evaluate(link=>{
+          const box=link.getBoundingClientRect()
+          const back=link.closest('header').querySelector('a[href="/profile"]').getBoundingClientRect()
+          const aligned=innerHeight>605 || (Math.abs(back.left-box.left)<2 && box.top>=back.bottom)
+          return aligned && box.height>=44 && box.width>=44 && [box.top+4,box.bottom-4].every(y=>
+            link.contains(document.elementFromPoint(box.x+box.width/2,y)))
+        }),'Consent shield obscured at '+width)
+      }
+      if(scene==='ranking-consent'||scene==='ranking-private'||scene==='dna-consent'){
         assert.ok(await page.locator('.ranking-consent .aero-cta').evaluate(link=>{
           const box=link.getBoundingClientRect()
           return [box.top+2,box.bottom-2].every(y=>link.contains(document.elementFromPoint(box.x+box.width/2,y)))
@@ -127,6 +136,20 @@ try {
   }
   await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  // Exercise the profile shortcut without inferring or changing consent.
+  await page.goto(origin+'/dna?distance=60&tab=form')
+  const dna=page.locator('.account-dna')
+  await dna.locator('.soc-lens').waitFor()
+  await capture('dna-form')
+  await dna.getByRole('link',{name:'Ranglistenfreigabe verwalten'}).click()
+  await page.locator('.ranking-privacy').getByText('Veröffentlichung erlaubt',{exact:true}).waitFor()
+  await capture('dna-consent')
+  await page.getByRole('link',{name:'Zur Runner DNA · 60 m'}).click()
+  await page.waitForURL(origin+'/dna?distance=60&tab=form')
+  await dna.locator('.soc-lens').waitFor()
+  for (const name of ['Form','60 m'])
+    assert.equal(await dna.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true')
+  assert.deepEqual(changes,[])
   await page.goto(origin+'/leaderboard?all=1')
   await board.locator('.soc-unclaimed').waitFor()
   assert.equal(distances.at(-1),60)

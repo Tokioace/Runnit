@@ -641,3 +641,13 @@ Build 951 aus `42b5e79a` mit geprüften Originalquellen erneut instrumentiert. D
 Die Gastansicht lädt keine private Historie. Ein lokal gespeicherter Look übersteht den Neustart und bleibt beim Anmelden im getrennten Gastspeicher. Alle zehn Tutorialschritte sind erreichbar. Geschützte Kapitel werden Gästen über dem Rennmenü erklärt. Der Rückweg zum Profil bleibt beim Wechsel zwischen Registrierung und Login erhalten. Fremde Rücksprungadressen verfallen.
 
 Prüfung mit synthetischer Anmeldung, Einmalcode, Rückkehr zum Profil und getrennten Einstellungen. 320, 390, 440 und 844 px im Querformat geprüft. Auch die separate Creator-Probe mit privater Sicherung bestand. Beide Builds, TypeScript, 2.139 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Geräteabnahme.
+
+## Ranglistenfreigabe aus der Runner DNA ab V247
+
+Das Schild öffnet die bestehende Freigabe für 1v1-Ergebnisse. Der Rückweg stellt Registerkarte und aktive Sprintdistanz wieder her. Der Link enthält weder Konto-ID noch frei wählbares Ziel. Öffnen und Zurückkehren lösten in der Browserprobe keine Änderung der Freigabe aus. Ein Widerruf, eine unbestätigte Änderung und erneutes Laden wurden separat geprüft.
+
+[320 px](review/v247-dna.webp) und [Querformat vor und nach Korrektur](review/v247-land.webp). Das Schild ist bei geringer Höhe am Profilkopf verankert. Der Rückweg ist bei 844 × 390 vollständig sichtbar. Die Prüfung deckt 320, 390, 440 und 844 px ab. Beide Builds, TypeScript, 2.140 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden.
+
+### Simulatornachweis für V245
+
+[Apple-Runner](https://github.com/Tokioace/Runnit/actions/runs/49422954621/job/152128343505) mit `491a7aaa` über dem instrumentierten Vorgänger `42b5e79a`. Sieben unterschiedliche PNGs von 1206 × 2622 mit geprüften SHA-256-Werten aus [Upgrade](review/v245-simulator.json) und [Kontobericht](review/v245-account.json). [Intro, Home und verweigerte Standortfreigabe](review/v245-ios-launch.webp). [Oben V172 in Chromium, unten iOS-Simulator](review/v245-ios-reference.webp). Konto, 60-m-Auswahl, Streckenübersicht einschließlich eigener Version und Archivlauf von 12,34 s sind sichtbar. Im Profil steht der Archivlauf oberhalb der Schnellzugriffe. Im Simulator sind die temporären Coach-Hinweise bei der Aufnahme bereits verschwunden. Motiv, Rennwahl und Navigation bleiben erkennbar. Die Offline-Probe belegt weder den Live-Dienst noch die späteren Änderungen ab V246 oder TestFlight.

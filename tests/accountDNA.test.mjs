@@ -6,6 +6,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import ts from 'typescript';
+import { privacyReturn, rankingPrivacy, dnaTabs } from '../src/lib/rankingPrivacy.ts';
 import { writePref } from '../src/street/motion/settings.ts';
 
 // Render the product screen, graph, radar, awards and account derivation.
@@ -119,4 +120,18 @@ test('private DNA links keep exact finishes distinct and never put identities in
   assert.equal((html.match(/class="soc-line"/g)||[]).length,4);
   assert.equal((html.match(/href="\/stats\?history=1"/g)||[]).length,6);
   assert.doesNotMatch(html,/distance=75|distance=50|private-[123]|historyTicket|personalRun/);
+});
+
+test('ranking consent returns only to a known DNA view and an active distance',()=>{
+  for(const [tab] of dnaTabs)for(const distance of [50,60,100]){
+    const url=rankingPrivacy(distance,tab);
+    const params=new URL(url,'https://offline.invalid').searchParams;
+    assert.ok(render('tab='+tab+'&distance='+distance).includes('href="'+url.replaceAll('&','&amp;')+'"'));
+    assert.equal(privacyReturn(params).href,'/dna?distance='+distance+'&tab='+tab);
+  }
+  for(const search of ['from=dna&tab=form&distance=75','from=dna&tab=//invalid&distance=60',
+     'from=dna&tab=form&tab=history&distance=100','from=dna&tab=form&distance=60&distance=75',
+     'from=dna&from=dna&tab=history&distance=100','next=https://example.invalid&distance=50']){
+    assert.match(privacyReturn(new URLSearchParams(search)).href,/^\/leaderboard\?distance=(50|60|100)$/);
+  }
 });

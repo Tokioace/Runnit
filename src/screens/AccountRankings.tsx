@@ -1,3 +1,4 @@
+import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Crown, Flag, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy } from 'lucide-react';
@@ -13,7 +14,6 @@ import '../styles/accountRankings.css';
 
 type Props = {userId?:string|null; sessionSignal?:AbortSignal};
 const loadRankings = createAccountRankingsLoader(supabase);
-const rankingPrivacy = (distance:SprintDistance) => '/profile?classic=1&privacy=ranking&distance='+distance;
 const labels = SPRINT_DISTANCES.map(m=>m+' m');
 
 export default function AccountRankings({userId,sessionSignal}:Props) {

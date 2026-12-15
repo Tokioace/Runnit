@@ -1,7 +1,8 @@
+import { dnaTabs as tabs, rankingPrivacy } from '../lib/rankingPrivacy';
 import { pinRouteAward, routeAward } from '../lib/accountRouteHistory';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowLeft, ChevronRight, Gauge, History, Medal, Pin, PinOff, Play, RefreshCw, Timer, Trophy, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, ChevronRight, Gauge, History, Medal, Pin, PinOff, Play, RefreshCw, ShieldCheck, Timer, Trophy, Zap } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import type { MouseEvent } from 'react';
 import { historySelection } from '../lib/historySelection';
@@ -23,7 +24,6 @@ import '../styles/accountDNA.css';
 
 type Props = {userId:string; name:string; sessionSignal?:AbortSignal};
 type Profile = ReturnType<typeof accountSprintProfile>;
-const tabs = [['dna','Runner DNA'],['form','Form'],['history','Verlauf'],['awards','Belohnungen']] as const;
 const windowMs = 28 * 86400000;
 const date = new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 const metric = (value:number|null, unit:string, factor=1) => value===null ? 'Offen' :
@@ -98,7 +98,13 @@ function PrivateDNA({userId,name,sessionSignal}:Props) {
     <div className="aero-wrap soc">
       <header className="soc-head">
         <Link to="/profile" aria-label="Zurück zum Profil" className="aero-glass"><ArrowLeft/></Link>
-        <div><h1 className="aero-title">Deine Runner DNA</h1></div>
+        <div><h1 className="aero-title">Deine Runner DNA</h1>
+          <div className="soc-caption">
+            <Link to={rankingPrivacy(distance,tab)} className="soc-access aero-glass" aria-label="Ranglistenfreigabe verwalten">
+              <ShieldCheck size={21} aria-hidden/>
+            </Link>
+          </div>
+        </div>
       </header>
       {loading ? <p role="status">Profil wird geladen …</p> :
         error ? <div role="alert"><p>{error}</p>

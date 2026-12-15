@@ -32,3 +32,8 @@
 @media (max-height:660px) {
   .ranking-privacy .ranking-consent {margin-top:5px;gap:9px}
 }
+@media (max-height:440px) and (min-width:700px) {
+  .ranking-privacy .ranking-consent {padding:12px 16px; gap:6px; margin-top:0}
+  .ranking-privacy .ranking-consent > svg {display:none}
+  .ranking-privacy .ranking-consent label {min-height:44px}
+}
