@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V270
+Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V272
 
 ## Jetzt einsteigen
 
@@ -16,9 +16,11 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V272 [Knappe Zeiten](docs/street-qa.md#knappe-zeiten-ab-v272) mit unsortiert gelieferten Rängen im regulären Einstieg geprüft. Der nächste unsignierte Simulatorlauf muss die getrennten Bildpakete belegen.
+- V271 [Sensoransicht](docs/street-qa.md#sensoransicht-ab-v271) im Browser mit nachgebildeter Brücke geprüft. V270 bei `dcb1a1ae` mit sechs erfolgreichen PR-Prüfungen. Kein neuer Apple-Upload.
 - V270 [Rekorde und Woche](docs/street-qa.md#rekorde-und-woche-ab-v270) ersetzen die violetten Frames 067 und 111 auch über alte Links. Die Funktionen und historischen Daten erhalten. Weitere Nebenansichten im regulären Einstieg auf abweichende Gestaltung prüfen.
 - V269 [Zielzeiten im 1v1](docs/street-qa.md#zielzeiten-im-1v1-ab-v269) trennt das Warten auf die zweite Zeit vom Warten auf das Endergebnis. Abbruch nach Eingang beider Zeiten ausgeblendet.
-- V268 [Rangliste in der iOS-Probe](docs/street-qa.md#rangliste-in-der-ios-probe-ab-v268) im Browser mit der isolierten Testbrücke nachgeprüft. Nach sechs erfolgreichen PR-Prüfungen [unsignierte iOS-Probe](https://github.com/Tokioace/Runnit/actions/runs/49505929613) bei `50d71453` gestartet. Neun unterschiedliche Screenshots und beide Protokolle am Originalartefakt verifizieren. Die Anbindung von 951 muss unverändert bleiben.
+- V268 [Rangliste in der iOS-Probe](docs/street-qa.md#rangliste-in-der-ios-probe-ab-v268) im Browser mit der isolierten Testbrücke nachgeprüft. Nach sechs erfolgreichen PR-Prüfungen [unsignierte iOS-Probe](https://github.com/Tokioace/Runnit/actions/runs/49505929613) bei `50d71453` erfolgreich. Sichtprüfung bei V268 durch die Größe des Archivs blockiert. Beim nächsten Lauf neun unterschiedliche Screenshots und beide Protokolle der beiden Artefakte verifizieren. Die Anbindung von 951 muss unverändert bleiben.
 - V267 [1v1-Ergebnis ohne Replay](docs/street-qa.md#1v1-ergebnis-ohne-replay-ab-v267) mit Vorher/Nachher und fünf Bildschirmformaten.
 - V266 [Wiederaufnahme bei Listenfehlern](docs/street-qa.md#wiederaufnahme-bei-listenfehlern-ab-v266) mit simuliertem HTTP 503 geprüft.
 - V265 [Rangliste und iOS-Nachweis](docs/street-qa.md#rangliste-und-ios-nachweis-ab-v265) mit Direktvergleich und Prüfsummen. Ein Fehler oder eine fehlende Zeile darf keine Sperre aufheben, lokale Zeiten löschen oder automatisch erneut senden.

@@ -207,6 +207,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
 
      <section className="aero-glass" aria-labelledby="stats-records">
        <h2 id="stats-records"><Trophy size={22} aria-hidden/>Deine Bestzeiten</h2>
+       <p>Gesamter {completeMode?'':'geladener '}Verlauf · alle Wochen</p>
        <ModeTabs mode={recordMode} set={setRecordMode}/>
        <div className="week-metrics" aria-live="polite">
          {SPRINT_DISTANCES.map(d=><div key={d}>

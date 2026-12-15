@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V270 · Rekorde und Wochenstatistik · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V272 · Sensordiagnose und knappe Zeiten · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V270
+## Aktueller Prüfstand V272
+
+[Rekorde](street-qa.md#knappe-zeiten-ab-v272) unterscheiden knappe Zeiten und kennzeichnen den Umfang der persönlichen Bilanz. Sechs erfolgreiche PR-Prüfungen bei `dcb1a1ae` für V270.
+
+## V271
+
+[Sensoransicht](street-qa.md#sensoransicht-ab-v271) mit neuem Layout und unveränderter Messlogik im Browser geprüft. [Simulator V268](https://github.com/Tokioace/Runnit/actions/runs/49505929613) erfolgreich. Originalaufnahmen lokal noch nicht verifiziert. Künftig die Aufnahmen für Start und Konto getrennt abrufen.
+
+## V270
 
 [Rekorde und Wochenstatistik](street-qa.md#rekorde-und-woche-ab-v270) nutzen die Street-Oberfläche einschließlich bisheriger Direktlinks. Die Screens 067 und 111 im Designvergleich wurden durch neue Aufnahmen ersetzt. Der Test prüft auch das erneute Öffnen des Wochenziels und die Rücknavigation. Die anderen Werkzeuge für Profil und Sensordiagnose gesondert prüfen.
 

@@ -508,3 +508,15 @@ test('internal mixed-data beta is a separate explicit opt-in, not synthetic test
  assert.doesNotMatch(internal,/RUNNIT_NATIVE_TEST_DATA_CONFIRMED/);
  assert.match(flow.split('  testflight_archive:')[1],/inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator/);
 });
+
+test('offline account screenshots have a separate download and keep the original receipts',()=>{
+ const flow=read('.github/workflows/ios-preview.yml');
+ const diagnostics=flow.slice(flow.indexOf('name: runnit-ios-smoke-diagnostics'),flow.indexOf('  testflight_archive:'));
+ const [core,account]=diagnostics.split('name: runnit-ios-account-screens');
+ const folder='${{ runner.temp }}/runnit-ios-preview/smoke/';
+ assert.ok(core.includes(folder+'\n'));
+ assert.ok(core.includes('!'+folder+'account-*.png'));
+ assert.ok(core.includes('if: always() && !inputs.test_backend'));
+ assert.ok(account.includes('path: '+folder+'account-*.png'));
+ assert.equal(diagnostics.match(/retention-days: 7/g)?.length,2);
+});

@@ -155,6 +155,24 @@ try{
         timer=setTimeout(()=>fail(Error('Missing marker in '+phase)),55000)
       })])
       assert.deepEqual(impacts,[])
+      if(phase==='upgrade'){
+        const cdp=await ctx.newCDPSession(page)
+        const probe=page.locator('main.native-probe')
+        for(const [width,height] of [[320,568],[390,844],[440,956],[844,390],[402,874]]){
+          if(width===402)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:62,bottom:34,left:0,right:0}})
+          await page.setViewportSize({width,height})
+          await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+          await page.screenshot({path:resolve(out,'sensor-'+width+'.png')})
+          assert.match(await probe.getByRole('status').innerText(),/Standortzugriff verweigert/)
+          assert.ok(await probe.evaluate(el=>document.documentElement.scrollWidth<=innerWidth &&
+            [...el.querySelectorAll('button, a, [role=status]')].every(item=>{
+              const box=item.getBoundingClientRect()
+              const interactive=item.matches('a,button')
+              return box.height>=(interactive?44:1) && box.top>=0 && box.bottom<=innerHeight &&
+                (item.matches(':disabled') || item.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))
+            })), 'Sensor actions outside the viewport at '+width)
+        }
+      }
       if(phase==='verify'){
         // Separate browser-only check after the verify marker, before restart.
         await page.locator('.sr-portrait').click()

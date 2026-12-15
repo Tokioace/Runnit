@@ -251,9 +251,20 @@ jobs:
         if: always()
         with:
           name: runnit-ios-smoke-diagnostics
-          path: ${{ runner.temp }}/runnit-ios-preview/smoke/
+          # Keep original PNGs and SHA-256 receipts. Nine uncompressed
+          # simulator captures together exceed the 32 MiB review limit.
+          path: |
+            ${{ runner.temp }}/runnit-ios-preview/smoke/
+            !${{ runner.temp }}/runnit-ios-preview/smoke/account-*.png
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && !inputs.test_backend
+        with:
+          name: runnit-ios-account-screens
+          path: ${{ runner.temp }}/runnit-ios-preview/smoke/account-*.png
+          retention-days: 7
+          if-no-files-found: warn
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload

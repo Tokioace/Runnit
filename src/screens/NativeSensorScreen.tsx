@@ -1,6 +1,9 @@
 import { type SprintDistance } from '../lib/sprintDistance.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
+import {ArrowLeft, Activity, Clock3, MapPinOff, ShieldCheck, Smartphone} from 'lucide-react';
+import '../street/ui/aero.css';
+import '../styles/nativeSensor.css';
 import {nativeProbeForWindow,nativeReferenceDifference,nativeStepDifference,type ProbeReport} from '../lib/nativeSensorProbe';
 import {assessNativeConsistency,nativeConsistencyReason} from '../lib/nativeSensorConsistency';
 
@@ -101,17 +104,28 @@ export default function NativeSensorScreen(){
  const consistency=report&&report.status!=='running'&&sprint?assessNativeConsistency(report):null;
  const stepDifference=analysis?nativeStepDifference(analysis.candidates,manualSteps):null;
  const difference=nativeReferenceDifference(sprint?.finishMs??null,reference);
- return <main className="min-h-[100dvh] bg-[#080b13] px-4 py-8 text-white"
-  style={{paddingTop:'max(2rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))',
-          paddingBottom:'calc(2rem + env(safe-area-inset-bottom, 0px))'}}>
-  <div className="mx-auto max-w-xl space-y-5">
-   <Link to="/gps-field-test" className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">Zurück zum GPS-Feldtest</Link>
-   <h1 className="text-3xl font-black">Native Sensor-Diagnose</h1>
-   <p className="text-sm leading-6 text-white/75">Core Location und Core Motion · 30 Sekunden · nur im Vordergrund. Keine Koordinaten, Rohmesswerte oder Ergebnisse werden an den Server gesendet. Experimenteller Test, keine Ranglistenwertung. Für die Zeitmessung eine sichere, gerade und abgemessene Strecke verwenden.</p>
-   <button type="button" disabled={busy||Boolean(run.current)} onClick={()=>{void start();}} className="min-h-14 w-full rounded-xl bg-cyan-400 font-bold text-slate-950 disabled:opacity-50">Sensortest starten</button>
-   <button type="button" disabled={!report||report.status!=='running'} onClick={()=>{void stop();}} className="min-h-12 w-full rounded-xl border border-white/25 disabled:opacity-50">Beenden</button>
-   <p role="status" className="text-sm text-white/75">{notice}</p>
-   {report?.status==='running'&&!sprint&&<section className="space-y-3 rounded-xl border border-white/15 p-4">
+ const denied=notice==='Standortzugriff verweigert. Bitte iOS-Einstellungen prüfen.';
+ return <main className="aero-page native-probe">
+  <div className="aero-wrap">
+   <header>
+    <Link to="/gps-field-test" className="aero-glass" aria-label="Zurück zum GPS-Feldtest"><ArrowLeft aria-hidden/>GPS-Feldtest</Link>
+    <img src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>
+   </header>
+   <div className="probe-hero">
+    <h1 className="aero-title">Native Sensor-Diagnose</h1>
+    <div><span><Clock3 size={17} aria-hidden/>30 Sekunden</span><span><Smartphone size={17} aria-hidden/>Nur im Vordergrund</span></div>
+   </div>
+   <div className="aero-glass probe-panel">
+    <div className="probe-state" data-denied={denied||undefined}>
+     {denied?<MapPinOff aria-hidden/>:<Activity aria-hidden/>}
+     <p role="status">{notice}</p>
+    </div>
+    <div className="probe-actions">
+     <button type="button" disabled={busy||Boolean(run.current)} onClick={()=>{void start();}} className="aero-cta">Sensortest starten</button>
+     <button type="button" disabled={!report||report.status!=='running'} onClick={()=>{void stop();}} className="aero-button">Beenden</button>
+    </div>
+   </div>
+   {report?.status==='running'&&!sprint&&<section className="aero-glass space-y-3 p-4">
     <label htmlFor="native-target">Abgemessene Teststrecke</label>
     <select id="native-target" className="w-full rounded-lg bg-[#141b2a] p-3" value={target}
      disabled={armBusy} onChange={e=>setTarget(Number(e.target.value) as SprintDistance)}>
@@ -119,9 +133,9 @@ export default function NativeSensorScreen(){
     </select>
     <p className="text-xs text-white/60">Am Startpunkt stillstehen. Innerhalb der ersten 15 s starten, sobald ein frischer Fix vorliegt. Bis hinter die Ziellinie laufen. Nicht aufs Display schauen.</p>
     <button type="button" disabled={armBusy||report.accuracyM===null||report.accuracyM>15||report.elapsedMs>15000}
-     onClick={()=>{void arm();}} className="min-h-12 w-full rounded-xl bg-emerald-400 font-bold text-slate-950 disabled:opacity-50">Testlauf starten</button>
+     onClick={()=>{void arm();}} className="aero-cta w-full">Testlauf starten</button>
    </section>}
-   {sprint&&<section className="space-y-3 rounded-xl border border-white/15 p-4">
+   {sprint&&<section className="aero-glass space-y-3 p-4">
     <h2 className="font-bold">Experimenteller {sprint.targetM}-m-Test</h2>
     <p>Luftlinie: {sprint.distanceM.toFixed(1)} m · {sprint.accepted} akzeptiert / {sprint.rejected} verworfen</p>
     <p>{sprint.invalid?'Messung ungültig – erneuter Test nötig.':sprint.finishMs===null?'Keine bestätigte Zielzeit.':'GPS-Zielzeit: '+(sprint.finishMs/1000).toFixed(3)+' s'}</p>
@@ -132,7 +146,7 @@ export default function NativeSensorScreen(){
      <p className="text-xs text-white/60">Gleicher manueller Start und gleiche markierte Ziellinie. GPS-Schätzung, kein offizielles Ergebnis.</p>
     </div>}
    </section>}
-   {consistency&&<section className="space-y-3 rounded-xl border border-white/15 p-4">
+   {consistency&&<section className="aero-glass space-y-3 p-4">
     <h2 className="font-bold">GPS + Bewegung · Konsistenztest</h2>
     <p className="font-semibold">{consistency.status==='compatible'?'Messwerte vereinbar':consistency.status==='discrepancy'?'Auffällige Abweichung':'Nicht ausreichend beurteilbar'}</p>
     {consistency.reasons.map(reason=><p key={reason} className="text-sm text-white/75">{nativeConsistencyReason[reason]??reason}</p>)}
@@ -143,7 +157,7 @@ export default function NativeSensorScreen(){
     </dl>
     <p className="text-xs leading-5 text-white/60">Experimentelle Grenzwerte, nicht validiert. Auffälligkeiten können durch Trageposition, GPS-Fehler oder fehlende Sensorwerte entstehen. Keine Betrugsfeststellung und keine Ranglistenfreigabe.</p>
    </section>}
-   {analysis&&<section className="space-y-3 rounded-xl border border-white/15 p-4">
+   {analysis&&<section className="aero-glass space-y-3 p-4">
     <h2 className="font-bold">Bewegungsanalyse · {analysis.window==='sprint'?'Sprintfenster':'Gesamttest'}</h2>
     <p>{analysis.candidates} Schrittkandidaten · {Math.round(analysis.coverage*100)} % Sensorabdeckung</p>
     <p>Kadenz: {analysis.cadenceSpm===null?'nicht bestimmbar':analysis.cadenceSpm.toFixed(1)+' Schritte/min (geschätzt)'}</p>
@@ -154,7 +168,7 @@ export default function NativeSensorScreen(){
      <p>{stepDifference===null?'Keine Vergleichszahl.':'Kandidaten minus manuelle Zählung: '+(stepDifference>=0?'+':'')+stepDifference}</p>
     </div>}
    </section>}
-   {report&&<dl className="grid grid-cols-2 gap-4 rounded-2xl border border-white/15 p-4">
+   {report&&<dl className="aero-glass grid grid-cols-2 gap-4 p-4">
     <div><dt>Messdauer</dt><dd>{(report.elapsedMs/1000).toFixed(1)} s</dd></div>
     <div><dt>GPS-Fixes</dt><dd>{report.gpsFixes}</dd></div>
     <div><dt>GPS-Genauigkeit</dt><dd>{report.accuracyM===null?'—':report.accuracyM.toFixed(1)+' m'}</dd></div>
@@ -164,6 +178,11 @@ export default function NativeSensorScreen(){
     <div><dt>Motion verfügbar</dt><dd>{report.motionAvailable?'Ja':'Nein'}</dd></div>
     <div><dt>Ø Motion-Rate</dt><dd>{report.elapsedMs>0?(report.motionSamples*1000/report.elapsedMs).toFixed(1):'—'} Hz</dd></div>
    </dl>}
+   <aside>
+    <h2><ShieldCheck size={21} aria-hidden/>Lokaler Test ohne Wertung</h2>
+    <p>GPS und Bewegung werden nur auf deinem iPhone geprüft. Koordinaten, Rohmesswerte und Ergebnisse bleiben auf dem Gerät.</p>
+    <p>Für den Test brauchst du eine sichere, gerade und abgemessene Strecke.</p>
+   </aside>
   </div>
  </main>;
 }

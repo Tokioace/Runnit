@@ -165,11 +165,20 @@ test('record response uses the SQL value contract without changing measurement e
   const invalid=[undefined,NaN,Infinity,-Infinity,-1,'2',{},...(metric==='times'||metric==='speed'||metric==='acceleration'?[0]:metric==='wins'?[0,1,3]:metric==='duels'?[0,2,4]:[0.5,3])];
   for(const regional of [false,true]){
    for(const [value,expected] of [...valid.map(v=>[v,'valid']),[null,'empty'],...invalid.map(v=>[v,'error'])]){
-    const results=[];
+    const results=[],calls=[];
     const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId',
      'return async()=>{try{'+body+'}catch{setBoard({rows:[],error:"failed"});}}')(
-     {rpc:()=>({abortSignal:async()=>({data:[{...row,metric_value:value}],error:null})})},'records',regional,{p_scope:'city'},metric,50,true,v=>results.push(v),'board',request=>request({}),{signal:{}},assertLeaderboardRows,'A');
+     {rpc:(name,args)=>{
+       calls.push([name,args]);
+       return {abortSignal:async()=>({data:[{...row,metric_value:value}],error:null})};
+     }},'records',regional,{p_scope:'city'},metric,60,true,v=>results.push(v),'board',request=>request({}),{signal:{}},assertLeaderboardRows,'A');
     await load();
+    // Old servers validate the distance even for cross-distance metrics.
+    const params={p_metric:metric,p_distance_m:metric==='times'?60:50};
+    assert.deepEqual(calls,[regional
+      ? ['list_beta_runnit_regional_records',{...params,p_limit:10,p_scope:'city'}]
+      : ['list_beta_runnit_records',{...params,p_limit:100}]]);
+
     assert.equal(results.length,1);
     assert.equal(Boolean(results[0].error),expected==='error');
     assert.equal(results[0].rows.length,expected==='valid'?1:0);

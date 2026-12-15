@@ -821,3 +821,19 @@ Chromium mit simulierten Antworten im regulären Einstieg. `qa-account-realtime.
 `qa-account-rankings.mjs` prüft Rekorde und Archiv mit der echten React-Navigation und simulierten Serverantworten. Den Umbruch der Kategoriebezeichnung korrigiert und die Trefferflächen bei 320, 390, 440 und 844 Pixeln Breite kontrolliert. `qa-account-history.mjs` prüft diese Formate für die Woche, die Vorauswahl eines belegten Ghost-Tabs, die Bestzeiten beider Modi, den Leistungsverlauf und die Rückkehr ins Laufbuch. Die Änderung von drei auf fünf Kilometer im simulierten Konto bleibt beim erneuten Öffnen über den alten Link erhalten. Eine erste Fassung zeigte beim Zurückgehen einen Anzeigefehler. Nach Entfernen des doppelten Scroll-Aufrufs erfolgreich wiederholt.
 
 Reguläres Offline-Webpaket, TypeScript, Street-Build, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 2.152 lokale Tests in 372 Dateien erfolgreich. Kein Zugriff auf produktive Konten und keine Aussage zur Geräteabnahme.
+
+## Sensoransicht ab V271
+
+[Frame 003 vor und nach der Umstellung](review/v271-sensors.webp). Die Ansicht gehört zum GPS-Feldtest unter `/native-sensors` und ist ausschließlich in der nativen Laufzeit registriert. Beim simulierten Upgrade wird sie gezielt geöffnet, um einen verweigerten Standortzugriff nachzuweisen. Die reale App startet den Test erst durch Tippen. Die lokale Probe, Start- und Stoppsperren, erlaubten Distanzen und die Verarbeitung bei Wechsel in den Hintergrund bleiben unverändert.
+
+`qa-ios-session-upgrade.mjs` mit zwei temporären Offline-Paketen in Chromium und nachgebildeter iOS-Brücke. Der komplette Weg von 951 über Intro, Home und abgelehnten Standortzugriff bis zur wiederhergestellten Sitzung und Abmeldung lief durch. Status und Bedienflächen bei 320, 390, 402 mit sicheren Rändern, 440 und 844 Pixeln Breite im sichtbaren Bereich. Die aktiven Ziele wurden im Browser per Treffertest geprüft. Die früheren iOS-Aufnahmen belegen diese Gestaltung noch nicht.
+
+[Unsignierte Probe V268](https://github.com/Tokioace/Runnit/actions/runs/49505929613) bei `50d71453` erfolgreich. Das Protokoll bestätigt die Übernahme der synthetischen Sitzung aus 951, das Archiv und die Abmeldung. Die Originaldatei mit 34.376.578 Byte überschreitet das Übertragungslimit von 32 MiB. Der direkte Abruf über die GitHub-CLI wurde mit HTTP 403 abgewiesen. Für diesen Lauf fehlen deshalb der unabhängige lokale Bild- und Hashabgleich. Beim nächsten Offline-Lauf beide Artefakte in dasselbe temporäre Verzeichnis entpacken. `runnit-ios-smoke-diagnostics` enthält die Protokolle und die drei Startaufnahmen. `runnit-ios-account-screens` enthält sechs unveränderte PNGs des Kontos. SHA-256, Abmessungen, neun verschiedene Aufnahmen, Commit, Quelle und Reihenfolge vor der Sichtprüfung abgleichen. Keine Änderung am signierten Workflow.
+
+## Knappe Zeiten ab V272
+
+[Rekorde und Bilanz](review/v272-records.webp). Die Reihung richtet sich nach der validierten Platzierung. Bei kleinen Abständen nutzt die Anzeige dieselben Dezimalstellen wie der direkte Vergleich. 8,100 s und 8,104 s bleiben unterscheidbar. Das beschreibt die gespeicherten Werte, ohne eine Messgenauigkeit zu behaupten. Die persönliche Bilanz benennt die Grenze von 150 geladenen Einträgen. Die Wochenansicht nennt bei den Bestzeiten den längeren Bezugszeitraum.
+
+`qa-account-rankings.mjs` prüft eine umgekehrt gelieferte 60-m-Liste und den anschließenden Kategoriewechsel. Die fünf distanzübergreifenden Kategorien nutzen den bestehenden SQL-Standardparameter 50, da auch dort das Argument validiert wird. Bestzeiten verwenden unverändert die ausgewählte Distanz. Keine Datenbankänderung.
+
+Beide Web-Builds, TypeScript, 2.153 lokale Tests in 372 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess erfolgreich. Die Aufteilung der Diagnoseartefakte muss im nächsten Simulatorlauf bestätigt werden.

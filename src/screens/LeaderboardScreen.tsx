@@ -3,13 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Crown, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
-import { Screen } from '../street/social/RankingUI';
+import { boardClock, Screen } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/accountRankings.css';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
-import { formatRaceTime } from '../lib/runnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
 import { assertLeaderboardRows, currentLeaderboardSnapshot } from '../lib/leaderboardSnapshot';
@@ -40,9 +39,8 @@ const metrics = [
 ] as const;
 
 function metricLabel(metric:Metric):string { return metrics.find(m=>m.id===metric)?.label ?? 'REKORDE'; }
-function valueText(value:number,metric:Metric):string {
+function valueText(value:number,metric:Exclude<Metric,'times'>):string {
  if(!Number.isFinite(value))return '—';
- if(metric==='times')return formatRaceTime(value);
  if(metric==='speed')return (value*3.6).toFixed(1).replace('.',',')+' km/h';
  if(metric==='acceleration')return value.toFixed(2).replace('.',',')+' m/s²';
  return String(Math.round(value));
@@ -52,6 +50,8 @@ function countLabel(count:number,singular:string,plural:string):string {
 }
 function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBAL'}:{scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
+ // Use the full rank-ordered snapshot, including the own row outside the top ten.
+ const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
  return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
   <header><h2>{title}</h2><span className="soc-standing">{scopeLabel} · Top 10</span></header>
   {loading?<p role="status">Ergebnisse laden …</p>:
@@ -65,10 +65,10 @@ function Board({title,rows,metric,userId,loading,error,refresh,scopeLabel='GLOBA
       <div className="soc-grow"><b><bdi>{row.username}</bdi></b>
        <small>{row.user_id===userId?'Du · ':''}{countLabel(row.races_count,'Duell','Duelle')}</small>
       </div>
-      <strong>{valueText(row.value,metric)}</strong>
+      <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<p>Dein Rang <b>#{own.rank_position}</b> · {valueText(own.value,metric)}</p>}
+  {!loading&&!error&&own&&own.rank_position>10&&<p>Dein Rang <b>#{own.rank_position}</b> · {format(own.value)}</p>}
  </section>;
 }
 
@@ -243,9 +243,11 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
      return;
     }
+    // Both RPCs validate distance for every metric, but filter only times.
+    // The SQL default 50 works on older servers even after a 60 m selection.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
-     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:distance,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:distance,p_limit:100})).abortSignal(signal),15000,controller.signal);
+     :regional?supabase.rpc('list_beta_runnit_regional_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_records',{p_metric:metric,p_distance_m:metric==='times'?distance:50,p_limit:100})).abortSignal(signal),15000,controller.signal);
     if(!active)return;
     // Only a confirmed list can establish an empty public ranking.
     if(response.error||!Array.isArray(response.data))throw response.error||new Error('Invalid leaderboard response');
@@ -262,7 +264,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
           (metric==='streak'&&(!Number.isSafeInteger(value)||value>r.wins_count)))throw new Error('Invalid record value');
         return true;
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
-    if(active)setBoard({key:boardKey,rows:normalized,error:null});
+    if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
@@ -294,6 +296,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
  // Archive distances never become an active race or a privacy-return target.
  const back=distance===75?'/leaderboard':'/leaderboard?distance='+distance;
+ const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
    <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
  return <Screen title="Street Rankings" scene="standings" className="account-records" back={back}
@@ -350,7 +353,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      <Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
-       {historyNotice??<span>{countLabel(history.totals.wins,'Sieg','Siege')} · {countLabel(history.totals.completedDuels,'Duell','Duelle')}</span>}
+       {historyNotice??<>
+         <span>{countLabel(history.totals.wins,'Sieg','Siege')} · {countLabel(history.totals.completedDuels,'Duell','Duelle')}</span>
+         <small>{historyScope}</small>
+       </>}
        {ownLadderRow&&<b>Öffentlicher Rang #{ownLadderRow.rank_position}</b>}
        {eloEnabled&&ownLadderRow&&<span>{ownLadderRow.value} ELO · {ownLadderRow.upset_wins} Siege gegen Stärkere</span>}
        <Link className="aero-button" to="/stats?history=1">Meine Rennen</Link>
@@ -367,7 +373,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>
      {metric==='times'&&distance===75&&<p className="soc-note">Das Archiv zeigt frühere 75-m-Duelle. Neue Sprints gibt es über 50, 60 und 100 m.</p>}
     </>}
-    <p className="soc-note">{tab==='rivals'?'Private Bilanz aus den letzten 150 Verlaufseinträgen.':'Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.'}</p>
+    {tab==='rivals'
+     ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
+     : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
    </div>
  </Screen>;
 }
