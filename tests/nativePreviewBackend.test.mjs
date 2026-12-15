@@ -216,7 +216,7 @@ test('device artifacts reject simulator code even in an unreferenced lazy asset'
   verifyPreviewBundle(dir,settings,options);
   for(const marker of ['runnit-ios-offline-account-v1','account-seed','account-verify','account-exit',
     'runnit-951-offline-phase','sb-runnit-preview-smoke-auth-token','synthetic-simulator-smoke-v1',
-    'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete']){
+    'sb-runnit-upgrade951-auth-token','runnit-951-upgrade-v1','previewSmokeComplete','Missing sprint capability on candidate data request']){
    writeFileSync(join(dir,'assets','stale.js'),JSON.stringify(marker));
    assert.throws(()=>verifyPreviewBundle(dir,settings,options),/Simulator code found in device bundle/);
   }

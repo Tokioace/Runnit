@@ -41,6 +41,7 @@ test('the offline overlay blocks remote traffic, keeps native storage, and resto
       assert.doesNotMatch(html,/https?:|wss?:|unsafe-eval/)
       assert.match(client,/^\/\/\/ <reference types="vite\/client"/)
       assert.match(client,/global: \{ fetch:offlineFetch, headers:/)
+      assert.ok(client.includes("import { offlineFetch } from '../../scripts/ios-candidate-transport'"))
       assert.match(client,/storage: nativeAuthStorageForWindow\(\)/)
       assert.match(entry,/startAccountSmoke\(\)/)
       assert.throws(()=>withAccountSimulator(root,()=>{}),/Unexpected account simulator source/)

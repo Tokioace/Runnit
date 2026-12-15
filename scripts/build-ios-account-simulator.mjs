@@ -29,13 +29,13 @@ export function withAccountSimulator(root,build) {
     if(!lstatSync(path).isFile())throw Error('Expected regular source')
     const before=readFileSync(path,'utf8')
     if(before.split(match).length!==2 || before.includes('ios-offline-account') ||
-       before.includes('ios-account-run') || before.includes('Content-Security-Policy'))
+       before.includes('ios-account-run') || before.includes('ios-candidate-transport') || before.includes('Content-Security-Policy'))
       throw Error('Unexpected account simulator source')
     files.push([path,before,before.replace(match,replacement)])
   }
   change('index.html','<head>','<head>\n    <meta http-equiv="Content-Security-Policy" content="'+policy+'">')
   change('src/lib/supabaseClient.ts','global: { headers:', 'global: { fetch:offlineFetch, headers:')
-  files[1][2]+="\nimport { offlineFetch } from '../../scripts/ios-offline-account';\n"
+  files[1][2]+="\nimport { offlineFetch } from '../../scripts/ios-candidate-transport';\n"
   change('src/main.tsx',"import React from 'react'", "import { startAccountSmoke } from '../scripts/ios-account-run'\nimport React from 'react'")
   files[2][2]+='\nvoid startAccountSmoke().catch(()=>{})\n'
   try{

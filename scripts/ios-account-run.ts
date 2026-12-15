@@ -4,7 +4,7 @@ import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation } from '../src/lib/nativePreviewSmoke.ts';
-import { assertOfflineAccount } from './ios-offline-account.ts';
+import { assertOfflineAccount } from './ios-candidate-transport.ts';
 
 const accountId='00000000-0000-4000-8000-000000000953';
 const key='sb-runnit-preview-auth-token';

@@ -38,6 +38,12 @@ try {
   await context.routeWebSocket('**/*', socket => socket.close())
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
+    if (root===resolve(candidate) && url.origin==='https://runnit-preview.invalid' &&
+        path.startsWith('/rest/v1/') && req.method()!=='OPTIONS' &&
+        req.headers()['x-client-info']!=='runnit/sprint-60-v1') {
+      errors.push('Missing compatibility header after upgrade')
+      return route.abort()
+    }
     if (path===inboxRPC) return unavailableInbox(route, root===resolve(candidate) ? current.session : undefined, 'summary', errors)
     if (url.origin === origin && !path.startsWith('/api/')) {
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : '.'+path)
@@ -85,9 +91,9 @@ try {
     await page.screenshot({path:resolve(output,name+'.png'), animations:'disabled'})
   }
   for(const phase of ['951','upgrade','restart','switch','return']) {
-    if (phase === 'upgrade') root = resolve(candidate)
     if (phase === 'switch' || phase === 'return') await switchSession(phase === 'switch' ? b : a)
     await page.close()
+    if (phase === 'upgrade') root = resolve(candidate)
     page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin+'/home')
