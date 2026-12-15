@@ -106,6 +106,7 @@ jobs:
           path: |
             screens/*.webp
             screens/menus/races-*.png
+            screens/menus/dock-*.png
             screens/history/dna-history-*.png
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png

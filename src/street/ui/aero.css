@@ -119,7 +119,7 @@
     filter: brightness(1.11);
   }
 }
-:is(.aero-button,.aero-cta,.sr-home a,.sr-home button,.aero-dock a):not(:disabled):active {
+:is(.aero-button,.aero-cta,.sr-home a,.sr-home button):not(:disabled):active {
   transform:scale(.975);
 }
 :is(.aero-page,.sr-home) :is(button,input,select,a) { scroll-margin-bottom:var(--aero-bottom); }
@@ -254,7 +254,8 @@
 }
 
 @media(prefers-reduced-motion:no-preference) {
-  :where(.st-login form,.st-club .st-entry,.sr-home .sr-panels,.aero-dock a[aria-current]) {
+  /* A cold route mounts the dock twice. Move the content only, never the tap targets. */
+  :where(.st-login form,.st-club .st-entry,.sr-home .sr-panels) {
     animation:aero-enter var(--aero-motion);
   }
   @keyframes aero-enter { from{opacity:.42;transform:translateY(7px)} }

@@ -141,6 +141,16 @@ try {
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
   assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
   // Exercise a cold navigation with the actual sprint module held back.
+  const cdp=await context.newCDPSession(page)
+  const dockPosition=()=>page.locator('.aero-dock a[aria-current=page]').evaluate(async link=>{
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    const box=link.getBoundingClientRect()
+    const hit=[box.top+2,box.bottom-2].every(y=>link.contains(document.elementFromPoint(box.x+box.width/2,y)))
+    const stationary=getComputedStyle(link).transform==='none' &&
+      !link.getAnimations().some(anim=>anim.effect?.target===link&&!anim.effect.pseudoElement)
+    return {x:box.x,y:box.y,width:box.width,height:box.height,hit,stationary}
+  })
+  let loadingTab
   const raceChunk=Promise.withResolvers()
   await page.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
     await raceChunk.promise
@@ -155,6 +165,8 @@ try {
     assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot/)
     assert.equal(await page.locator('.aero-dock [aria-current=page]').getAttribute('aria-label'),'Rennen')
     assert.equal(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+    const reducedTab=await dockPosition()
+    assert.ok(reducedTab.hit && reducedTab.stationary && reducedTab.height>=44 && reducedTab.width>=44)
     // Hold past the 4.5 s hint timeout. No message, voice or seen flag
     // should be consumed on the loading screen.
     assert.equal(await soloHint.count(),0)
@@ -169,11 +181,33 @@ try {
     await page.getByRole('dialog',{name:'Tutorial'}).waitFor({state:'hidden'})
     await page.locator('.sr-board-body[aria-busy=false]').waitFor()
     assert.deepEqual(socialReads,['rival_crews','rival_contacts','rival_calendar'])
+    // Now repeat with motion and an iPhone-sized safe area. Record short
+    // animations too, even when they finish before the screenshot.
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34,left:0,right:0}})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(()=>{
+      window.dockEntries=[]
+      document.addEventListener('animationstart',event=>{
+        if(!event.pseudoElement&&event.target.matches('.aero-dock a[aria-label=Rennen][aria-current=page]'))
+          window.dockEntries.push(event.animationName)
+      })
+    })
     await page.locator('.sr-action .aero-cta').click()
     await waiting.waitFor()
+    loadingTab=await dockPosition()
+    assert.ok(loadingTab.hit && loadingTab.stationary && loadingTab.height>=44 && loadingTab.width>=44)
+    await page.screenshot({path:resolve(output,'dock-loading.png')})
   }finally{raceChunk.resolve()}
   await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
   await soloHint.waitFor()
+  const loadedTab=await dockPosition()
+  await page.screenshot({path:resolve(output,'dock-ready.png')})
+  const entries=await page.evaluate(()=>window.dockEntries)
+  console.log('Dock transition',JSON.stringify({entries,loadingTab,loadedTab}))
+  assert.deepEqual(entries,[],'The active tab must not animate on mount')
+  assert.deepEqual(loadedTab,loadingTab,'The race target moved during the module handoff')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
   assert.match(await soloHint.innerText(),/Warte auf guten GPS-Empfang/)
   assert.equal(await seen(),null)
   for(const [width,height] of [[320,568],[390,844]]){
@@ -192,7 +226,6 @@ try {
   await soloHint.getByRole('button',{name:'Hinweis schließen'}).click()
   assert.equal(await seen(),'seen')
   await checkInPageChoices(page,[['Sprintdistanz',0],['Sprintdistanz',1],['Rennmodus',1],['Rennmodus',0]])
-  const cdp=await context.newCDPSession(page)
   const obscured=[]
   for(const mode of ['solo','ghost','live']){
     if(mode!=='solo')await page.getByRole('group',{name:'Rennmodus'}).locator('button').nth(mode==='ghost'?1:2).click()
