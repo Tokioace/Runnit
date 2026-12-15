@@ -675,3 +675,11 @@ Zehn synthetische Trainingsszenarien im regulären Chromium-Einstieg bestanden. 
 Der separate native Aufruf akzeptiert im gebündelten iOS-Client nur die eindeutige Trainingsadresse für die gewählte Streckenversion. Die Adresse selbst bleibt außerhalb der Brückenargumente. Bei Navigation vor Übergabe wird das Bild verworfen. Eine bereits an das System übergebene Freigabe kann die App nicht zurückholen. Eine verspätete Antwort gehört nicht zur neuen Strecke.
 
 Beide Builds, TypeScript, 2.142 Tests in 368 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests und zehn Chromium-Trainingsszenarien bestanden. Der Web-Teilen-Dialog war simuliert. Native Kompilierung, Darstellung und Abbruch auf dem Gerät sind separat zu prüfen. Alle fünf GitHub-Workflows zu V249 waren erfolgreich.
+
+## Creator nach dem iOS-Upgrade ab V251
+
+Nach dem synthetischen Upgrade von 1.0 (951) führt die Probe vom Profil in den Creator, wechselt das Modell und prüft die unveränderte lokale Auswahl vor dem Speichern. Danach muss derselbe Look nach dem Weg über das Profil beim erneuten Öffnen ausgewählt sein. Die Gastgarderobe bleibt getrennt. Erst nach erneuter Profilprüfung folgt die Abmeldung.
+
+Der DEBUG-Lauf verlangt acht unterschiedliche Aufnahmen (runnit-ios-account-v4). Ein sichtbares SVG ist für die Prüfung der lokalen Auswahl zulässig. Die Qualität der WebGL-Darstellung ist separat zu bewerten.
+
+Beim Übertragen des lokal geprüften Zwischenstands brach die Cloud-Verbindung ab. Der hier rekonstruierte Test benötigt eine eigene Prüfung. Keine Übertragung der lokalen Prüfergebnisse, keine Apple-Abnahme. Die fünf Workflows zum Vorgänger a14598ee waren erfolgreich.

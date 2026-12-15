@@ -26,7 +26,7 @@ try{
   const ctx=await browser.newContext({viewport:{width:402,height:874},serviceWorkers:'block',reducedMotion:'no-preference'})
   for(const [phase,expected] of [
     ['951',['legacy']],['upgrade',['intro','home','denied']],
-    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-profile','account-exit']]
+    ['verify',['account-verify']],['restore',['account-home','account-sprint','account-routes','account-profile','account-creator','account-exit']]
   ]){
     const page=await ctx.newPage()
     if(phase==='restore'){
@@ -84,7 +84,7 @@ try{
             vault.set(k,options.value)
           }else{
             assert.equal(method,'removeSession')
-            if(k===key)assert.equal(steps.at(-1),'account-profile')
+            if(k===key)assert.equal(steps.at(-1),'account-creator')
             vault.delete(k)
           }
           return {}
@@ -119,6 +119,11 @@ try{
           assert.ok(box && dock && box.y+box.height<=dock.y)
         }
         if(label==='account-profile')assert.match(await page.locator('.st-last').innerText(),/12,34 s/)
+        if(label==='account-creator'){
+          assert.equal(new URL(page.url()).pathname,'/runner')
+          assert.equal(await page.locator('.kit-models [aria-pressed=true]').innerText().then(s=>s.toLowerCase()),'frau')
+          assert.ok(await page.locator('canvas.kit-canvas:visible,svg.kit-model:visible').first().isVisible())
+        }
         await page.screenshot({path:resolve(out,label+'.png')})
         steps.push(label)
         console.log(label,'ok')

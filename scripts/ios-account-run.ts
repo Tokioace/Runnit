@@ -9,7 +9,7 @@ import { assertOfflineAccount } from './ios-offline-account.ts';
 const accountId='00000000-0000-4000-8000-000000000953';
 const key='sb-runnit-preview-auth-token';
 type Bridge=Parameters<typeof runPreviewSmoke>[0];
-type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-profile'|'account-exit';
+type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-profile'|'account-creator'|'account-exit';
 const failure=()=>new Error('Offline account evidence unavailable');
 const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
 
@@ -56,6 +56,10 @@ export async function startAccountSmoke():Promise<void>{
   const storage=createNativeAuthStorage(bridge);
   const legacy=await storage.getItem('sb-runnit-upgrade951-auth-token');
   if(!legacy || JSON.parse(legacy).schema!=='runnit-951-upgrade-v1')throw failure();
+  const look=(owner:string|null)=>localStorage.getItem('runnit:street:v1:'+JSON.stringify([owner,'runner']));
+  const originalGuest=look(null);
+  const backToProfile=()=>ready('a[aria-label="Zurück zum Profil"][href="/profile"]');
+  const model=(index:1|2)=>ready('.kit-models button:nth-child('+index+')[aria-pressed=true]');
   function rendered(surface:Surface){
     if(surface==='account-exit' || surface==='account-verify')return true;
     if(document.visibilityState!=='visible' || document.querySelector('main[role="status"]'))return false;
@@ -74,6 +78,13 @@ export async function startAccountSmoke():Promise<void>{
       return location.pathname==='/routes' && !!art?.complete && art.naturalWidth>0 &&
         !!ready('.rt-actions a[href="/routes?create=1"]') && !!ready('a.rt-discover[href="/routes?discover=1"]') &&
         !!course.textContent?.includes('Aero Park') && course.textContent.includes('eigene Version');
+    }
+    if(surface==='account-creator'){
+      const preview=document.querySelector('svg.kit-model') ?? document.querySelector('canvas.kit-canvas');
+      const box=preview?.getBoundingClientRect();
+      return location.pathname==='/runner' && !!backToProfile() && !!model(2) &&
+        !!preview && getComputedStyle(preview).visibility==='visible' && !!box && box.width>0 && box.height>0 && !!ready('button.aero-cta') &&
+        JSON.parse(look(accountId)??'null')?.model===1 && look(null)===originalGuest;
     }
     return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
       document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
@@ -158,6 +169,26 @@ export async function startAccountSmoke():Promise<void>{
   await marker('account-routes');
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
   await marker('account-profile');
+  const openCreator=async()=>{(await until(()=>ready('.st-entry a[href="/runner"]'))).click();};
+  const returnToProfile=async()=>{
+    (await until(backToProfile)).click();
+    await until(()=>rendered('account-profile'));
+  };
+  const before=look(accountId);
+  await openCreator();
+  await until(()=>model(1));
+  (await until(()=>ready('.kit-models button:nth-child(2)'))).click();
+  await until(()=>model(2));
+  if(look(accountId)!==before)throw failure();
+  const save=await until(()=>ready('button.aero-cta'));
+  if(!save.textContent?.includes('Look speichern'))throw failure();
+  save.click();
+  await until(()=>JSON.parse(look(accountId)??'null')?.model===1);
+  await returnToProfile();
+  await openCreator();
+  await marker('account-creator');
+  await returnToProfile();
+  if(look(null)!==originalGuest)throw failure();
   const logout=await supabase.auth.signOut({scope:'local'});
   const after=await supabase.auth.getSession();
   if(logout.error || after.error || after.data.session || await storage.getItem(key)!==null)throw failure();

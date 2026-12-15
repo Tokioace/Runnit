@@ -351,6 +351,7 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
         case "account-home": return page.percentEncodedPath == "/home"
         case "account-sprint": return page.percentEncodedPath == "/races"
         case "account-routes": return page.percentEncodedPath == "/routes"
+        case "account-creator": return page.percentEncodedPath == "/runner"
         case "account-profile": return page.percentEncodedPath == "/profile"
         default: return false
         }
@@ -358,7 +359,7 @@ public class RunnitSessionVault: CAPPlugin, CAPBridgedPlugin {
 
     @MainActor private func writeAccountMarker(_ call: CAPPluginCall, mode: String, surface: String, nonce: String) {
         let order = mode == "verify" ? ["account-verify"] :
-            ["account-home", "account-sprint", "account-routes", "account-profile", "account-exit"]
+            ["account-home", "account-sprint", "account-routes", "account-profile", "account-creator", "account-exit"]
         let step = RunnitPreviewSmoke.accountStep
         guard order.indices.contains(step), order[step] == surface, accountPage(surface)
         else { call.reject("Unexpected account surface"); return }

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V250 · Zeitkarte für Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V251 · Creator nach dem iOS-Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V250
+## Aktueller Prüfstand V251
+
+[Creator nach dem iOS-Upgrade](street-qa.md#creator-nach-dem-ios-upgrade-ab-v251) prüft die lokale Garderobe beim Wiederöffnen. Die Gestaltung folgt ab jetzt dem Masterplan. Offene Sichtprüfung im Apple-Simulator und auf dem Gerät.
+
+## V250
 
 [Zeitkarte für Street Routes](street-qa.md#zeitkarte-für-street-routes-ab-v250) zeigt vor einer freiwilligen Weitergabe die eigene ungeprüfte Trainingszeit ohne Namen, Streckendaten oder Angaben zum Ghost.
 
