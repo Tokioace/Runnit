@@ -17,7 +17,7 @@ function ordered(text,...parts){
   }
 }
 
-test('one time-card plugin exposes only the finish and stats share promises with PNG input',()=>{
+test('one time-card plugin exposes only the finish, route and stats share promises with PNG input',()=>{
   const bridge=source.slice(0,source.indexOf('@objc(RunnitTimeCard)'));
   for(const plugin of ['RunnitSessionVault','RunnitSensorProbe','RunnitTimeCard'])
     assert.equal(bridge.split('bridge?.registerPluginInstance('+plugin+'())').length,2);
@@ -26,6 +26,7 @@ test('one time-card plugin exposes only the finish and stats share promises with
   assert.deepEqual(card.match(/CAPPluginMethod\(.+\)/g),[
     'CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)',
     'CAPPluginMethod(name: "shareStats", returnType: CAPPluginReturnPromise)',
+    'CAPPluginMethod(name: "shareRoute", returnType: CAPPluginReturnPromise)',
   ]);
   assert.deepEqual(card.match(/call\.get\w+\(.+?\)/g),['call.getString("png")']);
   assert.match(read('scripts/build-ios-preview.sh'),/python3 install-ios-vault.py/);
@@ -59,12 +60,16 @@ test('only fresh opaque pixels enter UIKit without files, photos access, metadat
 
 test('the exact bundled path is pinned at the bridge hop, after decoding and on completion',()=>{
   ordered(card,'url.scheme == "capacitor"','url.host == "localhost"','url.port == nil','url.user == nil',
-    'url.password == nil','URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath',
+    'url.password == nil','URLComponents(url: url, resolvingAgainstBaseURL: false)',
+    'let path = parts.percentEncodedPath','if path == "/routes"','parts.fragment == nil','parts.percentEncodedQuery',
+    '^run=(local-|shared-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$',
+    'return path + "?" + query',
     'path == "/ghost-run" || path == "/map" || path == "/stats"','else { return nil }','return path');
-  ordered(share,'@objc public func share(', 'presentCard(call, fromStats: false)',
-    '@objc public func shareStats(', 'presentCard(call, fromStats: true)',
+  ordered(share,'@objc public func share(', 'presentCard(call, source: .race)',
+    '@objc public func shareStats(', 'presentCard(call, source: .stats)',
+    '@objc public func shareRoute(', 'presentCard(call, source: .route)',
     'private func presentCard(', 'DispatchQueue.main.async', 'let path = self.cardPath()',
-    '(path == "/stats") == fromStats','Self.activeCall = call','Self.redraw(png)','self.cardPath() == path',
+    '(path == "/stats") == (source == .stats)','path.hasPrefix("/routes?run=") == (source == .route)','Self.activeCall = call','Self.redraw(png)','self.cardPath() == path',
     'UIActivityViewController','activity.completionWithItemsHandler','self.cardPath() != path',
     'call.reject("Sharing failed")','call.resolve(["completed": completed])');
 });

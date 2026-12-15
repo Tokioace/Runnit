@@ -22,6 +22,7 @@ import { useRaceCoach } from '../street/motion/useRaceCoach';
 import { readPosition } from '../street/position';
 import RouteTitle from '../street/RouteTitle';
 import RouteTrace from '../street/RouteTrace';
+import ResultCard from '../street/ui/ResultCard';
 import { FinishHero } from '../street/ui/FinishBoard';
 import { CoursePreview } from '../street/ui/RacePreview';
 import '../styles/accountRouteTraining.css';
@@ -262,7 +263,10 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         ? <span>Training gemerkt · EXPLORER für diese Sitzung.</span>
         : remember?'Die Spur war nicht durchgehend prüfbar. Keine Zeit gemerkt.':'Die Trainingszeit wird nicht gespeichert.'}</p>
       <Link className="aero-cta" to={back} replace>Zur Strecke</Link>
-      <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
+      <div className="rt-finish-actions">
+        <button type="button" className="aero-button" onClick={()=>reset()}><RotateCcw size={18}/> Noch einmal</button>
+        <ResultCard route training event="Street Routes · GPS" time={formatRaceClock(state.elapsedMs)} art="finish"/>
+      </div>
     </div>
   </section>;
 

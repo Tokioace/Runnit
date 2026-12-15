@@ -13,13 +13,19 @@ const maxSize=6*1024*1024;
 const invalid=()=>new Error('Zeitkarte konnte nicht geteilt werden.');
 const end=[0,0,0,0,73,69,78,68,174,66,96,130];
 const signature=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82];
-export type TimeCardMode='training'|'duel';
+export type TimeCardMode='training'|'duel'|'route';
 
 export function timeCardPath(href:string,mode:TimeCardMode):string|undefined {
-  if(!isBundledIosLocation(href) || (mode!=='training' && mode!=='duel'))return;
+  if(!isBundledIosLocation(href) || (mode!=='training' && mode!=='duel' && mode!=='route'))return;
   const path=new URL(href).pathname;
   // Do not accept a dot segment or alternate spelling normalised by URL.
   if(href.split(/[?#]/,1)[0]!=='capacitor://localhost'+path)return;
+  if(mode==='route'){
+    // Keep the exact version local. The only bridge argument is the PNG.
+    const run=href.slice('capacitor://localhost'.length);
+    if(/^\/routes\?run=(?:local-|shared-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(run))return run;
+    return;
+  }
   if(path==='/stats' || path===(mode==='training'?'/ghost-run':'/map'))return path;
 }
 
@@ -52,6 +58,10 @@ export function shareDuelCard(win:TimeCardWindow,file:File,current:()=>boolean):
   return shareNativeCard(win,file,current,'duel');
 }
 
+export function shareRouteCard(win:TimeCardWindow,file:File,current:()=>boolean):Promise<boolean>{
+  return shareNativeCard(win,file,current,'route');
+}
+
 async function shareNativeCard(win:TimeCardWindow,file:File,current:()=>boolean,mode:TimeCardMode):Promise<boolean>{
   const bridge=win.Capacitor;
   const path=timeCardPath(win.location.href,mode);
@@ -67,7 +77,7 @@ async function shareNativeCard(win:TimeCardWindow,file:File,current:()=>boolean,
     if(!allowed() || buffer.byteLength!==file.size)throw invalid();
     // A distinct entry point lets Swift reject a stats/live navigation
     // during the bridge hop without ever receiving the WebView URL.
-    const method=path==='/stats'?'shareStats':'share';
+    const method=mode==='route'?'shareRoute':path==='/stats'?'shareStats':'share';
     const result=await bridge.nativePromise('RunnitTimeCard',method,{png:encode(buffer)});
     if(!allowed() || !result || typeof result!=='object' || !('completed' in result) ||
        typeof result.completed!=='boolean')throw invalid();

@@ -667,3 +667,11 @@ Nur im zurückgerollten Teilupgrade mit synthetischen Konten wird eine private S
 Zehn synthetische Trainingsszenarien im regulären Chromium-Einstieg bestanden. Beide Zielaktionen sind bei 320, 390, 440 und 844 px vollständig sichtbar und antippbar. „Noch einmal“ kehrt ohne neue GPS-Anforderung zur Startprüfung zurück. Die Einwilligung zur Speicherung und die Sicherheitsbestätigung sind zurückgesetzt. Beide Builds, TypeScript, 2.140 Tests in 368 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine Messabnahme im Feld.
 
 [PostGIS-Lauf zu V248](https://github.com/Tokioace/Runnit/actions/runs/49427765061/job/152144556546) bestätigt die 16 Signaturen mit Negativkontrollen, das gemeinsame Teilupgrade, Sperren, getrennte Moderation, Entfernung des synthetischen Gegenkontos und vollständiges Zurückrollen. Alle fünf PR-Workflows waren erfolgreich.
+
+## Zeitkarte für Street Routes ab V250
+
+[Ergebnis und Kartenvorschau](review/v250-card.webp) mit synthetischen Testdaten. Der erste Tipp bereitet die Vorschau vor, der zweite übergibt eine quadratische PNG-Datei. In Chromium wurden die drei Texte beim Zeichnen kontrolliert. Die 1080 × 1080 Pixel enthalten die eigene Zeit, die Sportart und die Kennzeichnung als ungeprüftes Training. Schließen allein löst keine Übergabe aus.
+
+Der separate native Aufruf akzeptiert im gebündelten iOS-Client nur die eindeutige Trainingsadresse für die gewählte Streckenversion. Die Adresse selbst bleibt außerhalb der Brückenargumente. Bei Navigation vor Übergabe wird das Bild verworfen. Eine bereits an das System übergebene Freigabe kann die App nicht zurückholen. Eine verspätete Antwort gehört nicht zur neuen Strecke.
+
+Beide Builds, TypeScript, 2.142 Tests in 368 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests und zehn Chromium-Trainingsszenarien bestanden. Der Web-Teilen-Dialog war simuliert. Native Kompilierung, Darstellung und Abbruch auf dem Gerät sind separat zu prüfen. Alle fünf GitHub-Workflows zu V249 waren erfolgreich.

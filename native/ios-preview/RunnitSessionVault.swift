@@ -111,7 +111,8 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "RunnitTimeCard"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "shareStats", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "shareStats", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareRoute", returnType: CAPPluginReturnPromise)
     ]
     private static let byteLimit = 6 * 1024 * 1024
     @MainActor private static weak var activeCall: CAPPluginCall?
@@ -163,9 +164,16 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     @MainActor private func cardPath() -> String? {
         guard let url = bridge?.webView?.url, url.scheme == "capacitor", url.host == "localhost",
               url.port == nil, url.user == nil, url.password == nil,
-              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath,
-              path == "/ghost-run" || path == "/map" || path == "/stats"
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
+        let path = parts.percentEncodedPath
+        if path == "/routes" {
+            guard parts.fragment == nil, let query = parts.percentEncodedQuery,
+                  query.range(of: "^run=(local-|shared-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$",
+                              options: .regularExpression) != nil else { return nil }
+            return path + "?" + query
+        }
+        guard path == "/ghost-run" || path == "/map" || path == "/stats" else { return nil }
         return path
     }
 
@@ -180,19 +188,26 @@ public final class RunnitTimeCard: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc public func share(_ call: CAPPluginCall) {
-        presentCard(call, fromStats: false)
+        presentCard(call, source: .race)
     }
 
     @objc public func shareStats(_ call: CAPPluginCall) {
-        presentCard(call, fromStats: true)
+        presentCard(call, source: .stats)
     }
 
-    private func presentCard(_ call: CAPPluginCall, fromStats: Bool) {
+    @objc public func shareRoute(_ call: CAPPluginCall) {
+        presentCard(call, source: .route)
+    }
+
+    private enum CardSource: Sendable { case race, stats, route }
+
+    private func presentCard(_ call: CAPPluginCall, source: CardSource) {
         guard let png = call.getString("png"), !png.isEmpty, png.utf8.count <= Self.byteLimit / 3 * 4
         else { call.reject("Invalid time card"); return }
         DispatchQueue.main.async {
             guard Self.activeCall == nil, let path = self.cardPath(),
-                  (path == "/stats") == fromStats, self.presenter() != nil
+                  (path == "/stats") == (source == .stats),
+                  path.hasPrefix("/routes?run=") == (source == .route), self.presenter() != nil
             else { call.reject("Sharing unavailable"); return }
             Self.activeCall = call
             DispatchQueue.global(qos: .userInitiated).async {

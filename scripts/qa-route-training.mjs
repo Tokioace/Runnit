@@ -109,6 +109,20 @@ try {
     })
     await page.addInitScript(session=>{
       localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(session))
+      const draw=CanvasRenderingContext2D.prototype.fillText
+      window.exportLabels=[]
+      CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+        if(this.canvas.width===1080 && this.canvas.height===1080)window.exportLabels.push(text)
+        return draw.call(this,text,...args)
+      }
+      window.outgoing=[]
+      Object.defineProperties(navigator,{
+        canShare:{value:()=>true},
+        share:{value:async payload=>{
+          const f=payload.files[0]
+          window.outgoing.push([Object.keys(payload),payload.files.length,f.name,f.type])
+        }},
+      })
       const calls=window.gpsCalls={watch:0,clear:[],single:0}
       Object.defineProperty(navigator,'geolocation',{value:{
         getCurrentPosition(ok,fail){ calls.single++; window.expireOneShot=()=>fail({code:3}) },
@@ -165,7 +179,7 @@ try {
         await page.setViewportSize({width,height})
         await page.evaluate(()=>window.scrollTo(0,0))
         await capture(name)
-        for (const control of [back,button('Noch einmal')]) {
+        for (const control of [back,button('Noch einmal'),button('Zeitkarte')]) {
           assert.ok(await control.evaluate(el=>{
             const box=el.getBoundingClientRect()
             return box.height>=44 && box.top>=0 && box.bottom<=innerHeight &&
@@ -173,6 +187,36 @@ try {
           }),name+' action clipped at '+width)
         }
       }
+    }
+    async function previewCard(){
+      // Never open the actual OS sheet. Inspect only the fixture PNG and
+      // intercept the explicit second gesture with the local Web Share stub.
+      assert.deepEqual(await page.evaluate(()=>window.outgoing),[])
+      assert.deepEqual(await page.evaluate(()=>window.exportLabels),[])
+      await button('Zeitkarte').click()
+      const dialog=page.getByRole('dialog',{name:'Deine Zeitkarte'})
+      const png=dialog.locator('img')
+      await png.waitFor()
+      await png.evaluate(async img=>img.decode())
+      assert.deepEqual(await png.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1080,1080])
+      assert.deepEqual(await page.evaluate(()=>window.exportLabels),[
+        'Street Routes · GPS','0:10,80','Persönliche Laufzeit  ·  Training  ·  ungeprüft'])
+      assert.deepEqual(await page.evaluate(()=>window.outgoing),[])
+      for (const [width,height] of [[320,568],[844,390],[390,844]]){
+        await page.setViewportSize({width,height})
+        await capture('route-card')
+        assert.ok(await dialog.getByRole('button',{name:'Teilen',exact:true}).evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.top>=0 && box.bottom<=innerHeight && box.height>=44
+        }))
+      }
+      await button('Zeitkarte schließen').click()
+      await dialog.waitFor({state:'hidden'})
+      assert.deepEqual(await page.evaluate(()=>window.outgoing),[])
+      await button('Zeitkarte').click()
+      await dialog.getByRole('button',{name:'Teilen',exact:true}).click()
+      await dialog.waitFor({state:'hidden'})
+      assert.deepEqual(await page.evaluate(()=>window.outgoing),[[['files'],1,'RUNNIT.png','image/png']])
     }
     async function detail(){
       const before=reads
@@ -449,6 +493,7 @@ try {
       assert.deepEqual((await calls()).clear,[0,0])
       assert.equal(await panel.locator('.rt-comparison').textContent(),'Ghost0:18,00')
       await result('history-ghost-finish','0:10,80')
+      await previewCard()
       if(checks.at(-1)!=='release')await page.waitForRequest(sent('release'))
       await page.clock.fastForward(61000)
       await detail()

@@ -19,7 +19,9 @@
 .rt-finish-course dl>div {justify-content:space-between}
 .rt-finish-course dt svg {color:var(--aero-cyan)}
 .rt-finish-course dd {margin:0;font-weight:850;font-style:italic;color:var(--aero-lime)}
-.rt-finish-summary p {line-height:1.26}
+.rt-finish-summary>p {line-height:1.26}
+.rt-finish-actions {display:flex;gap:8px;flex-wrap:wrap}
+.rt-finish-actions>button {flex:1;min-height:44px;gap:5px;padding-inline:4px;font-size:clamp(.88rem,4vw,1rem)}
 @media(orientation:portrait) and (min-height:740px) {
   .dark .account-training .st-result header {min-height:clamp(210px,30dvh,310px)}
 }
@@ -28,7 +30,7 @@
   .account-training[data-phase=finished]>.rt-venue {min-height:44px}
   .account-training[data-phase=finished] .rt-self {width:44px;height:44px}
   .account-training .rt-finish-summary {gap:6px;padding:9px}
-  .rt-finish-summary p,.rt-finish-course dl {font-size:.86rem}
+  .rt-finish-summary>p,.rt-finish-course dl {font-size:.86rem}
   .rt-finish-course dl {gap:5px}
   .rt-finish-course>svg {height:72px}
 }

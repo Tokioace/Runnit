@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V249 · Trainingsziel in Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V250 · Zeitkarte für Street Routes · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V249
+## Aktueller Prüfstand V250
+
+[Zeitkarte für Street Routes](street-qa.md#zeitkarte-für-street-routes-ab-v250) zeigt vor einer freiwilligen Weitergabe die eigene ungeprüfte Trainingszeit ohne Namen, Streckendaten oder Angaben zum Ghost.
+
+## V249
 
 [Trainingsziel in Street Routes](street-qa.md#trainingsziel-in-street-routes-ab-v249) nutzt die V172-Zielgrafik für Solo- und Ghost-Training. Das Ergebnis bleibt eine GPS-Schätzung ohne Wertung.
 

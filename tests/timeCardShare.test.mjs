@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32,deflateSync} from 'node:zlib'
-import {isTimeCardLocation,timeCardPath,shareDuelCard,shareTrainingCard} from '../src/lib/timeCardShare.ts'
+import {isTimeCardLocation,timeCardPath,shareDuelCard,shareTrainingCard,shareRouteCard} from '../src/lib/timeCardShare.ts'
 
 function chunk(name,data){
   const result=Buffer.alloc(data.length+12)
@@ -173,4 +173,46 @@ test('one sheet at a time, cancellation is not completion and failures release t
   }
   win.Capacitor.nativePromise=async()=>({completed:true})
   assert.equal(await shareTrainingCard(win,card(),open),true)
+})
+
+test('only a canonical run can share a route card, never its id, location or other parameters',async()=>{
+  const base='capacitor://localhost/routes?run='
+  const id='20000000-0000-4000-8000-000000000953'
+  for(const prefix of ['','local-','shared-']){
+    const win=host()
+    win.location.href=base+prefix+id
+    assert.equal(isTimeCardLocation(win.location.href,'route'),true)
+    await assert.rejects(shareTrainingCard(win,card(),open))
+    await assert.rejects(shareDuelCard(win,card(),open))
+    assert.equal(await shareRouteCard(win,card(),open),true)
+    assert.deepEqual(win.calls,[['RunnitTimeCard','shareRoute',{png:bytes.toString('base64')}]])
+  }
+  const win=host()
+  for(const href of [base,base+id+'&run='+id,base+id+'#',base+id+'?x',base+'%73hared-'+id,
+    base+id.replace('4000','1000'),base+id.replace('8000','0000'),base+'private-'+id,
+    base.replace('run=','id=')+id,base.replace('localhost','other.invalid')+id,
+    base.replace('capacitor','https')+id,base.replace('routes','%72outes')+id,
+    ...['/stats','/map','/ghost-run','/routes'].map(p=>'capacitor://localhost'+p)]){
+    win.location.href=href
+    await assert.rejects(shareRouteCard(win,card(),open))
+  }
+  assert.equal(win.calls.length,0)
+})
+
+test('switching routes cancels a pending image and invalidates a late share callback',async()=>{
+  const win=host()
+  const first='capacitor://localhost/routes?run=shared-20000000-0000-4000-8000-000000000953'
+  const second=first.replace('953','954')
+  win.location.href=first
+  const preparing=shareRouteCard(win,card(),open)
+  win.location.href=second
+  await assert.rejects(preparing)
+  assert.equal(win.calls.length,0)
+  const shown=Promise.withResolvers(), sheet=Promise.withResolvers()
+  win.Capacitor.nativePromise=async(plugin,method)=>{shown.resolve(method);return sheet.promise}
+  const pending=shareRouteCard(win,card(),open)
+  assert.equal(await shown.promise,'shareRoute')
+  win.location.href=first
+  sheet.resolve({completed:true})
+  await assert.rejects(pending)
 })

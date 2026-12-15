@@ -1,12 +1,13 @@
 import {useEffect,useRef,useState} from 'react'
 import {Download,Share2,X} from 'lucide-react'
 import { isBundledIosLocation } from '../../lib/authRedirect'
-import { timeCardPath, shareDuelCard, shareTrainingCard, type TimeCardMode } from '../../lib/timeCardShare'
+import { timeCardPath, shareDuelCard, shareTrainingCard, shareRouteCard, type TimeCardMode } from '../../lib/timeCardShare'
 import './resultCard.css'
 
 // Only these display fields cross the export boundary. Never send a trace,
 // a runner, opponent, location, account ID, date or URL to the image encoder.
-type Card={event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'} & (
+type Card={route:true,training:true,duel?:false,event:'Street Routes · GPS',time:string,art:'finish'} |
+  {route?:false,event:string,time:string,art:'river'|'duel'|'finish'|'skyline-sprint'} & (
   {training:true,duel?:false}|{training?:false,duel:true}|{training?:false,duel?:false}
 )
 
@@ -83,7 +84,9 @@ export default function ResultCard(props:Card){
   }
   useEffect(()=>release,[])
   if(props.training && props.duel)return null
-  const mode=props.duel===true?'duel':props.training===true?'training':undefined
+  if(props.route && typeof window!=='undefined' && isBundledIosLocation(window.location.href) &&
+     !timeCardPath(window.location.href,'route'))return null
+  const mode=props.route?'route':props.duel===true?'duel':props.training===true?'training':undefined
   async function prepare(){
     const id=++generation.current
     notify('')
@@ -120,7 +123,7 @@ export default function ResultCard(props:Card){
         const current=()=>id===generation.current && modal.current?.open===true && source.current===card.url &&
           mode===ios && !!path && timeCardPath(window.location.href,ios)===path
         if(!current())throw Error()
-        const share=ios==='duel'?shareDuelCard:shareTrainingCard
+        const share=ios==='route'?shareRouteCard:ios==='duel'?shareDuelCard:shareTrainingCard
         const completed=await share(window,card.file,current)
         if(!current())throw Error()
         if(!completed)return
@@ -138,7 +141,7 @@ export default function ResultCard(props:Card){
     <button className="aero-button" aria-haspopup="dialog" onClick={()=>{
       modal.current?.showModal()
       void prepare()
-    }}><Share2 size={16}/>Karte teilen</button>
+    }}><Share2 size={16}/>{props.route?'Zeitkarte':'Karte teilen'}</button>
     <dialog className="st-card" ref={modal} aria-label="Deine Zeitkarte" aria-busy={locked}
       onCancel={event=>{if(locked)event.preventDefault()}} onClose={()=>{
       if(!modal.current?.open){release();set(undefined);notify('');busy(false)}
@@ -148,7 +151,7 @@ export default function ResultCard(props:Card){
         <button className="aero-glass" aria-label="Zeitkarte schließen" disabled={locked} onClick={()=>modal.current.close()}><X/></button>
       </div>
       {card&&<img src={card.url} alt={card.alt}/>}
-      <p role="status">{message||(card?'Ohne Namen, Standort und GPS-Spur.':'Bild wird erstellt …')}</p>
+      <p role="status">{message||(card?(props.route?'Nur deine Zeit. Ohne Namen, Strecke oder GPS-Spur.':'Ohne Namen, Standort und GPS-Spur.'):'Bild wird erstellt …')}</p>
       <div className="st-card-actions">
         {card?<>{!card.ios&&<a className={card.webShare?'aero-button':'aero-cta'} download={card.file.name} href={card.url}>
           <Download size={18}/>PNG speichern

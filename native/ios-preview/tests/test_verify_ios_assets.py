@@ -32,10 +32,15 @@ class NativeBridgeTest(unittest.TestCase):
 
     def test_installed_card_pins_stats_separately_from_training_and_duel_routes(self):
         card = self.scene.split("@objc(RunnitTimeCard)", 1)[1].split("@objc(RunnitSessionVault)", 1)[0]
-        self.assertRegex(card, r'\?\.percentEncodedPath,\s+path == "/ghost-run" \|\| path == "/map" \|\| path == "/stats"\s+else')
-        self.assertRegex(card, r'func share\(_ call: CAPPluginCall\) \{\s+presentCard\(call, fromStats: false\)')
-        self.assertRegex(card, r'func shareStats\(_ call: CAPPluginCall\) \{\s+presentCard\(call, fromStats: true\)')
-        self.assertRegex(card, r'let path = self.cardPath\(\),\s+\(path == "/stats"\) == fromStats,')
+        self.assertIn('let path = parts.percentEncodedPath', card)
+        self.assertIn('if path == "/routes"', card)
+        self.assertIn('parts.fragment == nil, let query = parts.percentEncodedQuery', card)
+        self.assertIn('return path + "?" + query', card)
+        self.assertIn('guard path == "/ghost-run" || path == "/map" || path == "/stats" else', card)
+        for method, source in [('share', 'race'), ('shareStats', 'stats'), ('shareRoute', 'route')]:
+            self.assertRegex(card, r'func '+method+r'\(_ call: CAPPluginCall\) \{\s+presentCard\(call, source: \.'+source+r'\)')
+        self.assertRegex(card, r'let path = self.cardPath\(\),\s+\(path == "/stats"\) == \(source == \.stats\),')
+        self.assertIn('path.hasPrefix("/routes?run=") == (source == .route)', card)
         self.assertEqual(card.count("self.cardPath()"), 3)
         self.assertNotIn('call.getString("path")', card)
 
