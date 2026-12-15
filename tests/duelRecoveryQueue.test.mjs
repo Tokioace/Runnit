@@ -38,7 +38,8 @@ test('map checks account and revision after both reads and closes the queue',()=
  const recovery=screen.slice(screen.indexOf('// Mobile Safari may suspend Realtime'),screen.indexOf('// No Realtime subscription'));
  assert.match(recovery,/createDuelRecoveryQueue\(async/);
  assert.match(recovery,/isCurrentRecovery\(active, finishAccountRef.current, authUser.id/);
- assert.match(recovery,/if \(!current\(\) \|\| error\) return/);
+ assert.match(recovery,/if \(!current\(\) \|\| recoveryController\.signal\.aborted\) return/);
+ assert.match(recovery,/if \(!activeId\) \{\s*if \(error\) return;/);
  assert.match(recovery,/if \(!current\(\) \|\| statusError \|\| activeDuelIdRef.current !== activeId\) return/);
  assert.match(recovery,/active = false;\s*queue.close\(\);\s*recoveryController\.abort\(\)/);
  for(const name of ['clearAbortedDuel','showCompletedDuel','closeCompletedDuel','applyMatchedDuel']){
@@ -134,7 +135,9 @@ test('match recovery releases a timed-out candidate or exact status read without
   queue.request();
   await started;
   assert.ok(release);
-  queue.request();queue.request();queue.poll();
+  // A stalled discovery must recover the known race without any second
+  // trigger. A stalled status read still needs a coalesced follow-up.
+  if(stalled==='status'||retired){queue.request();queue.request();queue.poll();}
   if(retired){
    queue.close();controller.abort();await turn();
    assert.equal(signals[stalled==='candidate'?0:1].aborted,true);
@@ -143,7 +146,7 @@ test('match recovery releases a timed-out candidate or exact status read without
    assert.deepEqual(transitions,[]);continue;
   }
   await confirmed;
-  assert.deepEqual(calls,stalled==='candidate'?['candidate','candidate','status']:['candidate','status','candidate','status']);
+  assert.deepEqual(calls,stalled==='candidate'?['candidate','status']:['candidate','status','candidate','status']);
   assert.equal(signals[stalled==='candidate'?0:1].aborted,true);
   assert.deepEqual(transitions,[row]);
   release({data:{...row,status:'abandoned'},error:null});

@@ -1866,15 +1866,19 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       const current = () => isCurrentRecovery(active, finishAccountRef.current, authUser.id,
         recoveryRevisionRef.current, revision);
       if (!current()) return;
-      const { data, error } = await withRequestDeadline(signal => supabase.from('duels')
+      const { data: candidate, error } = await withRequestDeadline(signal => supabase.from('duels')
         .select('id, status, host_user_id, challenger_user_id, target_distance_m, host_ready, challenger_ready, start_at')
         .eq('status', 'matched')
         .or(`host_user_id.eq.${authUser.id},challenger_user_id.eq.${authUser.id}`)
         .order('created_at', { ascending: false })
         .limit(1)
-        .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal);
-      if (streetRace && (error || data) && current()) setPreviewMatchClear(null);
-      if (!current() || error) return;
+        .abortSignal(signal).maybeSingle(), 15000, recoveryController.signal)
+        .catch(() => ({ data: null, error: true }));
+      if (!current() || recoveryController.signal.aborted) return;
+      // Discovery can fail while the account's exact status is still readable.
+      // Never treat that failure as an empty list or accept a partial row.
+      const data = error ? null : candidate;
+      if (streetRace && (error || data)) setPreviewMatchClear(null);
       reserveStoredDuel();
       const activeBeforeRecovery = activeDuelIdRef.current;
       if (data && (!activeBeforeRecovery || data.id === activeBeforeRecovery) &&
@@ -1891,6 +1895,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       const activeId = activeDuelIdRef.current || readActiveDuelId(authUser.id);
       if (activeId) activeDuelIdRef.current = activeId;
       if (!activeId) {
+        if (error) return;
         if (streetRace && !data) setPreviewMatchClear(authUser.id);
         setMatchedDuel(null);
         return;

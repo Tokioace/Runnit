@@ -27,6 +27,7 @@ const duel={id:id(4),status:'matched',host_user_id:peer,challenger_user_id:viewe
 const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
+let confirmedFinish
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
 
@@ -85,6 +86,8 @@ async function respond(route){
         assert.equal(q.get('or'),'('+'host_user_id.eq.'+viewer+',challenger_user_id.eq.'+viewer+')')
         assert.equal(q.get('limit'),'1')
         reads.push(phase+':matched')
+        if(phase==='both-unavailable'||phase==='list-unavailable')
+          return route.fulfill({status:503,json:{message:'List unavailable'}})
         if(phase==='insert'){
           await admission.promise
           return send([duel])
@@ -93,6 +96,8 @@ async function respond(route){
       }
       assert.equal(q.get('id'),'eq.'+duel.id)
       reads.push(phase+':exact')
+      if(phase==='both-unavailable')return route.fulfill({status:503,json:{message:'Status unavailable'}})
+      if(phase==='list-unavailable')return send([confirmedFinish])
       if(['another-tab','restore','unconfirmed'].includes(phase))return send([])
       if(phase==='manual'){await manual.promise;return send([])}
       assert.equal(phase,'rejoined')
@@ -101,6 +106,17 @@ async function respond(route){
     }
   }else if(req.method()==='POST'){
     if(['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path))return send([])
+    if(phase==='list-unavailable'&&path==='/rest/v1/rpc/get_duel_results'){
+      assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
+      return send([
+        {user_id:viewer,username:'AeroPilot',time_ms:8214,distance_m:60},
+        {user_id:peer,username:'NeonRush',time_ms:8420,distance_m:60}
+      ])
+    }
+    if(phase==='list-unavailable'&&path==='/rest/v1/rpc/rival_contacts'){
+      assert.deepEqual(req.postDataJSON(),{p_user_id:viewer,p_action:'list',p_peer_id:null,p_version:null})
+      return send({ok:true,contacts:[]})
+    }
     if(path==='/rest/v1/rpc/duel_server_clock')return send(Date.now())
   }
   throw new Error('Unexpected request or automatic write: '+req.method()+' '+path)
@@ -120,7 +136,7 @@ try{
     localStorage.setItem('runnit:street:v1:'+JSON.stringify([session.user.id,'tour']),'done')
     // Isolate socket recovery. Keep SDK reconnect timers and GPS running.
     const every=window.setInterval.bind(window)
-    window.setInterval=(fn,ms,...args)=>every(fn,ms===4000?60000:ms,...args)
+    window.setInterval=(fn,ms,...args)=>every(fn,ms===4000?300000:ms,...args)
     const fix=cb=>cb({timestamp:Date.now(),coords})
     Object.defineProperty(navigator,'geolocation',{value:{
       getCurrentPosition(cb){setTimeout(()=>fix(cb),0)},
@@ -248,7 +264,30 @@ try{
     assert.deepEqual(reads.filter(r=>r.startsWith('manual:')),['manual:matched','manual:exact'])
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
     assert.deepEqual(errors,[])
-    console.log('Private INSERT, missed abandonment and unconfirmed completion checked without writes')
+    // No further Realtime notifications. A failed list cannot confirm an
+    // empty lobby, and must not strand a finish whose exact row is readable.
+    confirmedFinish=completed
+    for(const next of ['both-unavailable','list-unavailable']){
+      phase=next
+      await check.click()
+      await until(()=>reads.includes(next+':matched'),'failed match listing')
+      await until(()=>reads.includes(next+':exact'),'status of the original saved finish')
+      if(next==='both-unavailable'){
+        await page.locator('button.race-arcade-resume:enabled').waitFor()
+        assert.equal(await check.isEnabled(),true)
+        assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+        assert.equal(await active(),otherDuel)
+        assert.equal(await page.locator('.race-arcade-screen').count(),0)
+      }
+    }
+    const finish=page.locator('.race-arcade-finish[data-verdict=won]')
+    await finish.locator('#duel-finish-title').waitFor()
+    assert.equal(await finish.locator('#duel-finish-title').textContent(),'Sieg!')
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),null)
+    assert.equal(await active(),otherDuel,'A separate unread result must be preserved')
+    await capture('realtime-list-unavailable')
+    assert.deepEqual(errors,[])
+    console.log('Private INSERT, missed abandonment and exact finish after list failure checked without writes')
   }catch(error){
     await page.screenshot({path:resolve(output,'realtime-failure.png')}).catch(()=>{})
     console.error({phase,joins:joins.length,reads,errors})
