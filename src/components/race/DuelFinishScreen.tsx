@@ -2,7 +2,7 @@ import { displayRunnerName } from '../../lib/displayRunnerName';
 import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Info } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
@@ -280,6 +280,8 @@ export default function DuelFinishScreen({
   const regular = streetRace && !isDemo && !streetFinish;
   const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
     outcome !== 'pending' && mine && other;
+  const pairReplay = pair && consistent && !replayIssue ? liveReplay : undefined;
+  const measurementNotice = 'GPS und Zeitmessung experimentell · Keine offizielle Wertung';
   const rematch=useDuelRematch(supabase,userId,rematchSession,
     pair && onRematch ? other.user_id : undefined,targetDistanceM);
   const canExportDiagnostic = !isDemo && status !== 'unavailable' && referenceReport?.targetMeters === targetDistanceM;
@@ -442,14 +444,16 @@ export default function DuelFinishScreen({
             </button>
           </div>
         )}
-        <p className="race-arcade-finish-note">
-          {podium || regular ? 'GPS und Zeitmessung experimentell · Keine offizielle Wertung' :
+        {pair && !pairReplay ? <div className="duel-result-note" role="note">
+          <Info size={18} aria-hidden/>
+          <p>{measurementNotice}</p>
+          <p>Kein vollständiger GPS-Verlauf für das Replay. {replayIssue && replayHelp[replayIssue]}</p>
+        </div> : <p className="race-arcade-finish-note">
+          {podium || regular ? measurementNotice :
             'GPS- und Zeitmessung sind experimentell. Ergebnisse gelten nicht als verifizierte Ranglistenwertung.'}
-        </p>
-        {regular && status === 'completed' && pair && mine && confirmedTarget === targetDistanceM &&
-          (consistent && liveReplay && !replayIssue
-            ? <AccountReplay userId={userId} distance={targetDistanceM} ms={mine.time_ms} mode="duel" run={liveReplay}/>
-            : <p className="race-arcade-finish-note">Kein vollständiger GPS-Verlauf für das Replay. {replayIssue && replayHelp[replayIssue]}</p>)}
+        </p>}
+        {pairReplay && mine &&
+          <AccountReplay userId={userId} distance={targetDistanceM} ms={mine.time_ms} mode="duel" run={pairReplay}/>}
         {canExportDiagnostic && (
           <button type="button" className="race-arcade-link" disabled={exportPending} aria-busy={exportPending} onClick={exportJson}>
             {exportPending ? 'DIAGNOSE WIRD EXPORTIERT …' : 'DIAGNOSE EXPORTIEREN »'}

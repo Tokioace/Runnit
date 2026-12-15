@@ -294,3 +294,64 @@
   box-shadow:0 4px 18px #00204ac9;
   font:italic 900 1rem/1.2 var(--aero-font,system-ui);text-transform:uppercase
 }
+
+/* Confirmed account duels without a local replay. The finish photograph
+   takes the remaining height. Waiting, live and replay layouts stay separate. */
+.duel-result-note {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;
+  gap:4px 8px;padding:9px 12px;border-left:3px solid var(--aero-cyan);
+  border-radius:5px 14px 14px 5px;background:linear-gradient(112deg,#063960ec,#011934d9);
+  font:580 .88rem/1.26 var(--aero-font);text-align:left;color:#e3f6ff;
+}
+.duel-result-note svg {grid-row:1/3;color:var(--aero-cyan)}
+.duel-result-note p {margin:0}
+.duel-result-note p+p {color:#b7e6ff}
+@media (orientation:portrait) {
+  .dark .race-arcade-finish[data-verdict] .race-arcade-shell:has(> .duel-result-note) {
+    min-height:calc(100dvh - 18px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    gap:clamp(5px,1.15dvh,12px);
+    & .st-result {flex:1 0 auto;gap:inherit}
+    & .st-result header {flex:1 0 auto;min-height:clamp(182px,26dvh,300px)}
+    & .st-result .st-victory::before {background-position:0 0,0 0,center 30%}
+    & .st-duo > button {min-height:clamp(44px,6.5dvh,58px)}
+  }
+}
+@media (orientation:portrait) and (min-height:680px) {
+  .dark .race-arcade-finish[data-verdict] .race-arcade-shell:has(> .duel-result-note) {
+    /* Fit both runners above the verdict on tall portrait screens. */
+    & .st-result .st-chase::before {
+      background-size:auto,auto,auto max(55cqw,calc(100% - 60px));
+      background-position:0 0,0 0,95% top;
+      background-repeat:no-repeat;
+    }
+    & .st-classification {grid-template-columns:minmax(0,1fr);gap:10px}
+    & .st-race-pair {gap:clamp(7px,1.35dvh,15px);padding:12px 14px}
+    & .st-split {font-size:clamp(1rem,4.5cqw,1.22rem);column-gap:10px}
+    & .st-split .st-face {width:clamp(35px,11cqw,46px)}
+    & .st-split div {height:7px}
+    & .st-race-pair+.st-metrics {display:flex;min-height:50px;gap:9px}
+    & .st-metrics .st-dna {margin-right:auto}
+    & .st-metrics>svg {display:block;margin-left:0}
+  }
+}
+@media(max-height:679px) {
+  .duel-result-note {padding:6px 8px;font-size:.82rem;line-height:1.2}
+}
+@media (orientation:landscape) and (min-width:650px) {
+  /* Keep the photograph beside the comparison. A long GPS explanation
+     must not stretch the navigation row and displace the action buttons. */
+  .dark .race-arcade-finish[data-verdict][data-podium] .race-arcade-shell:has(> .duel-result-note) {
+    grid-template-rows:44px 1fr auto auto auto;
+    align-content:stretch;row-gap:6px;
+    min-height:calc(100dvh - 18px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    & .st-result {display:contents}
+    & .st-result header {grid-area:2/1/6/2;align-self:stretch;container-type:inline-size}
+    & .st-classification {grid-area:1/2/3/3;align-self:stretch;container-type:inline-size}
+    & .st-race-pair+.st-metrics {display:flex;gap:9px}
+    & .st-metrics .st-dna {margin-right:auto}
+    & .st-metrics>svg {display:block;margin-left:0}
+    & .st-duo {grid-area:3/2;align-self:center}
+    & .duel-result-note {grid-area:4/2}
+    & .race-arcade-link {grid-area:5/2}
+  }
+}

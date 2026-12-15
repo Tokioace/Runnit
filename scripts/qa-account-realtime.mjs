@@ -28,6 +28,7 @@ const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
 let confirmedFinish
+const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
 
@@ -110,7 +111,7 @@ async function respond(route){
       assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
       return send([
         {user_id:viewer,username:'AeroPilot',time_ms:8214,distance_m:60},
-        {user_id:peer,username:'NeonRush',time_ms:8420,distance_m:60}
+        {user_id:peer,username:tie?'WestsideMarathonCrew2026':'NeonRush',time_ms:tie?8214:8420,distance_m:60}
       ])
     }
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/rival_contacts'){
@@ -160,7 +161,11 @@ try{
     }
   }
   async function capture(scene){
-    for(const [width,height] of [[390,844],[320,568]]){
+    const result=scene==='realtime-list-unavailable'
+    const sizes=result?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
+    const cdp=result?await context.newCDPSession(page):null
+    for(const [width,height] of sizes){
+      if(width===393)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}})
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         await document.fonts.ready
@@ -169,7 +174,25 @@ try{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
+      if(result){
+        const layout=await page.locator('.race-arcade-finish').evaluate(el=>{
+          const controls=Array.from(el.querySelectorAll('.st-duo>button,.st-metrics,.st-finish-nav button'))
+          const hits=controls.every(button=>{
+            const box=button.getBoundingClientRect()
+            return box.height>=44 && box.width>=44 &&
+              [box.top+3,box.bottom-3].every(y=>button.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          })
+          return {hits,controls:controls.length,overflow:el.scrollWidth-el.clientWidth,
+            bottom:Math.round(innerHeight-el.querySelector('.race-arcade-shell').getBoundingClientRect().bottom)}
+        })
+        console.log('Finish layout',width,JSON.stringify(layout))
+        assert.equal(layout.controls,4)
+        assert.equal(layout.overflow,0)
+        assert.ok(layout.hits,'An action is clipped at '+width)
+        if(height>width)assert.ok(layout.bottom>=0&&layout.bottom<=(width===393?50:20),'Unbalanced finish at '+width)
+      }
     }
+    if(cdp)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
     await page.setViewportSize({width:390,height:844})
   }
   try{
@@ -280,9 +303,13 @@ try{
         assert.equal(await page.locator('.race-arcade-screen').count(),0)
       }
     }
-    const finish=page.locator('.race-arcade-finish[data-verdict=won]')
+    const finish=page.locator('.race-arcade-finish[data-verdict='+(tie?'tie':'won')+']')
     await finish.locator('#duel-finish-title').waitFor()
-    assert.equal(await finish.locator('#duel-finish-title').textContent(),'Sieg!')
+    assert.equal(await finish.locator('#duel-finish-title').textContent(),tie?'Gleichstand':'Sieg!')
+    if(tie){
+      assert.equal(await finish.locator('.st-split strong svg').count(),0)
+      assert.equal(await finish.locator('.st-split strong span').last().textContent(),'WestsideMarathonCrew2026')
+    }
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),null)
     assert.equal(await active(),otherDuel,'A separate unread result must be preserved')
     await capture('realtime-list-unavailable')

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V266 · Wiederaufnahme bei Listenfehlern · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V267 · 1v1-Ergebnis ohne Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V266
+## Aktueller Prüfstand V267
+
+[1v1-Ergebnis ohne Replay](street-qa.md#1v1-ergebnis-ohne-replay-ab-v267) nutzt den verfügbaren Platz für das Zielfoto, die beiden Zeiten und die Aktionen. Die sechs PR-Prüfungen für V266 bei `a991857a` einschließlich der [Wiederaufnahme im Browser](https://github.com/Tokioace/Runnit/actions/runs/49501751809) sind grün.
+
+## V266
 
 [Wiederaufnahme bei Listenfehlern](street-qa.md#wiederaufnahme-bei-listenfehlern-ab-v266). Bei einem Listenfehler oder Zeitablauf prüft die Karte den Status eines bekannten Duells. Die neue Browserprobe betrifft die reguläre App mit synthetischen Antworten. Reale WebSocket-Zustellung und Mischbetrieb mit 951 bleiben offen.
 
