@@ -389,7 +389,9 @@ test('the simulator waits for artwork before acknowledging screenshots and rejec
  const slow=simulate({account:'1',fault:'slow'});
  assert.equal(slow.status,0);
  assert.equal(slow.steps.filter(s=>s==='account-sprint').length,2);
- assert.equal(slow.evidence.screens.length,4);
+ assert.deepEqual(slow.evidence.screens.map(s=>s.surface),[
+   'account-home','account-sprint','account-routes','account-profile','account-creator'
+ ]);
  const stuck=simulate({account:'1',fault:'spinner'});
  assert.notEqual(stuck.status,0);
  assert.equal(stuck.steps.filter(s=>s==='account-sprint').length,6);
