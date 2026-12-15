@@ -39,11 +39,11 @@ const scores=[
 const render=(child,search='')=>renderToStaticMarkup(h(StaticRouter,{location:'/leaderboard'+search},child))
 const results=(mine,chosen)=>render(h(RankedResults,{board:{scores,mine},chosen,distance:60,compare:()=>{}}))
 
-test('ranking shell preserves active distances, classic access and guest controls on session retirement',()=>{
+test('ranking shell preserves active distances, extended records and guest controls on session retirement',()=>{
   const shell=render(h(Screen,{userId:'private-second'}),'?distance=100')
-  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?classic=1','/profile?classic=1&amp;privacy=ranking&amp;distance=100','/map?distance=100','Rangliste wird geladen'])
+  for(const label of ['Street Rankings','Alle Zeiten','/leaderboard?view=records&amp;distance=100','Rekorde','/profile?classic=1&amp;privacy=ranking&amp;distance=100','/map?distance=100','Rangliste wird geladen'])
     assert.ok(shell.includes(label),label)
-  assert.doesNotMatch(shell,/75 m|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
+  assert.doesNotMatch(shell,/75 m|Klassisch|leaderboard\?classic|Testkonto|private-second|Dein Rang|Gleichstand|Hol dir Platz/)
   for(const props of [{},{userId:'private-second',sessionSignal:AbortSignal.abort()}]){
     const guest=render(h(Screen,props))
     assert.match(guest,/Anmelden/)

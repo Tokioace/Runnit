@@ -28,6 +28,8 @@ const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
 let confirmedFinish
+let haveOpponent=false,resultsOffline=false
+const holdResults=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
@@ -109,9 +111,13 @@ async function respond(route){
     if(['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path))return send([])
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/get_duel_results'){
       assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
+      if(resultsOffline){
+        await holdResults.promise
+        return route.fulfill({status:503,json:{message:'Results unavailable'}})
+      }
       return send([
         {user_id:viewer,username:'AeroPilot',time_ms:8214,distance_m:60},
-        {user_id:peer,username:tie?'WestsideMarathonCrew2026':'NeonRush',time_ms:tie?8214:8420,distance_m:60}
+        ...(haveOpponent?[{user_id:peer,username:tie?'WestsideMarathonCrew2026':'NeonRush',time_ms:tie?8214:8420,distance_m:60}]:[])
       ])
     }
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/rival_contacts'){
@@ -162,8 +168,8 @@ try{
   }
   async function capture(scene){
     const result=scene==='realtime-list-unavailable'
-    const sizes=result?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
-    const cdp=result?await context.newCDPSession(page):null
+    const sizes=result||scene.startsWith('finish-')?[[390,844],[320,568],[440,956],[844,390],[393,852]]:[[390,844],[320,568]]
+    const cdp=sizes.length>2?await context.newCDPSession(page):null
     for(const [width,height] of sizes){
       if(width===393)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}})
       await page.setViewportSize({width,height})
@@ -174,6 +180,23 @@ try{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
       assert.deepEqual(errors,[])
+      if(scene.startsWith('finish-')){
+        const layout=await page.locator('.race-arcade-finish').evaluate(el=>{
+          const buttons=Array.from(el.querySelectorAll('button'))
+          return {overflow:el.scrollWidth-el.clientWidth,controls:buttons.length,
+            bottom:Math.round(innerHeight-el.querySelector('.race-arcade-shell').getBoundingClientRect().bottom),
+            hits:buttons.every(button=>{
+              const r=button.getBoundingClientRect()
+              return r.height>=44 && r.width>=44 && [r.top+3,r.bottom-3].every(y=>
+                button.contains(document.elementFromPoint(r.x+r.width/2,y)))
+            })}
+        })
+        console.log(scene,width,JSON.stringify(layout))
+        assert.equal(layout.controls,scene==='finish-pair'?1:2)
+        assert.equal(layout.overflow,0)
+        assert.ok(layout.hits,'Unreachable control at '+width)
+        if(height>width)assert.ok(layout.bottom>=0&&layout.bottom<=(width===393?50:20),'Unbalanced at '+width)
+      }
       if(result){
         const layout=await page.locator('.race-arcade-finish').evaluate(el=>{
           const controls=Array.from(el.querySelectorAll('.st-duo>button,.st-metrics,.st-finish-nav button'))
@@ -289,7 +312,7 @@ try{
     assert.deepEqual(errors,[])
     // No further Realtime notifications. A failed list cannot confirm an
     // empty lobby, and must not strand a finish whose exact row is readable.
-    confirmedFinish=completed
+    confirmedFinish={...completed,status:'matched'}
     for(const next of ['both-unavailable','list-unavailable']){
       phase=next
       await check.click()
@@ -303,6 +326,42 @@ try{
         assert.equal(await page.locator('.race-arcade-screen').count(),0)
       }
     }
+    const waiting=page.locator('.race-arcade-finish[data-verdict=pending]')
+    await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    await capture('finish-waiting')
+    assert.equal(await waiting.locator('.st-result').count(),0)
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    resultsOffline=true
+    const refresh=waiting.locator('.duel-status button')
+    const abort=waiting.getByRole('button',{name:/Duell abbrechen/i})
+    await refresh.click()
+    assert.ok(await abort.isDisabled())
+    holdResults.resolve()
+    await waiting.getByRole('alert').waitFor()
+    await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    assert.equal(await active(),otherDuel)
+    assert.equal(await waiting.locator('.st-result,.winner').count(),0)
+    resultsOffline=false
+    await refresh.click()
+    await waiting.getByRole('alert').waitFor({state:'detached'})
+    await abort.click()
+    await waiting.getByRole('alertdialog').waitFor()
+    await waiting.getByRole('button',{name:'NEIN'}).focus()
+    haveOpponent=true
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await waiting.locator('.race-arcade-result-runner').last().getByText(/NeonRush|WestsideMarathon/).waitFor()
+    await waiting.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
+    assert.equal(await waiting.getByRole('alertdialog').count(),0)
+    assert.ok(await refresh.evaluate(el=>el===document.activeElement))
+    assert.doesNotMatch(await waiting.innerText(),/abbrechen|steht noch aus/i)
+    await capture('finish-pair')
+    assert.equal(await waiting.locator('.st-result,.winner').count(),0)
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+    confirmedFinish=completed
+    // Resume both independent reads. The map's regular four-second
+    // poll is intentionally held while this test isolates socket recovery.
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')))
     const finish=page.locator('.race-arcade-finish[data-verdict='+(tie?'tie':'won')+']')
     await finish.locator('#duel-finish-title').waitFor()
     assert.equal(await finish.locator('#duel-finish-title').textContent(),tie?'Gleichstand':'Sieg!')
@@ -310,7 +369,7 @@ try{
       assert.equal(await finish.locator('.st-split strong svg').count(),0)
       assert.equal(await finish.locator('.st-split strong span').last().textContent(),'WestsideMarathonCrew2026')
     }
-    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),null)
+    await page.waitForFunction(key=>localStorage.getItem(key)===null,key,{timeout:10000})
     assert.equal(await active(),otherDuel,'A separate unread result must be preserved')
     await capture('realtime-list-unavailable')
     assert.deepEqual(errors,[])

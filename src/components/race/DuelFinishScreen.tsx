@@ -2,7 +2,7 @@ import { displayRunnerName } from '../../lib/displayRunnerName';
 import { useDuelRematch, type DuelRematch } from '../../hooks/useDuelRematch';
 import AccountReplay from './AccountReplay';
 import type { ReplayIssue, SprintGhost } from '../../lib/sprintGhost';
-import { ArrowLeft, Info } from 'lucide-react';
+import { ArrowLeft, Info, RefreshCw } from 'lucide-react';
 import Result from '../../street/Result';
 import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
@@ -278,6 +278,24 @@ export default function DuelFinishScreen({
   // Only the validated two-row snapshot can award a podium. Keep the
   // preview receipt and its test-service calls entirely separate.
   const regular = streetRace && !isDemo && !streetFinish;
+  const awaitingResult = regular && ownTimeConfirmed;
+  // A results read can already contain both times while the preceding
+  // duel read still says matched. Never offer cancellation in this gap.
+  const awaitingVerdict = awaitingResult && other !== undefined;
+  const [checking, setChecking] = useState(false);
+  const statusButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (awaitingVerdict && confirmAbort && !checking) {
+      setConfirmAbort(false);
+      if (document.activeElement === document.body) statusButton.current?.focus({preventScroll:true});
+    }
+  }, [awaitingVerdict, confirmAbort, checking]);
+  const checkStatus = async () => {
+    if (checking || !awaitingResult || pendingActionRef.current !== null) return;
+    setChecking(true);
+    try { await refreshResults.current(); }
+    finally { setChecking(false); }
+  };
   const pair = regular && status === 'completed' && confirmedTarget === targetDistanceM &&
     outcome !== 'pending' && mine && other;
   const pairReplay = pair && consistent && !replayIssue ? liveReplay : undefined;
@@ -316,6 +334,7 @@ export default function DuelFinishScreen({
   };
   const abort = async () => {
     if (abortBusy || completed || terminalWithoutResult) return;
+    if (awaitingVerdict || checking) return;
     if (pendingActionRef.current !== null) return;
     pendingActionRef.current = 'abort';
     setAbortBusy(true);
@@ -339,6 +358,7 @@ export default function DuelFinishScreen({
 
   return (
     <div className="race-arcade-screen race-arcade-finish"
+      data-awaiting={awaitingResult ? (awaitingVerdict ? 'verdict' : 'opponent') : undefined}
       data-verdict={regular ? outcome : undefined}
       data-podium={podium || (pair ? true : undefined)} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
       <div className="race-arcade-light race-arcade-light-a" aria-hidden="true" />
@@ -369,7 +389,7 @@ export default function DuelFinishScreen({
           sound={audioEnabled} onClose={onClose}/>
         : regular ? <div className="duel-finish-hero" aria-live="polite">
           <h2 id="duel-finish-title">{resultTitle}</h2>
-          {!terminalWithoutResult && <p>{ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Zeit wird geprüft'}</p>}
+          {!terminalWithoutResult && <p>{awaitingVerdict ? 'Beide Zeiten gespeichert' : ownTimeConfirmed ? 'Deine Zeit ist gespeichert' : 'Zeit wird geprüft'}</p>}
         </div> : showFinishStage ? null : confirmed ? <>
           <h2 id="duel-finish-title" className="sr-only">Duellergebnis</h2>
           <Result onExitDuel={podium ? onClose : undefined} userId={userId} duelId={duelId} mode="duel" distance={targetDistanceM}
@@ -418,9 +438,18 @@ export default function DuelFinishScreen({
           </div>
         )}
 
-        {!waiting && !completed && !terminalWithoutResult && (
+        {awaitingResult && (
+          <div className="duel-status">
+            <p role="status">{awaitingVerdict ? 'Wir warten auf das Endergebnis.' : 'Die Zielzeit deines Gegners steht noch aus.'}
+              {' '}Die Anzeige aktualisiert sich automatisch.</p>
+            <button ref={statusButton} type="button" disabled={checking || abortBusy || retryBusy} aria-busy={checking} onClick={checkStatus}>
+              <RefreshCw size={17} aria-hidden/>{checking ? 'Prüfe Status …' : 'Status prüfen'}
+            </button>
+          </div>
+        )}
+        {!awaitingResult && !waiting && !completed && !terminalWithoutResult && (
           <p className="race-arcade-finish-note" role="status">
-            {regular && ownTimeConfirmed ? 'Wir warten auf die Zielzeit deines Gegners.' : status === 'matched'
+            {status === 'matched'
               ? mine ? 'DEINE ZEIT GESPEICHERT. WIR WARTEN AUF DEN ZIELLAUF DEINES GEGNERS.'
                 : 'DEINE ZIELZEIT WIRD ÜBERPRÜFT.'
               : 'WIR LADEN DIE BESTÄTIGTEN ERGEBNISSE BEIDER SPIELER.'}
@@ -481,21 +510,21 @@ export default function DuelFinishScreen({
           <button type="button" className="race-arcade-primary" onClick={onClose}>
             {status === 'abandoned' ? 'ABGEBROCHEN · ZUR KARTE »' : 'ZUR KARTE »'}
           </button>
-        ) : (
+        ) : awaitingVerdict ? null : (
           <div className="race-arcade-finish-actions">
             {confirmAbort ? (
               <div className="race-arcade-confirm" role="alertdialog" aria-label="Warten auf Gegner abbrechen">
                 <p>DUELL FÜR BEIDE ABBRECHEN? Bisherige Zeiten werden nicht gewertet.</p>
                 <div className="race-arcade-confirm-actions">
                   <button type="button" disabled={abortBusy} onClick={() => setConfirmAbort(false)}>NEIN</button>
-                  <button type="button" disabled={abortBusy || retryBusy} onClick={() => { void abort(); }}>
+                  <button type="button" disabled={abortBusy || retryBusy || checking} onClick={() => { void abort(); }}>
                     {abortBusy ? 'WIRD ABGEBROCHEN…' : 'JA, ABBRECHEN'}
                   </button>
                 </div>
                 {abortError && <p className="race-arcade-error" role="alert">{abortError}</p>}
               </div>
             ) : (
-              <button type="button" className="race-arcade-danger-link" disabled={retryBusy || abortBusy} onClick={() => setConfirmAbort(true)}>
+              <button type="button" className="race-arcade-danger-link" disabled={retryBusy || abortBusy || checking} onClick={() => setConfirmAbort(true)}>
                 DUELL ABBRECHEN, STATT ZU WARTEN
               </button>
             )}

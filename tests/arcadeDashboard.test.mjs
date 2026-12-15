@@ -47,13 +47,13 @@ test('The half-face hero is one decorative asset, with editable live DOM and saf
  assert.match(css,/safe-area-inset-bottom/);
  assert.match(s,/aria-expanded=\{messagesOpen\}/);
 });
-test('Stats still owns personal weekly steps, and five bottom navigation links remain', () => {
+test('Stats still owns personal weekly steps, and uses the shared account dock', () => {
  const home=read('src/screens/DashboardScreen.tsx');
  const stats=read('src/screens/StatsScreen.tsx');
  const app=read('src/App.tsx');
  assert.match(home,/LETZTES DUELL/);
- assert.match(stats,/DIESE <span>WOCHE/);
- assert.match(stats,/DUELL-<span>BILANZ/);
+ assert.match(stats,/Diese Woche/i);
+ assert.match(stats,/Duellbilanz/i);
  assert.match(app,/<StatsScreen key=\{auth\.user\?\.id \?\? 'guest'\} userId=\{auth\.user\?\.id\}/);
  assert.doesNotMatch(home,/SCHRITTE|KALORIEN|runnit-game-activity/);
 });

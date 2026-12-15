@@ -72,11 +72,18 @@ try {
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
       }
+      if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_duel_leaderboard'){
+        assert.deepEqual(req.postDataJSON(),{p_target_distance_m:null,p_limit:100})
+        return route.fulfill({json:[{...score(1,owner,1),best_time_ms:null}]})
+      }
       if(req.method()==='POST'&&path===rpc){
         const args=req.postDataJSON()
         const distance=args.p_distance_m
         if(new URL(req.frame().url()).pathname==='/home'&&distance===60&&args.p_metric==='times'&&
           args.p_limit===3&&Object.keys(args).length===3)return route.fulfill({json:race})
+        if(distance===50&&args.p_limit===100&&['speed','acceleration','wins','duels','streak'].includes(args.p_metric)){
+          return route.fulfill({json:[score(1,owner,1)]})
+        }
         if(standings.has(distance)&&args.p_limit===100&&args.p_metric==='times'&&Object.keys(args).length===3){
           distances.push(distance)
           const json=standings.get(distance)
@@ -93,7 +100,7 @@ try {
   page.setDefaultTimeout(7500)
   const requestBounds=new Map()
   async function capture(scene){
-    const allSizes=scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
+    const allSizes=scene==='rankings-archive'||scene==='rankings-records'||scene==='rankings-loading'||scene.startsWith('dna-')||scene==='rankings-error'||scene==='rankings-empty'
     for(const [width,height] of (allSizes?[[390,844],[320,568],[440,956],[844,390]]:[[390,844],[320,568]])){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -124,6 +131,23 @@ try {
           return box.top-line.bottom>=8&&box.height>=44&&
             [box.top+3,box.bottom-3].every(y=>retry.contains(document.elementFromPoint(box.x+box.width/2,y)))
         }),'Retry is hidden or crowded at '+width)
+      }
+      if(scene==='rankings-archive'||scene==='rankings-records'){
+        assert.equal(await page.locator('.aero-dock').count(),1)
+        assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
+        assert.ok(await page.locator('.account-records').evaluate(el=>{
+          const targets=[...el.querySelectorAll('button,select')]
+          const panel=el.querySelector('.soc-results')
+          const row=el.querySelector('.soc-row')
+          const label=el.querySelector('.record-picker span')
+          return label.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(label).lineHeight))&&
+            panel.scrollWidth===panel.clientWidth&&
+            row.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1&&
+            targets.every(button=>{
+              const r=button.getBoundingClientRect()
+              return r.height>=44&&r.width>=44&&button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })
+        }),'Record controls or first result cropped at '+width)
       }
       if(scene==='dna-form'){
         assert.ok(await page.locator('.account-dna .soc-access').evaluate(link=>{
@@ -338,18 +362,46 @@ try {
   assert.equal(distances.at(-1),50)
   assert.ok(!distances.includes(75))
 
-  await board.locator('a[href="/leaderboard?classic=1"]').click()
-  await page.locator('.arena-tabs').waitFor()
+  await board.getByRole('link',{name:'Rekorde'}).click()
+  const records=page.locator('.account-records')
+  const ready=records.locator('.record-board[aria-busy=false]')
+  const own=ready.locator('.soc-row.soc-earned').filter({hasText:'AeroPilot'})
+  await own.waitFor()
   assert.equal(await board.count(),0)
+  assert.match(await ready.getAttribute('aria-label'),/50 m/)
+  await capture('rankings-records')
+  for(const metric of ['speed','acceleration','wins','streak','duels']){
+    await records.getByRole('combobox',{name:/Kategorie/}).selectOption(metric)
+    await own.waitFor()
+    const value=await own.locator('strong').textContent()
+    assert.equal(value,metric==='speed'?'3,6 km/h':metric==='acceleration'?'1,00 m/s²':'1')
+  }
+  await records.getByRole('tab',{name:'Wertung'}).click()
+  await own.waitFor()
+  assert.match(await ready.getAttribute('aria-label'),/Duellsiege/)
+  await capture('rankings-ladder')
+  await page.goto(origin+'/leaderboard?classic=1')
+  await records.getByRole('tab',{name:'Rivalen',selected:true}).waitFor()
+  await records.locator('.record-totals').waitFor()
+  assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
+  await capture('rankings-rivals')
   standings.set(75,[score(1,owner,10210)])
+  await records.getByRole('tab',{name:'Rekorde'}).click()
+  await records.getByRole('button',{name:'Archiv'}).click()
+  await own.waitFor()
+  assert.match(await ready.getAttribute('aria-label'),/75 m .Archiv./)
   await page.goto(origin+'/leaderboard?distance=75&tab=records')
-  const archive=page.locator('.arena-live-board[aria-busy=false]')
-  await archive.locator('.arena-board-row.is-current').filter({hasText:'AeroPilot'}).waitFor()
-  assert.match(await archive.getAttribute('aria-label'),/\(ARCHIV\)/)
-  assert.equal(await page.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'75 M*')
+  await own.waitFor()
+  assert.match(await ready.getAttribute('aria-label'),/75 m .Archiv./)
+  assert.equal(await page.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'Archiv')
+  assert.equal(await records.locator('a[href*="distance=75"]').count(),0)
   assert.equal(await board.count(),0)
   assert.equal(distances.at(-1),75)
   await capture('rankings-archive')
+  await records.getByRole('link',{name:'Zeitvergleich'}).click()
+  await board.locator('.soc-row').first().waitFor()
+  assert.equal(distances.at(-1),60)
+
 
   await page.evaluate(key=>localStorage.removeItem(key),sessionKey)
   viewer=null

@@ -1,5 +1,5 @@
 // node scripts/qa-account-history.mjs dist /tmp/account-history
-// Regular app, synthetic accounts and history. Only asset and scoped history reads.
+// Regular app, synthetic accounts and history. All requests intercepted locally, including the simulated weekly goal change.
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
 import { access, mkdir } from 'node:fs/promises'
@@ -38,7 +38,7 @@ const mixed=[
 const duelId=uuid(640)
 let duel=false
 const ids=[duelId,owner.user.id,second.user.id,uuid(11),uuid(12),uuid(500),...mixed.map(row=>row.id)]
-let viewer=owner,runs=[],foreign=false,classic=false
+let viewer=owner,runs=[],foreign=false,weekly=false,goalM=3000,goalWrites=0
 const reads=[],errors=[]
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try{
@@ -74,12 +74,20 @@ try{
         return route.fulfill({json:[{user_id:owner.user.id,time_ms:8123},{user_id:second.user.id,time_ms:8124}]})
       }
     }
+    if(weekly&&target.origin===backend&&path==='/rest/v1/runner_stats_preferences'&&
+      req.method()==='POST'&&req.headers().authorization==='Bearer '+owner.access_token){
+      assert.deepEqual(req.postDataJSON(),{user_id:owner.user.id,weekly_distance_goal_m:5000})
+      assert.equal(q.get('on_conflict'),'user_id')
+      assert.equal(++goalWrites,1)
+      goalM=5000
+      return route.fulfill({json:req.postDataJSON()})
+    }
     if(req.method()==='GET'&&target.origin===backend&&req.headers().authorization==='Bearer '+viewer.access_token){
       if(path==='/auth/v1/user')return route.fulfill({json:viewer.user})
       if(q.get('user_id')==='eq.'+viewer.user.id){
-        if(classic&&path==='/rest/v1/runner_stats_preferences'){
+        if(weekly&&path==='/rest/v1/runner_stats_preferences'){
           reads.push('goal')
-          return route.fulfill({json:[{user_id:viewer.user.id,weekly_distance_goal_m:3000}]})
+          return route.fulfill({json:[{user_id:viewer.user.id,weekly_distance_goal_m:goalM}]})
         }
         if(q.get('limit')==='150'&&!q.has('id')&&!q.has('duel_id')){
           if(path==='/rest/v1/duel_results'||path==='/rest/v1/archived_personal_duel_times'){
@@ -124,7 +132,9 @@ try{
     assert.deepEqual(errors,[])
   }
   async function capture(name){
-    for(const [width,height] of [[390,844],[320,568]]){
+    const sizes=[[390,844],[320,568]]
+    if(name==='history-week')sizes.push([440,956],[844,390])
+    for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
         scrollTo(0,0)
@@ -134,6 +144,16 @@ try{
       await frame()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      if(name==='history-week'){
+        for(const control of await page.locator('.account-week :is(a,button,summary,select):visible').all()){
+          await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+          await frame()
+          assert.ok(await control.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44&&[box.top+3,box.bottom-3].every(y=>el.contains(document.elementFromPoint(box.x+box.width/2,y)))
+          }),'Unreachable control at '+width+' '+await control.innerText())
+        }
+      }
       await privacy()
     }
     await page.setViewportSize({width:390,height:844})
@@ -335,20 +355,63 @@ try{
     }
     await privacy()
 
-    classic=true
-    await ledger.locator('a[href="/stats?classic=1"]').first().click()
-    const stats=page.locator('.runnit-stats-v2')
-    await stats.locator('#stats-week').waitFor()
-    await stats.locator('.stats-v2-loading').waitFor({state:'detached'})
-    assert.equal(await stats.locator('#stats-goal-select').inputValue(),'3000')
-    assert.equal(await stats.getByRole('alert').count()+await ledger.count(),0)
+    weekly=true
+    const stats=page.locator('.account-week')
+    const selector=stats.locator('#stats-goal-select')
+    const goalToggle=stats.locator('.week-goal summary')
+    const recordsPanel=stats.locator('section[aria-labelledby=stats-records]')
+    const streetWeek=async expected=>{
+      await stats.locator('#stats-week').waitFor()
+      await selector.waitFor({state:'attached'})
+      assert.equal(await selector.inputValue(),expected)
+      assert.equal(await stats.getByRole('alert').count()+await ledger.count(),0)
+      assert.equal(await page.locator('.aero-base').count(),1)
+      assert.equal(await page.locator('.runnit-stats-v2,.runnit-game-dock').count(),0)
+      assert.equal(await stats.locator('a[href*="classic"],a[href*="distance=75"]').count(),0)
+      await privacy()
+    }
+    assert.equal(await ledger.locator('a[href*="classic"]').count(),0)
+    // Simulate current activity only for the weekly chart. Keep the original
+    // archive and the same account and goal across legacy navigation.
+    const today=new Date()
+    const daysAgo=(today.getUTCDay()+6)%7
+    runs=mixed.map((run,i)=>i<6?{...run,created_at:new Date(Date.UTC(
+      today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-Math.min(daysAgo,Math.floor(i/2)),0,0,0,6-i
+    )).toISOString()}:run)
+    await ledger.locator('a[href="/stats?view=week"]').click()
+    await streetWeek('3000')
+    assert.equal(await page.evaluate(()=>window.scrollY),0)
     assert.equal(reads.filter(read=>read==='goal').length,1)
-    await capture('history-classic')
-    classic=false
+    assert.equal(await recordsPanel.getByRole('button',{name:'Ghost',pressed:true}).count(),1)
+    assert.match(await recordsPanel.innerText(),/00:06,91/)
+    await capture('history-week')
+    await goalToggle.click()
+    await selector.selectOption('5000')
+    await stats.getByRole('button',{name:'Speichern',exact:true}).click()
+    await stats.getByText('Dein neues Ziel ist gespeichert.').waitFor()
+    assert.equal(goalWrites,1)
+    await recordsPanel.getByRole('button',{name:'1v1'}).click()
+    assert.doesNotMatch(await recordsPanel.innerText(),/75 m|00:06,91/)
+    await recordsPanel.getByRole('button',{name:'Ghost'}).click()
+    assert.match(await recordsPanel.innerText(),/75 m · 00:12,34/)
+    await stats.locator('#stats-history').click()
+    assert.equal(await stats.locator('ol li:visible').count(),12)
+    await stats.getByRole('button',{name:/Ältere Läufe/}).click()
+    assert.equal(await stats.locator('ol li:visible').count(),mixed.length)
+    await stats.locator('#stats-performance').click()
+    const performance=stats.locator('details:has(#stats-performance)')
+    await performance.getByRole('button',{name:'Ghost'}).click()
+    assert.match(await performance.innerText(),/28,8 km\/h/)
+    runs=mixed
     await page.goBack()
     await rows.first().waitFor()
     assert.equal(await result.count(),0,'Closed profile selection reopened from browser history')
     await privacy()
+    await page.goto(origin+'/stats?classic=1')
+    await streetWeek('5000')
+    await capture('history-week-legacy-link')
+    assert.equal(goalWrites,1)
+    weekly=false
 
     duel=true
     runs=[]

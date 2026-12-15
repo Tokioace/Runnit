@@ -19,9 +19,6 @@ import './styles/raceArcade.css';
 import './styles/ghostRun.css';
 import HomeScreen from './screens/HomeScreen';
 import DashboardScreen from './screens/DashboardScreen';
-import './styles/statsPerformance.css';
-import './styles/runnitCompetition.css';
-import './styles/legendsShowcase.css';
 import './styles/profileY2k.css';
 import './styles/profileHub.css';
 import WelcomeAuthScreen from './components/auth/WelcomeAuthScreen';
@@ -63,7 +60,7 @@ const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
 const GUEST_SESSION_KEY = 'runnit:guest-mode';
-const APP_PATHS = new Set(['/', '/home', '/rivals', '/routes', '/races', '/stats', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
+const APP_PATHS = new Set(['/', '/home', '/rivals', '/routes', '/races', '/stats', '/stats?view=week', '/map', '/leaderboard', '/profile', '/gps-lab', '/gps-field-test', '/calibration', '/fusion-lab', '/sprint-lab', '/ghost-run']);
 
 /**
  * Guest mode is a local UI preference, NOT a Supabase authentication identity.
@@ -80,7 +77,7 @@ function wasGuestModeChosen(): boolean {
 
 function safeLoginReturnPath(search: string): string {
   const next = new URLSearchParams(search).get('next');
-  // Only restore the exact public sprint choices. Never carry invite data,
+  // Only restore explicitly listed destinations and public sprint choices. Never carry invite data,
   // arbitrary URLs or query parameters across an authentication boundary.
   if (next && /^\/(?:(?:map|leaderboard)\?|ghost-run\?mode=(?:solo|ghost)&)distance=(?:50|60|100)$/.test(next)) return next;
   return next && APP_PATHS.has(next) ? next : '/home';
@@ -115,8 +112,11 @@ const loadingMessages = new Map([
 
 function loadingMenu(pathname: string, search: string) {
   const query = new URLSearchParams(search);
-  return !query.has('run') && query.get('classic') !== '1' && query.get('distance') !== '75'
-    ? loadingMessages.get(pathname) : undefined;
+  if (query.has('run') || (pathname === '/profile' && query.get('classic') === '1')) return;
+  if (pathname === '/stats' && (query.get('view') === 'week' || query.get('classic') === '1')) {
+    return 'Wochenstatistik wird geladen …';
+  }
+  return loadingMessages.get(pathname);
 }
 
 // React runs this only when the primary Suspense tree has committed.
@@ -267,6 +267,8 @@ export default function App() {
     );
   }
 
+  // Support saved links from the previous app without reopening its UI.
+  const menu = new URLSearchParams(location.search);
   const loadingMessage = loadingMenu(location.pathname, location.search);
   return (
     <div className="dark">
@@ -275,10 +277,12 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
-          <Route path="/stats" element={auth.user?.sessionSignal && new URLSearchParams(location.search).get('classic') !== '1' ? <>
-            <AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>
-            <Nav userId={auth.user.id} account/>
-          </> : <StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
+          <Route path="/stats" element={<>
+            {auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1'
+              ? <AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>
+              : <StatsScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />}
+            <Nav userId={auth.user?.id} account/>
+          </>} />
           <Route path="/races" element={<>
             <AccountRaces key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
             <Nav userId={auth.user?.id} account/>
@@ -295,13 +299,12 @@ export default function App() {
             : <Navigate to={auth.user ? '/home' : '/login?next=/routes'} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} />} />
-          <Route path="/leaderboard" element={new URLSearchParams(location.search).get('classic') === '1' ||
-            new URLSearchParams(location.search).get('distance') === '75'
-            ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
-            : <>
-              <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>
-              <Nav userId={auth.user?.id} account/>
-            </>}/>
+          <Route path="/leaderboard" element={<>
+            {menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75'
+              ? <LeaderboardScreen key={auth.user?.id ?? 'guest'} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
+              : <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
+            <Nav userId={auth.user?.id} account/>
+          </>} />
           <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/settings" element={<>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">

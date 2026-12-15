@@ -20,10 +20,10 @@ test('main secondary pages share the same visual shell without modifying the app
   const gpsLab = read('src/screens/GpsLabScreen.tsx');
   assert.match(gpsLab, /import PageFrame from/);
   assert.match(gpsLab, /<PageFrame/);
-  // Leaderboard now has its own user-reference Y2K shell and existing BottomNav.
+  // The records panel shares the Street shell and the route owns its dock.
   const leaderboard = read('src/screens/LeaderboardScreen.tsx');
-  assert.match(leaderboard, /arena-screen runnit-competition/);
-  assert.match(leaderboard, /<BottomNav/);
+  assert.match(leaderboard, /<Screen title="Street Rankings"/);
+  assert.doesNotMatch(leaderboard, /<BottomNav|runnit-legends/);
   assert.doesNotMatch(leaderboard, /<PageFrame/);
   // Profile now has its own reference-based Arcade shell, like Home/Stats.
   const profile = read('src/screens/ProfileScreen.tsx');
@@ -58,7 +58,7 @@ test('revised map keeps keyless OSM vector tiles, map state and real GPS control
 });
 
 test('Rankings explicitly disclose beta status and use confirmed opt-in RPC', () => {
-  const s=read('src/screens/LeaderboardScreen.tsx');const profile=read('src/screens/ProfileScreen.tsx');assert.match(s,/list_beta_duel_leaderboard/);assert.match(s,/NOCH NICHT MANIPULATIONSSICHER/);assert.match(profile,/leaderboard_opt_in/);assert.doesNotMatch(s,/source: 'demo'|showcase/);
+  const s=read('src/screens/LeaderboardScreen.tsx');const profile=read('src/screens/ProfileScreen.tsx');assert.match(s,/list_beta_duel_leaderboard/);assert.match(s,/NOCH NICHT MANIPULATIONSSICHER/i);assert.match(profile,/leaderboard_opt_in/);assert.doesNotMatch(s,/source: 'demo'|showcase/);
 });
 
 test('GPS lab separates opt-in walking sensors from synthetic race simulations', () => {

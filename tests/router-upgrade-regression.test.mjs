@@ -120,26 +120,25 @@ test('secondary account views load on demand with their original account props a
         "{auth.user ? <AccountProfile key={auth.user.id} userId={auth.user.id} name={auth.user.displayName || 'Runner'} " +
         "sessionSignal={auth.user.sessionSignal} signOut={auth.signOut}/> : <GuestProfile/>} " +
         "<Nav userId={auth.user?.id} account/> </> : " + original + "}");
-    } else if (path === '/stats') {
-      assert.ok(source.includes("const AccountHistory = lazy(() => import('./screens/AccountHistory'));"));
-      assert.equal(route.get('element').replace(/\s+/g,' '),
-        "{auth.user?.sessionSignal && new URLSearchParams(location.search).get('classic') !== '1' ? <> " +
-        "<AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/> " +
-        "<Nav userId={auth.user.id} account/> </> : " + original + "}");
-    } else if (path === '/leaderboard') {
-      assert.ok(source.includes("const AccountRankings = lazy(() => import('./screens/AccountRankings'));"));
-      assert.equal(route.get('element').replace(/\s+/g,' '),
-        "{new URLSearchParams(location.search).get('classic') === '1' || " +
-        "new URLSearchParams(location.search).get('distance') === '75' ? " + original +
-        " : <> <AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/> " +
-        "<Nav userId={auth.user?.id} account/> </>}");
+    } else if (path === '/stats' || path === '/leaderboard') {
+      const history = path === '/stats';
+      const primary = history ? 'AccountHistory' : 'AccountRankings';
+      assert.ok(source.includes("const " + primary + " = lazy(() => import('./screens/" + primary + "'));"));
+      const element = route.get('element').replace(/\s+/g,' ');
+      assert.ok(element.includes(original));
+      assert.ok(element.includes(history
+        ? "<AccountHistory key={auth.user.id} userId={auth.user.id} session={auth.user.sessionSignal}/>"
+        : "<AccountRankings key={auth.user?.id ?? 'guest'} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>"));
+      assert.ok(element.includes(history
+        ? "auth.user?.sessionSignal && menu.get('view') !== 'week' && menu.get('classic') !== '1' ? <AccountHistory"
+        : "menu.get('view') === 'records' || menu.get('classic') === '1' || menu.get('distance') === '75' ? <LeaderboardScreen"));
+      assert.equal(element.match(/<Nav /g)?.length, 1);
+      assert.ok(element.endsWith("} <Nav userId={auth.user?.id} account/> </>}"));
+      assert.doesNotMatch(source, /styles\/(?:statsPerformance|runnitCompetition|legendsShowcase)\.css/);
     } else assert.equal(route.get('element'), "{" + original + "}");
   }
   const styles = [
     "import DashboardScreen from './screens/DashboardScreen';",
-    "import './styles/statsPerformance.css';",
-    "import './styles/runnitCompetition.css';",
-    "import './styles/legendsShowcase.css';",
     "import './styles/profileY2k.css';",
     "import './styles/profileHub.css';",
     "import WelcomeAuthScreen from './components/auth/WelcomeAuthScreen';",
@@ -147,7 +146,6 @@ test('secondary account views load on demand with their original account props a
   const offsets = styles.map(style => source.indexOf(style));
   assert.ok(offsets.every((offset, i) => offset >= 0 && (i === 0 || offset > offsets[i - 1])));
   for (const [path, styleNames] of [
-    ['StatsScreen', ['statsPerformance.css']],
     ['LeaderboardScreen', ['runnitCompetition.css', 'legendsShowcase.css']],
     ['ProfileScreen', ['profileY2k.css', 'profileHub.css']],
   ]) {

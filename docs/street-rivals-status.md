@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V268 · Rangliste in der iOS-Probe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V270 · Rekorde und Wochenstatistik · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V268
+## Aktueller Prüfstand V270
+
+[Rekorde und Wochenstatistik](street-qa.md#rekorde-und-woche-ab-v270) nutzen die Street-Oberfläche einschließlich bisheriger Direktlinks. Die Screens 067 und 111 im Designvergleich wurden durch neue Aufnahmen ersetzt. Der Test prüft auch das erneute Öffnen des Wochenziels und die Rücknavigation. Die anderen Werkzeuge für Profil und Sensordiagnose gesondert prüfen.
+
+## V269
+
+[Zielzeiten im 1v1](street-qa.md#zielzeiten-im-1v1-ab-v269). Sind beide Zeiten da, bleibt die Wertung bis zum bestätigten Abschluss offen. Der Abbruch für beide wird in diesem Zustand ausgeblendet. Sechs erfolgreiche PR-Prüfungen für V268 bei `50d71453`. [Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49505929613) ohne Signierung gestartet.
+
+## V268
 
 [Rangliste in der iOS-Probe](street-qa.md#rangliste-in-der-ios-probe-ab-v268). Der Browsertest mit der isolierten Simulatoranbindung erreicht über die normale Navigation die vollständige Rangliste bei 60 m. V267 ist in PR #914 bei `31ffda22` mit sechs grünen Prüfungen gesichert. Der letzte belegte iOS-Simulatorlauf betrifft V262.
 

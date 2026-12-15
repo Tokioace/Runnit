@@ -40,7 +40,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
       if (meters && meters!==distance) update({tab:'records',distance:String(meters)},{replace:true});
     }}/>
     <div className="soc-tabs aero-glass ranking-tools">
-      <Link to="/leaderboard?classic=1"><Trophy size={17} aria-hidden/>Klassisch</Link>
+      <Link to={'/leaderboard?view=records&distance='+distance}><Trophy size={17} aria-hidden/>Rekorde</Link>
       {viewer ? <Link to={rankingPrivacy(distance)}><LockKeyhole size={17} aria-hidden/>Freigaben</Link> :
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
       <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>

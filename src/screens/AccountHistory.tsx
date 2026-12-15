@@ -197,6 +197,6 @@ function PersonalRuns({userId,session}:Props){
         </section>}
     </>}
   </div>
-  <footer><Link to="/stats?classic=1" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link></footer>
+  <footer><Link to="/stats?view=week" className="aero-glass account-stats"><ChartNoAxesCombined size={20}/>Statistik und Wochenziel<ChevronRight size={18}/></Link></footer>
   </main>;
 }

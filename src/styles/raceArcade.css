@@ -355,3 +355,39 @@
     & .race-arcade-link {grid-area:5/2}
   }
 }
+
+/* A saved time is not a verdict. Keep the read-only action prominent
+   while the opponent or the terminal status is still outstanding. */
+.duel-status {
+  display:grid;gap:9px;padding:10px 12px;border-radius:6px 18px;border:1px solid #77dfff;
+  background:linear-gradient(150deg,#07588cdb,#031e44e8);
+  text-align:center;color:#ecfcff;font:600 .9rem/1.3 var(--aero-font);
+}
+.duel-status p {margin:0;text-wrap:balance}
+.duel-status button {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;
+  color:#002958;font:italic 900 1rem/1.15 var(--aero-font);border-radius:5px 14px;
+  border:1px solid white;background:linear-gradient(#faffff,#51dcff 58%,#99efff);
+  box-shadow:inset 0 -3px #168fcd,0 3px 9px #001a3980;
+}
+.duel-status button:disabled {filter:saturate(.4)}
+.dark .race-arcade-finish[data-awaiting] .race-arcade-shell {
+  min-height:calc(100dvh - 18px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  row-gap:clamp(5px,1.15dvh,12px);
+}
+[data-awaiting] .duel-finish-hero {flex:1 0 auto;min-height:clamp(155px,28dvh,295px)}
+[data-awaiting] .race-arcade-finish-actions .race-arcade-danger-link {
+  font-size:.78rem;letter-spacing:.02em;background:#181e39aa;box-shadow:none;border-color:#c68bb5
+}
+@media(max-height:700px){
+  .duel-status {padding:5px 8px;gap:5px;font-size:.81rem}
+  [data-awaiting] .race-arcade-result-runner {padding:8px 6px}
+  [data-awaiting] .duel-finish-hero {gap:7px;padding-bottom:9px}
+  [data-awaiting] .race-arcade-finish-note {line-height:1.25}
+}
+@media(orientation:landscape) and (min-width:650px){
+  .dark .race-arcade-finish[data-awaiting] .race-arcade-shell {
+    grid-template-rows:39px 1fr auto auto auto auto auto auto;
+    & .race-arcade-result-versus {grid-area:1/2/3/3}
+  }
+}
