@@ -697,3 +697,9 @@ V251 ist auf 45ec6299 mit allen sechs Workflows bestätigt. [Chromium-Upgradetes
 Auf dem regulären Vorläuferbuild V251 sprang der Viewport im neuen Tastaturtest beim Wechsel der Sprintdistanz von 64 px auf 0. Jetzt setzen nur explizit markierte Ersetzungen der Auswahl auf /races und /dna den Seitenanfang aus. Normale Links, Zurück und Vorwärts sowie die Sichtbarkeitsprüfung bleiben erhalten. Keine Übernahme von Konto- oder Tutorialdaten in die Markierung.
 
 Chromium mit synthetischen Konten, 320 × 568 und 125 % Schriftgröße. Sprintdistanz, Solo und Ghost sowie Profilansicht und Form-Distanz mit Enter gewechselt. Nach zwei Frames bleiben Tastaturfokus und Scrollposition erhalten. Die regulären Browserprüfungen für Sprint und Verlauf sowie 2.142 lokale Tests, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Die Browserprüfungen laufen jetzt zusätzlich in der lesenden CI für öffentliche PRs. Die Aufnahmen stehen als kurzlebiges Artefakt bereit.
+
+## Navigation beim Laden ab V254
+
+[Vorher und nachher](review/v254-loading.webp), je ein Paar bei 390 × 844 und 320 × 568. Dieselbe reguläre Home-Ansicht, identisches synthetisches Konto und absichtlich verzögertes Sprint-Modul. Die Ladeansicht zeigt weder das vorherige Profil noch dessen Namen. Die Navigation bleibt bei gewöhnlichen Menüwechseln erreichbar. Während der Anmeldung, auf der Karte und bei aktiven Läufen erhält die Ladeansicht kein Dock.
+
+Der Chromium-Test öffnet Rennen, wechselt während der Verzögerung zurück auf Home, schließt das dort erwartete Tutorial und öffnet Rennen erneut. Ohne weitere private Crew- oder Terminabfragen. Keine Animation der Ladeansicht bei reduzierter Bewegung. Danach Solo, Ghost, 1v1 und die weiteren regulären Browserprüfungen bestanden. Lokal zusätzlich 2.142 Tests in 368 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Der gestartete Apple-Simulatorlauf gehört zu V252.

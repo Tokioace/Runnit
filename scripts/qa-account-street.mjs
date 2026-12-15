@@ -140,7 +140,30 @@ try {
   await page.goBack()
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
   assert.equal(await page.locator('.sr-action .aero-cta').getAttribute('href'),'/races?distance=60&mode=solo')
-  await page.locator('.sr-action .aero-cta').click()
+  // Exercise a cold navigation with the actual sprint module held back.
+  const raceChunk=Promise.withResolvers()
+  await page.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+    await raceChunk.promise
+    await route.fallback()
+  })
+  const waiting=page.locator('main.run-loading[data-menu]')
+  try{
+    await page.locator('.sr-action .aero-cta').click()
+    await waiting.waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(),/AeroPilot/)
+    assert.equal(await page.locator('.aero-dock [aria-current=page]').getAttribute('aria-label'),'Rennen')
+    assert.equal(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+    await capture('loading')
+    await page.locator('.aero-dock [aria-label=Home]').click()
+    // This fixture entered through a deep link. Its first bare Home
+    // navigation legitimately offers the tutorial.
+    await page.getByRole('button',{name:'Tutorial überspringen'}).click()
+    await page.getByRole('dialog',{name:'Tutorial'}).waitFor({state:'hidden'})
+    await page.locator('.sr-board-body[aria-busy=false]').waitFor()
+    assert.deepEqual(socialReads,['rival_crews','rival_contacts','rival_calendar'])
+    await page.locator('.sr-action .aero-cta').click()
+    await waiting.waitFor()
+  }finally{raceChunk.resolve()}
   await page.locator('.sr-race-hero[data-mode=solo]').waitFor()
   await checkInPageChoices(page,[['Sprintdistanz',0],['Sprintdistanz',1],['Rennmodus',1],['Rennmodus',0]])
   const cdp=await context.newCDPSession(page)

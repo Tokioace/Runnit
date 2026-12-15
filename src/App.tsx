@@ -11,7 +11,7 @@ import { stopFans } from './street/motion/openingAudio';
 import { useRaceMusic } from './hooks/useRaceMusic';
 import { configureLobby, mountBackgroundMusic } from './lib/backgroundMusic';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Footprints, LoaderCircle } from 'lucide-react';
+import './styles/routeLoading.css';
 // Keep the original stylesheet order independent of the order in which
 // race routes are visited. Only their JavaScript is deferred in this step.
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -86,16 +86,25 @@ function safeLoginReturnPath(search: string): string {
   return next && APP_PATHS.has(next) ? next : '/home';
 }
 
-function AppLoadingScreen({ message }: { message: string }) {
-  return (
-    <main role="status" aria-live="polite" className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-[#090b13] px-6 text-white">
-      <div className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-violet-300/30 bg-violet-500/20">
-        <Footprints className="h-8 w-8 text-violet-200" aria-hidden="true" />
+function AppLoadingScreen({ message, menu = false }: { message: string; menu?: boolean }) {
+  return <>
+    <main role="status" aria-live="polite" className="aero-page run-loading" data-menu={menu || undefined}>
+      <div className="run-loading-center">
+        <Wordmark/>
+        <div className="run-loading-track" aria-hidden="true"/>
+        <p>{message}</p>
       </div>
-      <LoaderCircle className="h-6 w-6 animate-spin text-emerald-300" aria-hidden="true" />
-      <p className="text-sm font-semibold text-white/60">{message}</p>
     </main>
-  );
+    {menu && <Nav account/>}
+  </>;
+}
+
+// Keep ordinary menus navigable while their code loads. The auth gate,
+// intro, live races and map flows must never inherit this dock.
+function loadingMenu(path: string, search: string) {
+  if (!['/races','/routes','/rivals','/leaderboard','/profile','/runner','/settings','/stats','/dna'].includes(path)) return false;
+  const query = new URLSearchParams(search);
+  return !query.has('run') && query.get('classic') !== '1' && query.get('distance') !== '75';
 }
 
 export default function App() {
@@ -235,7 +244,7 @@ export default function App() {
 
   return (
     <div className="dark">
-      <Suspense key={location.pathname} fallback={<AppLoadingScreen message="Ansicht wird geladen …" />}>
+      <Suspense key={location.pathname} fallback={<AppLoadingScreen message="Ansicht wird geladen …" menu={loadingMenu(location.pathname, location.search)} />}>
         <Routes>
           <Route path="/" element={<HomeScreen isSignedIn={Boolean(auth.user)} guestAccess={guestAccess} onStart={enterApp} onContinueAsGuest={enterGuestMode} />} />
           <Route path="/home" element={<DashboardScreen key={auth.user?.id ?? 'guest'} displayName={auth.user?.displayName} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal} />} />
