@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V263 · Übergang ins Sprintmenü · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V264 · Distanz und Fokus · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V263
+## Aktueller Prüfstand V264
+
+[Distanz und Fokus](street-qa.md#distanz-und-fokus-ab-v264) korrigiert. Zwei zusätzliche Chromium-Szenarien prüfen die unabhängigen Befunde aus V263. Zuletzt bestätigter GitHub-Stand bei dieser Prüfung ist V262. Nächste visuelle Korrektur betrifft das Springen der Rangliste zwischen Laden und Fehler sowie die Lesbarkeit der leeren Rangliste auf kleinen Geräten.
+
+## V263
 
 [Übergang ins Sprintmenü](street-qa.md#übergang-ins-sprintmenü-ab-v263) mit sofort sichtbarem Ziel und ruhigem Logo. Die unabhängige Prüfung hat bei verzögertem Laden zwei falsche Sprintziele und einen Fokusverlust gefunden. Reproduktion und Vergleichsbilder sind dokumentiert.
 

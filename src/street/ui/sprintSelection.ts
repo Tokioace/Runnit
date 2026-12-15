@@ -9,6 +9,7 @@ export const disciplines = [
 
 // Retain only the non-personal race choices within this tab. The URL wins
 // when returning via an explicit distance link, including on shared devices.
+export const sprintMenuDistance: SprintDistance = 60;
 const selectionKey = 'runnit.home.sprint';
 let tabSelection='';
 

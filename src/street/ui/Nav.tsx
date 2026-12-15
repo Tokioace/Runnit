@@ -1,6 +1,6 @@
 import { cityMode } from '../city/mode'
-import { sprintSelection, watchSprint } from './sprintSelection'
-import { useRef, useSyncExternalStore } from 'react'
+import { sprintSelection, sprintMenuDistance, watchSprint } from './sprintSelection'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { letsRace } from '../motion/announcer'
 import { House, Trophy, UserRound, UsersRound, MapPin, X, Headphones, Gamepad2, LogOut } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
@@ -24,11 +24,38 @@ const tabs = [
   { href: '/profile', label: 'Profil', icon: UserRound, also: ['/runner', '/dna', '/stats', '/coach', '/settings'] },
 ];
 
-export default function Nav({userId,account=false}:{userId?:string;account?:boolean}) {
+// Suspense replaces its fallback during the same commit. Transfer only
+// focus held within that dock, never focus from the page or another route.
+function useLoadingDock(loading: boolean) {
+  const dock = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const node = dock.current;
+    if (!loading || !node) return;
+    const path = window.location.pathname + window.location.search;
+    return () => {
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLAnchorElement) || !node.contains(focused)) return;
+      const label = focused.getAttribute('aria-label');
+      queueMicrotask(() => {
+        if (node.isConnected || document.activeElement !== document.body ||
+            window.location.pathname + window.location.search !== path) return;
+        const links = document.querySelectorAll<HTMLAnchorElement>('.aero-dock a[aria-label]');
+        Array.from(links).find(link => link.getAttribute('aria-label') === label)?.focus({preventScroll:true});
+      });
+    };
+  }, [loading]);
+  return dock;
+}
+
+export default function Nav({userId,account=false,loading=false}:{userId?:string;account?:boolean;loading?:boolean}) {
+  const dock = useLoadingDock(loading);
   const { pathname, search, state } = useLocation();
   const reserved=pathname==='/map'&&new URLSearchParams(search).has('private');
   // Home changes its selection in place. Keep the link current without scrolling.
-  const distance = useSyncExternalStore(watchSprint, () => sprintSelection(pathname === '/' || pathname === '/home' ? '' : search).distance);
+  const distance = useSyncExternalStore(watchSprint, () => sprintSelection(
+    pathname === '/' || pathname === '/home' ? '' : search,
+    pathname === '/races' ? sprintMenuDistance : undefined
+  ).distance);
   const map = reserved?pathname+search:'/map?distance='+distance;
   const mapHref = account || userId || cityMode ? map : '/login?next='+encodeURIComponent(map);
   const panel = useRef<HTMLDialogElement>(null);
@@ -37,11 +64,14 @@ export default function Nav({userId,account=false}:{userId?:string;account?:bool
   const base = ownProfile ? '/profile' : '/' + pathname.split('/')[1];
   return (
     <div className="aero-base">
-      <nav className="aero-dock" aria-label="Hauptnavigation">
+      <nav ref={dock} className="aero-dock" aria-label="Hauptnavigation">
         {tabs.map(({ href, label, icon: Icon, also }) => {
           const active = href === base || also.includes(base);
+          const pending = loading && href === pathname;
           return (
-            <Link key={href} onClick={href==='/races'?letsRace:undefined} state={reserved&&href==='/map'?state:undefined} to={href==='/map'?mapHref:account && href==='/'?'/home':href} aria-label={label} aria-current={active ? 'page' : undefined}>
+            <Link key={href} onClick={pending ? event=>{
+              if(event.button===0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) event.preventDefault();
+            } : href==='/races'?letsRace:undefined} state={reserved&&href==='/map'?state:undefined} to={href==='/map'?mapHref:account && href==='/'?'/home':href} aria-label={label} aria-current={active ? 'page' : undefined}>
               <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
               <span>{label==='Rangliste'?<>Rang<span className="dock-suffix">liste</span></>:label}</span>
             </Link>

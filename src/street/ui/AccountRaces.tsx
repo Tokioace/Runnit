@@ -1,5 +1,5 @@
 import { primeStadium } from './Celebration';
-import { sprintSelection, rememberSprint } from './sprintSelection';
+import { sprintSelection, rememberSprint, sprintMenuDistance } from './sprintSelection';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
@@ -247,7 +247,7 @@ export function SprintMenu({userId,sessionSignal,preview}:{
 }) {
   const cityMode=!!preview?.cityTarget;
   const [params, setParams] = useSearchParams();
-  const {distance,mode:selected}=sprintSelection(params.toString(),60);
+  const {distance,mode:selected}=sprintSelection(params.toString(),sprintMenuDistance);
   const mode = modes.find(item => item.id === selected.id) ?? modes[0];
   // A tour visit previews each discipline. Only the runner's own selections
   // should affect Home. A manual selection replaces this history state.

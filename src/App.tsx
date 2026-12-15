@@ -95,7 +95,7 @@ function AppLoadingScreen({ message, menu = false }: { message: string; menu?: b
         <p>{message}</p>
       </div>
     </main>
-    {menu && <Nav account/>}
+    {menu && <Nav account loading/>}
   </>;
 }
 

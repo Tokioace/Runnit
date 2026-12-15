@@ -111,6 +111,45 @@ try {
   }
   await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  // Independent tabs, one fresh and one with an older Ghost selection.
+  // Hold the sprint module until a second tap and keyboard navigation.
+  for (const choice of ['','?distance=50&mode=solo']) {
+    const raceChunk=Promise.withResolvers()
+    const probe=await context.newPage()
+    probe.setDefaultTimeout(7500)
+    probe.on('pageerror',err=>errors.push(err.message))
+    try {
+      await probe.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+        await raceChunk.promise
+        await route.fallback()
+      })
+      if(choice){
+        await probe.goto(origin+'/?classic=1')
+        await probe.evaluate(()=>sessionStorage.setItem('runnit.home.sprint','distance=100&mode=ghost'))
+      }
+      await probe.goto(origin+'/races'+choice,{waitUntil:'domcontentloaded'})
+      await probe.locator('main.run-loading[data-menu]').waitFor()
+      const map=probe.locator('.aero-dock [aria-label=Karte]')
+      const profile=probe.locator('.aero-dock [aria-label=Profil]')
+      const initialMap=await map.getAttribute('href')
+      if(choice)await probe.locator('.aero-dock [aria-label=Rennen]').click()
+      await profile.focus()
+      assert.ok(await profile.evaluate(el=>el===document.activeElement))
+      raceChunk.resolve()
+      await probe.locator('.sr-race-hero').waitFor()
+      const loadedMap=await map.getAttribute('href')
+      const focus=await profile.evaluate(el=>el===document.activeElement)
+      const mode=await probe.locator('.sr-race-hero').getAttribute('data-mode')
+      assert.equal(initialMap,choice?'/map?distance=50':'/map?distance=60')
+      assert.equal(loadedMap,initialMap)
+      assert.equal(mode,'solo')
+      assert.equal(focus,true,'The keyboard user should stay on Profile after loading')
+      assert.deepEqual(errors,[])
+    }finally{
+      raceChunk.resolve()
+      await probe.close()
+    }
+  }
   await page.goto(origin+'/home?distance=60&mode=solo')
   await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
   await page.locator('.sr-welcome progress').waitFor()
@@ -175,9 +214,11 @@ try {
     await page.waitForTimeout(4800)
     assert.equal(await soloHint.count(),0)
     assert.equal(await seen(),null)
-    await page.locator('.aero-dock [aria-label=Home]').click()
+    await page.locator('.aero-dock [aria-label=Home]').press('Enter')
     // This fixture entered through a deep link. Its first bare Home
     // navigation legitimately offers the tutorial.
+    await page.getByRole('dialog',{name:'Tutorial'}).waitFor()
+    assert.equal(await page.locator('.aero-dock a:focus').count(),0,'Loading dock stole focus from Home')
     await page.getByRole('button',{name:'Tutorial überspringen'}).click()
     await page.getByRole('dialog',{name:'Tutorial'}).waitFor({state:'hidden'})
     await page.locator('.sr-board-body[aria-busy=false]').waitFor()

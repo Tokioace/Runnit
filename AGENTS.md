@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V263
+Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V264
 
 ## Jetzt einsteigen
 
@@ -16,7 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
-- V263 [Übergang ins Sprintmenü](docs/street-qa.md#übergang-ins-sprintmenü-ab-v263) zeigt Logo und Ziel sofort. Bei verzögertem Modul noch Kartendistanz, erneutes Tippen auf Rennen und Fokus korrigieren. Unabhängig entdeckt und im Browser reproduziert.
+- V264 [Distanz und Fokus](docs/street-qa.md#distanz-und-fokus-ab-v264) bleiben beim Laden erhalten. Den Wechsel in der iOS-WebView und mit VoiceOver nachprüfen.
+- V263 [Übergang ins Sprintmenü](docs/street-qa.md#übergang-ins-sprintmenü-ab-v263) zeigt Logo und Ziel sofort.
 - V259 bis V262 sind in PR #914 bei `cf2717a2` gesichert. Sechs PR-Prüfungen grün. [Navigation](docs/review/v262-dock.webp) und [Auswahl](docs/review/v262-choices.webp) im regulären Browser-Build nachgeprüft. [iOS-Probe](https://github.com/Tokioace/Runnit/actions/runs/49496975337) mit synthetischer Sitzung aus 951 gestartet. Artefakte verifizieren. [SDK](docs/street-qa.md#kompatibilität-im-regulären-client-ab-v262) weiterhin am Gateway, mit RLS und gemischten Geräten prüfen.
 - Lokale Entwürfe und freiwilliges Trainings-Ghost nur im Speicher der aktiven Sitzung. Höhenprofil und Standort nur auf Anforderung. Offene Zielmeldungen vor einem neuen Start abgleichen. Bei Revanche nur das bestätigte Paar und die aktive Distanz übernehmen. Zusage und Check-in starten kein Rennen.
 - [Mischbetrieb mit 951](docs/street-qa.md#gemischte-geräte-und-wiederaufnahme-ab-v174) einschließlich Realtime prüfen. RPC- und SQL-Kandidaten getrennt vom Produktivbetrieb halten. Meldewege, Moderation, Löschlauf und Sichtbarkeit von Crew und Nachrichten vor Aktivierung nachweisen. Die klassische Ansicht bleibt über `/home?classic=1` und `/ghost-run?classic=1` erreichbar.
