@@ -1,0 +1,100 @@
+name: Street browser checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/street-browser.yml'
+      - 'src/**'
+      - 'public/street/**'
+      - 'scripts/qa-route-training.mjs'
+      - 'scripts/qa-ios-session-upgrade.mjs'
+      - 'scripts/ios-*.ts'
+      - 'scripts/instrument-ios-951.py'
+      - 'scripts/build-ios-account-simulator.mjs'
+      - 'scripts/build-native-preview-web.mjs'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: street-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: Offline 951 upgrade and Street Routes in Chromium
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          path: candidate
+          sparse-checkout: |
+            public
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          path: source-951
+          persist-credentials: false
+          sparse-checkout: |
+            public
+            src
+            scripts
+            native/ios-preview
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Set up isolated browser dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.56.1
+          google-chrome --version
+      - name: Build pinned 951 with the synthetic account
+        shell: bash
+        run: |
+          test "$(git -C source-951 rev-parse HEAD)" = 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          mkdir predecessor
+          git -C source-951 archive HEAD -- src public native/ios-preview scripts index.html package.json package-lock.json vite.config.ts tsconfig.json tailwind.config.js postcss.config.js | tar -xf - -C predecessor
+          cd predecessor
+          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD"
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/build-native-preview-web.mjs
+          python3 -B ../candidate/scripts/instrument-ios-951.py "$PWD" --verify-built-web
+      - name: Verify the candidate and its disposable browser bridge
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          echo '{"extends":"./tsconfig.json","include":["src","scripts/ios-account-run.ts"]}' > tsconfig.ios.json
+          node_modules/.bin/tsc -p tsconfig.ios.json
+          node --input-type=module <<'JS'
+          import { withAccountSimulator } from './scripts/build-ios-account-simulator.mjs'
+          import { execFileSync } from 'node:child_process'
+          withAccountSimulator(process.cwd(), () =>
+            execFileSync(process.execPath, ['scripts/build-native-preview-web.mjs'], {stdio:'inherit'}))
+          JS
+          mv dist "$RUNNER_TEMP/upgrade-web"
+          node scripts/build-native-preview-web.mjs
+      - name: Check the account path and the regular training build
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account
+          node scripts/qa-route-training.mjs dist ../screens/training
+      - name: Keep synthetic browser captures for visual review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-browser-review
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            screens/account/account-*.png
+            screens/training/history-ghost-finish-*.png
+            screens/training/route-card-*.png
