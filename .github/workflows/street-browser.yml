@@ -141,8 +141,8 @@ jobs:
           node scripts/ue5/export.mjs ../studio-review/models
           node scripts/street-studio-gallery.mjs --heads --replay-sheet ../studio-review/replay-heads.png
           mkdir ../studio-review/kit
-          cp public/street/kit/{,f-}{face,hair,accessory}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
-          cp ../screens/studio/*-cut-*.png ../studio-review/
+          cp public/street/kit/{,f-}{face,hair,accessory,top,legs}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
+          cp ../screens/studio/*-cut-*.png ../screens/studio/coach-*.png ../studio-review/
       - name: Keep the generated catalogue and GLBs for visual inspection
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

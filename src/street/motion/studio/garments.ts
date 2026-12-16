@@ -35,7 +35,7 @@ export function changedTiles(look:Look,last?:Look):Tile[]{
   const colour=!last||last.fabric!==look.fabric||last.accent!==look.accent;
   if(!last||last.model!==look.model||last.face!==look.face||last.skin!==look.skin||
     last.tint!==look.tint)result.push('head');
-  if(colour||last.top!==look.top)result.push('chest','sleeves');
+  if(colour||last.top!==look.top||(look.top===3&&last.model!==look.model))result.push('chest','sleeves');
   if(colour||last.legs!==look.legs||last.shoes!==look.shoes)result.push('lower');
   return result;
 }
@@ -295,6 +295,46 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     ctx.restore();
   }
 
+  // The hoodie uses the same knit as the other tops in the shader.
+  // Paint only the larger sewn features here, including the shadow of
+  // the lining and the raised lip around the kangaroo pocket.
+  function hoodie(){
+    const shadow='#03071a99';
+    const stitch='#deedff6a';
+    const collar=ctx.createLinearGradient(0,60,0,180);
+    collar.addColorStop(0,'#030716a6');
+    collar.addColorStop(1,'#03071600');
+    ctx.fillStyle=collar;
+    ctx.fillRect(0,0,512,180);
+    if(female){
+      // Ribbing at the short hem, above the exposed waistband.
+      path('M0 456H512V512H0Z',shadow);
+      path('M0 461H512',stitch,1.5);
+    }else{
+      path('M216 312H296Q304 373 336 420L332 489H180L176 420Q208 373 216 312Z',shadow);
+      path('M218 316H294Q302 375 334 422L330 484H182L178 422Q210 375 218 316Z',fabric);
+      path('M220 319H292','#cce8ff5c',2);
+    }
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+      // Shoulder yoke and a narrow flash that tapers across the chest.
+      path('M57 0H140L96 98Q83 187 112 245L70 214Q93 135 57 0Z',shadow);
+      path('M80 0H115L101 129L79 182Q88 95 80 0Z',trim);
+      if(female)ctx.scale(1,1.36);
+      path('M93 121Q56 127 3 158Q50 145 81 182Z',trim);
+      path('M93 121Q56 127 3 158',stitch,1.6);
+      if(female){ctx.restore();continue;}
+      path('M44 299Q112 275 130 215Q114 282 44 299 M49 458L111 439L122 448Z','#0708195c');
+      // Curved, bound pocket opening with parallel topstitching.
+      const lip='M39 313Q47 374 79 421';
+      path(lip,ink,12);
+      path(lip,trim,6.5);
+      path('M36 314Q44 375 76 422',stitch,1.3);
+      ctx.setLineDash([3,3]);
+      path('M31 316Q39 377 71 424V483 M0 324H33 M0 475H71',stitch,1.35);
+      ctx.restore();
+    }
+  }
   function upper(){
     panel(512,0,fabric);
     if(top===0) {
@@ -330,13 +370,8 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       path('M92 76L159 159L198 395L99 268 M420 76L353 159L314 395L413 268',ink);
       path('M93 72L164 145L177 210L109 163 M419 72L348 145L335 210L403 163',trim);
     } else if(top===3) {
-      // Brush-cut colour blocking on a loose street hoodie.
-      path('M107 0L191 64L154 237L167 399L110 386Z M405 0L321 64L358 237L345 399L402 386Z',ink);
-      path('M148 24L178 72L141 319L161 221L148 437L117 329Z M364 24L334 72L371 319L351 221L364 437L395 329Z',trim);
-      path('M221 319H291L328 449L306 476H206L189 449Z','#04122c7a');
-      path('M221 331L197 431 M291 331L315 431','#ffffff80',3);
-      mark(256,183,1.15,print);
-      path('M215 228L296 201L281 222Z',trim);
+      hoodie();
+      return;
     } else if(top===4){
       path('M0 0H512V296L342 136L179 391L0 296Z',white);
       path('M108 0H194L242 146L180 354L96 212Z M404 0H318L295 104L342 131L404 178Z',ink);
@@ -398,6 +433,33 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   function sleeves(){
     panel(0,512,top===0||top===5?white:top===6?ink:fabric);
+    if(top===3){
+      for(const side of [-1,1]){
+        ctx.save();ctx.translate(256,0);ctx.scale(side,1);
+        path('M0 0H256V196Q119 94 0 171Z','#04081566');
+        path('M0 69Q119 20 256 118V182Q119 82 0 138Z',trim);
+        path('M0 69Q119 20 256 118','#d3ecff77',3);
+        if(female){
+          path('M0 365Q140 331 256 380V435Q140 386 0 420Z',trim);
+          path('M0 365Q140 331 256 380','#000515a3',5);
+          path('M0 473H256V512H0Z',trim);
+        }else{
+          path('M0 459H256V512H0Z',white);
+        }
+        ctx.setLineDash([4,4]);
+        path('M0 149Q119 93 256 193 M0 449H256','#bdcce68f',2);
+        ctx.restore();
+      }
+      // Draw each outward-facing shoulder mark separately. Mirroring the
+      // complete sleeve panel would reverse the transfer on one arm.
+      for(const x of [174,338]){
+        ctx.save();ctx.translate(x,female?247:282);ctx.scale(1.27,female?2.12:4.13);
+        mark(0,1,1,'#04081a99');
+        mark(0,0,1,print);
+        ctx.restore();
+      }
+      return;
+    }
     for(const side of [-1,1]){
       ctx.save();ctx.translate(256,0);ctx.scale(side,1);
       if(top===5) {

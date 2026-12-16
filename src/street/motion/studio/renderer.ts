@@ -86,7 +86,7 @@ void main(){
   }
   vec3 N=normalize(normal), V=normalize(eye);
   // Two-sided cloth, hair and lightweight jewellery have visible interiors.
-  if(dot(N,V)<0.) N=-N;
+  if(dot(N,V)<0. && !(finish==1 && place.y<160.)) N=-N;
   float facing=clamp(dot(N,V),0.,1.);
   vec3 base=cloth;
   if(finish>0&&finish<=4){
@@ -126,18 +126,21 @@ void main(){
   bool hair=finish==7;
   // The left windows are sunlit. The opposite bank reflects the blue room.
   vec3 key=normalize(vec3(-.89,.78,.86));
-  vec3 sun=normalize(vec3(-.92,.52,-.23));
+  vec3 sun=normalize(vec3(-.84,.56,-.38));
   vec3 glass=normalize(vec3(.93,.23,-.27));
   float k=dot(N,key);
   float skylight=.5+.5*N.y;
   float diffuse=.64*max(k,0.)+.21*smoothstep(-.26,.39,k);
   vec3 shade=mix(vec3(.16,.18,.26),vec3(.36,.44,.55),skylight);
-  if(skin)shade=mix(vec3(.34,.24,.25),vec3(.49,.39,.39),skylight);
+  if(skin)shade=mix(vec3(.30,.19,.19),vec3(.47,.35,.34),skylight);
   float occlusion=1.;
   if(finish==8){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
-    float neck=.52+.28*smoothstep(0.,6.,abs(place.y-155.));
+    float jaw=154.6+.42*(7.-place.z);
+    float neck=.43+.4*smoothstep(-1.1,5.9,jaw-place.y);
+    neck+=.15*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
+    neck=mix(neck,.8,smoothstep(157.7,160.8,place.y));
     float inner=1.-smoothstep(8.,16.,abs(place.x));
     float arm=.76+.24*smoothstep(0.,9.,abs(place.y-127.));
     occlusion=mix(arm,neck,inner*smoothstep(137.,145.,place.y));
@@ -172,28 +175,28 @@ void main(){
     float fold=pow(max(0.,dot(N,normalize(vec3(-.27,.87,.42)))),7.);
     float facingUp=dot(N,normalize(vec3(.32,.68,.77)));
     float strip=smoothstep(.87,.97,facingUp)*smoothstep(.17,.43,N.y);
-    c+=lustre*(vec3(.19,.18,.18)*fold+vec3(.075,.134,.19)*strip);
+    c+=lustre*(vec3(.122,.108,.114)*fold+vec3(.038,.057,.091)*strip);
     c+=base*.12*smoothstep(-.14,.42,k)*occlusion;
     c+=vec3(.014,.042,.083)*smoothstep(.17,.78,N.x)*skylight;
   }
   float spec=pow(max(0.,dot(N,normalize(key+V))),gloss?70.:hair?28.:20.);
-  c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.092:gloss?.54:hair?.025:.09);
+  c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.092:gloss?.54:hair?.025:.046);
   vec3 R=reflect(-V,N);
   if(finish==5){
     // Iridium shifts towards violet at grazing angles. The frame shades
     // the upper lip, while the atrium travels over the curved lens.
     bool pink=cloth.r>.7&&cloth.b>.44&&cloth.g<.4;
-    vec3 tint=pink?vec3(.99,.026,.49):vec3(.025,.25,.97);
-    vec3 flash=pink?vec3(1.,.34,.88):vec3(.08,.84,1.);
+    vec3 tint=pink?vec3(.91,.012,.64):vec3(.014,.23,.95);
+    vec3 flash=pink?vec3(.99,.21,1.):vec3(.044,.76,1.);
     vec3 depth=pink?vec3(.19,.012,.22):vec3(.018,.035,.19);
     float arc=atan(R.x,R.z);
     float h=.74*(uv.y-.48)-.57*(R.y+.17)-.074*R.x;
     float sky=1.-smoothstep(-.25,.04,h);
-    float band=1.-smoothstep(.024,.25,abs(h+.093));
+    float band=1.-smoothstep(.015,.27,abs(h+.093));
     float tintShift=1.-smoothstep(.41,.96,facing);
     c=mix(depth,tint,.24+.53*sky+.13*R.z);
     c=mix(c,vec3(.31,.044,.68),.58*tintShift);
-    c=mix(c,flash,.71*band);
+    c=mix(c,flash,.51*band);
     c+=tint*.51*smoothstep(.04,.31,h);
     c*=.53+.47*smoothstep(.11,.29,uv.y);
 
@@ -201,19 +204,23 @@ void main(){
     // portraits. Filter the continuous angle before splitting the panes.
     float window=arc+.57*h;
     float width=clamp(fwidth(window),.006,.4);
-    float row=window*2.7;
+    float row=window*1.57;
     float mullion=abs(fract(row)-.5);
     float panes=(1.-smoothstep(.07,.22,width))*smoothstep(-.86,-.38,R.z);
     float sill=1.-smoothstep(.008,.045+.12*width,abs(h));
-    c+=flash*.36*sill;
-    c+=panes*flash*(1.-smoothstep(.02,.07+width,mullion))*(.19+.44*sill);
+    // Reflect the broad, shaded uprights of the studio between the
+    // skylights. Keep the saturated horizon on the curved lower bevel.
+    float pillars=.5+.5*cos(5.4*window-1.31*R.y);
+    c*=.46+.54*pillars;
+    c+=flash*.12*sill;
+    c+=panes*flash*(1.-smoothstep(.02,.07+width,mullion))*(.09+.19*sill);
     float left=abs(window+.85);
-    c+=flash*.58*(1.-smoothstep(.05,.25,left))*smoothstep(.11,.32,uv.y);
+    c+=flash*.84*(1.-smoothstep(.05,.25,left))*smoothstep(.11,.32,uv.y);
     float streak=abs(window-.56);
     float core=1.-smoothstep(.014,.043+.52*width,streak);
     float halo=1.-smoothstep(.03,.38,streak);
     float glint=1.-smoothstep(.015,.17,length(vec2(streak,h+.094)));
-    c+=flash*(.42*halo+.38*(1.-smoothstep(.013,.052+width,abs(left-.25))));
+    c+=flash*(.72*halo+.38*(1.-smoothstep(.013,.052+width,abs(left-.25))));
     c+=vec3(.88,.96,1.)*(core*min(1.,.067/width)*(.37+.72*band)+1.4*glint*glint);
   }
   if(finish==11){
@@ -277,7 +284,7 @@ void main(){
     c=mix(c,base*(.79+.31*sunlight),.19+.23*sunlight);
     float brow=1.-smoothstep(.7,2.1,abs(place.y-166.5));
     c*=1.-.11*smoothstep(0.,1.,N.y)*brow;
-    c+=occlusion*(vec3(.028,.026,.031)+base*vec3(.14,.11,.08)*smoothstep(.12,.95,N.z));
+    c+=occlusion*(vec3(.028,.026,.031)+base*vec3(.101,.072,.061)*smoothstep(.12,.95,N.z));
     c*=.93+.07*smoothstep(159.,164.,place.y);
     // Warm bounce under the tip and across the near wing. Restrict its
     // extent in face UVs so the nose still reads in profile on rotation.
@@ -293,18 +300,18 @@ void main(){
   }
 
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
-  float rim=pow(1.-facing,2.6);
+  float rim=pow(1.-facing,2.3);
   c*=mix(1.,.89,float(finish==3));
   // Separate warm grazing light from cool fill. Keep the two lobes
   // directional so the silhouette does not acquire a uniform outline.
   float gold=max(0.,dot(N,sun));
   float blue=max(0.,dot(N,glass));
-  vec3 edge=vec3(1.,.51,.19)*gold*gold*(.26+.84*rim)
-    +vec3(1.,.86,.58)*rim*smoothstep(.51,.91,gold);
+  vec3 edge=vec3(1.,.51,.19)*gold*gold*(.38+1.18*rim)
+    +vec3(1.,.77,.39)*rim*smoothstep(.28,.81,gold);
   edge+=vec3(.19,.66,1.)*blue*blue*(.25+.94*rim);
   edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
-  c+=edge*(skin?.32+.29*rim:hair?.31+.13*rim:finish==11?.35:.94)*occlusion;
+  c+=edge*(skin?.64+.42*rim:hair?.73+.37*rim:finish==11?.35:.94)*occlusion;
   if(finish==1){
     // Soften the join to the hair cap and resolve the fine roots only
     // at close range. The small variation stays on the scalp as it turns.
@@ -315,7 +322,8 @@ void main(){
     float root=cloth.r+.028*tuft+.042*detail*grain;
     c*=.63+.37*smoothstep(.16,.69,root);
     float under=(1.-smoothstep(154.,159.,place.y))*(1.-smoothstep(-.48,.15,N.y));
-    c*=1.-.28*under;
+    float join=1.-smoothstep(-.15,3.1,place.y-154.68-.494*(7.-place.z));
+    c*=(1.-.17*under)*(1.-.49*join);
   }
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
@@ -323,8 +331,9 @@ void main(){
     c*=.77+.23*smoothstep(23.,26.,place.y);
   }
   c*=mix(.67,1.,smoothstep(.4,4.,place.y));
-  c*=mix(.65,1.,smoothstep(.02,.16,facing));
-  c=mix(c,vec3(.014,.047,.12),.46*(1.-smoothstep(.03,.13,facing)));
+  float throat=finish==1 ? (1.-smoothstep(157.,160.,place.y)) : 0.;
+  c*=mix(.81,1.,max(throat,smoothstep(.02,.14,facing)));
+  c=mix(c,vec3(.014,.047,.12),.22*(1.-smoothstep(.03,.13,facing))*(1.-throat));
   // Roll off bright spots before display clipping to retain sleeve detail.
   c=mix(vec3(dot(c,vec3(.22,.71,.07))),c,skin?.98:1.08);
   vec3 shoulder=max(c-.76,vec3(0.));
@@ -399,7 +408,7 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
     return fit(1.7,(hem+99)*.5,Math.max(52,(105-hem)*.84),-.35);
   }
   const span=[.94,1,1.08][look.build]*(look.model?.94:1);
-  return fit(0,123,Math.max(70,80*span),-.36);
+  return fit(look.model===1&&look.top===3?4.5:0,123,Math.max(70,80*span),-.36);
 }
 
 export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {

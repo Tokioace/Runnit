@@ -215,3 +215,26 @@ test('the sport crop stays close to the crown and below the raised undercut',()=
     assert.ok(short>178&&short<crown(0)-1);
   }
 });
+
+
+test('both street hoodies keep their cut and elbow pose across builds',()=>{
+  for(const model of [0,1])for(const build of choices.build.keys()){
+    const outfit={...switchModel(initialLook,model),top:3,legs:3,build};
+    const {vertices,indices}=tailor(outfit);
+    assert.ok(vertices.every(Number.isFinite));
+    assert.ok(indices.every(index=>index<vertices.length/stride));
+    let navel=0,hem=Infinity,elbow=-Infinity,grip=Infinity;
+    for(let i=0;i<vertices.length;i+=stride){
+      const x=vertices[i],y=vertices[i+1],tag=vertices[i+11];
+      if(tag===16+2)hem=Math.min(hem,y);
+      if(tag===16+8&&y>101&&y<110)navel++;
+      if(tag===48+8&&x>0){
+        if(y>115&&y<128)elbow=Math.max(elbow,x);
+        if(y<105)grip=Math.min(grip,x);
+      }
+    }
+    assert.equal(hem>110,model===1);
+    assert.equal(navel>0,model===1);
+    assert.ok(elbow>36&&grip>5&&grip<21);
+  }
+});

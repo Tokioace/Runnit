@@ -22,6 +22,13 @@ export const initialLook: Look = {
 // Subsequent model changes preserve every selected garment and colour.
 const secondLook: Look = { ...initialLook, model:1, face:1, skin:2,
   hair:5, tint:1, top:3, legs:3, shoes:2, accent:3, fabric:3 };
+// These are explicit full-character choices. The collection changes clothes
+// only, and opening the Creator must keep the owner's last fitted identity.
+export const coachLooks = {
+  Zak: {...initialLook,top:3,legs:3,accent:1,fabric:3},
+  Zoe: {...secondLook},
+} satisfies Record<'Zak'|'Zoe', Look>;
+export type CoachName = keyof typeof coachLooks;
 export function switchModel(look: Look, model: number) {
   const preset = look.model ? secondLook : initialLook;
   return (Object.keys(choices) as (keyof Look)[]).every(k=>look[k]===preset[k])

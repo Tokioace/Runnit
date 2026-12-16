@@ -308,7 +308,7 @@ function Editor({ userId, service }: Props) {
           update(next);
           zoom(false);
           studio.current?.center();
-          notify('Look '+id+' anprobiert · Mit „Look speichern“ übernehmen');
+          notify((typeof id==='number'?'Look '+id:id)+' anprobiert · Mit „Look speichern“ übernehmen');
         }}/>
         <button className="aero-cta" onClick={() => {
           if(!saveLook(userId,look)){notify('Speichern nicht möglich. Prüfe deinen Browserspeicher.');return;}

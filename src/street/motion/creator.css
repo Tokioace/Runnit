@@ -614,7 +614,14 @@
 .kit-sets button img {position:absolute;height:87%;max-width:85%;object-fit:contain;filter:drop-shadow(0 1px 2px #011534)}
 .kit-sets button span {position:absolute;bottom:2px;left:1px;font-size:12px;background:#011534e8;border-radius:4px;padding:2px}
 .run-atelier .kit-sets button[aria-pressed=true] span {color:var(--aero-navy);background:#cdff24;text-shadow:none}
-.run-atelier .kit-random {margin:10px auto 0;padding-inline:9px;font-size:14px;border:1px solid #85dbfc;border-radius:16px;background:var(--studio-blue)}
+.kit-inspiration {display:grid;grid-template-columns:1fr 1fr minmax(44px,.72fr);gap:6px;margin-top:10px}
+.run-atelier .kit-inspiration button {
+  width:100%;min-width:44px;min-height:46px;overflow:hidden;gap:5px;padding:0 5px;
+  font:italic 850 15px/1 var(--aero-font);border-radius:15px;
+}
+.kit-inspiration img {height:44px;width:42px;object-fit:cover;object-position:top}
+.run-atelier .kit-inspiration button:first-child {background:linear-gradient(125deg,#128cee,#021846 85%)}
+.run-atelier .kit-inspiration button:nth-child(2) {background:linear-gradient(125deg,#c12289,#290c44 85%)}
 @media (max-width:549px) and (max-height:590px) {
   .run-atelier [data-styling] .kit-preview {bottom:18%}
 }
@@ -647,7 +654,7 @@
 @media (max-height:550px) {
   .run-atelier .kit-looks {padding:8px;max-height:96dvh}
   .run-atelier .kit-looks p {font-size:13px;margin:5px 0}
-  .run-atelier .kit-looks .kit-random {margin-top:4px}
+  .kit-inspiration {margin-top:4px}
   .run-atelier .kit-looks .kit-slot strong {margin-top:2px;min-height:1.2em}
 }
 @media (min-width:520px) and (max-height:550px) {
@@ -663,7 +670,10 @@
   .run-atelier .kit-looks .kit-title:before {display:none}
   .run-atelier .kit-looks .kit-title h2 {font-size:20px}
   .run-atelier .kit-looks .kit-slot strong {font-size:clamp(12px,2.1vw,16px)}
-  .run-atelier .kit-looks .kit-random {font-size:13px;margin:0;padding:0 4px;gap:4px}
+  .kit-inspiration {margin:0;gap:3px}
+  .run-atelier .kit-inspiration button {font-size:13px;gap:2px;padding:0}
+  .kit-inspiration img {width:30px;object-position:50% 10%}
+  .kit-inspiration span {display:none}
   .run-atelier .kit-looks .kit-confirm {gap:4px}
   .run-atelier .kit-looks .kit-confirm button {min-width:44px}
 }

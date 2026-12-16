@@ -55,7 +55,7 @@ try{
       // Face comparisons remove the visor without changing the saved kit.
       for(const model of choices.model.keys()){
         const look=switchModel(initialLook,model)
-        for(const field of ['face','hair','accessory'])for(const i of choices[field].keys()){
+        for(const field of ['face','hair','accessory','top','legs'])for(const i of choices[field].keys()){
           const key=catalogueKey(field,i,model)
           const item={...look,[field]:i}
           if(field==='face')item.accessory=1

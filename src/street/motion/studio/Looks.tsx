@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { Check, Shuffle, Layers, Plus, Trash2, X } from 'lucide-react';
 import Runner from '../Runner';
-import { choices, parseLook, readPref, writePref, type Identity, type Look } from '../settings';
+import { choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
 
 type Entry = {look: Look; art?: string};
-type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number)=>void};
+type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number|CoachName)=>void};
 const slots=[1,2,3];
 const fields=Object.keys(choices) as (keyof Look)[];
 const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
@@ -76,14 +76,23 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
           </div>;
         })}
       </div>
-      {!pending&&<button className="kit-random" aria-label="Zufalls-Runner mit neuer Identität" onClick={()=>{
+      {!pending&&items.length===slots.length&&<div className="kit-inspiration" role="group" aria-label="Ganze Figur anprobieren">
+        {(['Zak','Zoe'] as const).map(name=><button key={name} className="kit-glass"
+          aria-label={name+' anprobieren'} onClick={()=>{
+            dialog.current?.close();
+            apply({...coachLooks[name]},name);
+          }}>
+          <img src={'/street/'+name.toLowerCase()+'-welcome.webp'} alt=""/>{name}
+        </button>)}
+        <button className="kit-glass" aria-label="Zufalls-Runner mit neuer Identität" onClick={()=>{
           // Switching to sets unmounts Looks before the queued close event.
           dialog.current?.close();
           cover(false);
           shuffle();
         }}>
-        <Shuffle size={17} aria-hidden/>Neuer Zufalls-Runner
-      </button>}
+          <Shuffle size={18} aria-hidden/><span>Mix</span>
+        </button>
+      </div>}
       {pending?<div className="kit-confirm">
         <span>Look {pending} entfernen?</span>
         <button onClick={()=>remove(undefined)}>Nein</button>

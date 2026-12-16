@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V295 · Creator und Neustart · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V296 · Zak und Zoe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V295
+## Aktueller Prüfstand V296
+
+[Creator und Referenzvergleich](street-studio.md#v296--zak-und-zoe-als-ganze-figuren). Die beiden Coach-Looks sind optional im Kleiderschrank verfügbar. Gesicht und Körper sind vollständig drehbar. Die neue Haltung und Kleidung, die Frisuren und die lokale Profilbindung sind getrennt von der Freigabe für Geräte zu prüfen. Der Sprint besitzt weiter einen einfacheren Kopf und Körper. Die offene Hand der Begrüßung fehlt noch.
+
+[Browsernachweis für die Wiederherstellung](street-qa.md#gespeicherter-look-und-frisuren-ab-v296). Der synthetische Test von V295 lief erfolgreich einschließlich zweier Kontrollen des gespeicherten Porträts. Keine signierte Ausführung oder Bestätigung von TestFlight.
+
+## V295
 
 [Upgrade und Frisuren](street-qa.md#creator-nach-dem-neustart-ab-v295). Der Browserlauf von V294 zeigt im Replay dieselbe Geometrie für Kurz und Buzz Cut. V295 trennt diese Schnitte für beide Körpermodelle. Die Vorschau des Top Knot im Katalog folgt der seitlichen Kamera. Drei Miniaturen mit Kurz wurden aus dem geprüften Export übernommen. Für den 951-Test ist die Überprüfung des gespeicherten Looks samt Bildern beim nächsten Start ergänzt. Browser, Simulator und Gerät getrennt bewerten.
 

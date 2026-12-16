@@ -141,3 +141,17 @@ test('a missing portrait keeps the painted eyes still',t=>{
   assert.deepEqual(lids,[0]);
   device.dispose();
 });
+
+test('a model-only hoodie switch refreshes the pocket, shoulder transfers and sleeve cuffs',t=>{
+  const {fit,painted,device}=surface(t);
+  const hoodie={...initialLook,top:3,fabric:3,accent:1};
+  fit(hoodie);
+  for(const model of [1,0]){
+    fit({...hoodie,model});
+    assert.deepEqual(painted,[tiles.head,tiles.chest,tiles.sleeves]);
+  }
+  fit({...hoodie,top:0});
+  fit({...hoodie,top:0,model:1});
+  assert.deepEqual(painted,[tiles.head]);
+  device.dispose();
+});

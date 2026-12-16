@@ -420,6 +420,49 @@ try {
     await page.locator('.kit-samples[data-section="fabric"] button').nth(1).click()
     await category('Körper').click()
     await saveFrame('light-fabric')
+    // Both full looks are optional previews. They must preserve the
+    // saved owner, the three local slots and the remote outfit.
+    const locker=()=>page.evaluate(ids=>ids.flatMap(id=>
+      ['coach','runner','runnerArt','locker-1','locker-2','locker-3'].map(key=>
+        localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,key])))),
+      [owner.user.id,other.user.id,null])
+    await button('Meine Looks').click()
+    await button('Look 1 ablegen').click()
+    await button('Look 1 anprobieren').waitFor()
+    await button('Looks schließen').click()
+    const before=await locker()
+    for(const [name,label] of [['Zak','Mann'],['Zoe','Frau']]){
+      await button('Meine Looks').click()
+      const closet=page.getByRole('dialog',{name:'Meine Looks'})
+      await closet.waitFor()
+      if(name==='Zak'){
+        for(const [width,height] of [[320,504],[568,320],[390,844]]){
+          await page.setViewportSize({width,height})
+          await saveFrame('coach-locker-'+width)
+          const fits=await closet.evaluate(el=>[...el.querySelectorAll('.kit-inspiration button')].every(node=>{
+            const r=node.getBoundingClientRect()
+            return r.width>=43&&r.height>=43&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }))
+          assert.ok(fits,'Coach previews need a usable target at '+width)
+        }
+      }
+      await button(name+' anprobieren').click()
+      await closet.waitFor({state:'hidden'})
+      await pressed(label)
+      await saveFrame('coach-'+name+'-body')
+      assert.deepEqual(await locker(),before)
+      await category('Oberteil').click()
+      await pressed('Street Hoodie')
+      await button('Nahaufnahme').click()
+      await saveFrame('coach-'+name+'-top')
+      await category('Gesicht').click()
+      await button('Brille in der Vorschau').click()
+      await page.locator('canvas.kit-canvas:visible').press('ArrowRight')
+      await saveFrame('coach-'+name+'-face')
+      await button('Änderung rückgängig machen').click()
+      await category('Körper').click()
+      assert.deepEqual(await locker(),before)
+    }
     assert.deepEqual(await deviceLook(),look)
     assert.equal(writes,2)
   }
