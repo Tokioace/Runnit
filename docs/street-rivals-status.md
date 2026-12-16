@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V306 · Gesicht und Haare im Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V307 · Proportionen und Modelltransfer · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V306
+## Aktueller Prüfstand V307
+
+Schmalere Ärmelabschlüsse, veränderte Armmuskulatur und Waden im [Vergleich](review/v307-proportions.webp). Die [Modellübergabe](runner-3d.md) unterstützt die neuen Gesichter und Frisuren. Die [Browserbilder aus V306](review/v306-app.webp) dokumentieren den Ausgangspunkt der jüngsten Körperkorrekturen. 32 lokale Auswahlbilder und sieben Stadtprofile aus diesem Lauf ersetzen die veralteten Ersatzansichten. Keine Änderung der Laufdaten, Einstellungen, Signierung oder Veröffentlichung.
+
+### V306
 
 Im vergrößerten Replay und im Creator kommt die gleiche Kopfform zum Einsatz. [Haarstruktur und Blick im Studio](review/v306-studio.webp) sowie [zwei Momente im Lauf](review/v306-replay.webp). Die sportlichen Daten, die zeitliche Zuordnung und die Bewegungen des Laufkörpers bleiben unverändert. Der UE5-Export verwendet noch die bisherige Kopfform.
 

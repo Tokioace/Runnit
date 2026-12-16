@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {choices,initialLook} from '../src/street/motion/settings.ts'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {cityLooks} from '../src/street/city/looks.ts'
+import {choices,initialLook,catalogueKey} from '../src/street/motion/settings.ts'
 import {paint,preparePortraits} from '../src/street/motion/studio/garments.ts'
 
 test('two local portrait sheets coalesce loads, retry a failed pair and select all 36 face and skin tiles',async t=>{
@@ -34,4 +37,35 @@ test('two local portrait sheets coalesce loads, retry a failed pair and select a
     paint(ctx,{...initialLook,model,face,skin},undefined,'head')
     assert.deepEqual(draws.splice(0),[[paths[model],320*(skin%3),640*face+320*Math.floor(skin/3),320,320,96,160,320,320]])
   }
+})
+
+test('every Creator head option and city runner has its own transparent offline thumbnail',()=>{
+  const seen=new Map()
+  function verify(key,width,height){
+    const bytes=readFileSync(new URL('../public/street/kit/'+key+'.webp',import.meta.url))
+    assert.equal(bytes.toString('ascii',0,4),'RIFF',key)
+    assert.equal(bytes.readUInt32LE(4)+8,bytes.length,key)
+    assert.equal(bytes.toString('ascii',8,12),'WEBP',key)
+    // The gallery exports WebP with an extended header. Also accept an
+    // alpha-bearing lossless stream after offline compression.
+    if(bytes.toString('ascii',12,16)==='VP8L'){
+      const packed=bytes.readUInt32LE(21)
+      assert.equal(bytes[20],0x2f,key)
+      assert.ok(packed&0x10000000,key)
+      assert.equal((packed&0x3fff)+1,width,key)
+      assert.equal(((packed>>>14)&0x3fff)+1,height,key)
+    }else{
+      assert.equal(bytes.toString('ascii',12,16),'VP8X',key)
+      assert.ok(bytes[20]&16,key)
+      assert.equal(bytes.readUIntLE(24,3)+1,width,key)
+      assert.equal(bytes.readUIntLE(27,3)+1,height,key)
+    }
+    const digest=createHash('sha256').update(bytes).digest('hex')
+    assert.ok(!seen.has(digest),key+' duplicates '+seen.get(digest))
+    seen.set(digest,key)
+  }
+  for(const model of choices.model.keys())for(const field of ['face','hair','accessory']){
+    for(const index of choices[field].keys())verify(catalogueKey(field,index,model),192,240)
+  }
+  for(const name of Object.keys(cityLooks))verify('city-'+name,320,320)
 })

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V306
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V307
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V307 [Anatomie im Modelltransfer](docs/runner-3d.md#v307--anatomie-im-externen-vergleich), [Arm- und Beinprofile](docs/review/v307-proportions.webp) und 39 lokale Katalogbilder aus V306. V306 `a0b61db7` mit sechs grünen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49931022841). [Creator im Browser](docs/review/v306-app.webp). Alle acht endgültigen GLBs aus dem aktuellen Browserlauf in Blender prüfen. Die UE5-Übergabe bleibt vom iPhone-Paket getrennt.
 - V306 [Studio](docs/review/v306-studio.webp) und [animiertes Replay](docs/review/v306-replay.webp) mit gemeinsamer Kopfgeometrie, Gesichtsausdruck und geflochtenen Strähnen. V305 `5ad90502` mit sechs grünen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49929710834). [Browservergleich](docs/review/v305-app.webp). Als Nächstes die tatsächlichen Bilder und den Modelltransfer in die bestehende UE5-Übergabe prüfen. Exporte sind keine iOS-Laufzeit.
 - V305 [Köpfe im bearbeitbaren Creator](docs/athlete-models.md#bearbeitbare-figuren-ab-v305) und [direkter Vergleich](docs/review/v305-creator.webp) bei gleicher Kleidung. V304 `baa1f1a6` mit sechs grünen GitHub-Läufen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49926472536). [V304 im Browser](docs/review/v304-app.webp). Nächste Prüfung an den tatsächlich gezeichneten Figuren und den Katalogbildern durchführen. Haarkanten, Mundwinkel und Passform im Replay offen.
 - V304 [Geschlossene Beinabschlüsse](docs/street-studio.md#v304--geschlossene-beinabschlüsse), [Offline-Bau](scripts/athletes/README.md) und kamerageführte Porträts. V303 `19758210` mit sechs grünen GitHub-Läufen. [Vier Browseransichten](docs/review/v303-app.webp). Beim nächsten Review Standfläche, Haarrand und Kamera in Hoch- und Querformat prüfen. [Proportionen](docs/review/v304-anatomy.webp).

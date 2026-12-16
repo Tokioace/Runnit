@@ -26,6 +26,8 @@ const finishes = [
   null, // Studio contact shadow
   { name: 'Shoes', metallic: 0, roughness: .5, rect: [.5, .875, .5, .125] },
   { name: 'Stubble', metallic: 0, roughness: .76 },
+  null, // The standalone study's fixed suit never appears on editable runners.
+  { name: 'Face', metallic: 0, roughness: .62, rect: [0, 0, .5, .5] },
 ];
 
 const clamp = (x, inset = 0) => Math.min(1 - inset, Math.max(inset, x));
@@ -46,7 +48,7 @@ function visorColor(pink, t, channel) {
   return (tones[band][channel]*(1-f)+tones[band+1][channel]*f)/255;
 }
 
-export function creatorGeometry(look,stance='idle') {
+export function creatorGeometry(look,stance='idle',head) {
   if(stance!=='idle' && (stance!=='welcome'||look?.top!==3))throw new RangeError('Invalid Creator stance');
   for (const [field, values] of Object.entries(choices)) {
     const value = look?.[field];
@@ -54,10 +56,10 @@ export function creatorGeometry(look,stance='idle') {
       throw new RangeError('Invalid Creator option ' + field);
     }
   }
-  const { vertices: v, indices } = tailor(look,undefined,stance);
+  const { vertices: v, indices } = tailor(look,undefined,stance,head);
   const dyes = palette(look);
   const count = v.length / stride;
-  const remap = new Int32Array(count).fill(-1);
+  const remap = new Int32Array(head ? 2 * count : count).fill(-1);
   const triangles = finishes.map(() => []);
   // The Creator already uses right-handed Y-up, +Z forward. Quantise to
   // glTF metres before checking area, so collapsed tips cannot survive.
@@ -75,8 +77,11 @@ export function creatorGeometry(look,stance='idle') {
     const u = v[c] - v[a], w = v[c + 1] - v[a + 1], d = v[c + 2] - v[a + 2];
     const nx = y * d - z * w, ny = z * u - x * d, nz = x * w - y * u;
     if (nx === 0 && ny === 0 && nz === 0) continue;
+    // A rear surface can share the face's projected coordinates. Split
+    // only the boundary vertices and map the rear into the plain margin.
+    const bare = finish === 13 && !(v[a + 7] || v[b + 7] || v[c + 7]);
     for (let j = i; j < i + 3; j++) {
-      const source = indices[j], p = source * stride;
+      const source = indices[j] + (bare ? count : 0), p = indices[j] * stride;
       if (remap[source] === -1) {
         remap[source] = used++;
         // A tapered strand can end in several coincident vertices with
@@ -91,18 +96,20 @@ export function creatorGeometry(look,stance='idle') {
     }
   }
 
+  if (used > 65535) throw new RangeError('Creator vertex budget');
   const positions = new Float32Array(used * 3);
   const normals = new Float32Array(used * 3);
   const colors = new Float32Array(used * 3);
   const uv = new Float32Array(used * 2);
-  for (let source = 0; source < count; source++) {
+  for (let source = 0; source < remap.length; source++) {
     const dest = remap[source];
     if (dest < 0) continue;
-    const p = source * stride, finish = v[p + 11] % 16;
+    const p = (source % count) * stride, finish = v[p + 11] % 16;
     const { rect } = finishes[finish];
     const s = v[p + 9], t = v[p + 10], inset = finish === 10 ? .014 : .004;
     uv[dest * 2] = rect ? rect[0] + rect[2] * clamp(s, inset) : s;
     uv[dest * 2 + 1] = rect ? rect[1] + rect[3] * clamp(t, inset) : t;
+    if (source >= count) uv[dest * 2 + 1] *= .25;
     const length = Math.hypot(v[p + 3], v[p + 4], v[p + 5]);
     const red = v[p + 6];
     // Reproduce the vertex shader's hair-to-skin blend in sRGB before

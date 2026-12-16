@@ -1,5 +1,22 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
+## V307 · Anatomie im externen Vergleich
+
+`node scripts/ue5/export.mjs /tmp/runnit-v307 --coaches --studio-head` verwendet die beiden [Kopfausschnitte des Creators](athlete-models.md#bearbeitbare-figuren-ab-v305) für alle acht statischen und animierten Modelle. Das umfasst die neuen Strähnen, die Zöpfe und die angepasste Mimik. Ohne `--studio-head` bleibt der bisherige Vergleich mit der kompakten Wiedergabe verfügbar.
+
+Die Übergänge von den Porträts zur gewählten Hautfarbe werden im 320 × 320 Pixel großen Gesichtsfeld der bestehenden Textur berechnet. Vollständig unbemalte Dreiecke auf dem Hinterkopf verwenden den einfarbigen Rand. Dadurch bleiben die ursprünglichen Materialnamen, die einzelne UV-Ebene, die linearen Vertexfarben und die bestehende Skelettanimation erhalten. Bei überlappenden Projektionen erhält die stärkste Deckkraft Vorrang. Das ist eine Annäherung an den WebGL-Shader. Blinzeln, Reflexe und weiche Haarbewegung an den Spitzen müssen im Zielrenderer gesondert geprüft werden.
+
+Die Node-Prüfungen vergleichen die Porträtkoordinaten von Creator und Replay sowie die Gelenkzuordnung beider Figuren. Der GLB-Strukturtest verwendet einen PNG-Prüfkopf. Einlesen der fertigen Browserdateien in Blender, Prüfung im Unreal Editor und Messungen auf iPhones sind gesonderte Schritte. Die iOS-App enthält keine Unreal-Laufzeit.
+
+Zur Kontrolle der tatsächlich eingebetteten Textur verwendet der statische Importtest die von Blender gelesenen Augenbereiche. Die Höhenprüfung umfasst Frisur und Schuhe. Die vier animierten Modelle müssen die getrennten Fußkontakte, eine gemeinsame Flugphase und einen geschlossenen Zyklus über 31 Stützstellen bestehen.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python scripts/ue5/check-creator.py -- /tmp/runnit-v307/SM_Runnit_*.glb
+blender --background --factory-startup --python-exit-code 1 \
+  --python scripts/ue5/check-replay.py -- /tmp/runnit-v307/SK_Runnit_*.glb
+```
+
 ## Stand V302
 
 `node scripts/ue5/export.mjs /tmp/runnit-8 --coaches --studio-head` erzeugt zusätzlich zu den bisherigen sechs Dateien die beweglichen `SK_Runnit_Zak_Sprint.glb` und `SK_Runnit_Zoe_Sprint.glb`. Beide verwenden die Studio-Köpfe der großen Wiedergabe mit ursprünglichen Porträtkoordinaten. Die vier Standarddateien bleiben kompakt. Die Browserprüfung fordert beide neuen Dateien an. Es sind externe Prüfmodelle.

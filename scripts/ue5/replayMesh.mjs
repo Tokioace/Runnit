@@ -23,7 +23,7 @@ const finishes = {
 
 // Validate before introKit rebases the optional Studio indices into Uint16.
 // The compact replay remains the default and needs no Studio module.
-const headTags = new Set([15, 15.0625, 15.1875, 15.25, 15.3125, 15.375, 15.5, 15.625, 16.25, 16.3125])
+const headTags = new Set([15, 15.0625, 15.1875, 15.25, 15.3125, 15.375, 15.5, 15.625, 15.8125, 16.25, 16.3125])
 function checkHead(head) {
   const { vertices: v, indices: ids } = head ?? {}
   if (!(v instanceof Float32Array) || !v.length || v.length % stride || v.length > 25000 * stride ||
@@ -39,7 +39,7 @@ function checkHead(head) {
   for (let i = 0; i < ids.length; i++) {
     const p = ids[i] * stride, tag = v[p + 9]
     if (p >= v.length || tag !== v[ids[i - i % 3] * stride + 9]) throw new RangeError('Invalid replay head triangle')
-    if (tag === 15.0625) face = true
+    if (tag === 15.0625 || tag === 15.8125) face = true
   }
   if (!face) throw new RangeError('Missing replay portrait')
 }
@@ -60,7 +60,7 @@ export function replayGeometry(look, head) {
     if (tag < 14 || tag >= 27) throw new RangeError('Expected centre runner')
     if (tag === 14.875) return 'Chest'
     if (tag === 15.5 || tag === 15.625) return 'Visor'
-    if (tag === 15.0625) return 'Face'
+    if (tag === 15.0625 || tag === 15.8125) return 'Face'
     if (head) {
       if (tag === 14.1875 || tag === 15.1875) return 'Skin'
       if (tag === 15.3125 || tag === 16.3125) return 'Metal'
@@ -75,7 +75,7 @@ export function replayGeometry(look, head) {
   const positions = [], normals = [], colors = [], uv = [], sourceIndex = []
   const triangles = new Map()
   const remap = new Map()
-  function vertex(p, name, right) {
+  function vertex(p, name, right, bare) {
     const x = v[p], y = v[p + 1], z = v[p + 2]
     // Rings have a shared vertex on the spine. Duplicate just this column
     // so the left half of a print cannot interpolate across the whole tile.
@@ -85,7 +85,7 @@ export function replayGeometry(look, head) {
     const forward = name === 'Face' && !portraitUV ? x - Math.min(13, Math.max(0, 12 - 1.25 * y)) : x
     const seam = !portraitUV && finishes[name].textured && forward < 0 && Math.abs(z) < 1e-5
     const source = p / stride
-    const key = seam && right ? source + v.length / stride : source
+    const key = bare || (seam && right) ? source + v.length / stride : source
     if (remap.has(key)) return remap.get(key)
     const dest = sourceIndex.length
     remap.set(key, dest)
@@ -95,9 +95,10 @@ export function replayGeometry(look, head) {
     if (!length) throw new Error('Missing replay normal')
     normals.push(v[p + 3] / length, v[p + 4] / length, v[p + 5] / length)
     if (portraitUV) {
-      // Studio splits the rear seam and carries exact (u,v,hairline).
+      // Studio carries exact (u,v,hairline) or (u,v,coverage).
       // The third value controls shader shading and is not a blue dye.
-      uv.push(.5 * inset(v[p + 6]), .5 * inset(v[p + 7]))
+      // Fully unpainted triangles sample the plain margin, never the eyes.
+      uv.push(.5 * inset(v[p + 6]), (bare ? .125 : .5) * inset(v[p + 7]))
       colors.push(1, 1, 1)
     } else if (finishes[name].textured) {
       const chest = name === 'Chest'
@@ -144,7 +145,8 @@ export function replayGeometry(look, head) {
     // The two hoops share indices in WebGL. In glTF the mirrored side
     // would shade inside out when the back-face normal gets flipped.
     const flip = name === 'Metal' && nx * v[a + 3] + ny * v[a + 4] + nz * v[a + 5] < 0
-    triangles.get(name).push(vertex(a, name, right), vertex(flip ? c : b, name, right), vertex(flip ? b : c, name, right))
+    const bare = v[a + 9] === 15.8125 && !(v[a + 8] || v[b + 8] || v[c + 8])
+    triangles.get(name).push(vertex(a, name, right, bare), vertex(flip ? c : b, name, right, bare), vertex(flip ? b : c, name, right, bare))
   }
   if (sourceIndex.length > 65535) throw new RangeError('Replay vertex budget')
   const groups = Array.from(triangles, ([name, list]) => ({

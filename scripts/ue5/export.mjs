@@ -10,6 +10,8 @@ import { creatorGLB, replayGLB } from './glb.mjs'
 import { replayGeometry } from './replayMesh.mjs'
 import { buildRig } from './replayRig.mjs'
 import { bindReplay } from './skin.mjs'
+import { headModel } from '../../src/street/motion/studio/athleteModel.ts'
+import { portraitMask } from './portraitMask.mjs'
 
 const studioHead=process.argv.includes('--studio-head')
   ? (await import('../../src/street/motion/studio/replayHead.ts')).replayHead : undefined
@@ -24,6 +26,7 @@ for(const path of ['/studio/garments.ts','/settings.ts']){
   const source=await readFile(new URL('../../src/street/motion'+path,import.meta.url),'utf8')
   modules.set(origin+path,stripTypeScriptTypes(source))
 }
+if(studioHead)modules.set(origin+'/portraitMask.mjs',await readFile(new URL('./portraitMask.mjs',import.meta.url),'utf8'))
 const portraits=new Map()
 for(const path of ['/street/athlete-track.webp','/street/athlete-split.webp']){
   portraits.set(origin+path,await readFile(new URL('../../public'+path,import.meta.url)))
@@ -45,8 +48,14 @@ try {
   })
   const runners=[['Track',initialLook],['Split',switchModel(initialLook,1)]]
   if(process.argv.includes('--coaches')||studioHead)runners.push(...Object.entries(coachLooks))
+  const heads=studioHead?await Promise.all(['zak','zoe'].map(async (name,id)=>{
+    const path=new URL('../../public/street/athletes/'+name+'-head.bin',import.meta.url)
+    const head=headModel(new Uint8Array(await readFile(path)).buffer,id)
+    return {head,mask:Buffer.from(portraitMask(head)).toString('base64')}
+  })):[]
   for(const [name,look] of runners){
-    const base64=await page.evaluate(async look=>{
+    const {head,mask}=heads[look.model]??{}
+    const base64=await page.evaluate(async ({look,mask})=>{
       const {paint,tiles}=await import('/studio/garments.ts')
       const canvas=document.createElement('canvas'),tile=document.createElement('canvas')
       canvas.width=canvas.height=1024
@@ -54,19 +63,26 @@ try {
       const ctx=tile.getContext('2d',{alpha:false}),atlas=canvas.getContext('2d',{alpha:false})
       for(const [name,[x,y]] of Object.entries(tiles)){
         paint(ctx,look,undefined,name)
+        if(name==='head'&&mask){
+          const pixels=ctx.getImageData(96,160,320,320)
+          const skin=ctx.getImageData(0,0,1,1).data
+          const {blendPortrait}=await import('/portraitMask.mjs')
+          blendPortrait(pixels.data,skin,Uint8Array.from(atob(mask),ch=>ch.charCodeAt(0)))
+          ctx.putImageData(pixels,96,160)
+        }
         atlas.drawImage(tile,x,y)
       }
       return canvas.toDataURL('image/png').split(',')[1]
-    },look)
+    },{look,mask})
     const atlas=Buffer.from(base64,'base64')
     const coach=Object.hasOwn(coachLooks,name)
     if(coach){
-      const glb=creatorGLB(creatorGeometry(look,'welcome'),atlas)
+      const glb=creatorGLB(creatorGeometry(look,'welcome',head),atlas)
       await writeFile(join(output,'SM_Runnit_'+name+'_Welcome.glb'),glb,{flag:'wx'})
       console.log('Welcome',name,glb.length,'bytes')
       if(!studioHead)continue
     }
-    const model=replayGeometry(look,coach?studioHead(look):undefined)
+    const model=replayGeometry(look,studioHead?.(look,head))
     const rig=buildRig(model.sourceVertices)
     const stride=replayGLB(model,atlas,rig,bindReplay(model,rig))
     if(coach){
@@ -74,7 +90,7 @@ try {
       console.log('Sprint',name,stride.length,'bytes')
       continue
     }
-    for(const [prefix,glb] of [['SM',creatorGLB(creatorGeometry(look),atlas)],['SK',stride]]){
+    for(const [prefix,glb] of [['SM',creatorGLB(creatorGeometry(look,'idle',head),atlas)],['SK',stride]]){
       const path=join(output,prefix+'_Runnit_'+name+'.glb')
       await writeFile(path,glb,{flag:'wx'})
       console.log(prefix,name,glb.length,'bytes')

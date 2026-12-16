@@ -186,3 +186,16 @@ Die vorhandenen Kleidungsstücke und Gliedmaßen werden nach dem Zusammenbau üb
 [Lokaler Studiovergleich](review/v306-studio.webp) oben V305 und unten V306. Nur die beiden Gesichtsvarianten mit lächelnder Vorlage heben Mundwinkel und Wangen an. Zwei lokale Tangenten folgen dem Gesichtsausdruck für die Lichtberechnung. Bei Zak sind die Spitzen kompakter, bei Zoe laufen zehn geflochtene Zöpfe mit jeweils drei sich überkreuzenden Strängen über die Schultern. Gefilterte Reflexe folgen der Faserrichtung.
 
 [Replay mit bisherigem und neuem Kopf](review/v306-replay.webp) jeweils bei 18 und 27 Metern im gleichen synthetischen Sprint. Zur Prüfung des Gesichts ist die Brille ausgeblendet. Beim Öffnen der vergrößerten Ansicht wird nur der zum Look gehörende RHF1-Ausschnitt angefordert. Die Gelenkkennung 15 mit Materialanteil 0,8125 kennzeichnet die Projektion mit Deckkraft. Die Textur liegt im bisherigen Atlas. Die Halsposition und die Aufhängung der Haare werden auf den Laufkörper übertragen. Zeit und Position der Wiedergabe stammen weiter aus dem vorhandenen Verlauf. Lokale Mesa-Renderings mit vereinfachter Stoffzeichnung und neutralem Hintergrund.
+
+## V307 · Arme, Ärmel und Beine
+
+[Oben V306 und unten V307](review/v307-proportions.webp) in identischer Kleidung im lokalen Mesa-Vergleich. Die Muskulatur folgt dem lokalen Koordinatensystem des Arms vor der Drehung. Am Hoodie führt eine zusätzliche Stoffkante vom Ärmelrand nach innen. Die Knieposition bleibt erhalten.
+
+`node scripts/athletes/sections.mjs` schneidet den Standardkörper in Singlet und Race Split auf der im Frontbild linken Seite. Die bekleidete Referenz wird auf die gemeinsame Modellgröße von 180 cm skaliert. Verglichen werden die mittleren absoluten Abweichungen der jeweiligen Breite und Tiefe an 30 Ebenen des Arms und 42 Ebenen des Beins. Einheit sind Zentimeter im Modell. Die Werte beschreiben die Annäherung an die gewählte Formvorlage in diesem Outfit.
+
+| Figur | Abschnitt | V306 | V307 |
+| --- | --- | ---: | ---: |
+| Zak | Arm | 1,575 | 0,823 |
+| Zak | Bein | 1,066 | 0,523 |
+| Zoe | Arm | 0,913 | 0,508 |
+| Zoe | Bein | 0,781 | 0,424 |

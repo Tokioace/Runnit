@@ -1262,7 +1262,16 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle',h
           const cuff=team?.38*ridge(y-sleeveEdge,5.7):0;
           light.push(Math.min(.6,contact+wrist+.61*channel+.21*flex+cuff),
             .35*ridge(y-124,27)*ridge(side-.22-.058*(y-124),.15)*inner+.43*tendon);
-          return [x*strength+r*sin(a),y,z*strength+r*front];
+          if(!fittedHead)return [x*strength+r*sin(a),y,z*strength+r*front];
+          // Shape the arm in its own frame so flexing cannot inflate the
+          // forearm. Carry the elbow into the triceps and wrist taper.
+          const elbow=ridge(y-117,36),bicep=ridge(y-125,79),lower=ridge(y-105,69);
+          const bent=hoodie&&(s>0||greet);
+          const width=femme?1+.32*elbow+.10*lower:
+            1+.17*elbow-.11*bicep-.17*lower-(bent?.075:0);
+          const depth=femme?1+.15*elbow-.12*bicep:
+            1+.13*elbow-.24*bicep-.16*lower-(bent?.065:0);
+          return [(x*strength+r*sin(a))*width,y,(z*strength+r*front)*depth];
         });
       for(let j=0,k=start;j<light.length;j+=2,k+=stride){
         vertices[k+7]=light[j];
@@ -1270,15 +1279,21 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle',h
       }
       if(team){
         const drop=sleeveDrop;
+        const closeCuff=fittedHead&&hoodie;
+        const sleeveFit=closeCuff?(femme?.93:.91):1;
+        const allowance=(femme?(greet?-1.48:0):.74)+(drop?1.22:.24);
         cut([[147,.35,.32,-2.6*s],[146,4.71,5.22,-2*s],[143,6.43,7.68,-s],[138,7.44,8.17],[131,7.28,7.41],[127,6.8,7.59]],white,sleeve,22,16,([x,y,z],a,v)=>{
           const drape=(hoodie||crew)?v*(.8+.41*sin(9*a)+(femme&&greet?.61*sin(30*v+2*a):0)):0;
           const room=femme?1-(greet?.185*v*v:0):1.1;
-          return [x*room+drape*sin(a),y-drop*v,z*room+drape*cos(a)];
+          return [(x*room+drape*sin(a))*sleeveFit,y-drop*v,(z*room+drape*cos(a))*sleeveFit];
         });
         cut([[128-drop,6.89,7.63],[127-drop,6.98,7.65],[126.1-drop,6.76,7.61]],hoodie&&!femme?white:trim,0,24,4,([x,y,z],a)=>{
-          const allowance=(femme?(greet?-1.48:0):.74)+(drop?1.22:.24);
-          return [x+sin(a)*allowance,y,z+cos(a)*allowance];
+          return [(x+sin(a)*allowance)*sleeveFit,y,(z+cos(a)*allowance)*sleeveFit];
         });
+        // Turn the knit inward around the exposed elbow. The facing
+        // meets the last cuff ring and ends inside the arm.
+        if(closeCuff)cut([[127-drop,2.4,2.4],
+          [126.1-drop,(6.76+allowance)*sleeveFit,(7.61+allowance)*sleeveFit]],ink,0,24,1);
       }
     }else{
       cut([[146.7,.17,.22,-s*3.1],[145.3,4.98,5.68,-s*1.72],[141,7.32,8.33],[136,8.09,8.62],
@@ -1527,7 +1542,12 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle',h
         const calf=ridge(36+side*1.47,42)*Math.max(0,-front+.37*abs(side));
         const shin=ridge(35,75)*Math.max(0,front+.14*side)**8;
         const r=(femme?.79:1)*(.88*outer+.96*inner+.75*patella+1.29*calf+.44*shin);
-        return [x+sin(a)*r,y,z+front*r];
+        if(!fittedHead)return [x+sin(a)*r,y,z+front*r];
+        // Balance quadriceps and calf volume about the original knee.
+        const thigh=ridge(65,63),knee=ridge(49,17),bell=ridge(36,58);
+        const width=1-.088*thigh+(femme?.077:.01)*knee-.035*bell;
+        const depth=1-(femme?.01:.095)*thigh-(femme?.12:.17)*bell-.038*knee;
+        return [(x+sin(a)*r)*width,y,(z+front*r)*depth];
       });
       const hem=split?73:basket?51:63;
       const shape:Shape=([x,y,z],a,v)=>{
