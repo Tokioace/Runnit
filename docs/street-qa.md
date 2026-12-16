@@ -837,3 +837,17 @@ Reguläres Offline-Webpaket, TypeScript, Street-Build, 46 iOS-Projektprüfungen,
 `qa-account-rankings.mjs` prüft eine umgekehrt gelieferte 60-m-Liste und den anschließenden Kategoriewechsel. Die fünf distanzübergreifenden Kategorien nutzen den bestehenden SQL-Standardparameter 50, da auch dort das Argument validiert wird. Bestzeiten verwenden unverändert die ausgewählte Distanz. Keine Datenbankänderung.
 
 Beide Web-Builds, TypeScript, 2.153 lokale Tests in 372 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess erfolgreich. Die Aufteilung der Diagnoseartefakte muss im nächsten Simulatorlauf bestätigt werden.
+
+## GPS-Feldtest ab V273
+
+[Vorher und nachher](review/v273-gps.webp) beim Rückweg von 003. Je zwei Aufnahmen mit 60 m, zuerst beim Öffnen mit 402 × 874 und sicheren Rändern, dann bei verweigertem Zugriff mit 320 × 568. Der Feldtest fordert GPS erst nach dem Tippen an. Ein Messblock erscheint erst mit Testbeginn. Bei veraltetem Startpunkt verschwindet auch die Genauigkeit. Nach dem Ende oder einem Abbruch führt der Weg zur nativen Diagnose am freiwilligen Export und dem Hinweis auf lokale Daten vorbei.
+
+Die Browserprobe mit nachgebildeter iOS-Brücke prüfte 320, 390, 402, 440 und 844 Pixel Breite, verweigerten Zugriff, erneutes Vorbereiten, verspätete Rückrufe, Ablauf der Startposition, manuellen Abbruch, Export ohne Koordinaten und Freigabe der Ortung beim Wechsel. Bei 125 % Schrift war „60 Meter“ angeschnitten. Die Aufnahmen zeigen den Stand vor der Kürzung auf „60 m“. Der ergänzte Durchlauf verwendet „100 m“ bei 125 % und reduzierter Bewegung.
+
+## Rückweg und Fokus ab V274
+
+Die Zurück-Aktion einer laufenden Diagnose wartet auf eine gültige Stoppantwort mit derselben Mess-ID. Bleibt die Bestätigung aus, verschwindet der alte Messbericht. Ein erneuter Versuch verwendet dieselbe ID. Nach 30 Sekunden ohne Klärung bietet die Ansicht einen gesonderten Ausgang ohne Bestätigung. Das ist kein Nachweis eines Stopps. Der native Zeitbegrenzer und die Aufräumlogik bei erzwungenem Verlassen bleiben erhalten.
+
+Die nachgebildete Brücke hat eine verspätete und anschließend ungültige Stoppantwort, die Wiederholung per Schaltfläche, die Rückkehr nach bestätigtem Stopp und die Anmeldung aus 951 bis zur Abmeldung durchlaufen. Zwei ergänzte Fälle betreffen den erneuten Zurück-Tipp nach fehlerhaftem Stopp und Zurück während des Starts. Der letzte lokale Browserstart wurde unterbrochen. Diese Fälle und die gekürzte Streckenanzeige in der PR-Prüfung nachweisen. Reale Geräte und App Store Connect separat prüfen.
+
+Im regulären 1v1-Browserlauf mit synthetischen Antworten wurde der Fokus beim Eintreffen der zweiten Zeit mit offenem und geschlossenem Dialog geprüft. Nur bei Fokus in der verschwindenden Aktion übernimmt „Status prüfen“. Die gespeicherte Zeit bleibt erhalten. Beide Web-Builds, TypeScript, 2.155 Tests in 373 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess erfolgreich.

@@ -9,7 +9,7 @@ import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
 import AccountDuelFinish from './AccountDuelFinish';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
 import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
@@ -284,12 +284,19 @@ export default function DuelFinishScreen({
   const awaitingVerdict = awaitingResult && other !== undefined;
   const [checking, setChecking] = useState(false);
   const statusButton = useRef<HTMLButtonElement>(null);
+  const abortActions = useRef<HTMLDivElement | null>(null);
+  const returnFocus = useRef(false);
+  // React detaches the ref before removing the focused button or its dialog.
+  const trackAbortActions = useCallback((node: HTMLDivElement | null) => {
+    returnFocus.current = !node && !!abortActions.current?.contains(document.activeElement);
+    abortActions.current = node;
+  }, []);
   useLayoutEffect(() => {
-    if (awaitingVerdict && confirmAbort && !checking) {
-      setConfirmAbort(false);
-      if (document.activeElement === document.body) statusButton.current?.focus({preventScroll:true});
-    }
-  }, [awaitingVerdict, confirmAbort, checking]);
+    if (!awaitingVerdict || checking) return;
+    setConfirmAbort(false);
+    if (returnFocus.current && document.activeElement === document.body) statusButton.current?.focus({preventScroll:true});
+    returnFocus.current = false;
+  }, [awaitingVerdict, checking]);
   const checkStatus = async () => {
     if (checking || !awaitingResult || pendingActionRef.current !== null) return;
     setChecking(true);
@@ -511,7 +518,7 @@ export default function DuelFinishScreen({
             {status === 'abandoned' ? 'ABGEBROCHEN · ZUR KARTE »' : 'ZUR KARTE »'}
           </button>
         ) : awaitingVerdict ? null : (
-          <div className="race-arcade-finish-actions">
+          <div ref={trackAbortActions} className="race-arcade-finish-actions">
             {confirmAbort ? (
               <div className="race-arcade-confirm" role="alertdialog" aria-label="Warten auf Gegner abbrechen">
                 <p>DUELL FÜR BEIDE ABBRECHEN? Bisherige Zeiten werden nicht gewertet.</p>

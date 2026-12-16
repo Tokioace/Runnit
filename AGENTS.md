@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V272
+Stand 15.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V274
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V274 [Rückweg und Fokus](docs/street-qa.md#rückweg-und-fokus-ab-v274). Vor Freigabe den vollständigen Browserlauf mit verspätetem Sensorstart, erneutem Zurück nach Stoppfehler und 100 m bei großer Schrift sowie die Prüfung auf iOS nachweisen.
+- V273 [GPS-Feldtest](docs/street-qa.md#gps-feldtest-ab-v273) mit Vergleich am Rückweg von 003, ohne Messung beim Öffnen. V272 bei `1822371a` mit sechs erfolgreichen PR-Prüfungen.
 - V272 [Knappe Zeiten](docs/street-qa.md#knappe-zeiten-ab-v272) mit unsortiert gelieferten Rängen im regulären Einstieg geprüft. Der nächste unsignierte Simulatorlauf muss die getrennten Bildpakete belegen.
 - V271 [Sensoransicht](docs/street-qa.md#sensoransicht-ab-v271) im Browser mit nachgebildeter Brücke geprüft. V270 bei `dcb1a1ae` mit sechs erfolgreichen PR-Prüfungen. Kein neuer Apple-Upload.
 - V270 [Rekorde und Woche](docs/street-qa.md#rekorde-und-woche-ab-v270) ersetzen die violetten Frames 067 und 111 auch über alte Links. Die Funktionen und historischen Daten erhalten. Weitere Nebenansichten im regulären Einstieg auf abweichende Gestaltung prüfen.

@@ -57,6 +57,11 @@ try{
       return route.fulfill({contentType:'text/javascript',body})
     })
     const done=Promise.withResolvers()
+    const pendingStart=Promise.withResolvers()
+    const pendingStop=Promise.withResolvers()
+    const probeCalls=[]
+    let localRun
+    let delayStart=false, delayStop=false, rejectStop=false, runCount=0
     await page.exposeFunction('qaBridge',async(plugin,method,options)=>{
       try{
         if(plugin==='RunnitHaptics'){
@@ -69,10 +74,34 @@ try{
             if(phase==='upgrade')return {ready:true,upgrade951:true}
             return {ready:false,account:phase}
           }
-          assert.equal(method,'startProbe')
           assert.equal(phase,'upgrade')
-          assert.equal(steps.at(-1),'home')
-          return {status:'permission-denied'}
+          if(steps.at(-1)==='home'){
+            assert.equal(method,'startProbe')
+            return {status:'permission-denied'}
+          }
+          assert.equal(steps.at(-1),'denied')
+          if(method==='startProbe'){
+            assert.ok(!localRun)
+            probeCalls.push(method)
+            if(delayStart)await pendingStart.promise
+            localRun={runId:'00000000-0000-4000-8000-00000000000'+(++runCount),
+              status:'running',elapsedMs:1000,gpsFixes:1,rejectedFixes:0,accuracyM:3,
+              motionSamples:50,motionGaps:0,motionAvailable:true}
+            return localRun
+          }
+          assert.equal(options.runId,localRun.runId)
+          if(method==='readProbe')return localRun
+          assert.equal(method,'stopProbe')
+          probeCalls.push(method)
+          if(delayStop){
+            delayStop=false
+            await pendingStop.promise
+            return localRun // Invalid acknowledgement, still running.
+          }
+          if(rejectStop){rejectStop=false;return localRun}
+          const result={...localRun,status:'stopped'}
+          localRun=undefined
+          return result
         }
         assert.equal(plugin,'RunnitSessionVault')
         if(method!=='previewSmokeComplete'){
@@ -139,6 +168,7 @@ try{
         if(steps.length===expected.length)done.resolve()
         return label==='home'?{checkDeniedLocation:true}:{}
       }catch(error){
+        errors++
         done.reject(error)
         throw Error('Bridge assertion failed')
       }
@@ -172,6 +202,137 @@ try{
                 (item.matches(':disabled') || item.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))
             })), 'Sensor actions outside the viewport at '+width)
         }
+        // Return through the real native link, with a stub for browser GPS.
+        // No API call is allowed before explicit preparation. Retain the old
+        // callbacks so a late fix can be delivered after watch retirement.
+        await page.evaluate(()=>{
+          const field={watches:[],cleared:[]}
+          window.qaField=field
+          Object.defineProperty(navigator,'geolocation',{value:{
+            watchPosition(ok,fail){return field.watches.push({ok,fail})-1},
+            clearWatch(id){field.cleared.push(id)}
+          }})
+        })
+        await probe.getByRole('link',{name:/GPS-Feldtest/}).click()
+        const field=page.locator('main')
+        const distance=field.locator('#gps-distance')
+        await distance.waitFor()
+        const watch=()=>page.evaluate(()=>[window.qaField.watches.length,...window.qaField.cleared])
+        const prepare=field.getByRole('button',{name:'GPS vorbereiten',exact:true})
+        const captureField=async name=>{
+          for(const [width,height] of [[402,874],[320,568],[440,956],[844,390],[390,844]]){
+            if(width===320)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+            await page.setViewportSize({width,height})
+            await page.evaluate(async()=>{
+              await document.fonts.ready
+              await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+            })
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+            assert.ok(await field.evaluate(el=>{
+              const controls=el.querySelectorAll('.field-start .aero-cta, #gps-distance, [role=status], a[href="/native-sensors"]')
+              return controls.length===4 && [...controls].every(item=>{
+                const r=item.getBoundingClientRect()
+                return r.height>=(item.matches('[role=status]')?1:44) && r.top>=0 && r.bottom<=innerHeight &&
+                  item.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+              })
+            }), 'Field test controls clipped at '+width)
+            await page.screenshot({path:resolve(out,'field-'+name+'-'+width+'.png')})
+          }
+          await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:62,bottom:34,left:0,right:0}})
+        }
+        assert.deepEqual(await distance.locator('option').evaluateAll(options=>options.map(o=>o.value)),['50','60','100'])
+        await distance.selectOption('60')
+        await captureField('idle')
+        assert.deepEqual(await watch(),[0])
+        await prepare.click()
+        await page.evaluate(()=>window.qaField.watches[0].fail({code:1}))
+        await field.getByRole('status').filter({hasText:'Standortzugriff verweigert'}).waitFor()
+        assert.deepEqual(await watch(),[1,0])
+        assert.equal(await distance.inputValue(),'60')
+        await captureField('denied')
+        await page.emulateMedia({reducedMotion:'reduce'})
+        await page.evaluate(()=>document.documentElement.style.fontSize='125%')
+        await page.setViewportSize({width:320,height:568})
+        await distance.selectOption('100')
+        await page.screenshot({path:resolve(out,'field-large.png'),fullPage:true})
+        await distance.selectOption('60')
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
+        await page.setViewportSize({width:402,height:874})
+        await prepare.click()
+        const fix=i=>page.evaluate(index=>window.qaField.watches[index].ok({
+          timestamp:Date.now(),coords:{latitude:48,longitude:10,accuracy:4,speed:null}
+        }),i)
+        await fix(0)
+        const start=field.getByRole('button',{name:'Jetzt Testlauf starten'})
+        assert.equal(await start.count(),0)
+        await fix(1)
+        const accuracy=field.getByText(/Geschätzte Genauigkeit am Start/)
+        await accuracy.waitFor()
+        await start.waitFor({state:'detached',timeout:6500})
+        assert.equal(await accuracy.count(),0)
+        assert.deepEqual(await watch(),[2,0])
+        await fix(1)
+        await start.click()
+        await field.getByRole('button',{name:'Test abbrechen'}).waitFor()
+        assert.equal(await field.locator('a[href="/native-sensors"]').count(),0)
+        await field.getByRole('button',{name:'Test abbrechen'}).click()
+        assert.deepEqual(await watch(),[2,0,1])
+        await field.getByText(/Beim Wechsel gehen die Messwerte/).waitFor()
+        assert.equal(await field.locator('a[href="/native-sensors"]').count(),1)
+        const download=page.waitForEvent('download')
+        await field.getByRole('button',{name:/Testbericht speichern/}).click()
+        const exported=JSON.parse(await readFile(await (await download).path(),'utf8'))
+        assert.equal(exported.stopReason,'manual')
+        assert.equal(exported.durationSeconds,null)
+        assert.doesNotMatch(JSON.stringify(exported),/latitude|longitude|coords|trackPoints/i)
+        await field.getByRole('button',{name:/Zurücksetzen/}).click()
+        await prepare.click()
+        await field.locator('a[href="/native-sensors"]').click()
+        await probe.waitFor()
+        await fix(2)
+        assert.deepEqual(await watch(),[3,0,1,2])
+        assert.match(await probe.getByRole('status').innerText(),/Bereit für/)
+        console.log('field test navigation, expiry, retry, cancellation, export and watch cleanup ok')
+        const activate=probe.getByRole('button',{name:'Sensortest starten'})
+        const back=probe.getByRole('link',{name:/GPS-Feldtest/})
+        const status=probe.getByRole('status')
+        await activate.click()
+        await probe.locator('#native-target').waitFor()
+        await page.screenshot({path:resolve(out,'probe-active.png')})
+        delayStop=true
+        await back.click()
+        await status.filter({hasText:'wird beendet'}).waitFor()
+        assert.ok(await activate.isDisabled())
+        assert.ok(await probe.getByRole('button',{name:'Beenden'}).isDisabled())
+        await back.dispatchEvent('click')
+        pendingStop.resolve()
+        await status.filter({hasText:'Stopp nicht bestätigt'}).waitFor()
+        assert.equal(await probe.locator('dl').count(),0)
+        assert.ok(await activate.isDisabled())
+        await page.screenshot({path:resolve(out,'probe-stop-retry.png')})
+        await probe.getByRole('button',{name:'Stopp erneut versuchen'}).click()
+        await status.filter({hasText:'Sensortest beendet.'}).waitFor()
+        rejectStop=true
+        await activate.click()
+        await probe.locator('#native-target').waitFor()
+        await back.click()
+        await status.filter({hasText:'Stopp nicht bestätigt'}).waitFor()
+        await back.click()
+        await distance.waitFor()
+        assert.deepEqual(probeCalls,['startProbe','stopProbe','stopProbe','startProbe','stopProbe','stopProbe'])
+        assert.equal(localRun,undefined)
+        await field.locator('a[href="/native-sensors"]').click()
+        delayStart=true
+        await activate.click()
+        await back.click()
+        await status.filter({hasText:'Start wird abgebrochen'}).waitFor()
+        pendingStart.resolve()
+        await distance.waitFor()
+        assert.deepEqual(probeCalls.slice(6),['startProbe','stopProbe'])
+        assert.equal(localRun,undefined)
+        assert.deepEqual(await watch(),[3,0,1,2])
+        console.log('native return, deferred stop, invalid acknowledgement and explicit retry ok')
       }
       if(phase==='verify'){
         // Separate browser-only check after the verify marker, before restart.

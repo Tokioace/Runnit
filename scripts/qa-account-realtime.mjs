@@ -345,6 +345,24 @@ try{
     resultsOffline=false
     await refresh.click()
     await waiting.getByRole('alert').waitFor({state:'detached'})
+    // A second time retires the closed abort action too. Only transfer
+    // keyboard focus if it was still on that action at removal.
+    for(const keepFocus of [false,true]){
+      await waiting.locator('.duel-status button:enabled').waitFor()
+      await abort.focus()
+      assert.ok(await abort.evaluate(el=>el===document.activeElement))
+      if(!keepFocus)await abort.blur()
+      haveOpponent=true
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await waiting.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
+      assert.equal(await abort.count(),0)
+      assert.ok(await refresh.evaluate((el,transfer)=>document.activeElement===(transfer?el:document.body),keepFocus))
+      assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
+      // Restore the original synthetic finish in a fresh result view.
+      haveOpponent=false
+      await page.reload({waitUntil:'domcontentloaded'})
+      await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    }
     await abort.click()
     await waiting.getByRole('alertdialog').waitFor()
     await waiting.getByRole('button',{name:'NEIN'}).focus()

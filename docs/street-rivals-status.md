@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V272 · Sensordiagnose und knappe Zeiten · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 15. Dezember 2026 · V274 · GPS-Feldtest, Sensorstopp und 1v1-Fokus · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V272
+## Aktueller Prüfstand V274
+
+[GPS-Feldtest](street-qa.md#gps-feldtest-ab-v273) mit kompakter Vorbereitung und Hinweis vor Verlust lokaler Werte. [Rückweg und Fokus](street-qa.md#rückweg-und-fokus-ab-v274) mit expliziter Stoppbestätigung und Wiederholungsmöglichkeit. Der 1v1-Browsertest ist erfolgreich. Die letzten zwei Rückwegfälle und die große Schrift mit 100 m im PR-Browserlauf nachprüfen. Sechs erfolgreiche PR-Prüfungen bei `1822371a` für V272. Die letzte bestätigte unsignierte Simulatorprobe bleibt V268. Keine Geräte- oder TestFlight-Freigabe.
+
+## V272
 
 [Rekorde](street-qa.md#knappe-zeiten-ab-v272) unterscheiden knappe Zeiten und kennzeichnen den Umfang der persönlichen Bilanz. Sechs erfolgreiche PR-Prüfungen bei `dcb1a1ae` für V270.
 
