@@ -1,3 +1,4 @@
+import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -104,9 +105,15 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
     assert.equal(ms,15000);
     return withRequestDeadline(fn,5,parent);
    };
-   new Function('useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
-    fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
+   // A retired session's unfinished save must not block a new guest board.
+   const session=new AbortController();
+   const hold=Promise.withResolvers();
+   const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
+   if(!userId)session.abort();
+   new Function('pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows',body)(
+    pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
+   hold.resolve();await pending;
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();
    if(outcome==='success')for(const request of requests)request.resolve({data:request.kind==='consent'?{leaderboard_opt_in:true}:[],error:null});
    await new Promise(resolve=>setTimeout(resolve,20));
@@ -208,8 +215,8 @@ test('ranking consent distinguishes explicit false from unknown and never applie
    const supabase={from:table=>({select:column=>({eq:(key,id)=>({abortSignal:signal=>({maybeSingle:()=>{
     reads.push({table,column,key,id,signal});return promise;
    }})})})})};
-   new Function('useEffect','userId','setConsentResult','supabase','withRequestDeadline','consentKey',body)(
-    fn=>{cleanup=fn();},'A',v=>updates.push(v),supabase,fn=>fn({}),'A:1');
+   new Function('pendingConsentWrite','sessionSignal','useEffect','userId','setConsentResult','supabase','withRequestDeadline','consentKey',body)(
+    pendingConsentWrite,undefined,fn=>{cleanup=fn();},'A',v=>updates.push(v),supabase,fn=>fn({}),'A:1');
    assert.equal(reads.length,1);assert.equal(reads[0].id,'A');
    if(retired)cleanup();
    resolve({data,error});for(let i=0;i<8;i++)await Promise.resolve();

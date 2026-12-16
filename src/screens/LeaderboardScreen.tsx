@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Crown, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
 import { boardClock, Screen } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
-import { rankingPrivacy } from '../lib/rankingPrivacy';
+import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/accountRankings.css';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
@@ -231,6 +231,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   const controller=new AbortController();
   async function load(){
    try {
+    const pending=userId && pendingConsentWrite(sessionSignal);
+    if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
     if(tab==='ladder'&&eloEnabled){
      const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
@@ -268,20 +270,22 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
- },[tab,metric,distance,boardKey]);
+ },[tab,metric,distance,boardKey,sessionSignal]);
  useEffect(()=>{
   if(!userId){setConsentResult(null);return;}
   let active=true;setConsentResult(null);
   const controller=new AbortController();
   async function loadConsent(){
    try{
+    const pending=pendingConsentWrite(sessionSignal);
+    if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
     const {data,error}=await withRequestDeadline(signal=>supabase.from('users').select('leaderboard_opt_in').eq('id',userId!).abortSignal(signal).maybeSingle(),15000,controller.signal);
     if(active)setConsentResult({key:consentKey,value:error||typeof data?.leaderboard_opt_in!=='boolean'?null:data.leaderboard_opt_in});
    }catch{if(active)setConsentResult({key:consentKey,value:null});}
   }
   void loadConsent();
   return()=>{active=false;controller.abort();};
- },[userId,consentKey]);
+ },[userId,consentKey,sessionSignal]);
  useEffect(()=>{
   return subscribeVisibleRefresh(refresh, window, document);
  },[userId,refresh]);

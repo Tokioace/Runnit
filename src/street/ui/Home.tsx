@@ -145,7 +145,7 @@ function homeStandings({scores,mine}:Board,userId?:string){
   return {scores:[scores[0],rival===scores[0]?scores[1]:rival,mine],mine,rival};
 }
 
-type BoardLoader=(userId:string|undefined,distance:SprintDistance,signal:AbortSignal)=>Promise<Board>;
+type BoardLoader=(userId:string|undefined,distance:SprintDistance,signal:AbortSignal,session?:AbortSignal)=>Promise<Board>;
 const previewBoard:BoardLoader=async(userId,distance,signal)=>{
   return userId
         ? await api<Board>('social.board',{distance,scope:'global',season:false},signal)
@@ -178,7 +178,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
   useEffect(()=>{
     const controller=new AbortController();
     const update=createFinishRefresh(async()=>{
-      const response = await load(userId,distance,controller.signal);
+      const response = await load(userId,distance,controller.signal,sessionSignal);
       if(!controller.signal.aborted){
         setResult({distance,board:homeStandings(response,userId)});
       }
@@ -187,7 +187,7 @@ function Standings({userId,distance,load,account,sessionSignal}:HomeProps & {dis
     const close=subscribeVisibleRefresh(read,window,document);
     read();
     return ()=>{close();update.close();controller.abort();};
-  },[userId,distance,attempt,load]);
+  },[userId,distance,attempt,load,sessionSignal]);
   const clock=boardClock(scores??[]);
   const mine=board?.mine;
   const rival=board?.rival;

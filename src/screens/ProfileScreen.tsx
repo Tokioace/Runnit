@@ -2,7 +2,7 @@ import { profilePerformance, isMissingGhostAccelerationRead, type Performance, t
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Screen } from '../street/social/RankingUI';
-import { privacyReturn } from '../lib/rankingPrivacy';
+import { pendingConsentWrite, privacyReturn, withConsentWrite } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/rankingPrivacy.css';
 import {
@@ -671,6 +671,11 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
     const controller = new AbortController();
     setOptedIn(null); setConsentLoading(true); setConsentError('');
     void (async () => {
+      const pending = pendingConsentWrite(user.sessionSignal);
+      if (pending) {
+        await pending;
+        if (!read.current() || controller.signal.aborted || user.sessionSignal?.aborted) return;
+      }
       const consent = await withRequestDeadline(signal => supabase.from('users').select('id,leaderboard_opt_in').eq('id', user.id).abortSignal(signal).maybeSingle(), 15000, controller.signal);
       if (!read.current()) return;
       if (consent.error || consent.data?.id !== user.id || typeof consent.data?.leaderboard_opt_in !== 'boolean') {
@@ -695,9 +700,9 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
     setConsentSaving(true); setConsentError('');
     try {
       const assertCurrent = beginAccountMutation();
-      const { data, error: updateError } = await withRequestDeadline(signal => supabase.from('users')
+      const { data, error: updateError } = await withConsentWrite(user.sessionSignal, () => withRequestDeadline(signal => supabase.from('users')
         .update({ leaderboard_opt_in: next }).eq('id', user.id)
-        .select('id,leaderboard_opt_in').abortSignal(signal).single(), 15000, user.sessionSignal);
+        .select('id,leaderboard_opt_in').abortSignal(signal).single(), 15000, user.sessionSignal));
       if (!write.current()) return;
       assertCurrent();
       if (updateError || data?.id !== user.id || data?.leaderboard_opt_in !== next) throw updateError || new Error('not confirmed');

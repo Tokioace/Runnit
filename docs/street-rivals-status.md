@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V280 · Creator und Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V281 · Ranglistenfreigabe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V280
+## Aktueller Prüfstand V281
+
+Wer während einer Änderung der Sichtbarkeit die Seite wechselt, kann die Freigabe erst nach einer neuen Abfrage wieder umschalten. Auch die öffentlichen Listen auf Home, bei Rekorden und in der Rangliste warten in derselben Sitzung auf das Ende des Schreibversuchs. Eine andere Sitzung und die Gastansicht bleiben unabhängig. [Reproduzierbarer Test](street-qa.md#freigabe-beim-seitenwechsel-ab-v281) mit verzögerter Antwort und synthetischen Konten.
+
+## V280
 
 [Creator im Vergleich](review/v280-creator.webp). Die Modellauswahl ist im Hochformat größer. Beide Hände haben einzeln gebeugte Finger und einen abgewinkelten Daumen. Beim Zurückwechseln zwischen zwei Outfits kann der Creator die zuletzt berechneten Modellflächen verwenden. Der zusätzliche Speicher ist begrenzt und wird beim Beenden freigegeben. Die Bewertung am realen iPhone steht aus.
 

@@ -1,3 +1,4 @@
+import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -174,8 +175,8 @@ test('profile consent save confirms both owner and value and leaves uncertain re
   const supabase={from:table=>({update:payload=>({eq:(key,id)=>({select:columns=>({abortSignal:signal=>({single:async()=>{
    calls.push({table,payload,key,id,columns});return {data,error};
   }})})})})})};
-  const save=new Function('user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
-   {id:'A'},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
+  const save=new Function('withConsentWrite','user','consentSaving','consentLoading','optedIn','setConsentSaving','setConsentError','setOptedIn','beginAccountMutation','supabase','consentRequests','withRequestDeadline',body+'\nreturn saveConsent;')(
+   withConsentWrite,{id:'A',sessionSignal:new AbortController().signal},false,false,prior,v=>{saving=v;},v=>{message=v;},v=>{value=v;},()=>()=>{},supabase,{current:gate},withRequestDeadline);
   await save(!prior);
   assert.equal(value,expected);assert.equal(saving,false);
   assert.equal(calls.length,prior===null?0:1);
@@ -202,8 +203,8 @@ test('privacy loads on entry, clears stale consent before paint and never touche
    calls.push({table,columns,key,id,signal});return new Promise(resolve=>pending.push(resolve));
   }})})})})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  const launch=(pane='privacy')=>{let cleanup;new Function('useLayoutEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision','pane',body)(
-   fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0,pane);return cleanup;};
+  const launch=(pane='privacy')=>{let cleanup;new Function('pendingConsentWrite','useLayoutEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision','pane',body)(
+   pendingConsentWrite,fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0,pane);return cleanup;};
   if(scenario==='reopen'){
    launch(null);launch('account');
    assert.equal(calls.length,0);

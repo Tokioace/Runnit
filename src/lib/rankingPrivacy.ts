@@ -17,3 +17,25 @@ export function privacyReturn(query:URLSearchParams) {
   }
   return {href:'/leaderboard?distance='+distance, label:'Zur Rangliste · '+distance+' m'};
 }
+
+// Navigation can unmount the saving screen before Supabase answers. Share only
+// the lifetime of the bounded write, never its result or the runner's identity.
+const writes = new WeakMap<AbortSignal, Promise<void>>();
+
+export function pendingConsentWrite(session?: AbortSignal) {
+  return session && writes.get(session);
+}
+
+export async function withConsentWrite<T>(session: AbortSignal | undefined, update: () => Promise<T>): Promise<T> {
+  if (!session) return update();
+  if (session.aborted || writes.has(session)) throw new Error('Consent change unavailable');
+  let release!: () => void;
+  const done = new Promise<void>(resolve => { release = resolve; });
+  writes.set(session, done);
+  try {
+    return await update();
+  } finally {
+    writes.delete(session);
+    release();
+  }
+}

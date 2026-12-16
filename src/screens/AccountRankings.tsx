@@ -45,7 +45,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         <Link to={'/login?next='+encodeURIComponent('/leaderboard?distance='+distance)}>Anmelden</Link>}
       <Link to={'/map?distance='+distance}><Swords size={17} aria-hidden/>1v1</Link>
     </div>
-    <Results key={JSON.stringify([viewer,distance])} viewer={viewer} distance={distance} selected={selected}
+    <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{
         if (!viewer || !sessionSignal || sessionSignal.aborted) return;
         // Keep the current response and focus. Replace only this history entry.
@@ -57,8 +57,8 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   </Screen>;
 }
 
-function Results({viewer,distance,selected,remember}:{
-  viewer?:string;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
+function Results({viewer,sessionSignal,distance,selected,remember}:{
+  viewer?:string;sessionSignal?:AbortSignal;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
 }) {
   const [board,setBoard] = useState<PublicStandings|null>();
   const [attempt,retry] = useState(0);
@@ -69,13 +69,13 @@ function Results({viewer,distance,selected,remember}:{
     const controller = new AbortController();
     const refresh = ()=>{ controller.abort(); setBoard(undefined); retry(n=>n+1); };
     const close = subscribeVisibleRefresh(refresh,window,document);
-    loadRankings(viewer,distance,controller.signal).then(result=>{
+    loadRankings(viewer,distance,controller.signal,sessionSignal).then(result=>{
       if (!controller.signal.aborted) setBoard(result);
     },()=>{
       if (!controller.signal.aborted) setBoard(null);
     });
     return ()=>{close();controller.abort();};
-  },[viewer,distance,attempt]);
+  },[viewer,distance,attempt,sessionSignal]);
   useEffect(()=>{
     if (!focusTicket.current || focusTicket.current!==state?.rankingTicket) return;
     focusTicket.current=undefined;

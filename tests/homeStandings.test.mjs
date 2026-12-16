@@ -1,3 +1,4 @@
+import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHomeStandingsLoader, createAccountRankingsLoader, rankedOpponent } from '../src/db/homeStandings.ts'
@@ -105,4 +106,42 @@ test('retiring a ranking rejects a late response even when transport ignores abo
   controller.abort()
   finish({data:[leader]})
   await assert.rejects(request,/aborted/)
+})
+
+test('a pending opt-out delays both boards only for the current session, even across navigation',async()=>{
+  for(const loader of [createHomeStandingsLoader,createAccountRankingsLoader]){
+    const {calls,load,signal}=setup({data:[leader]},loader)
+    const session=new AbortController().signal
+    const leaving=new AbortController()
+    const {resolve,promise}=Promise.withResolvers()
+    const saving=withConsentWrite(session,()=>promise)
+    const first=load('one',50,leaving.signal,session)
+    const next=load('one',60,signal,session)
+    leaving.abort()
+    assert.equal(calls.length,0)
+    await load('two',100,signal,new AbortController().signal)
+    assert.equal(calls.length,1)
+    resolve()
+    await saving
+    await assert.rejects(first,/aborted/)
+    await next
+    assert.deepEqual(calls.map(c=>c.args.p_distance_m),[100,60])
+    assert.equal(pendingConsentWrite(session),undefined)
+  }
+})
+
+test('an uncertain change releases readers without sharing a result or allowing competing writes',async()=>{
+  const session=new AbortController()
+  const {reject,promise}=Promise.withResolvers()
+  const saving=withConsentWrite(session.signal,()=>promise)
+  const pending=pendingConsentWrite(session.signal)
+  assert.ok(pending)
+  await assert.rejects(withConsentWrite(session.signal,()=>assert.fail()),/unavailable/)
+  reject(Error('timeout'))
+  await assert.rejects(saving,/timeout/)
+  assert.equal(await pending,undefined)
+  assert.equal(pendingConsentWrite(session.signal),undefined)
+  assert.equal(await withConsentWrite(session.signal,async()=>true),true)
+  session.abort()
+  await assert.rejects(withConsentWrite(session.signal,()=>assert.fail()),/unavailable/)
 })

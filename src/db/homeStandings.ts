@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertLeaderboardRows } from '../lib/leaderboardSnapshot.ts';
+import { pendingConsentWrite } from '../lib/rankingPrivacy.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts';
 
@@ -18,8 +19,13 @@ export function createAccountRankingsLoader(supabase: PublicClient) {
 }
 
 function createStandingsLoader(supabase: PublicClient, limit:3|100) {
-  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal):Promise<PublicStandings> => {
+  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal, session?:AbortSignal):Promise<PublicStandings> => {
     if (!isSprintDistance(distance)) throw Error('Ungültige Sprintdistanz.');
+    const pending = userId && pendingConsentWrite(session);
+    if (pending) {
+      await pending;
+      if (session?.aborted) throw Error('Sitzung beendet.');
+    }
     const {data,error} = await withRequestDeadline(request =>
       supabase.rpc('list_beta_runnit_records', {p_metric:'times',p_distance_m:distance,p_limit:limit})
         .abortSignal(request), 15000, signal);

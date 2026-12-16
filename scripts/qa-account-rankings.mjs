@@ -40,7 +40,7 @@ const distances = []
 let viewer = owner
 let listed=true, mismatch=false
 const changes=[]
-let holdFifty = null
+let holdFifty = null, holdConsent = null, consentReads = 0
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -62,12 +62,16 @@ try {
         assert.equal(url.searchParams.get('id'),'eq.'+owner.user.id)
         assert.equal(url.searchParams.get('select'),'id,leaderboard_opt_in')
         changes.push(data.leaderboard_opt_in)
+        if(holdConsent)await holdConsent.promise
         if(!mismatch)listed=data.leaderboard_opt_in
         return route.fulfill({json:{id:mismatch?sky.user.id:owner.user.id,...data}})
       }
       if(viewer&&req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
-        if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:listed}]})
+        if(path==='/rest/v1/users'){
+          if(url.searchParams.get('select')==='id,leaderboard_opt_in')consentReads++
+          return route.fulfill({json:[{id:owner.user.id,leaderboard_opt_in:listed}]})
+        }
         if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(owner.user.id))return route.fulfill({json:[]})
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
           url.searchParams.get('user_id')==='eq.'+owner.user.id)return route.fulfill({json:[]})
@@ -217,8 +221,27 @@ try {
   assert.equal(await toggle.isChecked(),true)
   assert.deepEqual(changes,[])
   await capture('ranking-consent')
-  await toggle.click()
+  // Leave the screen with a pending opt-out. Reopening must not issue an
+  // early GET that could confirm the previous setting or enable a second PATCH.
+  holdConsent=Promise.withResolvers()
+  const before=consentReads, priorBoards=distances.length
+  try {
+    const patch=page.waitForRequest(req=>req.method()==='PATCH' && new URL(req.url()).pathname==='/rest/v1/users')
+    await toggle.click()
+    await patch
+    await privacy.getByText('Wird gespeichert …',{exact:true}).waitFor()
+    await privacy.getByText('Zur Rangliste · 60 m').click()
+    await board.locator('.soc-rank-loading').waitFor()
+    await board.getByRole('link',{name:'Freigaben',exact:true}).click()
+    await toggle.waitFor()
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    assert.equal(distances.length,priorBoards,'Board read raced an outstanding privacy change')
+    assert.equal(consentReads,before,'Read raced an outstanding privacy change')
+    assert.ok(await toggle.isDisabled(),'Consent control must wait for the pending write')
+    assert.deepEqual(changes,[false])
+  } finally {holdConsent.resolve();holdConsent=null}
   await privacy.getByText('Privat',{exact:true}).waitFor()
+  assert.equal(consentReads,before+1)
   assert.equal(await toggle.isChecked(),false)
   await capture('ranking-private')
   mismatch=true
