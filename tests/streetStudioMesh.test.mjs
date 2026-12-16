@@ -181,3 +181,22 @@ test('wide leg panels meet at the waist and keep their logo in live geometry and
     }
   }
 });
+
+test('the hairline shadow follows the cap, closes behind the head and clears the eyes',()=>{
+  for(const sample of [undefined,'face']){
+    const {vertices}=tailor(initialLook,sample);
+    const rear=[],front=[];
+    for(let i=0;i<vertices.length;i+=stride){
+      if(vertices[i+11]%16!==1)continue;
+      const u=vertices[i+9],v=vertices[i+10],light=vertices[i+6];
+      assert.ok(light>=0&&light<=1);
+      if(u===0)rear.push(light);
+      if(u===1)assert.equal(light,rear.at(-1));
+      if(u===.5)front.push(light);
+      if(v>.4&&v<.83&&Math.abs(u-.5)<.24)assert.equal(light,1);
+    }
+    assert.ok(front.length&&front.length===rear.length);
+    assert.ok(front.some(v=>v>0&&v<1));
+    assert.ok(front.findIndex(v=>v===1)<rear.findIndex(v=>v===1));
+  }
+});

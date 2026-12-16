@@ -306,6 +306,14 @@ void main(){
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
   c+=edge*(skin?.32+.29*rim:hair?.31+.13*rim:finish==11?.35:.94)*occlusion;
   if(finish==1){
+    // Soften the join to the hair cap and resolve the fine roots only
+    // at close range. The small variation stays on the scalp as it turns.
+    float strand=uv.x*187.+uv.y*17.*sin(uv.x*14.);
+    float detail=1.-smoothstep(.18,.62,fwidth(strand));
+    float tuft=sin(uv.x*191.+uv.y*22.);
+    float grain=sin(6.283*strand+tuft)*sin(uv.x*477.+uv.y*28.);
+    float root=cloth.r+.028*tuft+.042*detail*grain;
+    c*=.63+.37*smoothstep(.16,.69,root);
     float under=(1.-smoothstep(154.,159.,place.y))*(1.-smoothstep(-.48,.15,N.y));
     c*=1.-.28*under;
   }

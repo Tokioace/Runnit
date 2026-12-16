@@ -107,7 +107,7 @@ export function creatorGeometry(look) {
     // Reproduce the vertex shader's hair-to-skin blend in sRGB before
     // converting to linear COLOR_0. Atlas texels carry their own colour.
     const fade = finish === 11
-      ? smoothstep(.57, 1, t) * (.15 + .39 * (1 - smoothstep(1.67, 1.74, v[p + 1]))) : 0;
+      ? smoothstep(.62, 1, t) * (.32 + .36 * (1 - smoothstep(1.67, 1.74, v[p + 1]))) : 0;
     for (let k = 0; k < 3; k++) {
       positions[dest * 3 + k] = v[p + k];
       normals[dest * 3 + k] = v[p + 3 + k] / length;

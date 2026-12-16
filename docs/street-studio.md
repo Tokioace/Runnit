@@ -108,3 +108,9 @@ Schmalere Strähnen, weichere Lichtreflexe, neu modellierte Schläfen, Nacken, L
 Die Kamera der Live-Porträtansicht zeigt weniger freie Decke. In kurzen Ansichten begrenzt die Höhe der Frisuren die Annäherung. Die gespeicherten Ausschnitte bleiben unverändert. Der Schalter „Brille“ blendet das Visier nur zur Inspektion aus. Die synthetische Browserprüfung erfasst zusätzlich 320 × 568 Pixel und den Top Knot.
 
 Die 39 ausgetauschten Vorschaubilder belegen 343.572 statt 610.256 Byte. Persönliche Bilder bleiben im jeweiligen lokalen Konto. Bei der alten Fassung ohne Modellnummer müssen alle elf Merkmale des Looks und des zugehörigen Bildes übereinstimmen. Die App übernimmt bei diesem Vergleich Modell 0. Erst eine bewusste Speicherung des Looks erneuert das Bild.
+
+## V293 · Stirn und Haaransatz
+
+[Vorher und nachher](review/v293-hairline.webp), links V292 und rechts V293. Beide Vergleichsseiten im separaten OpenGL-ES-Renderer mit demselben Winkel aufgenommen. Die Augenpartie bleibt erhalten, der Rand oberhalb der Brauen geht bogenförmig in die Haut über. Die beiden lokalen Gesichtstexturen belegen zusammen 472.452 Byte bei unveränderter Auflösung. Im Creator berechnet das Modell den Abstand zur Haarlinie einmal je Spalte und legt ihn in einem freien Farbkanal ab. Dadurch kann der Shader die Wurzeln an der Stirn und den Schläfen abdunkeln, ohne eine weitere Textur zu laden. Die feinen Strukturen verblassen in der verkleinerten Darstellung. Die Geometrieprüfung vergleicht Stirn und Nacken, die hintere Naht und die freie Augenpartie im Katalog und im großen Modell.
+
+Der GLB-Export der kurz geschorenen Seiten übernimmt wieder die aktuellen Mischwerte zwischen Haar- und Hautfarbe. Beim Export bleibt die Hauttextur selbst ungetönt. Der lokale Lichtübergang des Creator-Shaders ist weiterhin nur im Studio sichtbar.

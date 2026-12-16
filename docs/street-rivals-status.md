@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V292 · Augen und Porträts · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V293 · Haaransatz · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V292
+## Aktueller Prüfstand V293
+
+[Creator V291 und V292](review/v292-creator.webp) bei gleicher Breite in Chromium, jeweils links vor und rechts nach der Änderung. Der neue Ausschnitt nutzt mehr Raum, die drei Miniaturen je Modell tragen die zugehörigen Gesichter. [320 × 568 Pixel](review/v292-compact.webp) mit Brillenschalter, Zöpfen und Top Knot. Der Knoten verschwindet in der frontalen Ansicht hinter dem Kopf. Die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49908650864) lief mit synthetischen Konten und reduzierter Bewegung. Die separate [Stirnkorrektur](street-studio.md#v293--stirn-und-haaransatz) wurde mit den Produktionsshadern kontrolliert.
+
+## V292
 
 [Creator in Chromium vor V292](review/v291-creator.webp) mit allen sechs Gesichtern. Die neutralen Miniaturen von Gesicht, Haar und Extras zeigten beim ersten Öffnen noch alte Gesichter. 32 Miniaturen und sieben Stadtporträts stammen jetzt aus dem [geprüften V291-Export](https://github.com/Tokioace/Runnit/actions/runs/49905511825). Beide SQL-Jobs liefen mit festen Image-Digests [erfolgreich](https://github.com/Tokioace/Runnit/actions/runs/49905511685). [Blinzeln, Brillenschalter und Kamera](street-studio.md#v292--augen-und-porträts) in normaler und kompakter Ansicht prüfen. Der Profiltest deckt auch gespeicherte Bilder vor Einführung des zweiten Modells ab.
 

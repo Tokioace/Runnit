@@ -139,6 +139,10 @@ export function tailor(kit:Look, sample?:Sample):Model {
     const start=vertices.length/stride, width=m+1;
     const hex=typeof color==="string"?parseInt(color.slice(1),16):0;
     const r=typeof color==="number"?color:(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
+    // Save the distance to the actual hairline in the face's unused red
+    // channel. Compute one height per column, before the head pose and jaw lift.
+    const roots=finish===face?Array.from({length:width},(_,j)=>
+      168.5+11.35*cos(.01+.982*hairline(limit*(2*j/m-1)))):undefined;
     const points:Point[]=[];
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++)points.push(pose(fn(limit*(2*j/m-1),i/n)));
     const legPanel=jog&&finish===trouser;
@@ -155,7 +159,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
         legPanel&&(u-.5)*side<0?.5-side*Math.min(.083,abs(u-.5)):u;
       // The folded return faces the opposite leg, not the studio lights.
       const folded=legPanel&&y>=81&&abs(x-1.5)<.8;
-      vertices.push(x,y,z,folded?0:nx,folded?0:ny,folded?Math.sign(z):nz,r,g,b,tex,i/n,finish+joint*16);
+      const red=roots?Math.min(1,Math.max(0,.25+.36*(roots[j]-headRings[i][0]))):r;
+      vertices.push(x,y,z,folded?0:nx,folded?0:ny,folded?Math.sign(z):nz,red,g,b,tex,i/n,finish+joint*16);
       if(i && j)indices.push(at-width-1,at-1,at-width,at-width,at-1,at);
     }
   }
