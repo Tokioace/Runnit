@@ -101,7 +101,7 @@ jobs:
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
           node scripts/qa-account-history.mjs dist ../screens/history
-          node scripts/qa-account-studio.mjs dist ../screens/studio
+          STREET_QA_STUDIO_FACE=1 node scripts/qa-account-studio.mjs dist ../screens/studio
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs dist ../screens/duel
@@ -123,6 +123,10 @@ jobs:
             screens/realtime/*.png
             screens/duel/60-replay-*.png
             screens/duel/60-peer-replay-*.png
+            screens/studio/*-face.png
+            screens/studio/*-three-quarter.png
+            screens/studio/*-visor.png
+            screens/studio/deep-skin.png
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png

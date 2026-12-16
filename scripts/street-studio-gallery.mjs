@@ -14,14 +14,22 @@ try{
     const file=url.pathname.slice(1)
     if(url.origin!=='http://127.0.0.1')return route.abort()
     if(!file)return route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'})
+    if(['street/athlete-track.webp','street/athlete-split.webp'].includes(file)){
+      return route.fulfill({contentType:'image/webp',body:readFileSync('public/'+file)})
+    }
     if(!['settings','studio/mesh','studio/renderer','studio/garments'].includes(file))return route.abort()
     const source=readFileSync('src/street/motion/'+file+'.ts','utf-8')
     const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}})
-    return route.fulfill({contentType:'text/javascript',body:outputText})
+    // Garments uses the explicit TypeScript suffix in Node. Share the
+    // gallery's extensionless settings module with the renderer and mesh.
+    const body=file==='studio/garments'?outputText.replace('../settings.ts','../settings'):outputText
+    return route.fulfill({contentType:'text/javascript',body})
   })
   await page.goto('http://127.0.0.1/')
   const data=await page.evaluate(async ({portraits,cityLooks,sets})=>{
     const {initialLook,choices,switchModel,catalogueKey}=await import('./settings')
+    const {preparePortraits}=await import('./studio/garments')
+    if(!await preparePortraits())throw Error('Runner portraits unavailable')
     const {renderer}=await import('./studio/renderer')
     const canvas=document.createElement('canvas')
     canvas.width=192

@@ -1,5 +1,30 @@
 import { choices, type Look } from '../settings.ts';
 
+// Original adult athlete albedos, packed in the six existing skin tones.
+// Only Studio and an enlarged replay request them. Keep the synchronous
+// painted version for a missing asset, delayed decode or older WebView.
+let portraits:HTMLImageElement[]|undefined;
+let pending:Promise<boolean>|undefined;
+export function preparePortraits():Promise<boolean>{
+  if(portraits)return Promise.resolve(true);
+  if(pending)return pending;
+  if(typeof Image==='undefined')return Promise.resolve(false);
+  let timer:ReturnType<typeof setTimeout>;
+  const loading=Promise.all(['track','split'].map(async name=>{
+    const image=new Image();
+    image.src='/street/athlete-'+name+'.webp';
+    await image.decode();
+    if(image.naturalWidth!==1152||image.naturalHeight!==768)throw Error('Unexpected portrait layout');
+    return image;
+  }));
+  const limit=new Promise<undefined>(resolve=>{timer=setTimeout(()=>resolve(undefined),1800);});
+  pending=Promise.race([loading,limit]).then(images=>{
+    portraits=images;
+    return !!images;
+  },()=>false).finally(()=>{clearTimeout(timer);pending=undefined;});
+  return pending;
+}
+
 // Live UVs occupy four 512px quadrants. The catalogue still draws only
 // the requested item at its own lower resolution on a separate canvas.
 export const tiles={head:[0,0], chest:[512,0], sleeves:[0,512], lower:[512,512]} as const;
@@ -103,6 +128,14 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   function portrait(){
     panel(0,0,skin);
+    const atlas=portraits?.[look.model];
+    if(atlas){
+      // Iris centres fall at U=.38/.62 and the lip seam at V=.765.
+      // The inset leaves plain skin at the scalp and behind both ears.
+      const x=look.skin%3*384,y=Math.floor(look.skin/3)*384;
+      ctx.drawImage(atlas,x,y,384,384,64,128,384,384);
+      return;
+    }
     // Match portraitU in mesh.ts. Keep the doubled brush width inside
     // the head tile when painting the entire atlas at once.
     ctx.save();

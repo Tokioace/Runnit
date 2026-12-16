@@ -45,6 +45,26 @@ test('the replay mirror follows the blue and pink Creator lenses independently o
   }
 })
 
+test('all replay faces keep their jaw width with and without the portrait texture',()=>{
+  for(const look of [initialLook,switchModel(initialLook,1)]){
+    const widths=[]
+    for(const face of choices.face.keys()){
+      const width=printed=>{
+        const {vertices}=introKit({...look,face},false,undefined,true,printed)
+        const jaw=[]
+        for(let i=0;i<vertices.length;i+=10){
+          if(Math.floor(vertices[i+9])===15&&vertices[i+1]===4)jaw.push(vertices[i+2])
+        }
+        return Math.max(...jaw)-Math.min(...jaw)
+      }
+      const measured=width(true)
+      assert.equal(width(false),measured)
+      widths.push(measured)
+    }
+    assert.ok(widths[0]>widths[1]&&widths[1]>widths[2]&&widths[2]>0)
+  }
+})
+
 test('each saved accessory has distinct head geometry in replay without changing the running rig',()=>{
   for(const look of [initialLook,switchModel(initialLook,1)]){
     const shapes=new Set()

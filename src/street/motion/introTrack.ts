@@ -682,9 +682,12 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     }
     // Head, visor and hair. The ponytail trails horizontally in the slipstream.
     const portrait=b+(replay&&printed?1.0625:1);
+    // Keep the selected jaw distinct even when the portrait atlas is
+    // unavailable. Blend back into the existing fit below the visor.
+    const jaw=replay?[1,.923,.83][look.face]/(slim?.923:1):1;
     if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
-    else form(portrait,skin,[-2,0,0,13],[0,7,7,12],[4,13,slim?10:12,7],[11,17,slim?14:16,4],
-      [17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
+    else form(portrait,skin,[-2,0,0,13],[0,7,7*jaw,12],[4,13,(slim?10:12)*jaw,7],
+      [11,17,(slim?14:16)*(.35+.65*jaw),4],[17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
     form(portrait,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     const stadium=ghost&&player;
     if(stadium&&look.hair===4){

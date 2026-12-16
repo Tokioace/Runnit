@@ -1,6 +1,6 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
-## Stand V288
+## Stand V290
 
 Zwei statische Referenzmodelle aus dem Creator und zwei animierte Modelle aus dem Replay lassen sich als glTF 2.0 mit eingebetteter Textur erzeugen. Das dient dem Vergleich von Silhouette, Proportionen, Materialien und Licht. Die App rendert weiterhin in WebGL 2 und SVG. Es gibt bisher keinen geprüften UE5-Import, kein Unreal-Projekt und keinen UE5-Build für iOS.
 
@@ -12,7 +12,9 @@ Vom Projektstamm mit Node 24, Playwright und Chromium ausführen. `STREET_QA_PLA
 node scripts/ue5/export.mjs /tmp/runnit-creator-glb
 ```
 
-Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der Creator-Bemalung auf. Chromium lädt ausschließlich die zwei abgefangenen lokalen Module. Keine Anmeldung, keine gespeicherten Nutzerlooks, kein Abruf von Assets und kein zusätzlicher Download in der App. Alle vier GLB-Dateien enthalten je eine 1024 × 1024 PNG, eine UV-Ebene und lineare Vertexfarben. Untexturierte Flächen verwenden die Vertexfarbe. Glanz und Rauheit sind Annäherungen. Die Lichtberechnung des WebGL-Shaders ist nicht in der Datei enthalten.
+Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der Creator-Bemalung auf. Chromium lädt ausschließlich die beiden lokalen Module und die zwei lokalen Gesichtstexturen. Keine Anmeldung, keine gespeicherten Nutzerlooks, kein Abruf von Assets und kein zusätzlicher Download in der App. Alle vier GLB-Dateien enthalten je eine 1024 × 1024 PNG, eine UV-Ebene und lineare Vertexfarben. Untexturierte Flächen verwenden die Vertexfarbe. Glanz und Rauheit sind Annäherungen. Die Lichtberechnung des WebGL-Shaders ist nicht in der Datei enthalten.
+
+Die Tabelle dokumentiert den Blender-Import vor der neuen Ohrgeometrie. Der V290-Export erzeugt für Track 50.452 Punkte und 87.538 Dreiecke, für Split 50.510 Punkte und 87.458 Dreiecke. Ein erneuter Import dieser Fassung steht aus.
 
 | Modell | Vertices | Dreiecke | Materialgruppen | Höhe beim Blender-Import |
 | --- | ---: | ---: | ---: | ---: |

@@ -18,6 +18,7 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
   const canvas=useRef<HTMLCanvasElement>(null)
   const ground=useRef<HTMLDivElement>(null)
   const scene=useRef<ReplayScene|null>(null)
+  const contextLost=useRef(false)
   const position=useRef(m)
   useLayoutEffect(()=>{
     position.current=m
@@ -35,14 +36,25 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
     }
     function lost(event:Event){
       event.preventDefault()
+      contextLost.current=true
       retire()
+    }
+    function restored(){
+      if(!contextLost.current)return
+      contextLost.current=false
+      void prepare()
     }
     async function prepare(){
       retire()
-      if(media.matches||document.hidden)return
+      if(contextLost.current||media.matches||document.hidden)return
       const token=generation
       try{
-        const {openReplayTrack}=await import('./introTrack')
+        // Only a visible, enlarged replay needs the optional face art.
+        // Decode it while the track loads, falling back to the painted face.
+        const [{openReplayTrack}]=await Promise.all([
+          import('./introTrack'),
+          import('./studio/garments').then(({preparePortraits})=>preparePortraits()).catch(()=>false),
+        ])
         if(token!==generation)return
         node.width=node.height=448
         const current=openReplayTrack(node,look)
@@ -50,18 +62,18 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
         scene.current=current
         paint(current,ground.current!,position.current,distance)
         node.dataset.live='true'
-      }catch{retire()}
+      }catch{if(token===generation)retire()}
     }
     media.addEventListener('change',prepare)
     document.addEventListener('visibilitychange',prepare)
     node.addEventListener('webglcontextlost',lost)
-    node.addEventListener('webglcontextrestored',prepare)
+    node.addEventListener('webglcontextrestored',restored)
     void prepare()
     return ()=>{
       media.removeEventListener('change',prepare)
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
-      node.removeEventListener('webglcontextrestored',prepare)
+      node.removeEventListener('webglcontextrestored',restored)
       retire()
     }
   },[look,distance])

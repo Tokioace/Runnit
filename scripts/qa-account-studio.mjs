@@ -85,6 +85,22 @@ try {
     return route.abort()
   })
   const page=await context.newPage()
+  if(process.env.STREET_QA_STUDIO_FACE==='1'){
+    await page.addInitScript(()=>{
+      // Confirm a decoded tile reaches the live 512px atlas. A successful
+      // image request alone would also pass when the old fallback is drawn.
+      window.portraitSources=[]
+      const draw=CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+        const result=draw.call(this,image,...args)
+        if(image instanceof HTMLImageElement && image.naturalWidth===1152 &&
+            this.canvas.width===512 && args[6]===384 && args[7]===384){
+          window.portraitSources.push(new URL(image.src).pathname)
+        }
+        return result
+      }
+    })
+  }
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(15000)
   async function capture(scene){
@@ -321,6 +337,8 @@ try {
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
       await saveFrame(prefix+'-face')
+      assert.equal(await page.evaluate(()=>window.portraitSources.at(-1)),
+        '/street/athlete-'+(prefix==='first'?'track':'split')+'.webp')
       const model=page.locator('canvas.kit-canvas:visible')
       await model.press('ArrowRight')
       await saveFrame(prefix+'-three-quarter')

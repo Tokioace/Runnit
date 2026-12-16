@@ -22,6 +22,10 @@ for(const path of ['/studio/garments.ts','/settings.ts']){
   const source=await readFile(new URL('../../src/street/motion'+path,import.meta.url),'utf8')
   modules.set(origin+path,stripTypeScriptTypes(source))
 }
+const portraits=new Map()
+for(const path of ['/street/athlete-track.webp','/street/athlete-split.webp']){
+  portraits.set(origin+path,await readFile(new URL('../../public'+path,import.meta.url)))
+}
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   const page=await browser.newPage({serviceWorkers:'block'})
@@ -29,9 +33,14 @@ try {
     const url=route.request().url()
     if(url===origin+'/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>RUNNIT</title>'})
     if(modules.has(url))return route.fulfill({contentType:'text/javascript',body:modules.get(url)})
+    if(portraits.has(url))return route.fulfill({contentType:'image/webp',body:portraits.get(url)})
     return route.abort()
   })
   await page.goto(origin)
+  await page.evaluate(async()=>{
+    const {preparePortraits}=await import('/studio/garments.ts')
+    if(!await preparePortraits())throw Error('Runner portraits unavailable')
+  })
   for(const [name,look] of [['Track',initialLook],['Split',switchModel(initialLook,1)]]){
     const base64=await page.evaluate(async look=>{
       const {paint,tiles}=await import('/studio/garments.ts')

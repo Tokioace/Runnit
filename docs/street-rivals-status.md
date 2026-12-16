@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V289 · Persönliches Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V290 · Gesicht und Haut · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V289
+## Aktueller Prüfstand V290
+
+[Zwei 3D-Köpfe in vier Ansichten](review/v290-heads.webp) mit realistischeren Augen, Brauen und Lippen. Neu modellierte Kiefer, Lider, Nase und Ohrmuscheln. Die sechs Hauttöne und drei Kopfformen bleiben wählbar. Die Bilder stammen aus einem separaten OpenGL-ES-Test mit den Creator-Meshes und Shadern, engerer Kamera und einfachem Hintergrund. Die UI separat anhand der sieben Creator-Aufnahmen aus CI beurteilen.
+
+## V289
 
 Das vergrößerte Replay lädt für Augen, Brauen und Mund dieselbe Bemalung wie der Creator. Ein Ausfall beim Laden führt zur bisherigen Darstellung. Intro und Ghost behalten ihre bisherigen Texturen. [Creator vor und nach dem weicheren Wangenlicht](review/v289-portrait.webp). Der Zweikontentest gehört jetzt zur Browserprüfung im PR.
 

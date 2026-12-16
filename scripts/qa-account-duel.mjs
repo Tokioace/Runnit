@@ -196,7 +196,9 @@ async function exerciseDuels(browser,root,output) {
                 const eye=x=>{
                   const data=tile.getContext('2d').getImageData(x-5,58,11,10).data
                   const green=data.filter((_,i)=>i%4===1)
-                  return Math.min(...green)<55&&Math.max(...green)>145
+                  // Dark irises and light skin have different absolute
+                  // exposure. Measure the local contrast after downsampling.
+                  return Math.min(...green)<55&&Math.max(...green)-Math.min(...green)>90
                 }
                 window.replayTiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
               }else window.replayTiles.push([pixel(59,52),pixel(64,100)])

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V289
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V290
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V290 [Menschliche Gesichter im Creator](docs/street-studio.md#v290--gesicht-und-haut). Neuer Auftrag des Eigentümers ist größtmögliche menschliche Glaubwürdigkeit. V289 bei `34cffe90` mit sechs erfolgreichen PR-Prüfungen. Nach dem separaten Rendering alle Creator-Nahaufnahmen der Browserprüfung beurteilen. Noch offen sind vor allem die Haaransätze, ältere Katalogbilder und die signierte iPhone-Abnahme.
 - V289 [Persönliches Replay](docs/street-qa.md#persönliches-replay-ab-v289). V288 bei `08fcd47f` mit sechs erfolgreichen PR-Prüfungen. Die neue Browserprüfung der beiden synthetischen 60-m-Konten und das wärmere Reflexlicht anhand der Replay-Aufnahmen prüfen. Der Creator hat weiterhin die detailliertere Geometrie.
 - V288 [Sprintzyklus](docs/runner-3d.md#animierte-replay-modelle). V287 bei `ad0bee6a` mit sechs erfolgreichen PR-Prüfungen. Beide animierten Replay-Modelle in Blender eingelesen. Keine Engine im iPhone-Build. Die detaillierten Creator-Köpfe mit dem Replay vergleichen und den Schatten bei dunkler Haut prüfen. Echter UE5-Import und iOS-Gerätenachweise bleiben offen.
 - V287 [Augen und Spiegelvisiere](docs/street-qa.md#augen-und-spiegelvisiere-ab-v287). V286 bei `65112033` mit sechs erfolgreichen PR-Prüfungen. Für V284 bekam der Simulatorjob laut GitHub keinen macOS-Runner. Nächste Nachweise sind der Schatten bei dunkler Haut, die Übertragung der Replay-Bewegung und ein neuer unsignierter iOS-Lauf.

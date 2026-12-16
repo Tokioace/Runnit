@@ -155,7 +155,7 @@ void main(){
     c+=vec3(.014,.042,.083)*smoothstep(.17,.78,N.x)*skylight;
   }
   float spec=pow(max(0.,dot(N,normalize(key+V))),gloss?70.:hair?28.:20.);
-  c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.112:gloss?.54:hair?.05:.09);
+  c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.092:gloss?.54:hair?.025:.09);
   vec3 R=reflect(-V,N);
   if(finish==5){
     // Iridium shifts towards violet at grazing angles. The frame shades
@@ -212,9 +212,9 @@ void main(){
     float wave=sin(across*3.+uv.y*4.)+.24*sin(across*8.-uv.y*6.);
     // Use whole revolutions at the UV seam. Fade out sub-pixel grain
     // in the catalogue and during the pull back to a full body shot.
-    float grain=uv.x*8.+.16*wave;
+    float grain=uv.x*13.+.16*wave;
     float detail=1.-smoothstep(.15,.55,fwidth(grain));
-    float fine=uv.x*21.+.26*wave;
+    float fine=uv.x*33.+.26*wave;
     float fibre=sin(grain*6.2831853)*detail
       +.44*sin(fine*6.2831853)*(1.-smoothstep(.15,.55,fwidth(fine)));
     vec3 H=normalize(V+key);
@@ -223,10 +223,10 @@ void main(){
     float edgeLight=1.-smoothstep(.02,.15,abs(abs(along)-.36));
     float light=smoothstep(-.18,.54,k);
     float sheen=smoothstep(0.,1.e-12,t2)*light*smoothstep(.04,.44,facing);
-    c*=(.59+.31*light)*(.91+.074*wave+.17*fibre);
-    c+=sheen*(band*vec3(.29,.194,.113)+edgeLight*vec3(.115,.065,.044))
-      *max(0.,.93+.18*wave+.53*fibre);
-    c+=vec3(.064,.12,.185)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),10.);
+    c*=(.53+.29*light)*(.93+.068*wave+.21*fibre);
+    c+=sheen*(band*vec3(.155,.112,.075)+edgeLight*vec3(.065,.049,.036))
+      *max(0.,.89+.15*wave+.61*fibre);
+    c+=vec3(.041,.074,.12)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),10.);
   }
   if(skin) {
     // Warm penumbra around skin and a cooler, thinner secondary bounce.
@@ -235,6 +235,9 @@ void main(){
       +vec3(.024,.042,.072)*max(0.,N.x)+vec3(.032,.023,.016)*smoothstep(.32,.86,k));
   }
   if(finish==1) {
+    // Keep detail in the albedo of the lit cheek and at the temples.
+    float sunlight=smoothstep(.15,.94,k);
+    c=mix(c,base*(.79+.31*sunlight),.19+.23*sunlight);
     float brow=1.-smoothstep(.7,2.1,abs(place.y-166.5));
     c*=1.-.11*smoothstep(0.,1.,N.y)*brow;
     c+=occlusion*(vec3(.028,.026,.031)+base*vec3(.14,.11,.08)*smoothstep(.12,.95,N.z));
@@ -264,7 +267,7 @@ void main(){
   edge+=vec3(.19,.66,1.)*blue*blue*(.25+.94*rim);
   edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
-  c+=edge*(skin?.39+.34*rim:hair?1.12:.94)*occlusion;
+  c+=edge*(skin?.32+.29*rim:hair?.76:.94)*occlusion;
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);

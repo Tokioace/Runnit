@@ -175,7 +175,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
     },color,finish,7,steps);
   }
   const cranium=[1,.978,.851][kit.face]*(femme?.96:1);
-  const jaw=[1.09,.935,.78][kit.face]*(femme?.825:.941);
+  const jaw=[1,.923,.83][kit.face]*(femme?.815:.868);
   // Sculpted skull. Localised displacements form cheekbones and recessed
   // orbital plates without putting a second opaque mask over the head.
   joint=2;
@@ -185,49 +185,67 @@ export function tailor(kit:Look, sample?:Sample):Model {
     white,face,112,headSteps,([x,y,z],a)=>{
       // Pull the rear jaw up to the ear, keeping a continuous arch beneath
       // the chin. v still runs from crown to chin on the original atlas.
-      const f=Math.min(1,Math.max(0,(164-y)/7.8));
+      const f=Math.min(1,Math.max(0,(165-y)/9));
       const taper=f*f*(3-2*f), angle=Math.max(0,cos(a));
       // Base the lift on physical depth. At the tiny last ring under
       // the jaw, angles still span 360° but the vertices nearly coincide.
       // Lower the mandibular angle under the ear and flatten the forward
       // chin on the angular cut. Work in physical coordinates so the rear
       // seam, the closing ring and the face atlas remain continuous.
-      const angleWeight=kit.face===0?(femme?.56:.67):kit.face===1?-.12:0;
-      const corner=Math.exp(-((y-157.7)**2)/8.6);
-      const jawline=taper*(.56+.21*(8.91-z))+.37*Math.exp(-((y-154.52)**2)/.48)
-        -angleWeight*(.98*corner*Math.min(1,abs(x)/5.7)+.42*Math.exp(-((y-155.6)**2)/1.45));
+      const angleWeight=kit.face===0?(femme?.35:.58):kit.face===1?-.09:0;
+      const corner=Math.exp(-((y-158.2)**2)/6.5);
+      const jawline=taper*(.22+.15*(8.91-z))-angleWeight*corner*Math.min(1,abs(x)/5.7);
       // The narrow head already reduces the entire skull. Keep enough
       // fullness at the mandibular angle for a continuous jaw to chin.
-      const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.65:1)
-        +angleWeight*(.094*corner+.18*Math.exp(-((y-155.4)**2)/1.25)));
+      const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.59:1)+angleWeight*.053*corner);
       if(angle>0){
         const hill=(at:number,height:number,w:number,h:number)=>Math.exp(-pow((abs(x)-at)/w,2)-pow((y-height)/h,2));
-        const orbital=hill(3.2,168.27,3,1.15)*.78-hill(3.3,166.4,2.5,1.5)*.62+
-          hill(3.1,166.55,1.8,.72)*.45+hill(4.12,163.9,2.71,1.95)*.50-hill(5.3,161.35,2.18,1.87)*.24;
+        // Iris centre at u=.5 ± .12, v=.49. Let the lids arc over a
+        // rounded eye inside the socket and leave space below the brow.
+        const eye=abs(x)-3.21;
+        const arch=.61-.15*eye*eye+.09*eye;
+        const orbital=hill(3.18,168.55,2.87,.92)*(femme?.46:.64)
+          -hill(3.29,166.91,2.37,1.33)*1.02+hill(3.21,167.01,1.48,.89)*.71
+          +hill(3.21,167.03+arch,1.55,.33)*.16-hill(3.21,167.44+arch,1.63,.34)*.13
+          +hill(3.21,166.53,1.62,.35)*.095+hill(4.46,164.44,2.81,1.81)*.57
+          -hill(5.49,161.28,2.39,1.83)*.36;
         // Narrow bridge, softly rounded tip and projecting alae. The
         // small indentation under each wing meets its painted nostril.
-        const nose=hill(0,165.17,1.27,3.52)*(femme?1.29:1.55)+
-          hill(0,163.75,1.16,1.12)*(femme?1.36:1.59)+hill(1.19,163.39,.83,.62)*.54
-          -hill(.91,163.01,.57,.34)*.22+hill(0,163.04,.59,.56)*.34;
-        const lip=hill(.54,161.63,.67,.91)*.19+hill(0,160.67,2.38,.49)*.84
-          +hill(0,159.91,2.15,.58)*.76-hill(0,160.31,2.27,.23)*.26
-          -hill(2.42,160.33,.81,.76)*.21-hill(0,159.07,2.48,.57)*.21;
-        const chin=hill(0,157.21,3.52,1.30)*(femme?.40:.71)
-          +angleWeight*hill(1.34,157.14,2.4,1.32)*.43;
+        const nose=hill(0,165.18,1.14,3.12)*(femme?1.22:1.48)
+          +hill(0,163.47,1.14,1.04)*(femme?1.53:1.73)+hill(1.39,163.10,.65,.66)*.79
+          -hill(1.02,162.72,.44,.36)*.34+hill(0,162.66,.54,.57)*.46;
+        // Shape the philtrum and Cupid's bow above the painted lip seam.
+        // The corners turn upwards but recede into the cheek plane.
+        const line=160.27+.034*x*x;
+        const lip=hill(.52,161.64,.48,.94)*.22+hill(0,160.44,2.92,1.31)*.32
+          +hill(.66,line+.39,1.46,.43)*.41+hill(0,line-.44,1.99,.52)*(femme?.58:.51)
+          -hill(0,line,2.36,.24)*.19-hill(2.82,160.54,.64,.64)*.26
+          -hill(0,159.02,2.09,.48)*.21;
+        const chin=hill(0,157.43,3.03,1.17)*(femme?.28:.46)
+          +angleWeight*hill(1.29,157.28,2.05,1.14)*.24;
         z+=Math.min(1,angle*2)*(orbital+nose+lip+chin-(femme?taper*.44:0));
       }
       return [x*width,y+jawline,z];
     });
   for(const s of [-1,1]){
-    // The ear follows the angle of the jaw. Roll the helix into the
-    // concha with one continuous surface instead of overlapping spheres.
+    // Roll the helix back towards the skull. The outer rim projects
+    // behind the tragus and the lobule turns towards the jaw.
     surface((u,v)=>{
-      const t=cos(u), r=v*(1.02+.14*t);
-      const relief=.55+.79*Math.exp(-((v-.76)**2)/.046)-.79*v**13;
-      return [s*(8.41*cranium+relief+.32*t*r-.21*r*sin(u)),164.25+2.67*r*t,.31+1.6*r*sin(u)-.48*t*r];
-    },skin,dermis,18,10);
-    strand([s*(8.41*cranium+.86),165.81,.69],[s*(8.41*cranium+.61),163.39,.46],.24,
-      skin,dermis,[s*.18,.1,-.77],.31,8);
+      const back=Math.max(0,(v-.68)/.32);
+      const r=(v-Math.max(0,v-.62)**2/.36)/.71-.27*back*back;
+      const h=r*cos(u), f=s*r*sin(u);
+      const bulge=(x:number,y:number,w:number,d:number)=>Math.exp(-((f-x)**2)/(w*w)-((h-y)**2)/(d*d));
+      const rim=Math.exp(-((v-.66)**2)/.012)*(.53-.51*bulge(.88,-.18,.5,.53));
+      const bowl=.73-.32*bulge(.22,-.12,.35,.25);
+      const fold=.44*bulge(-.4+.78*h*h,.04,.19,.51)+.35*bulge(.07,.44-.23*f,.38,.13)
+        +.24*bulge(-.26,.55,.135,.25);
+      const tragus=.5*bulge(.59,-.16,.245,.17)+.36*bulge(.1,-.5,.29,.15);
+      const lobe=bulge(.02,-.86,.71,.29);
+      const relief=bowl+rim*(1-.95*lobe)+fold+tragus+.34*lobe
+        -(1.42-.19*h)*back**1.6+.22*h-.42*f-.39*bulge(.94,-.05,.22,.66);
+      return [s*(8.42*cranium+relief),164.51+2.91*h+.09*h*h+.36*back*bulge(0,-.67,.87,.49),
+        .26+1.56*f*(1+.26*h)-.54*h-.16*lobe];
+    },skin,dermis,36,22);
     if(kit.accessory===4 || (kit.accessory===0&&femme)){
       const radius=kit.accessory===4?3.52:2.94;
       const gold='#ffbd30';

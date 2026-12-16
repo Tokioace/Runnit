@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
+import { preparePortraits } from './garments';
 import { frameFor, renderer, type Lens, type CataloguePart } from './renderer';
 
 type Props = Identity & { look:Look; frame:Frame; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
@@ -134,13 +135,21 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
   useEffect(()=>{
     const surface=canvas.current;
     let resume:Viewpoint|undefined;
+    let generation=0;
     function stop(){
+      generation++;
       camera.current?.stop();
       camera.current=undefined;
       device.current?.dispose();
       device.current=undefined;
     }
-    function start(){
+    async function start(){
+      if(device.current)return;
+      const token=++generation;
+      // Draw the original face if local artwork cannot load. A context
+      // loss or cleanup invalidates this attempt even across a remount.
+      await preparePortraits().catch(()=>false);
+      if(token!==generation)return;
       try{
         device.current=renderer(surface);
         if(device.current)camera.current=animate(surface,device.current,resume);
@@ -155,7 +164,7 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     }
     surface.addEventListener('webglcontextlost',lost);
     surface.addEventListener('webglcontextrestored',start);
-    start();
+    void start();
     return ()=>{
       surface.removeEventListener('webglcontextlost',lost);
       surface.removeEventListener('webglcontextrestored',start);
