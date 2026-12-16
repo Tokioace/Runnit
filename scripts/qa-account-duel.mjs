@@ -6,6 +6,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
+const replayKit=process.env.STREET_QA_ACCOUNT_REPLAY_KIT==='1'
 const origin = 'http://127.0.0.1:4173'
 const host = '10000000-0000-4000-8000-000000000001'
 const peer = '10000000-0000-4000-8000-000000000002'
@@ -36,9 +37,11 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   assert.ok(Math.abs(Number(await lane(replay).inputValue())-distance/2)<.1)
   await replay.evaluate(el=>el.scrollIntoView({block:'center'}))
   await capture('replay')
+  if(replayKit)await page.emulateMedia({reducedMotion:'no-preference'})
   await button(replay,'Replay vergrößern').click()
   const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
   await theater.waitFor()
+  if(replayKit)await theater.locator('.st-replay-runner[data-live]').waitFor()
   assert.equal(Number(await time(theater).inputValue()),split)
   assert.ok(await theater.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)))
   for(const [width,height] of [[390,844],[320,568]]){
@@ -58,6 +61,7 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   await button(theater,'Replay schließen').click()
   await theater.waitFor({state:'hidden'})
+  if(replayKit)await page.emulateMedia({reducedMotion:'reduce'})
   await page.setViewportSize(box)
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
   assert.equal(await replay.isVisible(),true)
@@ -118,7 +122,7 @@ if(import.meta.main){
   const [dist, output] = process.argv.slice(2)
   assert.ok(dist && output)
   await mkdir(output,{recursive:true})
-  const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+  const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:replayKit?['--enable-unsafe-swiftshader']:[]})
   try { await exerciseDuels(browser,resolve(dist),output) }
   finally { await browser.close() }
 }
@@ -157,7 +161,24 @@ async function exerciseDuels(browser,root,output) {
       // Allow time for the first runner's lost response and subsequent
       // authenticated read before the shorter race is complete.
       const speed=actor===host?8:paired60?5:6
-      await page.addInitScript(([user,token,denied,speed,interrupt])=>{
+      // Separate local Creator choices for the two synthetic accounts. Neither
+      // the replay nor the duel API may replace them with a shared default.
+      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2}:{model:0,top:6,accent:3,fabric:1}
+      await page.addInitScript(([user,token,denied,speed,interrupt,outfit])=>{
+        if(outfit){
+          localStorage.setItem('runnit:street:v1:'+JSON.stringify([user.id,'runner']),JSON.stringify(outfit))
+          // Inspect the 2D source at upload time, never read back the GPU.
+          const upload=WebGL2RenderingContext.prototype.texSubImage3D
+          window.replayTiles=[]
+          WebGL2RenderingContext.prototype.texSubImage3D=function(...args){
+            const tile=args.at(-1)
+            if(this.canvas.matches('.st-replay-runner') && tile instanceof HTMLCanvasElement){
+              const pixel=(x,y)=>Array.from(tile.getContext('2d').getImageData(x,y,1,1).data.slice(0,3))
+              window.replayTiles.push([pixel(59,52),pixel(64,100)])
+            }
+            return upload.apply(this,args)
+          }
+        }
         localStorage.setItem('sb-runnit-preview-auth-token', JSON.stringify({
           access_token:token,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,user
         }))
@@ -184,7 +205,7 @@ async function exerciseDuels(browser,root,output) {
           },
           clearWatch(id){clearInterval(id)}
         }})
-      },[user,token,distance===50,speed,interrupt])
+      },[user,token,distance===50,speed,interrupt,replayKit?kit:null])
       await page.route('**/*',async route=>{
         const req=route.request(), url=new URL(req.url()), path=url.pathname
         if (url.origin===origin && !path.startsWith('/api/')) {
@@ -437,6 +458,9 @@ async function exerciseDuels(browser,root,output) {
               await capture('no-replay')
             }else{
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture)
+              // Number 13 on blue court kit vs. the dark Speed Suit centre.
+              if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
+                [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]]])
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
             assert.equal(report.name,'runnit-duel-run-'+distance+'m.json')

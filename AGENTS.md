@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V282
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V283
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V283 [Outfits im Replay](docs/street-qa.md#outfits-im-replay-ab-v283). [Bildvergleich](docs/review/v283-replay.webp) aus zwei regulären Testkonten. [V280](https://github.com/Tokioace/Runnit/actions/runs/49872824416) hatte keinen verfügbaren macOS-Runner. Unsignierte Simulatorprüfung mit der neuen Datenschutzprüfung nachholen.
 - V282 [Wochenziel und Rangliste](docs/street-qa.md#wochenziel-und-rangliste-ab-v282). [Kompakte Ansichten](docs/review/v282-compact.webp). V281 bei `2866938f` mit sechs erfolgreichen PR-Prüfungen. Lokale Brückenprobe mit 951 prüft jetzt die echte Abfrage im Offline-Modell und den Rückweg zur 60-m-Liste. Native Ausführung dafür offen.
 - V281 [Freigabe beim Seitenwechsel](docs/street-qa.md#freigabe-beim-seitenwechsel-ab-v281). V280 bei `6282cc63` mit sechs erfolgreichen PR-Prüfungen. [Unsignierten iOS-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49872824416) einschließlich Profil und Creator auswerten. Im nächsten Upgrade-Test die private Einstellung nach der Wiederherstellung über die Bedienoberfläche bestätigen.
 - V280 [Creator und Modellwechsel](docs/street-qa.md#creator-und-modellwechsel-ab-v280). [Vorher und nachher](docs/review/v280-creator.webp) für beide Modelle. V279 bei `b3ecd944` mit sechs erfolgreichen PR-Prüfungen. Nach dem gemeinsamen Simulatorlauf die 60-m-Auswahl im Profil und den Creator im gleichen Konto prüfen. Native Exportfehler am Gerät und reale Speicherwerte bleiben offen.

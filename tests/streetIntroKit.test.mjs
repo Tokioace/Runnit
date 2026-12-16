@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { filmPose, heelRecovery } from '../src/street/motion/introPose.ts';
-import { introKit } from '../src/street/motion/introTrack.ts';
+import { introKit, openReplayTrack } from '../src/street/motion/introTrack.ts';
 import { choices, initialLook, switchModel } from '../src/street/motion/settings.ts';
 
 test('film hairstyles and coach braids stay on valid joints in the shared 16-bit mesh',()=>{
@@ -173,7 +173,7 @@ test('expanded replay allocates one player without rival, trail, gate or road ge
   }
 });
 
-test('stadium shirt layers belong only to real outfits and follow their own torso joint',()=>{
+test('stadium and replay shirt layers belong only to real outfits and follow their own torso joint',()=>{
   function panels(kit){
     const layers=new Set()
     for(let i=9;i<kit.vertices.length;i+=10){
@@ -188,10 +188,64 @@ test('stadium shirt layers belong only to real outfits and follow their own tors
     const look={...initialLook,top}
     assert.deepEqual(panels(introKit(look,true)),[14.875])
     assert.deepEqual(panels(introKit(look,true,switchModel(look,1))),[14.875,28.875])
+    assert.deepEqual(panels(introKit(look,false,undefined,true)),[14.875])
   }
   assert.deepEqual(panels(introKit(initialLook,false)),[])
-  assert.deepEqual(panels(introKit(initialLook,false,undefined,true)),[])
+  assert.deepEqual(panels(introKit(initialLook,false,undefined,true,false)),[])
   assert.deepEqual(panels(introKit(initialLook,true,undefined,false,false)),[])
+})
+
+test('expanded replay keeps Creator sleeve lengths and hoods even without the print',()=>{
+  for(const top of choices.top.keys())for(const printed of [true,false]){
+    const {vertices}=introKit({...initialLook,top},false,undefined,true,printed)
+    const has=(bone,y)=>vertices.some((v,i)=>i%10===9&&v===bone&&vertices[i-8]===y)
+    assert.equal(has(14,109),[0,3,4].includes(top),choices.top[top]+' hood')
+    for(const arm of [20,25]){
+      assert.equal(has(arm+.75,-30),![1,4,8].includes(top),choices.top[top]+' shoulder')
+      assert.equal(has(arm,-66),[0,5,6].includes(top),choices.top[top]+' long sleeve')
+    }
+  }
+})
+
+test('expanded replay paints each Creator top once and releases its texture on close or upload failure',t=>{
+  const prints=new Set(),paths=[]
+  globalThis.Path2D=class {constructor(path){paths.push(path)}}
+  t.after(()=>{delete globalThis.Path2D})
+  const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??(()=>{})})
+  for(const top of [...choices.top.keys(),null,undefined]){
+    const tile={getContext:()=>stub({canvas:tile})}
+    const texture={},deleted=[],allocations=[]
+    let uploads=0,printed=false
+    const gl=stub({
+      NO_ERROR:0,getError:()=>top===undefined?0x0505:0,
+      createTexture:()=>texture,deleteTexture:value=>{if(value)deleted.push(value)},
+      createProgram:()=>({}),createShader:()=>({}),getProgramParameter:()=>true,createBuffer:()=>({}),
+      texStorage3D(_target,levels,_format,width,height,layers){allocations.push([levels,width,height,layers])},
+      texSubImage3D(){
+        uploads++
+        if(top===null)throw Error('upload interrupted')
+        if(top!==undefined)prints.add(JSON.stringify(paths))
+      },
+      bufferData(_target,array){
+        if(array instanceof Float32Array)printed=array.some((v,i)=>i%10===9&&v===14.875)
+      }
+    })
+    const canvas={width:448,height:448,getContext:()=>gl,ownerDocument:{createElement:()=>tile}}
+    paths.length=0
+    const replay=openReplayTrack(canvas,{...initialLook,top:top??8})
+    assert.ok(replay)
+    assert.equal(printed,top!=null)
+    assert.equal(deleted.length,top==null?1:0)
+    assert.equal(tile.width*tile.height,1)
+    replay.paint(0,100)
+    replay.paint(50,100)
+    assert.equal(uploads,1)
+    assert.deepEqual(allocations,[[6,128,128,1]])
+    replay.close()
+    assert.equal(deleted.length,1)
+    assert.equal(deleted[0],texture)
+  }
+  assert.equal(prints.size,choices.top.length)
 })
 
 test('stadium runners share the selected head and hair mesh on both lanes',()=>{

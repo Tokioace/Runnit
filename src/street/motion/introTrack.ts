@@ -518,7 +518,9 @@ void main(){
     // Both saved outfits use the same head materials. The anonymous
     // ghost keeps its scan effect, including on the face.
     bool head=part==1&&(cut.x>10.||finishKind>=.375);
-    if(pass==2. && (take==5. || (head&&((take==4.&&centre>.5)||(rivalKit.a>.5&&centre<.5)))))
+    // Replay uses the close-up lighting, but the film's generic zip and
+    // chest mark must not replace the Creator print sampled above.
+    if(pass==2. && finishKind!=.875 && (take==5. || (head&&((take==4.&&centre>.5)||(rivalKit.a>.5&&centre<.5)))))
       pixel.rgb=details(surface.rgb);
   }
 }`;
@@ -536,7 +538,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -623,13 +625,16 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     const trim=player?choices.accent[look.accent]:zoe?'#ff17cb':'#00ecff';
     const cloth=player?choices.fabric[look.fabric]:dark;
     // The guest wears the same silver jacket as the stills. Saved kit colours take precedence.
-    const jersey=ghost&&printed&&player;
+    const jersey=(ghost||replay)&&printed&&player;
+    // The enlarged replay keeps the selected sleeves and hood even if
+    // the small garment texture could not be allocated.
+    const tailored=jersey||replay;
     const shell=!ghost&&!replay&&n===1&&Object.keys(initialLook).every(key=>look[key as keyof Look]===initialLook[key as keyof Look])?'#adcae7':cloth;
     const hair=player?choices.tint[look.tint]:zoe&&!ghost?'#361b1a':'#23141f';
-    const singlet=player&&(look.top===1||jersey&&(look.top===4||look.top===8));
-    const longSleeves=player&&(jersey?[0,5,6]:[0,3,4,5]).includes(look.top);
-    const hood=jersey?[0,3,4].includes(look.top):!singlet;
-    const sleeve=jersey?(look.top===0||look.top===5?'#edfaff':look.top===6?'#061228':cloth):shell;
+    const singlet=player&&(look.top===1||tailored&&(look.top===4||look.top===8));
+    const longSleeves=player&&(tailored?[0,5,6]:[0,3,4,5]).includes(look.top);
+    const hood=tailored?[0,3,4].includes(look.top):!singlet;
+    const sleeve=tailored?(look.top===0||look.top===5?'#edfaff':look.top===6?'#061228':cloth):shell;
     const slim=zoe||player&&look.model===1;
     const w=zoe?.86:player?[.93,1,1.08][look.build]*(slim?.88:1):1;
     const b=14*n;
@@ -833,7 +838,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
           // The seam curves in towards the clavicle. Wider inside rows
           // overlap the chest through the full arm swing and salute.
           const side=i?-1:1;
-          form(arm+.75,shell,[-30,15,15],[-18,18,17],[-7,19,18,0,-side],
+          form(arm+.75,sleeve,[-30,15,15],[-18,18,17],[-7,19,18,0,-side],
             [3,20,20,0,-4*side],[9,17,19,-1,-7*side],
             [13,13,16,-2,-10*side],[16,5,9,-2,-13*side],[17,0,0,-2,-16*side]);
         }
@@ -1073,17 +1078,30 @@ function uploadJerseys(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:L
   if(!texture)return null;
   const kits=opponent?[look,opponent]:[look];
   const target=gl.TEXTURE_2D_ARRAY;
-  gl.bindTexture(target,texture);
-  gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,kits.length);
-  gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,5);
-  gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-  kits.forEach((kit,i)=>{
-    paintGarment(ctx,kit,'top','chest');
-    gl.texSubImage3D(target,0,0,0,i,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
-  });
-  gl.generateMipmap(target);
-  return texture;
+  try{
+    gl.bindTexture(target,texture);
+    gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,kits.length);
+    gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,5);
+    gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    kits.forEach((kit,i)=>{
+      paintGarment(ctx,kit,'top','chest');
+      gl.texSubImage3D(target,0,0,0,i,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+    });
+    gl.generateMipmap(target);
+    // Allocation errors can arrive as GL status instead of a JS exception.
+    // Check once during setup, never during a frame.
+    if(gl.getError()!==gl.NO_ERROR){
+      gl.deleteTexture(texture);
+      return null;
+    }
+    return texture;
+  }catch{
+    gl.deleteTexture(texture);
+    return null;
+  }finally{
+    tile.width=tile.height=1;
+  }
 }
 
 export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look,replay=false){
@@ -1092,7 +1110,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(!gl)return null;
   const program=gl.createProgram();
   if(!program)return null;
-  const jerseys=ghost?uploadJerseys(gl,canvas,look,opponent):null;
+  const jerseys=ghost||replay?uploadJerseys(gl,canvas,look,opponent):null;
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);

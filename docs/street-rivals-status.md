@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V282 · Wochenziel und Rangliste · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V283 · Outfits im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V282
+## Aktueller Prüfstand V283
+
+[Replay bei 30 von 60 Metern](review/v283-replay.webp). Im vergrößerten WebGL-Replay trägt die eigene Figur das im Konto lokal ausgewählte Oberteil mit passender Ärmellänge, Kapuze und Stoffgrafik. Jeweils links V282 und rechts V283. Das simulierte Duell mit zwei Konten lief im regulären Offline-Build. Die Aufnahme illustriert die Bewegung. Sie ist keine Rekonstruktion einer gemessenen Körperhaltung.
+
+## V282
 
 [Jeweils links V281 und rechts V282](review/v282-compact.webp). Auf 320 × 568 sind drei Platzierungen samt Hinweis und auf der Wochenseite die Zielanpassung sichtbar. Bei 996 von 1.000 gemessenen Metern zeigen Instrument und Vorlesetext 99 Prozent. Die synthetische Wiederherstellung aus 951 prüft jetzt zusätzlich die private Voreinstellung des Testkontos und den Rückweg aus den Freigaben.
 
