@@ -2,19 +2,19 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
 import { preparePortraits } from './garments';
-import { frameFor, renderer, type Lens, type CataloguePart } from './renderer';
+import { frameFor, renderer, studioAngle, type Lens, type CataloguePart } from './renderer';
 
-type Props = Identity & { look:Look; frame:Frame; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
+type Props = Identity & { look:Look; frame:Frame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
-type Viewpoint={frame:Frame,yaw:number};
+type Viewpoint={frame:Frame,yaw:number,hair?:number,adjusted:boolean};
 function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const viewAngle=(view:Frame)=>view==='shoes'?-1.48:view==='head'||view==='portrait'?-.39:-.55;
+  let hair=resume?.hair, adjusted=resume?.adjusted??false;
   let visible=true,uncovered=false,covered=false,stopped=false;
   let frame:Frame=resume?.frame??'body', lens:Lens, target:Lens;
-  let dragging=false, from=0, yaw=resume?.yaw??viewAngle(frame), targetYaw=yaw, pending=0, previous=0;
+  let dragging=false, from=0, yaw=resume?.yaw??studioAngle(frame,hair), targetYaw=yaw, pending=0, previous=0;
   function render(time:number){
     gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes',uncovered);
   }
@@ -59,18 +59,28 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   }
   function drag(event:PointerEvent){
     if(!event.isPrimary||!dragging)return;
+    if(event.clientX!==from)adjusted=true;
     targetYaw+=(event.clientX-from)*Math.PI*1.63/canvas.clientWidth;
     from=event.clientX;
     wake();
   }
   function up(event:PointerEvent){ if(event.isPrimary)dragging=false; }
-  function rotate(step=1){targetYaw+=step*Math.PI/4;wake();}
+  function rotate(step=1){adjusted=true;targetYaw+=step*Math.PI/4;wake();}
+  function defaultAngle(){
+    const angle=studioAngle(frame,hair);
+    targetYaw=angle+Math.round((targetYaw-angle)/(2*Math.PI))*2*Math.PI;
+    adjusted=false;
+  }
   function key(event:KeyboardEvent){
     if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
       event.preventDefault();
       rotate(event.key==='ArrowRight'?1:-1);
     }
-    if(event.key==='Home'){targetYaw=viewAngle(frame);wake();}
+    if(event.key==='Home'){
+      event.preventDefault();
+      defaultAngle();
+      wake();
+    }
   }
   canvas.addEventListener('pointerdown',down);
   canvas.addEventListener('pointermove',drag);
@@ -86,7 +96,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   resize();
   return {
     wake,rotate,
-    viewpoint:():Viewpoint=>({frame,yaw:targetYaw}),
+    viewpoint:():Viewpoint=>({frame,yaw:targetYaw,hair,adjusted}),
     cover(next:boolean){
       covered=next;
       if(covered && pending){cancelAnimationFrame(pending);pending=0;}
@@ -94,13 +104,17 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
     },
     ready:()=>!covered&&visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
     restore(){render(previous);},
-    aim(next:Frame,center=false,showFace=false) {
+    aim(next:Frame,center=false,showFace=false,nextHair?:number) {
       uncovered=showFace;
-      if(next!==frame||center){
+      // Keep the user's chosen angle for side-by-side hair comparisons,
+      // resetting only when entering or leaving the hair tools.
+      const inspect=(hair===undefined)!==(nextHair===undefined);
+      const reframe=inspect||(!adjusted&&hair!==nextHair);
+      hair=nextHair;
+      if(next!==frame||center||reframe){
         const switchProduct=next==='shoes'||frame==='shoes';
         frame=next;
-        const angle=viewAngle(frame);
-        targetYaw=angle+Math.round((targetYaw-angle)/(2*Math.PI))*2*Math.PI;
+        defaultAngle();
         target=fitted();
         if(switchProduct){lens={...target};yaw=targetYaw-(frame==='shoes'?.57:0);}
       }
@@ -122,7 +136,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   };
 }
 
-const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvailable,uncovered,covered},ref){
+const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,userId,onAvailable,uncovered,covered},ref){
   const canvas=useRef<HTMLCanvasElement>(null);
   const device=useRef<Device>();
   const camera=useRef<ReturnType<typeof animate>>();
@@ -177,9 +191,10 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
     gpu.fit(look);
     camera.current.wake();
   },[rendererInUse,look]);
+  const haircut=hairTool&&frame==='portrait'?look.hair:undefined;
   useEffect(()=>{
-    if(rendererInUse)camera.current?.aim(frame,false,uncovered);
-  },[rendererInUse,frame,uncovered]);
+    if(rendererInUse)camera.current?.aim(frame,false,uncovered,haircut);
+  },[rendererInUse,frame,uncovered,haircut]);
   function capture(frame:Frame,width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;

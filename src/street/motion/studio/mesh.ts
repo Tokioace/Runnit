@@ -434,10 +434,65 @@ export function tailor(kit:Look, sample?:Sample):Model {
         }
       }
     }
+  } else if(short){
+    // Close sporty crop. Sweep short sections diagonally over the
+    // curved crown and sink the tips into the clipped temple fade.
+    for(let layer=0;layer<5;layer++)for(let i=layer===4?-33:-14;i<=(layer===4?33:14);i++){
+      const phase=i*2.39+layer*1.83;
+      const fine=layer===4, fringe=layer>=3;
+      const lane=i*(fine?.025:.082)+.021*cos(phase), outer=abs(lane)/1.16;
+
+      const group=.047*cos(lane*6.8+.65)+.023*sin(lane*12);
+      const end=fringe?1.057+(fine?.067+.032*sin(i*.8):.008)+.044*sin(phase)+group-.12*outer**3+.034*lane : -.49+layer*.534+.061*sin(phase);
+      const sweep=(fine?.24+.09*cos(i*1.27):.65)*(1-.78*outer*outer)+.071*sin(phase*3);
+      const length=(fine?.34:.95)+.075*cos(phase);
+      let previousV=-1, fade=1, center:Point, lateral:Point, up:Point;
+      surface((a,v)=>{
+        const lift=sin(v*PI);
+        if(previousV!==v){
+          const x=lane+(v-1)*sweep+.035*lift*sin(phase+v*3.25);
+          const t=end+(v-1)*length;
+          up=[sin(x),cos(x)*cos(t),cos(x)*sin(t)];
+          const turn=Math.atan2(up[0],up[2]), h=Math.acos(up[1]);
+          const f=(h-.01)/hairline(turn);
+          fade=Math.max(0,Math.min(1,(h-.86)*2.19));
+          if(f>.87){
+            const y=168.5+11.35*cos(h);
+            const [,w,d,,z=-1.1]=headSection(y);
+            const offset=.18+.38*Math.max(0,1-f)*4;
+            center=[cranium*(w+offset)*sin(turn),y,z+(d+offset)*cos(turn)];
+          }else center=scalp(turn,f);
+          lateral=normal(up,[cos(x)*sweep,-sin(x)*sweep*cos(t)-length*up[2],length*up[1]-sin(x)*sin(t)*sweep]);
+          previousV=v;
+        }
+        const width=(fine?.22+.057*cos(i*1.75):1.06+.074*sin(phase))*(.012+.988*lift**(fine?.83:.5));
+        const across=width*sin(a);
+        const height=(1-.82*outer**2)*(fine?.27:.49+.17*sin(phase)+.16*v);
+        const out=-.08+height*lift+.209*width*cos(a)+(fringe?.055*v:0)+(fine?.12:0)-(fringe?.216:.51)*fade**2-.218*outer**4;
+        const at=(j:number)=>center[j]+across*lateral[j]+out*up[j];
+        return [at(0),at(1),at(2)];
+      },hair,fibre,fine?4:6,fine?6:10);
+    }
+    // Fine tips overlap the clipped nape at staggered heights.
+    for(const s of [-1,1])for(let j=0;j<48;j++){
+      const phase=j*2.39, turn=1.18+j*.045+.025*sin(phase);
+      let previousV=-1,p:Point;
+      surface((a,v)=>{
+        const t=s*(turn-.16*v);
+        const h=.85+(.373+.072*cos(phase)+.128*(turn-1.18)/2)*v;
+        if(previousV!==v){
+          p=scalp(t,(h-.01)/hairline(t));
+          previousV=v;
+        }
+        const width=(.419+.096*sin(phase))*sin(v*PI);
+        const out=.26*sin(v*PI)-.161+.216*width*cos(a);
+        return [p[0]+out*sin(t)+width*sin(a)*cos(t),p[1]+out*cos(h),p[2]+out*cos(t)-width*sin(a)*sin(t)];
+      },hair,fibre,4,5);
+    }
   } else if(!buzz) {
     // Broad, flattened locks overlap at the hairline and sweep backwards.
     // The tips share a direction rather than pointing out radially.
-    const length=short?.43:.83;
+    const length=.83;
     // Lay the shorter sections flush with the crown and blend them
     // into the fade instead of intersecting a horizontal round cap.
     for(const s of [-1,1])for(let i=0;i<15;i++){
@@ -485,22 +540,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
         const rise=length*(5.65+2.59*cos(i*4.1+layer)+2*sin(3*a)-2.29*sweep);
         const side=length*(4.75*sin(a)-1.04+1.84*cos(4*i+layer))+1.57*sweep*sweep*sin(a);
         const trail=length*(11.4+3.1*cos(4.1*i+layer)-sweep*3.1);
-        blade([x,y,z],[x+side,y+rise,z-trail],short?1.64:2.24,
+        blade([x,y,z],[x+side,y+rise,z-trail],2.24,
           [side*.12,(2.74+cos(3.2*i+layer))*length+1.03,1.3*cos(a)],2.3*sin(a));
-      }
-    }
-    if(short){
-      // Bridge the part with overlapping sweeps. The clipped
-      // material is for the fade, never a visible patch on the crown.
-      for(let j=0;j<7;j++){
-        const a=j-3;
-        blade([a*1.68*cranium,177.6,.27],[a*2.1*cranium+.93,177.15+.82*sin(j),-11.45+.16*a*a],
-          2.04,[.62,2.94-.29*abs(a),.84],.54*cos(j));
-      }
-      for(let j=0;j<5;j++){
-        const a=j-2;
-        blade([a*2.19*cranium,176.1,5.92-.34*a*a],[a*2.82*cranium+1.67,180.94+.54*sin(3*j),-6.73],
-          2.49,[-1.38,3.04-.29*abs(a),1.26],.22*a);
       }
     }
     for(let i=0;i<14;i++){
@@ -517,23 +558,22 @@ export function tailor(kit:Look, sample?:Sample):Model {
         [x*1.36+1.94,174.37+1.5*sin(i*3+.4),-14.2+1.64*outer+.74*cos(3*i)],
         2.16-.19*outer,[-.62,2.38+.72*sin(i),-.78],.61+.62*sin(i));
       blade([x*cranium,172.36-outer*.97,-6.14+outer*2.1],
-        [x*1.34+.87*sin(i*3.17),173.65+1.65*cos(i*2.4)-outer,(short?-12.65:-13.87)+outer*1.8+1.38*sin(i*2.2)],
+        [x*1.34+.87*sin(i*3.17),173.65+1.65*cos(i*2.4)-outer,(-13.87)+outer*1.8+1.38*sin(i*2.2)],
         1.9-.33*outer,[x*.09,2.52+.49*cos(i*4.27),-.6],.97*sin(i+.3));
     }
     // Cover the central part of the fade under the lifted fringe.
-    if(!short)blade([1.37,172.44,7.27],[3.28,180.12,2.39],2.25,[-.52,.95,3.68],1.16);
+    blade([1.37,172.44,7.27],[3.28,180.12,2.39],2.25,[-.52,.95,3.68],1.16);
     // Front locks frame the brow and lift into one asymmetrical crest.
     for(let i=0;i<13;i++){
       const a=i/6-1;
       const root:Point=[a*7.43*cranium,172.93-abs(a)*1.73,6.53-3.71*a*a];
-      // Three offset peaks. The longer crest cuts across the silhouette,
-      // with the short cut keeping more forehead and less temple mass.
+      // Three offset peaks break up the silhouette of the long crest.
       const crest=i<4?-.77:i<10?.11:.83;
       const rise=(i<4?6.17:i<10?10.12:4.71)-abs(crest-a)*10;
       const tip:Point=[(6.7*a+3.25*crest)*cranium+length*(5.72+1.6*sin(i*3.47)),
         176.23-3.54*a*a+length*(rise+1.16*sin(i*2.7)),.43-5*a*a-1.42*cos(i*3.2)];
-      blade(root,tip,short?1.89:2.11,[-1.08,1.04,4.38-1.12*a*a],1.18);
-      if(!short)blade(root,[tip[0]-5.47,tip[1]-1.86,tip[2]-4.07],1.4,[.67,1.67,3.49],-1.12);
+      blade(root,tip,2.11,[-1.08,1.04,4.38-1.12*a*a],1.18);
+      blade(root,[tip[0]-5.47,tip[1]-1.86,tip[2]-4.07],1.4,[.67,1.67,3.49],-1.12);
     }
     // Break the horizontal line of lifted roots with tapered tips.
     // Follow this skull's forehead so the points sit just above the skin.
@@ -541,19 +581,18 @@ export function tailor(kit:Look, sample?:Sample):Model {
       const [,w,d,,z=-1.1]=headSection(y);
       return [x*cranium,y,z+d*Math.sqrt(Math.max(0,1-(x/w)**2))+offset];
     }
-    const lift=short?1:0;
-    blade(fringe(-2.08,175.1,.24),fringe(-6.07,170.42+lift,.28),1.42,[-.52,.23,1.72],.36);
-    blade(fringe(.12,175.28,.27),fringe(-4.68,171.52+lift*.46,.22),1.53,[-.46,.69,1.82],.47);
-    blade(fringe(1.93,175.21,.28),fringe(-2.75,172.52+lift*.27,.21),1.17,[-.18,.37,1.48],.52);
-    blade(fringe(3.14,175.3,.25),fringe(6.11,171.39+lift*.48,.29),1.39,[.3,.34,1.62],-.4);
-    blade(fringe(2.24,175.18,.28),fringe(4.04,172.84+lift*.29,.28),1.15,[.55,.26,1.34],-.19);
+    blade(fringe(-2.08,175.1,.24),fringe(-6.07,170.42,.28),1.42,[-.52,.23,1.72],.36);
+    blade(fringe(.12,175.28,.27),fringe(-4.68,171.52,.22),1.53,[-.46,.69,1.82],.47);
+    blade(fringe(1.93,175.21,.28),fringe(-2.75,172.52,.21),1.17,[-.18,.37,1.48],.52);
+    blade(fringe(3.14,175.3,.25),fringe(6.11,171.39,.29),1.39,[.3,.34,1.62],-.4);
+    blade(fringe(2.24,175.18,.28),fringe(4.04,172.84,.28),1.15,[.55,.26,1.34],-.19);
     for(const s of [-1,1]){
       // Overlap the fade with short swept sections rather than leaving
       // isolated clumps protruding from the side of the scalp.
       for(let j=0;j<11;j++){
         const z=5.32-j*1.16, h=173.14-j*.193+.46*sin(3*j+s);
         const x=cranium*s*(7.04-.048*z*z);
-        const sweep=short?3.3:5.16;
+        const sweep=5.16;
         blade([x,h,z],[(8.7-j*.091)*s*cranium,h+1.82+length*(.55+cos(j)),z-sweep],
           1.62+.21*cos(j*4),[1.85*s*cranium,.57,-.19],.96*s);
       }

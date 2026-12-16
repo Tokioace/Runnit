@@ -18,12 +18,12 @@ try{
     if(['street/athlete-track.webp','street/athlete-split.webp'].includes(file)){
       return route.fulfill({contentType:'image/webp',body:readFileSync('public/'+file)})
     }
-    if(!['settings','studio/mesh','studio/renderer','studio/garments'].includes(file))return route.abort()
+    if(!['settings','studio/mesh','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
     const source=readFileSync('src/street/motion/'+file+'.ts','utf-8')
     const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}})
-    // Garments uses the explicit TypeScript suffix in Node. Share the
-    // gallery's extensionless settings module with the renderer and mesh.
-    const body=file==='studio/garments'?outputText.replace('../settings.ts','../settings'):outputText
+    // Use one instance of the decoded portraits for Studio and replay,
+    // including the explicit TypeScript imports used by offline tests.
+    const body=outputText.replace(/(from\s+['"]\.{1,2}\/[^'"]+)\.ts(['"])/g,'$1$2')
     return route.fulfill({contentType:'text/javascript',body})
   })
   await page.goto('http://127.0.0.1/')
@@ -131,4 +131,30 @@ try{
   },{portraits:process.argv.includes('--city'),cityLooks,sets:process.argv.includes('--sets')?collection:null,
     heads:process.argv.includes('--heads')})
   for(const [key,base64] of Object.entries(data))writeFileSync('public/street/kit/'+key+'.webp',Buffer.from(base64,'base64'))
+  const review=process.argv.indexOf('--replay-sheet')
+  if(review!==-1){
+    const png=await page.evaluate(async()=>{
+      const {initialLook,switchModel,choices}=await import('./settings')
+      const {openReplayTrack}=await import('./introTrack')
+      const surface=document.createElement('canvas'),sheet=document.createElement('canvas')
+      const side=288
+      sheet.width=choices.hair.length*side
+      sheet.height=2*side
+      const ctx=sheet.getContext('2d')
+      ctx.fillStyle='#102d4d'
+      ctx.fillRect(0,0,sheet.width,sheet.height)
+      for(const model of choices.model.keys())for(const hair of choices.hair.keys()){
+        // Same pose, outfit and face within each row. Reuse the context.
+        surface.width=surface.height=1024
+        const scene=openReplayTrack(surface,{...switchModel(initialLook,model),hair,accessory:1})
+        if(!scene)throw Error('Replay renderer unavailable')
+        try{
+          scene.paint(27,60)
+          ctx.drawImage(surface,366,14,side,side,hair*side,model*side,side,side)
+        }finally{scene.close()}
+      }
+      return sheet.toDataURL('image/png').split(',')[1]
+    })
+    writeFileSync(process.argv[review+1],Buffer.from(png,'base64'),{flag:'wx'})
+  }
 }finally{await browser.close()}

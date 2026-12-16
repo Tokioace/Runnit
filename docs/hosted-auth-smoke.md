@@ -14,3 +14,9 @@ Both synthetic public profiles must have a non-null nickname and distinct known 
 
 ## Revocation evidence before JWT expiry
 Before local logout, both the original and refreshed A access tokens must successfully read the protected own preference and profile rows. Their JWT `exp` claims must leave at least 30 seconds of validity at the beginning and end of the positive and negative checks, using the runner clock. A missing/invalid expiry, already rejected token, or token expiring during the proof fails the smoke instead of counting as successful revocation. The operator must keep the clock synchronized and use a test JWT lifetime long enough for the checks. Supabase access JWTs can remain valid after logout until expiry: https://supabase.com/docs/guides/auth/signout . This is a hosted-test evidence safeguard, not a new runtime authorization rule. The real synthetic hosted run remains pending.
+
+## Own ranking consent
+
+The smoke requests `id,leaderboard_opt_in` from each synthetic account's own profile, matching the profile screen. Each result must contain exactly one matching ID and a boolean consent value. Both true and false are valid. The report records only that both reads passed. The test never requests the other account's consent or updates either preference.
+
+A negative protected read can return a successful empty array under row-level security. For HTTP 401 or 403 the response must contain the PostgreSQL insufficient privilege code `42501` in a JSON object. A gateway error, malformed body or unrelated token error fails the check. The stricter restricted-column check still requires 403 and `42501`. Offline transport fixtures cover these cases. A hosted run with two synthetic accounts remains outstanding.

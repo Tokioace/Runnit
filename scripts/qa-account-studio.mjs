@@ -90,6 +90,22 @@ try {
       // Confirm a decoded tile reaches the live 512px atlas. A successful
       // image request alone would also pass when the old fallback is drawn.
       window.portraitSources=[]
+      // Capture the angle of the live portrait. Product thumbnails use a
+      // separate framebuffer and must not affect the observed direction.
+      const proto=WebGL2RenderingContext.prototype
+      const location=proto.getUniformLocation, uniform=proto.uniform3f
+      const cameras=new WeakSet()
+      proto.getUniformLocation=function(program,name){
+        const loc=location.call(this,program,name)
+        if(loc&&name==='camera')cameras.add(loc)
+        return loc
+      }
+      proto.uniform3f=function(loc,x,y,z){
+        if(cameras.has(loc)&&this.canvas.matches('.kit-canvas')&&this.getParameter(this.FRAMEBUFFER_BINDING)===null){
+          window.portraitYaw=Math.atan2(Math.sin(x),Math.cos(x))
+        }
+        return uniform.call(this,loc,x,y,z)
+      }
       const draw=CanvasRenderingContext2D.prototype.drawImage
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
         const result=draw.call(this,image,...args)
@@ -375,8 +391,26 @@ try {
     await page.setViewportSize({width:320,height:568})
     await hair.last().click()
     await saveFrame('second-cut-knot')
+    const checkAngle=async expected=>{
+      await page.evaluate(settleStudioImages)
+      const actual=await page.evaluate(()=>window.portraitYaw)
+      assert.ok(Math.abs(expected-actual)<.002,'Unexpected portrait angle '+actual+' for '+expected)
+    }
+    await checkAngle(-1.26)
+    const canvas=page.locator('canvas.kit-canvas:visible')
+    await canvas.press('ArrowRight')
+    await checkAngle(-1.26+Math.PI/4)
+    await hair.nth(3).click()
+    await checkAngle(-1.26+Math.PI/4)
+    await canvas.press('Home')
+    await checkAngle(-.67)
+    await saveFrame('second-cut-short')
+    await hair.nth(5).click()
+    await checkAngle(-.93)
+    await saveFrame('second-cut-braids')
     await hair.nth(savedHair).click()
     await category('Gesicht').click()
+    await checkAngle(-.39)
     await page.setViewportSize({width:390,height:844})
     await button('Hautton').click()
     await page.locator('.kit-samples[data-section="skin"] button').last().click()

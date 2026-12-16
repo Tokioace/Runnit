@@ -93,10 +93,15 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   requireThat(Array.isArray(data),'Unexpected row response');return data;
  }
  function own(data,id,column){requireThat(data.length===1&&data[0]?.[column]===id,'Own fixture row missing');}
+ async function privilegeRejection(response,label){
+  let error;
+  try{error=await response.json();}catch{throw Error('Invalid '+label+' permission rejection');}
+  requireThat(error?.code==='42501',label+' privilege rejection not established');
+ }
  async function denied(path,token){
   const response=await call(path,{token});
   // Do not treat network failures, missing tables, 5xx, or invalid JSON as denial.
-  if(response.status===401||response.status===403)return;
+  if(response.status===401||response.status===403)return privilegeRejection(response,'Protected read');
   const data=await json(response,'Denied read');
   requireThat(Array.isArray(data)&&data.length===0,'Protected data visible');
  }
@@ -105,9 +110,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
  async function deniedProfileColumn(column,id,token){
   const response=await call('/rest/v1/users?select='+column+'&id=eq.'+id,{token});
   requireThat(response.status===403&&!response.ok,'Restricted profile column not explicitly denied');
-  let error;
-  try{error=await response.json();}catch{throw Error('Invalid profile permission rejection');}
-  requireThat(error?.code==='42501','Profile column privilege rejection not established');
+  await privilegeRejection(response,'Profile column');
  }
  const [a,b]=accounts;
  let report;
@@ -116,12 +119,13 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   requireThat(new Set([first.id,second.id,peer.id]).size===3,'Independent sessions required');
   const refreshed=await rotate(first,a);
   const tokenA=refreshed.token,tokenA2=second.token,tokenB=peer.token;
-  own(await rows('users',tokenA,'id=eq.'+a.id),a.id,'id');
-  own(await rows('users',tokenB,'id=eq.'+b.id),b.id,'id');
-  // The privacy contract grants authenticated SELECT only on id and username.
-  // Check a public nickname read as positive control, then explicitly test
-  // each restricted column and the wildcard on both known synthetic profiles.
+  // Mirror the profile screen's own consent read. Only request the public
+  // nickname and ID from the other account before the column denial checks.
   for(const [actor,peerAccount,token] of [[a,b,tokenA],[b,a,tokenB]]){
+   const profile=await json(await call('/rest/v1/users?select=id,leaderboard_opt_in&id=eq.'+actor.id,{token}),'Own profile read');
+   requireThat(Array.isArray(profile),'Unexpected row response');
+   own(profile,actor.id,'id');
+   requireThat(typeof profile[0].leaderboard_opt_in==='boolean'&&Object.keys(profile[0]).length===2,'Unexpected ranking consent');
    const data=await json(await call('/rest/v1/users?select=id,username&id=eq.'+peerAccount.id,{token}),'Public nickname read');
    requireThat(Array.isArray(data),'Unexpected nickname response');
    own(data,peerAccount.id,'id');
@@ -164,7 +168,7 @@ export async function runAuthSmoke(config,request=fetch,now=Date.now){
   own(await rows('runner_stats_preferences',secondRefreshed.token,'user_id=eq.'+a.id),a.id,'user_id');
   await logout(secondRefreshed);await logout(peer);
   report={passwordSignIn:true,privateOwnRows:true,crossAccountDenied:true,guestDenied:true,
-   publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
+   ownLeaderboardConsentReadable:true,publicNicknameReadable:true,privateProfileColumnsDenied:true,guestProfileDenied:true,
    revokedBearerDenied:true,revocationBeforeTokenExpiry:true,independentSessionRetained:true,localLogout:true,
    refreshRotation:true,revokedRefreshDenied:true,independentRefreshRetained:true};
  }finally{

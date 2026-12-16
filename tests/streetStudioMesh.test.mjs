@@ -200,3 +200,18 @@ test('the hairline shadow follows the cap, closes behind the head and clears the
     assert.ok(front.findIndex(v=>v===1)<rear.findIndex(v=>v===1));
   }
 });
+
+test('the sport crop stays close to the crown and below the raised undercut',()=>{
+  for(const model of choices.model.keys())for(const sample of [undefined,'face']){
+    function crown(hair){
+      const {vertices}=tailor({...switchModel(initialLook,model),hair},sample);
+      let height=-Infinity;
+      for(let j=0;j<vertices.length;j+=stride){
+        if(vertices[j+11]%16===7)height=Math.max(height,vertices[j+1]);
+      }
+      return height;
+    }
+    const short=crown(3);
+    assert.ok(short>178&&short<crown(0)-1);
+  }
+});

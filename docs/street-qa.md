@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V293 · Haaransatz · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V294 · Frisurenauswahl · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V293
+## Aktueller Prüfstand V294
+
+[Kurzer Schnitt und Kamerawinkel](street-studio.md#v294--kurzhaarschnitt-und-kamerawinkel). Der neue Kurzhaarschnitt soll aus allen Richtungen von Undercut und Buzz Cut unterscheidbar sein. Die Browserprüfung wechselt bei 320 × 568 Pixeln zwischen Top Knot, Kurz und High Braids, prüft die Drehung und kehrt zum Gesicht zurück. In der vergrößerten Wiederholung vor der nächsten Korrektur sind Kurz und Buzz Cut noch identisch. Der Katalogexport erfasst zusätzlich eine Reihe je Körpermodell mit den sieben Frisuren im selben Replay-Moment.
+
+[Kontoprüfung](hosted-auth-smoke.md#own-ranking-consent) auf die eigene Ranglistenfreigabe beider synthetischer Konten erweitert. Fehlerseiten und unpassende API-Fehler gelten nicht mehr als Zugriffsverweigerung. Nur die Tests mit lokal nachgebildeten Antworten wurden ausgeführt. Der reale Test auf einem separaten synthetischen Ziel steht aus.
+
+## V293
 
 [Creator V291 und V292](review/v292-creator.webp) bei gleicher Breite in Chromium, jeweils links vor und rechts nach der Änderung. Der neue Ausschnitt nutzt mehr Raum, die drei Miniaturen je Modell tragen die zugehörigen Gesichter. [320 × 568 Pixel](review/v292-compact.webp) mit Brillenschalter, Zöpfen und Top Knot. Der Knoten verschwindet in der frontalen Ansicht hinter dem Kopf. Die [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49908650864) lief mit synthetischen Konten und reduzierter Bewegung. Die separate [Stirnkorrektur](street-studio.md#v293--stirn-und-haaransatz) wurde mit den Produktionsshadern kontrolliert.
 

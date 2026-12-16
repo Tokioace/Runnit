@@ -342,6 +342,18 @@ function eyelids(seconds:number){
   return t*t*(3-2*t);
 }
 
+// Only the hair and dye tools turn the head to show a tie or fade.
+// Saved images and the face inspector always use the same front view.
+export function studioAngle(frame:Frame,hair?:number){
+  if(frame==='shoes')return -1.48;
+  if(frame==='portrait'&&hair!==undefined){
+    if(hair===6)return -1.26;
+    if(hair===2||hair===5)return -.93;
+    return -.67;
+  }
+  return frame==='head'||frame==='portrait'?-.39:-.55;
+}
+
 export type Lens={x:number;y:number;width:number;height:number;distance:number};
 export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   // Fit each silhouette, independent of notch, orientation or text size.

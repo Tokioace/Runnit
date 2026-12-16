@@ -139,7 +139,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/ue5/export.mjs ../studio-review/models
-          node scripts/street-studio-gallery.mjs --heads
+          node scripts/street-studio-gallery.mjs --heads --replay-sheet ../studio-review/replay-heads.png
           mkdir ../studio-review/kit
           cp public/street/kit/{,f-}{face,hair,accessory}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
           cp ../screens/studio/*-cut-*.png ../studio-review/

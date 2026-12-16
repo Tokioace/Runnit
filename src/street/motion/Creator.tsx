@@ -247,7 +247,7 @@ function Editor({ userId, service }: Props) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio covered={covered} ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Brille<span className="kit-switch" aria-hidden/>

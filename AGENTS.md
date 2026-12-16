@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V293
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V294
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V294 [Frisurenauswahl](docs/street-studio.md#v294--kurzhaarschnitt-und-kamerawinkel). V293 bei `7c22c7f2` mit sechs erfolgreichen PR-Prüfungen. [Vergleich der beiden Stirntexturen](docs/review/v293-creator.webp) im Creator. Miniaturen von Kurz und Stadtporträt AlexJ aus dem neuen Export übernehmen. Alle sieben Frisuren im Replay unterscheiden und vergleichen. Nur synthetische Offline-Antworten für die neue Profilprüfung.
 - V293 [Stirn und Haaransatz](docs/street-studio.md#v293--stirn-und-haaransatz). V292 bei `7e282d15` mit sechs erfolgreichen PR-Prüfungen. [Kompakte Ansicht](docs/review/v292-compact.webp) zeigt den hohen Knoten von vorn kaum. Die gewählte Frisur aus einem geeigneten Winkel präsentieren. Kurz und Undercut stärker unterscheiden. Profilprüfung der eigenen Ranglistenfreigabe mit beiden synthetischen Konten ergänzen.
 - V292 [Augen und Porträts](docs/street-studio.md#v292--augen-und-porträts). V291 bei `907b623f` mit sechs erfolgreichen PR-Prüfungen. Alle vier GLBs in Blender geprüft. 39 Katalogbilder nach Sichtprüfung übernommen. Creator in 320 und 390 Pixeln vergleichen, besonders den Brillenschalter, hohe Frisuren und den Übergang an der Stirn. Blinzeln nur in der bewegten 3D-Vorschau. Keine iPhone-Abnahme.
 - V291 [Sechs Gesichter](docs/street-studio.md#v291--sechs-gesichter). Alle Varianten in der Browseraufnahme prüfen und 39 neu erzeugte Katalogbilder nach Sichtprüfung übernehmen. V290 bei `3e1f6241` mit fünf erfolgreichen GitHub-Prüfungen. Beide SQL-Jobs scheiterten vor den Tests beim Registry-Zugriff. Start der isolierten Testcontainer mit den Digests aus V289 erneut prüfen. Keine Freigabe, solange Prüfungen fehlen.
