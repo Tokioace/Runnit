@@ -939,3 +939,11 @@ V285 lokal mit 2.184 Tests in 376 Dateien, beiden Builds, TypeScript, 46 iOS-Pro
 [Replay beim halben 60-m-Duell](review/v286-contact.webp) mit zwei lokalen Testkonten. Beide Schuhschatten ändern Position, Deckkraft und Ausdehnung über die Schritthöhe. Bei Bedarf wird das gesamte Skelett in der Darstellung angehoben. Die Messdaten bleiben unverändert. Die optionale WebGL-Probe aus V283 prüft auf 320 und 390 Pixel Breite identische Projektionsflächen für Schatten und Läufer. Nach erzwungenem Kontextverlust müssen die Schatten verschwinden und die Vektorfigur an derselben Zeit stehen.
 
 Lokal 2.184 Tests in 376 Dateien, zwei Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Nach unabhängiger Prüfung kam ein zusätzlicher Test für die tatsächlichen Schuhvertices an 201 Positionen je Distanz und Fuß hinzu. Alle 15 Tests in `streetIntroKit.test.mjs` bestanden. Reale Gerätebildrate, Wärmeentwicklung und Energieverbrauch sind nicht beurteilt.
+
+## Augen und Spiegelvisiere ab V287
+
+[Jeweils links V286 und rechts V287](review/v287-faces.webp). Die mittleren 135 Grad des Kopfs nutzen drei Viertel der bisherigen 512 Pixel breiten Kachel. Creator und Katalog prüfen dieselbe monotone, symmetrische Zuordnung bis zur Naht. Der Rückenaufdruck bleibt auf dem Trikot. Beim Wechsel zwischen weißem und dunklem Stoff entfällt ein Upload der Kopftextur. Die Reflexe am Visier entstehen im vorhandenen Shader.
+
+Mit `STREET_QA_STUDIO_FACE=1` beide Gesichter auch um 45 Grad gedreht geprüft. Bei der dunkelsten Haut wirkt der Schatten zwischen Nase und Mund noch zu breit. Die Bilder stammen aus Chromium im regulären Offline-Build. Die zwei statischen GLB-Dateien wurden in Blender 4.3.2 eingelesen. Die Lichtberechnung der App ist in diesen Dateien nicht enthalten. UE5 und iPhone-Leistung bleiben ungeprüft.
+
+TypeScript, beide Builds, 2.186 Tests in 376 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Tests lokal bestanden. Der [V284-Simulatorjob](https://github.com/Tokioace/Runnit/actions/runs/49877888668/job/153705785415) wurde wegen fehlender Kapazität für macOS arm64 abgebrochen. Kein neuer Apple-Upload.

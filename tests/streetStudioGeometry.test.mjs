@@ -68,6 +68,8 @@ test('Creator comparison reuses both live cuts, refreshes the atlas and evicts t
   const again=fit(b);
   assert.equal(again[0],second[0]);
   assert.equal(again[1],second[1]);
+  assert.deepEqual(fit({...b,fabric:0}),[]);
+  assert.deepEqual(painted,[tiles.chest,tiles.sleeves,tiles.lower]);
   fit({...a,hair:4});
   assert.equal(fit(b)[0],second[0]);
   assert.notEqual(fit(a)[0],first[0]);

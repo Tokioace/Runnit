@@ -8,9 +8,8 @@ const printOnDark=(look:Look)=>look.fabric!==1;
 export function changedTiles(look:Look,last?:Look):Tile[]{
   const result:Tile[]=[];
   const colour=!last||last.fabric!==look.fabric||last.accent!==look.accent;
-  // The wrapped back print spans the atlas seam next to the head.
   if(!last||last.model!==look.model||last.face!==look.face||last.skin!==look.skin||
-    last.tint!==look.tint||printOnDark(last)!==printOnDark(look))result.push('head');
+    last.tint!==look.tint)result.push('head');
   if(colour||last.top!==look.top)result.push('chest','sleeves');
   if(colour||last.legs!==look.legs||last.shoes!==look.shoes)result.push('lower');
   return result;
@@ -39,7 +38,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     ctx.lineWidth=width; ctx.strokeStyle=ctx.fillStyle=color;
     if(width)ctx.stroke(p);else ctx.fill(p);
   }
-  function oval(x:number,y:number,r:number,h:number,color:string){
+  function oval(x:number,y:number,r:number,h:number,color:string|CanvasGradient){
     ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,r,h,0,0,Math.PI*2);ctx.fill();
   }
   function mark(x:number,y:number,size:number,color=white) {
@@ -59,8 +58,6 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   if(tile==='head'){
     portrait();
-    origin(512,0);
-    backPrint();
   }else if(tile==='chest')upper();
   else if(tile==='sleeves')sleeves();
   else if(tile==='lower'){lower();footwear();}
@@ -106,6 +103,11 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   function portrait(){
     panel(0,0,skin);
+    // Match portraitU in mesh.ts. Keep the doubled brush width inside
+    // the head tile when painting the entire atlas at once.
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,512,512);ctx.clip();
+    ctx.translate(-256,0);ctx.scale(2,1);
     // Paint bounce and occlusion into the albedo of the orbital ridge,
     // nostrils, lips, temples and cheekbones. No screen-space filters.
     function airbrush(x:number,y:number,rx:number,ry:number,hue:string){
@@ -174,16 +176,34 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
       ctx.save();
       ctx.clip(opening);
       const sclera=ctx.createLinearGradient(0,245,0,268);
-      sclera.addColorStop(0,'#90819b');sclera.addColorStop(.58,'#fcf3ec');sclera.addColorStop(1,'#c7daee');
+      sclera.addColorStop(0,'#ada3b6');sclera.addColorStop(.58,'#fcf3ec');sclera.addColorStop(1,'#c7daee');
       ctx.fillStyle=sclera;ctx.fillRect(8,242,51,31);
       const iris=(face===1?12:11)+(female?1:0);
       const x=32+side*.8;
+      // The lower iris catches the studio bounce. Keep a dark outer ring
+      // so the colour stays distinct from the white at portrait scale.
+      const pigment=ctx.createRadialGradient(x,258,1,x,254,12);
+      pigment.addColorStop(0,face===1?'#9ce3d6':'#efad62');
+      pigment.addColorStop(.48,face===1?'#48b3b9':'#ce8640');
+      pigment.addColorStop(.78,face===1?'#287381':'#8c512c');
+      pigment.addColorStop(1,face===1?'#122940':'#38202a');
       oval(x,254,iris,13,ink);
-      oval(x,254,iris-1.6,11,face===1?'#287381':'#8c512c');
-      oval(x,258,iris-3,6,face===1?'#48b3b9':'#ce8640');
+      oval(x,254,iris-1,11.8,pigment);
       oval(x,253,iris-4,9,ink);
-      oval(x-side*4,251,3.8,3.8,bright);
-      oval(x+side*4,259,1.3,1.7,'#fff9');
+      const shadow=ctx.createLinearGradient(30,245,32,257);
+      shadow.addColorStop(0,'#24152b99');
+      shadow.addColorStop(.55,'#1b153038');
+      shadow.addColorStop(1,'#1b153000');
+      ctx.fillStyle=shadow;ctx.fillRect(8,242,51,31);
+      // Undo the mirror for the curved reflection only. Both corneas
+      // reflect the same light from the upper left.
+      ctx.translate(x,253);ctx.scale(side,1);
+      const gleam=ctx.createRadialGradient(-4,-2,1.4,-4,-2,7.8);
+      gleam.addColorStop(0,bright);
+      gleam.addColorStop(.46,'#e7faffbc');
+      gleam.addColorStop(1,'#bde9ff16');
+      ctx.fillStyle=gleam;
+      ctx.fill(new Path2D('M-7 -1.5C-7 -5.3 -2.2 -6 3.8 -3.4Q-.6 -3.7 -1.7 -1.1C-3 1.8 -7 1.4 -7 -1.5Z'));
       ctx.restore();
       path(female
         ? 'M9 263Q17 238 52 241L67 235 58 243 65 241 54 248Q24 241 9 263Z'
@@ -236,6 +256,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     ctx.fill(new Path2D(female
       ? 'M233 387Q254 399 281 382V364H233Z'
       : 'M236 387Q255 395 279 382V364H236Z'));
+    ctx.restore();
     ctx.restore();
   }
 
@@ -329,11 +350,16 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     backPrint();
   }
   function backPrint(){
+    // Both halves of the transfer belong to the shirt. Its left edge
+    // shares the atlas with the back of the head in a full repaint.
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,512,512);ctx.clip();
     const transfer=top===4||top===7?ink:print;
     for(const x of [0,512]){
       mark(x,196,1.1,transfer);
       check(x-21,243,9,6,transfer);
     }
+    ctx.restore();
   }
   function sleeves(){
     panel(0,512,top===0||top===5?white:top===6?ink:fabric);

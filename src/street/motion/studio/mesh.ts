@@ -13,6 +13,13 @@ const ink='#070f22', rubber='#101730', ice='#e6f4ff', silver='#94a8c7';
 const face=1, chest=2, sleeve=3, trouser=4, visor=5, metallic=6, fibre=7, dermis=8, ground=9, footwear=10, crop=11;
 const white='#ffffff';
 
+// Give the front 135° three quarters of the head tile. The remaining
+// circumference wraps continuously to the seam behind the ears.
+function portraitU(u:number){
+  const offset=u-.5, distance=abs(offset);
+  return .5+Math.sign(offset)*(distance<=.1875?2*distance:.375+(distance-.1875)*.4);
+}
+
 // Keep the original proportions and UV coordinates, but round the
 // transitions where straight bands would catch the key light. Interpolate
 // the width, depth and offset independently. At extrema use a flat tangent
@@ -144,7 +151,8 @@ export function tailor(kit:Look, sample?:Sample):Model {
       // Preserve the front logo at its native width. Continue the plain
       // fabric over the inner leg instead of repeating the outside stripe.
       const u=j/m;
-      const tex=legPanel&&(u-.5)*side<0?.5-side*Math.min(.083,abs(u-.5)):u;
+      const tex=finish===face?portraitU(u):
+        legPanel&&(u-.5)*side<0?.5-side*Math.min(.083,abs(u-.5)):u;
       // The folded return faces the opposite leg, not the studio lights.
       const folded=legPanel&&y>=81&&abs(x-1.5)<.8;
       vertices.push(x,y,z,folded?0:nx,folded?0:ny,folded?Math.sign(z):nz,r,g,b,tex,i/n,finish+joint*16);

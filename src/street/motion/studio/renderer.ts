@@ -158,26 +158,41 @@ void main(){
   c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.112:gloss?.54:hair?.05:.09);
   vec3 R=reflect(-V,N);
   if(finish==5){
-    // Approximate the slanted glass atrium reflected in a convex lens.
-    float lens=uv.x+.14*uv.y;
-    float horizon=.47+.12*R.x+.22*R.y;
-    float pane=lens*23.;
-    float skyline=horizon-.21*fract(sin(floor(pane)*4.81)*173.345);
-    float led=1.-smoothstep(.03,.07,abs(fract(pane)-.5));
-    float specular=1.-smoothstep(.01,.055,abs(R.x+.24*R.y+.06));
-    float horizonBand=1.-smoothstep(.015,.26,abs(uv.y-horizon));
-    vec3 sky=mix(vec3(.022,.035,.28),vec3(.05,.46,1.),smoothstep(-.4,.74,R.x));
-    c=mix(sky,vec3(.14,.9,1.),horizonBand);
-    c=mix(c,c*vec3(.21,.29,.72),smoothstep(skyline-.014,skyline+.007,uv.y));
-    c+=vec3(.16,.53,1.)*led*.23*smoothstep(skyline,skyline+.03,uv.y);
-    c+=vec3(.16,.76,.98)*(1.-smoothstep(.003,.019,abs(uv.y-horizon)));
-    c+=vec3(.2,.48,1.)*smoothstep(.62,1.,uv.y);
-    c+=vec3(.08,.32,.61)*(smoothstep(.45,.46,lens)-smoothstep(.51,.52,lens));
-    c+=vec3(.25,.55,1.)*(1.-smoothstep(.002,.012,abs(lens-.54)));
-    if(cloth.r>.7&&cloth.b>.44&&cloth.g<.4)c=c.bgr*vec3(1.,.36,1.22)+vec3(.17,.03,.35);
-    c+=vec3(.88,.97,1.)*specular;
-    c+=vec3(.47,.68,.95)*(1.-smoothstep(.00,.012,abs(R.x+.24*R.y+.18)));
-    c+=vec3(.75,.95,1.)*pow(max(0.,1.-length((uv-vec2(.66,.22))*vec2(4.,2.))),6.);
+    // Iridium shifts towards violet at grazing angles. The frame shades
+    // the upper lip, while the atrium travels over the curved lens.
+    bool pink=cloth.r>.7&&cloth.b>.44&&cloth.g<.4;
+    vec3 tint=pink?vec3(.99,.026,.49):vec3(.025,.25,.97);
+    vec3 flash=pink?vec3(1.,.34,.88):vec3(.08,.84,1.);
+    vec3 depth=pink?vec3(.19,.012,.22):vec3(.018,.035,.19);
+    float arc=atan(R.x,R.z);
+    float h=.74*(uv.y-.48)-.57*(R.y+.17)-.074*R.x;
+    float sky=1.-smoothstep(-.25,.04,h);
+    float band=1.-smoothstep(.024,.25,abs(h+.093));
+    float tintShift=1.-smoothstep(.41,.96,facing);
+    c=mix(depth,tint,.24+.53*sky+.13*R.z);
+    c=mix(c,vec3(.31,.044,.68),.58*tintShift);
+    c=mix(c,flash,.71*band);
+    c+=tint*.51*smoothstep(.04,.31,h);
+    c*=.53+.47*smoothstep(.11,.29,uv.y);
+
+    // The thin reflected strips fade into a single highlight on small
+    // portraits. Filter the continuous angle before splitting the panes.
+    float window=arc+.57*h;
+    float width=clamp(fwidth(window),.006,.4);
+    float row=window*2.7;
+    float mullion=abs(fract(row)-.5);
+    float panes=(1.-smoothstep(.07,.22,width))*smoothstep(-.86,-.38,R.z);
+    float sill=1.-smoothstep(.008,.045+.12*width,abs(h));
+    c+=flash*.36*sill;
+    c+=panes*flash*(1.-smoothstep(.02,.07+width,mullion))*(.19+.44*sill);
+    float left=abs(window+.85);
+    c+=flash*.58*(1.-smoothstep(.05,.25,left))*smoothstep(.11,.32,uv.y);
+    float streak=abs(window-.56);
+    float core=1.-smoothstep(.014,.043+.52*width,streak);
+    float halo=1.-smoothstep(.03,.38,streak);
+    float glint=1.-smoothstep(.015,.17,length(vec2(streak,h+.094)));
+    c+=flash*(.42*halo+.38*(1.-smoothstep(.013,.052+width,abs(left-.25))));
+    c+=vec3(.88,.96,1.)*(core*min(1.,.067/width)*(.37+.72*band)+1.4*glint*glint);
   }
   if(finish==11){
     // Soft stubble, without the broad highlight ribbons of long hair.
@@ -226,7 +241,7 @@ void main(){
     c*=.93+.07*smoothstep(159.,164.,place.y);
     // Warm bounce under the tip and across the near wing. Restrict its
     // extent in face UVs so the nose still reads in profile on rotation.
-    vec2 nose=(uv-vec2(.5,.65))*vec2(22.,20.);
+    vec2 nose=(uv-vec2(.5,.65))*vec2(11.,20.);
     float bounce=(1.-smoothstep(.05,1.,dot(nose,nose)))*(1.-smoothstep(-.4,.28,k));
     c=mix(c,base*vec3(1.09,.92,.89)+vec3(.039,.035,.044),.67*bounce);
   }

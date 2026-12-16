@@ -46,6 +46,25 @@ test('full-size runner and catalogue keep the same face landmarks and atlas edge
   }
 });
 
+test('both portrait meshes double the central texel density without folding the temples', () => {
+  for(const sample of [undefined,'face']){
+    const {vertices}=tailor(initialLook,sample);
+    const ring=[];
+    for(let i=0;i<vertices.length;i+=stride){
+      if(vertices[i+11]%16===1 && vertices[i+10]===0)ring.push(vertices[i+9]);
+    }
+    const steps=ring.length-1;
+    assert.ok(steps>0);
+    assert.equal(ring[0],0);
+    assert.equal(ring[steps],1);
+    for(let i=1;i<=steps;i++){
+      assert.ok(ring[i]>ring[i-1]);
+      assert.ok(Math.abs(ring[i]+ring[steps-i]-1)<1e-6);
+      if(Math.abs(i/steps-.5)<=.1875)assert.ok(Math.abs(ring[i]-(2*i/steps-.5))<1e-6);
+    }
+  }
+});
+
 test('the most detailed clothing and hair fit the shared 16-bit index buffer', () => {
   // Include the wide-leg outfit and both heads. Braids, earrings and
   // undercut layers do not all reach their largest size on the same model.
