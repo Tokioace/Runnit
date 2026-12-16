@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V288 · Sprintzyklus und Visierfarben · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V289 · Persönliches Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V288
+## Aktueller Prüfstand V289
+
+Das vergrößerte Replay lädt für Augen, Brauen und Mund dieselbe Bemalung wie der Creator. Ein Ausfall beim Laden führt zur bisherigen Darstellung. Intro und Ghost behalten ihre bisherigen Texturen. [Creator vor und nach dem weicheren Wangenlicht](review/v289-portrait.webp). Der Zweikontentest gehört jetzt zur Browserprüfung im PR.
+
+## V288
 
 [Replay der Testkonten](review/v288-replay.webp) mit den Visierfarben des Creators. Der [animierte Export](runner-3d.md#animierte-replay-modelle) verwendet die tatsächliche Bewegung des Replays. [Vier Phasen in Blender](review/v288-stride.webp) zeigen die beiden synthetischen Standardmodelle mit versetzten Schritten. Sie haben eine einfachere Geometrie als die statischen Creator-Modelle. Die App rendert weiterhin in WebGL.
 

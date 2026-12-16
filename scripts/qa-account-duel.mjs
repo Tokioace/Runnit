@@ -179,7 +179,7 @@ async function exerciseDuels(browser,root,output) {
       const speed=actor===host?8:paired60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
-      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2}:{model:0,top:6,accent:3,fabric:1}
+      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5}:{model:0,top:6,accent:3,fabric:1}
       await page.addInitScript(([user,token,denied,speed,interrupt,outfit])=>{
         if(outfit){
           localStorage.setItem('runnit:street:v1:'+JSON.stringify([user.id,'runner']),JSON.stringify(outfit))
@@ -190,7 +190,16 @@ async function exerciseDuels(browser,root,output) {
             const tile=args.at(-1)
             if(this.canvas.matches('.st-replay-runner') && tile instanceof HTMLCanvasElement){
               const pixel=(x,y)=>Array.from(tile.getContext('2d').getImageData(x,y,1,1).data.slice(0,3))
-              window.replayTiles.push([pixel(59,52),pixel(64,100)])
+              if(args[4]===1){
+                // Each iris is 16px off centre on the 128px portrait.
+                // Require the dark pupil and reflected light on both sides.
+                const eye=x=>{
+                  const data=tile.getContext('2d').getImageData(x-5,58,11,10).data
+                  const green=data.filter((_,i)=>i%4===1)
+                  return Math.min(...green)<55&&Math.max(...green)>145
+                }
+                window.replayTiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
+              }else window.replayTiles.push([pixel(59,52),pixel(64,100)])
             }
             return upload.apply(this,args)
           }
@@ -476,7 +485,8 @@ async function exerciseDuels(browser,root,output) {
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture)
               // Number 13 on blue court kit vs. the dark Speed Suit centre.
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
-                [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]]])
+                [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
+                  {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]}])
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
             assert.equal(report.name,'runnit-duel-run-'+distance+'m.json')

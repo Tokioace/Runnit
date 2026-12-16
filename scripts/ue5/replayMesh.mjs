@@ -26,7 +26,7 @@ export function replayGeometry(look) {
     if (!Number.isInteger(n) || n < 0 || n >= options.length) throw new RangeError('Invalid Creator option ' + field)
   }
   const { vertices: v, indices } = introKit(look, false, undefined, true, true)
-  const skin = rgb(choices.skin[look.skin]), hair = rgb(choices.tint[look.tint]), gold = rgb('#ffbd30')
+  const hair = rgb(choices.tint[look.tint]), gold = rgb('#ffbd30')
   const lens = rgb(look.accent === 3 ? '#fb1bcd' : '#126df7')
   const matches = (p, dye) => dye.every((value, k) => v[p + 6 + k] === value)
   function material(p) {
@@ -34,7 +34,7 @@ export function replayGeometry(look) {
     if (tag < 14 || tag >= 27) throw new RangeError('Expected centre runner')
     if (tag === 14.875) return 'Chest'
     if (tag === 15.5 || tag === 15.625) return 'Visor'
-    if (tag === 15 && matches(p, skin)) return 'Face'
+    if (tag === 15.0625) return 'Face'
     if (tag === 15 && matches(p, gold)) return 'Metal'
     if (tag % 1 === .25 || ((tag === 15 || tag === 16) && matches(p, hair))) return 'Hair'
     return 'Kit'

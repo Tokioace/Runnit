@@ -47,7 +47,8 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark leg (.125), hair (.25), band (.375), visor (.5), shades (.625) sleeve (.75) and printed jersey (.875).
+  // Fractional indices mark portrait (.0625), leg (.125), hair (.25),
+  // band (.375), visor (.5), shades (.625), sleeve (.75) and jersey (.875).
   finishKind=fract(bone);
   if(finishKind==.5)team=tint;
   vec4 j = joints[int(bone)];
@@ -288,6 +289,26 @@ vec3 details(vec3 c){
   float x=cut.x,y=cut.y,z=cut.z,w=abs(z);
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
+#ifdef KIT
+  if(finishKind==.0625){
+    // Only the enlarged replay has a portrait layer. Keep atlas landmarks
+    // fixed in head space as the runner leans and the camera swings behind.
+    float forward=x-clamp(12.-1.25*y,0.,13.);
+    if(forward<=0.)return c;
+    float u=atan(-z,forward)/6.2831853;
+    float v=clamp((54.5-y)/60.,0.,1.);
+    float offset=min(abs(u)*2.,.375+max(0.,abs(u)-.1875)*.4);
+    vec3 paint=textureLod(jerseys,vec3(.5+sign(u)*offset,v,1.),.35).rgb;
+    // Preserve the rim and the varying sunlight from the joint normals.
+    // Estimate illumination from luminance. Dividing by the three skin
+    // channels separately exaggerates blue reflections on deep tones.
+    vec3 luma=vec3(.3,.6,.1);
+    float diffuse=clamp(dot(c,luma)/max(.08,dot(complexion,luma)),.62,1.32);
+    vec3 reflection=max(vec3(0.),c-complexion*diffuse);
+    vec3 portrait=paint*diffuse*vec3(1.08,1.,.94)+.34*reflection;
+    return mix(c,portrait,smoothstep(0.,9.,forward));
+  }
+#endif
   if(part==1&&finishKind==.375){
     float seam=1.-smoothstep(.2,1.25,abs(y-34.7));
     return mix(team*(.59+.36*smoothstep(-12.,15.,x)),ice,.39*seam);
@@ -660,10 +681,11 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       indices.push(start,start+1,start+2,start,start+2,start+3);
     }
     // Head, visor and hair. The ponytail trails horizontally in the slipstream.
+    const portrait=b+(replay&&printed?1.0625:1);
     if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
-    else form(b+1,skin,[-2,0,0,13],[0,7,7,12],[4,13,slim?10:12,7],[11,17,slim?14:16,4],
+    else form(portrait,skin,[-2,0,0,13],[0,7,7,12],[4,13,slim?10:12,7],[11,17,slim?14:16,4],
       [17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
-    form(b+1,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
+    form(portrait,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     const stadium=ghost&&player;
     if(stadium&&look.hair===4){
       form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
@@ -1091,9 +1113,9 @@ export function openReplayTrack(canvas:HTMLCanvasElement,look:Look){
   return scene&&{paint:scene.paintReplay,close:scene.close};
 }
 
-// One array layer per actual kit, uploaded once for both lenses and their
-// reflections. A generic cyan ghost needs no second copy of the runner.
-function uploadJerseys(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,opponent?:Look){
+// Layer one holds the opponent's shirt in a duel or the portrait in the
+// single-runner replay. A generic cyan ghost needs no second layer.
+function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,replay:boolean,opponent?:Look){
   const tile=canvas.ownerDocument.createElement('canvas');
   tile.width=tile.height=128;
   const ctx=tile.getContext('2d',{alpha:false});
@@ -1104,7 +1126,7 @@ function uploadJerseys(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:L
   const target=gl.TEXTURE_2D_ARRAY;
   try{
     gl.bindTexture(target,texture);
-    gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,kits.length);
+    gl.texStorage3D(target,6,gl.RGBA8,tile.width,tile.height,replay?2:kits.length);
     gl.texParameteri(target,gl.TEXTURE_MAX_LEVEL,5);
     gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -1112,6 +1134,10 @@ function uploadJerseys(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:L
       paintGarment(ctx,kit,'top','chest');
       gl.texSubImage3D(target,0,0,0,i,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
     });
+    if(replay){
+      paintGarment(ctx,look,'face','head');
+      gl.texSubImage3D(target,0,0,0,1,tile.width,tile.height,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+    }
     gl.generateMipmap(target);
     // Allocation errors can arrive as GL status instead of a JS exception.
     // Check once during setup, never during a frame.
@@ -1134,7 +1160,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(!gl)return null;
   const program=gl.createProgram();
   if(!program)return null;
-  const jerseys=ghost||replay?uploadJerseys(gl,canvas,look,opponent):null;
+  const jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent):null;
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);

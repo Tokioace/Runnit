@@ -244,6 +244,12 @@ void main(){
     vec2 nose=(uv-vec2(.5,.65))*vec2(11.,20.);
     float bounce=(1.-smoothstep(.05,1.,dot(nose,nose)))*(1.-smoothstep(-.4,.28,k));
     c=mix(c,base*vec3(1.09,.92,.89)+vec3(.039,.035,.044),.67*bounce);
+    // Warm reflected light reaches the lower cheeks above the lip.
+    // Keep the local skin colour and let the existing nose bounce take over.
+    vec2 cheek=(uv-vec2(.5,.677))*vec2(3.7,12.8);
+    float fill=(1.-smoothstep(.04,1.,dot(cheek,cheek)))*(1.-smoothstep(-.12,.56,k));
+    float tone=dot(base,vec3(.22,.71,.07));
+    c+=base*vec3(.34,.30,.23)*fill*(1.-.67*bounce)*(1.-smoothstep(.15,.47,tone));
   }
 
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;

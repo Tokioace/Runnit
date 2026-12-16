@@ -217,13 +217,22 @@ test('expanded replay keeps Creator sleeve lengths and hoods even without the pr
   }
 })
 
-test('expanded replay paints each Creator top once and releases its texture on close or upload failure',t=>{
+test('only a textured solo replay reserves a layer for the saved portrait',()=>{
+  const face=mesh=>mesh.vertices.some((v,i)=>i%10===9&&v===15.0625)
+  assert.ok(face(introKit(initialLook,false,undefined,true)))
+  assert.ok(!face(introKit(initialLook,false,undefined,true,false)))
+  assert.ok(!face(introKit(initialLook,true,switchModel(initialLook,1))))
+  assert.ok(!face(introKit(initialLook,false)))
+})
+
+test('expanded replay paints the Creator top and head once and releases both on close or upload failure',t=>{
   const prints=new Set(),paths=[]
   globalThis.Path2D=class {constructor(path){paths.push(path)}}
   t.after(()=>{delete globalThis.Path2D})
   const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??(()=>{})})
   for(const top of [...choices.top.keys(),null,undefined]){
-    const tile={getContext:()=>stub({canvas:tile})}
+    const gradient=()=>stub({})
+    const tile={getContext:()=>stub({canvas:tile,createLinearGradient:gradient,createRadialGradient:gradient})}
     const texture={},deleted=[],allocations=[]
     let uploads=0,printed=false
     const gl=stub({
@@ -233,8 +242,8 @@ test('expanded replay paints each Creator top once and releases its texture on c
       texStorage3D(_target,levels,_format,width,height,layers){allocations.push([levels,width,height,layers])},
       texSubImage3D(){
         uploads++
-        if(top===null)throw Error('upload interrupted')
-        if(top!==undefined)prints.add(JSON.stringify(paths))
+        if(top===null&&uploads===2)throw Error('portrait upload interrupted')
+        if(top!=null&&uploads===1)prints.add(JSON.stringify(paths))
       },
       bufferData(_target,array){
         if(array instanceof Float32Array)printed=array.some((v,i)=>i%10===9&&v===14.875)
@@ -256,8 +265,8 @@ test('expanded replay paints each Creator top once and releases its texture on c
       assert.ok(Object.values(layer).every(Number.isFinite))
       assert.ok(layer.width>0&&layer.height>0&&layer.opacity>0&&layer.opacity<=1)
     }
-    assert.equal(uploads,1)
-    assert.deepEqual(allocations,[[6,128,128,1]])
+    assert.equal(uploads,2)
+    assert.deepEqual(allocations,[[6,128,128,2]])
     replay.close()
     assert.equal(deleted.length,1)
     assert.equal(deleted[0],texture)

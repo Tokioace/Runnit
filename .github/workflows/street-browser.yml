@@ -14,6 +14,7 @@ on:
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
+      - 'scripts/qa-account-duel.mjs'
       - 'scripts/qa-account-map.mjs'
       - 'scripts/street-qa-district.mjs'
       - 'scripts/qa-in-page-choice.mjs'
@@ -103,6 +104,7 @@ jobs:
           node scripts/qa-account-studio.mjs dist ../screens/studio
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
+          STREET_QA_DUEL_60=1 STREET_QA_ACCOUNT_REPLAY_KIT=1 node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
@@ -119,6 +121,8 @@ jobs:
             screens/rankings/rankings-loading-*.png
             screens/rankings/rankings-error-*.png
             screens/realtime/*.png
+            screens/duel/60-replay-*.png
+            screens/duel/60-peer-replay-*.png
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png
