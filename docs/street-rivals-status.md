@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V290 · Gesicht und Haut · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V291 · Sechs Gesichter · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V290
+## Aktueller Prüfstand V291
+
+[Sechs Gesichter im Creator](street-studio.md#v291--sechs-gesichter) mit individuellen Augen, Nase, Mund und Hautdetails in sechs Farbtönen. Dazu überarbeitete Haare und Schläfen. [Chromium-Vergleich V289 und V290](review/v290-creator.webp). Die Browserprüfung erzeugt zusätzlich Katalogbilder und GLB-Dateien außerhalb des App-Builds. Die Prüfung der Testdatenbank verwendet ab V291 festgelegte Images aus dem letzten erfolgreichen Lauf.
+
+## V290
 
 [Zwei 3D-Köpfe in vier Ansichten](review/v290-heads.webp) mit realistischeren Augen, Brauen und Lippen. Neu modellierte Kiefer, Lider, Nase und Ohrmuscheln. Die sechs Hauttöne und drei Kopfformen bleiben wählbar. Die Bilder stammen aus einem separaten OpenGL-ES-Test mit den Creator-Meshes und Shadern, engerer Kamera und einfachem Hintergrund. Die UI separat anhand der sieben Creator-Aufnahmen aus CI beurteilen.
 

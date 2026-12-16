@@ -57,7 +57,7 @@ void main(){
   cloth=color;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
   if(finish==11){
-    float fade=smoothstep(.57,1.,seam.y)*(.15+.39*(1.-smoothstep(167.,174.,p.y)));
+    float fade=smoothstep(.62,1.,seam.y)*(.32+.36*(1.-smoothstep(167.,174.,p.y)));
     cloth=mix(cloth,dyes[2],fade);
   }
   uv=seam.xy;
@@ -196,9 +196,12 @@ void main(){
   }
   if(finish==11){
     // Soft stubble, without the broad highlight ribbons of long hair.
-    vec2 cell=floor(uv*vec2(330.,105.));
-    float speck=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
-    c*=.88+(speck-.5)*.32*(1.-smoothstep(.002,.011,fwidth(uv.x)));
+    vec2 grid=uv*vec2(330.,105.);
+    vec2 cell=fract(floor(grid)*vec2(.1031,.11369));
+    cell+=dot(cell,cell.yx+19.19);
+    float speck=fract((cell.x+cell.y)*cell.x);
+    vec2 size=fwidth(grid);
+    c*=.92+(speck-.5)*.39*(1.-smoothstep(.77,2.1,max(size.x,size.y)));
   }
   if(hair){
     // A fibre follows the length (v) of its own lock, not the screen.
@@ -212,21 +215,25 @@ void main(){
     float wave=sin(across*3.+uv.y*4.)+.24*sin(across*8.-uv.y*6.);
     // Use whole revolutions at the UV seam. Fade out sub-pixel grain
     // in the catalogue and during the pull back to a full body shot.
-    float grain=uv.x*13.+.16*wave;
+    float grain=uv.x*17.+.16*wave;
     float detail=1.-smoothstep(.15,.55,fwidth(grain));
-    float fine=uv.x*33.+.26*wave;
+    float fine=uv.x*41.+.26*wave;
     float fibre=sin(grain*6.2831853)*detail
       +.44*sin(fine*6.2831853)*(1.-smoothstep(.15,.55,fwidth(fine)));
     vec3 H=normalize(V+key);
     float along=dot(T,H);
-    float band=1.-smoothstep(.015,.31,abs(along+.055*wave));
+    float band=1.-smoothstep(.015,.43,abs(along+.09*wave+.05*fibre));
     float edgeLight=1.-smoothstep(.02,.15,abs(abs(along)-.36));
     float light=smoothstep(-.18,.54,k);
     float sheen=smoothstep(0.,1.e-12,t2)*light*smoothstep(.04,.44,facing);
-    c*=(.53+.29*light)*(.93+.068*wave+.21*fibre);
-    c+=sheen*(band*vec3(.155,.112,.075)+edgeLight*vec3(.065,.049,.036))
-      *max(0.,.89+.15*wave+.61*fibre);
-    c+=vec3(.041,.074,.12)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),10.);
+    // Let the pigment show through the reflection. The inner part of
+    // each lock sits in shadow, especially at the temples.
+    float root=.65+.35*smoothstep(169.,178.,place.y);
+    c*=(.56+.21*light)*(.91+.055*wave+.19*fibre);
+    c+=sheen*(band*vec3(.105,.081,.068)+edgeLight*vec3(.033,.024,.021))
+      *max(0.,.84+.16*wave+.52*fibre);
+    c+=vec3(.036,.054,.084)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),8.);
+    c*=root;
   }
   if(skin) {
     // Warm penumbra around skin and a cooler, thinner secondary bounce.
@@ -267,7 +274,7 @@ void main(){
   edge+=vec3(.19,.66,1.)*blue*blue*(.25+.94*rim);
   edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
-  c+=edge*(skin?.32+.29*rim:hair?.76:.94)*occlusion;
+  c+=edge*(skin?.32+.29*rim:hair?.31+.13*rim:finish==11?.35:.94)*occlusion;
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);

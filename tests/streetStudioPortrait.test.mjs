@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {choices,initialLook} from '../src/street/motion/settings.ts'
 import {paint,preparePortraits} from '../src/street/motion/studio/garments.ts'
 
-test('two local portrait sheets coalesce loads, retry a failed pair and select all skin tiles',async t=>{
+test('two local portrait sheets coalesce loads, retry a failed pair and select all 36 face and skin tiles',async t=>{
   assert.equal(await preparePortraits(),false)
   const requests=[]
   let mode='broken'
   globalThis.Image=class{
-    naturalWidth=1152
-    naturalHeight=768
+    naturalWidth=960
+    naturalHeight=1920
     async decode(){
       requests.push(this.src)
       if(!this.src.endsWith('split.webp'))return
@@ -30,8 +30,8 @@ test('two local portrait sheets coalesce loads, retry a failed pair and select a
   const draws=[]
   const ctx={canvas:{width:512},setTransform(){},fillRect(){},
     drawImage(image,...args){draws.push([image.src,...args])}}
-  for(const model of choices.model.keys())for(const skin of choices.skin.keys()){
-    paint(ctx,{...initialLook,model,skin},undefined,'head')
-    assert.deepEqual(draws.splice(0),[[paths[model],384*(skin%3),384*Math.floor(skin/3),384,384,64,128,384,384]])
+  for(const model of choices.model.keys())for(const face of choices.face.keys())for(const skin of choices.skin.keys()){
+    paint(ctx,{...initialLook,model,face,skin},undefined,'head')
+    assert.deepEqual(draws.splice(0),[[paths[model],320*(skin%3),640*face+320*Math.floor(skin/3),320,320,96,160,320,320]])
   }
 })

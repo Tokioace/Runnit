@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V289 · Persönliches Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V291 · Sechs Gesichter · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V289
+## Aktueller Prüfstand V291
+
+[Sechs Gesichter im Creator](street-studio.md#v291--sechs-gesichter) mit individuellen Augen, Nase, Mund und Hautdetails in sechs Farbtönen. Dazu überarbeitete Haare und Schläfen. [Chromium-Vergleich V289 und V290](review/v290-creator.webp). Die Browserprüfung erzeugt zusätzlich Katalogbilder und GLB-Dateien außerhalb des App-Builds. Die Prüfung der Testdatenbank verwendet ab V291 festgelegte Images aus dem letzten erfolgreichen Lauf.
+
+## V289
 
 Das vergrößerte Replay lädt für Augen, Brauen und Mund dieselbe Bemalung wie der Creator. Ein Ausfall beim Laden führt zur bisherigen Darstellung. Intro und Ghost behalten ihre bisherigen Texturen. [Creator vor und nach dem weicheren Wangenlicht](review/v289-portrait.webp). Der Zweikontentest gehört jetzt zur Browserprüfung im PR.
 
@@ -1393,3 +1397,9 @@ Geprüft mit Node 24.22.3. Die lokale Vorschau läuft standardmäßig auf Port 5
 [Creator mit dem dunkelsten Hautton](review/v289-portrait.webp), links V287 und rechts V289. Wärmeres Licht zwischen Nase und Mund. Die 128 × 128 Pixel des Gesichts im großen Replay entstehen einmal beim Öffnen aus dem persönlichen Look. Mit sechs Mipmap-Stufen beansprucht die weitere RGBA8-Schicht rechnerisch 87.360 Byte vor Treiberaufwand. Die kleine Ansicht und der Ghost laden keine zusätzliche Schicht. Der GLB-Export erkennt die bemalte Gesichtspartie am selben Materialindex. Das seitliche Flattern der einzelnen Zopfspitzen im WebGL-Shader ist kein Bestandteil des exportierten Skeletts.
 
 Zwei synthetische 60-m-Konten bei 320 und 390 Pixel Breite geprüft, einmal ohne Brille und einmal mit rosa Visier. Nach dem ersten Bildvergleich wurde die blaue Reflexion im Replay reduziert. Die neue Browserprüfung prüft Trikot, Hautton, Kontrast an beiden Augen und den Wechsel zur Vektordarstellung bei WebGL-Verlust. Für die Farbkorrektur und Augenprüfung die Bilder und das Ergebnis des GitHub-Laufs heranziehen. TypeScript, beide Builds, 2.199 lokale Tests in 380 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Keine signierte Geräteabnahme.
+
+## Gesichter ab V290
+
+[Creator vor und nach V290](review/v290-creator.webp), je Zeile erst V289 aus lokalem Chromium, dann V290 von vorn, schräg und mit Visier aus [Chromium im PR](https://github.com/Tokioace/Runnit/actions/runs/49902207635). Augen, Mund und Kiefer wirken bei gleicher Ansicht natürlicher. In V290 waren noch alte Katalogbilder und abrupte Übergänge an Haaransatz und Schläfen sichtbar. Der Browser prüft ab V291 alle sechs Gesichtsauswahlen anhand der tatsächlich in die Haupttextur gezeichneten Kachel. Beim Vergleich auch die Varianten ohne Visier und den dunkelsten Hautton öffnen.
+
+Die beiden Jobs der [SQL-Prüfung V290](https://github.com/Tokioace/Runnit/actions/runs/49902207740) scheiterten auch nach Wiederholung vor der SQL-Ausführung beim Abruf der öffentlichen Docker-Images. V291 nutzt die beiden Manifest-Digests aus dem [erfolgreichen V289-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49892514670), eine leere temporäre Registry-Konfiguration und bei Bedarf denselben Digest über einen Spiegel. Nur ein laufender Container mit internem TCP-Zugriff über Loopback darf die vorhandenen Prüfschritte starten. Keine veröffentlichten Ports. Ohne verfügbares Image bleibt die Prüfung rot.

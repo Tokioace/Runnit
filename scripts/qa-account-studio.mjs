@@ -93,9 +93,9 @@ try {
       const draw=CanvasRenderingContext2D.prototype.drawImage
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
         const result=draw.call(this,image,...args)
-        if(image instanceof HTMLImageElement && image.naturalWidth===1152 &&
-            this.canvas.width===512 && args[6]===384 && args[7]===384){
-          window.portraitSources.push(new URL(image.src).pathname)
+        if(image instanceof HTMLImageElement && image.naturalWidth===960 && image.naturalHeight===1920 &&
+            this.canvas.width===512 && this.getTransform().a===1 && args[6]===320 && args[7]===320){
+          window.portraitSources.push([new URL(image.src).pathname,Math.floor(args[1]/640)])
         }
         return result
       }
@@ -337,8 +337,11 @@ try {
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
       await saveFrame(prefix+'-face')
-      assert.equal(await page.evaluate(()=>window.portraitSources.at(-1)),
-        '/street/athlete-'+(prefix==='first'?'track':'split')+'.webp')
+      const atlas='/street/athlete-'+(prefix==='first'?'track':'split')+'.webp'
+      const faces=page.locator('.kit-samples[data-section="face"] button')
+      const start=await faces.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
+      assert.notEqual(start,-1)
+      assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),[atlas,start])
       const model=page.locator('canvas.kit-canvas:visible')
       await model.press('ArrowRight')
       await saveFrame(prefix+'-three-quarter')
@@ -346,6 +349,13 @@ try {
       await optics.click()
       await saveFrame(prefix+'-visor')
       await optics.click()
+      for(const face of [0,1,2]){
+        if(face===start)continue
+        await faces.nth(face).click()
+        await saveFrame(prefix+'-cut-'+face)
+        assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),[atlas,face])
+      }
+      await faces.nth(start).click()
     }
     await button('Hautton').click()
     await page.locator('.kit-samples[data-section="skin"] button').last().click()

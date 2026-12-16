@@ -14,7 +14,7 @@ export function preparePortraits():Promise<boolean>{
     const image=new Image();
     image.src='/street/athlete-'+name+'.webp';
     await image.decode();
-    if(image.naturalWidth!==1152||image.naturalHeight!==768)throw Error('Unexpected portrait layout');
+    if(image.naturalWidth!==960||image.naturalHeight!==1920)throw Error('Unexpected portrait layout');
     return image;
   }));
   const limit=new Promise<undefined>(resolve=>{timer=setTimeout(()=>resolve(undefined),1800);});
@@ -132,8 +132,10 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
     if(atlas){
       // Iris centres fall at U=.38/.62 and the lip seam at V=.765.
       // The inset leaves plain skin at the scalp and behind both ears.
-      const x=look.skin%3*384,y=Math.floor(look.skin/3)*384;
-      ctx.drawImage(atlas,x,y,384,384,64,128,384,384);
+      // Each face occupies two rows of three tones. A 320px inset
+      // trims only the neutral border, preserving the original texel size.
+      const x=look.skin%3*320,y=(2*face+Math.floor(look.skin/3))*320;
+      ctx.drawImage(atlas,x,y,320,320,96,160,320,320);
       return;
     }
     // Match portraitU in mesh.ts. Keep the doubled brush width inside

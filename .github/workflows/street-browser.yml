@@ -10,6 +10,8 @@ on:
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
       - 'scripts/qa-account-studio.mjs'
+      - 'scripts/street-studio-gallery.mjs'
+      - 'scripts/ue5/**'
       - 'scripts/qa-studio-images.mjs'
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-rankings.mjs'
@@ -130,3 +132,21 @@ jobs:
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png
+      - name: Export synthetic portraits and runner models outside the app
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/ue5/export.mjs ../studio-review/models
+          node scripts/street-studio-gallery.mjs --heads
+          mkdir ../studio-review/kit
+          cp public/street/kit/{,f-}{face,hair,accessory}-*.webp public/street/kit/city-*.webp ../studio-review/kit/
+          cp ../screens/studio/*-cut-*.png ../studio-review/
+      - name: Keep the generated catalogue and GLBs for visual inspection
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-studio-review
+          retention-days: 3
+          if-no-files-found: error
+          path: studio-review/

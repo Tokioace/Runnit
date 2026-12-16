@@ -1,10 +1,11 @@
 // Rebuild the neutral catalogue thumbnails from the same model. Keep the
 // expensive multi-product render and readback out of the phone's frame loop.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import ts from 'typescript'
 import {collection} from '../src/street/motion/studio/collection.ts'
 import { cityLooks } from '../src/street/city/looks.ts'
-const { chromium } = await import(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
+const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT ?? 'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try{
   const page=await browser.newPage()
@@ -26,7 +27,7 @@ try{
     return route.fulfill({contentType:'text/javascript',body})
   })
   await page.goto('http://127.0.0.1/')
-  const data=await page.evaluate(async ({portraits,cityLooks,sets})=>{
+  const data=await page.evaluate(async ({portraits,cityLooks,sets,heads})=>{
     const {initialLook,choices,switchModel,catalogueKey}=await import('./settings')
     const {preparePortraits}=await import('./studio/garments')
     if(!await preparePortraits())throw Error('Runner portraits unavailable')
@@ -49,13 +50,28 @@ try{
       const sample=await art.sample('face',{...initialLook,skin:5,tint:3,fabric:1,accent:3})
       if(!sample||snapshot()!==before)throw Error('Live portrait changed while sampling another palette')
     }
-    if (sets) {
+    if(heads){
+      // Match the in-app catalogue's close-up cameras and default looks.
+      // Face comparisons remove the visor without changing the saved kit.
+      for(const model of choices.model.keys()){
+        const look=switchModel(initialLook,model)
+        for(const field of ['face','hair','accessory'])for(const i of choices[field].keys()){
+          const key=catalogueKey(field,i,model)
+          const item={...look,[field]:i}
+          if(field==='face')item.accessory=1
+          const image=await art.sample(field,item)
+          if(!image?.startsWith('data:image/webp;base64,'))throw Error('Missing thumbnail '+key)
+          saved[key]=image.split(',')[1]
+        }
+      }
+    }
+    if (sets&&!heads) {
       for(const {outfit} of sets){
         const image=await art.sample('top',{...initialLook,...outfit})
         if(!image?.startsWith('data:image/webp;base64,'))throw Error('Missing set '+outfit.top)
         saved['set-'+outfit.top]=image.split(',')[1]
       }
-    } else if (portraits) {
+    } else if (portraits||heads) {
       // The large profile is 155 CSS px wide. Supersample the actual
       // character, then export at 2x so the hair and visor stay legible.
       const photo=document.createElement('canvas')
@@ -112,6 +128,7 @@ try{
     }
     art.dispose()
     return saved
-  },{portraits:process.argv.includes('--city'),cityLooks,sets:process.argv.includes('--sets')?collection:null})
+  },{portraits:process.argv.includes('--city'),cityLooks,sets:process.argv.includes('--sets')?collection:null,
+    heads:process.argv.includes('--heads')})
   for(const [key,base64] of Object.entries(data))writeFileSync('public/street/kit/'+key+'.webp',Buffer.from(base64,'base64'))
 }finally{await browser.close()}
