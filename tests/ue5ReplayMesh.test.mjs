@@ -94,3 +94,21 @@ test('Mirror glass stays blue or pink independently of lime trim, Pulse Shades k
   assert.ok(shades[1] > shades[0] && shades[0] > shades[2])
   assert.throws(() => replayGeometry({ ...initialLook, skin: -1 }), RangeError)
 })
+
+test('the ribbed lower edge stays on the hem of both replay hoodies',()=>{
+  for(const model of [0,1]){
+    const {groups,uv,sourceIndex,sourceVertices:v}=replayGeometry({...switchModel(initialLook,model),top:3})
+    const chest=groups.find(g=>g.name==='Chest')
+    const bottom=model===1?52:12
+    let hits=0
+    for(const i of chest.indices){
+      const y=v[10*sourceIndex[i]+1]
+      assert.ok(y>=bottom&&y<=113)
+      if(y===bottom){
+        assert.ok(Math.abs(uv[2*i+1]-.498)<1e-6)
+        hits++
+      }
+    }
+    assert.ok(hits>0)
+  }
+})

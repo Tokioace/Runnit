@@ -197,6 +197,19 @@ void main(){
     rgb=mix(rgb,complexion*.56,jaw);
   }
 #endif
+#ifdef REPLAY
+  // The hands, exposed legs and arms keep the chosen complexion through
+  // the strong blue rim light on the kit. Shade sleeve and glove contact.
+  if(((part==0&&point.y<60.)||part>=3)&&distance(tint,complexion)<.001){
+    float light=.4+.56*diff+.23*soft;
+    vec3 warm=tint*light*vec3(1.13,1.04,.99);
+    warm+=vec3(.089,.066,.056)*catchLight+vec3(.16,.121,.114)*gloss;
+    rgb=mix(warm,rgb,.27)+vec3(.23,.22,.23)*edge;
+    if(part==6||part==11)rgb*=.76+.24*smoothstep(32.,44.,-point.y);
+    if(part==7||part==12)rgb*=.71+.29*smoothstep(-44.,-29.,point.y);
+    if(part==3||part==8)rgb*=.76+.24*smoothstep(45.,64.,-cut.y);
+  }
+#endif
   local=p;
   surface=vec4(rgb,1.);
   if(take<0. || (take==4. && bone>=28. && pass==2.)){
@@ -355,6 +368,9 @@ vec3 details(vec3 c){
   }
 #endif
 #endif
+#ifdef REPLAY
+  if(part==0&&finishKind!=.875&&y<119.)return c;
+#endif
   if(part==1&&finishKind==.375){
     float seam=1.-smoothstep(.2,1.25,abs(y-34.7));
     return mix(team*(.59+.36*smoothstep(-12.,15.,x)),ice,.39*seam);
@@ -443,6 +459,20 @@ vec3 details(vec3 c){
     float shoulder=smoothstep(-10.,5.,outwards);
     c=mix(c,ice,shoulder*.81*(1.-smoothstep(.0,1.8,abs(seam+9.))));
     c=mix(c,team,shoulder*.84*(1.-smoothstep(.2,2.4,abs(seam+12.))));
+#ifdef REPLAY
+    // The two shoulder transfers face outwards with readable lettering
+    // whichever arm is leading. Keep the outer seam below the emblem.
+    vec2 q=vec2(part==6?x:-x,y+2.);
+    q.x-=q.y*.34;
+    float cap=max(abs(q.y-4.)-1.18,abs(q.x)-8.);
+    float stem=max(abs(q.x+5.)-1.85,abs(q.y)-5.);
+    float loop=max(abs(q.x-6.-q.y*.38)-2.,abs(q.y-2.)-2.8);
+    float bar=max(abs(q.y+.25)-1.26,abs(q.x-1.5)-5.2);
+    float leg=max(abs(q.x+.87*q.y-.85)-1.91,abs(q.y+2.5)-2.35);
+    float logo=min(min(cap,stem),min(loop,min(bar,leg)));
+    float coverage=1.-smoothstep(-aa,aa,logo);
+    c=mix(c,ice,coverage*smoothstep(5.,12.,outwards));
+#endif
   }else if(part==3||part==8){
     float side=smoothstep(8.,14.,w);
     if(y> -45.)c=mix(c,team,.8*side*(1.-smoothstep(1.,3.,abs(z-(part==3?1.:-1.)*(11.-y*.11)))));
@@ -567,7 +597,7 @@ void main(){
     if(finishKind==.875){
       // Front faces down the lane (+X). Sampling by angle in bind space
       // wraps the back graphic without interpolating across the spine.
-      vec2 uv=vec2(.5+atan(-cut.z*.68,cut.x)/6.2831853,clamp((113.-cut.y)/101.,0.,1.));
+      vec2 uv=vec2(.5+atan(-cut.z*.68,cut.x)/6.2831853,clamp((113.-cut.y)/PRINT_LENGTH,0.,1.));
       float lod=clamp(-log2(gl_FragCoord.w*560.),0.,5.);
       vec3 dye=textureLod(jerseys,vec3(uv,1.-centre),lod).rgb;
       pixel.rgb+=textileLight*dye;
@@ -602,6 +632,12 @@ const cross = (a:Vector,b:Vector):Vector => [
 ];
 const add = (a:Vector,b:Vector,k:number)=>a.map((x,i)=>x+k*b[i]) as Vector;
 const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+
+// The cropped hoodie still shows the entire print down to the ribbed hem.
+// Keep the WebGL and offline glTF mapping on the same bind-space range.
+export function replayPrintLength(look:Look){
+  return look.model===1&&look.top===3?61:101;
+}
 
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
@@ -711,18 +747,59 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     if(ghost)form(b,rival?cloth:dark,[-24,0,0],[-13,23,31],[4,25,34],[26,19,29]);
     else form(b,cloth,[-18,0,0,-6],[-8,18,30,-3],[3,22,33,-1],[17,24,33],[21,19,29]);
     const shoulderWidth=ghost?42*w:32+13*w;
-    form(jersey?b+.875:b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
-      [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
-    form(b,trim,[16,25,35],[21,26,35]);
+    const crop=replay&&replayPrintLength(look)===61;
+    const frame=player?[.92,1,1.09][look.build]:1;
+    if(replay){
+      // In the enlarged view the two patterns carry the same print as
+      // Studio. The short hem ends at the rib cage, above the waistband.
+      const waist=(slim?24.8:31.4)*frame;
+      const axilla=(slim?37:43.8)*frame;
+      if(crop){
+        sweep(24,b,skin,[[14,21,31],[23,20,30.8],[29,19.1,28.7],
+          [36,18,waist],[41,17.8,waist],[49,18.9,waist+1],[56,20,waist+3]]);
+        sweep(24,b,dark,[[46,18,waist+1],[47,21.5,waist+3],[52,22,waist+4],[56,21,waist+3]]);
+        sweep(24,b,trim,[[47,22.1,waist+3.6],[48,22.4,waist+3.9]]);
+      }
+      const rows:Ring[]=crop?[[52,21.3,waist+3],[54,22.3,waist+5]]:[
+        [12,23,33],[18,24.2,34],[23,23.8,34],[28,23,waist+1.9],
+        [35,21.3,waist],[40,21.8,waist+.5],[44,21,waist],[50,22,waist+1],
+      ];
+      rows.push([59,23.5,waist+4],[67,slim?26.1:26,axilla-3,slim?2.5:.4],
+        [75,slim?27.8:29,axilla,slim?3.4:1.2],[81,slim?27:29.4,axilla+1,slim?3:1],
+        [88,26,axilla+1.4,slim?.7:0],[94,24.8,axilla+.3],[98,23.1,axilla-1],
+        [102,20.4,axilla-5],[108,16.3,26],[113,12.9,16]);
+      sweep(24,jersey?b+.875:b,shell,rows);
+    }else{
+      form(jersey?b+.875:b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
+        [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
+    }
+    if(replay){
+      // The facing closes the waistband against the torso in a high knee lift.
+      sweep(24,b,trim,[[15,24.5,34.8],[16,26,35.6],[20,26.5,35.5],[21,25.5,34.8],[22,18,27]]);
+    }else form(b,trim,[16,25,35],[21,26,35]);
     // Carry the nape inside the skull through the full range of
     // torso lean. Taper the throat below the hinge of the jaw.
     if(detailed)form(b+.1875,skin,[96,14,14],[109,12.5,11.6,.7],[117,11.3,10.6,1.6],
       [125,11.75,10.35,.4],[136,12,10.65,-1.4],[143,5,5,-1.5]);
     else form(b,skin,[96,14,14],[127,13,13,6]);
-    if(hood)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
-    if(hood)form(b,trim,[101,15,28,-19],[104,15,28,-19]);
+    if(hood&&replay){
+      // Gather the fabric behind the neck. The cords follow the front
+      // of the rib cage and finish below the chest stripe.
+      sweep(24,b,shell,[[81,2,3,-24],[86,7,16,-25],[93,11,25,-26],[99,15,30,-22],
+        [103,16,30,-19],[106,15,30,-17],[109,13,28,-16],[111,8,22,-15],[113,0,0,-15]]);
+      sweep(24,b,shell,[[95,17,24],[99,21.5,27,-3],[104,23.2,29,-3],[109,22,28,-3],
+        [111,19,25,-4],[112,15,20,-3],[113,13,15,-2]]);
+      for(const side of [-1,1]){
+        const z=side*10;
+        finger(b,white,[65,1.15,1.15,30,z],[75,1.15,1.15,32,z],[84,1.15,1.15,31.5,z],[94,1.15,1.15,25,z],[99,1.15,1.15,22,z],[104,1.15,1.15,18,z]);
+        finger(b,'#b9b6ad',[60,.92,1,29.3,z],[65,1.16,1.12,30,z]);
+      }
+    }else if(hood){
+      form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
+      form(b,trim,[101,15,28,-19],[104,15,28,-19]);
+    }
     // The wrapped Creator design already contains a back print.
-    if(!jersey)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+    if(!jersey&&!crop)for(let row=0;row<3;row++)for(let col=0;col<4;col++){
       if((row+col)%2) continue;
       const start=vertices.length/10;
       for(const [dy,dz] of [[0,0],[7,0],[7,7],[0,7]]){
@@ -882,7 +959,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
         }
       }
     }
-    if(!ghost&&!singlet){
+    if(!ghost&&!singlet&&!(replay&&hood)){
       form(b,shell,[96,22,30,1],[105,23,29,0],[112,21,26,-3],[119,18,21,-4]);
       form(b,trim,[115,20,24,-3],[118,19,23,-4]);
     }
@@ -894,11 +971,24 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       const out=i?-1:1;
       // A single continuous surface in knee space. The ankle follows the
       // shin and the top ring ends 12 units below the hip under the shorts.
-      form(leg+1.125,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
-        [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
-        [-15,12.6,11.4,-2.5],[-9,11.8,11.5,-.4],[-5,12.7,12,1.3],
-        [0,13.8,12.6,2.4],[6,13.2,12.3,1.2],[13,13.4,12.6,.5],[23,16.3,14.4,1.1,.4*out],
-        [35,18.3,16.6,1.8,.85*out],[50,20,17.4,1],[62,19,17],[79,20,17]);
+      if(replay){
+        // More sections around the patella keep the leading contour round
+        // while the existing crease helpers flex behind the knee.
+        const thigh=(slim?.92:1.03)*Math.sqrt(frame);
+        const outline:Ring[]=[[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],[-45,11,10,-2],
+          [-36,13.6,12.2,-3.6,-.55*out],[-29,14.8,12.8,-4.2,-.55*out],
+          [-22,14,12.6,-3.8],[-15,12.8,11.8,-2.1],[-9,12.1,11.8,-.7],
+          [-5,12,11.8,.1],[-2,12.5,12,.8],[0,12.6,12.3,1.1],
+          [3,12.4,12.1,.9],[6,12.4,12.2,.6],[13,13.4,12.6,.4],
+          [23,16.6,14.8,1.1,.4*out],[35,18.3,16.3,1.7,.85*out],[43,17.1,14.9,.35],[50,16,14],[62,15,14],[79,14,13]];
+        sweep(16,leg+1.125,bare?skin:dark,outline.map(([y,x,z,a,c])=>[y,x*thigh,z*thigh,a,c]));
+      }else{
+        form(leg+1.125,bare?skin:dark,[-91,8,8],[-69,7,8],[-55,8.5,8.5,-1],
+          [-45,11,10,-2],[-32,14.5,12.6,-4.2,-.55*out],[-25,14.8,12.8,-4.3,-.55*out],
+          [-15,12.6,11.4,-2.5],[-9,11.8,11.5,-.4],[-5,12.7,12,1.3],
+          [0,13.8,12.6,2.4],[6,13.2,12.3,1.2],[13,13.4,12.6,.5],[23,16.3,14.4,1.1,.4*out],
+          [35,18.3,16.6,1.8,.85*out],[50,20,17.4,1],[62,19,17],[79,20,17]);
+      }
       form(leg,cloth,[-51,18,18],[-47,22,18],[-32,22,18],[-17,24,18],[-4,24,18],[6,21,17],[16,12,13],[22,0,0]);
       form(leg,trim,[-48,22,18.5],[-44,23,19]);
       form(leg+1,white,[-85,10,9],[-64,9,10]);
@@ -915,28 +1005,56 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
         }
         indices.push(start,start+1,start+2,start,start+2,start+3);
       }
-      if(ghost||singlet)
-        form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
-      else if(!longSleeves)
-        form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14]);
-      if(!singlet){
-        if(longSleeves){
-          form(arm,sleeve,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
-          if(ghost)form(arm+1,sleeve,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
-          else form(arm+1,sleeve,[-44,8.5,8.5],[-40,9,9],[-37,11,11],[-32,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+      if(replay&&!longSleeves){
+        // Deltoid, biceps and triceps taper into the shared elbow.
+        // A low, rounded cap keeps skin covering the joint at full flex.
+        const scale=(slim?.81:1.06)*Math.sqrt(frame);
+        const upper:Ring[]=[[-71,0,0,-1],[-69,6,5.7,-1],[-65.5,9,8.9,-1.1],
+          [-62,10.4,10,-.8],[-58,10.3,10.1,-.4],[-53,10.7,10.5],
+          [-47,13.5,11.8,.85],[-40,15,13.1,1.3],[-35,15.2,13.2,1],
+          [-29,14.3,13],[-23,13.6,13,-.4],[-16,15,14,-.7]];
+        if(singlet)upper.push([-8,16.1,15,-.6],[0,16,15,0,-2*out],[9,13,13,0,-4*out],[15,6,7,0,-6*out],[16,0,0]);
+        sweep(20,arm,skin,upper.map(([y,x,z,a,c])=>[y,x*scale,z*scale,a,c]));
+        if(!singlet){
+          const size=slim?.91:1.06;
+          const hem=slim&&look.top===3?-41:-30;
+          const width=size*17;
+          sweep(20,arm+.75,sleeve,[[hem,width,width-.5],[crop?-30:-28,width+.2,width],
+            [-24,width+1,width+.3],[-16,width+1.4,width+1],[-9,width+1.6,width+1,0,-out],
+            [-2,width+2,width+1,0,-2*out],[5,width+1,width+1,-.6,-5*out],
+            [11,width-1,width,-1,-8*out],[15,11,15,-2,-11*out],[17,5,8,-2,-14*out],[18,0,0,-2,-16*out]]);
+          sweep(20,arm,look.top===3&&!slim?white:trim,[[hem-.6,width-.6,width-1],
+            [hem,width+.7,width+.5],[hem+4,width+1,width+.9],[hem+5,width+.1,width]]);
+          if(crop)form(arm,trim,[-31,width+1,width+1],[-27,width+1.7,width+1.5]);
         }
-        if(ghost)form(arm,sleeve,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
-        else{
-          // The seam curves in towards the clavicle. Wider inside rows
-          // overlap the chest through the full arm swing and salute.
-          const side=i?-1:1;
-          form(arm+.75,sleeve,[-30,15,15],[-18,18,17],[-7,19,18,0,-side],
-            [3,20,20,0,-4*side],[9,17,19,-1,-7*side],
-            [13,13,16,-2,-10*side],[16,5,9,-2,-13*side],[17,0,0,-2,-16*side]);
+        const fore:Ring[]=[[-48,4.8,4.6],[-42,6.4,6.3],[-39,7.2,7.2],[-34,8.4,8.2,.3],
+          [-27,10.5,9.6,.7],[-21,11.8,10.5,1],[-14,12.2,11.4,1],[-8,11.3,10.8,.4],
+          [-3,10.4,10.3],[2,9.8,9.8],[6,8.3,8.1],[9,5,4.9],[10,0,0]];
+        sweep(20,arm+1,skin,fore.map(([y,x,z,a])=>[y,x*scale,z*scale,a]));
+      }else{
+        if(ghost||singlet)
+          form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14],[1,15,14],[11,10,11],[14,0,0]);
+        else if(!longSleeves)
+          form(arm,skin,[-69,0,0],[-63,9,9],[-55,10,10],[-39,13,12],[-19,14,14]);
+        if(!singlet){
+          if(longSleeves){
+            form(arm,sleeve,[-66,8,9],[-58,12,12],[-52,13,13],[-35,14,13],[-26,15,15],[-21,16,16]);
+            if(ghost)form(arm+1,sleeve,[-45,11,11],[-34,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+            else form(arm+1,sleeve,[-44,8.5,8.5],[-40,9,9],[-37,11,11],[-32,11,11],[-15,14,14],[1,12,12],[11,0,0]);
+          }
+          if(ghost)form(arm,sleeve,[-30,15,15],[-18,18,17],[0,18,17],[12,14,12],[17,0,0]);
+          else{
+            // The seam curves in towards the clavicle. Wider inside rows
+            // overlap the chest through the full arm swing and salute.
+            const side=i?-1:1;
+            form(arm+.75,sleeve,[-30,15,15],[-18,18,17],[-7,19,18,0,-side],
+              [3,20,20,0,-4*side],[9,17,19,-1,-7*side],
+              [13,13,16,-2,-10*side],[16,5,9,-2,-13*side],[17,0,0,-2,-16*side]);
+          }
+          form(arm,trim,[-26,17,16],[-20,18,17]);
         }
-        form(arm,trim,[-26,17,16],[-20,18,17]);
+        form(arm+1,zoe?cloth:skin,[-53,7,7],[-31,9,9],[-15,11,10],[-6,11,10],[4,9,9],[8,0,0]);
       }
-      form(arm+1,zoe?cloth:skin,[-53,7,7],[-31,9,9],[-15,11,10],[-6,11,10],[4,9,9],[8,0,0]);
       if(ghost){
         form(arm+1,dark,[-75,3,2],[-71,11,10],[-62,12,10,1],[-51,8,8],[-37,9,9]);
         form(arm+1,trim,[-43,9,10],[-39,9,10]);
@@ -1244,7 +1362,9 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   if(!program)return null;
   const jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent):null;
   const detailed=replay&&jerseys&&head&&head.vertices.length<=25000*10?head:undefined;
-  const defines=detailed?'\n#define KIT\n#define STUDIO_HEAD':jerseys?'\n#define KIT':'';
+  let defines=replay?'\n#define REPLAY':'';
+  if(jerseys)defines+='\n#define KIT\n#define PRINT_LENGTH '+(replay?replayPrintLength(look):101)+'.0';
+  if(detailed)defines+='\n#define STUDIO_HEAD';
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);

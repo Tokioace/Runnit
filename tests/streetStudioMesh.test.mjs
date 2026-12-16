@@ -260,3 +260,47 @@ test('welcome pose reaches out only on the chosen street hoodie, leaving catalog
     assert.deepEqual(tailor({...look,top:0},undefined,'welcome'),tailor({...look,top:0}));
   }
 });
+
+test('raised wrists and finger pads use the spare mesh channels without baking a skin tone',()=>{
+  for(const model of [0,1]){
+    const outfit={...switchModel(initialLook,model),top:3,legs:4,shoes:3,hair:5};
+    const raised=tailor(outfit,undefined,'welcome');
+    const {vertices:v}=raised;
+    let contact=0,light=0,thumb=0;
+    for(let i=0;i<v.length;i+=stride){
+      if(v[i+11]!==56)continue;
+      const g=v[i+7],b=v[i+8];
+      assert.equal(v[i+6],-3);
+      assert.ok(g>=0&&g<=.611&&b>=0&&b<=.44);
+      if(g>.34)contact++;
+      if(b>.18)light++;
+      if(v[i+2]>40&&v[i+1]>121&&g>0)thumb++;
+    }
+    assert.ok(contact>60&&light>10&&thumb>10);
+    assert.deepEqual(raised,tailor({...outfit,skin:5},undefined,'welcome'));
+  }
+});
+
+test('coach smile curves preserve the lip centre and keep every UV row monotone',()=>{
+  for(const model of [0,1]){
+    const {vertices:v}=tailor(switchModel(initialLook,model),'face')
+    let u=-1,first=true,columns=[],column=0,interior=0
+    for(let i=0;i<v.length;i+=stride){
+      if(v[i+11]%16!==1)continue
+      const x=v[i+9],y=v[i+10]
+      if(x===0){
+        if(!first)assert.equal(u,1)
+        first=false
+        column=0
+        u=-1
+      }
+      assert.ok(x>u&&x<=1&&y>=0&&y<=1)
+      if(columns[column]!=null)assert.ok(y>columns[column])
+      columns[column++]=y
+      u=x
+      if(x===.5&&y>.70&&y<.83)interior++
+    }
+    assert.ok(interior>=7)
+    assert.ok(columns.length>72&&columns.every(y=>y===1))
+  }
+})

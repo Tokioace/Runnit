@@ -989,3 +989,9 @@ V296 bei `9557406e` mit sechs grünen Prüfungen einschließlich Browser. Der er
 [Browserlauf V297](https://github.com/Tokioace/Runnit/actions/runs/49916107777) mit erfolgreichem Kontextverlust, Wiederaufbau, Bildvergleich und [Drehung](review/v297-pose.webp). Die Bildprüfung zeigt auf dem kleinen Bildschirm viel Abstand über dem Kopf bei seitlicher Drehung. Blender 4.3.2 importierte alle vier statischen Modelle mit endlichen Koordinaten und UVs. Beide animierten Modelle bestanden je 31 Posen mit 64 Knochen. Das sind noch die kompakten Replay-Köpfe. Kein Nachweis eines UE5-Imports.
 
 V298 lokal 2.224 Tests in 384 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Neue Tests für Gesicht, Material, Haarschwung, Nacken, Indexbereich und Freigabe bei verweigertem Grafikpuffer. Keine iPhone-Leistungsmessung.
+
+## Drehung und Saum ab V299
+
+[V298 im Browser](https://github.com/Tokioace/Runnit/actions/runs/49917660124). Alle sieben Frisuren beider Modelle sowie eigene und fremde Wiederholung bei 320 und 390 Pixeln gesichtet. Katalogkacheln jetzt mit 192 × 240 Pixeln. V299 prüft 49 Drehwinkel bei vier Seitenverhältnissen. Der unabhängige Review fand einen abgeschnittenen Scheitel im Querformat und einen unvollständigen Brustdruck auf Zoes kurzem Hoodie. Beide wurden korrigiert und durch Tests abgesichert.
+
+V299 lokal 2.228 Tests in 384 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Bei 84 Varianten maximal 65.091 Vertices in der Begrüßung mit Visier, High Braids, Cargo und Air Glide. Kein Nachweis für iPhone-Bildrate oder Gerätebudget.

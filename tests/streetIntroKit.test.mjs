@@ -374,3 +374,26 @@ test('actual shoe vertices stay above the replay track during launch, flight, su
   }
   replay.close()
 })
+
+test('the two replay hoodies keep their own sleeve, rib cage and waist even without a texture',()=>{
+  for(const printed of [true,false])for(const build of choices.build.keys()){
+    const profiles=[0,1].map(model=>{
+      const look={...switchModel(initialLook,model),top:3,build}
+      const {vertices:v}=introKit(look,false,undefined,true,printed)
+      let biceps=0,chest=0,waist=0,sleeve=0
+      for(let i=0;i<v.length;i+=10){
+        const x=v[i],y=v[i+1],z=Math.abs(v[i+2]),tag=v[i+9]
+        if(tag===20&&y===-40)biceps=Math.max(biceps,x)
+        if(tag===20.75)sleeve=Math.min(sleeve,y)
+        if(tag===(printed?14.875:14)&&y===81)chest=Math.max(chest,z)
+        if(tag===14&&y===36)waist=Math.max(waist,z)
+      }
+      return {biceps,chest,waist,sleeve}
+    })
+    const [track,split]=profiles
+    assert.ok(track.biceps>split.biceps&&split.biceps>0)
+    assert.ok(track.chest>split.chest&&split.chest>split.waist)
+    assert.ok(split.sleeve<track.sleeve&&track.sleeve<0)
+    assert.ok(track.waist===0&&split.waist>0)
+  }
+})

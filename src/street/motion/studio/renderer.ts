@@ -56,6 +56,18 @@ void main(){
   normal=norm;
   cloth=color;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
+  // Contact and raised muscle planes stay attached to the rotating arm.
+  if(finish==8&&joint==3)cloth*=1.-color.g+color.b;
+  if(finish==8 && joint==1 && p.y<120.){
+    // Shade beneath the cropped rib knit and within the abdominal folds.
+    float x=abs(seam.x-.5)*96.;
+    float t=seam.y;
+    float mid=1.-smoothstep(.1,2.4,x);
+    float side=1.-smoothstep(0.,2.,abs(x-8.+6.*(t-.5)));
+    float pocket=1.-smoothstep(.02,.095,length(vec2(x*.069,t-.621)));
+    float shade=.46*(1.-smoothstep(.1,.37,t))+.18*smoothstep(.61,.85,t);
+    cloth*=1.-shade-.135*mid-.12*side-.22*pocket;
+  }
   if(finish==11){
     float fade=smoothstep(.62,1.,seam.y)*(.32+.36*(1.-smoothstep(167.,174.,p.y)));
     cloth=mix(cloth,dyes[2],fade);
@@ -138,10 +150,10 @@ void main(){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
     float jaw=154.6+.42*(7.-place.z);
-    float neck=.43+.4*smoothstep(-1.1,5.9,jaw-place.y);
+    float neck=.25+.47*smoothstep(-1.1,5.9,jaw-place.y);
     neck+=.15*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
-    neck=mix(neck,.8,smoothstep(157.7,160.8,place.y));
-    float inner=1.-smoothstep(8.,16.,abs(place.x));
+    neck=mix(neck,.79,smoothstep(160.2,162.8,place.y));
+    float inner=1.-smoothstep(6.,12.,abs(place.x));
     float arm=.76+.24*smoothstep(0.,9.,abs(place.y-127.));
     occlusion=mix(arm,neck,inner*smoothstep(137.,145.,place.y));
     // Soft contact on the inner thighs, fading out above the knees.
@@ -291,6 +303,17 @@ void main(){
     vec2 nose=(uv-vec2(.5,.65))*vec2(11.,20.);
     float bounce=(1.-smoothstep(.05,1.,dot(nose,nose)))*(1.-smoothstep(-.4,.28,k));
     c=mix(c,base*vec3(1.09,.92,.89)+vec3(.039,.035,.044),.67*bounce);
+    // A small softbox over the nose ridge, cheek and lower lip.
+    float high=pow(max(0.,dot(N,normalize(V+key))),11.);
+    float bridge=1.-smoothstep(.014,.045,abs(uv.x-.5));
+    float glossLip=1.-smoothstep(.003,.031,abs(uv.y-.807));
+    float teeth=1.-smoothstep(.011,.039,abs(uv.y-.766));
+    float centre=1.-smoothstep(.075,.132,abs(uv.x-.5));
+    float enamel=teeth*centre*smoothstep(.37,.74,base.b);
+    float noseBand=1.-smoothstep(.02,.12,abs(uv.y-.628));
+    c+=vec3(.25,.206,.19)*high*(noseBand*(.45+.53*bridge)+glossLip*centre);
+    c+=vec3(.4,.38,.41)*enamel;
+    c*=.99+.05*smoothstep(.05,.18,abs(uv.x-.5));
     // Warm reflected light reaches the lower cheeks above the lip.
     // Keep the local skin colour and let the existing nose bounce take over.
     vec2 cheek=(uv-vec2(.5,.677))*vec2(3.7,12.8);
@@ -311,6 +334,11 @@ void main(){
   edge+=vec3(.19,.66,1.)*blue*blue*(.25+.94*rim);
   edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
+  if(finish==1){
+    float cheek=1.-smoothstep(.11,.39,abs(uv.x-.5));
+    c+=vec3(.098,.059,.035)*cheek*smoothstep(.45,.64,uv.y)*(1.-smoothstep(.67,.92,uv.y));
+    c+=vec3(.12,.081,.062)*pow(max(0.,dot(N,normalize(V+key))),6.)*cheek;
+  }
   c+=edge*(skin?.64+.42*rim:hair?.73+.37*rim:finish==11?.35:.94)*occlusion;
   if(finish==1){
     // Soften the join to the hair cap and resolve the fine roots only
@@ -322,7 +350,7 @@ void main(){
     float root=cloth.r+.028*tuft+.042*detail*grain;
     c*=.63+.37*smoothstep(.16,.69,root);
     float under=(1.-smoothstep(154.,159.,place.y))*(1.-smoothstep(-.48,.15,N.y));
-    float join=1.-smoothstep(-.15,3.1,place.y-154.68-.494*(7.-place.z));
+    float join=1.-smoothstep(-.15,3.1,place.y-155.75-.494*(7.-place.z));
     c*=(1.-.17*under)*(1.-.49*join);
   }
   if(finish==8 && place.y<76.){
@@ -421,11 +449,15 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
 // the lens through those angles and return to the hero framing at Home.
 export function turningLens(lens:Lens,yaw:number):Lens{
   const shift=yaw-studioAngle('welcome');
-  const reach=Math.min(1,1.39*Math.abs(Math.sin(shift)));
+  const side=Math.sin(shift);
+  const reach=Math.min(1,1.33*Math.abs(side));
   const rear=(1-Math.cos(shift))*.5;
-  const span=91+88*reach+19*rear;
-  const scale=Math.max(1,span/lens.width,(113+16*rear)/lens.height);
-  return {...lens,width:lens.width*scale,height:lens.height*scale};
+  // Follow the extended hand instead of shrinking the whole figure
+  // towards the opposite rail. Leave more room below the waist in profile.
+  const x=lens.x+side*(15+7*Math.cos(shift))-6*rear+5*reach*reach;
+  const span=91+71*reach+21*rear;
+  const scale=Math.max(1,span/lens.width,(113+16*rear+22*reach)/lens.height);
+  return {...lens,x,y:lens.y-11*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
 export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false) {

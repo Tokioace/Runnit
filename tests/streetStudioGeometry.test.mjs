@@ -192,17 +192,18 @@ test('the welcoming hand and crown stay within the rotating lens on both models'
   for(const model of [0,1]){
     const look={...initialLook,model,top:3,hair:model?5:0,build:2}
     const {vertices:v}=tailor(look,undefined,'welcome')
-    const lens=frameFor('welcome',.8)
+
     const points=[]
     for(let i=0;i<v.length;i+=12){
       const joint=Math.floor(v[i+11]/16)
       if((joint===3&&v[i+2]>25)||(joint===2&&v[i+1]>172))points.push(v.subarray(i,i+3))
     }
     assert.ok(points.length>100)
-    for(let step=0;step<=48;step++){
+    for(const aspect of [.66,.8,1.2,1.6])for(let step=0;step<=48;step++){
+      const lens=frameFor('welcome',aspect)
       const yaw=start+step*Math.PI/24
       const {x,y,width,height,distance}=turningLens(lens,yaw)
-      assert.ok(Math.abs(width/height-.8)<1e-6)
+      assert.ok(Math.abs(width/height-aspect)<1e-6)
       if(!step||step===48)assert.ok(Math.abs(width-lens.width)<1e-5)
       const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(.14),st=Math.sin(.14)
       let extent=0
@@ -210,6 +211,7 @@ test('the welcoming hand and crown stay within the rotating lens on both models'
         const dx=c*vx+s*vz-x,dz=c*vz-s*vx
         const dy=ct*(vy-y)+st*dz, depth=ct*dz-st*(vy-y)
         const projection=distance/(distance-depth)
+        if(vz>35)assert.ok(2*projection*Math.abs(dx)/width<.73,'hand clear of both rails')
         extent=Math.max(extent,2*projection*Math.max(Math.abs(dx)/width,Math.abs(dy)/height))
       }
       assert.ok(extent<1,'model '+model+' step '+step+' extent '+extent)

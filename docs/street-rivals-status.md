@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V298 · Creator im Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V299 · Proportionen und Bewegung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V298
+## Aktueller Prüfstand V299
+
+[Vorlagen und 3D-Pose](review/v299-welcome.webp), [Laufphasen](review/v299-replay.webp) und [Frisuren im Browser](review/v298-heads.webp). Der kurze und der lange Hoodie haben jetzt eigene Schnitte im Replay. Die Anprobe folgt der Hand, wenn der Runner seitlich gedreht wird. Noch zu prüfen sind die neuen Proportionen in der App und auf kleinen iPhones.
+
+### V298
 
 [Browseransichten V297](review/v297-pose.webp) und [Halskorrektur im vergrößerten Replay V298](review/v298-replay.webp). Nur das geöffnete Replay lädt das zusätzliche Kopfmodell. Der Körper im Replay benötigt noch speziell angepasste Schnitte. Die Begrüßung ist auch im kleinen Fenster sichtbar. Bei seitlicher Drehung reicht die Hand bis an die linke Leiste.
 

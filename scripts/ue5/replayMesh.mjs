@@ -1,4 +1,4 @@
-import { introKit } from '../../src/street/motion/introTrack.ts'
+import { introKit, replayPrintLength } from '../../src/street/motion/introTrack.ts'
 import { choices } from '../../src/street/motion/settings.ts'
 
 // The moving runner uses the film mesh. Each vertex is local to its own
@@ -26,6 +26,7 @@ export function replayGeometry(look) {
     if (!Number.isInteger(n) || n < 0 || n >= options.length) throw new RangeError('Invalid Creator option ' + field)
   }
   const { vertices: v, indices } = introKit(look, false, undefined, true, true)
+  const lengthOfPrint = replayPrintLength(look)
   const hair = rgb(choices.tint[look.tint]), gold = rgb('#ffbd30')
   const lens = rgb(look.accent === 3 ? '#fb1bcd' : '#126df7')
   const matches = (p, dye) => dye.every((value, k) => v[p + 6 + k] === value)
@@ -70,7 +71,7 @@ export function replayGeometry(look) {
       const dist = Math.abs(turn)
       const portrait = .5 + Math.sign(turn) * (dist <= .1875 ? 2 * dist : .375 + (dist - .1875) * .4)
       const u = seam ? Number(right) : chest ? .5 + turn : portrait
-      const t = chest ? (113 - y) / 101 : (54.5 - y) / 60
+      const t = chest ? (113 - y) / lengthOfPrint : (54.5 - y) / 60
       uv.push((chest ? .5 : 0) + .5 * inset(u), .5 * inset(t))
       colors.push(1, 1, 1)
     } else {

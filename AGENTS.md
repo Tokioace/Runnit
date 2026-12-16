@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V298
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V299
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V299 [Haltung und Proportionen](docs/street-studio.md#v299--haltung-und-proportionen). V298 bei `1728e284` mit sechs erfolgreichen Prüfungen. Browservergleich von sieben Frisuren und vier 60-m-Replays gesichtet. Nächster Schritt ist der Abgleich von Armen, Ausschnitt und Licht mit den Begrüßungsbildern und der Speicherbedarf beim Modellwechsel.
 - V298 [Creator-Kopf im Replay](docs/street-studio.md#v298--creator-kopf-im-replay). V297 bei `172ce397` mit sechs erfolgreichen Prüfungen. Browserpose und alle sechs GLBs in Blender geprüft. Nächste Schritte sind Körper, Hände, Kiefer und die Prüfung aller Frisuren im Browser.
 - V297 [Begrüßungspose](docs/street-studio.md#v297--begrüßungspose). V296 bei `9557406e` mit sechs erfolgreichen Prüfungen. Anprobe und Katalog im Browser gesichtet. Im nächsten Durchlauf Hand und Drehung im kompakten Fenster und bei WebGL-Verlust prüfen. Weiter an Armform, Kapuze und Identität im Replay arbeiten.
 - V296 [Zak und Zoe](docs/street-studio.md#v296--zak-und-zoe-als-ganze-figuren). V295 bei `0c13ea9e` mit sechs erfolgreichen Prüfungen. [Stand mit 951](docs/review/v295-account.webp) im Browser und [Replay-Frisuren](docs/review/v295-replay.webp) gesichtet. Creator-Anprobe auf drei Bildschirmgrößen, alle Drehwinkel und neue Miniaturen aus der nächsten Browserprüfung sichten. Offene Hand und Übereinstimmung im Sprint weiterentwickeln.
