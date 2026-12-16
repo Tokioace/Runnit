@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V304 · Passform und Bildausschnitt · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V305 · Anatomie im Creator · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V304
+## Aktueller Prüfstand V305
+
+Im regulären Creator tragen die beiden Figuren die Köpfe aus der [Anatomiestudie](athlete-models.md). Drei Kieferformen, alle bisherigen Frisuren und die persönliche Farbwahl bleiben verfügbar. Die Körper folgen veränderten Querschnitten für Schultern, Oberarme, Taille und Beine. [Vergleich bei gleicher Kleidung und Kamera](review/v305-creator.webp). Die bisherigen Konten und gespeicherten Looks brauchen keine Migration. Der Lauf im Replay nutzt noch das bisherige Modell.
+
+### V304
 
 Der neue [Körpervergleich](review/v304-anatomy.webp) enthält die geschlossenen Beinabschlüsse. Die Studie lässt sich aus den dokumentierten Quellen wiederherstellen. [V303 im Browser](review/v303-app.webp) zeigt den Ausgangspunkt für die überarbeitete Podesthöhe und den engeren Porträtausschnitt.
 

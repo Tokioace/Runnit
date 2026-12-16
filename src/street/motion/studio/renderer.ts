@@ -55,6 +55,7 @@ void main(){
   eye=vec3(-q.x,-q.y,camera.y-q.z);
   normal=norm;
   cloth=color;
+  if(finish==13&&joint==2)cloth.b=1.;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
   // The uncovered ridge is brighter than the crossing underneath.
   if(finish==7 && color.r==-4.)cloth=min(vec3(1.),cloth+color.g*(1.01*cloth*(1.-cloth)+vec3(.09,.034,.009)));
@@ -88,6 +89,9 @@ in vec2 uv;
 in vec3 place;
 flat in int finish;
 uniform sampler2D atlas;
+#ifdef ATHLETE
+uniform vec3 dyes[5];
+#endif
 uniform float hem;
 uniform float closing;
 out vec4 pixel;
@@ -100,7 +104,7 @@ void main(){
   }
   vec3 N=normalize(normal), V=normalize(eye);
   // Two-sided cloth, hair and lightweight jewellery have visible interiors.
-  if(dot(N,V)<0. && !(finish==1 && place.y<160.)) N=-N;
+  if(dot(N,V)<0. && finish!=13 && !(finish==1 && place.y<160.)) N=-N;
   float facing=clamp(dot(N,V),0.,1.);
   vec3 base=cloth;
   if(finish>0&&finish<=4){
@@ -176,7 +180,7 @@ void main(){
     base*=1.-.22*meshDensity*(1.-smoothstep(.05,.26,fwidth(place.y)));
   }
   if(finish==13){
-    base=mix(vec3(.824,.525,.315),vec3(.664,.362,.193),cloth.r);
+    base=cloth.b>.5?dyes[2]:mix(vec3(.824,.525,.315),vec3(.664,.362,.193),cloth.r);
     base=mix(base,texture(atlas,uv*.5,-.45).rgb,cloth.g);
   }
 #endif
@@ -208,7 +212,7 @@ void main(){
   }
 #ifdef ATHLETE
   if(finish==13){
-    float h=place.y*mix(1.,1.0588,cloth.r);
+    float h=place.y*mix(1.,1.0588,cloth.b>.5?0.:cloth.r);
     float neck=smoothstep(145.,151.,h)*(1.-smoothstep(156.,160.,h));
     occlusion*=1.-neck*.48*smoothstep(-.15,.72,N.z);
     occlusion*=1.-.47*smoothstep(65.,70.,h)*(1.-smoothstep(70.,74.,h))*(1.-smoothstep(16.,21.,abs(place.x)));
@@ -389,18 +393,24 @@ void main(){
 
 #ifdef ATHLETE
   if(finish==13){
-    // Preserve the portrait in the recessed sockets. A tiny eye reflection
-    // moves with the light while the texture stays fixed to the eyelids.
+    // Soften the shadows on the cheeks, keep detail around the eyes.
     vec2 iris=vec2(abs(uv.x-.5)-.121,uv.y-.492);
     float orbit=1.-smoothstep(.48,1.,length(iris*vec2(10.,24.)));
     float cheek=smoothstep(.5,.86,uv.y);
     float lift=cloth.g*(.24+.39*orbit+.13*cheek);
     c=mix(c,base*vec3(1.055,1.,.96),lift);
-    float pupil=1.-smoothstep(.019,.027,length(iris));
-    vec2 pin=iris+vec2(.006*sign(uv.x-.5)+.004*N.x,.006);
-    c+=cloth.g*pupil*(.031+vec3(.55,.47,.39)*(1.-smoothstep(.001,.007,length(pin))));
-    float eyeWhite=(1.-smoothstep(.026,.061,abs(iris.x)))*(1.-smoothstep(.007,.018,abs(iris.y)));
-    c+=cloth.g*vec3(.13,.115,.11)*eyeWhite*(1.-pupil)*smoothstep(.12,.52,base.g);
+    // Wrap the tinted sclera around a deep brown iris. A secondary
+    // reflection of the studio travels below the upper lashes.
+    float openLid=1.-smoothstep(.0,.42,closing);
+    float radius=length(iris*vec2(1.,1.45));
+    float interior=(1.-smoothstep(.032,.061,abs(iris.x)))*(1.-smoothstep(.008,.020,abs(iris.y+.003*iris.x*19.)));
+    float ball=cloth.g*interior*openLid;
+    float white=smoothstep(.020,.028,radius)*smoothstep(.11,.37,base.g);
+    c=mix(c,vec3(.86,.815,.776)*(.70+.36*base.g),ball*white*.58);
+    float ring=smoothstep(.008,.017,radius)*(1.-smoothstep(.018,.024,radius));
+    vec2 spot=vec2(iris.x*sign(uv.x-.5),iris.y)+vec2(.005+.008*N.x,.004);
+    float pin=1.-smoothstep(.001,.006,length(spot));
+    c+=ball*(vec3(.55,.72,.86)*pin+ring*vec3(.23,.136,.057)*smoothstep(-.009,.008,iris.y));
   }
 #endif
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
@@ -461,6 +471,37 @@ void main(){
   float throat=finish==1 ? (1.-smoothstep(157.,160.,place.y)) : 0.;
   c*=mix(.81,1.,max(throat,smoothstep(.02,.14,facing)));
   c=mix(c,vec3(.014,.047,.12),.22*(1.-smoothstep(.03,.13,facing))*(1.-throat));
+#ifdef ATHLETE
+  if(finish==13 && closing>0. && cloth.g>.5){
+    // The surface of the eye has a steeper normal than a closed lid.
+    // Cover the reflection as well as the eye with softly shaded skin.
+    float x=(abs(uv.x-.5)-.121)/.071;
+    float arc=min(1.,x*x);
+    float shut=.507-.009*arc-.008*x;
+    float lash=mix(.467+.030*arc-.008*x,shut,closing);
+    float lower=mix(.514-.014*arc-.008*x,shut,closing);
+    float y=uv.y, w=clamp(fwidth(y),.0015,.007);
+    float mask=(1.-smoothstep(.72,1.10,abs(x)))*smoothstep(.438,.462,y)*(1.-smoothstep(.510,.528,y));
+    float open=smoothstep(lash-w,lash+w,y)*(1.-smoothstep(lower-w,lower+w,y));
+    float depth=clamp((lash-y)*23.,0.,1.);
+    float crease=1.-smoothstep(.001,.006+w,abs(y-lash+.018+.016*closing));
+    float line=1.-smoothstep(.001,.005+w,abs(y-lash));
+    vec3 lid=textureLod(atlas,.5*vec2(uv.x,.579-depth*.025),1.).rgb;
+    lid*=vec3(.88,.81,.77)*(.79+.21*sin(depth*3.14)-.14*crease);
+    c=mix(c,lid*(1.-line*.86),mask*smoothstep(0.,.25,closing)*max(1.-open,line));
+  }
+  if(finish==13){
+    // The smile follows the portrait seam. Suppress hard rim highlights
+    // where the upper and lower lip meet on the neutral mesh.
+    vec2 lip=uv-vec2(.5,.760);
+    float centre=1.-smoothstep(.115,.158,abs(lip.x));
+    float seam=centre*(1.-smoothstep(.013,.029,abs(lip.y)));
+    vec3 smile=base*vec3(1.,1.015,1.03)*(.72+.27*centre*smoothstep(.12,.44,base.b));
+    c=mix(c,smile,cloth.g*seam);
+    float glossLip=centre*(1.-smoothstep(.003,.026,abs(lip.y-.037)));
+    c+=cloth.g*glossLip*vec3(.117,.087,.095)*smoothstep(.10,.74,k);
+  }
+#endif
   // Roll off bright spots before display clipping to retain sleeve detail.
   c=mix(vec3(dot(c,vec3(.22,.71,.07))),c,skin?.98:1.08);
   vec3 shoulder=max(c-.76,vec3(0.));
@@ -560,7 +601,8 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false,reference?:Model) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>) {
+  const fittedHeads=portraitsReady&&!reference&&heads?.some(Boolean)?heads:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
@@ -568,7 +610,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader=gl.createShader(type);
     if(!shader){gl.deleteProgram(program);return null;}
-    gl.shaderSource(shader,reference&&type===gl.FRAGMENT_SHADER
+    gl.shaderSource(shader,(reference||fittedHeads)&&type===gl.FRAGMENT_SHADER
       ?source.replace('#version 300 es','#version 300 es\n#define ATHLETE'):source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
@@ -597,7 +639,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     }
     // Drop the oldest arrays before tessellating a third cut.
     if(cuts.length===2)cuts.pop();
-    const model=tailor(look,undefined,stance);
+    const model=tailor(look,undefined,stance,fittedHeads?.[look.model]);
     // The two poses have unequal sizes. Let either borrow space from
     // the other without retaining a third mesh or exceeding the cap.
     const bytes=model.vertices.byteLength+model.indices.byteLength;
@@ -664,7 +706,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     function upload(look:Look,sample?:Sample,stance:Stance='idle'){
       edge=hems[look.legs];
       gl.uniform1f(hem,edge);
-      const model=sample?tailor(look,sample):reference??liveModel(look,stance);
+      const model=sample?tailor(look,sample,'idle',fittedHeads?.[look.model]):reference??liveModel(look,stance);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
       dye(look,sample);

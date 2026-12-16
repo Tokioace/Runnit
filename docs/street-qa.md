@@ -1023,3 +1023,9 @@ V303 (`19758210`) mit sechs grünen GitHub-Läufen. [Chromium](https://github.co
 Der neue Kantentest schlug mit den beiden ursprünglichen Modellen an. Mit der an die Hüfte angepassten Schnittgrenze bilden die offenen Stoffkanten unter der Taille pro Figur zwei geschlossene Ringe auf der Saumhöhe. Der [Vergleich aus vier Winkeln](review/v304-shorts.webp) prüft auch die Flächen hinter den Händen. Die aus den sieben geprüften Eingaben und dem lokalen Studio erzeugten Binärdateien stimmten in zwei unabhängigen Durchläufen byteweise überein.
 
 Der lokale Abschluss umfasst TypeScript, das reguläre iOS-Webpaket, den Street-Build, 2.247 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle. Vite weist weiterhin auf JavaScript-Pakete über 500 kB hin. Dies ist keine Messung der iPhone-Ladezeit.
+
+## V305 · Bearbeitbare Figuren
+
+V304 bestand sechs GitHub-Prüfungen. [Galerie im Browser](review/v304-app.webp). Der [lokale Vergleich für V305](review/v305-creator.webp) verwendet in beiden Versionen dieselben Coach-Looks. Der Browserlauf kontrolliert zusätzlich den tatsächlich an WebGL übertragenen Kopf im großen Creator. Die Vorschauen aus dem GitHub-Katalog verwenden den gleichen Ausschnitt.
+
+Lokal bestanden das reguläre iOS-Webpaket, TypeScript, der Street-Build, 2.251 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests. Geprüft werden auch die bytegenaue Extraktion, die getrennte Fehlerbehandlung, ein abgebrochener Abruf, unveränderte Geometrie beim Farbwechsel und die Gelenkzuordnung in den verschiedenen Schnitten. Die Paketgrößenwarnung von Vite bleibt offen. Kein iPhone-Leistungsnachweis und keine TestFlight-Freigabe.

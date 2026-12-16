@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {athleteLens, athleteModel} from '../src/street/motion/studio/athleteModel.ts'
+import {extractHead} from '../scripts/athletes/heads.mjs'
+import {athleteLens, athleteModel, headModel, prepareHeads} from '../src/street/motion/studio/athleteModel.ts'
 
 for(const [id,name] of ['zak','zoe'].entries()){
   const bytes=new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'.bin',import.meta.url))).buffer
@@ -89,3 +90,33 @@ for(const [id,name] of ['zak','zoe'].entries()){
     assert.throws(()=>athleteModel(broken,id),/index/)
   })
 }
+
+const heads=['zak','zoe'].map(name=>new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-head.bin',import.meta.url))).buffer)
+test('compact Creator heads reproduce the shipped study and reject stale or malformed data',()=>{
+  for(const [id,name] of ['zak','zoe'].entries()){
+    const full=new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'.bin',import.meta.url))).buffer
+    const bytes=heads[id]
+    assert.deepEqual(Buffer.from(bytes),extractHead(full,id))
+    const head=headModel(bytes,id)
+    assert.equal(head.opticsCount,0)
+    assert.ok(head.indices.length>26000)
+    assert.ok(bytes.byteLength<170000)
+    assert.throws(()=>headModel(bytes,1-id),/revision/)
+    assert.throws(()=>headModel(full,id),/header/)
+    assert.throws(()=>athleteModel(bytes,id),/header/)
+    assert.throws(()=>headModel(bytes.slice(0,-2),id),/ranges/)
+    const corrupt=bytes.slice(0)
+    new Uint8Array(corrupt)[25]^=1
+    assert.throws(()=>headModel(corrupt,id),/revision/)
+  }
+})
+
+test('Creator tolerates one unavailable head and ignores requests after context loss',async t=>{
+  t.mock.method(globalThis,'fetch',async path=>path.endsWith('zoe-head.bin')?new Response(heads[1]):new Response('',{status:404}))
+  const request=new AbortController()
+  const [zak,zoe]=await prepareHeads(request)
+  assert.equal(zak,undefined)
+  assert.ok(zoe.indices.length)
+  request.abort()
+  assert.deepEqual(await prepareHeads(request),[undefined,undefined])
+})

@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {headModel} from '../src/street/motion/studio/athleteModel.ts';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
@@ -19,7 +21,7 @@ hooks.deregister();
 
 // Record the actual array references supplied to WebGL. Rasterisation and
 // final pixels are covered separately by the browser palette check.
-function surface(t,portraitsReady=true){
+function surface(t,portraitsReady=true,heads){
   const noop=()=>{};
   const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??noop});
   const ctx=stub({createLinearGradient:()=>stub({}),createRadialGradient:()=>stub({})});
@@ -42,7 +44,7 @@ function surface(t,portraitsReady=true){
     uniform3fv(_location,values){colours=values.slice();},
     texSubImage2D(_target,_level,x,y){painted.push([x,y]);},
   });
-  const device=renderer({getContext:()=>gl},portraitsReady);
+  const device=renderer({getContext:()=>gl},portraitsReady,false,undefined,heads);
   function fit(look){
     uploads.length=painted.length=0;
     device.fit(look);
@@ -245,3 +247,40 @@ test('two different pose sizes share a single seven MiB cache and evict when nec
   assert.notEqual(take(4,'welcome').data,cargo.data)
   device.dispose()
 })
+
+const heads=['zak','zoe'].map((name,id)=>headModel(new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-head.bin',import.meta.url))).buffer,id));
+function countHead(v){
+  let count=0;
+  for(let i=11;i<v.length;i+=12)if(v[i]===45)count++;
+  return count;
+}
+
+test('live Creator keeps the selected skull across palette edits and falls back independently',t=>{
+  const {fit,device}=surface(t,true,[undefined,heads[1]]);
+  const look={...initialLook,model:1};
+  assert.ok(countHead(fit(look)[0])>4400);
+  assert.deepEqual(fit({...look,skin:5}),[]);
+  assert.equal(countHead(fit(initialLook)[0]),0);
+  device.dispose();
+  const fallback=surface(t,false,heads);
+  assert.equal(countHead(fallback.fit(look)[0]),0);
+  fallback.device.dispose();
+});
+
+test('fitted heads stay on the moving joint across cuts, hair, accessories and coach poses',()=>{
+  for(const [model,head] of heads.entries()){
+    const snapshot=structuredClone(head);
+    for(let face=0;face<3;face++)for(let hair=0;hair<7;hair++){
+      const look={...initialLook,model,face,hair,top:3,accessory:(hair+face)%6,build:hair%3};
+      const pose=hair%2?'welcome':'idle';
+      const {vertices:v,indices,shoe,opticsCount}=tailor(look,undefined,pose,head);
+      assert.ok(countHead(v)>4400);
+      assert.equal(countHead(tailor(look,'face','idle',head).vertices),countHead(v));
+      assert.ok(v.length/12<=65535&&indices.every(i=>i<v.length/12));
+      assert.ok(v.every(Number.isFinite));
+      assert.ok(shoe.first+shoe.count<=indices.length);
+      assert.equal(opticsCount>0,[0,5].includes(look.accessory));
+    }
+    assert.deepEqual(head,snapshot);
+  }
+});

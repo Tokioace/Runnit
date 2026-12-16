@@ -18,7 +18,10 @@ try{
     if(['street/athlete-track.webp','street/athlete-split.webp'].includes(file)){
       return route.fulfill({contentType:'image/webp',body:readFileSync('public/'+file)})
     }
-    if(!['settings','studio/mesh','studio/replayHead','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
+    if(['street/athletes/zak-head.bin','street/athletes/zoe-head.bin'].includes(file)){
+      return route.fulfill({contentType:'application/octet-stream',body:readFileSync('public/'+file)})
+    }
+    if(!['settings','studio/athleteModel','studio/mesh','studio/fitBody','studio/replayHead','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
     const source=readFileSync('src/street/motion/'+file+'.ts','utf-8')
     const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}})
     // Use one instance of the decoded portraits for Studio and replay,
@@ -35,7 +38,10 @@ try{
     const canvas=document.createElement('canvas')
     canvas.width=192
     canvas.height=240
-    const art=renderer(canvas,true,true)
+    const {prepareHeads}=await import('./studio/athleteModel')
+    const fitted=await prepareHeads(new AbortController())
+    if(!fitted.every(Boolean))throw Error('Missing anatomical head')
+    const art=renderer(canvas,true,true,undefined,fitted)
     if(!art)throw Error('WebGL 2 unavailable')
     const saved={}
     if(!portraits){

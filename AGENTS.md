@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V304
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V305
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V305 [Köpfe im bearbeitbaren Creator](docs/athlete-models.md#bearbeitbare-figuren-ab-v305) und [direkter Vergleich](docs/review/v305-creator.webp) bei gleicher Kleidung. V304 `baa1f1a6` mit sechs grünen GitHub-Läufen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49926472536). [V304 im Browser](docs/review/v304-app.webp). Nächste Prüfung an den tatsächlich gezeichneten Figuren und den Katalogbildern durchführen. Haarkanten, Mundwinkel und Passform im Replay offen.
 - V304 [Geschlossene Beinabschlüsse](docs/street-studio.md#v304--geschlossene-beinabschlüsse), [Offline-Bau](scripts/athletes/README.md) und kamerageführte Porträts. V303 `19758210` mit sechs grünen GitHub-Läufen. [Vier Browseransichten](docs/review/v303-app.webp). Beim nächsten Review Standfläche, Haarrand und Kamera in Hoch- und Querformat prüfen. [Proportionen](docs/review/v304-anatomy.webp).
 - V303 [Anatomiestudie und Quellen](docs/athlete-models.md). Creator → Meine Looks → Athleten in 3D. [Vorder- und Seitenansicht](docs/review/v303-anatomy.webp), [Gesichter](docs/review/v303-faces.webp). Diese zwei MakeHuman-basierten Körper sind bekleidete, drehbare Studien. Die bisherigen gespeicherten Looks und Laufanimationen sind getrennt. Nächste Schritte sind der Browservergleich, die Passform der modularen Kleidung und die Übertragung der Gelenkbewegung. V302 bei `0db085c6` mit sechs grünen GitHub-Läufen und acht Blender-Importen.
 - V302 [Animationsdateien](docs/runner-3d.md#stand-v302) und Abschluss der bisherigen Modellarbeiten. V301 `3d78eb35` mit sechs grünen GitHub-Läufen. **Neue Priorität des Eigentümers** ist die menschliche Anatomie aus fertigen, zulässig verwendbaren Athletenmodellen. Die Begrüßungshaltung ist nachrangig. Zuerst beide Figuren neutral mit realistischen Proportionen prüfen. Für den Versuch liegen die ausdrücklich unter CC0 freigegebenen MakeHuman-Daten vor.

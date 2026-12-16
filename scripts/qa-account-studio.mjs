@@ -106,6 +106,17 @@ try {
         }
         return uniform.call(this,loc,x,y,z)
       }
+      const upload=proto.bufferData
+      proto.bufferData=function(target,array,...rest){
+        const result=upload.call(this,target,array,...rest)
+        if(target===this.ARRAY_BUFFER&&array instanceof Float32Array&&this.canvas.matches('.kit-canvas')&&array.length>30000*12){
+          window.fittedHead=null
+          for(let i=0;i<array.length;i+=12){
+            if(array[i+11]===45){window.fittedHead=array[i+6];break}
+          }
+        }
+        return result
+      }
       const elements=proto.drawElements
       proto.drawElements=function(mode,count,type,offset){
         const result=elements.call(this,mode,count,type,offset)
@@ -503,6 +514,7 @@ try {
       await button('Begrüßungspose').click()
       await checkAngle(-.55)
       await saveFrame('coach-'+name+'-body')
+      assert.equal(await page.evaluate(()=>window.fittedHead),name==='Zak'?0:1,'Expected anatomical head on the live runner')
       assert.deepEqual(await locker(),before)
       const slot=async n=>{
         await button('Meine Looks').click()

@@ -26,7 +26,7 @@ Die beiden Basisformen pro Modell wurden mit Gewichten 0,27/0,73 für Zak bzw. 0
 
 ## Daten und Prüfung
 
-Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf mit ASCII-Kennung und drei vorzeichenlosen 32-Bit-Werten in Little Endian für Punktzahl, Indexzahl und die Länge des vorderen Visierbereichs. Je Punkt folgen zwölf vorzeichenbehaftete 16-Bit-Werte, abschließend 16-Bit-Indizes ohne Vorzeichen. Die Entpackung in `athleteModel.ts` erhält die Studio-Reihenfolge. Material 12 enthält die Koordinaten des Stoffs vor der Gelenktransformation. Material 13 enthält die Kennung der Figur und die Deckkraft der Gesichtsprojektion. Der Shader verwendet beide nur bei aktivierter Athletenansicht.
+Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf mit ASCII-Kennung und drei vorzeichenlosen 32-Bit-Werten in Little Endian für Punktzahl, Indexzahl und die Länge des vorderen Visierbereichs. Je Punkt folgen zwölf vorzeichenbehaftete 16-Bit-Werte, abschließend 16-Bit-Indizes ohne Vorzeichen. Die Entpackung in `athleteModel.ts` erhält die Studio-Reihenfolge. Material 12 enthält die Koordinaten des Stoffs vor der Gelenktransformation. Material 13 enthält die Kennung der Figur und die Deckkraft der Gesichtsprojektion. Der Creator nutzt Material 13 auch für den beweglichen Kopf.
 
 | Modell | Punkte | Dreiecke | Bytes |
 | --- | ---: | ---: | ---: |
@@ -40,3 +40,9 @@ Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf m
 Das [Offline-Werkzeug](../scripts/athletes/README.md) baut beide bekleideten Oberflächen aus den angegebenen Ausgangsdateien und den vorhandenen Studio-Teilen. Die sieben Eingaben werden vorab anhand ihrer SHA-256-Werte geprüft. Für eine unveränderte Wiederholung die zur jeweiligen Revision gehörenden Studio-Teile verwenden.
 
 [Seitennähte vor und nach der Korrektur](review/v304-shorts.webp). Der Ärmelschnitt wirkte zuvor auf die seitlich breitesten Stellen der Shorts. Die begrenzenden Kanten an den Beinen müssen jetzt genau zwei geschlossene Ringe im Stoffkoordinatensystem bilden. Die Positionsprüfung erfolgt vor der Anpassung an die jeweilige Körpergröße.
+
+## Bearbeitbare Figuren ab V305
+
+`node scripts/athletes/heads.mjs /tmp/runnit-heads` erzeugt aus den beiden paketierten RNH1-Dateien zwei RHF1-Dateien. Ein leeres Zielverzeichnis verwenden. Die Indexliste enthält ausschließlich vollständige Dreiecke der Haut ab 148 cm bei Zak und 138 cm bei Zoe. Die ursprünglichen Punktdaten bleiben bitgenau erhalten. Die Visierlänge ist null. Zak benötigt 165.916 Byte, Zoe 167.116 Byte. Neue Modelle erfordern passende Revisionswerte in `athleteModel.ts` und eine erneute Sichtprüfung.
+
+Beim Betreten des Creators laden beide lokalen Kopfausschnitte parallel zu den Porträttexturen. Die großen Ganzkörperdateien bleiben der separaten Ansicht vorbehalten. Bei falscher Revision, fehlerhaftem Abruf oder Zeitüberschreitung nach 1,8 Sekunden bleibt der bisherige Kopf für das betroffene Modell aktiv. Bei fehlenden Porträts oder gescheitertem Shader-Link ist der bisherige Renderer für beide verfügbar. Beim Schließen und bei Kontextverlust werden laufende Abrufe abgebrochen.

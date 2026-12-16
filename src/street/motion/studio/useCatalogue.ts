@@ -23,7 +23,8 @@ export function useCatalogue(
   const part=field==='accessory'||field==='hair'||field==='face'||field==='top'||field==='legs'||field==='shoes'?field:null;
   useEffect(()=>{
     const rail=strip.current;
-    if(covered||!part||!rail||!active)return;
+    if(!active){cache.current.clear();return;}
+    if(covered||!part||!rail)return;
     const loaded=cache.current;
     let timer:number|undefined, idle:number|undefined;
     let pending=false, visible=false, stopped=false;

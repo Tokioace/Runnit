@@ -1,4 +1,5 @@
 import { choices, type Look } from '../settings';
+import { fitBody } from './fitBody.ts';
 
 // Centimetres, Y up, Z forward. A cross section is height, width-radius,
 // depth-radius, centre X, centre Z. Panels can be asymmetric on both axes.
@@ -111,7 +112,7 @@ export function sameCut(a:Look,b:Look){
 }
 
 export type Stance='idle'|'welcome';
-export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):Model {
+export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle',head?:Model):Model {
   // The replay supplies its own neck, head pose and moving tail joint.
   const sprint=stance==='sprint'&&sample==='face';
   // Only this build owns the work buffers. Smaller initial allocations
@@ -149,6 +150,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
       triangles.set(indices.subarray(0,eyewearStart),opticsCount);
       triangles.set(indices.subarray(end,indexCount),end);
     }else triangles.set(indices.subarray(0,indexCount));
+    if(fittedHead&&!sample)fitBody(vertices.subarray(0,vertexCount*stride),kit,greet);
     return {vertices:vertices.slice(0,vertexCount*stride),indices:triangles,shoe,opticsCount};
   }
   // The catalogue visits the same pattern definitions but only tessellates
@@ -238,6 +240,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   }
   // The two hero portraits smile. Match the raised cheeks and lip seam
   // to the corresponding atlas rows. The other cuts have a resting mouth.
+  const fittedHead=head&&stance!=='sprint'&&(!sample||sample==='face')?head:undefined;
   const smile=femme ? kit.face===1 : kit.face===0;
   const cranium=[1,.978,.851][kit.face]*(femme?.977:1);
   const jaw=[1,.923,.83][kit.face]*(femme?.83:.91);
@@ -269,15 +272,69 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   pose=([x,y,z])=>{
     // Match head breadth to the distance between crown and chin.
     // Apply at the hinge so the ear, temples, hair and visor follow.
-    x*=femme?.95:.936;
+    if(!fittedHead)x*=femme?.95:.936;
     if(sprint)return [x,y,z];
-    if(!greet)return offset(rotate([x*1.015,y+.097*z,z-.097*(y-166)],.212),[-1.28,-.87,2.21]);
+    const lift=fittedHead?.023:.097;
+    if(!greet)return offset(rotate([x*1.015,y+lift*z,z-lift*(y-166)],.212),[-1.28,-.87,2.21]);
     const height=(y-156)*1.04, depth=z*1.08;
     const rise=height*cos(roll)-x*sin(roll);
     return offset(rotate([x*cos(roll)*1.123+height*sin(roll),
       166+(rise-10)*cos(pitch)-depth*sin(pitch),depth*cos(pitch)+(rise-10)*sin(pitch)],.056),[-1.44,.83,3.53]);
   };
-  cut(headRings,
+  // The fitted head carries the coach's ears, eyes and portrait projection.
+  // Keep the shared pose, then fit each modular part in the same local space.
+  const hinge=pose;
+  const unit=(value:number)=>Math.min(1,Math.max(0,value));
+  const breadthAtTemple=fittedHead?[1.018,.978,.915][kit.face]/(femme?.978:1.018):1;
+  const accessoryWidth=breadthAtTemple*(femme?.955:1)/cranium;
+  if(fittedHead){
+    // The asset and Studio both use cm. Anchor the eyes to the visor and
+    // keep only complete skin triangles above the base of the neck.
+    const source=fittedHead.vertices, triangles=fittedHead.indices;
+    const remap=new Uint16Array(source.length/stride);
+    const height=femme?8.4:-1.6, depth=femme?4.7:5.8;
+    const floor=151-height;
+    const pivot=hinge([0,0,0]);
+    const jawWidth=[.08,0,-.066][kit.face];
+    const keep=(i:number)=>source[i*stride+11]===13&&source[i*stride+1]>=floor;
+    function append(i:number){
+      if(remap[i])return remap[i]-1;
+      if(vertexCount===capacity)reserve(capacity+1);
+      const a=i*stride, out=vertexCount*stride;
+      const x=source[a], y=source[a+1]+height, z=source[a+2]-depth;
+      const angle=Math.exp(-((y-158)**2)/18);
+      const width=breadthAtTemple*(1+jawWidth*angle);
+      // Tuck the seam into the animated collar, higher at the nape.
+      // Turn the normals down under the jaw without changing the portrait.
+      const back=unit((5-z)/6);
+      const drop=unit((157+5*back-y)/(3.2+2.2*back));
+      const throat=drop*drop*(3-2*drop);
+      const q=hinge([x*width*(1-.83*throat),y,z*(1-.82*throat)]);
+      const under=unit((x*x+z*z)/32)*drop*(1-drop);
+      const n=diff(hinge([source[a+3]/width,source[a+4]-4*under,source[a+5]]),pivot);
+      const length=Math.hypot(...n)||1;
+      for(let k=0;k<3;k++){
+        vertices[out+k]=q[k];
+        vertices[out+3+k]=n[k]/length;
+      }
+      for(let k=6;k<=10;k++)vertices[out+k]=source[a+k];
+      vertices[out+11]=13+16*joint;
+      remap[i]=++vertexCount;
+      return vertexCount-1;
+    }
+    for(let i=0;i<triangles.length;i+=3){
+      const a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+      if(!keep(a)||!keep(b)||!keep(c))continue;
+      const x=append(a),y=append(b),z=append(c);
+      indices[indexCount++]=x;indices[indexCount++]=y;indices[indexCount++]=z;
+    }
+    // Follow the new earlobe even when the welcome pose tilts the head.
+    pose=([x,y,z])=>{
+      const stud=(femme?7.32:7.51)*breadthAtTemple;
+      const hang=greet?.29*Math.max(0,162-y):0;
+      return hinge([x*stud/(9.19*cranium)+Math.sign(x)*hang,y+.49,z-.83]);
+    };
+  }else cut(headRings,
     white,face,112,headSteps,([x,y,z],a)=>{
       const {taper,jawline,width}=jawFit(x,y,z);
       const angle=Math.max(0,cos(a));
@@ -317,7 +374,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   for(const s of [-1,1]){
     // Roll the helix back towards the skull. The outer rim projects
     // behind the tragus and the lobule turns towards the jaw.
-    surface((u,v)=>{
+    if(!fittedHead)surface((u,v)=>{
       const back=Math.max(0,(v-.68)/.32);
       const r=(v-Math.max(0,v-.62)**2/.36)/.71-.27*back*back;
       const h=r*cos(u), f=s*r*sin(u);
@@ -379,6 +436,17 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     const fit=jawFit(w*sin(a),y,z+d*cos(a));
     return [fit.width*width*sin(a),capY+(y-capY)*blend+fit.jawline,-1.1+(z+1.1)*blend+depth*cos(a)];
   }
+  if(fittedHead)pose=([x,y,z])=>{
+    // Fit the existing fade and strands to the crown. Sweep the loose
+    // braid past the brow, blending the offset across neighbouring rings.
+    const envelope=Math.exp(-(((y-177)/6.5)**2));
+    const sweep=braids?unit(z-3.5)*unit(x-6.5):0;
+    const width=accessoryWidth*(femme?.91:.89)*(1+.068*envelope);
+    const depth=z*(femme?.95:.983)+.46-.39*unit((-z-5)/6);
+    const crown=envelope*(femme?.41:.87)*Math.min(1,Math.max(-.36,z*.35));
+    return hinge([x*width+1.42*sweep*unit((174-y)/5),y*.90+16.6+1.39*envelope,
+      depth+crown+1.32*sweep*unit((173-y)/5)]);
+  };
   surface(scalp,hair,cropped?crop:fibre,112,28);
   if(tail){
     // Carry the combed sections along the skull and gather into the cuff.
@@ -751,6 +819,12 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     }
   }
   joint=2;
+  if(fittedHead)pose=([x,y,z])=>{
+    if(kit.accessory===3)return hinge([x*breadthAtTemple*(femme?.893:.908),y-.48,z-.41]);
+    const temple=kit.accessory===5||kit.accessory===0?unit((5-z)/7):0;
+    return hinge([x*accessoryWidth*(femme?.94:.937)*(1-.129*temple),y*.96+8.12+.082*(7-z)-.48*temple,
+      z*.947+(femme?-.1:.13)+.55*Math.exp(-((x/4)**2))]);
+  };
   const eyewearStart=indexCount;
   if(kit.accessory===5){
     for(const s of [-1,1]){
@@ -783,7 +857,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     cut([[171.6,9.4*cranium,11.3,0,-.8],[171,9.65*cranium,11.5,0,-.8],[168.9,9.72*cranium,11.42,0,-.8]],trim,0,30,4);
   }else if(kit.accessory===3){
     for(const s of [-1,1]){
-      strand([s*9.6,165,-.3],[s*1.7,181.6,-2.2],.9,ink,0,[s*2.2,3.5,0]);
+      strand([s*9.6,165,-.3],[fittedHead?0:s*1.7,fittedHead?180.5:181.6,-2.2],.9,ink,0,[s*2.2,3.5,0]);
       round(s*9.8,164.3,-.3,2.3,3.9,3.7,ink);
       round(s*11.23,164.3,-.3,1.1,3.26,3.11,trim,metallic);
       round(s*11.68,164.3,-.3,.88,2.72,2.65,rubber);
@@ -833,6 +907,12 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
       const shoulder=Math.exp(-((y-153.45)**2)/8);
       const nape=(1+join*(cranium/size-1)*.84)*(1-.32*follow*follow)
         *(1+(femme?.092:.109)*shoulder);
+      if(fittedHead){
+        const snug=unit((y-156)/6);
+        const pull=snug*snug*(3-2*snug);
+        return [x*nape*(1-.39*pull)+.78*follow+.24*rise+sin(a)*relief,y+(greet?1.29*join:0),
+          z*(1-.32*pull)+1.63*follow+cos(a)*relief+rise*(.23+front*2.07)];
+      }
       return [x*nape+2.71*follow+sin(a)*relief+1.46*rise*front,y+(greet?1.29*join:0),z+2.12*follow+cos(a)*relief+rise*front**2*(femme?4.2:3.38)];
     });
   if(sample==='face')return pack();

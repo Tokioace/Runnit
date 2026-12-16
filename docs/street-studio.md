@@ -174,3 +174,9 @@ Zu prüfen bleiben die Tiefe der Mundwinkel, die Textur an den Augen, der Überg
 ## V304 · Geschlossene Beinabschlüsse
 
 [Vorher und nachher](review/v304-shorts.webp) aus vier Blickrichtungen. Die Ärmelgrenze wird im Hüftbereich ausgeblendet. Die Höhe der Hosenbeine wird ausschließlich am Saum geschnitten. Der [Vergleich der Körper](review/v304-anatomy.webp) verwendet die korrigierten Oberflächen. Der [Offline-Bau](../scripts/athletes/README.md) liefert mit den dokumentierten Quellen die gleichen Bytes wie die Dateien in der App.
+
+## V305 · Anatomie im Creator
+
+[Zak und Zoe im gleichen Outfit vor und nach der Umstellung](review/v305-creator.webp). Lokale Mesa-Aufnahmen der Studio-Geometrie mit den Projektionsbildern und vereinfachter Stoffzeichnung. Der Kopf einschließlich Ohren, Schläfen und Kinn folgt dem Kopfgelenk. Die Breite an Kiefer und Schläfe hängt von der Gesichtsauswahl ab. Haare, Kreolen, Kopfhörer und Visiere liegen wieder im lokalen Koordinatensystem des Kopfes. Die Augenlider überdecken beim Blinzeln auch das Glanzlicht. Die Zahnreihe bleibt Teil der Porträttextur.
+
+Die vorhandenen Kleidungsstücke und Gliedmaßen werden nach dem Zusammenbau über Höhenprofile aufeinander abgestimmt. Die Normalen folgen der lokalen Streckung. Die Füße und der Kopf werden von dieser Anpassung ausgenommen. Der angewinkelte Arm und der Gruß erhalten eigene Profile, damit die Hände ihre Tiefe behalten. Das Modell bleibt stilisiert. Besonders die Kontur der Strähnen und der Übergang vom Gesicht zur Mundöffnung brauchen eine weitere Sichtprüfung.

@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
+import { prepareHeads } from './athleteModel';
 import { preparePortraits } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
 
@@ -150,8 +151,10 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
     const surface=canvas.current;
     let resume:Viewpoint|undefined;
     let generation=0;
+    let request:AbortController|undefined;
     function stop(){
       generation++;
+      request?.abort();
       camera.current?.stop();
       camera.current=undefined;
       device.current?.dispose();
@@ -162,10 +165,16 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       const token=++generation;
       // Draw the original face if local artwork cannot load. A context
       // loss or cleanup invalidates this attempt even across a remount.
-      const portraitsReady=await preparePortraits().catch(()=>false);
+      request?.abort();
+      request=new AbortController();
+      const [portraitsReady,heads]=await Promise.all([preparePortraits().catch(()=>false),prepareHeads(request)]);
       if(token!==generation)return;
       try{
-        device.current=renderer(surface,portraitsReady);
+        device.current=renderer(surface,portraitsReady,false,undefined,heads);
+        if(!device.current&&portraitsReady&&heads.some(Boolean)){
+          // Some mobile drivers cannot link the extended fragment shader.
+          device.current=renderer(surface,portraitsReady);
+        }
         if(device.current)camera.current=animate(surface,device.current,resume);
         setRenderer(device.current);
       }catch{stop();setRenderer(undefined);}
