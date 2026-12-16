@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V305 · Anatomie im Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V306 · Gesicht und Haare im Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V305
+## Aktueller Prüfstand V306
+
+Im vergrößerten Replay und im Creator kommt die gleiche Kopfform zum Einsatz. [Haarstruktur und Blick im Studio](review/v306-studio.webp) sowie [zwei Momente im Lauf](review/v306-replay.webp). Die sportlichen Daten, die zeitliche Zuordnung und die Bewegungen des Laufkörpers bleiben unverändert. Der UE5-Export verwendet noch die bisherige Kopfform.
+
+### V305
 
 Im regulären Creator tragen die beiden Figuren die Köpfe aus der [Anatomiestudie](athlete-models.md). Drei Kieferformen, alle bisherigen Frisuren und die persönliche Farbwahl bleiben verfügbar. Die Körper folgen veränderten Querschnitten für Schultern, Oberarme, Taille und Beine. [Vergleich bei gleicher Kleidung und Kamera](review/v305-creator.webp). Die bisherigen Konten und gespeicherten Looks brauchen keine Migration. Der Lauf im Replay nutzt noch das bisherige Modell.
 

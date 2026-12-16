@@ -284,3 +284,19 @@ test('fitted heads stay on the moving joint across cuts, hair, accessories and c
     assert.deepEqual(head,snapshot);
   }
 });
+
+test('detailed braids, cargo pockets, hood and Air Glide shoes fit a single indexed draw',()=>{
+  for(const [model,head] of heads.entries())for(const stance of ['idle','welcome']){
+    const look={...initialLook,model,face:model,hair:5,top:3,legs:4,shoes:3,accessory:0};
+    const {vertices:v,indices}=tailor(look,undefined,stance,head);
+    const count=v.length/12;
+    assert.ok(count<=65535&&indices.length%3===0&&indices.every(i=>i<count));
+    let lip=0;
+    for(let i=0;i<v.length;i+=12){
+      if(v[i+11]!==45||v[i+7]<.95)continue;
+      assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-5);
+      if(Math.abs(v[i+9]-.5)<.10&&Math.abs(v[i+10]-.76)<.025)lip++;
+    }
+    assert.ok(lip>30);
+  }
+});

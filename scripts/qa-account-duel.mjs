@@ -186,6 +186,14 @@ async function exerciseDuels(browser,root,output) {
           // Inspect the 2D source at upload time, never read back the GPU.
           const upload=WebGL2RenderingContext.prototype.texSubImage3D
           window.replayTiles=[]
+          // Verify the live runner, not just the prepared portrait texture.
+          const send=WebGL2RenderingContext.prototype.bufferData
+          WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
+            if(this.canvas.matches('.st-replay-runner')&&target===this.ARRAY_BUFFER&&data instanceof Float32Array){
+              window.replayAnatomy=data.some((v,i)=>i%10===9&&v===15.8125)
+            }
+            return send.call(this,target,data,...rest)
+          }
           WebGL2RenderingContext.prototype.texSubImage3D=function(...args){
             const tile=args.at(-1)
             if(this.canvas.matches('.st-replay-runner') && tile instanceof HTMLCanvasElement){
@@ -486,6 +494,7 @@ async function exerciseDuels(browser,root,output) {
             }else{
               await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture)
               // Number 13 on blue court kit vs. the dark Speed Suit centre.
+              if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
                 [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
                   {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]}])

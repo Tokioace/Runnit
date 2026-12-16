@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs'
+import {headModel,prepareHeads} from '../src/street/motion/studio/athleteModel.ts'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
@@ -12,6 +14,45 @@ const hooks = registerHooks({
 })
 const { replayHead } = await import('../src/street/motion/studio/replayHead.ts').finally(()=>hooks.deregister())
 const { tailor, stride } = await import(mesh.href)
+
+const bytes=['zak','zoe'].map(name=>new Uint8Array(readFileSync(new URL('../public/street/athletes/'+name+'-head.bin',import.meta.url))).buffer)
+const heads=bytes.map((data,id)=>headModel(data,id))
+test('an enlarged replay fetches the selected anatomical head only', async t=>{
+  const paths=[]
+  t.mock.method(globalThis,'fetch',async path=>{
+    paths.push(path)
+    return new Response(bytes[1])
+  })
+  assert.deepEqual(await prepareHeads(new AbortController(),1),[undefined,heads[1]])
+  assert.deepEqual(paths,['/street/athletes/zoe-head.bin'])
+})
+
+test('anatomical replay keeps portrait UV, temple mask and one 16-bit draw across hairstyles',()=>{
+  for(const coach of Object.values(coachLooks))for(const hair of choices.hair.keys()){
+    const look={...coach,hair,accessory:hair%choices.accessory.length,face:hair%3}
+    const model=heads[look.model]
+    const head=replayHead(look,model)
+    const {vertices:v,indices}=head
+    assert.ok(v.length/10<=25000)
+    const studio=tailor(look,'face','sprint',model)
+    assert.deepEqual(indices,studio.indices)
+    let painted=0,unpainted=0
+    for(let i=0,j=0;i<v.length;i+=10,j+=stride){
+      if(studio.vertices[j+11]!==45)continue
+      assert.equal(v[i+9],15.8125)
+      assert.equal(v[i+6],studio.vertices[j+9])
+      assert.equal(v[i+7],studio.vertices[j+10])
+      assert.equal(v[i+8],studio.vertices[j+7])
+      if(v[i+8]===1)painted++
+      if(v[i+8]===0)unpainted++
+    }
+    assert.ok(painted&&unpainted)
+    const kit=introKit(look,false,undefined,true,true,head)
+    assert.ok(kit.vertices.length/10<=65535)
+    assert.ok(kit.indices.every(i=>i<kit.vertices.length/10))
+    assert.deepEqual(kit.vertices.subarray(-v.length),v)
+  }
+})
 
 test('Replay keeps the Creator portrait, hairline, palette and unposed head landmarks', () => {
   for (const look of Object.values(coachLooks)) {
@@ -82,11 +123,12 @@ test('Ponytail and braids stay attached and clear the hood during the drive and 
     const X=x*c-y*s,Y=x*s+y*c,Z=v*Y+u*z
     return [joints[p]+a*X+b*Z,joints[p+1]+u*Y-v*z,joints[p+2]-b*X+a*Z]
   }
-  for(const hair of [2,5]){
-    const {vertices:v}=replayHead({...coachLooks.Zoe,hair})
+  for(const hair of [2,5])for(const [model,head] of [heads[0],heads[1],undefined].entries()){
+    const {vertices:v}=replayHead({...coachLooks.Zoe,hair,model:head?model:1},head)
     for(const m of [0,.1,.3,.75,1,2,3.8,16,17,18,19,50,60,100]){
       const {phase}=replayPose(joints,twist,m)
-      const cuff=hair===2?point(15,-24,44,0):point(15,-18,48,0)
+      const [x,y]=hair===2?[-24,44]:[-18,48]
+      const cuff=point(15,x+(head?3:0),y-(head?5:0),0)
       const hood=point(14,-21,97,0)
       // The hood rings fit in a box centred at (-21,97,0) with half
       // extents (19,16,30). Project its three unit axes with the torso.

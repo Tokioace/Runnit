@@ -60,10 +60,12 @@ export function athleteLens(id:0|1,portrait:boolean,yaw:number,aspect:number){
 
 // A broken asset or slow connection must not disable the other model.
 // No retained promise across context loss or a retry of the studio.
-export async function prepareHeads(request:AbortController){
+export async function prepareHeads(request:AbortController,only?:number){
   const timeout=setTimeout(()=>request.abort(),1800);
   try{
     return await Promise.all(([0,1] as const).map(async id=>{
+      // Enlarged replay only needs the runner on screen.
+      if(request.signal.aborted||(only!==undefined&&only!==id))return;
       try{
         const response=await fetch('/street/athletes/'+(id?'zoe':'zak')+'-head.bin',{signal:request.signal});
         if(!response.ok)return;

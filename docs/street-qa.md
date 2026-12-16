@@ -1029,3 +1029,9 @@ Der lokale Abschluss umfasst TypeScript, das reguläre iOS-Webpaket, den Street-
 V304 bestand sechs GitHub-Prüfungen. [Galerie im Browser](review/v304-app.webp). Der [lokale Vergleich für V305](review/v305-creator.webp) verwendet in beiden Versionen dieselben Coach-Looks. Der Browserlauf kontrolliert zusätzlich den tatsächlich an WebGL übertragenen Kopf im großen Creator. Die Vorschauen aus dem GitHub-Katalog verwenden den gleichen Ausschnitt.
 
 Lokal bestanden das reguläre iOS-Webpaket, TypeScript, der Street-Build, 2.251 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Tests. Geprüft werden auch die bytegenaue Extraktion, die getrennte Fehlerbehandlung, ein abgebrochener Abruf, unveränderte Geometrie beim Farbwechsel und die Gelenkzuordnung in den verschiedenen Schnitten. Die Paketgrößenwarnung von Vite bleibt offen. Kein iPhone-Leistungsnachweis und keine TestFlight-Freigabe.
+
+## V306 · Creator und Replay
+
+V305 bestand alle sechs GitHub-Prüfungen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49929710834) prüfte beide Modellkennungen im großen Creator. Der [Bildvergleich](review/v305-app.webp) zeigt oben V304 und unten V305. Der ernstere Ausdruck im unteren Bild war Anlass für die Abstimmung der lächelnden Porträts in V306.
+
+Lokal bestanden der reguläre Webbau für die iOS-Vorschau, TypeScript, der Street-Build, 2.254 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle. Die unabhängige Prüfung unter Mesa schloss die Shader für Creator und Wiedergabe ein. Die Stichprobe für den umfangreichen Look mit Zöpfen, Kapuze, Cargo, Air Glide und Visier erreichte 63.023 Punkte. Der 16-Bit-Indexbereich muss auch bei weiterer Verfeinerung eingehalten werden. Framezeiten und Wärmeentwicklung auf echten iPhones sind offen.

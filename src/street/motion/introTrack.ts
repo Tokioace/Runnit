@@ -55,8 +55,8 @@ void main(){
   finishKind=fract(bone);
   vec3 tint=pigment;
 #ifdef STUDIO_HEAD
-  // Only the mapped skin has packed UV and hairline in place of colour.
-  if(finishKind==.0625){
+  // Mapped skin carries UVs and either hairline or portrait coverage (.8125).
+  if(finishKind==.0625||finishKind==.8125){
     cut=pigment;
     tint=complexion;
   }
@@ -186,11 +186,26 @@ void main(){
 #ifdef STUDIO_HEAD
   // Soft bounce for the ear cartilage and neck. Keep the blue
   // skyline and the glossy rim on the earrings and visor only.
-  if(finishKind==.1875){
+  if(finishKind==.1875||finishKind==.8125){
     float warmth=part==1 ? .94 : 1.;
     float light=.42+.32*diff+.29*soft+.055*edge;
     if(part==0)light*=1.-.24*smoothstep(114.,128.,point.y);
+    if(finishKind==.8125){
+      float cheek=dot(N,normalize(vec3(.73,.57,.41)));
+      light=.39+.22*soft+.39*max(cheek,0.)+.28*diff+.11*smoothstep(0.,13.,point.y);
+      light*=1.-.25*smoothstep(.78,.92,cut.y)*smoothstep(.05,.58,-N.y);
+    }
     rgb=complexion*vec3(1.07,warmth,warmth*.98)*light;
+    // Keep the gold rim on the sun-facing outline and carry the blue
+    // of the track across the ears. Avoid specular flecks in eye sockets.
+    if(finishKind==.8125){
+      float outer=1.-smoothstep(.11,.77,cut.z);
+      float key=pow(max(0.,dot(N,normalize(vec3(.85,.47,-.24)))),5.);
+      float sky=pow(max(0.,dot(N,normalize(vec3(-.6,.64,.51)))),3.);
+      rgb+=vec3(.24,.142,.065)*key*(.48+.52*outer);
+      rgb+=vec3(.088,.18,.29)*sky*outer+vec3(.087,.067,.056)*gloss;
+      rgb+=mix(vec3(.14,.32,.58),vec3(.52,.34,.15),diff)*edge*outer;
+    }
   }else if(finishKind==.0625){
     float jaw=smoothstep(.77,.92,cut.y)*smoothstep(.05,.58,-N.y);
     rgb=mix(rgb,complexion*.56,jaw);
@@ -349,12 +364,24 @@ vec3 details(vec3 c){
 #ifdef STUDIO_HEAD
   if(finishKind==.1875)return c;
   if(part==1||part==2){
-    if(finishKind==.0625){
+    if(finishKind==.0625||finishKind==.8125){
       vec3 skin=textureLod(jerseys,vec3(clamp(cut.xy,.004,.996),1.),.35).rgb;
       vec3 luma=vec3(.3,.6,.1);
       float light=clamp(dot(c,luma)/max(.08,dot(complexion,luma)),.62,1.28);
       vec3 sky=max(vec3(0.),c-light*complexion);
-      return (skin*light*vec3(1.06,1.,.96)+.28*sky)*(.63+.37*smoothstep(.16,.69,cut.z));
+      vec3 portrait=skin*light*vec3(1.06,1.,.96)+.28*sky;
+      if(finishKind==.8125){
+        // The moving orbital rims shade the texture twice. Bounce track
+        // light into the eyes while retaining the jaw and temple shadows.
+        vec2 eye=vec2(abs(cut.x-.5)-.121,cut.y-.492);
+        float orbit=1.-smoothstep(.3,1.,length(eye*vec2(10.,19.)));
+        vec3 bounce=skin*vec3(1.04,.99,.96);
+        portrait=mix(portrait,bounce,.11+.51*orbit);
+        float iris=length(eye*vec2(1.,1.45));
+        portrait+=vec3(.34,.41,.54)*(1.-smoothstep(.003,.012,iris));
+        return mix(c,portrait,cut.z);
+      }
+      return portrait*(.63+.37*smoothstep(.16,.69,cut.z));
     }
     // The Studio lenses, rims and accessories are already modelled.
     if(finishKind==.5||finishKind==.625){

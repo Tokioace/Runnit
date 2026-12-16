@@ -143,6 +143,9 @@ try{
       const {initialLook,switchModel,choices}=await import('./settings')
       const {openReplayTrack}=await import('./introTrack')
       const {replayHead}=await import('./studio/replayHead')
+      const {prepareHeads}=await import('./studio/athleteModel')
+      const fitted=await prepareHeads(new AbortController())
+      if(!fitted.every(Boolean))throw Error('Missing replay head')
       const surface=document.createElement('canvas'),sheet=document.createElement('canvas')
       const side=288
       sheet.width=choices.hair.length*side
@@ -154,7 +157,7 @@ try{
         // Same pose, outfit and face within each row. Reuse the context.
         surface.width=surface.height=1024
         const look={...switchModel(initialLook,model),hair,accessory:1}
-        const scene=openReplayTrack(surface,look,replayHead(look))
+        const scene=openReplayTrack(surface,look,replayHead(look,fitted[look.model]))
         if(!scene)throw Error('Replay renderer unavailable')
         try{
           scene.paint(27,60)

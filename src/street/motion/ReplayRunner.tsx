@@ -28,8 +28,11 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
     const node=canvas.current!
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
     let generation=0
+    let request:AbortController|undefined
     function retire(){
       generation++
+      request?.abort()
+      request=undefined
       delete node.dataset.live
       scene.current?.close()
       scene.current=null
@@ -51,16 +54,19 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
       try{
         // Only a visible, enlarged replay needs the optional face art.
         // Decode it while the track loads, falling back to the painted face.
-        const [{openReplayTrack},ready,studio]=await Promise.all([
+        const active=new AbortController()
+        request=active
+        const [{openReplayTrack},ready,studio,heads]=await Promise.all([
           import('./introTrack'),
           import('./studio/garments').then(({preparePortraits})=>preparePortraits()).catch(()=>false),
           import('./studio/replayHead').catch(()=>null),
+          import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
         ])
         if(token!==generation)return
         node.width=node.height=448
         let head
         if(ready&&studio){
-          try{head=studio.replayHead(look)}catch{/* Keep the lightweight head. */}
+          try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
         }
         const current=openReplayTrack(node,look,head)
         if(!current)return

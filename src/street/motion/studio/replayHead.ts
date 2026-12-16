@@ -1,5 +1,5 @@
 import { choices, type Look } from '../settings.ts';
-import { braidDye, palette, stride, tailor } from './mesh.ts';
+import { braidDye, palette, stride, tailor, type Model } from './mesh.ts';
 
 function smooth(a:number,b:number,value:number){
   const t=Math.max(0,Math.min(1,(value-a)/(b-a)));
@@ -30,19 +30,21 @@ function poles(v:Float32Array,indices:Uint16Array){
 }
 
 // Build once for the explicitly enlarged replay. Only joint 15's portrait
-// stores (u, v, hairline) in the colour slot. Every other slot is sRGB.
-export function replayHead(look:Look){
+// stores (u, v, hairline or projection mask) in the colour slot. Every other slot is sRGB.
+export function replayHead(look:Look,head?:Model){
   for(const key of Object.keys(choices) as (keyof Look)[]){
     const value=look[key];
     if(!Number.isInteger(value)||value<0||value>=choices[key].length)throw Error('Invalid replay look');
   }
-  const {vertices:v,indices}=tailor(look,'face','sprint');
+  const {vertices:v,indices}=tailor(look,'face','sprint',head);
   poles(v,indices);
   const vertices=new Float32Array(v.length/stride*10);
   const dyes=palette(look);
   const lens=look.accent===3?[254/255,68/255,163/255]:[18/255,109/255,247/255];
   const pony=look.hair===2;
-  const angle=pony?1.16:.95,c=Math.cos(angle),s=Math.sin(angle);
+  // A lower tie on the fitted skull needs a steeper launch to clear the
+  // hoodie when the torso folds forward out of the blocks.
+  const angle=pony?(head?1.34:1.16):.95,c=Math.cos(angle),s=Math.sin(angle);
   for(let p=0,q=0;p<v.length;p+=stride,q+=10){
     const code=v[p+11],joint=Math.floor(code/16),finish=code%16;
     const tail=joint===3;
@@ -62,18 +64,22 @@ export function replayHead(look:Look){
       nx=c*nx+s*ny;
       ny=-s*normalX+c*ny;
     }
-    vertices[q]=x;
-    vertices[q+1]=y;
+    // Sit the anatomical jaw 2.5 cm lower and 1.5 cm ahead of the
+    // legacy pivot. Both joints move together, including the moving tips.
+    vertices[q]=x+(head?3:0);
+    vertices[q+1]=y-(head?5:0);
     vertices[q+2]=-2*v[p];
     vertices[q+3]=nx;
     vertices[q+4]=ny;
     vertices[q+5]=-v[p+3];
     const red=v[p+6],t=v[p+10];
-    if(finish===1){
+    if(finish===1||finish===13){
       vertices[q+6]=v[p+9];
       vertices[q+7]=t;
-      vertices[q+8]=red;
-      vertices[q+9]=15.0625;
+      // The anatomical mask blends paint into the selected skin at the
+      // temples and ears. The procedural head carries a hairline instead.
+      vertices[q+8]=finish===13?v[p+7]:red;
+      vertices[q+9]=finish===13?15.8125:15.0625;
       continue;
     }
     const fade=finish===11?smooth(.62,1,t)*(.32+.36*(1-smooth(167,174,v[p+1]))):0;

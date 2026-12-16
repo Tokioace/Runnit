@@ -307,6 +307,7 @@ void main(){
     vec2 size=fwidth(grid);
     c*=.92+(speck-.5)*.39*(1.-smoothstep(.77,2.1,max(size.x,size.y)));
   }
+  float glint=1.;
   if(hair){
     // A fibre follows the length (v) of its own lock, not the screen.
     // Reconstruct its tangent from the existing geometry; the sign is
@@ -319,11 +320,13 @@ void main(){
     float wave=sin(across*3.+uv.y*4.)+.24*sin(across*8.-uv.y*6.);
     // Use whole revolutions at the UV seam. Fade out sub-pixel grain
     // in the catalogue and during the pull back to a full body shot.
-    float grain=uv.x*17.+.16*wave;
-    float detail=1.-smoothstep(.15,.55,fwidth(grain));
-    float fine=uv.x*41.+.26*wave;
-    float fibre=sin(grain*6.2831853)*detail
-      +.44*sin(fine*6.2831853)*(1.-smoothstep(.15,.55,fwidth(fine)));
+    float strand=uv.x*7.+.112*wave;
+    float coarse=sin(strand*6.2831853)*(1.-smoothstep(.20,.65,fwidth(strand)));
+    float grain=uv.x*13.+.095*wave;
+    float detail=1.-smoothstep(.15,.66,fwidth(grain));
+    float fine=uv.x*27.+.29*wave;
+    float fibre=.68*coarse+.81*sin(grain*6.2831853)*detail
+      +.72*sin(fine*6.2831853)*(1.-smoothstep(.15,.66,fwidth(fine)));
     vec3 H=normalize(V+key);
     float along=dot(T,H);
     float band=1.-smoothstep(.015,.43,abs(along+.09*wave+.05*fibre));
@@ -333,10 +336,11 @@ void main(){
     // Let the pigment show through the reflection. The inner part of
     // each lock sits in shadow, especially at the temples.
     float root=.65+.35*smoothstep(169.,178.,place.y);
-    c*=(.56+.21*light)*(.91+.055*wave+.19*fibre);
-    c+=sheen*(band*vec3(.105,.081,.068)+edgeLight*vec3(.033,.024,.021))
+    glint=(.69+.09*wave+.25*fibre)*(.68+.32*smoothstep(.0,.45,uv.y));
+    c*=(.49+.24*light)*(.90+.071*wave+.23*fibre);
+    c+=sheen*(band*vec3(.142,.091,.064)+edgeLight*vec3(.033,.024,.021))
       *max(0.,.84+.16*wave+.52*fibre);
-    c+=vec3(.036,.054,.084)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),8.);
+    c+=vec3(.024,.036,.061)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),8.);
     c*=root;
   }
   if(skin) {
@@ -432,11 +436,11 @@ void main(){
   }
 
   // A warm reflection from the upper windows falls across the left rim.
-  c+=edge*(skin?.58+.37*rim:hair?.73+.37*rim:finish==11?.35:.69)*occlusion;
+  c+=edge*(skin?.58+.37*rim:hair?glint*(.65+.32*rim):finish==11?.35:.69)*occlusion;
   float rake=max(0.,dot(N,normalize(vec3(-1.,.5,.04))));
   float window=smoothstep(.33,.97,rake);
   float glow=pow(max(0.,dot(N,normalize(vec3(-1.,.93,-.37)))),7.);
-  c+=vec3(1.,.49,.11)*occlusion*(.39*glow+.26*window*rim);
+  c+=vec3(1.,.49,.11)*occlusion*glint*(.39*glow+.26*window*rim);
   if(skin){
     c+=vec3(.235,.127,.028)*window*occlusion;
     c+=vec3(.36,.25,.081)*pow(rake,9.)*occlusion;

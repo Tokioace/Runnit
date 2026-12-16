@@ -6,7 +6,7 @@
 
 Im regulären Creator **Meine Looks → Athleten in 3D** öffnen. Modell und Ausschnitt wählen, Visier ein- oder ausblenden und horizontal ziehen. Bei Tastaturfokus bewegen die Pfeiltasten die Kamera. Pos1 führt nach vorn. Die Ansicht liest nur öffentliche, lokal paketierte Dateien. Sie verändert weder persönliche Körperdaten noch den aktiven Look, die Galerieplätze oder das Kontobild.
 
-Die Studie prüft, ob die Körper in der vorhandenen Grafiktechnik glaubwürdiger wirken. Zak und Zoe bestehen aus zwei festen, bekleideten Oberflächen. Die Gliedmaßen wurden über die Gelenke des Ausgangsmodells in eine neutrale Haltung gebracht. Die neue Oberfläche hat noch keine Laufanimation und keine frei kombinierbaren Kleidungsschichten. Das Replay und die gespeicherten Looks verwenden weiterhin die modularen Modelle. Augen, Lider und Zähne beziehen sichtbare Details aus der Gesichtsprojektion. Haare und Brillen bleiben stilisiert. Kein gescannter Athlet und keine Unreal-Laufzeit.
+Die Studie prüft, ob die Körper in der vorhandenen Grafiktechnik glaubwürdiger wirken. Zak und Zoe bestehen aus zwei festen, bekleideten Oberflächen. Die Gliedmaßen wurden über die Gelenke des Ausgangsmodells in eine neutrale Haltung gebracht. Die neue Oberfläche hat noch keine Laufanimation und keine frei kombinierbaren Kleidungsschichten. Das vergrößerte Replay und der Creator verwenden modulare Körper mit dem jeweiligen Kopf der Studie. Augen, Lider und Zähne beziehen sichtbare Details aus der Gesichtsprojektion. Haare und Brillen bleiben stilisiert. Kein gescannter Athlet und keine Unreal-Laufzeit.
 
 ## Quellen und Nutzungsrechte
 
