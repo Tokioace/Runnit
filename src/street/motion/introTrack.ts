@@ -690,8 +690,18 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       [11,17,(slim?14:16)*(.35+.65*jaw),4],[17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
     form(portrait,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
     const stadium=ghost&&player;
-    if(stadium&&look.hair===4){
+    if((stadium||replay)&&look.hair===4){
       form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
+    }else if(replay&&look.hair===3){
+      // The cropped top clears the close shave but stays below the longer
+      // cuts. Taper towards the temples and keep the forehead above the eyes.
+      form(b+1,hair,[12,7,9,-13],[26,16,19,-6],[36,21,20,-1],
+        [43,20,18,-2],[50,13,12,-2],[52,0,0,-3]);
+      for(let i=-3;i<=3;i++){
+        const z=i*4.5,edge=Math.abs(i);
+        lock(b+1,hair,[-12,44,z],[0,55-edge,z-4],[17,53-edge*2,z-3],
+          [20-edge,35+Math.cos(i*3),z+1],3.1);
+      }
     }else{
       form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
     }

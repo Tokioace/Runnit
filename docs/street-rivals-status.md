@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V294 · Frisurenauswahl · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V295 · Creator und Neustart · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V294
+## Aktueller Prüfstand V295
+
+[Upgrade und Frisuren](street-qa.md#creator-nach-dem-neustart-ab-v295). Der Browserlauf von V294 zeigt im Replay dieselbe Geometrie für Kurz und Buzz Cut. V295 trennt diese Schnitte für beide Körpermodelle. Die Vorschau des Top Knot im Katalog folgt der seitlichen Kamera. Drei Miniaturen mit Kurz wurden aus dem geprüften Export übernommen. Für den 951-Test ist die Überprüfung des gespeicherten Looks samt Bildern beim nächsten Start ergänzt. Browser, Simulator und Gerät getrennt bewerten.
+
+Nächster Schwerpunkt sind die kompletten Athleten nach den beiden RUNNIT-Originalen. Der 3D-Vergleich mit den Begrüßungsbildern zeigt deutliche Abweichungen bei Kiefer, Lächeln, Schultergürtel, Taille, Haar und Haltung. Visuelle Abnahme offen.
+
+## V294
 
 [Kurzer Schnitt und Kamerawinkel](street-studio.md#v294--kurzhaarschnitt-und-kamerawinkel). Der neue Kurzhaarschnitt soll aus allen Richtungen von Undercut und Buzz Cut unterscheidbar sein. Die Browserprüfung wechselt bei 320 × 568 Pixeln zwischen Top Knot, Kurz und High Braids, prüft die Drehung und kehrt zum Gesicht zurück. In der vergrößerten Wiederholung vor der nächsten Korrektur sind Kurz und Buzz Cut noch identisch. Der Katalogexport erfasst zusätzlich eine Reihe je Körpermodell mit den sieben Frisuren im selben Replay-Moment.
 

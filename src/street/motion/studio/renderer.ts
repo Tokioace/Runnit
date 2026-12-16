@@ -383,7 +383,8 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
   if(field==='hair'){
     // A three-quarter view exposes the knot and the rear arc of the braids.
     const tied=look.hair===2||look.hair===5;
-    return fit(tied?1.5:-1.6,look.hair===6?171:168,tied?36:look.hair===6?32:29,tied?-1.07:-.64,220);
+    if(look.hair===6)return fit(0,168,34,studioAngle('portrait',look.hair),220);
+    return fit(tied?1.5:-1.6,168,tied?36:29,tied?-1.07:-.64,220);
   }
   if(field==='accessory'){
     // Show one ear in profile for headphones and jewellery. Sunglasses

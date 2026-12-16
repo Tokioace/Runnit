@@ -65,6 +65,29 @@ test('all replay faces keep their jaw width with and without the portrait textur
   }
 })
 
+test('every hairstyle has a distinct replay silhouette without changing the race rig',()=>{
+  for(const model of [0,1])for(const printed of [true,false]){
+    const shapes=new Set()
+    let torso
+    for(const hair of choices.hair.keys()){
+      const look={...switchModel(initialLook,model),hair}
+      const {vertices,indices}=introKit(look,false,undefined,true,printed)
+      assert.ok(vertices.every(Number.isFinite)&&vertices.length/10<65536)
+      assert.ok(indices.every(i=>i<vertices.length/10))
+      const head=[],body=[]
+      for(let i=0;i<vertices.length;i+=10){
+        const joint=Math.floor(vertices[i+9])
+        const points=joint===15||joint===16?head:body
+        points.push(...vertices.subarray(i,i+3))
+      }
+      torso??=body
+      assert.deepEqual(body,torso)
+      shapes.add(JSON.stringify(head))
+    }
+    assert.equal(shapes.size,choices.hair.length)
+  }
+})
+
 test('each saved accessory has distinct head geometry in replay without changing the running rig',()=>{
   for(const look of [initialLook,switchModel(initialLook,1)]){
     const shapes=new Set()

@@ -3,6 +3,7 @@ import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
+import {initialLook,switchModel,type Look} from '../src/street/motion/settings.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
 
@@ -14,6 +15,63 @@ type Bridge=Parameters<typeof runPreviewSmoke>[0];
 type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-rankings'|'account-profile'|'account-creator'|'account-exit';
 const failure=()=>new Error('Offline account evidence unavailable');
 const wait=(ms:number)=>new Promise(resolve=>window.setTimeout(resolve,ms));
+
+// Only the Creator may write the fixture. A bare default would also pass
+// after losing WebView storage, so save the runner without the visor.
+const personal={...initialLook,accessory:1};
+const second=switchModel(initialLook,1);
+type Camera='body'|'portrait'|'head';
+const sizes={body:[176,376],portrait:[160,160],head:[144,144]} as const;
+const cameras=Object.keys(sizes) as Camera[];
+const preference=(owner:string|null,field:'runner'|'runnerArt')=>
+  localStorage.getItem('runnit:street:v1:'+JSON.stringify([owner,field]));
+
+export function readCreatorEvidence(expected:Look){
+  const fields=Object.keys(expected) as (keyof Look)[];
+  const same=(value:Look)=>value && Object.keys(value).length===fields.length &&
+    fields.every(k=>value[k]===expected[k]);
+  for(const owner of [null,'00000000-0000-4000-8000-000000000951','00000000-0000-4000-8000-000000000952']){
+    if(preference(owner,'runner')!==null || preference(owner,'runnerArt')!==null)throw failure();
+  }
+  const raw=preference(accountId,'runnerArt');
+  let look:Look, art:Record<Camera,string>&{look:Look};
+  try{
+    look=JSON.parse(preference(accountId,'runner')??'null');
+    art=JSON.parse(raw??'null');
+  }catch{throw failure();}
+  if(!same(look)||!same(art?.look))throw failure();
+  for(const camera of cameras){
+    const src=art[camera];
+    if(typeof src!=='string'||src.length>300000||!/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src))throw failure();
+  }
+  return art;
+}
+
+async function checkArtwork(expected:Look){
+  const art=readCreatorEvidence(expected);
+  await Promise.all(cameras.map(async camera=>{
+    const image=new Image();
+    image.src=art[camera];
+    await image.decode();
+    const [width,height]=sizes[camera];
+    if(image.naturalWidth!==width||image.naturalHeight!==height)throw failure();
+    // A lost context can encode a valid but fully transparent canvas.
+    const probe=document.createElement('canvas');
+    probe.width=probe.height=16;
+    const ctx=probe.getContext('2d');
+    if(!ctx)throw failure();
+    ctx.drawImage(image,0,0,16,16);
+    if(!ctx.getImageData(0,0,16,16).data.some((v,i)=>i%4===3&&v>128))throw failure();
+  }));
+  return art;
+}
+
+function wearing(camera:'portrait'|'body',art:Record<Camera,string>){
+  const root=camera==='portrait'?'.sr-portrait':'.st-plinth';
+  const image=document.querySelector<SVGImageElement>(root+' svg[data-view="'+camera+'"] image');
+  return image?.href.baseVal===art[camera] && image.getBoundingClientRect().width>0 &&
+    getComputedStyle(image).visibility==='visible';
+}
 
 function ready(selector:string) {
   const item=document.querySelector<HTMLElement>(selector);
@@ -59,8 +117,6 @@ export async function startAccountSmoke():Promise<void>{
   const legacy=await storage.getItem('sb-runnit-upgrade951-auth-token');
   if(!legacy || JSON.parse(legacy).schema!=='runnit-951-upgrade-v1')throw failure();
   const accountProof={id:accountId,proof:legacy};
-  const look=(owner:string|null)=>localStorage.getItem('runnit:street:v1:'+JSON.stringify([owner,'runner']));
-  const originalGuest=look(null);
   const backToProfile=()=>ready('a[aria-label="Zurück zum Profil"][href="/profile"]');
   const model=(index:1|2)=>ready('.kit-models button:nth-child('+index+')[aria-pressed=true]');
   function rendered(surface:Surface,rankingSearch:''|'?distance=60'=''){
@@ -101,7 +157,7 @@ export async function startAccountSmoke():Promise<void>{
       const box=preview?.getBoundingClientRect();
       return location.pathname==='/runner' && !!backToProfile() && !!model(2) &&
         !!preview && getComputedStyle(preview).visibility==='visible' && !!box && box.width>0 && box.height>0 && !!ready('button.aero-cta') &&
-        JSON.parse(look(accountId)??'null')?.model===1 && look(null)===originalGuest;
+        readCreatorEvidence(second).look.model===1;
     }
     return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
       !!ready('.st-first-time[href="/races?mode=solo&distance=60"]') &&
@@ -169,7 +225,50 @@ export async function startAccountSmoke():Promise<void>{
   }
   await authenticatedHome();
   if(!nativeHapticsAvailable())throw failure();
-  if(account==='verify')return marker('account-verify');
+  const openCreator=async()=>{
+    (await until(()=>ready('.st-entry a[href="/runner"]'))).click();
+    await until(()=>ready('.kit-spin'));
+  };
+  const returnToProfile=async()=>{
+    (await until(backToProfile)).click();
+    await until(()=>rendered('account-profile'));
+  };
+  const visor=async(on:boolean)=>{
+    (await until(()=>ready('.kit-options button:nth-child(7)'))).click();
+    const active=(label:string)=>ready('.kit-samples[data-section="accessory"] button[aria-label="'+label+'"][aria-pressed=true]');
+    await until(()=>active(on?'Ohne':'Visier'));
+    (await until(()=>ready('.kit-current button[aria-label="'+(on?'Vorige':'Nächste')+' Variante"]'))).click();
+    await until(()=>active(on?'Visier':'Ohne'));
+  };
+  const saveCreator=async(expected:Look)=>{
+    const save=await until(()=>ready('button.aero-cta'));
+    if(!save.textContent?.includes('Look speichern'))throw failure();
+    save.click();
+    return checkArtwork(expected);
+  };
+  if(account==='verify'){
+    // The previous launch selected 100 m. Enter the same 60 m profile
+    // used by the archive checks, independent of this tab's initial choice.
+    (await until(()=>ready('.sr-distances [aria-label="60 Meter"]'))).click();
+    await until(()=>rendered('account-home'));
+    (await until(()=>ready('.sr-portrait[href="/profile"]'))).click();
+    await until(()=>rendered('account-profile'));
+    await openCreator();
+    await until(()=>model(1));
+    await visor(false);
+    if(preference(accountId,'runner')!==null||preference(accountId,'runnerArt')!==null)throw failure();
+    const art=await saveCreator(personal);
+    await returnToProfile();
+    await until(()=>wearing('body',art));
+    (await until(()=>ready('.st-sign a[href="/home"]'))).click();
+    await authenticatedHome();
+    await until(()=>wearing('portrait',art));
+    return marker('account-verify');
+  }
+  // A separate process must already have the same outfit and render it
+  // before any Creator navigation could regenerate missing images.
+  const prior=await checkArtwork(personal);
+  await until(()=>wearing('portrait',prior));
   const distances=Array.from(document.querySelectorAll('.sr-distances button'),b=>b.getAttribute('aria-label'));
   if(distances.join(',')!=='50 Meter,60 Meter,100 Meter')throw failure();
   (await until(()=>ready('.sr-distances [aria-label="60 Meter"]'))).click();
@@ -205,30 +304,28 @@ export async function startAccountSmoke():Promise<void>{
   back.click();
   await until(()=>rendered('account-rankings','?distance=60'));
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
+  await until(()=>wearing('body',prior));
   await marker('account-profile');
-  const openCreator=async()=>{(await until(()=>ready('.st-entry a[href="/runner"]'))).click();};
-  const returnToProfile=async()=>{
-    (await until(backToProfile)).click();
-    await until(()=>rendered('account-profile'));
-  };
-  const before=look(accountId);
   await openCreator();
   await until(()=>model(1));
+  await visor(true);
   (await until(()=>ready('.kit-models button:nth-child(2)'))).click();
   await until(()=>model(2));
-  if(look(accountId)!==before)throw failure();
-  const save=await until(()=>ready('button.aero-cta'));
-  if(!save.textContent?.includes('Look speichern'))throw failure();
-  save.click();
-  await until(()=>JSON.parse(look(accountId)??'null')?.model===1);
+  if(readCreatorEvidence(personal).portrait!==prior.portrait)throw failure();
+  const changed=await saveCreator(second);
+  if(cameras.some(camera=>changed[camera]===prior[camera]))throw failure();
   await returnToProfile();
+  await until(()=>wearing('body',changed));
   await openCreator();
   await marker('account-creator');
   await returnToProfile();
-  if(look(null)!==originalGuest)throw failure();
+  await until(()=>wearing('body',changed));
   const logout=await supabase.auth.signOut({scope:'local'});
   const after=await supabase.auth.getSession();
   if(logout.error || after.error || after.data.session || await storage.getItem(key)!==null)throw failure();
   await until(()=>!document.querySelector('.st-identity') && !document.body.innerText.includes('AeroPilot'));
+  const retained=readCreatorEvidence(second);
+  if(cameras.some(camera=>retained[camera]!==changed[camera])||
+     document.querySelector('svg[data-view] image[href^="data:"]'))throw failure();
   await marker('account-exit');
 }
