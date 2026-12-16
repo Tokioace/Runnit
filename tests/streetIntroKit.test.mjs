@@ -35,6 +35,16 @@ test('a saved High Braids look keeps its roots and swinging locks in replay',()=
   }
 })
 
+test('the replay mirror follows the blue and pink Creator lenses independently of shirt trim',()=>{
+  for(const accent of choices.accent.keys()){
+    const {vertices}=introKit({...initialLook,accent},false,undefined,true)
+    const i=vertices.findIndex((v,j)=>j%10===9&&v===15.5)
+    assert.ok(i>0)
+    assert.deepEqual(Array.from(vertices.subarray(i-3,i),v=>Math.round(v*255)),
+      accent===3?[254,68,163]:[18,109,247])
+  }
+})
+
 test('each saved accessory has distinct head geometry in replay without changing the running rig',()=>{
   for(const look of [initialLook,switchModel(initialLook,1)]){
     const shapes=new Set()

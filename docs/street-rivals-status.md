@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V287 · Augen und Spiegelvisiere · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V288 · Sprintzyklus und Visierfarben · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V287
+## Aktueller Prüfstand V288
+
+[Replay der Testkonten](review/v288-replay.webp) mit den Visierfarben des Creators. Der [animierte Export](runner-3d.md#animierte-replay-modelle) verwendet die tatsächliche Bewegung des Replays. [Vier Phasen in Blender](review/v288-stride.webp) zeigen die beiden synthetischen Standardmodelle mit versetzten Schritten. Sie haben eine einfachere Geometrie als die statischen Creator-Modelle. Die App rendert weiterhin in WebGL.
+
+## V287
 
 [Vergleich der Creator-Modelle](review/v287-faces.webp) mit dichterer Abbildung der Gesichtsmitte auf derselben Textur. Das Visier spiegelt das Studiolicht abhängig vom Blickwinkel. Beide statischen GLB-Modelle wurden erneut in Blender importiert. Das Replay nutzt weiterhin seine eigene Geometrie. Für den [Simulatorlauf V284](https://github.com/Tokioace/Runnit/actions/runs/49877888668) stand kein macOS-Runner bereit. Die Bestätigung des neuen Datenschutzschritts auf iOS steht aus.
 

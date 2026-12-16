@@ -1,8 +1,8 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
-## Stand V285
+## Stand V288
 
-Zwei statische Referenzmodelle aus dem tatsächlichen Creator lassen sich als glTF 2.0 mit eingebetteter Textur erzeugen. Das dient dem Vergleich von Silhouette, Proportionen, Materialien und Licht. Die App rendert weiterhin in WebGL 2 und SVG. Es gibt bisher keinen geprüften UE5-Import, kein Unreal-Projekt und keinen UE5-Build für iOS.
+Zwei statische Referenzmodelle aus dem Creator und zwei animierte Modelle aus dem Replay lassen sich als glTF 2.0 mit eingebetteter Textur erzeugen. Das dient dem Vergleich von Silhouette, Proportionen, Materialien und Licht. Die App rendert weiterhin in WebGL 2 und SVG. Es gibt bisher keinen geprüften UE5-Import, kein Unreal-Projekt und keinen UE5-Build für iOS.
 
 ### Referenzdateien erzeugen
 
@@ -12,7 +12,7 @@ Vom Projektstamm mit Node 24, Playwright und Chromium ausführen. `STREET_QA_PLA
 node scripts/ue5/export.mjs /tmp/runnit-creator-glb
 ```
 
-Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der Creator-Bemalung auf. Chromium lädt ausschließlich die zwei abgefangenen lokalen Module. Keine Anmeldung, keine gespeicherten Nutzerlooks, kein Abruf von Assets und kein zusätzlicher Download in der App. Die beiden GLB-Dateien enthalten je eine 1024 × 1024 PNG, eine UV-Ebene und lineare Vertexfarben. Untexturierte Flächen verwenden die Vertexfarbe. Glanz und Rauheit sind Annäherungen. Die Lichtberechnung des WebGL-Shaders ist nicht in der Datei enthalten.
+Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der Creator-Bemalung auf. Chromium lädt ausschließlich die zwei abgefangenen lokalen Module. Keine Anmeldung, keine gespeicherten Nutzerlooks, kein Abruf von Assets und kein zusätzlicher Download in der App. Alle vier GLB-Dateien enthalten je eine 1024 × 1024 PNG, eine UV-Ebene und lineare Vertexfarben. Untexturierte Flächen verwenden die Vertexfarbe. Glanz und Rauheit sind Annäherungen. Die Lichtberechnung des WebGL-Shaders ist nicht in der Datei enthalten.
 
 | Modell | Vertices | Dreiecke | Materialgruppen | Höhe beim Blender-Import |
 | --- | ---: | ---: | ---: | ---: |
@@ -21,11 +21,24 @@ Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der C
 
 Beide Geometrien wurden mit Blender 4.3.2 im Hintergrund eingelesen. Die Werte beschreiben die Ausgangsmodelle einschließlich Haaren und Schuhen. Die statischen Modelle haben keine Animation, kein Skelett, keine LOD-Stufen und keinen Studio-Boden. Die Materialgruppen sind für die Inspektion getrennt. Anzahl der Draw Calls, Auflösung und Materialkosten vor Einsatz auf Mobilgeräten mit echten Bildern prüfen.
 
+## Animierte Replay-Modelle
+
+Die beiden Dateien mit Präfix `SK_` verwenden die Geometrie des vergrößerten Replays. Sie haben andere Proportionen und geringere Detaildichte als die statischen Dateien mit Präfix `SM_`. Y zeigt nach oben, die Laufrichtung ist hier +X. Pro Einheit der Replay-Geometrie werden 0,005 m angesetzt. Gesicht und Trikot nutzen die entsprechenden Kacheln aus dem Creator. Ihre Projektion und die Materialreflexe sind Annäherungen.
+
+`SprintCycle` enthält genau einen Zyklus auf der Stelle. Die 31 Stützstellen stammen aus der gemeinsamen Funktion `replayPose` für einen synthetischen Abschnitt von 19 bis 22,8 m, abgetastet über 0,5 s. Diese Zeit dient ausschließlich dem Modellvergleich. Der Export liest weder ein Konto noch eine Laufaufzeichnung. Eine gemeinsame Wurzel trägt 13 bewegte Gelenke und 50 Hilfsknochen. Die Hilfsknochen bilden die unterschiedlichen Biegewinkel der Knie im Shader nach. Jeder Punkt folgt einem Knochen mit vollem Gewicht. Diese Anordnung dient der Kontrolle des bestehenden Bewegungsmodells. Ein auf andere Figuren übertragbares anatomisches Skelett für den Creator steht noch aus.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python scripts/ue5/check-replay.py -- /tmp/runnit-creator-glb/SK_Runnit_*.glb
+```
+
+Blender 4.3.2 importierte 4.579 Punkte für Track und 7.303 für Split. An allen 31 Stützstellen wurden die verformten Punkte im Weltkoordinatensystem überprüft. Beide Füße haben jeweils eine eigene Stützphase, es gibt eine gemeinsame Flugphase und die Schleife schließt mit weniger als 0,1 mm Abweichung. Bei einer zusätzlichen rechnerischen Stichprobe mit 16 Unterteilungen je Intervall sank die Track-Sohle zwischen den Stützstellen 3 und 4 um bis zu rund 0,9 mm unter die Ebene. Nach einer Umrechnung auf andere Bildraten oder Kompression erneut messen. [Kontrollbilder aus Blender](review/v288-stride.webp).
+
 ## Nächster Vergleich mit der Bildvorlage
 
 1. Im UE5-Editor mit glTF-Import die beiden Modelle als statische Meshes einlesen. Quelle in Metern, Y nach oben, Z nach vorn. Nach Achsenumrechnung erwartet werden rund 185 und 187 cm Höhe in der Szene. Normalen und Vertexfarben erhalten. Für eingefärbte Flächen im Unreal-Material Vertex Color mit Base Color multiplizieren. Schrift auf Brust und Schuhen, Augen, Nähte, Spiegelvisier und Haarspitzen beidseitig prüfen.
 2. Dieselbe Kamerahöhe und dieselben Richtungen wie im Creator aufnehmen. Warmes seitliches Sonnenlicht, kühler Rückreflex, dunkler Stoff, klar getrennte Haarsträhnen. Gegen die vorhandenen RUNNIT-Motive `zak-welcome.webp`, `zoe-welcome.webp` und `skyline-sprint.webp` in voller Größe und auf dem iPhone vergleichen. Identitäten der beiden Coaches und individuell gewählte Merkmale erhalten.
-3. Separat ein echtes Skelett mit Gewichten, Fußkontakt, Sprintzyklus und Aufsetzphase aufbauen. Das heutige Replay verwendet ein eigenes Bewegungsmodell mit 14 Gelenkplätzen. Eine Änderung der Bildrate darf das bestätigte Rennergebnis, die Zwischenzeiten oder eine Pause nicht verschieben. Ausschließlich kosmetische Optionen und relative Laufpunkte in Metern und Millisekunden weitergeben. Roh-GPS, Kontodaten und Schlüssel verbleiben in der App.
+3. Die beiden SK-Dateien separat als Skeletal Mesh mit Animation einlesen. Zeitachse, Orientierung, getrennte Fußkontakte, Knie und Zöpfe mit Blender vergleichen. Import der Hilfsknochen und Materialgruppen sowie Umrechnung der Einheiten prüfen. Eine Änderung der Bildrate darf das bestätigte Rennergebnis, die Zwischenzeiten oder eine Pause nicht verschieben. Ausschließlich kosmetische Optionen und relative Laufpunkte in Metern und Millisekunden weitergeben. Roh-GPS, Kontodaten und Schlüssel verbleiben in der App.
 
 ## Grenze zum iOS-Build
 

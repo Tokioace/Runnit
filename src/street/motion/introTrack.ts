@@ -49,6 +49,7 @@ void main(){
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
   // Fractional indices mark leg (.125), hair (.25), band (.375), visor (.5), shades (.625) sleeve (.75) and printed jersey (.875).
   finishKind=fract(bone);
+  if(finishKind==.5)team=tint;
   vec4 j = joints[int(bone)];
   vec2 heading=twist[int(bone)];
   if(finishKind==.125){
@@ -674,7 +675,10 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
     }else if(!player||look.accessory===0){
       if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
-      form(b+(ghost&&!player?1:1.5),trim,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+      // The Creator's mirror stays blue under lime or orange trim. The
+      // pink variant follows the same accent choice in both views.
+      const lens=replay?(look.accent===3?'#fe44a3':'#126df7'):trim;
+      form(b+(ghost&&!player?1:1.5),lens,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
     }else if(player&&look.accessory===2){
       sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
     }
@@ -1060,6 +1064,26 @@ function pose(joints:Float32Array,twist:Float32Array,n:number,t:number,shot:numb
   return phase;
 }
 
+// Share the exact distance-driven joint transforms and shoe clearance
+// between the live replay and the offline rig review. Slots 14..26
+// belong to the centre athlete in the film palette.
+export function replayPose(joints:Float32Array,twist:Float32Array,meters:number){
+  const phase=pose(joints,twist,1,meters/7,3,0,meters);
+  // The film rig estimates reach. In close-up, include the two outsole
+  // rings and the low edges of the flex grooves as the shoe rolls over.
+  function sole(bone:number){
+    const j=4*bone, pitch=joints[j+3], c=Math.cos(pitch), s=Math.sin(pitch);
+    const clearance=joints[j+1]+Math.min(
+      (s<0?39:-11)*s-15.9*c, (s<0?45:-15)*s-11*c, (s<0?35.61:-6.61)*s-16*c);
+    return {j,clearance,c,s,yaw:twist[bone*2]};
+  }
+  const near=sole(19),far=sole(24);
+  const floor=Math.min(near.clearance,far.clearance);
+  // Lift the whole skeleton together. Preserve flight and limb lengths.
+  if(floor<0)for(let bone=14;bone<27;bone++)joints[4*bone+1]-=floor;
+  return {phase,near,far,floor};
+}
+
 // No scene graph or persistent renderer. Each pass is one draw call and the
 // only streamed geometry is a palette of joint transforms.
 export function openReplayTrack(canvas:HTMLCanvasElement,look:Look){
@@ -1299,19 +1323,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   // The trace owns horizontal position. Distance also drives the joints
   // and camera, so pausing or seeking does not advance another clock.
   const paintReplay=(meters:number,total:number)=>{
-    const phase=pose(joints,twist,1,meters/7,3,0,meters);
-    // The film rig estimates reach. In close-up, include the two outsole
-    // rings and the low edges of the flex grooves as the shoe rolls over.
-    function sole(bone:number){
-      const j=4*bone, pitch=joints[j+3], c=Math.cos(pitch), s=Math.sin(pitch);
-      const clearance=joints[j+1]+Math.min(
-        (s<0?39:-11)*s-15.9*c, (s<0?45:-15)*s-11*c, (s<0?35.61:-6.61)*s-16*c);
-      return {j,clearance,c,s,yaw:twist[bone*2]};
-    }
-    const near=sole(19),far=sole(24);
-    const floor=Math.min(near.clearance,far.clearance);
-    // Lift the whole skeleton together. Preserve flight and limb lengths.
-    if(floor<0)for(let bone=14;bone<27;bone++)joints[4*bone+1]-=floor;
+    const {phase,near,far,floor}=replayPose(joints,twist,meters);
     gl.uniform2fv(angles,twist);
     gl.uniform3f(cadence,0,phase,0);
     const launch=1-easeBetween(meters,0,5);
@@ -1342,7 +1354,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
       const scale=.5*focus/dot(f);
       return {x:dot(right)*scale,y:-dot(up)*scale,scale};
     }
-    function contact({j,clearance,c,s,yaw}:ReturnType<typeof sole>){
+    function contact({j,clearance,c,s,yaw}:typeof near){
       const height=clearance-Math.min(0,floor);
       const air=easeBetween(height,0,63);
       // Move the pressure centre towards the toe on push-off. Gradually

@@ -6,7 +6,10 @@ import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { resolve, join } from 'node:path'
 import { initialLook, switchModel } from '../../src/street/motion/settings.ts'
 import { creatorGeometry } from './creator.mjs'
-import { creatorGLB } from './glb.mjs'
+import { creatorGLB, replayGLB } from './glb.mjs'
+import { replayGeometry } from './replayMesh.mjs'
+import { buildRig } from './replayRig.mjs'
+import { bindReplay } from './skin.mjs'
 
 const output=process.argv[2]
 assert.ok(output,'Choose a separate output directory')
@@ -42,9 +45,14 @@ try {
       }
       return canvas.toDataURL('image/png').split(',')[1]
     },look)
-    const glb=creatorGLB(creatorGeometry(look),Buffer.from(base64,'base64'))
-    const path=join(output,'SM_Runnit_'+name+'.glb')
-    await writeFile(path,glb,{flag:'wx'})
-    console.log(name,glb.length,'bytes')
+    const atlas=Buffer.from(base64,'base64')
+    const model=replayGeometry(look)
+    const rig=buildRig(model.sourceVertices)
+    const stride=replayGLB(model,atlas,rig,bindReplay(model,rig))
+    for(const [prefix,glb] of [['SM',creatorGLB(creatorGeometry(look),atlas)],['SK',stride]]){
+      const path=join(output,prefix+'_Runnit_'+name+'.glb')
+      await writeFile(path,glb,{flag:'wx'})
+      console.log(prefix,name,glb.length,'bytes')
+    }
   }
 } finally { await browser.close() }

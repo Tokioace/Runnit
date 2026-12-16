@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V287
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V288
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V288 [Sprintzyklus](docs/runner-3d.md#animierte-replay-modelle). V287 bei `ad0bee6a` mit sechs erfolgreichen PR-Prüfungen. Beide animierten Replay-Modelle in Blender eingelesen. Keine Engine im iPhone-Build. Die detaillierten Creator-Köpfe mit dem Replay vergleichen und den Schatten bei dunkler Haut prüfen. Echter UE5-Import und iOS-Gerätenachweise bleiben offen.
 - V287 [Augen und Spiegelvisiere](docs/street-qa.md#augen-und-spiegelvisiere-ab-v287). V286 bei `65112033` mit sechs erfolgreichen PR-Prüfungen. Für V284 bekam der Simulatorjob laut GitHub keinen macOS-Runner. Nächste Nachweise sind der Schatten bei dunkler Haut, die Übertragung der Replay-Bewegung und ein neuer unsignierter iOS-Lauf.
 - V286 [Gesichter und Bodenkontakt](docs/street-qa.md#gesichter-und-bodenkontakt-ab-v286). Originale Runner im regulären Offline-Build vor und nach den Änderungen geprüft. Unreal-Import und Messungen auf dem Telefon bleiben offen.
 - V285 [3D-Modelle und UE5](docs/runner-3d.md). Zwei statische Creator-Exporte in Blender geprüft. Keine Engine im iOS-Paket. [Unsignierten V284-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49877888668) prüfen. Die Browserprüfung für den Wechsel auf 50 m wartet jetzt auf den gerenderten Zustand.
