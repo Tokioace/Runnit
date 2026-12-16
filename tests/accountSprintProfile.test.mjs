@@ -8,6 +8,19 @@ function solo(id,elapsed_ms,daysAgo,target_distance_m=60){
   return {id,created_at:new Date(now-daysAgo*day).toISOString(),target_distance_m,elapsed_ms,run_state:'finished'}
 }
 const race = {id:'duel',completed:true,outcome:'won',occurredAt:new Date(now).toISOString(),timeMs:8200,distanceM:60}
+test('active sprint balances count only matching completed duels while DNA retains the archive',()=>{
+  const data = accountSprintProfile([
+    race, {...race,id:'draw',outcome:'tie'}, {...race,id:'loss',distanceM:50,outcome:'lost'},
+    {...race,id:'historical',distanceM:75}, {...race,id:'pending',completed:false},
+    {...race,id:'personal',archivedPersonal:true}, {...race,id:'future',occurredAt:new Date(now+1).toISOString()},
+  ],[solo('training',13700,1,100)],now)
+  assert.deepEqual(data.duelsByDistance,{
+    50:{wins:0,duels:1},60:{wins:1,duels:2},100:{wins:0,duels:0},
+  })
+  assert.equal(data.dna.wins,2)
+  assert.equal(data.dna.duels,4)
+  assert.equal(data.records[75],8200)
+})
 test('only valid past finishes count towards local Street progress',()=>{
   const data = accountSprintProfile([{...race,archivedPersonal:true},{...race,completed:false},{...race,timeMs:Infinity}],
     [solo('future',5200,-1),solo('broken',0,2),solo('unknown',5000,3,80),{...solo('lost',5000,2),run_state:'aborted'}],now)

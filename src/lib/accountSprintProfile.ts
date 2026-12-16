@@ -1,12 +1,12 @@
 import { routeAward } from './accountRouteHistory.ts';
 import { runnerMedals } from './runnerMedals.ts';
-import { isRecordedDistance, isSprintDistance } from './sprintDistance.ts';
+import { isRecordedDistance, isSprintDistance, type SprintDistance } from './sprintDistance.ts';
 import { profilePerformance } from './profilePerformance.ts';
 import type { RaceHistoryItem, StoredGhostSession } from './runnerHistory.ts';
 
 // Same presentation rules as the Street profile. Derive local progress only
 // from loaded, finished races. Never write XP, publish a score, or infer a city.
-export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number, session?: AbortSignal) {
+export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: readonly StoredGhostSession[], now: number, session?: AbortSignal, initialDistance: SprintDistance = 100) {
   const duels = races.filter(r => r.completed && !r.archivedPersonal && isRecordedDistance(r.distanceM) &&
     r.timeMs > 0 && Number.isFinite(r.timeMs) && Date.parse(r.occurredAt) <= now);
   const solo = ghosts.filter(g => g.run_state === 'finished' && isRecordedDistance(g.target_distance_m) &&
@@ -33,17 +33,27 @@ export function accountSprintProfile(races: readonly RaceHistoryItem[], ghosts: 
       earned:routeAward(session).earned,xp:50}
   );
   const xp = medals.reduce((sum,m)=>sum+(m.earned?m.xp:0),0);
-  const performance = (d:number) => profilePerformance(
-    duels.filter(r=>r.distanceM===d).map(r=>({max_speed_mps:r.maxSpeedMps,max_accel_mps2:r.maxAccelMps2})),
-    solo.filter(g=>g.target_distance_m===d)
-  );
+  // DNA retains the overall record, including historical 75 m finishes.
+  // The Home and profile tiles each describe just one active distance.
+  const tally = (rows:readonly RaceHistoryItem[]) => ({
+    wins:rows.filter(r=>r.outcome==='won').length,duels:rows.length,
+  });
+  const performance = (d:number) => {
+    const matches = duels.filter(r=>r.distanceM===d);
+    const metrics = profilePerformance(
+      matches.map(r=>({max_speed_mps:r.maxSpeedMps,max_accel_mps2:r.maxAccelMps2})),
+      solo.filter(g=>g.target_distance_m===d)
+    );
+    return {...metrics,balance:tally(matches)};
+  };
   // The profile opens on the latest active discipline, even if a historical
-  // finish was imported later. Preserve the original 100 m empty state.
+  // finish was imported later. Without an active finish, keep the selected sprint.
   const last = recent.find(row=>isSprintDistance(row.distance));
-  const distance = isSprintDistance(last?.distance) ? last.distance : 100;
+  const distance = isSprintDistance(last?.distance) ? last.distance : initialDistance;
   const metrics = {50:performance(50),60:performance(60),100:performance(100)};
   const {speed,acceleration} = metrics[distance];
   return {city:'',xp,level:Math.floor(xp/100)+1,medals,records,recent,
     distance,speeds:{50:metrics[50].speed,60:metrics[60].speed,100:metrics[100].speed},
-    dna:{speed,acceleration,wins:duels.filter(d=>d.outcome==='won').length,duels:duels.length}};
+    duelsByDistance:{50:metrics[50].balance,60:metrics[60].balance,100:metrics[100].balance},
+    dna:{speed,acceleration,...tally(duels)}};
 }

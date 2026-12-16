@@ -1,6 +1,13 @@
 import { isRecordedDistance } from './sprintDistance.ts';
 type ExportBridge = { isNativePlatform?: () => boolean; getPlatform?: () => string; nativePromise?: (plugin: string, method: string, options: Record<string, string>) => Promise<unknown> };
 
+// Do not encourage a duplicate share after UIKit already delivered a file.
+export function diagnosticExportMessage(error: unknown): string {
+  return typeof error === 'object' && error && 'code' in error && error.code === 'RUNNIT_DIAGNOSTIC_CLEANUP'
+    ? 'Die temporäre Diagnosedatei konnte nicht entfernt werden. Schließe RUNNIT vollständig und öffne die App erneut. Prüfe vor dem nächsten Export, ob du die Datei schon geteilt hast.'
+    : 'Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.';
+}
+
 export async function exportRaceDiagnostic(win: Window, json: string, target: number, mode: 'ghost' | 'duel' = 'ghost', nativeRunId?: string): Promise<void> {
   if (!isRecordedDistance(target)) throw new Error('Invalid diagnostic distance');
   if (mode !== 'ghost' && mode !== 'duel') throw new Error('Invalid diagnostic mode');

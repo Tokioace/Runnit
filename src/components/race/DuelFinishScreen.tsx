@@ -11,7 +11,7 @@ import AccountDuelFinish from './AccountDuelFinish';
 import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
-import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
+import { exportRaceDiagnostic, diagnosticExportMessage } from '../../lib/ghostDiagnosticExport';
 import type { DuelReferenceReport } from '../../lib/duelGpsMeasurement';
 import type { RhythmDiagnosticReader } from '../../lib/rhythmRaceDiagnostic';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -320,8 +320,8 @@ export default function DuelFinishScreen({
     try {
       const report = rhythmDiagnosticReader ? { ...referenceReport, rhythm_diagnostic: rhythmDiagnosticReader() } : referenceReport;
       await exportRaceDiagnostic(window, JSON.stringify(report), targetDistanceM, 'duel');
-    } catch {
-      if (isLive()) window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+    } catch (error) {
+      if (isLive()) window.alert(diagnosticExportMessage(error));
     } finally {
       if (isLive()) {
         exportPendingRef.current = false;

@@ -8,6 +8,7 @@ import Mascot from '../motion/Mascot'
 import { Level, Wordmark, type ProfileSnapshot } from './Home'
 import { comparisonSeconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import { formatRaceTime } from '../../lib/runnerHistory'
+import { isSprintDistance } from '../../lib/sprintDistance'
 import { Crest, pinnedAward } from './Award'
 import { profilePath } from '../social/shared'
 import FormGraph from '../social/FormGraph'
@@ -30,10 +31,11 @@ function profileClock(data:ProfileSnapshot){
 
 // The existing profile response includes the same chronological sprint
 // series shown in Form. Keep older snapshots without these fields usable.
-function ProfileForm({data,href,clock}:{data:ProfileSnapshot,href:string,clock:(ms:number)=>string}){
+function ProfileForm({data,href,clock,account}:{data:ProfileSnapshot,href:string,clock:(ms:number)=>string,account:boolean}){
   const {distance,records,dna,form=[]}=data
   const best=records[distance]
-  if(!best&&!form.length&&!dna.duels&&dna.speed==null&&dna.acceleration==null){
+  const balance = !account ? dna : isSprintDistance(distance) ? data.duelsByDistance?.[distance] : undefined
+  if(!best&&!form.length&&!balance?.duels&&dna.speed==null&&dna.acceleration==null){
     return <Link className="st-records st-first-time" to={'/races?mode=solo&distance='+distance}>
       <strong>Bestzeit · {distance} m</strong>
       Noch keine Zeit
@@ -50,7 +52,8 @@ function ProfileForm({data,href,clock}:{data:ProfileSnapshot,href:string,clock:(
       <div><dt>Bestzeit · {distance} m</dt><dd>{best ? clock(best) : 'Noch offen'}</dd></div>
       <div><dt>Top-Speed</dt><dd>{metric(dna.speed,'km/h',3.6)}</dd></div>
       <div><dt>Antritt</dt><dd>{metric(dna.acceleration,'m/s²')}</dd></div>
-      <div><dt>1v1-Siege</dt><dd>{dna.duels?dna.wins+' / '+dna.duels:'Offen'}</dd></div>
+      <div><dt>1v1-Siege{account && <span className="sr-only"> über {distance} m</span>}</dt>
+        <dd>{balance?.duels?balance.wins+' / '+balance.duels:'Offen'}</dd></div>
     </dl>
     <span className="sr-only">Form über {distance} m öffnen</span>
     <ChevronRight className="st-records-next" size={18} aria-hidden/>
@@ -121,7 +124,7 @@ export function ProfileView({userId,name,data,failed,refresh,account=false,sessi
           <ChevronRight size={17} aria-hidden="true"/>
         </Link>:null}
         {failed && <button className="aero-button" onClick={refresh}>Profil neu laden</button>}
-        {data && <ProfileForm data={data} href={dna} clock={clock}/>}
+        {data && <ProfileForm data={data} href={dna} clock={clock} account={account}/>}
         <Link className="aero-cta" to="/runner"><Shirt size={18}/>Runner Creator</Link>
       </div>
     </section>

@@ -28,6 +28,11 @@ function account(n, display_name, elapsed_ms) {
   }
 }
 const a = account(1,'AeroPilot',12340), b = account(2,'NeonRush',14560)
+// A historical win belongs to the overall record and the archive only.
+const legacyDuel = {id:'40000000-0000-4000-8000-000000000001',status:'completed',target_distance_m:75,
+  host_user_id:a.session.user.id,challenger_user_id:'10000000-0000-4000-8000-000000000003',created_at:'2026-09-09T12:00:00Z'}
+const legacyResult = {duel_id:legacyDuel.id,user_id:a.session.user.id,time_ms:12500,distance_m:75,
+  steps_count:37,created_at:legacyDuel.created_at}
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
@@ -53,6 +58,11 @@ try {
         req.headers().authorization === 'Bearer '+current.session.access_token && req.method()==='POST' &&
         [50,60,100].includes(req.postDataJSON().p_distance_m)) return route.fulfill({json:[]})
     if (url.origin === 'https://runnit-preview.invalid' && req.method() === 'POST' &&
+        path === '/rest/v1/rpc/get_duel_results' && current === a &&
+        req.headers().authorization === 'Bearer '+a.session.access_token && req.postDataJSON().p_duel_id===legacyDuel.id)
+      return route.fulfill({json:[{user_id:a.session.user.id,time_ms:legacyResult.time_ms},
+        {user_id:legacyDuel.challenger_user_id,time_ms:13000}]})
+    if (url.origin === 'https://runnit-preview.invalid' && req.method() === 'POST' &&
         path === '/rest/v1/ghost_run_sessions' && current === a && root === resolve(candidate) &&
         req.headers().authorization === 'Bearer '+current.session.access_token) {
       writes.push({...req.postDataJSON(),created_at:new Date().toISOString()})
@@ -63,12 +73,14 @@ try {
         req.headers().authorization === 'Bearer '+current.session.access_token) {
       if (path === '/rest/v1/duels' && url.searchParams.get('or')?.includes(current.session.user.id))
         return route.fulfill({json:[]})
+      if (current===a && path==='/rest/v1/duels' && url.searchParams.get('id')==='in.('+legacyDuel.id+')')
+        return route.fulfill({json:[legacyDuel]})
       if (path === '/auth/v1/user') return route.fulfill({json:current.session.user})
       if (path === '/rest/v1/users') return route.fulfill({json:[{id:current.session.user.id,leaderboard_opt_in:false}]})
       if (['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
           url.searchParams.get('user_id') === 'eq.'+current.session.user.id)
       {
-        if (path.endsWith('results')) return route.fulfill({json:[]})
+        if (path.endsWith('results')) return route.fulfill({json:current===a?[legacyResult]:[]})
         const id = url.searchParams.get('id')
         const rows = [...writes.toReversed(),current.run].filter(row=>row.user_id === current.session.user.id)
         if (id) confirmed++
@@ -170,7 +182,7 @@ try {
     assert.equal(await page.locator('.profile-recent-sprint').getAttribute('href'),'/stats?history=1')
     await back.click()
     await page.waitForURL(origin+'/profile')
-    await page.locator('.st-last a').filter({hasText:/Archiv.*75 m/}).waitFor()
+    await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*1v1/}).waitFor()
     assert.equal(await active.getAttribute('href'),'/profile')
   }
   for(const phase of ['951','upgrade','restart','switch','return']) {
@@ -194,9 +206,15 @@ try {
       assert.equal(await page.getByRole('dialog',{name:'Tutorial'}).count(),0)
     await capture(phase+'-home')
     if (phase === 'upgrade') {
-      await page.goto(origin+'/profile')
+      await page.locator('.sr-welcome progress').waitFor()
+      assert.equal(await page.locator('.sr-dna small').count(),0,'Archive win shown for a current sprint')
+      await page.getByRole('button',{name:'60 Meter',exact:true}).click()
+      await page.locator('.sr-action a[href*="distance=60"]').waitFor()
+      await page.locator('.aero-dock a[href="/profile"]').click()
       await page.locator('.st-identity h1').filter({hasText:name}).waitFor()
-      await page.locator('.st-last a').filter({hasText:/Archiv.*75 m/}).waitFor()
+      await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*1v1/}).waitFor()
+      await page.locator('.st-last a').filter({hasText:/Archiv.*75 m.*Training/}).waitFor()
+      await page.locator('.st-records.st-first-time[href="/races?mode=solo&distance=60"]').waitFor()
       await capture('street-profile')
       await page.getByRole('link',{name:'Konto & Datenschutz'}).click()
       await page.locator('.rp-hub-name').filter({hasText:name}).waitFor()
@@ -427,6 +445,7 @@ try {
     const recordCard=page.locator('.st-records')
     assert.equal(await recordCard.getAttribute('href'),'/dna?distance='+meters+'&tab=form')
     assert.equal(await recordCard.locator('dt').first().textContent(),'Bestzeit · '+meters+' m')
+    assert.equal(await recordCard.locator('dl>div').filter({hasText:'1v1-Siege'}).locator('dd').textContent(),'Offen')
     const best=Math.min(...writes.map(run=>run.elapsed_ms))
     assert.equal(await recordCard.locator('dd').first().textContent(),profileTime(best))
     if(mode==='ghost'){
@@ -448,6 +467,7 @@ try {
   const profileTab = name=>page.getByRole('group',{name:'Profilansicht'}).getByRole('button',{name,exact:true}).click()
   await profileTab('Form')
   await page.locator('.soc-review').waitFor()
+  assert.equal(await page.locator('.soc-power dl>div').filter({hasText:'Duellsiege'}).locator('dd').textContent(),'1/1')
   await capture('form')
   await profileTab('Verlauf')
   await page.locator('.soc-best dt').filter({hasText:/75 m.*Archiv/}).waitFor()

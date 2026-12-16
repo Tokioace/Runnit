@@ -10,7 +10,7 @@ import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/s
 import { formatRaceSeconds } from '../lib/raceTimeDisplay';
 import { raceMonotonicElapsedMs } from '../lib/raceClockIntegrity';
 import { hasUniqueOwnedHistoryRows, hasValidGhostHistoryMeasurements } from '../lib/runnerHistory';
-import { exportGhostDiagnostic } from '../lib/ghostDiagnosticExport';
+import { exportGhostDiagnostic, diagnosticExportMessage } from '../lib/ghostDiagnosticExport';
 import { ghostNativeDiagnostic } from '../lib/ghostNativeDiagnostic';
 import { createGhostNativePreparation, type NativeTerminalResult } from '../lib/ghostNativePreparation';
 import { nativeProbeForWindow } from '../lib/nativeSensorProbe';
@@ -1084,9 +1084,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     setExportPending(true);
     try {
       await exportGhostDiagnostic(window, JSON.stringify(report), summary.target_distance_m, 'ghost', nativeRunId);
-    } catch {
+    } catch (error) {
       if (isLive() && terminalReportRef.current === terminal) {
-        window.alert('Diagnose konnte nicht exportiert werden. Bitte erneut versuchen.');
+        window.alert(diagnosticExportMessage(error));
       }
     } finally {
       // Like the duel export lifetime, only the owning result may release its lock.

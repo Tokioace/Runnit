@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { accountSprintProfile } from '../lib/accountSprintProfile';
+import { sprintSelection } from '../street/ui/sprintSelection';
 import { ProfileView } from '../street/ui/ProfileView';
 
 type Props = {userId:string; name:string; sessionSignal?:AbortSignal; signOut:()=>Promise<void>};
@@ -17,17 +18,18 @@ export function GuestProfile() {
 
 export default function AccountProfile({userId,name,sessionSignal,signOut}:Props) {
   const navigate=useNavigate();
+  const [initialDistance]=useState(()=>sprintSelection('').distance);
   const {races,ghostSessions,loading,error,refresh,now}=useRunnerHistory(userId,false,sessionSignal);
   const [leaving,leave]=useState(false);
   const [failed,warn]=useState(false);
   const data=useMemo(()=>{
     if(loading||error)return;
-    const profile=accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal);
+    const profile=accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal,initialDistance);
     const from=now.getTime()-28*86400000;
     const form=profile.recent.filter(row=>row.distance===profile.distance&&row.at>from)
       .slice(0,10).reverse().map(row=>row.ms);
     return {...profile,form};
-  },[loading,error,now,races,ghostSessions,sessionSignal]);
+  },[loading,error,now,races,ghostSessions,sessionSignal,initialDistance]);
   async function logout(){
     if(leaving||sessionSignal?.aborted)return;
     leave(true);

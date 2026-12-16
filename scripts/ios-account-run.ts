@@ -103,6 +103,7 @@ export async function startAccountSmoke():Promise<void>{
         JSON.parse(look(accountId)??'null')?.model===1 && look(null)===originalGuest;
     }
     return location.pathname==='/profile' && !!ready('.st-identity a.aero-cta') &&
+      !!ready('.st-first-time[href="/races?mode=solo&distance=60"]') &&
       document.querySelector('.st-identity h1')?.textContent?.includes('AeroPilot') &&
       Array.from(document.querySelectorAll('.st-last a')).some(a=>/Archiv.*75 m/.test(a.textContent??'') &&
         a.querySelector('strong')?.textContent==='12,34 s');

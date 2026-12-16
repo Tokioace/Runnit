@@ -30,6 +30,7 @@ export type ProfileSnapshot = {
   city: string; level: number; xp: number; records: Partial<Record<number,number>>;
   distance: number; dna: {speed: number | null; acceleration?: number | null; wins: number; duels: number};
   speeds?: Record<SprintDistance, number | null>;
+  duelsByDistance?: Record<SprintDistance, {wins:number; duels:number}>;
   form?: number[];
   recent: {id?:string; ms:number; distance:number; mode:string; routeId?:string|null}[];
 };
@@ -250,6 +251,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
     ? alerts ? '/rivals?tab=contacts' : '/rivals?tab=calendar'
     : '/rivals';
   const best = profile?.records[distance];
+  const balance = account ? profile?.duelsByDistance?.[distance] : profile?.dna;
   const speed = profile?.speeds ? profile.speeds[distance]
     : profile?.distance === distance ? profile.dna.speed : null;
   const last = profile?.recent.find(run => run.distance === distance && run.mode !== 'route' && !run.routeId);
@@ -334,7 +336,9 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
             </p>
             <strong>{speed ? (speed*3.6).toFixed(1).replace('.',',')+' km/h'
               : last ? formatRaceTime(last.ms) : userId || guest ? 'Ansehen' : 'Erstellen'}</strong>
-            {profile && profile.dna.duels>0 && <small><Crown size={13} aria-hidden /> {profile.dna.wins} von {profile.dna.duels} gewonnen</small>}
+            {balance && balance.duels>0 && <small><Crown size={13} aria-hidden />
+              {account ? '1v1-Siege '+balance.wins+'/'+balance.duels : balance.wins+' von '+balance.duels+' gewonnen'}
+            </small>}
           </Link>
           <Link className="aero-glass sr-tile sr-routes" to="/routes">
             <h2><MapPin aria-hidden />Street Routes</h2>

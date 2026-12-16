@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V278 · Karte und Duellsuche · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V279 · Profil, Archiv und Diagnoseexport · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V278
+## Aktueller Prüfstand V279
+
+[Neun Aufnahmen von V276](review/v276-simulator.webp) im unsignierten Simulator zeigen unter anderem die wiederhergestellte Sitzung aus 951 mit 60 m auf Home und 100 m als Vorschlag im Profil. In V279 übernimmt ein Profil ohne aktuellen Lauf die gewählte Distanz. Die Gesamtbilanz der Runner DNA behält frühere Duellsiege. Auf Home und im Profil zählen nur Duelle der jeweils angezeigten Distanz. Der native Diagnoseexport gibt die Sperre auch bei abgewiesener Präsentation wieder frei. UIKit auf dem Gerät bleibt zu prüfen.
+
+## V278
 
 [Duellsuche vorher und nachher](review/v278-map.webp). Die Karte unterscheidet fehlenden Standort, fehlgeschlagene Suche und bestätigte leere Liste. Die letzte bestätigte Liste bleibt bei Ausfall sichtbar und trägt einen Hinweis. Auch alte Direktlinks öffnen die reguläre Karte. Eine stadtbezogene Rangliste benötigt eine bestätigte Stadt. Derzeit liefert der Einstieg keine, daher führt der Link zur globalen Rangliste.
 
