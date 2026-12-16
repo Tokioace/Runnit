@@ -227,6 +227,27 @@ try{
     await archiveOnly()
     await closeTo(rows.first())
 
+    // The historical result must never become today's distance. Restore the
+    // same active 60 m choice that the regular Home screen saves for this tab.
+    await page.evaluate(()=>sessionStorage.setItem('runnit.home.sprint','distance=60&mode=solo'))
+    await rows.first().click()
+    await opened(/12,34(?:0)? s/)
+    await result.locator('a[href="/dna?tab=history"]').click()
+    const archiveDNA=page.locator('.account-dna')
+    await archiveDNA.getByRole('button',{name:'Form',exact:true}).click()
+    const formChoices=archiveDNA.locator('.soc-lens')
+    await formChoices.waitFor()
+    await capture('history-archive-form')
+    assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'60 m')
+    assert.equal(await page.locator('.aero-dock a[href="/map?distance=60"]').count(),1)
+    assert.equal(await archiveDNA.locator('a[href*="distance=75"]').count(),0)
+    await formChoices.getByRole('button',{name:'50 m',exact:true}).click()
+    assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'50 m')
+    assert.equal(await page.locator('.aero-dock a[href="/map?distance=50"]').count(),1)
+    assert.equal(await archiveDNA.locator('a[href="/races?mode=solo&distance=50"]').count(),1)
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit.home.sprint')),'distance=60&mode=solo')
+    await page.evaluate(()=>sessionStorage.removeItem('runnit.home.sprint'))
+
     runs=[12345,12368].map((ms,i)=>({...training(2+i,100,ms),
       created_at:new Date(Date.now()-(i+1)*86400000).toISOString()}))
     await page.goto(origin+'/profile')

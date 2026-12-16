@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V283 · Outfits im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V284 · Archiv und Feldtests · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V283
+## Aktueller Prüfstand V284
+
+[Nach dem historischen Ergebnis in Runner DNA](review/v284-archive.webp). Die aktive Auswahl bleibt bei 60 m. Mehrere lokale Exporte desselben Ghost-Laufs mit identischem Zeitstempel und identischen Web-Messdaten können die Referenzstichprobe nicht mehr vergrößern. Reale U09/U10-Messungen stehen aus.
+
+## V283
 
 [Replay bei 30 von 60 Metern](review/v283-replay.webp). Im vergrößerten WebGL-Replay trägt die eigene Figur das im Konto lokal ausgewählte Oberteil mit passender Ärmellänge, Kapuze und Stoffgrafik. Jeweils links V282 und rechts V283. Das simulierte Duell mit zwei Konten lief im regulären Offline-Build. Die Aufnahme illustriert die Bewegung. Sie ist keine Rekonstruktion einer gemessenen Körperhaltung.
 

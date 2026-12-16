@@ -12,6 +12,7 @@ import { accountSprintProfile } from '../lib/accountSprintProfile';
 import { profilePerformance } from '../lib/profilePerformance';
 import { formatRaceTime, type RaceHistoryItem, type StoredGhostSession } from '../lib/runnerHistory';
 import { RECORDED_DISTANCES, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { sprintSelection } from '../street/ui/sprintSelection';
 import Runner from '../street/motion/Runner';
 import { writePref } from '../street/motion/settings';
 import { Crest, pinnedAward } from '../street/ui/Award';
@@ -76,7 +77,9 @@ export default function AccountDNA({userId,name,sessionSignal}:Props) {
 function PrivateDNA({userId,name,sessionSignal}:Props) {
   const [query,update] = useSearchParams();
   const tab = tabs.find(([key])=>key===query.get('tab'))?.[0] ?? 'dna';
-  const distance = SPRINT_DISTANCES.find(d=>String(d)===query.get('distance')) ?? 100;
+  // Archive links omit distance. Use the same active sprint as the dock
+  // until the runner selects a distance explicitly in this view.
+  const {distance} = sprintSelection(query.toString());
   const {races,ghostSessions,now,loading,error,refresh} = useRunnerHistory(userId, false, sessionSignal);
   const [notice,notify] = useState('');
   const profile = useMemo(()=>!loading && !error ? accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal) : null,

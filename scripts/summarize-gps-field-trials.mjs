@@ -1,6 +1,7 @@
 // Offline descriptive evaluation only. No network, database, coordinates or ranking writes.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { isLocalRhythmDiagnostic } from '../src/lib/rhythmRaceDiagnostic.ts';
 
 import { SPRINT_DISTANCES as distances } from '../src/lib/sprintDistance.ts';
@@ -77,6 +78,22 @@ const ghostKeys = new Set([
   'motion_gaps','max_speed_mps','motion_permission','interrupted','recorded_at',
   'diagnostics','native_diagnostic_pending','native_diagnostic','native_orientation_trace','gps','motion','rhythm_diagnostic'
 ]);
+
+// Build 951 and later freeze recorded_at at the terminal event. Re-exporting
+// after the bridge replies can add native evidence and reorder JSON keys.
+// Compare the Web capture only on an exact timestamp match. Parallel devices
+// can finish in the same millisecond with distinct samples. Never infer an
+// identity for older reports without the producer's precise timestamp.
+function checkGhostCapture(captures, report) {
+  const stamp=report.recorded_at;
+  if(typeof stamp!=='string' || stamp.length!==24 || !Number.isFinite(Date.parse(stamp)) ||
+     new Date(stamp).toISOString()!==stamp)return;
+  const {native_diagnostic_pending,native_diagnostic,native_orientation_trace,...web}=report;
+  const previous=captures.get(stamp) ?? [];
+  requireThat(!previous.some(other=>isDeepStrictEqual(other,web)), 'Repeated Ghost capture');
+  previous.push(web);
+  captures.set(stamp,previous);
+}
 
 function validateGhostReport(report, distance, referenceSeconds) {
   requireThat(report && typeof report === 'object' && !Array.isArray(report) &&
@@ -280,6 +297,7 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
     'Record 30–50 preplanned trial slots');
   const withPerformance = (ghost || duel) && trials.some(t=>t && Object.hasOwn(t,'referencePerformance'));
   const seen = new Set();
+  const ghostCaptures = new Map();
   // Legacy manifests are evaluated separately, never pooled with 60 m.
   const archived = trials.some(trial => trial?.distanceMeters === 75);
   const planDistances = archived ? [50, 75, 100] : distances;
@@ -323,6 +341,7 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
     requireThat(trial.outcome === 'report', 'Invalid trial outcome');
     const result = ghost ? validateGhostReport(trial.report, group.distance, trial.referenceSeconds) :
       duel ? validateDuelReport(trial.report, group.distance, trial.referenceSeconds) : validateReport(trial.report, group.distance);
+    if (ghost) checkGhostCapture(ghostCaptures, trial.report);
     group.attempted++;
     if(referencePerformance){
       const errors=performanceErrors(trial.report,mode,referencePerformance,result);

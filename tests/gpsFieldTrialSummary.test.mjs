@@ -155,6 +155,57 @@ function ghostReport(distance,elapsed=10000) {
   native_diagnostic_pending:false,native_diagnostic:{sprint:{finishMs:1}},gps:[],motion:[]
  };
 }
+test('one Ghost cannot fill two trial slots by exporting before and after the native reply',()=>{
+ for(const distance of [50,60,75,100]){
+  const trials=ghostPlan();
+  if(distance===75)for(const slot of trials)if(slot.distanceMeters===60)slot.distanceMeters=75;
+  const [first,second]=trials.filter(t=>t.distanceMeters===distance);
+  const early={...ghostReport(distance),recorded_at:'2026-01-03T11:15:17.431Z',
+   native_diagnostic_pending:true,native_diagnostic:null,native_orientation_trace:null,
+   gps:[{t_ms:1000,east_m:1.04,north_m:2.81}],motion:[{t_ms:23,magnitude:4.05}]};
+  attach(first,early);first.referenceSeconds=10;
+  attach(second,structuredClone(early));second.referenceSeconds=11;
+  const reject=()=>assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+  reject();
+  const late=Object.fromEntries(Object.entries(structuredClone(early)).reverse());
+  late.gps=[{north_m:2.81,east_m:1.04,t_ms:1000}];
+  late.native_diagnostic_pending=false;
+  late.native_diagnostic={status:'completed',sprint:{targetM:distance}};
+  late.native_orientation_trace=nativeOrientationTrace();
+  attach(second,late);
+  reject();
+  // A failed attempt still belongs in the plan after removing the wrong file.
+  second.outcome='failed-invalid-export';second.report=null;
+  const result=summarizeFieldTrials(trials,'ghost');
+  assert.equal(result.coverage.attempted,2);
+  assert.equal(result.coverage.timedWithReference,1);
+  assert.equal(result.distances.find(g=>g.distance===distance).invalidExport,1);
+  assert.doesNotMatch(JSON.stringify(result),/recorded_at|2026-01-03|east_m|north_m|magnitude/);
+ }
+});
+
+test('parallel Ghost captures, adjacent timestamps and older unlabelled exports stay independent',()=>{
+ const trials=ghostPlan();
+ const capture={...ghostReport(50),recorded_at:'2026-01-03T11:15:17.431Z',
+  gps:[{t_ms:1000,east_m:1.04}],motion:[{t_ms:23,magnitude:4.05}]};
+ const older=ghostReport(50);
+ delete older.recorded_at;
+ const reports=[capture,
+  {...capture,gps:[{t_ms:1000,east_m:1.05}]},
+  {...capture,motion:[{t_ms:24,magnitude:4.05}]},
+  {...capture,recorded_at:'2026-01-03T11:15:17.432Z'},
+  older,structuredClone(older)];
+ for(const [index,report] of reports.entries()){
+  attach(trials[index],report);
+  trials[index].referenceSeconds=10;
+ }
+ const result=summarizeFieldTrials(trials,'ghost');
+ assert.equal(result.coverage.timedWithReference,reports.length);
+ assert.doesNotMatch(JSON.stringify(result),/recorded_at|2026-01-03|east_m|magnitude/);
+ attach(trials[6],structuredClone(reports[1]));
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+});
+
 test('Ghost uses the same error distribution in seconds without mixing native measurements or browser trials',()=>{
  const trials=ghostPlan(),browser=plan();
  for(const [i,t] of trials.entries()){
@@ -368,15 +419,37 @@ function browserExport(state,referenceValue){
   comparison:compareWithReferenceSeconds(report,referenceValue),referenceValue,
  });
 }
-function ghostExport(state){
+function ghostExport(state,native=null,recordedAt='local-test'){
  const finished=state.finishTimestampMs!==null;
  const summary=ghostSummary(state,0,0,0,'unavailable',false,finished);
  return exportedObject('src/screens/GhostRunScreen.tsx','const exportJson =','const report = {',{
-  summary,state,terminal:{recordedAt:'local-test'},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
+  summary,state,terminal:{recordedAt},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
   gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:null},motionTraceRef:{current:[]},
-  nativeTerminal:{current:null},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
+  nativeTerminal:{current:native},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
  });
 }
+test('the same screen capture exported before and after the native reply fills only one trial',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(50,start,syntheticPoint(0,start));
+ for(let step=1;step<=11;step++){
+   const stamp=start+step*1000;
+   duel=advanceDuelGpsMeasurement(duel,syntheticPoint(step*5,stamp),stamp);
+ }
+ const state=duel.sprint;
+ assert.notEqual(state.finishTimestampMs,null);
+ const recordedAt=new Date(state.finishTimestampMs).toISOString();
+ const first=ghostExport(state,{pending:true},recordedAt);
+ const last=ghostExport(state,{pending:false,report:{status:'completed',elapsedMs:11000,
+   sprint:{targetM:50,startOffsetMs:0,finishMs:10000,distanceM:50,accepted:10}}},recordedAt);
+ assert.equal(first.native_diagnostic_pending,true);
+ assert.equal(first.native_diagnostic,null);
+ assert.equal(last.native_diagnostic_pending,false);
+ assert.equal(last.native_diagnostic.sprint.finishMs,10000);
+ const trials=ghostPlan();
+ attach(trials[0],first);trials[0].referenceSeconds=10;
+ attach(trials[1],last);trials[1].referenceSeconds=10;
+ assert.throws(()=>summarizeFieldTrials(trials,'ghost'),{message:'Repeated Ghost capture'});
+});
 test('real screen export projections and duel helper are accepted for all distances, including silent GPS gaps',()=>{
  const start=1700000000000;
  const manifests={browser:plan(),ghost:ghostPlan(),duel:ghostPlan()};

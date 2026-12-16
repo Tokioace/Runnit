@@ -78,6 +78,31 @@ test('Form uses ten newest selected finishes in time order and keeps millisecond
   assert.doesNotMatch(history,/distance=75/);
 });
 
+test('DNA keeps the active sprint from Home across archive and Form without saving a new choice',async t=>{
+  const {rememberSprint}=await import('../src/street/ui/sprintSelection.ts');
+  t.after(()=>rememberSprint(''));
+  const archive={ghostSessions:[solo('archived',0,12340,75,12)]};
+  for(const distance of [50,60,100]){
+    rememberSprint('distance='+distance+'&mode=ghost');
+    const history=render('tab=history',archive);
+    assert.match(history,/75 m · Archiv/);
+    assert.ok(history.includes('distance='+distance+'&amp;from=dna&amp;tab=history'));
+    const form=render('tab=form',archive);
+    assert.ok(form.includes('aria-pressed="true">'+distance+' m</button>'));
+    assert.ok(form.includes('href="/races?mode=solo&amp;distance='+distance+'"'));
+    assert.doesNotMatch(form,/distance=75|75 m · Letzte|43,2 km\/h/);
+    const explicit=distance===50?60:50;
+    assert.ok(render('tab=form&distance='+explicit,archive).includes(explicit+' m · Letzte 28 Tage'));
+    assert.ok(render('tab=form',archive).includes(distance+' m · Letzte 28 Tage'));
+  }
+  rememberSprint('distance=75');
+  for(const query of ['tab=form','tab=form&distance=75']){
+    const form=render(query,archive);
+    assert.match(form,/mode=solo&amp;distance=100/);
+    assert.doesNotMatch(form,/distance=75/);
+  }
+});
+
 test('Only earned medals can be pinned, and the choice stays local to the account',t=>{
   const memory=new Map();
   const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
