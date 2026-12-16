@@ -170,3 +170,7 @@ Der bisherige Schnitt schließt den Bund an der Hüfte. Weniger Punkte an den H�
 Die [neue Anatomie](athlete-models.md) ist im vorhandenen Studio-Renderer über „Meine Looks“ erreichbar. Der Abruf ist auf die ausgewählte Figur begrenzt und wird beim Wechsel abgebrochen. Ein gemeinsamer Canvas bleibt bis zum Schließen oder bis zu einem erneuten Versuch erhalten. Bei Ausfall des Grafik-Kontexts oder der Texturen steht die Rückkehr in den Creator zur Verfügung. Kamera und Materialwahl werden unabhängig von der eigenen Figur gehalten.
 
 Zu prüfen bleiben die Tiefe der Mundwinkel, die Textur an den Augen, der Übergang vom Nacken in die Schulter, die Distanz der Zöpfe zum Rücken und das Gewicht der Silhouette in Bewegung.
+
+## V304 · Geschlossene Beinabschlüsse
+
+[Vorher und nachher](review/v304-shorts.webp) aus vier Blickrichtungen. Die Ärmelgrenze wird im Hüftbereich ausgeblendet. Die Höhe der Hosenbeine wird ausschließlich am Saum geschnitten. Der [Vergleich der Körper](review/v304-anatomy.webp) verwendet die korrigierten Oberflächen. Der [Offline-Bau](../scripts/athletes/README.md) liefert mit den dokumentierten Quellen die gleichen Bytes wie die Dateien in der App.

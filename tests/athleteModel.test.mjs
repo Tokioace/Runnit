@@ -24,6 +24,48 @@ for(const [id,name] of ['zak','zoe'].entries()){
     }
     assert.ok(Math.abs(Math.max(...ys)-(id?170:180))<.1)
   })
+  test(name+' has a continuous hem around each thigh with no open side cut',()=>{
+    const {vertices:v,indices:f}=athleteModel(bytes,id)
+    const edges=new Map()
+    for(let i=0;i<f.length;i+=3){
+      if(v[12*f[i]+11]!==12)continue
+      for(let k=0;k<3;k++){
+        const a=f[i+k],b=f[i+(k+1)%3]
+        const key=Math.min(a,b)*65536+Math.max(a,b)
+        edges.set(key,(edges.get(key)??0)+1)
+      }
+    }
+    // Boundary edges in the lower kit are allowed only on the hem plane.
+    const hem=new Map()
+    for(const [key,uses] of edges){
+      assert.ok(uses<=2)
+      if(uses!==1)continue
+      const a=Math.floor(key/65536),b=key%65536
+      if(Math.min(v[a*12+7],v[b*12+7])>=105)continue
+      for(const i of [a,b]){
+        assert.ok(Math.abs(v[12*i+7]-69.4)<.01,'open side above the hem')
+        if(!hem.has(i))hem.set(i,[])
+        hem.get(i).push(i===a?b:a)
+      }
+    }
+    const loops=[]
+    while(hem.size){
+      const start=hem.keys().next().value
+      const sign=Math.sign(v[start*12])
+      let prev=-1,current=start
+      do{
+        assert.equal(Math.sign(v[current*12]),sign)
+        const next=hem.get(current)
+        assert.equal(next?.length,2)
+        hem.delete(current)
+        const neighbor=next.find(i=>i!==prev)
+        prev=current
+        current=neighbor
+      }while(current!==start)
+      loops.push(sign)
+    }
+    assert.deepEqual(loops.sort(),[-1,1])
+  })
   test(name+' fits the full body and face throughout a turn on short and tall devices',()=>{
     const {vertices:v}=athleteModel(bytes,id)
     for(const portrait of [true,false])for(const aspect of [.5,1.6])for(let step=0;step<48;step++){
@@ -31,7 +73,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
       const {x,y,width,height,distance}=athleteLens(id,portrait,yaw,aspect)
       let extent=0
       for(let i=0;i<v.length;i+=12){
-        if(portrait&&v[i+1]<y-10)continue
+        if(portrait&&v[i+1]<(id?145:155))continue
         const scale=distance/(distance-cos*v[i+2]+sin*v[i])
         extent=Math.max(extent,2*scale*Math.max(Math.abs(cos*v[i]+sin*v[i+2]-x)/width,Math.abs(v[i+1]-y)/height))
       }

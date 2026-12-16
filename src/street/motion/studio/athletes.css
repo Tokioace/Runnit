@@ -17,10 +17,18 @@
 .athlete-scene {
   --light:#29bdff99;
   position:relative;min-width:0;height:100%;overflow:hidden;border-radius:20px;
-  background:radial-gradient(ellipse at 50% 37%,var(--light),transparent 69%),
-    linear-gradient(#01152ac9,#07225355 74%,#06163e8c),url('/street/locker.webp') center/cover;
+  background:#01152a;
   box-shadow:inset 0 1px 3px #a5e9ff,inset 0 -4px 8px #020d37;
 }
+/* The platform centre is at 84% of the room. Match it to the shoe plane,
+   accounting for the separate 24px gesture hint on every aspect ratio. */
+.athlete-scene::before {
+  content:"";position:absolute;inset:0 0 calc(27px - 12%);pointer-events:none;
+  background:radial-gradient(ellipse 29% 3% at 50% 84%,var(--contact,#000927df),transparent),
+    radial-gradient(ellipse at 50% 37%,var(--light),transparent 69%),
+    linear-gradient(#01152ac9,#07225355 74%,#06163e8c),url('/street/locker.webp') center 84%/cover;
+}
+.athlete-scene[data-portrait] {--contact:transparent}
 .athlete-scene[data-model="1"] {--light:#d44aa3a6}
 .athlete-scene canvas {position:absolute;inset:0 0 24px;width:100%;height:calc(100% - 24px);touch-action:none;cursor:grab}
 .athlete-scene canvas:active {cursor:grabbing}

@@ -80,7 +80,7 @@ export default function Athletes({back,close}:Props){
       <h2 className="aero-title">Athleten in 3D</h2>
       <button className="kit-glass" aria-label="Schließen" onClick={close}><X/></button>
     </div>
-    <div className="athlete-scene" data-model={model}>
+    <div className="athlete-scene" data-model={model} data-portrait={portrait||undefined}>
       <canvas key={attempt} ref={canvas} tabIndex={status==='ready'?0:-1} role="img"
         aria-label={names[model]+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden. Pos1 für die Vorderansicht.'}
         style={{visibility:status==='ready'?'visible':'hidden'}}

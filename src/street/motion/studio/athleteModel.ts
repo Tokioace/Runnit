@@ -34,5 +34,7 @@ export function athleteModel(data:ArrayBuffer,id:0|1):Model{
 export function athleteLens(id:0|1,portrait:boolean,yaw:number,aspect:number){
   const side=id&&portrait?Math.sin(yaw):0;
   const height=portrait?Math.max(52,(46+8*Math.abs(side))/aspect):Math.max(id?189:198,82/aspect);
-  return {x:-5*side,y:portrait?(id?155:165):(id?86:91),height,width:height*aspect,distance:portrait?160:508};
+  // Keep the crown near the upper edge even on a tall portrait canvas.
+  const y=portrait?(id?155:165)-Math.min(12,(height-52)*.43):(id?86:91);
+  return {x:-5*side,y,height,width:height*aspect,distance:portrait?160:508};
 }

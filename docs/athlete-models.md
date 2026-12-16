@@ -1,6 +1,6 @@
 # Anatomiestudie für Zak und Zoe
 
-[Vergleich vorher und nachher](review/v303-anatomy.webp) und [Porträts ohne Visier](review/v303-faces.webp). Lokale Aufnahmen des WebGL-Modells über Mesa mit neutralem Hintergrund. Die frühere Figur trägt einen Hoodie, die neue ein anliegendes Laufset. Kleidung und Haltung sind deshalb kein kontrollierter Vergleich. Für beide wurde dieselbe Kameraperspektive genutzt. Die Beleuchtung bei den Augen wurde nach dem ersten Körpervergleich angepasst.
+[Vergleich vorher und nachher](review/v304-anatomy.webp) und [Porträts ohne Visier](review/v303-faces.webp). Lokale Aufnahmen des WebGL-Modells über Mesa mit neutralem Hintergrund. Die frühere Figur trägt einen Hoodie, die neue ein anliegendes Laufset. Kleidung und Haltung sind deshalb kein kontrollierter Vergleich. Für beide wurde dieselbe Kameraperspektive genutzt.
 
 ## In der App
 
@@ -30,7 +30,13 @@ Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf m
 
 | Modell | Punkte | Dreiecke | Bytes |
 | --- | ---: | ---: | ---: |
-| Zak | 27.739 | 47.416 | 950.248 |
-| Zoe | 26.715 | 46.414 | 919.660 |
+| Zak | 27.719 | 47.404 | 949.696 |
+| Zoe | 26.697 | 46.414 | 919.228 |
 
 `node tests/athleteModel.test.mjs` prüft u. a. beschädigte Dateien, Dreiecke, Visierbereich und 48 Winkel in beiden Ausschnitten und zwei Bildschirmformaten. Die separate Browserprüfung wechselt die Modelle, entfernt das Visier im Porträt, prüft Bedienelemente, unterbricht den Galerie-Kontext und vergleicht die gespeicherten Daten. Sichtprüfung und iPhone-Prüfung bleiben eigenständige Schritte.
+
+## Reproduktion ab V304
+
+Das [Offline-Werkzeug](../scripts/athletes/README.md) baut beide bekleideten Oberflächen aus den angegebenen Ausgangsdateien und den vorhandenen Studio-Teilen. Die sieben Eingaben werden vorab anhand ihrer SHA-256-Werte geprüft. Für eine unveränderte Wiederholung die zur jeweiligen Revision gehörenden Studio-Teile verwenden.
+
+[Seitennähte vor und nach der Korrektur](review/v304-shorts.webp). Der Ärmelschnitt wirkte zuvor auf die seitlich breitesten Stellen der Shorts. Die begrenzenden Kanten an den Beinen müssen jetzt genau zwei geschlossene Ringe im Stoffkoordinatensystem bilden. Die Positionsprüfung erfolgt vor der Anpassung an die jeweilige Körpergröße.

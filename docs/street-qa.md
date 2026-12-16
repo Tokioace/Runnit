@@ -1015,3 +1015,11 @@ Sechs grüne GitHub-Läufe für V301, darunter [Browser und Modellpaket](https:/
 V302 bei `0db085c6` bestand sechs GitHub-Läufe einschließlich [Browser und Laufexport](https://github.com/Tokioace/Runnit/actions/runs/49923599207). Blender importierte vier statische und vier bewegliche Modelle aus dem geprüften Artefakt. Zak mit 96 Knochen und 23.941 Punkten sowie Zoe mit 106 Knochen und 24.169 Punkten bestanden jeweils 31 Prüfposen. Dies betrifft weiterhin die bisherigen Sprintfiguren.
 
 V303 lokal mit 2.245 Tests aus 386 Dateien, 46 iOS-Projektprüfungen, zehn paketierten API-Fällen, TypeScript und beiden Web-Builds erfolgreich. Die Modelle sind in der vorbereiteten Webausgabe bytegleich. Die [Anatomieprüfung](athlete-models.md) in Mesa und die Chromium-Aufnahmen werden getrennt bewertet. Noch kein Nachweis für ein physisches iPhone.
+
+## V304 · Saum und Ausrichtung
+
+V303 (`19758210`) mit sechs grünen GitHub-Läufen. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49924942566) prüfte beide Modelle, Visier, Porträt, Tastaturdrehung, Kontextverlust und die Rückkehr ohne Veränderung der gespeicherten Looks. Die [Browserbilder](review/v303-app.webp) zeigten viel Raum über dem Kopf und die je nach Bildschirmhöhe versetzte Bühne. V304 richtet die Oberfläche am Fußpunkt aus und verschiebt die Kamera bei hohen Porträtformaten.
+
+Der neue Kantentest schlug mit den beiden ursprünglichen Modellen an. Mit der an die Hüfte angepassten Schnittgrenze bilden die offenen Stoffkanten unter der Taille pro Figur zwei geschlossene Ringe auf der Saumhöhe. Der [Vergleich aus vier Winkeln](review/v304-shorts.webp) prüft auch die Flächen hinter den Händen. Die aus den sieben geprüften Eingaben und dem lokalen Studio erzeugten Binärdateien stimmten in zwei unabhängigen Durchläufen byteweise überein.
+
+Der lokale Abschluss umfasst TypeScript, das reguläre iOS-Webpaket, den Street-Build, 2.247 Tests aus 386 Dateien, 46 iOS-Projektprüfungen und zehn API-Fälle. Vite weist weiterhin auf JavaScript-Pakete über 500 kB hin. Dies ist keine Messung der iPhone-Ladezeit.
