@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronRight, Flag, Footprints, List, Map as MapIcon, MapPin, Swords, Users } from 'lucide-react';
+import { TriangleAlert, ArrowLeft, Check, ChevronRight, Flag, Footprints, List, Map as MapIcon, MapPin, Swords, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { mapHeadingForCamera, type MapCameraScope } from '../../lib/mapHeadingScope';
 import OpenEventCountdown from './OpenEventCountdown';
@@ -31,6 +31,8 @@ type Props = {
   onJoin: (id: string) => void;
   onCancel: (id: string) => void;
   loading: boolean;
+  retryDiscovery?: () => void;
+  retryHosted?: () => void;
   live?: boolean;
   privatePeer?: string;
   conflicting?: boolean;
@@ -77,9 +79,12 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
   );
 }
 export default function ArcadeMapChrome({
-  street=preview, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, live = false, privatePeer, invited, conflicting,
+  street=preview, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, retryDiscovery, retryHosted, live = false, privatePeer, invited, conflicting,
 }: Props) {
   // Never reorder the list on an event tap: that moves the reader's scroll position.
+  const discoveryError = retryDiscovery && retryHosted ? 'Eigene Rennen und Rennen in deiner Nähe konnten nicht geladen werden.'
+    : retryHosted ? 'Deine eigenen offenen Rennen konnten nicht aktualisiert werden.'
+    : retryDiscovery ? 'Rennen in deiner Nähe konnten nicht geladen werden.' : '';
   const ownIndex = street ? entries.findIndex(entry => entry.isOwn) : -1;
   const orderedEntries = entries.length > 1 && ownIndex > 0
     ? [entries[ownIndex], ...entries.filter((_,index) => index !== ownIndex)]
@@ -101,20 +106,31 @@ export default function ArcadeMapChrome({
         </div>
         <div role="group" aria-label="Kartenansicht wählen" className="runnit-arcade-map-switch">
           <button type="button" aria-pressed={view === 'map'} onClick={() => onViewChange('map')} className={view === 'map' ? 'is-active' : ''}><MapIcon aria-hidden="true" /> KARTE</button>
-          <button type="button" aria-pressed={view === 'list'} onClick={() => onViewChange('list')} className={view === 'list' ? 'is-active' : ''}><List aria-hidden="true" /> LISTE</button>
+          <button type="button" aria-describedby={discoveryError ? 'map-feed-error' : undefined} aria-pressed={view === 'list'} onClick={() => onViewChange('list')} className={view === 'list' ? 'is-active' : ''}>{discoveryError
+            ? <TriangleAlert className="st-feed-warning" aria-hidden="true" />
+            : <List aria-hidden="true" />} LISTE</button>
         </div>
       </header>
 
+      {view === 'map' && discoveryError && <p className="sr-only" role="status" id="map-feed-error">{discoveryError} Öffne die Liste, um es erneut zu versuchen.</p>}
       {view === 'list' && (
         <section aria-label="Rennen als Liste" className="runnit-arcade-map-list">
-          <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> {conflicting?'DEIN AKTIVES DUELL':privatePeer?'EURE VERABREDUNG':'OFFENE HERAUSFORDERUNGEN'} <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{entries.length} angezeigt</small></div>
+          <div className="runnit-arcade-map-list-heading"><Flag aria-hidden="true" /> {conflicting?'DEIN AKTIVES DUELL':privatePeer?'EURE VERABREDUNG':'OFFENE HERAUSFORDERUNGEN'} <small>{live && <span className="runnit-arcade-live-dot" aria-label="Live-Aktualisierung aktiv">LIVE</span>}{discoveryError ? 'Ladefehler' : entries.length + ' angezeigt'}</small></div>
           {!street && <p className="runnit-arcade-map-list-hint">Neues Rennen? Halte einen Punkt innerhalb deines 500-m-Radars in der Karte gedrückt.</p>}
           {!street && <Link to="/sprint-lab"  className="runnit-arcade-map-lab-link">Renn-Grafik testen · Nur Simulation <ChevronRight aria-hidden="true" /></Link>}
-          {loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden erstmalig geladen …</p>}
-          {!loading && entries.length === 0 && (
+          {discoveryError && (
+            <div className={entries.length ? 'st-feed-retry' : 'runnit-arcade-map-empty'}>
+              <p role="status" id="map-feed-error">{discoveryError}{entries.length > 0 && ' Die angezeigten Rennen können veraltet sein.'}</p>
+              <button type="button" className="aero-cta" disabled={loading} onClick={() => { retryHosted?.(); retryDiscovery?.(); }}>
+                {loading ? 'Suche läuft …' : 'Rennen erneut suchen'}
+              </button>
+            </div>
+          )}
+          {!discoveryError && loading && entries.length === 0 && <p className="runnit-arcade-map-list-hint" role="status">Rennen werden geladen …</p>}
+          {!discoveryError && !loading && entries.length === 0 && (
             <div className="runnit-arcade-map-empty">
               <Footprints aria-hidden="true" />
-              <h2>{invited?'DUELL AUSSTEHEND':'NOCH KEINE RENNEN'}</h2>
+              <h2>{invited?'DUELL AUSSTEHEND':street && !hasGps?'STANDORT FEHLT':'NOCH KEINE RENNEN'}</h2>
               {street ? <>
                 <p>{invited?'Auf der Karte GPS aktivieren. Der Startpunkt erscheint im Umkreis von 5 km, sobald die Einladung aktiv ist.':hasGps?'Wähle auf der Karte einen Startpunkt im Umkreis von 500 m.':'Öffne die Karte und aktiviere GPS für dein eigenes Duell.'}</p>
                 <button type="button" className="aero-cta" onClick={()=>onViewChange('map')}><MapPin size={18}/> Zur Karte</button>

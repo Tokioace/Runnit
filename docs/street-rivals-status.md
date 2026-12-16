@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V277 · Konto und Zielvergleich · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V278 · Karte und Duellsuche · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V277
+## Aktueller Prüfstand V278
+
+[Duellsuche vorher und nachher](review/v278-map.webp). Die Karte unterscheidet fehlenden Standort, fehlgeschlagene Suche und bestätigte leere Liste. Die letzte bestätigte Liste bleibt bei Ausfall sichtbar und trägt einen Hinweis. Auch alte Direktlinks öffnen die reguläre Karte. Eine stadtbezogene Rangliste benötigt eine bestätigte Stadt. Derzeit liefert der Einstieg keine, daher führt der Link zur globalen Rangliste.
+
+## V277
 
 [Kontobereich vor und nach dem Upgrade der Oberfläche](review/v277-account.webp). Der Bereich zeigt das Outfit des aktiven Kontos von diesem Gerät. Profilbild und Schuhdaten bleiben getrennt. Das Querformat nutzt zwei Spalten. Die Freigabe zur Rangliste wird beim Öffnen geprüft. Das Duell zeigt zwei vorliegende Zeiten bereits während des Wartens in derselben Genauigkeit wie im bestätigten Vergleich. Die Platzierung erfordert weiterhin die Bestätigung.
 

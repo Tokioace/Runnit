@@ -129,6 +129,60 @@ export async function captureMapStates(page,origin,capture,factory) {
     await button('Rennen-Dialog schließen').click()
     await host.waitFor({state:'hidden'})
     await choose.waitFor()
+    if(!factory){
+      // Old bookmarks must use the same Street map and privacy rules.
+      // Leave the archived V172 comparison and its sensor sequence intact.
+      const active=page.locator('[data-street-map] .aero-dock a[aria-current=page]')
+      for(const [suffix,meters] of [['',50],['&distance=60',60]]){
+        await page.goto(origin+'/map?classic=1'+suffix,{waitUntil:'domcontentloaded'})
+        await status('GPS nicht verfügbar')
+        assert.equal(await active.getAttribute('aria-label'),'Karte')
+        assert.equal(await active.getAttribute('href'),'/map?distance='+meters)
+        assert.equal(await page.locator('.st-map-preview').getAttribute('href'),'/demo?distance='+meters+'&view=stadium')
+        assert.equal(await marker.count(),0)
+        assert.equal(await choose.count(),0)
+        if(!suffix)await capture('map-classic-denied')
+      }
+      await button('LISTE').click()
+      await status('STANDORT FEHLT')
+      await button('Zur Karte').click()
+      const feed=backend+'/rest/v1/rpc/get_duels_nearby'
+      const unavailable=route=>route.fulfill({status:503,json:{message:'Offline fixture'}})
+      const own=url=>url.origin===backend && url.pathname==='/rest/v1/duels' &&
+        url.searchParams.get('status')==='eq.open' && url.searchParams.has('host_user_id')
+      await page.route(feed,unavailable)
+      await page.route(own,unavailable)
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await fix(4)
+      await button('Standort erneut prüfen').click()
+      await status('GPS ± 4 m')
+      await choose.waitFor()
+      assert.equal(await active.getAttribute('href'),'/map?distance=60')
+      await page.locator('.st-feed-warning').waitFor()
+      await page.locator('#map-feed-error').filter({hasText:'Eigene Rennen und Rennen in deiner Nähe'}).waitFor({state:'attached'})
+      await capture('map-classic-ready')
+      await button('LISTE').click()
+      await button('Rennen erneut suchen').waitFor()
+      assert.equal(await page.getByText('NOCH KEINE RENNEN').count(),0)
+      await capture('map-retry')
+      await page.unroute(own,unavailable)
+      const rechecked=page.waitForResponse(response=>own(new URL(response.url())) && response.ok())
+      await button('Rennen erneut suchen').click()
+      await rechecked
+      await status('Rennen in deiner Nähe konnten nicht geladen werden.')
+      await page.unroute(feed,unavailable)
+      const retried=page.waitForResponse(response=>response.url()===feed && response.ok())
+      await button('Rennen erneut suchen').click()
+      await retried
+      await status('NOCH KEINE RENNEN')
+      assert.equal(await page.locator('.st-feed-warning').count(),0)
+      await button('Zur Karte').click()
+      await choose.click()
+      await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+      assert.equal(await options.locator('[aria-pressed=true] strong').textContent(),'60')
+      await button('Rennen-Dialog schließen').click()
+      await host.waitFor({state:'hidden'})
+    }
     assert.deepEqual(mutations,[],'Map selection or dismissal must not write a duel')
   } finally {
     page.off('request',guard)
@@ -176,7 +230,10 @@ async function main(){
             nearby++
             return route.fulfill({json:[]})
           }
-          if(path==='/rest/v1/rpc/get_top_ghost_runs')return route.fulfill({json:[]})
+          if(path==='/rest/v1/rpc/get_top_ghost_runs'){
+            lookups++
+            return route.fulfill({json:[]})
+          }
           if(path==='/rest/v1/rpc/duel_server_clock')return route.fulfill({json:Date.now()})
         }
       }
@@ -192,13 +249,24 @@ async function main(){
     page.setDefaultTimeout(15000)
     page.on('pageerror',err=>errors.push(err.name))
     const capture=async scene=>{
-      for(const [width,height] of [[390,844],[320,568]]){
+      const list=scene==='map-list'||scene==='map-retry'
+      const sizes=[[390,844],[320,568]]
+      if(list)sizes.push([844,390])
+      for(const [width,height] of sizes){
         await page.setViewportSize({width,height})
         await page.evaluate(async()=>{
           await document.fonts.ready
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(list){
+          const action=page.locator('.runnit-arcade-map-empty button')
+          await action.scrollIntoViewIfNeeded()
+          assert.ok(await action.evaluate(el=>{
+            const r=el.getBoundingClientRect()
+            return r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }),scene+' action obscured at '+width)
+        }
         await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
         assert.deepEqual(errors,[])
       }
@@ -207,7 +275,7 @@ async function main(){
     }
     try {
       await captureMapStates(page,origin,capture)
-      assert.equal(lookups,0,'Street map must not forward GPS or request IP geolocation')
+      assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
       await page.screenshot({path:resolve(output,'map-failure.png')}).catch(()=>{})

@@ -1,4 +1,5 @@
 import { cityMode } from '../city/mode'
+import { requestedSprint } from '../../lib/sprintDistance'
 import { sprintSelection, sprintMenuDistance, watchSprint } from './sprintSelection'
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { letsRace } from '../motion/announcer'
@@ -52,7 +53,9 @@ export default function Nav({userId,account=false,loading=false}:{userId?:string
   const { pathname, search, state } = useLocation();
   const reserved=pathname==='/map'&&new URLSearchParams(search).has('private');
   // Home changes its selection in place. Keep the link current without scrolling.
-  const distance = useSyncExternalStore(watchSprint, () => sprintSelection(
+  // An old map link with no valid distance opens at 50 m. Tapping the
+  // active tab must not silently replace that choice with a saved sprint.
+  const distance = useSyncExternalStore(watchSprint, () => pathname === '/map' ? requestedSprint(search) : sprintSelection(
     pathname === '/' || pathname === '/home' ? '' : search,
     pathname === '/races' ? sprintMenuDistance : undefined
   ).distance);

@@ -865,11 +865,11 @@ function DuelGpsSignal({ fix, problem, retry }: {
 }
 
 // Main Screen
-export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void }) {
+export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { auth: UseSupabaseUserReturn; plan?: SprintPlan; onRematch?:(draft:DuelRematch)=>void; confirmedCity?: string }) {
   const navigate = useNavigate();
-  // Presentation only. Keep the Supabase session, Realtime and GPS owners
-  // separate from the preview's local client and its demo/routing behavior.
-  const [streetRace] = useState(() => street || new URLSearchParams(window.location.search).get('classic') !== '1');
+  // Legacy links use the same presentation in place. Only the build mode
+  // controls the isolated preview's client and demo behavior.
+  const streetRace = true;
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
   const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } = useUserLocation(countdownDeadline !== null);
@@ -905,19 +905,19 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   const { user: authUser, signIn, signUp, signOut } = auth;
   const invited = Boolean(plan && plan.peer === authUser?.id);
 
-  // Neutral global overview when neither permission nor network IP lookup succeeds.
   // Do not suggest a real user location without a valid location fix.
   const defaultCenter = useMemo<Coordinates>(() => ({ lat: 22, lng: 0 }), []);
-  const [ipCoords, setIpCoords] = useState<Coordinates | null>(null);
   const [recenterTick, setRecenterTick] = useState(0);
-  const center = userCoords ?? ipCoords ?? defaultCenter;
-  const initialZoom = userCoords ? 14 : ipCoords ? 12 : 2;
+  const center = userCoords ?? defaultCenter;
+  const initialZoom = userCoords ? 14 : 2;
   // CARTO returns watermarked tiles without an API key (HTTP success), so
   // tileerror never fires. Use the OSM standard style for our small beta.
   const [tileRetryCount, setTileRetryCount] = useState(0);
   const [mapTilesUnavailable, setMapTilesUnavailable] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  // No city is supplied by the current routes. Never infer one from a link or the map camera.
+  const cityName = confirmedCity?.trim() || null;
   const [ghostOpen, setGhostOpen] = useState(false);
   const [hostOpen, setHostOpen] = useState(false);
   const [hostRecheck, setHostRecheck] = useState(0);
@@ -932,7 +932,6 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   }, [raceNotice]);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [cityName, setCityName] = useState<string | null>(null);
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [openRuns, setOpenRuns] = useState<OpenRun[]>([]);
@@ -977,6 +976,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
   const cancelHostedPendingRef = useRef(false);
   const [, setLoadingGhosts] = useState(false);
   const [loadingDuels, setLoadingDuels] = useState(false);
+  const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const discoveryLoadedRef = useRef(false);
   const [discoveryCoords, setDiscoveryCoords] = useState<(Coordinates & { lifetime?: AbortSignal }) | null>(null);
@@ -1500,9 +1500,14 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       setLoadingGhosts(false);
       return;
     }
+    if (!ghostOpen || !cityName) {
+      setPlayers([]);
+      setLoadingGhosts(false);
+      return;
+    }
     let isActive = true;
     const controller = new AbortController();
-    const city = cityName || 'Berlin';
+    const city = cityName;
     setPlayers([]);
     void (async () => {
       if (!isActive) return;
@@ -1547,80 +1552,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       isActive = false;
       controller.abort();
     };
-  }, [cityName, authUser?.id]);
-
-  // Approximate IP fallback is display-only, never GPS evidence.
-  useEffect(() => {
-    if (streetRace || userCoords || ipCoords || typeof window === 'undefined') return;
-    let cancelled = false;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const json = await withRequestDeadline(async signal => {
-          const res = await fetch('https://ipapi.co/json/', { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
-          if (!res.ok) throw new Error('IP lookup failed');
-          return await res.json();
-        }, 15000, controller.signal);
-        if (cancelled) return;
-        // Do not turn null, booleans or blank strings into zero coordinates.
-        const lat = typeof json?.latitude === 'number' || (typeof json?.latitude === 'string' && json.latitude.trim()) ? Number(json.latitude) : NaN;
-        const lng = typeof json?.longitude === 'number' || (typeof json?.longitude === 'string' && json.longitude.trim()) ? Number(json.longitude) : NaN;
-        if (validMapPoint({ lat, lng })) setIpCoords({ lat, lng });
-      } catch {
-        // Approximate location is optional.
-      }
-    })();
-    return () => { cancelled = true; controller.abort(); };
-  }, [Boolean(userCoords), Boolean(ipCoords)]);
-
-  // One city lookup for either location source. Keep the existing GPS throttle.
-  const lastGeocodeRef = useRef<{ lat: number; lng: number; source: 'gps' | 'ip'; at: number } | null>(null);
-  const cityCoords = streetRace ? null : userCoords ?? ipCoords;
-  const citySource = userCoords ? 'gps' : 'ip';
-  useEffect(() => {
-    if (!cityCoords) {
-      lastGeocodeRef.current = null;
-      setCityName(null);
-      return;
-    }
-    const { lat, lng } = cityCoords;
-    const previous = lastGeocodeRef.current;
-    const sameSource = previous?.source === citySource;
-    if (!sameSource) {
-      // A label from the other source must not survive a failed/retired lookup.
-      lastGeocodeRef.current = null;
-      setCityName(null);
-    }
-    if (previous && sameSource && citySource === 'gps') {
-      const distanceMoved = Math.hypot(lat - previous.lat, lng - previous.lng);
-      const timeElapsedMs = Date.now() - previous.at;
-      if (!(distanceMoved > 0.0045 || timeElapsedMs > 2 * 60 * 1000)) return;
-    }
-    let cancelled = false;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        // City display only: match the existing Photon lookup's three-decimal precision.
-        // Keep the original GPS coordinates for discovery, throttling and race measurement.
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat.toFixed(3))}&lon=${encodeURIComponent(lng.toFixed(3))}&zoom=10&addressdetails=1`;
-        const json = await withRequestDeadline(async signal => {
-          const res = await fetch(url, { headers: { Accept: 'application/json' }, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
-          if (!res.ok) throw new Error('Reverse geocoding failed');
-          return await res.json();
-        }, 15000, controller.signal);
-        if (cancelled) return;
-        const addr = json?.address;
-        const detected = [addr?.city, addr?.town, addr?.village, addr?.municipality, addr?.county, addr?.state]
-          .find(value => typeof value === 'string' && value.trim().length > 0);
-        setCityName(typeof detected === 'string' ? detected : null);
-      } catch {
-        if (!cancelled) setCityName(null);
-      } finally {
-        if (!cancelled) lastGeocodeRef.current = { lat, lng, source: citySource, at: Date.now() };
-      }
-    })();
-    return () => { cancelled = true; controller.abort(); };
-  }, [citySource, cityCoords?.lat, cityCoords?.lng]);
+  }, [authUser?.id, ghostOpen, cityName]);
 
   // GPS can update every second. Nearby discovery should not flicker or
   // reload for ordinary sensor drift; Realtime handles urgent race changes.
@@ -1663,6 +1595,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
     }, { once: true, signal: controller.signal });
     (async () => {
       if (!discoveryLoadedRef.current) setLoadingDuels(true);
+      let confirmed = false;
       try {
         const { data, error } = await getNearbyDuels(supabase, { userLocation: discoveryCoords, radiusKm: 5 }, controller.signal);
         if (!isActive || error || !Array.isArray(data)) return; // only a confirmed list may replace the feed
@@ -1714,6 +1647,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         }
 
         if (revision !== offerRevision.current) return;
+        confirmed = true;
         if (isActive && finishAccountRef.current === authUser.id) setOpenRuns(previous => retainRaceSnapshot(previous, reconcileOpenRaces(previous, mapped, authUser.id)
           .filter(run => !knownNonOpenRunIdsRef.current.has(run.id))));
       } catch {
@@ -1721,6 +1655,9 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
       } finally {
         if (nearbyFlight.current === controller.signal) nearbyFlight.current = null;
         if (isActive) {
+          if (revision === offerRevision.current && finishAccountRef.current === authUser.id) {
+            setDiscoveryFailed(!confirmed);
+          }
           discoveryLoadedRef.current = true;
           setLoadingDuels(false);
         }
@@ -2769,7 +2706,7 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         userCoords={userCoords}
         displayPin={provisional}
         pinWarning={oldPin ? displayedGps.issue === 'poor-accuracy' ? 'weak' : 'stale' : undefined}
-        ipCoords={ipCoords}
+        ipCoords={null}
         recenterTick={recenterTick}
         retryTick={tileRetryCount}
         view={arcadeMapView}
@@ -2803,11 +2740,6 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         onTilesError={() => setMapTilesUnavailable(true)}
       />
 
-      {arcadeMapView === 'list' && hostedDuelsLoadError && (
-        <p className="pointer-events-none absolute inset-x-4 bottom-36 z-[931] mx-auto max-w-sm rounded-lg border border-amber-300/30 bg-[#111827]/95 p-2 text-center text-xs text-amber-100">
-          Deine eigenen offenen Rennen konnten nicht aktualisiert werden. Bitte verbinde dich erneut.
-        </p>
-      )}
       {hotspotTestAvailable && arcadeMapView === 'map' && !hostOpen && (
         <section className={'runnit-hotspot-test-console' + (hotspotLabExpanded ? ' is-expanded' : '')}
           aria-label="Simulierter Community-Hotspot-Test">
@@ -2950,8 +2882,15 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         selectedId={selectedRunId}
         onJoin={joinArcadeRun}
         onCancel={cancelArcadeRun}
-        loading={loadingDuels && !discoveryLoadedRef.current}
-        live={realtimeConnected}
+        loading={loadingDuels}
+        retryHosted={hostedDuelsLoadError ? () => requestHostedDiscoveryRef.current?.() : undefined}
+        retryDiscovery={discoveryFailed && authUser && discoveryCoords && !discoveryCoords.lifetime?.aborted
+          ? () => {
+            if (loadingDuels || discoveryCoords.lifetime?.aborted) return;
+            setLoadingDuels(true);
+            setDiscoveryRefreshTick(tick => tick + 1);
+          } : undefined}
+        live={realtimeConnected && !discoveryFailed && !hostedDuelsLoadError}
       />
 
       {/* Map-only controls must not float over scrollable race cards. */}
@@ -3183,22 +3122,19 @@ export default function MapScreen({ auth, plan, onRematch }: { auth: UseSupabase
         </div>
       )}
 
-      {/* New Bottom Sheet for Leaderboards */}
-      <BottomSheet 
-        open={ghostOpen} 
-        onClose={() => setGhostOpen(false)} 
-        title={cityName || 'Leaderboard'}
-      >
-        <LeaderboardSheet 
-          city={cityName || 'Your City'} 
+      <BottomSheet open={ghostOpen} onClose={() => setGhostOpen(false)} title={cityName || 'Rangliste'}>
+        {authUser && cityName ? <LeaderboardSheet
+          city={cityName}
           entries={players.map(p => ({
             rank: p.rank,
             name: p.username,
             time: `${p.bestTimeSeconds.toFixed(2)}s`,
             distance: `${p.distanceMeters}m`,
             source: p.source
-          }))} 
-        />
+          }))}
+        /> : <Link className="aero-cta" to={'/leaderboard?distance='+(plan?.distance ?? requestedSprint(window.location.search))}>
+          Globale Rangliste öffnen
+        </Link>}
       </BottomSheet>
 
       {cancelConfirmation && (

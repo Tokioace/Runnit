@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('optional map ghost read retires prior city and account, and handles transport failure', async()=>{
  const src=read('src/screens/MapScreen.tsx');
- const start=src.indexOf('  // Normal map renders only verified activity.'),end=src.indexOf('  // Approximate IP fallback',start);
+ const start=src.indexOf('  // Normal map renders only verified activity.'),end=src.indexOf('  // GPS can update every second.',start);
  assert.ok(start>=0&&end>start);
  const body=src.slice(start,end).replace('let newPlayers: Player[]','let newPlayers').replace('(r: any, idx: number)','(r, idx)').replace('const username: string','const username').replace('} as Player;','};');
  const db=read('src/db/getTopGhostRuns.ts');
@@ -16,9 +16,14 @@ test('optional map ghost read retires prior city and account, and handles transp
  const calls=[],writes=[];let loading=false;
  const client={rpc(name,args){assert.equal(name,'get_top_ghost_runs');return {abortSignal(signal){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});calls.push({args,signal,resolve,reject});return promise;}};}};
  const getTopGhostRuns=new Function('withRequestDeadline',code+'\nreturn getTopGhostRuns;')((fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,20,parent);});
- const run=new Function('useEffect','authUser','cityName','setPlayers','setLoadingGhosts','getTopGhostRuns','supabase','center','colorForUsernameToHex',body);
- const launch=(id,city)=>{let cleanup;run(fn=>{cleanup=fn();},id?{id}:null,city,v=>writes.push(v),v=>{loading=v;},getTopGhostRuns,client,{lat:48,lng:9},()=> '#fff');return cleanup;};
+ const run=new Function('useEffect','authUser','ghostOpen','cityName','setPlayers','setLoadingGhosts','getTopGhostRuns','supabase','center','colorForUsernameToHex',body);
+ const launch=(id,city,open=true)=>{let cleanup;run(fn=>{cleanup=fn();},id?{id}:null,open,city,v=>writes.push(v),v=>{loading=v;},getTopGhostRuns,client,{lat:48,lng:9},()=> '#fff');return cleanup;};
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ assert.match(body,/\[authUser\?\.id, ghostOpen, cityName\]/);
+ launch('one','A',false);
+ launch('one',null);
+ launch('one','');
+ assert.equal(calls.length,0);assert.equal(loading,false);
  let cleanup=launch('one','A');assert.equal(loading,true);assert.deepEqual(writes.at(-1),[]);
  const old=calls[0];cleanup();assert.equal(old.signal.aborted,true);
  cleanup=launch('two','B');assert.equal(calls.length,2);assert.deepEqual(calls[1].args,{city_name:'B',limit_count:100});
@@ -29,6 +34,9 @@ test('optional map ghost read retires prior city and account, and handles transp
  cleanup();cleanup=launch('two','D');await new Promise(r=>setTimeout(r,50));assert.equal(calls[3].signal.aborted,true);assert.equal(loading,false);
  calls[3].resolve({data:[{id:'late'}],error:null});await flush();assert.deepEqual(writes.at(-1),[]);
  cleanup();launch(null,'D');assert.equal(calls.length,4);assert.deepEqual(writes.at(-1),[]);
+ cleanup=launch('two','E');cleanup();launch('two','E',false);
+ assert.equal(calls.length,5);assert.ok(calls[4].signal.aborted);assert.equal(loading,false);
+ calls[4].resolve({data:[{id:'closed'}],error:null});await flush();assert.deepEqual(writes.at(-1),[]);
 });
 
 test('hotspot cluster responses are scoped to latest click, source, map and view',async()=>{

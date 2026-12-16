@@ -32,9 +32,9 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
   .replace('let hostUsers: Array<{ id: string; username: string }>','let hostUsers')
   .replaceAll('(d: any)','(d)').replace('new Map<string, any>','new Map')
   .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
- const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','const street=false; let isActive = true; const controller = new AbortController(), offerRevision={current:0}, revision=0, nearbyFlight={current:controller.signal};'+body);
+ const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','setDiscoveryFailed','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','const street=false; let isActive = true; const controller = new AbortController(), offerRevision={current:0}, revision=0, nearbyFlight={current:controller.signal};'+body);
  for(const scenario of ['nearby','names','retired']){
-  const account={current:'runner'},loading=[],publications=[],calls=[],signals=[];
+  const account={current:'runner'},loading=[],failed=[],publications=[],calls=[],signals=[];
   const point={lat:48,lng:9},prior=[{id:'confirmed',hostUserId:'other'}];
   const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:75,location:'SRID=4326;POINT(9 48)'};
   let release,markStarted;
@@ -50,12 +50,13 @@ test('nearby timeout preserves confirmed races and optional nickname timeout per
    return q;
   }};
   const loaded={current:false};
-  const load=setup({id:'runner'},point,loaded,v=>loading.push(v),getNearbyDuels,supabase,account,bounded,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>publications.push(fn(prior)));
+  const load=setup({id:'runner'},point,loaded,v=>loading.push(v),v=>failed.push(v),getNearbyDuels,supabase,account,bounded,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>publications.push(fn(prior)));
   const pending=load();await started;
   if(scenario==='retired')account.current=null;
   await pending;
   assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
   assert.deepEqual(calls,scenario==='nearby'?['get_duels_nearby']:['get_duels_nearby','names']);
+  assert.deepEqual(failed,scenario==='retired'?[]:[scenario==='nearby']);
   assert.deepEqual(loading,[true,false]);assert.equal(loaded.current,true);
   if(scenario==='names'){
    assert.equal(publications.length,1);
@@ -81,18 +82,18 @@ test('only confirmed nearby lists replace markers; malformed optional nicknames 
   .replace('let hostUsers: Array<{ id: string; username: string }>','let hostUsers')
   .replaceAll('(d: any)','(d)').replace('new Map<string, any>','new Map')
   .replace('} as OpenRun;','};').replace('(run): run is OpenRun =>','(run) =>')+'} return load;';
- const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','const street=false; let isActive = true; const controller = new AbortController(), offerRevision={current:0}, revision=0, nearbyFlight={current:controller.signal};'+body);
+ const setup=new Function('authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','setDiscoveryFailed','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','const street=false; let isActive = true; const controller = new AbortController(), offerRevision={current:0}, revision=0, nearbyFlight={current:controller.signal};'+body);
  const prior=[{id:'confirmed',hostUserId:'other'}];
  for(const target of [50,60,100]){
   const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:target,location:'SRID=4326;POINT(9 48)'};
   let data,names,reads=0;
-  const published=[];
+  const published=[],failed=[];
   const q={select:()=>q,in:()=>q,abortSignal:()=>Promise.resolve({data:names,error:null})};
-  const load=setup({id:'runner'},{lat:48,lng:9},{current:true},()=>{},async()=>({data,error:null}),{from:()=>{reads++;return q;}},{current:'runner'},withRequestDeadline,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>published.push(fn(prior)));
+  const load=setup({id:'runner'},{lat:48,lng:9},{current:true},()=>{},v=>failed.push(v),async()=>({data,error:null}),{from:()=>{reads++;return q;}},{current:'runner'},withRequestDeadline,parseGeographyPoint,()=>true,reconcileOpenRaces,retainRaceSnapshot,{current:new Set()},fn=>published.push(fn(prior)));
   for(const invalid of [null,undefined,{},false,0,'']){
-   data=invalid;await load();assert.equal(published.length,0);assert.equal(reads,0);
+   data=invalid;await load();assert.equal(failed.pop(),true);assert.equal(published.length,0);assert.equal(reads,0);
   }
-  data=[];await load();assert.deepEqual(published.pop(),[]);
+  data=[];await load();assert.equal(failed.pop(),false);assert.deepEqual(published.pop(),[]);
   data=[row];
   for(const invalid of [null,{},'bad',[null,{id:'rival',username:7}]]){
    names=invalid;await load();const rows=published.pop();
@@ -121,7 +122,7 @@ test('retired nearby discovery aborts both transport stages without publishing o
  assert.match(body,/getNearbyDuels\(supabase, \{ userLocation: discoveryCoords, radiusKm: 5 \}, controller.signal\)/);
  assert.match(body,/\.in\('id', hostIds\).abortSignal\(signal\), undefined, controller.signal\)/);
  for(const stage of ['nearby','names']){
-  const signals=[],calls=[],publications=[],loading=[];
+  const signals=[],calls=[],publications=[],failed=[],loading=[];
   let release,started,cleanup;
   const waiting=new Promise(resolve=>{started=resolve;});
   const row={id:'race',host_user_id:'rival',status:'open',target_distance_m:75,location:'SRID=4326;POINT(9 48)'};
@@ -130,11 +131,12 @@ test('retired nearby discovery aborts both transport stages without publishing o
    calls.push(table);const q={select:()=>q,in:()=>q,abortSignal:stall};return q;
   }};
   const loaded={current:false};
-  new Function('useEffect','authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','discoveryRefreshTick','const street=false, offerRevision={current:0}, nearbyFlight={current:null};'+body)(
-   fn=>{cleanup=fn();},{id:'runner'},{lat:48,lng:9},loaded,v=>loading.push(v),getNearbyDuels,supabase,{current:'runner'},withRequestDeadline,()=>({lat:48,lng:9}),()=>true,(_,rows)=>rows,retainRaceSnapshot,{current:new Set()},v=>publications.push(v),0);
+  new Function('useEffect','authUser','discoveryCoords','discoveryLoadedRef','setLoadingDuels','setDiscoveryFailed','getNearbyDuels','supabase','finishAccountRef','withRequestDeadline','parseGeographyPoint','isOpenEventAvailable','reconcileOpenRaces','retainRaceSnapshot','knownNonOpenRunIdsRef','setOpenRuns','discoveryRefreshTick','const street=false, offerRevision={current:0}, nearbyFlight={current:null};'+body)(
+   fn=>{cleanup=fn();},{id:'runner'},{lat:48,lng:9},loaded,v=>loading.push(v),v=>failed.push(v),getNearbyDuels,supabase,{current:'runner'},withRequestDeadline,()=>({lat:48,lng:9}),()=>true,(_,rows)=>rows,retainRaceSnapshot,{current:new Set()},v=>publications.push(v),0);
   await waiting;cleanup();
   assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
   await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(failed,[]);
   assert.deepEqual(loading,[true]);assert.equal(loaded.current,false);
   assert.deepEqual(publications,[]);
   assert.deepEqual(calls,stage==='nearby'?['get_duels_nearby']:['get_duels_nearby','users']);

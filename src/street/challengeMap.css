@@ -53,13 +53,43 @@
 .dark [data-street-map] :is(.runnit-arcade-map-list-hint,.runnit-arcade-map-empty p) {
   font-size:.94rem;line-height:1.32;color:#e3f7ff;
 }
-.dark [data-street-map] .runnit-arcade-map-empty {
-  padding:clamp(98px,20dvh,170px) 15px 14px;gap:7px;border:1px solid #95d7f0;border-radius:20px;
-  background:linear-gradient(transparent 15%,#022344ad 45%,#00203ee8 72%),url('/street/blocks.webp') 70% top/cover;
+/* Fit the artwork to the actual list between the map tools and the dock.
+   Keep the existing scroll owner when the copy needs more height. */
+.dark [data-street-map] .runnit-arcade-map-list:has(> .runnit-arcade-map-empty) {
+  display:flex;flex-direction:column;container-type:size;padding:0;
+  inset-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  background:var(--aero-glass);
 }
-.dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 840 1.24rem/1.1 var(--aero-font)}
-.dark [data-street-map] .runnit-arcade-map-empty > svg {color:var(--aero-lime)}
-.dark [data-street-map] .runnit-arcade-map-empty .aero-cta {width:100%;margin-top:5px}
+.dark [data-street-map] .runnit-arcade-map-list-heading:has(+ .runnit-arcade-map-empty) {
+  margin:0;padding:12px;overflow-wrap:anywhere;flex:none;border-bottom:1px solid #95d7f094;
+}
+.dark [data-street-map] .runnit-arcade-map-empty {
+  flex:1 0 auto;gap:8px;padding:12px clamp(14px,5vw,32px);border-radius:0;
+  background:linear-gradient(#05548bbb,#04204aa6 32%,transparent 66%),
+    url('/street/duel-city.webp') center 87% / cover no-repeat,#04214a;
+  text-shadow:0 2px 3px #011b42;overflow-wrap:anywhere;
+}
+/* Leave the runners and their reflections unobstructed below the action. */
+.dark [data-street-map] .runnit-arcade-map-empty::before {content:"";flex:1}
+.dark [data-street-map] .runnit-arcade-map-empty::after {content:"";flex:4 0 clamp(98px,33cqw,180px)}
+.dark [data-street-map] .runnit-arcade-map-empty h2 {font:italic 900 clamp(1.34rem,7cqw,2rem)/1.08 var(--aero-font);color:white}
+.dark [data-street-map] .runnit-arcade-map-empty p {max-width:34ch;text-wrap:balance;font-size:1rem}
+.dark [data-street-map] .runnit-arcade-map-empty > svg {color:var(--aero-lime);width:32px;height:32px}
+.dark [data-street-map] .runnit-arcade-map-empty .aero-cta {width:min(100%,21rem);margin-top:5px}
+@container (max-height:430px) {
+  .dark [data-street-map] .runnit-arcade-map-empty {gap:5px}
+  .dark [data-street-map] .runnit-arcade-map-empty > svg {display:none}
+}
+@container (min-aspect-ratio:6/5) {
+  .dark [data-street-map] .runnit-arcade-map-empty {
+    justify-content:center;padding:12px 53% 12px 12px;
+    background:linear-gradient(100deg,#06376b,#021b42 43%,transparent 65%),
+      url('/street/duel-city.webp') right 79% / 59% auto no-repeat,#04214a;
+  }
+  .dark [data-street-map] .runnit-arcade-map-empty::before,
+  .dark [data-street-map] .runnit-arcade-map-empty::after {content:none}
+  .dark [data-street-map] .runnit-arcade-map-empty h2 {font-size:clamp(1.2rem,4cqw,1.66rem)}
+}
 .dark [data-street-map] .is-list-card {
   position:relative;display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px;
   padding:13px;border-radius:21px 8px;isolation:isolate;
@@ -107,8 +137,6 @@
 .dark [data-street-map] .st-offer-guide span {flex:1}
 @media(max-height:610px){
   .dark [data-street-map] .runnit-arcade-map-list {padding:10px 8px}
-  .dark [data-street-map] .runnit-arcade-map-empty {padding:65px 10px 10px;gap:5px}
-  .dark [data-street-map] .runnit-arcade-map-empty > svg {display:none}
   .dark [data-street-map] .is-list-card {padding:9px}
 }
 .dark [data-street-map] .runnit-host-setup-panel {border:1px solid #b1edff;border-radius:24px;background:var(--aero-glass);box-shadow:var(--aero-rim)}
@@ -482,3 +510,11 @@
 }
 .dark [data-street-map]:has(> .race-arcade-resume) .maplibregl-ctrl-bottom-right {bottom:66px}
 .dark [data-street-map]:has(> .race-arcade-resume):has(.runnit-tile-alert) .maplibregl-ctrl-bottom-right {bottom:138px}
+
+.dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) .st-feed-warning {
+  color:#ffda69;stroke-width:2.6;
+}
+.dark [data-street-map] .st-feed-retry {
+  display:grid;gap:8px;margin-block:8px;padding:12px;
+  background:#001f40dc;color:#fff4d1;border:1px solid #ffc96e;border-radius:16px;
+}

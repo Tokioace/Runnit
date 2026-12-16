@@ -14,6 +14,7 @@ on:
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
+      - 'scripts/qa-account-map.mjs'
       - 'scripts/street-qa-district.mjs'
       - 'scripts/qa-in-page-choice.mjs'
       - 'scripts/qa-ios-session-upgrade.mjs'
@@ -102,6 +103,7 @@ jobs:
           node scripts/qa-account-studio.mjs dist ../screens/studio
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
+          node scripts/qa-account-map.mjs dist ../screens/map
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
