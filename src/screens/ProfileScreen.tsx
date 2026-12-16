@@ -11,6 +11,8 @@ import {
   Pencil, Settings, ShieldCheck, Shirt,
   Target, Trophy, UserRound, Zap,
 } from 'lucide-react';
+import Nav from '../street/ui/Nav';
+import Runner from '../street/motion/Runner';
 import BottomNav from '../components/ui/BottomNav';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
@@ -236,14 +238,19 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
     setPane(next);
     return true;
   }, []);
-  useEffect(() => {
-    if (!pane) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') changePane(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pane, changePane]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const modalOpen = pane !== null;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!modalOpen || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [modalOpen]);
+  useLayoutEffect(() => {
+    // Switching panes keeps the original opener for native focus restoration.
+    if (pane) closeRef.current?.focus();
+  }, [pane]);
 
   const open = (next: Exclude<Pane, null>, initialDraft = profile) => {
     if (!changePane(next)) return;
@@ -325,9 +332,9 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
       <div className="rp-stage rp-hub-layout">
 
         <header className="rp-hub-topbar" aria-label="RUNNIT Profil">
-          <Link to="/home" className="rp-hub-top-action" aria-label="Zurück zu Home"><ArrowLeft aria-hidden="true" /></Link>
+          <Link to={user ? '/profile' : '/home'} className="rp-hub-top-action" aria-label={user ? 'Zurück zum Profil' : 'Zurück zu Home'}><ArrowLeft aria-hidden="true" /></Link>
           <img src={user ? "/street/wordmark.svg" : "/runnit-metal-logo.svg"} alt="RUNNIT" className="rp-hub-logo" />
-          <span className="rp-hub-heading">PROFIL</span>
+          <span className="rp-hub-heading">{user ? 'Konto' : 'PROFIL'}</span>
           <button type="button" className="rp-hub-top-action" onClick={() => open('account')} aria-label="Kontoeinstellungen öffnen"><Settings aria-hidden="true" /></button>
         </header>
 
@@ -341,7 +348,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
         </section>
 
 
-        <section className="rp-hub-hero" aria-label="Runner-Scan mit sechs echten Leistungswerten">
+        <section className="rp-hub-hero" aria-label="Runner und Laufwerte">
           <svg className="rp-hub-lines" viewBox="0 0 360 400" preserveAspectRatio="none"
             focusable="false" aria-hidden="true">
             <polyline points="89,77 121,77 159,113" />
@@ -365,12 +372,12 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <div className="rp-hub-ring" aria-hidden="true" />
             <div className="rp-holo-stage rp-holo-stage-static">
               <div className="rp-holo-center rp-holo-center-static">
-                <img
+                {user ? <Runner userId={user.id} className="rp-account-runner" /> : <img
                   className="rp-runner-reference-art rp-runner-reference-art-static"
                   src="/assets/runnit-reference-runner.webp"
                   alt="Originaler RUNNIT-Runner mit braunen Haaren, blauer Sportbrille, dunklem Shirt, Shorts und Laufschuhen"
                   draggable={false}
-                />
+                />}
               </div>
               <div className="rp-scan-line" aria-hidden="true" />
             </div>
@@ -451,12 +458,15 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
                   </button>)}
               </div>
               <div className="rp-hub-style-details">
-                <span>AKTUELLES OUTFIT</span><strong>RUNNIT ORIGINAL</strong>
+                {user ? <Link to="/runner" className="aero-button rp-account-creator"><Shirt size={16} aria-hidden="true" /> Runner Creator</Link>
+                  : <><span>AKTUELLES OUTFIT</span><strong>RUNNIT ORIGINAL</strong></>}
                 <button type="button" onClick={() => open('equipment')}><Footprints size={15} /> AUSRÜSTUNG</button>
                 <small>SCHUHE: {profile.shoeType || 'Keine Angabe'}</small>
               </div>
             </div>
-            <p className="rp-hub-mininote">Das Original-Outfit ist aktuell fest. Profilbilder und Schuhdaten kannst du bearbeiten.</p>
+            <p className="rp-hub-mininote">{user
+              ? 'Dein Look bleibt auf diesem Gerät. Profilbild und Schuhdaten gehören zu deinem Konto.'
+              : 'Das Original-Outfit ist aktuell fest. Profilbilder und Schuhdaten kannst du bearbeiten.'}</p>
           </>}
           {activeSection === 'dna' && <>
             <div className="rp-hub-detail-head"><h2>RUNNER-DNA</h2><button type="button" onClick={() => open('dna')}><Pencil size={15} /> BEARBEITEN</button></div>
@@ -500,13 +510,26 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
         </section>
       </div>
       {notice && <div className="rp-notice" role="status">{notice}</div>}
-      <BottomNav />
+      {user ? <Nav userId={user.id} account /> : <BottomNav />}
 
-      {pane && <div className="rp-modal-backdrop" role="presentation"
+      <dialog ref={dialogRef} className="rp-modal-backdrop" aria-modal="true" aria-labelledby="rp-modal-title"
+        onKeyDown={event => {
+          if (event.key !== 'Tab' || event.defaultPrevented) return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href],button,input,textarea,select,[tabindex]'
+          )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        }}
+        onCancel={event => { event.preventDefault(); changePane(null); }}
         onMouseDown={(event) => { if (event.target === event.currentTarget) changePane(null); }}>
-        <section className="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-modal-title">
+        {pane && <section className="rp-modal">
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
-            <button type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
+            <button ref={closeRef} type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
           </div>
           {pane === 'account' && <AudioSettings />}
           {pane === 'account' && (user ?
@@ -606,8 +629,8 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             </form> : <div className="rp-modal-form"><p>Als Gast kannst du das Profil ansehen. Zum Speichern melde dich an.</p>
               <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>
             </div>)}
-        </section>
-      </div>}
+        </section>}
+      </dialog>
     </main>
   );
 }
@@ -639,8 +662,10 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
   const refreshConsent = useCallback(() => {
     if (consentRequests.current.canRefresh()) setConsentRevision(n => n + 1);
   }, []);
-  useEffect(() => {
-    if (!user?.id) return;
+  // Both entry points read on opening. Retire a previous answer before paint,
+  // but leave an outstanding save in control of its own confirmation.
+  useLayoutEffect(() => {
+    if (!user?.id || pane !== 'privacy') return;
     const read = consentRequests.current.beginRead();
     if (!read) return;
     const controller = new AbortController();
@@ -657,7 +682,7 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
       if (read.current()) { read.finish(); setConsentLoading(false); }
     });
     return () => { read.finish(); controller.abort(); };
-  }, [user?.id, user?.sessionSignal, consentRevision]);
+  }, [user?.id, user?.sessionSignal, pane, consentRevision]);
   useEffect(() => {
     if (!user?.id || pane !== 'privacy') return;
     return subscribeVisibleRefresh(refreshConsent, window, document);

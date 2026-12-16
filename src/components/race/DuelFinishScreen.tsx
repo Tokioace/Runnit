@@ -8,7 +8,7 @@ import { pendingTrace } from '../../street/live/pendingTrace';
 import { sessionOwner } from '../../street/api';
 import DuelReceipt from '../../street/live/DuelReceipt';
 import AccountDuelFinish from './AccountDuelFinish';
-import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
+import { duelComparison, formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMeasurementLifetime } from '../../lib/measurementLifetime';
 import { exportRaceDiagnostic } from '../../lib/ghostDiagnosticExport';
@@ -282,6 +282,8 @@ export default function DuelFinishScreen({
   // A results read can already contain both times while the preceding
   // duel read still says matched. Never offer cancellation in this gap.
   const awaitingVerdict = awaitingResult && other !== undefined;
+  // Match the final pair's precision while leaving placement to the completed duel.
+  const pendingTimes = awaitingVerdict && mine && other ? duelComparison(mine.time_ms, other.time_ms) : null;
   const [checking, setChecking] = useState(false);
   const statusButton = useRef<HTMLButtonElement>(null);
   const abortActions = useRef<HTMLDivElement | null>(null);
@@ -433,13 +435,13 @@ export default function DuelFinishScreen({
           <div className="race-arcade-result-versus" aria-live="polite">
             <div className={'race-arcade-result-runner ' + (outcome === 'won' ? 'winner' : '')}>
               <span>DU · {displayRunnerName(mine?.username)}</span>
-              <strong>{regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms)}</strong>
+              <strong>{pendingTimes?.mine ?? (regular ? displayTime(mine?.time_ms).replace('.', ',') : displayTime(mine?.time_ms))}</strong>
               <small>{outcome === 'won' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'DEINE ZEIT'}</small>
             </div>
             <div className="race-arcade-result-vs">VS</div>
             <div className={'race-arcade-result-runner ' + (outcome === 'lost' ? 'winner' : '')}>
               <span>GEGNER · {regular && !other ? 'OFFEN' : displayRunnerName(other?.username)}</span>
-              <strong>{regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms)}</strong>
+              <strong>{pendingTimes?.rival ?? (regular ? displayTime(other?.time_ms).replace('.', ',') : displayTime(other?.time_ms))}</strong>
               <small>{outcome === 'lost' ? '1. PLATZ' : outcome === 'tie' ? 'GLEICHSTAND' : 'GEGNERZEIT'}</small>
             </div>
           </div>

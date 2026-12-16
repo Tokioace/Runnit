@@ -52,6 +52,8 @@ export function previewEnvironment(env){
   VITE_IOS_PREVIEW_SMOKE:mode==='offline'||(mode==='test'&&env.RUNNIT_BUILD_SIMULATOR==='true'&&env.RUNNIT_BUILD_TESTFLIGHT==='false')?'true':'false',
   VITE_BETA_ELO_ENABLED:'false',
   VITE_BETA_REGIONS_ENABLED:'false',
+  VITE_HISTORY_PAIR_BATCH_ENABLED:'false',
+  VITE_COMPLETE_STATISTICS_ENABLED:'false',
  };
  if(mode==='offline')return {...flags,VITE_SUPABASE_URL:'https://runnit-preview.invalid',VITE_SUPABASE_ANON_KEY:'preview-not-a-real-key'};
  if(env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.GITHUB_REF!=='refs/heads/develop')

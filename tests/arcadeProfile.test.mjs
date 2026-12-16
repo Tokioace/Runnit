@@ -68,8 +68,10 @@ test('Profile uses no-scroll body with accessible, internally scrollable dialogs
   assert.match(css, /env\(safe-area-inset-bottom/);
 });
 
-test('Legacy 3D geometry remains available separately, but profile uses only original 2D artwork', () => {
+test('Account uses the local Runner and keeps original 2D artwork for guests', () => {
   const scene = read('src/screens/ProfileScreen.tsx');
+  assert.ok(scene.includes('<Runner userId={user.id} className="rp-account-runner" />'));
+  assert.ok(scene.includes('<Nav userId={user.id} account />'));
   const source = read('src/components/profile/RunnerHologram3D.tsx');
   const model = read('src/components/profile/RunnerHologramModel.tsx');
   assert.doesNotMatch(scene, /RunnerHologramModel/);

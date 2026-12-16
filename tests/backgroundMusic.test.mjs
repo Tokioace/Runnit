@@ -98,6 +98,33 @@ function musicHarness(deferred=false) {
 }
 const settleMusic=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
 
+test('cold launch and intro suppress menu playback until Home, while a race keeps priority',async()=>{
+ const app=read('src/App.tsx');
+ const phase=new Function('location','opening','auth','useRaceMusic',
+  app.slice(app.indexOf('const signedIn ='),app.indexOf('useEffect(() => streetSound')).replace('useRaceMusic(', 'return useRaceMusic('));
+ const music=(pathname,current=true,loadError=false)=>phase(new URL(pathname,'https://test.invalid'),{current},{loadError},value=>value);
+ for(const path of ['/home','/races','/?classic=1','/#recovery']) assert.equal(music(path),'menu');
+ assert.equal(music('/',false),'menu');
+ assert.equal(music('/',true,true),'menu');
+ const h=musicHarness(),shell=Symbol(),race=Symbol();
+ // The shell sets the phase in a layout effect before the passive music mount.
+ h.api.setRaceMusicPhase(shell,music('/'));
+ const unmount=h.api.mountBackgroundMusic();
+ h.api.setRaceMusicPhase(shell,music('/intro',false));
+ h.doc.fire('touchend');
+ h.win.fire('pageshow');
+ assert.equal(h.players.length,0);
+ h.api.setRaceMusicPhase(shell,music('/home',false));
+ await settleMusic();
+ assert.equal(h.players.length,1);
+ assert.equal(h.players[0].plays,1);
+ h.api.setRaceMusicPhase(race,'running');
+ h.doc.fire('click');
+ assert.equal(h.players[0].paused,true);
+ assert.equal(h.players[0].plays,1);
+ unmount();
+});
+
 test('menu return, foreground and preference enable resume suspended audio without another tap',async()=>{
  const h=musicHarness(),unmount=h.api.mountBackgroundMusic();await settleMusic();
  const c=h.contexts[0],player=h.players[0],owner=Symbol();

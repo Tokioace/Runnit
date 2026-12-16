@@ -111,6 +111,34 @@ try {
   }
   await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[sessionKey,owner])
+  // Check play attempts as well as requests. Autoplay policy can reject an
+  // early play() before Chromium fetches a single byte of the lobby track.
+  const launch=await context.newPage()
+  launch.setDefaultTimeout(7500)
+  launch.on('pageerror',err=>errors.push(err.message))
+  try {
+    await launch.emulateMedia({reducedMotion:'no-preference'})
+    let lobbyRequests=0
+    launch.on('request',req=>{if(req.url()===origin+'/street/murr-rush.mp3')lobbyRequests++})
+    await launch.addInitScript(()=>{
+      window.menuPlays={early:0,home:0}
+      const play=HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play=function(...args){
+        if(this.src.endsWith('/street/murr-rush.mp3'))
+          window.menuPlays[location.pathname==='/home'?'home':'early']++
+        return play.apply(this,args)
+      }
+    })
+    await launch.goto(origin+'/')
+    const skip=launch.getByRole('button',{name:'Überspringen',exact:true})
+    await skip.waitFor()
+    assert.equal(lobbyRequests,0,'Cold launch must not fetch menu music before the intro')
+    await skip.tap()
+    await launch.locator('.sr-home').waitFor()
+    await launch.waitForFunction(()=>window.menuPlays.home>0)
+    assert.equal(await launch.evaluate(()=>window.menuPlays.early),0,'Lobby play attempted before Home')
+    assert.deepEqual(errors,[])
+  } finally { await launch.close() }
   // Independent tabs, one fresh and one with an older Ghost selection.
   // Hold the sprint module until a second tap and keyboard navigation.
   for (const choice of ['','?distance=50&mode=solo']) {

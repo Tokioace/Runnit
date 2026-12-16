@@ -90,6 +90,89 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name)
     await page.screenshot({path:resolve(output,name+'.png'), animations:'disabled',timeout:20000})
   }
+  async function inspectSettings(width) {
+    const trigger=page.getByRole('button',{name:'Kontoeinstellungen öffnen'})
+    await trigger.press('Enter')
+    const dialog=page.locator('dialog.rp-modal-backdrop')
+    const settings=dialog.locator('.rp-modal')
+    await settings.waitFor()
+    assert.ok(await dialog.evaluate(el=>el.matches(':modal') && el.getAttribute('aria-labelledby')==='rp-modal-title'))
+    await page.getByRole('dialog',{name:/Konto & Einstellungen/i}).waitFor()
+    const close=settings.getByRole('button',{name:'Dialog schließen'})
+    assert.ok(await close.evaluate(el=>el===document.activeElement),'Close should receive initial focus')
+    await capture('account-dialog-'+width)
+    if(width===390){
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await dialog.evaluate(el=>el.contains(document.activeElement)),'Focus escaped the modal')
+      await page.keyboard.press('Tab')
+      assert.ok(await close.evaluate(el=>el===document.activeElement),'Tab should cycle back to the close button')
+      await settings.getByRole('button',{name:/Ranglisten-Datenschutz/i}).click()
+      const privacy=page.getByRole('dialog',{name:/Privatsphäre/i})
+      await privacy.waitFor()
+      await page.waitForFunction(()=>document.querySelector('dialog input[type=checkbox]:enabled'))
+      assert.equal(await privacy.getByRole('checkbox').isChecked(),false)
+      await page.keyboard.press('Escape')
+    }else{
+      await settings.getByRole('button',{name:'Passwort ändern'}).click()
+      const save=settings.getByRole('button',{name:'Passwort speichern'})
+      await save.scrollIntoViewIfNeeded()
+      const cancel=settings.getByRole('button',{name:'Abbrechen'})
+      for(const action of [save,cancel]){
+        assert.ok(await action.evaluate(el=>{
+          const r=el.getBoundingClientRect()
+          return el.scrollWidth<=el.clientWidth+1 && [r.left+4,r.right-4].every(x=>
+            el.contains(document.elementFromPoint(x,r.y+r.height/2)))
+        }),'Password action clipped or covered')
+      }
+      await capture('account-password-'+width)
+      await cancel.click()
+      await close.click()
+    }
+    await dialog.waitFor({state:'hidden'})
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus should return to account settings')
+  }
+  async function inspectAccount() {
+    const back=page.locator('.rp-hub-topbar a')
+    assert.equal(await back.getAttribute('href'),'/profile')
+    assert.match(await page.locator('.rp-hub-heading').innerText(),/^Konto$/i)
+    await page.locator('.rp-hub-hero svg[aria-label="Persönlicher Runner"]').waitFor()
+    const active=page.locator('.aero-base a[aria-current=page]')
+    assert.equal(await active.getAttribute('href'),'/profile')
+    assert.equal(await page.locator('.aero-base a[aria-label=Home]').getAttribute('href'),'/home')
+    const cdp=await context.newCDPSession(page)
+    try {
+      for(const [width,height,top,bottom,side] of [[320,568,0,0,0],[390,844,47,34,0],[440,956,62,34,0],[844,390,0,21,47]]){
+        await page.setViewportSize({width,height})
+        await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:side,right:side}})
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await capture('profile-'+width)
+        const blocked=await page.locator('.rp-hub-top-action,.aero-base a').evaluateAll((controls,{top,bottom,side})=>
+          controls.filter(el=>{
+            const r=el.getBoundingClientRect()
+            return r.top<top || r.bottom>innerHeight-bottom || r.left<side || r.right>innerWidth-side ||
+              !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }).map(el=>el.getAttribute('aria-label')),{top,bottom,side})
+        assert.deepEqual(blocked,[],'Account controls outside safe area or covered at '+width)
+        if(width===320 || width===390)await inspectSettings(width)
+      }
+    } finally {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
+      await cdp.detach()
+      await page.setViewportSize({width:390,height:844})
+    }
+    const tab=page.getByRole('tab',{selected:true})
+    await tab.focus()
+    for(const [key,id] of [['ArrowRight','style'],['ArrowRight','dna'],['End','badges'],['ArrowLeft','training'],['Home','identity']]){
+      await page.keyboard.press(key)
+      assert.equal(await tab.evaluate(el=>el===document.activeElement && el.id),'rp-hub-tab-'+id)
+      assert.equal(await page.getByRole('tabpanel').getAttribute('aria-labelledby'),'rp-hub-tab-'+id)
+    }
+    assert.equal(await page.locator('.profile-recent-sprint').getAttribute('href'),'/stats?history=1')
+    await back.click()
+    await page.waitForURL(origin+'/profile')
+    await page.locator('.st-last a').filter({hasText:/Archiv.*75 m/}).waitFor()
+    assert.equal(await active.getAttribute('href'),'/profile')
+  }
   for(const phase of ['951','upgrade','restart','switch','return']) {
     if (phase === 'switch' || phase === 'return') await switchSession(phase === 'switch' ? b : a)
     await page.close()
@@ -119,6 +202,7 @@ try {
       await page.locator('.rp-hub-name').filter({hasText:name}).waitFor()
       await page.locator('.profile-recent-sprint').filter({hasText:/Archiv.*75 m/}).waitFor()
       await capture('profile')
+      await inspectAccount()
     }
     await page.goto(origin+'/ghost-run')
     const rows = page.locator('.runnit-ghost-metric').filter({hasText:/75 M/i})

@@ -166,6 +166,17 @@ test('manual offline preparation and simulator retain their optional commit sele
 const internalEnv={...dispatchEnv,RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true',
  RUNNIT_NATIVE_BACKEND_MODE:'internal-beta',RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY};
+test('native builds override inherited history and statistics flags in every backend mode',()=>{
+ const batch={VITE_HISTORY_PAIR_BATCH_ENABLED:'true'};
+ const complete={VITE_COMPLETE_STATISTICS_ENABLED:'true'};
+ for(const env of [internalEnv,testEnv,{}]){
+  for(const inherited of [{},batch,complete,{...batch,...complete}]){
+   const out=previewEnvironment({...env,...inherited});
+   assert.equal(out.VITE_HISTORY_PAIR_BATCH_ENABLED,'false');
+   assert.equal(out.VITE_COMPLETE_STATISTICS_ENABLED,'false');
+  }
+ }
+});
 test('explicit internal signed beta permits only exact mixed-data project and keeps staged flags off',()=>{
  const out=previewEnvironment(internalEnv);
  assert.equal(out.VITE_SUPABASE_URL,'https://jyimbfnrqszduomisvfj.supabase.co');

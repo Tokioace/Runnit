@@ -161,7 +161,10 @@ export default function App() {
   const signedIn = Boolean(auth.user);
   const streetSound = signedIn || ['/intro','/coach','/runner','/profile','/settings','/home','/races','/leaderboard'].includes(location.pathname);
   const immersive = streetSound && ['/intro','/demo','/start'].includes(location.pathname);
-  useRaceMusic(immersive ? 'running' : 'menu');
+  // Keep the lobby silent through session restoration and the redirect. An
+  // auth failure stays on the launch screen, where menu audio is appropriate.
+  const pendingLaunch = opening.current && location.pathname==='/' && !location.search && !location.hash && !auth.loadError;
+  useRaceMusic(immersive || pendingLaunch ? 'running' : 'menu');
   useEffect(() => streetSound ? mountAnnouncer() : undefined, [streetSound]);
   useEffect(() => streetSound ? mountButtonSounds() : undefined, [streetSound]);
   useEffect(() => {

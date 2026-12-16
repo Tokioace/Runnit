@@ -209,7 +209,7 @@ test('profile metadata save excludes synchronous duplicates and retires prefligh
 test('profile dialog transitions share the existing write gate and close only before releasing a successful submit',async()=>{
  const src=read('src/screens/ProfileScreen.tsx');
  const start=src.indexOf('  const changePane = useCallback');
- const end=src.indexOf('  useEffect(',start);
+ const end=src.indexOf('  const dialogRef =',start);
  const openStart=src.indexOf('  const open = (next:');
  const saveStart=src.indexOf('  const saveProfile = useCallback',openStart);
  const submitEnd=src.indexOf('  async function toggleGoal',saveStart);
@@ -246,7 +246,8 @@ test('profile dialog transitions share the existing write gate and close only be
   assert.deepEqual(states.filter(v=>v[0]==='pane'),mode==='submit-success'?[['pane',null,false]]:[]);
   if(mode!=='retired')assert.equal(request.canRefresh(),true);
  }
- assert.match(src,/if \(event.key === 'Escape'\) changePane\(null\)/);
+ assert.match(src,/dialog\.showModal\(\);\s*return \(\) => dialog\.close\(\)/);
+ assert.match(src,/onCancel=\{event => \{ event\.preventDefault\(\); changePane\(null\); \}\}/);
  assert.match(src,/if \(event.target === event.currentTarget\) changePane\(null\)/);
  assert.match(src,/aria-label="Dialog schließen" onClick=\{\(\) => changePane\(null\)\}/);
  assert.match(src,/onClick=\{\(\) => open\('editor', \{ \.\.\.profile, avatar: item \}\)\}/);

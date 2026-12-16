@@ -28,7 +28,7 @@ const topic='realtime:duels-realtime'
 const changes={event:'*',schema:'public',table:'duels'}
 const errors=[],reads=[],joins=[]
 let confirmedFinish
-let haveOpponent=false,resultsOffline=false
+let opponentMs,resultsOffline=false
 const holdResults=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
@@ -117,7 +117,7 @@ async function respond(route){
       }
       return send([
         {user_id:viewer,username:'AeroPilot',time_ms:8214,distance_m:60},
-        ...(haveOpponent?[{user_id:peer,username:tie?'WestsideMarathonCrew2026':'NeonRush',time_ms:tie?8214:8420,distance_m:60}]:[])
+        ...(opponentMs!==undefined?[{user_id:peer,username:tie?'WestsideMarathonCrew2026':'NeonRush',time_ms:opponentMs,distance_m:60}]:[])
       ])
     }
     if(phase==='list-unavailable'&&path==='/rest/v1/rpc/rival_contacts'){
@@ -328,6 +328,8 @@ try{
     }
     const waiting=page.locator('.race-arcade-finish[data-verdict=pending]')
     await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    const times=waiting.locator('.race-arcade-result-runner strong')
+    assert.deepEqual(await times.allTextContents(),['8,21s','—'])
     await capture('finish-waiting')
     assert.equal(await waiting.locator('.st-result').count(),0)
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
@@ -352,24 +354,29 @@ try{
       await abort.focus()
       assert.ok(await abort.evaluate(el=>el===document.activeElement))
       if(!keepFocus)await abort.blur()
-      haveOpponent=true
+      // These stored times would look identical at centisecond precision.
+      opponentMs=8213
       await page.evaluate(()=>window.dispatchEvent(new Event('online')))
       await waiting.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
+      assert.deepEqual(await times.allTextContents(),['8,214 s','8,213 s'])
+      assert.equal(await waiting.locator('.st-result,.winner').count(),0)
       assert.equal(await abort.count(),0)
       assert.ok(await refresh.evaluate((el,transfer)=>document.activeElement===(transfer?el:document.body),keepFocus))
       assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),pending)
       // Restore the original synthetic finish in a fresh result view.
-      haveOpponent=false
+      opponentMs=undefined
       await page.reload({waitUntil:'domcontentloaded'})
       await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
     }
     await abort.click()
     await waiting.getByRole('alertdialog').waitFor()
     await waiting.getByRole('button',{name:'NEIN'}).focus()
-    haveOpponent=true
+    opponentMs=tie?8214:8420
     await page.evaluate(()=>window.dispatchEvent(new Event('online')))
     await waiting.locator('.race-arcade-result-runner').last().getByText(/NeonRush|WestsideMarathon/).waitFor()
     await waiting.getByText('Beide Zeiten gespeichert',{exact:true}).waitFor()
+    const pairTimes=tie?['8,21 s','8,21 s']:['8,214 s','8,420 s']
+    assert.deepEqual(await times.allTextContents(),pairTimes)
     assert.equal(await waiting.getByRole('alertdialog').count(),0)
     assert.ok(await refresh.evaluate(el=>el===document.activeElement))
     assert.doesNotMatch(await waiting.innerText(),/abbrechen|steht noch aus/i)
@@ -383,6 +390,7 @@ try{
     const finish=page.locator('.race-arcade-finish[data-verdict='+(tie?'tie':'won')+']')
     await finish.locator('#duel-finish-title').waitFor()
     assert.equal(await finish.locator('#duel-finish-title').textContent(),tie?'Gleichstand':'Sieg!')
+    assert.deepEqual(await finish.locator('.st-split b').allTextContents(),pairTimes)
     if(tie){
       assert.equal(await finish.locator('.st-split strong svg').count(),0)
       assert.equal(await finish.locator('.st-split strong span').last().textContent(),'WestsideMarathonCrew2026')

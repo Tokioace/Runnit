@@ -187,25 +187,47 @@ test('profile consent save confirms both owner and value and leaves uncertain re
 });
 
 
-test('consent-only recovery retires superseded reads and never touches profile drafts',async()=>{
- const start=source.indexOf('  useEffect(() => {\n    if (!user?.id) return;\n    const read = consentRequests.current.beginRead();');
+test('privacy loads on entry, clears stale consent before paint and never touches profile drafts',async()=>{
+ const start=source.indexOf("  useLayoutEffect(() => {\n    if (!user?.id || pane !== 'privacy') return;\n    const read = consentRequests.current.beginRead();");
  const end=source.indexOf('  useEffect(() => {',start+1);
  assert.ok(start>=0&&end>start);
  const body=source.slice(start,end);
  assert.doesNotMatch(body,/setProfile|setDraft|setPerformance|auth.getUser/);
- for(const scenario of ['success','timeout','retired','superseded','guest','saving']){
+ assert.ok(body.includes('[user?.id, user?.sessionSignal, pane, consentRevision]'));
+ assert.ok(source.includes("useRankingConsent(auth, 'privacy')"));
+ for(const scenario of ['success','timeout','retired','superseded','guest','saving','reopen']){
   const gate=createStatsGoalRequests();gate.open();
   const updates=[],calls=[],pending=[];
   const supabase={from:table=>({select:columns=>({eq:(key,id)=>({abortSignal:signal=>({maybeSingle:()=>{
    calls.push({table,columns,key,id,signal});return new Promise(resolve=>pending.push(resolve));
   }})})})})};
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);return withRequestDeadline(fn,5,parent);};
-  const launch=()=>{let cleanup;new Function('useEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision',body)(
-   fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0);return cleanup;};
+  const launch=(pane='privacy')=>{let cleanup;new Function('useLayoutEffect','user','consentRequests','setOptedIn','setConsentLoading','setConsentError','supabase','withRequestDeadline','consentRevision','pane',body)(
+   fn=>{cleanup=fn();},scenario==='guest'?null:{id:'A'},{current:gate},v=>updates.push(['value',v]),v=>updates.push(['loading',v]),v=>updates.push(['error',v]),supabase,bounded,0,pane);return cleanup;};
+  if(scenario==='reopen'){
+   launch(null);launch('account');
+   assert.equal(calls.length,0);
+  }
   let write;if(scenario==='saving')write=gate.beginSave();
   const cleanup=launch();
-  if(scenario==='guest'||scenario==='saving'){assert.equal(calls.length,0);assert.deepEqual(updates,[]);write?.finish();continue;}
+  if(scenario==='guest'||scenario==='saving'){assert.equal(calls.length,0);assert.deepEqual(updates,[]);if(write){assert.ok(write.current());write.finish();}continue;}
   assert.equal(calls.length,1);assert.equal(calls[0].id,'A');assert.equal(gate.beginSave(),null);
+  if(scenario==='reopen'){
+   pending[0]({data:{id:'A',leaderboard_opt_in:true},error:null});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(updates.slice(-2),[['value',true],['loading',false]]);
+   cleanup();launch(null);
+   assert.equal(calls.length,1);
+   const close=launch();
+   assert.equal(calls.length,2);
+   assert.deepEqual(updates.slice(-3),[['value',null],['loading',true],['error','']]);
+   assert.equal(gate.beginSave(),null);
+   pending[1]({data:{id:'A',leaderboard_opt_in:false},error:null});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(updates.slice(-2),[['value',false],['loading',false]]);
+   close();
+   continue;
+  }
   if(scenario==='success')pending[0]({data:{id:'A',leaderboard_opt_in:false},error:null});
   if(scenario==='retired'||scenario==='superseded')cleanup();
   let next;if(scenario==='superseded'){next=launch();pending[1]({data:{id:'A',leaderboard_opt_in:true},error:null});}
@@ -228,7 +250,7 @@ test('visible privacy recovery reuses guarded refresh and removes event listener
  assert.ok(source.slice(start,end).endsWith(terminator),'privacy recovery effect boundary');
  assert.ok(start>=0&&end>start);
  const refreshStart=source.indexOf('  const refreshConsent = useCallback');
- const refreshEnd=source.indexOf('  useEffect(',refreshStart);
+ const refreshEnd=source.indexOf('  useLayoutEffect(',refreshStart);
  const gate=createStatsGoalRequests();gate.open();let revision=0;
  const refresh=new Function('useCallback','consentRequests','setConsentRevision',source.slice(refreshStart,refreshEnd)+'\nreturn refreshConsent;')(
   fn=>fn,{current:gate},fn=>{revision=fn(revision);});

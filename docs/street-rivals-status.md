@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V276 · Home, Studio, Messlücken und Coach · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V277 · Konto und Zielvergleich · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V276
+## Aktueller Prüfstand V277
+
+[Kontobereich vor und nach dem Upgrade der Oberfläche](review/v277-account.webp). Der Bereich zeigt das Outfit des aktiven Kontos von diesem Gerät. Profilbild und Schuhdaten bleiben getrennt. Das Querformat nutzt zwei Spalten. Die Freigabe zur Rangliste wird beim Öffnen geprüft. Das Duell zeigt zwei vorliegende Zeiten bereits während des Wartens in derselben Genauigkeit wie im bestätigten Vergleich. Die Platzierung erfordert weiterhin die Bestätigung.
+
+## V276
 
 [Home und Creator im Bild](review/v275-home-creator.webp). Die Streckenlisten laden den Kartencode erst bei Bedarf. Der simulierte Wechsel von 951 mit verzögerten Sensorantworten und der 60-m-Lauf mit unvollständiger Bewegungserfassung wurden im Browser geprüft. [V275](street-qa.md#home-creator-und-sensorwechsel-ab-v275) und [V276](street-qa.md#wochenwerte-und-coach-ab-v276) beschreiben die Grenzen dieser Nachweise. Sechs erfolgreiche PR-Prüfungen für V274 bei `908d5299`. Im PR-Browserlauf Wochenwerte, Ausfall der lokalen Speicherung und Sprachstart nach dem Laden prüfen. Simulatorbilder und Gerätefreigaben bleiben offen.
 
