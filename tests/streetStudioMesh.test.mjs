@@ -349,3 +349,23 @@ test('the athletic neck joins below the jaw without changing the skull when swit
     }
   }
 })
+
+test('both Street Hoodie waistbands follow the hip with a lower centre front across builds',()=>{
+  for(const model of [0,1])for(const build of choices.build.keys()){
+    const look={...switchModel(initialLook,model),top:3,legs:3,build}
+    const {vertices:v}=tailor(look,'top')
+    let front=-Infinity,left=-Infinity,right=-Infinity,reach=0
+    for(let i=0;i<v.length;i+=stride){
+      if(v[i+11]!==0||v[i+1]<92||v[i+1]>104)continue
+      const x=v[i]-1.5,y=v[i+1],z=v[i+2]
+      if(Math.abs(x)<2&&z>7)front=Math.max(front,y)
+      if(Math.abs(z)<2){
+        if(x<-12)left=Math.max(left,y)
+        if(x>12)right=Math.max(right,y)
+        reach=Math.max(reach,Math.abs(x))
+      }
+    }
+    assert.ok(front>97&&left>front+.5&&right>front+.5)
+    assert.ok(reach>16&&reach<19)
+  }
+})

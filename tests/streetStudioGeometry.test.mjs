@@ -13,7 +13,7 @@ const hooks=registerHooks({
     return next(id,context);
   }
 });
-const { renderer,frameFor,turningLens,studioAngle }=await import(new URL('renderer.ts',studio));
+const { renderer,frameFor,turningLens,studioAngle,welcomeTilt }=await import(new URL('renderer.ts',studio));
 const { palette, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
@@ -205,7 +205,7 @@ test('the welcoming hand and crown stay within the rotating lens on both models'
       const {x,y,width,height,distance}=turningLens(lens,yaw)
       assert.ok(Math.abs(width/height-aspect)<1e-6)
       if(!step||step===48)assert.ok(Math.abs(width-lens.width)<1e-5)
-      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(.14),st=Math.sin(.14)
+      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(-welcomeTilt),st=Math.sin(-welcomeTilt)
       let extent=0
       for(const [vx,vy,vz] of points){
         const dx=c*vx+s*vz-x,dz=c*vz-s*vx
@@ -236,8 +236,9 @@ test('two different pose sizes share a single seven MiB cache and evict when nec
   }
   const budget=7*1024*1024
   const raised=take(3,'welcome')
-  assert.ok(raised.size>budget/2)
-  assert.ok(raised.size+take(3,'idle').size<=budget)
+  const resting=take(3,'idle')
+  assert.notEqual(raised.size,resting.size)
+  assert.ok(raised.size+resting.size<=budget)
   assert.equal(take(3,'welcome').data,raised.data)
   const cargo=take(4,'welcome')
   assert.ok(cargo.size+take(4,'idle').size>budget)

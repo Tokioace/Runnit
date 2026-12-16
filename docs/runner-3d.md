@@ -1,5 +1,11 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
+## Stand V302
+
+`node scripts/ue5/export.mjs /tmp/runnit-8 --coaches --studio-head` erzeugt zusätzlich zu den bisherigen sechs Dateien die beweglichen `SK_Runnit_Zak_Sprint.glb` und `SK_Runnit_Zoe_Sprint.glb`. Beide verwenden die Studio-Köpfe der großen Wiedergabe mit ursprünglichen Porträtkoordinaten. Die vier Standarddateien bleiben kompakt. Die Browserprüfung fordert beide neuen Dateien an. Es sind externe Prüfmodelle.
+
+Zoes Zopfgelenk ist animiert. Die zusätzliche seitliche Bewegung der Spitzen um bis zu 4,5 cm im WebGL-Shader fehlt in glTF. Die Echtzeitreflexionen und die grafischen Details auf der Shorts sind ebenfalls nicht direkt übertragbar. Der Import in Unreal ist offen.
+
 ## Stand V292
 
 Zwei statische Referenzmodelle aus dem Creator und zwei animierte Modelle aus dem Replay lassen sich als glTF 2.0 mit eingebetteter Textur erzeugen. Das dient dem Vergleich von Silhouette, Proportionen, Materialien und Licht. Die App rendert weiterhin in WebGL 2 und SVG. Es gibt bisher keinen geprüften UE5-Import, kein Unreal-Projekt und keinen UE5-Build für iOS.

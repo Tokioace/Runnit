@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V301
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V302
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V302 [Animationsdateien](docs/runner-3d.md#stand-v302) und Abschluss der bisherigen Modellarbeiten. V301 `3d78eb35` mit sechs grünen GitHub-Läufen. **Neue Priorität des Eigentümers** ist die menschliche Anatomie aus fertigen, zulässig verwendbaren Athletenmodellen. Die Begrüßungshaltung ist nachrangig. Zuerst beide Figuren neutral mit realistischen Proportionen prüfen. Für den Versuch liegen die ausdrücklich unter CC0 freigegebenen MakeHuman-Daten vor.
 - V301 [Hals und Kiefer](docs/street-studio.md#v301--hals-und-kiefer). V300 bei `dffe45a7` mit sechs erfolgreichen GitHub-Prüfungen. [Vier Winkel ohne Visier](docs/review/v301-portraits.webp). Weiter an der Haltung, am Haaransatz und an beiden Händen gegen die Welcome-Vorlagen arbeiten.
 - V300 [Licht und Modellwechsel](docs/street-studio.md#v300--licht-und-modellwechsel). V299 bei `0a67d55e` mit sechs erfolgreichen Prüfungen und sechs Blender-Importen. [Ansichten V297 und V299](docs/review/v299-app.webp). Die Proportionen zwischen Hals und Kiefer und den Kontrast bei allen sechs Hauttönen weiter prüfen. Die neuen Schulter- und Beinkacheln aus dem Browserlauf erst nach Sichtung übernehmen.
 - V299 [Haltung und Proportionen](docs/street-studio.md#v299--haltung-und-proportionen). V298 bei `1728e284` mit sechs erfolgreichen Prüfungen. Browservergleich von sieben Frisuren und vier 60-m-Replays gesichtet. Nächster Schritt ist der Abgleich von Armen, Ausschnitt und Licht mit den Begrüßungsbildern und der Speicherbedarf beim Modellwechsel.

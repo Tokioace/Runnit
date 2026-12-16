@@ -11,6 +11,8 @@ import { replayGeometry } from './replayMesh.mjs'
 import { buildRig } from './replayRig.mjs'
 import { bindReplay } from './skin.mjs'
 
+const studioHead=process.argv.includes('--studio-head')
+  ? (await import('../../src/street/motion/studio/replayHead.ts')).replayHead : undefined
 const output=process.argv[2]
 assert.ok(output,'Choose a separate output directory')
 await mkdir(resolve(output),{recursive:true})
@@ -42,7 +44,7 @@ try {
     if(!await preparePortraits())throw Error('Runner portraits unavailable')
   })
   const runners=[['Track',initialLook],['Split',switchModel(initialLook,1)]]
-  if(process.argv.includes('--coaches'))runners.push(...Object.entries(coachLooks))
+  if(process.argv.includes('--coaches')||studioHead)runners.push(...Object.entries(coachLooks))
   for(const [name,look] of runners){
     const base64=await page.evaluate(async look=>{
       const {paint,tiles}=await import('/studio/garments.ts')
@@ -57,15 +59,21 @@ try {
       return canvas.toDataURL('image/png').split(',')[1]
     },look)
     const atlas=Buffer.from(base64,'base64')
-    if(Object.hasOwn(coachLooks,name)){
+    const coach=Object.hasOwn(coachLooks,name)
+    if(coach){
       const glb=creatorGLB(creatorGeometry(look,'welcome'),atlas)
       await writeFile(join(output,'SM_Runnit_'+name+'_Welcome.glb'),glb,{flag:'wx'})
       console.log('Welcome',name,glb.length,'bytes')
-      continue
+      if(!studioHead)continue
     }
-    const model=replayGeometry(look)
+    const model=replayGeometry(look,coach?studioHead(look):undefined)
     const rig=buildRig(model.sourceVertices)
     const stride=replayGLB(model,atlas,rig,bindReplay(model,rig))
+    if(coach){
+      await writeFile(join(output,'SK_Runnit_'+name+'_Sprint.glb'),stride,{flag:'wx'})
+      console.log('Sprint',name,stride.length,'bytes')
+      continue
+    }
     for(const [prefix,glb] of [['SM',creatorGLB(creatorGeometry(look),atlas)],['SK',stride]]){
       const path=join(output,prefix+'_Runnit_'+name+'.glb')
       await writeFile(path,glb,{flag:'wx'})

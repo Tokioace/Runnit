@@ -160,3 +160,7 @@ Der Schnitt schreibt direkt in begrenzte, pro Aufruf getrennte TypedArrays. Klei
 [Jeweils V300 über V301](review/v301-portraits.webp), lokale Mesa-Probe mit nachgebildeter Canvas-Textur. Der Schädel wird am selben Gelenk wie Ohren, Haare und Visier verschmälert. Die Halskontur geht seitlich in den Kiefer über. Kleine Lichtreflexe folgen den Augen. Die Strähnen von Zoes Zöpfen liegen enger aneinander. Die Farbe folgt auch in der großen Laufansicht und beim statischen Export der Haarwahl.
 
 Die Auswahl von Zak oder Zoe öffnet im aktiven Studio die Begrüßungshaltung. „Pose“ führt zur neutralen Ansicht zurück. Weder die Kamerawahl noch die Vorschau speichern ein Outfit. [Chromium aus V300](review/v300-app.webp) dient als Ausgangspunkt. Handgelenk, Haaransatz, Schatten am Hals und Fall des Stoffs weichen noch von der Illustration ab.
+
+## V302 · Bisherige Modelle
+
+Der bisherige Schnitt schließt den Bund an der Hüfte. Weniger Punkte an den Händen, angepasste Spitzen des Undercuts, Neigung am Ohr und Kameraführung beim Drehen. Diese Arbeiten schließen die laufende Runde ab. Das neue visuelle Ziel verlangt eine andere anatomische Grundlage. Nächster Vergleich mit neutraler Vorder- und Seitenansicht der bekleideten Körper.

@@ -139,7 +139,7 @@ void main(){
   bool gloss=finish==5||finish==6;
   bool hair=finish==7;
   // The left windows are sunlit. The opposite bank reflects the blue room.
-  vec3 key=normalize(vec3(-.82,.9,.74));
+  vec3 key=normalize(vec3(-.93,.76,.69));
   vec3 sun=normalize(vec3(-.83,.53,-.3));
   vec3 glass=normalize(vec3(.93,.23,-.27));
   float k=dot(N,key);
@@ -151,8 +151,8 @@ void main(){
   if(finish==8){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
-    float jaw=154.6+.42*(7.-place.z);
-    float neck=.274+.572*smoothstep(-1.,5.42,jaw-place.y);
+    float jaw=155.3+.48*(7.-place.z);
+    float neck=.21+.72*smoothstep(-.72,3.25,jaw-place.y+1.36*abs(N.x));
     neck+=.135*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
     neck=mix(neck,.79,smoothstep(160.2,162.8,place.y));
     float inner=1.-smoothstep(6.,12.,abs(place.x));
@@ -360,8 +360,8 @@ void main(){
   float glow=pow(max(0.,dot(N,normalize(vec3(-1.,.93,-.37)))),7.);
   c+=vec3(1.,.49,.11)*occlusion*(.39*glow+.26*window*rim);
   if(skin){
-    c+=vec3(.158,.071,.012)*window*occlusion;
-    c+=vec3(.245,.165,.058)*pow(rake,9.)*occlusion;
+    c+=vec3(.235,.127,.028)*window*occlusion;
+    c+=vec3(.36,.25,.081)*pow(rake,9.)*occlusion;
   }
   if(finish==1){
     float side=abs(uv.x-.5);
@@ -412,6 +412,7 @@ function eyelids(seconds:number){
 
 // Only the hair and dye tools turn the head to show a tie or fade.
 // Saved images and the face inspector always use the same front view.
+export const welcomeTilt=-.085;
 export type StudioFrame=Frame|'welcome';
 export function studioAngle(frame:StudioFrame,hair?:number){
   if(frame==='welcome')return .61;
@@ -488,7 +489,7 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   const x=lens.x+side*(15+7*Math.cos(shift))-6*rear+5*reach*reach;
   const span=91+71*reach+21*rear;
   const scale=Math.max(1,span/lens.width,(113+16*rear+22*reach)/lens.height);
-  return {...lens,x,y:lens.y-11*reach,width:lens.width*scale,height:lens.height*scale};
+  return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
 export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false) {
@@ -738,7 +739,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
   function preview(lens:Lens,angle:number,t:number,shoe:boolean,uncovered=false){
     const greeting=stance==='welcome';
     const view=greeting?turningLens(lens,angle):lens;
-    draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?-.14:0);
+    draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?welcomeTilt:0);
   }
   return {fit,draw,copy,dispose,sample,preview};
 }

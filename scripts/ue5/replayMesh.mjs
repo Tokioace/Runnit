@@ -15,17 +15,42 @@ const finishes = {
   Kit: { roughness: .58 },
   Chest: { roughness: .56, textured: true },
   Face: { roughness: .62, textured: true },
+  Skin: { roughness: .76 },
   Hair: { roughness: .42 },
   Visor: { roughness: .12, metallic: .48 },
   Metal: { roughness: .23, metallic: .88 },
 }
 
-export function replayGeometry(look) {
+// Validate before introKit rebases the optional Studio indices into Uint16.
+// The compact replay remains the default and needs no Studio module.
+const headTags = new Set([15, 15.0625, 15.1875, 15.25, 15.3125, 15.375, 15.5, 15.625, 16.25, 16.3125])
+function checkHead(head) {
+  const { vertices: v, indices: ids } = head ?? {}
+  if (!(v instanceof Float32Array) || !v.length || v.length % stride || v.length > 25000 * stride ||
+      !(ids instanceof Uint16Array) || !ids.length || ids.length % 3 || !v.every(Number.isFinite))
+    throw new RangeError('Invalid replay head buffers')
+  for (let p = 0; p < v.length; p += stride) {
+    if (!headTags.has(v[p + 9])) throw new RangeError('Invalid replay head tag')
+    for (let k = 6; k <= 8; k++) {
+      if (v[p + k] < 0 || v[p + k] > 1) throw new RangeError('Invalid replay head channel')
+    }
+  }
+  let face = false
+  for (let i = 0; i < ids.length; i++) {
+    const p = ids[i] * stride, tag = v[p + 9]
+    if (p >= v.length || tag !== v[ids[i - i % 3] * stride + 9]) throw new RangeError('Invalid replay head triangle')
+    if (tag === 15.0625) face = true
+  }
+  if (!face) throw new RangeError('Missing replay portrait')
+}
+
+export function replayGeometry(look, head) {
   for (const [field, options] of Object.entries(choices)) {
     const n = look?.[field]
     if (!Number.isInteger(n) || n < 0 || n >= options.length) throw new RangeError('Invalid Creator option ' + field)
   }
-  const { vertices: v, indices } = introKit(look, false, undefined, true, true)
+  if (head !== undefined) checkHead(head)
+  const { vertices: v, indices } = introKit(look, false, undefined, true, true, head)
   const lengthOfPrint = replayPrintLength(look)
   const hair = rgb(choices.tint[look.tint]), gold = rgb('#ffbd30')
   const lens = rgb(look.accent === 3 ? '#fb1bcd' : '#126df7')
@@ -36,6 +61,12 @@ export function replayGeometry(look) {
     if (tag === 14.875) return 'Chest'
     if (tag === 15.5 || tag === 15.625) return 'Visor'
     if (tag === 15.0625) return 'Face'
+    if (head) {
+      if (tag === 14.1875 || tag === 15.1875) return 'Skin'
+      if (tag === 15.3125 || tag === 16.3125) return 'Metal'
+      if (tag === 15.25 || tag === 16.25) return 'Hair'
+      return 'Kit'
+    }
     if (tag === 15 && matches(p, gold)) return 'Metal'
     if (tag % 1 === .25 || ((tag === 15 || tag === 16) && matches(p, hair))) return 'Hair'
     return 'Kit'
@@ -50,8 +81,9 @@ export function replayGeometry(look) {
     // so the left half of a print cannot interpolate across the whole tile.
     // The chin closes in front of the neck. Follow the two lowest rings
     // forward to avoid folding the portrait under the jaw.
-    const forward = name === 'Face' ? x - Math.min(13, Math.max(0, 12 - 1.25 * y)) : x
-    const seam = finishes[name].textured && forward < 0 && Math.abs(z) < 1e-5
+    const portraitUV = head && name === 'Face'
+    const forward = name === 'Face' && !portraitUV ? x - Math.min(13, Math.max(0, 12 - 1.25 * y)) : x
+    const seam = !portraitUV && finishes[name].textured && forward < 0 && Math.abs(z) < 1e-5
     const source = p / stride
     const key = seam && right ? source + v.length / stride : source
     if (remap.has(key)) return remap.get(key)
@@ -62,7 +94,12 @@ export function replayGeometry(look) {
     const length = Math.hypot(v[p + 3], v[p + 4], v[p + 5])
     if (!length) throw new Error('Missing replay normal')
     normals.push(v[p + 3] / length, v[p + 4] / length, v[p + 5] / length)
-    if (finishes[name].textured) {
+    if (portraitUV) {
+      // Studio splits the rear seam and carries exact (u,v,hairline).
+      // The third value controls shader shading and is not a blue dye.
+      uv.push(.5 * inset(v[p + 6]), .5 * inset(v[p + 7]))
+      colors.push(1, 1, 1)
+    } else if (finishes[name].textured) {
       const chest = name === 'Chest'
       // The replay projects its jersey by angle in the fragment shader.
       // Approximate that projection at the vertices. Reuse the doubled
@@ -78,7 +115,8 @@ export function replayGeometry(look) {
       uv.push(0, 0)
       for (let k = 0; k < 3; k++) {
         let dye = v[p + 6 + k]
-        if (name === 'Visor') {
+        // Studio glass and frames already have separate geometry and colour.
+        if (!head && name === 'Visor') {
           // The mirror uses Creator glass. Pulse Shades keep the selected
           // trim. The live skyline and eye-dependent flare stay in GLSL.
           if (v[p + 9] === 15.5) dye = lens[k]

@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V301 · Hals und Kiefer · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V302 · Modelle für die Bewegungsprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V301
+## Aktueller Prüfstand V302
+
+Die bisherigen Figuren lassen sich mit dem detaillierten Studio-Kopf für die Laufprüfung exportieren. Der Eigentümer bewertet die menschlichen Proportionen weiterhin als unzureichend. Deshalb werden anatomische Referenzmodelle in neutraler Haltung geprüft. Keine visuelle Freigabe.
+
+### V301
 
 Unter „Meine Looks“ öffnen sich Zak und Zoe mit aktivem 3D direkt in ihrer Begrüßungshaltung. Speichern bleibt ein eigener Schritt. [Vier Ansichten je Gesicht](review/v301-portraits.webp) und [Browserbilder von V300](review/v300-app.webp). Form und Haltung weichen weiter von den Illustrationen ab.
 

@@ -1005,3 +1005,7 @@ Die isolierte Speicherumstellung vor den Änderungen am Ärmel ergab in 200 Verg
 ## V301 · Porträts
 
 V300 (`dffe45a7`) bestand alle sechs GitHub-Läufe einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49920323209). Vier statische und zwei animierte Modelle darin wurden in Blender importiert, die animierten mit je 31 Posen. V301 lokal aus dem Git-Index mit Node 24, regulärem iOS-Webpaket, TypeScript und Street-Build geprüft. 2.234 Tests aus 384 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle bestanden. Beide Gesichter in sechs Hauttönen und aus vier Blickrichtungen ohne Visier lokal gesichtet. Das sind getrennte Ansichten. Der nächste Browserlauf prüft die automatische Begrüßung und die Rückkehr zur ruhigen Pose. Keine Aussage zur Bildrate auf einem iPhone.
+
+## V302 · Laufexport und bisherige Modelle
+
+Sechs grüne GitHub-Läufe für V301, darunter [Browser und Modellpaket](https://github.com/Tokioace/Runnit/actions/runs/49921791978). Vier statische und zwei animierte Modelle in Blender geladen. Lokal für V302 bestanden TypeScript, iOS-Webpaket, Street-Build, 46 iOS-Prüfungen, zehn API-Fälle und 2.239 Offline-Tests aus 385 Dateien. Der Speichertest prüft zwei unterschiedlich große Modelle zusammen gegen 7 MiB und weiterhin die Verdrängung des zu großen Paares. Nach der Verkleinerung der Hände lag das erste Modell für sich unter 3,5 MiB. Keine Änderung am Speicherlimit.
