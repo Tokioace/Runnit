@@ -238,3 +238,25 @@ test('both street hoodies keep their cut and elbow pose across builds',()=>{
     assert.ok(elbow>36&&grip>5&&grip<21);
   }
 });
+
+test('welcome pose reaches out only on the chosen street hoodie, leaving catalogue samples alone',()=>{
+  for(const model of [0,1]){
+    const look={...switchModel(initialLook,model),top:3,legs:4,hair:5,shoes:3};
+    const standing=tailor(look);
+    const {vertices,indices}=tailor(look,undefined,'welcome');
+    assert.ok(vertices.length/stride<=65535&&vertices.every(Number.isFinite));
+    assert.ok(indices.every(i=>i<vertices.length/stride));
+    let palm=0,thumb=0;
+    for(let i=0;i<vertices.length;i+=stride){
+      const [x,y,z]=vertices.subarray(i,i+3);
+      if(x<0&&y>108&&y<135&&z>41){
+        if(vertices[i+11]===48)palm++;
+        if(vertices[i+11]===56&&y>121&&z<50)thumb++;
+      }
+    }
+    assert.ok(thumb>10&&palm>10);
+    assert.notDeepEqual(vertices,standing.vertices);
+    assert.deepEqual(tailor(look,'top','welcome'),tailor(look,'top'));
+    assert.deepEqual(tailor({...look,top:0},undefined,'welcome'),tailor({...look,top:0}));
+  }
+});

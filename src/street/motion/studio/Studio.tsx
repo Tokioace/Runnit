@@ -2,18 +2,18 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
 import { preparePortraits } from './garments';
-import { frameFor, renderer, studioAngle, type Lens, type CataloguePart } from './renderer';
+import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
 
-type Props = Identity & { look:Look; frame:Frame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
+type Props = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
 export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
 
-type Viewpoint={frame:Frame,yaw:number,hair?:number,adjusted:boolean};
+type Viewpoint={frame:StudioFrame,yaw:number,hair?:number,adjusted:boolean};
 function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let hair=resume?.hair, adjusted=resume?.adjusted??false;
   let visible=true,uncovered=false,covered=false,stopped=false;
-  let frame:Frame=resume?.frame??'body', lens:Lens, target:Lens;
+  let frame:StudioFrame=resume?.frame??'body', lens:Lens, target:Lens;
   let dragging=false, from=0, yaw=resume?.yaw??studioAngle(frame,hair), targetYaw=yaw, pending=0, previous=0;
   function render(time:number){
     gpu.preview(lens,yaw,reduced.matches?0:time/1000,frame==='shoes',uncovered);
@@ -104,7 +104,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
     },
     ready:()=>!covered&&visible&&!dragging&&!!target&&Math.abs(yaw-targetYaw)<.02&&Math.abs(target.height-lens.height)<1,
     restore(){render(previous);},
-    aim(next:Frame,center=false,showFace=false,nextHair?:number) {
+    aim(next:StudioFrame,center=false,showFace=false,nextHair?:number) {
       uncovered=showFace;
       // Keep the user's chosen angle for side-by-side hair comparisons,
       // resetting only when entering or leaving the hair tools.
@@ -112,7 +112,7 @@ function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
       const reframe=inspect||(!adjusted&&hair!==nextHair);
       hair=nextHair;
       if(next!==frame||center||reframe){
-        const switchProduct=next==='shoes'||frame==='shoes';
+        const switchProduct=next==='welcome'||frame==='welcome'||next==='shoes'||frame==='shoes';
         frame=next;
         defaultAngle();
         target=fitted();
@@ -185,12 +185,13 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       stop();
     };
   },[]);
+  const stance=frame==='welcome'?'welcome':'idle';
   useEffect(()=>{
     const gpu=rendererInUse;
     if(!gpu||gpu!==device.current)return;
-    gpu.fit(look);
+    gpu.fit(look,stance);
     camera.current.wake();
-  },[rendererInUse,look]);
+  },[rendererInUse,look,stance]);
   const haircut=hairTool&&frame==='portrait'?look.hair:undefined;
   useEffect(()=>{
     if(rendererInUse)camera.current?.aim(frame,false,uncovered,haircut);
@@ -198,8 +199,14 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
   function capture(frame:Frame,width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
+    // A pose is a camera preview, never a thirteenth saved preference.
+    if(stance==='welcome')device.current.fit(look);
     device.current.copy(target,frame,-.44);
     return target.toDataURL('image/webp',.94);
+  }
+  function restore(){
+    if(stance==='welcome')device.current?.fit(look,stance);
+    camera.current?.restore();
   }
   useImperativeHandle(ref,()=>({
     ready:()=>!!camera.current?.ready(),
@@ -212,7 +219,7 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       if(!device.current||!active)return;
       try { return capture('body',176,376); }
       catch { return undefined; }
-      finally { camera.current?.restore(); }
+      finally { restore(); }
     },
     rotate:()=>camera.current?.rotate(),
     remember(){
@@ -226,14 +233,14 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
         const head=capture('head',144,144);
         writePref(userId,'runnerArt',JSON.stringify({body,portrait,head,look}));
       }catch{ /* Artwork is an optional cache. The preference has already been saved. */ }
-      finally{ camera.current.restore(); }
+      finally{ restore(); }
     }
   }));
-  return <div className="kit-preview" data-frame={frame} data-uncovered={uncovered||undefined}>
+  return <div className="kit-preview" data-frame={frame==='welcome'?(active?'top':'body'):frame} data-uncovered={uncovered||undefined}>
     <div className="kit-shadow" aria-hidden/>
     <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
       aria-label={(frame==='shoes'?'Schuh':'Persönlicher Runner')+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden.'} ref={canvas}/>
-    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&look.accessory===0?4:1}:look} frame={frame} className="kit-model"/>}
+    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&look.accessory===0?4:1}:look} frame={frame==='welcome'?'body':frame} className="kit-model"/>}
   </div>;
 });
 export default Studio;

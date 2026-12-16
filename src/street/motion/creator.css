@@ -677,3 +677,6 @@
   .run-atelier .kit-looks .kit-confirm {gap:4px}
   .run-atelier .kit-looks .kit-confirm button {min-width:44px}
 }
+
+.run-atelier .kit-pose {flex-direction:column;gap:0;font:italic 780 .76rem/1 var(--aero-font)}
+.run-atelier .kit-pose[aria-pressed=true] {background:var(--aero-lime);color:#031e3f}

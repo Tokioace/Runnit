@@ -104,7 +104,8 @@ export function sameCut(a:Look,b:Look){
     a.top===b.top&&a.legs===b.legs&&a.shoes===b.shoes&&a.accessory===b.accessory;
 }
 
-export function tailor(kit:Look, sample?:Sample):Model {
+export type Stance='idle'|'welcome';
+export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
   const vertices:number[]=[], indices:number[]=[];
   const femme=kit.model===1;
   const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
@@ -206,7 +207,14 @@ export function tailor(kit:Look, sample?:Sample):Model {
   // orbital plates without putting a second opaque mask over the head.
   joint=2;
   // Confident upward gaze, chin slightly forward over the collarbone.
-  pose=([x,y,z])=>offset(rotate([x*1.015,y+.097*z,z-.097*(y-166)],.212),[-1.28,-.87,2.21]);
+  const greet=stance==='welcome'&&hoodie&&!sample;
+  pose=([x,y,z])=>{
+    if(!greet)return offset(rotate([x*1.015,y+.097*z,z-.097*(y-166)],.212),[-1.28,-.87,2.21]);
+    const roll=.245;
+    const height=y-156;
+    return offset(rotate([x*cos(roll)*1.015+height*sin(roll),
+      156+height*cos(roll)-x*sin(roll)+.038*z,z-.038*(y-166)],.032),[-1.28,-.87,2.21]);
+  };
   cut(headRings,
     white,face,112,headSteps,([x,y,z],a)=>{
       const {taper,jawline,width}=jawFit(x,y,z);
@@ -838,7 +846,32 @@ export function tailor(kit:Look, sample?:Sample):Model {
     // A higher shoulder, full deltoid and a slight elbow bend.
     const arm=(y:number)=>[s*(y>=117?21.15+(143-y)*.255:27.78+(117-y)*.095),y,
       y>=117?.3-(143-y)*.14:-3.34+(117-y)*.34+s*.86] as Point;
+    const wave=s<0&&greet;
     pose=([x,y,z])=>{
+      if(wave){
+        // Follow the centreline of the upper arm into the forearm. The
+        // integral of the bend keeps the sleeve and elbow continuous.
+        const reach=143-y;
+        const hinge=Math.max(0,Math.min(1,(reach-20)/16));
+        const forearm=8*hinge*hinge+Math.max(0,reach-36);
+        const upper=reach-forearm;
+        const hand=Math.max(0,Math.min(1,(reach-49)/7));
+        const out=Math.max(0,reach-52);
+        const cx=-21.5*breadth-1.06-upper*.305-forearm*.145+out*.32;
+        const cy=143.7-upper*.977+forearm*.052-out*.12;
+        const cz=2+upper*.359+forearm*1.048-out*.11;
+        // Supinate gradually after the elbow. Local X rises to the palm
+        // normal. The radial side of the wrist carries the thumb.
+        const roll=.19+Math.max(0,Math.min(1,(reach-25)/24))*1.05+hand*.1;
+        const azimuth=-.66+.52*hinge+.32*hand;
+        const elevation=-1.159+1.244*hinge-.035*hand;
+        const palm=1+.145*Math.max(0,Math.min(1,(reach-43)/9));
+        const u=(x*shoulder*cos(roll)-z*sin(roll))*palm;
+        const v=(x*shoulder*sin(roll)+z*cos(roll))*palm;
+        return [cx+u*cos(azimuth)-v*sin(elevation)*sin(azimuth),
+          cy+v*cos(elevation),
+          cz-u*sin(azimuth)-v*sin(elevation)*cos(azimuth)];
+      }
       if(s>0&&hoodie){
         // The elbow opens outward while the palm rests on the hip.
         // Tilt the rings with the arm through the bend and swivel the
@@ -849,7 +882,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
         const upper=h-down;
         const grip=Math.max(0,Math.min(1,(h-48)/7));
         const sx=breadth*20.34-1.48;
-        const ex=37;
+        const ex=greet?40:37;
         const wx=(femme?22.6:24)*fit;
         const swing=((ex-sx)/28)*(1-hinge)+(wx-ex)/24*hinge;
         const sleeve=Math.min(1,Math.max(.64,(h+5)/11));
@@ -859,7 +892,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
         const v=x*shoulder*sin(turn)+z*cos(turn);
         const lean=hinge*.76-.32;
         return [sx+(ex-sx)*upper/28+(wx-ex)*down/24+u*cos(tilt)-v*sin(lean)*sin(tilt),
-          142.9-upper*.755-down*.73+u*sin(tilt)+v*sin(lean)*cos(tilt),
+          142.9-upper*(greet?.71:.755)-down*(greet?.77:.73)+u*sin(tilt)+v*sin(lean)*cos(tilt),
           .3-upper*.27+down*.50+v*cos(lean)-grip*(femme?1.78:.83)];
       }
       const [cx,,cz]=arm(y);
@@ -884,17 +917,18 @@ export function tailor(kit:Look, sample?:Sample):Model {
           const sleeveEdge=hoodie?(femme?121:132):crew?118:127;
           const visible=team?Math.max(0,Math.min(1,(sleeveEdge+5-y)/6)):1;
           const strength=(femme?.99:1.15)*(.8+.2*visible);
-          return [x*strength+swell*sin(a)*visible,y,z*strength+swell*front*visible];
+          const ridge=wave?Math.exp(-((y-107)**2)/41)*sin(3*a-.14*(y-107))*.51:0;
+          return [x*strength+(swell+ridge)*sin(a)*visible,y,z*strength+(swell+ridge)*front*visible];
         });
       if(team){
         const drop=crew?9:hoodie?(femme?6:-5):0;
         cut([[147,.35,.32,-2.6*s],[146,4.71,5.22,-2*s],[143,6.43,7.68,-s],[138,7.44,8.17],[131,7.28,7.41],[127,6.8,7.59]],white,sleeve,22,16,([x,y,z],a,v)=>{
           const drape=(hoodie||crew)?v*(.8+.41*sin(9*a)):0;
-          const room=femme?1:1.1;
+          const room=femme?1-(greet?.22*v*v:0):1.1;
           return [x*room+drape*sin(a),y-drop*v,z*room+drape*cos(a)];
         });
         cut([[128-drop,6.89,7.63],[127-drop,6.98,7.65],[126.1-drop,6.76,7.61]],hoodie&&!femme?white:trim,0,24,4,([x,y,z],a)=>{
-          const allowance=(femme?0:.74)+(drop?1.22:.24);
+          const allowance=(femme?(greet?-1.48:0):.74)+(drop?1.22:.24);
           return [x+sin(a)*allowance,y,z+cos(a)*allowance];
         });
       }
@@ -916,7 +950,7 @@ export function tailor(kit:Look, sample?:Sample):Model {
     panel='body';
     // Let the glove clear the thigh at the inward idle extreme on the
     // narrow frame. The adjustment starts below the wristband.
-    if(femme&&kit.build===0&&!(hoodie&&s>0)){
+    if(femme&&kit.build===0&&!(hoodie&&s>0)&&!wave){
       const wristPose=pose;
       pose=p=>{
         const tilt=Math.min(1,Math.max(0,(91-p[1])/4.6));
@@ -945,7 +979,14 @@ export function tailor(kit:Look, sample?:Sample):Model {
       round(.64*s,83+rise,dz,1.8,1.63,1.11,ink,0,10,6);
       const pad=(down:number,inward:number,r:number,flex:number):[number,number,number,number,number]=>
         [.84-inward*curl*length,83+rise-down*length,dz+down*(.04-.06*i),radius*r,flex*curl];
-      if(hoodie&&s<0){
+      if(wave){
+        const fan=[.275,.002,-.064,-.135][i];
+        const lift=[.78,1.04,1.04,1.12][i];
+        const ray=(d:number,r:number):[number,number,number,number,number]=>
+          [.15-lift*d*d*.042,83+rise-d*length,dz+fan*d,radius*r,lift*d*.094];
+        digit([ray(0,1),ray(1.6,.9),ray(2.8,.94),ray(3.5,.88),ray(4.51,.79),
+          ray(5.54,.83),ray(6.48,.76),ray(7.04,.65),ray(7.3,.41),ray(7.43,.01)]);
+      }else if(hoodie&&s<0){
         digit([pad(0,0,1,0),pad(1.53,.23,.94,.18),pad(2.43,.86,.94,.87),
           pad(2.77,1.36,.93,1.26),pad(2.91,2.49,.84,1.47),pad(2.84,3.32,.8,1.74),
           pad(2.31,3.87,.77,2.28),pad(1.46,4.17,.66,2.74),pad(1.1,4.19,.41,2.97),pad(.91,4.15,.01,3.06)]);
@@ -954,7 +995,26 @@ export function tailor(kit:Look, sample?:Sample):Model {
         pad(5.78,2.19,.79,.92),pad(6.09,2.61,.69,.97),pad(6.26,2.89,.43,1),pad(6.34,3.04,.01,1)]);
     }
     round(-1.59*s,86.79,4,1.84,2.54,1.66,ink);
-    digit([[-1.54,86.74,4,1.38,.26],[-2,85.42,4.54,1.31,.29],[-2.44,84.12,5.08,1.18,.27],
+    if(wave){
+      round(1.47,85.57,.2,1.43,3.36,3.7,rubber,0,16,8);
+      round(2.47,85.64,4.86,1.81,2.25,1.93,ink);
+    }
+    if(wave){
+      // The thumb opens across the palm. Tilt its sections in both axes
+      // to retain the pad volume at the bent interphalangeal joint.
+      const thumb:Point[]=[[1.54,86.74,4],[2.14,85.9,4.95],[2.92,85.26,5.6],
+        [3.58,84.68,6.33],[4.26,84.26,6.96],[4.94,84.12,7.59],[5.45,84.15,8.03],
+        [5.83,84.24,8.28],[6.08,84.28,8.39],[6.21,84.3,8.45]];
+      const radii=[.84,1.12,1.18,1.16,1.2,1.13,1.06,.91,.67,.01];
+      surface((u,v)=>{
+        const i=Math.round(v*(thumb.length-1));
+        const axis=diff(thumb[Math.min(i+1,thumb.length-1)],thumb[Math.max(0,i-1)]);
+        const a=normal(axis,[0,1,0]),b=normal(axis,a);
+        const ring=thumb[i];
+        const point=(j:number)=>ring[j]+radii[i]*(sin(u)*a[j]+cos(u)*b[j]);
+        return [point(0),point(1),point(2)];
+      },skin,dermis,10,thumb.length-1);
+    }else digit([[-1.54,86.74,4,1.38,.26],[-2,85.42,4.54,1.31,.29],[-2.44,84.12,5.08,1.18,.27],
       [-2.68,83.37,5.22,1.21,.19],[-2.78,82.25,5.19,1.08,-.06],[-2.69,81.52,5.07,1.06,-.2],
       [-2.58,81.09,4.99,.91,-.23],[-2.5,80.8,4.92,.59,-.23],[-2.45,80.63,4.9,.01,-.23]]);
     for(let i=0;i<3;i++)strand([3.11*s,87.43+i*.82,1.4],[3.21*s,86.7+i*.82,-1.7],.18,i===2?trim:silver);

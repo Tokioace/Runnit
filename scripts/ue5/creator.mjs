@@ -46,14 +46,15 @@ function visorColor(pink, t, channel) {
   return (tones[band][channel]*(1-f)+tones[band+1][channel]*f)/255;
 }
 
-export function creatorGeometry(look) {
+export function creatorGeometry(look,stance='idle') {
+  if(stance!=='idle' && (stance!=='welcome'||look?.top!==3))throw new RangeError('Invalid Creator stance');
   for (const [field, values] of Object.entries(choices)) {
     const value = look?.[field];
     if (!Number.isInteger(value) || value < 0 || value >= values.length) {
       throw new RangeError('Invalid Creator option ' + field);
     }
   }
-  const { vertices: v, indices } = tailor(look);
+  const { vertices: v, indices } = tailor(look,undefined,stance);
   const dyes = palette(look);
   const count = v.length / stride;
   const remap = new Int32Array(count).fill(-1);

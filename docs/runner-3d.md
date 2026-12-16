@@ -6,6 +6,8 @@ Zwei statische Referenzmodelle aus dem Creator und zwei animierte Modelle aus de
 
 ### Referenzdateien erzeugen
 
+Optional erzeugt `node scripts/ue5/export.mjs /tmp/runnit-welcome --coaches` in einem frischen Ausgabeordner zusätzlich die beiden statischen Modelle `SM_Runnit_Zak_Welcome.glb` und `SM_Runnit_Zoe_Welcome.glb`. Der Browserlauf legt sie im Artefakt `street-studio-review` ab. Die App lädt diese Vergleichsdateien nicht.
+
 Vom Projektstamm mit Node 24, Playwright und Chromium ausführen. `STREET_QA_PLAYWRIGHT` und `STREET_QA_BROWSER` können auf die lokalen Installationen zeigen. Ein frisches Verzeichnis außerhalb des App-Pakets verwenden.
 
 ```sh

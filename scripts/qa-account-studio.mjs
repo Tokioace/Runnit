@@ -423,8 +423,10 @@ try {
     // Both full looks are optional previews. They must preserve the
     // saved owner, the three local slots and the remote outfit.
     const locker=()=>page.evaluate(ids=>ids.flatMap(id=>
-      ['coach','runner','runnerArt','locker-1','locker-2','locker-3'].map(key=>
-        localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,key])))),
+      ['coach','runner','runnerArt','locker-1','locker-2','locker-3'].map(key=>{
+        const raw=localStorage.getItem('runnit:street:v1:'+JSON.stringify([id,key]))
+        return key.startsWith('locker-')&&raw===''?null:raw
+      })),
       [owner.user.id,other.user.id,null])
     await button('Meine Looks').click()
     await button('Look 1 ablegen').click()
@@ -451,6 +453,52 @@ try {
       await pressed(label)
       await saveFrame('coach-'+name+'-body')
       assert.deepEqual(await locker(),before)
+      const slot=async n=>{
+        await button('Meine Looks').click()
+        await button('Look '+n+' ablegen').click()
+        await button('Look '+n+' anprobieren').waitFor()
+        await button('Looks schließen').click()
+        await closet.waitFor({state:'hidden'})
+      }
+      await slot(2)
+      await button('Begrüßungspose').click()
+      await pressed('Begrüßungspose')
+      await saveFrame('coach-'+name+'-pose')
+      await checkAngle(.61)
+      await canvas.press('ArrowLeft')
+      await checkAngle(.61-Math.PI/4)
+      if(name==='Zak'){
+        await canvas.evaluate(el=>{
+          window.restoreStudio=el.getContext('webgl2').getExtension('WEBGL_lose_context')
+          window.portraitYaw=null
+          window.restoreStudio.loseContext()
+        })
+        await page.locator('.kit-preview svg.kit-model').waitFor()
+        await page.evaluate(()=>window.restoreStudio.restoreContext())
+        await canvas.waitFor()
+        await page.waitForFunction(()=>window.portraitYaw!=null)
+        await pressed('Begrüßungspose')
+        await checkAngle(.61-Math.PI/4)
+      }
+      await page.setViewportSize({width:320,height:568})
+      await saveFrame('coach-'+name+'-turn')
+      await canvas.press('Home')
+      await saveFrame('coach-'+name+'-compact')
+      await checkAngle(.61)
+      // A saved thumbnail is the normal body even during the hand pose.
+      await slot(3)
+      const [standing,posing]=(await locker()).slice(4,6)
+      assert.ok(JSON.parse(standing).art?.startsWith('data:image/'))
+      assert.equal(standing,posing,'The preview pose must never replace saved body art')
+      await checkAngle(.61)
+      await page.setViewportSize({width:390,height:844})
+      await button('Meine Looks').click()
+      for(const n of [2,3]){
+        await button('Look '+n+' entfernen').click()
+        await button('Ja').click()
+      }
+      await button('Looks schließen').click()
+      await closet.waitFor({state:'hidden'})
       await category('Oberteil').click()
       await pressed('Street Hoodie')
       await button('Nahaufnahme').click()

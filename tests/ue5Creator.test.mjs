@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creatorGeometry } from '../scripts/ue5/creator.mjs';
-import { initialLook, switchModel } from '../src/street/motion/settings.ts';
+import { initialLook, switchModel, coachLooks } from '../src/street/motion/settings.ts';
 
 // The exporter has loaded the same Studio module used by the app.
 const { tailor, stride } = await import('../src/street/motion/studio/mesh.ts');
@@ -99,3 +99,18 @@ test('Creator bakes linear skin and visor dyes without changing the cut', () => 
   }
   assert.throws(() => creatorGeometry({ ...initialLook, top: -1 }), /top/);
 });
+
+test('both coach exports carry the extended hand in metres and reject unsupported poses',()=>{
+  assert.throws(()=>creatorGeometry(initialLook,'welcome'),RangeError)
+  assert.throws(()=>creatorGeometry(coachLooks.Zak,'unknown'),RangeError)
+  for(const look of Object.values(coachLooks)){
+    const {positions,normals,groups}=creatorGeometry(look,'welcome')
+    assert.ok(positions.every(Number.isFinite)&&normals.every(Number.isFinite))
+    assert.ok(groups.some(group=>group.name==='Visor'))
+    let hand=0
+    for(let i=0;i<positions.length;i+=3){
+      if(positions[i]<0&&positions[i+1]>1.08&&positions[i+1]<1.35&&positions[i+2]>.41)hand++
+    }
+    assert.ok(hand>100)
+  }
+})

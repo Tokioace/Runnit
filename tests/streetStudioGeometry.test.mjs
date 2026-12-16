@@ -13,7 +13,7 @@ const hooks=registerHooks({
     return next(id,context);
   }
 });
-const { renderer,frameFor }=await import(new URL('renderer.ts',studio));
+const { renderer,frameFor,turningLens,studioAngle }=await import(new URL('renderer.ts',studio));
 const { palette, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
@@ -50,8 +50,23 @@ function surface(t,portraitsReady=true){
     assert.equal(buffers.length,2);
     return uploads.slice();
   }
-  return {fit,painted,buffers,device,uploads,lids};
+  return {fit,painted,buffers,device,uploads,lids,gl};
 }
+
+test('a context loss before or during capture cannot publish an empty cached portrait',t=>{
+  const {fit,gl,device}=surface(t);
+  fit(initialLook);
+  let lost=true,draws=0;
+  gl.isContextLost=()=>lost;
+  const ctx={clearRect(){},drawImage(){draws++;lost=true;}};
+  const capture=()=>device.copy({width:160,height:160,getContext:()=>ctx},'portrait',-.44);
+  assert.throws(capture,/Studio image unavailable/);
+  assert.equal(draws,0);
+  lost=false;
+  assert.throws(capture,/Studio image unavailable/);
+  assert.equal(draws,1);
+  device.dispose();
+});
 
 test('Creator comparison reuses both live cuts, refreshes the atlas and evicts the older cut',t=>{
   const {fit,painted,buffers,device}=surface(t);
@@ -155,3 +170,49 @@ test('a model-only hoodie switch refreshes the pocket, shoulder transfers and sl
   assert.deepEqual(painted,[tiles.head]);
   device.dispose();
 });
+
+test('a pose swap uses the same two buffers and never changes the clothing or portrait atlas',t=>{
+  const {fit,device,painted,uploads}=surface(t)
+  const look={...initialLook,top:3,legs:3}
+  const [standing]=fit(look)
+  painted.length=0
+  uploads.length=0
+  device.fit(look,'welcome')
+  const [posing]=uploads
+  assert.notEqual(standing,posing)
+  assert.deepEqual(posing,tailor(look,undefined,'welcome').vertices)
+  assert.deepEqual(painted,[])
+  assert.equal(fit(look)[0],standing)
+  assert.deepEqual(painted,[])
+  device.dispose()
+})
+
+test('the welcoming hand and crown stay within the rotating lens on both models',()=>{
+  const start=studioAngle('welcome')
+  for(const model of [0,1]){
+    const look={...initialLook,model,top:3,hair:model?5:0,build:2}
+    const {vertices:v}=tailor(look,undefined,'welcome')
+    const lens=frameFor('welcome',.8)
+    const points=[]
+    for(let i=0;i<v.length;i+=12){
+      const joint=Math.floor(v[i+11]/16)
+      if((joint===3&&v[i+2]>25)||(joint===2&&v[i+1]>172))points.push(v.subarray(i,i+3))
+    }
+    assert.ok(points.length>100)
+    for(let step=0;step<=48;step++){
+      const yaw=start+step*Math.PI/24
+      const {x,y,width,height,distance}=turningLens(lens,yaw)
+      assert.ok(Math.abs(width/height-.8)<1e-6)
+      if(!step||step===48)assert.ok(Math.abs(width-lens.width)<1e-5)
+      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(.14),st=Math.sin(.14)
+      let extent=0
+      for(const [vx,vy,vz] of points){
+        const dx=c*vx+s*vz-x,dz=c*vz-s*vx
+        const dy=ct*(vy-y)+st*dz, depth=ct*dz-st*(vy-y)
+        const projection=distance/(distance-depth)
+        extent=Math.max(extent,2*projection*Math.max(Math.abs(dx)/width,Math.abs(dy)/height))
+      }
+      assert.ok(extent<1,'model '+model+' step '+step+' extent '+extent)
+    }
+  }
+})

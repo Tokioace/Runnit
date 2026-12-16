@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V296 · Zak und Zoe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V297 · Begrüßungspose · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V296
+## Aktueller Prüfstand V297
+
+[Zak und Zoe in der Browser-App](review/v296-app.webp) und [Begrüßung im isolierten Renderer](review/v297-welcome.webp). V297 ergänzt die optionale offene Hand im Bereich Körper mit Street Hoodie. Der gespeicherte Look bleibt unabhängig von der Vorschauhaltung. Hände und Muskelverlauf müssen der Vorlage noch näherkommen. Die Prüfung im Browser für diese Pose steht aus.
+
+### V296
 
 [Creator und Referenzvergleich](street-studio.md#v296--zak-und-zoe-als-ganze-figuren). Die beiden Coach-Looks sind optional im Kleiderschrank verfügbar. Gesicht und Körper sind vollständig drehbar. Die neue Haltung und Kleidung, die Frisuren und die lokale Profilbindung sind getrennt von der Freigabe für Geräte zu prüfen. Der Sprint besitzt weiter einen einfacheren Kopf und Körper. Die offene Hand der Begrüßung fehlt noch.
 

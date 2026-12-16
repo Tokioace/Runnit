@@ -3,7 +3,7 @@ import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
 import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
-  Rotate3D, Shirt, Shuffle, Smile, Undo2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
+  Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { catalogueKey, choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
@@ -127,6 +127,7 @@ function Editor({ userId, service }: Props) {
       if(pending.current===request){pending.current=undefined;lock(false)}
     }
   }
+  const [posing,pose] = useState(false);
   const [detail, zoom] = useState(false);
   const [showOptics,setOptics] = useState(false);
   const [fitting,tryOn]=useState<{index:number; look:Look; newRunner?:boolean}|null>(null);
@@ -180,7 +181,8 @@ function Editor({ userId, service }: Props) {
   const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
-  const frame = styling ? view : detail ? closeup[field] : 'body';
+  const canPose=!styling&&field==='build'&&look.top===3;
+  const frame = canPose&&posing ? 'welcome' : styling ? view : detail ? closeup[field] : 'body';
   const swatch = colors[field];
   const strip = useRef<HTMLDivElement>(null);
   const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio,covered);
@@ -188,17 +190,20 @@ function Editor({ userId, service }: Props) {
   useRailSelection(categories,sections.indexOf(section));
   useRailSelection(strip,look[field],field);
   function openPart(key: Option) {
+    pose(false);
     if(key!=='face'&&key!=='skin')setOptics(false);
     select(key);
     zoom(closeup[key]==='portrait'||key==='shoes');
   }
   function update(next: Look) {
+    pose(false);
     remember(old=>[...old.slice(-19), look]);
     set(next);
     notify('');
   }
   function undo() {
     if(!history.length)return;
+    pose(false);
     set(history[history.length-1]);
     remember(history.slice(0,-1));
     notify('');
@@ -262,6 +267,8 @@ function Editor({ userId, service }: Props) {
               <Icon aria-hidden/><span>{label}</span>
             </button>)}
           </div>}
+          {canPose&&canTurn&&<button className="kit-glass kit-pose" type="button" aria-label="Begrüßungspose"
+            aria-pressed={posing} onClick={()=>pose(value=>!value)}><Hand size={18} aria-hidden/>Pose</button>}
           {field!=='build'&&!(frame==='shoes'&&canTurn)&&<button className="kit-glass kit-zoom" aria-label={detail?'Ganzkörperansicht':'Nahaufnahme'}
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
           <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
@@ -306,6 +313,7 @@ function Editor({ userId, service }: Props) {
         </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
         <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
           update(next);
+          if(typeof id!=='number')openPart('build');
           zoom(false);
           studio.current?.center();
           notify((typeof id==='number'?'Look '+id:id)+' anprobiert · Mit „Look speichern“ übernehmen');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { resolve, join } from 'node:path'
-import { initialLook, switchModel } from '../../src/street/motion/settings.ts'
+import { coachLooks, initialLook, switchModel } from '../../src/street/motion/settings.ts'
 import { creatorGeometry } from './creator.mjs'
 import { creatorGLB, replayGLB } from './glb.mjs'
 import { replayGeometry } from './replayMesh.mjs'
@@ -41,7 +41,9 @@ try {
     const {preparePortraits}=await import('/studio/garments.ts')
     if(!await preparePortraits())throw Error('Runner portraits unavailable')
   })
-  for(const [name,look] of [['Track',initialLook],['Split',switchModel(initialLook,1)]]){
+  const runners=[['Track',initialLook],['Split',switchModel(initialLook,1)]]
+  if(process.argv.includes('--coaches'))runners.push(...Object.entries(coachLooks))
+  for(const [name,look] of runners){
     const base64=await page.evaluate(async look=>{
       const {paint,tiles}=await import('/studio/garments.ts')
       const canvas=document.createElement('canvas'),tile=document.createElement('canvas')
@@ -55,6 +57,12 @@ try {
       return canvas.toDataURL('image/png').split(',')[1]
     },look)
     const atlas=Buffer.from(base64,'base64')
+    if(Object.hasOwn(coachLooks,name)){
+      const glb=creatorGLB(creatorGeometry(look,'welcome'),atlas)
+      await writeFile(join(output,'SM_Runnit_'+name+'_Welcome.glb'),glb,{flag:'wx'})
+      console.log('Welcome',name,glb.length,'bytes')
+      continue
+    }
     const model=replayGeometry(look)
     const rig=buildRig(model.sourceVertices)
     const stride=replayGLB(model,atlas,rig,bindReplay(model,rig))

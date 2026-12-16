@@ -138,7 +138,7 @@ jobs:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
-          node scripts/ue5/export.mjs ../studio-review/models
+          node scripts/ue5/export.mjs ../studio-review/models --coaches
           node scripts/street-studio-gallery.mjs --heads --replay-sheet ../studio-review/replay-heads.png
           mkdir ../studio-review/kit
           cp public/street/kit/{,f-}{face,hair,accessory,top,legs}-*.webp public/street/kit/city-*.webp ../studio-review/kit/

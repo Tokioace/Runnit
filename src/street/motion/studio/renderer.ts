@@ -1,7 +1,7 @@
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
 import { changedTiles, paint, tiles } from './garments';
-import { palette, sameCut, stride, tailor, type Model, type Sample } from './mesh';
+import { palette, sameCut, stride, tailor, type Model, type Sample, type Stance } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
 // equipment aligned. Only the wardrobe owns a WebGL context, never a race.
@@ -353,7 +353,9 @@ function eyelids(seconds:number){
 
 // Only the hair and dye tools turn the head to show a tie or fade.
 // Saved images and the face inspector always use the same front view.
-export function studioAngle(frame:Frame,hair?:number){
+export type StudioFrame=Frame|'welcome';
+export function studioAngle(frame:StudioFrame,hair?:number){
+  if(frame==='welcome')return .61;
   if(frame==='shoes')return -1.48;
   if(frame==='portrait'&&hair!==undefined){
     if(hair===6)return -1.26;
@@ -364,7 +366,11 @@ export function studioAngle(frame:Frame,hair?:number){
 }
 
 export type Lens={x:number;y:number;width:number;height:number;distance:number};
-export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
+export function frameFor(frame:StudioFrame,aspect:number,sample=false):Lens{
+  if(frame==='welcome'){
+    const height=Math.max(113,91/aspect);
+    return {x:-2,y:133,width:height*aspect,height,distance:141};
+  }
   // Fit each silhouette, independent of notch, orientation or text size.
   const cuts:Record<Frame,[number,number,number,number,number]>={
     body:[0,90,194,88,535], portrait:[0,162.6,49,51,149], head:[0,165,44,41,135],
@@ -411,6 +417,17 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
   return fit(look.model===1&&look.top===3?4.5:0,123,Math.max(70,80*span),-.36);
 }
 
+// A hand reaches past the shoulder as it swings through profile. Open
+// the lens through those angles and return to the hero framing at Home.
+export function turningLens(lens:Lens,yaw:number):Lens{
+  const shift=yaw-studioAngle('welcome');
+  const reach=Math.min(1,1.39*Math.abs(Math.sin(shift)));
+  const rear=(1-Math.cos(shift))*.5;
+  const span=91+88*reach+19*rear;
+  const scale=Math.max(1,span/lens.width,(113+16*rear)/lens.height);
+  return {...lens,width:lens.width*scale,height:lens.height*scale};
+}
+
 export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
@@ -436,9 +453,9 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
   const dyes=gl.getUniformLocation(program,'dyes[0]');
   // Comparing "Mein Look" swaps two cuts. Keep their original CPU arrays
   // (at most 7 MiB total), never a second live VAO, texture or GPU buffer.
-  const cuts:{look:Look;model:Model}[]=[];
-  function liveModel(look:Look){
-    const index=cuts.findIndex(entry=>sameCut(entry.look,look));
+  const cuts:{look:Look;model:Model;stance:Stance}[]=[];
+  function liveModel(look:Look,stance:Stance){
+    const index=cuts.findIndex(entry=>entry.stance===stance&&sameCut(entry.look,look));
     if(index>=0){
       const [hit]=cuts.splice(index,1);
       cuts.unshift(hit);
@@ -446,9 +463,9 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
     }
     // Drop the oldest arrays before tessellating a third cut.
     if(cuts.length===2)cuts.pop();
-    const model=tailor(look);
+    const model=tailor(look,undefined,stance);
     if(model.vertices.byteLength+model.indices.byteLength<=3584*1024){
-      cuts.unshift({look:{...look},model});
+      cuts.unshift({look:{...look},model,stance});
     }
     return model;
   }
@@ -508,10 +525,10 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
       }
       gl.generateMipmap(gl.TEXTURE_2D);
     }
-    function upload(look:Look,sample?:Sample){
+    function upload(look:Look,sample?:Sample,stance:Stance='idle'){
       edge=hems[look.legs];
       gl.uniform1f(hem,edge);
-      const model=sample?tailor(look,sample):liveModel(look);
+      const model=sample?tailor(look,sample):liveModel(look,stance);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
       dye(look,sample);
@@ -523,15 +540,17 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
   if(!live){gl.deleteProgram(program);return null;}
   let full:ReturnType<typeof live.upload>={elements:0,shoe:undefined,opticsCount:0};
   let cut:Look;
-  function fit(look:Look){
-    if(cut&&sameCut(cut,look)){
+  let stance:Stance='idle';
+  function fit(look:Look,next:Stance='idle'){
+    if(cut&&stance===next&&sameCut(cut,look)){
       live.dye(look);
       return;
     }
-    full=live.upload(look);
+    full=live.upload(look,undefined,next);
+    stance=next;
     cut={...look};
   }
-  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false,skip=0){
+  function draw(lens:Lens,angle:number, t:number, width=canvas.width,height=canvas.height, elements=full.elements,inspect=false,skip=0,pitch=0){
     gl.viewport(0,0,width,height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
@@ -540,15 +559,19 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
     gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
     const shoe=inspect&&full.shoe;
     if(shoe)gl.uniform3f(pivot,shoe.center[0],.21,shoe.center[2]);
-    else gl.uniform3f(pivot,0,0,0);
+    else gl.uniform3f(pivot,0,pitch,0);
     gl.drawElements(gl.TRIANGLES,shoe?shoe.count:elements-skip,gl.UNSIGNED_SHORT,(shoe?shoe.first:skip)*2);
   }
   function copy(target:HTMLCanvasElement,frame:Frame,angle:number) {
+    // A lost context can yield a valid, transparent image before the
+    // loss event reaches React. Never replace cached art with that image.
+    if(gl.isContextLost())throw Error('Studio image unavailable');
     const width=target.width, height=target.height;
     draw(frameFor(frame,width/height,true),angle,0,width,height);
     const out=target.getContext('2d');
     out.clearRect(0,0,width,height);
     out.drawImage(canvas,0,canvas.height-height,width,height,0,0,width,height);
+    if(gl.isContextLost())throw Error('Studio image unavailable');
   }
   // One lazily allocated 112 × 140 target. Never interrupt the live view,
   // re-upload the athlete or create another WebGL context for a thumbnail.
@@ -646,7 +669,9 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
     gl.deleteProgram(program);
   }
   function preview(lens:Lens,angle:number,t:number,shoe:boolean,uncovered=false){
-    draw(lens,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0);
+    const greeting=stance==='welcome';
+    const view=greeting?turningLens(lens,angle):lens;
+    draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?-.14:0);
   }
   return {fit,draw,copy,dispose,sample,preview};
 }
