@@ -277,9 +277,9 @@ test('expanded replay paints the Creator top and head once and releases both on 
     const gradient=()=>stub({})
     const tile={getContext:()=>stub({canvas:tile,createLinearGradient:gradient,createRadialGradient:gradient})}
     const texture={},deleted=[],allocations=[]
-    let uploads=0,printed=false
+    let uploads=0,printed=false,error=top===undefined?0x0505:0
     const gl=stub({
-      NO_ERROR:0,getError:()=>top===undefined?0x0505:0,
+      NO_ERROR:0,getError(){const value=error;error=0;return value},
       createTexture:()=>texture,deleteTexture:value=>{if(value)deleted.push(value)},
       createProgram:()=>({}),createShader:()=>({}),getProgramParameter:()=>true,createBuffer:()=>({}),
       texStorage3D(_target,levels,_format,width,height,layers){allocations.push([levels,width,height,layers])},
@@ -344,6 +344,7 @@ test('actual shoe vertices stay above the replay track during launch, flight, su
   let joints
   const feet=new Map([[19,[]],[24,[]]])
   const gl=new Proxy({
+    NO_ERROR:0,getError:()=>0,
     createProgram:()=>({}),createShader:()=>({}),getProgramParameter:()=>true,createBuffer:()=>({}),
     bufferData(_target,array){
       if(!(array instanceof Float32Array))return

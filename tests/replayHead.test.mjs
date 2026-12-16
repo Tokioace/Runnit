@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import test from 'node:test'
+import { choices, initialLook, coachLooks } from '../src/street/motion/settings.ts'
+import { introKit, replayPose, openReplayTrack } from '../src/street/motion/introTrack.ts'
+
+const mesh = new URL('../src/street/motion/studio/mesh.ts',import.meta.url)
+const hooks = registerHooks({
+  resolve(id,context,next) {
+    return next(context.parentURL===mesh.href && id==='../settings'?'../settings.ts':id,context)
+  }
+})
+const { replayHead } = await import('../src/street/motion/studio/replayHead.ts').finally(()=>hooks.deregister())
+const { tailor, stride } = await import(mesh.href)
+
+test('Replay keeps the Creator portrait, hairline, palette and unposed head landmarks', () => {
+  for (const look of Object.values(coachLooks)) {
+    const { vertices:v, indices } = replayHead(look)
+    const studio = tailor(look,'face','sprint')
+    assert.deepEqual(indices,studio.indices)
+    assert.equal(v.length/10,studio.vertices.length/stride)
+    const rgb = hex=>[1,3,5].map(i=>Math.fround(parseInt(hex.slice(i,i+2),16)/255))
+    const skin = rgb(choices.skin[look.skin])
+    const visor = rgb(look.accent===3?'#fe44a3':'#126df7')
+    let eyes=0,nose=0,chin=0,ears=0,glass=0
+    for(let i=0,j=0;i<v.length;i+=10,j+=stride){
+      const t=v[i+9]
+      if(t===15.0625){
+        const a=studio.vertices
+        assert.equal(v[i+6],a[j+9])
+        assert.equal(v[i+7],a[j+10])
+        assert.equal(v[i+8],a[j+6])
+        if(Math.abs(v[i+7]-.49)<.01&&Math.abs(Math.abs(v[i+6]-.5)-.12)<.01){
+          assert.ok(v[i]>13&&v[i+1]>22&&v[i+1]<26&&Math.abs(v[i+2])>5)
+          eyes++
+        }
+        if(v[i+6]===.5&&Math.abs(v[i+7]-.64)<.01)nose=Math.max(nose,v[i])
+        if(v[i+6]===.5&&v[i+7]===1&&v[i+1]<2)chin++
+      } else if(t===15.1875||t===15.5){
+        assert.deepEqual(Array.from(v.subarray(i+6,i+9)),t===15.5?visor:skin)
+        if(t===15.5)glass++
+        else ears++
+      }
+    }
+    assert.ok(eyes>=2&&nose>23&&chin===1&&ears&&glass)
+  }
+})
+
+test('Replay head fits 16-bit vertex addresses and keeps triangle materials across all hair and accessory types', () => {
+  for(const hair of choices.hair.keys()){
+    const accessory=hair%choices.accessory.length
+    const look={...initialLook,hair,accessory,model:hair%2,face:hair%3}
+    const {vertices:v,indices}=replayHead(look)
+    assert.ok(v.every(Number.isFinite)&&v.length%10===0&&v.length/10<65536)
+    assert.ok(indices instanceof Uint16Array&&indices.length%3===0)
+    assert.ok(indices.every((index,i)=>index<v.length/10&&v[index*10+9]===v[indices[i-i%3]*10+9]))
+    const tags=new Set()
+    for(let i=0;i<v.length;i+=10){
+      assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-6)
+      for(let k=6;k<9;k++)assert.ok(v[i+k]>=0&&v[i+k]<=1)
+      tags.add(v[i+9])
+    }
+    assert.equal(tags.has(15.375),accessory===2)
+    assert.equal(tags.has(15.5),accessory===0)
+    assert.equal(tags.has(15.625),accessory===5)
+    assert.equal(tags.has(16.25),hair===2||hair===5)
+    assert.equal(tags.has(16.3125),hair===5)
+  }
+  for(const hair of [-1,NaN,Infinity,.5,choices.hair.length])
+    assert.throws(()=>replayHead({...initialLook,hair}),/Invalid replay look/)
+})
+
+// Project the two animated joints and the hood through the film shader's
+// pitch, roll and yaw. The standing Creator's hanging locks would cut
+// through the raised hood as the runner leaves the blocks.
+test('Ponytail and braids stay attached and clear the hood during the drive and upright stride', () => {
+  const joints = new Float32Array(42*4), twist = new Float32Array(42*2)
+  function point(bone,x,y,z){
+    const p=bone*4,q=bone*2
+    const c=Math.cos(joints[p+3]),s=Math.sin(joints[p+3])
+    const a=Math.cos(twist[q]),b=Math.sin(twist[q]),u=Math.cos(twist[q+1]),v=Math.sin(twist[q+1])
+    const X=x*c-y*s,Y=x*s+y*c,Z=v*Y+u*z
+    return [joints[p]+a*X+b*Z,joints[p+1]+u*Y-v*z,joints[p+2]-b*X+a*Z]
+  }
+  for(const hair of [2,5]){
+    const {vertices:v}=replayHead({...coachLooks.Zoe,hair})
+    for(const m of [0,.1,.3,.75,1,2,3.8,16,17,18,19,50,60,100]){
+      const {phase}=replayPose(joints,twist,m)
+      const cuff=hair===2?point(15,-24,44,0):point(15,-18,48,0)
+      const hood=point(14,-21,97,0)
+      // The hood rings fit in a box centred at (-21,97,0) with half
+      // extents (19,16,30). Project its three unit axes with the torso.
+      const axes=[point(14,-20,97,0),point(14,-21,98,0),point(14,-21,97,1)]
+        .map(p=>p.map((x,k)=>x-hood[k]))
+      let nearest=Infinity
+      for(let i=0;i<v.length;i+=10)if(v[i+9]>=16){
+        const t=Math.max(0,Math.min(1,(-v[i]-26)/99))
+        const sway=t*t*(3-2*t)*(6*Math.sin(6.283*phase+v[i]*.036)-3)
+        const [x,y,z]=point(16,v[i],v[i+1],v[i+2]+sway)
+        nearest=Math.min(nearest,Math.hypot(x-cuff[0],y-cuff[1],z-cuff[2]))
+        const [dx,dy,dz]=axes.map(([a,b,c])=>Math.abs((x-hood[0])*a+(y-hood[1])*b+(z-hood[2])*c))
+        assert.ok(dx>19||dy>16||dz>30)
+      }
+      assert.ok(nearest<4)
+    }
+  }
+})
+
+test('enlarged replay binds exactly one Studio head and tapers only the neck on the existing running body',()=>{
+  for(const look of Object.values(coachLooks)){
+    const head=replayHead(look)
+    const kit=(high,printed=true,replay=true,ghost=false)=>introKit(look,ghost,undefined,replay,printed,high?head:undefined)
+    const high=kit(true),light=kit(false)
+    const body=({vertices:v})=>{
+      const result=[]
+      for(let i=0;i<v.length;i+=10)if(v[i+9]<15||v[i+9]>=17)
+        result.push(...v.subarray(i,i+10))
+      return result
+    }
+    const fitted=body(high),original=body(light)
+    // Only the neck changes on the torso. The nape has to reach inside
+    // the skull even at the end of the stride, behind the jaw hinge.
+    const neck=fitted.findIndex((v,i)=>i%10===9&&v===14.1875)-9
+    assert.ok(neck>=0)
+    const ring=12*10
+    let nape=false
+    for(let i=0;i<6*ring;i+=10){
+      if(fitted[neck+i]<-12 && fitted[neck+i+1]>133)nape=true
+      assert.equal(fitted[neck+i+9],14.1875)
+      if(i<2*ring){
+        assert.equal(original[neck+i+9],14)
+        assert.equal(original[neck+i+1],i<ring?96:127)
+      }
+    }
+    assert.ok(nape)
+    assert.deepEqual(fitted.slice(0,neck),original.slice(0,neck))
+    assert.deepEqual(fitted.slice(neck+6*ring),original.slice(neck+2*ring))
+    assert.equal(high.trailStart,high.indices.length)
+    const start=fitted.length
+    assert.deepEqual(high.vertices.subarray(start),head.vertices)
+    assert.ok(high.vertices.length/10<=65535)
+    const triangles=high.indices.subarray(-head.indices.length)
+    assert.ok(triangles.every((idx,i)=>idx===head.indices[i]+start/10))
+    assert.ok(high.indices.subarray(0,-triangles.length).every(idx=>idx<start/10))
+    for(const mode of [[false],[true,false,true],[true,false,false]]){
+      assert.deepEqual(kit(true,...mode),kit(false,...mode))
+    }
+  }
+})
+
+test('a denied Studio buffer retries once with the compact geometry, releasing both attempts',t=>{
+  globalThis.Path2D=class {}
+  t.after(()=>{delete globalThis.Path2D})
+  const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??(()=>{})})
+  const tile={getContext:()=>stub({canvas:tile,createLinearGradient:()=>stub({}),createRadialGradient:()=>stub({})})}
+  const head=replayHead(coachLooks.Zak)
+  for(const failures of [0,1,2]){
+    let attempts=0,deleted=0,buffers=0,textures=0,error=0
+    const defines=[],geometry=[]
+    const gl=stub({
+      NO_ERROR:0,getError(){const previous=error;error=0;return previous},
+      createProgram(){attempts++;return {}},getProgramParameter:()=>true,createBuffer:()=>({}),
+      createTexture:()=>({}),createShader:()=>({}),
+      shaderSource(_,text){defines.push(text.includes('#define STUDIO_HEAD'))},
+      bufferData(_,data){
+        if(data instanceof Float32Array){
+          geometry.push(data.some((v,i)=>i%10===9&&v===15.1875))
+          if(attempts<=failures)error=0x0505
+        }
+      },
+      deleteProgram(){deleted++},deleteBuffer(){buffers++},deleteTexture(){textures++},
+    })
+    const canvas={width:448,height:448,getContext:()=>gl,ownerDocument:{createElement:()=>tile}}
+    const scene=openReplayTrack(canvas,coachLooks.Zak,head)
+    assert.equal(!!scene,failures<2)
+    assert.equal(attempts,failures?2:1)
+    assert.deepEqual(geometry,failures?[true,false]:[true])
+    assert.deepEqual(defines,geometry.flatMap(d=>[d,d]))
+    assert.equal(deleted,failures)
+    scene?.paint(18,60)
+    scene?.close()
+    assert.equal(deleted,attempts)
+    assert.equal(buffers,attempts*2)
+    assert.equal(textures,attempts)
+  }
+})

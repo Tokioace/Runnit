@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V297 · Begrüßungspose · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V298 · Creator im Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V297
+## Aktueller Prüfstand V298
+
+[Browseransichten V297](review/v297-pose.webp) und [Halskorrektur im vergrößerten Replay V298](review/v298-replay.webp). Nur das geöffnete Replay lädt das zusätzliche Kopfmodell. Der Körper im Replay benötigt noch speziell angepasste Schnitte. Die Begrüßung ist auch im kleinen Fenster sichtbar. Bei seitlicher Drehung reicht die Hand bis an die linke Leiste.
+
+### V297
 
 [Zak und Zoe in der Browser-App](review/v296-app.webp) und [Begrüßung im isolierten Renderer](review/v297-welcome.webp). V297 ergänzt die optionale offene Hand im Bereich Körper mit Street Hoodie. Der gespeicherte Look bleibt unabhängig von der Vorschauhaltung. Hände und Muskelverlauf müssen der Vorlage noch näherkommen. Die Prüfung im Browser für diese Pose steht aus.
 

@@ -105,7 +105,9 @@ export function sameCut(a:Look,b:Look){
 }
 
 export type Stance='idle'|'welcome';
-export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
+export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):Model {
+  // The replay supplies its own neck, head pose and moving tail joint.
+  const sprint=stance==='sprint'&&sample==='face';
   const vertices:number[]=[], indices:number[]=[];
   const femme=kit.model===1;
   const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
@@ -209,6 +211,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
   // Confident upward gaze, chin slightly forward over the collarbone.
   const greet=stance==='welcome'&&hoodie&&!sample;
   pose=([x,y,z])=>{
+    if(sprint)return [x,y,z];
     if(!greet)return offset(rotate([x*1.015,y+.097*z,z-.097*(y-166)],.212),[-1.28,-.87,2.21]);
     const roll=.245;
     const height=y-156;
@@ -418,6 +421,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
     // Fill the centre so light only passes between the individual tips.
     round(0,177,-7,3.88,3.81,4.94,hair,fibre);
     round(0,179,-10,4.48,3.74,2.21,gold,metallic,22,12);
+    if(sprint)joint=3;
     const flow=(v:number):Point=>[
       3.1*sin(v*7)*v,
       179+13*sin(PI*v*2.34)*Math.exp(-v*4.2)-70*v**1.54,
@@ -454,6 +458,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
   }else if(tail) {
     round(0,177,-8,4.5,4.1,5.7,hair,fibre);
     round(0,177,-13,3.39,3.72,1.7,trim,metallic);
+    if(sprint)joint=3;
     for(let i=0;i<13;i++){
       const u=i*tau/13;
       strand([sin(u)*2.1,177+cos(u)*2,-13],[sin(u)*4+3,145+3*cos(u*3),-24+3*cos(u)],
@@ -654,6 +659,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
       blade([5.67*s*cranium,173.84,5.15],[10.71*s*cranium,173.44,-4.94],1.19,[1.24*s,.31,.39],1.07);
     }
   }
+  joint=2;
   const eyewearStart=indices.length;
   if(kit.accessory===5){
     for(const s of [-1,1]){
@@ -698,6 +704,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
     opticsCount=indices.length-eyewearStart;
     indices.unshift(...indices.splice(eyewearStart));
   }
+  if(sprint)return pack();
   joint=1;
   pose=([x,y,z])=>{
     const waist=Math.exp(-((y-112)**2)/133);
@@ -794,7 +801,56 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
     cut([[97,14+rim,8+rim],[96,17.9+rim,11.4+rim,0,-.36],[95,18+rim,11.5+rim],[92.8,17.7+rim,11.31+rim]],ink,0,32,8);
     cut([[94.3,18.08+rim,11.66+rim],[93.7,18+rim,11.62+rim]],trim,0,32,2);
   }
-  if(kit.top===0||hoodie||shell){
+  if(hoodie){
+    // The hood rolls out at the sides of the neck, falls into a second
+    // fold on the shoulders, then hangs loose between the shoulder blades.
+    // Each contour gives side radius and height, centre front height/depth,
+    // centre back height/depth. Inside and outside share the rolled edge.
+    const folds=[
+      [4.81,151.5,149.8,5,150,-5],[6.7,152,149.1,7.2,152,-7],
+      [8.4,152.6,147.8,9.3,152.5,-8.9],[10.3,153.2,145.7,11.4,153,-12],
+      [11.8,154,144.6,12.5,156,-14],[13.6,155,144,13.1,157,-16],
+      [14.9,155.3,143.6,13.5,157.2,-18],[16.2,155,143,13.8,156.7,-20],
+      [17,154,142.4,13.9,155.8,-21],[17.4,153,141.7,13.8,154.6,-21.6],
+      [17.3,152,141.1,13.6,153.5,-21.4],[16.9,151.6,140.7,13.3,152.9,-20.5],
+      [16.5,151.4,140.6,13.2,152.5,-20.3],[17.6,151.3,140.4,13.4,152,-21.3],
+      [18.9,150.7,140,13.5,151.2,-22.9],[19.8,149.7,139.6,13.6,149,-24.6],
+      [20.2,148.2,139,13.4,147,-25.2],[19.8,146.8,138.5,13.2,145.2,-25],
+      [19.1,145.7,137.9,13,143,-23.3],[17,144.3,137,12.7,140,-21.6],
+      [15.5,143,136.6,12,136,-20.1],[14.6,142,136,11,132,-18.5],
+      [12.2,141,135,9,129,-17.1],[10,139,134,8,127,-15.4],
+      [9,138,133,7,126,-12.5],[8,137,132,6,128,-8],
+    ];
+    const hood=(a:number,i:number):Point=>{
+      const [w,y,front,z,back,depth]=folds[i];
+      const c=cos(a), f=Math.max(0,c), b=Math.max(0,-c);
+      const loose=Math.min(1,i/6);
+      const rumple=sin(4*a+.2*i)*.43+.23*sin(7*a-.18*i);
+      const side=-Math.min(i*.51,3.1);
+      const notch=Math.exp(-((a+.04)**2)/.068);
+      const edge=Math.exp(-((i-7)**2)/12);
+      const seam=.42*Math.exp(-((PI-abs(a))**2)/.008);
+      const returnFold=1.14*sin(4*a+.42*i)*Math.exp(-((i-16)**2)/26)*b;
+      const tuck=Math.min(1,Math.max(0,(i-10)/5));
+      const frontZ=z+(.51-4.1*tuck)*loose;
+      const backZ=depth+loose*(rumple+2.01+returnFold+seam);
+      const lift=.73*Math.exp(-((i-8)**2)/5)*sin(2*a)**2;
+      return [sin(a)*(w-.81*edge+loose*rumple+returnFold),
+        y+lift-.63*notch*Math.max(0,1-i/5)+(front-y)*f**1.74+(back-y)*b**2+loose*(rumple+.84*sin(2*a))-.7*b*edge-.62*edge+.44*sin(3*a)*edge,
+        side+(frontZ-side)*f+(backZ-side)*b];
+    };
+    surface((a,v)=>hood(a,Math.round(v*5)),ink,0,64,5);
+    surface((a,v)=>hood(a,5+Math.round(v*(folds.length-6))),base,0,64,folds.length-6);
+    for(const s of [-1,1]){
+      const eyelet=hood(s*PI/8,8);
+      round(...eyelet,.89,.89,.59,silver,metallic);
+      round(eyelet[0],eyelet[1],eyelet[2]+.33,.63,.63,.38,ink);
+      const end:Point=[s*5.71,(femme?128.9:125.1)-s*.33,15.08];
+      strand(eyelet,end,.48,'#f7f0e8',0,[s*.53,0,2.17],.45,16);
+      const tip:Point=[end[0],end[1]-2.58,end[2]-.12];
+      strand(end,tip,.54,'#b4aba3',metallic,[0,0,0],.5,3);
+    }
+  }else if(kit.top===0||shell){
     // A fitted rib-knit neck bridges the skin and the deep hood.
     cut([[151.2,6.51,7.44],[149.5,8.48,8.26],[146,11.31,9.43],[142,12.31,11.37]],ink,0,38,10,
       ([x,y,z],a)=>[x,y-.88*Math.max(0,cos(a)),z]);
@@ -805,7 +861,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance='idle'):Model {
       ([x,y,z],a)=>[x,y-2.09*Math.max(cos(a),0)**3,z]);
     cut([[154.2,8.19,7.68,0,-1.25],[152,10.21,9.07,0,-1.35],[149,13.43,10.31,0,-1.3],[144,13.16,11.92,0,-1.1]],ink,0,30,9,([x,y,z],a)=>[x,y-8.3*Math.max(cos(a),0)**3,z]);
     cut([[154,11.4,10.4,0,-3.2],[151,16.1,14.4,0,-4.9],[148,18.9,15.2,0,-5.7],[145,19.4,12.6,0,-5.8],[136,13.3,9.3,0,-7.41],[133,7.5,6.1,0,-8]],
-      hoodie||shell?base:trim,0,32,16,([x,y,z],a)=>[x,y+1.25*sin(5*a)-13.2*pow(Math.max(cos(a),0),3),z]);
+      shell?base:trim,0,32,16,([x,y,z],a)=>[x,y+1.25*sin(5*a)-13.2*pow(Math.max(cos(a),0),3),z]);
     for(const s of [-1,1]){
       strand([s*13,149,2],[s*4.1,140,11.3],3.05,base,0,[s*1.8,1.2,2],1.21);
       strand([s*12,150.6,1.58],[s*3.46,140.6,11.41],1.01,ink,0,[s*1.8,1.69,2.26],.71);

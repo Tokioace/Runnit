@@ -51,13 +51,18 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
       try{
         // Only a visible, enlarged replay needs the optional face art.
         // Decode it while the track loads, falling back to the painted face.
-        const [{openReplayTrack}]=await Promise.all([
+        const [{openReplayTrack},ready,studio]=await Promise.all([
           import('./introTrack'),
           import('./studio/garments').then(({preparePortraits})=>preparePortraits()).catch(()=>false),
+          import('./studio/replayHead').catch(()=>null),
         ])
         if(token!==generation)return
         node.width=node.height=448
-        const current=openReplayTrack(node,look)
+        let head
+        if(ready&&studio){
+          try{head=studio.replayHead(look)}catch{/* Keep the lightweight head. */}
+        }
+        const current=openReplayTrack(node,look,head)
         if(!current)return
         scene.current=current
         paint(current,ground.current!,position.current,distance)

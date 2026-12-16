@@ -428,7 +428,7 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
@@ -577,7 +577,8 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
   // re-upload the athlete or create another WebGL context for a thumbnail.
   function catalogue(){
     const target=document.createElement('canvas');
-    const width=target.width=112, height=target.height=140;
+    // Only the offline gallery exports larger clothing thumbnails.
+    const width=target.width=exportCatalogue?192:112, height=target.height=exportCatalogue?240:140;
     const view=target.getContext('2d');
     const frame=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
     const product=layer(true), pack=gl.createBuffer();

@@ -983,3 +983,9 @@ V296 lokal mit Node 24, TypeScript, regulärem Build, Street-Build und iOS-Offli
 ## Begrüßung und Bildschutz ab V297
 
 V296 bei `9557406e` mit sechs grünen Prüfungen einschließlich Browser. Der erweiterte Ablauf dreht die Begrüßung im kleinen Fenster, verliert und erneuert den WebGL-Kontext und vergleicht die gespeicherten Bilder beider Haltungen. Bei verlorenem Kontext darf kein leeres Bild den Cache ersetzen. Lokal 2.219 Tests in 383 Dateien, TypeScript, regulärer Web-Build für iOS und Street-Build, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Browserprüfung der neuen Pose und Geräteabnahme getrennt nachweisen.
+
+## Replay-Modell ab V298
+
+[Browserlauf V297](https://github.com/Tokioace/Runnit/actions/runs/49916107777) mit erfolgreichem Kontextverlust, Wiederaufbau, Bildvergleich und [Drehung](review/v297-pose.webp). Die Bildprüfung zeigt auf dem kleinen Bildschirm viel Abstand über dem Kopf bei seitlicher Drehung. Blender 4.3.2 importierte alle vier statischen Modelle mit endlichen Koordinaten und UVs. Beide animierten Modelle bestanden je 31 Posen mit 64 Knochen. Das sind noch die kompakten Replay-Köpfe. Kein Nachweis eines UE5-Imports.
+
+V298 lokal 2.224 Tests in 384 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Neue Tests für Gesicht, Material, Haarschwung, Nacken, Indexbereich und Freigabe bei verweigertem Grafikpuffer. Keine iPhone-Leistungsmessung.

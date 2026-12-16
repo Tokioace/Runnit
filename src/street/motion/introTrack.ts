@@ -2,12 +2,14 @@ import { paint as paintGarment } from './studio/garments.ts';
 import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
 import { choices, initialLook, type Look } from './settings.ts';
 
+type ReplayHead=ReturnType<typeof import('./studio/replayHead').replayHead>;
+
 // A backlit travelling shot. Real depth, foreshortening, occlusion and a
 // mirrored track. The same gait drives the cutaway on non-WebGL devices.
 const vertex = `#version 300 es
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
-layout(location=2) in vec3 tint;
+layout(location=2) in vec3 pigment;
 layout(location=3) in float bone;
 uniform vec4 joints[42];
 uniform float distanceM;
@@ -47,9 +49,19 @@ void main(){
   centre=float(bone>=14.&&bone<28.);
   team=centre>.5?accent:bone<14.?vec3(.0,.91,1.):vec3(1.,.04,.77);
   complexion=centre>.5?skinTone:bone<14.?vec3(.84,.52,.27):vec3(.72,.39,.2);
-  // Fractional indices mark portrait (.0625), leg (.125), hair (.25),
-  // band (.375), visor (.5), shades (.625), sleeve (.75) and jersey (.875).
+  // Fractional indices mark portrait (.0625), leg (.125), skin (.1875),
+  // hair (.25), band (.375), visor (.5), shades (.625),
+  // sleeve (.75)
+  // and jersey (.875).
   finishKind=fract(bone);
+  vec3 tint=pigment;
+#ifdef STUDIO_HEAD
+  // Only the mapped skin has packed UV and hairline in place of colour.
+  if(finishKind==.0625){
+    cut=pigment;
+    tint=complexion;
+  }
+#endif
   if(finishKind==.5)team=tint;
   vec4 j = joints[int(bone)];
   vec2 heading=twist[int(bone)];
@@ -166,11 +178,25 @@ void main(){
       rgb=tint*(.42+.69*diff+.5*sunward)*vec3(.86,.95,1.08);
       rgb+=vec3(.44,.40,.48)*pow(sunward,5.)+vec3(.36,.58,.86)*edge;
     }else rgb+=vec3(.68,.4,.19)*pow(sunward,5.)+vec3(.39,.64,.92)*edge;
-    if(part==2){
-      float tip=smoothstep(26.,125.,-point.x);
-      p.z+=tip*(6.*sin(6.283*cadence[int(bone)/14]+point.x*.036)-3.);
-    }
   }
+  // Metal ties and the strands they bind move as a unit.
+  if(part==2 && take<5.5 && (finishKind==.25 || finishKind==.3125)){
+    float tip=smoothstep(26.,125.,-point.x);
+    p.z+=tip*(6.*sin(6.283*cadence[int(bone)/14]+point.x*.036)-3.);
+  }
+#ifdef STUDIO_HEAD
+  // Soft bounce for the ear cartilage and neck. Keep the blue
+  // skyline and the glossy rim on the earrings and visor only.
+  if(finishKind==.1875){
+    float warmth=part==1 ? .94 : 1.;
+    float light=.42+.32*diff+.29*soft+.055*edge;
+    if(part==0)light*=1.-.24*smoothstep(114.,128.,point.y);
+    rgb=complexion*vec3(1.07,warmth,warmth*.98)*light;
+  }else if(finishKind==.0625){
+    float jaw=smoothstep(.77,.92,cut.y)*smoothstep(.05,.58,-N.y);
+    rgb=mix(rgb,complexion*.56,jaw);
+  }
+#endif
   local=p;
   surface=vec4(rgb,1.);
   if(take<0. || (take==4. && bone>=28. && pass==2.)){
@@ -290,6 +316,25 @@ vec3 details(vec3 c){
   vec3 ice=vec3(.87,.97,1.),navy=vec3(.016,.039,.096);
   float aa=clamp(fwidth(y)*.63,.32,1.9);
 #ifdef KIT
+#ifdef STUDIO_HEAD
+  if(finishKind==.1875)return c;
+  if(part==1||part==2){
+    if(finishKind==.0625){
+      vec3 skin=textureLod(jerseys,vec3(clamp(cut.xy,.004,.996),1.),.35).rgb;
+      vec3 luma=vec3(.3,.6,.1);
+      float light=clamp(dot(c,luma)/max(.08,dot(complexion,luma)),.62,1.28);
+      vec3 sky=max(vec3(0.),c-light*complexion);
+      return (skin*light*vec3(1.06,1.,.96)+.28*sky)*(.63+.37*smoothstep(.16,.69,cut.z));
+    }
+    // The Studio lenses, rims and accessories are already modelled.
+    if(finishKind==.5||finishKind==.625){
+      float gleam=1.-smoothstep(.16,2.4,abs(abs(z)-10.+.59*(y-24.)));
+      vec3 dye=finishKind==.5?team:navy;
+      return mix(c,dye,.42)+ice*.50*gleam;
+    }
+    return c;
+  }
+#else
   if(finishKind==.0625){
     // Only the enlarged replay has a portrait layer. Keep atlas landmarks
     // fixed in head space as the runner leans and the camera swings behind.
@@ -308,6 +353,7 @@ vec3 details(vec3 c){
     vec3 portrait=paint*diffuse*vec3(1.08,1.,.94)+.34*reflection;
     return mix(c,portrait,smoothstep(0.,9.,forward));
   }
+#endif
 #endif
   if(part==1&&finishKind==.375){
     float seam=1.-smoothstep(.2,1.25,abs(y-34.7));
@@ -560,7 +606,7 @@ const pigment=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 // Sweep tailored cross-sections around each segment. Keep the runner's kit
 // and player palette separate from the coaches' fixed uniforms. Bone space
 // is in the existing introPose units, Y up, X down the lane.
-export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay) {
+export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false,printed=ghost||replay,head?:ReplayHead) {
   const vertices:number[]=[], indices:number[]=[];
   function form(bone:number,color:string,...rings:Ring[]){
     sweep(12,bone,color,rings);
@@ -636,6 +682,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
   // Each runner is one contiguous range. First-person selects a range
   // from the same buffer, without rebuilding the kit or moving the athlete.
   let opponentStart=0;
+  const detailed=replay&&printed?head:undefined;
   const first=ghost||replay?1:0;
   for(let n=first;n<(replay?2:3);n++){
     if(n===2)opponentStart=indices.length;
@@ -667,7 +714,11 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
     form(jersey?b+.875:b,shell,[12,24,34],[21,25,34],[39,20,27*w],[45,22,28*w],[49,21,28*w],
       [76,27,38*w,1],[93,24,shoulderWidth],[104,17,ghost?35*w:shoulderWidth-7],[113,12,16]);
     form(b,trim,[16,25,35],[21,26,35]);
-    form(b,skin,[96,14,14],[127,13,13,6]);
+    // Carry the nape inside the skull through the full range of
+    // torso lean. Taper the throat below the hinge of the jaw.
+    if(detailed)form(b+.1875,skin,[96,14,14],[109,12.5,11.6,.7],[117,11.3,10.6,1.6],
+      [125,11.75,10.35,.4],[136,12,10.65,-1.4],[143,5,5,-1.5]);
+    else form(b,skin,[96,14,14],[127,13,13,6]);
     if(hood)form(b,shell,[84,7,9,-21],[91,16,30,-21],[104,17,29,-15],[109,11,15,-18],[113,0,0,-18]);
     if(hood)form(b,trim,[101,15,28,-19],[104,15,28,-19]);
     // The wrapped Creator design already contains a back print.
@@ -680,158 +731,160 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       }
       indices.push(start,start+1,start+2,start,start+2,start+3);
     }
-    // Head, visor and hair. The ponytail trails horizontally in the slipstream.
-    const portrait=b+(replay&&printed?1.0625:1);
-    // Keep the selected jaw distinct even when the portrait atlas is
-    // unavailable. Blend back into the existing fit below the visor.
-    const jaw=replay?[1,.923,.83][look.face]/(slim?.923:1):1;
-    if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
-    else form(portrait,skin,[-2,0,0,13],[0,7,7*jaw,12],[4,13,(slim?10:12)*jaw,7],
-      [11,17,(slim?14:16)*(.35+.65*jaw),4],[17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
-    form(portrait,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
-    const stadium=ghost&&player;
-    if((stadium||replay)&&look.hair===4){
-      form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
-    }else if(replay&&look.hair===3){
-      // The cropped top clears the close shave but stays below the longer
-      // cuts. Taper towards the temples and keep the forehead above the eyes.
-      form(b+1,hair,[12,7,9,-13],[26,16,19,-6],[36,21,20,-1],
-        [43,20,18,-2],[50,13,12,-2],[52,0,0,-3]);
-      for(let i=-3;i<=3;i++){
-        const z=i*4.5,edge=Math.abs(i);
-        lock(b+1,hair,[-12,44,z],[0,55-edge,z-4],[17,53-edge*2,z-3],
-          [20-edge,35+Math.cos(i*3),z+1],3.1);
-      }
-    }else{
-      form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
-    }
-    if(player&&look.accessory===5){
-      form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
-      form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
-    }else if(!player||look.accessory===0){
-      if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
-      // The Creator's mirror stays blue under lime or orange trim. The
-      // pink variant follows the same accent choice in both views.
-      const lens=replay?(look.accent===3?'#fe44a3':'#126df7'):trim;
-      form(b+(ghost&&!player?1:1.5),lens,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
-    }else if(player&&look.accessory===2){
-      sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
-    }
-    for(const side of [-1,1]){
-      if(player&&look.accessory===4||!ghost&&(zoe||player&&slim&&look.accessory===0)){
-        hoop(b+1,side,zoe||look.accessory===4?7:5.8);
-      }else if(ghost&&zoe){
-        finger(b+1,'#ffb326',[4,0,0,1,side*19],[6,4,2,1,side*19],[16,2,1,1,side*19]);
-      }
-      if(player&&look.accessory===3){
-        const ear=side*22;
-        // A padded bridge behind the hairline, layered cups and anodised trim.
-        finger(b+1,dark,[24,3,2,-3,ear],[42,3,2,-4,side*24],[53,3,3,-4,side*18],[58,3,2,-4,0]);
-        form(b+1,dark,[11,0,0,0,ear],[13,6,4,0,ear],[20,9,5,0,ear],[27,7,4,0,ear],[30,0,0,0,ear]);
-        for(const [offset,radius,colour] of [[3,7.6,trim],[4.3,5.6,dark]] as const){
-          const z=ear+offset*side;
-          form(b+1,colour,[20-radius,0,0,0,z],[20-radius*.73,radius*.79,1.8,0,z],
-            [20,radius,2.4,0,z],[20+radius*.73,radius*.79,1.8,0,z],[20+radius,0,0,0,z]);
-        }
-      }
-    }
-    if(!ghost){
-      if(braids){
-        // High swept roots sit above the visor. The tail uses a second
-        // joint so the plait ends lag the neck as the runner drives at the line.
+    if(!detailed){
+      // Head, visor and hair. The ponytail trails horizontally in the slipstream.
+      const portrait=b+(replay&&printed?1.0625:1);
+      // Keep the selected jaw distinct even when the portrait atlas is
+      // unavailable. Blend back into the existing fit below the visor.
+      const jaw=replay?[1,.923,.83][look.face]/(slim?.923:1):1;
+      if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
+      else form(portrait,skin,[-2,0,0,13],[0,7,7*jaw,12],[4,13,(slim?10:12)*jaw,7],
+        [11,17,(slim?14:16)*(.35+.65*jaw),4],[17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
+      form(portrait,skin,[13,1,2,20],[17,4,4,21],[25,2,3,18]);
+      const stadium=ghost&&player;
+      if((stadium||replay)&&look.hair===4){
+        form(b+1,hair,[14,6,9,-14],[26,14,18,-7],[36,21,19,-1],[46,11,10],[49,0,0]);
+      }else if(replay&&look.hair===3){
+        // The cropped top clears the close shave but stays below the longer
+        // cuts. Taper towards the temples and keep the forehead above the eyes.
+        form(b+1,hair,[12,7,9,-13],[26,16,19,-6],[36,21,20,-1],
+          [43,20,18,-2],[50,13,12,-2],[52,0,0,-3]);
         for(let i=-3;i<=3;i++){
-          const side=i*4.5;
-          const x=18.6-.39*Math.abs(side);
-          lock(b+1,hair,[x,34+1.4*Math.cos(i*2),side],[x+2,49,side*1.12],
-            [-14,66+2*Math.sin(i),side*.95],[-21,49,side*.36],4.8,true);
+          const z=i*4.5,edge=Math.abs(i);
+          lock(b+1,hair,[-12,44,z],[0,55-edge,z-4],[17,53-edge*2,z-3],
+            [20-edge,35+Math.cos(i*3),z+1],3.1);
         }
-        for(const side of [-1,1]){
-          // Swept rows follow the temple round the skull to the high tie.
-          for(let row=0;row<3;row++){
-            const start=17+row*8;
-            lock(b+1,hair,[-8+row*4,start,side*(15+row*2)],[-21,start+4,side*22],
-              [-31,43+row*6,side*15],[-19,51,side*4],3.7,true);
-          }
-          lock(b+1,hair,[5,39,side*15],[0,30,side*23],[-4,13,side*24],[-6,6,side*20],2.7,true);
-        }
-      }else if(!player||replay&&look.hair===0){
-        // Zak's short, sharp fan, asymmetric at the hairline.
-        for(let i=-3;i<=3;i++){
-          const z=i*5,h=64-3*Math.abs(i)+4*Math.cos(i*3);
-          lock(b+1,hair,[9,38,z],[18,48,z],[12,51,1.35*z],[-12+3*Math.sin(i),h,2.1*z-6],6.7);
-        }
-        for(let i=-3;i<=3;i++){
-          const z=i*5;
-          lock(b+1,hair,[3,43,z],[-12,54,z*1.14],[-20,51,z*1.24],[-37,63-4*Math.abs(i),z*1.98+5],6);
-          lock(b+1,hair,[-13,34,z],[-20,43,z*1.12],[-24,41,z*1.21],[-39,44-3*Math.abs(i),z*1.61+3],5.5);
-        }
-      }else if(look.hair===0||look.hair===1){
-        // The middle runner has a loose, side-swept forelock. Leave a
-        // clear silhouette between the tips and the upper visor rim.
-        const lift=look.hair===1?6:0;
-        for(let i=-2;i<=2;i++){
-          const z=i*7,h=lift+Math.cos(i*5)*5-3*Math.abs(i);
-          lock(b+1,hair,[-12,41,z],[4,64+h,z-8],[26,61+h,z+4],[20,36+Math.sin(i*2)*4,z+7],7.8);
-          lock(b+1,hair,[6,42,z],[-9,66+h,z-5],[-31,54+h,z-5],[-24,29,z+4],7.3);
-          for(const side of [-1,1]){
-            lock(b+1,hair,[z-3,41,11*side],[z-5,56+h,16*side],[z-12,44,24*side],[z-6,32,20*side],5.3);
-          }
-        }
+      }else{
+        form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
+      }
+      if(player&&look.accessory===5){
+        form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
+        form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
+      }else if(!player||look.accessory===0){
+        if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
+        // The Creator's mirror stays blue under lime or orange trim. The
+        // pink variant follows the same accent choice in both views.
+        const lens=replay?(look.accent===3?'#fe44a3':'#126df7'):trim;
+        form(b+(ghost&&!player?1:1.5),lens,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+      }else if(player&&look.accessory===2){
+        sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
       }
       for(const side of [-1,1]){
-        form(b+1,skin,[12,0,0,0,17*side],[17,3,2,1,18*side],[24,3,3,0,18*side],[26,0,0,0,17*side]);
+        if(player&&look.accessory===4||!ghost&&(zoe||player&&slim&&look.accessory===0)){
+          hoop(b+1,side,zoe||look.accessory===4?7:5.8);
+        }else if(ghost&&zoe){
+          finger(b+1,'#ffb326',[4,0,0,1,side*19],[6,4,2,1,side*19],[16,2,1,1,side*19]);
+        }
+        if(player&&look.accessory===3){
+          const ear=side*22;
+          // A padded bridge behind the hairline, layered cups and anodised trim.
+          finger(b+1,dark,[24,3,2,-3,ear],[42,3,2,-4,side*24],[53,3,3,-4,side*18],[58,3,2,-4,0]);
+          form(b+1,dark,[11,0,0,0,ear],[13,6,4,0,ear],[20,9,5,0,ear],[27,7,4,0,ear],[30,0,0,0,ear]);
+          for(const [offset,radius,colour] of [[3,7.6,trim],[4.3,5.6,dark]] as const){
+            const z=ear+offset*side;
+            form(b+1,colour,[20-radius,0,0,0,z],[20-radius*.73,radius*.79,1.8,0,z],
+              [20,radius,2.4,0,z],[20+radius*.73,radius*.79,1.8,0,z],[20+radius,0,0,0,z]);
+          }
+        }
       }
-      if(!singlet){
-        form(b,shell,[96,22,30,1],[105,23,29,0],[112,21,26,-3],[119,18,21,-4]);
-        form(b,trim,[115,20,24,-3],[118,19,23,-4]);
+      if(!ghost){
+        if(braids){
+          // High swept roots sit above the visor. The tail uses a second
+          // joint so the plait ends lag the neck as the runner drives at the line.
+          for(let i=-3;i<=3;i++){
+            const side=i*4.5;
+            const x=18.6-.39*Math.abs(side);
+            lock(b+1,hair,[x,34+1.4*Math.cos(i*2),side],[x+2,49,side*1.12],
+              [-14,66+2*Math.sin(i),side*.95],[-21,49,side*.36],4.8,true);
+          }
+          for(const side of [-1,1]){
+            // Swept rows follow the temple round the skull to the high tie.
+            for(let row=0;row<3;row++){
+              const start=17+row*8;
+              lock(b+1,hair,[-8+row*4,start,side*(15+row*2)],[-21,start+4,side*22],
+                [-31,43+row*6,side*15],[-19,51,side*4],3.7,true);
+            }
+            lock(b+1,hair,[5,39,side*15],[0,30,side*23],[-4,13,side*24],[-6,6,side*20],2.7,true);
+          }
+        }else if(!player||replay&&look.hair===0){
+          // Zak's short, sharp fan, asymmetric at the hairline.
+          for(let i=-3;i<=3;i++){
+            const z=i*5,h=64-3*Math.abs(i)+4*Math.cos(i*3);
+            lock(b+1,hair,[9,38,z],[18,48,z],[12,51,1.35*z],[-12+3*Math.sin(i),h,2.1*z-6],6.7);
+          }
+          for(let i=-3;i<=3;i++){
+            const z=i*5;
+            lock(b+1,hair,[3,43,z],[-12,54,z*1.14],[-20,51,z*1.24],[-37,63-4*Math.abs(i),z*1.98+5],6);
+            lock(b+1,hair,[-13,34,z],[-20,43,z*1.12],[-24,41,z*1.21],[-39,44-3*Math.abs(i),z*1.61+3],5.5);
+          }
+        }else if(look.hair===0||look.hair===1){
+          // The middle runner has a loose, side-swept forelock. Leave a
+          // clear silhouette between the tips and the upper visor rim.
+          const lift=look.hair===1?6:0;
+          for(let i=-2;i<=2;i++){
+            const z=i*7,h=lift+Math.cos(i*5)*5-3*Math.abs(i);
+            lock(b+1,hair,[-12,41,z],[4,64+h,z-8],[26,61+h,z+4],[20,36+Math.sin(i*2)*4,z+7],7.8);
+            lock(b+1,hair,[6,42,z],[-9,66+h,z-5],[-31,54+h,z-5],[-24,29,z+4],7.3);
+            for(const side of [-1,1]){
+              lock(b+1,hair,[z-3,41,11*side],[z-5,56+h,16*side],[z-12,44,24*side],[z-6,32,20*side],5.3);
+            }
+          }
+        }
+        for(const side of [-1,1]){
+          form(b+1,skin,[12,0,0,0,17*side],[17,3,2,1,18*side],[24,3,3,0,18*side],[26,0,0,0,17*side]);
+        }
+      }
+      if(stadium&&look.hair===1){
+        // Low-poly curls, kept clear of the headband.
+        for(let i=0;i<8;i++){
+          const angle=i*Math.PI/4;
+          const x=14*Math.sin(angle)-4,z=15*Math.cos(angle),y=48+4*(i%2);
+          form(b+1,hair,[40,7,7,x,z],[y,12,11,x,z],[y+7,9,8,x-3,z],[y+11,0,0,x-3,z]);
+        }
+      }else if(stadium&&look.hair===2){
+        form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
+        form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
+        form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
+      }else if(braids){
+        form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
+        for(let i=-4;i<=4;i++){
+          const side=i*4, spread=side*2.35;
+          lock(b+2,player||i%2?hair:'#251520',[-18,48,side*.4],[-41,113-6*Math.abs(i)+6*Math.sin(i*9),side*1.12],
+            [-89,15+side,spread*1.17],[-120+15*Math.cos(i*9),-56+side+16*Math.sin(i*7.7),
+            spread-14+12*Math.cos(i*3)],4.7,true);
+        }
+      }else if(stadium&&look.hair===5){
+        // Narrow separate plaits on the existing tail joint. The stadium
+        // uses the light rig, not the film's multilayer fibre shader.
+        form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
+        for(let i=-3;i<=3;i++){
+          const spread=i*11,offset=8*Math.sin(i*3.8);
+          finger(b+2,hair,[-45+offset,1,1,-112+offset,spread],
+            [-27+offset,5,4,-108+offset,spread],[3+offset,6,4,-94,spread*.93],
+            [30+offset,7,5,-72,spread*.78],[51+offset,8,5,-48,spread*.56],
+            [57+offset,7,5,-34,spread*.35],[48,4,3,-17,spread*.17]);
+        }
+      }else if(zoe||player&&(look.hair===2||look.hair===5)){
+        form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
+        for(let i=-2;i<=2;i++){
+          const tail=b+2;
+          form(tail,hair,[-32+i*6,1,1,-116+Math.abs(i)*9,i*9],[-8+i*5,11,4,-108,i*7],[12+i*4,11,4,-91,i*7],[28+i*3,18,5,-66,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
+        }
+      }else if(stadium&&look.hair===6){
+        form(b+1,trim,[46,12,12,-10],[50,11,11,-11]);
+        form(b+1,hair,[48,10,10,-12],[54,15,14,-14],[62,14,13,-15],[67,10,10,-15],[69,0,0,-15]);
+      }else if(player&&look.hair===6){
+        form(b+1,hair,[46,12,12,-10],[56,13,13,-13],[70,0,0,-14]);
+      }else if(ghost&&(!player||look.hair<3)){
+        for(let i=-4;i<=4;i++){
+          const x=i*3;
+          form(b+1,hair,[35,9,10,x,i*3],[45,13,9,x-5,i*4],[67-Math.abs(i)*4,.3,.3,x-21,i*7]);
+        }
       }
     }
-    if(stadium&&look.hair===1){
-      // Low-poly curls, kept clear of the headband.
-      for(let i=0;i<8;i++){
-        const angle=i*Math.PI/4;
-        const x=14*Math.sin(angle)-4,z=15*Math.cos(angle),y=48+4*(i%2);
-        form(b+1,hair,[40,7,7,x,z],[y,12,11,x,z],[y+7,9,8,x-3,z],[y+11,0,0,x-3,z]);
-      }
-    }else if(stadium&&look.hair===2){
-      form(b+1,trim,[40,11,11,-18],[45,10,11,-21],[48,9,10,-23]);
-      form(b+2,hair,[-22,2,4,-94,4],[-14,10,8,-96,2],[4,13,9,-90,-2],[21,22,13,-75],[40,20,14,-49],[50,10,10,-29],[53,0,0,-25]);
-      form(b+2,hair,[-27,0,0,-87,-5],[-10,9,5,-88,-8],[13,13,8,-79,-6],[33,10,10,-60]);
-    }else if(braids){
-      form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
-      for(let i=-4;i<=4;i++){
-        const side=i*4, spread=side*2.35;
-        lock(b+2,player||i%2?hair:'#251520',[-18,48,side*.4],[-41,113-6*Math.abs(i)+6*Math.sin(i*9),side*1.12],
-          [-89,15+side,spread*1.17],[-120+15*Math.cos(i*9),-56+side+16*Math.sin(i*7.7),
-          spread-14+12*Math.cos(i*3)],4.7,true);
-      }
-    }else if(stadium&&look.hair===5){
-      // Narrow separate plaits on the existing tail joint. The stadium
-      // uses the light rig, not the film's multilayer fibre shader.
-      form(b+1,trim,[44,11,11,-18],[51,13,13,-18],[55,10,10,-18]);
-      for(let i=-3;i<=3;i++){
-        const spread=i*11,offset=8*Math.sin(i*3.8);
-        finger(b+2,hair,[-45+offset,1,1,-112+offset,spread],
-          [-27+offset,5,4,-108+offset,spread],[3+offset,6,4,-94,spread*.93],
-          [30+offset,7,5,-72,spread*.78],[51+offset,8,5,-48,spread*.56],
-          [57+offset,7,5,-34,spread*.35],[48,4,3,-17,spread*.17]);
-      }
-    }else if(zoe||player&&(look.hair===2||look.hair===5)){
-      form(b+1,hair,[30,11,14,-13],[45,16,16,-14],[56,10,9,-14],[59,0,0,-13]);
-      for(let i=-2;i<=2;i++){
-        const tail=b+2;
-        form(tail,hair,[-32+i*6,1,1,-116+Math.abs(i)*9,i*9],[-8+i*5,11,4,-108,i*7],[12+i*4,11,4,-91,i*7],[28+i*3,18,5,-66,i*6],[44+i*3,19,5,-34,i*4],[49+i*3,6,3,-20,i*4]);
-      }
-    }else if(stadium&&look.hair===6){
-      form(b+1,trim,[46,12,12,-10],[50,11,11,-11]);
-      form(b+1,hair,[48,10,10,-12],[54,15,14,-14],[62,14,13,-15],[67,10,10,-15],[69,0,0,-15]);
-    }else if(player&&look.hair===6){
-      form(b+1,hair,[46,12,12,-10],[56,13,13,-13],[70,0,0,-14]);
-    }else if(ghost&&(!player||look.hair<3)){
-      for(let i=-4;i<=4;i++){
-        const x=i*3;
-        form(b+1,hair,[35,9,10,x,i*3],[45,13,9,x-5,i*4],[67-Math.abs(i)*4,.3,.3,x-21,i*7]);
-      }
+    if(!ghost&&!singlet){
+      form(b,shell,[96,22,30,1],[105,23,29,0],[112,21,26,-3],[119,18,21,-4]);
+      form(b,trim,[115,20,24,-3],[118,19,23,-4]);
     }
     for(let i=0;i<2;i++){
       const leg=b+3+5*i,arm=leg+3;
@@ -909,9 +962,24 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       }
     }
   }
+  if(replay){
+    // Keep the large head out of growable JS arrays. Rebase once and
+    // draw the complete athlete with the original joint palette.
+    const start=vertices.length/10;
+    const size=vertices.length+(detailed?.vertices.length??0);
+    if(size>65535*10)throw Error('Replay vertex budget');
+    const trailStart=indices.length+(detailed?.indices.length??0);
+    const data=new Float32Array(size),elements=new Uint16Array(trailStart);
+    data.set(vertices);
+    elements.set(indices);
+    if(detailed){
+      data.set(detailed.vertices,vertices.length);
+      for(let i=0;i<detailed.indices.length;i++)elements[indices.length+i]=start+detailed.indices[i];
+    }
+    return {vertices:data,indices:elements,trailStart,
+      opponentStart:trailStart,roadStart:trailStart,gateStart:trailStart,railStart:trailStart,ribbonStart:trailStart,splashStart:trailStart};
+  }
   const trailStart=indices.length;
-  if(replay)return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),trailStart,
-    opponentStart:trailStart,roadStart:trailStart,gateStart:trailStart,railStart:trailStart,ribbonStart:trailStart,splashStart:trailStart};
   for(let n=first;n<3;n++)for(const side of [-1,1]){
     const tint=pigment(['#01cfff',choices.accent[userLook.accent],opponent?choices.accent[opponent.accent]:'#f330bf'][n]);
     for(let i=0;i<=36;i++){
@@ -1121,8 +1189,9 @@ export function replayPose(joints:Float32Array,twist:Float32Array,meters:number)
 
 // No scene graph or persistent renderer. Each pass is one draw call and the
 // only streamed geometry is a palette of joint transforms.
-export function openReplayTrack(canvas:HTMLCanvasElement,look:Look){
-  const scene=openTrack(canvas,look,false,undefined,true);
+export function openReplayTrack(canvas:HTMLCanvasElement,look:Look,head?:ReplayHead){
+  const scene=openTrack(canvas,look,false,undefined,true,head)
+    ?? (head?openTrack(canvas,look,false,undefined,true):null);
   return scene&&{paint:scene.paintReplay,close:scene.close};
 }
 
@@ -1167,13 +1236,15 @@ function uploadKit(gl:WebGL2RenderingContext,canvas:HTMLCanvasElement,look:Look,
   }
 }
 
-export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look,replay=false){
+export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponentLook?:Look,replay=false,head?:ReplayHead){
   const opponent=ghost?opponentLook:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
   const program=gl.createProgram();
   if(!program)return null;
   const jerseys=ghost||replay?uploadKit(gl,canvas,look,replay,opponent):null;
+  const detailed=replay&&jerseys&&head&&head.vertices.length<=25000*10?head:undefined;
+  const defines=detailed?'\n#define KIT\n#define STUDIO_HEAD':jerseys?'\n#define KIT':'';
   const closeProgram=()=>{
     gl.deleteTexture(jerseys);
     gl.deleteProgram(program);
@@ -1181,7 +1252,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
     const shader=gl.createShader(type);
     if(!shader){closeProgram();return null;}
-    gl.shaderSource(shader,jerseys?source.replace('#version 300 es','#version 300 es\n#define KIT'):source);
+    gl.shaderSource(shader,source.replace('#version 300 es','#version 300 es'+defines));
     gl.compileShader(shader);
     gl.attachShader(program,shader);
     gl.deleteShader(shader);
@@ -1192,18 +1263,22 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     return null;
   }
   gl.useProgram(program);
-  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys);
+  const {opponentStart,vertices,indices,roadStart,gateStart,railStart,ribbonStart,splashStart,trailStart}=introKit(look,ghost,opponent,replay,!!jerseys,detailed);
   const data=gl.createBuffer(),elements=gl.createBuffer();
-  if(!data || !elements){
+  function release(){
     gl.deleteBuffer(data);
     gl.deleteBuffer(elements);
+    gl.useProgram(null);
     closeProgram();
-    return null;
   }
+  if(!data||!elements){release();return null;}
   gl.bindBuffer(gl.ARRAY_BUFFER,data);
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+  // Detect a refused high-detail allocation before showing the canvas.
+  // Rebuild the small mesh once, leaving the SVG visible on total failure.
+  if(replay&&gl.getError()!==gl.NO_ERROR){release();return null;}
   for(let i=0;i<4;i++){
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);
@@ -1413,10 +1488,7 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     ];
   };
   return {paint,paintGhost,paintReplay,close(){
-    gl.deleteBuffer(data);
-    gl.deleteBuffer(elements);
-    gl.useProgram(null);
-    closeProgram();
+    release();
     canvas.width=canvas.height=1;
   }};
 }

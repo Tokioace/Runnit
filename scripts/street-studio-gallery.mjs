@@ -18,7 +18,7 @@ try{
     if(['street/athlete-track.webp','street/athlete-split.webp'].includes(file)){
       return route.fulfill({contentType:'image/webp',body:readFileSync('public/'+file)})
     }
-    if(!['settings','studio/mesh','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
+    if(!['settings','studio/mesh','studio/replayHead','studio/renderer','studio/garments','introPose','introTrack'].includes(file))return route.abort()
     const source=readFileSync('src/street/motion/'+file+'.ts','utf-8')
     const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}})
     // Use one instance of the decoded portraits for Studio and replay,
@@ -35,7 +35,7 @@ try{
     const canvas=document.createElement('canvas')
     canvas.width=192
     canvas.height=240
-    const art=renderer(canvas)
+    const art=renderer(canvas,true,true)
     if(!art)throw Error('WebGL 2 unavailable')
     const saved={}
     if(!portraits){
@@ -136,6 +136,7 @@ try{
     const png=await page.evaluate(async()=>{
       const {initialLook,switchModel,choices}=await import('./settings')
       const {openReplayTrack}=await import('./introTrack')
+      const {replayHead}=await import('./studio/replayHead')
       const surface=document.createElement('canvas'),sheet=document.createElement('canvas')
       const side=288
       sheet.width=choices.hair.length*side
@@ -146,7 +147,8 @@ try{
       for(const model of choices.model.keys())for(const hair of choices.hair.keys()){
         // Same pose, outfit and face within each row. Reuse the context.
         surface.width=surface.height=1024
-        const scene=openReplayTrack(surface,{...switchModel(initialLook,model),hair,accessory:1})
+        const look={...switchModel(initialLook,model),hair,accessory:1}
+        const scene=openReplayTrack(surface,look,replayHead(look))
         if(!scene)throw Error('Replay renderer unavailable')
         try{
           scene.paint(27,60)
