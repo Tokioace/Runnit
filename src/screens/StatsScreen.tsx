@@ -12,7 +12,7 @@ import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { completeStatisticsEnabled } from '../lib/completeStatisticsMode';
 import { useStatsGoal } from '../hooks/useStatsGoal';
 import {
-  calculateStatsOverview, clampProgress, formatStatsDistance, formatStatsTime
+  calculateStatsOverview, clampProgress, formatStatsDistance, formatStatsTime, weeklyGoalDisplay
 } from '../lib/statsDashboard';
 import { performanceHistory } from '../lib/performanceHistory';
 
@@ -46,14 +46,14 @@ function ActivityChart({days}:{days:{key:string;label:string;sessions:number}[]}
  </div>;
 }
 
-function SpeedGauge({fraction,active,measured,goalReady}:{
- fraction:number;active:boolean;measured:boolean;goalReady:boolean
+function SpeedGauge({fraction,active,percent,goalReady}:{
+ fraction:number;active:boolean;percent:number|null;goalReady:boolean
 }){
  const progress=clampProgress(fraction);
  const radius=77, circumference=2*Math.PI*radius, arc=circumference*230/360;
  const degrees=-115+230*progress;
  return <div className="week-speed" role="img"
-   aria-label={!goalReady?'Wochenziel noch nicht bestätigt':measured?'Wochenziel zu '+Math.round(progress*100)+' Prozent erreicht':'Für diesen Zeitraum ist noch keine Strecke aufgezeichnet'}>
+   aria-label={!goalReady?'Wochenziel noch nicht bestätigt':percent!==null?'Wochenziel zu '+percent+' Prozent erreicht':'Für diesen Zeitraum ist noch keine Strecke aufgezeichnet'}>
    <svg viewBox="0 0 220 220" className="week-speed-svg" aria-hidden="true">
      <defs>
        <linearGradient id="statsGaugeStroke" x1="0" y1="1" x2="1" y2="0">
@@ -75,7 +75,7 @@ function SpeedGauge({fraction,active,measured,goalReady}:{
      </g>
    </svg>
    <div className="week-speed-center" aria-hidden="true">
-     <strong>{measured?Math.round(progress*100)+'%':'—'}</strong>
+     <strong>{percent!==null?percent+'%':'—'}</strong>
    </div>
  </div>;
 }
@@ -144,6 +144,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
      sub:g.run_state==='finished'?'SOLO-TRAINING · ABGESCHLOSSEN':'TRAINING ABGEBROCHEN'})),
  ].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id)),[races,ghostSessions]);
  const entries=useMemo(()=>allEntries.slice(0,historyLimit),[allEntries,historyLimit]);
+ const weekly=weeklyGoalDisplay(stats.weeklyMeasuredDistanceM,goalReady?goal.goalM:null);
 
  const winRate=stats.completedDuels?Math.round(stats.wins/stats.completedDuels*100):null;
  const weekDate=(day:number)=>new Date(stats.days[day].key+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
@@ -164,7 +165,7 @@ function WeeklyStats({userId,sessionSignal}:Props){
        <div className="week-metrics">
          <StatTile icon={Flag} label="LÄUFE" value={String(totals.weeklySessions)}/>
          <StatTile icon={Footprints} label="SCHRITTE" value={totals.weeklySteps===null?'—':totals.weeklySteps.toLocaleString('de-DE')}/>
-         <StatTile icon={Route} label="STRECKE" value={formatStatsDistance(totals.weeklyDistanceM)}/>
+         <StatTile icon={Route} label="STRECKE" value={weekly.distance}/>
        </div>
        {totals.weeklyStepSessions < totals.weeklySessions && <p>
          {totals.weeklyStepSessions ? `Schritte aus ${totals.weeklyStepSessions} von ${totals.weeklySessions} Läufen.` : 'Keine Schrittwerte verfügbar.'}
@@ -176,14 +177,16 @@ function WeeklyStats({userId,sessionSignal}:Props){
      <section className="aero-glass" aria-labelledby="stats-form">
        <h2 id="stats-form"><Target size={22} aria-hidden/>Wochenziel</h2>
        <div className="week-form">
-         <SpeedGauge fraction={progress} active={active&&goalReady} measured={goalMeasured} goalReady={goalReady}/>
+         <SpeedGauge fraction={progress} active={active&&goalReady} percent={weekly.percent} goalReady={goalReady}/>
          <div>
-           <strong>{formatStatsDistance(stats.weeklyMeasuredDistanceM)} / {formatStatsDistance(goalReady?goal.goalM:null)}</strong>
+           <strong>{weekly.distance} / {formatStatsDistance(goalReady?goal.goalM:null)}</strong>
            <div className="week-progress" role="progressbar" aria-valuemin={goalReady?0:undefined} aria-valuemax={goalReady?goal.goalM:undefined}
              aria-valuenow={goalMeasured?Math.min(goal.goalM,stats.weeklyMeasuredDistanceM??0):undefined}
+             aria-valuetext={weekly.percent===null?undefined:weekly.percent+' Prozent'}
              aria-label={goalReady?'Fortschritt zum persönlichen Wochenziel':'Wochenziel noch nicht bestätigt'}>
              <span style={{transform:'scaleX('+(active?clampProgress(progress):0)+')'}}/>
            </div>
+           {weekly.remaining&&<p>{weekly.remaining}</p>}
            <p><CalendarDays size={16} aria-hidden/>{stats.activeDaysThisWeek} von 7 Tagen aktiv</p>
            <p><Zap size={16} aria-hidden/>Serie · {stats.currentStreak===1?'1 Tag':stats.currentStreak+' Tage'}</p>
          </div>

@@ -4,9 +4,11 @@ import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
 import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
-import { assertOfflineAccount, hasFullBoard } from './ios-candidate-transport.ts';
+import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-candidate-transport.ts';
 
 const accountId='00000000-0000-4000-8000-000000000953';
+const privacyPath='/profile?classic=1&privacy=ranking&distance=60';
+const privacyLink=()=>ready('.ranking-tools a[href="'+privacyPath+'"]');
 const key='sb-runnit-preview-auth-token';
 type Bridge=Parameters<typeof runPreviewSmoke>[0];
 type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-rankings'|'account-profile'|'account-creator'|'account-exit';
@@ -61,7 +63,7 @@ export async function startAccountSmoke():Promise<void>{
   const originalGuest=look(null);
   const backToProfile=()=>ready('a[aria-label="Zurück zum Profil"][href="/profile"]');
   const model=(index:1|2)=>ready('.kit-models button:nth-child('+index+')[aria-pressed=true]');
-  function rendered(surface:Surface){
+  function rendered(surface:Surface,rankingSearch:''|'?distance=60'=''){
     if(surface==='account-exit' || surface==='account-verify')return true;
     if(document.visibilityState!=='visible' || document.querySelector('main[role="status"]'))return false;
     if(surface==='account-home')return !!ready('.sr-action a.aero-cta[href*="distance=60"]');
@@ -85,15 +87,14 @@ export async function startAccountSmoke():Promise<void>{
       const row=ready('.account-rankings .soc-row .soc-line[data-rank="1"]');
       const dock=document.querySelector('.aero-dock');
       if(!hasFullBoard() || !row || !dock || row.getBoundingClientRect().bottom>dock.getBoundingClientRect().top)return false;
-      const privacy=ready('.ranking-tools a[href="/profile?classic=1&privacy=ranking&distance=60"]');
-      return location.pathname==='/leaderboard' && !location.search && !!board &&
+      return location.pathname==='/leaderboard' && location.search===rankingSearch && !location.hash && !!board &&
         !!ready('.aero-dock a[aria-current="page"][href="/leaderboard"]') &&
         board.querySelector('.soc-tabs button[aria-pressed=true]')?.textContent==='60 m' &&
         board.querySelectorAll('.soc-row').length===1 && row.querySelector('bdi')?.textContent==='NeonRush' &&
         row.querySelector('strong')?.textContent==='8,42 s' &&
         !board.querySelector('.soc-earned,.soc-standing,.soc-match,.ranking-retry,.soc-rank-loading') &&
-        !board.textContent?.includes('AeroPilot') && !!privacy &&
-        !!ready('.soc-results a.soc-board-lock[href="/profile?classic=1&privacy=ranking&distance=60"]');
+        !board.textContent?.includes('AeroPilot') && !!privacyLink() &&
+        !!ready('.soc-results a.soc-board-lock[href="'+privacyPath+'"]');
     }
     if(surface==='account-creator'){
       const preview=document.querySelector('svg.kit-model') ?? document.querySelector('canvas.kit-canvas');
@@ -187,6 +188,22 @@ export async function startAccountSmoke():Promise<void>{
   await marker('account-routes');
   (await until(()=>ready('.aero-dock a[href="/leaderboard"]'))).click();
   await marker('account-rankings');
+  // Absence from the board cannot prove privacy. Read the actual setting
+  // through the restored account's UI without changing its publication choice.
+  const privacy=await until(privacyLink);
+  const priorReads=rankingConsentReads();
+  privacy.click();
+  const back=await until(()=>{
+    if(location.pathname+location.search!==privacyPath || location.hash ||
+       rankingConsentReads()<=priorReads || document.querySelector('.ranking-consent [role="alert"]'))return null;
+    const toggle=ready('.ranking-consent input[type="checkbox"]');
+    if(!(toggle instanceof HTMLInputElement) || toggle.checked || toggle.indeterminate ||
+       ready('.ranking-consent [role="status"]')?.textContent!=='Privat')return null;
+    return ready('.ranking-consent a.aero-cta[href="/leaderboard?distance=60"]');
+  });
+  assertOfflineAccount();
+  back.click();
+  await until(()=>rendered('account-rankings','?distance=60'));
   (await until(()=>ready('a[aria-label="Profil"][href="/profile"]'))).click();
   await marker('account-profile');
   const openCreator=async()=>{(await until(()=>ready('.st-entry a[href="/runner"]'))).click();};

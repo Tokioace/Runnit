@@ -37,6 +37,25 @@
   text-shadow:0 1px 3px #00142e,0 0 6px #00142e,0 0 12px #00142e;
 }
 .account-rankings .soc-caption { gap:14px; }
+@media (orientation:portrait) and (max-height:690px) {
+  /* The coach temporarily uses the title row. Keep its separate link row. */
+  body:not(:has(.run-tip[data-view="/leaderboard"])) .account-rankings .soc-head {
+    & > div {
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      column-gap:4px;
+    }
+    & h1 {min-height:0;width:100%;font-size:clamp(1.08rem,5.4vw,1.52rem)}
+    & .soc-caption {display:contents}
+    & .soc-caption a {grid-column:2;grid-row:1 / 3;min-height:44px;padding-inline:8px}
+  }
+  .account-rankings .soc-results > .soc-note {
+    padding:4px 8px;
+    font-size:.865rem;
+    line-height:1.16;
+  }
+}
 .account-rankings .soc .ranking-request {
   background:linear-gradient(107deg,#031f40f7,#023962ed 44%,#01285390),
     url('/street/spikes.webp') 80% 47% / cover;

@@ -60,7 +60,7 @@ test('the offline overlay blocks remote traffic, keeps native storage, and resto
   assert.deepEqual(read().slice(0,2),originals.slice(0,2))
 })
 
-test('only a full 60 m ranking read with the restored synthetic session certifies the candidate',async t=>{
+test('full 60 m rankings and fresh owner consent require separate authenticated candidate reads',async t=>{
   const root=mkdtempSync(join(tmpdir(),'runnit-rankings-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   mkdirSync(join(root,'src/lib'),{recursive:true})
@@ -100,6 +100,26 @@ test('only a full 60 m ranking read with the restored synthetic session certifie
   assert.deepEqual(await (await request(client,100)).json(),preview)
   client.assertOfflineAccount()
   assert.equal(client.hasFullBoard(),true)
+  assert.equal(client.rankingConsentReads(),0)
+  const owner='00000000-0000-4000-8000-000000000953'
+  const consent=({bearer=access_token,id=owner,signal,method='GET'}={})=>{
+    const url=new URL('https://runnit-preview.invalid/rest/v1/users')
+    url.search=new URLSearchParams({select:'id,leaderboard_opt_in',id:'eq.'+id})
+    return client.offlineFetch(url,{method,signal,headers:{apikey:key,authorization:'Bearer '+bearer,
+      'X-Client-Info':'runnit/sprint-60-v1'}})
+  }
+  for(const count of [1,2]){
+    assert.deepEqual(await (await consent()).json(),[{id:owner,leaderboard_opt_in:false}])
+    assert.equal(client.rankingConsentReads(),count)
+  }
+  await assert.rejects(consent({signal:AbortSignal.abort()}),{name:'AbortError'})
+  assert.equal(client.rankingConsentReads(),2)
+  client.assertOfflineAccount()
+  for(const invalid of [{bearer:key},{id:'00000000-0000-4000-8000-000000000951'},{method:'PATCH'}]){
+    await assert.rejects(consent(invalid))
+    assert.equal(client.rankingConsentReads(),2)
+    assert.throws(client.assertOfflineAccount)
+  }
   for(const [limit,distance,bearer] of [[100,60,key],[100,75],[100,50],[99,60]]){
     const isolated=await import(pathToFileURL(join(root,candidate)).href+'?case='+limit+'-'+distance)
     await assert.rejects(request(isolated,limit,distance,bearer))

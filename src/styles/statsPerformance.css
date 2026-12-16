@@ -132,3 +132,15 @@
   .week-chart i,.week-progress span,.week-speed-needle {transition:transform .72s cubic-bezier(.25,.8,.25,1)}
   .week-speed-progress,.week-speed-progress-glow {transition:stroke-dashoffset .72s cubic-bezier(.25,.8,.25,1)}
 }
+
+/* Keep the goal controls above the dock on compact portrait screens, even
+   with the last few metres and a partial step count visible together. */
+@media (orientation:portrait) and (max-height:620px) {
+  .account-week .soc :is(.week-activity,section[aria-labelledby="stats-form"]) {padding-block:7px}
+  .account-week .week-metrics div {padding-block:5px}
+  .account-week .week-chart {margin-top:4px}
+  .account-week .soc :is(.week-form,.week-activity) p {margin-block:3px}
+  .account-week .week-progress {margin-block:5px}
+  .account-week .soc #stats-form {margin-bottom:4px}
+  .account-week .week-chart>div>div {height:30px}
+}

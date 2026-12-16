@@ -2,7 +2,7 @@ import {calculateActivityTotals,currentLocalWeekStart} from '../src/lib/runnerHi
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {calculateStatsOverview,formatStatsDistance,formatStatsTime,clampProgress} from '../src/lib/statsDashboard.ts';
+import {calculateStatsOverview,formatStatsDistance,formatStatsTime,clampProgress,weeklyGoalDisplay} from '../src/lib/statsDashboard.ts';
 
 const when=new Date(2026,10,19,13,0,0); // Thursday, in the viewer's local timezone
 const owner={id:'duel-1',occurredAt:new Date(2026,10,17,12,0).toISOString(),distanceM:50,
@@ -122,9 +122,40 @@ test('weekly totals retain zeroes, unknown measurements and daily consistency',(
  assert.deepEqual(noGPS.days,zero.days);
  const screen=read('src/screens/StatsScreen.tsx');
  assert.match(screen,/totals.weeklySteps===null\?'—':totals.weeklySteps/);
- assert.match(screen,/formatStatsDistance\(totals.weeklyDistanceM\)/);
+ assert.match(screen,/weeklyGoalDisplay\(stats.weeklyMeasuredDistanceM,goalReady\?goal.goalM:null\)/);
+ assert.match(screen,/label="STRECKE" value=\{weekly.distance\}/);
+ assert.match(screen,/<strong>\{weekly.distance\} \/ \{formatStatsDistance\(/);
  assert.match(screen,/stats.activeDaysThisWeek/);
  assert.match(screen,/stats.currentStreak/);
+});
+test('decimal distances reach exactly one kilometre without forgiving a genuine shortfall',()=>{
+ const runs=Array.from({length:10},(_,i)=>({...owner,id:'race-'+i,measuredDistanceM:95.3}));
+ for(const gap of [0,.000001]){
+   const last={...owner,measuredDistanceM:47-gap};
+   const distance=calculateStatsOverview([...runs,last],[],when).weeklyMeasuredDistanceM;
+   assert.equal(distance,1000-gap);
+   assert.equal(weeklyGoalDisplay(distance,1000).percent,gap?99:100);
+ }
+});
+test('only the measured finish reaches 100%, even when km or whole metres would round up',()=>{
+ assert.deepEqual(weeklyGoalDisplay(996,1000),{distance:'996 m',percent:99,remaining:'Noch 4 m'});
+ assert.deepEqual(weeklyGoalDisplay(999.99,1000),{distance:'999 m',percent:99,remaining:'Noch weniger als 1 m'});
+ assert.deepEqual(weeklyGoalDisplay(996.75,1000),{distance:'996 m',percent:99,remaining:'Noch weniger als 4 m'});
+ for(const goal of [1000,3000,5000,10000]){
+   for(const distance of [goal*.995,goal-4,goal-.01]){
+     const display=weeklyGoalDisplay(distance,goal);
+     assert.equal(display.percent,99);
+     assert.notEqual(display.distance,formatStatsDistance(goal));
+     assert.ok(display.remaining);
+   }
+   for(const distance of [goal,goal+.01,goal+250]){
+     assert.deepEqual(weeklyGoalDisplay(distance,goal),{distance:formatStatsDistance(distance),percent:100,remaining:null});
+   }
+ }
+ assert.deepEqual(weeklyGoalDisplay(256,1000),{distance:'0,26 km',percent:26,remaining:null});
+ assert.deepEqual(weeklyGoalDisplay(0,1000),{distance:'0,00 km',percent:0,remaining:null});
+ assert.deepEqual(weeklyGoalDisplay(null,1000),{distance:'—',percent:null,remaining:null});
+ assert.deepEqual(weeklyGoalDisplay(500,null),{distance:'0,50 km',percent:null,remaining:null});
 });
 test('goal selector is unavailable for an unconfirmed read or while saving',()=>{
  const screen=read('src/screens/StatsScreen.tsx');
@@ -231,7 +262,9 @@ test('Stats goal display does not present an unconfirmed default or stale save c
    }
   }
  }
- assert.match(screen,/<SpeedGauge fraction=\{progress\} active=\{active&&goalReady\} measured=\{goalMeasured\} goalReady=\{goalReady\}\/>/);
+ assert.match(screen,/<SpeedGauge fraction=\{progress\} active=\{active&&goalReady\} percent=\{weekly.percent\} goalReady=\{goalReady\}\/>/);
+ assert.match(screen,/aria-valuetext=\{weekly.percent===null\?undefined:weekly.percent\+' Prozent'\}/);
+ assert.match(screen,/weekly.remaining&&<p>\{weekly.remaining\}<\/p>/);
  assert.match(screen,/formatStatsDistance\(goalReady\?goal.goalM:null\)/);
  assert.match(screen,/aria-valuenow=\{goalMeasured\?Math.min\(goal.goalM,stats.weeklyMeasuredDistanceM\?\?0\):undefined\}/);
  assert.match(screen,/aria-label=\{!goalReady\?'Wochenziel noch nicht bestätigt'/);

@@ -67,3 +67,18 @@ test('only 951 can establish the SDK session, all later launches require the sam
   assert.match(script,/supabase\.auth\.getUser\(\)[\s\S]*?record\.target_distance_m!==75[\s\S]*?record\.elapsed_ms!==12340[\s\S]*?if\(upgrade\)[\s\S]*?runPreviewSmoke\(bridge/);
   assert.match(script,/12,34 s[\s\S]*?marker\('account-verify'\)[\s\S]*?marker\('account-profile'\)[\s\S]*?marker\('account-creator'\)[\s\S]*?returnToProfile\(\)[\s\S]*?signOut\(\{scope:'local'\}\)/);
 });
+
+test('the restored UI verifies privacy without toggling it or issuing another screenshot marker', () => {
+  const script=readFileSync(new URL('../scripts/ios-account-run.ts',import.meta.url),'utf8');
+  const start=script.indexOf("await marker('account-rankings');");
+  const end=script.indexOf("await marker('account-profile');",start);
+  assert.ok(start>=0 && end>start);
+  const visit=script.slice(start,end);
+  assert.match(visit,/const priorReads=rankingConsentReads\(\);\s+privacy\.click\(\)/);
+  assert.match(visit,/rankingConsentReads\(\)<=priorReads[\s\S]*?toggle\.checked \|\| toggle\.indeterminate/);
+  assert.ok(visit.includes('ready(\'.ranking-consent [role="status"]\')?.textContent!==\'Privat\''));
+  assert.ok(visit.includes('a.aero-cta[href="/leaderboard?distance=60"]'));
+  assert.match(visit,/assertOfflineAccount\(\);\s+back\.click\(\);\s+await until\(\(\)=>rendered\('account-rankings','\?distance=60'\)\)/);
+  assert.doesNotMatch(visit,/toggle\.click|\.update\(|\.dispatchEvent\(/);
+  assert.equal(visit.match(/await marker\(/g)?.length,1);
+});

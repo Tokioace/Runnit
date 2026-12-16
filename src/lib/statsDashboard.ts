@@ -110,6 +110,19 @@ export function calculateStatsOverview(
 export function formatStatsDistance(distanceM: number|null|undefined): string {
   return finiteNonnegative(distanceM) ? (distanceM/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km' : '—';
 }
+export function weeklyGoalDisplay(distanceM: number|null, goalM: number|null) {
+  const distance=formatStatsDistance(distanceM);
+  if (!finiteNonnegative(distanceM) || !finiteNonnegative(goalM) || goalM===0)
+    return {distance, percent:null, remaining:null};
+  if (distanceM>=goalM) return {distance, percent:100, remaining:null};
+  const percent=Math.round(distanceM/goalM*100);
+  if (percent<100 && distance!==formatStatsDistance(goalM)) return {distance, percent, remaining:null};
+  // Both the percentage and the two-decimal km reading can round up
+  // before the finish. Count only whole metres crossed in this interval.
+  const gap=goalM-distanceM;
+  const remaining='Noch '+(Number.isInteger(gap)?'':'weniger als ')+Math.ceil(gap)+' m';
+  return {distance:Math.floor(distanceM).toLocaleString('de-DE')+' m', percent:99, remaining};
+}
 export function formatStatsTime(timeMs: number|null|undefined): string {
   if (!finiteNonnegative(timeMs) || timeMs===0) return '—';
   const cs=raceCentiseconds(timeMs);

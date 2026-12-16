@@ -205,6 +205,15 @@ export function calculateActivityTotals(
     ...weekRaces.map(r => nonnegative(r.measuredDistanceM)),
     ...weekGhosts.map(g => nonnegative(g.observed_distance_m)),
   ].filter((value): value is number => value !== null);
+  // Compensated summation avoids losing a goal to accumulated addition
+  // error (10 × 95.3 m + 47 m). Keep every measurement at full precision.
+  let distanceTotal = 0, compensation = 0;
+  for (const distance of distances) {
+    const adjusted = distance - compensation;
+    const next = distanceTotal + adjusted;
+    compensation = (next - distanceTotal) - adjusted;
+    distanceTotal = next;
+  }
   const best = (distance: number) => finishedRaces
     .filter(r => r.distanceM === distance)
     .reduce<number | null>((min, r) => min === null ? r.timeMs : Math.min(min, r.timeMs), null);
@@ -217,7 +226,7 @@ export function calculateActivityTotals(
     weeklySessions: weekRaces.length + weekGhosts.length,
     weeklySteps: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0)) : null,
     weeklyStepSessions: steps.length,
-    weeklyDistanceM: distances.length ? distances.reduce((a, b) => a + b, 0) : null,
+    weeklyDistanceM: distances.length ? distanceTotal : null,
     best50Ms: best(50), best60Ms: best(60), best75Ms: best(75), best100Ms: best(100),
     ghostBestTimes: Object.fromEntries(RECORDED_DISTANCES.map(distance => {
       const fastest = finishedGhosts.reduce<number | null>((min, g) => {

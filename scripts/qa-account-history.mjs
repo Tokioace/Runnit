@@ -144,6 +144,13 @@ try{
       await frame()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+width)
       await page.screenshot({path:resolve(output,name+'-'+width+'.png'),animations:'disabled'})
+      if(name==='history-goal-close'){
+        assert.ok(await page.locator('.week-goal summary').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=44 && box.bottom<=document.querySelector('.aero-base').getBoundingClientRect().top &&
+            el.contains(document.elementFromPoint(box.x+box.width/2,box.bottom-3))
+        }),'Goal control behind dock at '+width)
+      }
       if(name==='history-week'){
         for(const control of await page.locator('.account-week :is(a,button,summary,select):visible').all()){
           await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
@@ -417,6 +424,27 @@ try{
     await page.goto(origin+'/stats?classic=1')
     await streetWeek('5000')
     await capture('history-week-legacy-link')
+    assert.equal(goalWrites,1)
+    // A rounded kilometre is not a completed weekly goal. Use actual measured
+    // distance, including one run with a short GPS trace, and check both labels.
+    goalM=1000
+    runs=mixed.slice(4,14).map((run,i)=>({...run,created_at:new Date(today.getTime()-i).toISOString(),
+      observed_distance_m:i===0?96:100}))
+    const gauge=stats.locator('.week-speed')
+    const bar=stats.getByRole('progressbar')
+    for(const metres of [996,1000]){
+      runs[0].observed_distance_m=metres-900
+      await page.goto(origin+'/stats?view=week')
+      await streetWeek('1000')
+      const percent=metres===1000?100:99
+      assert.equal(await bar.getAttribute('aria-valuenow'),String(metres))
+      if(metres===996)await capture('history-goal-close')
+      assert.equal(await gauge.textContent(),percent+'%')
+      assert.equal(await gauge.getAttribute('aria-label'),'Wochenziel zu '+percent+' Prozent erreicht')
+      assert.equal(await bar.getAttribute('aria-valuetext'),percent+' Prozent')
+      assert.equal(await stats.getByText('Noch 4 m',{exact:true}).count(),metres===996?1:0)
+      assert.equal(await stats.locator('.week-metrics strong').nth(2).textContent(),metres===996?'996 m':'1,00 km')
+    }
     assert.equal(goalWrites,1)
     weekly=false
 

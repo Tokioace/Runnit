@@ -114,6 +114,15 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(['rankings','rankings-picked','rankings-versus'].includes(scene)){
+        assert.ok(await board.locator('.soc-results > .soc-note').evaluate(note=>
+          note.getBoundingClientRect().bottom<=note.closest('.soc-results').getBoundingClientRect().bottom+1),
+          'Three-runner note clipped at '+width+' in '+scene)
+        assert.ok(await board.locator('.soc-caption a').evaluate(el=>{
+          const box=el.getBoundingClientRect()
+          return box.height>=44 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+        }),'Route shortcut at '+width)
+      }
       if(['rankings-error','rankings-loading','rankings-empty'].includes(scene)){
         const meters={'rankings-error':100,'rankings-loading':50,'rankings-empty':60}[scene]
         assert.ok(await page.locator('.soc-results > .soc-league').evaluate((card,m)=>{
