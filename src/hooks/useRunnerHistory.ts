@@ -78,7 +78,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
             .select('duel_id,user_id,time_ms,steps_count,distance_m,created_at,max_speed_mps,max_accel_mps2,metrics_json')
             .eq('user_id', userId).order('created_at', { ascending: false }).order('duel_id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
           withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,max_accel_mps2')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
             .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal),
         ]);
         if (!active) return;
@@ -86,7 +86,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
         // Keep history usable on backends without the staged optional column.
         const ghostResponse = isMissingGhostAccelerationRead(initialGhostResponse.status, initialGhostResponse.error)
           ? await withRequestDeadline(signal => supabase.from('ghost_run_sessions')
-            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps')
+            .select('id,user_id,created_at,target_distance_m,run_state,elapsed_ms,observed_distance_m,steps_count,motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted')
             .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(150).abortSignal(signal), 15000, batch.signal)
           : initialGhostResponse;
         if (!active) return;

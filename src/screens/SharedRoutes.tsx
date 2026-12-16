@@ -9,10 +9,10 @@ import CourseDirectory, {courseCard} from '../street/CourseDirectory';
 import CourseHeading from '../street/CourseHeading';
 import Nav from '../street/ui/Nav';
 import {CopyCourseCode,OpenCourseCode} from './SharedCourseCode';
-import Elevation from '../street/ui/Elevation';
 import AccountCourseHistory from './AccountCourseHistory';
 
 const RouteMap = lazy(() => import('../street/RouteMap'));
+const Elevation = lazy(() => import('../street/ui/Elevation'));
 const Training = lazy(() => import('./AccountRouteTraining'));
 type Account = {userId:string;sessionSignal:AbortSignal;beginAccountMutation:()=>()=>void};
 

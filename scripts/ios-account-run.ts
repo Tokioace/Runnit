@@ -3,7 +3,7 @@ import { isBundledIosLocation } from '../src/lib/authRedirect.ts';
 import { createNativeAuthStorage } from '../src/lib/nativeAuthStorage.ts';
 import { nativeHapticsAvailable } from '../src/lib/nativeHaptics.ts';
 import { supabase } from '../src/lib/supabaseClient.ts';
-import { runPreviewSmoke, waitForEntry, checkDeniedLocation } from '../src/lib/nativePreviewSmoke.ts';
+import { runPreviewSmoke, waitForEntry, checkDeniedLocation, verifyUpgrade951 } from '../src/lib/nativePreviewSmoke.ts';
 import { assertOfflineAccount, hasFullBoard } from './ios-candidate-transport.ts';
 
 const accountId='00000000-0000-4000-8000-000000000953';
@@ -56,6 +56,7 @@ export async function startAccountSmoke():Promise<void>{
   const storage=createNativeAuthStorage(bridge);
   const legacy=await storage.getItem('sb-runnit-upgrade951-auth-token');
   if(!legacy || JSON.parse(legacy).schema!=='runnit-951-upgrade-v1')throw failure();
+  const accountProof={id:accountId,proof:legacy};
   const look=(owner:string|null)=>localStorage.getItem('runnit:street:v1:'+JSON.stringify([owner,'runner']));
   const originalGuest=look(null);
   const backToProfile=()=>ready('a[aria-label="Zurück zum Profil"][href="/profile"]');
@@ -115,8 +116,9 @@ export async function startAccountSmoke():Promise<void>{
       if(!rendered(surface))throw failure();
     }
     if(document.visibilityState!=='visible' || localStorage.getItem(key)!==null ||
-       sessionStorage.getItem(key)!==null || document.documentElement.scrollWidth>innerWidth ||
-       await storage.getItem('sb-runnit-upgrade951-auth-token')!==legacy)throw failure();
+       sessionStorage.getItem(key)!==null || document.documentElement.scrollWidth>innerWidth)throw failure();
+    // Both restarts and local logout must preserve the other runner's pending 75 m finish.
+    await verifyUpgrade951(storage,accountProof);
     assertOfflineAccount();
     await bridge!.nativePromise('RunnitSessionVault','previewSmokeComplete',{surface});
     if(!rendered(surface))throw failure();

@@ -11,7 +11,6 @@ import {
   privateCourseWriter, PrivateCoursesUnavailable,
 } from '../db/privateCourses';
 import CourseDirectory, { courseCard } from '../street/CourseDirectory';
-import Elevation from '../street/ui/Elevation';
 import CourseHeading from '../street/CourseHeading';
 import '../street/street.css';
 import '../street/routes.css';
@@ -23,6 +22,8 @@ const Publication = lazy(() => import('./SharedRoutes').then(m => ({default:m.Pu
 const Editor = lazy(() => import('../street/RouteEditor'));
 const Training = lazy(() => import('./AccountRouteTraining'));
 const RouteMap = lazy(() => import('../street/RouteMap'));
+// Elevation also imports MapLibre for terrain coordinates. Keep it out of the directory.
+const Elevation = lazy(() => import('../street/ui/Elevation'));
 
 type Props = {userId: string; sessionSignal: AbortSignal; beginAccountMutation: () => () => void};
 type StorageState = 'loading' | 'ready' | 'unavailable' | 'failed';

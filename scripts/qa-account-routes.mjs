@@ -3,7 +3,7 @@
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
@@ -13,6 +13,14 @@ const [dist, output] = process.argv.slice(2)
 assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
 await mkdir(output, {recursive:true})
 const root = resolve(dist)
+// Vite can name the shared MapLibre chunk after another module. Identify the
+// runtime by its canvas container, ignoring the eagerly loaded stylesheet.
+const mapScripts = new Set()
+for (const file of await readdir(resolve(root,'assets'))) {
+  if (file.endsWith('.js') && (await readFile(resolve(root,'assets',file),'utf8')).includes('maplibregl-canvas-container'))
+    mapScripts.add('/assets/'+file)
+}
+assert.ok(mapScripts.size, 'Expected a MapLibre runtime in the production bundle')
 const origin = 'http://127.0.0.1:4173'
 const sessionKey = 'sb-runnit-preview-auth-token'
 function account(n, display_name) {
@@ -57,9 +65,11 @@ try {
     const readback = Promise.withResolvers()
     const resumeTile = Promise.withResolvers()
     let tile, terrainLoads=0, allowTerrain=false
+    let mapRequested=false
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
+      if (url.origin===origin && mapScripts.has(path)) mapRequested=true
       if (allowTerrain && req.method()==='GET' &&
           url.href==='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/4096/3867.png' &&
           !req.headers().authorization && !req.headers().referer && !req.headers().cookie) {
@@ -95,6 +105,9 @@ try {
             return route.fulfill({json:owned?[row]:[]})
           }
         }
+        if (enabled && req.method()==='POST' && path==='/rest/v1/rpc/shared_courses' &&
+            isDeepStrictEqual(req.postDataJSON(),{p_action:'list',p_id:null,p_course:null}))
+          return route.fulfill({json:{ok:true,items:[]}})
         if (enabled && req.method()==='POST' && path==='/rest/v1/rpc/shared_courses' &&
             isDeepStrictEqual(req.postDataJSON(),{p_action:'mine',p_id:null,p_course:null}))
           return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing sharing interface'}})
@@ -191,8 +204,17 @@ try {
     if (enabled) await emptyPrivate.waitFor()
     else await page.getByText('Privater Speicher ist noch nicht verfügbar.',{exact:true}).waitFor()
     await capture('directory')
+    assert.equal(mapRequested,false,'Home and the route directory must open without MapLibre')
+    if (enabled) {
+      await link('Community-Strecken').click()
+      await page.getByRole('heading',{name:'Community-Strecken'}).waitFor()
+      assert.equal(mapRequested,false,'The community directory must open without MapLibre')
+      await link('Meine Strecken').click()
+      await emptyPrivate.waitFor()
+    }
     await link('Neue Strecke erstellen').click()
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
+    assert.equal(mapRequested,true,'The editor needs MapLibre for local projection')
     await capture('new')
     await page.getByText('Wegpunkt per Koordinaten').click()
     for (const [lon,lat] of (offset?[...fast,start]:[start,end])) {
@@ -318,9 +340,11 @@ try {
       await section.evaluate(el=>el.scrollIntoView({block:'center'}))
       await capture('height')
       await checkStorage()
+      mapRequested=false
       await page.goto(origin+'/routes')
       await link(/Aero Park/).waitFor()
       await capture('saved')
+      assert.equal(mapRequested,false,'Saved course sketches must not load MapLibre')
       const search=page.getByRole('searchbox',{name:'Strecken suchen'})
       const cards=page.locator('.rt-directory .rt-course')
       const near=button('Nach Nähe sortieren')
@@ -406,6 +430,12 @@ try {
       assert.equal(await page.evaluate(()=>[localStorage,sessionStorage].some(storage=>
         Object.values(storage).some(value=>String(value).includes('10.0031')))),false)
       await checkStorage()
+      await link(/Aero Park/).click()
+      await heading.waitFor()
+      await section.locator('summary').waitFor()
+      assert.equal((await trace.getAttribute('points')).trim().split(' ').length,3)
+      assert.equal(mapRequested,true,'Opening a saved route must load its map')
+      assert.equal(terrainLoads,3,'Opening a saved route must not request elevation tiles')
       await switchSession(other,detail)
       await page.getByText(/Strecke nicht verfügbar/).first().waitFor()
       assert.ok(otherReads>0)

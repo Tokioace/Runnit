@@ -51,6 +51,11 @@ export function withAccountSimulator(root,build) {
       username:'NeonRush',metric_value:8420,races_count:1,wins_count:1}]);
   }
 `+lookup)
+  // The candidate reads motion coverage with its history. Keep 951's pinned query intact.
+  const history='motion_permission,motion_samples,max_speed_mps,max_accel_mps2'
+  const fixture=files.at(-1)
+  if(fixture[2].split(history).length!==2)throw Error('Unexpected account history projection')
+  fixture[2]=fixture[2].replace(history,'motion_permission,motion_samples,max_speed_mps,motion_gaps,interrupted,max_accel_mps2')
   try{
     for(const [path,,after] of files)writeFileSync(path,after)
     build()

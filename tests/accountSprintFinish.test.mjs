@@ -6,6 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import {StaticRouter} from 'react-router-dom'
+import {ghostFinishMotion} from '../src/lib/ghostRunSummary.ts'
 
 // Render the V172 finish with the real time, card and comparison components. Reject
 // unexpected dependencies on either application transport during import.
@@ -37,7 +38,7 @@ const render=(props,Component=Finish)=>{
   try {
     return renderToStaticMarkup(h(StaticRouter,{location:'/ghost-run'},
       h(Component,{userId:'private-owner',mode:'solo',distance:60,ms:8012,peakMps:7,steps:48,
-        completeTrace:true,interrupted:false,sound:false,saving:false,...props})))
+        motionGaps:0,completeTrace:true,interrupted:false,sound:false,saving:false,...props})))
   }finally{
     if(old)globalThis.matchMedia=old
     else delete globalThis.matchMedia
@@ -81,6 +82,24 @@ test('incomplete or interrupted traces never invent a Ghost result',()=>{
 })
 test('another sprint is disabled while the save is pending',()=>{
   assert.match(render({saving:true}),/<button type="button" class="aero-cta" disabled=""[^>]*>.*?Nochmal/)
+})
+
+test('a partial motion trace cannot supply the step total for Solo or Ghost',()=>{
+  const start=1700000000000
+  const partial=ghostFinishMotion([0,100,200,300].map(t_ms=>({t_ms,steps:0})),[start+200],start,start+8012)
+  assert.equal(partial.steps,1)
+  assert.equal(partial.gaps,1)
+  for(const mode of ['solo','ghost']){
+    const sprint={mode,ghostMs:8014,peakMps:8,steps:28}
+    const html=render({...sprint,steps:partial.steps,motionGaps:partial.gaps})
+    assert.doesNotMatch(html,/Schritte/)
+    assert.match(html,/28,8 km\/h/)
+    if(mode==='ghost')assert.match(html,/2 ms Vorsprung/)
+    else assert.match(html,/Im Ziel/)
+    assert.match(render(sprint),/Schritte<\/small>28/)
+    assert.doesNotMatch(render({...sprint,interrupted:true}),/Schritte/)
+    assert.doesNotMatch(render({...sprint,steps:1.5}),/Schritte/)
+  }
 })
 
 test('rounding cannot turn an 11 ms Ghost gap into a displayed 20 ms difference',()=>{

@@ -11,14 +11,14 @@ import ResultCard from '../../street/ui/ResultCard';
 type Props = {
   userId:string; mode:'solo'|'ghost'; distance:SprintDistance; ms:number;
   completeTrace:boolean; ghostMs?:number; interrupted:boolean;
-  peakMps:number|null; steps:number|null; saving:boolean; sound:boolean;
+  peakMps:number|null; steps:number|null; motionGaps:number; saving:boolean; sound:boolean;
   guardExit:React.MouseEventHandler<HTMLAnchorElement>; reset:()=>void;
 };
 
 // A completed training time is independent of account storage. A Ghost
 // comparison additionally requires an uninterrupted trace for this run.
 export default function AccountSprintFinish({userId,mode,distance,ms,completeTrace,ghostMs,
-  interrupted,peakMps,steps,saving,sound,guardExit,reset}:Props) {
+  interrupted,peakMps,steps,motionGaps,saving,sound,guardExit,reset}:Props) {
   const opponent=mode==='ghost' && !interrupted && completeTrace &&
     Number.isSafeInteger(ghostMs) && ghostMs>0 ? ghostMs : null;
   const delta=opponent===null ? 0 : Math.abs(ms-opponent);
@@ -30,6 +30,8 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
   const focus=opponent===null ? '' : !delta ? 'Auf die Millisekunde gleich' :
     margin+(win?' Vorsprung':' Rückstand');
   const peak=peakMps!==null && Number.isFinite(peakMps) && peakMps>0;
+  // Partial counts remain in the sensor details. A motion gap does not invalidate GPS.
+  const totalSteps=!interrupted && motionGaps===0 && Number.isSafeInteger(steps) ? steps : null;
 
   useEffect(()=>{
     if(opponent===null || win || !sound || document.hidden)return;
@@ -54,7 +56,7 @@ export default function AccountSprintFinish({userId,mode,distance,ms,completeTra
         {opponent!==null && <FinishPair ms={ms} opponentMs={opponent} opponent="Ghost"
           label="Du vs. Ghost" finishTime={time}/>}
         <FinishMetrics profile={'/dna?distance='+distance} onExit={guardExit} peak={peak}
-          speed={peak ? peakMps*3.6 : null} steps={steps}/>
+          speed={peak ? peakMps*3.6 : null} steps={totalSteps}/>
       </div>
       <div className="st-duo">
         {!interrupted && <ResultCard training event={mode.toUpperCase()+'  /  '+distance+' M'}

@@ -115,13 +115,16 @@ export async function checkDeniedLocation():Promise<void>{
 // The old installation alone creates these synthetic records. The random
 // duel ID must still correlate the original Keychain and WebView stores.
 // Do not use the recovery sweep or its destructive invalid-record cleanup.
-async function verifyUpgrade951(storage:ReturnType<typeof createNativeAuthStorage>):Promise<void>{
+export async function verifyUpgrade951(storage:ReturnType<typeof createNativeAuthStorage>,
+ account?:{id:string;proof:string}):Promise<void>{
  const vaultKey='sb-runnit-upgrade951-auth-token';
  const owner='00000000-0000-4000-8000-000000000951';
  const other='00000000-0000-4000-8000-000000000952';
  const failed=()=>new Error('Unconfirmed simulator upgrade');
  try{
-   const vault=JSON.parse(await storage.getItem(vaultKey)??'null');
+   const proof=await storage.getItem(vaultKey);
+   if(account && proof!==account.proof)throw failed();
+   const vault=JSON.parse(proof??'null');
    if(!vault||Object.keys(vault).sort().join(',')!=='duelId,schema,startedAt,userId'||
       vault.schema!=='runnit-951-upgrade-v1'||vault.userId!==owner||
       typeof vault.duelId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(vault.duelId)||
@@ -130,10 +133,12 @@ async function verifyUpgrade951(storage:ReturnType<typeof createNativeAuthStorag
    const local=window.localStorage;
    if(local.getItem(vaultKey)!==null||window.sessionStorage.getItem(vaultKey)!==null||
       local.getItem('runnit:sfx-volume')!=='0.37'||getEffectsVolume()!==.37||
-      readActiveDuelId(owner)!==vault.duelId||readPendingDuelId(owner)!==vault.duelId||
-      readActiveDuelId(other)!==null||readPendingDuelId(other)!==null||
-      local.getItem('runnit:active-duel:v1:'+other)!==null||
-      local.getItem('runnit:pending-finish:v1:'+other)!==null)throw failed();
+      readActiveDuelId(owner)!==vault.duelId||readPendingDuelId(owner)!==vault.duelId)throw failed();
+   for(const id of account?[other,account.id]:[other]){
+     if(readActiveDuelId(id)!==null||readPendingDuelId(id)!==null||
+        local.getItem('runnit:active-duel:v1:'+id)!==null||
+        local.getItem('runnit:pending-finish:v1:'+id)!==null)throw failed();
+   }
    const raw=JSON.parse(local.getItem('runnit:pending-finish:v1:'+owner)??'null');
    const finish=parsePendingFinish(raw,owner,vault.duelId);
    if(!finish||Object.keys(raw).sort().join(',')!=='duelId,startedAt,targetDistanceM,timeMs,userId'||

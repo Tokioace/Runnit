@@ -85,6 +85,15 @@ test('only a full 60 m ranking read with the restored synthetic session certifie
       body:JSON.stringify({p_limit:limit,p_metric:'times',p_distance_m:distance})
     })
   const client=await load(candidate)
+  const select=read('src/hooks/useRunnerHistory.ts').match(/from\('ghost_run_sessions'\)\s*\.select\('([^']+)'\)/)[1]
+  const history=new URL('https://runnit-preview.invalid/rest/v1/ghost_run_sessions')
+  history.search=new URLSearchParams({select,user_id:'eq.00000000-0000-4000-8000-000000000953',
+    order:'created_at.desc,id.desc',limit:'150'})
+  const response=await client.offlineFetch(history,{headers:{apikey:key,authorization:'Bearer '+access_token,
+    'X-Client-Info':'runnit/sprint-60-v1'}})
+  const [training]=await response.json()
+  assert.deepEqual([training.target_distance_m,training.motion_gaps,training.interrupted],[75,0,false])
+  assert.equal(client.hasFullBoard(),false)
   const preview=await (await request(client,3)).json()
   assert.equal(preview[0].username,'NeonRush')
   assert.equal(client.hasFullBoard(),false)

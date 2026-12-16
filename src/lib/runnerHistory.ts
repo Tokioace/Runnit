@@ -16,7 +16,8 @@ export type PairedResult = { user_id: string; time_ms: number; username?: string
 export type StoredGhostSession = {
   id: string; created_at: string; target_distance_m: number;
   run_state: string; elapsed_ms: number | null;
-  observed_distance_m: number; steps_count: number; motion_permission?: string; motion_samples?: number; max_speed_mps?: number | null; max_accel_mps2?: number | null;
+  observed_distance_m: number; steps_count: number; motion_permission?: string; motion_samples?: number;
+  motion_gaps?: number; interrupted?: boolean; max_speed_mps?: number | null; max_accel_mps2?: number | null;
 };
 export type RaceHistoryItem = {
   id: string; occurredAt: string; distanceM: number; timeMs: number;
@@ -29,7 +30,7 @@ export type RaceHistoryItem = {
 export type ActivityTotals = {
   completedDuels: number; wins: number; losses: number; ties: number;
   recordedSessions: number; weeklySessions: number;
-  weeklySteps: number | null; weeklyDistanceM: number | null;
+  weeklySteps: number | null; weeklyStepSessions: number; weeklyDistanceM: number | null;
   best50Ms: number | null; best60Ms: number | null; best75Ms: number | null; best100Ms: number | null;
   ghostBestTimes: Record<RecordedDistance, number | null>;
 };
@@ -42,6 +43,16 @@ const nonnegative = (value: number | null | undefined): number | null =>
  * legacy counts when sample metadata was not persisted. */
 function recordedStepCount(steps: number | null | undefined, samples: unknown): number | null {
   return samples === 0 ? null : nonnegative(steps);
+}
+
+/** Legacy summaries lack both coverage fields. Never treat a known gap,
+ * interruption or malformed recording as a full training step count. */
+export function trainingSteps(row: StoredGhostSession): number | null {
+  const { motion_samples, motion_gaps, interrupted, steps_count } = row;
+  const legacy = motion_gaps === undefined && interrupted === undefined;
+  if (row.motion_permission !== 'granted' || (!legacy && (motion_gaps !== 0 || interrupted !== false))) return null;
+  if (!(legacy && motion_samples == null) && (!Number.isSafeInteger(motion_samples) || motion_samples <= 0)) return null;
+  return Number.isSafeInteger(steps_count) && steps_count >= 0 ? steps_count : null;
 }
 
 /** Personal history must not double-count a run or publish another owner's row. */
@@ -188,7 +199,7 @@ export function calculateActivityTotals(
   const weekGhosts = finishedGhosts.filter(g => isInWeek(g.created_at));
   const steps = [
     ...weekRaces.map(r => nonnegative(r.stepsCount)),
-    ...weekGhosts.map(g => g.motion_permission === 'granted' ? recordedStepCount(g.steps_count, g.motion_samples) : null),
+    ...weekGhosts.map(trainingSteps),
   ].filter((value): value is number => value !== null);
   const distances = [
     ...weekRaces.map(r => nonnegative(r.measuredDistanceM)),
@@ -205,6 +216,7 @@ export function calculateActivityTotals(
     recordedSessions: finishedRaces.length + finishedGhosts.length,
     weeklySessions: weekRaces.length + weekGhosts.length,
     weeklySteps: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0)) : null,
+    weeklyStepSessions: steps.length,
     weeklyDistanceM: distances.length ? distances.reduce((a, b) => a + b, 0) : null,
     best50Ms: best(50), best60Ms: best(60), best75Ms: best(75), best100Ms: best(100),
     ghostBestTimes: Object.fromEntries(RECORDED_DISTANCES.map(distance => {

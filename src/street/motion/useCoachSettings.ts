@@ -5,6 +5,9 @@ import { pulse } from './useRaceCoach';
 
 export function useCoachSettings(userId?: string) {
   const [coach, choose] = useState(() => getCoach(userId));
+  // The dialog owns a failed choice. Storage and audio events still refresh
+  // saved preferences, but cannot undo the preview during this tutorial.
+  const [preview, setPreview] = useState<ReturnType<typeof getCoach>>();
   const [audio, sound] = useState(() => readPref(userId, 'audio') === 'on');
   const [haptic, vibrate] = useState(() => readPref(userId, 'pulse') === 'on');
   const [notice, warn] = useState('');
@@ -30,9 +33,11 @@ export function useCoachSettings(userId?: string) {
   return {
     hapticLabel: nativeFeedback ? 'Haptik · Reaktion & Ziel' :
       webVibrationAvailable() ? 'Haptik beim Rennen' : null,
-    coach, audio, haptic, notice, store,
+    coach: preview ?? coach, audio, haptic, store,
+    notice: notice || (preview ? 'Coach nur hier aktiv. Wahl nicht gespeichert.' : ''),
     chooseCoach(name: 'Zak' | 'Zoe') {
-      store('coach', name);
+      warn('');
+      setPreview(writePref(userId, 'coach', name) ? undefined : name);
     },
     toggleAudio() {
       store('audio', audio ? 'off' : 'on');

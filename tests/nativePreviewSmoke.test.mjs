@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getEffectsVolume,setEffectsVolume} from '../src/lib/arcadeRaceAudio.ts';
-import {runPreviewSmoke,shouldRunPreviewSmoke,streetEntry,sensorEntry} from '../src/lib/nativePreviewSmoke.ts';
+import {runPreviewSmoke,shouldRunPreviewSmoke,streetEntry,sensorEntry,verifyUpgrade951} from '../src/lib/nativePreviewSmoke.ts';
+import {createNativeAuthStorage} from '../src/lib/nativeAuthStorage.ts';
 test('smoke enabled only by explicit preview flag on bundled origin',()=>{
  assert.equal(shouldRunPreviewSmoke('true','capacitor://localhost/'),true);
  for(const url of ['https://localhost/','https://runnit.example/','capacitor://evil.test/'])assert.equal(shouldRunPreviewSmoke('true',url),false);
@@ -246,6 +247,29 @@ test('offline simulator upgrade reads 951 state before Intro and discloses only 
  assert.deepEqual(f.markers,[{surface:'intro',upgrade951:true},{surface:'home'},{surface:'denied'}]);
  assert.equal(f.value,vault);
  assert.deepEqual(f.local,original);
+});
+
+test('after initial success account checkpoints reject loss or reassignment of the unrelated 951 finish',async t=>{
+ const f=upgradeFixture(t);
+ await f.run();
+ const account={id:'00000000-0000-4000-8000-000000000953',proof:f.value};
+ const check=()=>verifyUpgrade951(createNativeAuthStorage(f),account);
+ await check();
+ for(const change of [
+   ()=>f.local.delete(pending+userId),
+   ()=>f.local.delete(active+userId),
+   ()=>f.local.set(pending+userId,JSON.stringify({...f.finish,targetDistanceM:60})),
+   ()=>f.local.set(pending+userId,JSON.stringify({...f.finish,timeMs:12340})),
+   ()=>f.local.set(pending+account.id,JSON.stringify(f.finish)),
+   ()=>f.local.set(active+account.id,duelId),
+   ()=>f.local.delete(sound),
+   ()=>{f.value=account.proof+' ';},
+ ]){
+   f.reset();
+   change();
+   await assert.rejects(check(),{message:'Unconfirmed simulator upgrade'});
+   assert.deepEqual(f.calls,['readSession']);
+ }
 });
 
 test('disabled upgrade, ambiguous ping or non-offline mode cannot access 951 evidence',async t=>{

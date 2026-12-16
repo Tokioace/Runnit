@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 15. Dezember 2026 · V274 · GPS-Feldtest, Sensorstopp und 1v1-Fokus · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V276 · Home, Studio, Messlücken und Coach · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V274
+## Aktueller Prüfstand V276
+
+[Home und Creator im Bild](review/v275-home-creator.webp). Die Streckenlisten laden den Kartencode erst bei Bedarf. Der simulierte Wechsel von 951 mit verzögerten Sensorantworten und der 60-m-Lauf mit unvollständiger Bewegungserfassung wurden im Browser geprüft. [V275](street-qa.md#home-creator-und-sensorwechsel-ab-v275) und [V276](street-qa.md#wochenwerte-und-coach-ab-v276) beschreiben die Grenzen dieser Nachweise. Sechs erfolgreiche PR-Prüfungen für V274 bei `908d5299`. Im PR-Browserlauf Wochenwerte, Ausfall der lokalen Speicherung und Sprachstart nach dem Laden prüfen. Simulatorbilder und Gerätefreigaben bleiben offen.
+
+## V274
 
 [GPS-Feldtest](street-qa.md#gps-feldtest-ab-v273) mit kompakter Vorbereitung und Hinweis vor Verlust lokaler Werte. [Rückweg und Fokus](street-qa.md#rückweg-und-fokus-ab-v274) mit expliziter Stoppbestätigung und Wiederholungsmöglichkeit. Der 1v1-Browsertest ist erfolgreich. Die letzten zwei Rückwegfälle und die große Schrift mit 100 m im PR-Browserlauf nachprüfen. Sechs erfolgreiche PR-Prüfungen bei `1822371a` für V272. Die letzte bestätigte unsignierte Simulatorprobe bleibt V268. Keine Geräte- oder TestFlight-Freigabe.
 

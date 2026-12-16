@@ -113,7 +113,9 @@ test('native diagnostic releases the pending start lock independently of visibil
  const start=screen.slice(screen.indexOf('const start=async'),screen.indexOf('const arm=async'));
  assert.match(start,/finally\s*\{\s*starting\.current=false;[\s\S]*?if\(mounted\.current\)setBusy\(false\);/);
  assert.doesNotMatch(start,/else if\(!document\.hidden\)setBusy/);
- assert.match(start,/if\(ticket!==generation\.current\|\|document\.hidden\)\{\s*if\(typeof result!=='string'\)await bridge\.stop\(result\.runId\)/);
+ const retired=start.slice(start.indexOf('if(ticket!==generation.current||document.hidden)'),start.indexOf("if(typeof result==='string'){"));
+ assert.match(retired,/if\(!mounted\.current\)\{\s*void bridge\.stop\(result\.runId\)/);
+ assert.match(retired,/starting\.current=false;\s*run\.current=result\.runId;\s*await stop\(\);/);
  assert.match(screen,/mounted\.current=true;/);
  assert.match(screen,/return \(\)=>\{\s*mounted\.current=false;\s*\+\+generation\.current;/);
 });

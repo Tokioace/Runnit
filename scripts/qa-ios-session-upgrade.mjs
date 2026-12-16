@@ -57,8 +57,11 @@ try{
       return route.fulfill({contentType:'text/javascript',body})
     })
     const done=Promise.withResolvers()
-    const pendingStart=Promise.withResolvers()
-    const pendingStop=Promise.withResolvers()
+    let pendingStart=Promise.withResolvers()
+    let holdSensors=false, completeNextRead=false
+    const readStarted=Promise.withResolvers(), armStarted=Promise.withResolvers()
+    const releaseSensors=Promise.withResolvers()
+    let pendingStop=Promise.withResolvers()
     const probeCalls=[]
     let localRun
     let delayStart=false, delayStop=false, rejectStop=false, runCount=0
@@ -90,13 +93,29 @@ try{
             return localRun
           }
           assert.equal(options.runId,localRun.runId)
-          if(method==='readProbe')return localRun
+          if(holdSensors && (method==='readProbe'||method==='armSprint')){
+            const oldRun=localRun
+            if(method==='readProbe')readStarted.resolve()
+            else armStarted.resolve()
+            await releaseSensors.promise
+            if(method==='readProbe')return {...oldRun,status:'interrupted'}
+            return {...oldRun,sprint:{targetM:Number(options.targetM),accepted:0,rejected:0,
+              distanceM:0,finishMs:null,invalid:false}}
+          }
+          if(method==='readProbe'){
+            if(!completeNextRead)return localRun
+            completeNextRead=false
+            const result={...localRun,status:'completed',elapsedMs:30000}
+            localRun=undefined
+            return result
+          }
           assert.equal(method,'stopProbe')
           probeCalls.push(method)
           if(delayStop){
             delayStop=false
+            const stopping=localRun
             await pendingStop.promise
-            return localRun // Invalid acknowledgement, still running.
+            return stopping // Invalid acknowledgement, still running.
           }
           if(rejectStop){rejectStop=false;return localRun}
           const result={...localRun,status:'stopped'}
@@ -255,8 +274,18 @@ try{
         await page.setViewportSize({width:320,height:568})
         await distance.selectOption('100')
         await page.screenshot({path:resolve(out,'field-large.png'),fullPage:true})
+        assert.equal(await distance.inputValue(),'100')
+        assert.ok(await distance.evaluate(select=>{
+          const option=select.selectedOptions[0]
+          const style=getComputedStyle(select)
+          const measure=document.createElement('canvas').getContext('2d')
+          measure.font=style.font
+          // Allow space for the platform selection arrow as well as padding.
+          const space=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-24
+          return option.text==='100 m' && measure.measureText(option.text).width<=space &&
+            document.documentElement.scrollWidth<=innerWidth
+        }), 'Large type clips the 100 m option')
         await distance.selectOption('60')
-        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
         await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
         await page.setViewportSize({width:402,height:874})
         await prepare.click()
@@ -333,6 +362,67 @@ try{
         assert.equal(localRun,undefined)
         assert.deepEqual(await watch(),[3,0,1,2])
         console.log('native return, deferred stop, invalid acknowledgement and explicit retry ok')
+        // A start acknowledged after pagehide still owns a native run.
+        await field.locator('a[href="/native-sensors"]').click()
+        pendingStart=Promise.withResolvers()
+        pendingStop=Promise.withResolvers()
+        delayStop=true
+        await activate.click()
+        await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+        await status.filter({hasText:'Start unterbrochen'}).waitFor()
+        pendingStart.resolve()
+        // Leave the stop unresolved past the actual request deadline.
+        await status.filter({hasText:'wird beendet'}).waitFor()
+        await status.filter({hasText:'Stopp nicht bestätigt'}).waitFor({timeout:22000})
+        assert.ok(await activate.isDisabled())
+        await probe.getByRole('button',{name:'Stopp erneut versuchen'}).click()
+        await status.filter({hasText:'Sensortest beendet.'}).waitFor()
+        assert.equal(localRun,undefined)
+
+        pendingStop.resolve()
+        // Neither the old read nor arm reply should be needed to poll a new run.
+        await page.evaluate(()=>{
+          const call=window.Capacitor.nativePromise
+          window.retiredReplies=[]
+          window.Capacitor.nativePromise=async(plugin,method,options)=>{
+            const reply=await call(plugin,method,options)
+            if(method==='armSprint'||(method==='readProbe'&&reply?.status==='interrupted')){
+              // Notify after the bridge promise and its handlers have settled.
+              setTimeout(()=>window.retiredReplies.push(method),0)
+            }
+            return reply
+          }
+        })
+        delayStart=false
+        holdSensors=true
+        const waitForCall=async signal=>{
+          let timeout
+          try{
+            await Promise.race([signal.promise,new Promise((_,fail)=>{
+              timeout=setTimeout(()=>fail(Error('Expected sensor call')),8000)
+            })])
+          }finally{clearTimeout(timeout)}
+        }
+        await activate.click()
+        await waitForCall(readStarted)
+        await probe.getByRole('button',{name:'Testlauf starten',exact:true}).click()
+        await waitForCall(armStarted)
+        await probe.getByRole('button',{name:'Beenden'}).click()
+        await status.filter({hasText:'Sensortest beendet.'}).waitFor()
+        holdSensors=false
+        completeNextRead=true
+        await activate.click()
+        await status.filter({hasText:'Messung abgeschlossen.'}).waitFor({timeout:8000})
+        releaseSensors.resolve()
+        await page.waitForFunction(()=>window.retiredReplies.includes('armSprint')&&
+          window.retiredReplies.includes('readProbe'),null,{timeout:5000})
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        assert.equal(await status.innerText(),'Messung abgeschlossen.')
+        assert.equal(localRun,undefined)
+        assert.ok(await activate.isEnabled())
+        await back.click()
+        await distance.waitFor()
+        console.log('late start after pagehide and restart without retired sensor replies ok')
       }
       if(phase==='verify'){
         // Separate browser-only check after the verify marker, before restart.

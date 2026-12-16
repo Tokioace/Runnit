@@ -40,6 +40,10 @@ export default function NativeSensorScreen(){
   if(!run.current&&!starting.current)return;
   const ticket=++generation.current;
   const id=run.current;run.current=null;
+  // No new capture can start until this run has a terminal response.
+  // A retired arm must never unlock the next run's arm request.
+  arming.current=false;
+  setArmBusy(false);
   if(starting.current&&mounted.current)setNotice('Start unterbrochen. Bitte nach Rückkehr erneut starten.');
   const bridge=api.current;
   if(id&&bridge){
@@ -79,18 +83,18 @@ export default function NativeSensorScreen(){
   const leave=()=>{void stop();};
   document.addEventListener('visibilitychange',hide);
   window.addEventListener('pagehide',leave);
-  let reading=false;
+  let reading:number|null=null;
   const timer=window.setInterval(()=>{
    const id=run.current;const ticket=generation.current;const bridge=api.current;
-   if(!id||!bridge||reading||arming.current)return;
-   reading=true;
+   if(!id||!bridge||reading===ticket||arming.current)return;
+   reading=ticket;
    void bridge.read(id).then(value=>{
     if(ticket!==generation.current||id!==run.current||arming.current)return;
     setReport(value);
     if(value.status!=='running'){run.current=null;setNotice(sensorNotice[value.status]);}
    }).catch(()=>{
     if(ticket===generation.current&&id===run.current){setNotice('Sensorverbindung unterbrochen.');void stop();}
-   }).finally(()=>{reading=false;});
+   }).finally(()=>{if(reading===ticket)reading=null;});
   },500);
   return ()=>{
    mounted.current=false;
@@ -110,12 +114,16 @@ export default function NativeSensorScreen(){
   try{
    const result=await bridge.start();
    if(ticket!==generation.current||document.hidden){
-    if(typeof result!=='string')await bridge.stop(result.runId).catch(()=>{
-     if(mounted.current){
-      unconfirmed.current=result.runId;
-      setNotice('Stopp nicht bestätigt. Die native Zeitbegrenzung bleibt aktiv.');
-     }
-    });
+    if(typeof result==='string')return;
+    if(!mounted.current){
+     void bridge.stop(result.runId).catch(()=>{});
+     return;
+    }
+    // A delayed start can have activated the hardware even after pagehide.
+    // Keep the ID available for a retry if the stop cannot be confirmed.
+    starting.current=false;
+    run.current=result.runId;
+    await stop();
     return;
    }
    if(typeof result==='string'){
@@ -149,7 +157,12 @@ export default function NativeSensorScreen(){
    if(ticket!==generation.current||id!==run.current)return;
    setReport(result);setNotice('Testlauf gestartet. Gerade Strecke, Display nicht während des Laufens beachten.');
   }catch{if(ticket===generation.current)setNotice('Start nicht möglich: frisches GPS-Signal und mindestens 15 s Restzeit erforderlich.');}
-  finally{arming.current=false;if(mounted.current)setArmBusy(false);}
+  finally{
+   if(ticket===generation.current){
+    arming.current=false;
+    if(mounted.current)setArmBusy(false);
+   }
+  }
  };
  const sprint=report?.sprint;
  const analysis=report?.motionAnalysis;

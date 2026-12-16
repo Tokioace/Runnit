@@ -88,7 +88,7 @@ try {
   await page.evaluate(() => localStorage.setItem('runnit:sfx-volume','0.37'))
   const capture = async name => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name)
-    await page.screenshot({path:resolve(output,name+'.png'), animations:'disabled'})
+    await page.screenshot({path:resolve(output,name+'.png'), animations:'disabled',timeout:20000})
   }
   for(const phase of ['951','upgrade','restart','switch','return']) {
     if (phase === 'switch' || phase === 'return') await switchSession(phase === 'switch' ? b : a)
@@ -185,6 +185,15 @@ try {
         gap+(difference<0?' Vorsprung':' Rückstand'))
     }
     assert.equal(await result.locator('.st-metrics').getAttribute('href'),'/dna?distance='+meters)
+    if(distance===60){
+      assert.ok(row.motion_samples>=2 && row.motion_gaps>0)
+      assert.doesNotMatch(await result.locator('.st-metrics').textContent(),/Schritte/)
+      const details=page.locator('.account-fixes')
+      assert.match(await details.locator('summary').innerText(),/Schrittzählung unvollständig/)
+      await details.locator('summary').click()
+      assert.match(await details.innerText(),/Schritte? erfasst .*Messlücke/)
+      await details.locator('summary').click()
+    }
     await finishShots(mode+'-finish')
     // Inspect the three text draws made to the exported square canvas, not
     // just the screen reader description. Forward each call to the renderer.
@@ -281,6 +290,13 @@ try {
     for (let m=3; m<=distance+18; m+=3) {
       await page.waitForTimeout(500)
       await page.evaluate(m=>{window.meters=m},m)
+      // Isolated samples with an intentional gap. Keep the 50 and 100 m
+      // controls without motion input to cover the missing-sensor case.
+      if(distance===60 && (m===6||m===12))await page.evaluate(()=>{
+        const motion=new Event('devicemotion')
+        Object.defineProperty(motion,'acceleration',{value:{x:1,y:2,z:3}})
+        window.dispatchEvent(motion)
+      })
       if (m===30) await capture(mode+'-live')
       if (await page.locator('[data-sprint=finished]').count()) break
     }

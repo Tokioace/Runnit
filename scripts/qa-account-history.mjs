@@ -378,12 +378,19 @@ try{
     runs=mixed.map((run,i)=>i<6?{...run,created_at:new Date(Date.UTC(
       today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-Math.min(daysAgo,Math.floor(i/2)),0,0,0,6-i
     )).toISOString()}:run)
+    // Six runs remain in the activity totals. Only one has complete motion data.
+    for(const [index,run] of runs.slice(0,3).entries()){
+      Object.assign(run,{motion_permission:'granted',motion_samples:300,
+        steps_count:34+index,motion_gaps:index===1?1:0,interrupted:index===2})
+    }
     await ledger.locator('a[href="/stats?view=week"]').click()
     await streetWeek('3000')
     assert.equal(await page.evaluate(()=>window.scrollY),0)
     assert.equal(reads.filter(read=>read==='goal').length,1)
     assert.equal(await recordsPanel.getByRole('button',{name:'Ghost',pressed:true}).count(),1)
     assert.match(await recordsPanel.innerText(),/00:06,91/)
+    assert.equal(await stats.locator('.week-metrics strong').nth(1).textContent(),'34')
+    await stats.getByText('Schritte aus 1 von 6 Läufen.',{exact:true}).waitFor()
     await capture('history-week')
     await goalToggle.click()
     await selector.selectOption('5000')

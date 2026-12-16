@@ -1368,7 +1368,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
               <AccountSprintFinish userId={user.id} mode={mode} distance={target} ms={summary.elapsed_ms}
                 ghostMs={rival?.timeMs} completeTrace={completeTrace} interrupted={interrupted || !!summary.interrupted}
                 peakMps={speedPeak.current === null ? null : summary.max_speed_mps}
-                steps={summary.motion_samples ? summary.steps_count : null}
+                steps={summary.motion_samples ? summary.steps_count : null} motionGaps={summary.motion_gaps}
                 saving={saveStatus==='saving'} sound={soundEnabled} guardExit={guardFinishExit} reset={reset}/>
             )}
             {showSummary && (
@@ -1376,9 +1376,12 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 {streetResult && !recorded && <p role="status">GPS-Verlauf unvollständig oder uneindeutig. Kein Ghost-Vergleich oder Replay.</p>}
                 {storageFailed && <p role="alert">Ghost konnte nicht auf diesem Gerät gespeichert werden.</p>}
                 {accountResult && <details className="account-fixes">
-                  <summary>GPS und Bewegung</summary>
+                  <summary>GPS und Bewegung{showSummary.motion_gaps > 0 && ' · Schrittzählung unvollständig'}</summary>
                   <p>{showSummary.gps_accepted} GPS-Messpunkte akzeptiert · {showSummary.gps_rejected} verworfen</p>
-                  <p>{showSummary.motion_samples ? showSummary.steps_count+' Schritte · '+showSummary.motion_gaps+' Messlücken' : 'Keine Schrittwerte verfügbar'}</p>
+                  <p>{showSummary.motion_samples ? <>
+                    {showSummary.steps_count} {showSummary.steps_count === 1 ? 'Schritt' : 'Schritte'} erfasst ·{' '}
+                    {showSummary.motion_gaps} {showSummary.motion_gaps === 1 ? 'Messlücke' : 'Messlücken'}
+                  </> : 'Keine Schrittwerte verfügbar'}</p>
                 </details>}
                 {accountResult && !completeTrace && <p role="status">Kein vollständiger GPS-Verlauf für einen Ghost-Vergleich oder Replay.</p>}
                 {!streetResult && !accountResult && <>

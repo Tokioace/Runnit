@@ -104,12 +104,14 @@ function Editor({ userId, service }: Props) {
   const pending=useRef<AbortController>();
   useLayoutEffect(()=>()=>{pending.current?.abort();pending.current=undefined},[]);
   async function account(action:'save'|'load'|'clear'){
-    if(!service||!userId||pending.current)return;
+    // Keep the focused action reachable while waiting. The ref also blocks
+    // a second activation before React publishes the aria-disabled state.
+    if(!service||!userId||!backup.current?.open||pending.current)return;
     if(action==='clear'&&!confirm('Gesicherten Look aus dem '+service.target+' entfernen? Dein Look auf diesem Gerät bleibt erhalten.'))return;
     const request=new AbortController();
     pending.current=request;
     lock(true);
-    report('');
+    report(action==='load'?'Vorschau wird geladen …':action==='save'?'Look wird gesichert …':'Sicherung wird gelöscht …');
     try{
       const answer=await service.transfer(action,look,request.signal);
       if(request.signal.aborted||!backup.current?.open)return;
@@ -315,19 +317,22 @@ function Editor({ userId, service }: Props) {
         }}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
-        {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId&&service?<button className="kit-glass" aria-label={'Privates Outfit im '+service.target} onClick={()=>{
+        {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId&&service?<button className="kit-glass" aria-haspopup="dialog" aria-label={'Privates Outfit im '+service.target} onClick={()=>{
           report('');backup.current?.showModal();cover(true);
         }}><Cloud size={21}/></button>:<Link className="kit-glass" to="/coach" aria-label="Training mit Zak und Zoe"><GraduationCap/></Link>}</>}
       </div>
       <p role="status">{fitting?(comparing?'Dein bisheriger Look · Erneut tippen zum Wechseln':fitting.newRunner?'Zufall · Ändert auch Gesicht, Haare und Körper':'Nur Kleidung und Accessoires · Identität bleibt'):message || (inspectFace&&!showOptics?'Die Brille bleibt im gespeicherten Look.':cityMode?'Demo · Look bleibt bis zum Neuladen':'Auf diesem Gerät · Keine Änderung der Rennwerte')}</p>
-      {userId&&service&&!cityMode&&<dialog ref={backup} onClose={()=>{pending.current?.abort();cover(false)}} className="run-backup aero-glass" aria-label="Outfit sichern">
-        <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>backup.current?.close()}><X/></button>
+      {userId&&service&&!cityMode&&<dialog ref={backup} onCancel={()=>pending.current?.abort()}
+        onClose={()=>{if(!backup.current?.open){pending.current?.abort();cover(false)}}} className="run-backup aero-glass" aria-label="Outfit sichern">
+        <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>{pending.current?.abort();backup.current?.close()}}><X/></button>
         <h2 className="aero-title">Privates Outfit</h2>
         <p>Übertrage nur Outfit und Gesichtsoptionen auf ein anderes Gerät. {service.description}</p>
-        <div><button disabled={syncing} onClick={()=>account('save')}>Look sichern</button>
-        <button disabled={syncing} onClick={()=>account('load')}>Vorschau laden</button>
-        <button disabled={syncing} onClick={()=>account('clear')}>Sicherung löschen</button></div>
-        {backupNotice&&<p role="status">{backupNotice}</p>}
+        <div aria-busy={syncing} onKeyDown={event=>{if(event.key==='Enter'&&event.repeat)event.preventDefault()}}>
+          <button aria-disabled={syncing} className="kit-backup-save" onClick={()=>account('save')}>Look sichern</button>
+          <button aria-disabled={syncing} onClick={()=>account('load')}>Vorschau laden</button>
+          <button aria-disabled={syncing} className="kit-backup-clear" onClick={()=>account('clear')}>Sicherung löschen</button>
+        </div>
+        <p role="status">{backupNotice||(syncing?'Vorherige Anfrage läuft noch.':'')}</p>
         <Link to="/coach">Training mit Zak &amp; Zoe <ChevronRight size={17}/></Link>
       </dialog>}
     </div>

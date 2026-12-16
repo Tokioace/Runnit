@@ -368,6 +368,52 @@ try {
   await capture('track-draft')
   await page.reload()
   await page.getByRole('heading',{name:'Strecke nicht verfügbar'}).waitFor()
+  await page.close()
+
+  // Replay the tutorial in a cold tab. Jump past Sprint before its shared
+  // module arrives. Only the final visible lesson may start speaking.
+  const tour=await context.newPage()
+  tour.setDefaultTimeout(7500)
+  tour.on('pageerror',err=>errors.push(err.message))
+  const chapters=[]
+  tour.on('request',req=>{
+    const clip=new URL(req.url()).pathname.match(/^\/street\/voice\/(?:Zak|Zoe)-(\d+)\.mp3$/)
+    if(clip)chapters.push(clip[1])
+  })
+  await tour.addInitScript(()=>{
+    window.tutorialStarts=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args)
+      if(this.buffer?.duration>1 && !args.length)
+        window.tutorialStarts.push(document.querySelector('.sr-race-hero')?.dataset.mode ?? 'welcome')
+      return result
+    }
+  })
+  const tourChunk=Promise.withResolvers()
+  await tour.route(/\/assets\/AccountRaces-[^/]+\.js$/,async route=>{
+    await tourChunk.promise
+    await route.fallback()
+  })
+  const lesson=tour.getByRole('dialog',{name:'Tutorial'})
+  const tap=name=>lesson.getByRole('button',{name,exact:true}).click()
+  try{
+    await tour.goto(origin+'/coach')
+    await tap('Stimme an')
+    await tour.waitForFunction(()=>window.tutorialStarts.length>0)
+    await tap('Los geht’s')
+    await tour.locator('main.run-loading[data-menu]').waitFor()
+    await tap('Ghost Run erklären')
+    await lesson.getByRole('heading',{name:'Ghost',exact:true}).waitFor()
+    await tap('Nochmal')
+    assert.ok(await tour.locator('main.run-loading[data-menu]').isVisible())
+    assert.deepEqual(chapters,['0'],'No narration requests while sprint controls are loading')
+  }finally{tourChunk.resolve()}
+  await tour.waitForFunction(()=>window.tutorialStarts.length>=2)
+  assert.deepEqual(await tour.evaluate(()=>window.tutorialStarts),['welcome','ghost'])
+  assert.deepEqual(chapters,['0','4'])
+  await tap('Tutorial überspringen')
+  await lesson.waitFor({state:'hidden'})
   assert.deepEqual(errors,[])
   await context.close()
 } finally { await browser.close() }

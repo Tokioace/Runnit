@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeHistorySelection, historySelection, selectedRun } from '../src/lib/historySelection.ts';
 import { accountHistory } from '../src/lib/accountHistory.ts';
-import { archivedPersonalTimes, raceHistoryFromServer } from '../src/lib/runnerHistory.ts';
+import { archivedPersonalTimes, calculateActivityTotals, currentLocalWeekStart, raceHistoryFromServer } from '../src/lib/runnerHistory.ts';
 
 const now = Date.parse('2026-12-14T12:00:00Z');
 const at = offset => new Date(now + offset).toISOString();
@@ -67,6 +67,29 @@ test('invalid identifiers, dates, distances, durations and incomplete training o
     assert.deepEqual(accountHistory([], [{...ghost, ...patch}], now), []);
   }
   assert.deepEqual(accountHistory([null], [undefined], now), []);
+});
+
+test('history and week omit partial training steps while keeping times, runs and distances', () => {
+  const week = currentLocalWeekStart(new Date(now));
+  const complete = {...ghost, id:'complete', motion_gaps:0, interrupted:false};
+  for (const patch of [{motion_gaps:1}, {interrupted:true}, {motion_gaps:-1}, {motion_gaps:null},
+    {interrupted:undefined}, {motion_samples:undefined}, {motion_samples:0}, {motion_samples:1.5}]) {
+    const partial = {...complete, id:'partial', steps_count:1, ...patch};
+    const [run] = accountHistory([], [partial], now);
+    assert.equal(run.steps, null);
+    assert.equal(run.ms, ghost.elapsed_ms);
+    const only = calculateActivityTotals([], [partial], week, now);
+    assert.equal(only.weeklySteps, null);
+    assert.equal(only.weeklyStepSessions, 0);
+    assert.equal(only.weeklySessions, 1);
+    assert.equal(only.weeklyDistanceM, ghost.observed_distance_m);
+    for (const steps_count of [0,59]) {
+      const mixed = calculateActivityTotals([], [partial, {...complete,steps_count}], week, now);
+      assert.equal(mixed.weeklySteps, steps_count);
+      assert.equal(mixed.weeklyStepSessions, 1);
+      assert.equal(mixed.weeklySessions, 2);
+    }
+  }
 });
 
 test('zero steps remain distinct from missing measurements, including legacy motion metadata', () => {

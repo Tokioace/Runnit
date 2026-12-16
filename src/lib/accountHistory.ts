@@ -1,4 +1,4 @@
-import { hasValidGhostHistoryMeasurements, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
+import { hasValidGhostHistoryMeasurements, trainingSteps, type RaceHistoryItem, type StoredGhostSession } from './runnerHistory.ts';
 import { isRecordedDistance, type RecordedDistance } from './sprintDistance.ts';
 
 export type HistoryRun = {
@@ -33,14 +33,12 @@ function personalResult(row: RaceHistoryItem, now: number): HistoryRun | null {
 }
 
 function trainingResult(row: StoredGhostSession, now: number): HistoryRun | null {
-  const {id, target_distance_m:distance, elapsed_ms:ms, motion_samples:samples} = row;
+  const {id, target_distance_m:distance, elapsed_ms:ms} = row;
   if (row.run_state !== 'finished' || !hasValidGhostHistoryMeasurements([row]) ||
       !isRecordedDistance(distance) || !validTime(ms)) return null;
   const created = Date.parse(row.created_at);
   if (created > now) return null;
-  const steps = row.motion_permission === 'granted' &&
-    (samples == null || (Number.isSafeInteger(samples) && samples > 0)) ? row.steps_count : null;
-  return {id, mode:'ghost', distance, ms, created, steps, outcome:null, opponentMs:null};
+  return {id, mode:'ghost', distance, ms, created, steps:trainingSteps(row), outcome:null, opponentMs:null};
 }
 
 /** Project the current account's loaded history without carrying participant

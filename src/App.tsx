@@ -309,7 +309,7 @@ export default function App() {
           <Route path="/settings" element={<>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">
               <header className="st-sign"><Link to="/profile" className="aero-glass sr-icon" aria-label="Zum Profil"><ArrowLeft/></Link><Wordmark/></header>
-              <Preferences key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>
+              <Preferences key={raceSessionKey(auth.user)} userId={auth.user?.id}/>
             </div></main>
             <Nav userId={auth.user?.id} account/>
           </>} />
@@ -336,7 +336,7 @@ export default function App() {
         </Routes>
       </Suspense>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
-        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/></Suspense>}
+        <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}
     </div>
   );
 }

@@ -166,6 +166,9 @@ function WeeklyStats({userId,sessionSignal}:Props){
          <StatTile icon={Footprints} label="SCHRITTE" value={totals.weeklySteps===null?'—':totals.weeklySteps.toLocaleString('de-DE')}/>
          <StatTile icon={Route} label="STRECKE" value={formatStatsDistance(totals.weeklyDistanceM)}/>
        </div>
+       {totals.weeklyStepSessions < totals.weeklySessions && <p>
+         {totals.weeklyStepSessions ? `Schritte aus ${totals.weeklyStepSessions} von ${totals.weeklySessions} Läufen.` : 'Keine Schrittwerte verfügbar.'}
+       </p>}
        <ActivityChart days={stats.days}/>
        {!totals.weeklySessions&&<p>Noch kein Lauf in dieser Woche. <Link to="/races">Zum Sprint <ArrowRight size={16}/></Link></p>}
      </section>

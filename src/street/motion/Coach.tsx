@@ -93,6 +93,9 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
     return !userId && import.meta.env.MODE!=='street' && (path==='/routes' || path==='/rivals')
       ? '/races' : path;
   }
+  function onLessonPage(index:number) {
+    return (index===0 && welcome) || lesson(index)===pathname+search;
+  }
   function move(index: number, fromMenu=false) {
     returnTo.current=index===1&&jumped.current?step:undefined;
     jumped.current=fromMenu;
@@ -112,7 +115,7 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
   useEffect(() => {
     if (inTour.current) {
       // Retire if browser history, a redirect or sign-out bypassed tour controls.
-      if (step !== null && !(step===0 && welcome) && lesson(step) !== pathname + search) { inTour.current = false; setStep(null); }
+      if (step !== null && !onLessonPage(step)) { inTour.current = false; setStep(null); }
       return;
     }
     const progress = readPref(userId, 'tour');
@@ -166,8 +169,11 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
     if (!modal.open) modal.showModal();
     return () => modal.close();
   }, [open]);
-  const clip = step !== null ? String(step) : hint && hint === tipKey && allowTip
-    ? hint.replace(/^\/races\?mode=|^\//, '') : '';
+  // A chapter tap can precede both the router update and the lazy page.
+  // Leave navigation available and narrate only the chapter that made it on screen.
+  const clip = step !== null
+    ? (hintsReady && onLessonPage(step) ? String(step) : '')
+    : (hint === tipKey && allowTip ? hint.replace(/^\/races\?mode=|^\//, '') : '');
   useEffect(() => {
     if (content.current) content.current.scrollTop = 0;
     if (jumped.current) content.current?.querySelector('h2')?.focus({preventScroll:true});
@@ -255,7 +261,8 @@ function Guide({ userId, hintsReady = true }: CoachProps) {
             {hapticLabel && <button aria-pressed={haptic} aria-label={hapticLabel}
               onClick={toggleHaptics}><Vibrate size={20}/></button>}
           </div>
-          {(notice || voiceNotice) && <small>{notice || voiceNotice}</small>}
+          {notice && <small role="status">{notice}</small>}
+          {voiceNotice && <small role="status">{voiceNotice}</small>}
         </div>
         <div className="tour-progress" aria-label={`Schritt ${step+1} von ${steps.length}`} role="img">
           {steps.map(([,label],i)=><i key={label} data-on={step>=i}/>)}

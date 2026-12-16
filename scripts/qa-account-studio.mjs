@@ -31,6 +31,7 @@ const field = 'runnit_outfit_v1'
 const original = {display_name:'AeroPilot',runnit_profile_v1:{favorite:100},walking_calibration:{version:1}}
 owner.user.user_metadata = structuredClone(original)
 let current = owner, expectedPatch, writes = 0, readback = false
+const saveResponse = Promise.withResolvers()
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -60,6 +61,7 @@ try {
           if(value!==null){
             current.user.user_metadata[field]=value
             // A lost save response must trigger identity-checked readback, never another PUT.
+            await saveResponse.promise
             return route.fulfill({status:502,json:{message:'Bad Gateway'}})
           }
           delete current.user.user_metadata[field]
@@ -137,6 +139,36 @@ try {
   const tutorial=page.getByRole('dialog',{name:'Tutorial'})
   await tutorial.waitFor()
   await capture('tutorial')
+  // Fail just the cosmetic write, leaving authentication and tour progress intact.
+  const coachKey='runnit:street:v1:'+JSON.stringify([owner.user.id,'coach'])
+  const restoreCoach=await page.evaluateHandle(key=>{
+    const set=Storage.prototype.setItem
+    Storage.prototype.setItem=function(name,value){
+      if(this===localStorage&&name===key)throw new DOMException('Full','QuotaExceededError')
+      return set.call(this,name,value)
+    }
+    return ()=>{Storage.prototype.setItem=set}
+  },coachKey)
+  const warning=tutorial.getByText('Coach nur hier aktiv. Wahl nicht gespeichert.',{exact:true})
+  try {
+    await button('Zak').click()
+    await warning.waitFor()
+    await page.evaluate(()=>{
+      window.dispatchEvent(new Event('runnit:coach'))
+      window.dispatchEvent(new StorageEvent('storage',{key:'unrelated'}))
+      return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+    })
+    await pressed('Zak')
+    assert.equal(await tutorial.locator('.run-guide').getAttribute('aria-label'),'Zak')
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),coachKey),null)
+  } finally {
+    await restoreCoach.evaluate(restore=>restore())
+    await restoreCoach.dispose()
+  }
+  await button('Zoe').click()
+  await warning.waitFor({state:'hidden'})
+  await pressed('Zoe')
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),coachKey),'Zoe')
   await tutorial.getByRole('button',{name:'Tutorial überspringen'}).click()
   await tutorial.waitFor({state:'hidden'})
   await page.locator('.sr-portrait').click()
@@ -157,8 +189,19 @@ try {
   assert.ok(Object.values(look).every(Number.isInteger))
   await openBackup()
   expectedPatch={[field]:look}
-  await button('Look sichern').click()
+  const save=button('Look sichern')
+  try {
+    await save.press('Enter')
+    await backup.getByRole('status').filter({hasText:'Look wird gesichert'}).waitFor()
+    assert.ok(await save.evaluate(el=>el===document.activeElement),'Save keeps keyboard focus during the request')
+    for(const action of ['Look sichern','Vorschau laden','Sicherung löschen'])assert.ok(await button(action).isDisabled())
+    assert.ok(await button('Sicherung schließen').isEnabled())
+    await page.keyboard.press('Enter')
+    assert.equal(await backup.getByRole('status').textContent(),'Look wird gesichert …')
+  } finally { saveResponse.resolve() }
   await backup.getByText('Privat im Konto gesichert.',{exact:true}).waitFor()
+  assert.ok(await save.isEnabled())
+  assert.ok(await save.evaluate(el=>el===document.activeElement),'Readback leaves focus on Save')
   assert.equal(writes,1)
   assert.equal(readback,true)
   assert.deepEqual(owner.user.user_metadata,{...original,[field]:look})

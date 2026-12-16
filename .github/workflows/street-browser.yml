@@ -9,6 +9,8 @@ on:
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-account-studio.mjs'
+      - 'scripts/qa-studio-images.mjs'
       - 'scripts/qa-account-history.mjs'
       - 'scripts/qa-account-rankings.mjs'
       - 'scripts/qa-account-realtime.mjs'
@@ -97,6 +99,7 @@ jobs:
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
           node scripts/qa-account-history.mjs dist ../screens/history
+          node scripts/qa-account-studio.mjs dist ../screens/studio
           node scripts/qa-account-rankings.mjs dist ../screens/rankings
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           node scripts/qa-street-sheets.mjs ../screens

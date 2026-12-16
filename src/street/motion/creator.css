@@ -173,6 +173,11 @@
 .run-atelier .run-backup>.kit-glass {float:right}
 .run-atelier .run-backup h2 {margin:10px 0 16px}
 .run-atelier .run-backup p {font:500 .93rem/1.35 var(--aero-font)}
+.run-atelier .run-backup p[role=status] {min-height:1.35em}
+.run-backup .kit-backup-save {background:var(--aero-press);color:var(--aero-navy);border-color:#faffcd;box-shadow:var(--studio-rim)}
+.run-backup .kit-backup-clear {flex-basis:100%;background:transparent;border-color:transparent;color:#d5eeff}
+.run-backup button[aria-disabled=true] {cursor:progress;opacity:.72}
+.run-backup [aria-busy=true]+p[role=status] {color:var(--aero-lime)}
 .run-atelier .run-backup a {color:var(--aero-cyan)}
 .run-atelier .kit-actions {margin-inline:var(--edge,10px)}
 .run-atelier .kit-actions button.aero-cta {min-width:0;padding-inline:5px}
