@@ -3,26 +3,35 @@ import { choices, type Look } from '../settings.ts';
 // Original adult athlete albedos, packed in the six existing skin tones.
 // Only Studio and an enlarged replay request them. Keep the synchronous
 // painted version for a missing asset, delayed decode or older WebView.
-let portraits:HTMLImageElement[]|undefined;
-let pending:Promise<boolean>|undefined;
-export function preparePortraits():Promise<boolean>{
-  if(portraits)return Promise.resolve(true);
-  if(pending)return pending;
+const portraits:(HTMLImageElement|undefined)[]=[];
+const pending:(Promise<boolean>|undefined)[]=[];
+export function preparePortrait(id:number):Promise<boolean>{
+  if(id!==0&&id!==1)return Promise.resolve(false);
+  if(portraits[id])return Promise.resolve(true);
+  if(pending[id])return pending[id];
   if(typeof Image==='undefined')return Promise.resolve(false);
   let timer:ReturnType<typeof setTimeout>;
-  const loading=Promise.all(['track','split'].map(async name=>{
+  async function load(){
     const image=new Image();
-    image.src='/street/athlete-'+name+'.webp';
+    image.src='/street/athlete-'+(id?'split':'track')+'.webp';
     await image.decode();
     if(image.naturalWidth!==960||image.naturalHeight!==1920)throw Error('Unexpected portrait layout');
     return image;
-  }));
+  }
   const limit=new Promise<undefined>(resolve=>{timer=setTimeout(()=>resolve(undefined),1800);});
-  pending=Promise.race([loading,limit]).then(images=>{
-    portraits=images;
-    return !!images;
-  },()=>false).finally(()=>{clearTimeout(timer);pending=undefined;});
-  return pending;
+  // Only the winner may publish. A late decode cannot replace a retry.
+  pending[id]=Promise.race([load(),limit]).then(image=>{
+    if(image)portraits[id]=image;
+    return !!image;
+  },()=>false).finally(()=>{clearTimeout(timer);pending[id]=undefined;});
+  return pending[id];
+}
+
+// Offline catalogue and glTF exports still require both coach sheets.
+let pair:Promise<boolean>|undefined;
+export function preparePortraits():Promise<boolean>{
+  return pair??=Promise.all([0,1].map(preparePortrait)).then(ready=>ready.every(Boolean))
+    .finally(()=>{pair=undefined;});
 }
 
 // Live UVs occupy four 512px quadrants. The catalogue still draws only
@@ -42,7 +51,7 @@ export function changedTiles(look:Look,last?:Look):Tile[]{
 
 // Five original patterns share a single atlas. Each cut wraps at the spine
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
-export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes', tile?:Tile) {
+export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes', tile?:Tile, usePortrait=true) {
   const {face, top, legs} = look;
   const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
@@ -128,7 +137,7 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
   }
   function portrait(){
     panel(0,0,skin);
-    const atlas=portraits?.[look.model];
+    const atlas=usePortrait&&portraits[look.model];
     if(atlas){
       // Iris centres fall at U=.38/.62 and the lip seam at V=.765.
       // The inset leaves plain skin at the scalp and behind both ears.

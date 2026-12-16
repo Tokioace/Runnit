@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {cityLooks} from '../src/street/city/looks.ts'
 import {choices,initialLook,catalogueKey} from '../src/street/motion/settings.ts'
-import {paint,preparePortraits} from '../src/street/motion/studio/garments.ts'
+import {paint,preparePortrait,preparePortraits} from '../src/street/motion/studio/garments.ts'
 
-test('two local portrait sheets coalesce loads, retry a failed pair and select all 36 face and skin tiles',async t=>{
+test('exports require both sheets, retry only the failing one and select all 36 face and skin tiles',async t=>{
   assert.equal(await preparePortraits(),false)
   const requests=[]
   let mode='broken'
@@ -26,7 +26,8 @@ test('two local portrait sheets coalesce loads, retry a failed pair and select a
     const first=preparePortraits()
     assert.equal(first,preparePortraits())
     assert.equal(await first,mode==='ready')
-    assert.deepEqual(requests.splice(0),paths)
+    assert.equal(await preparePortrait(0),true)
+    assert.deepEqual(requests.splice(0),mode==='broken'?paths:[paths[1]])
   }
   assert.equal(await preparePortraits(),true)
   assert.deepEqual(requests,[])
@@ -37,6 +38,37 @@ test('two local portrait sheets coalesce loads, retry a failed pair and select a
     paint(ctx,{...initialLook,model,face,skin},undefined,'head')
     assert.deepEqual(draws.splice(0),[[paths[model],320*(skin%3),640*face+320*Math.floor(skin/3),320,320,96,160,320,320]])
   }
+})
+
+test('a single coach loads independently and a timed-out sheet cannot overwrite a successful retry',async t=>{
+  const sheets=await import('../src/street/motion/studio/garments.ts?retry')
+  const late=Promise.withResolvers(),requests=[]
+  t.mock.timers.enable({apis:['setTimeout']})
+  globalThis.Image=class{
+    naturalWidth=960
+    naturalHeight=1920
+    async decode(){
+      requests.push(this)
+      if(requests.length===2)await late.promise
+    }
+  }
+  t.after(()=>{delete globalThis.Image})
+  assert.equal(await sheets.preparePortrait(1),true)
+  assert.deepEqual(requests.map(image=>image.src),['/street/athlete-split.webp'])
+  const first=sheets.preparePortrait(0)
+  assert.equal(sheets.preparePortrait(0),first)
+  assert.equal(await sheets.preparePortrait(1),true)
+  t.mock.timers.tick(1800)
+  assert.equal(await first,false)
+  assert.equal(await sheets.preparePortraits(),true)
+  late.resolve()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(requests.length,3)
+  const draws=[]
+  const ctx={canvas:{width:512},setTransform(){},fillRect(){},drawImage(image){draws.push(image)}}
+  for(const model of [0,1])sheets.paint(ctx,{...initialLook,model},undefined,'head')
+  assert.equal(draws[0],requests[2])
+  assert.equal(draws[1],requests[0])
 })
 
 test('every Creator head option and city runner has its own transparent offline thumbnail',()=>{

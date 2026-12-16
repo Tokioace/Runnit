@@ -1,5 +1,5 @@
 import {coachLooks} from '../settings';
-import {preparePortraits} from './garments';
+import {preparePortrait} from './garments';
 import {poseStudy} from './mesh';
 import {renderer} from './renderer';
 import {athleteLens, athleteModel} from './athleteModel';
@@ -8,7 +8,7 @@ import {athleteLens, athleteModel} from './athleteModel';
 export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal){
   const name=id?'Zoe':'Zak';
   const [response,ready]=await Promise.all([
-    fetch('/street/athletes/'+name.toLowerCase()+'.bin',{signal}),preparePortraits()
+    fetch('/street/athletes/'+name.toLowerCase()+'.bin',{signal}),preparePortrait(id)
   ]);
   if(!ready||!response.ok||signal.aborted)return;
   const bytes=await response.arrayBuffer();

@@ -8,7 +8,8 @@ function photoKey(field:CataloguePart,look:Look,index:number) {
     const face=field==='face'?index:look.face;
     const hair=field==='hair'?index:look.hair;
     const accessory=field==='accessory'?index:field==='face'?1:look.accessory;
-    return [field,look.model,face,hair,accessory,look.tint,look.skin,look.accent].join('-');
+    // All three portrait crops include part of the build-dependent neck.
+    return [field,look.model,look.build,face,hair,accessory,look.tint,look.skin,look.accent].join('-');
   }
   return [field,index,look.model,look.build,look.fabric,look.accent].join('-');
 }

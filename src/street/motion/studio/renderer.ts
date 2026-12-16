@@ -630,8 +630,12 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>) {
-  const fittedHeads=portraitsReady&&!reference&&heads?.some(Boolean)?heads:undefined;
+export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonly boolean[]=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>) {
+  // Keep geometry, paint and blinking on the same readiness snapshot. A
+  // retry in another view must not change an already-fitted fallback.
+  const ready=typeof portraitsReady==='boolean'?[portraitsReady,portraitsReady]:[!!portraitsReady[0],!!portraitsReady[1]];
+  const matched=reference?undefined:heads?.map((head,id)=>ready[id]?head:undefined);
+  const fittedHeads=matched?.some(Boolean)?matched:undefined;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
@@ -718,14 +722,14 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
       if(sample){
         const side=sample==='face'?512:256;
         if(pattern.width!==side)pattern.width=pattern.height=side;
-        paint(ctx,look,sample);
+        paint(ctx,look,sample,undefined,ready[look.model]);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
       }else{
         const dirty=changedTiles(look,previous);
         if(!dirty.length)return;
         for(const tile of dirty){
           const [x,y]=tiles[tile];
-          paint(ctx,look,undefined,tile);
+          paint(ctx,look,undefined,tile,ready[look.model]);
           gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,pattern);
         }
         previous={...look};
@@ -762,7 +766,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
     gl.uniform3f(crop,lens.x,lens.y,lens.height);
-    gl.uniform1f(closing,portraitsReady?eyelids(t):0);
+    gl.uniform1f(closing,ready[cut?.model]?eyelids(t):0);
     if(reference)gl.uniform3f(idle,0,0,0);
     else gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
     const shoe=inspect&&full.shoe;

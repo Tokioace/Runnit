@@ -115,7 +115,7 @@ function portraitFit(femme:boolean,face:number){
   const height=femme?8.4:-1.6, depth=femme?4.7:5.8;
   const smile=face===(femme?1:0);
   const breadth=[1.018,.978,.915][face]/(femme?.978:1.018);
-  const jaw=[.08,0,-.066][face];
+  const jaw=smile?(femme?-.041:.026):[.08,0,-.066][face];
   const unit=(value:number)=>Math.min(1,Math.max(0,value));
   // Coach portraits show a smile. Raise the corners and the cheeks
   // together and open the lip line without stretching the rest of the jaw.
@@ -124,11 +124,14 @@ function portraitFit(femme:boolean,face:number){
     const cheek=front*Math.exp(-((side-3.8)**2/4+(level-2.9)**2/4));
     const corner=front*Math.exp(-((side-2.46)**2/2.5+level*level/2));
     const lip=front*Math.exp(-(x*x/5+level*level/1.5));
-    const brow=front*Math.exp(-((side-1.52)**2/2+(y-169.35)**2/1.65));
+    const brow=front*Math.exp(-((side-1.75)**2/3+(y-168.58)**2/1.08));
     const tail=front*Math.exp(-((side-4.6)**2/1.25+(y-169.6)**2/1.45));
-    const lift=(femme?.23:.31)*corner+.25*cheek+(femme?.147:.235)*lip*Math.tanh(level*2.6);
-    return [x*(1+corner*.093+lip*.088),y+lift+(femme?.17:.35)*brow-.15*tail,
-      z+.22*cheek-.19*corner-.25*lip-.124*brow];
+    // Each coach leads with one cheek. Lift the inner brow clear of the
+    // eye while keeping the lid geometry aligned to its portrait landmarks.
+    const sweep=(femme?.49:.58)+x*(femme?-.033:.041);
+    const lift=sweep*corner+.33*cheek+lip*(.196+(femme?.079:.109)*Math.tanh(level*2.6));
+    return [x*(1+corner*.154+lip*.218+brow*.047),y+lift+(femme?.24:.59)*brow-.077*tail,
+      z+.23*cheek-.26*corner-.146*lip-.21*brow];
   }
   function fit(x:number,y:number,z:number,direction:Point){
     const width=breadth*(1+jaw*Math.exp(-((y-158)**2)/18));
@@ -994,7 +997,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       if(fittedHead){
         const snug=unit((y-156)/6);
         const pull=snug*snug*(3-2*snug);
-        return [x*nape*(1-.39*pull)+.78*follow+.24*rise+sin(a)*relief,y+(greet?1.29*join:0),
+        return [x*nape*(1-.39*pull-(femme?.146:.105)*shoulder)+.78*follow+.24*rise+sin(a)*relief,y+(greet?1.29*join:0),
           z*(1-.32*pull)+1.63*follow+cos(a)*relief+rise*(.23+front*2.07)];
       }
       return [x*nape+2.71*follow+sin(a)*relief+1.46*rise*front,y+(greet?1.29*join:0),z+2.12*follow+cos(a)*relief+rise*front**2*(femme?4.2:3.38)];

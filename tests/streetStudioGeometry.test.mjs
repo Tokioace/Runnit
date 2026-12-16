@@ -7,17 +7,36 @@ import { coachLooks,initialLook } from '../src/street/motion/settings.ts';
 import { tiles } from '../src/street/motion/studio/garments.ts';
 
 const studio=new URL('../src/street/motion/studio/',import.meta.url);
+const catalogue=new URL('useCatalogue.ts',studio);
 const hooks=registerHooks({
   resolve(id,context,next){
     if(context.parentURL?.startsWith(studio.href)&&['./mesh','./garments','../settings'].includes(id)){
       return next(id+'.ts',context);
     }
     return next(id,context);
+  },
+  load(url,context,next){
+    const loaded=next(url,context);
+    // Expose the internal cache key only during this test.
+    if(url!==catalogue.href)return loaded;
+    return {...loaded,source:Buffer.from(loaded.source).toString('utf8')+'\nexport {photoKey};'};
   }
 });
+const {photoKey}=await import(catalogue);
 const { renderer,frameFor,turningLens,studioAngle,welcomeTilt }=await import(new URL('renderer.ts',studio));
 const { palette, poseStudy, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
+
+test('portrait thumbnails distinguish neck builds and reuse the same cut after a fabric change',()=>{
+  for(const look of [coachLooks.Zak,coachLooks.Zoe]){
+    for(const field of ['face','hair','accessory']){
+      const key=next=>photoKey(field,next,look[field]);
+      const keys=[0,1,2].map(build=>key({...look,build}));
+      assert.equal(new Set(keys).size,3,field);
+      assert.equal(key({...look,fabric:look.fabric===0?1:0}),key(look));
+    }
+  }
+});
 
 // Record the actual array references supplied to WebGL. Rasterisation and
 // final pixels are covered separately by the browser palette check.
@@ -267,6 +286,20 @@ test('live Creator keeps the selected skull across palette edits and falls back 
   fallback.device.dispose();
 });
 
+test('switching models keeps blinks and fitted geometry tied to the same decoded portrait',t=>{
+  for(const available of [0,1]){
+    const ready=[available===0,available===1];
+    const {fit,device,lids}=surface(t,ready,heads);
+    ready.fill(true);
+    for(const model of [available,1-available,available]){
+      assert.equal(countHead(fit({...initialLook,model})[0])>4400,model===available);
+      device.preview(frameFor('portrait',.8),0,3.30,false,true);
+    }
+    assert.deepEqual(lids,[1,0,1]);
+    device.dispose();
+  }
+});
+
 test('fitted heads stay on the moving joint across cuts, hair, accessories and coach poses',()=>{
   for(const [model,head] of heads.entries()){
     const snapshot=structuredClone(head);
@@ -298,6 +331,32 @@ test('detailed braids, cargo pockets, hood and Air Glide shoes fit a single inde
       if(Math.abs(v[i+9]-.5)<.10&&Math.abs(v[i+10]-.76)<.025)lip++;
     }
     assert.ok(lip>30);
+  }
+});
+
+test('coach expressions lift both corners with a different leading cheek and clear the eye',()=>{
+  for(const [id,look] of [coachLooks.Zak,coachLooks.Zoe].entries()){
+    const v=tailor(look,'face','sprint',heads[id]).vertices;
+    // Sample the same 320px portrait landmarks as the offline projection,
+    // in centimetres before posing, regardless of vertex order.
+    function landmark(u,row){
+      let best=Infinity,point;
+      for(let i=0;i<v.length;i+=12){
+        if(v[i+11]!==45||v[i+7]<=.8)continue;
+        const distance=Math.hypot(v[i+9]*512-96-u,v[i+10]*512-160-row);
+        if(distance<best){best=distance;point={x:v[i],y:v[i+1]};}
+      }
+      assert.ok(best<6);
+      return point;
+    }
+    const left=landmark(92,222),right=landmark(228,222),middle=landmark(160,id?225:227);
+    assert.ok(left.y>middle.y&&right.y>middle.y);
+    const lead=(right.y-left.y)*(id?-1:1);
+    assert.ok(lead>.10&&lead<.30);
+    const width=right.x-left.x;
+    assert.ok(width>(id?5.7:6.2)&&width<(id?6.25:6.8));
+    const clearance=landmark(188,74).y-landmark(222,92).y;
+    assert.ok(clearance>(id?1.05:1.45)&&clearance<1.9);
   }
 });
 

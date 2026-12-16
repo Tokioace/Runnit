@@ -58,7 +58,7 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
         request=active
         const [{openReplayTrack},ready,studio,heads]=await Promise.all([
           import('./introTrack'),
-          import('./studio/garments').then(({preparePortraits})=>preparePortraits()).catch(()=>false),
+          import('./studio/garments').then(({preparePortrait})=>preparePortrait(look.model)).catch(()=>false),
           import('./studio/replayHead').catch(()=>null),
           import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
         ])

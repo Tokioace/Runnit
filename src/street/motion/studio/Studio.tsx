@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import Runner, {type Frame} from '../Runner';
 import { writePref, type Identity, type Look } from '../settings';
 import { prepareHeads } from './athleteModel';
-import { preparePortraits } from './garments';
+import { preparePortrait } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
 
 type Props = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
@@ -167,11 +167,13 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       // loss or cleanup invalidates this attempt even across a remount.
       request?.abort();
       request=new AbortController();
-      const [portraitsReady,heads]=await Promise.all([preparePortraits().catch(()=>false),prepareHeads(request)]);
+      const [portraitsReady,heads]=await Promise.all([
+        Promise.all([0,1].map(preparePortrait)),prepareHeads(request)
+      ]);
       if(token!==generation)return;
       try{
         device.current=renderer(surface,portraitsReady,false,undefined,heads);
-        if(!device.current&&portraitsReady&&heads.some(Boolean)){
+        if(!device.current&&heads.some((head,id)=>head&&portraitsReady[id])){
           // Some mobile drivers cannot link the extended fragment shader.
           device.current=renderer(surface,portraitsReady);
         }
