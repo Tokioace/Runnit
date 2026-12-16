@@ -199,3 +199,9 @@ Die vorhandenen Kleidungsstücke und Gliedmaßen werden nach dem Zusammenbau üb
 | Zak | Bein | 1,066 | 0,523 |
 | Zoe | Arm | 0,913 | 0,508 |
 | Zoe | Bein | 0,781 | 0,424 |
+
+## V308 · Augen und Galerie
+
+Der [Augenvergleich](review/v308-eyes.webp) zeigt oben die bisherige Beleuchtung und unten die neue. Die Reflexionen folgen den Normalen der vorhandenen Augäpfel. Eine zusätzliche Halbkuppel brachte im Versuch keinen sichtbaren Vorteil. Die Lidkante erhält keine direkten Reflexe der Fenster mehr. Eine weiche Lichtquelle von vorn hebt in den dunkleren [Hauttonvarianten](review/v308-tones.webp) verschattete Bereiche an.
+
+Die [Galerie](review/v308-gallery.webp) nutzt die gleiche Gesichtsverformung, Frisur und Brillenform wie der Creator. Sie behält ihren durchgängigen Hals und das anliegende Laufset. Die Figur lässt sich weiterhin durch Wischen drehen. Im sichtbaren Porträt ohne Visier ruht die Wiedergabe zwischen den Blinzlern. Bei reduzierter Bewegung bleibt der Blick offen. Alle drei Vergleichsbilder stammen aus lokalen Mesa-Renderings mit neutralem Hintergrund.

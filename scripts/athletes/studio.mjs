@@ -18,7 +18,8 @@ const hooks = registerHooks({
 })
 const { tailor, palette, stride } = await import(mesh).finally(() => hooks.deregister())
 const look = [coachLooks.Zak, coachLooks.Zoe][Number(process.argv[2])]
-const head = tailor(look, 'face', 'sprint')
+// The native CC0 skin is built in Python. Get the fitted accessories only.
+const head = tailor(look, 'face', 'gallery')
 const shoes = tailor(look, 'shoes')
 if (stride !== 12) throw new Error('Unexpected Studio mesh layout')
 

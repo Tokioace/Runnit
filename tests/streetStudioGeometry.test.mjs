@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
-import {headModel} from '../src/street/motion/studio/athleteModel.ts';
+import {athleteModel,headModel} from '../src/street/motion/studio/athleteModel.ts';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { initialLook } from '../src/street/motion/settings.ts';
+import { coachLooks,initialLook } from '../src/street/motion/settings.ts';
 import { tiles } from '../src/street/motion/studio/garments.ts';
 
 const studio=new URL('../src/street/motion/studio/',import.meta.url);
@@ -16,12 +16,12 @@ const hooks=registerHooks({
   }
 });
 const { renderer,frameFor,turningLens,studioAngle,welcomeTilt }=await import(new URL('renderer.ts',studio));
-const { palette, tailor }=await import(new URL('mesh.ts',studio));
+const { palette, poseStudy, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
 // Record the actual array references supplied to WebGL. Rasterisation and
 // final pixels are covered separately by the browser palette check.
-function surface(t,portraitsReady=true,heads){
+function surface(t,portraitsReady=true,heads,reference){
   const noop=()=>{};
   const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??noop});
   const ctx=stub({createLinearGradient:()=>stub({}),createRadialGradient:()=>stub({})});
@@ -44,7 +44,7 @@ function surface(t,portraitsReady=true,heads){
     uniform3fv(_location,values){colours=values.slice();},
     texSubImage2D(_target,_level,x,y){painted.push([x,y]);},
   });
-  const device=renderer({getContext:()=>gl},portraitsReady,false,undefined,heads);
+  const device=renderer({getContext:()=>gl},portraitsReady,false,reference,heads);
   function fit(look){
     uploads.length=painted.length=0;
     device.fit(look);
@@ -299,4 +299,57 @@ test('detailed braids, cargo pockets, hood and Air Glide shoes fit a single inde
     }
     assert.ok(lip>30);
   }
+});
+
+test('gallery preserves the CC0 body and shares the fitted coach smile and hair',()=>{
+  for(const [id,name] of ['zak','zoe'].entries()){
+    const file=new URL('../public/street/athletes/'+name+'.bin',import.meta.url);
+    const model=athleteModel(new Uint8Array(readFileSync(file)).buffer,id);
+    const look=id?coachLooks.Zoe:coachLooks.Zak;
+    const accessories=tailor(look,'face','gallery').vertices;
+    const replay=tailor(look,'face','sprint',heads[id]).vertices;
+    const v=model.vertices,before=v.slice(),lips=new Map();
+    const key=(data,i)=>data[i+9]+','+data[i+10];
+    poseStudy(model,look);
+    let locks=0;
+    for(let i=0;i<v.length;i+=12){
+      if(v[i+11]===7)locks++;
+      if(v[i+11]!==13||v[i+1]<150-10*id){
+        for(let j=i;j<i+12;j++)assert.equal(v[j],before[j]);
+      }else if(v[i+7]>.95&&Math.abs(v[i+9]-.5)<=.10&&Math.abs(v[i+10]-.76)<=.025){
+        const uv=key(v,i);
+        if(!lips.has(uv))lips.set(uv,[]);
+        lips.get(uv).push([v[i],v[i+1]+(id?8.4:-1.6),v[i+2]-(id?4.7:5.8)]);
+      }
+    }
+    let matched=0;
+    for(let i=0;i<replay.length;i+=12){
+      if(replay[i+11]!==45||replay[i+7]<=.95||Math.abs(replay[i+9]-.5)>.10||Math.abs(replay[i+10]-.76)>.025)continue;
+      const points=lips.get(key(replay,i));
+      assert.ok(points?.some(([x,y,z])=>Math.hypot(replay[i]-x,replay[i+1]-y,replay[i+2]-z)<.0001));
+      matched++;
+    }
+    assert.ok(matched>30);
+    assert.equal(countHead(accessories),0);
+    let fibres=0;
+    for(let i=11;i<accessories.length;i+=12)if(accessories[i]%16===7)fibres++;
+    assert.ok(fibres>1000);
+    assert.equal(locks,fibres);
+  }
+});
+
+test('the study blinks without moving the unrigged body or replacing its buffers',t=>{
+  const bytes=readFileSync(new URL('../public/street/athletes/zoe.bin',import.meta.url));
+  const model=athleteModel(new Uint8Array(bytes).buffer,1);
+  poseStudy(model,coachLooks.Zoe);
+  const {fit,device,gl,uploads,lids}=surface(t,true,undefined,model);
+  fit(coachLooks.Zoe);
+  uploads.length=0;
+  const idle=[];
+  gl.uniform3f=(name,...values)=>{if(name==='idle')idle.push(values);};
+  for(const time of [0,3.30,0])device.preview(frameFor('portrait',.8),0,time,false,true);
+  assert.deepEqual(lids,[0,1,0]);
+  assert.deepEqual(idle,[[0,0,0],[0,0,0],[0,0,0]]);
+  assert.equal(uploads.length,0);
+  device.dispose();
 });

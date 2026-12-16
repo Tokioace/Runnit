@@ -17,6 +17,8 @@ blender --background --factory-startup --python-exit-code 1 \
   --python scripts/ue5/check-replay.py -- /tmp/runnit-v307/SK_Runnit_*.glb
 ```
 
+Der [Browserlauf von V307](https://github.com/Tokioace/Runnit/actions/runs/49932768599) lieferte vier statische und vier animierte GLBs. Nach Prüfung der SHA-256-Prüfsumme des Archivs bestanden alle acht den jeweiligen Importtest in Blender 4.3.2. Die beiden Begrüßungsmodelle zählen 52.555 bzw. 55.380 Punkte. Der Sprint von Zak zählt 21.040 Punkte und 96 Knochen, der von Zoe 22.037 Punkte und 106 Knochen. Alle vier Laufmodelle schlossen den Zyklus bei 31 geprüften Posen innerhalb der Toleranz von 0,1 mm. Das belegt den Datentransfer, keine sportliche Messgenauigkeit.
+
 ## Stand V302
 
 `node scripts/ue5/export.mjs /tmp/runnit-8 --coaches --studio-head` erzeugt zusätzlich zu den bisherigen sechs Dateien die beweglichen `SK_Runnit_Zak_Sprint.glb` und `SK_Runnit_Zoe_Sprint.glb`. Beide verwenden die Studio-Köpfe der großen Wiedergabe mit ursprünglichen Porträtkoordinaten. Die vier Standarddateien bleiben kompakt. Die Browserprüfung fordert beide neuen Dateien an. Es sind externe Prüfmodelle.

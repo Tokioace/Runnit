@@ -180,7 +180,7 @@ void main(){
     base*=1.-.22*meshDensity*(1.-smoothstep(.05,.26,fwidth(place.y)));
   }
   if(finish==13){
-    base=cloth.b>.5?dyes[2]:mix(vec3(.824,.525,.315),vec3(.664,.362,.193),cloth.r);
+    base=dyes[2];
     base=mix(base,texture(atlas,uv*.5,-.45).rgb,cloth.g);
   }
 #endif
@@ -403,18 +403,13 @@ void main(){
     float cheek=smoothstep(.5,.86,uv.y);
     float lift=cloth.g*(.24+.39*orbit+.13*cheek);
     c=mix(c,base*vec3(1.055,1.,.96),lift);
-    // Wrap the tinted sclera around a deep brown iris. A secondary
-    // reflection of the studio travels below the upper lashes.
-    float openLid=1.-smoothstep(.0,.42,closing);
-    float radius=length(iris*vec2(1.,1.45));
-    float interior=(1.-smoothstep(.032,.061,abs(iris.x)))*(1.-smoothstep(.008,.020,abs(iris.y+.003*iris.x*19.)));
-    float ball=cloth.g*interior*openLid;
-    float white=smoothstep(.020,.028,radius)*smoothstep(.11,.37,base.g);
-    c=mix(c,vec3(.86,.815,.776)*(.70+.36*base.g),ball*white*.58);
-    float ring=smoothstep(.008,.017,radius)*(1.-smoothstep(.018,.024,radius));
-    vec2 spot=vec2(iris.x*sign(uv.x-.5),iris.y)+vec2(.005+.008*N.x,.004);
-    float pin=1.-smoothstep(.001,.006,length(spot));
-    c+=ball*(vec3(.55,.72,.86)*pin+ring*vec3(.23,.136,.057)*smoothstep(-.009,.008,iris.y));
+    // Return diffuse light from the floor and a soft frontal window to
+    // deeply shaded planes, without brightening teeth or filling the pupil.
+    float fill=cloth.b*(1.-smoothstep(.13,.37,dot(dyes[2],vec3(.22,.71,.07))));
+    float softbox=pow(max(0.,dot(N,normalize(vec3(.23,.48,1.)))),6.);
+    float diffuseSky=.6+.4*N.y;
+    c+=fill*occlusion*(.28*base*diffuseSky+vec3(.078,.070,.071)*softbox+
+      vec3(.044,.044,.061)*(.6*orbit*cloth.g+.54*diffuseSky));
   }
 #endif
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
@@ -476,6 +471,33 @@ void main(){
   c*=mix(.81,1.,max(throat,smoothstep(.02,.14,facing)));
   c=mix(c,vec3(.014,.047,.12),.22*(1.-smoothstep(.03,.13,facing))*(1.-throat));
 #ifdef ATHLETE
+  if(finish==13 && cloth.g>.5 && abs(uv.y-.492)<.04){
+    // Keep the baked colour and lid shape. The mobile fill and rim lights
+    // would otherwise leak into the concave edge of the eye socket.
+    vec2 iris=vec2(abs(uv.x-.5)-.121,uv.y-.492);
+    float orbit=1.-smoothstep(.87,1.17,length(iris*vec2(12.,30.)));
+    float light=(.73+.25*smoothstep(-.015,.012,iris.y))*(1.-.25*closing);
+    float interior=(1.-smoothstep(.037,.061,abs(iris.x)))*(1.-smoothstep(.008,.020,abs(iris.y+.06*iris.x)));
+    float radius=length(iris*vec2(1.,1.45));
+    float ring=smoothstep(.008,.017,radius)*(1.-smoothstep(.018,.024,radius));
+    float white=smoothstep(.020,.028,radius)*smoothstep(.11,.37,base.g);
+    vec3 globe=mix(base,vec3(.85,.805,.786)*(.70+.36*base.g),white*interior*.58);
+    float bounce=cloth.b*(1.-smoothstep(.13,.37,dot(dyes[2],vec3(.22,.71,.07))));
+    globe*=light;
+    globe+=bounce*(1.-.94*interior)*(vec3(.032,.035,.046)+.29*base);
+    globe=mix(globe,vec3(.065,.036,.027),1.-smoothstep(.010,.016,radius));
+    globe+=ring*vec3(.23,.136,.057)*smoothstep(-.009,.008,iris.y);
+    // The two existing spheres already supply curved normals. Bow the
+    // cornea slightly and reflect the key and the broader studio window.
+    vec2 bulge=vec2(iris.x*sign(uv.x-.5),-iris.y);
+    vec3 offset=vec3(bulge*vec2(11.,14.)+vec2(0.,mix(.077,.010,cloth.r)),0.);
+    vec3 cornea=normalize(N+offset-N*dot(offset,N));
+    vec3 halfLight=normalize(V+vec3(-.27,.245,.91));
+    float glint=pow(max(0.,dot(cornea,halfLight)),205.);
+    float sky=pow(max(0.,dot(cornea,normalize(V+vec3(.46,.37,.78)))),34.);
+    globe+=interior*(vec3(.87,.95,1.)*glint*(1.-.81*white)+vec3(.066,.116,.175)*sky);
+    c=mix(c,globe,orbit);
+  }
   if(finish==13 && closing>0. && cloth.g>.5){
     // The surface of the eye has a steeper normal than a closed lid.
     // Cover the reflection as well as the eye with softly shaded skin.
@@ -515,11 +537,14 @@ void main(){
 
 // Half-close in roughly one 30 Hz frame, reopen more gradually.
 // Stills, catalogue passes and reduced motion always use time zero.
+// The portrait viewer only wakes for the first blink in this cycle.
+export const blinkOnset=3.2;
+export const blinkSpan=.232;
 function eyelids(seconds:number){
   const phase=seconds%13;
-  const elapsed=phase-(phase<5?3.2:phase<9?7.7:11.1);
-  if(elapsed<=0||elapsed>=.232)return 0;
-  const t=Math.min(1,elapsed/.078,(.232-elapsed)/.132);
+  const elapsed=phase-(phase<5?blinkOnset:phase<9?7.7:11.1);
+  if(elapsed<=0||elapsed>=blinkSpan)return 0;
+  const t=Math.min(1,elapsed/.078,(blinkSpan-elapsed)/.132);
   return t*t*(3-2*t);
 }
 
@@ -738,7 +763,8 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     gl.uniform3f(camera,angle,lens.distance,lens.width);
     gl.uniform3f(crop,lens.x,lens.y,lens.height);
     gl.uniform1f(closing,portraitsReady?eyelids(t):0);
-    gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
+    if(reference)gl.uniform3f(idle,0,0,0);
+    else gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
     const shoe=inspect&&full.shoe;
     if(shoe)gl.uniform3f(pivot,shoe.center[0],.21,shoe.center[2]);
     else gl.uniform3f(pivot,0,pitch,0);

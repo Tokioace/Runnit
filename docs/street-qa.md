@@ -1041,3 +1041,9 @@ Lokal bestanden der reguläre Webbau für die iOS-Vorschau, TypeScript, der Stre
 V306 bestand alle sechs GitHub-Prüfungen. Im [Browservergleich](review/v306-app.webp) steht V304 oben und V306 unten. Die 39 Kopfbilder wurden aus dem per SHA-256 geprüften Studio-Artefakt des [V306-Laufs](https://github.com/Tokioace/Runnit/actions/runs/49931022841) übernommen. Der Test prüft die Dateinamen aller Optionen, Transparenz, Maße und unterschiedliche Inhalte. Die statischen Auswahlbilder haben 192 × 240 Pixel, Stadtporträts 320 × 320 Pixel. Die persönliche Live-Vorschau bleibt bei 112 × 140 Pixeln. Die zusätzlichen 242.064 Bytes fallen ausschließlich bei den paketierten Bildern an.
 
 V307 bestand den regulären iOS-Webbau, TypeScript, den Street-Build, 2.261 Tests aus 387 Dateien, 46 iOS-Projektprüfungen sowie zehn paketierte API-Fälle. Blender 4.3.2 hat die neue lokale Geometrie mit den bisherigen Texturen aus V305 eingelesen. Die endgültigen Browsertexturen mit der Überblendung zur gewählten Hautfarbe erfordern eine eigene Kontrolle. Die Prüfung in Unreal und auf Geräten bleibt offen.
+
+## V308 · Galerie und Augen
+
+V307 bestand alle sechs GitHub-Prüfungen. [Browservergleich](review/v307-app.webp) mit V304 oben und V307 unten. Der [Modellimport](runner-3d.md) in Blender schloss die vier tatsächlichen Browsertexturen für die statischen Figuren und beide Fußkontakte der vier Laufmodelle ein.
+
+V308 bestand den regulären iOS-Webbau, TypeScript, den Street-Build, 2.263 Tests aus 387 Dateien, 46 iOS-Projektprüfungen und zehn paketierte API-Fälle. Die Figuren ließen sich bytegenau aus den dokumentierten Eingaben nachbauen. Die beiden Kopfausschnitte blieben unverändert. Die neue Prüfung gleicht Mundpunkte der Galerie mit dem Replay ab. Ein lokaler Steuerungstest prüfte die Motion-Einstellung, Sichtbarkeit, Wiederöffnung und den Kontextverlust mit simulierter Zeit. Der ergänzte Browsertest beobachtet die Lidstellung beim tatsächlichen Zeichnen.

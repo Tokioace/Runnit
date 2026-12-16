@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Glasses, Rotate3D, X } from 'lucide-react';
+import { blinkOnset, blinkSpan } from './renderer';
 import './athletes.css';
 
 type Props={back:()=>void; close:()=>void};
@@ -29,6 +30,15 @@ export default function Athletes({back,close}:Props){
     const controller=new AbortController();
     const {signal}=controller;
     let release:(()=>void)|undefined, frame=0;
+    // Only the bare portrait needs animation. Sleep between blinks, and
+    // stop the timer as soon as the gallery loses the screen or context.
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let timer:number|undefined,blinkStart:number|undefined;
+    function resetBlink(){
+      window.clearTimeout(timer);
+      timer=blinkStart=undefined;
+      redraw.current?.();
+    }
     const timeout=window.setTimeout(fail,12000);
     const size=new ResizeObserver(()=>redraw.current?.());
     function stop(){
@@ -38,6 +48,9 @@ export default function Athletes({back,close}:Props){
       size.disconnect();
       el.removeEventListener('webglcontextlost',lost);
       cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange',resetBlink);
+      reduced.removeEventListener('change',resetBlink);
       redraw.current=undefined;
       drag.current=undefined;
       release?.();
@@ -56,13 +69,28 @@ export default function Athletes({back,close}:Props){
       if(!view){fail();return;}
       clearTimeout(timeout);
       release=()=>view.dispose();
+      reduced.addEventListener('change',resetBlink);
+      document.addEventListener('visibilitychange',resetBlink);
       redraw.current=()=>{
-        if(!frame&&!signal.aborted)frame=requestAnimationFrame(()=>{
+        if(!frame&&!signal.aborted)frame=requestAnimationFrame(time=>{
           frame=0;
-          if(signal.aborted||!el.clientWidth||!el.clientHeight)return;
+          if(signal.aborted||document.hidden||!el.clientWidth||!el.clientHeight)return;
           try{
             const {portrait,hidden}=options.current;
-            view.draw(yaw.current,portrait,hidden);
+            const awake=portrait&&hidden&&!reduced.matches;
+            const age=blinkStart===undefined?Infinity:time-blinkStart;
+            const closing=awake&&age<blinkSpan*1000;
+            view.draw(yaw.current,portrait,hidden,closing?blinkOnset+Math.max(0,age)/1000:0);
+            if(closing)redraw.current?.();
+            else{
+              blinkStart=undefined;
+              if(!awake){window.clearTimeout(timer);timer=undefined;}
+              else if(timer===undefined)timer=window.setTimeout(()=>{
+                timer=undefined;
+                blinkStart=performance.now();
+                redraw.current?.();
+              },3800);
+            }
             report('ready');
           }catch{fail();}
         });

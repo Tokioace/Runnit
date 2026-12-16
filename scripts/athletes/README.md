@@ -33,7 +33,9 @@ Die Ausgabe umfasst nur `zak.bin` und `zoe.bin`. Die Laufzeitdaten in
 `arms.py` und `legs.py` positionieren die Gliedmaßen. `face.py` berechnet
 die Koordinaten für die vorhandenen Gesichtstexturen. `studio.mjs` liest
 die zum Checkout gehörenden Teile über `tailor` und `palette` aus.
-`head.py` passt Haare und Zubehör an. `kit.py` schneidet die Kleidung und
+Der Schnitt `gallery` liefert nur Haare und Zubehör in den Koordinaten
+der neutralen Figur. Keine eingebundene Modelldatei dient als Eingabe.
+`head.py` setzt die Farben und passt die langen Zöpfe an das Trikot an. `kit.py` schneidet die Kleidung und
 setzt die Schuhe auf. `bake.py` packt die Oberflächen in RNH1.
 
 Änderungen an Studio-Geometrie, Palette oder Formeln können die Ausgabe

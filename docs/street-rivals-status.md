@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V307 · Proportionen und Modelltransfer · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V308 · Gemeinsame Gesichter und Augenlicht · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V307
+## Aktueller Prüfstand V308
+
+Die Galerie und der Creator teilen sich die Form der Gesichter, Haare, Visiere und Kreolen. Die [veränderte Lichtführung](review/v308-tones.webp) verbessert den Kontrast an den Augen bei dunkleren Hauttönen. Die Galerie zeichnet das Blinzeln nur im sichtbaren Porträt ohne Visier und bei erlaubter Bewegung. [Browserbilder aus V307](review/v307-app.webp). Alle acht V307-Modelle wurden mit ihren eingebetteten Texturen in Blender geprüft.
+
+### V307
 
 Schmalere Ärmelabschlüsse, veränderte Armmuskulatur und Waden im [Vergleich](review/v307-proportions.webp). Die [Modellübergabe](runner-3d.md) unterstützt die neuen Gesichter und Frisuren. Die [Browserbilder aus V306](review/v306-app.webp) dokumentieren den Ausgangspunkt der jüngsten Körperkorrekturen. 32 lokale Auswahlbilder und sieben Stadtprofile aus diesem Lauf ersetzen die veralteten Ersatzansichten. Keine Änderung der Laufdaten, Einstellungen, Signierung oder Veröffentlichung.
 

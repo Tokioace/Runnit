@@ -30,8 +30,8 @@ Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf m
 
 | Modell | Punkte | Dreiecke | Bytes |
 | --- | ---: | ---: | ---: |
-| Zak | 27.719 | 47.404 | 949.696 |
-| Zoe | 26.697 | 46.414 | 919.228 |
+| Zak | 28.619 | 48.556 | 978.208 |
+| Zoe | 31.647 | 54.290 | 1.085.284 |
 
 `node tests/athleteModel.test.mjs` prüft u. a. beschädigte Dateien, Dreiecke, Visierbereich und 48 Winkel in beiden Ausschnitten und zwei Bildschirmformaten. Die separate Browserprüfung wechselt die Modelle, entfernt das Visier im Porträt, prüft Bedienelemente, unterbricht den Galerie-Kontext und vergleicht die gespeicherten Daten. Sichtprüfung und iPhone-Prüfung bleiben eigenständige Schritte.
 
@@ -46,3 +46,10 @@ Das [Offline-Werkzeug](../scripts/athletes/README.md) baut beide bekleideten Obe
 `node scripts/athletes/heads.mjs /tmp/runnit-heads` erzeugt aus den beiden paketierten RNH1-Dateien zwei RHF1-Dateien. Ein leeres Zielverzeichnis verwenden. Die Indexliste enthält ausschließlich vollständige Dreiecke der Haut ab 148 cm bei Zak und 138 cm bei Zoe. Die ursprünglichen Punktdaten bleiben bitgenau erhalten. Die Visierlänge ist null. Zak benötigt 165.916 Byte, Zoe 167.116 Byte. Neue Modelle erfordern passende Revisionswerte in `athleteModel.ts` und eine erneute Sichtprüfung.
 
 Beim Betreten des Creators laden beide lokalen Kopfausschnitte parallel zu den Porträttexturen. Die großen Ganzkörperdateien bleiben der separaten Ansicht vorbehalten. Bei falscher Revision, fehlerhaftem Abruf oder Zeitüberschreitung nach 1,8 Sekunden bleibt der bisherige Kopf für das betroffene Modell aktiv. Bei fehlenden Porträts oder gescheitertem Shader-Link ist der bisherige Renderer für beide verfügbar. Beim Schließen und bei Kontextverlust werden laufende Abrufe abgebrochen.
+
+
+## Galerie und Creator
+
+Die Galerie verwendet dieselben Vorlagen für Frisuren, Schmuck und Visier wie der Creator. Für die kompakte Datei haben die Strähnen weniger Punkte im Querschnitt. Die Kreuzungen der langen Zöpfe bleiben erhalten. Das Körpermodell behält seine durchgehende Halsoberfläche. Die Haut im RNH1 bleibt neutral, damit die entnommenen RHF1-Köpfe weiter bitgenau passen. Beim Öffnen berechnet die Galerie einmalig die Kieferform und den Gesichtsausdruck mit derselben Funktion wie der Creator. Dafür ist kein weiterer Modellabruf nötig.
+
+`node tests/streetStudioGeometry.test.mjs` vergleicht die Mundpunkte von Galerie und Replay im lokalen Koordinatensystem, die Anzahl der Haarpunkte sowie unveränderte Körper- und Kleidungsdaten.

@@ -94,10 +94,23 @@ try {
       // separate framebuffer and must not affect the observed direction.
       const proto=WebGL2RenderingContext.prototype
       const location=proto.getUniformLocation, uniform=proto.uniform3f
-      const cameras=new WeakSet()
+      const cameras=new WeakSet(),lids=new WeakSet()
+      window.studyBlink={moved:false,open:true,whileReduced:false}
+      const scalar=proto.uniform1f
+      proto.uniform1f=function(loc,v){
+        if(lids.has(loc)&&this.canvas.matches('.athlete-scene canvas')){
+          if(v>0){
+            window.studyBlink.moved=true
+            if(matchMedia('(prefers-reduced-motion: reduce)').matches)window.studyBlink.whileReduced=true
+          }
+          window.studyBlink.open=v===0
+        }
+        return scalar.call(this,loc,v)
+      }
       proto.getUniformLocation=function(program,name){
         const loc=location.call(this,program,name)
         if(loc&&name==='camera')cameras.add(loc)
+        if(loc&&name==='closing')lids.add(loc)
         return loc
       }
       proto.uniform3f=function(loc,x,y,z){
@@ -469,6 +482,13 @@ try {
       const bare=await page.evaluate(()=>window.athleteDraw)
       assert.equal(bare.count+bare.offset/2,complete.count)
       await saveFrame('coach-'+name+'-portrait')
+      if(name==='Zak'){
+        assert.equal(await page.evaluate(()=>window.studyBlink.moved),false)
+        await page.emulateMedia({reducedMotion:'no-preference'})
+        await page.waitForFunction(()=>window.studyBlink.moved&&window.studyBlink.open,null,{timeout:16000})
+        await page.emulateMedia({reducedMotion:'reduce'})
+      }
+      assert.equal(await page.evaluate(()=>window.studyBlink.whileReduced),false)
       await canvas.press('Home')
       await toggle('Visier')
       await toggle('Ganzer Körper')
