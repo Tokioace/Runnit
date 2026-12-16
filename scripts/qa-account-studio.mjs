@@ -451,6 +451,12 @@ try {
       await button(name+' anprobieren').click()
       await closet.waitFor({state:'hidden'})
       await pressed(label)
+      // Open the same stance as the coach card. The normal body and
+      // saved thumbnail stay one tap away, without changing the account.
+      await pressed('Begrüßungspose')
+      await checkAngle(.61)
+      await button('Begrüßungspose').click()
+      await checkAngle(-.55)
       await saveFrame('coach-'+name+'-body')
       assert.deepEqual(await locker(),before)
       const slot=async n=>{

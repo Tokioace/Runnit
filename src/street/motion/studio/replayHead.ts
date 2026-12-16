@@ -1,5 +1,5 @@
 import { choices, type Look } from '../settings.ts';
-import { palette, stride, tailor } from './mesh.ts';
+import { braidDye, palette, stride, tailor } from './mesh.ts';
 
 function smooth(a:number,b:number,value:number){
   const t=Math.max(0,Math.min(1,(value-a)/(b-a)));
@@ -79,7 +79,7 @@ export function replayHead(look:Look){
     const fade=finish===11?smooth(.62,1,t)*(.32+.36*(1-smooth(167,174,v[p+1]))):0;
     for(let k=0;k<3;k++){
       const dye=finish===5&&look.accessory===0?lens[k]:red<0?dyes[(-red-1)*3+k]:v[p+6+k];
-      vertices[q+6+k]=dye+fade*(dyes[6+k]-dye);
+      vertices[q+6+k]=finish===7&&red===-4?braidDye(dye,v[p+7],k):dye+fade*(dyes[6+k]-dye);
     }
     let tag:number;
     switch(finish){

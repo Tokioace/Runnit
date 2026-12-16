@@ -8,7 +8,7 @@ const hooks = registerHooks({
     return next(context.parentURL === mesh.href && id === '../settings' ? '../settings.ts' : id, context);
   },
 });
-const { palette, stride, tailor } = await import(mesh.href).finally(() => hooks.deregister());
+const { braidDye, palette, stride, tailor } = await import(mesh.href).finally(() => hooks.deregister());
 
 // Indexed by the low four bits of the Studio material tag. Roughness and
 // metallic factors approximate its procedural highlights in static glTF.
@@ -116,7 +116,8 @@ export function creatorGeometry(look,stance='idle') {
       positions[dest * 3 + k] = v[p + k];
       normals[dest * 3 + k] = v[p + 3 + k] / length;
       const dye = finish===5 ? visorColor(look.accent===3, t, k) : red < 0 ? dyes[(-red - 1) * 3 + k] : v[p + 6 + k];
-      colors[dest * 3 + k] = rect ? 1 : linear(clamp(contact * (dye + fade * (dyes[6 + k] - dye))));
+      const diffuse = finish===7 && red===-4 ? braidDye(dye,v[p+7],k) : dye + fade * (dyes[6 + k] - dye);
+      colors[dest * 3 + k] = rect ? 1 : linear(clamp(contact * diffuse));
     }
   }
   const groups = [];

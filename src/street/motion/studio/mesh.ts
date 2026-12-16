@@ -89,6 +89,12 @@ export type Sample = 'face'|'top'|'legs'|'shoes';
 const base=-1, trim=-2, skin=-3, hair=-4, lensTint=-5;
 type Colour=string|typeof base|typeof trim|typeof skin|typeof hair|typeof lensTint;
 
+// Mirror the Studio vertex shader for the track and the static export.
+export function braidDye(dye:number,ridge:number,channel:number){
+  const glint=channel===0?.09:channel===1?.034:.009;
+  return Math.min(1,dye+ridge*(1.01*dye*(1-dye)+glint));
+}
+
 export function palette(kit:Look):Float32Array {
   const accent=choices.accent[kit.accent];
   const colours=[choices.fabric[kit.fabric],accent,choices.skin[kit.skin],choices.tint[kit.tint],
@@ -250,7 +256,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     const jawline=taper*(.22+.15*(8.91-z))-angleWeight*corner*Math.min(1,abs(x)/5.7);
     // The narrow head already reduces the entire skull. Keep enough
     // fullness at the mandibular angle for a continuous jaw to chin.
-    const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.59:1)+angleWeight*.078*corner);
+    const width=cranium*(1+(jaw-1)*taper*(kit.face===2?.59:1)+angleWeight*.043*corner);
     return {taper,jawline,width};
   }
   // Sculpted skull. Localised displacements form cheekbones and recessed
@@ -259,6 +265,9 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   // Confident upward gaze, chin slightly forward over the collarbone.
   const greet=stance==='welcome'&&hoodie&&!sample;
   pose=([x,y,z])=>{
+    // Match head breadth to the distance between crown and chin.
+    // Apply at the hinge so the ear, temples, hair and visor follow.
+    x*=femme?.95:.936;
     if(sprint)return [x,y,z];
     if(!greet)return offset(rotate([x*1.015,y+.097*z,z-.097*(y-166)],.212),[-1.28,-.87,2.21]);
     const roll=.266;
@@ -426,10 +435,14 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     // jewellery stays normal to the curve, including at the crown.
     function rope(path:(v:number)=>Point,axis:Point,turns:number,phase:number,radius:number,steps:number,cuff:number){
       let last=-1, center:Point, side:Point, cross:Point;
+      const roll=(v:number)=>phase+turns*tau*(axis[0]===1?.56*v+.44*v**1.72:v);
       const sweep=(v:number,x:number,y:number):Point=>{
         if(last!==v){
-          center=path(v);
-          const tangent=diff(path(Math.min(1,v+.001)),path(Math.max(0,v-.001)));
+          // Central differences over one ring smooth the turn above the tie.
+          const step=1/steps;
+          const a=path(Math.max(0,v-step)),b=path(Math.min(1,v+step)),p=path(v);
+          center=[p[0]*.5+(a[0]+b[0])*.25,p[1]*.5+(a[1]+b[1])*.25,p[2]*.5+(a[2]+b[2])*.25];
+          const tangent=diff(b,a);
           cross=normal(tangent,axis);
           side=normal(cross,tangent);
           last=v;
@@ -437,16 +450,23 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
         return offset(center,[side[0]*x+cross[0]*y,side[1]*x+cross[1]*y,side[2]*x+cross[2]*y]);
       };
       for(const sign of [-1,1]){
+        const first=vertexCount;
         surface((a,v)=>{
-          const taper=radius*(1-.15*v-.82*v**51);
-          const twist=phase+turns*tau*v;
-          return sweep(v,taper*(sign*.41*cos(twist)+.68*sin(a)),taper*(sign*.41*sin(twist)+.68*cos(a)));
+          const taper=radius*(1-.11*v-.86*v**37)*(v===0?.08:1);
+          const twist=roll(v);
+          return sweep(v,taper*(sign*.38*cos(twist)+.77*sin(a)),taper*(sign*.38*sin(twist)+.77*cos(a)));
         },hair,fibre,5,steps);
+        // Save the outward-facing ridge of each interwoven strand in a
+        // spare dye channel. Light falls off where both strands meet.
+        for(let k=first*stride;k<vertexCount*stride;k+=stride){
+          const angle=tau*vertices[k+9]+roll(vertices[k+10]);
+          vertices[k+7]=.5-.5*sign*sin(angle);
+        }
       }
       if(cuff>0){
         surface((a,v)=>{
           const t=Math.min(1,Math.max(0,1.4*v-.2));
-          const r=radius*(.18+Math.min(1,Math.min(v,1-v)*7)*(.94-.14*cuff+.09*cos(3*PI*t)**4));
+          const r=radius*(.18+Math.min(1,Math.min(v,1-v)*7)*(1.01-.11*cuff+.09*cos(3*PI*t)**4));
           return sweep(cuff+t*.021,r*sin(a),r*cos(a));
         },gold,metallic,9,7);
       }
@@ -455,46 +475,49 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
       const t=Math.min(1,v/.74), turn=-1.46+2.57*t;
       const p=scalp(turn,.965+.023*sin(t*6));
       const fall=Math.max(0,(v-.74)/.26);
-      return [p[0]+sin(turn)*.78+fall*2.91,p[1]+.61*(1-t*t)-fall*10.71,
-        p[2]+cos(turn)*.76+fall*2.48];
+      return [p[0]+sin(turn)*.88+fall*3.96,p[1]+.61*(1-t*t)-fall*10.71,
+        p[2]+cos(turn)*.92+fall*3.54];
     };
-    rope(fringe,[0,.39,1],6.8,.4,1.35,52,.91);
+    rope(fringe,[0,.39,1],7.41,.4,1.36,52,.91);
     rope(v=>{
       const turn=-1.44+2.68*v;
       const p=scalp(turn,.79+.021*sin(v*6));
       return [p[0]+sin(turn)*.85,p[1]+.84,p[2]+cos(turn)*.8];
-    },[0,1,0],5.21,.3,1.13,42,0);
+    },[0,1,0],6.8,.3,1.14,42,0);
 
     // A high arc near the tie then a fuller wave clearing the hood.
     // Fill the centre so light only passes between the individual tips.
     round(0,177,-7,3.88,3.81,4.94,hair,fibre);
     round(0,179,-10,4.48,3.74,2.21,gold,metallic,22,12);
     if(sprint)joint=3;
+    const away=(y:number,z:number)=>{
+      const t=Math.min(1,Math.max(0,(175-y)/15));
+      const limit=26.15+7.2*Math.exp(-((y-149)**2)/158);
+      return z-.5*Math.log1p(Math.exp(2*(z+limit)))*t*t*(3-2*t);
+    };
     const flow=(v:number):Point=>[
-      3.1*sin(v*7)*v,
-      179+13*sin(PI*v*2.34)*Math.exp(-v*4.2)-70*v**1.54,
+      3.1*sin(v*7)*v+7.4*v**2-1.1*sin(PI*v),
+      179+13.84*sin(PI*v*2.1)*Math.exp(-v*3.66)-74*v**1.71,
       -10-16*(1-Math.exp(-v*4.2))-6.1*sin(PI*v**1.29)**4+3.4*Math.exp(-((v-.29)**2)/.016)];
     surface((a,v)=>{
       const p=flow(v);
-      const width=(1.95+4.55*sin(PI*v)**.8)*(1-v**7)*(1+.12*cos(7*a+v*33));
-      return [p[0]+width*sin(a),p[1],p[2]+width*.36*cos(a)];
+      const width=(1.95+4.5*sin(PI*v)**.75)*(1-v**7)*(1+.12*cos(7*a+v*33));
+      return [p[0]+width*sin(a),p[1],away(p[1],p[2]+width*.48*cos(a))+1.71];
     },hair,fibre,13,16);
-    const bands=[.38,0,.76,0,.32,.84,0,.52,0,.69,0,.44,.9];
+    const bands=[0,.77,0,.52,0,.27,.82,0,.68,0,.41,0,.9];
     for(let i=0;i<bands.length;i++){
       const u=i*tau/bands.length;
       const path=(v:number):Point=>{
         const p=flow(v), f=1-Math.exp(-v*9);
-        const spread=2.8+7.3*f-2.9*v**4;
-        const x=p[0]+sin(u)*spread+1.4*sin(11*v+2*u)*f;
-        const y=p[1]+(1.4+4.2*sin(PI*v))*cos(u)+v*v*(7*cos(3*u)+4*sin(7*u));
-        const z=p[2]+(1.2+4*f)*cos(u)+sin(10*v+3*u)*f*1.5;
+        const spread=2.5+8.12*f-3.5*v**4;
+        const x=p[0]+sin(u)*spread+1.45*sin(10.1*v+2*u)*f;
+        const y=p[1]+(1.34+3.85*sin(PI*v))*cos(u)+v*v*(7*cos(3*u)+4*sin(7*u));
+        const z=p[2]+(1.2+4.05*f)*cos(u)+sin(10*v+3*u)*f*1.5;
         // Allow for the head turning in idle. Ease each lock around
         // the raised hood instead of clipping it to a flat back plane.
-        const t=Math.min(1,Math.max(0,(168-y)/13));
-        const limit=24.1+6.7*Math.exp(-((y-147)**2)/136);
-        return [x,y,z-.5*Math.log1p(Math.exp(2*(z+limit)))*t*t*(3-2*t)];
+        return [x,y,away(y,z)+.98*cos(u)*f];
       };
-      rope(path,[1,0,0],8.3,2*u,2.46,54,bands[i]);
+      rope(path,[1,0,0],8.74,2*u,2.76,54,bands[i]);
     }
   }else if(knot){
     round(0,177.8,-8,5.67,5.75,6.41,hair,fibre,22,18);
@@ -782,12 +805,14 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
       const path=.16+1.26*h;
       const band=Math.exp(-((abs(a)-path)**2)/.085);
       const dip=Math.exp(-a*a*11)*Math.exp(-((y-150.8)**2)/6);
-      const relief=(femme?.46:.53)*band*sin(PI*h)-.46*dip;
+      const relief=(femme?.52:.66)*band*sin(PI*h)-.46*dip;
       const front=Math.max(0,cos(a));
       const join=Math.min(1,Math.max(0,(y-152.74)/3.9));
       const rise=join*join*(3-2*join)*Math.min(1,(163-y)/5);
       const follow=greet?Math.max(0,(y-151)/12):0;
-      const nape=(1+join*(cranium/size-1)*.84)*(1-.32*follow*follow);
+      const shoulder=Math.exp(-((y-153.45)**2)/8);
+      const nape=(1+join*(cranium/size-1)*.84)*(1-.32*follow*follow)
+        *(1+(femme?.092:.109)*shoulder);
       return [x*nape+2.71*follow+sin(a)*relief+1.46*rise*front,y+(greet?1.29*join:0),z+2.12*follow+cos(a)*relief+rise*front**2*(femme?4.2:3.38)];
     });
   if(sample==='face')return pack();

@@ -154,3 +154,9 @@ Die vergrößerte Wiederholung übernimmt Gesichtsform, UVs, Farbwahl, Haare und
 [Browservergleich](review/v299-app.webp) mit gleicher Drehung in V297 oben und V299 unten. Die offene Hand ist im kleinen Fenster besser erkennbar. [Original und isolierte 3D-Pose](review/v300-welcome.webp) mit warmer Gegenlichtkante und einer nach außen gedrehten Schultermarke je Ärmel. [Laufshorts im Vergleich](review/v300-shorts.webp). Race Split mit seitlichem Schlitz, Shorts und Basketball mit eigenem Saum und Bund. Signet und Farbstreifen im Replay sind Shaderdetails. Im GLB bleiben sie eine Annäherung.
 
 Der Schnitt schreibt direkt in begrenzte, pro Aufruf getrennte TypedArrays. Kleinere Katalogmodelle starten mit weniger Platz. Bei Bedarf wachsen die Puffer bis 65.535 Punkte. Die Rückgabe enthält genau die verwendeten Bytes. Die Brille wird beim abschließenden Kopieren vorgezogen, der Schuh bleibt der letzte Block. Ausgefallene Shader-Allokation gibt nur das bis dahin erzeugte Programm frei. Bei zwei verschieden großen Schnitten gilt das gemeinsame Limit, die ältere Geometrie weicht zuerst.
+
+## V301 · Hals und Kiefer
+
+[Jeweils V300 über V301](review/v301-portraits.webp), lokale Mesa-Probe mit nachgebildeter Canvas-Textur. Der Schädel wird am selben Gelenk wie Ohren, Haare und Visier verschmälert. Die Halskontur geht seitlich in den Kiefer über. Kleine Lichtreflexe folgen den Augen. Die Strähnen von Zoes Zöpfen liegen enger aneinander. Die Farbe folgt auch in der großen Laufansicht und beim statischen Export der Haarwahl.
+
+Die Auswahl von Zak oder Zoe öffnet im aktiven Studio die Begrüßungshaltung. „Pose“ führt zur neutralen Ansicht zurück. Weder die Kamerawahl noch die Vorschau speichern ein Outfit. [Chromium aus V300](review/v300-app.webp) dient als Ausgangspunkt. Handgelenk, Haaransatz, Schatten am Hals und Fall des Stoffs weichen noch von der Illustration ab.

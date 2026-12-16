@@ -325,3 +325,27 @@ test('each studio mesh owns its exact-size buffers across catalogue, sprint and 
   assert.deepEqual(prior.vertices,first);
   assert.deepEqual(prior.indices,triangles);
 })
+
+test('the athletic neck joins below the jaw without changing the skull when switching builds',()=>{
+  for(const model of [0,1]){
+    let last=0,skull=null
+    for(const build of choices.build.keys()){
+      const look={...switchModel(initialLook,model),build}
+      const {vertices:v}=tailor(look,'face')
+      const xs=[],ys=[],neck=[]
+      for(let i=0;i<v.length;i+=stride){
+        const y=v[i+1],tag=v[i+11]
+        if(tag===33){xs.push(v[i]);ys.push(y)}
+        if(tag===24&&y>152.55&&y<154.42)neck.push(v[i])
+      }
+      const width=Math.max(...xs)-Math.min(...xs)
+      const height=Math.max(...ys)-Math.min(...ys)
+      const breadth=Math.max(...neck)-Math.min(...neck)
+      skull??=width
+      assert.equal(width,skull)
+      assert.ok(width/height>.69&&width/height<.745)
+      assert.ok(breadth>last&&breadth/width>.55&&breadth/width<.84)
+      last=breadth
+    }
+  }
+})

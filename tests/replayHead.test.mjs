@@ -184,3 +184,16 @@ test('a denied Studio buffer retries once with the compact geometry, releasing b
     assert.equal(textures,attempts)
   }
 })
+
+test('braid ridges retain the selected dye between the tie and moving tips',()=>{
+  for(const tint of choices.tint.keys()){
+    const {vertices:v}=replayHead({...coachLooks.Zoe,tint})
+    const rgb=[1,3,5].map(i=>Math.fround(parseInt(choices.tint[tint].slice(i,i+2),16)/255))
+    const ridge=new Set()
+    for(let i=0;i<v.length;i+=10)if(v[i+9]===16.25){
+      for(let k=0;k<3;k++)assert.ok(v[i+6+k]>=rgb[k]&&v[i+6+k]<=1)
+      ridge.add(v[i+7])
+    }
+    assert.ok(ridge.size>10)
+  }
+})

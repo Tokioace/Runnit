@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V300 · Gesichter, Licht und Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V301 · Hals und Kiefer · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V300
+## Aktueller Prüfstand V301
+
+Unter „Meine Looks“ öffnen sich Zak und Zoe mit aktivem 3D direkt in ihrer Begrüßungshaltung. Speichern bleibt ein eigener Schritt. [Vier Ansichten je Gesicht](review/v301-portraits.webp) und [Browserbilder von V300](review/v300-app.webp). Form und Haltung weichen weiter von den Illustrationen ab.
+
+### V300
 
 [Vergleich der App-Ansichten](review/v299-app.webp), [neues Licht und Schultern](review/v300-welcome.webp) und [Shorts im Lauf](review/v300-shorts.webp). Der Modellaufbau benötigt in der lokalen Vergleichsprobe weniger CPU-Zeit und Speicher. Für Geräteleistung, visuelle Abnahme und TestFlight gelten weiter die getrennten Nachweise.
 

@@ -56,6 +56,8 @@ void main(){
   normal=norm;
   cloth=color;
   if(color.r<0.)cloth=dyes[int(-color.r)-1];
+  // The uncovered ridge is brighter than the crossing underneath.
+  if(finish==7 && color.r==-4.)cloth=min(vec3(1.),cloth+color.g*(1.01*cloth*(1.-cloth)+vec3(.09,.034,.009)));
   // Contact and raised muscle planes stay attached to the rotating arm.
   if(finish==8&&joint==3)cloth*=1.-color.g+color.b;
   if(finish==8 && joint==1 && p.y<120.){
@@ -150,8 +152,8 @@ void main(){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
     float jaw=154.6+.42*(7.-place.z);
-    float neck=.23+.454*smoothstep(-1.1,5.9,jaw-place.y);
-    neck+=.15*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
+    float neck=.274+.572*smoothstep(-1.,5.42,jaw-place.y);
+    neck+=.135*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
     neck=mix(neck,.79,smoothstep(160.2,162.8,place.y));
     float inner=1.-smoothstep(6.,12.,abs(place.x));
     float arm=.76+.24*smoothstep(0.,9.,abs(place.y-127.));
@@ -294,8 +296,14 @@ void main(){
     float orbit=1.-smoothstep(.2,1.,length(iris*vec2(11.,23.)));
     c+=vec3(.036,.038,.045)*orbit*(1.-smoothstep(.12,.52,dot(base,vec3(.22,.71,.07))));
     vec2 spot=vec2(uv.x-.5-sign(uv.x-.5)*.12,iris.y)+vec2(.004+.005*N.x,.004);
-    float gleam=1.-smoothstep(.001,.006,length(spot));
-    c+=vec3(.49,.59,.67)*gleam*(1.-smoothstep(0.,.42,closing));
+    float gleam=1.-smoothstep(.001,.008,length(spot));
+    float openLid=1.-smoothstep(.0,.42,closing);
+    // Reflect the window in the iris and retain the shadow cast by the upper lid.
+    float cornea=1.-smoothstep(.008,.034,length(iris*vec2(1.,1.39)));
+    float reflection=cornea*smoothstep(.0,.018,iris.y);
+    float white=orbit*smoothstep(.023,.043,abs(iris.x))*(1.-smoothstep(.0,.017,abs(iris.y)));
+    c+=openLid*(vec3(.7,.81,.91)*gleam+vec3(.13,.092,.077)*reflection
+      +vec3(.22,.21,.235)*white*smoothstep(.12,.41,base.g));
     // Keep detail in the albedo of the lit cheek and at the temples.
     float sunlight=smoothstep(.15,.94,k);
     c=mix(c,base*(.79+.31*sunlight),.19+.23*sunlight);
@@ -317,7 +325,7 @@ void main(){
     float enamel=teeth*centre*smoothstep(.37,.74,base.b);
     float noseBand=1.-smoothstep(.02,.12,abs(uv.y-.628));
     c+=vec3(.25,.206,.19)*high*(noseBand*(.45+.53*bridge)+glossLip*centre);
-    c+=vec3(.4,.38,.41)*enamel;
+    c+=vec3(.24,.24,.26)*enamel;
     c*=.99+.05*smoothstep(.05,.18,abs(uv.x-.5));
     // Warm reflected light reaches the lower cheeks above the lip.
     // Keep the local skin colour and let the existing nose bounce take over.
@@ -374,6 +382,12 @@ void main(){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);
     c*=.77+.23*smoothstep(23.,26.,place.y);
+  }
+  if(skin){
+    // Compress only the sunlit highlights. Preserve the hue of the selected skin.
+    float peak=max(c.r,max(c.g,c.b));
+    float extra=max(0.,peak-.82);
+    c*=1.-.59*(extra*extra/(.31+extra))/max(.01,peak);
   }
   c*=mix(.67,1.,smoothstep(.4,4.,place.y));
   float throat=finish==1 ? (1.-smoothstep(157.,160.,place.y)) : 0.;

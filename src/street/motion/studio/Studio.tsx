@@ -6,7 +6,7 @@ import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type Cata
 
 type Props = Identity & { look:Look; frame:StudioFrame; hairTool:boolean; covered:boolean; uncovered:boolean; onAvailable:(enabled:boolean)=>void };
 type Device = ReturnType<typeof renderer>;
-export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:()=>void; thumbnail:()=>string|undefined };
+export type Capture = { ready:()=>boolean; sample:(field:CataloguePart,look:Look)=>Promise<string|undefined>|undefined; remember:()=>void; rotate:()=>void; center:(frame:'body'|'welcome')=>void; thumbnail:()=>string|undefined };
 
 type Viewpoint={frame:StudioFrame,yaw:number,hair?:number,adjusted:boolean};
 function animate(canvas:HTMLCanvasElement,gpu:Device,resume?:Viewpoint){
@@ -214,7 +214,7 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,hairTool,user
       try { return device.current?.sample(field,kit); }
       catch { return undefined; }
     },
-    center:()=>camera.current?.aim('body',true),
+    center:target=>camera.current?.aim(target,true),
     thumbnail(){
       if(!device.current||!active)return;
       try { return capture('body',176,376); }

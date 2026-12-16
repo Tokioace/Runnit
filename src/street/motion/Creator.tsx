@@ -313,9 +313,13 @@ function Editor({ userId, service }: Props) {
         </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
         <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
           update(next);
-          if(typeof id!=='number')openPart('build');
+          const coach=typeof id!=='number';
+          if(coach){
+            openPart('build');
+            pose(true);
+          }
           zoom(false);
-          studio.current?.center();
+          studio.current?.center(coach?'welcome':'body');
           notify((typeof id==='number'?'Look '+id:id)+' anprobiert · Mit „Look speichern“ übernehmen');
         }}/>
         <button className="aero-cta" onClick={() => {
