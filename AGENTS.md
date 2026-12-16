@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V291
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V292
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V292 [Augen und Porträts](docs/street-studio.md#v292--augen-und-porträts). V291 bei `907b623f` mit sechs erfolgreichen PR-Prüfungen. Alle vier GLBs in Blender geprüft. 39 Katalogbilder nach Sichtprüfung übernommen. Creator in 320 und 390 Pixeln vergleichen, besonders den Brillenschalter, hohe Frisuren und den Übergang an der Stirn. Blinzeln nur in der bewegten 3D-Vorschau. Keine iPhone-Abnahme.
 - V291 [Sechs Gesichter](docs/street-studio.md#v291--sechs-gesichter). Alle Varianten in der Browseraufnahme prüfen und 39 neu erzeugte Katalogbilder nach Sichtprüfung übernehmen. V290 bei `3e1f6241` mit fünf erfolgreichen GitHub-Prüfungen. Beide SQL-Jobs scheiterten vor den Tests beim Registry-Zugriff. Start der isolierten Testcontainer mit den Digests aus V289 erneut prüfen. Keine Freigabe, solange Prüfungen fehlen.
 - V290 [Menschliche Gesichter im Creator](docs/street-studio.md#v290--gesicht-und-haut). Neuer Auftrag des Eigentümers ist größtmögliche menschliche Glaubwürdigkeit. V289 bei `34cffe90` mit sechs erfolgreichen PR-Prüfungen. Nach dem separaten Rendering alle Creator-Nahaufnahmen der Browserprüfung beurteilen. Noch offen sind vor allem die Haaransätze, ältere Katalogbilder und die signierte iPhone-Abnahme.
 - V289 [Persönliches Replay](docs/street-qa.md#persönliches-replay-ab-v289). V288 bei `08fcd47f` mit sechs erfolgreichen PR-Prüfungen. Die neue Browserprüfung der beiden synthetischen 60-m-Konten und das wärmere Reflexlicht anhand der Replay-Aufnahmen prüfen. Der Creator hat weiterhin die detailliertere Geometrie.

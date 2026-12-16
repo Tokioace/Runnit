@@ -1,6 +1,6 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
-## Stand V291
+## Stand V292
 
 Zwei statische Referenzmodelle aus dem Creator und zwei animierte Modelle aus dem Replay lassen sich als glTF 2.0 mit eingebetteter Textur erzeugen. Das dient dem Vergleich von Silhouette, Proportionen, Materialien und Licht. Die App rendert weiterhin in WebGL 2 und SVG. Es gibt bisher keinen geprüften UE5-Import, kein Unreal-Projekt und keinen UE5-Build für iOS.
 
@@ -14,12 +14,12 @@ node scripts/ue5/export.mjs /tmp/runnit-creator-glb
 
 Der Export ruft das originale Schnittmuster und die vier 512-Pixel-Kacheln der Creator-Bemalung auf. Chromium lädt ausschließlich die beiden lokalen Module und die zwei lokalen Gesichtstexturen. Keine Anmeldung, keine gespeicherten Nutzerlooks, kein Abruf von Assets und kein zusätzlicher Download in der App. Alle vier GLB-Dateien enthalten je eine 1024 × 1024 PNG, eine UV-Ebene und lineare Vertexfarben. Untexturierte Flächen verwenden die Vertexfarbe. Glanz und Rauheit sind Annäherungen. Die Lichtberechnung des WebGL-Shaders ist nicht in der Datei enthalten.
 
-Die Tabelle dokumentiert den Blender-Import vor der neuen Ohrgeometrie. Der V290-Export erzeugt für Track 50.452 Punkte und 87.538 Dreiecke, für Split 50.510 Punkte und 87.458 Dreiecke. Die neue V291-Geometrie ergibt 53.827 Punkte und 92.866 Dreiecke für Track sowie 53.866 Punkte und 93.256 Dreiecke für Split. Die Browserprüfung exportiert die Modelle unter `street-studio-review/models`. Die neuen Dateien vor einer Übernahme erneut in Blender prüfen.
+Die Browserprüfung exportiert die Modelle unter `street-studio-review/models`. Der [V291-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49905511825) lieferte die vier GLBs. Nach Prüfung der Archiv-Prüfsumme wurden alle vier in Blender 4.3.2 importiert. Beide animierten Modelle bestanden die Prüfung der 31 Posen und des Schleifenschlusses mit 64 Knochen. Das Blinzeln aus V292 ist ein visueller Effekt des Creator-Shaders und keine Animation im GLB.
 
 | Modell | Vertices | Dreiecke | Materialgruppen | Höhe beim Blender-Import |
 | --- | ---: | ---: | ---: | ---: |
-| SM_Runnit_Track | 49.312 | 85.350 | 11 | 1,851 m |
-| SM_Runnit_Split | 49.370 | 85.270 | 10 | 1,872 m |
+| SM_Runnit_Track | 53.827 | 92.866 | 11 | 1,832 m |
+| SM_Runnit_Split | 53.866 | 93.256 | 10 | 1,869 m |
 
 Beide Geometrien wurden mit Blender 4.3.2 im Hintergrund eingelesen. Die Werte beschreiben die Ausgangsmodelle einschließlich Haaren und Schuhen. Die statischen Modelle haben keine Animation, kein Skelett, keine LOD-Stufen und keinen Studio-Boden. Die Materialgruppen sind für die Inspektion getrennt. Anzahl der Draw Calls, Auflösung und Materialkosten vor Einsatz auf Mobilgeräten mit echten Bildern prüfen.
 

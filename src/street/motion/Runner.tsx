@@ -12,6 +12,21 @@ function subscribe(repaint: () => void) {
   };
 }
 const snapshot = () => revision;
+const fields=Object.keys(choices) as (keyof Look)[];
+function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
+  if(!cached || typeof cached!=='object')return false;
+  // Single-model versions saved both records before the model field existed.
+  // Only pair those records with each other. A newer look can share the same
+  // colours and clothes without belonging to that original model.
+  if(cached.model===undefined){
+    if(!stored || kit.model!==0)return false;
+    const original=JSON.parse(stored);
+    if(!original || original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
+      fields.some(key=>original[key]!==cached[key]))return false;
+    cached={...cached,model:0};
+  }
+  return Object.keys(cached).length===fields.length && fields.every(key=>kit[key]===cached[key]);
+}
 
 // Lightweight fallback when a device cannot render or cache the local kit.
 // No image or identifying data is sent to another account.
@@ -39,13 +54,14 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const camera = frame ?? (head ? 'head' : portrait ? 'portrait' : 'body');
   const image = useMemo(() => {
     if (frame || !['body','portrait','head'].includes(camera)) return;
-    if (!look && !readPref(userId,'runner')) {
+    const stored=look?null:readPref(userId,'runner');
+    if (!look && !stored) {
       const viewport = camera==='body'?'0 0 464 1000':camera==='portrait'?'45 0 300 292':'105 0 167 144';
       return {viewport, width:464, height:1000, src:'/street/debut.webp'};
     }
     try {
       const art=JSON.parse(readPref(userId,'runnerArt') || 'null');
-      if(!art || JSON.stringify(kit)!==JSON.stringify(art.look))return;
+      if(!matchesArt(kit,art?.look,stored))return;
       const src=art[camera];
       if(typeof src!=='string' || src.length>300000 || !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src))return;
       const width=camera==='body'?176:160, height=camera==='body'?376:160;

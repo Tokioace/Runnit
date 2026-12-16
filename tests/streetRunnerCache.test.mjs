@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import ts from 'typescript'
+import { initialLook } from '../src/street/motion/settings.ts'
+
+const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
+const hooks=registerHooks({
+  resolve(specifier,context,next){
+    if(context.parentURL===source.href&&specifier==='./settings')specifier+='.ts'
+    return next(specifier,context)
+  },
+  load(url,context,next){
+    if(url!==source.href)return next(url,context)
+    return {format:'module',shortCircuit:true,source:ts.transpileModule(readFileSync(source,'utf8'),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}
+    }).outputText}
+  }
+})
+const {default:Runner}=await import('../src/street/motion/Runner.tsx')
+hooks.deregister()
+
+test('profile renders matching local images across the single-model upgrade without sharing them',t=>{
+  const storage=new Map()
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>storage.get(key)??null}})
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  })
+  const put=(key,data)=>storage.set('runnit:street:v1:'+JSON.stringify(['owner',key]),JSON.stringify(data))
+  const render=(props={})=>renderToStaticMarkup(h(Runner,{userId:'owner',...props}))
+  const {model,...old}=initialLook
+  const art={look:old,body:'data:image/webp;base64,AAAA',head:'data:image/png;base64,BBBB',portrait:'data:image/webp;base64,CCCC'}
+  put('runner',old)
+  put('runnerArt',art)
+  assert.ok(render().includes(art.body))
+  assert.ok(render({head:true}).includes(art.head))
+  assert.ok(render({portrait:true}).includes(art.portrait))
+  assert.match(render({userId:'other'}),/debut\.webp/)
+  for(const saved of [{...old,model:1},initialLook,{...old,face:1},{...old,hair:undefined},{}]){
+    put('runner',saved)
+    assert.doesNotMatch(render(),/<image /)
+  }
+  put('runner',initialLook)
+  put('runnerArt',{...art,look:{...old,model}})
+  assert.ok(render().includes(art.body))
+  for(const look of [{...initialLook,skin:4},{...initialLook,hair:undefined},{...initialLook,unknown:1}]){
+    put('runnerArt',{...art,look})
+    assert.doesNotMatch(render(),/<image /)
+  }
+})

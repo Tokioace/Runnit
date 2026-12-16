@@ -75,6 +75,7 @@ in vec3 place;
 flat in int finish;
 uniform sampler2D atlas;
 uniform float hem;
+uniform float closing;
 out vec4 pixel;
 void main(){
   if(finish==9){
@@ -93,6 +94,27 @@ void main(){
     vec2 st=clamp(uv,.004,.996);
     if(finish==4)st.y*=.75;
     base=texture(atlas,(cell+st)*.5,-.65).rgb;
+    if(finish==1 && closing>0.){
+      // A lid covers the iris. The tear duct stays fixed at the inner
+      // corner and the upper lashes meet the shallower lower arc.
+      float x=(abs(uv.x-.5)-.12)/.071;
+      float wing=min(1.,x*x);
+      float top=.469+.029*wing-.008*x;
+      float shut=.507-.009*wing-.008*x;
+      float bottom=.512-.014*wing-.008*x;
+      float lash=mix(top,shut,closing);
+      float lower=mix(bottom,shut,closing);
+      float y=uv.y;
+      float w=clamp(fwidth(y),.0015,.007);
+      float mask=(1.-smoothstep(.77,1.09,abs(x)))*smoothstep(.446,.469,y)*(1.-smoothstep(.511,.527,y));
+      float open=smoothstep(lash-w,lash+w,y)*(1.-smoothstep(lower-w,lower+w,y));
+      float depth=clamp((lash-y)*25.,0.,1.);
+      float crease=1.-smoothstep(.001,.006+w,abs(y-lash+.017+.01*closing));
+      float line=1.-smoothstep(.0006,.004+w,abs(y-lash));
+      vec3 lid=textureLod(atlas,.5*vec2(uv.x,.577-depth*.025),1.).rgb;
+      lid*=vec3(.93,.83,.79)*(.77+.23*sin(depth*3.14));
+      base=mix(base,lid*(1.-line*.73-.15*crease),mask*smoothstep(0.,.27,closing)*max(1.-open,line));
+    }
   }else if(finish==10){
     base=texture(atlas,vec2(.5,.875)+clamp(uv,.014,.986)*vec2(.5,.125),-.55).rgb;
     float weave=uv.x*193.+uv.y*34.;
@@ -115,7 +137,7 @@ void main(){
   if(finish==8){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
-    float neck=.58+.21*smoothstep(0.,6.,abs(place.y-155.));
+    float neck=.52+.28*smoothstep(0.,6.,abs(place.y-155.));
     float inner=1.-smoothstep(8.,16.,abs(place.x));
     float arm=.76+.24*smoothstep(0.,9.,abs(place.y-127.));
     occlusion=mix(arm,neck,inner*smoothstep(137.,145.,place.y));
@@ -242,6 +264,14 @@ void main(){
       +vec3(.024,.042,.072)*max(0.,N.x)+vec3(.032,.023,.016)*smoothstep(.32,.86,k));
   }
   if(finish==1) {
+    // The iris catches a small reflection from the high window. Let
+    // it travel with the view, then disappear under the upper eyelid.
+    vec2 iris=vec2(abs(uv.x-.5)-.12,uv.y-.49);
+    float orbit=1.-smoothstep(.2,1.,length(iris*vec2(11.,23.)));
+    c+=vec3(.036,.038,.045)*orbit*(1.-smoothstep(.12,.52,dot(base,vec3(.22,.71,.07))));
+    vec2 spot=vec2(uv.x-.5-sign(uv.x-.5)*.12,iris.y)+vec2(.004+.005*N.x,.004);
+    float gleam=1.-smoothstep(.001,.006,length(spot));
+    c+=vec3(.49,.59,.67)*gleam*(1.-smoothstep(0.,.42,closing));
     // Keep detail in the albedo of the lit cheek and at the temples.
     float sunlight=smoothstep(.15,.94,k);
     c=mix(c,base*(.79+.31*sunlight),.19+.23*sunlight);
@@ -275,6 +305,10 @@ void main(){
   edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
   c+=edge*(skin?.32+.29*rim:hair?.31+.13*rim:finish==11?.35:.94)*occlusion;
+  if(finish==1){
+    float under=(1.-smoothstep(154.,159.,place.y))*(1.-smoothstep(-.48,.15,N.y));
+    c*=1.-.28*under;
+  }
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);
@@ -290,6 +324,16 @@ void main(){
   pixel=vec4(c,1.);
 }`;
 
+// Half-close in roughly one 30 Hz frame, reopen more gradually.
+// Stills, catalogue passes and reduced motion always use time zero.
+function eyelids(seconds:number){
+  const phase=seconds%13;
+  const elapsed=phase-(phase<5?3.2:phase<9?7.7:11.1);
+  if(elapsed<=0||elapsed>=.232)return 0;
+  const t=Math.min(1,elapsed/.078,(.232-elapsed)/.132);
+  return t*t*(3-2*t);
+}
+
 export type Lens={x:number;y:number;width:number;height:number;distance:number};
 export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
   // Fit each silhouette, independent of notch, orientation or text size.
@@ -298,6 +342,12 @@ export function frameFor(frame:Frame,aspect:number,sample=false):Lens{
     shoes:[0,9,29,46,106], legs:[0,56,112,71,275], top:[0,132,115,95,277],
   };
   const [x,y,h,w,distance]=cuts[frame];
+  if(!sample&&frame==='portrait'){
+    // Keep the top knot inside short viewports. On taller phones use
+    // more of the space between the model selector and the glasses.
+    const height=Math.max(51,47/aspect);
+    return {x,y:Math.max(160.5,189-height*.5),height,width:height*aspect,distance};
+  }
   const height=Math.max(h,w/aspect);
   if(frame==='shoes')return {x,y:height*.212+3,height,width:height*aspect,distance};
   return {x,y:!sample&&frame==='body'?height*.462:y,height,width:height*aspect,distance};
@@ -331,7 +381,7 @@ function productLens(field:CataloguePart,look:Look):[Lens,number]{
   return fit(0,123,Math.max(70,80*span),-.36);
 }
 
-export function renderer(canvas:HTMLCanvasElement) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady=false) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
@@ -352,6 +402,7 @@ export function renderer(canvas:HTMLCanvasElement) {
 
   const pivot=gl.getUniformLocation(program,'pivot');
   const hem=gl.getUniformLocation(program,'hem');
+  const closing=gl.getUniformLocation(program,'closing');
   const dyes=gl.getUniformLocation(program,'dyes[0]');
   // Comparing "Mein Look" swaps two cuts. Keep their original CPU arrays
   // (at most 7 MiB total), never a second live VAO, texture or GPU buffer.
@@ -455,6 +506,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(camera,angle,lens.distance,lens.width);
     gl.uniform3f(crop,lens.x,lens.y,lens.height);
+    gl.uniform1f(closing,portraitsReady?eyelids(t):0);
     gl.uniform3f(idle,.55*Math.sin(t*1.72),.081*Math.sin(t*.89),1.09*Math.sin(t*1.21));
     const shoe=inspect&&full.shoe;
     if(shoe)gl.uniform3f(pivot,shoe.center[0],.21,shoe.center[2]);

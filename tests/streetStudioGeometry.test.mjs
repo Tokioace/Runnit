@@ -13,13 +13,13 @@ const hooks=registerHooks({
     return next(id,context);
   }
 });
-const { renderer }=await import(new URL('renderer.ts',studio));
+const { renderer,frameFor }=await import(new URL('renderer.ts',studio));
 const { palette, tailor }=await import(new URL('mesh.ts',studio));
 hooks.deregister();
 
 // Record the actual array references supplied to WebGL. Rasterisation and
 // final pixels are covered separately by the browser palette check.
-function surface(t){
+function surface(t,portraitsReady=true){
   const noop=()=>{};
   const stub=methods=>new Proxy(methods,{get:(target,key)=>target[key]??noop});
   const ctx=stub({createLinearGradient:()=>stub({}),createRadialGradient:()=>stub({})});
@@ -30,16 +30,19 @@ function surface(t){
   t.after(()=>{delete globalThis.document;delete globalThis.Path2D;});
   const uploads=[],painted=[],buffers=[];
   let colours;
+  const lids=[];
   const gl=stub({
     createProgram:()=>({}),createShader:()=>({}),getProgramParameter:()=>true,
     createVertexArray:()=>({}),createTexture:()=>({}),
     createBuffer(){const buffer={};buffers.push(buffer);return buffer;},
     deleteBuffer(buffer){buffers.splice(buffers.indexOf(buffer),1);},
     bufferData(_target,array){uploads.push(array);},
+    getUniformLocation:(_program,key)=>key,
+    uniform1f(key,value){if(key==='closing')lids.push(value);},
     uniform3fv(_location,values){colours=values.slice();},
     texSubImage2D(_target,_level,x,y){painted.push([x,y]);},
   });
-  const device=renderer({getContext:()=>gl});
+  const device=renderer({getContext:()=>gl},portraitsReady);
   function fit(look){
     uploads.length=painted.length=0;
     device.fit(look);
@@ -47,7 +50,7 @@ function surface(t){
     assert.equal(buffers.length,2);
     return uploads.slice();
   }
-  return {fit,painted,buffers,device,uploads};
+  return {fit,painted,buffers,device,uploads,lids};
 }
 
 test('Creator comparison reuses both live cuts, refreshes the atlas and evicts the older cut',t=>{
@@ -98,4 +101,43 @@ if(process.env.STREET_QA_FIT==='1')test('local Creator comparison sample',async 
   samples.sort((x,y)=>x-y);
   t.diagnostic(JSON.stringify({medianMs:(samples[14]+samples[15])/2,p90Ms:samples[26],
     ...(globalThis.gc?{retained,after}:{})}));
+});
+
+
+test('the live portrait blinks without uploading another mesh and snapshots reset the eyelids',t=>{
+  const {fit,device,uploads,lids}=surface(t);
+  fit(initialLook);
+  uploads.length=0;
+  const lens=frameFor('portrait',.78);
+  for(const time of [0,3.2,3.24,3.28,3.34,3.44,7.79,11.19,13,16.29]){
+    device.preview(lens,-.39,time,false,true);
+  }
+  assert.equal(lids[0],0);
+  assert.equal(lids[1],0);
+  assert.ok(lids[2]>0&&lids[2]<1);
+  assert.equal(lids[3],1);
+  assert.ok(lids[4]>0&&lids[4]<1);
+  assert.deepEqual(lids.slice(5),[0,1,1,0,1]);
+  device.copy({width:160,height:160,getContext:()=>({clearRect(){},drawImage(){}})},'portrait',-.44);
+  assert.equal(lids.at(-1),0);
+  assert.equal(uploads.length,0);
+  device.dispose();
+});
+
+test('portrait camera keeps headroom on short phones without changing saved art framing',()=>{
+  for(const ratio of [.6,.8,1,1.4,2.4]){
+    const lens=frameFor('portrait',ratio);
+    assert.ok(lens.y+lens.height/2>=189);
+    assert.ok(lens.width>=47-1e-6);
+    assert.ok(lens.y-lens.height/2<=139);
+  }
+  assert.deepEqual(frameFor('portrait',1,true),{x:0,y:162.6,height:51,width:51,distance:149});
+});
+
+test('a missing portrait keeps the painted eyes still',t=>{
+  const {fit,device,lids}=surface(t,false);
+  fit(initialLook);
+  device.preview(frameFor('portrait',.75),-.39,3.28,false,true);
+  assert.deepEqual(lids,[0]);
+  device.dispose();
 });

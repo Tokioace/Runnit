@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V291 · Sechs Gesichter · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V292 · Augen und Porträts · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V291
+## Aktueller Prüfstand V292
+
+[Creator in Chromium vor V292](review/v291-creator.webp) mit allen sechs Gesichtern. Die neutralen Miniaturen von Gesicht, Haar und Extras zeigten beim ersten Öffnen noch alte Gesichter. 32 Miniaturen und sieben Stadtporträts stammen jetzt aus dem [geprüften V291-Export](https://github.com/Tokioace/Runnit/actions/runs/49905511825). Beide SQL-Jobs liefen mit festen Image-Digests [erfolgreich](https://github.com/Tokioace/Runnit/actions/runs/49905511685). [Blinzeln, Brillenschalter und Kamera](street-studio.md#v292--augen-und-porträts) in normaler und kompakter Ansicht prüfen. Der Profiltest deckt auch gespeicherte Bilder vor Einführung des zweiten Modells ab.
+
+## V291
 
 [Sechs Gesichter im Creator](street-studio.md#v291--sechs-gesichter) mit individuellen Augen, Nase, Mund und Hautdetails in sechs Farbtönen. Dazu überarbeitete Haare und Schläfen. [Chromium-Vergleich V289 und V290](review/v290-creator.webp). Die Browserprüfung erzeugt zusätzlich Katalogbilder und GLB-Dateien außerhalb des App-Builds. Die Prüfung der Testdatenbank verwendet ab V291 festgelegte Images aus dem letzten erfolgreichen Lauf.
 

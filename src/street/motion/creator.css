@@ -469,6 +469,17 @@
 }
 .run-atelier .kit-optics[aria-pressed=true] {border-color:var(--aero-lime)}
 .run-atelier .kit-optics[aria-pressed=true] svg {color:currentColor}
+.kit-switch {
+  display:flex;align-items:center;width:33px;height:19px;padding:2px;margin-left:3px;
+  border-radius:12px;background:#031834;border:1px solid #8edbff;
+  box-shadow:inset 0 2px 4px #0009;
+}
+.kit-switch::after {
+  content:"";width:13px;height:13px;border-radius:50%;
+  background:linear-gradient(#fff,#74bcec);box-shadow:0 1px 3px #0008;
+}
+.kit-optics[aria-pressed=true] .kit-switch {background:var(--aero-lime);border-color:#eeffbd}
+.kit-optics[aria-pressed=true] .kit-switch::after {margin-left:auto;background:linear-gradient(#2477a8,#011530)}
 @media(max-height:640px) {
   .run-atelier .kit-optics {bottom:100px}
   .run-atelier .kit-studio:has(.kit-optics) .kit-preview {bottom:max(21%,100px)}

@@ -337,6 +337,17 @@ try {
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
       await saveFrame(prefix+'-face')
+      await page.setViewportSize({width:320,height:568})
+      await saveFrame(prefix+'-cut-compact')
+      const visible=await optics.evaluate(button=>{
+        const rect=button.getBoundingClientRect()
+        const x=rect.left+rect.width/2,y=rect.top+rect.height/2
+        return rect.height>=43 && rect.width>=43 && rect.left>=0 && rect.right<=innerWidth &&
+          button.contains(document.elementFromPoint(x,y))
+      })
+      assert.ok(visible,'The glasses toggle needs an unobstructed compact tap target')
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(settleStudioImages)
       const atlas='/street/athlete-'+(prefix==='first'?'track':'split')+'.webp'
       const faces=page.locator('.kit-samples[data-section="face"] button')
       const start=await faces.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
@@ -357,6 +368,16 @@ try {
       }
       await faces.nth(start).click()
     }
+    await category('Haare').click()
+    const hair=page.locator('.kit-samples[data-section="hair"] button')
+    const savedHair=await hair.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
+    assert.notEqual(savedHair,-1)
+    await page.setViewportSize({width:320,height:568})
+    await hair.last().click()
+    await saveFrame('second-cut-knot')
+    await hair.nth(savedHair).click()
+    await category('Gesicht').click()
+    await page.setViewportSize({width:390,height:844})
     await button('Hautton').click()
     await page.locator('.kit-samples[data-section="skin"] button').last().click()
     await saveFrame('deep-skin')

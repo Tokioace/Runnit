@@ -250,7 +250,7 @@ function Editor({ userId, service }: Props) {
         <Studio covered={covered} ref={studio} onAvailable={enable} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
-          <Glasses size={18} aria-hidden/>Vorschau · {showOptics?'An':'Aus'}
+          <Glasses size={18} aria-hidden/>Brille<span className="kit-switch" aria-hidden/>
         </button>}
         {!styling&&frame==='shoes'&&canTurn&&<button className="kit-fit" aria-label="Am Runner – Ganzkörperansicht" onClick={()=>zoom(false)}>
           <PersonStanding size={19}/> Am Runner

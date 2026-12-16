@@ -148,10 +148,10 @@ const Studio=forwardRef<Capture,Props>(function Studio({frame,look,userId,onAvai
       const token=++generation;
       // Draw the original face if local artwork cannot load. A context
       // loss or cleanup invalidates this attempt even across a remount.
-      await preparePortraits().catch(()=>false);
+      const portraitsReady=await preparePortraits().catch(()=>false);
       if(token!==generation)return;
       try{
-        device.current=renderer(surface);
+        device.current=renderer(surface,portraitsReady);
         if(device.current)camera.current=animate(surface,device.current,resume);
         setRenderer(device.current);
       }catch{stop();setRenderer(undefined);}
