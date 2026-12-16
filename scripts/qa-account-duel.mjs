@@ -50,6 +50,14 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
       await document.fonts.ready
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
     })
+    if(replayKit){
+      const canvas=await theater.locator('.st-replay-runner[data-live]').boundingBox()
+      const shadow=theater.locator('.st-replay-ground')
+      assert.ok(await shadow.isVisible())
+      assert.deepEqual(await shadow.boundingBox(),canvas)
+      assert.ok(await shadow.evaluate(el=>el.children.length===3&&
+        [...el.children].every(layer=>layer.style.transform&&Number(layer.style.opacity)>0)))
+    }
     await capture('replay-'+width)
     assert.ok(await theater.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Replay overflow at '+width)
     assert.equal(Number(await time(theater).inputValue()),split)
@@ -59,6 +67,14 @@ export async function inspectAccountReplay(page,ms,distance,capture) {
   assert.equal(Number(await lane(theater).inputValue()),distance)
   const expected=formatRaceSeconds(ms).replace('.',',')+' s · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+  if(replayKit){
+    await theater.locator('.st-replay-runner').evaluate(canvas=>{
+      canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+    })
+    await theater.locator('.stride').waitFor()
+    assert.equal(await theater.locator('.st-replay-ground').isVisible(),false)
+    assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+  }
   await button(theater,'Replay schließen').click()
   await theater.waitFor({state:'hidden'})
   if(replayKit)await page.emulateMedia({reducedMotion:'reduce'})

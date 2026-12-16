@@ -857,16 +857,21 @@ body:has(.st-theater[open]) {overflow:hidden}
   }
 }
 
-.st-replay-runner {
-  position:absolute;bottom:4%;left:0;transform:translateX(-50%);
-  width:auto;height:97%;max-width:none;aspect-ratio:1;
+.st-theater :is(.st-replay-runner,.st-replay-ground) {
+  position:absolute;bottom:6%;left:0;transform:translateX(-50%);
+  width:auto;height:95%;max-width:none;aspect-ratio:1;
   pointer-events:none;visibility:hidden;
 }
-.st-replay-runner[data-live] {visibility:visible}
+.st-theater .st-replay-runner[data-live],
+.st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
 .dark .st-pacer .st-replay-runner[data-live] + .stride {visibility:hidden}
-.st-theater .st-pacer:has([data-live])::before {
-  background:radial-gradient(ellipse,#000828eb,transparent 71%);
-  height:9%;bottom:6%;
+.dark .st-theater .st-pacer:has(.st-replay-runner[data-live])::before {content:none}
+.st-theater .st-replay-ground i {
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse closest-side,#000425 12%,#000827ad 45%,transparent);
+}
+.st-theater .st-replay-ground i:first-child {
+  background:radial-gradient(ellipse closest-side,#000625,#00103c80 53%,transparent);
 }
 .st-theater .st-replay-runner {
   filter:drop-shadow(0 1px 2px #011534d4);

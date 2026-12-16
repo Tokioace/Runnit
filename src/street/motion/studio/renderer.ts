@@ -102,20 +102,26 @@ void main(){
   bool skin=finish==1||finish==8;
   bool gloss=finish==5||finish==6;
   bool hair=finish==7;
-  vec3 key=normalize(vec3(-.73,.86,.92));
-  vec3 fill=normalize(vec3(.86,.43,-.43));
-  vec3 back=normalize(vec3(-.84,.13,-.54));
+  // The left windows are sunlit. The opposite bank reflects the blue room.
+  vec3 key=normalize(vec3(-.89,.78,.86));
+  vec3 sun=normalize(vec3(-.92,.52,-.23));
+  vec3 glass=normalize(vec3(.93,.23,-.27));
   float k=dot(N,key);
-  float diffuse=.57*max(k,0.)+.19*smoothstep(-.2,.25,k)+.22*max(0.,N.y);
-  vec3 shade=mix(vec3(.18,.27,.39),vec3(.46,.29,.27),float(skin));
+  float skylight=.5+.5*N.y;
+  float diffuse=.64*max(k,0.)+.21*smoothstep(-.26,.39,k);
+  vec3 shade=mix(vec3(.16,.18,.26),vec3(.36,.44,.55),skylight);
+  if(skin)shade=mix(vec3(.34,.24,.25),vec3(.49,.39,.39),skylight);
   float occlusion=1.;
   if(finish==8){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
     float neck=.58+.21*smoothstep(0.,6.,abs(place.y-155.));
     float inner=1.-smoothstep(8.,16.,abs(place.x));
-    float arm=.70+.30*smoothstep(0.,9.,abs(place.y-127.));
+    float arm=.76+.24*smoothstep(0.,9.,abs(place.y-127.));
     occlusion=mix(arm,neck,inner*smoothstep(137.,145.,place.y));
+    // Soft contact on the inner thighs, fading out above the knees.
+    occlusion*=1.-.33*(1.-smoothstep(1.,11.,abs(place.x)))
+      *smoothstep(47.,71.,place.y)*(1.-smoothstep(76.,89.,place.y));
   }
   if(finish==2)occlusion*=.69+.31*smoothstep(0.,7.,abs(place.y-145.));
   if(finish==4)occlusion*=.53+.47*smoothstep(0.,11.,abs(place.x));
@@ -136,22 +142,20 @@ void main(){
     float detail=1.-smoothstep(.15,.55,max(pixelSize.x,pixelSize.y));
     base*=1.+detail*.076*cos(weave.x*6.28)*sin(weave.y*6.28);
   }
-  vec3 c=base*(shade+diffuse*vec3(.97,.98,.98))*occlusion;
+  vec3 c=base*(shade+diffuse*vec3(1.,.94,.86))*occlusion;
   if(finish==2||finish==3||finish==4||finish==10){
-    // Woven nylon catches a broad strip light on forward creases.
-    float fold=pow(max(0.,dot(N,normalize(vec3(-.27,.87,.42)))),5.);
-    c+=vec3(.132,.176,.24)*fold*occlusion;
-    // Broad skylight broken by a thin strip of window reflection. Preserve
-    // colour blocking on lighter sleeves, dark compression fabric stays matte.
+    // Keep room for the weave on white cloth. Dark fabric picks up a
+    // wider skylight on curved folds, tapering off in contact shadows.
+    float lustre=(1.-.53*dot(base,vec3(.22,.71,.07)))*occlusion;
+    float fold=pow(max(0.,dot(N,normalize(vec3(-.27,.87,.42)))),7.);
     float facingUp=dot(N,normalize(vec3(.32,.68,.77)));
     float strip=smoothstep(.87,.97,facingUp)*smoothstep(.17,.43,N.y);
-    c+=vec3(.094,.14,.21)*strip;
-    c+=base*.145*smoothstep(.08,.16,k);
-    c+=.07*vec3(.26,.65,.90)*smoothstep(.2,.6,N.x);
-    c*=.81+.19*smoothstep(-.23,.12,k);
+    c+=lustre*(vec3(.19,.18,.18)*fold+vec3(.075,.134,.19)*strip);
+    c+=base*.12*smoothstep(-.14,.42,k)*occlusion;
+    c+=vec3(.014,.042,.083)*smoothstep(.17,.78,N.x)*skylight;
   }
   float spec=pow(max(0.,dot(N,normalize(key+V))),gloss?70.:hair?28.:20.);
-  c+=spec*vec3(1.,.93,.89)*(skin?.08:gloss?.54:hair?.13:.11);
+  c+=spec*occlusion*vec3(1.,.89,.78)*(skin?.112:gloss?.54:hair?.05:.09);
   vec3 R=reflect(-V,N);
   if(finish==5){
     // Approximate the slanted glass atrium reflected in a convex lens.
@@ -195,33 +199,30 @@ void main(){
     // in the catalogue and during the pull back to a full body shot.
     float grain=uv.x*8.+.16*wave;
     float detail=1.-smoothstep(.15,.55,fwidth(grain));
-    float fibre=sin(grain*6.2831853)*detail;
+    float fine=uv.x*21.+.26*wave;
+    float fibre=sin(grain*6.2831853)*detail
+      +.44*sin(fine*6.2831853)*(1.-smoothstep(.15,.55,fwidth(fine)));
     vec3 H=normalize(V+key);
     float along=dot(T,H);
-    float band=1.-smoothstep(.015,.36,abs(along));
+    float band=1.-smoothstep(.015,.31,abs(along+.055*wave));
     float edgeLight=1.-smoothstep(.02,.15,abs(abs(along)-.36));
     float light=smoothstep(-.18,.54,k);
     float sheen=smoothstep(0.,1.e-12,t2)*light*smoothstep(.04,.44,facing);
-    c*=(.55+.33*light)*(.91+.074*wave+.15*fibre);
-    c+=sheen*(band*vec3(.145,.16,.205)+edgeLight*vec3(.084,.05,.042))*(.92+.18*wave+.47*fibre);
-    c+=vec3(.08,.14,.26)*pow(max(0.,dot(N,normalize(vec3(.08,.38,.82)))),9.);
-    c+=vec3(.21,.092,.057)*smoothstep(.58,.8,k)*max(0.,N.y);
+    c*=(.59+.31*light)*(.91+.074*wave+.17*fibre);
+    c+=sheen*(band*vec3(.29,.194,.113)+edgeLight*vec3(.115,.065,.044))
+      *max(0.,.93+.18*wave+.53*fibre);
+    c+=vec3(.064,.12,.185)*pow(max(0.,dot(N,normalize(vec3(.48,.49,.82)))),10.);
   }
   if(skin) {
     // Warm penumbra around skin and a cooler, thinner secondary bounce.
-    c=mix(c,base*(.39+max(0.,k)*.58),.22);
-    c*=mix(vec3(.87,.86,.9),vec3(1.),smoothstep(-.16,.14,k));
-    c+=base*vec3(.095,.064,.045)*(1.-smoothstep(.02,.42,abs(k-.09)));
-    c+=vec3(.024,.039,.078)*max(0.,N.x);
-    c+=vec3(.021,.017,.022)*smoothstep(.41,.83,k);
+    float wrap=1.-smoothstep(.03,.54,abs(k-.03));
+    c+=occlusion*(base*vec3(.16,.082,.046)*wrap
+      +vec3(.024,.042,.072)*max(0.,N.x)+vec3(.032,.023,.016)*smoothstep(.32,.86,k));
   }
   if(finish==1) {
-    c*=1.-.11*smoothstep(0.,1.,N.y)*step(165.,place.y)*step(place.y,168.);
-    c+=.105*base*smoothstep(.22,.95,N.z)+.031*vec3(.64,.85,1.);
-    c*=.86+.14*smoothstep(.08,.42,N.z);
-    c+=.025*vec3(1.,.66,.44);
-    // Warm bounce at the cheeks, softer transition under the brow.
-    c+=base*vec3(.085,.04,.03)*smoothstep(0.,.86,N.z);
+    float brow=1.-smoothstep(.7,2.1,abs(place.y-166.5));
+    c*=1.-.11*smoothstep(0.,1.,N.y)*brow;
+    c+=occlusion*(vec3(.028,.026,.031)+base*vec3(.14,.11,.08)*smoothstep(.12,.95,N.z));
     c*=.93+.07*smoothstep(159.,164.,place.y);
     // Warm bounce under the tip and across the near wing. Restrict its
     // extent in face UVs so the nose still reads in profile on rotation.
@@ -231,17 +232,18 @@ void main(){
   }
 
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
-  float rim=pow(1.-facing,3.8);
+  float rim=pow(1.-facing,2.6);
   c*=mix(1.,.89,float(finish==3));
-  vec3 edge=vec3(.49,.81,1.)*(pow(max(dot(N,fill),0.),4.)*.88+rim*.46);
-  edge+=vec3(.12,.72,1.)*pow(max(dot(N,back),0.),4.);
-  edge+=vec3(.91,.97,1.)*rim*max(0.,N.y);
-  edge+=vec3(.025,.069,.145)*max(0.,-N.y);
-  edge+=vec3(.74,.37,.21)*pow(max(0.,dot(N,normalize(vec3(.96,.18,-.21)))),6.)*.59;
-  edge+=vec3(.11,.64,1.)*pow(max(0.,dot(N,normalize(vec3(-.95,.28,-.38)))),5.)*.74;
-  // Narrow the blue reflected light on skin. Preserve the atrium and
-  // textile highlights without turning the jaw and calves metallic.
-  c+=edge*(skin?.21+.48*rim:hair?.68+.32*rim:1.);
+  // Separate warm grazing light from cool fill. Keep the two lobes
+  // directional so the silhouette does not acquire a uniform outline.
+  float gold=max(0.,dot(N,sun));
+  float blue=max(0.,dot(N,glass));
+  vec3 edge=vec3(1.,.51,.19)*gold*gold*(.26+.84*rim)
+    +vec3(1.,.86,.58)*rim*smoothstep(.51,.91,gold);
+  edge+=vec3(.19,.66,1.)*blue*blue*(.25+.94*rim);
+  edge+=vec3(.83,.94,1.)*rim*max(0.,N.y)*.55;
+  edge+=vec3(.024,.059,.106)*max(0.,-N.y);
+  c+=edge*(skin?.39+.34*rim:hair?1.12:.94)*occlusion;
   if(finish==8 && place.y<76.){
     float light=smoothstep(-.5,6.5,hem-place.y);
     c*=mix(vec3(.54,.49,.59),vec3(1.),light);
@@ -250,12 +252,11 @@ void main(){
   c*=mix(.67,1.,smoothstep(.4,4.,place.y));
   c*=mix(.65,1.,smoothstep(.02,.16,facing));
   c=mix(c,vec3(.014,.047,.12),.46*(1.-smoothstep(.03,.13,facing)));
-  if(hair)c*=vec3(.8,.83,.93);
   // Roll off bright spots before display clipping to retain sleeve detail.
-  vec3 shoulder=max(c-.77,vec3(0.));
-  c=min(c,vec3(.77))+.29*shoulder/(shoulder+.29);
-  vec3 graded=mix(vec3(dot(c,vec3(.22,.71,.07))),c,skin?.98:1.09);
-  pixel=vec4(graded,1.);
+  c=mix(vec3(dot(c,vec3(.22,.71,.07))),c,skin?.98:1.08);
+  vec3 shoulder=max(c-.76,vec3(0.));
+  c=clamp(c,0.,.76)+.24*shoulder/(shoulder+.24);
+  pixel=vec4(c,1.);
 }`;
 
 export type Lens={x:number;y:number;width:number;height:number;distance:number};

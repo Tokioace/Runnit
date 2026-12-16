@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V285 · 3D-Modelle und Browserprüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V286 · Licht, Gesicht und Bodenkontakt · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V285
+## Aktueller Prüfstand V286
+
+[Gesichter und Spiegelvisiere](review/v286-faces.webp) mit wärmerem Seitenlicht und kühlem Reflex vom Glasdach. [Beim Replay](review/v286-contact.webp) liegen die beiden Schuhschatten am projizierten Aufsetzpunkt. Die Bewegung folgt weiter dem relativen Laufverlauf. Bei WebGL-Verlust bleibt die Vektoransicht mit derselben Zeit verfügbar. Beide Vergleiche zeigen links den vorherigen Renderer und rechts V286.
+
+## V285
 
 [Die beiden statischen Runner](runner-3d.md) werden mit Geometrie, Farben und Bekleidung aus dem Creator exportiert. Beide Dateien wurden in Blender 4.3.2 eingelesen. Für Unreal Engine 5 und iOS liegt noch kein Laufnachweis vor. Die Kontoprüfung nach dem Archivwechsel wartet auf die im Browser tatsächlich aktive Distanz.
 

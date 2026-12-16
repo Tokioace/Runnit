@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V285
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V286
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V286 [Gesichter und Bodenkontakt](docs/street-qa.md#gesichter-und-bodenkontakt-ab-v286). Originale Runner im regulären Offline-Build vor und nach den Änderungen geprüft. Unreal-Import und Messungen auf dem Telefon bleiben offen.
 - V285 [3D-Modelle und UE5](docs/runner-3d.md). Zwei statische Creator-Exporte in Blender geprüft. Keine Engine im iOS-Paket. [Unsignierten V284-Lauf](https://github.com/Tokioace/Runnit/actions/runs/49877888668) prüfen. Die Browserprüfung für den Wechsel auf 50 m wartet jetzt auf den gerenderten Zustand.
 - V284 [Archiv und Referenzmessungen](docs/street-qa.md#archiv-und-referenzmessungen-ab-v284). V283 bei `37914b3c` mit sechs erfolgreichen PR-Prüfungen. Neuester Gestaltungsauftrag des Eigentümers ist die Qualität der Runner-Bildvorlagen für das echte Modell und die Prüfung von Unreal Engine 5 für mobile 3D-Szenen. Keine zusätzliche App oder Kosten. Engine- und Gerätenachweise gesondert führen.
 - V283 [Outfits im Replay](docs/street-qa.md#outfits-im-replay-ab-v283). [Bildvergleich](docs/review/v283-replay.webp) aus zwei regulären Testkonten. [V280](https://github.com/Tokioace/Runnit/actions/runs/49872824416) hatte keinen verfügbaren macOS-Runner. Unsignierte Simulatorprüfung mit der neuen Datenschutzprüfung nachholen.

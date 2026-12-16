@@ -931,3 +931,11 @@ Die [Anleitung zur Modellübertragung](runner-3d.md) benennt Größen, Materialz
 Im [GitHub-Browserlauf V284](https://github.com/Tokioace/Runnit/actions/runs/49877802249) war unmittelbar nach dem Tippen auf 50 m noch der vorherige 60-m-Knopf ausgewählt. Jetzt wartet der Test auf die aktive Auswahl über den konkreten Knopfnamen und `aria-pressed`. Anschließend prüft er weiter die eindeutige Auswahl sowie Kartenlink, Sprintlink und unveränderte Home-Präferenz. Der erneute lokale Ablauf mit `qa-account-history.mjs` bestand.
 
 V285 lokal mit 2.184 Tests in 376 Dateien, beiden Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierten API-Tests geprüft. Nach dem ersten Import wurde der Spiegel des Visiers angepasst. Die Akzentfarbe des Trikots ist im Shader nur ein Wahlschalter. Der GLB-Export bildet den blauen beziehungsweise pinken Himmel jetzt als statischen Verlauf ab. Die fünf Exporttests und beide Blender-Importe danach erneut ausgeführt.
+
+## Gesichter und Bodenkontakt ab V286
+
+[Studio](review/v286-faces.webp) je Modell links V284 und rechts V286. `STREET_QA_STUDIO_FACE=1 STREET_QA_STUDIO_TURN=1` prüft im regulären Browserablauf mit `qa-account-studio.mjs` beide Gesichtsansichten mit und ohne Visier, sehr dunkle Haut und hellen Stoff. Beim bloßen Anprobieren bleiben lokaler und serverseitiger Speicher unverändert. Haarlicht und Kontur folgen der Oberfläche. Die Kataloge und die Fotoillustrationen sind kein Ersatz für diese Prüfung.
+
+[Replay beim halben 60-m-Duell](review/v286-contact.webp) mit zwei lokalen Testkonten. Beide Schuhschatten ändern Position, Deckkraft und Ausdehnung über die Schritthöhe. Bei Bedarf wird das gesamte Skelett in der Darstellung angehoben. Die Messdaten bleiben unverändert. Die optionale WebGL-Probe aus V283 prüft auf 320 und 390 Pixel Breite identische Projektionsflächen für Schatten und Läufer. Nach erzwungenem Kontextverlust müssen die Schatten verschwinden und die Vektorfigur an derselben Zeit stehen.
+
+Lokal 2.184 Tests in 376 Dateien, zwei Builds, TypeScript, 46 iOS-Projektprüfungen und 10 paketierte API-Tests bestanden. Nach unabhängiger Prüfung kam ein zusätzlicher Test für die tatsächlichen Schuhvertices an 201 Positionen je Distanz und Fuß hinzu. Alle 15 Tests in `streetIntroKit.test.mjs` bestanden. Reale Gerätebildrate, Wärmeentwicklung und Energieverbrauch sind nicht beurteilt.

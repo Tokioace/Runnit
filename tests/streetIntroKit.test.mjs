@@ -237,8 +237,15 @@ test('expanded replay paints each Creator top once and releases its texture on c
     assert.equal(printed,top!=null)
     assert.equal(deleted.length,top==null?1:0)
     assert.equal(tile.width*tile.height,1)
-    replay.paint(0,100)
-    replay.paint(50,100)
+    const start=replay.paint(0,100)
+    const middle=replay.paint(50,100)
+    assert.equal(start.length,3)
+    assert.notDeepEqual(start,middle)
+    assert.deepEqual(replay.paint(0,100),start,'seeking must reproduce the same contact shadows')
+    for(const layer of [...start,...middle]){
+      assert.ok(Object.values(layer).every(Number.isFinite))
+      assert.ok(layer.width>0&&layer.height>0&&layer.opacity>0&&layer.opacity<=1)
+    }
     assert.equal(uploads,1)
     assert.deepEqual(allocations,[[6,128,128,1]])
     replay.close()
@@ -269,4 +276,38 @@ test('stadium runners share the selected head and hair mesh on both lanes',()=>{
     }
     assert.equal(variants.size,choices[field].length)
   }
+})
+
+test('actual shoe vertices stay above the replay track during launch, flight, support and finish',()=>{
+  let joints
+  const feet=new Map([[19,[]],[24,[]]])
+  const gl=new Proxy({
+    createProgram:()=>({}),createShader:()=>({}),getProgramParameter:()=>true,createBuffer:()=>({}),
+    bufferData(_target,array){
+      if(!(array instanceof Float32Array))return
+      for(let i=0;i<array.length;i+=10)feet.get(Math.floor(array[i+9]))?.push([array[i],array[i+1]])
+    },
+    uniform4fv(_key,values){joints=values}
+  },{get:(target,key)=>target[key]??(()=>{})})
+  const canvas={width:448,height:448,getContext:()=>gl,ownerDocument:{createElement:()=>({getContext:()=>null})}}
+  const replay=openReplayTrack(canvas,initialLook)
+  for(const [bone,points] of feet){
+    assert.ok(points.length>10)
+    let support=false,flight=false
+    for(const distance of [50,60,75,100]){
+      for(let sample=0;sample<=200;sample++){
+        const metres=sample===200?distance:sample/10
+        const layers=replay.paint(metres,distance)
+        const pitch=joints[4*bone+3],c=Math.cos(pitch),s=Math.sin(pitch)
+        let clearance=Infinity
+        for(const [x,y] of points)clearance=Math.min(clearance,joints[4*bone+1]+x*s+y*c)
+        assert.ok(clearance>=-1e-4,'foot '+bone+' at '+metres)
+        const shadow=layers[bone===19?1:2]
+        if(clearance<1){support=true;assert.ok(shadow.opacity>.9)}
+        if(clearance>70){flight=true;assert.ok(shadow.opacity<.1)}
+      }
+    }
+    assert.ok(support&&flight)
+  }
+  replay.close()
 })

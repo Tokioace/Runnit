@@ -2,15 +2,26 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { openReplayTrack } from './introTrack'
 import type { Look } from './settings'
 
+type ReplayScene=NonNullable<ReturnType<typeof openReplayTrack>>
+
+function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number){
+  scene.paint(m,distance).forEach(({x,y,angle,width,height,opacity},index)=>{
+    const shadow=ground.children[index] as HTMLElement
+    shadow.style.transform=`translate(${x*100}%,${y*100}%) rotate(${angle}rad) scale(${width},${height})`
+    shadow.style.opacity=String(opacity)
+  })
+}
+
 // The vector rig is always ready underneath. Only an explicitly enlarged
 // sprint gets a context. No independent animation clock or GPU readback.
 export default function ReplayRunner({look,m,distance}:{look:Look,m:number,distance:number}){
   const canvas=useRef<HTMLCanvasElement>(null)
-  const scene=useRef<ReturnType<typeof openReplayTrack>>(null)
+  const ground=useRef<HTMLDivElement>(null)
+  const scene=useRef<ReplayScene|null>(null)
   const position=useRef(m)
   useLayoutEffect(()=>{
     position.current=m
-    scene.current?.paint(m,distance)
+    if(scene.current)paint(scene.current,ground.current!,m,distance)
   },[m,distance])
   useEffect(()=>{
     const node=canvas.current!
@@ -37,7 +48,7 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
         const current=openReplayTrack(node,look)
         if(!current)return
         scene.current=current
-        current.paint(position.current,distance)
+        paint(current,ground.current!,position.current,distance)
         node.dataset.live='true'
       }catch{retire()}
     }
@@ -54,5 +65,8 @@ export default function ReplayRunner({look,m,distance}:{look:Look,m:number,dista
       retire()
     }
   },[look,distance])
-  return <canvas className="st-replay-runner" ref={canvas} aria-hidden/>
+  return <>
+    <div className="st-replay-ground" ref={ground} aria-hidden><i/><i/><i/></div>
+    <canvas className="st-replay-runner" ref={canvas} aria-hidden/>
+  </>
 }

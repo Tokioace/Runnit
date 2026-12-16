@@ -1300,6 +1300,18 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
   // and camera, so pausing or seeking does not advance another clock.
   const paintReplay=(meters:number,total:number)=>{
     const phase=pose(joints,twist,1,meters/7,3,0,meters);
+    // The film rig estimates reach. In close-up, include the two outsole
+    // rings and the low edges of the flex grooves as the shoe rolls over.
+    function sole(bone:number){
+      const j=4*bone, pitch=joints[j+3], c=Math.cos(pitch), s=Math.sin(pitch);
+      const clearance=joints[j+1]+Math.min(
+        (s<0?39:-11)*s-15.9*c, (s<0?45:-15)*s-11*c, (s<0?35.61:-6.61)*s-16*c);
+      return {j,clearance,c,s,yaw:twist[bone*2]};
+    }
+    const near=sole(19),far=sole(24);
+    const floor=Math.min(near.clearance,far.clearance);
+    // Lift the whole skeleton together. Preserve flight and limb lengths.
+    if(floor<0)for(let bone=14;bone<27;bone++)joints[4*bone+1]-=floor;
     gl.uniform2fv(angles,twist);
     gl.uniform3f(cadence,0,phase,0);
     const launch=1-easeBetween(meters,0,5);
@@ -1312,7 +1324,8 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     const right=unit(cross(f,[0,1,0])),up=cross(right,f);
     gl.uniform3fv(eye,here);
     gl.uniformMatrix3fv(camera,false,[right[0],up[0],f[0],right[1],up[1],f[1],right[2],up[2],f[2]]);
-    gl.uniform2f(focal,2.88,2.88);
+    const focus=2.88;
+    gl.uniform2f(focal,focus,focus);
     gl.uniform4fv(bones,joints);
     // Use the close-up materials but never trigger the film's winner pose.
     gl.uniform1f(take,5);
@@ -1321,6 +1334,32 @@ export function openTrack(canvas:HTMLCanvasElement,look:Look,ghost=false,opponen
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(pass,2);
     gl.drawElements(gl.TRIANGLES,trailStart,gl.UNSIGNED_SHORT,0);
+
+    // Project the shadow centres onto the track with this frame's camera.
+    // Coordinates are fractions of the square canvas, relative to its centre.
+    function ground(x:number,z:number){
+      const dot=(axis:Vector)=>(x-here[0])*axis[0]-here[1]*axis[1]+(z-here[2])*axis[2];
+      const scale=.5*focus/dot(f);
+      return {x:dot(right)*scale,y:-dot(up)*scale,scale};
+    }
+    function contact({j,clearance,c,s,yaw}:ReturnType<typeof sole>){
+      const height=clearance-Math.min(0,floor);
+      const air=easeBetween(height,0,63);
+      // Move the pressure centre towards the toe on push-off. Gradually
+      // replace the narrow contact patch with a softer airborne shadow.
+      const offset=(14+22*easeBetween(-s,0,.7))*c+16*s;
+      const x=joints[j]+offset*Math.cos(yaw)-height*.18, z=joints[j+2]-offset*Math.sin(yaw);
+      const p=ground(x,z),front=ground(x+24,z);
+      const angle=Math.atan2(front.y-p.y,front.x-p.x);
+      const width=(25+42*Math.abs(c)+25*air)*p.scale;
+      return {...p,angle,width,height:(15+23*air)*p.scale,opacity:.94-.87*air};
+    }
+    const body=ground(joints[56]-16,joints[58]);
+    const flight=easeBetween(floor,0,57);
+    return [
+      {...body,angle:0,width:(255+45*flight)*body.scale,height:41*body.scale,opacity:.65-.23*flight},
+      contact(near),contact(far)
+    ];
   };
   return {paint,paintGhost,paintReplay,close(){
     gl.deleteBuffer(data);

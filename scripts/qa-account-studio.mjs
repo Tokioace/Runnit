@@ -308,6 +308,34 @@ try {
   await backup.getByText('Noch kein Look im Konto.',{exact:true}).waitFor()
   await button('Sicherung schließen').click()
   assert.deepEqual(await deviceLook(),look)
+  if(process.env.STREET_QA_STUDIO_FACE==='1'){
+    // All changes are previews on synthetic accounts, never a new saved look.
+    const saveFrame=async name=>{
+      await page.evaluate(settleStudioImages)
+      await page.screenshot({path:resolve(output,name+'.png'),animations:'disabled',timeout:20000})
+    }
+    const category=name=>page.locator('.kit-options').getByRole('button',{name,exact:true})
+    for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
+      await button(label).click()
+      await category('Gesicht').click()
+      const optics=button('Brille in der Vorschau')
+      if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
+      await saveFrame(prefix+'-face')
+      await optics.click()
+      await saveFrame(prefix+'-visor')
+      await optics.click()
+    }
+    await button('Hautton').click()
+    await page.locator('.kit-samples[data-section="skin"] button').last().click()
+    await saveFrame('deep-skin')
+    await category('Farben').click()
+    await button('Stofffarbe').click()
+    await page.locator('.kit-samples[data-section="fabric"] button').nth(1).click()
+    await category('Körper').click()
+    await saveFrame('light-fabric')
+    assert.deepEqual(await deviceLook(),look)
+    assert.equal(writes,2)
+  }
   await context.close()
   assert.deepEqual(errors,[])
   console.log('Coach, local look, private backup, preview, account isolation and metadata-preserving deletion ok')
