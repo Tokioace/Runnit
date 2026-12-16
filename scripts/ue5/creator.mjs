@@ -109,11 +109,14 @@ export function creatorGeometry(look,stance='idle') {
     // converting to linear COLOR_0. Atlas texels carry their own colour.
     const fade = finish === 11
       ? smoothstep(.62, 1, t) * (.32 + .36 * (1 - smoothstep(1.67, 1.74, v[p + 1]))) : 0;
+    // Keep the finger and cuff contact carried by the arm vertices.
+    // The direction-dependent window light remains a Studio effect.
+    const contact = v[p + 11] === 56 ? 1 - v[p + 7] + v[p + 8] : 1;
     for (let k = 0; k < 3; k++) {
       positions[dest * 3 + k] = v[p + k];
       normals[dest * 3 + k] = v[p + 3 + k] / length;
       const dye = finish===5 ? visorColor(look.accent===3, t, k) : red < 0 ? dyes[(-red - 1) * 3 + k] : v[p + 6 + k];
-      colors[dest * 3 + k] = rect ? 1 : linear(dye + fade * (dyes[6 + k] - dye));
+      colors[dest * 3 + k] = rect ? 1 : linear(clamp(contact * (dye + fade * (dyes[6 + k] - dye))));
     }
   }
   const groups = [];

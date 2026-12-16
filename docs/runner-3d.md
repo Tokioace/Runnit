@@ -36,7 +36,9 @@ blender --background --factory-startup --python-exit-code 1 \
   --python scripts/ue5/check-replay.py -- /tmp/runnit-creator-glb/SK_Runnit_*.glb
 ```
 
-Blender 4.3.2 importierte 4.579 Punkte für Track und 7.303 für Split. An allen 31 Stützstellen wurden die verformten Punkte im Weltkoordinatensystem überprüft. Beide Füße haben jeweils eine eigene Stützphase, es gibt eine gemeinsame Flugphase und die Schleife schließt mit weniger als 0,1 mm Abweichung. Bei einer zusätzlichen rechnerischen Stichprobe mit 16 Unterteilungen je Intervall sank die Track-Sohle zwischen den Stützstellen 3 und 4 um bis zu rund 0,9 mm unter die Ebene. Nach einer Umrechnung auf andere Bildraten oder Kompression erneut messen. [Kontrollbilder aus Blender](review/v288-stride.webp).
+V299 aus dem Browserlauf 49918958395 in Blender 4.3.2. Alle vier statischen Dateien enthielten UVs und endliche Koordinaten. Die kompakten Replay-Modelle bestanden 31 Posen mit 96 Knochen und 5.628 Punkten bei Track sowie 106 Knochen und 9.658 Punkten bei Split. V300 überträgt zusätzlich die Finger- und Ärmelverschattung auf den statischen Export. Die Prüfung im UE5-Editor und auf dem Gerät bleibt offen.
+
+Im früheren Vergleich importierte Blender 4.3.2 4.579 Punkte für Track und 7.303 für Split. An allen 31 Stützstellen wurden die verformten Punkte im Weltkoordinatensystem überprüft. Beide Füße haben jeweils eine eigene Stützphase, es gibt eine gemeinsame Flugphase und die Schleife schließt mit weniger als 0,1 mm Abweichung. Bei einer zusätzlichen rechnerischen Stichprobe mit 16 Unterteilungen je Intervall sank die Track-Sohle zwischen den Stützstellen 3 und 4 um bis zu rund 0,9 mm unter die Ebene. Nach einer Umrechnung auf andere Bildraten oder Kompression erneut messen. [Kontrollbilder aus Blender](review/v288-stride.webp).
 
 ## Nächster Vergleich mit der Bildvorlage
 

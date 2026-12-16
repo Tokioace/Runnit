@@ -108,7 +108,21 @@ export type Stance='idle'|'welcome';
 export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):Model {
   // The replay supplies its own neck, head pose and moving tail joint.
   const sprint=stance==='sprint'&&sample==='face';
-  const vertices:number[]=[], indices:number[]=[];
+  // Only this build owns the work buffers. Smaller initial allocations
+  // keep a single catalogue tile well below the full athlete budget.
+  const budget=65535;
+  let capacity=sample?({face:24576,top:8192,legs:6144,shoes:5120})[sample]:budget;
+  let vertices=new Float32Array(capacity*stride),indices=new Uint16Array(capacity*6);
+  let vertexCount=0,indexCount=0;
+  function reserve(count:number){
+    if(count>budget)throw Error('Vertex budget');
+    capacity=Math.min(budget,Math.max(count,capacity*2));
+    const v=new Float32Array(capacity*stride),t=new Uint16Array(capacity*6);
+    v.set(vertices.subarray(0,vertexCount*stride));
+    t.set(indices.subarray(0,indexCount));
+    vertices=v;
+    indices=t;
+  }
   const femme=kit.model===1;
   const size=[.91,1,1.11][kit.build], breadth=size*(femme?.884:1.08);
   const fit=1+(size-1)*.52, shoulder=fit*(femme?.83:1.035);
@@ -120,8 +134,16 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   let shoe:Model['shoe'];
   let opticsCount=0;
   function pack(){
-    if(vertices.length/stride>65535)throw Error('Vertex budget');
-    return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices),shoe,opticsCount};
+    // Move the eyewear prefix during the final copy. The remaining
+    // offsets, including the inspection range of the right shoe, stay put.
+    const triangles=new Uint16Array(indexCount);
+    if(opticsCount){
+      const end=eyewearStart+opticsCount;
+      triangles.set(indices.subarray(eyewearStart,end));
+      triangles.set(indices.subarray(0,eyewearStart),opticsCount);
+      triangles.set(indices.subarray(end,indexCount),end);
+    }else triangles.set(indices.subarray(0,indexCount));
+    return {vertices:vertices.slice(0,vertexCount*stride),indices:triangles,shoe,opticsCount};
   }
   // The catalogue visits the same pattern definitions but only tessellates
   // the requested garment. Keep the athlete and every unrelated part out.
@@ -139,15 +161,23 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
         n=Math.min(n,Math.max(4,Math.ceil(n*.55)));
       }else if(m>24)m=Math.ceil(m*.75);
     }
-    const start=vertices.length/stride, width=m+1;
+    // Each (m+1) by (n+1) grid needs exactly 6*m*n indices. Checking
+    // the vertex capacity before the first write also bounds the indices.
+    const start=vertexCount,width=m+1,end=start+width*(n+1);
+    if(end>capacity)reserve(end);
+    const v=vertices,t=indices;
+    let cursor=start*stride,triangle=indexCount;
     const hex=typeof color==="string"?parseInt(color.slice(1),16):0;
     const r=typeof color==="number"?color:(hex>>16)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
     // Save the distance to the actual hairline in the face's unused red
     // channel. Compute one height per column, before the head pose and jaw lift.
     const roots=finish===face?Array.from({length:width},(_,j)=>
       168.5+11.35*cos(.01+.982*hairline(limit*(2*j/m-1)))):undefined;
+    // Turn the seam towards the inner arm. The palm-up gesture also
+    // rotates the upper sleeve, so its transfer needs its own angle.
+    const shift=finish===sleeve&&hoodie?(pose(fn(0,.5))[0]<0?(greet?.31:-.92):.92):0;
     const points:Point[]=[];
-    for(let i=0;i<=n;i++)for(let j=0;j<=m;j++)points.push(pose(fn(limit*(2*j/m-1),i/n)));
+    for(let i=0;i<=n;i++)for(let j=0;j<=m;j++)points.push(pose(fn(limit*(2*j/m-1)+shift,i/n)));
     const legPanel=(jog||shorts)&&finish===trouser;
     const side=points[0][0]>1.5?1:-1;
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
@@ -173,9 +203,17 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
         lipU-=(tex-.5)*.104*band;
         lipV-=(lipV-.76)*.15*band;
       }
-      vertices.push(x,y,z,folded?0:nx,folded?0:ny,folded?Math.sign(z):nz,red,shade,b,lipU,lipV,finish+joint*16);
-      if(i && j)indices.push(at-width-1,at-1,at-width,at-width,at-1,at);
+      v[cursor++]=x;v[cursor++]=y;v[cursor++]=z;
+      v[cursor++]=folded?0:nx;v[cursor++]=folded?0:ny;v[cursor++]=folded?Math.sign(z):nz;
+      v[cursor++]=red;v[cursor++]=shade;v[cursor++]=b;
+      v[cursor++]=lipU;v[cursor++]=lipV;v[cursor++]=finish+joint*16;
+      if(i&&j){
+        t[triangle++]=at-width-1;t[triangle++]=at-1;t[triangle++]=at-width;
+        t[triangle++]=at-width;t[triangle++]=at-1;t[triangle++]=at;
+      }
     }
+    vertexCount=end;
+    indexCount=triangle;
   }
   function cut(rows:Ring[],color:Colour,finish=0,m=18,n=12,transform?:Shape){
     surface(pattern(rows,transform),color,finish,m,n);
@@ -670,7 +708,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     }
   }
   joint=2;
-  const eyewearStart=indices.length;
+  const eyewearStart=indexCount;
   if(kit.accessory===5){
     for(const s of [-1,1]){
       const lens=(a:number,v:number):Point=>{
@@ -711,8 +749,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
   if(!sample&&(kit.accessory===0||kit.accessory===5)){
     // The face camera skips just this index prefix. The shoe remains
     // the final contiguous range and the full look still takes one draw.
-    opticsCount=indices.length-eyewearStart;
-    indices.unshift(...indices.splice(eyewearStart));
+    opticsCount=indexCount-eyewearStart;
   }
   if(sprint)return pack();
   joint=1;
@@ -980,7 +1017,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     };
     if(!jacket){
       const light:number[]=[];
-      const start=vertices.length;
+      const start=vertexCount*stride;
       cut([[145.4,.11,.11],[144.3,4,4.2],[141,5.75,6.42],[137,6.61,7.23],[134,6.03,7],
         [131,5.04,5.93],[126,5.42,6.66],[121,4.98,5.4],[117,3.68,4.24],[114,4.01,4.35],
         [109,4.28,4.74],[104,4.02,4.31],[94,2.66,3.21],[91,2.63,3.09]],skin,dermis,24,greet?38:28,([x,y,z],a)=>{
@@ -1286,7 +1323,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
     if(!sample)surface((u,v)=>[u*10.4,.05,6.1+(v-.5)*38],ink,ground,1,1,1);
     // Inspect the actual shoe on the right foot, excluding the contact
     // shadow. Remember its centre of rotation and the index range only.
-    const first=indices.length;
+    const first=indexCount;
     const toe:Shape=([x,y,z])=>[x*(1+.08*sin(z*.3)),y+Math.max(0,z-13)*.24,z];
     cut([[height,5.84,14.4,0,6],[1.39,6.2,14.53,0,6],[.51,6,14.41,0,6],[.22,.1,.1,0,6]],ink,0,28,8,toe);
     cut([[height+.3,5.81,14.09,0,6],[height-.31,6.12,14.69,0,6],[1.46,6.12,14.71,0,6]],trail?base:air?trim:ice,0,28,6,toe);
@@ -1342,7 +1379,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'='idle'):
       strand([r*4.12,height+.37,-4],[r*5.61,height+3.16,4.42],.55,ice,0,[r*.74,.52,.62],.22);
       strand([r*4.33,height+4,-5.27],[r*4.86,height+1.24,13.2],.54,trim,0,[r*1.69,.06,.02],.22);
     }
-    if(!sample&&s>0)shoe={first,count:indices.length-first,center:pose([0,0,6])};
+    if(!sample&&s>0)shoe={first,count:indexCount-first,center:pose([0,0,6])};
   }
   return pack();
 }

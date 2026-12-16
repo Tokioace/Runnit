@@ -137,20 +137,20 @@ void main(){
   bool gloss=finish==5||finish==6;
   bool hair=finish==7;
   // The left windows are sunlit. The opposite bank reflects the blue room.
-  vec3 key=normalize(vec3(-.89,.78,.86));
-  vec3 sun=normalize(vec3(-.84,.56,-.38));
+  vec3 key=normalize(vec3(-.82,.9,.74));
+  vec3 sun=normalize(vec3(-.83,.53,-.3));
   vec3 glass=normalize(vec3(.93,.23,-.27));
   float k=dot(N,key);
   float skylight=.5+.5*N.y;
   float diffuse=.64*max(k,0.)+.21*smoothstep(-.26,.39,k);
   vec3 shade=mix(vec3(.16,.18,.26),vec3(.36,.44,.55),skylight);
-  if(skin)shade=mix(vec3(.30,.19,.19),vec3(.47,.35,.34),skylight);
+  if(skin)shade=mix(vec3(.22,.108,.095),vec3(.41,.27,.21),skylight);
   float occlusion=1.;
   if(finish==8){
     // Keep the contact under the jaw local to the neck. A horizontal
     // cut at shoulder height leaves a hard stripe on sleeveless outfits.
     float jaw=154.6+.42*(7.-place.z);
-    float neck=.25+.47*smoothstep(-1.1,5.9,jaw-place.y);
+    float neck=.23+.454*smoothstep(-1.1,5.9,jaw-place.y);
     neck+=.15*(1.-smoothstep(.1,.45,dot(base,vec3(.22,.71,.07))));
     neck=mix(neck,.79,smoothstep(160.2,162.8,place.y));
     float inner=1.-smoothstep(6.,12.,abs(place.x));
@@ -170,7 +170,12 @@ void main(){
     occlusion*=1.-.39*smoothstep(14.,21.,abs(place.x))*smoothstep(110.,129.,place.y);
     occlusion*=.76+.24*smoothstep(96.,101.,place.y);
   }
-  if(finish==3)occlusion*=.63+.37*smoothstep(16.,24.,abs(place.x));
+  if(finish==3)occlusion*=.53+.47*smoothstep(16.,24.,abs(place.x));
+  if(finish==8){
+    float sleeve=smoothstep(16.,23.,abs(place.x));
+    float warm=1.-smoothstep(.087,.53,abs(k-.26));
+    base*=1.-.14*sleeve*warm*smoothstep(86.,96.,place.y)*(1.-smoothstep(135.,145.,place.y));
+  }
   if(finish==4)occlusion*=.56+.44*smoothstep(0.,5.,abs(place.y-94.));
   // Warp/weft on close-ups, fading before the texels become subpixel.
   if(finish>=2 && finish<=4){
@@ -336,11 +341,23 @@ void main(){
   edge+=vec3(.024,.059,.106)*max(0.,-N.y);
   if(finish==1){
     float cheek=1.-smoothstep(.11,.39,abs(uv.x-.5));
-    c+=vec3(.098,.059,.035)*cheek*smoothstep(.45,.64,uv.y)*(1.-smoothstep(.67,.92,uv.y));
-    c+=vec3(.12,.081,.062)*pow(max(0.,dot(N,normalize(V+key))),6.)*cheek;
+    c+=vec3(.05,.031,.022)*cheek*smoothstep(.45,.64,uv.y)*(1.-smoothstep(.67,.92,uv.y));
+    c+=vec3(.066,.048,.037)*pow(max(0.,dot(N,normalize(V+key))),6.)*cheek;
   }
-  c+=edge*(skin?.64+.42*rim:hair?.73+.37*rim:finish==11?.35:.94)*occlusion;
+
+  // A warm reflection from the upper windows falls across the left rim.
+  c+=edge*(skin?.58+.37*rim:hair?.73+.37*rim:finish==11?.35:.69)*occlusion;
+  float rake=max(0.,dot(N,normalize(vec3(-1.,.5,.04))));
+  float window=smoothstep(.33,.97,rake);
+  float glow=pow(max(0.,dot(N,normalize(vec3(-1.,.93,-.37)))),7.);
+  c+=vec3(1.,.49,.11)*occlusion*(.39*glow+.26*window*rim);
+  if(skin){
+    c+=vec3(.158,.071,.012)*window*occlusion;
+    c+=vec3(.245,.165,.058)*pow(rake,9.)*occlusion;
+  }
   if(finish==1){
+    float side=abs(uv.x-.5);
+    c*=1.-.18*smoothstep(.13,.36,side)*smoothstep(.44,.73,uv.y);
     // Soften the join to the hair cap and resolve the fine roots only
     // at close range. The small variation stays on the scalp as it turns.
     float strand=uv.x*187.+uv.y*17.*sin(uv.x*14.);
@@ -467,7 +484,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
   if(!program)return null;
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader=gl.createShader(type);
-    if(!shader){dispose();return null;}
+    if(!shader){gl.deleteProgram(program);return null;}
     gl.shaderSource(shader,source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
@@ -485,7 +502,8 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
   const dyes=gl.getUniformLocation(program,'dyes[0]');
   // Comparing "Mein Look" swaps two cuts. Keep their original CPU arrays
   // (at most 7 MiB total), never a second live VAO, texture or GPU buffer.
-  const cuts:{look:Look;model:Model;stance:Stance}[]=[];
+  const budget=7*1024*1024;
+  const cuts:{look:Look;model:Model;stance:Stance;bytes:number}[]=[];
   function liveModel(look:Look,stance:Stance){
     const index=cuts.findIndex(entry=>entry.stance===stance&&sameCut(entry.look,look));
     if(index>=0){
@@ -496,9 +514,11 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     // Drop the oldest arrays before tessellating a third cut.
     if(cuts.length===2)cuts.pop();
     const model=tailor(look,undefined,stance);
-    if(model.vertices.byteLength+model.indices.byteLength<=3584*1024){
-      cuts.unshift({look:{...look},model,stance});
-    }
+    // The two poses have unequal sizes. Let either borrow space from
+    // the other without retaining a third mesh or exceeding the cap.
+    const bytes=model.vertices.byteLength+model.indices.byteLength;
+    if(cuts.length&&cuts[0].bytes+bytes>budget)cuts.pop();
+    if(bytes<=budget)cuts.unshift({look:{...look},model,stance,bytes});
     return model;
   }
   function layer(catalogue=false) {

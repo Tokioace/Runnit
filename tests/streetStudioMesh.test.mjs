@@ -304,3 +304,24 @@ test('coach smile curves preserve the lip centre and keep every UV row monotone'
     assert.ok(columns.length>72&&columns.every(y=>y===1))
   }
 })
+
+test('each studio mesh owns its exact-size buffers across catalogue, sprint and full renders',()=>{
+  const kit={...switchModel(initialLook,1),top:3,legs:4,hair:5,shoes:3};
+  const prior=tailor(kit,undefined,'welcome');
+  const first=prior.vertices.slice();
+  const triangles=prior.indices.slice();
+  for(const [sample,stance] of [[undefined,'idle'],['face','sprint'],['face','idle'],['top'],['legs'],['shoes']]){
+    const {vertices,indices}=tailor(kit,sample,stance);
+    assert.ok(vertices instanceof Float32Array&&indices instanceof Uint16Array);
+    for(const data of [vertices,indices]){
+      assert.equal(data.byteOffset,0);
+      assert.equal(data.byteLength,data.buffer.byteLength);
+      assert.notEqual(data.buffer,prior.vertices.buffer);
+      assert.notEqual(data.buffer,prior.indices.buffer);
+    }
+    assert.ok(indices.length>0&&indices.length%3===0);
+    assert.ok(indices.every(i=>i<vertices.length/stride));
+  }
+  assert.deepEqual(prior.vertices,first);
+  assert.deepEqual(prior.indices,triangles);
+})

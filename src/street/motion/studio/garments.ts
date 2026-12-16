@@ -450,14 +450,11 @@ export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|
         path('M0 149Q119 93 256 193 M0 449H256','#bdcce68f',2);
         ctx.restore();
       }
-      // Draw each outward-facing shoulder mark separately. Mirroring the
-      // complete sleeve panel would reverse the transfer on one arm.
-      for(const x of [174,338]){
-        ctx.save();ctx.translate(x,female?247:282);ctx.scale(1.27,female?2.12:4.13);
-        mark(0,1,1,'#04081a99');
-        mark(0,0,1,print);
-        ctx.restore();
-      }
+      // The mesh orients this one transfer towards each outer shoulder.
+      ctx.save();ctx.translate(256,female?247:282);ctx.scale(1.03,female?1.77:2.75);
+      mark(0,1,1,'#04081a99');
+      mark(0,0,1,print);
+      ctx.restore();
       return;
     }
     for(const side of [-1,1]){

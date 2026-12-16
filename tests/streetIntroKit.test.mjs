@@ -397,3 +397,28 @@ test('the two replay hoodies keep their own sleeve, rib cage and waist even with
     assert.ok(track.waist===0&&split.waist>0)
   }
 })
+
+test('shorts follow the two thighs and the split hem rises only on the outer side in replay',()=>{
+  for(const [legs,tag,depth] of [[1,.5625,53],[3,.4375,39],[6,.6875,67]]){
+    for(const model of [0,1]){
+      const look={...switchModel(initialLook,model),legs,top:3}
+      const {vertices:v}=introKit(look,false,undefined,true)
+      for(const joint of [17,22]){
+        let bottom=0,side=0,count=0
+        for(let i=0;i<v.length;i+=10){
+          if(v[i+9]!==joint+tag)continue
+          const y=v[i+1],z=v[i+2]*(joint===17?1:-1)
+          bottom=Math.min(y,bottom)
+          if(z>14&&Math.abs(v[i])<4)side=Math.min(side,y)
+          count++
+        }
+        assert.ok(count>200)
+        assert.ok(Math.abs(bottom+depth)<2)
+        assert.ok(side<0)
+        assert.equal(side-bottom>4,legs===3)
+      }
+      const ghost=introKit(look,true)
+      assert.equal(ghost.vertices.some((v,i)=>i%10===9&&v%1===tag),false)
+    }
+  }
+})

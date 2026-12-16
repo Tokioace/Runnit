@@ -482,6 +482,14 @@ try {
       }
       await page.setViewportSize({width:320,height:568})
       await saveFrame('coach-'+name+'-turn')
+      // A wide, low viewport used to clip the crown at quarter turn.
+      await page.setViewportSize({width:568,height:320})
+      await canvas.press('Home')
+      await canvas.press('ArrowRight')
+      await canvas.press('ArrowRight')
+      await checkAngle(.61+Math.PI/2)
+      await saveFrame('coach-'+name+'-wide')
+      await page.setViewportSize({width:320,height:568})
       await canvas.press('Home')
       await saveFrame('coach-'+name+'-compact')
       await checkAngle(.61)
@@ -504,6 +512,7 @@ try {
       await button('Nahaufnahme').click()
       await saveFrame('coach-'+name+'-top')
       await category('Gesicht').click()
+      await saveFrame('coach-'+name+'-eyes')
       await button('Brille in der Vorschau').click()
       await page.locator('canvas.kit-canvas:visible').press('ArrowRight')
       await saveFrame('coach-'+name+'-face')

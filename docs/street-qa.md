@@ -995,3 +995,9 @@ V298 lokal 2.224 Tests in 384 Dateien, beide Web-Builds, TypeScript, 46 iOS-Proj
 [V298 im Browser](https://github.com/Tokioace/Runnit/actions/runs/49917660124). Alle sieben Frisuren beider Modelle sowie eigene und fremde Wiederholung bei 320 und 390 Pixeln gesichtet. Katalogkacheln jetzt mit 192 × 240 Pixeln. V299 prüft 49 Drehwinkel bei vier Seitenverhältnissen. Der unabhängige Review fand einen abgeschnittenen Scheitel im Querformat und einen unvollständigen Brustdruck auf Zoes kurzem Hoodie. Beide wurden korrigiert und durch Tests abgesichert.
 
 V299 lokal 2.228 Tests in 384 Dateien, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess. Bei 84 Varianten maximal 65.091 Vertices in der Begrüßung mit Visier, High Braids, Cargo und Air Glide. Kein Nachweis für iPhone-Bildrate oder Gerätebudget.
+
+## Modellwechsel ab V300
+
+[Browserlauf V299](https://github.com/Tokioace/Runnit/actions/runs/49918958395) mit sechs erfolgreichen PR-Prüfungen. V300 ergänzt die Kontrolle im Querformat mit einer Vierteldrehung sowie beide Gesichter ohne Visier. Lokal TypeScript, beide Web-Builds, 2.232 Tests in 384 Dateien, 46 iOS-Projektprüfungen und 10 paketierte API-Prüfungen im Prozess.
+
+Die isolierte Speicherumstellung vor den Änderungen am Ärmel ergab in 200 Vergleichen bitgleiche Ausgaben. Lokaler V299/V300-Vergleich in Node 24.22.3 mit wechselnder Reihenfolge, fünf Aufwärmpaaren und elf Messpaaren für beide Coaches. Median der CPU-Zeit pro Modell bei der Begrüßung 100,67 → 78,07 ms, in Ruhe 65,06 → 39,84 ms und für den Sprintkopf 13,96 → 8,97 ms. Median der Prozessspitze aus je drei frischen Prozessen mit zwölf wechselnden Begrüßungen, Cargo, Air Glide und High Braids 321.064 → 149.804 KiB. Enthält Node und Laufzeitumgebung. Kein GPU-, iPhone- oder Bildratennachweis.

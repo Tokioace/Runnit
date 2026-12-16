@@ -218,3 +218,29 @@ test('the welcoming hand and crown stay within the rotating lens on both models'
     }
   }
 })
+
+test('a refused shader allocation releases only the program created before it',()=>{
+  const program={},released=[]
+  const gl={createProgram:()=>program,createShader:()=>null,deleteProgram:p=>released.push(p)}
+  assert.equal(renderer({getContext:()=>gl}),null)
+  assert.deepEqual(released,[program])
+})
+
+test('two different pose sizes share a single seven MiB cache and evict when necessary',t=>{
+  const {device,uploads}=surface(t)
+  function take(legs,pose){
+    uploads.length=0
+    device.fit({...initialLook,top:3,model:1,face:1,hair:5,shoes:3,legs},pose)
+    assert.equal(uploads.length,2)
+    return {data:uploads[0],size:uploads[0].byteLength+uploads[1].byteLength}
+  }
+  const budget=7*1024*1024
+  const raised=take(3,'welcome')
+  assert.ok(raised.size>budget/2)
+  assert.ok(raised.size+take(3,'idle').size<=budget)
+  assert.equal(take(3,'welcome').data,raised.data)
+  const cargo=take(4,'welcome')
+  assert.ok(cargo.size+take(4,'idle').size>budget)
+  assert.notEqual(take(4,'welcome').data,cargo.data)
+  device.dispose()
+})

@@ -104,7 +104,7 @@ test('both coach exports carry the extended hand in metres and reject unsupporte
   assert.throws(()=>creatorGeometry(initialLook,'welcome'),RangeError)
   assert.throws(()=>creatorGeometry(coachLooks.Zak,'unknown'),RangeError)
   for(const look of Object.values(coachLooks)){
-    const {positions,normals,groups}=creatorGeometry(look,'welcome')
+    const {positions,normals,groups,colors}=creatorGeometry(look,'welcome')
     assert.ok(positions.every(Number.isFinite)&&normals.every(Number.isFinite))
     assert.ok(groups.some(group=>group.name==='Visor'))
     let hand=0
@@ -112,5 +112,7 @@ test('both coach exports carry the extended hand in metres and reject unsupporte
       if(positions[i]<0&&positions[i+1]>1.08&&positions[i+1]<1.35&&positions[i+2]>.41)hand++
     }
     assert.ok(hand>100)
+    const arm=groups.find(group=>group.name==='Skin').indices.filter(i=>positions[3*i+2]>.41)
+    assert.ok(new Set(arm.map(i=>Math.round(colors[3*i]*255))).size>=5)
   }
 })

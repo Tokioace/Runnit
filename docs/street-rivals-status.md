@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V299 · Proportionen und Bewegung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V300 · Gesichter, Licht und Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V299
+## Aktueller Prüfstand V300
+
+[Vergleich der App-Ansichten](review/v299-app.webp), [neues Licht und Schultern](review/v300-welcome.webp) und [Shorts im Lauf](review/v300-shorts.webp). Der Modellaufbau benötigt in der lokalen Vergleichsprobe weniger CPU-Zeit und Speicher. Für Geräteleistung, visuelle Abnahme und TestFlight gelten weiter die getrennten Nachweise.
+
+### V299
 
 [Vorlagen und 3D-Pose](review/v299-welcome.webp), [Laufphasen](review/v299-replay.webp) und [Frisuren im Browser](review/v298-heads.webp). Der kurze und der lange Hoodie haben jetzt eigene Schnitte im Replay. Die Anprobe folgt der Hand, wenn der Runner seitlich gedreht wird. Noch zu prüfen sind die neuen Proportionen in der App und auf kleinen iPhones.
 
