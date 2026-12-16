@@ -74,3 +74,11 @@ Für das Haar wird die Tangente aus den Ableitungen der bereits vorhandenen Auge
 ## V117 und V118 · Galerie und Kiefer
 
 Die neutralen Bilder von Körper, Gesicht, Frisur, Oberteil, Hose und Zubehör folgen dem gewählten Modell. Schuhe ohne Figur bleiben gemeinsam. Die Live-Aufnahme ersetzt das neutrale Bild, sobald sie fertig ist. Für das zweite Modell erzeugt der reguläre Galerieaufruf die 36 Dateien mit dem Präfix `f-`. Mit `STREET_QA_JAW=1` in eyewear beide Grundmodelle bei gleicher Kamera in drei Kopfformen mit und ohne Visier und nach 45° Drehung prüfen. Zusätzlich bei 320 × 504 die freie Kinnkante über dem Umschalter kontrollieren.
+
+## V280 · Hände und Outfitvergleich
+
+Die Handschuhe enden am Fingeransatz. Gedrehte Querschnitte mit unterschiedlichen Längen und Beugewinkeln bilden die einzelnen Finger. Der Daumen liegt seitlich vor der Handfläche. Das schmale zweite Modell erhält unterhalb des Bündchens etwas mehr Abstand zum Oberschenkel.
+
+Die aktive Vorschau hält die letzten zwei Schnitte im Arbeitsspeicher, pro Schnitt höchstens 3,5 MiB für Vertex- und Indexdaten. Die Zuordnung läuft über `sameCut`. Farben und Stoffe wechseln unabhängig davon. Es gibt keinen zusätzlichen Satz WebGL-Puffer. Der Katalog behält seine eigenen verkleinerten Modelle. `dispose()` entfernt die Referenzen.
+
+Für den lokalen Vergleich denselben V280-Test auch in eine isolierte V279-Kopie legen. Mit Node 24 den Befehl `STREET_QA_FIT=1 node --expose-gc --test --test-isolation=none --test-name-pattern='local Creator comparison' tests/streetStudioGeometry.test.mjs` verwenden. Vier Wechsel zum Aufwärmen, danach 30 Wechsel zwischen Locken mit Street Hoodie, Cargo und Air Glide sowie Polar Drift. Bei einer Messung sank der Median der CPU-Zeit für `fit()` von 39,78 auf 0,14 ms und das 90. Perzentil von 82,47 auf 0,24 ms. Zusätzlich belegte ArrayBuffer nach Speicherbereinigung 6.435.984 Byte, nach Abbau 0 Byte gegenüber dem Startwert. Die Grafikaufrufe sind simuliert. Die Werte hängen vom Rechner ab und sagen nichts über die Bildrate, die tatsächliche GPU-Zeit oder den gesamten Speicherverbrauch auf iOS aus.

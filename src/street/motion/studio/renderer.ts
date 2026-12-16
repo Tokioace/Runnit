@@ -1,7 +1,7 @@
 import type { Frame } from '../Runner';
 import type {Look} from '../settings';
 import { changedTiles, paint, tiles } from './garments';
-import { palette, sameCut, stride, tailor, type Sample } from './mesh';
+import { palette, sameCut, stride, tailor, type Model, type Sample } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
 // equipment aligned. Only the wardrobe owns a WebGL context, never a race.
@@ -321,6 +321,24 @@ export function renderer(canvas:HTMLCanvasElement) {
   const pivot=gl.getUniformLocation(program,'pivot');
   const hem=gl.getUniformLocation(program,'hem');
   const dyes=gl.getUniformLocation(program,'dyes[0]');
+  // Comparing "Mein Look" swaps two cuts. Keep their original CPU arrays
+  // (at most 7 MiB total), never a second live VAO, texture or GPU buffer.
+  const cuts:{look:Look;model:Model}[]=[];
+  function liveModel(look:Look){
+    const index=cuts.findIndex(entry=>sameCut(entry.look,look));
+    if(index>=0){
+      const [hit]=cuts.splice(index,1);
+      cuts.unshift(hit);
+      return hit.model;
+    }
+    // Drop the oldest arrays before tessellating a third cut.
+    if(cuts.length===2)cuts.pop();
+    const model=tailor(look);
+    if(model.vertices.byteLength+model.indices.byteLength<=3584*1024){
+      cuts.unshift({look:{...look},model});
+    }
+    return model;
+  }
   function layer(catalogue=false) {
     // Program uniforms are shared by both vertex arrays. Rebind the live
     // palette after a catalogue readback, just like the atlas and hem.
@@ -380,7 +398,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     function upload(look:Look,sample?:Sample){
       edge=hems[look.legs];
       gl.uniform1f(hem,edge);
-      const model=tailor(look,sample);
+      const model=sample?tailor(look,sample):liveModel(look);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
       dye(look,sample);
@@ -508,6 +526,7 @@ export function renderer(canvas:HTMLCanvasElement) {
     }
   }
   function dispose(){
+    cuts.length=0;
     shelf?.dispose();
     live.dispose();
     gl.deleteProgram(program);

@@ -676,25 +676,45 @@ export function tailor(kit:Look, sample?:Sample):Model {
     cut([[97,4.11,4.4],[96.4,4.33,4.59],[92.4,3.7,3.89],[91,3.4,3.76]],ink);
     cut([[94.3,4.13,4.45],[93.5,4.02,4.29]],trim,metallic);
     panel='body';
-    cut([[92,2.92,3.45],[89,3.11,4.48],[86,3.29,4.55],[84,3.27,4.23],[82.8,2.8,4.36]],rubber);
+    // Let the glove clear the thigh at the inward idle extreme on the
+    // narrow frame. The adjustment starts below the wristband.
+    if(femme&&kit.build===0){
+      const wristPose=pose;
+      pose=p=>{
+        const tilt=Math.min(1,Math.max(0,(91-p[1])/4.6));
+        return offset(wristPose(p),[s*tilt,0,tilt]);
+      };
+    }
+    cut([[92,2.92,3.45],[89,3.11,4.48],[86,3.29,4.55],[84,3.27,4.23],[83,2.67,4.14],[82.4,.1,.1]],rubber);
     strand([s*2.88,90,2.1],[s*3.11,85,-2],.54,trim);
     round(s*3.11,87.49,0,.73,3.41,3.12,base);
     strand([s*3.69,89.31,1.88],[s*3.69,85.94,-1.65],.32,ice);
-    for(let i=0;i<4;i++){
-      const dz=3.12-i*2.1;
-      const end=77.01+Math.abs(i-1)*1.14;
-      round(s*1.54,84.31,dz,1.98,2.27,1.39,rubber);
-      strand([s*2.88,86.29,dz],[s*2.23,82.64,dz-.11],.26,i===0?trim:silver);
-      const knuckle:Point=[s*.26,end+2.21,dz-.37];
-      strand([.88*s,84,dz],knuckle,1.12,skin,dermis,[.33*s,0,.02],1.05);
-      strand(knuckle,[-1.67*s,end,dz-.81],1.03,skin,dermis,[s*.25,-.27,0],.84);
-      round(...knuckle,1.07,1.18,1.04,skin,dermis,8,5);
-      round(.64*s,83,dz,1.9,2.16,1.35,ink);
-      round(-1.68*s,end,dz-.81,.91,.87,.90,skin,dermis,8,5);
+    // Tilt each ring with the phalanx so the pads keep their thickness
+    // as the fingers curl inwards. Local X always faces the back of the hand.
+    function digit(rings:[number,number,number,number,number][]){
+      surface((u,v)=>{
+        const [x,y,z,r,flex]=rings[Math.round(v*(rings.length-1))];
+        const side=r*sin(u);
+        return [s*(x+side*cos(flex)),y-side*sin(flex),z+r*cos(u)];
+      },skin,dermis,10,rings.length-1);
     }
-    strand([-1.4*s,88,3.41],[-2.35*s,82,2.76],1.81,skin,dermis,[-.58*s,-1,1.24],1.26);
+    for(let i=0;i<4;i++){
+      const dz=3.12-i*2.1, rise=[.15,0,.24,.79][i];
+      const length=[.95,1,.92,.75][i], radius=[.93,.98,.91,.79][i];
+      const curl=[.69,1,1.13,1.25][i];
+      round(s*1.54,84.31+rise,dz,1.98,2.27,1.28,rubber,0,10,6);
+      strand([s*2.88,86.29+rise,dz],[s*2.23,82.64+rise,dz-.11],.26,i===0?trim:silver);
+      round(.64*s,83+rise,dz,1.8,1.63,1.11,ink,0,10,6);
+      const pad=(down:number,inward:number,r:number,flex:number):[number,number,number,number,number]=>
+        [.84-inward*curl*length,83+rise-down*length,dz+down*(.04-.06*i),radius*r,flex*curl];
+      digit([pad(0,0,1,0),pad(2,.03,.94,.06),pad(3,.19,.99,.25),
+        pad(3.42,.34,.97,.45),pad(4.59,1.04,.84,.59),pad(5.03,1.36,.86,.75),
+        pad(5.78,2.19,.79,.92),pad(6.09,2.61,.69,.97),pad(6.26,2.89,.43,1),pad(6.34,3.04,.01,1)]);
+    }
     round(-1.59*s,86.79,4,1.84,2.54,1.66,ink);
-    round(-2.39*s,81.97,2.74,1.19,1.29,1.18,skin,dermis);
+    digit([[-1.54,86.74,4,1.38,.26],[-2,85.42,4.54,1.31,.29],[-2.44,84.12,5.08,1.18,.27],
+      [-2.68,83.37,5.22,1.21,.19],[-2.78,82.25,5.19,1.08,-.06],[-2.69,81.52,5.07,1.06,-.2],
+      [-2.58,81.09,4.99,.91,-.23],[-2.5,80.8,4.92,.59,-.23],[-2.45,80.63,4.9,.01,-.23]]);
     for(let i=0;i<3;i++)strand([3.11*s,87.43+i*.82,1.4],[3.21*s,86.7+i*.82,-1.7],.18,i===2?trim:silver);
 
     joint=0;

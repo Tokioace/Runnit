@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V279 · Profil, Archiv und Diagnoseexport · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V280 · Creator und Modellwechsel · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V279
+## Aktueller Prüfstand V280
+
+[Creator im Vergleich](review/v280-creator.webp). Die Modellauswahl ist im Hochformat größer. Beide Hände haben einzeln gebeugte Finger und einen abgewinkelten Daumen. Beim Zurückwechseln zwischen zwei Outfits kann der Creator die zuletzt berechneten Modellflächen verwenden. Der zusätzliche Speicher ist begrenzt und wird beim Beenden freigegeben. Die Bewertung am realen iPhone steht aus.
+
+## V279
 
 [Neun Aufnahmen von V276](review/v276-simulator.webp) im unsignierten Simulator zeigen unter anderem die wiederhergestellte Sitzung aus 951 mit 60 m auf Home und 100 m als Vorschlag im Profil. In V279 übernimmt ein Profil ohne aktuellen Lauf die gewählte Distanz. Die Gesamtbilanz der Runner DNA behält frühere Duellsiege. Auf Home und im Profil zählen nur Duelle der jeweils angezeigten Distanz. Der native Diagnoseexport gibt die Sperre auch bei abgewiesener Präsentation wieder frei. UIKit auf dem Gerät bleibt zu prüfen.
 

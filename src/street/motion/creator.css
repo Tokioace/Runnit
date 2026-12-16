@@ -15,6 +15,9 @@
   isolation:isolate;
   --rail:clamp(54px,max(15.2vw,3.15rem),74px);
   --edge:clamp(5px,2.1vw,12px);
+  --studio-title:clamp(18px,5.7vw,30px);
+  /* Clear the title, 46px model switch and its focus ring. */
+  --studio-start:calc(.5rem + 1.32 * var(--studio-title) + 3px + 46px + 8px);
   min-height:max(465px,29rem);
   height:min(850px,calc(100svh - env(safe-area-inset-top,0px) - var(--aero-bottom) - 5.4rem));
   background:
@@ -27,7 +30,7 @@
   padding:0; margin:0; z-index:2;
 }
 .run-atelier header h1 {
-  font:italic 900 clamp(18px,5.7vw,30px)/1.32 var(--aero-font);
+  font:italic 900 var(--studio-title)/1.32 var(--aero-font);
   background:linear-gradient(#fff 25%,#c7e8ff 48%,#74a4d5 50%,white 70%);
   background-clip:text;
   color:transparent;
@@ -189,7 +192,7 @@
 @media (max-height:745px) {
   .run-atelier .kit-tabs:has(button) {position:static;inset:auto}
   .run-atelier .kit-tabs button {margin:0; min-height:44px; padding:4px 10px}
-  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:21%;top:13%}
+  .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:21%}
   .run-atelier .kit-studio:has(.kit-tabs button) .kit-selector {
     background:transparent; border:none;box-shadow:none;
     display:flex; flex-direction:column; align-items:center;
@@ -216,7 +219,6 @@
   .run-atelier .kit-options {background:#001537dd}
   .run-atelier .kit-tabs button {min-width:0}
   .run-atelier .kit-actions {margin-top:5px}
-  .run-atelier .kit-preview {top:11.5%}
   .run-atelier .kit-samples {gap:2px}
   .run-atelier .kit-piece {max-height:54px}
 }
@@ -290,7 +292,7 @@
   border:1px solid #b4eaff;
 }
 .run-atelier .kit-models button {
-  min-height:36px;
+  min-height:44px;
   width:clamp(64px,18vw,82px);
   border-radius:22px;
   font:italic 780 .94rem var(--aero-font);
@@ -309,13 +311,17 @@
   touch-action:pan-y;
 }
 .run-atelier .kit-samples button,.run-atelier .kit-gallery>.kit-glass {flex-shrink:0}
-.run-atelier .kit-preview {top:max(13%,85px)}
+.run-atelier .kit-preview {top:max(13%,var(--studio-start))}
+.run-atelier .kit-studio[data-styling] {--studio-start:85px}
 @media(max-height:745px){
-  .run-atelier .kit-preview, .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {top:73px}
+  .run-atelier .kit-studio {
+    --studio-title:clamp(17px,5vw,24px);
+    --studio-start:calc(4px + 1.32 * var(--studio-title) + 46px + 8px);
+  }
   .run-atelier .kit-gallery {top:51%;max-height:76%}
+  .run-atelier .kit-studio[data-styling] {--studio-start:73px}
   .run-atelier header {top:4px}
   .run-atelier .kit-heading {gap:0}
-  .run-atelier header h1 {font-size:clamp(17px,5vw,24px)}
 }
 @media(max-height:610px){
   .run-atelier .kit-gallery {top:52%;max-height:78%}
@@ -435,10 +441,11 @@
   .run-atelier .kit-selector {inset-inline:calc(var(--edge) + var(--rail) + 2px)}
   .run-atelier .kit-current strong {font-size:clamp(14px,4.2vw,17px)}
   .run-atelier .kit-tabs button {padding-inline:6px}
+  .run-atelier .kit-preview:where([data-frame="body"]) {bottom:max(13.7%,59px)}
   .run-atelier .kit-studio:has(.kit-tabs button) .kit-preview[data-frame="body"] {bottom:26%}
 }
 .run-atelier .kit-fit {
-  position:absolute; z-index:1; top:calc(16% + 24px); left:50%; transform:translateX(-50%);
+  position:absolute; z-index:1; top:max(var(--studio-start),16% + 24px); left:50%; transform:translateX(-50%);
   display:flex; gap:4px; min-height:44px; padding:0 12px; white-space:nowrap;
   border:1px solid #aff6ff; border-radius:24px;
   background:var(--studio-blue); box-shadow:var(--studio-rim);
@@ -446,7 +453,7 @@
 }
 .run-atelier .kit-fit svg { color:var(--aero-lime); }
 @media (max-height:620px) {
-  .run-atelier .kit-fit {top:74px}
+  .run-atelier .kit-fit {top:var(--studio-start)}
 }
 .run-atelier .kit-studio :is(.kit-options,.kit-samples) {
   background:
@@ -500,7 +507,7 @@
   .run-atelier .kit-studio header {grid-row:1;align-items:center;margin-block:0;gap:4px}
   .run-atelier .kit-heading {min-width:0;gap:3px}
   .run-atelier header h1 {font-size:clamp(15px,2.4vw,20px);white-space:nowrap;line-height:1.15}
-  .run-atelier .kit-models button {min-height:44px;width:clamp(62px,10vw,83px)}
+  .run-atelier .kit-models button {width:clamp(62px,10vw,83px)}
   .run-atelier .kit-studio .kit-selector {grid-row:2}
   .run-atelier .kit-tabs span {margin-bottom:2px;font-size:13px}
   .run-atelier .kit-current strong {font-size:clamp(15px,2.2vw,18px)}

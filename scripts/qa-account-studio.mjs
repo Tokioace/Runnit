@@ -88,12 +88,34 @@ try {
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(15000)
   async function capture(scene){
-    for(const [width,height] of [[390,844],[320,568]]){
+    const creator=scene.startsWith('creator')
+    const sizes=[[390,844],[320,568]]
+    if(creator)sizes.push([320,504],[568,320])
+    for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(settleStudioImages)
-      if(scene.startsWith('creator'))await page.locator('canvas.kit-canvas:visible').waitFor()
+      if(creator){
+        await page.locator('canvas.kit-canvas:visible').waitFor()
+        const switches=await page.locator('.kit-models button').evaluateAll(nodes=>nodes.map(el=>{
+          const r=el.getBoundingClientRect()
+          const preview=document.querySelector('.kit-preview').getBoundingClientRect()
+          const hit=[4,r.height/2,r.height-4].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,r.y+y)))
+          return {hit,w:r.width,h:r.height,separate:r.bottom<=preview.top || r.left>=preview.right}
+        }))
+        assert.equal(switches.length,2)
+        assert.ok(switches.every(s=>s.w>=44&&s.h>=44&&s.hit&&s.separate),scene+' '+width+'×'+height+' '+JSON.stringify(switches))
+      }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
-      await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+      const suffix=height===504?'compact':width
+      await page.screenshot({path:resolve(output,scene+'-'+suffix+'.png'),animations:'disabled',timeout:20000})
+      if(creator && width===390){
+        const model=page.locator('canvas.kit-canvas:visible')
+        await model.press('ArrowRight')
+        await page.evaluate(settleStudioImages)
+        await page.screenshot({path:resolve(output,scene+'-turn.png'),animations:'disabled',timeout:20000})
+        await model.press('Home')
+        await page.evaluate(settleStudioImages)
+      }
       assert.deepEqual(errors,[])
     }
     await page.setViewportSize({width:390,height:844})
@@ -178,6 +200,42 @@ try {
   await button('Frau').click()
   await pressed('Frau')
   await capture('creator-second')
+  if(process.env.STREET_QA_STUDIO_TURN==='1'){
+    // Review both idle rigs with the narrow shorts fit on the second model.
+    // Restore the preset before testing the private backup.
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await button('Körper').click()
+    for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
+      await button(label).click()
+      if(label==='Frau'){
+        await button('Schlank').click()
+        await button('Hose').click()
+        await pressed('Race Split')
+        await button('Körper').click()
+      }
+      const model=page.locator('canvas.kit-canvas:visible')
+      await model.press('Home')
+      for(let step=0;step<6;step++){
+        if(step)await model.press('ArrowRight')
+        if(step===2 || step===4)continue
+        await page.evaluate(settleStudioImages)
+        // The studio eases over a maximum of 50 ms per frame, even on a
+        // software rasterizer. Allow at least 15 frames and 700 ms of motion.
+        await page.evaluate(()=>new Promise(resolve=>{
+          const start=performance.now()
+          let frames=0
+          const next=t=>++frames>=15&&t-start>=700?resolve():requestAnimationFrame(next)
+          requestAnimationFrame(next)
+        }))
+        await page.screenshot({path:resolve(output,prefix+'-idle-'+step+'.png'),timeout:20000})
+      }
+    }
+    await button('Athletisch').click()
+    await button('Oberteil').click()
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.locator('canvas.kit-canvas:visible').press('Home')
+    await page.evaluate(settleStudioImages)
+  }
   await button('Look speichern').click()
   await page.reload()
   await page.locator('canvas.kit-canvas:visible').waitFor()

@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V279
+Stand 16.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V280
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V280 [Creator und Modellwechsel](docs/street-qa.md#creator-und-modellwechsel-ab-v280). [Vorher und nachher](docs/review/v280-creator.webp) für beide Modelle. V279 bei `b3ecd944` mit sechs erfolgreichen PR-Prüfungen. Nach dem gemeinsamen Simulatorlauf die 60-m-Auswahl im Profil und den Creator im gleichen Konto prüfen. Native Exportfehler am Gerät und reale Speicherwerte bleiben offen.
 - V279 [Profil und Diagnoseexport](docs/street-qa.md#profil-und-diagnoseexport-ab-v279). [Neun iOS-Aufnahmen](docs/review/v276-simulator.webp) von V276 samt SHA-256 und beiden Berichten geprüft. V278 bei `d12bd4e8` mit sechs erfolgreichen PR-Prüfungen. Nach der Änderung am nativen Teilen erneut unsigniert kompilieren. Den Export auf iPhones mit abgewiesener Präsentation und anschließend erfolgreichem zweiten Versuch prüfen.
 - V278 [Karte und Duellsuche](docs/street-qa.md#karte-und-duellsuche-ab-v278). Alte Kartenlinks behalten die Distanz im Street-Einstieg. Keine automatische Stadt- oder IP-Suche. [Ansichten](docs/review/v278-map.webp) bei leerer Liste. V277 bei `bfa9b386` mit sechs erfolgreichen PR-Prüfungen.
 - V277 [Konto und Zielvergleich](docs/street-qa.md#konto-und-zielvergleich-ab-v277). [Hoch- und Querformat](docs/review/v277-account.webp) am synthetischen Upgrade geprüft. V276 bei `6a58d7cf` mit sechs erfolgreichen PR-Prüfungen. Der separate [unsignierte Simulatorlauf](https://github.com/Tokioace/Runnit/actions/runs/49858240300) zählt erst nach Prüfung der beiden Diagnosepakete als Bildnachweis.
