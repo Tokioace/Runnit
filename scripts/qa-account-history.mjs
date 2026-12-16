@@ -242,6 +242,9 @@ try{
     assert.equal(await page.locator('.aero-dock a[href="/map?distance=60"]').count(),1)
     assert.equal(await archiveDNA.locator('a[href*="distance=75"]').count(),0)
     await formChoices.getByRole('button',{name:'50 m',exact:true}).click()
+    // The URL and active tab update through React Router's transition.
+    // Wait for that specific selection before inspecting the linked actions.
+    await formChoices.getByRole('button',{name:'50 m',exact:true,pressed:true}).waitFor()
     assert.equal(await formChoices.getByRole('button',{pressed:true}).textContent(),'50 m')
     assert.equal(await page.locator('.aero-dock a[href="/map?distance=50"]').count(),1)
     assert.equal(await archiveDNA.locator('a[href="/races?mode=solo&distance=50"]').count(),1)

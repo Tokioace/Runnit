@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V284 · Archiv und Feldtests · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V285 · 3D-Modelle und Browserprüfung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V284
+## Aktueller Prüfstand V285
+
+[Die beiden statischen Runner](runner-3d.md) werden mit Geometrie, Farben und Bekleidung aus dem Creator exportiert. Beide Dateien wurden in Blender 4.3.2 eingelesen. Für Unreal Engine 5 und iOS liegt noch kein Laufnachweis vor. Die Kontoprüfung nach dem Archivwechsel wartet auf die im Browser tatsächlich aktive Distanz.
+
+## V284
 
 [Nach dem historischen Ergebnis in Runner DNA](review/v284-archive.webp). Die aktive Auswahl bleibt bei 60 m. Mehrere lokale Exporte desselben Ghost-Laufs mit identischem Zeitstempel und identischen Web-Messdaten können die Referenzstichprobe nicht mehr vergrößern. Reale U09/U10-Messungen stehen aus.
 

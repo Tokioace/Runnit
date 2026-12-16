@@ -1,0 +1,50 @@
+// Rebuild the two synthetic art-review runners without a server or a real account.
+// Usage: node scripts/ue5/export.mjs <empty directory outside the web bundle>
+import assert from 'node:assert/strict'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { createRequire, stripTypeScriptTypes } from 'node:module'
+import { resolve, join } from 'node:path'
+import { initialLook, switchModel } from '../../src/street/motion/settings.ts'
+import { creatorGeometry } from './creator.mjs'
+import { creatorGLB } from './glb.mjs'
+
+const output=process.argv[2]
+assert.ok(output,'Choose a separate output directory')
+await mkdir(resolve(output),{recursive:true})
+assert.equal((await readdir(output)).length,0,'Choose an empty export directory')
+const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
+const origin='http://127.0.0.1:4173'
+const modules=new Map()
+for(const path of ['/studio/garments.ts','/settings.ts']){
+  const source=await readFile(new URL('../../src/street/motion'+path,import.meta.url),'utf8')
+  modules.set(origin+path,stripTypeScriptTypes(source))
+}
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+try {
+  const page=await browser.newPage({serviceWorkers:'block'})
+  await page.route('**/*',route=>{
+    const url=route.request().url()
+    if(url===origin+'/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>RUNNIT</title>'})
+    if(modules.has(url))return route.fulfill({contentType:'text/javascript',body:modules.get(url)})
+    return route.abort()
+  })
+  await page.goto(origin)
+  for(const [name,look] of [['Track',initialLook],['Split',switchModel(initialLook,1)]]){
+    const base64=await page.evaluate(async look=>{
+      const {paint,tiles}=await import('/studio/garments.ts')
+      const canvas=document.createElement('canvas'),tile=document.createElement('canvas')
+      canvas.width=canvas.height=1024
+      tile.width=tile.height=512
+      const ctx=tile.getContext('2d',{alpha:false}),atlas=canvas.getContext('2d',{alpha:false})
+      for(const [name,[x,y]] of Object.entries(tiles)){
+        paint(ctx,look,undefined,name)
+        atlas.drawImage(tile,x,y)
+      }
+      return canvas.toDataURL('image/png').split(',')[1]
+    },look)
+    const glb=creatorGLB(creatorGeometry(look),Buffer.from(base64,'base64'))
+    const path=join(output,'SM_Runnit_'+name+'.glb')
+    await writeFile(path,glb,{flag:'wx'})
+    console.log(name,glb.length,'bytes')
+  }
+} finally { await browser.close() }
