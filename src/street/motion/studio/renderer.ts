@@ -136,6 +136,50 @@ void main(){
     base*=1.+thread*.085*sin(weave*6.28)*cos(uv.y*220.);
   }
   bool skin=finish==1||finish==8;
+#ifdef ATHLETE
+  skin=skin||finish==13;
+  if(finish==12){
+    vec3 accent=mix(vec3(.04,.91,1.),vec3(1.,.043,.54),uv.y);
+    float x=cloth.x,y=cloth.y,z=cloth.z;
+    base=vec3(.071,.11,.18);
+    float cut=103.+.13*x;
+    float stripe=y-134.-.22*x;
+    if(y>cut){
+      base=mix(vec3(.11,.137,.20),vec3(.14,.20,.28),smoothstep(115.,146.,y));
+      if(x>13.8-.24*abs(y-122.) && x<19.)base*=.67;
+      if(abs(stripe)<1.6)base=accent;
+      if(abs(stripe+3.)<.24)base=vec3(.94,.96,1.);
+      if(x>21.)base*=.52;
+      float seam=x-12.+.22*abs(y-122.);
+      base+=vec3(.065,.067,.077)*(1.-smoothstep(.04,.22,abs(seam)));
+      float fold=sin(.96*y+.16*x+.3*sin(.69*x))+.4*cos(1.54*y-.41*x);
+      base*=1.+.21*fold*(1.-smoothstep(103.,122.,y));
+      // Small white team emblem on the left breast.
+      vec2 badge=(vec2(place.x,y)-vec2(8.,142.))*.56;
+      badge.x-=badge.y*.36;
+      float cap=length(vec2(badge.x-.21,badge.y-.39)*vec2(.81,1.));
+      float leg=abs(badge.x+.67*badge.y-.16);
+      if(z>6.&&abs(badge.x)<1.28&&abs(badge.y)<1.){
+        if((cap<.59&&cap>.21&&badge.x>.11)||(abs(badge.x+.47)<.24)
+        ||(abs(badge.y-.805)<.174&&badge.x>-.99&&badge.x<.19)||
+        (abs(badge.y-.012)<.174&&badge.x>-.47&&badge.x<.23)||(leg<.31&&badge.y<.05))base=vec3(1.);
+      }
+      if(uv.x<2.&&x>21.)base=accent;
+    }else{
+      if(x>15.+(92.-y)*.071)base=accent;
+      if(y>cut-4.)base=vec3(.03,.05,.08);
+      if(y<72.)base=vec3(.035,.048,.076);
+    }
+    if(uv.x<1.1)base=vec3(.071,.09,.147);
+    if(uv.x<.22)base=accent;
+    float meshDensity=abs(sin(11.*place.x)*cos(13.*place.y));
+    base*=1.-.22*meshDensity*(1.-smoothstep(.05,.26,fwidth(place.y)));
+  }
+  if(finish==13){
+    base=mix(vec3(.824,.525,.315),vec3(.664,.362,.193),cloth.r);
+    base=mix(base,texture(atlas,uv*.5,-.45).rgb,cloth.g);
+  }
+#endif
   bool gloss=finish==5||finish==6;
   bool hair=finish==7;
   // The left windows are sunlit. The opposite bank reflects the blue room.
@@ -162,6 +206,14 @@ void main(){
     occlusion*=1.-.33*(1.-smoothstep(1.,11.,abs(place.x)))
       *smoothstep(47.,71.,place.y)*(1.-smoothstep(76.,89.,place.y));
   }
+#ifdef ATHLETE
+  if(finish==13){
+    float h=place.y*mix(1.,1.0588,cloth.r);
+    float neck=smoothstep(145.,151.,h)*(1.-smoothstep(156.,160.,h));
+    occlusion*=1.-neck*.48*smoothstep(-.15,.72,N.z);
+    occlusion*=1.-.47*smoothstep(65.,70.,h)*(1.-smoothstep(70.,74.,h))*(1.-smoothstep(16.,21.,abs(place.x)));
+  }
+#endif
   if(finish==2)occlusion*=.69+.31*smoothstep(0.,7.,abs(place.y-145.));
   if(finish==4)occlusion*=.53+.47*smoothstep(0.,11.,abs(place.x));
   if(finish==1)occlusion*=.64+.36*smoothstep(0.,5.4,175.-place.y);
@@ -335,6 +387,22 @@ void main(){
     c+=base*vec3(.34,.30,.23)*fill*(1.-.67*bounce)*(1.-smoothstep(.15,.47,tone));
   }
 
+#ifdef ATHLETE
+  if(finish==13){
+    // Preserve the portrait in the recessed sockets. A tiny eye reflection
+    // moves with the light while the texture stays fixed to the eyelids.
+    vec2 iris=vec2(abs(uv.x-.5)-.121,uv.y-.492);
+    float orbit=1.-smoothstep(.48,1.,length(iris*vec2(10.,24.)));
+    float cheek=smoothstep(.5,.86,uv.y);
+    float lift=cloth.g*(.24+.39*orbit+.13*cheek);
+    c=mix(c,base*vec3(1.055,1.,.96),lift);
+    float pupil=1.-smoothstep(.019,.027,length(iris));
+    vec2 pin=iris+vec2(.006*sign(uv.x-.5)+.004*N.x,.006);
+    c+=cloth.g*pupil*(.031+vec3(.55,.47,.39)*(1.-smoothstep(.001,.007,length(pin))));
+    float eyeWhite=(1.-smoothstep(.026,.061,abs(iris.x)))*(1.-smoothstep(.007,.018,abs(iris.y)));
+    c+=cloth.g*vec3(.13,.115,.11)*eyeWhite*(1.-pupil)*smoothstep(.12,.52,base.g);
+  }
+#endif
   if(finish==6) c+=pow(max(0.,R.y),6.)*.29;
   float rim=pow(1.-facing,2.3);
   c*=mix(1.,.89,float(finish==3));
@@ -492,7 +560,7 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCatalogue=false,reference?:Model) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl) return null;
   const program=gl.createProgram();
@@ -500,7 +568,8 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader=gl.createShader(type);
     if(!shader){gl.deleteProgram(program);return null;}
-    gl.shaderSource(shader,source);
+    gl.shaderSource(shader,reference&&type===gl.FRAGMENT_SHADER
+      ?source.replace('#version 300 es','#version 300 es\n#define ATHLETE'):source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
     gl.deleteShader(shader);
@@ -595,7 +664,7 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady=false,exportCat
     function upload(look:Look,sample?:Sample,stance:Stance='idle'){
       edge=hems[look.legs];
       gl.uniform1f(hem,edge);
-      const model=sample?tailor(look,sample):liveModel(look,stance);
+      const model=sample?tailor(look,sample):reference??liveModel(look,stance);
       gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.DYNAMIC_DRAW);
       dye(look,sample);

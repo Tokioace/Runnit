@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Shuffle, Layers, Plus, Trash2, X } from 'lucide-react';
+import Athletes from './Athletes';
 import Runner from '../Runner';
 import { choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
 
@@ -25,6 +26,11 @@ function readSlot(userId:string|undefined,id:number):Entry|null {
 
 export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
+  const [preview,show]=useState(false);
+  const launch=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    if(!preview&&dialog.current?.open)launch.current?.focus({preventScroll:true});
+  },[preview]);
   const [items,set]=useState<(Entry|null)[]>([]);
   const [pending,remove]=useState<number>();
   const [status,notify]=useState('');
@@ -42,12 +48,17 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
       onClick={()=>{refresh();remove(undefined);notify('');dialog.current?.showModal();cover(true);}}>
       <Layers size={19}/>Looks
     </button>
-    <dialog ref={dialog} onClose={()=>cover(false)} className="kit-looks aero-glass" aria-label="Meine Looks">
+    <dialog ref={dialog} onClose={()=>{if(!dialog.current?.open){show(false);cover(false);}}}
+      className="kit-looks aero-glass" data-athletes={preview||undefined} aria-label={preview?'Athleten in 3D':'Meine Looks'}>
+      {preview?<Athletes back={()=>show(false)} close={()=>dialog.current?.close()}/>:<>
       <div className="kit-title">
         <h2 className="aero-title">Meine Looks</h2>
         <button className="kit-glass" aria-label="Looks schließen" onClick={()=>dialog.current?.close()}><X/></button>
       </div>
-      <p>Drei Plätze auf diesem Gerät. Tippe auf einen Look zum Anprobieren.</p>
+      <div className="athlete-launch">
+        <p>Drei Plätze auf diesem Gerät.</p>
+        <button ref={launch} type="button" className="kit-glass" onClick={()=>show(true)}>Athleten in 3D</button>
+      </div>
       <div className="kit-slots">
         {items.map((item,index)=>{
           const id=slots[index];
@@ -98,6 +109,7 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
         <button onClick={()=>remove(undefined)}>Nein</button>
         <button onClick={()=>store(pending,true)}>Ja</button>
       </div>:<p role="status">{status||'Dein Profil ändert sich erst mit „Look speichern“.'}</p>}
+      </>}
     </dialog>
   </>;
 }

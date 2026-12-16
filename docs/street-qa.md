@@ -1009,3 +1009,9 @@ V300 (`dffe45a7`) bestand alle sechs GitHub-Läufe einschließlich [Chromium](ht
 ## V302 · Laufexport und bisherige Modelle
 
 Sechs grüne GitHub-Läufe für V301, darunter [Browser und Modellpaket](https://github.com/Tokioace/Runnit/actions/runs/49921791978). Vier statische und zwei animierte Modelle in Blender geladen. Lokal für V302 bestanden TypeScript, iOS-Webpaket, Street-Build, 46 iOS-Prüfungen, zehn API-Fälle und 2.239 Offline-Tests aus 385 Dateien. Der Speichertest prüft zwei unterschiedlich große Modelle zusammen gegen 7 MiB und weiterhin die Verdrängung des zu großen Paares. Nach der Verkleinerung der Hände lag das erste Modell für sich unter 3,5 MiB. Keine Änderung am Speicherlimit.
+
+## V303 · Anatomie und Modellwechsel
+
+V302 bei `0db085c6` bestand sechs GitHub-Läufe einschließlich [Browser und Laufexport](https://github.com/Tokioace/Runnit/actions/runs/49923599207). Blender importierte vier statische und vier bewegliche Modelle aus dem geprüften Artefakt. Zak mit 96 Knochen und 23.941 Punkten sowie Zoe mit 106 Knochen und 24.169 Punkten bestanden jeweils 31 Prüfposen. Dies betrifft weiterhin die bisherigen Sprintfiguren.
+
+V303 lokal mit 2.245 Tests aus 386 Dateien, 46 iOS-Projektprüfungen, zehn paketierten API-Fällen, TypeScript und beiden Web-Builds erfolgreich. Die Modelle sind in der vorbereiteten Webausgabe bytegleich. Die [Anatomieprüfung](athlete-models.md) in Mesa und die Chromium-Aufnahmen werden getrennt bewertet. Noch kein Nachweis für ein physisches iPhone.

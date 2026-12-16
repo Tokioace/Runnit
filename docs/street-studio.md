@@ -164,3 +164,9 @@ Die Auswahl von Zak oder Zoe öffnet im aktiven Studio die Begrüßungshaltung. 
 ## V302 · Bisherige Modelle
 
 Der bisherige Schnitt schließt den Bund an der Hüfte. Weniger Punkte an den Händen, angepasste Spitzen des Undercuts, Neigung am Ohr und Kameraführung beim Drehen. Diese Arbeiten schließen die laufende Runde ab. Das neue visuelle Ziel verlangt eine andere anatomische Grundlage. Nächster Vergleich mit neutraler Vorder- und Seitenansicht der bekleideten Körper.
+
+## V303 · Athleten in 3D
+
+Die [neue Anatomie](athlete-models.md) ist im vorhandenen Studio-Renderer über „Meine Looks“ erreichbar. Der Abruf ist auf die ausgewählte Figur begrenzt und wird beim Wechsel abgebrochen. Ein gemeinsamer Canvas bleibt bis zum Schließen oder bis zu einem erneuten Versuch erhalten. Bei Ausfall des Grafik-Kontexts oder der Texturen steht die Rückkehr in den Creator zur Verfügung. Kamera und Materialwahl werden unabhängig von der eigenen Figur gehalten.
+
+Zu prüfen bleiben die Tiefe der Mundwinkel, die Textur an den Augen, der Übergang vom Nacken in die Schulter, die Distanz der Zöpfe zum Rücken und das Gewicht der Silhouette in Bewegung.

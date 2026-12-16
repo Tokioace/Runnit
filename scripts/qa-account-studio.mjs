@@ -106,6 +106,12 @@ try {
         }
         return uniform.call(this,loc,x,y,z)
       }
+      const elements=proto.drawElements
+      proto.drawElements=function(mode,count,type,offset){
+        const result=elements.call(this,mode,count,type,offset)
+        if(this.canvas.matches('.athlete-scene canvas'))window.athleteDraw={count,offset,model:this.canvas.parentElement.dataset.model}
+        return result
+      }
       const draw=CanvasRenderingContext2D.prototype.drawImage
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
         const result=draw.call(this,image,...args)
@@ -433,6 +439,45 @@ try {
     await button('Look 1 anprobieren').waitFor()
     await button('Looks schließen').click()
     const before=await locker()
+    await button('Meine Looks').click()
+    await button('Athleten in 3D').click()
+    const gallery=page.getByRole('dialog',{name:'Athleten in 3D'})
+    const toggle=label=>gallery.getByRole('button',{name:label,exact:true}).click()
+    for(const name of ['Zak','Zoe']){
+      if(name==='Zoe')await toggle(name)
+      const canvas=gallery.locator('.athlete-scene canvas[aria-label^="'+name+' "]')
+      await canvas.waitFor({state:'visible'})
+      await saveFrame('coach-'+name+'-athlete')
+      await page.waitForFunction(id=>window.athleteDraw?.model===id,name==='Zak'?'0':'1')
+      const complete=await page.evaluate(()=>window.athleteDraw)
+      assert.ok(complete.count>100000&&complete.offset===0)
+      await canvas.press('ArrowRight')
+      await toggle('Porträt')
+      await toggle('Visier')
+      await page.waitForFunction(()=>window.athleteDraw.offset>0)
+      const bare=await page.evaluate(()=>window.athleteDraw)
+      assert.equal(bare.count+bare.offset/2,complete.count)
+      await saveFrame('coach-'+name+'-portrait')
+      await canvas.press('Home')
+      await toggle('Visier')
+      await toggle('Ganzer Körper')
+      await page.waitForFunction(()=>window.athleteDraw.offset===0)
+    }
+    for(const [width,height] of [[320,504],[568,320],[390,844]]){
+      await page.setViewportSize({width,height})
+      await saveFrame('coach-athlete-'+width)
+      const visible=await gallery.evaluate(el=>[...el.querySelectorAll('button,canvas')].every(node=>{
+        const r=node.getBoundingClientRect()
+        return r.width>=43&&r.height>=43&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }))
+      assert.ok(visible,'Athlete controls at '+width)
+    }
+    await gallery.locator('canvas').evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await toggle('Erneut laden')
+    await gallery.locator('canvas').waitFor({state:'visible'})
+    await toggle('Zurück zu Meine Looks')
+    await button('Looks schließen').click()
+    assert.deepEqual(await locker(),before)
     for(const [name,label] of [['Zak','Mann'],['Zoe','Frau']]){
       await button('Meine Looks').click()
       const closet=page.getByRole('dialog',{name:'Meine Looks'})

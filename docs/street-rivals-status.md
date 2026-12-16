@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 16. Dezember 2026 · V302 · Modelle für die Bewegungsprüfung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 16. Dezember 2026 · V303 · Athleten in 3D · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V302
+## Aktueller Prüfstand V303
+
+Der reguläre Creator bietet unter **Meine Looks → Athleten in 3D** zwei drehbare, anatomisch modellierte Körper in festen Laufsets an. [Vergleich](review/v303-anatomy.webp) und [Herkunft der Modelle](athlete-models.md). Beide lassen sich ohne Speichern prüfen. Kleidungstausch und Laufanimation arbeiten weiterhin mit der bisherigen Figur. Die Änderung hat keine TestFlight-Freigabe.
+
+### V302
 
 Die bisherigen Figuren lassen sich mit dem detaillierten Studio-Kopf für die Laufprüfung exportieren. Der Eigentümer bewertet die menschlichen Proportionen weiterhin als unzureichend. Deshalb werden anatomische Referenzmodelle in neutraler Haltung geprüft. Keine visuelle Freigabe.
 

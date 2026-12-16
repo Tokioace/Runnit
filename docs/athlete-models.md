@@ -1,0 +1,36 @@
+# Anatomiestudie für Zak und Zoe
+
+[Vergleich vorher und nachher](review/v303-anatomy.webp) und [Porträts ohne Visier](review/v303-faces.webp). Lokale Aufnahmen des WebGL-Modells über Mesa mit neutralem Hintergrund. Die frühere Figur trägt einen Hoodie, die neue ein anliegendes Laufset. Kleidung und Haltung sind deshalb kein kontrollierter Vergleich. Für beide wurde dieselbe Kameraperspektive genutzt. Die Beleuchtung bei den Augen wurde nach dem ersten Körpervergleich angepasst.
+
+## In der App
+
+Im regulären Creator **Meine Looks → Athleten in 3D** öffnen. Modell und Ausschnitt wählen, Visier ein- oder ausblenden und horizontal ziehen. Bei Tastaturfokus bewegen die Pfeiltasten die Kamera. Pos1 führt nach vorn. Die Ansicht liest nur öffentliche, lokal paketierte Dateien. Sie verändert weder persönliche Körperdaten noch den aktiven Look, die Galerieplätze oder das Kontobild.
+
+Die Studie prüft, ob die Körper in der vorhandenen Grafiktechnik glaubwürdiger wirken. Zak und Zoe bestehen aus zwei festen, bekleideten Oberflächen. Die Gliedmaßen wurden über die Gelenke des Ausgangsmodells in eine neutrale Haltung gebracht. Die neue Oberfläche hat noch keine Laufanimation und keine frei kombinierbaren Kleidungsschichten. Das Replay und die gespeicherten Looks verwenden weiterhin die modularen Modelle. Augen, Lider und Zähne beziehen sichtbare Details aus der Gesichtsprojektion. Haare und Brillen bleiben stilisiert. Kein gescannter Athlet und keine Unreal-Laufzeit.
+
+## Quellen und Nutzungsrechte
+
+Grundlage sind die Dateien des [MakeHuman-Projekts](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) aus dem Verzeichnis `makehuman/data`. Jede der folgenden sieben Dateien enthält die ausdrückliche [CC0-Freigabe](https://creativecommons.org/publicdomain/zero/1.0/) vom September 2020. Genannt sind Data Collection AB, Joel Palmius, Jonas Hauquier und für die Formdaten ursprünglich Manuel Bastioni. Aus dem Projekt wurden ausschließlich die angegebenen Geometrie- und Formdaten verarbeitet. Die App enthält keinen MakeHuman-Programmcode. Die Bezeichnungen in der Tabelle sind die ursprünglichen Dateinamen.
+
+| Datei | Git-Blob |
+| --- | --- |
+| 3dobjs/base.obj | d26635e9326e3cca30778fd7b9c00062b03cce09 |
+| targets/macrodetails/african-female-young.target | a7d2b130667cc81ecd1ca0598da9be27bec1864a |
+| targets/macrodetails/african-male-young.target | dd5743e48700267d76596f575bf17b4b5cc3b3e0 |
+| targets/macrodetails/caucasian-female-young.target | 9d1f0cbeedc9a6a51abe33f1ebb5fa7c5a7edbf1 |
+| targets/macrodetails/caucasian-male-young.target | c3b82f92c5ced85599199cd184b0faf3b3fc6881 |
+| targets/macrodetails/universal-female-young-maxmuscle-averageweight.target | 91ca14d335389e4e4a964132fc6580ada688cb64 |
+| targets/macrodetails/universal-male-young-maxmuscle-averageweight.target | b7c039c7f463fe1f1721b9ab269c7248d9c4f2f7 |
+
+Die beiden Basisformen pro Modell wurden mit Gewichten 0,27/0,73 für Zak bzw. 0,61/0,39 für Zoe in der Reihenfolge der Tabelle gemischt. Dazu kommt der jeweilige Muskelanteil von 0,78 bzw. 0,68. Die Skalierung auf 180 und 170 cm vor Schuhen und Haaren ist eine gestalterische Annahme. Die Markierungen an Augen, Nase und Mund dienen der Projektion der vorhandenen RUNNIT-Texturen aus dem Studio. Zöpfe, Undercut, Schmuck, Visier und Schuhe basieren auf den vorhandenen Creator-Teilen. Die Laufsets folgen der angepassten Kleidungsoberfläche `helper-tights` mit neu geschnittenen Kanten. Verdeckte Körperflächen sind aus dem Paket entfernt.
+
+## Daten und Prüfung
+
+Pro Modell eine Datei in `public/street/athletes`. RNH1 hat einen 16-Byte-Kopf mit ASCII-Kennung und drei vorzeichenlosen 32-Bit-Werten in Little Endian für Punktzahl, Indexzahl und die Länge des vorderen Visierbereichs. Je Punkt folgen zwölf vorzeichenbehaftete 16-Bit-Werte, abschließend 16-Bit-Indizes ohne Vorzeichen. Die Entpackung in `athleteModel.ts` erhält die Studio-Reihenfolge. Material 12 enthält die Koordinaten des Stoffs vor der Gelenktransformation. Material 13 enthält die Kennung der Figur und die Deckkraft der Gesichtsprojektion. Der Shader verwendet beide nur bei aktivierter Athletenansicht.
+
+| Modell | Punkte | Dreiecke | Bytes |
+| --- | ---: | ---: | ---: |
+| Zak | 27.739 | 47.416 | 950.248 |
+| Zoe | 26.715 | 46.414 | 919.660 |
+
+`node tests/athleteModel.test.mjs` prüft u. a. beschädigte Dateien, Dreiecke, Visierbereich und 48 Winkel in beiden Ausschnitten und zwei Bildschirmformaten. Die separate Browserprüfung wechselt die Modelle, entfernt das Visier im Porträt, prüft Bedienelemente, unterbricht den Galerie-Kontext und vergleicht die gespeicherten Daten. Sichtprüfung und iPhone-Prüfung bleiben eigenständige Schritte.
