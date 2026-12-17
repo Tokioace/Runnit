@@ -39,6 +39,10 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
   const skin = look ? choices.skin[look.skin] : zoe ? '#cf6b37' : '#f09659';
   const trim = look ? choices.accent[look.accent] : zoe ? '#fa23d8' : '#00cfff';
   const cloth = look ? choices.fabric[look.fabric] : '#151834';
+  // A modular replay borrows its visor colours from the Studio. Only
+  // the team rig keeps Zak's or Zoe's visor after changing the accent.
+  const teamVisor=!!look&&(replay ? hasVisor(look.accessory)&&teamModel(look)!==undefined
+    : look.accessory===6||look.accessory===7);
   const paint = (key:string) => 'url(#'+id+key+')';
   const jersey=look?.top, pants=look?.legs, shoe=look?.shoes;
   const exposed=pants===1||pants===3||pants===6;
@@ -137,7 +141,7 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
   }
   return <svg ref={ref} className="stride" viewBox="0 0 400 400" aria-hidden="true" stroke="#091634" strokeWidth="1.8" strokeLinejoin="round">
     <defs>
-      {look ? <RunnerPaint look={look} id={id} skin={skin} cloth={cloth} trim={trim} replay={replay}/> : Object.entries({skin,top:cloth,dark:'#29355a',boot:'#f1f8ff'}).map(([key,color])=>
+      {look ? <RunnerPaint look={look} id={id} skin={skin} cloth={cloth} trim={trim} teamVisor={teamVisor}/> : Object.entries({skin,top:cloth,dark:'#29355a',boot:'#f1f8ff'}).map(([key,color])=>
         <linearGradient id={id+key} key={key} x2=".95" y2=".15">
           <stop stopColor="#52cfff"/><stop offset=".08" stopColor="#08102b"/>
           <stop offset=".28" stopColor="#17203a"/><stop offset=".31" stopColor={color}/>
@@ -168,7 +172,7 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
         {look&&<g transform="translate(19 -71) skewY(-10) scale(.9)">{R}</g>}
         </g>
         <g>
-          {look ? <RunnerProfile look={look} paint={paint} trim={trim}/> : <>
+          {look ? <RunnerProfile look={look} paint={paint} trim={trim} teamVisor={teamVisor}/> : <>
           {zoe && <path d="M-1-52Q-52-54-78-25T-124-2M-4-42Q-55-41-68-18T-112 12M-7-35Q-46-32-53-15T-100 23" fill="none" stroke="#391627" strokeWidth="7" strokeDasharray="5 .5"/>}
           <path fill={paint('skin')} d="M-11-3L-10-18Q-28-50-1-56Q23-56 24-35L30-24L25-22L20-10L10-11L7-1Z"/>
           <path fill="#160e24" d={zoe
@@ -196,7 +200,7 @@ const haircuts=[
 ];
 
 type Paint=(key:string)=>string;
-function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
+function RunnerProfile({look,paint,trim,teamVisor}:{look:Look;paint:Paint;trim:string;teamVisor:boolean}){
   const {hair,accessory,face,model}=look;
   const sprint=accessory===6,alpine=accessory===7;
   const swept=hair===2||hair===5||hair===6;
@@ -240,7 +244,7 @@ function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
         <path d="M4-38L29-44 27-42Z M12-38L20-41 14-32Z M22-42L19-34 25-42Z" fill="white" opacity=".84" stroke="none"/>
       </>}
       {(sprint||alpine)&&<g stroke="#130f26">
-        <path d={sprint?'M-13-37Q-8-42 8-41L8-36Q-5-39-13-35Z':'M-14-38Q-10-44 9-44L9-32Q-5-38-14-34Z'} fill={model?'#ff279e':'#16caff'} strokeWidth="1.8"/>
+        <path d={sprint?'M-13-37Q-8-42 8-41L8-36Q-5-39-13-35Z':'M-14-38Q-10-44 9-44L9-32Q-5-38-14-34Z'} fill={teamVisor?(model?'#ff279e':'#16caff'):trim} strokeWidth="1.8"/>
         <path d={sprint?'M-4-40L-3-38 M-1-40L0-38':'M-5-42L-3-37 M-2-42L0-37'} stroke="white" strokeWidth="1.4"/>
         <path d={sprint?'M3-41L29-42Q31-39 26-31Q9-28 3-41Z':'M3-44Q15-46 29-45Q32-43 28-30Q20-26 8-29Q2-32 3-44Z'}
           fill={paint('glass')} strokeWidth={sprint?1.4:2.6}/>
@@ -252,10 +256,7 @@ function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
   </>;
 }
 
-function RunnerPaint({look,id,skin,cloth,trim,replay}:{look:Look;id:string;skin:string;cloth:string;trim:string;replay:boolean}){
-  // The team mesh keeps its original lens when a jersey accent changes.
-  const teamVisor=look.accessory===6||look.accessory===7||
-    (replay&&look.accessory===0&&teamModel(look)!==undefined);
+function RunnerPaint({look,id,skin,cloth,trim,teamVisor}:{look:Look;id:string;skin:string;cloth:string;trim:string;teamVisor:boolean}){
   const gloss=(teamVisor?look.model===1:look.accent===3)?'#fe39ef':'#229cff';
   const swatches={skin,top:cloth,dark:'#142853',boot:'#e1eeff',hair:choices.tint[look.tint],accent:trim};
   return <>

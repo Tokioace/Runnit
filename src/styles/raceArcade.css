@@ -370,6 +370,11 @@
   border:1px solid white;background:linear-gradient(#faffff,#51dcff 58%,#99efff);
   box-shadow:inset 0 -3px #168fcd,0 3px 9px #001a3980;
 }
+.duel-status.duel-local-save {
+  border-color:#ffda87;
+  background:linear-gradient(115deg,#16486d,#021d43 80%);
+}
+.duel-local-save strong {display:block;color:#ffdf8e;font-weight:850}
 .duel-status button:disabled {filter:saturate(.4)}
 .dark .race-arcade-finish[data-awaiting] .race-arcade-shell {
   min-height:calc(100dvh - 18px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));

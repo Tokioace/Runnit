@@ -1112,6 +1112,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
 
   const [discoveryRefreshTick, setDiscoveryRefreshTick] = useState(0);
   const [finishSubmissionError, setFinishSubmissionError] = useState<FinishSubmissionError>(null);
+  const [unsavedFinishId, setUnsavedFinishId] = useState<string | null>(null);
   const latestFinishPayloadRef = useRef<PendingFinish | null>(null);
   const finishSubmittingRef = useRef<PendingFinish | null>(null);
   const duelWriteGate = useRef(createDuelWriteGate());
@@ -1289,6 +1290,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const clearLocalFinishState = React.useCallback((duelId: string) => {
     if (latestFinishPayloadRef.current?.duelId === duelId) latestFinishPayloadRef.current = null;
     setFinishSubmissionError(null);
+    setUnsavedFinishId(id => id === duelId ? null : id);
   }, []);
 
   const resetRaceForDuel = React.useCallback((duelId: string) => {
@@ -2489,6 +2491,16 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     }
   };
 
+  // A local retry is independent of server acknowledgement. Never release
+  // the uncertain-write guard or start another RPC from this action.
+  const retryLocalFinish = (duelId: string) => {
+    const payload = latestFinishPayloadRef.current;
+    if (!payload || payload.duelId !== duelId || unsavedFinishId !== duelId ||
+        finishAccountRef.current !== payload.userId || activeDuelIdRef.current !== duelId ||
+        endedDuelIdsRef.current.has(duelId) || completedDuelIdsRef.current.has(duelId)) return;
+    if (rememberPendingFinish(payload)) setUnsavedFinishId(null);
+  };
+
   const sendFinishedTime = async (payload: PendingFinish) => {
     const stillCurrent = () => finishAccountRef.current === payload.userId &&
       latestFinishPayloadRef.current === payload &&
@@ -2513,7 +2525,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         ? { signal: sessionSignal, preview: true as const }
         : duelWriteAccess(login, payload.userId, sessionData.session);
       if (sessionError || sessionData.session?.user.id !== payload.userId || !access) {
-        setFinishSubmissionError('Bitte erneut anmelden, bevor du deine Zielzeit speicherst.');
+        setFinishSubmissionError('Anmeldung nicht bestätigt. Bitte prüfe deine Verbindung und versuche es erneut.');
         return;
       }
       writeAttempted = true;
@@ -2544,6 +2556,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   };
 
   const retryFinishedTime = async (duelId: string) => {
+    retryLocalFinish(duelId);
     const payload = latestFinishPayloadRef.current;
     if (payload?.duelId === duelId) await sendFinishedTime(payload);
   };
@@ -3186,7 +3199,8 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
               if (street && sessionOwner() === payload.userId) {
                 pendingTrace.stage(payload, replay?.result, sessionSignal);
               }
-              rememberPendingFinish(payload);
+              const saved = rememberPendingFinish(payload);
+              setUnsavedFinishId(saved || street ? null : payload.duelId);
               void sendFinishedTime(payload);
             }
           }}
@@ -3205,6 +3219,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           streetRace={streetRace && !street}
           audioEnabled={raceSoundEnabled}
           submissionError={finishSubmissionError}
+          onRetryLocal={unsavedFinishId === race.duelId ? () => retryLocalFinish(race.duelId) : undefined}
           startedAt={race.startedAt}
           replay={replay?.result}
           replayIssue={replay?.issue}

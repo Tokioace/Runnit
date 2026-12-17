@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V403 · Profil im Ziel und in der Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V404 · 60 m und Wiederherstellung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V403
+## Aktueller Prüfstand V404
+
+[Prüfablauf](street-qa.md#v404) für den Wechsel zur bestätigten 60-m-Wertung in derselben Rangliste, eine fehlgeschlagene lokale Sicherung und die Profilbrillen im Ersatzbild. Der [Widerruf](duel-replay.md#v404) erreicht weitere offene Ansichten derselben Sitzung. Für die reale Beta fehlen weiterhin der Wiederherstellungsnachweis und die kontrollierte Serverumstellung.
+
+Bei [V403](https://github.com/Tokioace/Runnit/commit/2b8a8d1e936e71d2d2fe14fe1f804640231a3229) waren alle sechs Abläufe erfolgreich, darunter [Chrome](https://github.com/Tokioace/Runnit/actions/runs/50164399396) mit dem Überholen bei 320 Pixeln, die [isolierte SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50164399331) und die unsignierte [iOS-Vorbereitung 1185](https://github.com/Tokioace/Runnit/actions/runs/50164399335).
+
+## V403
 
 [Zwei 3D-Bahnen unter Last](street-qa.md#v403). In [V402](https://github.com/Tokioace/Runnit/actions/runs/50162878749) stimmten die neuen lokalen Porträts beider Konten mit den Replay-Figuren überein. Im kleinen Vollbild wurde die gegnerische Spur entfernt, als die Freigabeprüfung während der Wiedergabe scheiterte. Auch im Gast-Tutorial scheiterte die Browserprüfung an einem unerwarteten POST. Die bisherigen Protokolle belegen die Endpunkte und Ursachen nicht vollständig. Datenbankprobe und iOS-Vorbereitung 1.1 (1184) bestanden, keine offenen CodeQL-Kommentare.
 

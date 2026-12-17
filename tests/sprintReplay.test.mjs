@@ -310,6 +310,27 @@ test('reopening a saved team replay keeps the original visor independent of the 
   assert.match(render(t,{mode:'solo'}),/<linearGradient id="[^"]+glass"[^>]*>.*?#fe39ef/)
 })
 
+test('fallback visor follows the kit type through a shared duel on both models',t=>{
+  for(const model of [0,1])for(const accessory of [6,7]){
+    const accent=model?0:3
+    const team={...teamLook(model,false),accessory,accent}
+    // The same athlete and colours with a modular top use the Studio lens.
+    const modular={...team,top:8}
+    assert.equal(teamModel(team),model)
+    assert.equal(teamModel(modular),undefined)
+    for(const [look,lens,frame] of [
+      [team,model?'#fe39ef':'#229cff',model?'#ff279e':'#16caff'],
+      [modular,model?'#229cff':'#fe39ef',choices.accent[accent]]
+    ]){
+      const html=render(t,{mode:'duel',ghost:opponent,rivalLook:look})
+      const rival=html.split('data-side="rival"')[1].split('data-side="own"')[0]
+      const glass=rival.match(/<linearGradient id="[^"]+glass"[^>]*>(.*?)<\/linearGradient>/)?.[1]
+      assert.ok(glass?.includes('stop-color="'+lens+'"'))
+      assert.ok(rival.includes('fill="'+frame+'" stroke-width="1.8"'))
+    }
+  }
+})
+
 test('compact runners use the current team sheets only for exact palettes and never need a second clock',async t=>{
   const {compactFrame,compactSheet}=await import('../src/street/motion/compactStride.ts')
   for(const [id,name] of ['zak','zoe'].entries()){

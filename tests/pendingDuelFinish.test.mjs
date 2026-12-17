@@ -31,7 +31,10 @@ test('storage is account scoped, and a late cleanup cannot erase a newer finish'
   assert.equal(restored.metrics.metricsJson.stepCounterVersion,SPRINT_STEP_COUNTER_VERSION);
   assert.equal(restored.metrics.metricsJson.verification,'unverified');
   assert.equal(readPendingFinish(other,duelId),null);
-  assert.equal(rememberPendingFinish({...payload,duelId:newer}),true);
+  assert.equal(rememberPendingFinish({...payload,duelId:newer}),false);
+  assert.equal(readPendingDuelId(userId),duelId);
+  // An older app can still replace the slot before late cleanup arrives.
+  store.set('runnit:pending-finish:v1:'+userId,JSON.stringify({...payload,duelId:newer}));
   forgetPendingFinish(userId,duelId);
   assert.equal(readPendingFinish(userId,newer).timeMs,6000);
   forgetPendingFinish(userId,newer); assert.equal(readPendingFinish(userId,newer),null);
@@ -146,7 +149,7 @@ test('private browsing / unavailable storage falls back safely',()=>{
 });
 test('integration saves before RPC, restores only matched server context and guards duplicate submissions',()=>{
  const s=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
- assert.match(s,/rememberPendingFinish\(payload\);\s*void sendFinishedTime\(payload\)/);
+ assert.match(s,/const saved = rememberPendingFinish\(payload\);\s*setUnsavedFinishId\(saved \|\| street \? null : payload.duelId\);\s*void sendFinishedTime\(payload\)/);
  assert.match(s,/serverStart === pending.startedAt/);
  assert.match(s,/sessionData.session\?\.user.id !== payload.userId/);
  assert.match(s,/if \(finishSubmittingRef.current\?\.duelId === payload.duelId \|\| !stillCurrent\(\)\) return;\s*const releaseWrite = duelWriteGate.current.tryAcquire\(payload.duelId\);/);
@@ -205,6 +208,7 @@ test('local epoch survives storage roundtrip without changing persisted server i
    assert.equal(restored.measurementStartedAt,localStart);
    assert.equal(restored.timeMs,candidate.timeMs);
    assert.equal(readPendingFinish(other,duelId),null);
+   forgetPendingFinish(userId,duelId);
   }
  }finally{delete globalThis.window;}
 });

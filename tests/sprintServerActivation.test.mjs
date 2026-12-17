@@ -63,3 +63,46 @@ test('a late response cannot switch distance admission during a run',async t=>{
   await Promise.resolve()
   assert.equal(app.legacySprint60(60),true)
 })
+
+test('an in-place 60 m retry is scoped to the live rankings screen and original session',async t=>{
+  for(const leave of ['none','session','route','wrong','unreachable']){
+    const app=await newDocument(t)
+    const response=Promise.withResolvers()
+    const scope=new AbortController()
+    let calls=0,onBoard=true
+    const sdk={rpc:name=>({abortSignal:signal=>{
+      calls++
+      assert.equal(name,'runnit_sprint_capability')
+      assert.ok(!signal.aborted)
+      return response.promise
+    }})}
+    const retry=()=>app.recheckSprintContract(sdk,scope.signal,()=>onBoard)
+    const pending=retry()
+    assert.deepEqual(admission(app),[false,true,false,false])
+    if(leave==='session')scope.abort()
+    if(leave==='route')onBoard=false
+    if(leave==='unreachable')response.reject(Error('offline'))
+    else response.resolve({status:200,error:null,data:leave==='wrong'?marker+' ':marker})
+    assert.equal(await pending,leave==='none')
+    assert.deepEqual(admission(app),[false,leave!=='none',false,false])
+    if(['none','session','route'].includes(leave)){
+      assert.equal(await retry(),false)
+      assert.equal(calls,1)
+    }
+  }
+})
+
+test('a late 60 m response cannot survive a failed rankings retry or disable a subsequent confirmation',async t=>{
+  const app=await newDocument(t)
+  t.mock.timers.enable({apis:['setTimeout']})
+  const slow=Promise.withResolvers()
+  const retry=reply=>app.recheckSprintContract({rpc:()=>({abortSignal:()=>reply})},new AbortController().signal,()=>true)
+  const pending=retry(slow.promise)
+  t.mock.timers.tick(2000)
+  assert.equal(await pending,false)
+  assert.equal(app.legacySprint60(60),true)
+  assert.equal(await retry({status:200,data:marker,error:null}),true)
+  slow.resolve({status:404,data:null,error:{}})
+  await Promise.resolve()
+  assert.equal(app.legacySprint60(60),false)
+})

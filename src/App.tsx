@@ -137,7 +137,7 @@ export default function App() {
   const [ghostReady, reportGhost] = useState<boolean>();
   const auth = useSupabaseUser();
   // Resolve in parallel with auth. Do not mount a race until the contract
-  // is fixed for this document. Legal and auth callbacks remain accessible.
+  // has been checked. Only the rankings can retry while no race is mounted.
   const [sprintChecked, setSprintChecked] = useState(() => !legacySprint60(60));
   useEffect(() => {
     if (sprintChecked) return;

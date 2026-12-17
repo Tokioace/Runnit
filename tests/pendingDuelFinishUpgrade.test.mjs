@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {rememberPendingFinish, readPendingDuelId, hasPendingDuelFinish, readPendingFinish,
   forgetPendingFinish, pruneRaceRecoveryStorage} from '../src/lib/pendingDuelFinish.ts'
 
@@ -123,4 +124,54 @@ test('a replacement during migration survives readback and cleanup, and v2 rejec
     pruneRaceRecoveryStorage()
     assert.deepEqual([...data],[[v1,newer]])
   }
+})
+
+test('an explicit local save after a failed 60 m write cannot send or replace another pending result',async t=>{
+  const {data,storage}=fixture(t)
+  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8')
+  const extract=(start,end)=>map.slice(map.indexOf('const '+start+' ='),map.indexOf('const '+end+' ='))
+    .replace('(duelId: string)','(duelId)')
+  const actions=new Function('unsavedFinishId','latestFinishPayloadRef','finishAccountRef','activeDuelIdRef',
+    'endedDuelIdsRef','completedDuelIdsRef','rememberPendingFinish','setUnsavedFinishId','sendFinishedTime',
+    extract('retryLocalFinish','sendFinishedTime')+extract('retryFinishedTime','confirmAbortMatchedDuel')+
+    'return {retryLocalFinish,retryFinishedTime}')
+  const owner={current:userId},active={current:duelId},ended={current:new Set()},completed={current:new Set()}
+  const latest={current:finish},events=[]
+  const retry=actions(duelId,latest,owner,active,ended,completed,rememberPendingFinish,
+    id=>events.push(['secured',id]),async payload=>events.push(['submit',payload,readPendingFinish(userId,duelId)]))
+  const set=storage.setItem
+  storage.setItem=()=>{throw Error('quota')}
+  assert.equal(rememberPendingFinish(finish),false)
+  retry.retryLocalFinish(duelId)
+  storage.setItem=set
+  retry.retryLocalFinish(next)
+  owner.current=null
+  retry.retryLocalFinish(duelId)
+  owner.current=userId
+  active.current=next
+  retry.retryLocalFinish(duelId)
+  active.current=duelId
+  for(const ref of [ended,completed]){
+    ref.current.add(duelId)
+    retry.retryLocalFinish(duelId)
+    ref.current.clear()
+  }
+  assert.deepEqual(events,[])
+  assert.equal(data.size,0)
+  for(const conflict of [{...finish,duelId:next},{...finish,timeMs:9100}]){
+    data.set(v2,JSON.stringify(conflict))
+    retry.retryLocalFinish(duelId)
+    assert.equal(data.get(v2),JSON.stringify(conflict))
+    assert.deepEqual(events,[])
+  }
+  data.clear()
+  retry.retryLocalFinish(duelId)
+  assert.deepEqual(events,[['secured',null]])
+  assert.equal(readPendingFinish(userId,duelId).timeMs,finish.timeMs)
+  // The server retry also attempts local recovery first, using the same
+  // measurement. No implicit retry follows an ambiguous local write.
+  data.clear()
+  events.length=0
+  await retry.retryFinishedTime(duelId)
+  assert.deepEqual(events,[['secured',null],['submit',finish,{...finish,metrics:undefined}]])
 })

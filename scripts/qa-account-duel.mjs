@@ -251,7 +251,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
 
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
-export async function inspectAccountReplay(page,ms,distance,capture,touch=false) {
+export async function inspectAccountReplay(page,ms,distance,capture,touch=false,kit) {
   const panel=page.locator('section.account-replay')
   assert.equal(await panel.getAttribute('aria-label'),'Rennwiederholung')
   const replay=panel.locator('section.st-timeline').first()
@@ -327,6 +327,24 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false)
     assert.notDeepEqual(visible,hidden)
     assert.equal(await theater.locator('.st-replay-ground').isVisible(),false)
     assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+    if(kit && distance===60){
+      // Revisit the 30 m frame after losing WebGL. The modular visor
+      // must follow the saved accent even when it differs from the coach.
+      await page.setViewportSize({width:390,height:844})
+      await cuts(theater).nth(2).click()
+      assert.equal(Number(await time(theater).inputValue()),split)
+      const vector=theater.locator('svg.stride')
+      assert.ok(await vector.isVisible())
+      const lens=await vector.evaluate(svg=>{
+        const glass=svg.querySelector('[id$="glass"]')
+        const temple=svg.querySelector('g[stroke="#130f26"] path')
+        return [glass?.children[1]?.getAttribute('stop-color'),temple?.getAttribute('fill')]
+      })
+      assert.deepEqual(lens,kit.accessory===7?['#229cff','#bdff00']:['#fe39ef','#fe44a3'])
+      await capture('visor-390')
+      await cuts(theater).last().click()
+      assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+    }
   }
   await button(theater,'Replay schließen').click()
   await theater.waitFor({state:'hidden'})
@@ -1255,7 +1273,7 @@ async function exerciseDuels(browser,root,output) {
       const speed=actor===host?8:paired60?5:6
       // Separate local Creator choices for the two synthetic accounts. Neither
       // the replay nor the duel API may replace them with a shared default.
-      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:1,face:1,skin:5,shoes:2}:{model:0,top:6,accent:3,fabric:1}
+      const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:7,face:1,skin:5,shoes:2}:{model:0,top:6,accent:3,fabric:1,accessory:6}
       await page.addInitScript(([user,token,denied,speed,failureCode,outfit,pairedReplay])=>{
         if(outfit){
           const key='runnit:street:v1:'+JSON.stringify([user.id,'runner'])
@@ -1535,7 +1553,8 @@ async function exerciseDuels(browser,root,output) {
                 if (!Number.isFinite(distance_m) || distance_m<distance)
                   failures.push('Missing or short GPS finish')
                 if(paired60){
-                  const start=await page.evaluate(id=>JSON.parse(localStorage.getItem('runnit:pending-finish:v2:'+id))?.startedAt,actor)
+                  const start=await page.evaluate(id=>window.failedLocalStart ??
+                    JSON.parse(localStorage.getItem('runnit:pending-finish:v2:'+id))?.startedAt,actor)
                   if(start!==Date.parse(readStart))failures.push('Finish used a different start than the recovered duel')
                 }
                 // Delay the second confirmation until the first runner has
@@ -1676,6 +1695,18 @@ async function exerciseDuels(browser,root,output) {
             await page.setViewportSize({width:390,height:844})
           }
           await page.locator('.race-arcade-live').waitFor({timeout:15000})
+          if(beforeCommit)await page.evaluate(id=>{
+            const original=Storage.prototype.setItem
+            const key='runnit:pending-finish:v2:'+id
+            Storage.prototype.setItem=function(field,value){
+              if(this===localStorage&&field===key){
+                Storage.prototype.setItem=original
+                window.failedLocalStart=JSON.parse(value).startedAt
+                throw new DOMException('Synthetic storage full','QuotaExceededError')
+              }
+              return original.call(this,field,value)
+            }
+          },actor)
           await capture('live')
           if (paired) {
             const finish=page.locator('.race-arcade-finish')
@@ -1692,6 +1723,30 @@ async function exerciseDuels(browser,root,output) {
                 const retry=finish.getByRole('button',{name:/Zielzeit erneut speichern/i})
                 assert.equal(await retry.count(),0)
                 assert.doesNotMatch(await finish.innerText(),/Abruf fehlgeschlagen/i)
+                const local=finish.getByRole('button',{name:'Lokal erneut sichern',exact:true})
+                const key='runnit:pending-finish:v2:'+actor
+                await local.waitFor()
+                await finish.getByRole('alert').filter({hasText:'Zielzeit nicht lokal gesichert.'}).waitFor()
+                assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+                assert.equal(await page.evaluate(()=>window.failedLocalStart),Date.parse(readStart))
+                for(const [width,height] of [[320,568],[390,844]]){
+                  await page.setViewportSize({width,height})
+                  await local.scrollIntoViewIfNeeded()
+                  assert.ok(await local.evaluate(el=>{
+                    const r=el.getBoundingClientRect()
+                    return r.height>=44 && r.left>=0 && r.right<=innerWidth &&
+                      el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                  }),'Local save is obscured at '+width)
+                  await capture('save-local-'+width)
+                }
+                await local.click()
+                await local.waitFor({state:'detached'})
+                const secured=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+                assert.equal(secured.timeMs,results.get(actor).time_ms)
+                assert.equal(secured.startedAt,Date.parse(readStart))
+                assert.equal(secured.duelId,duel.id)
+                assert.deepEqual(mutations,['/rest/v1/rpc/ready_for_duel','/rest/v1/rpc/submit_duel_result'])
+                assert.equal(await retry.count(),0)
                 failRead.resolve()
                 await finish.getByText(/Abruf fehlgeschlagen/i).waitFor()
                 assert.equal(await retry.count(),0)
@@ -1868,7 +1923,7 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.getByRole('button',{name:'Replay starten'}).count(),0)
               await capture('no-replay')
             }else{
-              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch)
+              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit)
               // Number 13 on blue court kit vs. the dark Speed Suit centre.
               if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
               if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),

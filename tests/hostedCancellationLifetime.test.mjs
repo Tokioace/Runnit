@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {removeRaceById,retainRaceSnapshot} from '../src/lib/reconcileOpenRaces.ts';
 const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
-const confirm=map.slice(map.indexOf('const confirmCancelHostedRun ='),map.indexOf('const sendFinishedTime ='));
+const confirm=map.slice(map.indexOf('const confirmCancelHostedRun ='),map.indexOf('\n  };',map.indexOf('const confirmCancelHostedRun =')) + 5);
 test('hosted cancellation claims synchronously before the first request and prevents duplicate submissions',()=>{
   assert.match(map,/const cancelHostedPendingRef = useRef\(false\)/);
   assert.match(confirm,/if \(cancelHostedPendingRef.current \|\| !authUser \|\| finishAccountRef.current !== authUser.id\) return;/);

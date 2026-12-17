@@ -244,21 +244,53 @@ function reachable(el){
 
 async function inspectUpgrade(page,retry){
   const before=checks
-  const reload=async()=>{
-    await Promise.all([page.waitForEvent('domcontentloaded'),retry.tap()])
-    assert.equal(page.url(),origin+'/leaderboard?distance=60')
-    assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0].type),'reload')
-  }
-  await reload()
-  await retry.waitFor()
+  const original=await page.evaluate(k=>{
+    window.sprintDocument=true
+    return localStorage.getItem(k)
+  },key)
+  const status=page.locator('#ranking-sprint-status')
+  const context=page.context()
+  // A reconnect must recover in place, even when the user was reading
+  // the standings before the connection went down.
+  await context.setOffline(true)
+  await status.filter({hasText:'Du bist offline'}).waitFor()
+  await capture(page,'rankings-offline')
+  await retry.tap()
+  assert.equal(checks,before)
+  await context.setOffline(false)
+  await status.filter({hasText:'Noch keine Bestätigung'}).waitFor()
   assert.equal(checks,before+1)
   assert.equal(boards,0)
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
+  const held=Promise.withResolvers()
+  const endpoint=backend+'/rest/v1/rpc/runnit_sprint_capability'
+  let reads=0
+  const wait=async route=>{
+    reads++
+    await held.promise
+    await route.fallback()
+  }
   try{
     upgraded=true
-    await reload()
+    await page.route(endpoint,wait)
+    try{
+      await Promise.all([page.waitForRequest(endpoint),retry.tap()])
+      const busy=page.locator('.ranking-sprint button[aria-busy=true]')
+      await busy.waitFor()
+      assert.ok(await busy.isDisabled())
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await capture(page,'rankings-checking')
+      assert.equal(reads,1)
+      assert.equal(boards,0)
+    }finally{
+      held.resolve()
+      await page.unroute(endpoint,wait)
+    }
     const card=page.locator('.soc-unclaimed')
     await card.waitFor()
+    assert.equal(await page.evaluate(()=>window.sprintDocument),true)
+    assert.equal(page.url(),origin+'/leaderboard?distance=60')
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),original)
     assert.equal(checks,before+2)
     assert.equal(boards,1)
     assert.equal(await retry.count(),0)

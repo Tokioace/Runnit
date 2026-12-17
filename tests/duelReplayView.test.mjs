@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {getEventListeners} from 'node:events'
 import {openDuelReplayView} from '../src/lib/duelReplayView.ts'
 
 const answer=state=>({state,mine:null,peer:null})
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 function fixture(t){
   t.mock.timers.enable({apis:['setTimeout']})
-  t.after(()=>view.dispose())
+  const others=[]
+  t.after(()=>{view.dispose();for(const other of others)other.dispose()})
   const globals={
     window:new EventTarget(),
     document:Object.assign(new EventTarget(),{visibilityState:'visible'}),
@@ -19,13 +21,19 @@ function fixture(t){
   }
   const login=new AbortController()
   const f={calls:[],states:[],login,ttl:60000}
-  const attach=()=>openDuelReplayView(login.signal,'race',async(op,signal)=>{
-    f.calls.push(op)
-    if(f[op])return f[op](signal)
+  const attach=(client=f,session=login.signal,duel='race')=>openDuelReplayView(session,duel,async(op,signal)=>{
+    client.calls.push(op)
+    if(client[op])return client[op](signal)
     if(op==='look_support')return answer('closed')
     if(op==='take')return {...answer('ready'),peer:{timeMs:8200},remainingMs:f.ttl}
     return answer(op==='revoke'?'closed':'ready')
-  },next=>{f.current=next;f.states.push(next.phase)})
+  },next=>{client.current=next;client.states.push(next.phase)})
+  f.another=(session,duel)=>{
+    const other={calls:[],states:[]}
+    Object.assign(other,attach(other,session,duel))
+    others.push(other)
+    return other
+  }
   let view=attach()
   f.issue=action=>view.issue(action)
   f.event=name=>window.dispatchEvent(new Event(name))
@@ -455,3 +463,107 @@ for(const action of ['share','share_look']){
     assert.deepEqual(f.calls,['status','look_support','share_look','revoke','status'])
   })
 }
+
+test('one withdrawal clears every matching lane before sending and survives closing its initiator',async t=>{
+  const f=fixture(t)
+  const second=f.another(),otherRace=f.another(f.login.signal,'other')
+  const otherLogin=f.another(new AbortController().signal)
+  const players=[f,second,otherRace,otherLogin]
+  const {teamLook}=await import('../src/street/motion/settings.ts')
+  const rivalLook=teamLook(1,false,2)
+  for(const client of players){
+    client.look_support=async()=>answer('available')
+    client.take_look=async()=>({...answer('ready'),peer:{timeMs:8200},remainingMs:10000,rivalLook})
+    client.issue('status')
+  }
+  await tick()
+  for(const client of players)assert.equal(client.current.rivalLook,rivalLook)
+  const write=Promise.withResolvers()
+  let beforeSend
+  f.revoke=()=>{
+    beforeSend=[f.current,second.current]
+    return write.promise
+  }
+  f.issue('revoke')
+  for(const view of beforeSend)assert.deepEqual(view,{phase:'revoking',canRevoke:false,peer:undefined})
+  second.issue('revoke')
+  f.issue('close')
+  f.replace()
+  f.issue('status')
+  assert.equal(f.current.phase,'revoking')
+  write.resolve(answer('closed'))
+  await tick()
+  t.mock.timers.tick(5000)
+  await tick()
+  for(const client of [f,second]){
+    assert.deepEqual(client.current,{phase:'closed',canRevoke:false,peer:undefined})
+    assert.deepEqual(client.calls,['status','look_support','take_look',...(client===f?['revoke']:[])])
+  }
+  for(const client of [otherRace,otherLogin]){
+    assert.equal(client.current.rivalLook,rivalLook)
+    assert.equal(client.current.phase,'ready')
+    assert.deepEqual(client.calls,['status','look_support','take_look','status'])
+  }
+})
+
+for(const stage of ['status','look_support','take_look','share_look']){
+  test('a concurrent '+stage+' cannot undo withdrawal or trigger a retry after a lost reply',async t=>{
+    const f=fixture(t)
+    const second=f.another()
+    const held=Promise.withResolvers()
+    let signal
+    second.status=async()=>answer(stage==='share_look'?'available':'ready')
+    second.look_support=async()=>answer('available')
+    second[stage]=s=>{signal=s;return held.promise}
+    second.issue('status')
+    await tick()
+    if(stage==='share_look')second.issue('share_look')
+    f.issue('status')
+    await tick()
+    assert.equal(f.current.phase,'ready')
+    assert.equal(signal.aborted,false)
+    const calls=second.calls.slice()
+    f.revoke=async()=>{throw Error('lost')}
+    f.issue('revoke')
+    assert.equal(signal.aborted,true)
+    assert.equal(second.current.phase,'revoking')
+    if(stage==='share_look')held.reject(Error('late failure'))
+    else held.resolve({...answer('ready'),peer:{timeMs:8200},remainingMs:5000,rivalLook:{model:1}})
+    await tick()
+    t.mock.timers.tick(10000)
+    await tick()
+    for(const client of [f,second]){
+      assert.deepEqual(client.current,{phase:'uncertain',canRevoke:true,peer:undefined})
+    }
+    assert.deepEqual(second.calls,calls)
+    second.issue('revoke')
+    assert.equal(f.current.phase,'revoking')
+    await tick()
+    assert.deepEqual(second.calls,[...calls,'revoke'])
+    assert.deepEqual(f.calls,['status','look_support','take','revoke'])
+    for(const client of [f,second])assert.equal(client.current.phase,'closed')
+  })
+}
+
+test('closed views stay closed and a retired login releases all withdrawal listeners',async t=>{
+  const f=fixture(t)
+  const closed=f.another(),retired=f.another()
+  for(const client of [f,closed,retired])client.issue('status')
+  await tick()
+  closed.issue('close')
+  retired.dispose()
+  const states=retired.states.slice()
+  const write=Promise.withResolvers()
+  f.revoke=()=>write.promise
+  f.issue('revoke')
+  f.login.abort()
+  assert.equal(getEventListeners(f.login.signal,'abort').length,0)
+  assert.equal(getEventListeners(window,'online').length,0)
+  assert.equal(getEventListeners(document,'visibilitychange').length,0)
+  write.resolve(answer('closed'))
+  await tick()
+  assert.equal(f.current.phase,'idle')
+  assert.equal(closed.current.phase,'idle')
+  assert.ok(!closed.states.includes('revoking'))
+  assert.deepEqual(retired.states,states)
+})

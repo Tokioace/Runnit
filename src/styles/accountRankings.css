@@ -183,3 +183,11 @@
 }
 .account-rankings .ranking-sprint p {align-self:center}
 .account-rankings .ranking-sprint .aero-cta {min-height:48px}
+
+.account-rankings .ranking-sprint .aero-cta[aria-busy=true] {
+  background:var(--aero-silver);color:var(--aero-navy);opacity:1;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ranking-sprint [aria-busy=true] svg {animation:sprint-check-turn 1s linear infinite}
+}
+@keyframes sprint-check-turn {to {transform:rotate(360deg)}}

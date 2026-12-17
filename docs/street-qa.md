@@ -1533,3 +1533,12 @@ Für das Training Solo und Ghost auf 320 und 390 Pixeln prüfen. Auf ausreichend
 Beide WebGL-Kontexte nach dem Zeichnen der Paardarstellung ohne blockierende Wartezeit prüfen. Wenn eine Bahn noch rechnet, beide auf dem letzten gemeinsamen Bild halten. Spätestens nach 150 ms einen neuen Versuch mit der aktuellen Rennzeit machen. Die Ausnahmen für Start, Tempowechsel und Ziel erhalten. Im 320-Pixel-Test den Pauseknopf nach dem Überholen im Browser direkt beim ersten passenden Zeitstand auslösen. Den tatsächlichen Vorsprung nach kontinuierlicher Wiedergabe prüfen. Keine Änderung an den acht Sekunden für eine Freigabeprüfung oder am Ablauf der Einwilligung.
 
 Im Gast-Tutorial bei „Ranglisten“ die öffentliche 60-m-Antwort im Hintergrund abwarten, bevor die nächste Seite öffnet. Unerwartete Anfragen weiterhin ablehnen. Für die Fehlersuche nur feste Kategorien protokollieren, keine URLs mit Parametern, Inhalte oder Zugangsdaten.
+
+## V404
+
+- Die offene 60-m-Rangliste darf nach Verbindungsrückkehr, erneuter Sichtbarkeit oder bewusstem Tippen den Versionsmarker erneut lesen. Offline keine Anfrage, bei laufender Prüfung keine doppelte, bei Navigation keine späte Umschaltung. Nur HTTP 200 ohne Fehler und der exakte Marker schalten um. Kein Neustart, kein dauerhafter Schalter und kein Verlust des lokalen Ghosts.
+- Beim 60-m-Duell das erste lokale Schreiben und die erste Serverantwort ausfallen lassen. Die unbestätigte Zeit bleibt sichtbar. „Lokal erneut sichern“ muss denselben Datensatz wiederherstellen und darf keinen weiteren Versand auslösen. Abweichende offene Zeiten erhalten. Die [Geräteprobe](duel-two-device-recovery-matrix.md) bleibt erforderlich.
+- Nach Grafikverlust für beide modularen Profile die Farbe von Glas und Bügel mit dem Creator abgleichen. Das Ersatzbild bleibt eine Vektorgrafik. Für Teammodelle bleibt das Originalglas erhalten.
+- Feldberichte mit unbekannten Feldern in Geschwindigkeits- oder Beschleunigungsintervallen zurückweisen. Zwei ansonsten identische Berichte mit und ohne optionale Nachweise reichen nicht als zwei unabhängige Aufzeichnungen. Dies ändert keine Messung.
+
+Lokal sind nach Eingrenzen des Testausschnitts für den Rennabbruch 2.638 Fälle aus 411 Dateien bestanden. Beide Builds, TypeScript, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Fälle liefen erfolgreich. Die API-Prüfung im Prozess deckt den HTTP-Transport nicht ab.

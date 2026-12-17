@@ -5,7 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Crown, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
-import { legacySprint60 } from '../lib/legacySprint60';
+import { legacySprint60, recheckSprintContract } from '../lib/legacySprint60';
 import { supabase } from '../lib/supabaseClient';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import Runner from '../street/motion/Runner';
@@ -28,7 +28,8 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
   // Public reading remains available after sign-out. Drop all personalization.
   const viewer = expired ? undefined : userId || undefined;
   const distance = query.has('distance') ? requestedSprint(query.toString()) : 60;
-  const pendingServer = legacySprint60(distance);
+  const [activated,activate] = useState(false);
+  const pendingServer = !activated && legacySprint60(distance);
   // An expired choice is different from opening the board without a
   // choice. Never silently substitute the nearest rival after a reload.
   const selected = viewer && state?.rankingTicket!==undefined
@@ -50,19 +51,7 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         <Link className="ranking-duel" to={'/map?distance='+distance}
           aria-label={'1v1 · '+distance+' Meter – Duellkarte öffnen'}><Swords size={17} aria-hidden/>1v1</Link>}
     </div>
-    {/* Recheck on a fresh boot. Keep the selected distance and default to no public requests. */}
-    {pendingServer ? <div className="soc-results">
-      <section className="aero-glass soc-league ranking-request ranking-sprint">
-        <h2 className="aero-title"><Swords aria-hidden size={23}/>1v1 · 60 m</h2>
-        <p id="ranking-sprint-status" role="status" aria-atomic="true">
-          Der Server hat 1v1 und Rangliste für 60 m noch nicht bestätigt.
-        </p>
-        <button type="button" className="aero-cta" aria-describedby="ranking-sprint-status"
-          onClick={()=>window.location.reload()}>
-          <RefreshCw size={18} aria-hidden/>Server erneut prüfen
-        </button>
-      </section>
-    </div> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
+    {pendingServer ? <SprintCheck session={expired?undefined:sessionSignal} activate={activate}/> : <Results key={JSON.stringify([viewer,distance])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
       remember={id=>{
         if (!viewer || !sessionSignal || sessionSignal.aborted) return;
         // Keep the current response and focus. Replace only this history entry.
@@ -72,6 +61,82 @@ export default function AccountRankings({userId,sessionSignal}:Props) {
         return ticket.rankingTicket ?? undefined;
       }}/>}
   </Screen>;
+}
+
+// Stay on this screen while retrying. A page reload discards the WebView's
+// transient navigation state and can interrupt unrelated account work.
+function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:boolean)=>void}) {
+  const [phase,setPhase]=useState<'initial'|'checking'|'offline'|'unconfirmed'>('initial');
+  const retry=useRef<()=>void>();
+  const {key}=useLocation();
+  useEffect(()=>{
+    const url=window.location.href;
+    setPhase('initial');
+    let active=true;
+    let request:AbortController|undefined;
+    const current=()=>active&&!session?.aborted&&document.visibilityState==='visible'&&window.location.href===url;
+    const cancel=()=>{
+      request?.abort();
+      request=undefined;
+    };
+    const offline=()=>{
+      cancel();
+      setPhase('offline');
+    };
+    const check=()=>{
+      if(request||!current())return;
+      if(!navigator.onLine)return offline();
+      const task=request=new AbortController();
+      setPhase('checking');
+      void recheckSprintContract(supabase,task.signal,current).then(ok=>{
+        if(request!==task)return;
+        request=undefined;
+        if(!current())return;
+        if(ok)activate(true);
+        else setPhase('unconfirmed');
+      });
+    };
+    const hide=()=>{
+      cancel();
+      setPhase(navigator.onLine?'initial':'offline');
+    };
+    const visibility=()=>{
+      if(document.visibilityState==='visible')check();
+      else hide();
+    };
+    if(!navigator.onLine)offline();
+    retry.current=check;
+    session?.addEventListener('abort',hide);
+    window.addEventListener('online',check);
+    window.addEventListener('offline',offline);
+    window.addEventListener('pagehide',hide);
+    document.addEventListener('visibilitychange',visibility);
+    return ()=>{
+      active=false;
+      retry.current=undefined;
+      cancel();
+      session?.removeEventListener('abort',hide);
+      window.removeEventListener('online',check);
+      window.removeEventListener('offline',offline);
+      window.removeEventListener('pagehide',hide);
+      document.removeEventListener('visibilitychange',visibility);
+    };
+  },[session,key,activate]);
+  return <div className="soc-results">
+      <section className="aero-glass soc-league ranking-request ranking-sprint">
+        <h2 className="aero-title"><Swords aria-hidden size={23}/>1v1 · 60 m</h2>
+        <p id="ranking-sprint-status" role="status" aria-atomic="true">
+          {phase==='checking'?'Prüfe 60 m für 1v1 und Rangliste …':
+            phase==='offline'?'Du bist offline. Wir prüfen 60 m, sobald du wieder online bist.':
+            phase==='unconfirmed'?'Noch keine Bestätigung. Du kannst 60 m weiter lokal trainieren.':
+            'Der Server hat 1v1 und Rangliste für 60 m noch nicht bestätigt.'}
+        </p>
+        <button type="button" className="aero-cta" aria-describedby="ranking-sprint-status"
+          aria-busy={phase==='checking'} disabled={phase==='checking'} onClick={()=>retry.current?.()}>
+          <RefreshCw size={18} aria-hidden/>{phase==='checking'?'Wird geprüft …':'Server erneut prüfen'}
+        </button>
+      </section>
+    </div>;
 }
 
 function Results({viewer,sessionSignal,distance,selected,remember}:{

@@ -71,16 +71,18 @@ export function rememberPendingFinish(payload: PendingFinish): boolean {
   try {
     const storage = window.localStorage;
     const key = (clean.targetDistanceM === 60 ? SPRINT_60 : PREFIX) + clean.userId;
-    if (clean.targetDistanceM !== 60) {
-      // A failed upgrade copy must not be overwritten by a later v1 save.
-      const raw = storage.getItem(key);
-      const previous = decodeStoredFinish(raw, clean.userId, Date.now());
-      if (previous?.targetDistanceM === 60) {
-        migrateSprint60(storage, previous, raw);
-        if (storage.getItem(key) !== null) return false;
-      }
-    }
     const encoded = JSON.stringify(clean);
+    const raw = storage.getItem(key);
+    const previous = decodeStoredFinish(raw, clean.userId, Date.now());
+    if (clean.targetDistanceM !== 60 && previous?.targetDistanceM === 60) {
+      // A failed upgrade copy must not be overwritten by a later v1 save.
+      migrateSprint60(storage, previous, raw);
+      if (storage.getItem(key) !== null) return false;
+    } else if (previous) {
+      // A retry can race another tab or follow an ambiguous readback.
+      // Never replace another live measurement with this one.
+      return JSON.stringify(previous) === encoded && storage.getItem(key) === raw;
+    } else if (storage.getItem(key) !== raw) return false;
     storage.setItem(key, encoded);
     return storage.getItem(key) === encoded;
   } catch { return false; }

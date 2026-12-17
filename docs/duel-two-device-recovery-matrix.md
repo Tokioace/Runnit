@@ -100,3 +100,11 @@ D04 bis D06 auf der tatsächlich vorgesehenen Kontenanbindung prüfen. In beiden
 5. Mit beiden Testpersonen die Sichtbarkeit in der 60-m-Zeitliste und den Rekorden prüfen. Beide privat, nur A, beide öffentlich, nur B, beide wieder privat. Nach jeder Änderung neu laden und als Gast gegenprüfen. Die Rangliste zeigt die persönliche Bestzeit, nicht zwingend den jüngsten Lauf. Bei längeren Listen die Platzgrenze beachten. Die eigenen Zielzeiten bleiben von den Freigaben unberührt.
 
 Der [isolierte SQL-Lauf mit den beiden Verlaufsmodulen](https://github.com/Tokioace/Runnit/actions/runs/50136032660/job/154595694259) ist die technische Vorprüfung. Die Installation auf dem vorgesehenen Dienst, die Realtime-Zustellung und der gemeinsame Start auf zwei iPhones bleiben gesondert nachzuweisen.
+
+## Mehrdeutige Exporte mit unterschiedlichem Detailumfang
+
+Ein älterer Bericht kann ohne Leistungsblock, Rhythmusdaten oder ergänzende Intervallwerte vorliegen. Stimmen alle auf beiden Seiten vorhandenen Werte überein, bleibt die Zuordnung mehrdeutig. Der Einzelvergleich und der Paarvergleich zählen die betroffenen Versuche unter `identicalReports`. Das gilt auch, wenn ein kurzer Bericht zu mehreren ausführlichen Berichten passt. Kein betroffener Versuch belegt einen Gleichstand oder fließt als Messfehler von null Millisekunden ein.
+
+Unterscheiden sich gemeinsame Messwerte, etwa die Anzahl der erfassten Bewegungssignale, bleibt der Vergleich bei gleicher Zielzeit möglich. Der tatsächliche Start auf zwei Geräten und die unabhängige Referenz sind weiterhin vor Ort nachzuweisen.
+
+Für Geschwindigkeits- und Beschleunigungsintervalle sind die relativen Zeitgrenzen allein oder die vollständigen Felder des jeweiligen Exports zulässig. Zusätzliche Angaben wie Koordinaten oder Benutzerkennungen machen den Bericht ungültig. Auch mehrdeutige Kopien durchlaufen diese Prüfung. Den fehlerhaften Export lokal belassen und den Versuch gemäß Feldprotokoll als `failed-invalid-export` dokumentieren.

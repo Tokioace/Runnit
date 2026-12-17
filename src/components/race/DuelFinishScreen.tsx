@@ -51,6 +51,7 @@ type Props = {
   streetRace: boolean;
   audioEnabled: boolean;
   submissionError: FinishSubmissionError;
+  onRetryLocal?: () => void;
   startedAt: number;
   replay?: SprintGhost | null;
   replayIssue?: ReplayIssue | null;
@@ -80,7 +81,7 @@ function displayTime(ms: number | null | undefined) {
 
 export default function DuelFinishScreen({
   supabase, duelId, userId, targetDistanceM, isDemo, streetRace, audioEnabled, submissionError, referenceReport, rhythmDiagnosticReader,
-  onRetrySubmit, onAbort, onClose, matchesStartedRace, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
+  onRetryLocal, onRetrySubmit, onAbort, onClose, matchesStartedRace, rematchSession, onRematch, startedAt, replay: liveReplay, replayIssue,
 }: Props) {
   const [status, setStatus] = useState<Status>(isDemo ? 'completed' : 'loading');
   const [confirmedTarget, setConfirmedTarget] = useState<number>();
@@ -90,6 +91,7 @@ export default function DuelFinishScreen({
   const [readFailure, setFetchError] = useReducer(nextDuelReadFailure, null);
   const fetchError = readFailure?.message;
   const [retryBusy, setRetryBusy] = useState(false);
+  const [localRetried, setLocalRetried] = useState(false);
   const [abortBusy, setAbortBusy] = useState(false);
   const streetFinish = import.meta.env.MODE === 'street' && !isDemo;
   // Retain this view's copy for the result player after acknowledgement.
@@ -472,6 +474,16 @@ export default function DuelFinishScreen({
           </div>
         )}
 
+        {onRetryLocal && !ownTimeConfirmed && !terminalWithoutResult && status !== 'completed' && (
+          <div className="duel-status duel-local-save">
+            <p role="alert">
+              <strong>{localRetried ? 'Lokale Sicherung erneut fehlgeschlagen.' : 'Zielzeit nicht lokal gesichert.'}</strong>
+              {' '}Bleib bis zur Bestätigung hier. Beim Schließen oder Abmelden kann deine Zeit verloren gehen.
+            </p>
+            <button type="button" disabled={abortBusy || retryBusy}
+              onClick={() => { setLocalRetried(true); onRetryLocal(); }}>Lokal erneut sichern</button>
+          </div>
+        )}
         {showStatus && (
           <div className="duel-status">
             {verifySave ? <p role="status">

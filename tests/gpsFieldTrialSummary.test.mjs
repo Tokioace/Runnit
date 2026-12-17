@@ -341,7 +341,8 @@ test('legacy, missing motion, absent acceleration and unmatched or out-of-race s
   attach(trials[0],r);trials[0].referencePerformance=referencePerformance();
   const outside=performanceReport(mode,{peakSpeedInterval:{startOffsetMs:9000,endOffsetMs:11000}});
   attach(trials[1],outside);trials[1].referencePerformance={...referencePerformance(),speedInterval:{startOffsetMs:9000,endOffsetMs:11000,valueMps:8}};
-  attach(trials[2],mode==='ghost'?ghostReport(50):duelReport(50));trials[2].referencePerformance=referencePerformance();
+  // The legacy report must represent a separate GPS observation.
+  attach(trials[2],mode==='ghost'?ghostReport(50):{...duelReport(50),acceptedSamples:13});trials[2].referencePerformance=referencePerformance();
   const g=summarizeFieldTrials(trials,mode).distances[0].performance;
   assert.equal(g.steps.compared,1);assert.equal(g.speedInterval.compared,1);assert.equal(g.accelerationInterval.compared,1);
   const mismatch=ghostPlan();attach(mismatch[0],performanceReport(mode));
@@ -714,7 +715,9 @@ test('opt-in rhythm comparison pairs only matched reference counts on the same c
   attach(trials[0],make(31));ref(0,32); // legacy -2, rhythm -1
   attach(trials[1],make(33));ref(1,30); // legacy 0, rhythm +3
   attach(trials[2],make(34));ref(2,32); // absolute tie, opposite sign
-  attach(trials[3],performanceReport(mode));ref(3,30); // legacy only
+  const legacy=performanceReport(mode);
+  if(mode==='duel')legacy.acceptedSamples=13; // distinct from the rhythm-enabled captures
+  attach(trials[3],legacy);ref(3,30); // legacy only
   attach(trials[4],make(29,{sampleCount:99}));ref(4,30); // mismatched capture
   attach(trials[5],make(29,{status:'partial',gapCount:1}));ref(5,30);
   const old=make(29);
@@ -1022,4 +1025,81 @@ test('reordered copies are ambiguous in single and paired duel plans, even with 
  report.unexpected=copy.unexpected=true;
  assert.throws(()=>summarizeFieldTrials(a,'duel'),/Incompatible duel/);
  assert.throws(()=>compareDuelTrials(a,b),/Incompatible duel/);
+});
+
+test('an optional diagnostic or an older export projection cannot certify a second 60 m lane',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(60,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+1000*i;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*6,stamp),stamp);
+ }
+ const full=JSON.parse(JSON.stringify(duelReferenceReport(duel)));
+ full.rhythm_diagnostic=ghostRhythmDiagnostic([],null,null,false,0);
+ const a=createFieldTrialPlan('duel');
+ attach(a[10],full);a[10].referenceSeconds=10;
+ for(const omit of [
+  row=>delete row.rhythm_diagnostic,
+  row=>delete row.performance,
+  row=>delete row.performance.peakSpeedPositionContext,
+  row=>{
+   const {startOffsetMs,endOffsetMs}=row.performance.peakSpeedInterval;
+   row.performance.peakSpeedInterval={startOffsetMs,endOffsetMs};
+  },
+  row=>{
+   const {startOffsetMs,middleOffsetMs,endOffsetMs}=row.performance.peakAccelerationInterval;
+   row.performance.peakAccelerationInterval={startOffsetMs,middleOffsetMs,endOffsetMs};
+  },
+ ]){
+  const b=structuredClone(a);
+  omit(b[10].report);
+  assert.notDeepEqual(a,b);
+  assert.equal(summarizeFieldTrials(b,'duel').distances[1].finished,1);
+  const pair=compareDuelTrials(a,b).distances[1];
+  assert.equal(pair.identicalReports,1);
+  assert.equal(pair.continuous.bothTied,0);
+  assert.equal(pair.continuous.meanAbsoluteGapErrorMs,null);
+  assert.deepEqual(pair,compareDuelTrials(b,a).distances[1]);
+  const single=structuredClone(a);
+  attach(single[11],b[10].report);single[11].referenceSeconds=11;
+  const group=summarizeFieldTrials(single,'duel').distances[1];
+  assert.deepEqual([group.identicalReports,group.compared,group.referencesWithoutReport],[2,0,2]);
+ }
+});
+
+test('distinct measured details preserve a real tie unless a third ambiguous projection overlaps',()=>{
+ const a=createFieldTrialPlan('duel'),b=createFieldTrialPlan('duel');
+ for(const [plan,samples] of [[a,100],[b,101]]){
+  attach(plan[0],performanceReport('duel',{motionSamples:samples}));
+  plan[0].referenceSeconds=10;
+ }
+ assert.equal(compareDuelTrials(a,b).distances[0].continuous.bothTied,1);
+ attach(b[1],duelReport(50));
+ attach(a[1],duelReport(50,11));
+ const group=compareDuelTrials(a,b).distances[0];
+ assert.deepEqual([group.identicalReports,group.continuous.compared],[2,0]);
+});
+
+test('both duel readers reject private and malformed nested interval fields, even in ambiguous copies',()=>{
+ const a=createFieldTrialPlan('duel');
+ const speed={startOffsetMs:1000,endOffsetMs:2000,durationMs:1000,startAccuracyM:3,endAccuracyM:4};
+ const accel={startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,previousSpeedMps:7,currentSpeedMps:8};
+ attach(a[0],performanceReport('duel',{peakSpeedInterval:speed,peakAccelerationInterval:accel}));
+ a[0].referenceSeconds=10;
+ for(const patch of [
+  {peakSpeedInterval:{...speed,latitude:0}},
+  {peakSpeedInterval:{...speed,startAccuracyM:-1}},
+  {peakSpeedInterval:{...speed,durationMs:0}},
+  {peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000,userId:'synthetic'}},
+  {peakAccelerationInterval:{...accel,longitude:0}},
+  {peakAccelerationInterval:{...accel,previousSpeedMps:'synthetic'}},
+  {peakAccelerationInterval:{...accel,currentSpeedMps:-1}},
+  {peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,raw:[0,0]}},
+ ]){
+  const b=structuredClone(a);
+  Object.assign(b[0].report.performance,patch);
+  assert.throws(()=>summarizeFieldTrials(b,'duel'),/Invalid duel performance evidence/);
+  assert.throws(()=>compareDuelTrials(a,b),/Invalid duel performance evidence/);
+  assert.throws(()=>compareDuelTrials(b,a),/Invalid duel performance evidence/);
+ }
 });

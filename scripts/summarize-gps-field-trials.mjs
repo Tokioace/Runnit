@@ -141,13 +141,22 @@ const duelKeys = new Set([
   'acceptedSamples','rejectedSamples','maxSpeedMps','finished','observationMs','crossingIntervalMs',
   'gpsObservationGapCount','gpsLongestObservationGapMs','finishTimingMethod','recoveryEpisodes'
 ]);
-// No runner IDs or timestamps are exported. All slots sharing an
-// indistinguishable report are ambiguous, regardless of key order or
-// separate external references. The pair comparison also checks across plans.
+// No runner IDs or timestamps are exported. An older export can lack
+// performance, rhythm or nested peak metadata. Missing fields cannot
+// establish a second measurement. Different observations present on both
+// sides can distinguish a real tie. Both reports still require validation.
+function sameDuelEvidence(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return Object.keys(a).every(key => !Object.hasOwn(b,key) || sameDuelEvidence(a[key],b[key]));
+}
+
+// Compare each pair, including across plans. A shorter report may be
+// indistinguishable from two different, more detailed observations.
 export function repeatedDuelTrials(trials) {
   const rows = trials.filter(row => row?.report);
   return new Set(rows.filter((row,i) => rows.some((other,j) =>
-    i !== j && isDeepStrictEqual(row.report, other.report))));
+    i !== j && sameDuelEvidence(row.report, other.report))));
 }
 
 function validateDuelReport(report, distance, referenceSeconds) {
@@ -219,17 +228,23 @@ function validPeakSpeedPositionContext(v) {
       typeof v.nominalAccuracyRegionsOverlap==='boolean' && exactKeys(v.neighboringIntervals,['before','after']) &&
       neighbor(v.neighboringIntervals.before) && neighbor(v.neighboringIntervals.after);
 }
+function validSpeedInterval(v) {
+  return exactKeys(v,[...speedOffsets,'durationMs','startAccuracyM','endAccuracyM']) &&
+    validOffsets(v,speedOffsets) && positive(v.durationMs) && nonnegative(v.startAccuracyM) && nonnegative(v.endAccuracyM);
+}
+function validAccelerationInterval(v) {
+  return exactKeys(v,[...accelerationOffsets,'previousSpeedMps','currentSpeedMps']) &&
+    validOffsets(v,accelerationOffsets) && nonnegative(v.previousSpeedMps) && nonnegative(v.currentSpeedMps);
+}
 function validateBrowserPeakFields(report) {
   // The field screen exports these diagnostic additions. Keep the old
   // minimal schema valid; unknown keys, including nested coordinates, fail.
   const optional = (key, valid) => !Object.hasOwn(report,key) || report[key]===null || valid(report[key]);
   requireThat(
-    optional('peakSpeedInterval',v=>exactKeys(v,[...speedOffsets,'durationMs','startAccuracyM','endAccuracyM']) &&
-      validOffsets(v,speedOffsets) && positive(v.durationMs) && nonnegative(v.startAccuracyM) && nonnegative(v.endAccuracyM)) &&
+    optional('peakSpeedInterval',validSpeedInterval) &&
     optional('peakSpeedPositionContext',validPeakSpeedPositionContext) &&
     optional('maxAccelMps2',nonnegative) &&
-    optional('peakAccelerationInterval',v=>exactKeys(v,[...accelerationOffsets,'previousSpeedMps','currentSpeedMps']) &&
-      validOffsets(v,accelerationOffsets) && nonnegative(v.previousSpeedMps) && nonnegative(v.currentSpeedMps)),
+    optional('peakAccelerationInterval',validAccelerationInterval),
     'Invalid browser peak diagnostics');
 }
 function validateDuelPerformance(p) {
@@ -242,8 +257,11 @@ function validateDuelPerformance(p) {
     nullableCount(p.motionSamples) && nullableCount(p.motionGapCount) &&
     [null,'incomplete','consistent','uncertain'].includes(p.motionEvidence) &&
     nullableNonnegative(p.maxAccelMps2) &&
-    (p.peakSpeedInterval===null || validOffsets(p.peakSpeedInterval,speedOffsets)) &&
-    (p.peakAccelerationInterval===null || validOffsets(p.peakAccelerationInterval,accelerationOffsets)),
+    // Older duel exports can contain only the relative offsets.
+    (p.peakSpeedInterval===null || validSpeedInterval(p.peakSpeedInterval) ||
+      (exactKeys(p.peakSpeedInterval,speedOffsets) && validOffsets(p.peakSpeedInterval,speedOffsets))) &&
+    (p.peakAccelerationInterval===null || validAccelerationInterval(p.peakAccelerationInterval) ||
+      (exactKeys(p.peakAccelerationInterval,accelerationOffsets) && validOffsets(p.peakAccelerationInterval,accelerationOffsets))),
     'Invalid duel performance evidence');
 }
 function validatePerformanceReference(ref) {
