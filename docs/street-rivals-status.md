@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V327 · Farbwahl im Team-Look · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V328 · Zieleinlauf im Team-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V327
+## Aktueller Prüfstand V328
+
+[Zieleinlauf](street-studio.md#v328--zieleinlauf) mit sanftem Armschwung, Vorneigung und korrigierten Abständen an Shorts und Zopf. [Vergleich bei gleicher Distanz](review/v328-finish.webp). Die Anzeige bleibt an dieselbe Spur gebunden. Lokal sind 2.319 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
+
+### V327
+
+Alle sechs GitHub-Prüfungen einschließlich der [Browserprüfung](https://github.com/Tokioace/Runnit/actions/runs/49966182570) bestanden. [Creator und Replay](review/v327-browser.webp) in den synthetischen Konten verglichen. Das Speichern, erneute Laden und Rückgängigmachen der Farben wurde geprüft.
 
 [Haut und Haare](street-studio.md#v327--haut-und-haare-im-team-look) beim Wechsel der Farbwahl auf den beiden Teamkörpern erhalten. [Alle 72 Kombinationen](review/v327-team-colors.webp) lokal gerendert. Bestehende Standardfarben und Kontofelder erhalten. Lokal sind 2.317 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden.
 

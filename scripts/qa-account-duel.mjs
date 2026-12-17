@@ -130,6 +130,11 @@ async function inspectTeamReplay(page,actor,distance,capture){
     // Keep the 390px full screens for one compact review sheet.
     await capture('team-'+name)
     assert.equal(await time(theater).inputValue(),split)
+    await theater.locator('.st-cuts button').last().click()
+    const finish=await time(theater).getAttribute('max')
+    assert.equal(await time(theater).inputValue(),finish)
+    assert.equal(Number(await lane.inputValue()),distance)
+    await capture('line-'+name)
     await theater.locator('.st-cuts button').nth(1).click()
     await page.waitForFunction(count=>window.teamDraws.length>count,draws.length)
     assert.ok(Math.abs(Number(await lane.inputValue())-distance/4)<.1)

@@ -37,5 +37,6 @@ try{
   await sheet('team-colors',['studio/team-Zak-color','studio/team-Zoe-color'],390)
   await sheet('replay-start',['duel/60-peer-start-Zak','duel/60-start-Zoe'],320)
   await sheet('replay-drive',['duel/60-peer-drive-Zak','duel/60-drive-Zoe'],320)
+  await sheet('replay-line',['duel/60-peer-line-Zak','duel/60-line-Zoe'],320)
   await sheet('replay-team',['duel/60-peer-team-Zak','duel/60-team-Zoe'],390)
 }finally{await browser.close()}

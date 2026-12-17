@@ -202,6 +202,10 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const armDrive=ease(0,.54,meters);
   const run=ease(.47,1.46,meters),free=ease(0,.48,meters);
   const launch=1/(1+meters*.076)*(1-ease(10,32,meters));
+  // Let the arms open before the chest dips. Both motions use remaining
+  // distance only, without shifting the hips, feet or recorded finish.
+  const remaining=total-meters;
+  const sweep=ease(2.6,.04,remaining),finish=ease(1.58,.04,remaining);
   const phase=stridePhase(meters);
   const path=(id?.789:.813)+.065*(.5-.5*Math.cos((phase-.077)*Math.PI*4));
   const p=filmPose(phase,0,0);
@@ -234,11 +238,11 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   const flight=mix((id?.82:.84)*ease(.02,.39,meters),path,ease(.9,1.14,meters));
   const rise=Math.max(-near.y,-far.y,flight);
   const {support,armPitch}=drive<1?startHands(id,rise):{support:0,armPitch:0};
-  const lean=mix(support,(p.tilt-5+launch*36)*rad,ease(0,.665,meters));
+  const lean=mix(support,(p.tilt-5+launch*36+25*finish)*rad,ease(0,.665,meters));
   const trunk=mul(axis(1,twist),mul(axis(0,lean),axis(2,.037*Math.cos(phase*Math.PI*2)*free)));
   const track=(v:V)=>add(root,rotate(trunk,sub(v,hip)));
   const head=track(r.neck);
-  const nod=axis(0,mix(57,p.nod-10+launch*21,drive)*rad);
+  const nod=axis(0,mix(57,p.nod-10+launch*21+20*finish,drive)*rad);
   // Dual quaternion palette. Applying the same rotation to the surface
   // normals preserves the ink boundary at the elbows and bent knees.
   function set(j:number,q:Q,pivot:V,target:V){
@@ -249,12 +253,20 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   set(0,trunk,hip,root);
   set(1,nod,r.neck,head);
   const tie:V=[0,1.57,-.19];
-  set(2,axis(0,mix(.92,.32+.1*Math.sin(phase*Math.PI*4),drive)),tie,add(head,rotate(nod,sub(tie,r.neck))));
+  // Carry the braid behind the shoulder through the forward lean.
+  const braid=.32+.1*Math.sin(phase*Math.PI*4)+.48*finish+.58*launch;
+  set(2,axis(0,mix(.92,braid,drive)),tie,add(head,rotate(nod,sub(tie,r.neck))));
+  // Clear the sides of the shorts only after releasing the start pose.
+  const release=ease(.35,1.12,meters);
+  const spread=mix(.12+(id?.119:.091)*release,.38,sweep);
   for(const {s,j,arm,forearm} of [near,far]){
     const shoulder=side(r.shoulder,s),elbow=side(r.elbow,s),wrist=side(r.wrist,s);
     const socket=track(shoulder);
-    const upper=hinge(shoulder,elbow,arm+armPitch*(1-armDrive),.12*s);
-    const lower=hinge(elbow,wrist,forearm+armPitch*(1-armDrive),-s*(.035+.31*ease(-35,-116,forearm)));
+    const upperPitch=mix(arm+armPitch*(1-armDrive),65+.39*arm,sweep);
+    const lowerPitch=mix(forearm+armPitch*(1-armDrive),39+.40*forearm,sweep);
+    const fold=-.035+.075*release-.31*ease(-35,-116,forearm);
+    const upper=hinge(shoulder,elbow,upperPitch,s*spread);
+    const lower=hinge(elbow,wrist,lowerPitch,s*mix(fold,.28,sweep));
     set(j+3,upper,shoulder,socket);
     set(j+4,lower,elbow,add(socket,rotate(upper,sub(elbow,shoulder))));
   }

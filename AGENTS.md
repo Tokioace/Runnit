@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V327
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V328
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V328 [Zieleinlauf](docs/street-studio.md#v328--zieleinlauf) bei Zak und Zoe in der großen Ansicht. Im Browserarchiv replay-line, replay-team und replay-drive vergleichen. V327 `26a5d7c2` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49966182570). [Creator und Replay](docs/review/v327-browser.webp) bei denselben Farben gesichtet. Prüfung auf iPhone und mit der echten Kontosicherung offen.
 - V327 [Haut und Haare im Team-Look](docs/street-studio.md#v327--haut-und-haare-im-team-look) durchgängig im Creator und im großen Replay. Im Browserarchiv team-colors und replay-team vergleichen. V326 `d4a48630` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49964329841). Start und 30 m mit V324 verglichen. Die Galerie bietet weiterhin weitere Brillen neben dem speicherbaren Originalvisier.
 - V326 [Vorlauf und reduzierte Bewegung](docs/street-studio.md#v326--vorlauf-und-reduzierte-bewegung) beim Tiefstart. Nach der Browserprüfung bei 0 und 30 m die Ansichten mit V324 vergleichen. V325 `5afc5dce` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49963194789). Die unabhängige Prüfung der Ladefolge ergab keinen Hinweis auf eine veraltete Pose. Den Übergang bei langsamem Laden am Gerät beobachten.
 - V325 [Widersprüchliche Referenzdaten](docs/ghost-native-acceptance.md#v325--widersprüchliche-referenzdaten) im privaten Auswertungswerkzeug abgesichert. V324 `cefd7113` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49962141658). [Perspektivische Bahn](docs/review/v324-browser.webp) mit [V323](docs/review/v323-browser.webp) bei denselben Positionen verglichen. Als Nächstes Wiedergabe bei verzögertem Modellstart und unterbrochenem Vorlauf prüfen. Die signierten Geräteprüfungen bleiben offen.

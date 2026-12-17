@@ -33,10 +33,11 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const weights=teamWeights(vertices,id)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
-  const hands=[[],[]],soles=[[],[]],knee=[]
+  const hands=[[],[]],soles=[[],[]],knee=[],chest=[]
   for(let i=0,k=0;i<vertices.length;i+=14,k+=3){
     const x=xyz(i),y=xyz(i+2),z=xyz(i+4),side=Number(x>0)
     const point=[x,y,z,8*weights[k],8*weights[k+1],weights[k+2]/255]
+    if(vertices[i+12]===2&&Math.abs(x)<.025&&y>1.17&&y<1.24&&z>.04)chest.push(point)
     if(vertices[i+12]===3&&y<.098)soles[side].push(point)
     if(weights[k]===7||weights[k]===12)hands[side].push(point)
     if(weights[k]===8&&weights[k+1]===9)knee.push(point)
@@ -162,6 +163,37 @@ for(const [id,name] of ['zak','zoe'].entries()){
         }
       }
       assert.ok(contacts>=2)
+    }
+  })
+
+  test(name+' dips the chest into the finish without changing the last stride',()=>{
+    assert.ok(chest.length)
+    const marker=chest.reduce((a,b)=>a[2]>b[2]?a:b)
+    const race=new Float32Array(104),through=new Float32Array(104)
+    for(const distance of [50,60,75,100]){
+      let previous
+      for(let i=0;i<=36;i++){
+        const m=distance-3+i/12
+        const frame=teamStride(id,m,distance,race)
+        const normal=teamStride(id,m,distance+10,through)
+        assert.equal(frame.center,normal.center)
+        for(const limb of [3,8])assert.deepEqual(race.slice(8*limb,8*(limb+3)),through.slice(8*limb,8*(limb+3)))
+        if(i===0)assert.deepEqual(race,through)
+        if(previous)for(const j of [0,1,2,6,7,11,12]){
+          const q=race.slice(j*8,j*8+4)
+          const chord=Math.hypot(...q.map((v,k)=>v-previous[j*8+k]))
+          assert.ok(chord<.105,'abrupt finish motion at '+m+' on joint '+j)
+        }
+        previous=race.slice()
+      }
+      const dip={},upright={}
+      project([marker],race,0,dip)
+      project([marker],through,0,upright)
+      const reach=dip.z-upright.z
+      assert.ok(reach>.08&&reach<.20,'chest motion '+reach+' at '+distance)
+      teamStride(id,distance-2, distance,race)
+      teamStride(id,distance,distance,race)
+      assert.deepEqual(race,previous)
     }
   })
 
