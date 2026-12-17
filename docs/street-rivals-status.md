@@ -8,6 +8,8 @@ Stand 17. Dezember 2026 · V342 · Abdruck in den ersten Schritten · Branch `ex
 
 [Kniestreckung beim Antritt](street-studio.md#v342--kniestreckung-beim-antritt). [Modellvergleich bei 1,69 m](review/v342-stance.webp). 2.360 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe enthält eine weitere Aufnahme bei 1,7 m. Die signierte Geräteprüfung steht aus.
 
+Der [erste Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/49990014909) erreichte nach dem 100-m-Ghost die Verlaufsprüfung. Dort schlug der Vergleich der Scrollposition fehl. Der Filterwechsel in der regulären App setzt die Position im nächsten Bild nochmals zurück. Die Probe wartet dieses Bild ab und prüft vor dem Öffnen zusätzlich die Sichtbarkeit der Zeile. Nach der Rückkehr bleiben Fokus, Trefferfläche und die bisherige Toleranz unter drei Pixeln verbindlich. Die konkreten Positionen des ersten Fehlers wurden vom damaligen Test nicht protokolliert.
+
 ### V341
 
 Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49988797985) bestanden. Die Pause blieb beim Laden und nach Erscheinen der Startpose erhalten. Den Status für Screenreader im DOM geprüft. Das spätere Bild bei 0,6 m mit V340 verglichen. Die Zeiten der synthetischen Läufe variieren.

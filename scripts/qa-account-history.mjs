@@ -294,13 +294,23 @@ try{
     await ledger.locator('a[href="/routes"]').first().waitFor()
     await filter('Alle')
     const deep=rows.nth(11)
+    // The regular entry resets the viewport once more on the frame after
+    // replacing the filter URL. Position the row after that navigation.
+    await frame()
     await deep.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
     await frame()
-    const top=(await deep.boundingBox()).y
+    const top=await deep.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      if(box.top<0||box.bottom>innerHeight||
+         !el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))
+        throw Error('History row not visible before opening')
+      return box.top
+    })
     await deep.click()
     await opened(/13,31(?:0)? s/)
     await closeTo(deep)
-    assert.ok(Math.abs((await deep.boundingBox()).y-top)<3,'Scroll position lost on return')
+    const restored=await deep.evaluate(el=>el.getBoundingClientRect().top)
+    assert.ok(Math.abs(restored-top)<3,'Scroll position lost on return, '+top+' → '+restored)
     assert.equal(reads.length,before,'Selecting or filtering unexpectedly fetched data')
 
     const dnaHistory=origin+'/dna?tab=history'
