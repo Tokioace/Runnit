@@ -6,7 +6,7 @@ import {teamStride,teamWeights} from '../src/street/motion/studio/teamStride.ts'
 
 // CPU mirror of the GPU skinning for measurement, including folded knees.
 // Do not infer motion or distance from the runner's illustrated anatomy.
-function project(points,palette,center){
+function project(points,palette,center,contact){
   let low=Infinity
   for(const [x,y,z,i,j,t] of points){
     const dot=palette[i]*palette[j]+palette[i+1]*palette[j+1]+palette[i+2]*palette[j+2]+palette[i+3]*palette[j+3]
@@ -14,7 +14,14 @@ function project(points,palette,center){
     const q=n=>palette[i+n]*(1-t)+palette[j+n]*b
     const a=q(0),d=q(1),c=q(2),w=q(3)
     const dy=(a*d+c*w)*x-(a*a+c*c)*y+(d*c-a*w)*z+w*q(5)-d*q(7)+c*q(4)-a*q(6)
-    low=Math.min(low,.89-center+y+2*dy/(a*a+d*d+c*c+w*w))
+    const scale=2/(a*a+d*d+c*c+w*w)
+    const height=.89-center+y+scale*dy
+    if(height>=low)continue
+    low=height
+    if(contact){
+      const dz=(a*c-d*w)*x+(d*c+a*w)*y-(a*a+d*d)*z+w*q(6)-c*q(7)+a*q(5)-d*q(4)
+      contact.z=z+scale*dz
+    }
   }
   return low
 }
@@ -39,7 +46,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
     let height=0
     for(let i=0;i<=24;i++){
       const {center}=teamStride(id,0,100,palette,i/24)
-      if(!i)assert.ok(Math.abs(project(knee,palette,center))<.003)
+      if(!i)assert.ok(Math.abs(project(knee,palette,center))<.003,String(project(knee,palette,center)))
       for(const group of [...hands,...soles]){
         const ground=project(group,palette,center)
         assert.ok(ground>=-.001&&ground<.006,group.length+' vertices, y='+ground)
@@ -48,6 +55,49 @@ for(const [id,name] of ['zak','zoe'].entries()){
       height=.89-center
     }
     assert.ok(height>.72&&project(knee,palette,.89-height)>.21)
+  })
+
+  test(name+' plants hands and feet throughout the set',()=>{
+    const palette=new Float32Array(104)
+    const initial=new Map()
+    for(let i=0;i<=48;i++){
+      const {center}=teamStride(id,0,100,palette,i/48)
+      for(const group of [...hands,...soles]){
+        const contact={}
+        project(group,palette,center,contact)
+        if(!i)initial.set(group,contact.z)
+        // The lowest point can move to the adjacent vertex on a fingertip.
+        assert.ok(Math.abs(contact.z-initial.get(group))<.003)
+      }
+    }
+  })
+
+  test(name+' pushes off the back foot first and keeps the lead toe planted during drive',()=>{
+    const palette=new Float32Array(104)
+    let previous
+    const toes=[]
+    for(let i=0;i<=800;i++){
+      const m=i/1000
+      const {center}=teamStride(id,m,100,palette)
+      if(i%10===0){
+        for(const side of [0,1]){
+          const contact={}
+          const ground=project(soles[side],palette,center,contact)
+          if(!i)toes[side]=contact.z
+          if(i<=(side?500:100)){
+            assert.ok(Math.abs(ground)<.003,'missing support at '+m)
+            assert.ok(Math.abs(contact.z+m-toes[side])<.003,'slipping at '+m)
+          }
+          if(!side&&i===300)assert.ok(ground>.025)
+        }
+      }
+      // A hard inverse cosine clamp produces a visible snap at extension.
+      if(previous)for(let k=0;k<palette.length;k+=8){
+        const delta=Math.hypot(...palette.slice(k,k+4).map((v,n)=>v-previous[k+n]))
+        assert.ok(delta<.004,'rotation jump at '+m+' on joint '+k/8)
+      }
+      previous=palette.slice()
+    }
   })
 
   test(name+' keeps the same body at rest, on repeat seeks and through the first flight',()=>{

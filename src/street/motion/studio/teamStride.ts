@@ -80,30 +80,79 @@ function hinge(a:V,b:V,pitch:number,roll:number){
   return mul(mul(axis(0,pitch*rad),axis(2,roll)),undo);
 }
 
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+type Limb=ReturnType<typeof filmPose>['near'];
+
+function startLeg(id:0|1,near:boolean,setPose:number,meters:number,drive:number,run:number,cycle:Limb){
+  const r=rigs[id];
+  const preFoot=near?mix(36,46,setPose):mix(85,70,setPose);
+  const foot=mix(mix(preFoot,near?74:25,drive),cycle.foot,run);
+  // Keep both forefeet planted as the pelvis rises. Solve the knee
+  // using the actual shoe toe and both segment lengths in bind space.
+  const toe=(id?.954:1)*.21;
+  const c0=Math.cos(foot*rad),s0=Math.sin(foot*rad);
+  const lift=mix(id?.442:.439,id?.734:.752,setPose)+.088*ease(0,.39,meters);
+  const down=lift-toe*s0-.0821*c0;
+  const back=meters+toe*c0-.0821*s0-(near?(id?.109:.09):(id?-.406:-.425));
+  const aim=Math.atan2(back,down);
+  const reach=Math.hypot(back,down);
+  const upper=Math.hypot(...sub(r.hip,r.knee)),lower=Math.hypot(...sub(r.knee,r.ankle));
+  // Ease out before the fully extended knee reaches the singularity.
+  const limit=upper+lower-.026;
+  const span=reach<=limit?reach:limit+.026*(1-Math.exp((limit-reach)/.026));
+  function bend(u:number,v:number){
+    return Math.acos(Math.max(-1,Math.min(1,(span*span+u*u-v*v)/(2*u*span))));
+  }
+  const release=near?ease(.51,.68,meters):ease(.095,.25,meters);
+  const recovery=ease(.235,.786,meters);
+  const backLeg=mix(31,-79,recovery);
+  const backShin=mix(53,31,recovery)+22*Math.sin(recovery*Math.PI);
+  const pitch=mix(mix((aim-bend(upper,lower))/rad,near?39:backLeg,release),cycle.hip,run*release);
+  const shin=mix(mix((aim+bend(lower,upper))/rad,near?49:backShin,release),cycle.knee,run*release);
+  return {pitch,shin,foot};
+}
+
+function startHands(id:0|1,rise:number){
+  // Solve the closed chain from the hip via the shoulder to the
+  // supporting fingertip. Both arms share the same sagittal projection.
+  const r=rigs[id];
+  const finger:V=id?[.2386,.69593,.09372]:[.288,.68083,.13952];
+  const arm=hinge(r.shoulder,r.elbow,0,.12);
+  const forearm=hinge(r.elbow,r.wrist,-3,-.035);
+  const hand=add(rotate(arm,sub(r.elbow,r.shoulder)),rotate(forearm,sub(finger,r.elbow)));
+  const line=id?.504:.515;
+  const trunkY=r.shoulder[1]-r.hip[1],trunkZ=r.shoulder[2]-r.hip[2];
+  const a=Math.hypot(trunkY,trunkZ),b=Math.hypot(hand[1],hand[2]);
+  const span=Math.hypot(line,rise);
+  const bearing=Math.atan2(line,-rise);
+  const shoulderPitch=bearing-Math.acos(Math.min(1,(a*a+span*span-b*b)/(2*a*span)));
+  const support=shoulderPitch-Math.atan2(trunkZ,trunkY);
+  const handPitch=Math.atan2(a*Math.sin(shoulderPitch)-line,rise+a*Math.cos(shoulderPitch));
+  const armPitch=(handPitch-Math.atan2(-hand[2],-hand[1]))/rad;
+  return {support,armPitch};
+}
+
 export function teamStride(id:0|1,meters:number,total:number,palette:Float32Array,ready=1){
   const r=rigs[id];
   // The optional lead-in ends at set. Key push and acceleration to distance
   // so slowing, pausing and seeking never move an athlete off their trace.
   const setPose=ease(.06,.68,ready),drive=ease(0,.78,meters);
+  const armDrive=ease(0,.54,meters);
   const run=ease(.47,1.46,meters),free=ease(0,.48,meters);
-  const launch=1/(1+meters*.125)*(1-ease(12,32,meters));
+  const launch=1/(1+meters*.076)*(1-ease(10,32,meters));
   const phase=.34+(meters-.76)/3.8+.39*(1-Math.exp((.76-meters)/3));
   const p=filmPose(phase,0,0);
   const twist=(p.near.shoulder-p.far.shoulder)*.0015*free;
   const hip:V=[0,r.hip[1],r.hip[2]];
   const root:V=[free*.012*Math.sin(phase*Math.PI*2),0,0];
-  const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
   function action(s:number,a:typeof p.near,j:number){
-    const pose=(low:number,set:number,push:number,cycle:number)=>
-      mix(mix(mix(low,set,setPose),push,drive),cycle,run);
     const near=s===1;
-    const pitch=near?pose(-67,-43,37,a.hip):pose(7,8,-79,a.hip);
-    const shin=near?pose(id?73.7:75.7,48,54,a.knee):pose(116,id?69.7:68.9,31,a.knee)-1.9*Math.sin(setPose*Math.PI);
-    const foot=near?pose(36,46,74,a.foot):pose(85,70,25,a.foot);
-    const arm=near?pose(-5,-1,-38,a.shoulder):pose(-5,-1,100,a.shoulder);
-    const forearm=near?pose(-8,-4,-132,a.elbow):pose(-8,-4,0,a.elbow);
     const hip=side(r.hip,s),knee=side(r.knee,s),ankle=side(r.ankle,s);
-    const start:V=[root[0]+hip[0],0,s*.14*twist];
+    const {pitch,shin,foot}=run<1?startLeg(id,near,setPose,meters,drive,run,a):
+      {pitch:a.hip,shin:a.knee,foot:a.foot};
+    const arm=mix((near?-41:105)*armDrive,a.shoulder,run);
+    const forearm=mix(mix(-3,near?-132:0,armDrive),a.elbow,run);
+    const start:V=[root[0]+hip[0],0,s*.14*twist*ease(.5,.91,meters)];
     const thigh=hinge(hip,knee,pitch,-s*.058*free);
     const calf=hinge(knee,ankle,shin,s*(-.078+.2*ease(38,107,shin))*free);
     const joint=add(start,rotate(thigh,sub(knee,hip)));
@@ -123,9 +172,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   // pelvis follows the tucked leg down during the first flight.
   const flight=mix((id?.82:.84)*ease(.02,.39,meters),(376-p.y)*(id?.00442:.00453),ease(.9,1.55,meters));
   const rise=Math.max(-near.y,-far.y,flight);
-  const reach=id?mix(.593,.597,setPose):mix(.653,.655,setPose);
-  const support=Math.acos(Math.max(-1,Math.min(1,(reach-rise)/(r.shoulder[1]-hip[1]))));
-  const lean=mix(support,(p.tilt-5+launch*36)*rad,drive);
+  const {support,armPitch}=drive<1?startHands(id,rise):{support:0,armPitch:0};
+  const lean=mix(support,(p.tilt-5+launch*36)*rad,ease(0,.665,meters));
   const trunk=mul(axis(1,twist),mul(axis(0,lean),axis(2,.037*Math.cos(phase*Math.PI*2)*free)));
   const track=(v:V)=>add(root,rotate(trunk,sub(v,hip)));
   const head=track(r.neck);
@@ -144,8 +192,8 @@ export function teamStride(id:0|1,meters:number,total:number,palette:Float32Arra
   for(const {s,j,arm,forearm} of [near,far]){
     const shoulder=side(r.shoulder,s),elbow=side(r.elbow,s),wrist=side(r.wrist,s);
     const socket=track(shoulder);
-    const upper=hinge(shoulder,elbow,arm,.12*s);
-    const lower=hinge(elbow,wrist,forearm,-s*(.035+.31*ease(-35,-116,forearm)));
+    const upper=hinge(shoulder,elbow,arm+armPitch*(1-armDrive),.12*s);
+    const lower=hinge(elbow,wrist,forearm+armPitch*(1-armDrive),-s*(.035+.31*ease(-35,-116,forearm)));
     set(j+3,upper,shoulder,socket);
     set(j+4,lower,elbow,add(socket,rotate(upper,sub(elbow,shoulder))));
   }

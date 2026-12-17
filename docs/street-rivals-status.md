@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V320 · Tiefstart im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V321 · Erster Abdruck im Sprint-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V320
+## Aktueller Prüfstand V321
+
+[Zwei 60-m-Replays in Chromium](review/v320-browser.webp) am Start und bei 30 m. [Kontakt beim Abdruck](street-studio.md#v321--kontakt-beim-abdruck) korrigiert. Das hintere Bein streckt sich vor dem ersten Kniehub, die Vorneigung hält länger an. Die [gerenderte Schrittfolge](review/v321-stride.webp) zeigt die Korrektur im Modell. Lokal sind 2.303 Tests in 390 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die zehn Tests zur Bewegung umfassen nun auch Längsverschiebung und Kniestreckung. Die Browserprüfung springt über den Streckenregler zusätzlich zum ersten Abdruck. Echte Bildrate und optische Beurteilung am Gerät bleiben offen.
+
+### V320
 
 [Zak und Zoe im regulären Creator](review/v319-team.webp) und [Tiefstart und Sprint](street-studio.md#v320--tiefstart-und-sprint) mit den gleichen Team-Modellen im vergrößerten Replay. Lokale [Bewegungsstudie](review/v320-stride.webp). Im Vorlauf hebt sich das Becken. Beim Abdruck lösen sich die Hände vom Boden und die Arme schwingen gegengleich zum Kniehub. Die Zeiten der aufgezeichneten Spur bleiben unverändert. Die modulare Garderobe wird weiterhin getrennt animiert.
 

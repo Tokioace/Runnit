@@ -142,6 +142,10 @@ async function inspectTeamReplay(page,actor,distance,capture){
     await theater.getByRole('button',{name:'Pause',exact:true}).click()
     const paused=await time(theater).inputValue()
     assert.ok(Number(paused)>0)
+    await theater.locator('.st-cuts button').first().click()
+    for(let i=0;i<3;i++)await lane.press('ArrowRight')
+    assert.ok(Math.abs(Number(await lane.inputValue())-.3)<.051)
+    await capture('drive-'+name)
     assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
   }finally{
