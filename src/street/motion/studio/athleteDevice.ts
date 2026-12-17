@@ -17,7 +17,7 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
   const joints=weights?gl.createBuffer():null;
   const dispose=()=>{
     gl.useProgram(null);
-    for(let i=0;i<(weights?6:5);i++)gl.disableVertexAttribArray(i);
+    for(let i=0;i<(weights?8:5);i++)gl.disableVertexAttribArray(i);
     gl.deleteBuffer(joints);
     gl.deleteBuffer(points);
     gl.deleteBuffer(triangles);
@@ -51,7 +51,11 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     if(weights){
       gl.bindBuffer(gl.ARRAY_BUFFER,joints);
       gl.bufferData(gl.ARRAY_BUFFER,weights(vertices,id),gl.STATIC_DRAW);
-      gl.vertexAttribPointer(5,3,gl.UNSIGNED_BYTE,false,3,0);
+      gl.vertexAttribPointer(5,3,gl.UNSIGNED_BYTE,false,9,0);
+      gl.vertexAttribPointer(6,3,gl.BYTE,false,9,3);
+      gl.vertexAttribPointer(7,3,gl.BYTE,true,9,6);
+      gl.enableVertexAttribArray(6);
+      gl.enableVertexAttribArray(7);
       gl.enableVertexAttribArray(5);
     }
     const camera=gl.getUniformLocation(program,'camera'),target=gl.getUniformLocation(program,'target');

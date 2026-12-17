@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {comicModel} from '../src/street/motion/studio/comicModel.ts'
-import {teamStride,teamWeights} from '../src/street/motion/studio/teamStride.ts'
+import {teamStride,teamWeights,teamPaletteSize,teamBindings} from '../src/street/motion/studio/teamStride.ts'
 
 // CPU mirror of the GPU skinning for measurement, including folded knees.
 // Do not infer motion or distance from the runner's illustrated anatomy.
@@ -32,6 +32,8 @@ for(const [id,name] of ['zak','zoe'].entries()){
   const data=readFileSync(new URL('../public/street/athletes/'+name+'-comic.bin',import.meta.url))
   const {vertices}=comicModel(Uint8Array.from(data).buffer,id)
   const weights=teamWeights(vertices,id)
+  const bytes=readFileSync(new URL('../src/street/motion/studio/'+name+'-support.bin',import.meta.url))
+  const bound=new Int8Array(teamBindings(vertices,id,bytes).buffer)
   const view=new DataView(vertices.buffer,vertices.byteOffset,vertices.length)
   const xyz=i=>view.getInt16(i,true)/14500
   const collar=[],hem=[],thigh=[],jersey=[]
@@ -48,12 +50,44 @@ for(const [id,name] of ['zak','zoe'].entries()){
     if(vertices[i+12]===2&&y>.7&&y<.84&&z<-.07)shorts.push(point)
     if(vertices[i+12]===1&&y>.39&&y<.72&&Math.abs(x)<.095)innerThighs[side].push(point)
     if(vertices[i+12]===3&&y<.098)soles[side].push(point)
-    if(weights[k]===7||weights[k]===12)hands[side].push(point)
+    if(weights[k]===7||weights[k]>=12){
+      const neutral=point.slice(0,3)
+      for(let j=0;j<3;j++)point[j]+=.0002*bound[3*k+3+j]
+      point.rest=neutral
+      hands[side].push(point)
+    }
     if(weights[k]===8&&weights[k+1]===9)knee.push(point)
   }
 
+  for(const [side,hand] of hands.entries())test(name+' supports the start across the '+(side?'near':'far')+' fingertips',()=>{
+    // Distal cap centres in the RCB2 bind pose (mm), little finger to thumb.
+    // Sample a patch on each digit so a contact can roll to an adjacent vertex.
+    const tips=id
+      ? [[227,713,41],[229,702,74],[239,696,94],[244,714,116],[230,789,132]]
+      : [[277,690,79],[277,684,118],[288,681,140],[286,702,159],[263,774,175]]
+    const caps=tips.map(([a,b,c])=>hand.filter(({rest:[x,y,z]})=>
+      (1000*Math.abs(x)-a)**2+(1000*y-b)**2+(1000*z-c)**2<11**2))
+    assert.ok(caps.every(points=>points.length>3),'missing fingertip')
+    const palette=new Float32Array(teamPaletteSize)
+    for(let i=0;i<=24;i++){
+      const frame=teamStride(id,0,100,palette,i/24)
+      const contacts=caps.map(points=>{
+        const hit={}
+        hit.y=project(points,palette,frame.center,hit)
+        return hit
+      })
+      const fingers=contacts.slice(0,4)
+      const span=k=>Math.max(...fingers.map(p=>p[k]))-Math.min(...fingers.map(p=>p[k]))
+      const detail='at '+i+'/24, finger span '+span('x')+' x '+span('z')+', heights '+contacts.map(p=>p.y)
+      assert.ok(span('z')>.055&&span('x')<.040,detail)
+      assert.ok((side?1:-1)*(fingers[2].x-contacts[4].x)>.15,detail)
+      assert.ok(contacts.every(p=>p.y>=-.001),detail)
+      assert.ok(contacts.every(p=>p.y<.002),detail)
+    }
+  })
+
   test(name+' holds the track with both hands and shoes while lifting the hips',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     let height=0
     for(let i=0;i<=24;i++){
       const {center}=teamStride(id,0,100,palette,i/24)
@@ -69,9 +103,9 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' plants hands and feet throughout the set',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const initial=new Map()
-    const previous=new Float32Array(104),mid=new Float32Array(104)
+    const previous=new Float32Array(teamPaletteSize),mid=new Float32Array(teamPaletteSize)
     const slip=[0,0]
     for(let i=0;i<=48;i++){
       const {center}=teamStride(id,0,100,palette,i/48)
@@ -102,7 +136,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' keeps the shoe collar and first driving thigh clear of the kit',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     // Mesh samples at the observed pinch points, alongside the independent
     // triangle intersection check. All distances are in model metres.
     function clearance(m,ready,limb,fabric){
@@ -124,10 +158,12 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' releases the fingertips without sliding along the start line',()=>{
-    const palette=new Float32Array(104)
-    // Mirror the replay shader at the actual contact vertices. The hands
-    // are single-bone here, with fingers gradually curling into the palm.
+    const palette=new Float32Array(teamPaletteSize)
+    // The full support correction is still active through 100 mm.
+    // Mirror the replay shader at the actual contact vertices. The shader
+    // curls the fingers before the palm and digit transforms are blended.
     function curled([x,y,z,i,j,t],grip){
+      if(y>=.79||Math.abs(x)<=(id?.212:.238))return [x,y,z,i,j,t]
       const side=Math.sign(x)
       const kx=side*(id?.251:.296),ky=id?.754:.765
       const u=Math.min(1,Math.max(0,(ky-y+.018)/.08))
@@ -135,11 +171,12 @@ for(const [id,name] of ['zak','zoe'].entries()){
       const c=Math.cos(bend),s=Math.sin(bend)
       return [kx+c*(x-kx)+s*(y-ky),ky-s*(x-kx)+c*(y-ky),z,i,j,t]
     }
-    for(const group of hands){
+    for(const [side,hand] of hands.entries())for(let digit=1;digit<=5;digit++){
+      const group=hand.filter(p=>p[4]===8*((side?13:19)+digit))
       const tip={}
       const {center}=teamStride(id,0,100,palette)
       project(group,palette,center,tip)
-      assert.ok(tip.point[1]<.79)
+      assert.ok(tip.point[1]<(digit===5?.81:.75))
       const path=[]
       for(let mm=0;mm<=100;mm++){
         const m=mm/1000
@@ -150,12 +187,12 @@ for(const [id,name] of ['zak','zoe'].entries()){
         if(height<=.001)assert.ok(Math.abs(contact.z+m-tip.z)<.002,'finger slip at '+m)
         path.push(height)
       }
-      assert.ok(path[25]>.003&&path[100]>.03,'hand release')
+      assert.ok(path[25]>.003&&path[100]>.03,'hand release '+[side,digit,path[25],path[100]])
     }
   })
 
   test(name+' clears the inner thighs as the rear knee comes through',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     for(const points of innerThighs)assert.ok(points.length)
     // A separating plane for the inner thigh surfaces during the crossover.
     for(let mm=320;mm<=485;mm+=4){
@@ -174,7 +211,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' transfers support without a jump in shoulder speed',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const socket=id?[.176,1.286,-.007]:[.211,1.321,-.012]
     for(const side of [-1,1]){
       const joint=8*(side>0?6:11)
@@ -191,7 +228,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' eases the fingers to rest at full grip',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     let last=0,slope=0
     for(let mm=0;mm<=650;mm++){
       const {grip}=teamStride(id,mm/1000,100,palette)
@@ -205,7 +242,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' extends the rear arm and drives the other hand toward the face',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     // Bind-space landmarks in metres, tracked via the actual arm palette.
     const arm=id?[[.176,1.286,-.007],[.211,1.035,-.033],[.231,.849,.023]]:
       [[.211,1.321,-.012],[.256,1.032,-.011],[.274,.841,.069]]
@@ -241,7 +278,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' pushes off the back foot first and keeps the lead toe planted during drive',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     let previous
     const toes=[]
     for(let i=0;i<=800;i++){
@@ -270,7 +307,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' keeps the same body at rest, on repeat seeks and through the first flight',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const middle=teamStride(id,15,60,palette)
     const snapshot=palette.slice()
     let last
@@ -279,7 +316,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
       const {center,shadows}=teamStride(id,m,100,palette)
       if(n)assert.ok(Math.abs(center-last)<.016,'pelvis discontinuity at '+m)
       last=center
-      for(let j=0;j<104;j+=8){
+      for(let j=0;j<palette.length;j+=8){
         const q=Math.hypot(palette[j],palette[j+1],palette[j+2],palette[j+3])
         assert.ok(Math.abs(q-1)<1e-6)
       }
@@ -293,7 +330,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' rises and settles once between the first push and landing',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const heights=[]
     for(let mm=540;mm<=1210;mm+=5){
       const {center}=teamStride(id,mm/1000,100,palette)
@@ -319,7 +356,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' extends the knee before toe-off on both first contacts',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const leg=id?[[.094,.833,.009],[.105,.438,-.003],[.1224,.077,-.038]]:
       [[.093,.838,.006],[.132,.448,-.007],[.1736,.069,-.0533]]
     for(const [side,start] of [[0,1],[1,2.4]]){
@@ -348,7 +385,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' rolls over the forefoot without dragging the shoe in acceleration or at speed',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     function world(m,point){
       const {center}=teamStride(id,m,100,palette)
       const contact={}
@@ -389,7 +426,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' carries the shoe with the folded shin in flight',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const leg=id?[[.105,.438,-.003],[.1224,.077,-.038]]:[[.132,.448,-.007],[.1736,.069,-.0533]]
     for(const side of [0,1]){
       const flat=soles[side].filter(p=>p[1]<.011).sort((a,b)=>a[2]-b[2])
@@ -411,7 +448,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' keeps both heels clear of the shorts on recovery',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     for(const side of [0,1]){
       const heel=soles[side].filter(p=>p[1]>.05&&p[2]<-.07)
       assert.ok(heel.length&&shorts.length)
@@ -435,7 +472,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   test(name+' dips the chest into the finish without changing the last stride',()=>{
     assert.ok(chest.length)
     const marker=chest.reduce((a,b)=>a[2]>b[2]?a:b)
-    const race=new Float32Array(104),through=new Float32Array(104)
+    const race=new Float32Array(teamPaletteSize),through=new Float32Array(teamPaletteSize)
     for(const distance of [50,60,75,100]){
       let previous
       for(let i=0;i<=36;i++){
@@ -464,7 +501,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
   })
 
   test(name+' alternates support and recovery without planting a shoe below the surface',()=>{
-    const palette=new Float32Array(104)
+    const palette=new Float32Array(teamPaletteSize)
     const maximum=[0,0],minimum=[1,1]
     for(let i=0;i<60;i++){
       const {center}=teamStride(id,43+3.8*i/60,50,palette)
@@ -482,7 +519,7 @@ for(const [id,name] of ['zak','zoe'].entries()){
 }
 
 test('metre marks share the camera projection of a planted shoe through turns and seeks',()=>{
-  const palette=new Float32Array(104)
+  const palette=new Float32Array(teamPaletteSize)
   for(const distance of [50,60,75,100]){
     for(const m of [0,.3,.99999,1,1.00001,distance*.3,distance,distance-.6,1.24]){
       const frame=teamStride(1,m,distance,palette)

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V352 · Duell bei unterbrochener Ortung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V353 · Hände beim Tiefstart · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V352
+## Aktueller Prüfstand V353
+
+[Handstütz](street-studio.md#v353--hände-beim-tiefstart) mit eigener Bewegung für die Finger und neuer lokaler Modellprobe in zwei Ansichten. 2.398 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Der Handgenerator erzeugt zwei bytegleiche Dateien. In Chromium sind das Laden beider Modelle und das Abheben zu prüfen. Die beidseitige Wiedergabe für Ghost und Duell ist noch offen.
+
+### V352
+
+Alle sechs GitHub-Prüfungen bei `2772508a` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50010698352) bestanden. [100 m mit unterbrochener Ortung](review/v352-duell.webp). Beide Seiten mit bestätigter Zeit, richtiger Reihenfolge und ohne falschen Hinweis zum Hintergrund.
 
 [Unterbrochene Ortung](street-qa.md#v352--duell-bei-unterbrochener-ortung). Im Duell erklärt die App den ersten Ausfallgrund. Das lokale Replay bleibt bei einer Lücke gesperrt. Die Bestätigung der Zeiten läuft weiter. 2.394 lokale Tests in 394 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe mit zwei 100-m-Läufern und die Geräteabnahme stehen noch aus.
 

@@ -21,8 +21,10 @@ out vec3 local;
 flat out int tag;
 #ifdef TEAM_REPLAY
 layout(location=5) in vec3 joints;
+layout(location=6) in vec3 supportOffset;
+layout(location=7) in vec3 supportNormal;
 uniform float grip;
-uniform vec4 bones[26];
+uniform vec4 bones[50];
 void pose(inout vec3 p,inout vec3 normal){
   int i=2*int(joints.x),j=2*int(joints.y);
   vec4 a=bones[i],b=bones[j];
@@ -54,6 +56,13 @@ void main(){
   vec3 p=local;
   n=norm;
 #ifdef TEAM_REPLAY
+  // Keep the pads flat until the hand leaves the ground. The correction
+  // uses 0.2 mm units in bind space and fades before the running cycle.
+  if(grip<.55&&dot(supportNormal,supportNormal)>.5){
+    float support=1.-smoothstep(.12,.55,grip);
+    p+=support*.0002*supportOffset;
+    n=normalize(mix(n,supportNormal,support));
+  }
   // Fold the relaxed fingers toward the palm once the track releases.
   if(tag==1&&abs(p.x)>mix(.238,.212,model)&&p.y<.79){
     float y=mix(.765,.754,model);

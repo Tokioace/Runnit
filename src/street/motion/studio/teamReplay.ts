@@ -1,16 +1,20 @@
+import zak from './zak-support.bin?url&inline';
+import zoe from './zoe-support.bin?url&inline';
 import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
-import {teamStride,teamWeights} from './teamStride';
+import {teamStride,teamBindings,teamPaletteSize} from './teamStride';
 
 export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement){
-  const device=await athleteDevice(canvas,id,signal,teamWeights);
+  const encoded=id?zoe:zak;
+  const support=Uint8Array.from(atob(encoded.slice(encoded.indexOf(',')+1)),c=>c.charCodeAt(0));
+  const device=await athleteDevice(canvas,id,signal,vertices=>teamBindings(vertices,id,support));
   if(!device)return;
   const {gl,dispose,indices,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}
   const style=visorStyle(look.accessory);
   const skip=firstIndex(style<0,look.accessory);
   gl.uniform1f(device.design,Math.max(0,style));
-  const palette=new Float32Array(13*8);
+  const palette=new Float32Array(teamPaletteSize);
   device.palette(look);
   gl.viewport(0,0,canvas.width,canvas.height);
   let first=true;

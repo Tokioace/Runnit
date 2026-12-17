@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { replayLaunch } from '../src/street/motion/replayLaunch.ts'
 import { atTime } from '../src/street/geometry.ts'
-import { teamStride } from '../src/street/motion/studio/teamStride.ts'
+import { teamStride, teamPaletteSize } from '../src/street/motion/studio/teamStride.ts'
 
 const trace=(...rows)=>rows.map(([ms,m])=>({ms,m}))
 
@@ -68,7 +68,7 @@ for(const [id,name] of ['Zak','Zoe'].entries()){
       for(let i=0;i<=48;i++){
         const ms=i*1000/60,m=curve?.metersAt(ms)??atTime(points,ms)
         if(m<=.5)contactFrames++
-        const pose=new Float32Array(104)
+        const pose=new Float32Array(teamPaletteSize)
         teamStride(id,m,100,pose)
         if(last){
           for(let k=0;k<pose.length;k+=8){
@@ -133,7 +133,7 @@ for(const [id,name] of ['Zak','Zoe'].entries()){
     function armChange(curve){
       const poses=[-1,0,1].map(frame=>{
         const ms=750+frame*1000/240
-        const pose=new Float32Array(104)
+        const pose=new Float32Array(teamPaletteSize)
         teamStride(id,curve.metersAt(ms)??atTime(points,ms),100,pose)
         return pose
       })
