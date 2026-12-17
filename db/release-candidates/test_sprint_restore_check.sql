@@ -13,7 +13,9 @@ BEGIN
  OR (SELECT count(*) FROM public.duel_results)<>2 OR (SELECT count(*) FROM public.ghost_run_sessions)<>1
  OR (SELECT count(*) FROM public.runner_stats_preferences)<>1
  OR to_regprocedure('runnit_session_private.supports_sprint_60()') IS NOT NULL
- OR has_function_privilege('anon','public.get_duel_history_pairs(uuid[])','EXECUTE')
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace
+           AND proname IN ('duel_server_clock','get_duel_history_pairs','duel_replay'))
+ OR has_function_privilege('anon','public.get_duel_results(uuid)','EXECUTE')
  OR has_any_column_privilege('anon','public.ghost_run_sessions','SELECT')
  OR NOT EXISTS (SELECT FROM pg_publication_tables WHERE pubname='supabase_realtime'
                  AND schemaname='public' AND tablename='duels')
@@ -56,8 +58,8 @@ SET LOCAL test.session='10000000-0000-4000-8000-000000000072';
 DO $peer$
 DECLARE pair jsonb;
 BEGIN
- SELECT results INTO STRICT pair FROM public.get_duel_history_pairs(
-   ARRAY['30000000-0000-4000-8000-000000000075'::uuid]);
+ SELECT jsonb_agg(jsonb_build_object('user_id',r.user_id,'time_ms',r.time_ms))
+ INTO pair FROM public.get_duel_results('30000000-0000-4000-8000-000000000075') r;
  IF jsonb_array_length(pair) IS DISTINCT FROM 2 OR NOT pair @>
     '[{"user_id":"00000000-0000-4000-8000-000000000071","time_ms":12581},
       {"user_id":"00000000-0000-4000-8000-000000000072","time_ms":12582}]'::jsonb
@@ -74,11 +76,8 @@ BEGIN
  IF EXISTS (SELECT FROM public.ghost_run_sessions)
  OR EXISTS (SELECT FROM public.runner_stats_preferences)
  THEN RAISE EXCEPTION 'A mismatched login retained access after restore'; END IF;
- BEGIN
-  PERFORM public.get_duel_history_pairs(ARRAY['30000000-0000-4000-8000-000000000075'::uuid]);
-  RAISE EXCEPTION 'A mismatched login retrieved a historical pair';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
+ IF EXISTS(SELECT FROM public.get_duel_results('30000000-0000-4000-8000-000000000075'))
+ THEN RAISE EXCEPTION 'A mismatched login retrieved a historical pair'; END IF;
 END
 $mismatch$;
 ROLLBACK;

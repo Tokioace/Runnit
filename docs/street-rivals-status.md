@@ -1,10 +1,18 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V391 · Der vollständige 60-m-Ablauf als Beta-Kriterium · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V392 · Zwei Clients und ein Ergebnis · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V391
+## Aktueller Prüfstand V392
+
+[Alte und neue Verlaufslogik](street-qa.md#v392--zwei-clients-und-ein-ergebnis) mit denselben SQL-Daten überprüfen. Der vorherige [PostGIS-Test](https://github.com/Tokioace/Runnit/actions/runs/50133284954/job/154586041269) hat den 60-m-Start, die überlappenden Zielmeldungen in 9,001 und 9,002 Sekunden, erneuten Abruf, Rekorde und Widerruf geprüft. Die Wiederherstellung muss jetzt auch ohne bereits installierte Sammelabfrage funktionieren. Der neue Test ergänzt den Serverzeitabgleich, die gemeinsamen Replays und die Auswertung durch den bestehenden und neuen TypeScript-Code.
+
+Lokal 2.573 Tests in 406 Dateien, 67 iOS-Projektprüfungen, 43 Python-Prüfungen, 10 paketierte API-Tests, TypeScript und beide Builds bestanden. Die neue SQL-Aufgabe verwendet wie die übrigen verpflichtenden Workflows Node 22. Die Prüfung dafür erkannte zunächst einen abweichenden Workflow-Eintrag. Nach Korrektur den gesamten lokalen Testlauf wiederholt. Lokaler Modulvergleich mit erfundenen Testdaten, die Verknüpfung mit der Datenbank läuft getrennt in CI.
+
+[V391](https://github.com/Tokioace/Runnit/commit/736a347b7a169d0513d1ab989288f05da7ba27be) erreichte fünf grüne Workflows einschließlich [iOS-Prüfprojekt 1.1 (1173)](https://github.com/Tokioace/Runnit/actions/runs/50133285108/job/154586041481). Die Kontoprobe war erfolgreich. Der Browserlauf für das [60-m-Replay](street-qa.md#zieleinlauf-während-der-wiedergabe) scheiterte beim Sprung zum Ziel. V392 stabilisiert die Trefferfläche und prüft die tatsächliche Ereignisfolge.
+
+### V391
 
 **60 m im 1v1 bleiben auf RUNNIT-BETA offen.** Am 17. Dezember entsprachen 16 von 16 Katalogmerkmalen dem alten Eingangszustand. Die Prüfung identifiziert die bisherige Logik. Deren Zielmeldung, Rangliste und Rekorde schließen 60 m aus. Die normale App schützt auf diesem Ziel vor einem Start ohne speicherbares Ergebnis. Die [Duellwahl und Kontoprobe](street-qa.md#v391--kontowechsel-und-duellwahl) ergänzen den alten Bildschirm. Die [neue isolierte Probe](fresh-database-rehearsal.md#v391--paired-60-m-finish-on-the-restored-copy) verwendet die vier historischen Funktionskörper aus Git und die unveränderten Prüfsummen. Eine Freigabe erfordert weiterhin gesicherte Wiederherstellung am Ziel, die genehmigte Umstellung, zwei Geräte und eine erneute Kontrolle im selben TestFlight-Kanal.
 

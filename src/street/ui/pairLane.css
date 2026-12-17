@@ -26,8 +26,12 @@
 .dark button.st-pair-label {
   appearance:none;border:0;margin:0;padding:0 0 0 8px;
   width:100%;height:100%;box-sizing:border-box;min-width:44px;min-height:44px;
-  cursor:pointer;text-align:left;
+  cursor:pointer;text-align:left;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none;
 }
+/* The distance, pace and chase cue change during a tap. Keep the hit
+   target on the stable button from pointer down to activation. */
+.dark button.st-pair-label * {pointer-events:none}
 .dark button.st-pair-label strong {
   display:flex;align-items:center;gap:3px;margin:0 0 2px -4px;padding:2px 5px;
   border-radius:9px;font-size:.78rem;

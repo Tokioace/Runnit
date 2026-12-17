@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V391
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V392
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V392 [Uhr, Verlauf und Replay](docs/fresh-database-rehearsal.md#v392--from-the-old-single-result-read-to-the-paired-replay). Die isolierte 951-Kopie startet ohne diese drei neuen Schnittstellen. Die alte App liest ein abgeschlossenes 60-m-Duell korrekt. Ihr Ghost-Validator lehnt eine Liste mit 60-m-Training ab. Darum beim Kontoupgrade beide Datenarten getrennt mit den Originalmodulen überprüfen. Nur die simulierten Gerätesichten vergleichen. Keine echte Anmeldung oder Umstellung daraus ableiten.
 - V391 [60-m-Duell auf der wiederhergestellten Testkopie](docs/fresh-database-rehearsal.md#v391--paired-60-m-finish-on-the-restored-copy) sowie [Kontowechsel und Duellwahl](docs/street-qa.md#v391--kontowechsel-und-duellwahl). 60 m im 1v1 als Pflicht für die externe Beta. Am 17.12. ergab die reine Katalogprüfung am bisherigen Ziel alle 16 Voraussetzungen des alten Vertrags. Das Ziel lehnt 60 m beim Zieleinlauf und in den Wertungen weiter ab. Vor Umschaltung den vollständigen Ablauf mit zwei Konten inklusive Wiederanmeldung, Freigabe und Widerruf auf dem vorgesehenen Dienst und zwei iPhones nachweisen. 50/100 m bleiben wählbar.
 - V390 [Zwei Bahnen auf einer Uhr](docs/street-qa.md#v390--getrennte-distanzwahl-im-gemeinsamen-replay) sowie [Bewegungsspur](docs/ghost-native-acceptance.md#v390--plausibilität-der-web-bewegungsspur). Eigene Distanzwahl pro Bahn im großen Replay. Fehlende Bewegungsbelege dürfen nicht als Schrittvergleich zählen. Keine neue Sensorkalibrierung, keine sportliche Wertung.
 - V389 [Training auf Home und in den Ranglisten](docs/street-qa.md#v389--lokales-training-und-distanzwahl). V388 scheiterte in Chromium an der sofortigen Prüfung des Auswahlzustands. Erst die aktivierte Distanz abwarten, dann Link und Speicherweg prüfen. 60-m-Hinweise nur am bisherigen Ziel. App- und Gerätetests getrennt führen.

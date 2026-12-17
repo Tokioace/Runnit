@@ -79,6 +79,20 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Read the two original 951 history modules
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 42b5e79ab4439a0a3bd2f7c7eb74814665fe76c5
+          path: source-951
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/lib/runnerHistory.ts
+            /src/lib/raceTimeDisplay.ts
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
       - name: Start isolated PostGIS 3.5 on PostgreSQL 17
         run: bash scripts/start-sql-fixture.sh postgis
       - name: Replay repository schema and staged candidates in disposable PostGIS
@@ -110,7 +124,16 @@ jobs:
           python3 scripts/build-sprint-slot-upgrade.py --output "$RUNNER_TEMP/upgrade_sprint_slots.sql" --fixture-output "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql"
           docker cp "$RUNNER_TEMP/upgrade_sprint_slots.sql" "$DB_CONTAINER:/tmp/db/release-candidates/upgrade_sprint_slots.sql"
           docker cp "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql" "$DB_CONTAINER:/tmp/db/release-candidates/upgrade_sprint_slots_fixture.sql"
+          python3 -B scripts/test_sprint_slot_input.py --print-clock > "$RUNNER_TEMP/test_clock_in_transaction.sql"
+          docker cp "$RUNNER_TEMP/test_clock_in_transaction.sql" "$DB_CONTAINER:/tmp/db/release-candidates/test_clock_in_transaction.sql"
           bash db/release-candidates/test_sprint_transition_preflight.sh "$DB_CONTAINER"
+          set -o pipefail
+          for client in legacy current; do
+            for runner in 71 72; do
+              docker exec "$DB_CONTAINER" psql -X -qAt -U postgres -d runnit_951_restored -v ON_ERROR_STOP=1 \
+                -v runner="$runner" -v client="$client" -f /tmp/db/release-candidates/test_sprint_client_history.sql
+            done
+          done | node --experimental-strip-types scripts/qa-sprint-client-history.mjs
           bash db/release-candidates/test_duel_slot_race.sh "$DB_CONTAINER"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_private_courses.sql
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_upgrade_sprint_slots.sql

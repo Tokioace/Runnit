@@ -169,16 +169,33 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
           const r=el.getBoundingClientRect(),badge=el.querySelector('strong').getBoundingClientRect()
           const track=el.nextElementSibling.getBoundingClientRect()
           const slider=el.closest('.st-lane').querySelector('input').getBoundingClientRect()
+          const events=[]
+          el.jumpEvents=events
+          for(const type of ['pointerdown','pointerup','pointercancel','click'])
+            el.addEventListener(type,e=>events.push([type,e.target===el,e.pointerType]),{once:true})
           return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&
             r.right<=Math.min(track.left,slider.left)+.1&&badge.left>=r.left&&badge.right<=r.right&&
             el.querySelector('strong svg').getBoundingClientRect().width>0&&
-            [r,badge].every(b=>el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
+            [r,badge,el.querySelector('b').getBoundingClientRect()].every(b=>
+              document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el)
         }),name+' finish must be tappable outside the track at '+width)
         assert.ok(await theater.getByRole('button',{name:'Pause',exact:true}).isVisible())
-        if(touch)await jump.tap()
-        else await jump.click()
-        await theater.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
-        assert.equal(Number(await time.inputValue()),times[i])
+        try{
+          if(touch)await jump.tap()
+          else await jump.click()
+          await theater.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+          const events=await jump.evaluate(el=>el.jumpEvents)
+          assert.deepEqual(events.map(([type,direct])=>[type,direct]),
+            [['pointerdown',true],['pointerup',true],['click',true]])
+          assert.equal(Number(await time.inputValue()),times[i])
+        }catch(error){
+          console.error('Replay jump',mode,side,width,touch?'touch':'mouse',await page.evaluate(()=>{
+            const dialog=document.querySelector('dialog[open].st-theater')
+            return {open:!!dialog,playing:!!dialog?.querySelector('button[aria-label="Pause"]'),
+              events:Array.from(dialog?.querySelectorAll('button.st-pair-label')??[],el=>el.jumpEvents)}
+          }))
+          throw error
+        }
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
         assert.equal(Number(await time.inputValue()),times[i])
         assert.equal(await jump.getAttribute('aria-current'),'time')

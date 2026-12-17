@@ -31,6 +31,21 @@ request() {
     SET test.session='10000000-0000-4000-8000-0000000000$runner';
     SET request.headers='{\"x-client-info\":\"runnit/sprint-60-v1\"}';" "$@" -f -
 }
+# Check real authenticated calls after commit, including the response unit.
+for runner in 71 72; do
+  request "$runner" <<'SQL'
+DO $clock_probe$
+DECLARE start_ms double precision; reported double precision;
+BEGIN
+ start_ms:=extract(epoch FROM clock_timestamp())::double precision*1000;
+ reported:=public.duel_server_clock();
+ IF reported IS NULL OR reported<start_ms OR reported>extract(epoch FROM clock_timestamp())::double precision*1000
+ THEN RAISE EXCEPTION 'Invalid server clock sample'; END IF;
+END
+$clock_probe$;
+SQL
+done
+echo '[sprint-clock] restored with no paired RPCs, checked clock and both pair definitions, sampled both clients'
 race=$(request 71 <<'SQL'
 INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
  VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,60,'open') RETURNING id;
@@ -129,4 +144,6 @@ for client in legacy current; do
   done
 done
 "${sql[@]}" -v race="$race" -f test_sprint_duel_ranking.sql
+"${sql[@]}" -v race="$race" -f test_sprint_duel_replay.sql
+echo '[sprint-replay] both 60 m traces verified with matching finishes and mutual consent, then revoked'
 echo '[sprint-duel] 60 m paired start, concurrent finishes, retry, archive, fresh client reads and ranking consent verified'

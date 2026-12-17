@@ -80,7 +80,7 @@ class SprintInputTest(unittest.TestCase):
         source = builder['SOURCE']
         recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^\\ir (.+)$', recovery, re.M),
-                         ['upgrade_sprint_slots.sql', *street_order])
+                         ['upgrade_sprint_slots.sql', 'history_pair_batch.sql', 'test_clock_in_transaction.sql', *street_order])
         self.assertTrue(recovery.endswith('COMMIT;\n'))
         self.assertIn("current_database()<>'runnit_951_restored'", recovery)
         self.assertIn("current_database()<>'runnit_951_restored'", synthetic)
@@ -114,6 +114,20 @@ class SprintInputTest(unittest.TestCase):
         positions = [caller.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn('upgrade_sprint_slots_fixture.sql', (source / 'test_sprint_restored_upgrade.sql').read_text())
+
+    def test_clock_remains_in_the_same_recovery_transaction(self):
+        source = builder['SOURCE']
+        clock = (source / 'duel_server_clock.sql').read_text()
+        generated = clock_fixture(clock)
+        self.assertIn(clock.split('BEGIN;')[1].split('COMMIT;')[0], generated)
+        self.assertIn((source / 'duel_server_clock_preflight.sql').read_text().strip(), generated)
+        self.assertIn((source / 'duel_pair_preflight.sql').read_text().strip(), generated)
+        self.assertIn("current_setting('test.upgrade_restored_xid',true)", generated)
+        for change in ['COMMIT;', 'BEGIN;', 'ROLLBACK;', r'\quit', 'END TRANSACTION;']:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                clock_fixture(clock.replace('GRANT EXECUTE', change + '\nGRANT EXECUTE'))
+        with self.assertRaises(ValueError):
+            clock_fixture(clock.replace('1000', '1'))
 
     def test_duel_pair_probe_checks_exact_bodies_inside_rollback_only(self):
         source = builder['SOURCE']
@@ -292,8 +306,43 @@ $before_slots$;
 """
 
 
+def clock_fixture(clock):
+    """Keep the original candidate's statements inside the restore transaction."""
+    source = builder['SOURCE']
+    _, clock_check = read_candidate(source, 'duel_server_clock_preflight.sql')
+    _, pair_check = read_candidate(source, 'duel_pair_preflight.sql')
+    start = '-- Staged candidate only. No table access or writes.\nBEGIN;'
+    end = 'COMMIT;\n'
+    if not clock.startswith(start) or not clock.endswith(end):
+        raise ValueError('Clock candidate transaction changed')
+    body = clock[len(start):-len(end)]
+    if re.search(r'(?im)^\s*(?:\\|BEGIN\b|COMMIT\b|ROLLBACK\b|END\b|START TRANSACTION)', body):
+        raise ValueError('Invalid transaction boundary in clock')
+    _, implementation, _ = body.split('$clock$')
+    if sha256(implementation.encode()).hexdigest() not in clock_check:
+        raise ValueError('Clock implementation changed')
+    return f"""DO $restore_clock$
+BEGIN
+ IF current_database()<>'runnit_951_restored' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR public.runnit_test_erasure_gate() IS NOT TRUE
+ OR current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
+ OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='duel_server_clock')
+ THEN RAISE EXCEPTION 'Isolated recovery with missing clock required'; END IF;
+END
+$restore_clock$;
+{body}
+CREATE TEMP VIEW restored_clock AS
+{clock_check}
+CREATE TEMP VIEW restored_pair AS
+{pair_check}
+"""
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['--print-fixture']:
         print(fixture_probe())
+    elif sys.argv[1:] == ['--print-clock']:
+        print(clock_fixture((builder['SOURCE'] / 'duel_server_clock.sql').read_text()))
     else:
         unittest.main()

@@ -16,6 +16,8 @@ BEGIN
 END
 $restore$;
 \ir upgrade_sprint_slots.sql
+\ir history_pair_batch.sql
+\ir test_clock_in_transaction.sql
 \ir route_training_slots.sql
 \ir private_courses.sql
 \ir rival_contacts.sql
@@ -31,10 +33,15 @@ $restore$;
 \ir shared_courses.sql
 \ir duel_replay.sql
 DO $guard$
+DECLARE clock_state record; pair_state record;
 BEGIN
  IF current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
  OR current_setting('runnit.sprint_upgrade_xid',true) IS DISTINCT FROM pg_current_xact_id()::text
  THEN RAISE EXCEPTION 'Recovery upgrade lost transaction ownership'; END IF;
+ SELECT * INTO STRICT clock_state FROM pg_temp.restored_clock;
+ SELECT * INTO STRICT pair_state FROM pg_temp.restored_pair;
+ IF clock_state.clock_status IS DISTINCT FROM 'matched' OR pair_state.pairs_match IS NOT TRUE
+ THEN RAISE EXCEPTION 'Incomplete clock or pair RPCs: %, %',clock_state.clock_status,pair_state.pair_status; END IF;
 END
 $guard$;
 COMMIT;

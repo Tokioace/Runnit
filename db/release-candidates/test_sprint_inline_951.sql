@@ -437,5 +437,8 @@ $list_beta_runnit_regional_records$)
    FROM pg_proc p WHERE p.oid=item.signature::regprocedure;
    EXECUTE ddl;
  END LOOP;
+ -- The source template installs the fresh-install batch reader. The
+ -- pre-upgrade account recovers its pairs via the single-result RPC only.
+ DROP FUNCTION public.get_duel_history_pairs(uuid[]);
 END
 $historical$;
