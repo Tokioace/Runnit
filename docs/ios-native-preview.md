@@ -123,3 +123,11 @@ A workflow rerun keeps the original build number. The dispatch validator and the
 Die Browserprobe für die Wiederherstellung der Anmeldung startet diese Prüfung mit einem separaten Chromium-Kontext. Anfragen werden lokal beantwortet oder verworfen. Die Probe prüft drei öffentliche Seiten und die Statusabfrage nach einer mehrdeutigen Antwort auf eine einzelne synthetische Löschanfrage. Der eingegebene Bestätigungstext darf nach dem Fehler nicht mehr im Formular stehen.
 
 Die Aktivierung in der regulären iOS-Pipeline bleibt unverändert. Dieses Verfahren erzeugt weder ein natives Archiv noch eine Bestätigung über eine ausgeführte Kontolöschung. Vor einer externen Freigabe bleiben die [Betriebsprüfung](account-deletion-release-gate.md), geprüfte Rechtstexte, Gerätetests und die Apple-Prüfung erforderlich.
+
+## V370 · Build auf dem iPhone erkennen
+
+Unter **Profil → Konto & Datenschutz → Kontoeinstellungen** und unter dem Anmeldeformular zeigt der reguläre iOS-Einstieg die App-Version und die Buildnummer. Aufklappen zeigt den vollständigen Git-Stand für den Testbericht. Ein PR-Lauf kann den temporären Merge-Commit verwenden. Für die spätere signierte Verteilung zählt nur der geprüfte develop-Commit.
+
+Die Projektvorbereitung schreibt `runnit-ios-build.json` vor der Prüfsummenbildung in beide privaten Paketkopien. Sie verwendet die Versionskonstante, die Workflow-Laufnummer und den Git-Stand des Workflows. Vorhandene oder verlinkte Dateien werden abgelehnt. Projektvorgaben, kompilierte Versionsangaben und Dateiinhalt müssen zusammenpassen. Die lokale Offline-Vorgabe 952 erhält keine solche Kennzeichnung. Der alte Simulator-Vorgänger 951 bleibt unverändert.
+
+Der Abruf geht ausschließlich an den lokalen Capacitor-Host und überträgt keine Kontodaten. Bei fehlender oder fehlerhafter Datei entfällt die Anzeige. Eine sichtbare Nummer belegt weder Signierung noch TestFlight-Verfügbarkeit. Die Browserprobe verwendet die erfundene Nummer 1234 und eine künstliche Revision.

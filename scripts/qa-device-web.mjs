@@ -84,6 +84,14 @@ export async function checkAccountRequest(browser,output,session){
       const capture=async name=>{
         await page.evaluate(async()=>{await document.fonts.ready})
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        if(!(name in titles)){
+          const close=page.getByRole('button',{name:'Dialog schließen',exact:true})
+          assert.ok(await close.evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && box.width>=44 && box.top>=0 &&
+              el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),'Close control unreachable in '+name)
+        }
         const cdp=await context.newCDPSession(page)
         try{
           const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})

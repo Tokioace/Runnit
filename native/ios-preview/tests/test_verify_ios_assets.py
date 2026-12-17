@@ -5,12 +5,15 @@ import plistlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "verify_ios_project", Path(__file__).resolve().parents[3] / "scripts/verify-ios-project.py"
 )
 verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
+
+WORKFLOW = {"GITHUB_ACTIONS": "true", "GITHUB_RUN_NUMBER": "1002", "GITHUB_SHA": "ab" * 20}
 
 
 class NativeBridgeTest(unittest.TestCase):
@@ -79,6 +82,52 @@ class BundledAssetsTest(unittest.TestCase):
         (self.bundled / "capacitor.js").write_bytes(b"native")
         self.verify()
 
+    def test_build_metadata_contains_only_workflow_identity(self):
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        verifier.install_build_metadata(self.web, self.bundled, identity)
+        expected = b'{"version":"1.1","build":"1002","commit":"' + b'ab' * 20 + b'"}'
+        for folder in (self.web, self.bundled):
+            self.assertEqual((folder / "runnit-ios-build.json").read_bytes(), expected)
+            verifier.validate_build_metadata(folder, identity)
+        with self.assertRaisesRegex(AssertionError, "preexisting"):
+            verifier.install_build_metadata(self.web, self.bundled, identity)
+
+    def test_local_preparation_must_not_claim_a_workflow_revision(self):
+        with patch.dict(verifier.os.environ, {}, clear=True):
+            identity = verifier.workflow_identity()
+        self.assertIsNone(identity)
+        verifier.install_build_metadata(self.web, self.bundled, identity)
+        for folder in (self.web, self.bundled):
+            self.assertFalse((folder / verifier.BUILD_METADATA).exists())
+        (self.bundled / verifier.BUILD_METADATA).write_bytes(b"{}")
+        with self.assertRaisesRegex(AssertionError, "unexpected local"):
+            verifier.validate_build_metadata(self.bundled, identity)
+
+    def test_reject_incomplete_or_invalid_workflow(self):
+        for env in ({"GITHUB_ACTIONS": "true"}, {"GITHUB_RUN_NUMBER": "1002"}, {"GITHUB_SHA": "a" * 40},
+                    {**WORKFLOW, "GITHUB_RUN_NUMBER": "951"}, {**WORKFLOW, "GITHUB_RUN_NUMBER": "01002"},
+                    *({**WORKFLOW, "GITHUB_SHA": value} for value in ("", "b"*39, "C"*40, "a"*40+"\n"))):
+            with self.subTest(env=env), patch.dict(verifier.os.environ, env, clear=True):
+                with self.assertRaises(AssertionError):
+                    verifier.workflow_identity()
+
+    def test_existing_or_linked_second_target_rejected_before_first_write(self):
+        target = self.bundled / verifier.BUILD_METADATA
+        external = self.bundled.parent / "missing"
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        for link in (False, True):
+            if link:
+                target.symlink_to(external)
+            else:
+                target.write_bytes(b"existing")
+            with self.assertRaisesRegex(AssertionError, "preexisting"):
+                verifier.install_build_metadata(self.web, self.bundled, identity)
+            self.assertFalse((self.web / verifier.BUILD_METADATA).exists())
+            self.assertFalse(external.exists())
+            target.unlink()
+
     def test_missing_nested_asset_fails(self):
         (self.bundled / "assets/style.css").unlink()
         with self.assertRaisesRegex(AssertionError, "missing bundled asset"):
@@ -110,6 +159,9 @@ class BundledAssetsTest(unittest.TestCase):
 
 class CompiledAppTest(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(verifier.os.environ, {}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
@@ -120,6 +172,7 @@ class CompiledAppTest(unittest.TestCase):
             (folder / "index.html").write_bytes(b"html")
             (folder / "app.js").write_bytes(b"script")
         self.manifest = {"CFBundleIdentifier": "app.runnit.ios",
+                         "CFBundleShortVersionString": "1.1", "CFBundleVersion": "952",
                          "CFBundleExecutable": "App", "ITSAppUsesNonExemptEncryption": False, **verifier.PURPOSES}
         self.write_manifest()
         (self.app / "App").write_bytes(b"synthetic binary")
@@ -180,6 +233,12 @@ class CompiledAppTest(unittest.TestCase):
         self.assertEqual(prepared.count("MARKETING_VERSION = 1.1;"), 2)
         self.assertEqual(prepared.count("CURRENT_PROJECT_VERSION = 1002;"), 2)
         self.assertEqual(prepared.count("PRODUCT_BUNDLE_IDENTIFIER = app.runnit.ios;"), 2)
+        with patch.dict(verifier.os.environ, WORKFLOW):
+            identity = verifier.workflow_identity()
+        verifier.validate_project_version(prepared, identity)
+        for setting in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION"):
+            with self.assertRaisesRegex(AssertionError, "wrong Xcode"):
+                verifier.validate_project_version(prepared.replace(setting, "OTHER", 1), identity)
         for unexpected in (settings, settings * 3, prepared):
             with self.assertRaisesRegex(AssertionError, "unexpected Xcode version"):
                 verifier.versioned_project(unexpected, "1003")
@@ -193,12 +252,45 @@ class CompiledAppTest(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "previous TestFlight upload"):
                 verifier.signed_build_identity(self.app, number)
 
-    def test_signed_build_identity_matches_workflow(self):
+    def prepare_workflow(self):
         self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1002")
         self.write_manifest()
+        verifier.install_build_metadata(self.web, self.prepared_public, verifier.workflow_identity())
+        (self.app / "public" / verifier.BUILD_METADATA).write_bytes((self.web / verifier.BUILD_METADATA).read_bytes())
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_signed_build_identity_matches_workflow(self):
+        self.prepare_workflow()
         self.verify()
         self.assertEqual(verifier.signed_build_identity(self.app, "1002"),
                          {"bundleIdentifier": "app.runnit.ios", "version": "1.1", "build": "1002"})
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_same_tampering_in_all_asset_copies_cannot_override_workflow_identity(self):
+        self.prepare_workflow()
+        for folder in (self.web, self.prepared_public, self.app / "public"):
+            path = folder / verifier.BUILD_METADATA
+            path.write_bytes(path.read_bytes().replace(b'ab' * 20, b'ba' * 20))
+        with self.assertRaisesRegex(AssertionError, "workflow build metadata"):
+            self.verify()
+        with self.assertRaisesRegex(AssertionError, "workflow build metadata"):
+            verifier.signed_build_identity(self.app, "1002")
+
+    @patch.dict(verifier.os.environ, WORKFLOW)
+    def test_compiled_identity_must_match_even_on_simulator(self):
+        self.prepare_workflow()
+        for key, value in (("CFBundleVersion", "1003"), ("CFBundleShortVersionString", "1.0")):
+            with patch.dict(self.manifest, {key: value}):
+                self.write_manifest()
+                with self.assertRaisesRegex(AssertionError, "compiled .* mismatch"):
+                    self.verify()
+
+    def test_signed_build_needs_matching_run_and_revision(self):
+        self.verify()
+        for env in ({}, WORKFLOW):
+            with patch.dict(verifier.os.environ, env):
+                with self.assertRaisesRegex(AssertionError, "matching workflow identity"):
+                    verifier.signed_build_identity(self.app, "952")
 
     def test_signed_build_identity_rejects_mismatched_build(self):
         self.manifest.update(CFBundleShortVersionString="1.1", CFBundleVersion="1001")

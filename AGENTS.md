@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V369
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V370
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V370 [Gerät und Streckentraining](docs/street-qa.md#v370--gerät-und-streckentraining). [Buildangaben](docs/ios-native-preview.md#v370--build-auf-dem-iphone-erkennen) für D01 bis D12 vorbereiten. Die Anzeige der Workflow-Revision ersetzt keinen Gerätenachweis. Filmschnitt separat beim Eigentümer.
 - V369 [Knappe Zieleinläufe und Creator](docs/street-studio.md#v369--haut-und-knappe-zieleinläufe). [Duellsperren bei der Umstellung](docs/fresh-database-rehearsal.md#v369--unresolved-races-during-the-legacy-transition) vor jeglichem Schemawechsel prüfen. Kein Eingriff in RUNNIT-BETA. Danach den iOS-Build im Gerät unterscheidbar machen. Intro bleibt beim Eigentümer.
 - V368 [Profil und private Strecken](docs/street-qa.md#v368--profil-und-private-strecken). Neue Offline-Probe für Rechtstexte und Anfragebestätigung. Keine echte Freischaltung, kein TestFlight-Upload. Der Eigentümer übernimmt weiterhin den Filmschnitt.
 - V367 [Standort und Beta-Probe](docs/street-qa.md#v367--standort-und-beta-probe). [Paarprüfung](docs/duel-replay.md#prüfung-vor-der-beta) in RUNNIT-BETA mit zwei fehlenden Schnittstellen. [Kurze Sensorkontrollen](docs/ghost-native-acceptance.md#v367--zu-kurze-kontrollen) ohne auswertbaren Abschnitt liefern keine Fehlerwerte. Das Intro bleibt zurückgestellt.

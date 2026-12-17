@@ -1278,3 +1278,12 @@ V366 `291f33b8` mit sechs erfolgreichen Prüfungen und beiden geschlossenen Code
 
 - Die Balken über dem Wochenziel zählen abgeschlossene Läufe. Die Einheit ist jetzt direkt über der Grafik sichtbar. In der kleinen Rangliste müssen die letzten Textzeilen unter „Wertung“ und „Rivalen“ vollständig im sichtbaren Bereich liegen. Der Browsertest misst dafür den Text selbst.
 - Im gemeinsamen [Replay](street-studio.md#v369--haut-und-knappe-zieleinläufe) werden die Anzeige der Bahn, die eingeblendete Zeit und die Sprachausgabe des Zeitreglers bei beiden Ankünften miteinander abgeglichen. Der erste Zieleinlauf darf für die andere Bahn noch keinen Zieleinlauf anzeigen.
+
+- Alle sechs Prüfungen für `2b57f1feeb6a6daaaa6b39fe6b81d5fafc2aef9b` erfolgreich. [Browserlauf](https://github.com/Tokioace/Runnit/actions/runs/50072492921), [Wertung, Rivalen und Woche](review/v369-woche.webp) oben vorher und unten nachher bei 320 Pixeln. [Creator](review/v369-creator.webp) links vorher, rechts nachher. [Aufholjagd und erster Zieleinlauf](review/v369-ziel.webp) in einem synthetischen 60-m-Duell. [PostgreSQL](https://github.com/Tokioace/Runnit/actions/runs/50072492904) hat die beiden Abbrüche bei aktiven Duellen unter Sperre bestätigt.
+
+## V370 · Gerät und Streckentraining
+
+- [Build auf dem iPhone erkennen](ios-native-preview.md#v370--build-auf-dem-iphone-erkennen). Die Browserprobe simuliert die lokale Herkunft und den Buildbeleg im Speicher, öffnet ihn auf 320 Pixeln an der Anmeldung sowie nach der Wiederherstellung des Kontos im Profildialog. Das ist keine Prüfung der echten WKWebView.
+- Im Kontodialog scrollt das Formular getrennt vom Kopf. Der Schließen-Knopf muss bei Bestätigung, unklarer Antwort und Eingangsbestätigung erreichbar bleiben.
+- Die lokale Streckenskizze zeigt vor der Karte, wann der Entwurf verloren geht. Bei wenig Höhe nutzen Standort und Kartenstatus dieselbe Zeile. Der GPS-Start und die Markierungen A und B werden im Browsertest überprüft. Bei fehlgeschlagener Duellsuche auf der Karte ergänzt „Ladefehler“ das Warnsymbol.
+- Laufende Trainings zeigen Gesamtstrecke, Fortschritt und Reststrecke in ganzen Metern. Die Restanzeige wird erst nach dem Runden der anderen beiden Werte ermittelt. Auf der 111-m-Teststrecke stehen damit nach 56 m noch 55 m aus. Die Anzeige bleibt vor der Ziellinie bei mindestens einem verbleibenden Meter. Wegverfolgung, Audioereignisse und gespeicherte Messwerte verwenden dieselben Rohwerte wie zuvor.

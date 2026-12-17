@@ -16,6 +16,7 @@ import Runner from '../street/motion/Runner';
 import BottomNav from '../components/ui/BottomNav';
 import AccountDetailsPanel from '../components/profile/AccountDetailsPanel';
 import type { UseSupabaseUserReturn } from '../hooks/useSupabaseUser';
+import IosBuildInfo from '../components/ui/IosBuildInfo';
 import LegalLinks from '../components/legal/LegalLinks';
 import { confirmMutationIdentity } from '../lib/accountMutationGuard';
 import { withRequestDeadline } from '../lib/requestDeadline';
@@ -536,6 +537,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
           <div className="rp-modal-heading"><h2 id="rp-modal-title">{labelForPane[pane]}</h2>
             <button ref={closeRef} type="button" className="rp-modal-secondary" aria-label="Dialog schließen" onClick={() => changePane(null)}>✕</button>
           </div>
+          <div className="rp-modal-scroll" key={pane} tabIndex={-1}>
           {pane === 'account' && user &&
             <button type="button" className="rp-modal-save rp-account-privacy" onClick={() => open('privacy')}>
               <ShieldCheck size={17} /> RANGLISTEN-DATENSCHUTZ
@@ -548,6 +550,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             <AccountDetailsPanel user={user} updateDisplayName={updateDisplayName}
               changePassword={changePassword} signOut={signOut} /> :
             <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>)}
+          {pane === 'account' && <IosBuildInfo />}
           {pane === 'privacy' && <div className="rp-modal-form">
             <p className="rp-mini-note">Körperdaten, Profil-Bio und persönliche Einstellungen bleiben in deinem Konto. Nur freigegebene Ranglistenleistungen können öffentlich angezeigt werden.</p>
             {user ? <label className="rp-privacy-switch">
@@ -638,6 +641,7 @@ function ProfileHub({ auth }: { auth: UseSupabaseUserReturn }) {
             </form> : <div className="rp-modal-form"><p>Als Gast kannst du das Profil ansehen. Zum Speichern melde dich an.</p>
               <Link to="/login?next=%2Fprofile" className="rp-modal-save">ANMELDEN / REGISTRIEREN</Link>
             </div>)}
+          </div>
         </section>}
       </dialog>
     </main>

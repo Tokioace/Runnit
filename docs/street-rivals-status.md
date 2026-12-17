@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V369 · Zielvergleich und Wochenansicht · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V370 · Gerät und Streckentraining · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V369
+## Aktueller Prüfstand V370
+
+[Gerät und Streckentraining](street-qa.md#v370--gerät-und-streckentraining). 2.512 lokale Tests in 402 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Versions- und Buildangaben sowie die Geräteprüfung mit den bestehenden Konten sind getrennt zu bewerten. Kein Upload und keine Änderung der bisherigen Beta.
+
+### V369
 
 [Knappe Zieleinläufe und Creator](street-studio.md#v369--haut-und-knappe-zieleinläufe), [Wochendiagramm und Ranglisten](street-qa.md#v369--wochenansicht-und-zielvergleich). 2.506 lokale Tests in 400 Dateien, TypeScript, beide Builds, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess und 39 Python-Tests zur Datenbankvorbereitung bestanden. Keine Änderungen an gehosteten Daten oder der TestFlight-Verteilung.
 

@@ -171,10 +171,50 @@ def validate_street_portrait(manifest):
 # on the xcodebuild command line and verifies the exported IPA against its run.
 MARKETING_VERSION = "1.1"
 LAST_CONFIRMED_UPLOAD = 951
+BUILD_METADATA = "runnit-ios-build.json"
 
 def check_build_number(number):
     assert re.fullmatch(r"[1-9][0-9]*", number), "invalid expected build number"
     assert int(number) > LAST_CONFIRMED_UPLOAD, "build must follow the previous TestFlight upload"
+
+def workflow_identity():
+    number = os.getenv("GITHUB_RUN_NUMBER")
+    commit = os.getenv("GITHUB_SHA")
+    if number is None and commit is None and os.getenv("GITHUB_ACTIONS") != "true":
+        return None
+    assert number and commit, "missing workflow build identity"
+    check_build_number(number)
+    assert re.fullmatch(r"[0-9a-f]{40}", commit), "invalid workflow commit"
+    return {"version": MARKETING_VERSION, "build": number, "commit": commit}
+
+def project_number(identity):
+    # Local offline preparation needs an Xcode number but has no source receipt.
+    return identity["build"] if identity else str(LAST_CONFIRMED_UPLOAD + 1)
+
+def metadata_bytes(identity):
+    return json.dumps(identity, separators=(",", ":")).encode("ascii")
+
+def install_build_metadata(web: Path, bundled: Path, identity):
+    for folder in (web, bundled):
+        assert folder.is_dir() and not folder.is_symlink(), "invalid build metadata directory"
+        path = folder / BUILD_METADATA
+        assert not path.exists() and not path.is_symlink(), "preexisting build metadata"
+    if identity:
+        for folder in (web, bundled):
+            with (folder / BUILD_METADATA).open("xb") as target:
+                target.write(metadata_bytes(identity))
+
+def validate_build_metadata(folder: Path, identity):
+    path = folder / BUILD_METADATA
+    assert not path.is_symlink(), "linked build metadata"
+    if identity is None:
+        assert not path.exists(), "unexpected local build metadata"
+    else:
+        assert path.is_file() and path.read_bytes() == metadata_bytes(identity), "workflow build metadata mismatch"
+
+def validate_project_version(source, identity):
+    for name, value in (("MARKETING_VERSION", MARKETING_VERSION), ("CURRENT_PROJECT_VERSION", project_number(identity))):
+        assert source.count(f"{name} = {value};") == source.count(name + " = ") == 2, "wrong Xcode version settings"
 
 def versioned_project(source, number):
     check_build_number(number)
@@ -197,7 +237,8 @@ def validate():
     manifest = plistlib.loads(PLIST.read_bytes())
     assert manifest.get("CFBundleShortVersionString") == "$(MARKETING_VERSION)", "marketing version override"
     assert manifest.get("CFBundleVersion") == "$(CURRENT_PROJECT_VERSION)", "build number override"
-    assert PROJECT.read_text().count(f"MARKETING_VERSION = {MARKETING_VERSION};") == 2, "wrong Xcode version"
+    identity = workflow_identity()
+    validate_project_version(PROJECT.read_text(), identity)
     if os.getenv("RUNNIT_STREET_PORTRAIT") == "1":
         validate_street_portrait(manifest)
     validate_export_compliance(manifest)
@@ -207,6 +248,8 @@ def validate():
         "NSLocationAlwaysUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription",
         "NSMicrophoneUsageDescription", "UIBackgroundModes")), "unexpected background/extra permissions"
     validate_bundled_assets(ROOT / "www", APP / "public")
+    validate_build_metadata(ROOT / "www", identity)
+    validate_build_metadata(APP / "public", identity)
     assert "app.runnit.ios" in PROJECT.read_text(), "preview bundle identifier missing"
     lock = json.loads((ROOT / "package-lock.json").read_text())
     for name in ("@capacitor/core", "@capacitor/ios", "@capacitor/cli"):
@@ -231,6 +274,9 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
             validate_street_portrait(manifest)
     validate_export_compliance(manifest)
     assert manifest.get("CFBundleIdentifier") == "app.runnit.ios", "compiled bundle identifier mismatch"
+    identity = workflow_identity()
+    assert manifest.get("CFBundleShortVersionString") == MARKETING_VERSION, "compiled marketing version mismatch"
+    assert manifest.get("CFBundleVersion") == project_number(identity), "compiled build number mismatch"
     for key, value in PURPOSES.items():
         assert manifest.get(key) == value, "compiled permission description mismatch"
     assert not any(key in manifest for key in (
@@ -246,6 +292,7 @@ def validate_compiled_app(web: Path, app: Path, source_config: Path, generated_c
     prepared_public = generated_config.parent / "public"
     validate_bundled_assets(web, prepared_public)
     validate_bundled_assets(prepared_public, app / "public", exact=True)
+    validate_build_metadata(app / "public", identity)
     validate_compiled_config(source_config, generated_config, app / "capacitor.config.json")
     validate_preview_privacy(source_config.parent / PRIVACY_NAME, app / PRIVACY_NAME)
 
@@ -257,6 +304,9 @@ def signed_build_identity(app: Path, expected_build: str):
     assert isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version), "invalid signed marketing version"
     assert version == MARKETING_VERSION, "signed marketing version differs from candidate"
     assert info.get("CFBundleVersion") == expected_build, "signed build number differs from workflow"
+    identity = workflow_identity()
+    assert identity and identity["build"] == expected_build, "signed build requires matching workflow identity"
+    validate_build_metadata(app / "public", identity)
     return {"bundleIdentifier": info["CFBundleIdentifier"], "version": version, "build": expected_build}
 
 def hashes():
@@ -278,9 +328,8 @@ if __name__ == "__main__":
         raise SystemExit("Preview integrity assertions must be enabled")
     if sys.argv[1:] == ["--prepare"]:
         assert not MANIFEST.exists(), "already prepared"
-        # Local offline preparation has no allocated Actions number.
-        number = os.environ.get("GITHUB_RUN_NUMBER", str(LAST_CONFIRMED_UPLOAD + 1))
-        PROJECT.write_text(versioned_project(PROJECT.read_text(), number))
+        identity = workflow_identity()
+        PROJECT.write_text(versioned_project(PROJECT.read_text(), project_number(identity)))
         manifest = plistlib.loads(PLIST.read_bytes())
         manifest.update(PURPOSES)
         configure_street_portrait(manifest, os.getenv("RUNNIT_STREET_PORTRAIT") == "1")
@@ -288,6 +337,7 @@ if __name__ == "__main__":
         PLIST.write_bytes(plistlib.dumps(manifest, sort_keys=False))
         install_preview_privacy(ROOT / PRIVACY_NAME, APP / PRIVACY_NAME, PROJECT)
         install_app_icon()
+        install_build_metadata(ROOT / "www", APP / "public", identity)
         validate()
         MANIFEST.write_text(json.dumps(hashes(), indent=2, sort_keys=True) + "\n")
     elif sys.argv[1:] == ["--verify"]:

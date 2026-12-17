@@ -125,11 +125,26 @@
 }
 .rp-hub[data-account] .rp-modal {
   width:min(100%,480px);max-height:100%;overflow-wrap:anywhere;
+  display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+  overflow:hidden;padding:0;
   background:var(--aero-glass),var(--aero-navy);box-shadow:var(--aero-rim);
 }
-.rp-hub[data-account] .rp-modal>section {margin-top:12px;padding:12px;background:#021e42bb;border-color:#70d4f677}
-.rp-hub[data-account] .rp-modal>section p {font-size:.86rem}
-.rp-hub[data-account] .rp-modal>section .grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+/* Only the form scrolls. Its heading never covers the focused field. */
+.rp-hub[data-account] .rp-modal-heading {padding:10px 15px 8px;margin:0;gap:6px}
+.rp-hub[data-account] .rp-modal-heading h2 {line-height:1.16;font-size:clamp(1rem,5vw,1.25rem)}
+.rp-hub[data-account] .rp-modal-scroll {
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:10px 15px 15px;scroll-padding-block:8px;
+}
+.rp-hub[data-account] .rp-modal-scroll>section button {
+  font:750 .91rem/1.26 var(--aero-font);padding:7px 10px;
+}
+.rp-hub[data-account] .rp-modal-scroll .rp-login-email + button {
+  background:var(--aero-glass);border-color:#8ad6ffb0;color:white;
+}
+.rp-hub[data-account] .rp-modal-scroll>section {margin-top:12px;padding:12px;background:#021e42bb;border-color:#70d4f677}
+.rp-hub[data-account] .rp-modal-scroll>section p {font-size:.86rem}
+.rp-hub[data-account] .rp-modal-scroll>section .grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
 .rp-hub[data-account] .rp-modal :is(button,.rp-modal-secondary,.rp-modal-save) {min-height:44px;min-width:44px}
 .rp-hub[data-account] .rp-modal :is(label,.rp-mini-note,.rp-modal-error,.rp-avatar-grid button) {font-size:.9rem}
 .rp-hub[data-account] .rp-modal :is(input,textarea,select) {min-width:0;font-size:max(16px,1rem)}

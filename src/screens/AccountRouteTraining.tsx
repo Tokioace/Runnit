@@ -14,7 +14,7 @@ import { withRequestDeadline } from '../lib/requestDeadline';
 import type { DraftCourse } from '../lib/sessionCourses';
 import { MAX_ACCURACY_M } from '../lib/sprintGps';
 import { supabase } from '../lib/supabaseClient';
-import { km } from '../street/courseUnits';
+import { km, routeMetres } from '../street/courseUnits';
 import { atTime, cumulative } from '../street/geometry';
 import Runner from '../street/motion/Runner';
 import { readPref } from '../street/motion/settings';
@@ -58,6 +58,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
   const busy = checking || running || phase === 'waiting';
   const gps = state?.accuracyM != null;
   const distance = state?.distanceM ?? 0;
+  const metres = routeMetres(course.meters, distance);
   const remaining = Math.max(0, course.meters-distance);
   const routeDistances = useMemo(()=>cumulative(course.points), [course.points]);
   const opponent = challenge ? best : undefined;
@@ -274,7 +275,7 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
     <header className="rt-venue">
       {!busy && !done && <Link className="aero-glass rt-back" aria-label="Zur Strecke" to={back} replace><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
-      <RouteTitle name={course.name} kicker={'STREET ROUTES · '+km(course.meters)}/>
+      <RouteTitle name={course.name} kicker={'STREET ROUTES · '+(running ? metres.total : km(course.meters))}/>
     </header>
     {!running && !done && <div className="rt-pregame aero-glass">
       {failure ? <div className="rt-gps">
@@ -294,9 +295,9 @@ export default function AccountRouteTraining({course, userId, sessionSignal, beg
         <div className="rt-live-trace" data-stale={!gps||undefined}>
           <RouteTrace path={course.points} progress={distance} ghost={resolved?ghostM:undefined}/>
           <div className="rt-live-progress">
-            <span><small>Distanz</small>{km(distance)}</span>
+            <span><small>Distanz</small>{metres.done}</span>
             <progress value={distance} max={course.meters} aria-label="Streckenfortschritt"/>
-            <span><small>Noch</small>{km(remaining)}</span>
+            <span><small>Noch</small>{metres.left}</span>
           </div>
         </div>
         {gps && opponent && <strong className="rt-gap rt-ghost">

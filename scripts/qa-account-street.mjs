@@ -860,6 +860,22 @@ try {
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      if(scene==='track-draft'){
+        const sketch=page.locator('.rt-map[data-map=sketch]')
+        const draft=page.locator('.rt-draft-note')
+        assert.match(await draft.textContent(),/Neuladen oder Abmelden/)
+        const dock=await page.locator('.aero-base').boundingBox()
+        for(const target of [draft,sketch.locator('.rt-locate'),sketch.locator('.rt-state'),
+          page.getByRole('link',{name:'GPS-Training',exact:true})]){
+          const box=await target.boundingBox()
+          assert.ok(box && box.y>=0 && box.y+box.height<=dock.y+1,'Draft control hidden at '+width)
+        }
+        for(const pin of ['A','B']){
+          const label=sketch.locator('[data-pin="'+pin+'"] text')
+          assert.ok(await label.evaluate(el=>Math.abs(el.getScreenCTM().a)*parseFloat(getComputedStyle(el).fontSize)>=10),
+            'Route endpoint too small at '+width)
+        }
+      }
       if(scene==='rivals'){
         const fits=await page.locator('.account-rivals .soc-head .soc-caption').evaluate(el=>{
           const links=[...el.querySelectorAll('a')]

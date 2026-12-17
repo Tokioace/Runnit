@@ -1,5 +1,6 @@
 .account-routes.aero-page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .account-routes .rt-retention{padding:4px 8px;font-size:.9rem;text-align:center;line-height:1.35;color:#f3fbff;text-shadow:0 1px 3px #001834;background:#01274edb;border-radius:12px}
+.account-routes .rt-draft-note strong{color:#ffeb9c}
 .account-routes .rt-course span{min-width:0;overflow-wrap:anywhere}
 /* A single private result has room for the local sketch and a clear destination. */
 .account-routes .rt-course[data-single]{
@@ -37,6 +38,23 @@
 
 .account-routes .rt-editor[data-step="2"] .rt-view:has([data-map=sketch]){grid-template-rows:minmax(160px,1fr)}
 .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch]{height:clamp(170px,calc(100dvh - 475px),425px)}
+/* Keep the controls in a single row above the projected route, including
+   when the location button changes to the measured accuracy. */
+@media(max-height:740px) {
+  .account-routes .rt-draft-note{font-size:.875rem;line-height:1.2}
+  .account-routes[data-route-view=detail] .rt-map[data-map=sketch] {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);
+    align-items:center;padding:6px 8px 0;column-gap:4px;
+    & .rt-surface{position:absolute;inset:0}
+    & .rt-locate{position:static;justify-self:start}
+    & .rt-state{position:static;justify-self:end;text-align:center}
+    & > svg{position:static;grid-area:2/1/3/-1;height:100%}
+    & :is([data-pin="A"],[data-pin="B"]) text{font-size:18px;transform:translateY(2px)}
+  }
+}
+@media(min-width:540px) and (max-height:530px) and (orientation:landscape) {
+  .account-routes.rt-page[data-route-view=detail] .aero-wrap>.rt-draft-note{grid-column:2}
+}
 @media(orientation:landscape) and (max-height:530px) {
   .account-routes.rt-page[data-route-view=detail] .rt-view .rt-map[data-map=sketch],
   .account-routes.rt-page .rt-editor .rt-view .rt-map[data-map=sketch]{height:clamp(145px,43dvh,225px)}

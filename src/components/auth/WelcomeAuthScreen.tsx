@@ -4,6 +4,7 @@ import {
   Mail, ShieldCheck,
 } from 'lucide-react';
 import type { UseSupabaseUserReturn } from '../../hooks/useSupabaseUser';
+import IosBuildInfo from '../ui/IosBuildInfo';
 import LegalLinks from '../legal/LegalLinks';
 import { isNativeAuthRuntime, type SocialProvider } from '../../lib/authRedirect';
 import AccountAuthPanel from '../profile/AccountAuthPanel';
@@ -252,6 +253,7 @@ export default function WelcomeAuthScreen({ signInWithProvider, sendMagicLink, v
               : <p>Du bleibst normalerweise im selben Browser angemeldet. In-App-Browser, private Tabs und andere Vorschau-Adressen teilen gespeicherte Anmeldungen nicht. Apple, Google und Facebook brauchen eine gesonderte Freischaltung.</p>}
           </details>
           <LegalLinks />
+          <IosBuildInfo />
         </footer>
       </div>
     </main>

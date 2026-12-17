@@ -108,8 +108,9 @@ export default function ArcadeMapChrome({
         <div role="group" aria-label="Kartenansicht wählen" className="runnit-arcade-map-switch">
           <button type="button" aria-pressed={view === 'map'} onClick={() => onViewChange('map')} className={view === 'map' ? 'is-active' : ''}><MapIcon aria-hidden="true" /> KARTE</button>
           <button type="button" aria-describedby={discoveryError ? 'map-feed-error' : undefined} aria-pressed={view === 'list'} onClick={() => onViewChange('list')} className={view === 'list' ? 'is-active' : ''}>{discoveryError
-            ? <TriangleAlert className="st-feed-warning" aria-hidden="true" />
-            : <List aria-hidden="true" />} LISTE</button>
+            ? <><TriangleAlert className="st-feed-warning" aria-hidden="true" /><span>LISTE{view === 'map' &&
+                <small className="st-feed-label" aria-hidden="true">Ladefehler</small>}</span></>
+            : <><List aria-hidden="true" /> LISTE</>}</button>
         </div>
       </header>
 

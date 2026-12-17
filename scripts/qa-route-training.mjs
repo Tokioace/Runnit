@@ -453,6 +453,11 @@ try {
           else await advance()
           if(i===6 && !history){
             await phase('running')
+            const live=panel.locator('.rt-live-progress')
+            const total=Number(await live.locator('progress').getAttribute('max'))
+            const labels=await live.locator('span').allTextContents()
+            assert.equal(labels.length,2)
+            assert.equal(labels.reduce((sum,text)=>sum+Number(text.match(/(\d+) m$/)[1]),0),Math.round(total))
             for (const [width,height] of [[320,568],[844,390],[390,844]]) {
               await page.setViewportSize({width,height})
               await capture('running')

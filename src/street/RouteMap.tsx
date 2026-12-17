@@ -80,7 +80,7 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
       <line x1={x} y1={y} x2={cx} y2={cy} stroke="white" strokeWidth="2"/>
       <circle cx={x} cy={y} r="3.5" fill="#caff17" stroke="#012345" strokeWidth="1.5"/>
     </g>)}
-    {marks.map(({cx,cy,index,label}) => <g key={index} transform={'translate('+cx+','+cy+')'}>
+    {marks.map(({cx,cy,index,label}) => <g key={index} data-pin={label} transform={'translate('+cx+','+cy+')'}>
       {pins.length>4 && /^\d+$/.test(label) ? <circle r="3" fill="#fff" stroke="#003965"/> : <>
         <circle r="13" fill="#caff17" stroke="white" strokeWidth="2"/>
         <text y="4" fill="#012345" textAnchor="middle" fontSize="12" fontWeight="bold">{label}</text>

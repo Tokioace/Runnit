@@ -15,6 +15,7 @@ import { duelClockDiscontinuous } from '../lib/duelClock'
 import { readPref } from './motion/settings'
 import Runner from './motion/Runner'
 import { CoursePreview } from './ui/RacePreview'
+import { routeMetres } from './courseUnits'
 import RouteTrace from './RouteTrace'
 import RouteTitle from './RouteTitle'
 import Result from './Result'
@@ -41,6 +42,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
   const lifetime=useRef<AbortController>()
   const ticket=useRef('')
   const last=useRef(0)
+  const metres=routeMetres(course.meters,step.m)
   const active=phase==='running'
   const busy=phase==='waiting'||active
   const wake=useScreenWakeLock(busy)
@@ -322,7 +324,7 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
       {preparing?<RouteTitle name={course.name}
         kicker={phase==='error'?modeName+' · '+km(course.meters):inLobby?'STREET ROUTES · '+km(course.meters):'STREET ROUTES'}/>
         :<div>
-          <small>STREET ROUTES · {km(course.meters)}</small>
+          <small>STREET ROUTES · {active||phase==='saving'?metres.total:km(course.meters)}</small>
           <h1>{course.name}</h1>
         </div>}
     </header>
@@ -348,9 +350,9 @@ export default function RouteRun({course,userId,ghost,duel}:Props){
           <div className="rt-live-trace" data-stale={active&&!liveFix||undefined}>
             <RouteTrace path={course.points} progress={step.m} ghost={compare&&resolved&&!ghostFinished?ghostM:undefined}/>
             <div className="rt-live-progress">
-              <span><small>Distanz</small>{km(step.m)}</span>
+              <span><small>Distanz</small>{metres.done}</span>
               <progress value={step.m} max={course.meters} aria-label="Streckenfortschritt"/>
-              <span><small>Noch</small>{km(course.meters-step.m)}</span>
+              <span><small>Noch</small>{metres.left}</span>
             </div>
           </div>
           {compare&&<strong className="rt-gap">

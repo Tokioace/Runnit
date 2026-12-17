@@ -187,6 +187,13 @@ export async function captureMapStates(page,origin,capture,factory) {
       await choose.waitFor()
       assert.equal(await active.getAttribute('href'),'/map?distance=60')
       await page.locator('.st-feed-warning').waitFor()
+      const warning=button('LISTE').locator('.st-feed-label')
+      await warning.waitFor()
+      assert.equal(await warning.textContent(),'Ladefehler')
+      assert.ok(await warning.evaluate(el=>{
+        const box=el.getBoundingClientRect(),tab=el.closest('button').getBoundingClientRect()
+        return box.top>=tab.top && box.bottom<=tab.bottom && el.scrollWidth<=el.clientWidth
+      }))
       await page.locator('#map-feed-error').filter({hasText:'Eigene Rennen und Rennen in deiner Nähe'}).waitFor({state:'attached'})
       await capture('map-classic-ready')
       await button('LISTE').click()

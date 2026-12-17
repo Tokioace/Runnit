@@ -573,6 +573,9 @@
 .dark [data-street-map] .runnit-arcade-map-switch button:not(.is-active) .st-feed-warning {
   color:#ffda69;stroke-width:2.6;
 }
+.dark [data-street-map] .runnit-arcade-map-switch .st-feed-label {
+  display:block;color:#ffdf89;font:750 .76rem/1.1 var(--aero-font);letter-spacing:normal;
+}
 .dark [data-street-map] .st-feed-retry {
   display:grid;gap:8px;margin-block:8px;padding:12px;
   background:#001f40dc;color:#fff4d1;border:1px solid #ffc96e;border-radius:16px;

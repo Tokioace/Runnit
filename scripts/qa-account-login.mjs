@@ -1,12 +1,12 @@
 // node scripts/qa-account-login.mjs dist /tmp/account-login
 // Offline production entry only. Synthetic Auth responses and vault in process memory.
 // Chromium cannot host capacitor://. In the simulated run only, supply that URL to
-// the two Auth checks and preview smoke gate in memory. Keep the guards intact.
+// the Auth, build receipt and preview smoke checks in memory. Keep the guards intact.
 // No changes to dist. This cannot verify WKWebView, the Keychain or email delivery.
 import { settleStudioImages } from './qa-studio-images.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -45,7 +45,8 @@ function simulateLocation(js) {
   const locationGuard = /typeof window[^;{}]{1,24}&&[\w$]+\(window\.location\.href\)(?=\}function [\w$]+\([\w$]+,[\w$]+\)\{return [\w$]+\([\w$]+\)\?\{shouldCreateUser:)/
   const otpOptions = /\.signInWithOtp\(\{email:[\w$]+\.trim\(\),options:[\w$]+\(window\.location\.href,window\.location\.origin\)/
   const smokeGuard = /typeof window>`u`\|\|![\w$]+\([\w$]+,window\.location\.href\)(?=\)return;let [\w$]+=window\.Capacitor;)/
-  for (const pattern of [locationGuard,otpOptions,smokeGuard]) {
+  const buildLocation=/[\w$]+\(window\.location\.href,[\w$]+\.signal\)\.then\(/
+  for (const pattern of [locationGuard,otpOptions,smokeGuard,buildLocation]) {
     assert.equal(js.match(new RegExp(pattern,'g'))?.length,1,'Check Auth and smoke location arguments in the new bundle')
     js=js.replace(pattern,part=>part.replace('window.location.href',simulated))
   }
@@ -102,7 +103,14 @@ try {
         if(method==='removeSession'){vault.delete(key);return {}}
         throw Error('Unexpected simulated vault method')
       })
-      await context.addInitScript(()=>{window.Capacitor={nativePromise:window.qaVault}})
+      await context.addInitScript(()=>{
+        window.Capacitor={nativePromise:window.qaVault}
+        const request=window.fetch.bind(window)
+        window.fetch=(url,options)=>{
+          if(url!=='capacitor://localhost/runnit-ios-build.json')return request(url,options)
+          return Promise.resolve(Response.json({version:'1.1',build:'1234',commit:'ab'.repeat(20)}))
+        }
+      })
     }
 
     let offlineRanking=false,failedRefreshes=0,recovered=0
@@ -229,6 +237,38 @@ try {
       assert.deepEqual(errors,[])
     }
     if(retryOnly){
+      async function inspectBuild(view,where){
+        const identity=view.locator('.ios-build-info')
+        const summary=identity.locator('summary')
+        await summary.waitFor({timeout:7500})
+        assert.equal(await summary.textContent(),'RUNNIT iOS 1.1 · Build 1234')
+        assert.ok((await summary.boundingBox()).height>=44)
+        await summary.press('Enter')
+        const code=identity.locator('code')
+        await code.scrollIntoViewIfNeeded()
+        assert.equal(await code.innerText(),'ab'.repeat(20))
+        assert.ok(await code.evaluate(el=>el.clientWidth>=el.scrollWidth&&document.documentElement.scrollWidth<=innerWidth))
+        if(where==='account'){
+          const close=view.getByRole('button',{name:'Dialog schließen',exact:true})
+          assert.ok(await close.evaluate(el=>{
+            const b=el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+          }))
+        }
+        const cdp=await context.newCDPSession(view)
+        try{
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:80})
+          await writeFile(resolve(output,'../ios-build-'+where+'-320.webp'),Buffer.from(data,'base64'))
+        }finally{await cdp.detach()}
+      }
+      // Isolated read on a separate page so the following cold launch
+      // still starts with an untouched vault and an empty document.
+      const login=await context.newPage()
+      try{
+        await login.setViewportSize({width:320,height:568})
+        await login.goto(origin+'/login')
+        await inspectBuild(login,'login')
+      }finally{await login.close()}
       // Cold native launch with an expired session in the simulated vault.
       // A failed refresh must not trigger guest smoke or mutate the session.
       const expired=JSON.stringify({...session,expires_at:1})
@@ -265,6 +305,10 @@ try {
       await retry.evaluate(el=>el.addEventListener('click',()=>{window.retryClicked=true},{once:true,capture:true}))
       await retry.click()
       await signedIn()
+      await page.setViewportSize({width:320,height:568})
+      await page.goto(origin+'/profile?classic=1')
+      await button('Kontoeinstellungen öffnen').click()
+      await inspectBuild(page,'account')
       assert.equal(recovered,1)
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
       assert.deepEqual(calls,[])

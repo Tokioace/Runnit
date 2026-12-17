@@ -153,10 +153,13 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           saveLocal={(name,points,parent) => saveDraft(sessionSignal, name, points, parent)}/>
         : course ? <>
           <CourseHeading course={course} visibility={local?'Entwurf':'Eigene Version'} editable/>
+          {local && <p className="rt-retention rt-draft-note">
+            <strong>Entwurf verfällt beim Neuladen oder Abmelden.</strong> Weg vor Ort prüfen.
+          </p>}
           <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
           <Elevation points={course.points} sessionSignal={sessionSignal}/>
-          <p className="rt-retention">{local ? 'Entwurf bis zum Neuladen oder Abmelden.' : 'In deinem RUNNIT-Konto.'} Prüfe den Weg vor Ort.</p>
+          {!local && <p className="rt-retention">In deinem RUNNIT-Konto. Prüfe den Weg vor Ort.</p>}
           {communityEnabled && !local && !confirm && <Publication course={course} userId={owner}
             sessionSignal={sessionSignal} beginAccountMutation={beginAccountMutation}/>}
           {confirm ? <section role="group" aria-label={local?'Entwurf löschen':'Version löschen'} className="aero-glass st-box">
