@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V389 · Training auf Home, Ranglisten und Karte · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V390 · Zwei Bahnen auf einer Uhr und Bewegungsbelege · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V389
+## Aktueller Prüfstand V390
+
+[Distanzwahl je Bahn](street-qa.md#v390--getrennte-distanzwahl-im-gemeinsamen-replay) im großen Ghost- und 1v1-Replay. Oben die Distanz des Vergleichslaufs wählen, unten die eigene. Beide Läufer bleiben auf einer gemeinsamen Zeitachse. [U09-Auswertung](ghost-native-acceptance.md#v390--plausibilität-der-web-bewegungsspur) schließt Widersprüche zwischen einer vorliegenden Bewegungsspur und dem gemeldeten Umfang aus beiden Schrittvergleichen aus. Lokal 2.570 Tests, 67 iOS-Projektprüfungen, 41 Python- und zehn paketierte API-Tests.
+
+[V389](https://github.com/Tokioace/Runnit/commit/1b8ba44e852ea78c1cf97c61e004774bcfe7b33a) bestand alle sechs Workflows. [Vergleich](review/v389-training.webp) und [320-Pixel-Ansichten](review/v389-small.webp) aus der 951-Simulation mit [unsigniertem iOS-Prüfprojekt 1.1 (1171)](https://github.com/Tokioace/Runnit/actions/runs/50128287919/job/154568386908) und passendem [Paket der isolierten Datenbankprobe](https://github.com/Tokioace/Runnit/actions/runs/50128287854).
+
+### V389
 
 [Lokales Training und Distanzwahl](street-qa.md#v389--lokales-training-und-distanzwahl) für den bisherigen Dienst. Home zeigt für 60 m den örtlichen Ghost des angemeldeten Kontos oder den Solo-Einstieg. Beide Ranglisten lassen die gewählte Distanz stehen, ohne eine nicht unterstützte Abfrage zu senden. Kartendialog mit gesperrtem Start, lesbarem Hinweis und manueller Auswahl von 50 oder 100 m.
 

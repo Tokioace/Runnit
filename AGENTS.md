@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V389
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V390
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V390 [Zwei Bahnen auf einer Uhr](docs/street-qa.md#v390--getrennte-distanzwahl-im-gemeinsamen-replay) sowie [Bewegungsspur](docs/ghost-native-acceptance.md#v390--plausibilität-der-web-bewegungsspur). Eigene Distanzwahl pro Bahn im großen Replay. Fehlende Bewegungsbelege dürfen nicht als Schrittvergleich zählen. Keine neue Sensorkalibrierung, keine sportliche Wertung.
 - V389 [Training auf Home und in den Ranglisten](docs/street-qa.md#v389--lokales-training-und-distanzwahl). V388 scheiterte in Chromium an der sofortigen Prüfung des Auswahlzustands. Erst die aktivierte Distanz abwarten, dann Link und Speicherweg prüfen. 60-m-Hinweise nur am bisherigen Ziel. App- und Gerätetests getrennt führen.
 - V388 [60 m auf dem bisherigen Server](docs/street-qa.md#v388--60-m-auf-dem-bisherigen-server). Die bekannte 951-Konfiguration muss vor dem Start über lokales Training aufklären. Ghost auf ausdrücklichen Wunsch. Keine fehlerhaften 60-m-Kontoschreibversuche, kein 60-m-Duell auf diesem Ziel. Andere Builds und 75-m-Archiv unverändert. Kein Eingriff in RUNNIT-BETA.
 - V387 [Gerätezeit und Wiederanmeldung](docs/street-qa.md#v387--gerätezeit-und-wiederanmeldung). Die reguläre 1v1-Anzeige kennzeichnet einen Start ohne Zeitabgleich. 951-Test mit abgelaufener Sitzung und zwei Neustarts je Ausgang. Sechs Workflows für V386 grün. Keine Aussage über Geräte oder eine externe Freigabe.

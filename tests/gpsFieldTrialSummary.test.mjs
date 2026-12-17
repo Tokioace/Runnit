@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {createExperimentalRunReport,compareWithReferenceSeconds,gpsFieldObservationMs} from '../src/lib/gpsField.ts';
 import {syntheticPoint,gpsGapDiagnostics,observedGpsAcceleration,peakSpeedPositionContext} from '../src/lib/sprintGps.ts';
 import {createDuelGpsMeasurement,advanceDuelGpsMeasurement,duelReferenceReport} from '../src/lib/duelGpsMeasurement.ts';
-import {ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
+import {ghostFinishMotion,ghostSummary,ghostTraceDiagnostics} from '../src/lib/ghostRunSummary.ts';
 import {ghostRhythmDiagnostic} from '../src/lib/rhythmRaceDiagnostic.ts';
 import {ghostNativeDiagnostic} from '../src/lib/ghostNativeDiagnostic.ts';
 
@@ -300,11 +300,19 @@ test('duel reference mode rejects absent recovery evidence, wrong mode, unfinish
 const referencePerformance=(steps=30)=>({steps,
  speedInterval:{startOffsetMs:1000,endOffsetMs:2000,valueMps:7},
  accelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000,valueMps2:2}});
+function webMotion(samples=100,duration=10000,steps=30){
+ return Array.from({length:samples},(_,i)=>{
+  const t_ms=(i+1)*duration/samples;
+  const az=Number((5+4*Math.sin(2*Math.PI*3*t_ms/1000)).toFixed(2));
+  return {t_ms,ax:0,ay:0,az,magnitude:az,steps:Math.floor(steps*t_ms/duration)};
+ });
+}
 function performanceReport(mode,patch={}){
  const evidence={stepCounterVersion:'live-peak-sprint-v1',peakSpeedInterval:{startOffsetMs:1000,endOffsetMs:2000},
   peakAccelerationInterval:{startOffsetMs:1000,middleOffsetMs:2000,endOffsetMs:3000},maxAccelMps2:0};
  if(mode==='ghost'){
   const r=ghostReport(50);
+  r.motion=webMotion();
   Object.assign(r.diagnostics,evidence,{motionTraceTruncated:false},patch);
   return r;
  }
@@ -315,7 +323,7 @@ test('both race modes compare independent step counts and exactly matched GPS su
   const trials=ghostPlan();
   attach(trials[0],performanceReport(mode));trials[0].referencePerformance=referencePerformance(32);
   const zero=performanceReport(mode);
-  if(mode==='ghost')zero.steps_count=0;else zero.performance.stepsCount=0;
+  if(mode==='ghost'){zero.steps_count=0;zero.motion=webMotion(100,10000,0);}else zero.performance.stepsCount=0;
   attach(trials[1],zero);trials[1].referencePerformance=referencePerformance(0);
   trials[2].outcome='failed-no-export';trials[2].referencePerformance=referencePerformance();
   const p=summarizeFieldTrials(trials,mode).distances[0].performance;
@@ -444,12 +452,13 @@ function browserExport(state,referenceValue){
   comparison:compareWithReferenceSeconds(report,referenceValue),referenceValue,
  });
 }
-function ghostExport(state,native=null,recordedAt='local-test'){
+function ghostExport(state,native=null,recordedAt='local-test',motion,omitted=null){
  const finished=state.finishTimestampMs!==null;
- const summary=ghostSummary(state,0,0,0,'unavailable',false,finished);
+ const trace=motion?.trace??[];
+ const summary=ghostSummary(state,motion?.steps??0,trace.length,motion?.gaps??0,motion?'granted':'unavailable',false,finished);
  return exportedObject('src/screens/GhostRunScreen.tsx','const exportJson =','const report = {',{
   summary,state,terminal:{recordedAt},ghostTraceDiagnostics,ghostNativeDiagnostic,ghostRhythmDiagnostic,
-  gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:null},motionTraceRef:{current:[]},
+  gpsTraceOmittedRef:{current:0},firstMotionOmittedMsRef:{current:omitted},motionTraceRef:{current:trace},
   nativeTerminal:{current:native},phaseRef:{current:finished?'finished':'stopped'},gpsTraceRef:{current:[]},
  });
 }
@@ -733,6 +742,7 @@ test('opt-in rhythm comparison pairs only matched reference counts on the same c
 });
 test('paired comparison treats observed zero as data and unfinished or missing captures as unavailable',()=>{
  const trials=ghostPlan(),r=performanceReport('ghost');
+ r.motion=webMotion(100,10000,0);
  r.steps_count=0;r.rhythm_diagnostic={version:'v8-rhythm-diagnostic-v1',diagnosticOnly:true,timeOrigin:'web_go',
   status:'observed-prefix',reason:null,candidateCount:0,harmonicCandidateCount:0,sampleCount:100,
   gapCount:0,minFrequencyHz:null,maxFrequencyHz:null};
@@ -819,13 +829,84 @@ test('rhythm cannot restore missing motion evidence from a contradictory aggrega
  }
 });
 
+test('screen export pairs the retained Web finish prefix and ignores only omissions after the finish',()=>{
+ const start=1700000000000;
+ let duel=createDuelGpsMeasurement(50,start,syntheticPoint(0,start));
+ for(let i=1;i<=11;i++){
+  const stamp=start+i*1000;
+  duel=advanceDuelGpsMeasurement(duel,syntheticPoint(i*5,stamp),stamp);
+ }
+ const state=duel.sprint,cutoff=state.finishTimestampMs-start;
+ const samples=webMotion(550,11000,33);
+ const peaks=Array.from({length:33},(_,i)=>start+(i+1)*1000/3);
+ for(const omitted of [null,cutoff+1,cutoff]){
+  const capture=ghostFinishMotion(samples,peaks,start,state.finishTimestampMs,omitted);
+  const report=ghostExport(state,null,new Date(start+11000).toISOString(),capture,omitted);
+  assert.ok(report.motion_samples>0&&report.motion_samples<samples.length);
+  assert.equal(report.motion_samples,report.motion.length);
+  assert.ok(report.motion.at(-1).t_ms<=cutoff);
+  const truncated=omitted===cutoff;
+  assert.equal(report.diagnostics.motionTraceTruncated,truncated);
+  const trials=ghostPlan();
+  attach(trials[0],report);
+  trials[0].referenceSeconds=10;
+  trials[0].referencePerformance=referencePerformance(30);
+  const g=summarizeFieldTrials(trials,'ghost',true).distances[0];
+  assert.equal(g.compared,1);
+  assert.equal(g.performance.steps.compared,truncated?0:1);
+  assert.equal(g.rhythmComparison.paired,truncated?0:1);
+ }
+});
+
+test('inconsistent Web motion excludes both step counts without losing references or GPS comparisons',()=>{
+ const report=performanceReport('ghost');
+ report.rhythm_diagnostic=ghostRhythmDiagnostic(report.motion,report.elapsed_ms,null,false,0);
+ function check(change,expected){
+  const trials=ghostPlan(),r=structuredClone(report);
+  change(r);
+  attach(trials[0],r);
+  trials[0].referenceSeconds=10;
+  trials[0].referencePerformance=referencePerformance(30);
+  for(const rhythm of [false,true]){
+   const g=summarizeFieldTrials(trials,'ghost',rhythm).distances[0];
+   assert.equal(g.compared,1);
+   assert.equal(g.performance.speedInterval.compared,1);
+   assert.equal(g.performance.accelerationInterval.compared,1);
+   assert.equal(g.performance.steps.providedReferences,1);
+   assert.equal(g.performance.steps.compared,expected,String(change));
+   if(rhythm){
+    const c=g.rhythmComparison;
+    assert.deepEqual([c.paired,c.neither,c.legacyOnly,c.rhythmOnly],[expected,1-expected,0,0],String(change));
+   }
+  }
+ }
+ for(const change of [
+  r=>{delete r.motion;}, // legacy aggregate only
+  r=>r.motion.forEach((s,i)=>s.t_ms=i===0?250:500+(i-1)*96),
+  r=>r.motion=webMotion(100,9750),
+  r=>r.motion.at(-1).t_ms=10000.49, // rounded finish, retained fractional sample
+  r=>r.motion=webMotion(100,9749.5),
+ ])check(change,1);
+ for(const change of [
+  r=>r.motion=null,r=>r.motion=[],r=>r.motion={length:100},r=>r.motion.pop(),
+  r=>r.motion.push({...r.motion.at(-1)}),r=>r.motion[1]=null,
+  r=>r.motion[0].t_ms=-1,r=>r.motion[1].t_ms='200',r=>r.motion[1].t_ms=100,
+  r=>r.motion[1].t_ms=99,r=>r.motion.at(-1).t_ms=10000.5,
+  r=>r.motion.forEach((s,i)=>s.t_ms=251+i*97),
+  r=>r.motion.forEach((s,i)=>s.t_ms=(i+1)*95+(i>=50?500:0)),
+  r=>r.motion=webMotion(100,9749.49),
+  r=>r.diagnostics.motionTraceFirstOmittedMs=9999,
+ ])check(change,0);
+});
+
 test('step comparisons respect the capture limits without dropping independent GPS results',()=>{
  for(const mode of ['ghost','duel']){
   const trials=ghostPlan();
   const minimum=mode==='duel'?10:1;
   for(const [i,n] of [minimum-1,minimum,30000,30001].entries()){
    const report=performanceReport(mode);
-   if(mode==='ghost')report.motion_samples=n;
+   // Exercise the aggregate bounds independently of the trace window.
+   if(mode==='ghost'){delete report.motion;report.motion_samples=n;}
    else report.performance.motionSamples=n;
    attach(trials[i],report);
    trials[i].referencePerformance=referencePerformance(30);

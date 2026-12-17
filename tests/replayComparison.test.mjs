@@ -279,3 +279,36 @@ test('decimal distance rounding at exactly 12 m/s does not hide a pass',()=>{
     expectPass(60,passLane(60,fading),b,m===28.8?4556:null)
   }
 })
+
+test('each lane can seek its own crossing and retains both runners on the same clock',()=>{
+  for(const [a,b] of [[own,rival],[rival,own]]){
+    const pair=replayComparison(50,a,b)
+    for(const [side,trace] of [['own',a],['rival',b]]){
+      const meters=side+'M'
+      assert.equal(pair.timeAt(side,NaN),null)
+      assert.equal(pair.timeAt(side,0),0)
+      assert.equal(pair.timeAt(side,50),trace.timeMs)
+      for(const {m,ms} of trace.points){
+        assert.equal(pair.timeAt(side,m),ms)
+        assert.equal(pair.at(ms)[meters],m)
+      }
+      for(const t of [50,200,300,450,1500,3000,5000,6200]){
+        const sample=pair.at(t)
+        const stamp=pair.timeAt(side,sample[meters])
+        assert.equal(stamp,t)
+        assert.deepEqual(pair.at(stamp),sample)
+      }
+    }
+    assert.notEqual(pair.timeAt('own',25),pair.timeAt('rival',25))
+    assert.equal(pair.at(pair.timeAt('own',50)).rivalM===50,a.timeMs>=b.timeMs)
+  }
+})
+
+test('dragging the second lane selects its first crossing through a hold and a retreat',()=>{
+  const alternate=run([0,0],[1000,3],[3000,18],[4000,18],[5000,16],[6000,24],[9000,50])
+  const pair=replayComparison(50,own,alternate)
+  assert.equal(pair.timeAt('rival',18),3000)
+  assert.equal(pair.timeAt('rival',20),5500)
+  assert.equal(pair.at(pair.timeAt('rival',20)).ownM,41.5)
+  assert.equal(pair.at(5000).rivalM,16)
+})

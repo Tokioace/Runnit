@@ -115,3 +115,29 @@
   .dark .st-cut-title .st-pass {padding-inline:7px;font-size:.8rem}
   .dark .st-cut-title .st-pass svg {display:none}
 }
+
+/* The readout still seeks the finish. Each track below the finger seeks
+   just that runner's crossing on the common timeline. */
+/* The thumb center travels from 2px to width - 14px, matching the bar.
+   Its input surface covers the full height of the corresponding lane. */
+.dark .st-lane[data-pair] input[data-seek] {
+  height:50%;bottom:auto;right:12px;width:calc(100% - var(--label) - 12px);
+  appearance:none;-webkit-appearance:none;padding:0;border:0;
+}
+.dark .st-lane[data-pair] input[data-seek]::-webkit-slider-thumb {
+  appearance:none;-webkit-appearance:none;width:4px;height:4px;border:0;
+}
+.dark .st-lane[data-pair] input[data-seek]::-moz-range-thumb {width:4px;height:4px;border:0}
+.dark .st-lane[data-pair] input[data-seek=own] {top:50%}
+.dark .st-lane[data-pair]:has([data-seek]:focus-visible) {outline:none}
+.dark .st-lane:has([data-seek=own]:focus-visible) [data-side=own] .st-pair-track,
+.dark .st-lane:has([data-seek=rival]:focus-visible) [data-side=rival] .st-pair-track {
+  outline:2px solid var(--tone);outline-offset:-3px;border-radius:8px;
+}
+.dark .st-theater .st-pair-bar i {position:relative}
+.dark .st-theater .st-pair-bar i::after {
+  content:"";position:absolute;right:-4px;top:-3px;width:9px;height:9px;
+  border-radius:50%;border:1px solid white;
+  background:radial-gradient(circle at 35% 20%,white,var(--tone) 50%,#064c89);
+  box-shadow:0 1px 3px #00112f,0 0 5px var(--tone);
+}

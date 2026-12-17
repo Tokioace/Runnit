@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { MAX_RACE_MOTION_SAMPLES } from '../src/lib/motionGap.ts';
+import { MAX_MOTION_GAP_MS, MAX_RACE_MOTION_SAMPLES } from '../src/lib/motionGap.ts';
 import { hasIncompleteDuelMotionEvidence } from '../src/lib/duelMotionEvidence.ts';
 import { isLocalRhythmDiagnostic } from '../src/lib/rhythmRaceDiagnostic.ts';
 
@@ -113,8 +113,8 @@ function validateGhostReport(report, distance, referenceSeconds) {
     (report.elapsed_ms === null || count(report.elapsed_ms)), 'Invalid Ghost finish status');
   const d = report.diagnostics;
   requireThat(d && typeof d === 'object' && !Array.isArray(d), 'Missing Ghost timing diagnostics');
-  // Only these aggregate fields are read; neither trace, identity nor native
-  // duration is used or emitted. Never relabel a native time as Web GO time.
+  // Timing uses only Web aggregates. A conflicting motion trace can rule
+  // out step comparisons below without invalidating the GPS finish.
   const measurement = {
     finished:report.run_state === 'finished',
     durationSeconds:report.elapsed_ms === null ? null : report.elapsed_ms/1000,
@@ -254,18 +254,38 @@ function validatePerformanceReference(ref) {
       value.startOffsetMs>=0 && nonnegative(value[unit])), 'Invalid reference interval');
   }
 }
+// Ghost exports the same Web GO-to-finish prefix used for the counters.
+// Older summaries without a trace retain their aggregate checks. A present
+// trace must agree, even when both counters repeat the same reported length.
+function matchesGhostMotionWindow(report) {
+  const {motion,elapsed_ms,diagnostics}=report;
+  // The exporter discloses an omission only if it affected the prefix.
+  if(diagnostics.motionTraceFirstOmittedMs!=null)return false;
+  if(!Object.hasOwn(report,'motion'))return true;
+  if(!Array.isArray(motion)||motion.length!==report.motion_samples)return false;
+  let previous=0;
+  for(let i=0;i<motion.length;i++){
+    const time=motion[i]?.t_ms;
+    if(!nonnegative(time)||(i>0&&time<=previous)||time-previous>MAX_MOTION_GAP_MS)return false;
+    previous=time;
+  }
+  // Only elapsed_ms is rounded (and clamped to at least 1). Reject a
+  // trailing gap or a post-finish observation only if no cutoff can fit.
+  return Math.round(previous)<=elapsed_ms && elapsed_ms-.5-previous<=MAX_MOTION_GAP_MS;
+}
+
 // A local rhythm summary cannot repair gaps in the source capture.
 // Keep the motion checks independent of the legacy counter version.
 function hasMotionEvidence(report,ghost) {
   if(ghost)return report.motion_permission==='granted' && count(report.motion_samples) &&
     report.motion_samples>0 && report.motion_samples<=MAX_RACE_MOTION_SAMPLES && report.motion_gaps===0 &&
-    report.diagnostics.motionTraceTruncated===false && report.interrupted===false;
+    report.diagnostics.motionTraceTruncated===false && report.interrupted===false && matchesGhostMotionWindow(report);
   const p=report.performance;
   return !!p && count(p.motionSamples) && p.motionSamples<=MAX_RACE_MOTION_SAMPLES &&
     !hasIncompleteDuelMotionEvidence(p) && p.motionGapCount===0 &&
     (p.motionEvidence==='consistent'||p.motionEvidence==='uncertain');
 }
-function performanceErrors(report,mode,ref,result) {
+function performanceErrors(report,mode,ref,result,motionEvidence) {
   const values={steps:null,speedInterval:null,accelerationInterval:null};
   if(!result.finished)return values;
   const ghost=mode==='ghost';
@@ -275,7 +295,7 @@ function performanceErrors(report,mode,ref,result) {
   // evidence is not a measured zero. These are descriptive evidence gates,
   // not a calibrated step-accuracy criterion.
   const steps=ghost?report.steps_count:p.stepsCount;
-  const stepEvidence=p.stepCounterVersion==='live-peak-sprint-v1' && hasMotionEvidence(report,ghost);
+  const stepEvidence=p.stepCounterVersion==='live-peak-sprint-v1' && motionEvidence;
   if(ref.steps!==null && count(steps) && stepEvidence)values.steps=steps-ref.steps;
   const finishMs=ghost?report.elapsed_ms:Math.round(report.durationSeconds*1000);
   for(const [key,offsets,unit,interval,measured] of [
@@ -374,7 +394,8 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
       continue;
     }
     if(referencePerformance){
-      const errors=performanceErrors(trial.report,mode,referencePerformance,result);
+      const motionEvidence=result.finished && referencePerformance.steps!==null && hasMotionEvidence(trial.report,ghost);
+      const errors=performanceErrors(trial.report,mode,referencePerformance,result,motionEvidence);
       for(const k of performanceKeys){
         if(referencePerformance[k]!==null)group.performance[k].provided++;
         if(errors[k]!==null)group.performance[k].errors.push(errors[k]);
@@ -387,7 +408,7 @@ export function summarizeFieldTrials(trials, mode = 'browser', rhythmComparison 
         // A matched reference is a count in the same inclusive Web GO/finish
         // window. No inference from app counts, native arm or GPS distance.
         const samples=ghost?trial.report.motion_samples:trial.report.performance?.motionSamples;
-        const complete=result.finished&&hasMotionEvidence(trial.report,ghost)&&diag?.status==='observed-prefix'&&
+        const complete=motionEvidence&&diag?.status==='observed-prefix'&&
           diag.gapCount===0&&diag.sampleCount===samples;
         const rhythm=complete?diag.candidateCount-referencePerformance.steps:null;
         if(legacy===null&&rhythm===null)r.neither++;

@@ -17,7 +17,7 @@ type Props={
   outfit:Look
   distance:number
   goTo:(m:number)=>void
-  jumpToFinish:(ms:number)=>void
+  jumpToTime:(ms:number)=>void
   mode:'ghost'|'duel'
   pair:Pair
   frame:ReturnType<Pair['at']>
@@ -70,7 +70,7 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
   return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
 }
 
-export default function PairLane({model,ready,expanded,outfit,distance,goTo,jumpToFinish,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,distance,goTo,jumpToTime,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
   const positions=view(distance,pair,frame)
@@ -84,7 +84,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,jump
   const lanes=[
     {side:'rival',label:mode==='ghost'?'Ghost':'Rivale',m:frame.rivalM,speed:frame.rivalSpeedMps,position:positions.rival,finish:rivalMs,time:times.rival},
     {side:'own',label:'Du',m:frame.ownM,speed:frame.ownSpeedMps,position:positions.own,finish:ownMs,time:times.mine}
-  ]
+  ] as const
   return <div className="st-lane" data-pair={mode}>
     <div className="st-stadium" style={{transform:'translateX('+(-positions.middle/distance*18)+'%)'}}/>
     {lanes.map(lane=>{
@@ -115,7 +115,7 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,jump
           aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress(lane.m,lane.finish,true)+' '+pace+' '+hint+extra)}
           aria-current={elapsed===lane.finish?'time':undefined}
           title={lane.label+' · Zieleinlauf bei '+lane.time}
-          onClick={()=>jumpToFinish(lane.finish)}>{readout}</button>:
+          onClick={()=>jumpToTime(lane.finish)}>{readout}</button>:
           <div className="st-pair-label">{readout}</div>}
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
@@ -125,8 +125,27 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,jump
         </div>
       </div>
     })}
-    <input type="range" min={0} max={distance} step={.1} value={frame.ownM} aria-label="Streckenposition im Replay"
+    {expanded ? lanes.map(lane=>{
+      const mine=lane.side==='own'
+      return <input key={lane.side} data-seek={lane.side} type="range" min={0} max={distance} step={.1}
+        value={lane.m}
+        aria-label={mine?'Streckenposition im Replay':'Streckenposition '+lane.label}
+        aria-valuetext={lane.label+' '+progress(lane.m,lane.finish,true)}
+        aria-description="Zum ersten Erreichen der Distanz springen. Pausiert beide Bahnen."
+        title={lane.label+' · Distanz wählen'}
+        onKeyDown={event=>{
+          // A finished lane stays at max until the other runner finishes.
+          // Native End would then emit no input event. Home also owns GO.
+          if(event.key!=='Home' && event.key!=='End')return
+          event.preventDefault()
+          jumpToTime(event.key==='Home'?0:lane.finish)
+        }}
+        onChange={event=>{
+          const time=pair.timeAt(lane.side,Number(event.target.value))
+          if(time!==null)jumpToTime(time)
+        }}/>
+    }) : <input type="range" min={0} max={distance} step={.1} value={frame.ownM} aria-label="Streckenposition im Replay"
       aria-valuetext={'Du '+progress(frame.ownM,ownMs,true)+', '+lanes[0].label+' '+progress(frame.rivalM,rivalMs,true)}
-      title="Zur eigenen ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>
+      title="Zur eigenen ersten Überquerung springen" onChange={e=>goTo(Number(e.target.value))}/>}
   </div>
 }

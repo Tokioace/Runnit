@@ -123,8 +123,8 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   const canExpand=!onCourse&&mode!=='route'&&isRecordedDistance(distance)
   const pair=useMemo(()=>canExpand&&points&&ghost&&(mode==='ghost'||mode==='duel')
     ?replayComparison(distance,{timeMs:ms,points},ghost):null,[canExpand,points,ghost,mode,distance,ms])
-  // Share playback time, but keep every distance seek and split on the
-  // runner's own trace, including a finish before the second lane.
+  // Both runners share one clock. Splits and the inline scrubber
+  // follow the account runner. Full screen also exposes the other lane.
   const duration=pair?.durationMs??ms
   const elapsed=Math.min(duration,Math.max(0,stamp))
   // Match the precision of the two lane times on the shared clock and
@@ -201,7 +201,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
       {pair&&frame&&ghost?<PairLane frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
-        goTo={jumpDistance} jumpToFinish={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
+        goTo={jumpDistance} jumpToTime={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{

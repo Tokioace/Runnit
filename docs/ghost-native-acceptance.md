@@ -278,3 +278,9 @@ Im synthetischen Test lieferte eine Spur mit 151 gespeicherten Messwerten trotz 
 - Im [Kurzplan](../scripts/summarize-rhythm-short-trials.mjs) unterscheidet `nativeTraceStatus` bei erfassten Berichten unter anderem eine ausstehende Antwort, eine vorhandene terminale Sprintzusammenfassung ohne Orientierungsspur und widersprüchliche Sensordaten. Die Ausgabe enthält dafür nur feste Bezeichnungen.
 
 Die vier fehlenden Spuren aus der früheren Testreihe lassen sich damit nicht nachträglich erklären. Eine abgeschlossene Messung kann ihre Zusammenfassung behalten, nachdem die App beim Verlassen des Vordergrunds die private Spur gelöscht hat. Die historischen Einzeldateien wurden hier nicht erneut ausgewertet. Erfassung, Schutzregeln, Schrittzählung und Wertung in der App bleiben unverändert. Die Tests verwenden ausschließlich künstliche Daten.
+
+## V390 · Plausibilität der Web-Bewegungsspur
+
+Bei einem Ghost-Bericht mit `motion` prüft die lokale Auswertung zusätzlich die Anzahl der Proben, streng steigende relative Zeitstempel, Anfang, Ende und Lücken des ausgewerteten Fensters. Eine leere Spur bei positivem Zähler, mehr als 250 ms ohne Probe oder eine ausgewiesene Kürzung im Zielfenster schließen die beiden Schrittvergleiche aus. Bei der letzten Probe wird die Rundung der Web-Zielzeit auf Millisekunden berücksichtigt. Der Vergleich zählt eine fehlende Messung nie als null Schritte.
+
+Ein gültiges GPS-Ergebnis und der Umfang der geplanten Versuchsreihe bleiben erhalten. Altberichte ohne `motion` werden weiterhin nach den bisherigen Summen geprüft. Die Offline-Prüfung verändert keine Erfassung, Schrittschwelle oder Serverwertung. Auch eine plausible Spur belegt weder die richtige Schrittzahl noch die Unabhängigkeit der Referenzmessung.

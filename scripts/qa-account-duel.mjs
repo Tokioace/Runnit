@@ -94,7 +94,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
   const page=theater.page(),viewport=page.viewportSize()
   const lane=theater.locator('.st-lane[data-pair='+mode+']')
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
-  const distance=Number(await lane.getByRole('slider').getAttribute('max'))
+  const distance=Number(await lane.getByRole('slider',{name:'Streckenposition im Replay',exact:true}).getAttribute('max'))
   const touch=await page.evaluate(()=>navigator.maxTouchPoints>0)
   const times=[ownMs,rivalMs]
   const names=['Du',mode==='ghost'?'Ghost':'Rivale']
@@ -128,6 +128,39 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
       assert.ok(fits,'A millisecond finish must fit on one line at '+width)
       for(const [i,name] of names.entries()){
         const jump=lane.getByRole('button',{name:name+' – zum Zieleinlauf springen',exact:true})
+        const seek=lane.getByRole('slider',{name:i?'Streckenposition '+name:'Streckenposition im Replay',exact:true})
+        const side=i?'rival':'own'
+        assert.ok(await seek.evaluate((input,side)=>{
+          const r=input.getBoundingClientRect()
+          const track=input.closest('.st-lane').querySelector('[data-side='+side+'] .st-pair-track').getBoundingClientRect()
+          const middle=r.top+r.height/2
+          return r.width>=44&&r.height>=44&&track.top<middle&&middle<track.bottom&&
+            document.elementFromPoint(r.x+r.width/2,middle)===input
+        },side),name+' must own its distance slider at '+width)
+        // The middle of either visible lane is a distance seek for that
+        // runner. End must then land on its exact finish on the shared clock.
+        await theater.locator('.st-cuts button').first().click()
+        if(touch)await seek.tap()
+        else await seek.click()
+        const halfway=Number(await time.inputValue())
+        assert.ok(halfway>0&&halfway<times[i])
+        assert.ok(Math.abs(Number(await lane.locator('[data-side='+side+']').getAttribute('data-m'))-distance/2)<1)
+        const bar=await lane.locator('[data-side='+side+'] .st-pair-bar').boundingBox()
+        const input=await seek.boundingBox()
+        for(const portion of [.25,.75]){
+          const position={x:bar.x-input.x+bar.width*portion,y:input.height/2}
+          if(touch)await seek.tap({position})
+          else await seek.click({position})
+          const measured=Number(await lane.locator('[data-side='+side+']').getAttribute('data-m'))
+          assert.ok(Math.abs(measured-distance*portion)<=.1+distance/bar.width,name+' distance bar mismatch at '+portion)
+        }
+        // Both thumbs now reach their limit, but each End still owns a different instant.
+        await time.press('End')
+        assert.equal(Number(await time.inputValue()),Math.max(...times))
+        await seek.press('End')
+        assert.equal(Number(await time.inputValue()),times[i])
+        await seek.press('Home')
+        assert.equal(Number(await time.inputValue()),0)
         await theater.locator('.st-cuts button').nth(1).click()
         const start=Number(await time.inputValue())
         await theater.getByRole('button',{name:'Replay starten',exact:true}).click()

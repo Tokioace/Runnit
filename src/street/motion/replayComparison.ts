@@ -1,3 +1,4 @@
+import { crossing } from './replaySections.ts'
 import { decodeGhost, type SprintGhost } from '../../lib/sprintGhost.ts'
 import { atTime } from '../geometry.ts'
 import { replayLaunch } from './replayLaunch.ts'
@@ -52,7 +53,11 @@ function lane(distance:number,run:SprintGhost){
       sparse:points[i].ms-points[i-1].ms>maxGapMs,speed:current,
       change:current===null||previous===null?null:current-previous}
   }
-  return {timeMs,sample,meters,points,nextPoint}
+  // Invert the same launch used for the rendered positions, then seek
+  // the first observed crossing. No second clock and no time rescaling.
+  const timeAt=(m:number)=>Number.isFinite(m)
+    ? launch?.timeAt(m) ?? crossing(points,distance,timeMs,m) : null
+  return {timeMs,sample,meters,points,nextPoint,timeAt}
 }
 
 type Lane=NonNullable<ReturnType<typeof lane>>
@@ -176,6 +181,7 @@ export function replayComparison(distance:number,own:SprintGhost,rival:SprintGho
       sparse:x.sparse||y.sparse,interpolated:x.interpolated||y.interpolated}
   }
   const finish=at(firstFinishMs)
-  return {durationMs,firstFinishMs,winner,passMs:firstPass(a,b),finishGapM:finish.gapM,
+  const timeAt=(side:Side,m:number)=>(side==='own'?a:b).timeAt(m)
+  return {durationMs,firstFinishMs,winner,timeAt,passMs:firstPass(a,b),finishGapM:finish.gapM,
     finishInterpolated:finish.interpolated,finishSparse:finish.sparse,at}
 }

@@ -1443,3 +1443,13 @@ Der reine Katalogabgleich vom 17.12. ergab für RUNNIT-BETA weiterhin das bisher
 - Vor und nach einem freiwillig gespeicherten Trainingslauf Home mit 60 m öffnen. Nur beim aktuellen Konto dessen validierte Ghost-Zeit anzeigen. Die drei Startlampen und das Training bei 320 × 568 sowie 390 × 844 auf Überlappungen und Berührungsflächen prüfen. Bei 50 und 100 m und auf dem aktualisierten Vertrag bleibt die globale Rangliste.
 - Beide Ansichten der Rangliste bei 60 m auf dem bisherigen Server ohne Rekordabfrage prüfen. Keine ersatzweise 50-m-Zeit unter einer 60-m-Überschrift. Die normale Sprintauswahl bleibt erreichbar. Die Historie zeigt weiterhin die originale Distanz.
 - `RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs dist /tmp/legacy-screens` am isolierten Build prüft den gesperrten 60-m-Start, die bewusste Auswahl der beiden verfügbaren Distanzen und ein veraltetes Angebot in der Liste. Keine Einladung oder Teilnahme auslösen.
+
+## V390 · Getrennte Distanzwahl im gemeinsamen Replay
+
+Im vergrößerten 1v1- und Ghost-Replay die obere und die untere Bahn jeweils bei einem Viertel, der Hälfte und drei Vierteln antippen. Beide Athleten pausieren auf derselben Uhr. Die angewählte Bahn bestimmt den Zeitpunkt der ersten Überquerung. Eine Pause oder eine rückläufige GPS-Spur darf keinen späteren Durchgang auswählen. Der Beginn der Illustration verwendet dieselbe Startkurve in beiden Richtungen. Der normale Zeitregler bleibt für die exakte Auswahl späterer Zeitpunkte verfügbar. Die kompakte Ergebnisansicht verwendet weiterhin die eigene Distanz.
+
+Mit der Tastatur auf jeder Bahn Ende und Pos1 prüfen. Auch nach dem späteren Zieleinlauf muss Ende beim schnelleren Läufer zu dessen eigener Zeit zurückkehren. Die linke Beschriftung mit der Flagge bleibt eine separate Zieltaste. Die Browserprobe testet beide Varianten bei 320 und 390 Pixeln. Eine interpolierte Position ist keine zusätzliche Messung.
+
+### Sichtprüfung V389
+
+[Chromium](https://github.com/Tokioace/Runnit/actions/runs/50128287841/job/154568386944) bestand den kompletten simulierten 60-m-Ablauf mit der zusätzlichen Wartebedingung. [390 Pixel](review/v389-training.webp) oben V386 mit allgemeinem Vertrag, unten V389 mit expliziter 951-Simulation. Die getesteten Zustände wechseln zwischen Startseite mit lokalem Ghost, leerem Ghost-Menü und Kartendialog. [320 Pixel](review/v389-small.webp) mit Speicherwahl und erneutem Aufruf. Der Ghost bleibt auf dem Gerät. Auf dem kleinen Bildschirm steht das „m“ der zweiten Home-Aktion allein in der letzten Zeile. Im nächsten Durchgang kürzen. Getrennte Kontoverträge und synthetische Laufdaten, keine echte GPS- oder Geräteabnahme.
