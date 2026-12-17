@@ -20,3 +20,11 @@ Before local logout, both the original and refreshed A access tokens must succes
 The smoke requests `id,leaderboard_opt_in` from each synthetic account's own profile, matching the profile screen. Each result must contain exactly one matching ID and a boolean consent value. Both true and false are valid. The report records only that both reads passed. The test never requests the other account's consent or updates either preference.
 
 A negative protected read can return a successful empty array under row-level security. For HTTP 401 or 403 the response must contain the PostgreSQL insufficient privilege code `42501` in a JSON object. A gateway error, malformed body or unrelated token error fails the check. The stricter restricted-column check still requires 403 and `42501`. Offline transport fixtures cover these cases. A hosted run with two synthetic accounts remains outstanding.
+
+## V372 · Compatibility during the 951 upgrade
+
+Prepare at least one synthetic 50 m Ghost session and one synthetic 60 m Ghost session owned by account A, with the reviewed sprint upgrade installed on the isolated target. Only the owner ID and target distance are requested, one row per distance. The reads do not depend on the ordering of a long race history. The smoke never inserts a run.
+
+The same account must see 50 m with or without a compatibility header. It must see 60 m only with the current `X-Client-Info: runnit/sprint-60-v1` value. The negative controls send no header and `supabase-js-web/legacy` respectively, on either side of the current client's reads. Both require HTTP 200 and an empty array at 60 m. Account B, anonymous access and both logged-out credentials must not read A's sessions even when they send the current header. The independent login must still see both distances after refreshing. Only boolean outcomes are logged.
+
+The transport tests exercise these cases offline. The browser test checks the actual app header separately. Neither proves that a hosted gateway forwards this header to PostgreSQL. RUNNIT-BETA remains excluded from the synthetic smoke.

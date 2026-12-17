@@ -23,6 +23,17 @@
 /* Local sketches need a discoverable coordinate action before map consent. */
 .account-routes .rt-view:has([data-map=sketch]) .rt-retry{padding:7px 10px;background:#011d3bd6;border-radius:12px;line-height:1.28}
 .account-routes .rt-retry button{border:1px solid #6cdfff99;padding:6px 9px;border-radius:12px;background:#005791}
+/* Let the map consent button wrap so the full disclosure and elevation
+   control fit above the dock on a 320 × 568 phone. */
+@media(max-width:350px) and (orientation:portrait) {
+  .account-routes[data-route-view=detail] .rt-view:has([data-map=sketch]) .rt-retry {
+    padding:6px 8px;overflow-wrap:anywhere;
+  }
+  .account-routes[data-route-view=detail] .rt-view:has([data-map=sketch]) .rt-retry button {
+    width:min(4.125rem,32%);min-width:44px;padding-inline:4px;
+    align-self:stretch;justify-content:center;text-align:center;white-space:normal;
+  }
+}
 .account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-retry{grid-column:1/-1}
 .account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) .rt-manual{grid-area:3/1/4/-1}
 .account-routes .rt-editor .rt-view:has([data-map=sketch]):not([data-position],:has(.rt-manual[open])) summary span{position:static;text-indent:0;white-space:normal}

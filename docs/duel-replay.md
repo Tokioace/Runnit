@@ -35,3 +35,7 @@ Für die physische Tabellenbereinigung vor einer Freigabe einen kontrollierten v
 Am 17.12. ergab die Abfrage auf RUNNIT-BETA zweimal `missing-signature`. Der reguläre Verlauf kann bei einer eindeutig fehlenden Sammelfunktion auf einzelne Ergebnisabfragen zurückgreifen. Die App darf keine gegnerische Spur aus Endzeiten erfinden. Der Betreiber muss vor einer Aktivierung insbesondere Löschfristen, Aufräumprozess, Widerruf und Verhalten zweier Geräte nachweisen.
 
 Der Wegwerftest `test_upgrade_sprint_slots.sql` bindet den Replay-Kandidaten nach den Street-Funktionen innerhalb des rücksetzbaren Upgrades ein. Er prüft auch absichtlich veränderte Berechtigungen und Eigenschaften und erwartet danach die Wiederherstellung des Ausgangszustands. Das Skript ist ausschließlich für die synthetische Testdatenbank bestimmt.
+
+## V372 · Ausfall der Bereinigung
+
+Die isolierte SQL-Probe wiederholt denselben gültigen Upload mit einer über zwei Minuten alten Bestätigung, einer Bestätigung aus der Zukunft und nach erfolgreicher Bereinigung. In den ersten beiden Fällen muss der Speicher leer bleiben. Erst nach der Wiederherstellung wird die erste Einwilligung angenommen. Der Versuch wird über einen Savepoint zurückgesetzt. Am Ende darf eine Teilbereinigung von zwei der fünf abgelaufenen Belege die Bestätigung nicht erneuern. Der letzte Durchgang muss sie erneuern. Diese Prüfung startet keinen Dienst und belegt keinen laufenden Betrieb.

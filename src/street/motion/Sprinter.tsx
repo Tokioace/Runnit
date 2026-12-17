@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import { choices, hasVisor, type Look } from './settings';
+import { choices, hasVisor, teamModel, type Look } from './settings';
 import type { CoachName } from './Mascot';
 import { filmPose } from './introPose';
 
@@ -30,7 +30,7 @@ export function animateSprinter(rig: Rig, phase: number, ready: number, lean: nu
   });
 }
 
-export default function Sprinter({ athlete }: { athlete: CoachName | Look }) {
+export default function Sprinter({ athlete, replay=false }: { athlete: CoachName | Look; replay?: boolean }) {
   const ref = useRef<Rig>(null);
   useLayoutEffect(()=>{ if(ref.current) animateSprinter(ref.current,.08,1,0) },[]);
   const id = useId();
@@ -137,7 +137,7 @@ export default function Sprinter({ athlete }: { athlete: CoachName | Look }) {
   }
   return <svg ref={ref} className="stride" viewBox="0 0 400 400" aria-hidden="true" stroke="#091634" strokeWidth="1.8" strokeLinejoin="round">
     <defs>
-      {look ? <RunnerPaint look={look} id={id} skin={skin} cloth={cloth} trim={trim}/> : Object.entries({skin,top:cloth,dark:'#29355a',boot:'#f1f8ff'}).map(([key,color])=>
+      {look ? <RunnerPaint look={look} id={id} skin={skin} cloth={cloth} trim={trim} replay={replay}/> : Object.entries({skin,top:cloth,dark:'#29355a',boot:'#f1f8ff'}).map(([key,color])=>
         <linearGradient id={id+key} key={key} x2=".95" y2=".15">
           <stop stopColor="#52cfff"/><stop offset=".08" stopColor="#08102b"/>
           <stop offset=".28" stopColor="#17203a"/><stop offset=".31" stopColor={color}/>
@@ -252,8 +252,10 @@ function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
   </>;
 }
 
-function RunnerPaint({look,id,skin,cloth,trim}:{look:Look;id:string;skin:string;cloth:string;trim:string}){
-  const teamVisor=look.accessory===6||look.accessory===7;
+function RunnerPaint({look,id,skin,cloth,trim,replay}:{look:Look;id:string;skin:string;cloth:string;trim:string;replay:boolean}){
+  // The team mesh keeps its original lens when a jersey accent changes.
+  const teamVisor=look.accessory===6||look.accessory===7||
+    (replay&&look.accessory===0&&teamModel(look)!==undefined);
   const gloss=(teamVisor?look.model===1:look.accent===3)?'#fe39ef':'#229cff';
   const swatches={skin,top:cloth,dark:'#142853',boot:'#e1eeff',hair:choices.tint[look.tint],accent:trim};
   return <>

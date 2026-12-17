@@ -109,6 +109,46 @@ END
 $preflight$;
 RESET ROLE;
 SELECT runnit_private.cleanup_duel_replays();
+-- A successful first sweep is not a permanent permission to store traces.
+-- A stale or impossible future receipt must block the very same valid request.
+SAVEPOINT worker_outage;
+SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '121 seconds';
+SET LOCAL ROLE authenticated;
+DO $stale_worker$
+BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
+    IS DISTINCT FROM current_setting('test.closed')::jsonb
+ THEN RAISE EXCEPTION 'Stale worker allowed new traces'; END IF;
+END
+$stale_worker$;
+RESET ROLE;
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()+interval '1 hour';
+SET LOCAL ROLE authenticated;
+DO $future_worker$
+BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
+    IS DISTINCT FROM current_setting('test.closed')::jsonb
+ THEN RAISE EXCEPTION 'Future worker receipt allowed new traces'; END IF;
+END
+$future_worker$;
+RESET ROLE;
+DO $no_storage$
+BEGIN
+ IF EXISTS(SELECT FROM runnit_private.duel_replays) THEN RAISE EXCEPTION 'Worker outage retained traces'; END IF;
+ IF runnit_private.cleanup_duel_replays()<>0 THEN RAISE EXCEPTION 'Unexpected sweep backlog'; END IF;
+END
+$no_storage$;
+SET LOCAL ROLE authenticated;
+DO $restored_worker$
+BEGIN
+ IF public.duel_replay(auth.uid(),current_setting('test.d')::uuid,'share',current_setting('test.run_a')::jsonb)
+    IS DISTINCT FROM current_setting('test.waiting')::jsonb
+ THEN RAISE EXCEPTION 'Healthy worker failed to restore sharing'; END IF;
+END
+$restored_worker$;
+ROLLBACK TO SAVEPOINT worker_outage;
+RELEASE SAVEPOINT worker_outage;
 SET LOCAL ROLE authenticated;
 SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
 DO $invalid$
@@ -348,14 +388,22 @@ $purged$;
 
 -- Simulate old receipts on the isolated DB. No clock override in the RPC.
 UPDATE runnit_private.duel_replays SET expires_at=clock_timestamp()-interval '1 second';
+UPDATE runnit_private.duel_replay_sweep SET last_ok=clock_timestamp()-interval '121 seconds';
 DO $cleanup$
+DECLARE last_sweep timestamptz;
 BEGIN
+ SELECT last_ok INTO STRICT last_sweep FROM runnit_private.duel_replay_sweep;
  BEGIN
   PERFORM runnit_private.cleanup_duel_replays(501);
   RAISE EXCEPTION 'Unbounded cleanup permitted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  IF runnit_private.cleanup_duel_replays(2)<>2 THEN RAISE EXCEPTION 'Batch limit'; END IF;
+ IF (SELECT last_ok FROM runnit_private.duel_replay_sweep) IS DISTINCT FROM last_sweep
+ THEN RAISE EXCEPTION 'Partial batch confirmed a complete sweep'; END IF;
  IF runnit_private.cleanup_duel_replays()<>3 THEN RAISE EXCEPTION 'Remaining receipts'; END IF;
+ IF NOT EXISTS(SELECT FROM runnit_private.duel_replay_sweep
+               WHERE last_ok>last_sweep AND last_ok BETWEEN clock_timestamp()-interval '2 minutes' AND clock_timestamp())
+ THEN RAISE EXCEPTION 'Completed sweep lacks current confirmation'; END IF;
  IF EXISTS(SELECT FROM runnit_private.duel_replays)
  OR (SELECT count(*) FROM public.duels)<>9 OR (SELECT count(*) FROM public.duel_results)<>17
  OR EXISTS(SELECT FROM public.duel_results WHERE metrics_json IS NOT NULL)

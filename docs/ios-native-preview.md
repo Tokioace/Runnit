@@ -135,3 +135,5 @@ Der Abruf geht ausschließlich an den lokalen Capacitor-Host und überträgt kei
 ### V371 · Vorbereitete Eingaben abgleichen
 
 Nach erfolgreichem Vergleich der Projektdateien und Prüfsummen gibt `--verify` bei Workflow-Builds die drei öffentlichen Felder der tatsächlich vorbereiteten JSON-Datei und deren SHA-256 aus. Die Reihenfolge für den Vergleich ist `version`, `build`, `commit`. Alle drei Werte sind Zeichenketten. Kompaktes JSON ohne Leerzeichen und ohne abschließenden Zeilenumbruch verwenden. Die Prüfsumme betrifft diese kleine Datei, nicht das vollständige App-Paket oder die Signatur.
+
+[Run 1153](https://github.com/Tokioace/Runnit/actions/runs/50077039520/job/154387386436) prepared version 1.1 at the PR merge revision `cf61aca1ddb3c5a5409e5cb1e031741ba69f6a0a` for branch head `6d99a96ceee323dde65b1146b2da46b2b106ba86`. The logged build number matched the run number, the receipt commit matched the checkout and recomputing SHA-256 over its compact JSON yielded `63dbe15ddf6a537f06dd74f56c3d74eecc9c3f0205290b33a3b6c197eb5e212b`. This was offline preparation. The simulator and signed jobs were skipped.

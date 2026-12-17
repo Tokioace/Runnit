@@ -870,6 +870,11 @@ try {
           const box=await target.boundingBox()
           assert.ok(box && box.y>=0 && box.y+box.height<=dock.y+1,'Draft control hidden at '+width)
         }
+        for(const target of ['.rt-retry button','.sr-height summary']){
+          const box=await page.locator(target).boundingBox()
+          assert.ok(box && box.width>=44 && box.height>=44 && box.y>=0 && box.y+box.height<=dock.y+1,
+            'Draft action '+target+' at '+width+' '+JSON.stringify({box,dock}))
+        }
         for(const pin of ['A','B']){
           const label=sketch.locator('[data-pin="'+pin+'"] text')
           assert.ok(await label.evaluate(el=>Math.abs(el.getScreenCTM().a)*parseFloat(getComputedStyle(el).fontSize)>=10),

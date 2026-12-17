@@ -77,7 +77,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
       <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
         {expanded?<ReplayRunner model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>:<CompactRunner look={outfit} m={m}/>}
-        <Athlete athlete={outfit}/>
+        <Athlete athlete={outfit} replay/>
       </div>
       {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
       <input type="range" min={0} max={distance} step={.1} value={m}

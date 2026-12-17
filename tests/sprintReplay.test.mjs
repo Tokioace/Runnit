@@ -30,7 +30,7 @@ const hooks=registerHooks({
 const {default:Replay,comparisonLabel}=await import('../src/street/ui/SprintReplay.tsx')
 const {default:PairLane,replayRival}=await import('../src/street/ui/PairLane.tsx')
 const {replayComparison}=await import('../src/street/motion/replayComparison.ts')
-const {teamLook,teamModel,initialLook,choices}=await import('../src/street/motion/settings.ts')
+const {teamLook,teamModel,initialLook,choices,saveLook,getLook}=await import('../src/street/motion/settings.ts')
 hooks.deregister()
 
 const points=[[0,0],[1000,10],[2000,20],[3000,17],[4000,30],[5000,30],[6000,45],[7500,60]]
@@ -213,6 +213,34 @@ test('both average speeds stay visible through a chase and a simultaneous pace i
     }
   }
   log.mock.restore()
+})
+
+test('reopening a saved team replay keeps the original visor independent of the shirt accent',t=>{
+  const saved=new Map()
+  const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)}
+  for(const [key,value] of Object.entries({localStorage,window:new EventTarget()})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>previous?Object.defineProperty(globalThis,key,previous):delete globalThis[key])
+  }
+  const lenses=['#229cff','#fe39ef']
+  for(const model of [0,1]){
+    const outfit={...teamLook(model,false),accent:model?1:3}
+    assert.ok(saveLook('private-owner',outfit))
+    for(const mode of ['solo','ghost','duel']){
+      const expected=mode==='solo'?[model]:[mode==='ghost'?model:1-model,model]
+      for(const opened of [false,true,false]){
+        const html=render(t,{mode,ghost:opponent,onGhostClose:opened?()=>{}:undefined})
+        const glass=[...html.matchAll(/<linearGradient id="[^"]+glass"[^>]*>(.*?)<\/linearGradient>/g)]
+        assert.deepEqual(glass.map(match=>match[1].match(/#229cff|#fe39ef/)?.[0]),expected.map(id=>lenses[id]))
+        assert.ok(html.includes(choices.accent[outfit.accent]))
+        assert.deepEqual(getLook('private-owner'),outfit)
+      }
+    }
+  }
+  // The earlier modular visor still uses its chosen accent.
+  assert.ok(saveLook('private-owner',{...initialLook,accent:3}))
+  assert.match(render(t,{mode:'solo'}),/<linearGradient id="[^"]+glass"[^>]*>.*?#fe39ef/)
 })
 
 test('compact runners use the current team sheets only for exact palettes and never need a second clock',async t=>{

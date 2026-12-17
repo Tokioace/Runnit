@@ -38,7 +38,7 @@ function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<P
   },[m,outfit,distance,expanded,poseVector])
   return <div className="st-pacer" ref={rig} aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
     {expanded?<ReplayRunner pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>:<CompactRunner look={outfit} m={m}/>}
-    <Vector athlete={outfit}/>
+    <Vector athlete={outfit} replay/>
   </div>
 }
 
