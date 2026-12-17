@@ -27,6 +27,9 @@ function account(n, display_name) {
 }
 const owner = account(1, 'AeroPilot')
 
+// Gate the existing offline handler. A second page-level handler with
+// times:1 can race its own removal when falling back to the context.
+let replayDelay
 async function inspectGhostMenu(menu,seed){
   const key=id=>'runnit:account:sprint:v1:'+id+':60'
   const mine=key(owner.user.id),foreign=key(account(2,'NeonRush').user.id)
@@ -72,16 +75,15 @@ async function inspectGhostMenu(menu,seed){
         el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
     }))
     if(width===320){
-      const chunk=Promise.withResolvers()
-      await menu.route(/\/assets\/SprintReplay-[^/]+\.js$/,async route=>{
-        await chunk.promise
-        await route.fallback()
-      },{times:1})
+      replayDelay=Promise.withResolvers()
       try{
         await open.tap()
         await menu.getByRole('button',{name:'Laden abbrechen',exact:true}).tap()
         assert.equal(await dialog.count(),0)
-      }finally{chunk.resolve()}
+      }finally{
+        replayDelay.resolve()
+        replayDelay=undefined
+      }
     }
     if(width===390){
       const session=await menu.context().newCDPSession(menu)
@@ -164,6 +166,7 @@ try {
           errors.push('Missing local asset '+path)
           return route.abort()
         }
+        if(replayDelay&&/^\/assets\/SprintReplay-[^/]+\.js$/.test(path))await replayDelay.promise
         return route.fulfill({path:file})
       }
     }
