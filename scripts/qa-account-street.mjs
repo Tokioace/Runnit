@@ -491,9 +491,10 @@ async function inspectGhostDialog(page,best,ms){
   await theater.waitFor({state:'hidden'})
 }
 
-// Separate from the seeded checks. Only a confirmed Solo insert can
+// Separate from the seeded checks. Only a confirmed Solo save can
 // provide the local trace for a fresh visit to the Ghost menu.
-async function inspectSavedTraining(page,runs,seed){
+async function inspectSavedTraining(page,training,seed){
+  const {runs}=training
   const key='runnit:account:sprint:v1:'+owner.user.id+':100'
   const menu=origin+'/races?distance=100&mode=ghost'
   await page.addInitScript(()=>{
@@ -534,7 +535,44 @@ async function inspectSavedTraining(page,runs,seed){
   if(await gps.isVisible())await gps.tap()
   await start.tap({timeout:11000})
   await page.locator('[data-sprint=running]').waitFor({timeout:15000})
-  await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
+  // The write committed, but its acknowledgement was lost. Neither an
+  // empty read nor a row with the same ID and wrong time confirms this run.
+  const mismatch=await page.waitForResponse(response=>{
+    const url=new URL(response.url())
+    return url.pathname==='/rest/v1/ghost_run_sessions' && url.searchParams.has('id') &&
+      response.ok() && training.reads>=2
+  },{timeout:24000})
+  await mismatch.finished()
+  const saved=page.getByText(/Messzusammenfassung privat im Konto gespeichert/)
+  const retry=page.getByRole('button',{name:'Speicherstatus prüfen',exact:true})
+  await retry.and(page.locator('button:not([aria-busy=true])')).waitFor()
+  await retry.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  await page.getByText(/Speicherstatus unklar/).waitFor()
+  assert.equal(await saved.count(),0)
+  assert.equal(await page.locator('section.account-replay').count(),0)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+  assert.equal(training.posts,1)
+  await captureGhost(page,'ghost-save-unknown')
+  // Focus or online events must not unlock an exact match before the tap.
+  await retry.evaluate(el=>el.addEventListener('click',()=>{window.qaCheckSave=true},{capture:true,once:true}))
+  const before=training.reads
+  const point=await retry.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return [r.left+r.width/2,r.top+r.height/2]
+  })
+  await page.touchscreen.tap(...point)
+  await saved.waitFor()
+  await page.locator('.account-save-receipt').waitFor()
+  // The same tap after a fast reply must not open another screen.
+  assert.ok(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.account-save-receipt'),point))
+  await page.touchscreen.tap(...point)
+  await saved.waitFor()
+  assert.equal(new URL(page.url()).pathname,'/ghost-run')
+  await captureGhost(page,'ghost-save-confirmed')
+  assert.ok(training.reads>=3&&training.reads>before)
+  assert.equal(training.posts,1)
+  assert.equal(await retry.count(),0)
   assert.ok(await page.evaluate(()=>window.gpsRequests>0))
   const ms=runs[0].elapsed_ms
   await page.waitForFunction(([k,ms])=>JSON.parse(localStorage.getItem(k))?.timeMs===ms,[key,ms])
@@ -730,6 +768,7 @@ async function inspectSavedTraining(page,runs,seed){
   assert.equal(await opponent.textContent(),'Ghost · '+original)
   await restore()
   await page.getByText(/Messzusammenfassung privat im Konto gespeichert/).waitFor({timeout:24000})
+  assert.equal(training.posts,2)
   assert.equal(runs.length,2)
   const best=runs[0].elapsed_ms
   assert.ok(best<ms)
@@ -791,6 +830,7 @@ try {
   const socialReads = []
   let soloPage
   const runs=[]
+  const training={runs,posts:0,reads:0}
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
@@ -824,15 +864,34 @@ try {
       }
     }
     if(url.origin==='https://runnit-preview.invalid'&&req.headers().authorization==='Bearer '+owner.access_token){
-      if(soloPage && req.frame().page()===soloPage && runs.length<2 && req.method()==='POST' &&
-          path==='/rest/v1/ghost_run_sessions' && req.headers()['x-client-info']==='runnit/sprint-60-v1'){
-        const run=req.postDataJSON()
-        if(!validTraining(run)||!run.id||runs.some(row=>row.id===run.id)){
-          errors.push('Unexpected training summary')
-          return route.abort()
+      if(soloPage && req.frame().page()===soloPage && path==='/rest/v1/ghost_run_sessions'){
+        if(req.method()==='POST'){
+          training.posts++
+          const run=req.postDataJSON()
+          if(req.headers()['x-client-info']!=='runnit/sprint-60-v1'||training.posts>2||
+              !validTraining(run)||!run.id||runs.some(row=>row.id===run.id)){
+            errors.push('Unexpected training summary')
+            return route.abort()
+          }
+          runs.unshift({...run,created_at:new Date().toISOString()})
+          if(training.posts===1)return route.fulfill({status:503,json:{message:'Gateway unavailable'}})
+          return route.fulfill({status:201,body:''})
         }
-        runs.unshift({...run,created_at:new Date().toISOString()})
-        return route.fulfill({status:201,body:''})
+        if(req.method()==='GET'&&url.searchParams.has('id')){
+          const query=url.searchParams
+          const fields=query.get('select')?.split(',')??[]
+          const row=runs[0]
+          if(runs.length!==1||query.size!==3||query.get('user_id')!=='eq.'+owner.user.id||
+            query.get('id')!=='eq.'+row.id||fields.some(field=>!trainingFields.has(field))||
+            Object.keys(row).some(field=>field!=='created_at'&&!fields.includes(field))){
+            errors.push('Unexpected training readback')
+            return route.abort()
+          }
+          if(++training.reads===1)return route.fulfill({json:[]})
+          const exact=Object.fromEntries(fields.map(field=>[field,row[field]]))
+          if(!await soloPage.evaluate(()=>window.qaCheckSave===true))exact.elapsed_ms++
+          return route.fulfill({json:[exact]})
+        }
       }
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
@@ -1388,7 +1447,7 @@ try {
   soloPage=await context.newPage()
   soloPage.setDefaultTimeout(7500)
   soloPage.on('pageerror',err=>errors.push(err.message))
-  await inspectSavedTraining(soloPage,runs,tour)
+  await inspectSavedTraining(soloPage,training,tour)
   await soloPage.close()
   const profilePage=await context.newPage()
   profilePage.setDefaultTimeout(7500)

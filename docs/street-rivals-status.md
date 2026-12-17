@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V380 · Wiederherstellung und Verbindungsfehler · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V381 · Speicherstatus nach dem Sprint · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V380
+## Aktueller Prüfstand V381
+
+[Speicherstatus nach dem Sprint](street-qa.md#v381--speicherstatus-nach-dem-sprint). Bei einer unterbrochenen Bestätigung kann der Läufer seinen gespeicherten Lauf gezielt prüfen. Ein passender Eintrag bestätigt Distanz und Zeit. Lokal bestanden 2.540 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, 40 Python-Tests und zehn API-Tests im Prozess. [V380](https://github.com/Tokioace/Runnit/commit/d0696462ecff3ae26999199010ee6b812b63aa02) bestand alle sechs Workflows. 1.1 (1162) wurde ohne Signatur und Upload vorbereitet. Der Datenbanktest nutzte synthetische Konten im isolierten Container. Der Nachweis einer Wiederherstellung auf dem Zielsystem steht aus.
+
+### V380
 
 [Verbindungsfehler am Ziel](street-qa.md#v380--verbindung-nach-dem-zieleinlauf). Bei Ausfall der Ergebnisabfrage bleibt der letzte bestätigte Stand sichtbar. Die private Auswertung trennt identische Berichte von vergleichbaren Versuchen. Die synthetische Datenbankprobe nutzt denselben 951-Ausgangsstand für Upgrade und Wiederherstellung. Lokal 2.539 Tests in 403 Dateien, TypeScript, beide Builds, 53 iOS-Projektprüfungen, zehn API-Tests im Prozess und 40 Python-Tests zur Datenbankvorbereitung bestanden. Weiter offen sind insbesondere die Wiederherstellung des gehosteten Systems, die Umstellung und die signierten Geräteversuche.
 

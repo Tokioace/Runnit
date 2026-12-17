@@ -117,6 +117,9 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   const savedRunsRead = useRef(createLatestRead<SavedRun[]>());
   const savedRunsControllerRef = useRef<AbortController | null>(null);
   const [savedMessage, setSavedMessage] = useState('');
+  const verifySaveRef = useRef<(() => Promise<void>) | null>(null);
+  const [saveCheck, setSaveCheck] = useState<'idle'|'checking'|'confirmed'>('idle');
+  const checkingSave = saveCheck === 'checking';
   const [motionGaps, setMotionGaps] = useState(0);
   const phaseRef = useRef<Phase>('idle');
   const nativeTerminal = useRef<NativeTerminalResult | null>(null);
@@ -240,6 +243,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       ? { ...legacyPayload, max_accel_mps2: acceleration } : legacyPayload;
     savedRef.current = true; // suppress duplicate callbacks for this run
     savePendingRef.current = true;
+    setSaveCheck('idle');
     setSaveStatus('saving');
     setSavedMessage('');
     let error: unknown = null;
@@ -278,7 +282,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
     if (uncertain) {
       uncertainSaveRef.current = payload;
       setSaveStatus('unknown');
-      setSavedMessage('Speicherstatus unklar. Beim Wiederverbinden wird der Lauf erneut geprüft. Bitte bei Bedarf JSON exportieren.');
+      setSavedMessage('Speicherstatus unklar. Wir prüfen automatisch weiter. Diagnose bei Bedarf sichern.');
       void refreshSaved().catch(() => {});
     } else if (error) {
       savedRef.current = false;
@@ -1061,9 +1065,26 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       if (!current() || error || !matchesGhostSave(payload, data)) return;
       uncertainSaveRef.current = null;
       setSaveStatus('saved');
+      setSaveCheck('confirmed');
       setSavedMessage('Messzusammenfassung privat im Konto gespeichert. Keine Ranglistenwertung.');
       void refreshSaved().catch(() => {});
     }, () => { /* retain unknown status */ });
+    // The manual action shares the existing reader. A tap during an older
+    // poll waits for a fresh read, never a second write.
+    let manual = false;
+    const verify = async () => {
+      if (manual || !current() || document.visibilityState !== 'visible') return;
+      manual = true;
+      setSaveCheck('checking');
+      try {
+        await refresh.refreshAndWait();
+        if (current()) setSavedMessage('Speicherstatus unklar. Noch keine Bestätigung. Wir prüfen weiter.');
+      } finally {
+        manual = false;
+        if (current()) setSaveCheck('idle');
+      }
+    };
+    verifySaveRef.current = verify;
     const whenVisible = () => {
       if (document.visibilityState === 'visible' && current()) void refresh.refresh(true);
     };
@@ -1081,6 +1102,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
       refresh.close();
       window.clearInterval(timer);
       recoveryController.abort();
+      if (verifySaveRef.current === verify) verifySaveRef.current = null;
       window.removeEventListener('online', whenVisible);
       window.removeEventListener('focus', whenVisible);
       document.removeEventListener('visibilitychange', whenVisible);
@@ -1437,6 +1459,17 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
                 </>}
                 <p className="runnit-ghost-small" role="status">{savedMessage || (saveStatus === 'saving' ? 'Speichere private Zusammenfassung …' : street && !saveToAccount ? ((streetResult || accountResult) ? 'Keine Speicherung im Konto. Kein neuer Ghost.' : 'Keine Speicherung im Konto.') : 'Messung abgeschlossen.')}</p>
                 {interrupted && <p className="runnit-ghost-alert">Unterbrechung erkannt. Sensorwerte können fehlen.</p>}
+                {saveStatus === 'unknown' &&
+                  <button type="button" className="aero-button" aria-busy={checkingSave} disabled={checkingSave}
+                    onClick={() => { void verifySaveRef.current?.(); }}>
+                    {checkingSave ? 'Prüfe Speicherstatus …' : 'Speicherstatus prüfen'}
+                  </button>}
+                {/* A second tap must not land on the profile or export action. */}
+                {saveStatus === 'saved' && saveCheck === 'confirmed' &&
+                  <div className="account-save-receipt">
+                    <CheckCircle2 size={20} aria-hidden/>
+                    {target} m · {showSummary.elapsed_ms === null ? 'Abgebrochen' : formatRaceTime(showSummary.elapsed_ms)}
+                  </div>}
                 {saveStatus === 'error' && <button type="button" className="race-arcade-danger-link" onClick={() => { void saveSummary(showSummary); }}>SPEICHERN ERNEUT VERSUCHEN</button>}
                 {accountResult && saveStatus !== 'saving' &&
                   <Link className="race-arcade-primary" to="/profile" onClick={guardFinishExit}>MEIN PROFIL »</Link>}

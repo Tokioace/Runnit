@@ -1369,3 +1369,11 @@ Alle sechs Prüfungen auf `adc3e1e2` bestanden. Im [Browserlauf](https://github.
 Eine vorhandene eigene Duellzeit von 8,21 s bestätigen und die nächste Abfrage der Ergebnisse scheitern lassen. Die eigene Zeit muss lesbar bleiben. Jetzt ist unklar, ob die zweite Zeit inzwischen eingetroffen ist. Deshalb darf der Bildschirm den zuletzt bestätigten Stand zeigen, aber keine aktuelle Aussage über eine fehlende Gegenzeit treffen. Den nächsten Abruf ohne Antippen abwarten. Bei erneutem Fehler die manuelle Statusprüfung anbieten. Das automatische Aktualisieren bei sichtbarer Seite bleibt erhalten. Bei erfolgreichem Lesen muss die Warnung verschwinden. Solange das Paar und der Abschluss nicht bestätigt sind, darf keine Platzierung erscheinen.
 
 Die [Wiederherstellungsprobe](fresh-database-rehearsal.md#v380--restoring-the-synthetic-951-account-history) und die [Auswertung der privaten Versuche](duel-two-device-recovery-matrix.md#v380--mehrfach-verwendete-berichte) decken unterschiedliche Risiken ab. Sie liefern keine echten Referenzläufe.
+
+[Gerenderte 1v1-Zielansichten](review/v380-zielstatus.webp) aus [Chromium V380](https://github.com/Tokioace/Runnit/actions/runs/50103700072). Links steht die Gegenzeit aus, in der Mitte scheitert die Abfrage. Rechts sind beide Zeiten gespeichert, die Entscheidung ist noch offen. Bei 320 × 568 sind im Fehlerfall eigener Wert, Status, Prüfen und Abbrechen vollständig sichtbar.
+
+## V381 · Speicherstatus nach dem Sprint
+
+Im [Kontotest](../scripts/qa-account-street.mjs) den 100-m-Sprint im Testdienst speichern und die Antwort mit HTTP 503 unterbrechen. Ein leeres Ergebnis und selbst eine Abweichung von einer Millisekunde dürfen den Lauf weder als bestätigt anzeigen noch für die Wiederholung oder den Ghost freigeben. Mit „Speicherstatus prüfen“ den passenden Datensatz lesen. Distanz und Zeit erscheinen am Platz der Taste. Dieselbe Stelle sofort nochmals antippen. Die Zielansicht muss geöffnet bleiben und es darf weiterhin nur einen Schreibversuch geben. Den nächsten Ghost separat abschließen.
+
+Die Browserbilder heißen `ghost-save-unknown.webp` und `ghost-save-confirmed.webp`. Im Gerätetest zusätzlich eine Verbindungsunterbrechung am Ziel und eine Kontorückkehr prüfen. Automatisches Nachlesen und die manuelle Abfrage dürfen sich nicht überholen.
