@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ReplayStart,replaySpeed,watchReplay} from '../src/street/motion/replayClock.ts'
 
-function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
+function replay(t,{playing=true,time=-780,reduced=false,rate=1,loading=false}={}){
   const media=Object.assign(new EventTarget(),{matches:reduced})
   const page=Object.assign(new EventTarget(),{hidden:false})
   let now=1000,frame=0
@@ -20,6 +20,7 @@ function replay(t,{playing=true,time=-780,reduced=false,rate=1}={}){
   }
   const position={current:time}
   const model=new ReplayStart()
+  model.prepare(loading)
   const close=watchReplay({model,position,playing,duration:9000,rate,expanded:()=>true,
     seek:value=>painted.push(value),stop:done=>stopped.push(done)})
   function advance(ms){
@@ -180,4 +181,88 @@ test('context loss leaves a paused start at zero without scheduling a frame',t=>
   r.position.current=-345
   r.model.fail()
   assert.equal(r.position.current,-345)
+})
+
+test('a cold 3D start uses the first painted frame as its time origin',t=>{
+  const r=replay(t,{loading:true,rate:'start'})
+  r.advance(260)
+  r.advance(320)
+  assert.deepEqual(r.painted,[])
+  assert.equal(r.position.current,-780)
+  assert.equal(r.queue.size,1)
+  r.model.prepare(false)
+  r.advance(20)
+  assert.deepEqual(r.painted,[-780])
+  r.advance(800)
+  assert.equal(r.position.current,-580)
+  r.advance(2320)
+  assert.equal(r.position.current,0)
+  r.close()
+})
+
+test('a stalled model yields to the runner at GO and a late paint cannot rewind time',t=>{
+  const r=replay(t,{loading:true})
+  r.advance(799)
+  assert.deepEqual(r.painted,[])
+  r.advance(1)
+  assert.deepEqual(r.painted,[0])
+  r.advance(100)
+  r.model.prepare(false)
+  r.advance(550)
+  assert.equal(r.position.current,650)
+  r.close()
+})
+
+test('a cold start immediately honors failure, pause cleanup and reduced motion',t=>{
+  const r=replay(t,{loading:true})
+  r.advance(240)
+  r.model.fail()
+  assert.deepEqual(r.painted,[0])
+  r.advance(50)
+  assert.equal(r.position.current,50)
+  r.close()
+  assert.equal(r.queue.size,0)
+  const second=replay(t,{loading:true,rate:'start'})
+  second.advance(240)
+  second.change(true)
+  second.advance(100)
+  assert.deepEqual(second.painted,[0,25])
+  second.close()
+})
+
+test('a pending model never delays positive seeks or moves a paused or retired player',t=>{
+  const r=replay(t,{time:3100,loading:true})
+  r.advance(80)
+  assert.equal(r.position.current,3180)
+  r.close()
+  const paused=replay(t,{playing:false,loading:true})
+  paused.advance(1000)
+  paused.model.prepare(false)
+  assert.equal(paused.queue.size,0)
+  assert.equal(paused.position.current,-780)
+  paused.close()
+  const hidden=replay(t,{loading:true})
+  hidden.page.hidden=true
+  hidden.page.dispatchEvent(new Event('visibilitychange'))
+  assert.deepEqual(hidden.stopped,[false])
+  hidden.close()
+  hidden.model.prepare(false)
+  hidden.advance(1000)
+  assert.deepEqual(hidden.painted,[])
+})
+
+test('the loading state is observable and a rate change cannot extend the wait',()=>{
+  const model=new ReplayStart()
+  const states=[]
+  const stop=model.listen(()=>states.push(model.loading()))
+  model.prepare(true)
+  assert.equal(model.waitUntil(25),825)
+  assert.equal(model.waitUntil(675),825)
+  model.prepare(false)
+  model.prepare(true)
+  assert.equal(model.waitUntil(1000),1800)
+  model.fail()
+  stop()
+  model.prepare(true)
+  assert.deepEqual(states,[true,false,true,false])
 })

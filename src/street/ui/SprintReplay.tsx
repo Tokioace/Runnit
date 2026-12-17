@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
+import { memo, useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
@@ -106,6 +106,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   // loading must use the same start sequence as a tap after the first draw.
   const outfit=useMemo(()=>getLook(userId),[userId,expanded])
   const model=useMemo(()=>new ReplayStart(),[userId])
+  const loading=useSyncExternalStore(model.listen,model.loading,model.loading)
   const pos=useRef(0)
   const onCourse=path?.length>1
   const replayTime=(t:number)=>onCourse||mode==='route'?formatRaceClock(t):t?formatRaceTime(t):'0,00 s'
@@ -228,7 +229,8 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
           <div><small>{label} · {distance} m</small><h2>{onGhostClose?'Ghost-Replay':'Sprint Replay'}</h2></div>
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
-        <div className="st-clock" data-set={stamp<0}><b>{replayTime(elapsed)}</b><span>{stamp<0?(ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
+        <div role="status" className="sr-only">{stamp<0&&loading?'3D-Start wird geladen.':''}</div>
+        <div className="st-clock" data-set={stamp<0}><b>{replayTime(elapsed)}</b><span>{stamp<0?(loading?'3D lädt …':ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>
         {controls}
         {sectors.length>0&&<section className="st-sectors" aria-label="Abschnittszeiten">
           <div><h3>Abschnitte</h3><span>{sectors.some(s=>s.fastest)?<><Flag size={14} aria-hidden/> Schnellste Zeit</>:'Zeitgleich'}</span></div>

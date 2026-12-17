@@ -20,7 +20,27 @@ function advance(initial:number,wallTime:number,rate:ReplayRate){
 // the prelude. Notify the active clock without restarting a race in flight.
 export class ReplayStart extends EventTarget {
   unavailable=false
+  private pending=false
+  private deadline?:number
+  loading=()=>this.pending
+  listen=(refresh:()=>void)=>{
+    this.addEventListener('loading',refresh)
+    return ()=>this.removeEventListener('loading',refresh)
+  }
+  prepare(loading:boolean){
+    this.unavailable=false
+    this.deadline=undefined
+    if(this.pending===loading)return
+    this.pending=loading
+    this.dispatchEvent(new Event('loading'))
+  }
+  // Only a request to play starts the bounded wait. A speed change
+  // during the same load must not buy another full waiting interval.
+  waitUntil(now:number){
+    return this.deadline??=now+800
+  }
   fail(){
+    this.prepare(false)
     this.unavailable=true
     this.dispatchEvent(new Event('unavailable'))
   }
@@ -45,7 +65,19 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
   let start=performance.now(),initial=position.current
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const interval=1000/60
+  let waiting=playing&&initial<0&&expanded()&&model?.loading()?model.waitUntil(start):0
   function render(now:number){
+    if(waiting){
+      if(model?.loading()&&now<waiting){
+        frame=requestAnimationFrame(render)
+        return
+      }
+      // Paint the first set pose on its own frame. If the model still
+      // hasn't arrived, let the vector fallback start at zero instead.
+      waiting=0
+      start=now
+      if(model?.loading())initial=position.current=0
+    }
     const previous=position.current
     position.current=Math.min(duration,advance(initial,Math.max(0,now-start),rate))
     // Opening the dialog changes only the paint cadence.
@@ -68,6 +100,7 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
   // animation frame so it cannot put the clock back below zero.
   function skipLeadIn(){
     if(position.current>=0||(!reduced.matches&&!model?.unavailable))return
+    waiting=0
     start=performance.now()
     initial=position.current=0
     seek(0)

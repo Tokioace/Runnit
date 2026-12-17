@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V340 · Vom Solo-Lauf ins Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V341 · Tiefstart beim ersten Laden · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V340
+## Aktueller Prüfstand V341
+
+[Tiefstart beim ersten Laden](street-studio.md#v341--tiefstart-beim-ersten-laden). Die Darstellung wartet vor dem Abspielen des Tiefstarts bis zum ersten Bild der Teamfigur, höchstens 800 ms bei laufender Bildausgabe. 2.358 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die neue Browserprüfung hält die Modellantwort absichtlich zurück. Auf dem iPhone sind die Ladezeit und VoiceOver noch zu prüfen.
+
+### V340
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49987362953) bestanden. [Zoe im 100-m-Ghost](review/v340-ghost-100m.webp) nach einem vollständigen synthetischen Solo-Lauf. Nach dem Neuladen stimmt die Zielzeit im Replay auf die Millisekunde mit der abgefangenen Zusammenfassung überein. Keine zusätzliche Standortanfrage beim Abspielen. Kein echter Kontoschreibzugriff.
 
 [100-m-Probe mit simuliertem Standort](street-qa.md#v340--vom-solo-lauf-ins-ghost-replay). Der Browserablauf ergänzt die Prüfung des Sprintmenüs um den Weg vom ersten Solo-Lauf bis zur Wiederholung nach einem Neustart der Seite. Ohne Änderung an der App. Die lokale Vorprüfung umfasste die Skriptsyntax, 500 synthetische Startversätze und zwölf Prüfungen der übertragenen Felder. Der Browserlauf und die echte Geräteprüfung sind separat nachzuweisen.
 

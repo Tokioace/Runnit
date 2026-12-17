@@ -38,7 +38,7 @@ async function captureGhost(page,name){
 
 // Gate the existing offline handler. A second page-level handler with
 // times:1 can race its own removal when falling back to the context.
-let replayDelay
+let replayDelay,teamDelay
 async function inspectGhostMenu(menu,seed){
   const key=id=>'runnit:account:sprint:v1:'+id+':60'
   const mine=key(owner.user.id),foreign=key(account(2,'NeonRush').user.id)
@@ -210,9 +210,33 @@ async function inspectSavedSolo(page,readSaved){
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.goto(menu)
   // The init script resets the counter on this full navigation.
-  await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
   const dialog=page.getByRole('dialog',{name:'Ghost-Replay',exact:true})
+  // Simulate an immediate tap before the first model arrives. Pause
+  // through the real control while the response is still withheld.
+  teamDelay=Promise.withResolvers()
+  try{
+    await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).tap()
+    await dialog.evaluate(el=>{
+      const clock=el.querySelector('.st-clock span')
+      const observer=new MutationObserver(()=>{
+        if(clock.textContent!=='3D lädt …')return
+        observer.disconnect()
+        el.querySelector('button[aria-label="Pause"]').click()
+      })
+      observer.observe(clock,{childList:true,characterData:true,subtree:true})
+    })
+    await dialog.getByRole('button',{name:'Start in Zeitlupe'}).tap()
+    await dialog.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+    assert.equal(await dialog.locator('.st-clock span').textContent(),'3D lädt …')
+    assert.equal(await dialog.getByRole('status').textContent(),'3D-Start wird geladen.')
+  }finally{
+    teamDelay.resolve()
+    teamDelay=undefined
+  }
   await dialog.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor({timeout:15000})
+  await dialog.getByText('Startposition',{exact:true}).waitFor()
+  assert.equal(await dialog.getByRole('status').textContent(),'')
+  assert.equal(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue(),'0')
   const lane=dialog.getByRole('slider',{name:'Streckenposition im Replay'})
   for(let i=0;i<6;i++)await lane.press('ArrowRight')
   assert.equal(await lane.inputValue(),'0.6')
@@ -268,6 +292,7 @@ try {
           return route.abort()
         }
         if(replayDelay&&/^\/assets\/SprintReplay-[^/]+\.js$/.test(path))await replayDelay.promise
+        if(teamDelay&&path==='/street/athletes/zoe-comic.bin')await teamDelay.promise
         return route.fulfill({path:file})
       }
     }

@@ -369,3 +369,13 @@ Bei weit auseinanderliegenden Messpunkten begann die Figur direkt mit der mittle
 Für den relativen Zeitanteil u im Startabschnitt gilt u²(2 − u) als Streckenanteil. Das ergibt am Ende wieder die Steigung der bisherigen Geraden. Die Figur liegt dadurch rechnerisch höchstens 0,67 m hinter der linearen Darstellung und erreicht im Abschnitt höchstens das 4/3-Fache der mittleren Geschwindigkeit. Beide Regler, beide Figurentypen und die Anzeige verwenden dieselbe Position. Die Umkehrung für manuelle Streckensprünge rundet erst zum Schluss auf Millisekunden. Fixes, Abschnittszeiten, Live-Ghost, GPS- und IMU-Verarbeitung, Ergebnis und Street Routes bleiben unverändert.
 
 Zusätzliche Stichprobe bei normalem Tempo in Schritten von 1/60 s einschließlich Startpose. Bis 0,50 m umfasst die Darstellung in diesem Beispiel 15 statt 8 Posen. In den ersten 800 ms sinkt die größte Drehung eines Gelenks zwischen zwei Stichproben bei Zak von 25,4° auf 20,1° und bei Zoe von 25,2° auf 19,9°. Die Tests vergleichen die größten Drehungen und die identische Endpose des Abschnitts. Das ist ein Modellvergleich. Bildrate und Bedienung auf dem iPhone sind separat zu prüfen.
+
+## V341 · Tiefstart beim ersten Laden
+
+[Zoe im zuvor gespeicherten 100-m-Ghost](review/v340-ghost-100m.webp). Im Chromium-Lauf V340 zeigt die App den ersten Abdruck bei 0,6 m mit dem nachträglich gewählten Alpine-Visier. Alle Angaben stammen aus derselben synthetischen Spur. Die Uhr zählt ab dem Startsignal, einschließlich einer möglichen Standzeit bis zum ersten Bewegungspunkt.
+
+Wer sofort auf Play oder Start tippt, konnte einen Teil des Tiefstarts verpassen, während das Teammodell geladen wurde. In der großen Wiederholung wartet die Uhr jetzt am Anfang der Startsequenz auf das erste gezeichnete Bild. Die Anzeige „3D lädt …“ hat eine getrennte Statusmeldung für Screenreader. Die laufende Zeitanzeige löst keine fortlaufenden Ansagen aus.
+
+Die Frist beginnt mit dem Abspielwunsch und beträgt 800 ms. Ein Tempowechsel verlängert sie nicht. Beim ersten Bild nach Ablauf der Frist startet die Ersatzfigur direkt bei null, sofern die Teamfigur immer noch fehlt. Späteres Laden dreht die Uhr nicht zurück. Ein bestätigter Grafikverlust oder reduzierte Bewegung überspringt den verbleibenden Vorlauf weiterhin unmittelbar. Sprünge in den laufenden Sprint warten nicht. Eine Pause bleibt auch dann bestehen, wenn die Teamfigur inzwischen eintrifft.
+
+Die Uhrentests decken den verzögerten ersten Bildaufbau, Zeitüberschreitung, späte Rückkehr, Hintergrundwechsel, Unterbrechungen und direkte Sprünge ab. In der Browserprobe wird der Abruf des Zoe-Modells verzögert und beim Laden pausiert. Die Abnahme mit schwankender Geräteauslastung und VoiceOver bleibt offen.
