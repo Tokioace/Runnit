@@ -1,5 +1,6 @@
 // Run locally with Chromium and a simulated tab suspension during WebGL readback.
 import assert from 'node:assert/strict'
+import { choices } from '../src/street/motion/settings.ts'
 import {join} from 'node:path'
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -42,12 +43,20 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('.kit-samples img[src^="data:image/"]').length===3)
   await tap('Extras')
   await page.waitForFunction(()=>window.returned)
-  const pending=page.locator('.kit-samples img[src^="data:image/"]')
-  await page.waitForFunction(()=>document.querySelectorAll('.kit-samples img[src^="data:image/"]').length===6,null,{timeout:8500})
-    .finally(async()=>{
-      if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'resume.jpg'),quality:95})
-    })
-  assert.equal(await pending.count(),6)
+  const items=page.locator('.kit-samples[data-section=accessory] button')
+  assert.equal(await items.count(),choices.accessory.length)
+  try{
+    // First prove that the interrupted tile recovered without a scroll.
+    await items.first().locator('img[src^="data:image/"]').waitFor({timeout:8500})
+    for(const index of choices.accessory.keys()){
+      const item=items.nth(index)
+      await item.scrollIntoViewIfNeeded()
+      await item.locator('img[src^="data:image/"]').waitFor()
+    }
+    assert.equal(await items.locator('img[src^="data:image/"]').count(),choices.accessory.length)
+  }finally{
+    if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'resume.jpg'),quality:95})
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS six accessory previews after simulated background timeout')
+  console.log('PASS',choices.accessory.length,'accessory previews after simulated background timeout')
 }finally{await browser.close()}

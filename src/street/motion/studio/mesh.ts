@@ -1,4 +1,4 @@
-import { choices, type Look } from '../settings';
+import { choices, hasVisor, type Look } from '../settings';
 import { fitBody } from './fitBody.ts';
 
 // Centimetres, Y up, Z forward. A cross section is height, width-radius,
@@ -222,6 +222,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
     indices=t;
   }
   const {femme,size,breadth,fit,shoulder}=bodyRatios(kit);
+  const shield=hasVisor(kit.accessory);
   const hoodie=kit.top===3, shell=kit.top===4, varsity=kit.top===5;
   const fitted=kit.top===6, crew=kit.top===7;
   const jacket=kit.top===0 || varsity || fitted, team=kit.top===2 || hoodie || crew;
@@ -485,7 +486,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       return [s*(8.42*cranium+relief),164.67+3.08*h+.09*h*h+.36*back*bulge(0,-.67,.87,.49),
         .26+1.83*f*(1+.26*h)-.54*h-.16*lobe];
     },skin,dermis,36,22);
-    if(kit.accessory===4 || (kit.accessory===0&&femme)){
+    if(kit.accessory===4 || (shield&&femme)){
       const radius=(kit.accessory===4?3.52:2.94)*(greet?.87:1);
       const gold='#ffbd30';
       round(s*9.19*cranium,161.97,.49,.59,.65,.53,gold,metallic);
@@ -942,7 +943,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
   joint=2;
   if(fittedHead)pose=([x,y,z])=>{
     if(kit.accessory===3)return hinge([x*breadthAtTemple*(femme?.893:.908),y-.48,z-.41]);
-    const temple=kit.accessory===5||kit.accessory===0?unit((5-z)/7):0;
+    const temple=kit.accessory===5||shield?unit((5-z)/7):0;
     return hinge([x*accessoryWidth*(femme?.94:.937)*(1-.129*temple),y*.96+8.12+.082*(7-z)-.48*temple,
       z*.947+(femme?-.1:.13)+.55*Math.exp(-((x/4)**2))]);
   };
@@ -958,21 +959,41 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       strand([s*9.35*cranium,166.85,5.5],[s*9.53*cranium,166,-3],.65,ink,metallic,[s*.3,.1,0]);
     }
     strand([-1.61,167.16,12.16],[1.61,167.16,12.16],.52,ink,0,[0,.36,0]);
-  }else if(kit.accessory===0){
-    // Curved optical wrap with bevel, upper brow and functional side arms.
+  }else if(shield){
+    // Keep the original wrap, and match the gallery's swept Sprint brow
+    // and deeper Alpine lens in the modular head's centimetre coordinates.
+    const race=kit.accessory===6, alpine=kit.accessory===7;
+    const span=race?1.22:alpine?1.35:1.28;
+    // The fitted eyes sit lower and farther back than the painted fallback.
+    const inset=fittedHead?(femme?1.15:.8)+(alpine?.29:0):0;
+    const level=fittedHead?166.31:167.18;
     const wrap=(a:number,v:number,k:number):Point=>{
+      if(race||alpine){
+        // Round the corners without folding the last columns back on
+        // themselves. The lower bead extends slightly past the lens.
+        const angle=a*(1-(race?.18:.13)*(a/span)**4*(1-2*unit(v))**4);
+        const r=abs(sin(angle));
+        const high=race?1.7+1.2*r*r-.5*r**6:2.5-.3*r*r;
+        const low=race?-2.3+2.1*Math.exp(-25*r*r)+2.6*r**4:
+          -3.2+2.3*Math.exp(-24*r*r)+1.1*r**3;
+        return [((race?9.55:9.93)*cranium+k)*sin(angle),level+high+(low-high)*v,
+          ((race?11.61:12.09)-inset+k)*cos(angle)+.94-.36*(1-v)+.2*sin(PI*v)];
+      }
       const drop=4.37+1.54*cos(a*2.18)-1.57*Math.exp(-a*a*37);
       return [(9.62*cranium+k)*sin(a),169.84-.38*abs(a)**2-v*drop-.19*cos(a*3.48), (11.61+k)*cos(a)+.94-v*v*.51];
     };
-    surface((a,v)=>wrap(a,v,.03),lensTint,visor,40,8,1.28);
-    surface((a,v)=>wrap(a,v*.126,.22),ink,metallic,40,2,1.28);
-    surface((a,v)=>wrap(a,.941+v*.1,.14),ink,metallic,40,2,1.28);
-    surface((a,v)=>wrap(a,.103+v*.034,.29),trim,metallic,40,1,1.28);
+    const brow=race?.105:alpine?.155:.126;
+    surface((a,v)=>wrap(a,v,.03),lensTint,visor,40,8,span);
+    surface((a,v)=>wrap(a,v*brow,.22),race?ice:ink,metallic,40,2,span);
+    surface((a,v)=>wrap(a,race?.967+v*.06:alpine?.898+v*.13:.941+v*.1,.14),ink,metallic,40,2,span);
+    surface((a,v)=>wrap(a,(race?.089:alpine?.131:.103)+v*.034,.29),trim,metallic,40,1,span);
     for(const s of [-1,1]){
-      const hinge=wrap(s*1.22,.39,0);
-      round(...hinge,.75,.73,.76,ink,metallic,9,7);
-      strand(hinge,[s*9.37*cranium,166.74,-3.3],.83,ink,metallic,[s*.65,.29,0],.37);
-      strand(offset(hinge,[s*.46,.09,0]),[s*9.92*cranium,166.94,-2.16],.38,trim,metallic,[s*.68,.26,0],.12);
+      const hinge=wrap(s*(race?1.18:alpine?1.29:1.22),.39,0);
+      const gauge=race?.58:alpine?1.18:.83;
+      round(...hinge,.75,race?.62:alpine?1.13:.73,.76,ink,metallic,9,7);
+      strand(hinge,[s*9.37*cranium,166.74,-3.3],gauge,ink,metallic,[s*.65,.29,0],.37);
+      strand(offset(hinge,[s*(race?.34:alpine?.79:.46),.09,0]),[s*9.92*cranium,166.94,-2.16],
+        race?.31:alpine?.51:.38,trim,metallic,[s*.68,.26,0],.12);
     }
   }else if(kit.accessory===2){
     cut([[171.6,9.4*cranium,11.3,0,-.8],[171,9.65*cranium,11.5,0,-.8],[168.9,9.72*cranium,11.42,0,-.8]],trim,0,30,4);
@@ -984,7 +1005,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       round(s*11.68,164.3,-.3,.88,2.72,2.65,rubber);
     }
   }
-  if(!sample&&(kit.accessory===0||kit.accessory===5)){
+  if(!sample&&(shield||kit.accessory===5)){
     // The face camera skips just this index prefix. The shoe remains
     // the final contiguous range and the full look still takes one draw.
     opticsCount=indexCount-eyewearStart;

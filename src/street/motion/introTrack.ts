@@ -1,6 +1,6 @@
 import { paint as paintGarment } from './studio/garments.ts';
 import { filmPose, victoryPose, victoryArm, heelRecovery } from './introPose.ts';
-import { choices, initialLook, type Look } from './settings.ts';
+import { choices, hasVisor, initialLook, type Look } from './settings.ts';
 
 type ReplayHead=ReturnType<typeof import('./studio/replayHead').replayHead>;
 
@@ -929,20 +929,30 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       }else{
         form(b+1,hair,[10,7,10,-12],[26,19,20,-5],[39,24,22,-3],[50,19,18,-5],[56,0,0,-8]);
       }
+      const shield=hasVisor(look.accessory);
       if(player&&look.accessory===5){
         form(b+1,dark,[21,20,21,2],[24,23,22,3],[32,22,22,2],[34,20,20]);
         form(b+1.625,trim,[21,21,18,6],[25,23,21,5],[31,22,21,5]);
-      }else if(!player||look.accessory===0){
-        if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
+      }else if(!player||shield){
         // The Creator's mirror stays blue under lime or orange trim. The
         // pink variant follows the same accent choice in both views.
         const lens=replay?(look.accent===3?'#fe44a3':'#126df7'):trim;
-        form(b+(ghost&&!player?1:1.5),lens,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+        if(player&&look.accessory===6){
+          form(b+1,dark,[22,19,17,5],[25,21,20,4],[32,21,20,4],[34,19,19,4]);
+          form(b+1.5,lens,[23,20,17,6],[26,22,20,4],[32,22,20,4],[33,19,19,4]);
+          form(b+1,'#c7eaff',[32,22,20.5,4],[33,22,20.5,4],[34,19,19,4]);
+        }else if(player&&look.accessory===7){
+          form(b+1,dark,[15,19,18,5],[20,22,21,4],[33,22,21,4],[38,19,20,4]);
+          form(b+1.5,lens,[17,20,17,6],[22,23,21,4],[34,23,21,4],[36,20,20,4]);
+        }else{
+          if(!ghost||player)form(b+1,dark,[17,17,17,5],[21,21,19,4],[32,21,20,4],[36,19,19,4]);
+          form(b+(ghost&&!player?1:1.5),lens,[19,18,17,6],[24,22,20,4],[33,22,20,4],[35,19,19,4]);
+        }
       }else if(player&&look.accessory===2){
         sweep(24,b+1.375,trim,[[33,25,24],[34,26,25],[40,26,25],[41,25,24]]);
       }
       for(const side of [-1,1]){
-        if(player&&look.accessory===4||!ghost&&(zoe||player&&slim&&look.accessory===0)){
+        if(player&&look.accessory===4||!ghost&&(zoe||player&&slim&&shield)){
           hoop(b+1,side,zoe||look.accessory===4?7:5.8);
         }else if(ghost&&zoe){
           finger(b+1,'#ffb326',[4,0,0,1,side*19],[6,4,2,1,side*19],[16,2,1,1,side*19]);

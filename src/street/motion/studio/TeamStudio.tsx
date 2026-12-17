@@ -1,5 +1,5 @@
 import {forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
-import {rememberLookArt} from '../settings';
+import {hasVisor,rememberLookArt} from '../settings';
 import Runner from '../Runner';
 import type {ComicFrame} from './comicModel';
 import type {Capture, StudioProps} from './Studio';
@@ -22,14 +22,14 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
   const drag=useRef<{id:number;x:number}>();
   const refresh=useRef<()=>void>();
   const cut:ComicFrame=frame==='welcome'?'body':frame;
-  const options=useRef({look,cut,covered,hidden:uncovered||look.accessory!==0});
+  const options=useRef({look,cut,covered,hidden:uncovered||!hasVisor(look.accessory)});
 
   useLayoutEffect(()=>{
     yaw.current=angle;
     refresh.current?.();
   },[angle,cut]);
   useLayoutEffect(()=>{
-    options.current={look,cut,covered,hidden:uncovered||look.accessory!==0};
+    options.current={look,cut,covered,hidden:uncovered||!hasVisor(look.accessory)};
     refresh.current?.();
   },[look,cut,covered,uncovered]);
   useLayoutEffect(()=>onAvailable(active),[active,onAvailable]);
@@ -112,7 +112,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
     const ctx=target.getContext('2d');
-    if(!ctx||!gpu.current?.draw(-.32,false,look.accessory!==0,0,0,{frame,look,width,height}))
+    if(!ctx||!gpu.current?.draw(-.32,false,!hasVisor(look.accessory),0,0,{frame,look,width,height}))
       throw Error('Team capture unavailable');
     ctx.drawImage(canvas.current!,0,0,width,height);
     return target.toDataURL('image/webp',.94);
@@ -169,7 +169,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
         current.x=event.clientX;
         refresh.current?.();
       }}/>
-    {!active&&<Runner look={uncovered&&look.accessory===0?{...look,accessory:id?4:1}:look} frame={cut} className="kit-model"/>}
+    {!active&&<Runner look={uncovered&&hasVisor(look.accessory)?{...look,accessory:id?4:1}:look} frame={cut} className="kit-model"/>}
     {failed&&<button type="button" className="kit-glass kit-team-retry" onClick={()=>reload(n=>n+1)}>3D erneut laden</button>}
   </div>;
 });

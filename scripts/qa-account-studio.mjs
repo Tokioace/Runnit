@@ -682,28 +682,40 @@ try {
     assert.equal(before[4],null)
     const rgb=hex=>Array.from(Buffer.from(hex.slice(1),'hex'))
     const originalColor=[0,0,0]
+    let baseline=before
+    // Keep the original gallery path alongside the two alternative visors.
+    await button('Meine Looks').click()
+    await button('Athleten in 3D').click()
+    await toggle('Original')
+    await toggle('Team-Look anprobieren')
+    await gallery.waitFor({state:'hidden'})
+    await page.locator('.kit-preview canvas.kit-canvas[data-team="Zak"]').waitFor({state:'visible'})
+    await page.waitForFunction(()=>window.teamDraw?.style===0&&window.teamDraw.offset===0)
+    assert.ok(isDeepStrictEqual(await locker(),baseline),'Original preview modified storage')
     for(const [model,name] of ['Zak','Zoe'].entries()){
+      const style=model+1,accessory=model+6
       await button('Meine Looks').click()
       await button('Athleten in 3D').click()
       if(model)await toggle(name)
       await gallery.locator('.athlete-scene canvas[aria-label^="'+name+' "]').waitFor({state:'visible'})
-      if(model)await toggle('Alpine')
-      await toggle(model?'Team-Look mit Originalvisier':'Team-Look anprobieren')
+      await toggle(model?'Alpine':'Sprint')
+      await page.waitForFunction(style=>window.athleteDraw?.style===style&&window.athleteDraw.offset===0,style)
+      await toggle('Team-Look anprobieren')
       await gallery.waitFor({state:'hidden'})
       const team=page.locator('.kit-preview canvas.kit-canvas[data-team="'+name+'"]')
       await team.waitFor({state:'visible'})
-      await page.waitForFunction(name=>window.teamDraw?.name===name,name)
+      await page.waitForFunction(([name,style])=>window.teamDraw?.name===name&&window.teamDraw.style===style,[name,style])
       const start=await page.evaluate(()=>window.teamDraw)
       const mesh=await readFile(resolve(root,'street/athletes/'+name.toLowerCase()+'-comic.bin'))
       assert.equal(start.count,mesh.readUInt32LE(8))
       assert.equal(start.offset,0)
-      assert.equal(start.style,0)
+      assert.equal(start.style,style)
       assert.deepEqual(start.accent,model?[254,68,163]:[0,220,255])
       assert.deepEqual(start.skin,originalColor)
       assert.deepEqual(start.hair,originalColor)
       await pressed(model?'Frau':'Mann')
       await pressed(model?'Pink':'Cyan')
-      assert.ok(isDeepStrictEqual(await locker(),before),'Team preview modified storage')
+      assert.ok(isDeepStrictEqual(await locker(),baseline),'Team preview modified storage')
       // Route these two full-body captures to browser review, outside the GLB archive.
       await saveFrame('team-'+name+'-face')
       if(!model){
@@ -717,6 +729,7 @@ try {
       }
       await team.press('ArrowRight')
       await page.waitForFunction(yaw=>Math.abs(window.teamDraw.yaw-yaw)>.2,start.yaw)
+      assert.equal(await page.evaluate(()=>window.teamDraw.style),style)
       await team.press('Home')
       await page.locator('.kit-samples[data-section="accent"]').getByRole('button',{name:'Orange',exact:true}).click()
       await page.waitForFunction(()=>window.teamDraw.accent?.join()==='255,136,74')
@@ -724,15 +737,16 @@ try {
       await button('Änderung rückgängig machen').click()
       await page.waitForFunction(rgb=>window.teamDraw.accent?.join()===rgb,start.accent.join())
       await pressed(model?'Pink':'Cyan')
-      assert.ok(isDeepStrictEqual(await locker(),before),'Accent edit or undo modified storage')
+      assert.ok(isDeepStrictEqual(await locker(),baseline),'Accent edit or undo modified storage')
       const skin=model?1:4,tint=model?4:3
       const skinRGB=rgb(choices.skin[skin]),hairRGB=rgb(choices.tint[tint])
       await team.evaluate(el=>{window.colorTeamCanvas=el})
-      const checkPalette=async (skin,hair,yaw)=>{
+      const checkPalette=async (skin,hair,yaw,expectedStyle=style)=>{
         await page.evaluate(settleStudioImages)
         const draw=await team.evaluate(el=>el===window.colorTeamCanvas?window.teamDraw:null)
         assert.equal(draw?.name,name,'Changing a color replaced the team canvas')
         assert.ok(Math.abs(draw.yaw-yaw)<.002,'Changing a color reset the team camera')
+        assert.equal(draw.style,expectedStyle)
         assert.deepEqual(draw.skin,skin)
         assert.deepEqual(draw.hair,hair)
         assert.deepEqual(draw.accent,start.accent)
@@ -744,6 +758,10 @@ try {
       await button(model?'Goldbraun':'Dunkelbraun').click()
       await pressed(model?'Goldbraun':'Dunkelbraun')
       await checkPalette(skinRGB,originalColor,-.39+Math.PI/4)
+      assert.equal(await page.evaluate(()=>window.teamDraw.offset),4*mesh.readUInt32LE(12))
+      await button('Brille in der Vorschau').click()
+      await checkPalette(skinRGB,originalColor,-.39+Math.PI/4)
+      assert.equal(await page.evaluate(()=>window.teamDraw.offset),0)
       await category('Haare').click()
       await button('Haarfarbe').click()
       const turned=(model?-.93:-.67)+Math.PI/4
@@ -752,6 +770,7 @@ try {
       await button(model?'Petrol':'Silber').click()
       await pressed(model?'Petrol':'Silber')
       await checkPalette(skinRGB,hairRGB,turned)
+      assert.equal(await page.evaluate(()=>window.teamDraw.offset),0)
       await saveFrame('team-'+name+'-color')
       if(!model){
         await button('Änderung rückgängig machen').click()
@@ -759,7 +778,7 @@ try {
         await button('Änderung rückgängig machen').click()
         await checkPalette(originalColor,originalColor,turned)
       }
-      assert.ok(isDeepStrictEqual(await locker(),before),'Team colors modified storage before save')
+      assert.ok(isDeepStrictEqual(await locker(),baseline),'Team colors modified storage before save')
       await button('Meine Looks').click()
       await button('Look 2 ablegen').click()
       const slot=button('Look 2 anprobieren').locator('.kit-stage img')
@@ -768,7 +787,7 @@ try {
       assert.equal(Object.keys(entry.look).length,12)
       assert.ok(Object.values(entry.look).every(Number.isInteger))
       for(const [field,value] of Object.entries({model,skin:model?skin:2,tint:model?tint:0,
-        top:2,legs:3,shoes:0,accessory:0,accent:model?3:1}))assert.equal(entry.look[field],value)
+        top:2,legs:3,shoes:0,accessory,accent:model?3:1}))assert.equal(entry.look[field],value)
       assert.ok(entry.art?.startsWith('data:image/'))
       assert.ok(await slot.evaluate(async(img,src)=>{
         await img.decode()
@@ -777,46 +796,48 @@ try {
       await button('Look 2 entfernen').click()
       await button('Ja').click()
       await button('Looks schließen').click()
-      assert.ok(isDeepStrictEqual(await locker(),before),'Team slot affected other preferences')
-      if(model===1){
-        await button('Look speichern').click()
-        await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-        const saved=await locker()
-        const images=JSON.parse(saved[2])
-        assert.deepEqual(JSON.parse(saved[1]),entry.look)
-        assert.deepEqual(images.look,entry.look)
-        assert.ok(images.body===entry.art,'Saved body differs from the slot preview')
-        assert.ok(await page.evaluate(async images=>{
-          for(const [key,width,height] of [['body',176,376],['portrait',160,160],['head',144,144]]){
-            if(!images[key]?.startsWith('data:image/'))return false
-            const image=new Image()
-            image.src=images[key]
-            await image.decode()
-            if(image.naturalWidth!==width||image.naturalHeight!==height)return false
-            // A correctly sized transparent canvas also encodes a valid WebP.
-            const canvas=document.createElement('canvas')
-            canvas.width=width
-            canvas.height=height
-            const ctx=canvas.getContext('2d')
-            ctx.drawImage(image,0,0)
-            const pixels=ctx.getImageData(0,0,width,height).data
-            let solid=0
-            for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
-            if(solid<width*height*.05)return false
-          }
-          return true
-        },images),'Incomplete team art')
-        assert.equal(saved[0],before[0])
-        assert.ok(isDeepStrictEqual(saved.slice(3),before.slice(3)),'Save modified a slot or another owner')
-        await page.reload()
-        await team.waitFor({state:'visible'})
-        const restored=await page.evaluate(()=>window.teamDraw)
-        assert.deepEqual(restored.skin,skinRGB)
-        assert.deepEqual(restored.hair,hairRGB)
-        assert.deepEqual(restored.accent,start.accent)
-        assert.equal(restored.offset,0)
-        assert.ok(isDeepStrictEqual(await locker(),saved),'Reload changed saved team look')
+      assert.ok(isDeepStrictEqual(await locker(),baseline),'Team slot affected other preferences')
+      await button('Look speichern').click()
+      await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+      const saved=await locker()
+      const images=JSON.parse(saved[2])
+      assert.deepEqual(JSON.parse(saved[1]),entry.look)
+      assert.deepEqual(images.look,entry.look)
+      assert.ok(images.body===entry.art,'Saved body differs from the slot preview')
+      assert.ok(await page.evaluate(async images=>{
+        for(const [key,width,height] of [['body',176,376],['portrait',160,160],['head',144,144]]){
+          if(!images[key]?.startsWith('data:image/'))return false
+          const image=new Image()
+          image.src=images[key]
+          await image.decode()
+          if(image.naturalWidth!==width||image.naturalHeight!==height)return false
+          // A correctly sized transparent canvas also encodes a valid WebP.
+          const canvas=document.createElement('canvas')
+          canvas.width=width
+          canvas.height=height
+          const ctx=canvas.getContext('2d')
+          ctx.drawImage(image,0,0)
+          const pixels=ctx.getImageData(0,0,width,height).data
+          let solid=0
+          for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
+          if(solid<width*height*.05)return false
+        }
+        return true
+      },images),'Incomplete team art')
+      assert.equal(saved[0],baseline[0])
+      assert.ok(isDeepStrictEqual(saved.slice(3),baseline.slice(3)),'Save modified a slot or another owner')
+      await page.reload()
+      await team.waitFor({state:'visible'})
+      const restored=await page.evaluate(()=>window.teamDraw)
+      assert.deepEqual(restored.skin,model?skinRGB:originalColor)
+      assert.deepEqual(restored.hair,model?hairRGB:originalColor)
+      assert.deepEqual(restored.accent,start.accent)
+      assert.equal(restored.offset,0)
+      assert.equal(restored.style,style)
+      assert.ok(isDeepStrictEqual(await locker(),saved),'Reload changed saved team look')
 
+      baseline=saved
+      if(model===1){
         await team.evaluate(el=>{window.colorTeamCanvas=el})
         await category('Extras').click()
         await team.press('ArrowLeft')
@@ -826,15 +847,16 @@ try {
         // Wait for each supported tile without changing the selected look.
         const extras=page.locator('.kit-samples[data-section="accessory"] button')
         const checkTiles=async()=>{
-          for(const index of [0,1,4]){
+          for(const index of [0,1,4,6,7]){
             const tile=extras.nth(index)
             await tile.scrollIntoViewIfNeeded()
             await tile.locator('img[src^="data:image/"]').waitFor()
           }
+          await page.locator('.kit-samples[data-section="accessory"] button[aria-pressed=true]').scrollIntoViewIfNeeded()
           await page.evaluate(settleStudioImages)
           assert.ok(await extras.locator('img').evaluateAll(images=>{
-            const tiles=[0,1,4].map(index=>images[index])
-            if(images.length!==6||new Set(tiles.map(img=>img.src)).size!==3)return false
+            const tiles=[0,1,4,6,7].map(index=>images[index])
+            if(images.length!==8||new Set(tiles.map(img=>img.src)).size!==5)return false
             if(![2,3,5].every(i=>images[i].getAttribute('src')==='/street/kit/f-accessory-'+i+'.webp'))return false
             const canvas=document.createElement('canvas')
             canvas.width=112
@@ -849,19 +871,25 @@ try {
               for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)solid++
               return solid>112*140*.05
             })
-          }),'Expected three distinct Zoe portraits and three packaged accessories')
+          }),'Expected five distinct Zoe portraits and three packaged accessories')
         }
         await checkTiles()
-        await pressed('Visier')
         // Zoe's packed mesh puts 4032 hoop indices directly after the visor.
         const visor=mesh.readUInt32LE(12),both=visor+4032
-        const checkExtra=async (label,skip)=>{
+        const checkExtra=async (label,skip,expectedStyle=0)=>{
           await pressed(label)
-          await checkPalette(skinRGB,hairRGB,angle)
+          await checkPalette(skinRGB,hairRGB,angle,expectedStyle)
           const draw=await page.evaluate(()=>window.teamDraw)
           assert.equal(draw.count,start.count-skip)
           assert.equal(draw.offset,4*skip)
         }
+        await checkExtra('Alpine',0,2)
+        await button('Visier').click()
+        await checkExtra('Visier',0)
+        await button('Änderung rückgängig machen').click()
+        await checkExtra('Alpine',0,2)
+        await button('Sprint Shield').click()
+        await checkExtra('Sprint Shield',0,1)
         await button('Kreolen').click()
         await checkExtra('Kreolen',visor)
         await saveFrame('team-Zoe-hoops')

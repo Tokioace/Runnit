@@ -1,5 +1,5 @@
 import { useId, useMemo, useSyncExternalStore } from 'react';
-import { choices, getLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
+import { choices, getLook, hasVisor, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
 
 let revision = 0;
 function subscribe(repaint: () => void) {
@@ -62,6 +62,8 @@ export default function Runner({ userId, look, portrait, head, className, frame 
   const team = [2,3,7].includes(kit.top);
   const oval = kit.face===1;
   const slim = kit.face===2;
+  const sprint = kit.accessory===6, alpine = kit.accessory===7;
+  const shield = kit.model ? '#ff279e' : '#16caff';
   const shorts = [1,3,6].includes(kit.legs);
   const jogger = [2,4].includes(kit.legs);
   const high = [2,4,6].includes(kit.shoes);
@@ -80,7 +82,10 @@ export default function Runner({ userId, look, portrait, head, className, frame 
     arm: [blue,skin,skin,skin,'#732839','#31142a',skin],
     metal: ['#13174a','#63e7ff','#fff','#1b557f','#020d33','#66cfff','#fff'],
     fibre: [blue,hair,hair,'#080920',hair,'#080920'],
-    lens: ['#020d40','#1348cb','#26c3ff','#cefcff',trim,'#0834a1','#051748'],
+    lens: sprint||alpine
+      ? kit.model ? ['#250938','#7905b2',shield,'#ffcefc','#d718ad','#5e018d','#210531']
+        : ['#020d40','#0631bf',shield,'#cefcff','#099cff','#0634a1','#051748']
+      : ['#020d40','#1348cb','#26c3ff','#cefcff',trim,'#0834a1','#051748'],
   };
   return <svg viewBox={frames[camera]} role="img" aria-label="Persönlicher Runner" className={className}
     strokeLinejoin="round" strokeLinecap="round" data-view={camera} xmlns="http://www.w3.org/2000/svg">
@@ -284,7 +289,7 @@ export default function Runner({ userId, look, portrait, head, className, frame 
       <path d="M144 73 162 78 175 74 168 81 162 85ZM183 77L186 68 191 81 186 80ZM175 103L188 101 182 107 180 107Z" fill="#ffe6bd" stroke="none" opacity=".56"/>
       <path d="M137 69C120 51 113 65 124 81Q129 90 140 86" fill={warm}/>
       <path d="M124 68Q126 64 133 72L127 73 133 80Z" fill="#612338" strokeWidth="1.1"/>
-      {(kit.accessory===4||kit.model===1&&kit.accessory===0)&&<path d="M125 87Q116 101 131 103T137 86" stroke="#ffd03a" strokeWidth="3" fill="none"/>}
+      {(kit.accessory===4||kit.model===1&&hasVisor(kit.accessory))&&<path d="M125 87Q116 101 131 103T137 86" stroke="#ffd03a" strokeWidth="3" fill="none"/>}
       <g transform={oval?'translate(-10 -20) scale(1.05 1.30)':slim?'translate(0 11) scale(1 .82)':''}>
       <path d="M143 66Q153 60 162 65L174 72 154 74Z M187 69L199 61 199 67 194 71 188 71Z" fill="#effbff" strokeWidth="1"/>
       <ellipse cx="161" cy="68.5" rx="4.3" ry="5.1" fill="#085e77" strokeWidth="1.5"/>
@@ -340,6 +345,16 @@ export default function Runner({ userId, look, portrait, head, className, frame 
         <path d="M123 59L138 60 145 64" stroke={trim} fill="none" strokeWidth="2"/>
         <path d="M144 59Q167 58 180 62L207 56" stroke="white" fill="none" strokeWidth="2"/>
         <path className="kit-spark" d="M196 58L201 57 204 50 204 56 212 56 205 59 204 65 202 59Z" fill="#fff" stroke="none"/>
+      </g>}
+      {(sprint||alpine)&&<g stroke="#130f26">
+        <path d={sprint?'M120 62Q128 56 146 58L147 65Q130 60 120 65Z':'M119 60Q128 54 146 53L148 72Q133 64 119 66Z'} fill={shield} strokeWidth="2.5"/>
+        <path d={sprint?'M132 59L134 61M136 59L138 62':'M130 57L134 64M135 56L139 65'} fill="none" stroke="white" strokeWidth="1.8"/>
+        <path d={sprint
+          ?'M141 59Q157 58 181 61L207 56Q206 73 197 76C187 79 186 69 181 69S175 80 160 78Q145 76 141 59Z'
+          :'M140 56Q142 52 157 53L199 51Q210 51 209 58L206 75Q205 82 196 82C188 82 188 72 181 72S173 84 163 84Q141 83 140 73Z'}
+          fill={g('lens')} strokeWidth={sprint?1.7:4}/>
+        <path d={sprint?'M143 59Q158 58 181 61L206 56':'M144 56L201 53'} fill="none" stroke="#c7eaff" strokeWidth={sprint?2.4:1.2}/>
+        <path d={sprint?'M151 63L160 62 153 73Z M193 61L200 59 194 69Z':'M149 59L160 57 151 78Z M165 57L168 57 161 71Z M193 56L201 55 192 76Z'} fill="white" opacity=".74" stroke="none"/>
       </g>}
       {kit.accessory===2&&<g>
         <path d="M116 47Q170 31 200 39L202 51Q162 47 120 61Z" fill={neon}/>

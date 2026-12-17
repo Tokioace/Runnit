@@ -5,7 +5,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { catalogueKey, choices, getLook, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { catalogueKey, choices, getLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -179,7 +179,7 @@ function Editor({ userId, service }: Props) {
     tryOn(null);
     compare(false);
   }
-  const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(look.accessory===0||look.accessory===5);
+  const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(hasVisor(look.accessory)||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
   const canPose=!styling&&field==='build'&&look.top===3;
@@ -312,7 +312,7 @@ function Editor({ userId, service }: Props) {
           <button className="aero-cta" disabled={comparing||parts.every(([key])=>present[key]===look[key])}
             onClick={()=>finish(true)}>{fitting.newRunner?'Runner übernehmen':'Set übernehmen'}<Check size={20}/></button>
         </>:<><button className="kit-glass" disabled={!history.length} onClick={undo} aria-label="Änderung rückgängig machen"><Undo2/></button>
-        <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id,replaceVisor)=>{
+        <Looks cover={cover} shuffle={()=>randomize(true)} userId={userId} look={look} thumbnail={()=>studio.current?.thumbnail()} apply={(next,id)=>{
           update(next);
           const coach=id==='Zak'||id==='Zoe';
           if(coach){
@@ -321,7 +321,7 @@ function Editor({ userId, service }: Props) {
           }else if(id==='team')openPart('accent');
           zoom(false);
           studio.current?.center(coach?'welcome':'body');
-          const title=id==='team'?(replaceVisor?'Originalvisier':'Team-Look'):typeof id==='number'?'Look '+id:id;
+          const title=id==='team'?'Team-Look':typeof id==='number'?'Look '+id:id;
           notify(title+' anprobiert · Mit „Look speichern“ übernehmen');
         }}/>
         <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {

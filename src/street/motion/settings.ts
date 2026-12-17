@@ -9,10 +9,20 @@ export const choices = {
   top: ['Track Jacket', 'Singlet', 'Team Shirt', 'Street Hoodie', 'Air Shell', 'Varsity', 'Speed Suit', 'Pit Crew', 'Court Jersey'],
   legs: ['Tights', 'Shorts', 'Jogger', 'Race Split', 'Cargo', 'Compression', 'Basketball', 'Capri'],
   shoes: ['Sprint', 'Street', 'High-Top', 'Air Glide', 'Trail Grip', 'Circuit', 'Skyline'],
-  accessory: ['Visier', 'Ohne', 'Stirnband', 'Headset', 'Kreolen', 'Pulse Shades'],
+  accessory: ['Visier', 'Ohne', 'Stirnband', 'Headset', 'Kreolen', 'Pulse Shades', 'Sprint Shield', 'Alpine'],
   accent: ['#bdff00', '#00dcff', '#ff884a', '#fe44a3', '#f7fbff', '#ad98ff'],
   fabric: ['#10284a', '#e3effc', '#206eda', '#232435', '#84395a', '#0b766f'],
 };
+// Append new choices only. Existing device slots and account backups store
+// the indices, while the RCB2 file numbers its visor designs from zero.
+export const visorAccessories = [0, 6, 7] as const;
+export function visorStyle(accessory:number) {
+  return visorAccessories.findIndex(value=>value===accessory);
+}
+export function hasVisor(accessory:number) {
+  return visorStyle(accessory)!==-1;
+}
+
 export type Look = Record<keyof typeof choices, number>;
 export const initialLook: Look = {
   model: 0, face: 0, skin: 1, hair: 0, tint: 0, build: 1, top: 0, legs: 0, shoes: 0,

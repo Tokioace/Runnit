@@ -322,7 +322,7 @@ test('fitted heads stay on the moving joint across cuts, hair, accessories and c
   for(const [model,head] of heads.entries()){
     const snapshot=structuredClone(head);
     for(let face=0;face<3;face++)for(let hair=0;hair<7;hair++){
-      const look={...initialLook,model,face,hair,top:3,accessory:(hair+face)%6,build:hair%3};
+      const look={...initialLook,model,face,hair,top:3,accessory:(hair+face)%8,build:hair%3};
       const pose=hair%2?'welcome':'idle';
       const {vertices:v,indices,shoe,opticsCount}=tailor(look,undefined,pose,head);
       assert.ok(countHead(v)>4400);
@@ -330,9 +330,36 @@ test('fitted heads stay on the moving joint across cuts, hair, accessories and c
       assert.ok(v.length/12<=65535&&indices.every(i=>i<v.length/12));
       assert.ok(v.every(Number.isFinite));
       assert.ok(shoe.first+shoe.count<=indices.length);
-      assert.equal(opticsCount>0,[0,5].includes(look.accessory));
+      assert.equal(opticsCount>0,[0,5,6,7].includes(look.accessory));
     }
     assert.deepEqual(head,snapshot);
+  }
+});
+
+test('Sprint and Alpine wrap both eyes of each fitted head at distinct depths and heights',()=>{
+  for(const [model,head] of heads.entries())for(const face of [0,1,2]){
+    const shapes=[6,7].map(accessory=>{
+      const look={...initialLook,model,face,accessory};
+      const {vertices:v}=tailor(look,'face','sprint',head);
+      const lens=[],eyes=[];
+      for(let i=0;i<v.length;i+=12){
+        if(v[i+11]===37)lens.push(v.subarray(i,i+3));
+        // Centre of the painted iris in the portrait shader's UV coordinates.
+        if(v[i+11]===45&&v[i+2]>0)eyes.push(v.subarray(i,i+12));
+      }
+      for(const side of [-1,1]){
+        const score=p=>Math.hypot(p[9]-.5-side*.121,p[10]-.492);
+        const eye=eyes.reduce((a,b)=>score(a)<score(b)?a:b);
+        const strip=lens.filter(p=>Math.abs(p[0]-eye[0])<.46);
+        assert.ok(strip.some(p=>p[1]<eye[1]-.5));
+        assert.ok(strip.some(p=>p[1]>eye[1]+.5));
+        assert.ok(strip.every(p=>p[2]>eye[2]));
+      }
+      const y=lens.map(p=>p[1]);
+      return {height:Math.max(...y)-Math.min(...y),depth:Math.max(...lens.map(p=>p[2]))};
+    });
+    assert.ok(shapes[1].height>shapes[0].height+.6);
+    assert.ok(shapes[1].depth>shapes[0].depth);
   }
 });
 

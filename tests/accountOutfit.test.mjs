@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { transferOutfit, outfitTransport } from '../src/lib/accountOutfit.ts';
 import { createAccountMutationGuard } from '../src/lib/accountMutationGuard.ts';
-import { initialLook } from '../src/street/motion/settings.ts';
+import { choices, initialLook } from '../src/street/motion/settings.ts';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const look = { ...initialLook, model:1, top:2, hair:5 };
@@ -43,12 +43,21 @@ test('real SDK sends only outfit indices on explicit backup and clears only that
     }},
     global:{fetch:request},
   });
-  const run = action=>transferOutfit(outfitTransport(client.auth,'https://outfit.invalid','synthetic',request),scope,action,look);
+  const run = (action,kit=look)=>transferOutfit(outfitTransport(client.auth,'https://outfit.invalid','synthetic',request),scope,action,kit);
   assert.equal(await run('load'),null);
-  assert.deepEqual(await run('save'),look);
-  assert.deepEqual(await run('load'),look);
+  // Preserve the original six IDs and the single metadata field used by older clients.
+  const accessories = ['Visier','Ohne','Stirnband','Headset','Kreolen','Pulse Shades','Sprint Shield','Alpine'];
+  const expected = [];
+  for (const [accessory,label] of accessories.entries()) {
+    assert.equal(choices.accessory[accessory],label);
+    const kit = {...look,accessory};
+    assert.equal(Object.keys(kit).length,12);
+    assert.deepEqual(await run('save',kit),kit);
+    assert.deepEqual(await run('load'),kit);
+    expected.push({[key]:kit});
+  }
   assert.equal(await run('clear'),null);
-  assert.deepEqual(writes,[{[key]:look},{[key]:null}]);
+  assert.deepEqual(writes,[...expected,{[key]:null}]);
   assert.deepEqual(user.user_metadata,baseline);
   assert.deepEqual(JSON.parse(value).user.user_metadata,baseline);
 });
@@ -90,7 +99,8 @@ test('session replacement while SDK waits for its lock blocks serialization', as
 });
 
 test('reject invalid, incomplete or extended outfits and wrong owner/value responses',async()=>{
-  for(const raw of [{}, {...look,hair:-1}, {...look,model:2}, {...look,extra:1}, 'bad']) {
+  const invalidAccessories = [8,99,-1,6.5,'7',null].map(accessory=>({...look,accessory}));
+  for(const raw of [{}, {...look,hair:-1}, {...look,model:2}, {...look,extra:1}, 'bad', ...invalidAccessories]) {
     const {scope}=setup();
     let writes=0;
     const client={getUser:async()=>reply(raw),updateUser:async()=>{writes++;return reply(look)}};
@@ -102,6 +112,14 @@ test('reject invalid, incomplete or extended outfits and wrong owner/value respo
     const {scope}=setup();
     const client={getUser:async()=>reply(null),updateUser:async()=>response};
     await assert.rejects(transferOutfit(client,scope,'save',look));
+  }
+});
+
+test('a downgraded visor cannot confirm a save even if every other field matches',async()=>{
+  const {scope}=setup();
+  const client={getUser:async()=>reply(look),updateUser:async()=>reply(look)};
+  for(const accessory of [6,7]){
+    await assert.rejects(transferOutfit(client,scope,'save',{...look,accessory}),/Outfit change unconfirmed/);
   }
 });
 

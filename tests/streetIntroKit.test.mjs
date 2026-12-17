@@ -36,8 +36,8 @@ test('a saved High Braids look keeps its roots and swinging locks in replay',()=
 })
 
 test('the replay mirror follows the blue and pink Creator lenses independently of shirt trim',()=>{
-  for(const accent of choices.accent.keys()){
-    const {vertices}=introKit({...initialLook,accent},false,undefined,true)
+  for(const accessory of [0,6,7])for(const accent of choices.accent.keys()){
+    const {vertices}=introKit({...initialLook,accent,accessory},false,undefined,true)
     const i=vertices.findIndex((v,j)=>j%10===9&&v===15.5)
     assert.ok(i>0)
     assert.deepEqual(Array.from(vertices.subarray(i-3,i),v=>Math.round(v*255)),

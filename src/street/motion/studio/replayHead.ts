@@ -1,4 +1,4 @@
-import { choices, type Look } from '../settings.ts';
+import { choices, hasVisor, type Look } from '../settings.ts';
 import { braidDye, palette, stride, tailor, type Model } from './mesh.ts';
 
 function smooth(a:number,b:number,value:number){
@@ -40,6 +40,7 @@ export function replayHead(look:Look,head?:Model){
   poles(v,indices);
   const vertices=new Float32Array(v.length/stride*10);
   const dyes=palette(look);
+  const shield=hasVisor(look.accessory);
   const lens=look.accent===3?[254/255,68/255,163/255]:[18/255,109/255,247/255];
   const pony=look.hair===2;
   // A lower tie on the fitted skull needs a steeper launch to clear the
@@ -84,7 +85,7 @@ export function replayHead(look:Look,head?:Model){
     }
     const fade=finish===11?smooth(.62,1,t)*(.32+.36*(1-smooth(167,174,v[p+1]))):0;
     for(let k=0;k<3;k++){
-      const dye=finish===5&&look.accessory===0?lens[k]:red<0?dyes[(-red-1)*3+k]:v[p+6+k];
+      const dye=finish===5&&shield?lens[k]:red<0?dyes[(-red-1)*3+k]:v[p+6+k];
       vertices[q+6+k]=finish===7&&red===-4?braidDye(dye,v[p+7],k):dye+fade*(dyes[6+k]-dye);
     }
     let tag:number;

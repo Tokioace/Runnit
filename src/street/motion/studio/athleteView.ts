@@ -1,4 +1,4 @@
-import type {Look} from '../settings';
+import {hasVisor,visorStyle,type Look} from '../settings';
 import {comicLens,teamLens,type ComicFrame} from './comicModel';
 import {blinkOnset,blinkSpan,type CataloguePart} from './renderer';
 import {catalogueTarget} from './catalogueTarget.ts';
@@ -23,7 +23,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
     gl.uniform3f(camera,yaw,sign*lens.height,lens.distance);
     gl.uniform3f(target,lens.y,lens.depth,sign*width/height);
     palette(look);
-    gl.uniform1f(design,style);
+    gl.uniform1f(design,look?Math.max(0,visorStyle(look.accessory)):style);
     const t=time-blinkOnset;
     gl.uniform1f(closing,Math.max(0,Math.min(1,t/.078,(blinkSpan-t)/.132)));
     gl.drawElements(gl.TRIANGLES,indices.length-skip,gl.UNSIGNED_INT,4*skip);
@@ -41,7 +41,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
         // Keep the face large enough to compare at the rail's 44px width.
         const lens=hair?teamLens(id,'portrait',width/height):
           {height:.355,y:id?1.529:1.558,depth:.045,distance:1.45};
-        paint(width,height,lens,yaw,look.accessory!==0,0,0,look,true);
+        paint(width,height,lens,yaw,!hasVisor(look.accessory),0,0,look,true);
       });
     },
     draw(yaw:number,portrait:boolean,withoutVisor:boolean,time=0,style=0,outfit?:Outfit){

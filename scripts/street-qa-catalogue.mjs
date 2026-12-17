@@ -1,5 +1,6 @@
 // Run against a local build with Chromium. No account or network is required.
 import assert from 'node:assert/strict'
+import { choices } from '../src/street/motion/settings.ts'
 const source = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173')
 assert.equal(source.hostname,'127.0.0.1')
 assert.equal(source.protocol,'http:')
@@ -82,16 +83,16 @@ try {
   await click('High Braids')
   await click('Haarfarbe')
   await click('Silber')
-  const silver=await capture('Extras',6)
+  const silver=await capture('Extras',choices.accessory.length)
   const snap=await page.evaluate(()=>window.metrics())
   await click('Headset')
   await click('Kreolen')
-  assert.deepEqual(await capture('Extras',6),silver)
+  assert.deepEqual(await capture('Extras',choices.accessory.length),silver)
   assert.deepEqual(await page.evaluate(()=>window.metrics()),snap)
   await click('Haare')
   await click('Haarfarbe')
   await click('Braun')
-  const brown=await capture('Extras',6)
+  const brown=await capture('Extras',choices.accessory.length)
   for(const [i,photo] of brown.entries())assert.notEqual(photo,silver[i])
   const accessories=await page.evaluate(()=>window.metrics())
   assert.equal(accessories.contexts,1)
@@ -113,7 +114,7 @@ try {
   for(const [model,prefix] of [['Frau','f-'],['Mann','']]){
     await click(model)
     for(const [tab,field,total] of [['Gesicht','face',3],['Körper','build',3],['Haare','hair',7],
-      ['Extras','accessory',6],['Oberteil','top',9],['Hose','legs',8],['Schuhe','shoes',7]]){
+      ['Extras','accessory',choices.accessory.length],['Oberteil','top',9],['Hose','legs',8],['Schuhe','shoes',7]]){
       await page.getByRole('group',{name:'Kategorien'}).getByRole('button',{name:tab,exact:true}).click()
       const photos=page.locator('.kit-samples img')
       const loaded=await photos.evaluateAll(async list=>{
@@ -132,5 +133,5 @@ try {
     }
   }
   assert.deepEqual(errors,[])
-  console.log('PASS 24 distinct items, 6 fitted accessories, palette, one GL context, deferred transfers, scrolling, cache and timer fallback')
+  console.log('PASS 24 distinct items, all fitted accessories, palette, one GL context, deferred transfers, scrolling, cache and timer fallback')
 } finally { await browser.close() }

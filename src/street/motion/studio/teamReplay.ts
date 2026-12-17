@@ -1,4 +1,4 @@
-import type {Look} from '../settings';
+import {visorStyle,type Look} from '../settings';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamWeights} from './teamStride';
 
@@ -7,7 +7,9 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
   if(!device)return;
   const {gl,dispose,indices,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}
-  const skip=firstIndex(look.accessory!==0,look.accessory);
+  const style=visorStyle(look.accessory);
+  const skip=firstIndex(style<0,look.accessory);
+  gl.uniform1f(device.design,Math.max(0,style));
   const palette=new Float32Array(13*8);
   device.palette(look);
   gl.viewport(0,0,canvas.width,canvas.height);

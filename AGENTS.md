@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V332
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V333
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V333 [Sportbrillen vom Creator bis ins Replay](docs/street-studio.md#v333--sportbrillen-vom-creator-bis-ins-replay). In der Browserprüfung team-colors und replay-team bei Zak mit Sprint und Zoe mit Alpine vergleichen. Ältere Clients können die zwei neuen Werte nicht aus einem Kontobackup laden. Die alten Werte 0 bis 5 bleiben unverändert. V332 `a92eb0e8` hat alle sechs Prüfungen bestanden, inklusive [Chromium und Galerieexport](https://github.com/Tokioace/Runnit/actions/runs/49972653260). Auswahlleiste und Kontostart gesichtet. Signierte Geräteabnahmen stehen aus.
 - V332 korrigiert die Modulliste im [Offline-Export](scripts/street-studio-gallery.mjs). V331 `4098d7a1` bestand fünf vollständige Workflows und die Browserphase der App. Im anschließenden [Galerieexport](https://github.com/Tokioace/Runnit/actions/runs/49971763447) fehlte die Freigabe für studio/catalogueTarget. Alle zehn benötigten Module lokal abgeglichen. [Auswahlleiste](docs/review/v331-extras.webp) gegen [V329](docs/review/v329-extras.webp) gesichtet. Vor der nächsten Änderung den vollständigen Browserlauf samt Export prüfen.
 - V331 [Porträts in der Auswahlleiste](docs/street-studio.md#v331--porträts-in-der-auswahlleiste) für passende Teile der Teamfigur. Im Browserlauf team-extras mit V329 vergleichen. V330 `93258437` mit sechs erfolgreichen Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49970699911). [Erneuter Kontostart](docs/review/v330-retry.webp) bei 320 und 390 Pixeln gesichtet. Die simulierte Sitzung blieb beim Fehler 503 erhalten und erreichte das ursprüngliche Profil. Auf dem Gerät noch offen.
 - V330 [Sitzung erneut laden](docs/ios-native-preview.md#v330--retry-after-session-restore-failure) bei einem fehlgeschlagenen Kontostart. Im Browserlauf retry und den Übergang zum angemeldeten Profil im Testkonto prüfen. V329 `dcaa2c21` mit sechs erfolgreichen Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49969631244). [Kreolen und Ohne](docs/review/v329-extras.webp) im gleichen Winkel gesichtet. Die kleinen Vorschaubilder in der rechten Leiste zeigen noch den Standardkopf. Echte Geräteprüfung der Sitzung nach einem Netzausfall offen.

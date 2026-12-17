@@ -2,7 +2,7 @@ import TeamStudio from './TeamStudio';
 import {teamModel} from './teamLook';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Runner, {type Frame} from '../Runner';
-import { rememberLookArt, type Identity, type Look } from '../settings';
+import { hasVisor, rememberLookArt, type Identity, type Look } from '../settings';
 import { prepareHeads } from './athleteModel';
 import { preparePortrait } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
@@ -254,7 +254,7 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
     <div className="kit-shadow" aria-hidden/>
     <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
       aria-label={(frame==='shoes'?'Schuh':'Persönlicher Runner')+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden.'} ref={canvas}/>
-    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&look.accessory===0?4:1}:look} frame={frame==='welcome'?'body':frame} className="kit-model"/>}
+    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&hasVisor(look.accessory)?4:1}:look} frame={frame==='welcome'?'body':frame} className="kit-model"/>}
   </div>;
 });
 export default forwardRef<Capture,StudioProps>(function StudioChoice(props,ref){

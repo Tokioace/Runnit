@@ -34,7 +34,8 @@ try{
   }
   for(const [width,height,model,extra,accessory] of [
     [320,504,'Mann','Visier',0],[390,844,'Frau','Visier',0],
-    [375,667,'Frau','Pulse Shades',5],[430,932,'Mann','Pulse Shades',5]
+    [375,667,'Frau','Pulse Shades',5],[430,932,'Mann','Pulse Shades',5],
+    [393,852,'Mann','Sprint Shield',6],[440,956,'Frau','Alpine',7]
   ]){
     await page.setViewportSize({width,height})
     await page.goto('/runner')
@@ -88,7 +89,7 @@ try{
   await toggle.click()
   await shot('fallback-with-glasses')
   assert.deepEqual(errors,[])
-  console.log('PASS 4 sizes, two models and two visors, saved poses, focus and context loss')
+  console.log('PASS 6 sizes, two models and four eyewear choices, saved poses, focus and context loss')
   if(process.env.STREET_QA_JAW==='1'){
     await page.setViewportSize({width:390,height:844})
     // Keep the same light, haircut and camera for each comparison.

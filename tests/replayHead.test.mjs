@@ -88,8 +88,8 @@ test('Replay keeps the Creator portrait, hairline, palette and unposed head land
 })
 
 test('Replay head fits 16-bit vertex addresses and keeps triangle materials across all hair and accessory types', () => {
-  for(const hair of choices.hair.keys()){
-    const accessory=hair%choices.accessory.length
+  for(const accessory of choices.accessory.keys()){
+    const hair=accessory%choices.hair.length
     const look={...initialLook,hair,accessory,model:hair%2,face:hair%3}
     const {vertices:v,indices}=replayHead(look)
     assert.ok(v.every(Number.isFinite)&&v.length%10===0&&v.length/10<65536)
@@ -102,7 +102,7 @@ test('Replay head fits 16-bit vertex addresses and keeps triangle materials acro
       tags.add(v[i+9])
     }
     assert.equal(tags.has(15.375),accessory===2)
-    assert.equal(tags.has(15.5),accessory===0)
+    assert.equal(tags.has(15.5),[0,6,7].includes(accessory))
     assert.equal(tags.has(15.625),accessory===5)
     assert.equal(tags.has(16.25),hair===2||hair===5)
     assert.equal(tags.has(16.3125),hair===5)

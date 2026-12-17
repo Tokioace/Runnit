@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {teamLook,teamModel,teamColors} from '../src/street/motion/studio/teamLook.ts'
 import {readFileSync} from 'node:fs'
 import {comicModel,teamLens} from '../src/street/motion/studio/comicModel.ts'
-import {choices,coachLooks,initialLook,parseLook,switchModel} from '../src/street/motion/settings.ts'
+import {choices,coachLooks,initialLook,parseLook,switchModel,hasVisor,visorStyle} from '../src/street/motion/settings.ts'
 
 test('existing coach hoodies, default identities and custom outfits stay modular',()=>{
   for(const look of [initialLook,switchModel(initialLook,1),coachLooks.Zak,coachLooks.Zoe]){
@@ -96,9 +96,9 @@ test('malformed colour indices cannot select a team model',()=>{
 test('removing all accessories preserves Zoe’s team rig and the original 12 fields',()=>{
   for(const id of [0,1]){
     const team=teamLook(id,false)
-    for(const accessory of [0,1,2,3,4,5,6,-1,'1',null]){
+    for(const accessory of [0,1,2,3,4,5,6,7,8,-1,'1','6',null]){
       const look={...team,accessory}
-      const supported=accessory===0||accessory===1||(id===1&&accessory===4)
+      const supported=[0,1,6,7].includes(accessory)||(id===1&&accessory===4)
       assert.equal(teamModel(look),supported?id:undefined)
       if(supported){
         const saved=parseLook(JSON.parse(JSON.stringify(look)))
@@ -108,4 +108,28 @@ test('removing all accessories preserves Zoe’s team rig and the original 12 fi
       }
     }
   }
+})
+
+test('gallery, saved team kit and replay use the same visor design on both athletes',()=>{
+  for(const model of [0,1]){
+    for(const [style,accessory] of [0,6,7].entries()){
+      const look=teamLook(model,false,style)
+      assert.equal(look.accessory,accessory)
+      assert.equal(hasVisor(accessory),true)
+      assert.equal(visorStyle(accessory),style)
+      assert.equal(teamModel(look),model)
+      const plain=teamLook(model,true,style)
+      assert.equal(plain.accessory,model?4:1)
+      assert.equal(visorStyle(plain.accessory),-1)
+      assert.deepEqual(look,{...teamLook(model,false),accessory})
+      for(const field of ['accent','fabric','skin','tint']){
+        for(const i of choices[field].keys()){
+          const saved=parseLook(JSON.parse(JSON.stringify({...look,[field]:i})))
+          assert.equal(teamModel(saved),model)
+          assert.equal(visorStyle(saved.accessory),style)
+        }
+      }
+    }
+  }
+  for(const accessory of [1,2,3,4,5,8,'6',undefined])assert.equal(hasVisor(accessory),false)
 })

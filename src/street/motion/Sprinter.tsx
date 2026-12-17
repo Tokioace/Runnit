@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import { choices, type Look } from './settings';
+import { choices, hasVisor, type Look } from './settings';
 import type { CoachName } from './Mascot';
 import { filmPose } from './introPose';
 
@@ -198,6 +198,7 @@ const haircuts=[
 type Paint=(key:string)=>string;
 function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
   const {hair,accessory,face,model}=look;
+  const sprint=accessory===6,alpine=accessory===7;
   const swept=hair===2||hair===5||hair===6;
   const jaw=['Q20-7 12-9L-4-18','Q21-7 15-10L-5-20','Q23-8 17-10L-5-22'][face];
   return <>
@@ -226,7 +227,7 @@ function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
       {(hair===0||hair===3)&&<path d="M-26-52L3-57-3-59 16-61-1-54 2-53-11-45-6-51Z M-24-35L-10-35-28-42-14-40Z" fill="#beeaff" opacity=".4" stroke="none"/>}
       <path d="M-3-25Q-9-24-11-34C-13-41-4-39-2-35L0-32" fill={paint('skin')}/>
       <path d="M-8-31Q-10-39-5-34L-6-31-3-30" fill="none" stroke="#843e37"/>
-      {(accessory===4||model===1&&accessory===0)&&<ellipse cx="-5" cy="-21" rx="5.6" ry="8" fill="none" stroke="#ffd14c" strokeWidth="2.4"/>}
+      {(accessory===4||model===1&&hasVisor(accessory))&&<ellipse cx="-5" cy="-21" rx="5.6" ry="8" fill="none" stroke="#ffd14c" strokeWidth="2.4"/>}
       {accessory===2&&<path d="M-27-46Q-2-42 25-52L26-44Q-3-35-27-40Z" fill={trim}/>}
       {accessory===3&&<>
         <path d="M-7-32Q-16-58-1-65" stroke={paint('dark')} strokeWidth="6" fill="none"/>
@@ -238,13 +239,22 @@ function RunnerProfile({look,paint,trim}:{look:Look;paint:Paint;trim:string}){
         <path d={accessory===0?'M-3-38L29-46Q32-37 26-30L13-30Q5-31-3-38Z':'M5-40L31-43 26-30 13-30Z'} fill={paint('glass')} stroke="#061131" strokeWidth="2"/>
         <path d="M4-38L29-44 27-42Z M12-38L20-41 14-32Z M22-42L19-34 25-42Z" fill="white" opacity=".84" stroke="none"/>
       </>}
+      {(sprint||alpine)&&<g stroke="#130f26">
+        <path d={sprint?'M-13-37Q-8-42 8-41L8-36Q-5-39-13-35Z':'M-14-38Q-10-44 9-44L9-32Q-5-38-14-34Z'} fill={model?'#ff279e':'#16caff'} strokeWidth="1.8"/>
+        <path d={sprint?'M-4-40L-3-38 M-1-40L0-38':'M-5-42L-3-37 M-2-42L0-37'} stroke="white" strokeWidth="1.4"/>
+        <path d={sprint?'M3-41L29-42Q31-39 26-31Q9-28 3-41Z':'M3-44Q15-46 29-45Q32-43 28-30Q20-26 8-29Q2-32 3-44Z'}
+          fill={paint('glass')} strokeWidth={sprint?1.4:2.6}/>
+        <path d={sprint?'M4-41L29-42':'M6-44L27-44'} stroke="#c7eaff" strokeWidth={sprint?1.7:.9}/>
+        <path d={sprint?'M13-39L20-40 16-33Z':'M10-42L19-43 13-31Z M23-43L26-43 21-35Z'} fill="white" opacity=".75" stroke="none"/>
+      </g>}
       {hair===5&&<path d="M4-46Q-5-44 2-23L-1-17" stroke={paint('hair')} strokeWidth="2.3" fill="none"/>}
     </g>
   </>;
 }
 
 function RunnerPaint({look,id,skin,cloth,trim}:{look:Look;id:string;skin:string;cloth:string;trim:string}){
-  const gloss=look.accent===3?'#fe39ef':'#229cff';
+  const teamVisor=look.accessory===6||look.accessory===7;
+  const gloss=(teamVisor?look.model===1:look.accent===3)?'#fe39ef':'#229cff';
   const swatches={skin,top:cloth,dark:'#142853',boot:'#e1eeff',hair:choices.tint[look.tint],accent:trim};
   return <>
     {Object.entries(swatches).map(([key,color])=>
@@ -258,7 +268,7 @@ function RunnerPaint({look,id,skin,cloth,trim}:{look:Look;id:string;skin:string;
       </linearGradient>)}
     <linearGradient id={id+'glass'} x2=".22" y2="1">
       <stop stopColor="#070629"/><stop offset=".38" stopColor={gloss}/><stop offset=".49" stopColor="white"/>
-      <stop offset=".57" stopColor={gloss}/><stop offset=".91" stopColor="#181765"/><stop offset="1" stopColor={trim}/>
+      <stop offset=".57" stopColor={gloss}/><stop offset=".91" stopColor="#181765"/><stop offset="1" stopColor={teamVisor?gloss:trim}/>
     </linearGradient>
   </>;
 }

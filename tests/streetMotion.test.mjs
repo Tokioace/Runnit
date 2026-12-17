@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  choices, getCoach, getLook, initialLook, parseLook, readPref, saveLook, shouldPlayIntro, writePref,
+  choices, getCoach, getLook, initialLook, matchesArt, parseLook, readPref, saveLook, shouldPlayIntro, writePref,
 } from '../src/street/motion/settings.ts';
 import { courseBends, distanceCue, initialCueState } from '../src/street/motion/cues.ts';
 
@@ -40,6 +40,27 @@ test('Runner, coach and audio changes survive a reload, without crossing account
     assert.equal(getCoach(other), 'Zoe');
     assert.equal(readPref(other, 'audio'), null);
     assert.equal(readPref(other, 'pulse'), null);
+  }
+});
+
+test('a visor edit keeps legacy device looks and never reuses a different lens portrait', t => {
+  installBrowser(t);
+  const legacy = { ...initialLook, accessory:5, skin:3, tint:2 };
+  const stored = JSON.stringify(legacy);
+  writePref('other', 'runner', stored);
+  writePref('one', 'runner', stored);
+  assert.deepEqual(getLook('one'), legacy);
+  let previous = legacy;
+  for (const accessory of [6, 7, 0]) {
+    const next = { ...legacy, accessory };
+    assert.equal(saveLook('one', next), true);
+    const current = getLook('one');
+    assert.deepEqual(current, next);
+    assert.equal(matchesArt(current, previous, readPref('one', 'runner')), false);
+    assert.equal(matchesArt(current, next, readPref('one', 'runner')), true);
+    assert.equal(readPref('other', 'runner'), stored);
+    assert.deepEqual(getLook(undefined), initialLook);
+    previous = next;
   }
 });
 
