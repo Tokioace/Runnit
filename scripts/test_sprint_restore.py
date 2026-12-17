@@ -1,0 +1,74 @@
+"""Exercise operator control flow with a local stand-in and no database."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECK = ROOT / 'scripts' / 'verify-sprint-restore.sh'
+INVENTORY = ROOT / 'db' / 'release-candidates' / 'sprint_restore_inventory.sql'
+
+
+class RestoreTests(unittest.TestCase):
+    def exercise(self, case, *, ci=False, extra=()):
+        with tempfile.TemporaryDirectory() as temp:
+            psql = Path(temp, 'psql')
+            psql.write_text("""#!/bin/bash
+set -eu
+[[ -z ${PGDATABASE:-} && -z ${PGPASSWORD:-} && -z ${PGHOST:-} ]]
+[[ "$*" == '-X -qAtw -v ON_ERROR_STOP=1 -d service=runnit_beta_'*' sslmode=verify-full gssencmode=disable -f sprint_restore_inventory.sql' ]]
+echo sensitive-diagnostic >&2
+case=$(cat "$HOME/case")
+service=${6#service=runnit_beta_}
+service=${service%% *}
+echo "$service" >> "$HOME/calls"
+instance=a
+data=b
+if [[ $service == recovery ]]; then
+  [[ $case == same ]] || instance=c
+  [[ $case != drift ]] || data=d
+  [[ $case != failure ]] || exit 4
+  [[ $case != malformed ]] || echo sensitive-output
+elif [[ $case == changed && $(wc -l < "$HOME/calls") == 3 ]]; then
+  data=d
+fi
+printf '%064d|%064d\\n' "0x$instance" "0x$data"
+""", encoding='utf-8')
+            psql.chmod(0o700)
+            Path(temp, 'case').write_text(case)
+            env = dict(HOME=temp, PATH=temp + os.pathsep + '/usr/bin:/bin',
+                       PGDATABASE='unexpected', PGHOST='unexpected', PGPASSWORD='unexpected')
+            if ci:
+                env['CI'] = 'true'
+            result = subprocess.run(['bash', '-x', str(CHECK), *extra], env=env,
+                                    capture_output=True, text=True, timeout=6)
+            output = result.stdout + result.stderr
+            self.assertNotIn('sensitive', output)
+            self.assertNotIn('0'*24, output)
+            calls = Path(temp, 'calls')
+            return result.returncode, calls.read_text().splitlines() if calls.exists() else []
+
+    def test_requires_distinct_clusters_and_stable_source(self):
+        self.assertEqual(self.exercise('match'), (0, ['source', 'recovery', 'source']))
+        for case in ('same', 'changed', 'drift', 'failure', 'malformed'):
+            with self.subTest(case=case):
+                self.assertEqual(self.exercise(case)[0], 1)
+
+    def test_no_operator_connections_in_ci_or_via_arguments(self):
+        self.assertEqual(self.exercise('match', ci=True), (2, []))
+        self.assertEqual(self.exercise('match', extra=('override',)), (2, []))
+
+    def test_inventory_does_not_apply_or_persist_changes(self):
+        sql = INVENTORY.read_text()
+        self.assertIn('REPEATABLE READ READ ONLY', sql)
+        self.assertIn('SET LOCAL row_security = off', sql)
+        self.assertIn('FROM ONLY %I.%I', sql)
+        self.assertIn('aclexplode(g.acl)', sql)
+        self.assertTrue(sql.rstrip().endswith('ROLLBACK;'))
+        self.assertNotRegex(sql, r'(?i)\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|COPY|COMMIT)\b')
+
+
+if __name__ == '__main__':
+    unittest.main()

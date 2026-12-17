@@ -159,8 +159,7 @@ const previewBoard:BoardLoader=async(userId,distance,signal)=>{
           }))};
 };
 
-// Keep the same grid footprint as the leaderboard. On the 951 service
-// there is no 60 m table, and a local trace never belongs in the rankings.
+// Local Ghost times always stay separate from public duel results.
 function TrainingBoard({userId,sessionSignal}:HomeProps){
   const {run}=useLocalGhost(sessionSignal ? userId : undefined,60,'account',sessionSignal);
   return <section className="aero-glass sr-standings" data-local-board>
@@ -173,7 +172,7 @@ function TrainingBoard({userId,sessionSignal}:HomeProps){
         <strong>{run ? formatRaceTime(run.timeMs) : 'Solo starten'}</strong>
         <span>{run ? 'Dein Ghost auf diesem Gerät' : '60 m ohne Kontoeintrag'}</span>
       </Link>
-      <Link className="sr-local-duel" to="/races?mode=live&distance=60" aria-label="1v1 · 50 oder 100 m wählen"><span>1v1 · 50 / 100 m</span><ChevronRight aria-hidden/></Link>
+      <Link className="sr-local-duel" to="/leaderboard?distance=60"><span>1v1 · 60 m prüfen</span><ChevronRight aria-hidden/></Link>
     </div>
     <Link className="sr-lights" to="/start?distance=60">
       <span className="sr-lamps" aria-hidden><i/><i/><i/></span>
@@ -338,7 +337,9 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                 {SPRINT_DISTANCES.map(m => <button key={m} aria-label={m+' Meter'} aria-pressed={distance===m}
                   onClick={() => choose({ distance: m, mode })}>{m}<small> m</small></button>)}
               </div>
-              <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> {localOnly && mode.id==='live' ? 'Distanz wählen' : 'Zum Rennen'} <ChevronsRight size={18} aria-hidden /></Link>
+              {localOnly && mode.id==='live' ?
+                <Link to="/leaderboard?distance=60" className="aero-cta">1v1 prüfen <ChevronsRight size={18} aria-hidden /></Link> :
+                <Link to={'/races?'+race} onClick={letsRace} className="aero-cta"><Play size={16} fill="currentColor" aria-hidden /> Zum Rennen <ChevronsRight size={18} aria-hidden /></Link>}
             </div>
           </section>
           <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals}

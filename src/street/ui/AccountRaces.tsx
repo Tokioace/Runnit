@@ -387,7 +387,7 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
   const localOnly = !preview && legacySprint60(distance);
-  const localHint = live ? '60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.' :
+  const localHint = live ? 'Der Server hat das 60-m-Duell noch nicht bestätigt.' :
     firstSolo ? '60 m ohne Kontoeintrag. Wähle beim Solo, ob du den schnellsten Ghost auf diesem Gerät behältst.' :
     '60 m ohne Kontoeintrag. Der schnellste Ghost bleibt nur auf Wunsch auf diesem Gerät.';
   const choice = {userId,mode,distance};
@@ -396,7 +396,10 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> : mode.hint);
-  const start = localOnly && live ? null : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
+  const start = localOnly && live ?
+    <Link className="aero-cta" to="/leaderboard?distance=60" aria-describedby="sr-local-sprint">
+      Serverstatus prüfen <ChevronsRight size={18} aria-hidden/>
+    </Link> : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
     aria-describedby={localOnly?'sr-local-sprint':undefined}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;

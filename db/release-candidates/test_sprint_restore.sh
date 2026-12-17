@@ -35,6 +35,30 @@ if [[ "$actual" != "$expected" ]]; then
   exit 1
 fi
 echo '[sprint-restore] committed 951 fixture restored into an empty database and verified'
+# Run the same read-only inventory on both fixture databases. The operator
+# wrapper rejects this layout because CI shares one PostgreSQL cluster.
+inventory() {
+  local result
+  result=$("${sql[@]}" -d "$1" -f sprint_restore_inventory.sql) || return 1
+  [[ $result =~ ^[a-f0-9]{64}\|[a-f0-9]{64}$ ]] || return 1
+  printf '%s' "${result#*|}"
+}
+original_inventory=$(inventory "$source_db")
+restored_inventory=$(inventory "$restored_db")
+[[ $original_inventory == "$restored_inventory" ]]
+# Isolate the negative controls so that neither source nor restore is edited.
+createdb --template="$restored_db" runnit_951_drift
+"${sql[@]}" -d runnit_951_drift -c 'UPDATE public.ghost_run_sessions SET elapsed_ms=elapsed_ms+1'
+changed_time=$(inventory runnit_951_drift)
+[[ $changed_time != "$original_inventory" ]]
+"${sql[@]}" -d runnit_951_drift -c 'REVOKE DELETE ON public.duels FROM authenticated'
+changed_acl=$(inventory runnit_951_drift)
+[[ $changed_acl != "$changed_time" ]]
+"${sql[@]}" -d runnit_951_drift -c "UPDATE auth.sessions SET not_after=now()"
+changed_auth=$(inventory runnit_951_drift)
+[[ $changed_auth != "$changed_acl" ]]
+echo '[sprint-inventory] matching restore, one millisecond, grant and session differences detected'
+
 
 # Exercise the real generated upgrade and all Street dependencies on the restored
 # copy. Each phase opens a new connection. No request claims or temp views

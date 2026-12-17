@@ -14,7 +14,7 @@ test('a missed server start does not trigger new sensor permission, audio or Rea
  const a=map.indexOf('<ReadyLobby'),b=map.indexOf('<RaceCountdown',a);
  assert.ok(a>=0&&b>a);
  const block=map.slice(a,b);
- assert.match(block,/startMissed=\{matchedDuel.startAt !== null\}/);
+ assert.match(block,/startMissed=\{matchedDuel.startAt !== null && !trainingOnly\}/);
  const handler=block.slice(block.indexOf('onReady={() => {'),block.indexOf('onSoundToggle='));
  const guard=handler.indexOf('if (matchedDuel.startAt !== null) return;');
  assert.ok(guard>=0);

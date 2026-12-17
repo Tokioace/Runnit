@@ -133,8 +133,10 @@ async function inspectMenu(page,mode){
     assert.equal(await picker.locator('[aria-pressed=true]').textContent(),'60 m')
     assert.equal(await page.locator('.sr-races a[href="/map?distance=60"]').count(),0)
     if(mode==='live'){
-      assert.match(await hint.textContent(),/1v1.*50 m oder 100 m/)
-      assert.equal(await action.count(),0)
+      assert.equal(await hint.textContent(),'Der Server hat das 60-m-Duell noch nicht bestätigt.')
+      assert.equal(await action.getAttribute('href'),'/leaderboard?distance=60')
+      assert.equal(await action.getAttribute('aria-describedby'),'sr-local-sprint')
+      assert.match(await action.textContent(),/Serverstatus prüfen/i)
     }else{
       assert.match(await hint.textContent(),/ohne Kontoeintrag.*auf diesem Gerät/)
       if(mode==='ghost')assert.match(await hint.textContent(),/Wähle beim Solo/)
@@ -149,7 +151,7 @@ async function inspectMenu(page,mode){
     }
     await selectDistance(picker,60)
     await hint.waitFor()
-    assert.equal(await action.count(),mode==='live'?0:1)
+    assert.equal(await action.count(),1)
   }
   assert.equal(await page.evaluate(()=>window.gpsRequests),0)
 }
@@ -160,6 +162,7 @@ async function inspectTrainingBoard(page,withGhost){
   const board=page.locator('[data-local-board]')
   await board.waitFor()
   const choice=board.locator('.sr-best-local')
+  assert.equal(await board.locator('.sr-local-duel').getAttribute('href'),'/leaderboard?distance=60')
   const mode=withGhost?'ghost':'solo'
   assert.equal(await choice.getAttribute('href'),'/races?distance=60&mode='+mode)
   if(withGhost){
@@ -223,7 +226,12 @@ async function inspectTrainingBoard(page,withGhost){
   if(withGhost)await inspectUpgrade(page,retry)
   await page.goto(origin+'/leaderboard?view=records&distance=60')
   await page.getByRole('link',{name:'Zum 60-m-Training'}).waitFor()
+  const contract=page.getByRole('link',{name:'60 m · Serverstatus',exact:true})
+  assert.equal(await contract.getAttribute('href'),'/leaderboard?distance=60')
   await capture(page,'records')
+  await contract.tap()
+  await retry.waitFor()
+  assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
 }
 
 function reachable(el){

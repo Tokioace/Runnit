@@ -21,6 +21,7 @@ export type ArcadeMapEntry = {
 type Props = {
   street?: boolean;
   listNotice?: string | null;
+  canReviewSprint?: () => boolean;
   view: ArcadeMapView;
   onViewChange: (next: ArcadeMapView) => void;
   cityName: string | null;
@@ -72,7 +73,7 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
         {entry.isOwn ? (
           <button className="runnit-arcade-map-action is-cancel" type="button" onClick={() => onCancel(entry.id)}>ABSAGEN</button>
         ) : entry.trainingOnly ? (
-          <span className="st-host-blocked">Nur Solo und Ghost</span>
+          <span className="st-host-blocked">1v1 nicht bestätigt</span>
         ) : entry.joinBlocked ? (
           <span className="st-host-blocked">Erst dein Duell absagen</span>
         ) : (
@@ -83,7 +84,7 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
   );
 }
 export default function ArcadeMapChrome({
-  street=preview, listNotice, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, retryDiscovery, retryHosted, live = false, privatePeer, invited, conflicting,
+  street=preview, listNotice, canReviewSprint, view, onViewChange, cityName, hasGps, lastPosition, awaitingGps, camera, entries, selectedId, onJoin, onCancel, loading, retryDiscovery, retryHosted, live = false, privatePeer, invited, conflicting,
 }: Props) {
   // Never reorder the list on an event tap: that moves the reader's scroll position.
   const discoveryError = retryDiscovery && retryHosted ? 'Eigene Rennen und Rennen in deiner Nähe konnten nicht geladen werden.'
@@ -152,6 +153,11 @@ export default function ArcadeMapChrome({
             {orderedEntries.map((entry) => (
               <ArcadeRunCard street={street} key={entry.id} entry={entry} selected={entry.id === selectedId} onJoin={onJoin} onCancel={onCancel} />
             ))}
+            {canReviewSprint?.() &&
+              <Link className="st-offer-guide" to="/leaderboard?distance=60" aria-label="60 m · Server prüfen"
+                onClick={event=>{if(!canReviewSprint())event.preventDefault()}}>
+                <Swords size={21} aria-hidden/><span><b>60 m · Server prüfen</b>Zur Rangliste</span><ChevronRight size={22} aria-hidden/>
+              </Link>}
             {ownIndex === 0 && entries.length === 1 &&
               <div className="st-host-next">
                 <Swords size={32} aria-hidden="true"/>

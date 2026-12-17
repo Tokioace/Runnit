@@ -37,6 +37,20 @@ test('recovered 75 m lobby blocks the Ready gesture before audio, motion or netw
   }
 });
 
+test('missing 60 m confirmation never tells a returning participant to abort a scheduled duel', () => {
+  const code = section('const archivedLobby =', 'const gpsSignal =');
+  for (const ownReady of [false,true]) {
+    const [hold,hint] = run(code + 'return [readyHold, readyHint];', {
+      legacy:true, street:true, ownReady, readyRequestError:null,
+      matchedDuel:{...lobby,targetDistanceM:60,hostReady:ownReady,startAt:ownReady?Date.now()+9000:null},
+      isSprintDistance, gpsProblem:null, displayedGps:{issue:'ready'},
+    });
+    assert.match(hold,/nicht bestätigt/i);
+    assert.match(hint,/60 m.*Server/i);
+    assert.doesNotMatch(hint,/abbrechen|verpasst|50 m|100 m/i);
+  }
+});
+
 test('the archive reason remains visible after an earlier Ready on either client', () => {
   for (const street of [false, true]) {
     const message = run(section('const archivedLobby =', 'const gpsSignal =') +

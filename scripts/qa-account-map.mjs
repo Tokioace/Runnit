@@ -1,5 +1,5 @@
 // node scripts/qa-account-map.mjs dist /tmp/account-map
-// RUNNIT_QA_951_CONTRACT=true selects only the legacy 60 m admission check.
+// RUNNIT_QA_951_CONTRACT=true checks 60 m admission before and after the server upgrade.
 // Offline production entry. Use the same fictional district and sensor sequence
 // for both builds. No device position, external tiles or live account service.
 import assert from 'node:assert/strict'
@@ -95,12 +95,12 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
       const reason=host.locator('#runnit-training-only[role=status]')
       const locked=host.locator('.runnit-host-setup-create[data-training-only]')
       await reason.waitFor()
-      assert.match(await reason.textContent(),/60 m sind im 1v1 noch nicht verfügbar.*50 m oder 100 m/)
+      assert.equal(await reason.textContent(),'Der Server hat 1v1 für 60 m noch nicht bestätigt.')
       assert.equal(await selected.textContent(),'60')
-      assert.ok(await options.getByRole('button',{name:'60 m · nur Solo und Ghost',pressed:true}).isDisabled())
+      assert.ok(await options.getByRole('button',{name:'60 m · 1v1 nicht bestätigt',pressed:true}).isDisabled())
       assert.ok(await locked.isDisabled())
       assert.equal(await locked.getAttribute('aria-describedby'),'runnit-training-only')
-      assert.match(await locked.textContent(),/60 M · NUR TRAINING/)
+      assert.match(await locked.textContent(),/60 M · NICHT BESTÄTIGT/)
       await capture('legacy-host')
       await locked.tap({force:true})
       for(const meters of ['50','100']){
@@ -115,9 +115,34 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false)
       await button('Rennen-Dialog schließen').click()
       await button('LISTE').click()
       const stale=page.getByRole('article',{name:'1v1-Duell, 60 Meter'})
-      await stale.getByText('Nur Solo und Ghost',{exact:true}).waitFor()
+      await stale.getByText('1v1 nicht bestätigt',{exact:true}).waitFor()
       assert.equal(await stale.getByRole('button').count(),0)
+      const review=page.getByRole('link',{name:'60 m · Server prüfen',exact:true})
+      await review.waitFor()
+      assert.equal(await review.getAttribute('href'),'/leaderboard?distance=60')
       assert.deepEqual(mutations,[],'Legacy host setup and stale offer must not create or join a duel')
+      // Same build, account, GPS and 60 m offer. Only the server reply
+      // changes on re-entry. Both actions must now be reachable.
+      await page.goto(origin+'/map?distance=60',{waitUntil:'domcontentloaded'})
+      await status('GPS ± 4 m')
+      await choose.click()
+      await page.getByRole('button',{name:/Startpunkt übernehmen/}).click()
+      const create=host.getByRole('button',{name:/Challenge erstellen/i})
+      await create.waitFor()
+      assert.equal(await selected.textContent(),'60')
+      assert.ok(await options.locator('[aria-pressed=true]').isEnabled())
+      assert.equal(await locked.count(),0)
+      assert.equal(await reason.count(),0)
+      assert.ok(await create.isEnabled())
+      await capture('active-host')
+      await button('Rennen-Dialog schließen').click()
+      await button('LISTE').click()
+      const join=stale.getByRole('button',{name:/Beitreten/i})
+      await join.waitFor()
+      assert.ok(await join.isEnabled())
+      assert.equal(await review.count(),0)
+      await capture('active-join')
+      assert.deepEqual(mutations,[],'Opening 60 m actions cannot submit a challenge or join one')
       return
     }
     if(!factory){
@@ -342,6 +367,7 @@ async function main(){
             assert.deepEqual(req.postDataJSON(),{})
             assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
             capabilities++
+            if(capabilities===2)return route.fulfill({json:'runnit/sprint-60-v1'})
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing capability'}})
           }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
@@ -382,6 +408,15 @@ async function main(){
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
         })
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+        if(scene==='active-host'||scene==='active-join'){
+          const action=page.getByRole('button',{name:scene==='active-host'?/Challenge erstellen/i:/Beitreten/i})
+          assert.ok(await action.evaluate(el=>{
+            const r=el.getBoundingClientRect()
+            return !el.disabled && r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth &&
+              r.top>=0 && r.bottom<=innerHeight &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          }),scene+' action obscured at '+width)
+        }
         if(scene==='legacy-host'){
           const controls=page.locator('.runnit-host-setup-distances button,#runnit-training-only,.runnit-host-setup-create[data-training-only]')
           assert.ok(await controls.evaluateAll(nodes=>nodes.length===5&&nodes.every(el=>{
@@ -421,7 +456,7 @@ async function main(){
     }
     try {
       await captureMapStates(page,origin,capture,undefined,legacy)
-      assert.equal(capabilities,legacy?1:0)
+      assert.equal(capabilities,legacy?2:0)
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {

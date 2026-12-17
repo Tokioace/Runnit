@@ -376,7 +376,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
         onClick={()=>{setDistance(d);resetScroll();}}>{d===75?'Archiv':d+' m'}</button>)}
      </div>}
      {trainingOnly ? <div className="aero-glass soc-league">
-       <p role="status">60 m · Training ohne Wertung. Für die Rangliste wähle 50 oder 100 m.</p>
+       <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
+       <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
      </div> : <Board title={metricLabel(metric)+(metric==='times'?' · '+distance+' m'+(distance===75?' (Archiv)':''):'')}
       rows={rows} metric={metric} userId={userId} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}

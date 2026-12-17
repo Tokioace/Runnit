@@ -642,7 +642,7 @@ function HostRunDialog({
               return <button type="button" key={value} disabled={submitting || trainingOnly}
                 aria-pressed={distance === value}
                 data-training-only={trainingOnly || undefined}
-                aria-label={trainingOnly ? '60 m · nur Solo und Ghost' : undefined}
+                aria-label={trainingOnly ? '60 m · 1v1 nicht bestätigt' : undefined}
                 className={distance === value ? 'is-selected' : ''}
                 onClick={() => setDistance(value)}>
                 {trainingOnly && <LockKeyhole size={14} aria-hidden/>}
@@ -652,8 +652,7 @@ function HostRunDialog({
           </div>
           </>}
           {unavailable && <p role="status" id="runnit-training-only" className="runnit-host-setup-note">
-            {plannedPeer ? '60 m sind im 1v1 noch nicht verfügbar. Bitte neuen Termin vereinbaren.' :
-              '60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.'}
+            Der Server hat 1v1 für 60 m noch nicht bestätigt.
           </p>}
           {!checkPlan && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
             ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
@@ -675,7 +674,7 @@ function HostRunDialog({
           data-training-only={unavailable || undefined}
           aria-describedby={unavailable ? 'runnit-training-only' : undefined}
           disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition) || unavailable}>
-          {unavailable ? <><LockKeyhole size={16} aria-hidden/> 60 M · NUR TRAINING</> :
+          {unavailable ? <><LockKeyhole size={16} aria-hidden/> 60 M · NICHT BESTÄTIGT</> :
             submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
@@ -1238,7 +1237,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
   const trainingOnly = matchedDuel !== null && legacySprint60(matchedDuel.targetDistanceM);
   const readyHold = archivedLobby ? 'Nur im Archiv'
-    : trainingOnly ? 'Nur Solo und Ghost'
+    : trainingOnly ? '1v1 nicht bestätigt'
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
     : unsupported ? 'Standort nicht verfügbar'
@@ -1246,7 +1245,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : locating ? 'GPS wird gesucht …' : undefined;
   const gpsUncertain = !!gpsProblem || displayedGps.issue !== 'ready';
   const readyHint = archivedLobby ? 'Diese Distanz ist nur im Archiv verfügbar. Bitte Duell abbrechen.'
-    : trainingOnly ? '60 m sind im 1v1 noch nicht verfügbar. Bitte Duell abbrechen.'
+    : trainingOnly ? '1v1 für 60 m ist noch nicht bestätigt. Server in der Rangliste prüfen.'
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
     : locationError === 'denied' ? 'Standort in den Einstellungen erlauben.'
@@ -1254,7 +1253,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : locating ? 'Warte auf GPS.'
     : gpsUncertain ? 'GPS am Start noch unsicher.' : undefined;
   // The original lobby replaces the button label after an earlier Ready.
-  const readyError = !street && ownReady && (archivedLobby || trainingOnly) ? readyHint : readyRequestError;
+  const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
   const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
@@ -2266,7 +2265,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (!authUser || finishAccountRef.current !== authUser.id) {
       throw new Error('Anmeldung erforderlich.');
     }
-    if (legacySprint60(distanceMeters)) throw new Error('60 m sind im 1v1 noch nicht verfügbar.');
+    if (legacySprint60(distanceMeters)) throw new Error('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
     }
@@ -2662,7 +2661,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       return;
     }
     if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters)) {
-      setRaceNotice('60 m sind im 1v1 noch nicht verfügbar.');
+      setRaceNotice('Der Server hat 1v1 für 60 m noch nicht bestätigt.');
       return;
     }
     // Signed-in runners may try explicitly labeled, non-scored sample races.
@@ -2800,6 +2799,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // can leave the last pin in place without triggering hostRecovery.
   const canRefreshDraft = idlePin && !sessionChecking && !sessionProblem && !insecureContext &&
     !unsupported && locationError !== 'denied';
+  // The rankings page offers a manual server check. Keep drafts, private
+  // appointments and recovered races here. Recheck live refs on tap too.
+  const canReviewSprint = !street && legacySprint60(60) && authUser && browsing && arcadeMapView === 'list' &&
+    previewHostChecked === authUser.id && !hostedDuelsLoadError && previewMatchClear === authUser.id &&
+    !plan && !hostLocation && !hasOpenOffer && !recoveredFinishId
+    ? () => finishAccountRef.current === authUser.id && !authUser.sessionSignal?.aborted && !hostingRunPendingRef.current &&
+      !activeDuelIdRef.current && !joiningRunRef.current && !latestFinishPayloadRef.current
+    : undefined;
   // This is a separate, unranked playback. Never take a runner away
   // from a private plan, open offer, lobby or interrupted session.
   const previewDistance = streetRace && locationProblem && !provisional && !sessionProblem &&
@@ -2982,6 +2989,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       {/* KARTE stays unobstructed. LISTE contains the interactive run cards. */}
       <ArcadeMapChrome
         street={streetRace}
+        canReviewSprint={canReviewSprint}
         listNotice={streetRace ? raceNotice : null}
         view={arcadeMapView}
         onViewChange={setArcadeMapView}
@@ -3048,7 +3056,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           targetDistanceM={matchedDuel.targetDistanceM}
           readyBusy={readyBusy}
           readyError={readyError}
-          startMissed={matchedDuel.startAt !== null}
+          startMissed={matchedDuel.startAt !== null && !trainingOnly}
           soundEnabled={raceSoundEnabled}
           onReady={() => {
             // A restored lobby with a confirmed start cannot be made Ready again.

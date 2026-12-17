@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V399
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V400
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V400 [60-m-Wege](docs/street-qa.md#v400). Bei ungeklärter Serverantwort die Distanz beibehalten. Kein erzwungener Wechsel oder Abbruch. Umschaltung bis zu Erstellen und Beitreten prüfen. [Inventarvergleich](docs/fresh-database-rehearsal.md#v400) erst nach gesicherter Wiederherstellung auf getrenntem System nutzen. Die Prüfung erzeugt keine Sicherung oder Freigabe.
 - V399 [60-m-Abnahme](docs/street-qa.md#v399). Umschaltung im regulären Build vor dem Zweikontolauf prüfen. Im Browser nur die erste Antwort nach bestätigtem Abschluss zurückhalten. Beim Neuaufbau dieselben Prüfungen für Ziel, Sitzung und Wiederholung wie beim 951-Upgrade verlangen. Reale Beta bleibt bis zur gesicherten Wiederherstellung und kontrollierten Umstellung auf dem alten Vertrag.
 - V398 [60 m freischalten](docs/street-qa.md#v398). Beim Start desselben Builds auf RUNNIT-BETA einmal die bestätigte Serverversion lesen. Die URL allein darf 60 m nicht dauerhaft sperren. Keine Simulation an echten Konten, kein manueller Schalter. Der Marker gehört ans Ende der atomaren 951-Umstellung. Echte Sicherung und Wiederherstellungsnachweis weiter offen. Die 60-m-Rangliste mit aktivem 1v1 zeigen und Teststand klar benennen.
 - V397 [Gemeinsamer Start](docs/street-qa.md#v397). Erstellen, Absage, Beitritt, Ready, Abbruch und Ziel an die geprüfte Anmeldung binden. Nach Sperren die Sitzung nochmals prüfen. Die 10 s beginnen mit der gültigen zweiten Bestätigung. Die reguläre Liste muss 60 m auch ohne Realtime-Meldung finden. Neues SQL nur im isolierten Prüfablauf.

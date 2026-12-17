@@ -1259,7 +1259,7 @@ export default function GhostRunScreen({ auth, shared }: { auth: UseSupabaseUser
   }
   const saveOption = localOnly ? (
     <div data-legacy-sprint>
-      <p role="status">60 m ohne Kontoeintrag. Fürs Speichern im Konto wähle 50 oder 100 m.</p>
+      <p role="status">60 m · Dieser Lauf bleibt auf deinem Gerät. Er wird nicht im Konto gespeichert.</p>
       {street && <label className="runnit-ghost-optin">
         <input type="checkbox" checked={keepLocal} onChange={event => setKeepLocal(event.target.checked)} />
         <span>Besten 60-m-Ghost nur auf diesem Gerät behalten.</span>

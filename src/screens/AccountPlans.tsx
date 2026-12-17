@@ -111,6 +111,11 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
   const mine=plan?.host_id===userId;
   const blocked=legacySprint60(plan?.distance ?? distance);
+  const serverStatus=blocked && <>
+    <p id="plan-sprint-status" role="status">Der Server hat das 60-m-Duell noch nicht bestätigt.</p>
+    {!busy && !confirm && !checkIn && !slots.some(Boolean) &&
+      <Link className="aero-cta" to="/leaderboard?distance=60" aria-describedby="plan-sprint-status">Serverstatus prüfen</Link>}
+  </>;
   const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
   const times=proposalTimes(slots,now);
   const elapsed=plan && (plan.slot ? plan.slot+3600000 : plan.slots[plan.slots.length-1])<=now;
@@ -138,7 +143,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
           {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy || legacySprint60(m)}
             aria-pressed={m===distance} onClick={()=>select(m)}>{m} m</button>)}
         </div>
-        {blocked ? <p role="status">60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.</p> : <>
+        {blocked ? serverStatus : <>
         <p>Schlag bis zu vier Startzeiten vor. Ihr seht die Uhrzeiten jeweils in eurer Ortszeit.</p>
         {slots.map((value,i)=><div className="plan-input" key={i}>
           <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}
@@ -159,7 +164,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
       {elapsed ? <p role="status">Der Termin ist abgelaufen. Bitte aktualisieren.</p> : plan && <>
         <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
-        {blocked && <p role="status">60 m sind im 1v1 noch nicht verfügbar. {plan.slot ? 'Der Check-in ist gesperrt.' : 'Eine Zusage ist derzeit nicht möglich.'}</p>}
+        {serverStatus}
         {(plan.slot?[plan.slot]:plan.slots).map(time=><div className="plan-slot aero-glass" key={time}>
           <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
           {plan.slot?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V399 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V400 · 60 m im bestehenden Client · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V399
+## Aktueller Prüfstand V400
+
+[60-m-Wege](street-qa.md#v400) und [Abgleich einer getrennten Wiederherstellung](fresh-database-rehearsal.md#v400). Bei fehlender Bestätigung erhalten die Einstiege die Distanz. Für die Sicherungsprobe müssen auch Abweichungen bei gleicher Zahl von Läufen auffallen.
+
+[V399](https://github.com/Tokioace/Runnit/commit/cdb49febae9efa13082ff8f38eeded7075178c89) bestand alle sechs Workflows. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50155664003) bestätigte bei beiden Testkonten nach verlorener Ready-Antwort denselben Start und den Weg bis zur Rangliste. Der reguläre Build zeigte mit synthetischen Antworten auf 320 und 390 Pixeln die aktive 60-m-Rangliste und beide Duellzugänge. [Isolierte SQL-Prüfung](https://github.com/Tokioace/Runnit/actions/runs/50155664040) und [unsignierte iOS-Vorbereitung 1.1 (1181)](https://github.com/Tokioace/Runnit/actions/runs/50155663839) bestanden. Die gehostete Vorprüfung bestätigte weiterhin alle 18 Eingangsmerkmale des Altstands, keine offenen Duelle zum Prüfzeitpunkt und keinen Freigabeendpunkt. Eine verifizierte Sicherung, getrennte Wiederherstellung und Schreibpause fehlen weiterhin.
+
+## V399
 
 [60-m-Start und Ziel](street-qa.md#v399). [V398](https://github.com/Tokioace/Runnit/commit/189ffba90a061039f815f17a5196079111bbbb65) bestand fünf von sechs Workflows einschließlich [SQL](https://github.com/Tokioace/Runnit/actions/runs/50154241236) und [unsignierter iOS-Vorbereitung 1.1 (1180)](https://github.com/Tokioace/Runnit/actions/runs/50154240590). Im [Browser](https://github.com/Tokioace/Runnit/actions/runs/50154240921) fanden beide Konten den gemeinsamen Start nach verlorenen Ready-Antworten. Die Prüfung des Abschlusses lief in ein Zeitlimit. V399 trennt die Aufnahmen der Umschaltung von der Rennprüfung und beseitigt eine mögliche gegenseitige Blockade im Test. Die Einzelansicht eines offenen Duells zeigt mehr von der Bahn. Die gemeinsame Beta benötigt weiterhin die kontrollierte Umstellung des Servers.
 

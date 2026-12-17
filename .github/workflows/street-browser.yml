@@ -111,6 +111,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-legacy-sprint.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
+          RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
       - name: Keep synthetic activation screens independently of the race checks
         if: success() || failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -136,7 +137,6 @@ jobs:
           node scripts/qa-account-realtime.mjs dist ../screens/realtime
           STREET_QA_REPLAY_GAP=both node scripts/qa-account-duel.mjs dist ../screens/duel
           node scripts/qa-account-map.mjs dist ../screens/map
-          RUNNIT_QA_951_CONTRACT=true node scripts/qa-account-map.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
           node scripts/qa-street-sheets.mjs ../screens
       - name: Keep synthetic browser captures for visual review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

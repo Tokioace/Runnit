@@ -254,7 +254,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   button.textContent = run.isOwn ? 'ABSAGEN' : 'BEITRETEN »';
   if ((run.joinBlocked || run.trainingOnly) && !run.isOwn) {
     button.disabled = true;
-    button.textContent = run.trainingOnly ? 'Nur Solo und Ghost' : 'Erst dein Duell absagen';
+    button.textContent = run.trainingOnly ? '1v1 nicht bestätigt' : 'Erst dein Duell absagen';
   }
   button.addEventListener('click', (e) => {
     e.stopPropagation();
