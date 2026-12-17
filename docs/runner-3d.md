@@ -1,5 +1,9 @@
 # RUNNIT · Runner-Grafik für iOS und Unreal Engine 5
 
+## V313 · Laufset aus dem Creator
+
+`node scripts/ue5/export.mjs /tmp/runnit-v313 --coaches --studio-head` erzeugt im leeren Zielordner sechs statische Modelle und vier animierte Replays. Die zwei neuen Dateien `SM_Runnit_Zak_Singlet.glb` und `SM_Runnit_Zoe_Singlet.glb` zeigen die editierbaren Figuren in neutraler Haltung mit eigenem Stoffatlas. Im Browser-Artefakt die zugehörigen Aufnahmen `coach-*-singlet.png` und `coach-*-shoulders.png` vergleichen. Die Exporte werden außerhalb des App-Pakets erzeugt.
+
 ## V307 · Anatomie im externen Vergleich
 
 `node scripts/ue5/export.mjs /tmp/runnit-v307 --coaches --studio-head` verwendet die beiden [Kopfausschnitte des Creators](athlete-models.md#bearbeitbare-figuren-ab-v305) für alle acht statischen und animierten Modelle. Das umfasst die neuen Strähnen, die Zöpfe und die angepasste Mimik. Ohne `--studio-head` bleibt der bisherige Vergleich mit der kompakten Wiedergabe verfügbar.

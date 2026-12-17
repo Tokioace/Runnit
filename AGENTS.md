@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V312
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V313
 
 ## Jetzt einsteigen
 
@@ -16,7 +16,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
-- V312 [Körperproportionen](docs/athlete-models.md#v312--körperproportionen) mit Vergleichen im [Laufset](docs/review/v312-race.webp) und [Hoodie](docs/review/v312-hoodie.webp). An den echten Browserbildern die Schulter des ärmellosen Sets und den Übergang zum Ellenbogen prüfen. Der Anspruch an realistische Gesichter und Körper bleibt offen.
+- V313 [Schultern und Unterarme](docs/athlete-models.md#v313--schulter-und-freier-unterarm), [Nahvergleich](docs/review/v313-shoulder.webp). Im Studio-Artefakt die neuen Bilder der ärmellosen Sets und die beiden zusätzlichen [3D-Exporte](docs/runner-3d.md) prüfen. Haut, Stoff und Falten bleiben stilisiert. Keine visuelle Freigabe allein aufgrund der Messwerte.
+- V312 `4555af56` [Körperproportionen](docs/athlete-models.md#v312--körperproportionen). Alle sechs GitHub-Prüfungen bestanden, einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49940791633). [Creator oben V311 und unten V312](docs/review/v312-creator.webp), acht GLB-Dateien in Blender geprüft.
 - V311 [Hals und Kapuze](docs/street-studio.md#v311--kragen-und-hals), [Vergleich](docs/review/v311-collar.webp). Sechs grüne Prüfungen für `f2d1bb54` inkl. [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49938603444). [Bildausfall und Wiederherstellung](docs/review/v311-recovery.webp) kontrolliert, acht GLB-Dateien in Blender geprüft.
 - V310 [Profilbilder bei einem Ladefehler](docs/street-qa.md#v310--porträt-bei-einem-ladefehler-erhalten). V309 `83b60bfc` mit sechs erfolgreichen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49935971668). [Porträts im Creator](docs/review/v309-app.webp) oben V308, unten V309. Die Augenbrauen und Kieferlinien sind verändert. Der Übergang zwischen Hals und Kapuze und die Haaransätze bleiben sichtbar künstlich. Die Fehlerprobe im Browser und die zugehörigen Aufnahmen aus V310 prüfen. Kein neuer Apple-Upload.
 - V309 [Mimik, Kiefer und Ladefehler](docs/athlete-models.md#v309--ausdruck-und-ausfallsicherheit). V308 `bb18a18e` mit sechs erfolgreichen GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49934624366). [Creator](docs/review/v308-app.webp) und [Galerie](docs/review/v308-app-gallery.webp) im Browser gesichtet. Die Abstände an Augen und Mund als Modellmaße behandeln. Als Nächstes die V309-Porträts in Chromium untersuchen und den Ausfall einer einzelnen Porträtdatei im regulären Kontoablauf prüfen. Geräteabnahme offen.

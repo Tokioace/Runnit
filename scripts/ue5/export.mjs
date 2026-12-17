@@ -48,12 +48,17 @@ try {
   })
   const runners=[['Track',initialLook],['Split',switchModel(initialLook,1)]]
   if(process.argv.includes('--coaches')||studioHead)runners.push(...Object.entries(coachLooks))
+  // Export the exact sleeveless look photographed by the account test.
+  // Give it a fresh garment atlas without changing the welcome or replay kit.
+  if(studioHead)for(const [name,look] of Object.entries(coachLooks)){
+    runners.push([name,{...look,top:1},'singlet'])
+  }
   const heads=studioHead?await Promise.all(['zak','zoe'].map(async (name,id)=>{
     const path=new URL('../../public/street/athletes/'+name+'-head.bin',import.meta.url)
     const head=headModel(new Uint8Array(await readFile(path)).buffer,id)
     return {head,mask:Buffer.from(portraitMask(head)).toString('base64')}
   })):[]
-  for(const [name,look] of runners){
+  for(const [name,look,variant] of runners){
     const {head,mask}=heads[look.model]??{}
     const base64=await page.evaluate(async ({look,mask})=>{
       const {paint,tiles}=await import('/studio/garments.ts')
@@ -75,6 +80,12 @@ try {
       return canvas.toDataURL('image/png').split(',')[1]
     },{look,mask})
     const atlas=Buffer.from(base64,'base64')
+    if(variant==='singlet'){
+      const glb=creatorGLB(creatorGeometry(look,'idle',head),atlas)
+      await writeFile(join(output,'SM_Runnit_'+name+'_Singlet.glb'),glb,{flag:'wx'})
+      console.log('Singlet',name,glb.length,'bytes')
+      continue
+    }
     const coach=Object.hasOwn(coachLooks,name)
     if(coach){
       const glb=creatorGLB(creatorGeometry(look,'welcome',head),atlas)

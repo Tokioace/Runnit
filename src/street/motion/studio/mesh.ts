@@ -187,9 +187,15 @@ export function relaxedArm(kit:Look,s:number){
     const lift=Math.min(1,Math.max(0,(145-y)/38));
     const bend=Math.max(0,115-y)/34;
     const cap=Math.exp(-((y-138)**2)/64);
-    return [reach-wrist*(femme?1.33:3.64+14*(size-1))*s+lift*s*1.55+wrist*.12*x,
+    // The positive side rests lower. Carry it forward through the
+    // elbow and leave space for the glove alongside the waistband.
+    const elbow=Math.exp(-((y-122)**2)/111);
+    const mid=Math.min(1,Math.max(0,(119-y)/18));
+    const balance=s>0?1.35*elbow-(femme?2.52:2.74)*mid*mid*(3-2*mid):0;
+    const forward=s>0?(femme?2.33:1.41)*Math.exp(-((y-114)**2)/60):0;
+    return [balance+reach-wrist*(femme?1.33:3.64+14*(size-1))*s+lift*s*1.55+wrist*.12*x,
       y-1.33*s+1.5*bend+cap*1.55,
-      z*(femme?.9:1)+cz-s*3.36*lift+bend*4.18+wrist*.14*z];
+      z*(femme?.9:1)+cz+(s>0?(femme?1.96:2.78):3.36)*lift+forward+bend*4.18+wrist*.14*z];
   };
 }
 
@@ -1291,9 +1297,19 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
     if(!jacket){
       const light:number[]=[];
       const start=vertexCount*stride;
+      const exposed=fittedHead&&(kit.top===1||kit.top===8);
       cut([[145.4,.11,.11],[144.3,4,4.2],[141,5.75,6.42],[137,6.61,7.23],[134,6.03,7],
         [131,5.04,5.93],[126,5.42,6.66],[121,4.98,5.4],[117,3.68,4.24],[114,4.01,4.35],
-        [109,4.28,4.74],[104,4.02,4.31],[94,2.66,3.21],[91,2.63,3.09]],skin,dermis,24,greet?38:28,([x,y,z],a)=>{
+        [109,4.28,4.74],[104,4.02,4.31],[94,2.66,3.21],[91,2.63,3.09]],skin,dermis,24,exposed?44:greet?38:28,([x,y,z],a)=>{
+          if(exposed&&y>134){
+            // Sample the exposed deltoid by angle so the crown rolls
+            // into the upper arm without a flat bevel at the shoulder.
+            const theta=(145.4-y)*Math.PI/(2*11.4);
+            const radius=Math.max(.016,Math.sin(theta)),rise=Math.cos(theta);
+            y=134+11.4*rise;
+            x=Math.sin(a)*radius*(6.03+1.66*rise)-s*rise**3*1.46;
+            z=Math.cos(a)*radius*(7+1.16*rise);
+          }
           const front=cos(a),side=sin(a)*s;
           const outer=Math.max(0,side),inner=Math.max(0,front);
           const visible=team?Math.max(0,Math.min(1,(sleeveEdge+5-y)/6)):1;
@@ -1322,7 +1338,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
           // Bake contact before the arm rotates. These terms follow the
           // mesh through the idle animation and any palette change.
           const wrist=.48*ridge(y-(greet?98:96),6.5);
-          const contact=.42*ridge(y-118+side*1.8,3.6)*Math.max(0,front+.68*side);
+          const contact=(exposed?.22:.42)*ridge(y-118+side*1.8,3.6)*Math.max(0,front+.68*side);
           const cuff=team?.38*ridge(y-sleeveEdge,5.7):0;
           light.push(Math.min(.6,contact+wrist+.61*channel+.21*flex+cuff),
             .35*ridge(y-124,27)*ridge(side-.22-.058*(y-124),.15)*inner+.43*tendon);
@@ -1332,11 +1348,12 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
           const elbow=ridge(y-117,36),bicep=ridge(y-125,79),lower=ridge(y-105,69);
           const bent=hoodie&&(s>0||greet);
           const peak=wave&&!femme?.17*ridge(y-123,40):0;
+          const taper=exposed&&s>0?1-.079*ridge(y-121,8)+.05*ridge(y-117,5):1;
           const width=femme?1+.32*elbow+.10*lower:
             1+.17*elbow-.11*bicep-.17*lower-(bent?.075:0)+peak;
           const depth=femme?1+.15*elbow-.12*bicep:
             1+.13*elbow-.24*bicep-.16*lower-(bent?.065:0)+peak;
-          return [(x*strength+r*sin(a))*width,y,(z*strength+r*front)*depth];
+          return [(x*strength+r*sin(a))*width*taper,y,(z*strength+r*front)*depth*taper];
         });
       for(let j=0,k=start;j<light.length;j+=2,k+=stride){
         vertices[k+7]=light[j];

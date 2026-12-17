@@ -597,7 +597,15 @@ try {
       await closet.waitFor({state:'hidden'})
       await category('Oberteil').click()
       await pressed('Street Hoodie')
+      // Inspect the editable shoulders in the live studio, independent
+      // of the fixed gallery model. Keep the existing look and undo stack.
+      await button('Singlet').click()
+      await pressed('Singlet')
+      await saveFrame('coach-'+name+'-singlet')
       await button('Nahaufnahme').click()
+      await saveFrame('coach-'+name+'-shoulders')
+      await button('Änderung rückgängig machen').click()
+      await pressed('Street Hoodie')
       await saveFrame('coach-'+name+'-top')
       await category('Gesicht').click()
       await saveFrame('coach-'+name+'-eyes')

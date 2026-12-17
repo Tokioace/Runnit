@@ -476,3 +476,38 @@ test('relaxed athlete joints follow the two reference skeletons without a step a
     assert.equal(fit([10,10,0],8)[1],(10-sole)*scale);
   }
 });
+
+test('sleeveless shoulders roll into the upper arm and both forearms rest at comparable depth',()=>{
+  for(const [model,base] of [coachLooks.Zak,coachLooks.Zoe].entries()){
+    for(const top of [1,8])for(const build of [0,1,2]){
+      const {vertices:v,indices}=tailor({...base,top,build},undefined,'idle',heads[model]);
+      const arms=[-1,1].map(side=>{
+        const heights=new Set();
+        const depth=Array.from({length:6},()=>[]);
+        for(let i=0;i<v.length;i+=12){
+          if(v[i+11]===56&&v[i]*side>10&&v[i+1]>130)heights.add(v[i+1]);
+        }
+        const crown=Math.max(...heights);
+        assert.ok([...heights].filter(y=>y>crown-2).length>=4);
+        // Intersect the actual skin triangles at six heights. Sampling
+        // equal vertex indices would miss the lower shoulder on one side.
+        for(let i=0;i<indices.length;i+=3){
+          const p=indices[i]*12;
+          if(v[p+11]!==56||v[p]*side<10)continue;
+          for(let j=0;j<3;j++){
+            const a=indices[i+j]*12,b=indices[i+(j+1)%3]*12;
+            const lo=v[a+1],hi=v[b+1];
+            for(let h=Math.max(103,Math.ceil(lo));h<hi&&h<=108;h++){
+              depth[h-103].push(v[a+2]+(v[b+2]-v[a+2])*(h-lo)/(hi-lo));
+            }
+          }
+        }
+        return depth.map(row=>{
+          assert.ok(row.length>=3);
+          return (Math.min(...row)+Math.max(...row))/2;
+        });
+      });
+      assert.ok(arms[0].every((z,i)=>Math.abs(z-arms[1][i])<1));
+    }
+  }
+});

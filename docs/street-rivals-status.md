@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V312 · Proportionen im Creator · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V313 · Schulter und Unterarm · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V312
+## Aktueller Prüfstand V313
+
+[Schulter und Unterarm](athlete-models.md#v313--schulter-und-freier-unterarm) für die frei kombinierbaren Figuren angepasst. 2.271 lokale Tests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess bestanden. TypeScript, Street-Build und Offline-Webvorbereitung erfolgreich. Die anschließend ergänzten Skripte für Browseraufnahmen und GLB-Export sind syntaktisch geprüft. Die Ausgabe im [Studio-Artefakt](runner-3d.md) prüfen.
+
+V312 `4555af56` mit sechs grünen GitHub-Prüfungen einschließlich CodeQL und [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49940791633). [Oben V311, unten V312](review/v312-creator.webp) mit beiden Modellen in der normalen Ansicht und der Begrüßung. Die Füße stehen weiterhin auf der Plattform. Acht GLBs in Blender 4.3.2 importiert, die vier Laufzyklen mit je 31 Posen geprüft. Keine iPhone-Abnahme oder TestFlight-Bereitstellung.
+
+### V312
 
 [Arme, Rumpf und Beine](athlete-models.md#v312--körperproportionen) beider editierbarer Figuren folgen den jeweiligen synthetischen Vorlagen. [Laufset](review/v312-race.webp) und [Hoodie](review/v312-hoodie.webp) im Modellvergleich. 126 Kombinationen aus beiden Figuren, drei Körperformen, drei kurzen Hosen und sieben Paar Schuhen geprüft. Lokal bestanden 2.270 Tests in 387 Dateien, 46 iOS-Projektprüfungen und zehn API-Tests im Prozess. TypeScript, Street-Build und Offline-Webvorbereitung erfolgreich. Armansätze am ärmellosen Shirt und Ellenbogen im Browser nachprüfen. Die Messwerte belegen keine Fotorealistik.
 

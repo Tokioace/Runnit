@@ -84,3 +84,16 @@ Alle Werte sind gerundete Modellzentimeter, auf 180 cm barfuß normiert. Das sin
 ### Nachprüfung
 
 `node tests/streetStudioGeometry.test.mjs` prüft die Bezugspunkte und den Übergang am Ellenbogen. `node scripts/athletes/sections.mjs` vergleicht zusätzlich die bekleideten Oberflächen der Standardfigur mit 30 Querschnitten am Arm und 42 am Bein. Für diese zweite Prüfung bleibt die feste Studioskala aus V307 erhalten. Die mittlere absolute Differenz von Breite und Tiefe am Arm sinkt bei Zak von 0,823 auf 0,372 und bei Zoe von 0,508 auf 0,413 Modellzentimeter. Am Bein sinkt sie von 0,523 auf 0,151 und von 0,424 auf 0,204. Abweichungen enthalten auch den Stoff und den Handschuh. Die beweglichen Replay-Körper und die Hautmaterialien sind weiterhin separat zu prüfen. Aus den Zahlen ergibt sich keine Fotorealismus-Abnahme.
+
+## V313 · Schulter und freier Unterarm
+
+[Gesamte Figur ab V311](review/v313-body.webp) · [Schulter im Vergleich zu V312](review/v313-shoulder.webp). Die Ansichten verwenden dieselbe Kamera und dieselbe Beleuchtung bei ruhender Figur. Der lokale Modellvergleich verwendet die Studio-Geometrie und Shader mit vereinfachter Nachbildung des Stoffatlas. Für die tatsächliche Oberfläche in der App zusätzlich die Chromium-Bilder heranziehen.
+
+Im Singlet und Court Jersey folgt die Oberseite des Deltamuskels einem gerundeten Bogen. Die oberen zwei Modellzentimeter enthalten vier Querschnitte pro Schulter. Die Tiefe des frei hängenden Arms rechts im Bild war unterhalb des Ellenbogens gegenüber dem anderen Arm stark versetzt. Der neue Verlauf gilt beim freien Arm auch unter den Ärmeln. Der aufgestützte Arm und die Begrüßungsgeste behalten ihre eigenen Bewegungsachsen.
+
+- Der Geometrietest schneidet beide Unterarme bei 103 bis 108 im lokalen Koordinatensystem. Die größte Tiefendifferenz der Querschnittsmitten sinkt für Zak von 4,60 auf 0,50, für Zoe von 5,41 auf 0,61 Modellzentimeter. Der Test umfasst beide ärmellosen Oberteile und alle drei Körperformen. Das ist der Unterschied zwischen den Armen derselben Figur.
+- Im Vergleich mit den Ausgangskörpern bei 180 cm liegen die mittleren Längen für Oberarm und Unterarm nun bei 26,75 und 27,21 für Zak sowie 26,55 und 23,92 für Zoe. Der Vergleich der Querschnittsgrößen des linken Bildarms mit der Vorlage in `node scripts/athletes/sections.mjs` verschlechtert sich geringfügig auf 0,386 und 0,424. Die Beine bleiben unverändert.
+- In einer separaten lokalen Geometrieprüfung blieben Hand und Hose rechts im Bild im Höhenbereich 55 bis 108 für die gesamte Ruhebewegung getrennt. Untersucht wurden zwei Modelle, zwei ärmellose Oberteile, drei Körperformen und acht Hosen. Andere Bewegungen und Schnitte müssen gesondert geprüft werden.
+- Die Browserprüfung probiert das Singlet im regulären Creator an, öffnet die Nahaufnahme und macht die Auswahl rückgängig. Sie behält die bisherigen Prüfungen des gespeicherten Looks bei. Die Bilder heißen `coach-{Zak,Zoe}-{singlet,shoulders}.png`.
+
+Die Lichtreflexe auf Schulter und Ellenbogen, die Handschuhe und die Hosenfalten bleiben sichtbar stilisiert. Diese Arbeit betrifft die anpassbaren Körper im Creator. Die fest gebackenen Laufmodelle im Replay haben eigene Oberflächen.
