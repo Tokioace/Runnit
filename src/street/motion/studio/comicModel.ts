@@ -29,7 +29,15 @@ export function comicModel(data:ArrayBuffer,id:0|1){
     indices[i]=index;
   }
   if(cursor!==bytes.length)throw Error('Trailing athlete data');
-  return {vertices:bytes.subarray(16,start),indices,visor};
+  // The exporter puts Zoe’s hoops (tag 8) immediately after the visor.
+  // Resolve the two cut points once, before either studio or replay draws.
+  let bare=visor;
+  while(bare<count&&bytes[16+14*indices[bare]+12]===8)bare+=3;
+  function firstIndex(withoutVisor:boolean,accessory?:number){
+    if(accessory===1)return bare;
+    return withoutVisor?visor:0;
+  }
+  return {vertices:bytes.subarray(16,start),indices,visor,firstIndex};
 }
 
 export function comicLens(id:0|1,portrait:boolean,aspect:number){

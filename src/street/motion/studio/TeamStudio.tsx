@@ -167,7 +167,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
         current.x=event.clientX;
         refresh.current?.();
       }}/>
-    {!active&&<Runner look={uncovered?{...look,accessory:id?4:1}:look} frame={cut} className="kit-model"/>}
+    {!active&&<Runner look={uncovered&&look.accessory===0?{...look,accessory:id?4:1}:look} frame={cut} className="kit-model"/>}
     {failed&&<button type="button" className="kit-glass kit-team-retry" onClick={()=>reload(n=>n+1)}>3D erneut laden</button>}
   </div>;
 });

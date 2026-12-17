@@ -92,3 +92,20 @@ test('malformed colour indices cannot select a team model',()=>{
     for(const value of [-1,6,'1',1.5,undefined])assert.equal(teamModel({...teamLook(0,false),[field]:value}),undefined)
   }
 })
+
+test('removing all accessories preserves Zoe’s team rig and the original 12 fields',()=>{
+  for(const id of [0,1]){
+    const team=teamLook(id,false)
+    for(const accessory of [0,1,2,3,4,5,6,-1,'1',null]){
+      const look={...team,accessory}
+      const supported=accessory===0||accessory===1||(id===1&&accessory===4)
+      assert.equal(teamModel(look),supported?id:undefined)
+      if(supported){
+        const saved=parseLook(JSON.parse(JSON.stringify(look)))
+        assert.deepEqual(saved,look)
+        assert.equal(teamModel(saved),id)
+        assert.equal(Object.keys(saved).length,12)
+      }
+    }
+  }
+})

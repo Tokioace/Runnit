@@ -26,6 +26,19 @@ for(const [id,name] of ['zak','zoe'].entries()){
     for(const style of variants)assert.deepEqual(style,new Set([6,7]))
     assert.ok(data.byteLength<2_000_000)
   })
+  test(name+' removes only the requested accessories from the same index buffer',()=>{
+    const {vertices,indices,visor,firstIndex}=comicModel(data,id)
+    assert.equal(firstIndex(false),0)
+    assert.equal(firstIndex(true),visor)
+    assert.equal(firstIndex(true,4),visor)
+    assert.equal(firstIndex(true,0),visor) // face inspection keeps the earrings
+    const start=firstIndex(true,1)
+    assert.equal(start%3,0)
+    assert.equal(start>visor,id===1)
+    for(let i=visor;i<indices.length;i++){
+      assert.equal(vertices[14*indices[i]+12]===8,i<start)
+    }
+  })
   test(name+' fits three wraparound lenses and mirrored arm tips',()=>{
     const {vertices:v}=comicModel(data,id)
     const points=new DataView(v.buffer,v.byteOffset,v.byteLength)

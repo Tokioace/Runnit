@@ -9,7 +9,7 @@ type Outfit={frame:ComicFrame;look:Look;width?:number;height?:number};
 export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSignal){
   const device=await athleteDevice(canvas,id,signal);
   if(!device)return;
-  const {gl,dispose,indices,visor,camera,target,design,closing,palette}=device;
+  const {gl,dispose,indices,firstIndex,camera,target,design,closing,palette}=device;
   return {
     dispose,
     draw(yaw:number,portrait:boolean,withoutVisor:boolean,time=0,style=0,outfit?:Outfit){
@@ -19,7 +19,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
       const width=Math.round(w*ratio),height=Math.round(h*ratio);
       if(canvas.width!==width)canvas.width=width;
       if(canvas.height!==height)canvas.height=height;
-      const aspect=width/height,skip=withoutVisor?visor:0;
+      const aspect=width/height,skip=firstIndex(withoutVisor,outfit?.look.accessory);
       const lens=outfit?teamLens(id,outfit.frame,aspect):comicLens(id,portrait,aspect);
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

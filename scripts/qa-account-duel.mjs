@@ -125,7 +125,7 @@ async function inspectTeamReplay(page,actor,distance,capture){
     assert.match(mid,/^matrix\(/)
     assert.equal(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
     const draws=await page.evaluate(()=>window.teamDraws)
-    assert.deepEqual(draws.at(-1),{accent:model?[254,68,163]:[0,220,255],fabric:[16,40,74],
+    assert.deepEqual(draws.at(-1),{offset:0,accent:model?[254,68,163]:[0,220,255],fabric:[16,40,74],
       skin:model?[223,147,93]:[88,42,38],hair:model?[16,85,121]:[230,232,237]})
     // Keep the 390px full screens for one compact review sheet.
     await capture('team-'+name)
@@ -196,6 +196,23 @@ async function inspectTeamReplay(page,actor,distance,capture){
     assert.equal(await time(theater).inputValue(),model===1?'0':split)
     assert.deepEqual(requests,['/street/athletes/'+name.toLowerCase()+'-comic.bin'])
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),outfit)
+    if(model===1){
+      // Re-open Zoe at the same position with the saved "Ohne" option.
+      // The live draw must skip all 51120 visor and 4032 hoop indices.
+      await theater.getByRole('button',{name:'Replay schließen'}).click()
+      await time(replay).waitFor()
+      const plain=JSON.stringify({...JSON.parse(outfit),accessory:1})
+      await page.evaluate(([key,value])=>{
+        window.teamDraws=[]
+        localStorage.setItem(key,value)
+      },[key,plain])
+      await page.emulateMedia({reducedMotion:'no-preference'})
+      await replay.getByRole('button',{name:'Replay vergrößern'}).click()
+      await theater.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor()
+      assert.deepEqual(await page.evaluate(()=>window.teamDraws.at(-1)),{...draws.at(-1),offset:4*(51120+4032)})
+      assert.equal(await time(theater).inputValue(),'0')
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),plain)
+    }
   }finally{
     page.off('request',monitor)
     await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,previous])
@@ -320,7 +337,7 @@ async function exerciseDuels(browser,root,output) {
                 const loc=this.getUniformLocation(program,name)
                 return loc&&Array.from(this.getUniform(program,loc),c=>Math.round(c*255))
               }
-              window.teamDraws.push({accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')})
+              window.teamDraws.push({offset:rest[1],accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')})
             }
             return result
           }

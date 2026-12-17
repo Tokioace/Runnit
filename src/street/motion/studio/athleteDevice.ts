@@ -10,7 +10,7 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
   if(!response.ok||signal.aborted)return;
   const bytes=await response.arrayBuffer();
   if(signal.aborted)return;
-  const {vertices,indices,visor}=comicModel(bytes,id);
+  const {vertices,indices,firstIndex}=comicModel(bytes,id);
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
   if(!gl)return;
   const program=gl.createProgram(),points=gl.createBuffer(),triangles=gl.createBuffer();
@@ -71,7 +71,7 @@ export async function athleteDevice(canvas:HTMLCanvasElement,id:0|1,signal:Abort
     }
     const closing=gl.getUniformLocation(program,'closing');
     gl.uniform1f(gl.getUniformLocation(program,'model'),id);
-    return {gl,dispose,indices,visor,camera,target,design,closing,palette,
+    return {gl,dispose,indices,firstIndex,camera,target,design,closing,palette,
       grip:weights?gl.getUniformLocation(program,'grip'):null,
       bones:weights?gl.getUniformLocation(program,'bones[0]'):null};
   }catch(error){dispose();throw error;}

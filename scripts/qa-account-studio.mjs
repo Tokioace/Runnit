@@ -814,7 +814,45 @@ try {
         assert.deepEqual(restored.skin,skinRGB)
         assert.deepEqual(restored.hair,hairRGB)
         assert.deepEqual(restored.accent,start.accent)
+        assert.equal(restored.offset,0)
         assert.ok(isDeepStrictEqual(await locker(),saved),'Reload changed saved team look')
+
+        await team.evaluate(el=>{window.colorTeamCanvas=el})
+        await category('Extras').click()
+        await team.press('ArrowLeft')
+        const angle=-.39-Math.PI/4
+        await checkAngle(angle)
+        // Zoe's packed mesh puts 4032 hoop indices directly after the visor.
+        const visor=mesh.readUInt32LE(12),both=visor+4032
+        const checkExtra=async (label,skip)=>{
+          await pressed(label)
+          await checkPalette(skinRGB,hairRGB,angle)
+          const draw=await page.evaluate(()=>window.teamDraw)
+          assert.equal(draw.count,start.count-skip)
+          assert.equal(draw.offset,4*skip)
+        }
+        await button('Kreolen').click()
+        await checkExtra('Kreolen',visor)
+        await saveFrame('team-Zoe-hoops')
+        await button('Ohne').click()
+        await checkExtra('Ohne',both)
+        await saveFrame('team-Zoe-plain')
+        await button('Änderung rückgängig machen').click()
+        await checkExtra('Kreolen',visor)
+        await button('Ohne').click()
+        await checkExtra('Ohne',both)
+        assert.ok(isDeepStrictEqual(await locker(),saved),'Accessory preview modified storage')
+        await button('Look speichern').click()
+        await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+        const plain=await locker()
+        assert.deepEqual(JSON.parse(plain[1]),{...entry.look,accessory:1})
+        const plainArt=JSON.parse(plain[2])
+        assert.deepEqual(plainArt.look,JSON.parse(plain[1]))
+        assert.ok(plainArt.head&&plainArt.head!==images.head,'Saved the old visor portrait')
+        await page.reload()
+        await team.waitFor({state:'visible'})
+        assert.equal(await page.evaluate(()=>window.teamDraw.offset),4*both)
+        assert.ok(isDeepStrictEqual(await locker(),plain),'Reload changed the unadorned look')
       }
     }
     assert.deepEqual(owner.user.user_metadata,original)

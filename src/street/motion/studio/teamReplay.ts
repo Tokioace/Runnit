@@ -5,9 +5,9 @@ import {teamStride,teamWeights} from './teamStride';
 export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,signal:AbortSignal,marks:SVGPathElement){
   const device=await athleteDevice(canvas,id,signal,teamWeights);
   if(!device)return;
-  const {gl,dispose,indices,visor,camera,target,bones}=device;
+  const {gl,dispose,indices,firstIndex,camera,target,bones}=device;
   if(signal.aborted||!bones){dispose();return;}
-  const skip=look.accessory===0?0:visor;
+  const skip=firstIndex(look.accessory!==0,look.accessory);
   const palette=new Float32Array(13*8);
   device.palette(look);
   gl.viewport(0,0,canvas.width,canvas.height);

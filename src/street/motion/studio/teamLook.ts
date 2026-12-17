@@ -15,6 +15,7 @@ export function teamModel(look:Look):0|1|undefined{
   const preset=teamLook(id,look.accessory!==0);
   // The cut determines the rig. All four palettes are independent.
   for(const key of Object.keys(preset) as (keyof Look)[]){
+    if(key==='accessory'&&look.accessory===1)continue;
     if(key==='accent'||key==='fabric'||key==='skin'||key==='tint'){
       if(!Number.isInteger(look[key])||!choices[key][look[key]])return;
     }else if(look[key]!==preset[key])return;

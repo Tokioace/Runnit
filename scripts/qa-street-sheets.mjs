@@ -35,6 +35,7 @@ try{
   await sheet('map',['map/map-classic-denied-390','map/map-classic-ready-390','map/map-retry-390','map/map-list-390'],260)
   await sheet('account',['account/account-profile','account/account-creator'],240)
   await sheet('team-colors',['studio/team-Zak-color','studio/team-Zoe-color'],390)
+  await sheet('team-extras',['studio/team-Zoe-hoops','studio/team-Zoe-plain'],300)
   await sheet('replay-start',['duel/60-peer-start-Zak','duel/60-start-Zoe'],320)
   await sheet('replay-drive',['duel/60-peer-drive-Zak','duel/60-drive-Zoe'],320)
   await sheet('replay-line',['duel/60-peer-line-Zak','duel/60-line-Zoe'],320)
