@@ -1,0 +1,287 @@
+-- Disposable PostGIS only. Run in full-schema after test_rival_contacts.sql.
+\set ON_ERROR_STOP on
+BEGIN ISOLATION LEVEL READ COMMITTED;
+DO $guard$
+BEGIN
+ IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
+ OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
+ OR EXISTS(SELECT FROM auth.users) OR EXISTS(SELECT FROM public.users)
+ OR EXISTS(SELECT FROM auth.sessions) OR EXISTS(SELECT FROM public.duels)
+ OR EXISTS(SELECT FROM public.duel_results) OR EXISTS(SELECT FROM public.archived_personal_duel_times)
+ THEN RAISE EXCEPTION 'Fresh isolated schema required'; END IF;
+END
+$guard$;
+\ir rival_contacts.sql
+\ir duel_replay.sql
+
+DO $acl$
+DECLARE role_name text; tbl regclass;
+ rpc regprocedure:='public.duel_replay(uuid,uuid,text,jsonb)'::regprocedure;
+BEGIN
+ FOREACH tbl IN ARRAY ARRAY['runnit_private.duel_replays'::regclass,'runnit_private.duel_replay_sweep'::regclass] LOOP
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=tbl)
+  OR EXISTS(SELECT FROM pg_policy WHERE polrelid=tbl)
+  OR EXISTS(SELECT FROM pg_publication_tables WHERE tablename IN ('duel_replays','duel_replay_sweep'))
+  THEN RAISE EXCEPTION 'Replay data exposed'; END IF;
+  FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+   IF has_table_privilege(role_name,tbl,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+   OR has_function_privilege(role_name,'runnit_private.cleanup_duel_replays(integer)','EXECUTE')
+   OR has_function_privilege(role_name,'runnit_private.stop_duel_replays()','EXECUTE')
+   OR has_function_privilege(role_name,'runnit_private.valid_duel_replay(jsonb,integer,integer)','EXECUTE')
+   OR has_function_privilege(role_name,rpc,'EXECUTE')<>(role_name='authenticated')
+   THEN RAISE EXCEPTION 'Unexpected replay privilege for %',role_name; END IF;
+  END LOOP;
+ END LOOP;
+ IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=rpc AND prosecdef AND 'search_path=pg_catalog'=ANY(proconfig))
+ THEN RAISE EXCEPTION 'Unpinned RPC'; END IF;
+END
+$acl$;
+
+-- Exactly the local SprintGhost point bound. One more valid intermediate
+-- sample must fail even when all relative times and positions are legal.
+DO $bounds$
+DECLARE body jsonb;
+BEGIN
+ SELECT jsonb_build_object('timeMs',3001,'points',jsonb_agg(jsonb_build_object(
+  'ms',i,'m',CASE WHEN i=3001 THEN 50 ELSE 0 END) ORDER BY i)) INTO body FROM generate_series(0,3001) AS i;
+ IF NOT runnit_private.valid_duel_replay(body,50,3001) THEN RAISE EXCEPTION 'Maximum trace denied'; END IF;
+ SELECT jsonb_build_object('timeMs',3002,'points',jsonb_agg(jsonb_build_object(
+  'ms',i,'m',CASE WHEN i=3002 THEN 50 ELSE 0 END) ORDER BY i)) INTO body FROM generate_series(0,3002) AS i;
+ IF runnit_private.valid_duel_replay(body,50,3002) THEN RAISE EXCEPTION 'Oversize trace accepted'; END IF;
+END
+$bounds$;
+
+INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
+ ('00000000-0000-4000-8000-000000000091','replay-a@example.invalid','{"display_name":"NeonPilot"}'),
+ ('00000000-0000-4000-8000-000000000092','replay-b@example.invalid','{"display_name":"BlueRush"}'),
+ ('00000000-0000-4000-8000-000000000093','replay-c@example.invalid','{"display_name":"Outsider"}');
+INSERT INTO auth.sessions VALUES
+ ('10000000-0000-4000-8000-000000000091','00000000-0000-4000-8000-000000000091',NULL),
+ ('10000000-0000-4000-8000-000000000092','00000000-0000-4000-8000-000000000092',NULL),
+ ('10000000-0000-4000-8000-000000000093','00000000-0000-4000-8000-000000000093',NULL),
+ ('10000000-0000-4000-8000-000000000094','00000000-0000-4000-8000-000000000091',NULL);
+ALTER TABLE public.duels DISABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duels(id,host_user_id,challenger_user_id,location,max_distance_km,
+ target_distance_m,status,created_at,expires_at,matched_at,start_at,host_ready,challenger_ready)
+ SELECT ('20000000-0000-4000-8000-0000000000'||v.suffix)::uuid,
+ '00000000-0000-4000-8000-000000000091','00000000-0000-4000-8000-000000000092',
+ 'SRID=4326;POINT(0 0)',1,v.distance,v.status,now()-interval '24 minutes',now()+interval '36 minutes',
+ now()-interval '23 minutes',now()-v.age,true,true
+ FROM (VALUES (91,100,'completed',interval '50 seconds'),(92,60,'completed',interval '3 minutes'),
+ (93,50,'completed',interval '4 minutes'),(94,75,'completed',interval '5 minutes'),
+ (95,100,'completed',interval '6 minutes'),(96,100,'abandoned',interval '7 minutes'),
+ (97,100,'completed',interval '12 minutes'),(98,100,'completed',interval '8 minutes'),
+ (99,100,'completed',interval '9 minutes')) v(suffix,distance,status,age);
+ALTER TABLE public.duels ENABLE TRIGGER runnit_duel_lifecycle_guard;
+INSERT INTO public.duel_results(duel_id,user_id,time_ms,distance_m,created_at)
+ SELECT d.id,v.runner,v.ms,d.target_distance_m+1,d.start_at+v.ms*interval '1 millisecond'
+ FROM public.duels d CROSS JOIN LATERAL (VALUES (d.host_user_id,10000),(d.challenger_user_id,11000)) v(runner,ms)
+ WHERE d.id<>'20000000-0000-4000-8000-000000000095' OR v.runner=d.host_user_id;
+
+SET LOCAL test.a='00000000-0000-4000-8000-000000000091';
+SET LOCAL test.b='00000000-0000-4000-8000-000000000092';
+SET LOCAL test.d='20000000-0000-4000-8000-000000000091';
+SET LOCAL test.closed='{"state":"closed","mine":null,"peer":null}';
+SET LOCAL test.available='{"state":"available","mine":null,"peer":null}';
+SET LOCAL test.waiting='{"state":"waiting","mine":null,"peer":null}';
+SET LOCAL test.ready='{"state":"ready","mine":null,"peer":null}';
+SET LOCAL test.run_a='{"timeMs":10000,"points":[{"ms":0,"m":0},{"ms":2500,"m":23.5},{"ms":5000,"m":48},{"ms":7500,"m":75},{"ms":10000,"m":100}]}';
+SET LOCAL test.run_b='{"timeMs":11000,"points":[{"ms":0,"m":0},{"ms":3000,"m":25},{"ms":5500,"m":50},{"ms":8200,"m":76},{"ms":11000,"m":100}]}';
+
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000091';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
+DO $preflight$
+DECLARE a uuid:=auth.uid(); d uuid:=current_setting('test.d')::uuid; closed jsonb:=current_setting('test.closed')::jsonb;
+BEGIN
+ IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Stored data without a cleanup worker'; END IF;
+ BEGIN
+  PERFORM public.duel_replay(current_setting('test.b')::uuid,d,'status',NULL);
+  RAISE EXCEPTION 'Impersonation allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ BEGIN
+  PERFORM public.duel_replay(a,d,'status',NULL);
+  RAISE EXCEPTION 'Wrong session accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$preflight$;
+RESET ROLE;
+SELECT runnit_private.cleanup_duel_replays();
+SET LOCAL ROLE authenticated;
+SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
+DO $invalid$
+DECLARE a uuid:=auth.uid(); d uuid:=current_setting('test.d')::uuid;
+ closed jsonb:=current_setting('test.closed')::jsonb; body jsonb:=current_setting('test.run_a')::jsonb;
+ bad jsonb; suffix integer;
+BEGIN
+ FOREACH suffix IN ARRAY ARRAY[92,94,95,96,97] LOOP
+  IF public.duel_replay(a,('20000000-0000-4000-8000-0000000000'||suffix)::uuid,'status',NULL)
+   IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Unsupported, historical or incomplete pair %',suffix; END IF;
+ END LOOP;
+ IF public.duel_replay(a,d,'take',body) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'share',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(a,d,'unknown',NULL) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Invalid action accepted'; END IF;
+ FOREACH bad IN ARRAY ARRAY[
+  'null'::jsonb,'[]'::jsonb,'{}'::jsonb,body||'{"latitude":0}'::jsonb,
+  body||'{"timeMs":10001}'::jsonb,body||'{"points":[{"ms":0,"m":0},{"ms":10000,"m":100}]}'::jsonb,
+  jsonb_set(body,'{points,1,longitude}','12'),jsonb_set(body,'{points,1,ms}','"2500"'),
+  jsonb_set(body,'{points,1,ms}','2500.5'),jsonb_set(body,'{points,1,ms}','3001'),
+  jsonb_set(body,'{points,2,ms}','2500'),jsonb_set(body,'{points,2,m}','100'),
+  jsonb_set(body,'{points,2,m}','-0.1'),jsonb_set(body,'{points,0,m}','1'),
+  jsonb_set(body,'{points,4,m}','101'),jsonb_set(body,'{points,4,ms}','9999'),
+  jsonb_set(body,'{points,1}','null'),jsonb_set(body,'{points,1,m}','null'),
+  current_setting('test.run_b')::jsonb
+ ] LOOP
+  IF public.duel_replay(a,d,'share',bad) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Invalid trace accepted'; END IF;
+ END LOOP;
+ IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM current_setting('test.available')::jsonb
+ THEN RAISE EXCEPTION 'Malformed request wrote state'; END IF;
+END
+$invalid$;
+
+-- Two independent decisions with no contact row. The first response is
+-- treated as lost. A read recovers it, never substituting a new trace.
+DO $pair$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid:=current_setting('test.d')::uuid;
+ ra jsonb:=current_setting('test.run_a')::jsonb; rb jsonb:=current_setting('test.run_b')::jsonb;
+ waiting jsonb:=current_setting('test.waiting')::jsonb; ready jsonb:=current_setting('test.ready')::jsonb;
+ closed jsonb:=current_setting('test.closed')::jsonb; expected jsonb;
+BEGIN
+ IF public.duel_replay(a,d,'share',ra) IS DISTINCT FROM waiting THEN RAISE EXCEPTION 'First consent'; END IF;
+ IF public.duel_replay(a,d,'status',NULL) IS DISTINCT FROM waiting
+ OR public.duel_replay(a,d,'share',ra) IS DISTINCT FROM waiting
+ OR public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM waiting
+ OR public.duel_replay(a,d,'share',jsonb_set(ra,'{points,1,m}','24')) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Incomplete consent or replay overwritten'; END IF;
+ PERFORM set_config('test.actor',b::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ IF public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM current_setting('test.available')::jsonb
+ THEN RAISE EXCEPTION 'One-sided disclosure'; END IF;
+ IF public.duel_replay(b,d,'share',rb) IS DISTINCT FROM ready THEN RAISE EXCEPTION 'Second consent'; END IF;
+ expected:=jsonb_build_object('state','ready','mine',rb,'peer',ra);
+ IF public.duel_replay(b,d,'status',NULL) IS DISTINCT FROM ready
+ OR public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM expected
+ OR public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM expected
+ THEN RAISE EXCEPTION 'Second runner cannot recover an identical response'; END IF;
+ PERFORM set_config('test.actor','00000000-0000-4000-8000-000000000093',true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000093',true);
+ IF public.duel_replay(auth.uid(),d,'take',NULL) IS DISTINCT FROM closed
+ OR public.duel_replay(auth.uid(),d,'revoke',NULL) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Third party could access the exchange'; END IF;
+ PERFORM set_config('test.actor',a::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000094',true);
+ IF public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Replaced session read'; END IF;
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000091',true);
+ IF public.duel_replay(a,d,'take',NULL) IS DISTINCT FROM jsonb_build_object('state','ready','mine',ra,'peer',rb)
+ THEN RAISE EXCEPTION 'First runner did not get original pair'; END IF;
+ IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Revocation'; END IF;
+ IF public.duel_replay(a,d,'share',ra) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Late upload revived consent'; END IF;
+ PERFORM set_config('test.actor',b::text,true);
+ PERFORM set_config('test.session','10000000-0000-4000-8000-000000000092',true);
+ IF public.duel_replay(b,d,'take',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Peer read after revoke'; END IF;
+END
+$pair$;
+RESET ROLE;
+DO $erase$
+BEGIN
+ IF (SELECT count(*) FROM runnit_private.duel_replays)<>1
+ OR EXISTS(SELECT FROM runnit_private.duel_replays WHERE run_lo IS NOT NULL OR run_hi IS NOT NULL
+          OR tag_lo IS NOT NULL OR tag_hi IS NOT NULL)
+ OR EXISTS(SELECT FROM runnit_private.rival_contacts)
+ THEN RAISE EXCEPTION 'Revocation retained samples, or sharing created a contact'; END IF;
+END
+$erase$;
+
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000091';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000091';
+SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
+DO $modern$
+DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; d uuid; m integer; body jsonb;
+ waiting jsonb:=current_setting('test.waiting')::jsonb; closed jsonb:=current_setting('test.closed')::jsonb;
+BEGIN
+ -- A plateau and a reversal are valid. A confirming fix may overshoot.
+ FOREACH m IN ARRAY ARRAY[60,50] LOOP
+  d:=CASE WHEN m=60 THEN '20000000-0000-4000-8000-000000000092'::uuid
+                    ELSE '20000000-0000-4000-8000-000000000093'::uuid END;
+  body:='{"timeMs":10000,"points":[{"ms":0,"m":0},{"ms":2500,"m":18},{"ms":5000,"m":18},{"ms":7500,"m":16},{"ms":10000,"m":50}]}';
+  IF public.duel_replay(a,d,'share',jsonb_set(body,'{points,4,m}',to_jsonb(m))) IS DISTINCT FROM waiting
+  THEN RAISE EXCEPTION 'Valid trace rejected for %',m; END IF;
+ END LOOP;
+ d:='20000000-0000-4000-8000-000000000098';
+ IF public.duel_replay(a,d,'revoke',NULL) IS DISTINCT FROM closed THEN RAISE EXCEPTION 'Early revoke'; END IF;
+ IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM closed
+ THEN RAISE EXCEPTION 'Out-of-order consent'; END IF;
+ d:='20000000-0000-4000-8000-000000000099';
+ IF public.duel_replay(a,d,'share',current_setting('test.run_a')::jsonb) IS DISTINCT FROM waiting
+ THEN RAISE EXCEPTION 'Expected waiting session'; END IF;
+END
+$modern$;
+RESET ROLE;
+SAVEPOINT erase_profile;
+DELETE FROM auth.users WHERE id=current_setting('test.b')::uuid;
+DO $erasure$
+BEGIN
+ IF EXISTS(SELECT FROM runnit_private.duel_replays) THEN RAISE EXCEPTION 'Deleted account retained replay'; END IF;
+END
+$erasure$;
+ROLLBACK TO erase_profile;
+-- Use an auth deletion, not a client flag, to invalidate the first consent.
+DELETE FROM auth.sessions WHERE id='10000000-0000-4000-8000-000000000091';
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000092';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000092';
+DO $stale$
+BEGIN
+ IF public.duel_replay(auth.uid(),'20000000-0000-4000-8000-000000000099','share',current_setting('test.run_b')::jsonb)
+ IS DISTINCT FROM current_setting('test.closed')::jsonb
+ THEN RAISE EXCEPTION 'Peer authenticated against a revoked session'; END IF;
+END
+$stale$;
+RESET ROLE;
+DO $session$
+BEGIN
+ IF EXISTS(SELECT FROM runnit_private.duel_replays WHERE duel_id='20000000-0000-4000-8000-000000000099'
+   AND (run_lo IS NOT NULL OR run_hi IS NOT NULL)) THEN RAISE EXCEPTION 'Stale session data retained'; END IF;
+END
+$session$;
+-- Stop before any contact request. Both pending traces must be purged by
+-- the trigger, without depending on another RPC, even after an unblock.
+SET LOCAL ROLE authenticated;
+DO $block$
+DECLARE a uuid:=current_setting('test.a')::uuid; b uuid:=auth.uid(); v uuid;
+BEGIN
+ v:=(public.rival_contacts(b,'block',a,NULL)#>>'{contacts,0,version}')::uuid;
+ IF v IS NULL THEN RAISE EXCEPTION 'Stop not applied'; END IF;
+ IF public.rival_contacts(b,'unblock',a,v)->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Unblock'; END IF;
+END
+$block$;
+RESET ROLE;
+DO $purged$
+BEGIN
+ IF EXISTS(SELECT FROM runnit_private.duel_replays WHERE run_lo IS NOT NULL OR run_hi IS NOT NULL
+           OR tag_lo IS NOT NULL OR tag_hi IS NOT NULL)
+ THEN RAISE EXCEPTION 'Contact stop retained replay'; END IF;
+END
+$purged$;
+
+-- Simulate old receipts on the isolated DB. No clock override in the RPC.
+UPDATE runnit_private.duel_replays SET expires_at=clock_timestamp()-interval '1 second';
+DO $cleanup$
+BEGIN
+ BEGIN
+  PERFORM runnit_private.cleanup_duel_replays(501);
+  RAISE EXCEPTION 'Unbounded cleanup permitted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ IF runnit_private.cleanup_duel_replays(2)<>2 THEN RAISE EXCEPTION 'Batch limit'; END IF;
+ IF runnit_private.cleanup_duel_replays()<>3 THEN RAISE EXCEPTION 'Remaining receipts'; END IF;
+ IF EXISTS(SELECT FROM runnit_private.duel_replays)
+ OR (SELECT count(*) FROM public.duels)<>9 OR (SELECT count(*) FROM public.duel_results)<>17
+ OR EXISTS(SELECT FROM public.duel_results WHERE metrics_json IS NOT NULL)
+ THEN RAISE EXCEPTION 'Cleanup failed or changed race evidence'; END IF;
+END
+$cleanup$;
+ROLLBACK;

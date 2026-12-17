@@ -41,3 +41,20 @@
 @media(max-width:355px){
   .dark .st-theater .st-clock[data-pair=true] span {font-size:.34em}
 }
+
+/* One continuous arena. Join the skyline and the track at the top
+   edge of the blue surface (71% down intro-arena), above both shoes. */
+.dark .st-timeline .st-lane[data-pair] .st-stadium {
+  background:none;
+}
+.dark .st-lane[data-pair] .st-stadium::before,
+.dark .st-lane[data-pair] .st-stadium::after {
+  content:"";position:absolute;inset-inline:0;
+  background-image:url('/street/intro-arena.webp');background-repeat:no-repeat;
+}
+.dark .st-lane[data-pair] .st-stadium::before {
+  inset-block:0 64%;background-size:100% 248%;background-position:center 51.4%;
+}
+.dark .st-lane[data-pair] .st-stadium::after {
+  inset-block:calc(36% - 1px) 0;background-size:100% 345%;background-position:center bottom;
+}

@@ -1,9 +1,12 @@
 // Recovered 1v1 on the normal entry. Intercept all HTTP and WebSocket traffic.
 // Use a synthetic PostgREST peer and server clock, not the Street preview API.
 import { duelComparison, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+import { decodeGhost } from '../src/lib/sprintGhost.ts'
+import { atTime } from '../src/street/geometry.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -475,6 +478,124 @@ async function inspectDuelCard(page,result,time,distance,capture){
   assert.equal(await page.evaluate(()=>window.qaShares),0)
 }
 
+// Both runners finish their independent local replay checks before either
+// opens sharing. No stored traces, account metadata or consent on entry.
+function sharedDuelReplay(duel,results,output){
+  const clients=new Map(),runs=new Map(),done=Promise.withResolvers()
+  const opened=new Set(),verified=new Set(),available=new Set(),consent=new Set(),taken=new Set()
+  const distance=duel.target_distance_m
+  let revoking=false,closed=false
+  function rpc(actor,body){
+    assert.ok(opened.has(actor)&&verified.delete(actor)&&results.size===2&&duel.status==='completed')
+    const {p_action:action,p_run:run}=body
+    assert.equal(Object.keys(body).sort().join(','),'p_action,p_duel_id,p_run,p_user_id')
+    assert.ok(body.p_user_id===actor&&body.p_duel_id===duel.id)
+    assert.ok(['status','share','take','revoke'].includes(action))
+    if(action==='share'){
+      assert.ok(!closed&&consent.has(actor)&&!runs.has(actor))
+      const clean=decodeGhost(distance,run)
+      assert.ok(clean&&isDeepStrictEqual(run,clean)&&clean.timeMs===results.get(actor).time_ms)
+      assert.ok(clean.points.slice(0,-1).every(point=>point.m<distance))
+      runs.set(actor,clean)
+    }else assert.equal(run,null)
+    if(action==='revoke'){
+      assert.ok(actor===host&&revoking)
+      closed=true
+      runs.clear()
+    }
+    if(action==='take'){
+      assert.equal(runs.size,2)
+      taken.add(actor)
+      return {state:'ready',mine:runs.get(actor),peer:runs.get(actor===host?peer:host)}
+    }
+    const state=closed?'closed':!runs.has(actor)?'available':runs.size===1?'waiting':'ready'
+    if(state==='available')available.add(actor)
+    return {state,mine:null,peer:null}
+  }
+  const button=(page,name)=>page.getByRole('button',{name,exact:true})
+  const pair='.st-lane[data-pair=duel]'
+  async function inspect(actor){
+    const page=clients.get(actor)
+    await page.locator(pair).waitFor({timeout:15000})
+    assert.ok(taken.has(actor))
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await button(page,'Replay vergrößern').click()
+    const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
+    const lane=theater.locator(pair)
+    const clock=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+    const first=runs.get(host).timeMs,last=runs.get(peer).timeMs
+    assert.ok(first<last)
+    assert.equal(await clock.getAttribute('max'),String(last))
+    const sides=['own','rival'].map(side=>lane.locator('[data-side='+side+']'))
+    await Promise.all(sides.map(side=>side.locator('canvas[data-live=true]').waitFor({timeout:15000})))
+    // Check the same three timestamps from both perspectives against the
+    // uploaded observations, well past the visual launch interpolation.
+    for(const t of [first,last,Math.round(first*.55)]){
+      await clock.evaluate((input,t)=>{
+        input.valueAsNumber=t
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+        return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      },t)
+      assert.equal(Number(await clock.inputValue()),t)
+      const positions=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
+      const ids=actor===host?[host,peer]:[peer,host]
+      assert.ok(positions.every((m,i)=>Math.abs(m-atTime(runs.get(ids[i]).points,t))<.001))
+    }
+    if(actor===host){
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        for(const quality of [68,48,28]){
+          const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality})
+          const image=Buffer.from(data,'base64')
+          if(image.length<90000){
+            await writeFile(resolve(output,'../duel-pair.webp'),image)
+            break
+          }
+          assert.ok(quality>28,'Shared replay image exceeds review budget')
+        }
+      }finally{await cdp.detach()}
+    }
+    await button(theater,'Replay schließen').click()
+    await theater.waitFor({state:'hidden'})
+  }
+  async function compare(){
+    assert.equal(runs.size,0)
+    for(const actor of [host,peer]){
+      const page=clients.get(actor)
+      opened.add(actor)
+      await button(page,'Gemeinsames Replay').click()
+      const share=button(page,'Meine Spur freigeben')
+      await share.waitFor()
+      assert.ok(available.has(actor))
+      assert.equal(runs.size,consent.size)
+      assert.equal(await page.locator(pair).count(),0)
+      consent.add(actor)
+      await share.click()
+      await button(page,'Freigabe widerrufen').waitFor()
+      assert.ok(runs.has(actor))
+      if(actor===host)assert.equal(await page.locator(pair).count(),0)
+    }
+    await Promise.all([host,peer].map(inspect))
+    revoking=true
+    await button(clients.get(host),'Freigabe widerrufen').click()
+    for(const [id,page] of clients){
+      await page.getByText('Das gemeinsame Replay ist nicht verfügbar. Deine eigene Spur bleibt hier.',{exact:true})
+        .waitFor({timeout:15000})
+      await page.locator(pair).waitFor({state:'detached',timeout:15000})
+      assert.equal(await page.locator('[data-side=rival]').count(),0)
+      const local=page.locator('section.account-replay').getByRole('slider',{name:'Zeit im Replay'})
+      assert.equal(await local.getAttribute('max'),String(results.get(id).time_ms))
+    }
+    assert.ok(closed&&runs.size===0)
+    opened.clear()
+  }
+  return {opened,verified,rpc,join(actor,page){
+    clients.set(actor,page)
+    if(clients.size===2)done.resolve(compare())
+    return done.promise
+  }}
+}
+
 if(import.meta.main){
   const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
   const [dist, output] = process.argv.slice(2)
@@ -503,6 +624,7 @@ async function exerciseDuels(browser,root,output) {
     const names = {[host]:'AeroPilot',[peer]:'NeonRush'}
     const duel = {id:'20000000-0000-4000-8000-000000000001',host_user_id:host,challenger_user_id:peer,
       status:'matched',target_distance_m:distance,host_ready:false,challenger_ready:!paired,start_at:null}
+    const shared=paired60&&replayKit&&accepted&&!gaps?sharedDuelReplay(duel,results,output):null
     async function participant(actor) {
       const touch=replayKit&&actor===peer
       const page = await browser.newPage({hasTouch:touch,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
@@ -623,7 +745,8 @@ async function exerciseDuels(browser,root,output) {
           if (req.method()==='GET') {
             if (paired && path==='/auth/v1/user') {
               if(duel.status!=='completed')failures.push('Premature contact lookup')
-              reads.push('auth')
+              if(!planning&&shared?.opened.has(actor))shared.verified.add(actor)
+              else reads.push('auth')
               return route.fulfill({json:user})
             }
             if (path==='/rest/v1/duels') {
@@ -641,6 +764,16 @@ async function exerciseDuels(browser,root,output) {
             if (path==='/rest/v1/users') return route.fulfill({json:[host,peer].map(id=>({id,username:names[id]}))})
           }
           if (req.method()==='POST') {
+            if(shared&&path==='/rest/v1/rpc/duel_replay'){
+              try{
+                assert.equal(url.search,'')
+                const json=shared.rpc(actor,req.postDataJSON())
+                return route.fulfill({json,headers:{'cache-control':'no-store'}})
+              }catch{
+                failures.push('Unexpected shared replay request')
+                return route.abort()
+              }
+            }
             if(ranking && path==='/rest/v1/rpc/list_beta_runnit_records'){
               const args=req.postDataJSON()
               if(args.p_limit!==100 || args.p_distance_m!==60 || args.p_metric!=='times' ||
@@ -868,6 +1001,7 @@ async function exerciseDuels(browser,root,output) {
                 [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
                   {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]}])
               if(replayKit)await inspectTeamReplay(page,actor,distance,capture)
+              if(shared)await shared.join(actor,page)
             }
             const report=await download(page,finish.getByRole('button',{name:/Diagnose exportieren/i}))
             assert.equal(report.name,'runnit-duel-run-'+distance+'m.json')

@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V354 · Laufhände und Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V355 · Gemeinsames 1v1-Replay in der Offline-Probe · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V354
+## Aktueller Prüfstand V355
+
+[1v1 mit zwei unabhängigen Verläufen](street-qa.md#v355--gemeinsames-1v1-replay-im-isolierten-test) und gemeinsamer Boden unter beiden Läufern. Der [SQL-Kandidat](duel-replay.md) ist noch nicht installiert. 2.419 lokale Tests in 396 Dateien, beide Web-Builds, TypeScript, 46 iOS-Projektprüfungen und zehn paketierte API-Tests bestanden. Separat die Chromium-Probe und die SQL-Prüfung im frischen CI-Schema auswerten.
+
+### V354
+
+Sechs erfolgreiche Prüfungen bei `4de8c7f7` einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/50019069592), keine offenen Prüfdiskussionen beim Abgleich. [Zwei Ghost-Bahnen](review/v354-ghost.webp) nach der neuen Bestzeit geprüft.
 
 [Offene Laufhände](street-studio.md#v354--offene-hände-im-armschwung) mit gerade geführten Zeigefingern und [Ghost-Replay auf zwei Bahnen](street-qa.md#v354--zwei-bahnen-im-ghost-replay) im regulären Konto. Die Dauer folgt der späteren Zielzeit. Der Browsernachweis beider Modelle im gemeinsamen Replay steht aus. Der 1v1-Abschluss bekommt noch keine gegnerische Spur.
 

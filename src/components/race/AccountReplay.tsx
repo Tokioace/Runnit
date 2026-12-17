@@ -15,7 +15,7 @@ type Props = {
   ghost?: SprintGhost;
 };
 
-// The confirmed run owns the timeline. The optional local Ghost is only a comparison.
+// The confirmed run owns the timeline. A peer or Ghost supplies only the comparison lane.
 export default function AccountReplay({userId, distance, ms, mode, run, ghost}: Props) {
   const trace = useMemo(() => decodeGhost(distance, run), [distance, run]);
   if (!trace || trace.timeMs !== ms) return null;
@@ -23,7 +23,7 @@ export default function AccountReplay({userId, distance, ms, mode, run, ghost}: 
   return <section className="account-replay" aria-label="Rennwiederholung">
     <Suspense fallback={<p role="status">Wiedergabe lädt …</p>}>
       <SprintReplay userId={userId} distance={distance} ms={ms} mode={mode} points={trace.points}
-        ghost={mode === 'ghost' ? ghost : undefined}/>
+        ghost={mode === 'solo' ? undefined : ghost}/>
     </Suspense>
   </section>;
 }
