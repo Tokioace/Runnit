@@ -379,3 +379,13 @@ Wer sofort auf Play oder Start tippt, konnte einen Teil des Tiefstarts verpassen
 Die Frist beginnt mit dem Abspielwunsch und beträgt 800 ms. Ein Tempowechsel verlängert sie nicht. Beim ersten Bild nach Ablauf der Frist startet die Ersatzfigur direkt bei null, sofern die Teamfigur immer noch fehlt. Späteres Laden dreht die Uhr nicht zurück. Ein bestätigter Grafikverlust oder reduzierte Bewegung überspringt den verbleibenden Vorlauf weiterhin unmittelbar. Sprünge in den laufenden Sprint warten nicht. Eine Pause bleibt auch dann bestehen, wenn die Teamfigur inzwischen eintrifft.
 
 Die Uhrentests decken den verzögerten ersten Bildaufbau, Zeitüberschreitung, späte Rückkehr, Hintergrundwechsel, Unterbrechungen und direkte Sprünge ab. In der Browserprobe wird der Abruf des Zoe-Modells verzögert und beim Laden pausiert. Die Abnahme mit schwankender Geräteauslastung und VoiceOver bleibt offen.
+
+## V342 · Kniestreckung beim Antritt
+
+[Abdruck bei 1,69 m](review/v342-stance.webp). Links V341, rechts V342 mit identischer Perspektive, Strecke und Kleidung. Lokale Darstellung der App-Modelle mit dem Replay-Shader auf einer vereinfachten Bahn. Die erste Landung und der zweite Abdruck wurden ebenfalls verglichen.
+
+Der Vorfuß setzte zu weit vor der Hüfte auf. Beim ersten Abheben blieb das Knie gebeugt und streckte sich erst deutlich in der Luft. Die ersten Schritte haben nun weniger Vorgriff und mehr Zeit für das Abrollen. Die Berechnung verwendet für die gesamte Stützphase den zugehörigen Landepunkt. Ab einer Landung bei 14 m ist die Korrektur ausgeblendet. Das Startsignal, die Zeitachse und die gemessenen Strecken bleiben erhalten.
+
+In der Modellprobe in 2-mm-Schritten lag der letzte Kontakt der ersten Stützphase bei rund 1,71 m. Der Winkel zwischen Oberschenkel und Unterschenkel stieg dort von rund 120° auf 156° bei Zak und Zoe. Zwei zusätzliche Tests beobachten die ersten beiden Stützphasen beider Figuren anhand der tatsächlichen Sohle und der Gelenkpositionen. Beide Tests schlugen in V341 fehl. In V342 bestanden alle 21 Prüfungen in teamStride.test.mjs einschließlich der bisherigen Grenzen für das Rutschen der Sohle.
+
+Die separate Prüfung von je 3.215 Posen fand keine Überschneidung der Hand- und Unterarmflächen mit Trikot oder Shorts. Die Stichprobe umfasst die Startpositionen und Abschnitte bei 0–4, 10–14, 42–46 und 96–100 m. Diese Modellwerte liefern keine Aussage über die Lauftechnik einer Person.

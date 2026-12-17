@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V341 · Tiefstart beim ersten Laden · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V342 · Abdruck in den ersten Schritten · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V341
+## Aktueller Prüfstand V342
+
+[Kniestreckung beim Antritt](street-studio.md#v342--kniestreckung-beim-antritt). [Modellvergleich bei 1,69 m](review/v342-stance.webp). 2.360 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprobe enthält eine weitere Aufnahme bei 1,7 m. Die signierte Geräteprüfung steht aus.
+
+### V341
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49988797985) bestanden. Die Pause blieb beim Laden und nach Erscheinen der Startpose erhalten. Den Status für Screenreader im DOM geprüft. Das spätere Bild bei 0,6 m mit V340 verglichen. Die Zeiten der synthetischen Läufe variieren.
 
 [Tiefstart beim ersten Laden](street-studio.md#v341--tiefstart-beim-ersten-laden). Die Darstellung wartet vor dem Abspielen des Tiefstarts bis zum ersten Bild der Teamfigur, höchstens 800 ms bei laufender Bildausgabe. 2.358 lokale Tests in 393 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die neue Browserprüfung hält die Modellantwort absichtlich zurück. Auf dem iPhone sind die Ladezeit und VoiceOver noch zu prüfen.
 

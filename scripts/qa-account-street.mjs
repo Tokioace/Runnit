@@ -245,6 +245,11 @@ async function inspectSavedSolo(page,readSaved){
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
   })
   await captureGhost(page,'ghost-100m')
+  // Inspect the first loaded step just before the shoe leaves the lane.
+  for(let i=0;i<11;i++)await lane.press('ArrowRight')
+  assert.equal(await lane.inputValue(),'1.7')
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  await captureGhost(page,'ghost-push')
   await dialog.locator('.st-cuts button').last().tap()
   assert.equal(Number(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue()),ms)
   assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'100')

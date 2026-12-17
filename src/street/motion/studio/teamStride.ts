@@ -162,18 +162,23 @@ function stance(id:0|1,phase:number,meters:number,side:number,origin:V,rise:numb
   const rig=rigs[id];
   const cycle=phase+(side===1?0:.5);
   const t=cycle-Math.floor(cycle+.16);
-  const weight=ease(-.092,-.002,t)*(1-ease(.19,.315,t))*ease(.91,1.14,meters);
+  const approach=.036*ease(8,1,meters);
+  const weight=ease(-.092-approach,-.002,t)*(1-ease(.19,.315,t))*ease(.78,1.11,meters);
   const thighRoll=-.058*side;
   const calfRoll=side*(-.078+.2*ease(38,107,leg.shin));
   if(!weight)return {...leg,thighRoll,calfRoll};
-  const travel=meters-landing(phase-t);
+  // A short acceleration step needs a shorter reach and a longer
+  // heel roll. Sample them at touchdown so the anchor stays fixed.
+  const plant=landing(phase-t);
+  const travel=meters-plant;
+  const drive=Math.exp((.76-plant)/3)*ease(14,6,plant);
   const scale=id?.954:1;
-  const foot=8-5*ease(0,.067,t)+61*ease(.08,.247,t);
+  const foot=8-5*ease(0,.067,t)+61*ease(.08-.049*drive,.247+.039*drive,t);
   const angle=foot*rad,c=Math.cos(angle),sn=Math.sin(angle);
   // Keep the forefoot fixed in lane coordinates while the heel rises.
   const extent=soleDepth(id,c,sn);
   const up=.11*ease(-.001,-.095,t)+.27*ease(.19,.31,t);
-  const back=origin[2]+travel-.352+.21*scale*c-.0821*sn;
+  const back=origin[2]+travel-(.352-.19*drive)+.21*scale*c-.0821*sn;
   const down=rise-extent-up;
   const a=Math.hypot(...sub(rig.knee,rig.hip));
   const b=Math.hypot(...sub(rig.ankle,rig.knee));

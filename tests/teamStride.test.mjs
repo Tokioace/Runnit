@@ -193,6 +193,35 @@ for(const [id,name] of ['zak','zoe'].entries()){
     function shouldClear(shadows){return shadows.slice(1).every(s=>s.opacity<.65)}
   })
 
+  test(name+' extends the knee before toe-off on both first contacts',()=>{
+    const palette=new Float32Array(104)
+    const leg=id?[[.094,.833,.009],[.105,.438,-.003],[.1224,.077,-.038]]:
+      [[.093,.838,.006],[.132,.448,-.007],[.1736,.069,-.0533]]
+    for(const [side,start] of [[0,1],[1,2.4]]){
+      const stance=[]
+      for(let i=0;i<100;i++){
+        const m=start+i*.01
+        const {center}=teamStride(id,m,100,palette)
+        if(project(soles[side],palette,center)>=.002)continue
+        // Track the hip, knee and ankle in the same frame as the sole.
+        const [hip,knee,ankle]=leg.map(([x,y,z],index)=>{
+          const joint=8*((side?3:8)+Number(index===2))
+          const contact={}
+          const height=project([[side?x:-x,y,z,joint,joint,0]],palette,center,contact)
+          return [contact.x,height,contact.z]
+        })
+        const a=hip.map((v,n)=>v-knee[n]),b=ankle.map((v,n)=>v-knee[n])
+        const dot=a.reduce((sum,v,n)=>sum+v*b[n],0)
+        const angle=Math.acos(dot/(Math.hypot(...a)*Math.hypot(...b)))*180/Math.PI
+        stance.push({angle,behind:hip[2]-knee[2]})
+      }
+      assert.ok(stance.length>48)
+      const push=stance.at(-1)
+      assert.ok(push.angle>145&&push.angle<175,'toe-off angle '+push.angle)
+      assert.ok(push.angle>stance[0].angle+12&&push.behind>.08,'missing extension')
+    }
+  })
+
   test(name+' rolls over the forefoot without dragging the shoe in acceleration or at speed',()=>{
     const palette=new Float32Array(104)
     function world(m,point){
