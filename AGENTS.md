@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V410
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V411
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V411 [Browserprüfung](docs/street-qa.md#v411) mit vollständig sichtbarem Katalog vor dem Wechsel zur Lobby.
 - V410 [Ein Körper pro Profil](docs/street-studio.md#v410). Der Eigentümer hat die alten Körper auch bei optischer Übereinstimmung von Creator und Replay abgelehnt. Für alle Outfits ausschließlich die neuen Zak- und Zoe-Modelle (RCB2) verwenden. Court Jersey und Speed Suit bei Start und 30 m mit dem jeweiligen Creator und dem gespeicherten Profil vergleichen. Keine alten Bildcaches oder Ersatzfiguren.
 - V409 [Profil in allen 3D-Kameras](docs/street-qa.md#v409). Stadion, bestehende 3D-Einstellung im Vorspann, Vorschaubilder ohne Cache und fehlerhaften Gerätespeicher prüfen. Keine andere Figur bei fehlendem Profil. Die Arbeit am neuen Introfilm bleibt ausgesetzt.
 - V408 [Profiltreue](docs/street-qa.md#v408). Nur das im Profil gewählte Modell darstellen. Keine Ersatzkörper beim Laden, bei Grafikfehlern, im Ghost oder auf einer privaten Gegnerbahn. Die vollständige Geometrie im Creator und beim tatsächlichen Draw vergleichen und die Bewegung visuell prüfen. Der neue Introfilm bleibt zurückgestellt.

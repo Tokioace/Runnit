@@ -211,7 +211,7 @@ async function inspectStadium(page){
     await page.evaluate(([k,kit])=>{
       localStorage.setItem(k,JSON.stringify(kit))
       window.dispatchEvent(new Event('runnit:outfit'))
-    },[key,{...teamLook(1,false),top:8,legs:7,fabric:2,skin:5,accent:0}])
+    },[key,{...teamLook(1,false),top:8,legs:7,shoes:2,fabric:2,skin:5,accent:0}])
     const profile=stadium.locator(':scope >canvas[data-live=true][data-team=Zoe]')
     await profile.waitFor({timeout:15000})
     await page.waitForFunction(()=>window.stadiumOutfit?.join(',')==='8,7,2,1')

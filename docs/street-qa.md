@@ -1578,3 +1578,7 @@ V408 bestand alle sechs ausgeführten Workflows. Die acht Hinweise aus der stati
 V408 und V409 erlaubten den alten Körper für angepasste Outfits. Ein Vergleich allein zwischen zwei Bildschirmen konnte diesen Fehler übersehen. Für beide Profile jetzt zusätzlich die tatsächlichen Vertex- und Indexdaten sowie die beim Zeichnen aktiven Parameter gegen die RCB2-Dateien und die Profilauswahl prüfen. Im Creator, im kleinen Replay, bei Start und 30 m sowie nach WebGL-Verlust auf Körper, Haare, Visier, Trikot und Schuhe achten. Bei Ausfall nur eine Positionsmarke anzeigen.
 
 Lokal bestanden 2.661 Tests in 416 Dateien, 67 iOS-Projektprüfungen, 52 Python-Tests, zehn paketierte API-Tests, Typprüfung sowie beide Web-Builds. Die 1.008 Kombinationen in `profileBody.test.mjs` prüfen die Modellwahl beim Wiederherstellen. Sichtproben mit Mesa GLES3 für beide Figuren und die 24 Bekleidungsoptionen ergänzen den Test. Die Geräteabnahme auf iPhones und der TestFlight-Upload stehen aus.
+
+## V411
+
+Beide Creator-Aufnahmen aus [V410](https://github.com/Tokioace/Runnit/actions/runs/50179445635) zeigten die neuen Körper. Die 60-m-Probe stoppte beim Gast in der Lobby an der Zahl fehlgeschlagener Zeitabfragen. Das Replay war noch nicht geprüft. Vor der Navigation nun auf die sichtbaren 3D-Katalogbilder warten und die Abfragezahlen bei einem Fehler ausgeben. Die Anforderungen an Warnung und Zeitsynchronisation bleiben bestehen. Die Stadionprobe wählt die erwarteten High-Tops ausdrücklich.

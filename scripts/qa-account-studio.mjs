@@ -144,7 +144,7 @@ try {
       const upload=proto.bufferData
       proto.bufferData=function(target,array,...rest){
         const result=upload.call(this,target,array,...rest)
-        if(target===this.ARRAY_BUFFER&&array instanceof Uint8Array&&this.canvas.matches('.kit-canvas')){
+        if(target===this.ARRAY_BUFFER && array instanceof Uint8Array && this.canvas.matches('.kit-canvas')){
           const offset=rest[1]??0
           const view=array.subarray(offset,rest[2]?offset+rest[2]:undefined)
           const signature=crypto.subtle.digest('SHA-256',view).then(bytes=>

@@ -1629,6 +1629,13 @@ async function exerciseDuels(browser,root,output) {
           // portrait cache used later by the two-lane comparison.
           await page.reload({waitUntil:'domcontentloaded'})
           studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas[data-team="'+team+'"]'),kit)
+          // The catalogue shares the GPU with the visible athlete. Finish
+          // the visible crops before navigating both clients to the lobby.
+          await page.waitForFunction(()=>{
+            const rail=document.querySelector('.kit-samples[data-section=top]')
+            return rail && [...rail.children].every(child=>child.offsetTop>=rail.scrollTop+rail.clientHeight||
+              child.offsetTop+child.offsetHeight<=rail.scrollTop||child.querySelector('img')?.naturalWidth>0)
+          })
           await capture('modular-creator')
           fitting=false
           probes=0
@@ -1643,7 +1650,7 @@ async function exerciseDuels(browser,root,output) {
         const notice=lobby.locator('.race-arcade-help[role=status][data-caution]').filter({hasText:/Ohne Zeitabgleich/})
         if(clockMissing && !lateClock){
           await notice.waitFor()
-          assert.ok(clockFailures>=3 && clockSamples===0)
+          assert.ok(clockFailures>=3 && clockSamples===0,JSON.stringify({distance,clockFailures,clockSamples}))
           if(distance===50)assert.match(await notice.innerText(),/Standort in den Einstellungen erlauben/i)
           else await lobby.locator('.race-arcade-primary').click({trial:true})
           assert.ok(await lobby.locator('.race-arcade-danger-link').isEnabled())
