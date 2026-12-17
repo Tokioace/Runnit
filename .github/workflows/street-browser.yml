@@ -9,6 +9,7 @@ on:
       - 'scripts/qa-route-training.mjs'
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-account-login.mjs'
       - 'scripts/qa-account-studio.mjs'
       - 'scripts/street-studio-gallery.mjs'
       - 'scripts/ue5/**'
@@ -100,6 +101,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account
+          STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
           node scripts/qa-account-history.mjs dist ../screens/history

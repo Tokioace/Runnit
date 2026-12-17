@@ -1,7 +1,7 @@
 import type { DuelRematch } from './hooks/useDuelRematch';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { Wordmark } from './street/ui/Home';
 import { launchDestination } from './lib/launchDestination';
 import { shouldPlayIntro } from './street/motion/settings';
@@ -234,6 +234,25 @@ export default function App() {
   // checks mail. Restore only the non-secret waiting screen, never a session.
   if (!auth.user && location.pathname === '/' && !isNativeAuthRuntime() && hasPendingWebRegistration()) {
     return <Navigate to="/register" replace />;
+  }
+
+  // A failed read is not a guest session. Only a clean launch can offer
+  // retry here. Leave recovery URLs, callbacks and account links alone.
+  if (auth.loadError && !auth.user && location.pathname === '/' && !location.search && !location.hash) {
+    return <main className="runnit-native-auth-safe aero-page st-login st-confirm">
+      <div className="aero-wrap">
+        <img className="st-brand" src="/street/wordmark.svg" alt="RUNNIT"/>
+        <section className="aero-glass st-box" role="alert" aria-labelledby="session-retry-title">
+          <small>RUNNIT · Street Rivals</small>
+          <h1 id="session-retry-title" className="aero-title">Anmeldung offen</h1>
+          <p>Deine Sitzung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</p>
+          <button type="button" className="aero-cta" onClick={auth.retrySession}>
+            <RotateCcw size={18} aria-hidden/> Erneut versuchen
+          </button>
+          <Link className="aero-button" to="/login">Zur Anmeldung</Link>
+        </section>
+      </div>
+    </main>;
   }
 
   // Dedicated routes for the two intents. Keep the previous

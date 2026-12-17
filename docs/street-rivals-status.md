@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V329 · Zoes Accessoires im Team-Look · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V330 · Sitzung nach Verbindungsfehler erneut laden · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V329
+## Aktueller Prüfstand V330
+
+Beim Start kann ein abgelaufener Zugang nach einem vorübergehenden Fehler [erneut geladen](ios-native-preview.md#v330--retry-after-session-restore-failure) werden. Die Prüfung mit dem installierten Supabase-SDK und einer synthetischen Sitzung bildet einen Fehler 503 beim Aktualisieren nach. 2.324 lokale Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Ausstehend sind die Browserprüfung und ein tatsächlicher Netzwechsel am iPhone.
+
+### V329
+
+Alle sechs GitHub-Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49969631244) bestanden. [Kreolen und Ohne](review/v329-extras.webp) bei unveränderter Kameradrehung verglichen. Die erneute Auswahl im Replay überspringt auch die Kreolen. Die rechten Katalogkacheln verwenden noch die bisherigen Standardporträts.
 
 [Zoe ohne Accessoires](street-studio.md#v329--zoe-ohne-accessoires) behält Gesicht, Körper und Sprintbewegung bei der Wahl zwischen Visier, Kreolen und „Ohne“. [Lokaler Vergleich](review/v329-zoe.webp). 2.322 Tests in 391 Dateien, 46 iOS-Projektprüfungen, zehn API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Die Browserprüfung testet zusätzlich Rückgängig, erneutes Laden und den tatsächlich gezeichneten Ausschnitt im großen Replay.
 

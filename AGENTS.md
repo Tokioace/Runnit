@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V329
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V330
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V330 [Sitzung erneut laden](docs/ios-native-preview.md#v330--retry-after-session-restore-failure) bei einem fehlgeschlagenen Kontostart. Im Browserlauf retry und den Übergang zum angemeldeten Profil im Testkonto prüfen. V329 `dcaa2c21` mit sechs erfolgreichen Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49969631244). [Kreolen und Ohne](docs/review/v329-extras.webp) im gleichen Winkel gesichtet. Die kleinen Vorschaubilder in der rechten Leiste zeigen noch den Standardkopf. Echte Geräteprüfung der Sitzung nach einem Netzausfall offen.
 - V329 [Zoe ohne Accessoires](docs/street-studio.md#v329--zoe-ohne-accessoires) auf demselben Teamkörper in Creator und Replay. Im Browserarchiv team-extras und das Wiederöffnen des Replays prüfen. V328 `1d5eb90e` mit sechs erfolgreichen Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49967495667), [Start bis Ziel](docs/review/v328-browser.webp) gesichtet. Als Nächstes das Startverhalten bei einer fehlgeschlagenen Erneuerung der abgelaufenen Sitzung prüfen. Geräteabnahmen bleiben offen.
 - V328 [Zieleinlauf](docs/street-studio.md#v328--zieleinlauf) bei Zak und Zoe in der großen Ansicht. Im Browserarchiv replay-line, replay-team und replay-drive vergleichen. V327 `26a5d7c2` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49966182570). [Creator und Replay](docs/review/v327-browser.webp) bei denselben Farben gesichtet. Prüfung auf iPhone und mit der echten Kontosicherung offen.
 - V327 [Haut und Haare im Team-Look](docs/street-studio.md#v327--haut-und-haare-im-team-look) durchgängig im Creator und im großen Replay. Im Browserarchiv team-colors und replay-team vergleichen. V326 `d4a48630` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49964329841). Start und 30 m mit V324 verglichen. Die Galerie bietet weiterhin weitere Brillen neben dem speicherbaren Originalvisier.

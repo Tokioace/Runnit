@@ -52,9 +52,10 @@ function simulateLocation(js) {
   return js
 }
 const iosEntry = simulateLocation(bundle)
+const retryOnly=process.env.STREET_QA_LOGIN_RETRY==='1'
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  for (const native of [false,true]) {
+  for (const native of retryOnly?[true]:[false,true]) {
     const mode=native?'ios-sim':'web'
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
       timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
@@ -104,7 +105,7 @@ try {
       await context.addInitScript(()=>{window.Capacitor={nativePromise:window.qaVault}})
     }
 
-    let offlineRanking=false
+    let offlineRanking=false,failedRefreshes=0,recovered=0
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
@@ -118,6 +119,18 @@ try {
         const body=req.postDataJSON()
         const callback=url.searchParams.get('redirect_to')
         const expectedCallback=native?null:origin+'/auth/callback'
+        if(retryOnly && path==='/auth/v1/token' && url.searchParams.get('grant_type')==='refresh_token' &&
+           body.refresh_token===session.refresh_token){
+          if(await req.frame().evaluate(()=>window.retryClicked===true)){
+            recovered++
+            return route.fulfill({json:session})
+          }
+          failedRefreshes++
+          // Exceed the SDK backoff window for this response. Real browser
+          // timers, request deadlines and the subscription are untouched.
+          await req.frame().evaluate(()=>{window.retryClock+=31000})
+          return route.fulfill({status:503,json:{message:'Offline'}})
+        }
         if(body.email===email) {
           if(path==='/auth/v1/token' && url.searchParams.get('grant_type')==='password' && body.password===password){
             calls.push('password')
@@ -214,6 +227,52 @@ try {
       }
       assert.equal(JSON.parse(native?vault.get(sessionKey):stored)?.user?.id,user.id)
       assert.deepEqual(errors,[])
+    }
+    if(retryOnly){
+      // Cold native launch with an expired session in the simulated vault.
+      // A failed refresh must not trigger guest smoke or mutate the session.
+      const expired=JSON.stringify({...session,expires_at:1})
+      vault.set(sessionKey,expired)
+      await page.addInitScript(()=>{
+        const now=Date.now
+        window.retryClock=0
+        Date.now=()=>now()+window.retryClock
+      })
+      await page.goto(origin)
+      await page.getByRole('alert').waitFor()
+      const retry=button('Erneut versuchen')
+      await retry.waitFor()
+      assert.equal(page.url(),origin+'/')
+      assert.ok(failedRefreshes>0)
+      assert.equal(vaultWrites,0)
+      assert.equal(vault.get(sessionKey),expired)
+      assert.equal(await storage(sessionKey),null)
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
+      for(const [width,height] of [[320,568],[440,956],[844,390],[390,844]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(settleStudioImages)
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        for(const action of [retry,page.getByRole('link',{name:'Zur Anmeldung'})]){
+          const box=await action.boundingBox()
+          assert.ok(box && box.height>=44 && box.x>=0 && box.x+box.width<=width, 'Retry action at '+width)
+        }
+        if(width===320||width===390){
+          await page.screenshot({path:resolve(output,'ios-sim-retry-'+width+'.png'),animations:'disabled'})
+        }
+      }
+      // Permit the real SDK to refresh only after the tap. A page reload
+      // loses this flag and cannot accidentally satisfy the recovery check.
+      await retry.evaluate(el=>el.addEventListener('click',()=>{window.retryClicked=true},{once:true,capture:true}))
+      await retry.click()
+      await signedIn()
+      assert.equal(recovered,1)
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('runnit:guest-mode')),null)
+      assert.deepEqual(calls,[])
+      assert.deepEqual(surfaces,[])
+      assert.deepEqual(errors,[])
+      await context.close()
+      console.log(mode,'expired session preserved through 503 and restored after retry')
+      continue
     }
     async function checkEmptyBoard(scene){
       for(const [width,height] of [[320,568],[390,844]]){

@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { createAuthSnapshotGuard } from '../lib/authSnapshotGuard';
+import { createAuthSnapshotGuard, shareSessionRead } from '../lib/authSnapshotGuard';
 import { createAuthSessionLifetime } from '../lib/authSessionLifetime';
 import { withRequestDeadline } from '../lib/requestDeadline';
 import { createAccountMutationGuard, confirmMutationIdentity } from '../lib/accountMutationGuard';
@@ -45,16 +45,19 @@ export function useSupabaseUser() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const mutationGuard = useRef(createAccountMutationGuard());
+  const retry = useRef<() => void>();
+  const retrySession = useCallback(() => retry.current?.(), []);
 
   useEffect(() => {
     const guard = createAuthSnapshotGuard();
     const sessionLifetime = createAuthSessionLifetime();
     const initialRevision = guard.capture();
     const initialController = new AbortController();
+    const readSession = shareSessionRead(() => supabase.auth.getSession());
     const init = async () => {
       try {
         // Bound the caller only: the SDK may continue recovering its session.
-        const { data, error } = await withRequestDeadline(() => supabase.auth.getSession(), 15000, initialController.signal);
+        const { data, error } = await withRequestDeadline(readSession, 15000, initialController.signal);
         if (!guard.isCurrent(initialRevision)) return;
         if (error) throw error;
         mutationGuard.current.setAccount(data.session?.user.id ?? null);
@@ -64,6 +67,12 @@ export function useSupabaseUser() {
         if (!guard.isCurrent(initialRevision)) return;
         mutationGuard.current.setAccount(null);
         sessionLifetime.update(null);
+        retry.current = () => {
+          retry.current = undefined;
+          setLoading(true);
+          setLoadError(false);
+          void init();
+        };
         setLoadError(true);
         setUser(null);
       } finally {
@@ -72,8 +81,9 @@ export function useSupabaseUser() {
     };
     void init();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!guard.acceptEvent()) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!guard.acceptEvent(event, Boolean(session))) return;
+      retry.current = undefined;
       initialController.abort();
       mutationGuard.current.setAccount(session?.user.id ?? null);
       setUser(toAuthUser(session?.user, sessionLifetime.update(session)));
@@ -82,6 +92,7 @@ export function useSupabaseUser() {
     });
 
     return () => {
+      retry.current = undefined;
       guard.close();
       sessionLifetime.close();
       mutationGuard.current.setAccount(null);
@@ -195,7 +206,7 @@ export function useSupabaseUser() {
     // must not clear a newer sign-in.
   }, [beginAccountMutation]);
 
-  return { user, loading, loadError, signIn, signUp, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
+  return { user, loading, loadError, retrySession, signIn, signUp, signInWithProvider, sendMagicLink, verifyEmailOtp, changePassword, updateDisplayName, signOut, beginAccountMutation } as const;
 }
 
 export type UseSupabaseUserReturn = ReturnType<typeof useSupabaseUser>;

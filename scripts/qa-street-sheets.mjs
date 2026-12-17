@@ -34,6 +34,7 @@ try{
   await sheet('finish',['training/history-ghost-finish-390','training/route-card-390','training/history-ghost-finish-insets-390','training/route-card-320'],222)
   await sheet('map',['map/map-classic-denied-390','map/map-classic-ready-390','map/map-retry-390','map/map-list-390'],260)
   await sheet('account',['account/account-profile','account/account-creator'],240)
+  await sheet('retry',['login/ios-sim-retry-320','login/ios-sim-retry-390'],280)
   await sheet('team-colors',['studio/team-Zak-color','studio/team-Zoe-color'],390)
   await sheet('team-extras',['studio/team-Zoe-hoops','studio/team-Zoe-plain'],300)
   await sheet('replay-start',['duel/60-peer-start-Zak','duel/60-start-Zoe'],320)
