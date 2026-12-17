@@ -950,8 +950,18 @@ function sharedDuelReplay(duel,results,output){
         observer.observe(bar,{attributes:true,attributeFilter:['aria-valuetext']})
         el.click()
       })),passMs-750)
-      await progress(passMs+200)
-      await button(theater,'Pause').click()
+      // Pause on the actual committed overtake frame, without a second
+      // Playwright round trip while software WebGL is drawing both lanes.
+      await page.waitForFunction(target=>{
+        const dialog=document.querySelector('dialog[open].st-theater')
+        const bar=dialog?.querySelector('input[aria-label="Zeit im Replay"]')
+        const pause=dialog?.querySelector('button[aria-label="Pause"]')
+        if(!bar||!pause||Number(bar.value)<target)return false
+        pause.click()
+        return true
+      },passMs+200,{timeout:12000})
+      await button(theater,'Replay starten').waitFor()
+      assert.ok(Number(await clock.inputValue())>=passMs+200)
       const after=await Promise.all(sides.map(side=>side.evaluate(el=>Number(el.dataset.m))))
       assert.ok(after[1]>after[0],'The guest must see the host go ahead in continuous playback')
     }

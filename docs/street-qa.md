@@ -1527,3 +1527,9 @@ Zwei individuelle Team-Looks mit unterschiedlicher Brille, Haut, Haaren und Klei
 Bei zwei getrennten Konten vor dem 60-m-Lauf im echten Creator speichern. Für die Einzelansicht zuerst ein abweichendes modulares Outfit laden. Dessen Ergebnis darf das frühere Porträt nicht anzeigen. Danach zum gespeicherten Team-Look zurückkehren. Das Brustbild im eigenen Zielbild muss exakt der lokalen Aufnahme entsprechen. Im gemeinsamen Replay bei beiden Teilnehmern die beiden Laufbahnen mit dem jeweiligen Profil vergleichen. Nach dem Widerruf ohne erneutes Speichern die ursprüngliche Ganzkörperansicht öffnen. Der Bildcache bleibt lokal. Kein Bild gelangt in eine Freigabe oder auf eine geteilte Karte.
 
 Für das Training Solo und Ghost auf 320 und 390 Pixeln prüfen. Auf ausreichenden Platz zwischen Visier, Zeit und Jubelknopf achten. Bei ausbleibendem WebGL oder fehlenden Ressourcen ist eine vereinfachte Laufdarstellung möglich. Der 60-m-Test mit isoliertem Server ersetzt keine Freigabe auf dem echten Projekt.
+
+## V403
+
+Beide WebGL-Kontexte nach dem Zeichnen der Paardarstellung ohne blockierende Wartezeit prüfen. Wenn eine Bahn noch rechnet, beide auf dem letzten gemeinsamen Bild halten. Spätestens nach 150 ms einen neuen Versuch mit der aktuellen Rennzeit machen. Die Ausnahmen für Start, Tempowechsel und Ziel erhalten. Im 320-Pixel-Test den Pauseknopf nach dem Überholen im Browser direkt beim ersten passenden Zeitstand auslösen. Den tatsächlichen Vorsprung nach kontinuierlicher Wiedergabe prüfen. Keine Änderung an den acht Sekunden für eine Freigabeprüfung oder am Ablauf der Einwilligung.
+
+Im Gast-Tutorial bei „Ranglisten“ die öffentliche 60-m-Antwort im Hintergrund abwarten, bevor die nächste Seite öffnet. Unerwartete Anfragen weiterhin ablehnen. Für die Fehlersuche nur feste Kategorien protokollieren, keine URLs mit Parametern, Inhalte oder Zugangsdaten.

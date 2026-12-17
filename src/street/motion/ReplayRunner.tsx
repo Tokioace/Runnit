@@ -59,6 +59,7 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
     let generation=0,away=false
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
+    let gpu:WebGL2RenderingContext|null=null
     function retire(reveal=true){
       generation++
       window.clearTimeout(revealTimer)
@@ -68,6 +69,8 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
       delete node.dataset.live
       delete node.dataset.team
       redraw.current=undefined
+      if(gpu)model.release(gpu)
+      gpu=null
       const previous=scene
       scene=undefined
       try{previous?.close()}catch{/* A lost context may already be gone. */}
@@ -137,9 +140,14 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
         }
         if(!current)return failed()
         scene=current
-        paint(current,ground.current!,position.current.m,distance,position.current.ready)
+        if(pair)gpu=node.getContext('webgl2')
+        const draw=()=>{
+          paint(current,ground.current!,position.current.m,distance,position.current.ready)
+          if(gpu)model.submitted(gpu)
+        }
+        draw()
         redraw.current=()=>{
-          try{paint(current,ground.current!,position.current.m,distance,position.current.ready)}
+          try{draw()}
           catch{failed()}
         }
         if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'

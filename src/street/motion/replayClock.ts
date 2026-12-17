@@ -33,6 +33,27 @@ export class ReplayStart extends EventTarget {
   // second lane that is still preparing its own mesh or WebGL context.
   private pending=new Set<object>()
   private failed=new Set<object>()
+  // For two 3D lanes, enqueue a new frame only after both previous
+  // draws complete. Never await a GPU or let it own the race clock.
+  private draws=new Map<WebGL2RenderingContext,WebGLSync>()
+  release(gl:WebGL2RenderingContext){
+    const fence=this.draws.get(gl)
+    if(!fence)return
+    this.draws.delete(gl)
+    gl.deleteSync(fence)
+  }
+  submitted(gl:WebGL2RenderingContext){
+    this.release(gl)
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+    if(fence)this.draws.set(gl,fence)
+  }
+  busy(){
+    for(const [gl,fence] of this.draws){
+      if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return true
+      this.release(gl)
+    }
+    return false
+  }
   private deadline?:number
   get unavailable(){return this.failed.size>0}
   loading=()=>this.pending.size>0&&!this.unavailable
@@ -109,7 +130,10 @@ export function watchReplay({model,position,playing,duration,rate,expanded,seek,
       (rate==='start'&&previous<firstSteps&&position.current>=firstSteps)
     // Allow a quarter of the 60 Hz interval for timestamp jitter. That
     // is half a 120 Hz tick. Keep the target on the original timeline.
-    if(crossed||position.current===duration||(smooth?now+interval/4>=next:now-last>=30)){
+    const due=smooth?now+interval/4>=next:now-last>=30
+    // Coalesce only ordinary ticks. Keep seeks and race boundaries
+    // immediate, and cap the hold if a driver never signals completion.
+    if(crossed||position.current===duration||(due&&(now-last>=150||!model?.busy()))){
       published=position.current
       seek(published)
       last=now

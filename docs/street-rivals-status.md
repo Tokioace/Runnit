@@ -1,10 +1,14 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V402 · Profil im Ziel und in der Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V403 · Profil im Ziel und in der Wiederholung · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V402
+## Aktueller Prüfstand V403
+
+[Zwei 3D-Bahnen unter Last](street-qa.md#v403). In [V402](https://github.com/Tokioace/Runnit/actions/runs/50162878749) stimmten die neuen lokalen Porträts beider Konten mit den Replay-Figuren überein. Im kleinen Vollbild wurde die gegnerische Spur entfernt, als die Freigabeprüfung während der Wiedergabe scheiterte. Auch im Gast-Tutorial scheiterte die Browserprüfung an einem unerwarteten POST. Die bisherigen Protokolle belegen die Endpunkte und Ursachen nicht vollständig. Datenbankprobe und iOS-Vorbereitung 1.1 (1184) bestanden, keine offenen CodeQL-Kommentare.
+
+## V402
 
 [Lokales Zielbild](street-qa.md#v402). Im [60-m-Browservergleich V401](https://github.com/Tokioace/Runnit/actions/runs/50160836431) behielten beide Konten bei 5,250 s ihre Farben und Brillen in beiden Perspektiven. Die großen Ergebnisfotos darüber zeigten andere Personen. Nun stammen die Porträts aus dem eigenen Creator. Eine unpassende Aufnahme bleibt verborgen. Auch beim Laden der vier lokalen Laufbildfolgen soll keine Ersatzzeichnung aufblitzen.
 

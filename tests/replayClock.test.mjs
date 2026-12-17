@@ -407,3 +407,43 @@ test('a failed lane cancels only the set pose and the other lane cannot clear th
   assert.equal(r.position.current,400)
   r.close()
 })
+
+test('a slow rival coalesces both draws without moving the finish or blocking the UI',t=>{
+  const r=replay(t,{time:0})
+  function device(){
+    return {
+      pending:true,deleted:[],SYNC_GPU_COMMANDS_COMPLETE:1,TIMEOUT_EXPIRED:2,
+      fenceSync:(condition,flags)=>{assert.deepEqual([condition,flags],[1,0]);return {}},
+      clientWaitSync(fence,flags,timeout){
+        assert.deepEqual([flags,timeout],[0,0])
+        return this.pending?2:3
+      },
+      deleteSync(fence){assert.ok(!this.deleted.includes(fence));this.deleted.push(fence)}
+    }
+  }
+  const own=device(),peer=device()
+  r.advance(20)
+  r.model.submitted(own)
+  r.model.submitted(peer)
+  own.pending=false
+  r.advance(20)
+  assert.equal(r.position.current,40)
+  assert.deepEqual(r.painted,[20])
+  assert.equal(own.deleted.length,1)
+  peer.pending=false
+  r.advance(40)
+  assert.deepEqual(r.painted,[20,80])
+  assert.equal(peer.deleted.length,1)
+  peer.pending=true
+  r.model.submitted(peer)
+  r.advance(150)
+  assert.equal(r.painted.at(-1),230)
+  r.model.submitted(peer)
+  r.advance(8700)
+  r.advance(70)
+  assert.equal(r.painted.at(-1),9000)
+  assert.deepEqual(r.stopped,[true])
+  r.model.release(peer)
+  assert.equal(peer.deleted.length,3)
+  assert.equal(r.model.busy(),false)
+})

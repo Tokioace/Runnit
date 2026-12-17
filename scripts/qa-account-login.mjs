@@ -205,7 +205,10 @@ try {
         if(req.method()==='POST' && path==='/rest/v1/rpc/list_beta_runnit_records' &&
           [50,60,100].includes(req.postDataJSON().p_distance_m))return route.fulfill({json:[]})
       }
-      errors.push(req.method()+' '+url.origin+' '+req.resourceType())
+      // Do not include query strings, request bodies or arbitrary paths.
+      const area=path==='/rest/v1/rpc/list_beta_runnit_records'?'ranking':
+        path.startsWith('/auth/v1/')?'auth':'other'
+      errors.push(req.method()+' '+url.origin+' '+req.resourceType()+' '+area)
       return route.abort()
     })
     const page=await context.newPage()
@@ -572,6 +575,13 @@ try {
     for(const title of headings){
       await lesson.getByRole('heading',{name:title,exact:true}).waitFor()
       assert.ok(!['/routes','/rivals','/login'].includes(new URL(page.url()).pathname))
+      if(title==='Ranglisten'){
+        // The dialog may precede the lazy screen behind it. Leave only
+        // after the public 60 m request has been validated on its route.
+        await page.waitForURL(origin+'/leaderboard')
+        await page.locator('.account-rankings .soc-open-cup p')
+          .filter({hasText:'Noch keine öffentliche Zeit über 60 m.'}).waitFor()
+      }
       await lesson.locator('footer .aero-cta').click()
     }
     await lesson.waitFor({state:'hidden'})
