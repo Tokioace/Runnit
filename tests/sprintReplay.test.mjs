@@ -102,11 +102,13 @@ test('both runners remain exactly as selected, even with matching models and pal
   }
 })
 
-test('an unshared look gets a disclosed silhouette without guessing an opposite-sex rival',t=>{
+test('an unshared look gets only a disclosed timing marker without a substitute avatar',t=>{
   const privateLane=render(t,{mode:'duel',ghost:opponent})
   assert.match(privateLane,/data-side="rival" data-private="true"/)
   assert.match(privateLane,/Look des Rivalen privat/)
-  assert.doesNotMatch(privateLane,/zoe-1.webp/)
+  const anonymous=privateLane.split('data-side="rival"')[1].split('data-side="own"')[0]
+  assert.match(anonymous,/st-profile-marker/)
+  assert.doesNotMatch(anonymous,/<canvas|<img|class="stride"/)
   const custom={...teamLook(1,false),skin:1,tint:4,accessory:7}
   for(const opened of [false,true]){
     const html=render(t,{mode:'duel',ghost:opponent,rivalLook:custom,onGhostClose:opened?()=>{}:undefined})
@@ -282,7 +284,7 @@ test('both average speeds stay visible through a chase and a simultaneous pace i
   log.mock.restore()
 })
 
-test('reopening a saved team replay keeps the original visor independent of the shirt accent',t=>{
+test('profile replay never substitutes a drawing or a default kit while the actual mesh loads',t=>{
   const saved=new Map()
   const localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)}
   for(const [key,value] of Object.entries({localStorage,window:new EventTarget()})){
@@ -290,85 +292,29 @@ test('reopening a saved team replay keeps the original visor independent of the 
     Object.defineProperty(globalThis,key,{configurable:true,value})
     t.after(()=>previous?Object.defineProperty(globalThis,key,previous):delete globalThis[key])
   }
-  const lenses=['#229cff','#fe39ef']
-  for(const model of [0,1]){
-    const outfit={...teamLook(model,false),accent:model?1:3}
+  for(const model of [0,1])for(const accessory of [0,6,7])for(const modular of [true,false]){
+    const outfit={...teamLook(model,false),accessory,accent:model?1:3,...modular?{top:8,legs:7}:{}}
     assert.ok(saveLook('private-owner',outfit))
     for(const mode of ['solo','ghost','duel']){
-      const expected=mode==='solo'?[model]:[mode==='ghost'?model:1-model,model]
       for(const opened of [false,true,false]){
-        const html=render(t,{mode,ghost:opponent,rivalLook:teamLook(1-model,false),onGhostClose:opened?()=>{}:undefined})
-        const glass=[...html.matchAll(/<linearGradient id="[^"]+glass"[^>]*>(.*?)<\/linearGradient>/g)]
-        assert.deepEqual(glass.map(match=>match[1].match(/#229cff|#fe39ef/)?.[0]),expected.map(id=>lenses[id]))
-        assert.ok(html.includes(choices.accent[outfit.accent]))
+        const html=render(t,{mode,ghost:opponent,rivalLook:outfit,onGhostClose:opened?()=>{}:undefined})
+        const lanes=mode==='solo'?1:2
+        assert.equal(html.match(/<canvas /g)?.length,lanes)
+        assert.equal(html.match(/class="st-profile-marker"/g)?.length,lanes)
+        assert.doesNotMatch(html,/class="stride"|st-compact-runner|private-owner|<linearGradient[^>]+glass/)
         assert.deepEqual(getLook('private-owner'),outfit)
       }
     }
   }
-  // The earlier modular visor still uses its chosen accent.
-  assert.ok(saveLook('private-owner',{...initialLook,accent:3}))
-  assert.match(render(t,{mode:'solo'}),/<linearGradient id="[^"]+glass"[^>]*>.*?#fe39ef/)
 })
 
-test('fallback visor follows the kit type through a shared duel on both models',t=>{
-  for(const model of [0,1])for(const accessory of [6,7]){
-    const accent=model?0:3
-    const team={...teamLook(model,false),accessory,accent}
-    // The same athlete and colours with a modular top use the Studio lens.
-    const modular={...team,top:8}
-    assert.equal(teamModel(team),model)
-    assert.equal(teamModel(modular),undefined)
-    for(const [look,lens,frame] of [
-      [team,model?'#fe39ef':'#229cff',model?'#ff279e':'#16caff'],
-      [modular,model?'#229cff':'#fe39ef',choices.accent[accent]]
-    ]){
-      const html=render(t,{mode:'duel',ghost:opponent,rivalLook:look})
-      const rival=html.split('data-side="rival"')[1].split('data-side="own"')[0]
-      const glass=rival.match(/<linearGradient id="[^"]+glass"[^>]*>(.*?)<\/linearGradient>/)?.[1]
-      assert.ok(glass?.includes('stop-color="'+lens+'"'))
-      assert.ok(rival.includes('fill="'+frame+'" stroke-width="1.8"'))
-    }
-  }
-})
-
-test('the vector replay keeps the Studio trouser cut and calf coverage on both legs of either model',t=>{
-  for(const model of [0,1]){
-    const variants=new Set()
-    for(const legs of choices.legs.keys()){
-      const look={...initialLook,model,legs,top:8,skin:model?1:4,fabric:model?2:5,accent:model?2:0}
-      const html=render(t,{mode:'duel',ghost:opponent,rivalLook:look})
-      const rival=html.split('data-side="rival"')[1].split('data-side="own"')[0]
-      const svg=rival.match(/<svg class="stride".*?<\/svg>/)?.[0]
-      assert.ok(svg)
-      // Compare geometry independently of React's paint identifiers.
-      const paths=[...svg.matchAll(/<path [^>]*>/g)].map(match=>match[0])
-      variants.add(paths.map(path=>path.match(/ d="([^"]+)"/)?.[1]).join('|'))
-      const both=(start,material)=>{
-        const pair=paths.filter(path=>path.startsWith('<path d="'+start))
-        assert.equal(pair.length,2,choices.legs[legs]+' '+start)
-        assert.ok(pair.every(path=>path.includes(material)),choices.legs[legs]+' '+material)
-      }
-      const loose=legs===2||legs===4
-      const skin=[1,3,6,7].includes(legs)
-      both('M-11 0Q-10-10',skin?'skin)':loose?'top)':'dark)')
-      both(loose?'M-14 66L':'M-15 58L',loose?'dark)':'boot)')
-      const trim='stroke="'+choices.accent[look.accent]+'"'
-      if(legs===0)both('M-19 33L','fill="'+choices.fabric[look.fabric]+'"')
-      if(legs===1)both('M-24-8L','dark)')
-      if(legs===2)both('M-12-5L-4 0','fill="'+choices.accent[look.accent]+'"')
-      if(legs===3)both('M-24 53L',trim)
-      if(legs===4){
-        both('M-23 26L','top)') // Cargo pocket and knee band
-        both('M-14 5L',trim)
-      }
-      if(legs===5)both('M-11 51L','fill="'+choices.fabric[look.fabric]+'"')
-      if(legs===6)both('M-23 47L','stroke="#edfeff"')
-      if(legs===7){
-        both('M-13-3Q6-19','dark)')
-        both('M-19 34L',trim)
-      }
-    }
-    assert.equal(variants.size,8)
+test('every modular cut requests the full profile path in both lanes, including the saved example kits',t=>{
+  for(const model of [0,1])for(const legs of choices.legs.keys()){
+    const look={...initialLook,model,legs,top:model?8:6,accessory:model?7:6}
+    const html=render(t,{mode:'duel',ghost:opponent,rivalLook:look})
+    const rival=html.split('data-side="rival"')[1].split('data-side="own"')[0]
+    assert.match(rival,/<canvas [^>]*st-replay-runner/)
+    assert.doesNotMatch(rival,/<img|class="stride"/)
   }
 })
 

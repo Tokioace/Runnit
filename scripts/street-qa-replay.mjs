@@ -9,6 +9,10 @@ const output=process.env.STREET_QA_OUTPUT??await mkdtemp(join(tmpdir(),'replay-'
 await mkdir(output,{recursive:true})
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
 const gpu=process.env.STREET_QA_REPLAY_GL==='1'
+const extra=process.env.STREET_QA_REPLAY_ACCESSORY
+const team=extra||process.env.STREET_QA_REPLAY_KIT==='1'?'Zoe':'Zak'
+const modular=['Stirnband','Headset','Pulse Shades'].includes(extra)
+const sheet=!extra||extra==='Visier'
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:gpu?['--enable-unsafe-swiftshader']:[]})
 const page=await browser.newPage({baseURL:origin,viewport:{width:390,height:844},reducedMotion:'reduce',
   isMobile:true,hasTouch:true,serviceWorkers:'block'})
@@ -26,10 +30,33 @@ await page.route('**/*',route=>{
   }
   return route.continue()
 })
-await page.addInitScript(()=>{
+await page.addInitScript(gpu=>{
   window.locationReads=0
   for(const name of ['getCurrentPosition','watchPosition'])navigator.geolocation[name]=()=>{window.locationReads++}
-})
+  if(!gpu){
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(name,...args){
+      if(name==='webgl2'&&this.matches('.st-replay-runner'))return null
+      return get.call(this,name,...args)
+    }
+    return
+  }
+  // Capture compact draws before the unpreserved back buffer is cleared.
+  const draw=WebGL2RenderingContext.prototype.drawElements
+  WebGL2RenderingContext.prototype.drawElements=function(mode,count,type,...args){
+    const result=draw.call(this,mode,count,type,...args)
+    const node=this.canvas
+    if(node.matches('.st-replay-runner')){
+      node.drawType=type===this.UNSIGNED_INT?'team':type===this.UNSIGNED_SHORT?'profile':'unexpected'
+      if(node.hasAttribute('data-mini')){
+        const copy=node.frameCopy??=document.createElement('canvas')
+        copy.width=copy.height=96
+        copy.getContext('2d').drawImage(node,0,0,96,96)
+      }
+    }
+    return result
+  }
+},gpu)
 const inline=page.locator('.st-timeline:has(.st-expand)')
 const dialog=page.locator('dialog.st-theater')
 const large=dialog.locator('.st-timeline')
@@ -39,6 +66,27 @@ const close=button(dialog,'Replay schließen')
 const cuts=root=>root.locator('.st-cuts button')
 const lane=root=>root.getByRole('slider',{name:'Streckenposition im Replay'})
 const timer=root=>root.getByRole('slider',{name:'Zeit im Replay'})
+async function runner(root,failed=false){
+  const mini=root===inline
+  const useSheet=mini&&sheet
+  const marker=failed||(!useSheet&&!gpu)
+  await root.locator('.st-lane').scrollIntoViewIfNeeded()
+  const match=modular?'[data-profile=true]:not([data-team])':'[data-team="'+team+'"]:not([data-profile])'
+  const target=marker?'.st-profile-marker':useSheet?'.st-compact-runner img[data-ready]':
+    'canvas.st-replay-runner[data-live=true]'+match+(mini?'[data-mini]':':not([data-mini])')
+  const selected=root.locator(target)
+  await selected.waitFor({timeout:20000})
+  assert.equal(await root.locator('svg.stride').count(),0)
+  assert.equal(await root.locator('.st-profile-marker:visible').count(),Number(marker))
+  assert.equal(await root.locator('canvas[data-live]').count(),Number(!marker&&!useSheet))
+  assert.equal(await root.locator('.st-compact-runner').count(),Number(useSheet))
+  if(!marker&&useSheet){
+    assert.equal(await selected.getAttribute('src'),'/street/replay/'+team.toLowerCase()+'-0.webp')
+  }else if(!marker){
+    assert.equal(await selected.evaluate(node=>node.drawType),modular?'profile':'team')
+    assert.equal(await selected.evaluate(node=>node.width),mini?192:448)
+  }
+}
 async function position(root){
   await button(root,'Replay starten').waitFor()
   const readout=await timer(root).getAttribute('aria-valuetext')
@@ -63,6 +111,7 @@ async function openReplay(touch){
   assert.equal(await cuts(large).count(),5)
   await large.locator('.st-lane').waitFor()
   await large.locator('.st-transport').waitFor()
+  await runner(large)
 }
 async function closeReplay(escape){
   const before=await position(large)
@@ -70,7 +119,8 @@ async function closeReplay(escape){
   else await close.tap()
   await dialog.waitFor({state:'hidden'})
   await page.waitForSelector('.st-expand:focus')
-  await page.locator('.st-replay-runner').waitFor({state:'detached'})
+  await page.locator('.st-theater .st-replay-runner').waitFor({state:'detached'})
+  await runner(inline)
   assert.deepEqual(await position(inline),before,'Closing the theater changed the paused replay')
 }
 async function inspect(distance,width,height){
@@ -97,7 +147,6 @@ async function inspect(distance,width,height){
 }
 
 try{
-  const extra=process.env.STREET_QA_REPLAY_ACCESSORY
   if(extra||process.env.STREET_QA_REPLAY_KIT==='1'){
     await page.goto('/city/runner')
     await page.locator('.kit-canvas').waitFor()
@@ -126,6 +175,7 @@ try{
     assert.equal(paused.pace,'2×')
     assert.ok(Number(paused.ms)>0)
     assert.equal(Number(paused.metres),distance/2)
+    await runner(inline)
     await page.screenshot({path:join(output,'inline-'+distance+'.jpg'),quality:92})
     if(distance===100){
       for(const width of [320,390]){
@@ -133,9 +183,28 @@ try{
         for(const i of [0,1,2,3,4]){
           await cuts(inline).nth(i).tap()
           await inline.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
+          await runner(inline)
           const clear=await inline.evaluate(node=>{
-            const head=node.querySelector('.stride').lastElementChild.children[2].lastElementChild.getBoundingClientRect()
-            const x=head.x+head.width/2,y=head.y+head.height/2
+            const strip=node.querySelector('.st-compact-runner img[data-ready]')
+            const canvas=node.querySelector('canvas[data-live]')
+            const actor=strip?.parentElement??canvas??node.querySelector('.st-profile-marker')
+            const box=actor.getBoundingClientRect()
+            let x=box.left+box.width/2,y=box.top+box.height/2
+            if(strip||canvas){
+              // Locate the top of the actual silhouette, not the square texture.
+              const tile=document.createElement('canvas')
+              tile.width=tile.height=96
+              const ctx=tile.getContext('2d')
+              if(strip){
+                const w=strip.naturalWidth/12,h=strip.naturalHeight/8
+                ctx.drawImage(strip,-parseFloat(strip.style.left)*w/100,-parseFloat(strip.style.top)*h/100,w,h,0,0,96,96)
+              }else ctx.drawImage(canvas.frameCopy,0,0)
+              const alpha=ctx.getImageData(0,0,96,96).data
+              const first=alpha.findIndex((v,i)=>i%4===3&&v>128)
+              if(first<0)return false
+              x=box.left+Math.floor(first/4)%96*box.width/96
+              y=box.top+(Math.floor(first/384)+5)*box.height/96
+            }
             return Array.from(node.querySelectorAll('.st-readout>*')).every(el=>{
               const box=el.getBoundingClientRect()
               return x<box.left||x>box.right||y<box.top||y>box.bottom
@@ -152,7 +221,7 @@ try{
     if(gpu){
       const canvas=large.locator('.st-replay-runner[data-live]')
       await canvas.waitFor()
-      assert.equal(await large.locator('.stride').isVisible(),false)
+      await runner(large)
       for(let i=0;i<5;i++){
         await cuts(large).nth(i).tap()
         await page.waitForTimeout(110)
@@ -164,15 +233,15 @@ try{
         window.loss=node.getContext('webgl2').getExtension('WEBGL_lose_context')
         window.loss.loseContext()
       })
-      await large.locator('.stride').waitFor()
+      await runner(large,true)
       assert.deepEqual(await position(large),paused)
       if(extra)await large.locator('.st-lane').screenshot({path:join(output,'fallback-'+distance+'.jpg'),quality:96})
       await page.evaluate(()=>window.loss.restoreContext())
       await canvas.waitFor()
       assert.deepEqual(await position(large),paused)
       await page.emulateMedia({reducedMotion:'reduce'})
-      await large.locator('.stride').waitFor()
-      assert.equal(await canvas.count(),0)
+      await runner(large)
+      assert.deepEqual(await position(large),paused)
       await page.emulateMedia({reducedMotion:'no-preference'})
       await canvas.waitFor()
     }

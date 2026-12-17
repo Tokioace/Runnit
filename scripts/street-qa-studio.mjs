@@ -18,6 +18,11 @@ try{
   await page.route('**/*',r=>new URL(r.request().url()).origin===url.origin?r.continue():r.abort())
   const canvas=page.locator('.kit-canvas')
   const click=name=>page.getByRole('button',{name,exact:true}).click()
+  async function unavailable(){
+    await page.locator('.kit-preview .kit-render-status[data-failed]').waitFor()
+    assert.equal(await page.locator('.kit-preview svg,.kit-preview canvas:visible').count(),0)
+    assert.ok(await page.getByRole('button',{name:'3D erneut laden'}).isVisible())
+  }
   const capture=async name=>{
     await page.evaluate(()=>document.fonts.ready)
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
@@ -25,6 +30,9 @@ try{
   }
   await page.goto('/runner')
   await canvas.waitFor()
+  await click('Oberteil')
+  await click('Track Jacket')
+  await page.locator('.kit-canvas:not([data-team])').waitFor({state:'visible'})
   await page.locator('.kit-piece img').first().waitFor()
   const a=await capture('front')
   await click('Frau')
@@ -71,7 +79,7 @@ try{
   await page.goto('/runner')
   await canvas.waitFor()
   await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
-  await page.getByText('2D',{exact:true}).waitFor()
+  await unavailable()
   await click('Singlet')
   await capture('context-loss')
   await page.addInitScript(()=>{
@@ -81,7 +89,7 @@ try{
     }
   })
   await page.reload()
-  await page.getByText('2D',{exact:true}).waitFor()
+  await unavailable()
   await click('Singlet')
   await click('Look speichern')
   await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()

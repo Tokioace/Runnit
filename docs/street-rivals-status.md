@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V406 · Profil im 1v1 und modulare Kleidung · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V408 · Creator und Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V406
+## Aktueller Prüfstand V408
+
+[Profilmodell im Replay](street-studio.md#v408). Die eigene Figur und der Ghost verwenden dasselbe Profil. Ein fremder Look setzt die Freigabe des Gegners voraus. Der Vergleich umfasst den gezeichneten Körper und die Materialdaten. Zeitmessung, gespeicherte Resultate und die Vertragsprüfung für 60 m bleiben unverändert.
+
+[V406](https://github.com/Tokioace/Runnit/commit/2dc93ff01b47a4f13b7a3ed2ee5372fe9ee02fd6) bestand alle sechs ausgeführten Prüfungen einschließlich [Browser](https://github.com/Tokioace/Runnit/actions/runs/50171287022), [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50171286962) und [iOS-Vorbereitung 1.1 (1188)](https://github.com/Tokioace/Runnit/actions/runs/50171287145). Die visuelle Abweichung blieb dabei unentdeckt. Kein Apple-Upload und keine Änderung an der Live-Datenbank.
+
+## V406
 
 [Die modulare Laufkleidung](street-studio.md#v406) übernimmt für die Beine das Muster aus dem Creator. Auch der Zwischenstand nach dem Zieleinlauf soll keine fremde Person zeigen. Alle sechs Abläufe unter V405 bestanden. [V405 im Browser](https://github.com/Tokioace/Runnit/actions/runs/50169045141) erreichte in der regulären App mit synthetischem Dienst die Freischaltung in der Rangliste, die lokale Nachsicherung der Zielzeit und den Vergleich beider Teamprofile. [iOS 1187](https://github.com/Tokioace/Runnit/actions/runs/50169045102) ist ein geprüfter unsignierter Projekteingang. Die [SQL-Probe](https://github.com/Tokioace/Runnit/actions/runs/50169045152) betrifft ein isoliertes System.
 

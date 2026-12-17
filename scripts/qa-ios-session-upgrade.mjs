@@ -286,7 +286,12 @@ try{
         if(label==='account-creator'){
           assert.equal(new URL(page.url()).pathname,'/runner')
           assert.equal(await page.locator('.kit-models [aria-pressed=true]').innerText().then(s=>s.toLowerCase()),'frau')
-          assert.ok(await page.locator('canvas.kit-canvas:visible,svg.kit-model:visible').first().isVisible())
+          const preview=page.locator('.kit-preview')
+          await preview.locator('canvas.kit-canvas:visible,.kit-render-status[data-failed]').waitFor({state:'visible'})
+          assert.equal(await preview.locator('svg').count(),0)
+          if(await preview.locator('.kit-render-status[data-failed]').count()){
+            assert.ok(await preview.getByRole('button',{name:'3D erneut laden'}).isVisible())
+          }
         }
         await page.screenshot({path:resolve(out,label+'.png')})
         steps.push(label)

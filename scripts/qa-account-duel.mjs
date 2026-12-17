@@ -22,25 +22,105 @@ function sharedLook(actor){
     : {...teamLook(0,false),accessory:6,skin:4,tint:3,accent:0,fabric:5}
 }
 const runnerKey=id=>'runnit:street:v1:'+JSON.stringify([id,'runner'])
-// Snapshot just the animated joints. Inline and enlarged SVGs have different
-// identifiers, and their parent containers follow different cameras.
-function stridePose(svg) {
-  const root=svg.lastElementChild
-  return [root,...Array.from(root.children,joint=>[joint,joint.lastElementChild]).flat()]
-    .map(node=>node.getAttribute('transform'))
+// Compare the bytes submitted for the actual full-body draw. The Creator
+// uses the same context for catalogue samples on a separate framebuffer.
+// Only fingerprints leave the page, including across the race navigation.
+function watchProfileUploads(){
+  const gl=WebGL2RenderingContext.prototype
+  const buffer=gl.bufferData,tile=gl.texSubImage2D,draw=gl.drawElements
+  const vertices=new WeakMap(),indices=new WeakMap(),atlases=new WeakMap()
+  const dirty=new WeakSet()
+  window.qaProfiles=new WeakMap()
+  const subject=canvas=>canvas.matches('.kit-preview .kit-canvas,.st-replay-runner')
+  async function hash(data){
+    const bytes=await crypto.subtle.digest('SHA-256',data)
+    return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
+  }
+  gl.bufferData=function(target,data,...args){
+    const result=buffer.call(this,target,data,...args)
+    if(!subject(this.canvas)||this.isContextLost()||this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))return result
+    const vertex=target===this.ARRAY_BUFFER&&data instanceof Float32Array
+    const index=target===this.ELEMENT_ARRAY_BUFFER&&data instanceof Uint16Array
+    if(vertex||index){
+      const binding=this.getParameter(vertex?this.ARRAY_BUFFER_BINDING:this.ELEMENT_ARRAY_BUFFER_BINDING)
+      const store=vertex?vertices:indices
+      // The WebGL2 overload can specify a source range in elements.
+      const offset=args[1]??0
+      const view=data.subarray(offset,args[2]?offset+args[2]:undefined)
+      store.set(binding,{length:view.length,hash:hash(view)})
+      dirty.add(this)
+    }
+    return result
+  }
+  gl.texSubImage2D=function(...args){
+    const result=tile.apply(this,args)
+    const source=args.at(-1)
+    if(subject(this.canvas)&&source instanceof HTMLCanvasElement&&source.width===512&&source.height===512&&
+        args[0]===this.TEXTURE_2D&&args[1]===0&&!this.isContextLost()){
+      const texture=this.getParameter(this.TEXTURE_BINDING_2D)
+      const atlas=atlases.get(texture)??{}
+      const pixels=source.getContext('2d').getImageData(0,0,512,512).data
+      const rgb=(x,y)=>Array.from(pixels.subarray((y*512+x)*4,(y*512+x)*4+3))
+      const eye=x=>{
+        let low=255,high=0
+        for(let y=232;y<272;y++)for(let i=x-20;i<x+24;i++){
+          const green=pixels[(y*512+i)*4+1]
+          low=Math.min(green,low)
+          high=Math.max(green,high)
+        }
+        return low<55&&high-low>90
+      }
+      const key=args[2]+','+args[3]
+      const sample=key==='0,0'?{skin:rgb(4,4),eyes:[eye(192),eye(320)]}:
+        key==='512,0'?[rgb(238,210),rgb(258,402)]:
+        key==='512,512'?{trim:rgb(10,406),shoe:rgb(126,394),legs:rgb(6,14)}:null
+      atlas[key]=hash(pixels).then(hash=>({hash,sample}))
+      atlases.set(texture,atlas)
+      dirty.add(this)
+    }
+    return result
+  }
+  gl.drawElements=function(mode,count,type,offset){
+    const result=draw.call(this,mode,count,type,offset)
+    if(!dirty.has(this)||mode!==this.TRIANGLES||type!==this.UNSIGNED_SHORT||offset||
+       this.isContextLost()||this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))return result
+    const points=vertices.get(this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING))
+    const faces=indices.get(this.getParameter(this.ELEMENT_ARRAY_BUFFER_BINDING))
+    const atlas=atlases.get(this.getParameter(this.TEXTURE_BINDING_2D))
+    if(!points||!faces||!atlas||count!==faces.length)return result
+    const stride=this.getVertexAttrib(0,this.VERTEX_ATTRIB_ARRAY_STRIDE)
+    const tiles=Object.entries(atlas).map(async([key,value])=>[key,await value])
+    window.qaProfiles.set(this.canvas,Promise.all([points.hash,faces.hash,Promise.all(tiles)])
+      .then(([vertices,indices,tiles])=>({vertices,indices,count,stride,floats:points.length,tiles:Object.fromEntries(tiles)})))
+    dirty.delete(this)
+    return result
+  }
 }
 
-async function watchFallback(theater){
-  const svg=theater.locator('svg.stride')
-  assert.equal(await svg.isVisible(),false)
-  const pose=await svg.evaluate(stridePose)
-  await svg.evaluate(el=>{
-    window.hiddenWrites=0
-    const writes=new MutationObserver(records=>{window.hiddenWrites+=records.length})
-    writes.observe(el,{attributes:true,subtree:true,attributeFilter:['transform']})
-    window.endStrideWatch=()=>{writes.disconnect();return window.hiddenWrites}
-  })
-  return pose
+async function profileUpload(canvas,kit){
+  await canvas.waitFor({timeout:20000})
+  const node=await canvas.elementHandle()
+  await canvas.page().waitForFunction(el=>window.qaProfiles.has(el),node,{timeout:20000})
+  const profile=await node.evaluate(el=>window.qaProfiles.get(el))
+  await node.dispose()
+  assert.equal(profile.stride,12*Float32Array.BYTES_PER_ELEMENT)
+  assert.ok(profile.floats>0&&profile.floats%12===0&&profile.count>0&&profile.count%3===0)
+  assert.deepEqual(Object.keys(profile.tiles).sort(),['0,0','0,512','512,0','512,512'])
+  // Number 13 on the blue court shirt versus the Speed Suit centre,
+  // both pupils, the trouser colour and the actual shoe panel.
+  const court=kit.top===8
+  assert.deepEqual(profile.tiles['512,0'].sample,court?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]])
+  assert.deepEqual(profile.tiles['0,0'].sample,{skin:court?[59,33,31]:[223,147,93],eyes:[true,true]})
+  assert.deepEqual(profile.tiles['512,512'].sample,
+    {trim:court?[189,255,0]:[254,68,163],shoe:court?[32,110,218]:[148,171,198],legs:court?[12,21,48]:[227,239,252]})
+  return profile
+}
+
+async function checkRunner(view,marker=false){
+  if(marker)await view.locator('.st-profile-marker').waitFor()
+  assert.equal(await view.locator('svg.stride:visible').count(),0)
+  assert.equal(await view.locator('.st-profile-marker:visible').count(),Number(marker))
+  if(marker)assert.equal(await view.locator('canvas[data-live]').count(),0)
 }
 
 async function inspectLaneSeek(theater,slider,distance,touch){
@@ -251,7 +331,7 @@ export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
 
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
-export async function inspectAccountReplay(page,ms,distance,capture,touch=false,kit) {
+export async function inspectAccountReplay(page,ms,distance,capture,touch=false,kit,studio) {
   const panel=page.locator('section.account-replay')
   assert.equal(await panel.getAttribute('aria-label'),'Rennwiederholung')
   const replay=panel.locator('section.st-timeline').first()
@@ -275,16 +355,21 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   assert.ok(split>0 && split<ms)
   assert.ok(Math.abs(Number(await lane(replay).inputValue())-distance/2)<.1)
   await replay.evaluate(el=>el.scrollIntoView({block:'center'}))
-  if(replayKit){
-    await replay.locator('canvas[data-mini][data-live=true]').waitFor()
-    assert.equal(await replay.locator('svg.stride').isVisible(),false)
+  const profile='canvas.st-replay-runner[data-live=true][data-profile=true]'
+  let reference=studio
+  async function compare(view,mini=false){
+    const upload=await profileUpload(view.locator(profile+(mini?'[data-mini]':'')),kit)
+    reference??=upload
+    assert.deepEqual(upload,reference,'Profile geometry and atlas must match the complete Creator draw')
+    await checkRunner(view)
   }
+  if(replayKit&&kit)await compare(replay,true)
   await capture('replay')
   if(replayKit)await page.emulateMedia({reducedMotion:'no-preference'})
   await button(replay,'Replay vergrößern').click()
   const theater=page.getByRole('dialog',{name:'Sprint-Replay',exact:true})
   await theater.waitFor()
-  if(replayKit)await theater.locator('.st-replay-runner[data-live]').waitFor()
+  if(replayKit&&kit)await compare(theater)
   assert.equal(Number(await time(theater).inputValue()),split)
   assert.ok(await theater.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)))
   for(const [width,height] of [[390,844],[320,568]]){
@@ -309,42 +394,36 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
       assert.equal(Number(await time(theater).inputValue()),split)
     }
   }
-  const hidden=replayKit?await watchFallback(theater):null
-  let visible
   await cuts(theater).last().click()
   assert.equal(Number(await time(theater).inputValue()),ms)
   assert.equal(Number(await lane(theater).inputValue()),distance)
   const expected=formatRaceSeconds(ms).replace('.',',')+' s · '+distance+',0 m'
   assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
-  if(replayKit){
-    assert.deepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
-    assert.equal(await page.evaluate(()=>window.endStrideWatch()),0)
-    await theater.locator('.st-replay-runner').evaluate(canvas=>{
-      canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
-    })
-    await theater.locator('.stride').waitFor()
-    visible=await theater.locator('svg.stride').evaluate(stridePose)
-    assert.notDeepEqual(visible,hidden)
-    assert.equal(await theater.locator('.st-replay-ground').isVisible(),false)
-    assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
-    if(kit && distance===60){
-      // Revisit the 30 m frame after losing WebGL. The modular visor
-      // must follow the saved accent even when it differs from the coach.
-      await page.setViewportSize({width:390,height:844})
-      await cuts(theater).nth(2).click()
+  if(replayKit&&kit){
+    // Lose the actual paused model at the same split captured above.
+    // Restoration must draw a fresh copy before we compare either buffer.
+    await page.setViewportSize({width:390,height:844})
+    await cuts(theater).nth(2).click()
+    const atSplit=async()=>{
       assert.equal(Number(await time(theater).inputValue()),split)
-      const vector=theater.locator('svg.stride')
-      assert.ok(await vector.isVisible())
-      const lens=await vector.evaluate(svg=>{
-        const glass=svg.querySelector('[id$="glass"]')
-        const temple=svg.querySelector('g[stroke="#130f26"] path')
-        return [glass?.children[1]?.getAttribute('stop-color'),temple?.getAttribute('fill')]
-      })
-      assert.deepEqual(lens,kit.accessory===7?['#229cff','#bdff00']:['#fe39ef','#fe44a3'])
-      await capture('visor-390')
-      await cuts(theater).last().click()
-      assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
+      assert.equal(Number(await lane(theater).inputValue()),distance/2)
     }
+    await atSplit()
+    await theater.locator(profile).evaluate(canvas=>{
+      window.qaProfiles.delete(canvas)
+      window.lostReplay=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+      window.lostReplay.loseContext()
+    })
+    await checkRunner(theater,true)
+    assert.equal(await theater.locator('.st-replay-ground').isVisible(),false)
+    await atSplit()
+    if(distance===60)await capture('marker-390')
+    await page.evaluate(()=>window.lostReplay.restoreContext())
+    await compare(theater)
+    await atSplit()
+    if(distance===60)await capture('visor-390')
+    await cuts(theater).last().click()
+    assert.equal(await time(theater).getAttribute('aria-valuetext'),expected)
   }
   await button(theater,'Replay schließen').click()
   await theater.waitFor({state:'hidden'})
@@ -352,7 +431,10 @@ export async function inspectAccountReplay(page,ms,distance,capture,touch=false,
   await page.setViewportSize(box)
   assert.equal(await time(replay).getAttribute('aria-valuetext'),expected)
   assert.equal(await replay.isVisible(),true)
-  if(replayKit)assert.deepEqual(visible,await replay.locator('svg.stride').evaluate(stridePose))
+  if(replayKit&&kit){
+    await replay.scrollIntoViewIfNeeded()
+    await compare(replay,true)
+  }
 }
 
 // Record the first committed frame of each phase. Polling the clock and
@@ -456,7 +538,7 @@ async function inspectTeamReplay(page,actor,distance,capture,shared){
     await theater.getByRole('button',{name:'Replay starten'}).waitFor()
     const lane=theater.getByRole('slider',{name:'Streckenposition im Replay'})
     assert.ok(Math.abs(Number(await lane.inputValue())-distance/2)<.1)
-    const hidden=await watchFallback(theater)
+    await checkRunner(theater)
     const marks=theater.locator('.st-replay-marks')
     const stripe=marks.locator('path')
     assert.ok(await marks.isVisible())
@@ -530,8 +612,7 @@ async function inspectTeamReplay(page,actor,distance,capture,shared){
       await theater.getByRole('button',{name:'Replay starten'}).waitFor()
       assert.equal(await theater.locator('.st-clock span').textContent(),'Startposition')
     }
-    assert.deepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
-    assert.equal(await page.evaluate(()=>window.endStrideWatch()),0)
+    await checkRunner(theater)
     await page.emulateMedia({reducedMotion:'reduce'})
     // Reduced motion skips the lead-in, but keeps the same paused 3D athlete.
     await marks.waitFor()
@@ -588,19 +669,18 @@ async function inspectTeamReplay(page,actor,distance,capture,shared){
         await theater.locator('canvas.st-replay-runner[data-live="true"][data-team="Zoe"]').waitFor()
       }
       await lose()
-      await theater.locator('svg.stride').waitFor()
+      await checkRunner(theater,true)
       await marks.waitFor({state:'hidden'})
       assert.notEqual(await theater.locator('.st-hashmarks').evaluate(el=>getComputedStyle(el).backgroundImage),'none')
-      assert.notDeepEqual(await theater.locator('svg.stride').evaluate(stridePose),hidden)
       await position.filter({hasText:/^0,0 m$/}).waitFor()
       assert.equal(await time(theater).inputValue(),'0')
       assert.equal(await theater.locator('.st-clock b').textContent(),'0,00 s')
       assert.ok(await theater.getByRole('button',{name:'Replay starten',exact:true}).isVisible())
-      const vector=await observeStart(theater,'go',true)
-      assert.equal(vector.lead,undefined,'The vector runner cannot show the 3D lead-in')
-      assert.ok(vector.go.elapsed>0)
-      assert.equal(vector.go.rate,'0,25×')
-      assert.ok(await theater.locator('svg.stride').isVisible())
+      const marker=await observeStart(theater,'go',true)
+      assert.equal(marker.lead,undefined,'The marker cannot show the 3D lead-in')
+      assert.ok(marker.go.elapsed>0)
+      assert.equal(marker.go.rate,'0,25×')
+      await checkRunner(theater,true)
       await restore()
       // An explicit seek to zero re-arms the normal start. A resume at
       // zero after a context failure must not replay the set a second time.
@@ -1275,13 +1355,11 @@ async function exerciseDuels(browser,root,output) {
       // the replay nor the duel API may replace them with a shared default.
       const kit=actor===host?{model:1,top:8,hair:5,accent:0,fabric:2,accessory:7,face:1,skin:5,shoes:2,legs:7}
         :{model:0,top:6,accent:3,fabric:1,accessory:6,legs:4}
+      if(replayKit)await page.addInitScript(watchProfileUploads)
       await page.addInitScript(([user,token,denied,speed,failureCode,outfit,pairedReplay])=>{
         if(outfit){
           const key='runnit:street:v1:'+JSON.stringify([user.id,'runner'])
           if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(outfit))
-          // Inspect the 2D source at upload time, never read back the GPU.
-          const upload=WebGL2RenderingContext.prototype.texSubImage3D
-          window.replayTiles=[]
           // Check the colors bound at the actual Team draw. A successful
           // download or data attribute alone would also pass on a fallback.
           const elements=WebGL2RenderingContext.prototype.drawElements
@@ -1298,50 +1376,6 @@ async function exerciseDuels(browser,root,output) {
                 accent:color('accentColor'),fabric:color('fabricColor'),skin:color('skinColor'),hair:color('hairColor')})
             }
             return result
-          }
-          // Verify the live runner, not just the prepared portrait texture.
-          const send=WebGL2RenderingContext.prototype.bufferData
-          WebGL2RenderingContext.prototype.bufferData=function(target,data,...rest){
-            if(this.canvas.matches('.st-theater .st-replay-runner') && target===this.ARRAY_BUFFER && data instanceof Float32Array){
-              // Read back the chosen cut from the actual knee buffer.
-              // Both legs use the skin-coloured shin under a Capri hem
-              // or a cargo pocket outboard of the regular thigh.
-              window.replayLegs=[18,23].map((bone,index)=>{
-                let skin=false,pocket=false
-                for(let i=0;i<data.length;i+=10){
-                  if(data[i+9]===bone+.125&&data[i+1]===-45&&data[i+6]>0)skin=true
-                  if(data[i+9]===bone-1&&data[i+1]===-39&&data[i+2]*(index?-1:1)>24)pocket=true
-                }
-                return {skin,pocket}
-              })
-              window.replayAnatomy=data.some((v,i)=>i%10===9&&v===15.8125)
-            }
-            return send.call(this,target,data,...rest)
-          }
-          WebGL2RenderingContext.prototype.texSubImage3D=function(...args){
-            const tile=args.at(-1)
-            if(this.canvas.matches('.st-replay-runner') && tile instanceof HTMLCanvasElement){
-              const large=this.canvas.matches('.st-theater .st-replay-runner')
-              if(!large && args[4]===0)window.inlineTiles=[]
-              const tiles=large?window.replayTiles:window.inlineTiles
-              const pixel=(x,y)=>Array.from(tile.getContext('2d').getImageData(x,y,1,1).data.slice(0,3))
-              if(args[4]===1){
-                // Each iris is 16px off centre on the 128px portrait.
-                // Require the dark pupil and reflected light on both sides.
-                const eye=x=>{
-                  const data=tile.getContext('2d').getImageData(x-5,58,11,10).data
-                  const green=data.filter((_,i)=>i%4===1)
-                  // Dark irises and light skin have different absolute
-                  // exposure. Measure the local contrast after downsampling.
-                  return Math.min(...green)<55&&Math.max(...green)-Math.min(...green)>90
-                }
-                tiles.push({skin:pixel(1,1),eyes:[eye(48),eye(80)]})
-              }else if(args[4]===2){
-                // Lower quarter of the 128px atlas: heel stripe and shell.
-                tiles.push({trim:pixel(2,101),shoe:pixel(31,98),legs:pixel(1,3)})
-              }else tiles.push([pixel(59,52),pixel(64,100)])
-            }
-            return upload.apply(this,args)
           }
         }
         localStorage.setItem('sb-runnit-preview-auth-token', JSON.stringify({
@@ -1595,6 +1629,7 @@ async function exerciseDuels(browser,root,output) {
       })
       page.setDefaultTimeout(9000)
       const capture = async name=>page.screenshot({path:resolve(output,distance+'-'+(actor===peer?'peer-':'')+name+'.png'),animations:'disabled'})
+      let studio
       try {
         if(shared){
           // Create the actual portrait on this device first. Then use a
@@ -1609,7 +1644,7 @@ async function exerciseDuels(browser,root,output) {
           // Inspect the unsaved Studio preview without changing the team
           // portrait cache used later by the two-lane comparison.
           await page.reload({waitUntil:'domcontentloaded'})
-          await page.locator('.kit-preview canvas.kit-canvas:not([data-team])').waitFor({timeout:20000})
+          studio=await profileUpload(page.locator('.kit-preview canvas.kit-canvas:not([data-team])'),kit)
           await capture('modular-creator')
           fitting=false
           probes=0
@@ -1943,16 +1978,8 @@ async function exerciseDuels(browser,root,output) {
               assert.equal(await finish.getByRole('button',{name:'Replay starten'}).count(),0)
               await capture('no-replay')
             }else{
-              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit)
-              // Number 13 on blue court kit vs. the dark Speed Suit centre.
-              if(replayKit)assert.equal(await page.evaluate(()=>window.replayAnatomy),true)
-              if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayLegs),
-                Array(2).fill({skin:actor===host,pocket:actor===peer}))
-              if(replayKit)assert.deepEqual(await page.evaluate(()=>window.replayTiles),
-                [actor===host?[[237,250,255],[32,110,218]]:[[6,18,40],[6,18,40]],
-                  {skin:actor===host?[59,33,31]:[223,147,93],eyes:[true,true]},
-                  {trim:actor===host?[189,255,0]:[254,68,163],shoe:actor===host?[32,110,218]:[148,171,198],legs:actor===host?[12,21,48]:[227,239,252]}])
-              if(replayKit)assert.ok(await page.evaluate(()=>JSON.stringify(window.inlineTiles)===JSON.stringify(window.replayTiles)))
+              if(shared)assert.ok(studio,'Expected full Studio draw before the 60 m race')
+              await inspectAccountReplay(page,results.get(actor).time_ms,distance,capture,touch,kit,studio)
               if(shared)assert.equal(await page.locator('.st-result .st-finish-portrait image').count(),0)
               if(replayKit)await inspectTeamReplay(page,actor,distance,capture,shared)
               if(shared)await shared.join(actor,page)

@@ -1,12 +1,11 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
-import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react'
+import {useMemo, useRef} from 'react'
 import {Flag} from 'lucide-react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
 import ReplayRunner from '../motion/ReplayRunner'
-import Sprinter, {animateSprinter} from '../motion/Sprinter'
-import {teamLook, type Look} from '../motion/settings'
+import {type Look} from '../motion/settings'
 import './pairLane.css'
 
 type Pair=NonNullable<ReturnType<typeof replayComparison>>
@@ -28,26 +27,15 @@ type Props={
 }
 
 const number=(n:number)=>n.toFixed(1).replace('.',',')
-const Vector=memo(Sprinter)
 function Athlete({assets,model,ready,expanded,outfit,distance,m,position}:Pick<Props,'model'|'ready'|'expanded'|'outfit'|'distance'>&{assets:PairAssets,m:number,position:number}){
-  const rig=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
-  const poseVector=useCallback((meters:number)=>{
-    const svg=rig.current?.querySelector<SVGSVGElement>('svg.stride')
-    if(svg)animateSprinter(svg,.08+meters/3.8,Math.max(0,1-meters/2)**2,Math.max(0,1-meters/16))
-  },[])
-  useLayoutEffect(()=>{
-    if(!canvas.current?.dataset.live)poseVector(m)
-  },[m,outfit,distance,expanded,poseVector])
-  return <div className="st-pacer" ref={rig} aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
-    <ReplayRunner compact={!expanded} pair={assets} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>
-    <Vector athlete={outfit} replay/>
+  return <div className="st-pacer" aria-hidden style={{transform:'translateX('+100*position+'%)'}}>
+    <ReplayRunner compact={!expanded} pair={assets} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>
   </div>
 }
 
 // Never infer a competitor's appearance from the viewer's body or palette.
-// A private trace has only a monochrome pacing silhouette, not a profile.
-const silhouette=teamLook(0,false)
+// A private trace shows only a position marker.
 export function replayRival(mode:Props['mode'],outfit:Look,shared?:Look){
   return mode==='ghost'?outfit:shared
 }
@@ -116,7 +104,9 @@ export default function PairLane({model,ready,expanded,outfit,rivalLook:shared,d
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}
-          <Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={mine?outfit:rivalLook??silhouette} m={poseM} position={lane.position}/>
+          {!mine&&!rivalLook?<div className="st-pacer" aria-hidden style={{transform:'translateX('+100*lane.position+'%)'}}>
+            <span className="st-profile-marker"/>
+          </div>:<Athlete assets={assets} model={model} {...{ready,expanded,distance}} outfit={mine?outfit:rivalLook!} m={poseM} position={lane.position}/>}
           <i className="st-pair-bar"><i style={{width:100*lane.m/distance+'%'}}/></i>
         </div>
       </div>

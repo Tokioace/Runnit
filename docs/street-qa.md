@@ -1554,3 +1554,11 @@ Lokal sind nach Eingrenzen des Testausschnitts für den Rennabbruch 2.638 Fälle
 - Für je zwei Modelle, drei Körperformen und acht Schnitte im Netztest die Knieübergänge und gültige Dreiecksindizes verlangen. Die unabhängige Prüfung fand einen seitlichen Überstand am Capri-Saum. Ein Regressionstest vergleicht die 16 Punkte beider Seiten mit dem versetzten Rand der Wade.
 
 Der lokale Stand einschließlich Saumkorrektur besteht 2.640 Tests in 411 Dateien, beide Web-Builds und die Typprüfung, 67 iOS-Projektprüfungen, zehn API-Fälle im Prozess und 52 Python-Tests. Es fehlen physische iPhones und der 60-m-Nachweis auf dem umgestellten Beta-Server. Bei der erneuten Katalogabfrage am 17.12.2026 waren dort weder die Versionsfunktion noch die Funktion für geteilte Replays vorhanden.
+
+## V408
+
+Für das modulare Profil den Lauf mit dem originalen Creator vergleichen. Je ein Konto mit Court Jersey bzw. Speed Suit speichern. Den sichtbaren 3D-Draw mit Geometrie, Indexdaten und allen vier Materialkacheln prüfen. Start und 30 m, reduzierte Bewegung, 320 und 390 Pixel sowie Unterbrechung und Wiederherstellung von WebGL beachten. Während der Unterbrechung bleiben Position und Zeit erkennbar. Die private zweite Spur bekommt nur einen Positionspunkt. Ein Ghost gehört zum eigenen Profil.
+
+Unter /demo das Profil während der Pause über ein zweites Fenster wechseln und zurückwechseln. Die Uhr bleibt stehen. Bei fehlender Teamdatei ist eine Aufnahme desselben Modells nur mit vollständiger Übereinstimmung des Looks zulässig. Ohne passenden Frame bleibt der Positionspunkt. Die Darstellung im Creator bei einer unterbrochenen Anfrage, fehlendem Kopf und verlorenem Grafikkontext prüfen. Keine automatisch gespeicherten Ersatzbilder.
+
+Der CPU-Vergleich prüft Vertex- und Indexdaten vor der Bewegung. Die Kontaktproben berücksichtigen Schuhe und die Stofftiefe an den Knien. Keine dieser Prüfungen ersetzt die visuelle Abnahme oder die Probe auf physischen Geräten.

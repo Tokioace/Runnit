@@ -286,6 +286,14 @@ try {
     assert.equal(await page.locator('.st-entry progress').getAttribute('value'),'0')
     assert.equal(await page.locator('.st-club a[href="/city"]').count(),0)
   }
+  async function interruptedPreview(){
+    const status=page.locator('.kit-preview .kit-render-status[data-failed][role="status"]')
+    await status.waitFor({state:'visible'})
+    assert.match(await status.innerText(),/3D nicht verfügbar/i)
+    assert.equal(await page.locator('.kit-preview svg,.kit-preview canvas:visible,.kit-static:visible').count(),0)
+    const retry=await button('3D erneut laden').boundingBox()
+    assert.ok(retry&&retry.width>=44&&retry.height>=44)
+  }
   async function openCreator(){
     await page.locator('.st-entry a[href="/runner"]').click()
     await button('Look speichern').waitFor()
@@ -712,9 +720,10 @@ try {
           window.portraitYaw=null
           window.restoreStudio.loseContext()
         })
-        await page.locator('.kit-preview svg.kit-model').waitFor()
+        await interruptedPreview()
         await page.evaluate(()=>window.restoreStudio.restoreContext())
         await canvas.waitFor()
+        assert.equal(await page.locator('.kit-render-status').count(),0)
         await page.waitForFunction(()=>window.portraitYaw!=null)
         await pressed('Begrüßungspose')
         await checkAngle(.61-Math.PI/4)
@@ -775,18 +784,15 @@ try {
     const art=JSON.parse(before[2])
     assert.deepEqual(art.look,look)
     for(const key of ['body','portrait','head'])assert.ok(/^data:image\/(webp|png);base64,./.test(art[key]))
-    const ownerPortrait=async (name,head)=>{
-      await page.reload()
-      await canvas.waitFor()
-      await pressed('Frau')
-      await category('Gesicht').click()
-      await checkAngle(-.39)
-      assert.equal(await page.evaluate(()=>window.fittedHead),head)
-      await saveFrame('owner-cut-'+name)
-    }
     corruptSplitOnce=true
-    await ownerPortrait('fallback',null)
+    await page.reload()
+    await interruptedPreview()
+    await pressed('Frau')
+    await category('Gesicht').click()
+    await saveFrame('owner-cut-fallback')
     assert.equal(corruptSplitOnce,false)
+    // No full mesh upload, including the old unfit body (which sets null).
+    assert.equal(await page.evaluate(()=>window.fittedHead),undefined)
     assert.deepEqual(await page.evaluate(()=>window.portraitSources),[])
     await button('Look speichern').click()
     await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
@@ -794,7 +800,14 @@ try {
     await button('Mann').click()
     await page.waitForFunction(()=>window.fittedHead===0)
     assert.equal(await page.evaluate(()=>window.portraitSources.at(-1)?.[0]),'/street/athlete-track.webp')
-    await ownerPortrait('restored',1)
+    await button('Änderung rückgängig machen').click()
+    await pressed('Frau')
+    await interruptedPreview()
+    await button('3D erneut laden').click()
+    await canvas.waitFor()
+    await page.waitForFunction(()=>window.fittedHead===1)
+    await checkAngle(-.39)
+    await saveFrame('owner-cut-restored')
     assert.deepEqual(await page.evaluate(()=>window.portraitSources.at(-1)),['/street/athlete-split.webp',look.face])
     assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
     // Exercise the new full-body path only after the owner's recovery test.
@@ -861,8 +874,10 @@ try {
           window.lostTeamCanvas=el
           el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
         })
+        await interruptedPreview()
         await button('3D erneut laden').click()
         await team.waitFor({state:'visible'})
+        assert.equal(await page.locator('.kit-render-status').count(),0)
         assert.ok(await team.evaluate(el=>el!==window.lostTeamCanvas))
       }
       await team.press('ArrowRight')

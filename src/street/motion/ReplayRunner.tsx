@@ -1,12 +1,13 @@
+import './profileMarker.css'
 import {compactFrame,compactSheet} from './compactStride'
 import type {PairAssets} from './studio/athleteSource'
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
-import type { openReplayTrack } from './introTrack'
+import type { openTeamReplay } from './studio/teamReplay'
 import type { ReplayStart } from './replayClock'
 import type { Look } from './settings'
 import { teamModel } from './studio/teamLook'
 
-type Track=NonNullable<ReturnType<typeof openReplayTrack>>
+type Track=NonNullable<Awaited<ReturnType<typeof openTeamReplay>>>
 type ReplayScene={close:Track['close'];paint:(m:number,distance:number,ready:number)=>ReturnType<Track['paint']>}
 
 // Normalized ground coordinates, centered on the replay camera.
@@ -25,8 +26,8 @@ function paint(scene:ReplayScene,ground:HTMLDivElement,m:number,distance:number,
 }
 
 type Props={
-  model:ReplayStart,pair?:PairAssets,compact:boolean,
-  canvas:RefObject<HTMLCanvasElement>,poseVector:(meters:number)=>void,
+  model:ReplayStart,pair?:PairAssets,compact:boolean,sheetOnly?:boolean,
+  canvas:RefObject<HTMLCanvasElement>,
   look:Look,m:number,distance:number,ready:number
 }
 
@@ -35,11 +36,13 @@ type Props={
 export default function ReplayRunner(props:Props){
   const {look,compact,m}=props
   const src=useMemo(()=>compact?compactSheet(look):undefined,[compact,look])
-  if(src)return <CompactRunner src={src} m={m}/>
-  return <ProfileRunner {...props}/>
+  return <>
+    {src?<CompactRunner src={src} m={m}/>:!props.sheetOnly&&<ProfileRunner {...props}/>}
+    <span className="st-profile-marker" aria-hidden="true"/>
+  </>
 }
 
-function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compact}:Props){
+function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
   const marks=useRef<SVGPathElement>(null)
   const ground=useRef<HTMLDivElement>(null)
   const redraw=useRef<()=>void>()
@@ -60,13 +63,13 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
     let request:AbortController|undefined
     let scene:ReplayScene|undefined
     let gpu:WebGL2RenderingContext|null=null
-    function retire(reveal=true){
+    function retire(){
       generation++
       window.clearTimeout(revealTimer)
       request?.abort()
       request=undefined
-      const wasLive=node.dataset.live
       delete node.dataset.live
+      delete node.dataset.profile
       delete node.dataset.team
       redraw.current=undefined
       if(gpu)model.release(gpu)
@@ -74,14 +77,11 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
       const previous=scene
       scene=undefined
       try{previous?.close()}catch{/* A lost context may already be gone. */}
-      // A paused replay may have no further frames. Hand back the current
-      // pose synchronously, before the browser can show a stale silhouette.
-      if(reveal&&wasLive)poseVector(position.current.m)
     }
     function failed(){
       retire()
       delete node.dataset.loading
-      if(!compact&&team!==undefined)model.fail(node)
+      if(!compact)model.fail(node)
     }
     function lost(event:Event){
       event.preventDefault()
@@ -105,9 +105,8 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
     async function prepare(){
       retire()
       if(away||contextLost.current||!visible||document.hidden)return
-      if(!compact)model.prepare(team!==undefined,node)
-      // Do not flash a different body during the first frame. If loading
-      // stalls, restore a usable pose while keeping the original timeline.
+      if(!compact)model.prepare(true,node)
+      // The position marker stays until the first successful draw.
       node.dataset.loading='true'
       revealTimer=window.setTimeout(()=>{delete node.dataset.loading},1200)
       const token=generation
@@ -116,27 +115,18 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
         request=active
         let current:ReplayScene|undefined
         if(team!==undefined){
-          // A team kit already includes its own head. Fall back directly
-          // to the vector runner if this optional model cannot load.
+          // Never substitute a modular body for a missing team model.
           const {openTeamReplay}=await import('./studio/teamReplay')
           if(token!==generation)return
           node.width=node.height=compact?192:pair?288:448
           current=await openTeamReplay(node,look,team,active.signal,marks.current!,pair)
           if(token!==generation){current?.close();return}
         }else{
-          const [{openReplayTrack},ready,studio,heads]=await Promise.all([
-            import('./introTrack'),
-            import('./studio/garments').then(({preparePortrait})=>preparePortrait(look.model)).catch(()=>false),
-            import('./studio/replayHead').catch(()=>null),
-            import('./studio/athleteModel').then(({prepareHeads})=>prepareHeads(active,look.model)).catch(()=>null),
-          ])
+          const {openProfileReplay}=await import('./studio/profileReplay')
           if(token!==generation)return
           node.width=node.height=compact?192:pair?288:448
-          let head
-          if(ready&&studio){
-            try{head=studio.replayHead(look,heads?.[look.model])}catch{/* Keep the lightweight head. */}
-          }
-          current=openReplayTrack(node,look,head)
+          current=await openProfileReplay(node,look,active,marks.current!)
+          if(token!==generation){current?.close();return}
         }
         if(!current)return failed()
         scene=current
@@ -151,6 +141,7 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
           catch{failed()}
         }
         if(team!==undefined)node.dataset.team=team?'Zoe':'Zak'
+        else node.dataset.profile='true'
         node.dataset.live='true'
         window.clearTimeout(revealTimer)
         delete node.dataset.loading
@@ -178,10 +169,10 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
-      retire(false)
+      retire()
       if(!compact)model.prepare(false,node)
     }
-  },[look,distance,canvas,poseVector,model,pair,compact])
+  },[look,distance,canvas,model,pair,compact])
   return <>
     <svg data-mini={compact||undefined} className="st-replay-marks" viewBox="-0.5 -0.5 1 1" aria-hidden focusable="false">
       <path ref={marks} d={stripes} fill="none" stroke="#adf0ff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
@@ -191,9 +182,8 @@ function ProfileRunner({model,canvas,poseVector,look,m,distance,ready,pair,compa
   </>
 }
 
-// No second clock or WebGL context for an exact sheet. The vector
-// fallback should only appear if the local sheet fails or stalls.
-function CompactRunner({src,m}:{src:string,m:number}){
+// No second clock or WebGL context for an exact sheet.
+export function CompactRunner({src,m}:{src:string,m:number}){
   const image=useRef<HTMLImageElement>(null)
   useLayoutEffect(()=>{
     const node=image.current!

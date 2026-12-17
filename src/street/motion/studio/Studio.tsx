@@ -1,8 +1,8 @@
-import TeamStudio from './TeamStudio';
+import TeamStudio, {StudioStatus} from './TeamStudio';
 import {teamModel} from './teamLook';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import Runner, {type Frame} from '../Runner';
-import { hasVisor, rememberLookArt, type Identity, type Look } from '../settings';
+import type {Frame} from '../Runner';
+import { rememberLookArt, type Identity, type Look } from '../settings';
 import { prepareHeads } from './athleteModel';
 import { preparePortrait } from './garments';
 import { frameFor, renderer, studioAngle, type Lens, type StudioFrame, type CataloguePart } from './renderer';
@@ -146,8 +146,12 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
   // A fast loss and restoration can be batched. Track the new device
   // itself so fitting and framing run even if availability stays true.
   const [rendererInUse,setRenderer]=useState<Device>();
-  const active=!!rendererInUse;
-  useEffect(()=>{if(rendererInUse)camera.current?.cover(covered);},[rendererInUse,covered]);
+  const [failed,setFailed]=useState(false);
+  const [attempt,retry]=useState(0);
+  // The portrait and head asset enable the full-body fit in Studio. One
+  // unavailable model must not disable a successfully decoded sibling.
+  const active=!!rendererInUse?.hasFittedHead(look.model);
+  useEffect(()=>{if(rendererInUse)camera.current?.cover(covered||!active);},[rendererInUse,covered,active]);
   useEffect(()=>{onAvailable(active);},[active,onAvailable]);
   useEffect(()=>{
     const surface=canvas.current;
@@ -165,29 +169,31 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
     async function start(){
       if(device.current)return;
       const token=++generation;
-      // Draw the original face if local artwork cannot load. A context
-      // loss or cleanup invalidates this attempt even across a remount.
+      setFailed(false);
+      // A context loss or cleanup invalidates this attempt across a remount.
       request?.abort();
       request=new AbortController();
-      const [portraitsReady,heads]=await Promise.all([
-        Promise.all([0,1].map(preparePortrait)),prepareHeads(request)
-      ]);
-      if(token!==generation)return;
       try{
-        device.current=renderer(surface,portraitsReady,false,undefined,heads);
-        if(!device.current&&heads.some((head,id)=>head&&portraitsReady[id])){
-          // Some mobile drivers cannot link the extended fragment shader.
-          device.current=renderer(surface,portraitsReady);
-        }
+        const [portraitsReady,heads]=await Promise.all([
+          Promise.all([0,1].map(preparePortrait)),prepareHeads(request)
+        ]);
+        if(token!==generation)return;
+        device.current=heads.some((head,id)=>head&&portraitsReady[id])
+          ?renderer(surface,portraitsReady,false,undefined,heads):null;
         if(device.current)camera.current=animate(surface,device.current,resume);
         setRenderer(device.current);
-      }catch{stop();setRenderer(undefined);}
+        setFailed(!device.current);
+      }catch{
+        if(token!==generation)return;
+        stop();setRenderer(undefined);setFailed(true);
+      }
     }
     function lost(event:Event){
       event.preventDefault();
       resume=camera.current?.viewpoint();
       stop();
       setRenderer(undefined);
+      setFailed(true);
     }
     surface.addEventListener('webglcontextlost',lost);
     surface.addEventListener('webglcontextrestored',start);
@@ -197,18 +203,18 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
       surface.removeEventListener('webglcontextrestored',start);
       stop();
     };
-  },[]);
+  },[attempt]);
   const stance=frame==='welcome'?'welcome':'idle';
   useEffect(()=>{
     const gpu=rendererInUse;
-    if(!gpu||gpu!==device.current)return;
+    if(!active||!gpu||gpu!==device.current)return;
     gpu.fit(look,stance);
     camera.current.wake();
-  },[rendererInUse,look,stance]);
+  },[rendererInUse,look,stance,active]);
   const haircut=hairTool&&frame==='portrait'?look.hair:undefined;
   useEffect(()=>{
-    if(rendererInUse)camera.current?.aim(frame,false,uncovered,haircut);
-  },[rendererInUse,frame,uncovered,haircut]);
+    if(active)camera.current?.aim(frame,false,uncovered,haircut);
+  },[rendererInUse,frame,uncovered,haircut,active]);
   function capture(frame:Frame,width:number,height:number){
     const target=document.createElement('canvas');
     target.width=width;target.height=height;
@@ -222,8 +228,9 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
     camera.current?.restore();
   }
   useImperativeHandle(ref,()=>({
-    ready:()=>!!camera.current?.ready(),
+    ready:()=>active&&!!camera.current?.ready(),
     sample(field,kit){
+      if(!active||!device.current?.hasFittedHead(kit.model))return;
       try { return device.current?.sample(field,kit); }
       catch { return undefined; }
     },
@@ -252,9 +259,11 @@ const ModularStudio=forwardRef<Capture,StudioProps>(function Studio({frame,look,
   }));
   return <div className="kit-preview" data-frame={frame==='welcome'?(active?'top':'body'):frame} data-uncovered={uncovered||undefined}>
     <div className="kit-shadow" aria-hidden/>
-    <canvas className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={0} role="img"
+    <canvas key={attempt} className="kit-canvas" style={{visibility:active?"visible":"hidden"}} tabIndex={active?0:-1} role="img"
       aria-label={(frame==='shoes'?'Schuh':'Persönlicher Runner')+' in 3D. Zum Drehen wischen oder Pfeiltasten verwenden.'} ref={canvas}/>
-    {!active&&<Runner key={frame} look={uncovered?{...look,accessory:look.model===1&&hasVisor(look.accessory)?4:1}:look} frame={frame==='welcome'?'body':frame} className="kit-model"/>}
+    {!active&&<StudioStatus failed={failed||!!rendererInUse} retry={()=>{
+      setRenderer(undefined);setFailed(false);retry(n=>n+1);
+    }}/>}
   </div>;
 });
 export default forwardRef<Capture,StudioProps>(function StudioChoice(props,ref){

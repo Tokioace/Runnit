@@ -222,10 +222,6 @@
   background:linear-gradient(to left,#eeffac,#bfff00a6 35%,transparent);
   clip-path:polygon(0 10%,100% 23%,100% 65%,42% 100%,81% 65%,15% 54%,89% 45%);
 }
-.dark .st-pacer .stride {
-  position:absolute; bottom:4%; left:0; height:94%; width:auto; overflow:visible; transform:translateX(-45%);
-  filter:drop-shadow(0 0 1px #fff) drop-shadow(1px 2px 1px #01254c8c);
-}
 @media (prefers-reduced-motion:reduce) {
   .dark .st-lane :is(.st-stadium,.st-hashmarks) { transform:none!important; }
 }
@@ -470,9 +466,6 @@
 .dark .st-readout:has(.st-expand)+.st-lane .st-stadium {
   background-size:cover; background-position:center 73%;
 }
-.dark .st-readout:has(.st-expand)+.st-lane .st-pacer .stride {
-  height:87%; bottom:6%; filter:drop-shadow(0 1px 1px #00102cda);
-}
 .dark .st-readout:has(.st-expand)+.st-lane .st-finish-post {height:52%}
 .dark .st-readout:has(.st-expand)+.st-lane .st-straight input {top:36px;height:calc(100% - 36px)}
 .dark .st-readout:has(.st-expand)+.st-lane[data-photo=true]::after {top:42px}
@@ -573,7 +566,6 @@ body:has(.st-theater[open]) {overflow:hidden}
 }
 .dark .st-theater .st-gates:has(i:last-child[data-cleared=true])~.st-cursor {visibility:hidden}
 .dark .st-theater .st-pacer::before {width:calc(var(--frame)*.66);left:calc(var(--frame)*-.33)}
-.dark .st-theater .st-pacer .stride {height:89%;filter:drop-shadow(0 1px 2px #002439b3)}
 .dark .st-theater .st-cuts button {min-height:48px;font-variant-numeric:tabular-nums}
 .dark .st-cuts button[aria-current] {background:var(--aero-press);color:#082043;box-shadow:var(--aero-rim)}
 .dark .st-cuts button[aria-current] small {color:inherit}
@@ -946,14 +938,13 @@ body:has(.st-theater[open]) {overflow:hidden}
   pointer-events:none;visibility:hidden;
 }
 .st-theater .st-replay-marks {overflow:visible;opacity:.68}
-.st-theater .st-replay-marks:has(~.st-replay-runner[data-team]) {visibility:visible}
-.dark .st-theater .st-lane:has(.st-replay-runner[data-team]) .st-hashmarks {
+.st-theater .st-replay-marks:has(~.st-replay-runner[data-live]) {visibility:visible}
+.dark .st-theater .st-lane:has(.st-replay-runner[data-live]) .st-hashmarks {
   background:none;
   transform:none!important;
 }
 .st-theater .st-replay-runner[data-live],
 .st-theater .st-replay-ground:has(+.st-replay-runner[data-live]) {visibility:visible}
-.dark .st-pacer .st-replay-runner:is([data-live],[data-loading]) + .stride {visibility:hidden}
 /* A custom look uses the same profile mesh in the small lane. Keep
    the compact track's ground treatment and a single centered shadow. */
 .st-pacer .st-replay-marks[data-mini],
@@ -988,7 +979,6 @@ body:has(.st-theater[open]) {overflow:hidden}
   visibility:hidden;
 }
 .dark .st-compact-runner img[data-ready] {visibility:visible}
-.dark .st-pacer .st-compact-runner:has(img:is([data-ready],[data-loading])) + .stride {visibility:hidden}
 
 /* The paired replay compares elapsed time over identical distances.
    Keep the same column order as the readout when the two lanes cross. */

@@ -200,7 +200,42 @@ export function relaxedArm(kit:Look,s:number){
 }
 
 export type Stance='idle'|'welcome';
+// Half-open vertex ranges in the full Studio mesh. The contact quad
+// (finish 9) precedes each shoe. All centres are in fitted Studio cm.
+export type SideAnchors={
+  sign:number; arm:number; leg:number; shoe:number; end:number;
+  shoulder:Point; elbow:Point; wrist:Point; hip:Point; knee:Point; ankle:Point;
+};
+
+export function sprintModel(kit:Look,head?:Model):{model:Model;sides:SideAnchors[]}{
+  const sides:SideAnchors[]=[];
+  const model=buildModel(kit,undefined,'idle',head,sides);
+  // Apply the same post-fit as pack(), without adding marker vertices
+  // to the live mesh or consuming any of its 16-bit index budget.
+  if(head){
+    const keys=['shoulder','elbow','wrist','hip','knee','ankle'] as const;
+    const markers=new Float32Array(sides.length*keys.length*stride);
+    let p=0;
+    for(const side of sides)for(const key of keys){
+      markers.set(side[key],p);
+      markers[p+11]=key==='shoulder'||key==='elbow'||key==='wrist'?3*16:0;
+      p+=stride;
+    }
+    fitBody(markers,kit);
+    p=0;
+    for(const side of sides)for(const key of keys){
+      side[key]=[markers[p],markers[p+1],markers[p+2]];
+      p+=stride;
+    }
+  }
+  return {model,sides};
+}
+
 export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery'='idle',head?:Model):Model {
+  return buildModel(kit,sample,stance,head);
+}
+
+function buildModel(kit:Look,sample:Sample|undefined,stance:Stance|'sprint'|'gallery',head?:Model,sides?:SideAnchors[]):Model {
   // The replay supplies its own neck, head pose and moving tail joint.
   // The offline gallery bake requests only fitted hair and accessories.
   // It already owns the continuous CC0 head, neck and body.
@@ -1315,6 +1350,9 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       }
       return rest(x,y,z);
     };
+    // Capture the actual pose before the glove and shoe override it.
+    // The hoodie braces one elbow and cannot use the relaxed centreline.
+    const armStart=vertexCount,armPose=pose;
     if(!jacket){
       const light:number[]=[];
       const start=vertexCount*stride;
@@ -1565,6 +1603,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
 
     joint=0;
     panel='legs';
+    const legStart=vertexCount;
     const leg=(y:number):Point=>{
       // Left leg bears the weight, right knee bends slightly forward.
       const bend=sin(Math.min(1,Math.max(0,(92-y)/82))*PI);
@@ -1731,7 +1770,7 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
     if(!sample)surface((u,v)=>[u*10.4,.05,6.1+(v-.5)*38],ink,ground,1,1,1);
     // Inspect the actual shoe on the right foot, excluding the contact
     // shadow. Remember its centre of rotation and the index range only.
-    const first=indexCount;
+    const first=indexCount,shoeStart=vertexCount;
     const toe:Shape=([x,y,z])=>[x*(1+.08*sin(z*.3)),y+Math.max(0,z-13)*.24,z];
     cut([[height,5.84,14.4,0,6],[1.39,6.2,14.53,0,6],[.51,6,14.41,0,6],[.22,.1,.1,0,6]],ink,0,28,8,toe);
     cut([[height+.3,5.81,14.09,0,6],[height-.31,6.12,14.69,0,6],[1.46,6.12,14.71,0,6]],trail?base:air?trim:ice,0,28,6,toe);
@@ -1788,6 +1827,11 @@ export function tailor(kit:Look, sample?:Sample, stance:Stance|'sprint'|'gallery
       strand([r*4.33,height+4,-5.27],[r*4.86,height+1.24,13.2],.54,trim,0,[r*1.69,.06,.02],.22);
     }
     if(!sample&&s>0)shoe={first,count:indexCount-first,center:pose([0,0,6])};
+    if(sides)sides.push({
+      sign:s,arm:armStart,leg:legStart,shoe:shoeStart,end:vertexCount,
+      shoulder:armPose([0,143,0]),elbow:armPose([0,hoodie&&s>0?115:117,0]),wrist:armPose([0,92,0]),
+      hip:leg(92),knee:leg(49),ankle:leg(10)
+    });
   }
   return pack();
 }

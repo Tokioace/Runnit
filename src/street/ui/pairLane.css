@@ -10,14 +10,10 @@
 .dark .st-pair-row[data-side=rival] {
   --tone:#75faff;border-bottom:1px solid #abf7ffba;
 }
-.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.st-compact-runner,.stride) {
+.dark [data-pair=ghost] [data-side=rival] :is(.st-replay-runner,.st-compact-runner) {
   opacity:.77;filter:drop-shadow(0 0 3px #58eaff);
 }
-.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.st-compact-runner,.stride) {filter:drop-shadow(0 0 2px #062554)}
-.dark [data-pair=duel] [data-private=true] :is(.st-replay-runner,.st-compact-runner,.stride) {
-  filter:brightness(0) invert(88%) sepia(33%) saturate(1244%) hue-rotate(149deg) drop-shadow(0 1px 3px #012349);
-  opacity:.82;
-}
+.dark [data-pair=duel] [data-side=rival] :is(.st-replay-runner,.st-compact-runner) {filter:drop-shadow(0 0 2px #062554)}
 .dark .st-pair-label {
   position:relative;container-type:size;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   padding-left:9px;line-height:1.22;text-shadow:0 1px 3px #00173e;
@@ -74,7 +70,6 @@
   box-shadow:0 0 7px #36eeff,0 0 0 1px #e0ffff90;
   opacity:.86;mask-image:linear-gradient(transparent,#000 22%,#000 85%,transparent);
 }
-.dark .st-lane[data-pair] .st-pair-track .stride {height:90%;bottom:6%}
 .dark .st-lane[data-pair] .st-pair-track .st-replay-marks {visibility:hidden}
 .dark .st-pair-bar {
   position:absolute;left:2px;right:14px;bottom:3.5%;height:3px;border-radius:5px;

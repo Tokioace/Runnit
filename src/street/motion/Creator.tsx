@@ -288,7 +288,7 @@ function Editor({ userId, service }: Props) {
             })}
           </div>
           {canTurn?<button className="kit-glass kit-spin" type="button" onClick={()=>studio.current?.rotate()}
-            aria-label="Runner um 45 Grad drehen"><Rotate3D aria-hidden size={19}/>360°</button>:<span className="kit-static">2D</span>}
+            aria-label="Runner um 45 Grad drehen"><Rotate3D aria-hidden size={19}/>360°</button>:<span className="kit-static" aria-hidden>&nbsp;</span>}
         </div>
         {fitting?<div className="kit-selector kit-outfit">
           <div className="kit-current">

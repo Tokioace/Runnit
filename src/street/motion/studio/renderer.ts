@@ -5,12 +5,36 @@ import { changedTiles, paint, tiles } from './garments';
 import { palette, sameCut, stride, tailor, type Model, type Sample, type Stance } from './mesh';
 
 // Single draw call. Shared pose indices keep the hood, face, gloves and
-// equipment aligned. Only the wardrobe owns a WebGL context, never a race.
+// equipment aligned. The recorded replay reuses the wardrobe material and
+// exact vertex data. Live measurement never opens this renderer.
 const vertex=`#version 300 es
 layout(location=0) in vec3 p;
 layout(location=1) in vec3 n;
 layout(location=2) in vec3 color;
 layout(location=3) in vec3 seam;
+#ifdef PROFILE_RACE
+layout(location=4) in vec3 weights;
+uniform vec4 strideBones[50];
+uniform vec2 strideTarget;
+// Normalized dual-quaternion blending matches the team stride. Keep
+// place and seam in bind space for the original Studio shading.
+void stridePose(inout vec3 q,inout vec3 norm){
+  int i=2*int(weights.x), j=2*int(weights.y);
+  vec4 a=strideBones[i], b=strideBones[j];
+  float t=weights.z/255.;
+  float w=dot(a,b)<0.?-t:t;
+  vec4 u=a*(1.-t)+b*w;
+  vec4 d=strideBones[i+1]*(1.-t)+strideBones[j+1]*w;
+  float k=inversesqrt(dot(u,u));
+  u*=k;
+  d*=k;
+  q*=.01;
+  q+=2.*(cross(u.xyz,cross(u.xyz,q)+u.w*q)+u.w*d.xyz-d.w*u.xyz+cross(u.xyz,d.xyz));
+  norm+=2.*cross(u.xyz,cross(u.xyz,norm)+u.w*norm);
+  q.yz-=strideTarget;
+  q*=100.;
+}
+#endif
 uniform vec3 dyes[5];
 uniform vec3 camera; // yaw, lens distance, height
 uniform vec3 crop;
@@ -29,6 +53,11 @@ void main(){
   vec3 q=p;
   q.xz-=pivot.xz;
   vec3 norm=n;
+#ifdef PROFILE_RACE
+  // The stadium already has moving contact shadows under the two soles.
+  if(finish==9){gl_Position=vec4(0.,0.,2.,1.);return;}
+  stridePose(q,norm);
+#else
   if(joint==1){
     q.y+=idle.x*smoothstep(100.,140.,q.y);
     q.z*=1.+idle.x*.023;
@@ -45,6 +74,7 @@ void main(){
   }
   float w=smoothstep(60.,147.,q.y);
   q.x+=.51*w*idle.z;
+#endif
   q.xz=turn(camera.x)*q.xz;
   norm.xz=turn(camera.x)*norm.xz;
   q.xy-=crop.xy;
@@ -631,7 +661,7 @@ export function turningLens(lens:Lens,yaw:number):Lens{
   return {...lens,x,y:lens.y-7*reach,width:lens.width*scale,height:lens.height*scale};
 }
 
-export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonly boolean[]=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>) {
+export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonly boolean[]=false,exportCatalogue=false,reference?:Model,heads?:ReadonlyArray<Model|undefined>,running?:{weights:Uint8Array;fitted:boolean}) {
   // Keep geometry, paint and blinking on the same readiness snapshot. A
   // retry in another view must not change an already-fitted fallback.
   const ready=typeof portraitsReady==='boolean'?[portraitsReady,portraitsReady]:[!!portraitsReady[0],!!portraitsReady[1]];
@@ -644,8 +674,9 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
   for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
     const shader=gl.createShader(type);
     if(!shader){gl.deleteProgram(program);return null;}
-    gl.shaderSource(shader,(reference||fittedHeads)&&type===gl.FRAGMENT_SHADER
-      ?source.replace('#version 300 es','#version 300 es\n#define ATHLETE'):source);
+    const studioHead=running?running.fitted:reference||fittedHeads;
+    const flag=type===gl.FRAGMENT_SHADER?(studioHead?'ATHLETE':''):(running?'PROFILE_RACE':'');
+    gl.shaderSource(shader,flag?source.replace('#version 300 es','#version 300 es\n#define '+flag):source);
     gl.compileShader(shader);
     gl.attachShader(program,shader);
     gl.deleteShader(shader);
@@ -687,17 +718,19 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     const colours=new Float32Array(15);
     let edge=0;
     const vao=gl.createVertexArray(), buffer=gl.createBuffer(), index=gl.createBuffer(), atlas=gl.createTexture();
+    const joints=running&&!catalogue?gl.createBuffer():null;
     const pattern=document.createElement('canvas');
     pattern.width=pattern.height=catalogue?256:512;
     const ctx=pattern.getContext('2d',{alpha:false});
     function dispose(){
+      if(joints)gl.deleteBuffer(joints);
       gl.deleteVertexArray(vao);
       gl.deleteBuffer(buffer);
       gl.deleteBuffer(index);
       gl.deleteTexture(atlas);
       pattern.width=pattern.height=1;
     }
-    if(!ctx||!vao||!buffer||!index||!atlas){dispose();return null;}
+    if(!ctx||!vao||!buffer||!index||!atlas||(running&&!joints)){dispose();return null;}
     function bind(){
       gl.uniform3fv(dyes,colours);
       gl.uniform1f(hem,edge);
@@ -715,6 +748,13 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     for(let i=0;i<4;i++){
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride*4,i*12);
+    }
+    if(joints&&running){
+      gl.bindBuffer(gl.ARRAY_BUFFER,joints);
+      gl.bufferData(gl.ARRAY_BUFFER,running.weights,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4,3,gl.UNSIGNED_BYTE,false,3,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     }
     let previous:Look|undefined;
     function dye(look:Look,sample?:Sample){
@@ -823,6 +863,14 @@ export function renderer(canvas:HTMLCanvasElement,portraitsReady:boolean|readonl
     const view=greeting?turningLens(lens,angle):lens;
     draw(view,angle,t,canvas.width,canvas.height,full.elements,shoe,uncovered?full.opticsCount:0,greeting?welcomeTilt:0);
   }
+  const bones=running?gl.getUniformLocation(program,'strideBones[0]'):null;
+  const target=running?gl.getUniformLocation(program,'strideTarget'):null;
+  function sprint(transforms:Float32Array,frame:{height:number;distance:number;yaw:number;center:number;lead:number}){
+    gl.uniform4fv(bones,transforms);
+    gl.uniform2f(target,frame.center,frame.lead);
+    const size=frame.height*100;
+    draw({x:0,y:0,width:size,height:size,distance:frame.distance*100},frame.yaw,0);
+  }
   const hasFittedHead=(model:number)=>!!fittedHeads?.[model];
-  return {fit,draw,copy,dispose,sample,preview,hasFittedHead};
+  return {fit,draw,copy,dispose,sample,preview,hasFittedHead,sprint};
 }

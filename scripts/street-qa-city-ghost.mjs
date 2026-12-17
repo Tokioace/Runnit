@@ -36,11 +36,12 @@ try{
   await page.clock.install({time:new Date('2026-01-03T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-03T00:00:01Z'))
   await page.addInitScript(()=>{
-    window.contexts=0
+    window.contexts=new Set()
     const get=HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext=function(name,...args){
-      if(name==='webgl2' && this.closest('.demo-pacer'))window.contexts++
-      return get.call(this,name,...args)
+      const context=get.call(this,name,...args)
+      if(context&&name==='webgl2' && this.closest('.demo-pacer'))window.contexts.add(context)
+      return context
     }
   })
   for(const [id,latency] of [['elena',190],['jonas',205],['mai',212],['leo',228]]){
@@ -57,7 +58,9 @@ try{
       Object.defineProperty(tap,'timeStamp',{value:performance.now()})
       b.dispatchEvent(tap)
     })
-    await el('.demo-pacer canvas[data-live]').waitFor()
+    await el('.demo-pacer [data-runner=ghost] canvas[data-live]').waitFor()
+    await el('.demo-pacer [data-runner=self] canvas[data-live]').waitFor()
+    assert.equal(await page.evaluate(()=>window.contexts.size),2)
     await page.clock.fastForward(4080)
     await btn('Pause').tap()
     await shot('stadium-'+id)
@@ -65,9 +68,9 @@ try{
     await btn('3D-Kamera').tap()
     await el('.demo-pacer[data-stadium=false] canvas[data-live]').waitFor()
     await shot('pov-'+id)
-    assert.equal(await page.evaluate(()=>window.contexts),1,'New WebGL context on camera switch')
+    assert.equal(await page.evaluate(()=>window.contexts.size),2,'New WebGL context on camera switch')
     assert.equal(await el('.runnit-ghost-timer').innerText(),time)
-    assert.ok(await el('.demo-pacer canvas').evaluate(c=>c.getBoundingClientRect().right<=innerWidth),'Ghost outside screen')
+    assert.ok(await el('.demo-pacer [data-runner=ghost] canvas').evaluate(c=>c.getBoundingClientRect().right<=innerWidth),'Ghost outside screen')
     if(id==='elena'){
       await btn('Zum Ergebnis').click()
       await el('[data-sprint=finished][data-trial=win]').waitFor()

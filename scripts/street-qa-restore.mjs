@@ -50,6 +50,11 @@ try {
   }
 
   await tap('Frau')
+  // The default team rig has its own camera and recovery test. Exercise
+  // the modular renderer whose camera uniform is observed above.
+  await tap('Oberteil')
+  await tap('Track Jacket')
+  await page.locator('.kit-canvas:not([data-team])').waitFor({state:'visible'})
   const spin=page.locator('.kit-spin')
   await spin.tap()
   await spin.tap()
@@ -62,11 +67,13 @@ try {
       window.angle=null
       window.extension.loseContext()
     })
-    await page.locator('.kit-model').waitFor()
+    await page.locator('.kit-preview .kit-render-status[data-failed]').waitFor()
+    assert.equal(await page.locator('.kit-preview svg,.kit-preview canvas:visible').count(),0)
   }
   async function recover(){
     await page.evaluate(()=>window.extension.restoreContext())
     await spin.waitFor()
+    assert.equal(await page.locator('.kit-render-status').count(),0)
     await page.waitForFunction(()=>window.angle!=null)
   }
   await lose()

@@ -1,4 +1,4 @@
-import { memo, useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
+import { useSyncExternalStore, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { ChevronsRight, Flag, Maximize2, X, Pause, Play } from 'lucide-react'
 import { ReplayStart, nextReplaySpeed, replaySpeed, watchReplay, type ReplayRate } from '../motion/replayClock'
 import { replayLaunch } from '../motion/replayLaunch'
@@ -12,9 +12,7 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { isRecordedDistance } from '../../lib/sprintDistance'
 import { comparisonSeconds, duelComparison, raceCentiseconds, formatRaceClock } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
-import Sprinter, { animateSprinter } from '../motion/Sprinter'
 import { getLook, type Look } from '../motion/settings'
-import { teamModel } from '../motion/studio/teamLook'
 import './timing.css'
 import './finish.css'
 
@@ -33,26 +31,13 @@ export type SprintReplayProps = {
   onGhostClose?:()=>void
 }
 
-const Athlete=memo(Sprinter)
 const replayDistance=(m:number)=>m.toFixed(1).replace('.',',')+' m'
 
 function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:ReplayStart,ready:number,follow:boolean,expanded:boolean,outfit:Look,m:number,distance:number,goTo:(m:number)=>void}){
-  const rig=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   // Horizontal position is trace data. The joint cycle is an illustration,
   // locked to displacement so a stationary sample holds the exact same pose.
   const fraction=Math.min(1,Math.max(0,m/distance))
-  const poseVector=useMemo(()=>(meters:number)=>{
-    const svg=rig.current?.querySelector<SVGSVGElement>('svg.stride')
-    if(!svg)return
-    const launch=Math.max(0,1-meters/2)
-    animateSprinter(svg,.08+meters/3.8,launch*launch,Math.max(0,1-meters/16))
-  },[])
-  useLayoutEffect(()=>{
-    // The same flag hides the SVG in CSS. Inline and loading views always
-    // have a current vector pose, even if WebGL never becomes available.
-    if(!canvas.current?.dataset.live)poseVector(m)
-  },[m,outfit,distance,expanded,poseVector])
   // A tracking shot in the result leaves the narrow space between the
   // two readouts clear for the head. Markers always use the full distance.
   const camera=follow?.45+fraction*.04:fraction
@@ -66,9 +51,8 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
         {[0,.25,.5,.75,1].map(gate=><i key={gate} data-cleared={m+.01>=distance*gate}/>)}
       </div>
       <div className="st-progress" style={{transform:'scaleX('+fraction+')'}}/>
-      <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}} ref={rig}>
-        <ReplayRunner compact={!expanded} model={model} canvas={canvas} poseVector={poseVector} look={outfit} ready={ready} m={m} distance={distance}/>
-        <Athlete athlete={outfit} replay/>
+      <div className="st-pacer" data-moving={m>0} style={{transform:'translateX('+camera*100+'%)'}}>
+        <ReplayRunner compact={!expanded} model={model} canvas={canvas} look={outfit} ready={ready} m={m} distance={distance}/>
       </div>
       {expanded&&<div className="st-cursor" aria-hidden style={{transform:'translateX('+fraction*100+'%)'}}/>}
       <input type="range" min={0} max={distance} step={.1} value={m}
@@ -123,9 +107,11 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
     }
     window.addEventListener('runnit:outfit',refresh)
     window.addEventListener('storage',storage)
+    window.addEventListener('pageshow',refresh)
     return ()=>{
       window.removeEventListener('runnit:outfit',refresh)
       window.removeEventListener('storage',storage)
+      window.removeEventListener('pageshow',refresh)
     }
   },[userId])
   // Recheck the saved look on expansion. A quick tap before the model finishes
@@ -187,8 +173,7 @@ export default function SprintReplay({points,distance,ms,ghost,rivalLook,userId,
     seek(time)
   }
   function startTime(){
-    const team=theater.current?.open&&teamModel(outfit)!==undefined
-    return team&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
+    return theater.current?.open&&!model.unavailable&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?-leadIn:0
   }
   function slowMotion(part:'start'|'finish'|'pass'){
     if(part==='pass'){

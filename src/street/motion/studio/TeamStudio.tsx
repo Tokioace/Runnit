@@ -1,11 +1,21 @@
 import {forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
 import {hasVisor,rememberLookArt} from '../settings';
-import Runner from '../Runner';
 import type {ComicFrame} from './comicModel';
 import type {Capture, StudioProps} from './Studio';
 import {studioAngle} from './renderer';
 
 type TeamDevice=Awaited<ReturnType<typeof import('./athleteView').openAthlete>>;
+
+// A pending or interrupted renderer has no verified image of this outfit.
+export function StudioStatus({failed,retry}:{failed:boolean;retry:()=>void}){
+  return <div className="kit-render-panel">
+    <div role="status" className="kit-render-status" data-failed={failed||undefined}>
+      <span aria-hidden/>
+      {failed?'3D nicht verfügbar':'3D-Vorschau lädt'}
+    </div>
+    {failed&&<button type="button" className="kit-glass kit-team-retry" onClick={retry}>3D erneut laden</button>}
+  </div>;
+}
 
 // The fitted outfit has a different GPU vertex format from the modular kit.
 // Only one of the two studios owns a canvas at any time.
@@ -34,7 +44,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
   },[look,cut,covered,uncovered]);
   useLayoutEffect(()=>onAvailable(active),[active,onAvailable]);
   // Do not save an incomplete set during the first draw. A failed
-  // device still lets the owner save the preferences with a 2D preview.
+  // device still lets the owner save the preferences without a preview.
   useLayoutEffect(()=>{
     onTeamLoading(!active&&!failed);
     return ()=>onTeamLoading(false);
@@ -169,7 +179,6 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
         current.x=event.clientX;
         refresh.current?.();
       }}/>
-    {!active&&<Runner look={uncovered&&hasVisor(look.accessory)?{...look,accessory:id?4:1}:look} frame={cut} className="kit-model"/>}
-    {failed&&<button type="button" className="kit-glass kit-team-retry" onClick={()=>reload(n=>n+1)}>3D erneut laden</button>}
+    {!active&&<StudioStatus failed={failed} retry={()=>reload(n=>n+1)}/>}
   </div>;
 });

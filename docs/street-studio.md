@@ -511,3 +511,9 @@ Die Teamfiguren behalten ihren eigenen gemeinsamen Modellsatz für Profil und La
 Bei fehlender Texturebene bleiben Schnitt und Grundfarbe erhalten. Die vereinfachte Vektorgrafik unterscheidet die acht Varianten bei Verlust des Grafikkontexts. Beide Stufen bleiben eigenständige Darstellungen. Insbesondere der modulare Körper ist weiter an das Laufskelett angepasst. Die Pose im Stand und die Geometrie im Sprint sind nicht deckungsgleich.
 
 In der regulären 1v1-Warteansicht dasselbe gespeicherte Porträt wie im Ergebnis verwenden. Ohne passendes Bild die Arena mit Zielflagge zeigen. Der lokale Zwischenspeicher darf kein altes Outfit in eine neue Anprobe oder einen anderen Account übertragen.
+
+## V408
+
+Die Darstellung aus V406 enthielt trotz gleicher Kleidungswahl noch zwei abweichende Körper. Die modulare Wiederholung verwendet jetzt die vollständige Geometrie aus dem Creator mit demselben angepassten Kopf, denselben Texturen und demselben Materialshader. Die Bindung an die Sprintbewegung erfolgt über zusätzliche Gelenkgewichte. Die Handschuhe bewegen sich als Einheit. Die Teammodelle verwenden weiterhin ihre gemeinsamen Originaldaten. Es gibt im Replay keinen Wechsel auf die frühere Zeichnung.
+
+[Prüfablauf für Creator und Replay](street-qa.md#v408). Die 1.008 lokal verglichenen Kombinationen umfassen beide Modelle, neun Oberteile, acht Hosen und sieben Schuhe. Das ist ein Geometrievergleich vor der Bewegung. Die Pose im Sprint und die Kamerawirkung erfordern gerenderte Ansichten.

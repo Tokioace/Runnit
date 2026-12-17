@@ -131,21 +131,48 @@ async function inspectStadium(page){
   await preview.getByRole('button',{name:'Fortsetzen',exact:true}).waitFor()
   const timer=preview.locator('.runnit-ghost-timer')
   const time=await timer.textContent()
-  await still.waitFor()
+  async function checkFallback(mode){
+    await still.waitFor()
+    const sheet=preview.locator('.demo-pacer[data-substitute="'+mode+'"] .demo-local-pacer img[data-ready][src="/street/replay/zak-0.webp"]')
+    await sheet.nth(1).waitFor()
+    assert.deepEqual(await sheet.evaluateAll(images=>images.map(img=>{
+      const lane=img.closest('.demo-local-pacer')
+      const box=img.parentElement.getBoundingClientRect()
+      return img.naturalWidth>0&&getComputedStyle(img).visibility==='visible'&&
+        box.height>0&&box.left>=0&&box.right<=innerWidth+1&&lane.dataset.runner
+    })),['ghost','self'])
+    assert.equal(await canvas.evaluate(node=>getComputedStyle(node).opacity),'0')
+    assert.equal(await timer.textContent(),time)
+  }
+  await checkFallback('still')
   const path='/street/athletes/zak-comic.bin'
-  const missing=route=>route.fulfill({status:404,body:''})
+  const gate=Promise.withResolvers()
+  const missing=async route=>{
+    await gate.promise
+    await route.fulfill({status:404,body:''})
+  }
   await page.route(origin+path,missing)
   try{
-    const [response]=await Promise.all([
-      page.waitForResponse(origin+path),
+    await Promise.all([
+      page.waitForRequest(origin+path),
       page.emulateMedia({reducedMotion:'no-preference'})
     ])
-    assert.equal(response.status(),404)
-    await stadium.locator('canvas[data-live=true]:not([data-team])').waitFor()
+    // Hold the response beyond the old timer and check the same
+    // athlete after the failed response has reached the canvas.
+    await page.waitForTimeout(1050)
+    await checkFallback('motion')
+    const response=page.waitForResponse(origin+path)
+    gate.resolve()
+    assert.equal((await response).status(),404)
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+    await checkFallback('motion')
     await captureGhost(page,'stadium-before')
-  }finally{await page.unroute(origin+path,missing)}
+  }finally{
+    gate.resolve()
+    await page.unroute(origin+path,missing)
+  }
   await page.emulateMedia({reducedMotion:'reduce'})
-  await still.waitFor()
+  await checkFallback('still')
   const count=(await readFile(resolve(root,'.'+path))).readUInt32LE(8)
   await canvas.evaluate((node,count)=>{
     const gl=node.getContext('webgl2')
@@ -162,17 +189,38 @@ async function inspectStadium(page){
   assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
   assert.equal(await timer.textContent(),time)
   await captureGhost(page,'stadium-after')
+  // The same active document and paused clock must survive changes
+  // from another tab and from the local Creator.
+  const key='runnit:street:v1:'+JSON.stringify([owner.user.id,'runner'])
+  const previous=await page.evaluate(k=>localStorage.getItem(k),key)
+  try{
+    await page.evaluate(([k,kit])=>{
+      localStorage.setItem(k,JSON.stringify(kit))
+      window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:JSON.stringify(kit)}))
+    },[key,teamLook(1,false)])
+    await stadium.locator('canvas[data-live=true][data-team=Zoe]').waitFor({timeout:15000})
+    assert.equal(await timer.textContent(),time)
+    await captureGhost(page,'stadium-zoe')
+  }finally{
+    await page.evaluate(([k,v])=>{
+      if(v===null)localStorage.removeItem(k)
+      else localStorage.setItem(k,v)
+      window.dispatchEvent(new Event('runnit:outfit'))
+    },[key,previous])
+  }
+  await team.waitFor({timeout:15000})
+  assert.equal(await timer.textContent(),time)
   await team.evaluate(node=>{
     window.stadiumContext=node.getContext('webgl2').getExtension('WEBGL_lose_context')
     window.stadiumContext.loseContext()
   })
-  await still.waitFor()
+  await checkFallback('motion')
   await page.evaluate(()=>{window.fullRunnerDraws=0;window.stadiumContext.restoreContext()})
   await team.waitFor({timeout:15000})
   assert.ok(await page.evaluate(()=>window.fullRunnerDraws>=2))
   assert.equal(await timer.textContent(),time)
   await page.emulateMedia({reducedMotion:'reduce'})
-  await still.waitFor()
+  await checkFallback('still')
 }
 
 const reactionTest=page=>page.getByRole('link',{name:/^Reaktionstest\s*Ohne GPS$/i})
