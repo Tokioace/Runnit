@@ -33,6 +33,8 @@ const holdResults=Promise.withResolvers(),holdRepeat=Promise.withResolvers()
 const tie=process.env.STREET_QA_DUEL_TIE==='1'
 const admission=Promise.withResolvers(),terminal=Promise.withResolvers(),manual=Promise.withResolvers()
 let phase='initial'
+let abortWrites=0
+const restoredAbort=Promise.withResolvers()
 
 // No connectToServer. Delay the second join acknowledgement so the test can
 // distinguish a re-subscription from a socket merely opening.
@@ -73,6 +75,7 @@ async function respond(route){
   if(req.method()==='GET'){
     if(url.href==='https://tiles.openfreemap.org/styles/liberty'||
        (url.origin===origin&&/^\/qa\/\d+\/\d+\/\d+\.pbf$/.test(path)))return district.handle(route)
+    if(url.href===origin+'/qa-reset')return route.fulfill({contentType:'text/html',body:'<!doctype html>'})
     if(url.origin===origin&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file})
@@ -99,6 +102,13 @@ async function respond(route){
       }
       assert.equal(q.get('id'),'eq.'+duel.id)
       reads.push(phase+':exact')
+      if(phase.startsWith('abort-')&&q.get('select')?.split(',').includes('host_ready'))
+        reads.push(phase+':recovery')
+      if(phase==='abort-lost')return route.fulfill({status:503,json:{message:'Offline'}})
+      if(phase==='abort-restart'){
+        await restoredAbort.promise
+        return send([confirmedFinish])
+      }
       if(phase==='both-unavailable')return route.fulfill({status:503,json:{message:'Status unavailable'}})
       if(phase==='list-unavailable')return send([confirmedFinish])
       if(['another-tab','restore','unconfirmed'].includes(phase))return send([])
@@ -109,7 +119,15 @@ async function respond(route){
     }
   }else if(req.method()==='POST'){
     if(['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path))return send([])
-    if(phase==='list-unavailable'&&path==='/rest/v1/rpc/get_duel_results'){
+    if(phase==='list-unavailable'&&path==='/rest/v1/rpc/abort_duel'){
+      assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
+      assert.equal(confirmedFinish.status,'matched')
+      assert.equal(++abortWrites,1)
+      confirmedFinish={...confirmedFinish,status:'abandoned'}
+      phase='abort-lost'
+      return route.fulfill({status:502,json:{message:'Gateway'}})
+    }
+    if(['list-unavailable','abort-lost'].includes(phase)&&path==='/rest/v1/rpc/get_duel_results'){
       assert.deepEqual(req.postDataJSON(),{p_duel_id:duel.id})
       if(resultsOffline){
         failedReads++
@@ -289,7 +307,9 @@ try{
     await lobby.waitFor({state:'detached'})
     await live.waitFor()
     await empty.waitFor()
-    await page.locator('.runnit-arcade-race-notice').filter({hasText:'Dein Gegner hat das Duell abgebrochen'}).waitFor()
+    const neutralNotice=page.locator('.runnit-arcade-race-notice').filter({hasText:'Duell abgebrochen. Du kannst ein neues Rennen starten.'})
+    await neutralNotice.waitFor()
+    assert.doesNotMatch(await neutralNotice.innerText(),/Gegner/i)
     assert.equal(await active(),null)
     assert.equal(await page.locator('.race-arcade-screen').count(),0)
     await capture('realtime-abandoned')
@@ -437,11 +457,45 @@ try{
     await capture('realtime-list-unavailable')
     assert.deepEqual(errors,[])
     console.log('Private INSERT, missed abandonment and exact finish after list failure checked without writes')
+    // Restore the other duel with its own local receipt. The server applies
+    // the abort once, but both the acknowledgement and the next read fail.
+    // Stop all old result polls before switching the fixture's exact ID.
+    const appUrl=page.url()
+    await page.goto(origin+'/qa-reset')
+    duel.id=otherDuel
+    const saved={...pending,duelId:otherDuel,startedAt:Date.now()-15000}
+    confirmedFinish={...completed,id:otherDuel,status:'matched',start_at:new Date(saved.startedAt).toISOString()}
+    opponentMs=undefined
+    const receipt=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+    await page.evaluate(({key,saved})=>localStorage.setItem(key,JSON.stringify(saved)),{key,saved})
+    await page.goto(appUrl,{waitUntil:'domcontentloaded'})
+    await waiting.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+    await abort.click()
+    await waiting.getByRole('button',{name:'JA, ABBRECHEN',exact:true}).click()
+    await waiting.getByRole('alertdialog').getByRole('alert').filter({hasText:'Abbruch noch offen'}).waitFor()
+    await until(()=>reads.includes('abort-lost:recovery'),'read after lost abort acknowledgement')
+    assert.deepEqual(await receipt(),saved)
+    assert.equal(await active(),otherDuel)
+    phase='abort-restart'
+    await page.reload({waitUntil:'domcontentloaded'})
+    await until(()=>reads.includes('abort-restart:recovery'),'reload with unconfirmed abort')
+    assert.deepEqual(await receipt(),saved)
+    assert.equal(await active(),otherDuel)
+    assert.equal(await neutralNotice.count(),0)
+    restoredAbort.resolve()
+    await neutralNotice.waitFor()
+    assert.doesNotMatch(await neutralNotice.innerText(),/Gegner/i)
+    assert.equal(await receipt(),null)
+    assert.equal(await active(),null)
+    assert.equal(abortWrites,1)
+    assert.deepEqual(errors,[])
+    console.log('One abort write, local receipt preserved until exact confirmation after restart')
   }catch(error){
     await page.screenshot({path:resolve(output,'realtime-failure.png')}).catch(()=>{})
     console.error({phase,joins:joins.length,reads,errors})
     throw error
   }finally{
+    restoredAbort.resolve()
     admission.resolve()
     terminal.resolve()
     manual.resolve()

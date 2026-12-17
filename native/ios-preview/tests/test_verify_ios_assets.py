@@ -1,8 +1,10 @@
 """Synthetic web asset copy regression tests; no iOS SDK needed."""
 import importlib.util
+import io
 import json
 import plistlib
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -236,6 +238,135 @@ class SignedAccessTest(unittest.TestCase):
             self.reject(profile={**self.profile, "Entitlements": {**self.allowed, "get-task-allow": bad}})
         self.reject(profile={**self.profile, "ProvisionedDevices": ["test-device"]})
         self.reject(profile={**self.profile, "ProvisionsAllDevices": True})
+
+
+class HistoricalExportTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.app = Path(temp.name) / "Original export.app"
+        self.app.mkdir()
+        self.team = "TEAM000001"
+        self.app_id = "OLDID00001.app.runnit.ios"
+        self.info = {"CFBundleIdentifier": "app.runnit.ios", "CFBundleShortVersionString": "1.0",
+                     "CFBundleVersion": "951", "CFBundlePackageType": "APPL",
+                     "CFBundleSupportedPlatforms": ["iPhoneOS"]}
+        self.ent = {"application-identifier": self.app_id, "com.apple.developer.team-identifier": self.team,
+                    "keychain-access-groups": [self.app_id]}
+        self.profile = {"Platform": ["iOS"], "TeamIdentifier": [self.team],
+                        "DeveloperCertificates": [b"abc"], "ApplicationIdentifierPrefix": ["OLDID00001"],
+                        "Entitlements": {**self.ent, "keychain-access-groups": ["OLDID00001.*"],
+                                         "beta-reports-active": True}}
+        self.mobile = self.app / "embedded.mobileprovision"
+        self.mobile.write_bytes(b"synthetic profile")
+        self.write_info()
+        self.fail_step = None
+        self.calls = []
+        self.stdout = io.StringIO()
+        for mock in (patch.object(verifier.sys, "platform", "darwin"),
+                     patch.object(verifier.sys, "stdout", self.stdout),
+                     patch.object(verifier.subprocess, "run", side_effect=self.tool)):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def write_info(self):
+        (self.app / "Info.plist").write_bytes(plistlib.dumps(self.info, fmt=plistlib.FMT_BINARY))
+
+    def tool(self, command, **options):
+        self.calls.append(command)
+        self.assertTrue(options["check"])
+        self.assertEqual(options["stderr"], subprocess.DEVNULL)
+        self.assertEqual(options["stdin"], subprocess.DEVNULL)
+        self.assertEqual(options["stdout"], subprocess.PIPE)
+        self.assertGreater(options["timeout"], 0)
+        if self.fail_step == len(self.calls):
+            raise subprocess.CalledProcessError(1, command, stderr=self.app_id.encode())
+        output = b""
+        if "--display" in command:
+            output = plistlib.dumps(self.ent)
+        elif "cms" in command:
+            output = plistlib.dumps(self.profile, fmt=plistlib.FMT_BINARY)
+        return subprocess.CompletedProcess(command, 0, output)
+
+    def cli(self, *extra):
+        verifier.check_951_cli([str(self.app), self.team, *extra])
+
+    def reject(self, *extra):
+        with self.assertRaises(SystemExit) as failure:
+            self.cli(*extra)
+        self.assertNotIn(self.app_id, str(failure.exception))
+        self.assertNotIn(self.team, str(failure.exception))
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_local_commands_pin_apple_distribution_team_and_profile_signer(self):
+        self.cli()
+        self.assertIn("1.0 (951)", self.stdout.getvalue())
+        self.assertNotIn(self.app_id, self.stdout.getvalue())
+        self.assertNotIn(self.team, self.stdout.getvalue())
+        verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
+        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(self.calls[0], (*verify, "--deep", str(self.app)))
+        self.assertEqual(self.calls[1], ("/usr/bin/codesign", "--display", "--entitlements", "-", str(self.app)))
+        self.assertEqual(self.calls[2], ("/usr/bin/security", "cms", "-D", "-i", str(self.mobile)))
+        self.assertEqual(self.calls[3][:-2], verify)
+        self.assertEqual(self.calls[3][-1], str(self.app))
+        requirement = self.calls[3][-2]
+        self.assertTrue(requirement.startswith('-R=anchor apple generic and identifier "app.runnit.ios"'))
+        for part in ('certificate 1[field.1.2.840.113635.100.6.2.1] exists',
+                     'certificate leaf[field.1.2.840.113635.100.6.1.4] exists',
+                     f'certificate leaf[subject.OU] = "{self.team}"',
+                     f'entitlement[application-identifier] = "{self.app_id}"',
+                     'certificate leaf = H"a9993e364706816aba3e25717850c26c9cd0d89d"'):
+            self.assertIn(part, requirement)
+
+    def test_only_explicit_output_discloses_the_confirmed_identifier(self):
+        self.reject("--show")
+        self.reject("--show-identifier", "extra")
+        self.ent.pop("keychain-access-groups")
+        self.cli("--show-identifier")
+        self.assertEqual(self.stdout.getvalue(), self.app_id + "\n")
+
+    def test_any_tool_failure_stops_before_disclosure(self):
+        for step in range(1, 5):
+            self.calls.clear()
+            self.fail_step = step
+            self.reject("--show-identifier")
+            self.assertEqual(len(self.calls), step)
+
+    def test_only_original_device_app_accepted(self):
+        for field, value in (("CFBundleIdentifier", "other"), ("CFBundleVersion", "952"),
+                             ("CFBundleVersion", 951), ("CFBundleShortVersionString", "1.1"),
+                             ("CFBundleSupportedPlatforms", ["iPhoneSimulator"]), ("CFBundlePackageType", "FMWK")):
+            with patch.dict(self.info, {field: value}):
+                self.write_info()
+                self.reject("--show-identifier")
+
+    def test_reject_incompatible_profile_team_groups_or_distribution(self):
+        for source, field, value in (
+                (self.profile, "DeveloperCertificates", []), (self.profile, "DeveloperCertificates", ["abc"]),
+                (self.profile, "Platform", ["macOS"]), (self.profile, "ProvisionedDevices", ["test"]),
+                (self.profile["Entitlements"], "beta-reports-active", False),
+                (self.profile["Entitlements"], "com.apple.developer.team-identifier", "OTHER00001"),
+                (self.ent, "keychain-access-groups", [self.app_id, "OLDID00001.other"]),
+                (self.ent, "com.apple.developer.team-identifier", "OTHER00001")):
+            with patch.dict(source, {field: value}):
+                self.reject("--show-identifier")
+
+    def test_reject_untrusted_inputs_without_running_tools(self):
+        with patch.object(verifier.sys, "platform", "linux"):
+            self.reject()
+        with patch.object(self, "team", "invalid"):
+            self.reject()
+        self.mobile.unlink()
+        self.reject()
+        self.mobile.symlink_to(self.app / "Info.plist")
+        self.reject()
+        self.assertEqual(self.calls, [])
+
+    def test_malformed_plist_does_not_disclose_identifiers(self):
+        for damaged in (b"<plist><dict>", self.app_id.encode(), plistlib.dumps([self.app_id])):
+            (self.app / "Info.plist").write_bytes(damaged)
+            self.reject("--show-identifier")
 
 
 class CompiledAppTest(unittest.TestCase):

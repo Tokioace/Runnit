@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V384 · Überholen im Replay und private Freigaben · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V385 · Zieleinläufe vergleichen und Duellabbruch wiederherstellen · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V384
+## Aktueller Prüfstand V385
+
+Im großen Replay zeigen die [beiden Zielflaggen](street-qa.md#v385--beide-zieleinläufe-direkt-ansehen) jeden Zieleinlauf einzeln. Nach einem [Abbruch mit verlorener Antwort](street-qa.md#v385--duellabbruch-nach-verbindungsverlust) meldet die App den bestätigten Status ohne Schuldzuweisung. Die [lokale Prüfung für 951](ios-native-preview.md#historische-app-id-auf-dem-mac-prüfen) benötigt den signierten Originalexport. Lokal bestanden 2.549 Tests in 403 Dateien, TypeScript, beide Builds, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess. Die Signaturtests simulieren die Apple-Werkzeuge. Gemeinsame 1v1-Spuren weiterhin nur in der isolierten Probe.
+
+[V384](https://github.com/Tokioace/Runnit/commit/9db2b9740c0836270dd776a16c96c60d33ad29fa) bestand alle sechs Workflows. In der [Browserprobe](https://github.com/Tokioace/Runnit/actions/runs/50113257362) waren das Aufholen aus beiden Perspektiven und der Verbindungsverlust im Ziel nachvollziehbar. [iOS 1.1 (1166)](https://github.com/Tokioace/Runnit/actions/runs/50113257361/job/154515563863) wurde ohne Signatur und Upload vorbereitet. Auf iPhones bleiben die Kontinuität der Sitzung, Messabnahme und Duelle mit zwei Geräten offen.
+
+### V384
 
 [Überholen in Zeitlupe](street-qa.md#v384--überholen-in-zeitlupe) nutzt zwei ausreichend dichte Spuren im gemeinsamen Replay. [Neue Freigaben](duel-replay.md#v384--neue-freigaben-bei-unterbrochener-bereinigung) benötigen bereits für das Angebot einen aktuellen Bereinigungsnachweis. Das gemeinsame 1v1-Replay ist weiterhin nur in der isolierten Probe verfügbar. Lokal bestanden 2.548 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess.
 

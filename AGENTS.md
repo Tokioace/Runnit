@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V384
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V385
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V385 [Zielflaggen und Abbruch nach Verbindungsverlust](docs/street-qa.md#v385--beide-zieleinläufe-direkt-ansehen). [Lokale Prüfung des ursprünglichen 951-Exports](docs/ios-native-preview.md#historische-app-id-auf-dem-mac-prüfen) mit Apple-Werkzeugen nur auf dem Mac. V384 hat alle sechs Workflows bestanden. [Replay](docs/review/v384-replay.webp) und [Zielzustände](docs/review/v384-duel.webp) aus der Browserprobe geprüft. 1.1 (1166) nur vorbereitet. Originalexport, Gerätemessungen und Freigabe offen.
 - V384 [Überholen in Zeitlupe](docs/street-qa.md#v384--überholen-in-zeitlupe) und [Freigaben bei unterbrochener Bereinigung](docs/duel-replay.md#v384--neue-freigaben-bei-unterbrochener-bereinigung). In der Browserprobe 60-m-Duell aus beiden Perspektiven und 100-m-Ghost ohne Wechsel prüfen. Die PNG-Aufnahmen des Duells liegen jetzt bei street-design-review. V383 hat alle sechs Workflows bestanden, [Wiederherstellung mit anschließendem Upgrade](https://github.com/Tokioace/Runnit/actions/runs/50111142296/job/154508121919) bestätigt. iOS 1.1 (1165) nur vorbereitet.
 - V383 [Upgrade nach Wiederherstellung](docs/fresh-database-rehearsal.md#v383--reconnecting-after-upgrading-a-restored-copy). Getrennte Datenbankverbindungen für den alten und neuen Client im isolierten CI-Container. V382 hat alle sechs Prüfungen bestanden. [Creator-Bildvergleich](docs/review/v382-creator.webp) geprüft, Browserarchiv für 1v1 über 32 MiB. Nächsten Export aufteilen. 1.1 (1164) war eine unsignierte Projektvorbereitung.
 - V382 [Unbestätigte 1v1-Zeit](docs/street-qa.md#v382--1v1-nach-unterbrochener-bestätigung), [Creator-Standfläche](docs/street-qa.md#v382--standfläche-im-runner-creator) und [Keychain beim Update](docs/ios-native-preview.md#v382--keychain-zugriff-beim-update-von-951). Vor Upload die vollständige historische App-ID und Standardgruppe unabhängig belegen. V381 hat sechs grüne Workflows, [Doppeltipp im Browser](docs/review/v381-speicherstatus.webp) bestätigt, 1.1 (1163) nur vorbereitet.

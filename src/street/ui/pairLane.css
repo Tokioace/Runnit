@@ -22,6 +22,23 @@
 .dark .st-pair-label strong {
   color:var(--tone);font:italic 950 .85rem/1.25 var(--aero-font);text-transform:uppercase;
 }
+/* The whole readout is the target. Its column ends where the track slider starts. */
+.dark button.st-pair-label {
+  appearance:none;border:0;margin:0;padding:0 0 0 8px;
+  width:100%;height:100%;box-sizing:border-box;min-width:44px;min-height:44px;
+  cursor:pointer;text-align:left;
+}
+.dark button.st-pair-label strong {
+  display:flex;align-items:center;gap:3px;margin:0 0 2px -4px;padding:2px 5px;
+  border-radius:9px;font-size:.78rem;
+  background:linear-gradient(#3171a9,#06315c 55%,#0a416f);
+  box-shadow:inset 0 0 0 1px #98defbb3,0 1px 3px #011439;
+}
+.dark button.st-pair-label:is(:active,[aria-current]) strong {
+  color:#032044;background:var(--tone);text-shadow:none;
+}
+.dark .st-lane:has(button.st-pair-label:focus-visible) {outline:none}
+.dark button.st-pair-label:focus-visible strong {outline:2px solid white;outline-offset:1px}
 .dark .st-pair-label b {color:white;font:bold .91rem/1.4 var(--aero-font)}
 .dark .st-pair-pace {position:relative}
 .dark .st-pair-label small {display:block;font:700 .68rem/1.35 var(--aero-font);color:#ccf8ff;min-height:1.35em}
@@ -35,6 +52,7 @@
   .dark .st-pair-label :is(strong,b,.st-pair-pace) {transform:translateY(-5px)}
   .dark .st-pair-label :is(strong,b,small) {line-height:1.13}
   .dark .st-pair-label small {min-height:1.13em}
+  .dark button.st-pair-label strong {padding-block:0;margin-bottom:0}
 }
 .dark .st-pair-track {position:relative;min-width:0;container-type:size}
 .dark .st-lane[data-pair] .st-pair-track :is(.st-pacer,.st-pair-line) {

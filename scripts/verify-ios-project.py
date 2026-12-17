@@ -6,6 +6,7 @@ import os
 import plistlib
 import re
 import stat
+import subprocess
 from pathlib import Path
 import sys
 
@@ -331,6 +332,85 @@ def verify_signed_access(info, ent, profile, team, previous_app_id):
             or not (previous_app_id in grants or prefix + ".*" in grants)):
         raise ValueError("Profile does not authorize the signed Keychain group")
 
+def _read_951_tool(label, *command):
+    # Keep certificate details, identifiers and local paths out of diagnostics.
+    try:
+        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError(label + " failed") from None
+
+def _read_951_plist(data):
+    try:
+        value = plistlib.loads(data)
+    except Exception:
+        # XML and binary decoders raise different errors, including errors
+        # that repeat offending data. Never forward their raw messages.
+        raise ValueError("Invalid 951 signing metadata") from None
+    if not isinstance(value, dict):
+        raise ValueError("Invalid 951 signing metadata")
+    return value
+
+def verify_951_app(app: Path, team: str):
+    """Inspect an original signed export locally, independent of the current build."""
+    if sys.platform != "darwin":
+        raise ValueError("The original export must be checked on macOS")
+    if not re.fullmatch(r"[A-Z0-9]{10}", team):
+        raise ValueError("Expected the independently confirmed Apple team")
+    app = app.absolute()
+    info_path = app / "Info.plist"
+    mobile = app / "embedded.mobileprovision"
+    if (app.suffix != ".app" or not app.is_dir() or app.is_symlink()
+            or any(p.is_symlink() or not p.is_file() for p in (info_path, mobile))):
+        raise ValueError("Expected an extracted signed iPhone app with an embedded profile")
+    verify = ("/usr/bin/codesign", "--verify", "--strict", "--all-architectures")
+    _read_951_tool("Bundle signature check", *verify, "--deep", str(app))
+    info = _read_951_plist(info_path.read_bytes())
+    if (info.get("CFBundleShortVersionString") != "1.0" or info.get("CFBundleVersion") != "951"
+            or info.get("CFBundlePackageType") != "APPL" or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]):
+        raise ValueError("Expected the original iPhone release 1.0 (951)")
+    ent = _read_951_plist(_read_951_tool("Reading signed entitlements", "/usr/bin/codesign",
+                                        "--display", "--entitlements", "-", str(app)))
+    profile = _read_951_plist(_read_951_tool("Decoding distribution profile", "/usr/bin/security",
+                                            "cms", "-D", "-i", str(mobile)))
+    app_id = ent.get("application-identifier")
+    verify_signed_access(info, ent, profile, team, app_id)
+    allowed = profile["Entitlements"]
+    platforms = profile.get("Platform")
+    certs = profile.get("DeveloperCertificates")
+    if (not isinstance(platforms, list) or "iOS" not in platforms
+            or allowed.get("com.apple.developer.team-identifier") != team
+            or allowed.get("beta-reports-active") is not True
+            or not isinstance(certs, list) or not certs
+            or not all(isinstance(cert, bytes) and cert for cert in certs)):
+        raise ValueError("Expected an iOS App Store distribution profile with signing certificates")
+
+    # Apply the app-specific requirement only to the main signer. Nested code
+    # has its own identifiers. Apple requirements use SHA-1 for certificate
+    # references, independently of the signature's code digest algorithm.
+    signers = " or ".join('certificate leaf = H"' + hashlib.sha1(cert).hexdigest() + '"' for cert in certs)
+    requirement = ('anchor apple generic and identifier "app.runnit.ios"'
+                   ' and certificate 1[field.1.2.840.113635.100.6.2.1] exists'
+                   ' and certificate leaf[field.1.2.840.113635.100.6.1.4] exists'
+                   f' and certificate leaf[subject.OU] = "{team}"'
+                   f' and entitlement[application-identifier] = "{app_id}" and ({signers})')
+    _read_951_tool("Apple distribution signer and profile match", *verify, "-R=" + requirement, str(app))
+    return app_id
+
+def check_951_cli(args):
+    if len(args) not in (2, 3) or (len(args) == 3 and args[2] != "--show-identifier"):
+        raise SystemExit("Use --verify-951 APP TEAM [--show-identifier]")
+    try:
+        identifier = verify_951_app(Path(args[0]), args[1])
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    except OSError:
+        raise SystemExit("Could not read the original app bundle") from None
+    if len(args) == 3:
+        print(identifier)
+    else:
+        print("Verified local signed iPhone export 1.0 (951) and default Keychain access.")
+
 def signed_build_identity(app: Path, expected_build: str):
     """The exported build number must match the exact authorized workflow run."""
     check_build_number(expected_build)
@@ -359,6 +439,9 @@ def verify_prepared_build_inputs(recorded, current):
     assert not any(path.startswith(app_prefixes) and path not in recorded for path in current), "unexpected application input after compilation"
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--verify-951"]:
+        check_951_cli(sys.argv[2:])
+        raise SystemExit(0)
     if not __debug__:
         raise SystemExit("Preview integrity assertions must be enabled")
     if sys.argv[1:] == ["--prepare"]:
@@ -394,5 +477,5 @@ if __name__ == "__main__":
         if signed:
             print("Signed candidate identity: " + json.dumps(signed_build_identity(product, sys.argv[3]), sort_keys=True))
     else:
-        raise SystemExit("Use --prepare, --verify, --verify-built-app or --verify-signed-app APP BUILD_NUMBER")
+        raise SystemExit("Use --prepare, --verify, --verify-built-app, --verify-signed-app APP BUILD_NUMBER or --verify-951 APP TEAM [--show-identifier]")
     print("Preview project structure and input integrity verified")

@@ -375,7 +375,7 @@ export default function DuelFinishScreen({
     try { await onAbort(); }
     catch {
       pendingActionRef.current = null;
-      setAbortError('Abbruch nicht bestätigt. Prüfe deine Verbindung und versuche es erneut.');
+      setAbortError('Abbruch noch offen. Wir prüfen den Rennstatus, sobald du wieder verbunden bist.');
       setAbortBusy(false);
     }
   };

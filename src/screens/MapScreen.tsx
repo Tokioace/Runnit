@@ -1286,8 +1286,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     setCancelError(null);
     setCancelConfirmation(previous => previous?.id === duelId ? null : previous);
     removeDuelFromLocalDiscovery(duelId);
+    // A recovered status also covers our own abort after a lost response.
+    // The row identifies neither the initiator nor a possible timeout.
     setRaceNotice(remote
-      ? 'Dein Gegner hat das Duell abgebrochen. Du kannst wieder ein Rennen starten.'
+      ? 'Duell abgebrochen. Du kannst ein neues Rennen starten.'
       : 'Duell für beide Spieler abgebrochen. Du kannst ein neues Rennen starten.');
     setDiscoveryRefreshTick(tick => tick + 1);
   }, [authUser?.id, removeDuelFromLocalDiscovery, clearDuelLobbyOverlays, clearLocalFinishState, resetRaceForDuel]);

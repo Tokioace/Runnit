@@ -2,6 +2,7 @@
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
 import { comparisonSeconds, formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
+import { inspectFinishJumps } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
@@ -462,6 +463,7 @@ async function inspectGhostDialog(page,best,ms){
   assert.deepEqual(await Promise.all([own.count(),rival.count()]),[1,1])
   const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
   assert.equal(await time.getAttribute('max'),String(ms))
+  await inspectFinishJumps(theater,best,ms,'ghost')
   // Select the exact millisecond on the real range, independent of its pixel width.
   async function seek(t){
     await time.evaluate((input,t)=>{

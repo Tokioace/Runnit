@@ -145,3 +145,24 @@ Die bestehende App nutzt für den Sitzungstresor die Standardgruppe der Keychain
 Der [Lauf 951](https://github.com/Tokioace/Runnit/actions/runs/48654038078/job/149537277096) belegt im zugänglichen Protokoll nur den Suffix- und Profilvergleich. Der historische Wert ist hier nicht nachgewiesen. Die Vorbereitung eines Uploads prüft daher bereits unter Linux, dass die Angabe vorhanden und formal gültig ist. Beim signierten Export prüft der Workflow Bundle, Team, vollständige App-ID, Profilpräfix, Verteilungstyp und die tatsächlich signierten Gruppen. Ein Platzhalter des Profils autorisiert keine zusätzliche Gruppe in der App. Ohne historische Angabe bleibt eine ausdrücklich gewählte Exportprobe ohne Upload möglich. In diesem Fall gibt der Workflow eine Warnung aus und prüft nur die Konsistenz des Exports.
 
 Die Übereinstimmung der Signatur ersetzt den echten Updateversuch nicht. Auf einem Testgerät mit bestehender Sitzung die Vorgängerversion ohne vorheriges Abmelden überinstallieren. Nach Neustart Konto, Archiv und Einstellungen prüfen, anschließend kontrolliert abmelden und das Ausbleiben einer Wiederherstellung im falschen Konto prüfen. Signierung, bestehende App Store Connect App und Bundle-ID bleiben unverändert.
+
+### Historische App-ID auf dem Mac prüfen
+
+Voraussetzung ist eine nachweislich zum damaligen Upload gehörende IPA. Zuerst ihre Herkunft anhand der eigenen Exportunterlagen prüfen. Für die folgenden Befehle das unveränderte `.app` aus dem bereits entpackten Ordner `Payload` wählen. Die erwartete zehnstellige `APPLE_TEAM_ID` unabhängig aus dem Apple-Entwicklerkonto übernehmen. Ein nachträglicher Neubau desselben Commits, ein unsigniertes Archiv und eine Simulator-App eignen sich dafür nicht.
+
+Im Projektverzeichnis auf macOS den Pfad anpassen und die Team-ID als lokale Shellvariable setzen. Der erste Aufruf meldet nur das Prüfergebnis.
+
+```bash
+APP_951="/Pfad/zum/entpackten/Upload/Payload/App.app"
+python3 -B scripts/verify-ios-project.py --verify-951 "$APP_951" "${APPLE_TEAM_ID:?Apple-Team-ID fehlt}"
+```
+
+Die Prüfung verwendet die macOS-Werkzeuge `codesign` und `security`. Sie verlangt die signierte iPhone-App `app.runnit.ios` in Version 1.0 (951), die Apple-Verteilungssignatur des erwarteten Teams und ein eingebettetes iOS-Verteilungsprofil mit dem Signaturzertifikat. Die App-ID und ihre Keychain-Standardgruppe müssen zu den signierten Berechtigungen und dem Profil passen. Der Befehl erzeugt keine Ausgabedatei, ändert keine GitHub-Variable und lädt die App nicht hoch.
+
+Nur für die Übernahme in `RUNNIT_SIGNED_IDENTIFIER_951` im eigenen Terminal die vollständige Kennung ausgeben. Der zweite Aufruf wiederholt die Prüfung. Keine Ausgabe in öffentliche Protokolle oder Screenshots übernehmen.
+
+```bash
+python3 -B scripts/verify-ios-project.py --verify-951 "$APP_951" "${APPLE_TEAM_ID:?Apple-Team-ID fehlt}" --show-identifier
+```
+
+Bei fehlendem Original oder fehlgeschlagener Prüfung den Wert offenlassen. Ein positives Ergebnis belegt die Eigenschaften der vorgelegten Datei. Ob genau diese Datei hochgeladen wurde, ob TestFlight sie noch anbietet und ob die Sitzung auf dem Gerät erhalten bleibt, ist separat zu belegen. Die automatisierten Tests verwenden synthetische Plists und simulierte Werkzeugantworten.

@@ -380,3 +380,22 @@ test('only an expanded pair with a sustained change of lead offers the slow pass
     assert.ok(!render(t,{...expanded,ghost:undefined}).includes(label))
   }
 })
+
+test('each expanded lane offers its own recorded finish even at a one millisecond gap',t=>{
+  for(const [mode,label] of [['ghost','Ghost'],['duel','Rivale']]){
+    for(const delta of [-1,0,1]){
+      const ghost={timeMs:7500+delta,points:[...points.slice(0,-1),{ms:7500+delta,m:60}]}
+      const props={mode,ghost}
+      const html=render(t,{...props,onGhostClose:()=>{}})
+      const buttons=html.match(/<button[^>]+class="st-pair-label"[^>]*>/g)??[]
+      assert.equal(buttons.length,2)
+      const times=delta===0?['7,50','7,50']:[delta<0?'7,499':'7,501','7,500']
+      for(const [index,name] of [label,'Du'].entries()){
+        assert.ok(buttons[index].includes('aria-label="'+name+' – zum Zieleinlauf springen"'))
+        assert.ok(buttons[index].includes('title="'+name+' · Zieleinlauf bei '+times[index]+' s"'))
+      }
+      assert.doesNotMatch(render(t,props),/zum Zieleinlauf springen/)
+      assert.doesNotMatch(render(t,{mode,onGhostClose:()=>{}}),/zum Zieleinlauf springen/)
+    }
+  }
+})

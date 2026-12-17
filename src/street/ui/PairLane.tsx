@@ -1,5 +1,6 @@
 import type {PairAssets} from '../motion/studio/athleteSource'
 import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react'
+import {Flag} from 'lucide-react'
 import {duelComparison} from '../../lib/raceTimeDisplay'
 import type {ReplayStart} from '../motion/replayClock'
 import type {replayComparison} from '../motion/replayComparison'
@@ -16,6 +17,7 @@ type Props={
   outfit:Look
   distance:number
   goTo:(m:number)=>void
+  jumpToFinish:(ms:number)=>void
   mode:'ghost'|'duel'
   pair:Pair
   frame:ReturnType<Pair['at']>
@@ -68,7 +70,7 @@ function view(distance:number,pair:Pair,frame:Props['frame']){
   return {middle,own:pair.winner==='own'?line:behind,rival:pair.winner==='rival'?line:behind}
 }
 
-export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
+export default function PairLane({model,ready,expanded,outfit,distance,goTo,jumpToFinish,mode,pair,frame,elapsed,ownMs,rivalMs}:Props){
   const assets=useMemo<PairAssets>(()=>new Map(),[pair,expanded])
   const rivalLook=useMemo(()=>replayRival(mode,outfit),[mode,outfit])
   const positions=view(distance,pair,frame)
@@ -92,21 +94,29 @@ export default function PairLane({model,ready,expanded,outfit,distance,goTo,mode
       const trend=frame.gaining===lane.side
       const mine=lane.side==='own'
       const hint=chase?(mine?'Holst auf':'Holt auf'):trend?(mine?'Legst zu':'Legt zu'):''
+      const extra=trend&&chase?(mine?' und legst zu':' und legt zu'):''
       const pace=lane.speed!==null?'Ø '+number(lane.speed)+' m/s':''
+      const readout=<>
+        <strong>{lane.label}{expanded&&<Flag size={13} fill="currentColor" aria-hidden/>}</strong>
+        <b>{arrived?lane.time:progress(lane.m,lane.finish)}</b>
+        <span className="st-pair-pace">
+          <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>
+          {hint&&<span className="st-pair-cue">
+            {trend&&<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <path d="M1 13 6 8 9 10 15 3M8 3H15V10" fill="none" stroke="currentColor" strokeWidth="2"/>
+            </svg>}
+            {hint}{extra&&<span className="sr-only">{extra}</span>}
+          </span>}
+        </span>
+      </>
       return <div key={lane.side} data-side={lane.side} data-m={lane.m} className="st-pair-row">
-        <div className="st-pair-label">
-          <strong>{lane.label}</strong>
-          <b>{arrived?lane.time:progress(lane.m,lane.finish)}</b>
-          <div className="st-pair-pace">
-            <small title={pace?'Durchschnitt der letzten Sekunde':undefined}>{arrived?'Im Ziel':pace}</small>
-            {hint&&<span className="st-pair-cue">
-              {trend&&<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-                <path d="M1 13 6 8 9 10 15 3M8 3H15V10" fill="none" stroke="currentColor" strokeWidth="2"/>
-              </svg>}
-              {hint}{trend&&chase&&<span className="sr-only">{mine?' und legst zu':' und legt zu'}</span>}
-            </span>}
-          </div>
-        </div>
+        {expanded?<button type="button" className="st-pair-label"
+          aria-label={lane.label+' – zum Zieleinlauf springen'}
+          aria-description={'Pausiert bei '+lane.time+'. '+(arrived?'Im Ziel':progress(lane.m,lane.finish,true)+' '+pace+' '+hint+extra)}
+          aria-current={elapsed===lane.finish?'time':undefined}
+          title={lane.label+' · Zieleinlauf bei '+lane.time}
+          onClick={()=>jumpToFinish(lane.finish)}>{readout}</button>:
+          <div className="st-pair-label">{readout}</div>}
         <div className="st-pair-track">
           {frame.finishRemainingM!==null&&<i className="st-pair-line" aria-hidden
             style={{transform:'translateX('+100*finishX+'%)'}}/>}

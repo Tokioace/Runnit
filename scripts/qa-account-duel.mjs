@@ -89,6 +89,57 @@ async function inspectLaneSeek(theater,slider,distance,touch){
   }
 }
 
+// Exercise the lane shortcuts from a running clock in both full-screen layouts.
+export async function inspectFinishJumps(theater,ownMs,rivalMs,mode){
+  const page=theater.page(),viewport=page.viewportSize()
+  const lane=theater.locator('.st-lane[data-pair='+mode+']')
+  const time=theater.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  const distance=Number(await lane.getByRole('slider').getAttribute('max'))
+  const touch=await page.evaluate(()=>navigator.maxTouchPoints>0)
+  const times=[ownMs,rivalMs]
+  const names=['Du',mode==='ghost'?'Ghost':'Rivale']
+  const display=duelComparison(ownMs,rivalMs)
+  assert.notEqual(ownMs,rivalMs)
+  assert.equal(await lane.getByRole('button').count(),2)
+  try{
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height})
+      for(const [i,name] of names.entries()){
+        const jump=lane.getByRole('button',{name:name+' – zum Zieleinlauf springen',exact:true})
+        await theater.locator('.st-cuts button').nth(1).click()
+        const start=Number(await time.inputValue())
+        await theater.getByRole('button',{name:'Replay starten',exact:true}).click()
+        await page.waitForFunction(t=>Number(document.querySelector('dialog[open] .st-transport input')?.value)>t,start)
+        assert.ok(await jump.evaluate(el=>{
+          const r=el.getBoundingClientRect(),badge=el.querySelector('strong').getBoundingClientRect()
+          const track=el.nextElementSibling.getBoundingClientRect()
+          const slider=el.closest('.st-lane').querySelector('input').getBoundingClientRect()
+          return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&
+            r.right<=Math.min(track.left,slider.left)+.1&&badge.left>=r.left&&badge.right<=r.right&&
+            el.querySelector('strong svg').getBoundingClientRect().width>0&&
+            [r,badge].every(b=>el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
+        }),name+' finish must be tappable outside the track at '+width)
+        assert.ok(await theater.getByRole('button',{name:'Pause',exact:true}).isVisible())
+        if(touch)await jump.tap()
+        else await jump.click()
+        await theater.getByRole('button',{name:'Replay starten',exact:true}).waitFor()
+        assert.equal(Number(await time.inputValue()),times[i])
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+        assert.equal(Number(await time.inputValue()),times[i])
+        assert.equal(await jump.getAttribute('aria-current'),'time')
+        assert.equal(await theater.locator('.st-clock b').textContent(),i?display.rival:display.mine)
+        for(const [j,side] of ['own','rival'].entries()){
+          const row=lane.locator('[data-side='+side+']')
+          const m=Number(await row.getAttribute('data-m'))
+          if(times[j]<=times[i])assert.equal(m,distance)
+          else assert.ok(m>0&&m<distance)
+          assert.equal(await row.locator('.st-pair-pace small').textContent()==='Im Ziel',times[j]<=times[i])
+        }
+      }
+    }
+  }finally{await page.setViewportSize(viewport)}
+}
+
 // Exercise the exact result shown to this runner. The browser harnesses
 // intercept every request. Neither waveform nor opponent motion is supplied.
 export async function inspectAccountReplay(page,ms,distance,capture,touch=false) {
@@ -548,6 +599,7 @@ function sharedDuelReplay(duel,results,output){
         const lane=page.locator('.st-timeline.aero-glass '+pair)
         await lane.locator('.st-compact-runner img[data-ready]').nth(1).waitFor()
         assert.equal(await lane.locator('canvas').count(),0)
+        assert.equal(await lane.getByRole('button').count(),0)
         for(const [side,file] of [['own','zak-0'],['rival','zoe-1']]){
           const row=lane.locator('[data-side='+side+']')
           const image=row.locator('.st-compact-runner img')
@@ -722,6 +774,7 @@ function sharedDuelReplay(duel,results,output){
     assert.equal(await button(theater,'Wiedergabetempo').textContent(),'0,25×')
     await button(theater,'Wiedergabetempo').click()
     assert.equal(await button(theater,'Wiedergabetempo').textContent(),'1×')
+    if(!compact)await inspectFinishJumps(theater,runs.get(ids[0]).timeMs,runs.get(ids[1]).timeMs,'duel')
     let finishView
     for(const t of [passMs,first,Math.round((first+last)/2),last,7600,chase]){
       await clock.evaluate((input,t)=>{

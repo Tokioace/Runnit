@@ -201,7 +201,7 @@ export default function SprintReplay({points,distance,ms,ghost,userId,path,mode,
   const controls=<>
     {onCourse?<RouteTrace path={path} progress={m}/>:<>
       {pair&&frame&&ghost?<PairLane frame={frame} model={model} ready={ready} expanded={expanded>0} outfit={outfit} distance={distance}
-        goTo={jumpDistance} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
+        goTo={jumpDistance} jumpToFinish={jump} mode={mode==='duel'?'duel':'ghost'} pair={pair} elapsed={elapsed} ownMs={ms} rivalMs={ghost.timeMs}/>:
         <SprintLane model={model} ready={ready} follow={canExpand&&!expanded} expanded={expanded>0} outfit={outfit} m={m} distance={distance} goTo={jumpDistance}/>}
       <div className="st-cuts" aria-label="Zur Zwischenzeit springen" role="group">
         {splits.map((split,index)=>{
