@@ -126,3 +126,11 @@ The test streams a custom-format dump into a second database created from templa
 The cluster already has the simulated database roles and PostGIS binaries. This test does not exercise disaster recovery of a hosted project, real Auth credentials, Keychain, storage objects or recovery to a different cluster. The backup, recovery and maintenance requirements for the hosted project remain open.
 
 [The V380 PostGIS 17 job](https://github.com/Tokioace/Runnit/actions/runs/50103700068/job/154481799670) passed the isolated dump and restore check with the synthetic 951 history. Both databases shared the disposable cluster and its roles. A hosted recovery drill remains outstanding.
+
+## V383 · Reconnecting after upgrading a restored copy
+
+The V380 restore check still compares the synthetic source and its copy before any upgrade. The second stage now runs the generated fixture and the same Street and replay candidates as the rollback test, in one transaction on `runnit_951_restored`. The disposable database name, synthetic seed, schema marker, transaction marker and test-only account checks are required. The source database stays at the simulated 951 state. The SQL generated for review retains its existing digest pins. No test RPC bodies are installed on a real project.
+
+The job compares digests of the seven original sets of rows after commit. A fresh authenticated connection then records a 60 m training session in 9.001 s. Two more connections simulate the legacy and current HTTP client headers at the SQL boundary. Both must find the historical 75 m training session in 12.340 s and the weekly 3 km goal. Only the current client should also see the new session. For each client, both accounts must discover their shared race from their own result, find its metadata and recover both finish times via individual and batched reads. The second runner must not see the first runner's training or goal. Finally the original 951 source is checked against its initial fingerprint again.
+
+The database connections use simulated claims on one isolated cluster. They do not prove hosted backups, PostgREST header propagation, a real sign-in, a Keychain upgrade, or two-device acceptance.

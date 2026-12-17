@@ -32,3 +32,35 @@ if [[ "$actual" != "$expected" ]]; then
   exit 1
 fi
 echo '[sprint-restore] committed 951 fixture restored into an empty database and verified'
+
+# Exercise the generated fixture and all Street dependencies on the restored
+# copy. Each phase opens a new connection. No request claims or temp views
+# can carry over from the upgrade or from another simulated client.
+history() {
+  "${sql[@]}" -d "$1" -c "SET timezone='UTC'" -f test_sprint_history_rows.sql | sha256sum
+}
+before=$(history "$source_db")
+"${sql[@]}" -d "$restored_db" -f test_sprint_restored_upgrade.sql >/dev/null
+if [[ $(history "$restored_db") != "$before" ]]; then
+  echo 'The committed upgrade altered restored 951 records' >&2
+  exit 1
+fi
+"${sql[@]}" -d "$restored_db" <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
+SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
+INSERT INTO public.ghost_run_sessions(id,user_id,target_distance_m,run_state,elapsed_ms,observed_distance_m,
+ steps_count,gps_accepted,gps_rejected,motion_samples,motion_gaps,motion_permission)
+ VALUES('20000000-0000-4000-8000-000000000060',auth.uid(),60,'finished',9001,60,32,12,0,100,0,'granted');
+COMMIT;
+SQL
+for client in legacy current; do
+  "${sql[@]}" -d "$restored_db" -v client="$client" -f test_sprint_reconnect.sql
+done
+if [[ $(fingerprint "$source_db") != "$expected" ]]; then
+  echo 'The source backup fixture changed during the recovery drill' >&2
+  exit 1
+fi
+echo '[sprint-reconnect] upgraded restored 951 copy, committed 60 m and verified both client views on fresh connections'

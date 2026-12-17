@@ -107,8 +107,11 @@ $sprint$;
 """
 
 FIXTURE_ONLY = """-- SYNTHETIC DIGESTS. Disposable CI database only.
- IF current_database()<>'runnit_schema_test' OR current_user<>'postgres'
- OR to_regnamespace('runnit_rehearsal_fixture') IS NULL OR NOT public.runnit_test_erasure_gate()
+ IF (current_database()<>'runnit_schema_test' AND (
+       current_database()<>'runnit_951_restored' OR
+       current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text))
+ OR current_user<>'postgres' OR to_regnamespace('runnit_rehearsal_fixture') IS NULL
+ OR public.runnit_test_erasure_gate() IS NOT TRUE
  THEN RAISE EXCEPTION 'Disposable sprint fixture required'; END IF;
 """
 

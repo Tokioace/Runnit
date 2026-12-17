@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V382 · Zielzeit im Duell, Creator und Keychain · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V383 · Konto nach Wiederherstellung und Upgrade · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V382
+## Aktueller Prüfstand V383
+
+[Probe mit frischen Datenbankverbindungen](fresh-database-rehearsal.md#v383--reconnecting-after-upgrading-a-restored-copy). Die wiederhergestellte 951-Kopie erhält das Upgrade und einen neuen 60-m-Testlauf. Beide Clients sollen den historischen Lauf und beide Seiten des Duells weiter finden. Die generierte SQL-Prüfvorlage für den echten Bestand blieb bytegleich. Lokal bestanden 2.542 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 41 Python-Tests und zehn API-Tests im Prozess.
+
+[V382](https://github.com/Tokioace/Runnit/commit/4c9e5e74656e12fe86186ae8e9cdbe5bc3b08efd) bestand alle sechs Workflows. [Zak und Zoe im kleinen Creator](review/v382-creator.webp). Projektvorbereitung 1.1 (1164), kein Upload. Eine reale Wiederherstellung und ein Geräteupdate sind offen.
+
+### V382
 
 [1v1](street-qa.md#v382--1v1-nach-unterbrochener-bestätigung) unterscheidet einen verlorenen Speichernachweis von einer abgelehnten Messung. [Creator](street-qa.md#v382--standfläche-im-runner-creator) richtet das Podest auf kurzen Displays aus. Der [Signaturvergleich](ios-native-preview.md#v382--keychain-zugriff-beim-update-von-951) prüft vor einem Upload die historische Identität. Der unabhängige Beleg aus 951 steht aus. Lokal bestanden 2.542 Tests in 403 Dateien, TypeScript, beide Builds, 60 iOS-Projektprüfungen, 40 Python-Tests und zehn API-Tests im Prozess.
 

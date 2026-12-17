@@ -1,0 +1,9 @@
+-- The caller hashes this deterministic stream inside the disposable
+-- container. Compare the same seven relations before and after the upgrade.
+SELECT to_jsonb(u) FROM auth.users u ORDER BY id;
+SELECT to_jsonb(s) FROM auth.sessions s ORDER BY id;
+SELECT to_jsonb(p) FROM public.users p ORDER BY id;
+SELECT to_jsonb(d) FROM public.duels d ORDER BY id;
+SELECT to_jsonb(r) FROM public.duel_results r ORDER BY id;
+SELECT to_jsonb(g) FROM public.ghost_run_sessions g ORDER BY id;
+SELECT to_jsonb(p) FROM public.runner_stats_preferences p ORDER BY user_id;

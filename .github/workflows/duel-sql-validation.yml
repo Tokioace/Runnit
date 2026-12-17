@@ -103,15 +103,15 @@ jobs:
           python3 scripts/build-release-rehearsal.py --partial-commit-output "$RUNNER_TEMP/partial_beta_commit.sql"
           docker cp "$RUNNER_TEMP/partial_beta_commit.sql" "$DB_CONTAINER:/tmp/db/release-candidates/partial_beta_commit.sql"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -v partial_commit=1 -f /tmp/db/release-candidates/test_fresh_schema.sql
-          bash db/release-candidates/test_sprint_transition_preflight.sh "$DB_CONTAINER"
-          bash db/release-candidates/test_duel_slot_race.sh "$DB_CONTAINER"
-          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_private_courses.sql
           python3 -B scripts/test_sprint_slot_upgrade.py
           python3 -B scripts/test_sprint_slot_input.py
           python3 -B scripts/test_sprint_slot_input.py --print-fixture > "$RUNNER_TEMP/sprint_slot_input_fixture.sql"
           docker cp "$RUNNER_TEMP/sprint_slot_input_fixture.sql" "$DB_CONTAINER:/tmp/db/release-candidates/sprint_slot_input_fixture.sql"
           python3 scripts/build-sprint-slot-upgrade.py --output "$RUNNER_TEMP/upgrade_sprint_slots.sql" --fixture-output "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql"
           docker cp "$RUNNER_TEMP/upgrade_sprint_slots_fixture.sql" "$DB_CONTAINER:/tmp/db/release-candidates/upgrade_sprint_slots_fixture.sql"
+          bash db/release-candidates/test_sprint_transition_preflight.sh "$DB_CONTAINER"
+          bash db/release-candidates/test_duel_slot_race.sh "$DB_CONTAINER"
+          docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_private_courses.sql
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_upgrade_sprint_slots.sql
           docker exec "$DB_CONTAINER" psql -X -U postgres -d runnit_schema_test -v ON_ERROR_STOP=1 -f /tmp/db/release-candidates/test_route_training_slots.sql
           bash db/release-candidates/test_route_slot_race.sh "$DB_CONTAINER"

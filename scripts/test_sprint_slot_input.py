@@ -76,6 +76,29 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
         self.assertNotIn('sprint_street_contract', real + synthetic)
 
+    def test_recovered_copy_uses_the_same_candidates_and_only_the_isolated_digest_guard(self):
+        source = builder['SOURCE']
+        recovery = (source / 'test_sprint_restored_upgrade.sql').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'^\\ir (.+)$', recovery, re.M),
+                         ['upgrade_sprint_slots_fixture.sql', *street_order])
+        self.assertTrue(recovery.endswith('COMMIT;\n'))
+        self.assertIn("current_database()<>'runnit_951_restored'", recovery)
+        self.assertIn("current_database()<>'runnit_951_restored'", synthetic)
+        self.assertNotIn('runnit_951_restored', real)
+        self.assertNotIn('test.upgrade_restored_xid', real)
+        self.assertIn("current_setting('test.upgrade_restored_xid',true) IS DISTINCT FROM pg_current_xact_id()::text",
+                      synthetic)
+        self.assertLess(recovery.index("set_config('test.upgrade_restored_xid'"),
+                        recovery.index(r'\ir upgrade_sprint_slots_fixture.sql'))
+        self.assertNotIn('runnit_951_source', synthetic + recovery)
+        for name in street_order:
+            read_candidate(source, name)
+        caller = (source / 'test_sprint_restore.sh').read_text(encoding='utf-8')
+        self.assertIn('-d "$restored_db" -f test_sprint_restored_upgrade.sql', caller)
+        self.assertIn('for client in legacy current;', caller)
+        self.assertLess(caller.index('COMMIT;', caller.index('INSERT INTO public.ghost_run_sessions')),
+                        caller.index('test_sprint_reconnect.sql'))
+
     def test_duel_pair_probe_checks_exact_bodies_inside_rollback_only(self):
         source = builder['SOURCE']
         query = (source / 'duel_pair_preflight.sql').read_text().strip()
