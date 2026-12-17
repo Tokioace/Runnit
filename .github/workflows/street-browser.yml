@@ -13,6 +13,9 @@ on:
       - 'scripts/qa-inbox-unavailable.mjs'
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
+      - 'scripts/qa-legacy-sprint.mjs'
+      - 'scripts/synthetic-test-target.mjs'
+      - 'vite.config.ts'
       - 'scripts/qa-account-login.mjs'
       - 'scripts/qa-account-studio.mjs'
       - 'scripts/street-studio-gallery.mjs'
@@ -98,6 +101,8 @@ jobs:
             execFileSync(process.execPath, ['scripts/build-native-preview-web.mjs'], {stdio:'inherit'}))
           JS
           mv dist "$RUNNER_TEMP/upgrade-web"
+          RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
+          mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
       - name: Check the account path and the regular training build
         working-directory: candidate
@@ -106,6 +111,7 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
+          node scripts/qa-legacy-sprint.mjs "$RUNNER_TEMP/legacy-web" ../screens/legacy
           STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
@@ -145,6 +151,7 @@ jobs:
           if-no-files-found: error
           path: |
             screens/design/*.webp
+            screens/legacy/*.png
             screens/duel/60-save-unknown.png
             screens/duel/60-waiting.png
             screens/duel/60-waiting-replay.png

@@ -1,0 +1,229 @@
+// node scripts/qa-legacy-sprint.mjs DIST OUT
+// Regular account entry, synthetic 60 m training on a 50/75/100 server.
+import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve, sep } from 'node:path'
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
+import { formatRaceSeconds } from '../src/lib/raceTimeDisplay.ts'
+
+const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
+const [dist,output]=process.argv.slice(2)
+assert.ok(dist&&output,'Expected legacy build and screenshot directory')
+await mkdir(output,{recursive:true})
+const root=resolve(dist)
+const origin='http://127.0.0.1:4173'
+const backend='https://runnit-preview.invalid'
+const id='10000000-0000-4000-8000-000000000001'
+const session_id='20000000-0000-4000-8000-000000000001'
+const token=Buffer.from(JSON.stringify({sub:id,session_id})).toString('base64url')
+const owner={
+  access_token:'header.'+token+'.sig',refresh_token:'fixture-1',expires_at:Math.floor(Date.now()/1000)+3600,
+  user:{id,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}
+}
+const key=ghostKey(id,60,'account')
+const sizes=[{width:320,height:568},{width:390,height:844}]
+const errors=[]
+const menu=mode=>origin+'/races?distance=60&mode='+mode
+const solo='/ghost-run?mode=solo&distance=60'
+
+async function intercept(route){
+  const req=route.request(),url=new URL(req.url()),path=url.pathname
+  if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
+    const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
+    if(file.startsWith(root+sep)&&statSync(file,{throwIfNoEntry:false})?.isFile())
+      return route.fulfill({path:file})
+  }
+  if(url.origin===backend&&req.headers().apikey==='preview-not-a-real-key'&&
+      req.headers().authorization==='Bearer '+owner.access_token){
+    // The inbox badge sends a read-only RPC via POST. Reject all other
+    // POSTs, including any attempt to insert into ghost_run_sessions.
+    if(path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
+    if(req.method()==='GET'){
+      if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
+      if(path==='/rest/v1/users')return route.fulfill({json:[{id,leaderboard_opt_in:false}]})
+      if(path==='/rest/v1/duels'&&url.searchParams.get('or')?.includes(id))return route.fulfill({json:[]})
+      if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path)&&
+        url.searchParams.get('user_id')==='eq.'+id)return route.fulfill({json:[]})
+    }
+  }
+  errors.push(req.method()+' '+url.origin+path)
+  return route.abort()
+}
+
+// Use the browser clock and the app's own countdown and GPS filters.
+function syntheticGPS(){
+  window.gpsRequests=0
+  window.watches=new Set()
+  let start
+  function fix(){
+    const now=performance.now()
+    if(document.querySelector('[data-sprint=running]'))start??=now
+    const t=start===undefined?0:(now-start)/1000
+    const m=9.5*(t-1.5*(1-Math.exp(-t/1.5)))
+    return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
+      altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
+  }
+  Object.defineProperty(navigator,'geolocation',{value:{
+    getCurrentPosition(cb){window.gpsRequests++;setTimeout(()=>cb(fix()),0)},
+    watchPosition(cb){
+      window.gpsRequests++
+      const handle=setInterval(()=>cb(fix()),500)
+      window.watches.add(handle)
+      return handle
+    },
+    clearWatch(handle){window.watches.delete(handle);clearInterval(handle)}
+  }})
+}
+
+async function capture(page,scene,focus){
+  await page.evaluate(async()=>{
+    scrollTo(0,0)
+    await document.fonts.ready
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  if(focus)assert.ok(await focus.evaluate(el=>{
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    const r=el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }),scene+' obscured at '+page.viewportSize().width)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),scene+' overflow')
+  await page.screenshot({path:resolve(output,scene+'-'+page.viewportSize().width+'.png'),animations:'disabled'})
+  assert.deepEqual(errors,[])
+}
+
+async function selectDistance(group,meters){
+  const choice=group.getByRole('button',{name:new RegExp('^'+meters+'\\s*m$','i')})
+  await choice.tap()
+  assert.equal(await choice.getAttribute('aria-pressed'),'true')
+}
+
+async function inspectMenu(page,mode){
+  await page.goto(menu(mode))
+  const picker=page.getByRole('group',{name:'Sprintdistanz',exact:true})
+  const action=page.locator('.sr-race-setup > a.aero-cta')
+  const hint=page.locator('#sr-local-sprint')
+  await page.locator('.sr-race-hero[data-mode='+mode+']').waitFor()
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await hint.waitFor()
+    assert.equal(await picker.locator('[aria-pressed=true]').textContent(),'60 m')
+    assert.equal(await page.locator('.sr-races a[href="/map?distance=60"]').count(),0)
+    if(mode==='live'){
+      assert.match(await hint.textContent(),/1v1.*50 m oder 100 m/)
+      assert.equal(await action.count(),0)
+    }else{
+      assert.match(await hint.textContent(),/ohne Kontoeintrag.*auf diesem Gerät/)
+      if(mode==='ghost')assert.match(await hint.textContent(),/Wähle beim Solo/)
+      assert.equal(await action.getAttribute('href'),solo)
+      assert.equal(await action.getAttribute('aria-describedby'),'sr-local-sprint')
+    }
+    await capture(page,'menu-'+mode)
+    for(const meters of [50,100]){
+      await selectDistance(picker,meters)
+      assert.equal(await hint.count(),0)
+      assert.equal(await action.getAttribute('href'),(mode==='live'?'/map?distance=':'/ghost-run?mode=solo&distance=')+meters)
+    }
+    await selectDistance(picker,60)
+    await hint.waitFor()
+    assert.equal(await action.count(),mode==='live'?0:1)
+  }
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+}
+
+async function inspectStart(page){
+  await page.goto(origin+solo)
+  const picker=page.getByRole('group',{name:'Distanz',exact:true})
+  const hint=page.locator('[data-legacy-sprint]')
+  const local=hint.locator('input[type=checkbox]')
+  const account=page.getByRole('checkbox',{name:/Privat im Konto speichern/i})
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await hint.waitFor()
+    assert.match(await hint.textContent(),/Besten 60-m-Ghost nur auf diesem Gerät behalten/)
+    assert.equal(await local.isChecked(),false)
+    assert.equal(await account.count(),0)
+    await capture(page,'start',local)
+    for(const meters of [50,100]){
+      await selectDistance(picker,meters)
+      await account.waitFor()
+      assert.equal(await hint.count(),0)
+      await selectDistance(picker,60)
+      await local.waitFor()
+      assert.equal(await local.isChecked(),false)
+      assert.equal(await account.count(),0)
+    }
+  }
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null)
+  await local.check()
+  assert.equal(await local.isChecked(),true)
+}
+
+async function inspectRun(page){
+  await page.getByRole('button',{name:/Sensoren freigeben/i}).tap()
+  const start=page.getByRole('button',{name:/Solo starten/i})
+  const confirm=page.getByRole('button',{name:/GPS aktivieren/i})
+  await start.or(confirm).waitFor()
+  if(await confirm.isVisible())await confirm.tap()
+  await start.tap()
+  await page.locator('[data-sprint=running]').waitFor({timeout:14000})
+  const replay=page.locator('[data-sprint=finished] section.account-replay')
+  const clock=replay.getByRole('slider',{name:'Zeit im Replay',exact:true})
+  await clock.waitFor({timeout:13000})
+  assert.ok(await page.evaluate(()=>window.gpsRequests>0&&window.watches.size===0))
+  const trace=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+  assert.ok(trace)
+  assert.deepEqual(trace,decodeGhost(60,trace),'Retain only relative displacement and time')
+  assert.equal(Number(await clock.getAttribute('max')),trace.timeMs)
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await capture(page,'finish')
+    await capture(page,'replay',replay)
+  }
+  await replay.locator('.st-cuts button').last().tap()
+  assert.equal(Number(await clock.inputValue()),trace.timeMs)
+  assert.equal(await replay.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'60')
+  await page.goto(menu('ghost'))
+  await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).waitFor()
+  await page.reload()
+  for(const size of sizes){
+    await page.setViewportSize(size)
+    await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).waitFor()
+    assert.equal(await page.locator('#ghost-summary b').textContent(),formatRaceSeconds(trace.timeMs).replace('.',',')+' s')
+    assert.equal(await page.getByRole('link',{name:'Ghost starten',exact:true}).getAttribute('href'),'/ghost-run?mode=ghost&distance=60')
+    await capture(page,'saved-ghost')
+  }
+  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),trace)
+  assert.equal(await page.evaluate(()=>window.gpsRequests),0)
+}
+
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
+const timeout=setTimeout(()=>void browser.close({reason:'Legacy sprint rehearsal exceeded 44 seconds'}),44000)
+try{
+  const context=await browser.newContext({viewport:sizes[0],serviceWorkers:'block',timezoneId:'UTC',
+    isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce',
+    storageState:{cookies:[],origins:[{origin,localStorage:[{name:'sb-runnit-preview-auth-token',value:JSON.stringify(owner)}]}]}})
+  await context.routeWebSocket('**/*',socket=>socket.close())
+  await context.route('**/*',intercept)
+  await context.addInitScript(syntheticGPS)
+  const page=await context.newPage()
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  try{
+    for(const mode of ['ghost','live','solo'])await inspectMenu(page,mode)
+    await inspectStart(page)
+    await inspectRun(page)
+    assert.deepEqual(errors,[])
+    console.log('Legacy 60 m · local replay and Ghost after reload · no account writes')
+  }catch(error){
+    console.error(errors)
+    await page.screenshot({path:resolve(output,'failure.png')}).catch(()=>{})
+    throw error
+  }
+}finally{
+  clearTimeout(timeout)
+  await browser.close()
+}

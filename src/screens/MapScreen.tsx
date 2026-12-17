@@ -6,6 +6,7 @@ import { sessionOwner, sessionSignal } from '../street/api';
 import { streetAuthPulse } from '../street/sessionPulse';
 import '../street/ui/timing.css';
 import LiveSprint from '../street/ui/LiveSprint';
+import { legacySprint60 } from '../lib/legacySprint60';
 import { createDuelReplay } from '../lib/sprintGhost';
 import { useRaceCoach } from '../street/motion/useRaceCoach';
 import { isSprintDistance, requestedSprint, SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
@@ -527,7 +528,9 @@ function HostRunDialog({
     }
   }, [open, defaultDistance]);
 
+  const unavailable = legacySprint60(distance);
   const submitHost = async () => {
+    if (unavailable) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
@@ -623,7 +626,7 @@ function HostRunDialog({
           </div>
           <div className="runnit-host-setup-distances" role="group" aria-labelledby="runnit-host-distance-label">
             {SPRINT_DISTANCES.map(value => (
-              <button type="button" key={value} disabled={submitting}
+              <button type="button" key={value} disabled={submitting || legacySprint60(value)}
                 aria-pressed={distance === value}
                 className={distance === value ? 'is-selected' : ''}
                 onClick={() => setDistance(value)}>
@@ -632,7 +635,11 @@ function HostRunDialog({
             ))}
           </div>
           </>}
-          {!checkPlan && <p className="runnit-host-setup-note">{plannedPeer
+          {unavailable && <p role="status" className="runnit-host-setup-error">
+            {plannedPeer ? '60 m sind im 1v1 noch nicht verfügbar. Bitte neuen Termin vereinbaren.' :
+              '60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.'}
+          </p>}
+          {!checkPlan && !unavailable && <p className="runnit-host-setup-note">{plannedPeer
             ? 'Nur ihr beide seht den Startpunkt. Max. 60 Min.':streetLayout
             ? 'Startpunkt 60 Min. öffentlich sichtbar. Ein Duell pro Runner.'
             : 'OFFENE CHALLENGE · 60 MINUTEN ZEIT FÜR EINEN GEGNER. NUR EIN AKTIVES EVENT PRO USER.'}</p>}
@@ -649,7 +656,7 @@ function HostRunDialog({
             recovery.retry?.();
           }}>{recovery.label}</button> :
         <button type="button" className="runnit-host-setup-create" onClick={() => { void submitHost(); }}
-          disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition)}>
+          disabled={submitting || retryAt !== null || (!street && streetLayout && lastPosition) || unavailable}>
           {submitting ? 'RENNEN WIRD GESPEICHERT …' : !street && streetLayout && lastPosition ? 'AKTUELLES GPS NÖTIG' : plannedPeer?'PRIVAT EINLADEN ›':'CHALLENGE ERSTELLEN  ›'}</button>}
         <div className="runnit-host-setup-bottom">
           <button type="button" onClick={onClose} disabled={submitting}>ABBRECHEN</button>
@@ -1206,7 +1213,9 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // A match from an older client can still be cancelled or have a stored
   // finish recovered. It must not trigger a new Ready gesture or sensor prompt.
   const archivedLobby = matchedDuel !== null && !isSprintDistance(matchedDuel.targetDistanceM);
+  const trainingOnly = matchedDuel !== null && legacySprint60(matchedDuel.targetDistanceM);
   const readyHold = archivedLobby ? 'Nur im Archiv'
+    : trainingOnly ? 'Nur Solo und Ghost'
     : sessionChecking || sessionProblem ? 'Sitzung prüfen'
     : insecureContext ? 'HTTPS erforderlich'
     : unsupported ? 'Standort nicht verfügbar'
@@ -1214,6 +1223,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : locating ? 'GPS wird gesucht …' : undefined;
   const gpsUncertain = !!gpsProblem || displayedGps.issue !== 'ready';
   const readyHint = archivedLobby ? 'Diese Distanz ist nur im Archiv verfügbar. Bitte Duell abbrechen.'
+    : trainingOnly ? '60 m sind im 1v1 noch nicht verfügbar. Bitte Duell abbrechen.'
     : sessionChecking ? 'Sitzung wird geprüft.'
     : sessionProblem ? 'Oben erneut prüfen.'
     : locationError === 'denied' ? 'Standort in den Einstellungen erlauben.'
@@ -1221,12 +1231,12 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     : locating ? 'Warte auf GPS.'
     : gpsUncertain ? 'GPS am Start noch unsicher.' : undefined;
   // The original lobby replaces the button label after an earlier Ready.
-  const readyError = !street && ownReady && archivedLobby ? readyHint : readyRequestError;
+  const readyError = !street && ownReady && (archivedLobby || trainingOnly) ? readyHint : readyRequestError;
   const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
   const lobbyHint = clockWarning && clockWarning.accountId === authUser?.id &&
-    clockWarning.duelId === matchedDuel?.id && matchedDuel.startAt === null && !archivedLobby
+    clockWarning.duelId === matchedDuel?.id && matchedDuel.startAt === null && !archivedLobby && !trainingOnly
     ? [readyHint, 'Ohne Zeitabgleich könnt ihr versetzt starten.'].filter(Boolean).join(' ')
     : readyHint;
   // The host modal hides the map's recovery controls. Keep the chosen point
@@ -1406,7 +1416,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
       const deadline = calibratedDeadline ?? (monoNow + (serverStart - localNow));
       const measurementStartedAt = calibratedDeadline === null ? serverStart : localNow + (deadline - monoNow);
       if (isDuelStartRecoverable(deadline, monoNow) &&
-          matchStartHandledRef.current !== key && isSprintDistance(row.target_distance_m)) {
+          matchStartHandledRef.current !== key && isSprintDistance(row.target_distance_m) && !legacySprint60(targetDistanceM)) {
         matchStartHandledRef.current = key;
         const startsAt = serverStart; // exact DB timestamp; late devices catch up instead of shifting GO
         setMatchedDuel(null);
@@ -2200,6 +2210,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     if (!authUser || finishAccountRef.current !== authUser.id) {
       throw new Error('Anmeldung erforderlich.');
     }
+    if (legacySprint60(distanceMeters)) throw new Error('60 m sind im 1v1 noch nicht verfügbar.');
     if (race.status !== 'idle' || hasConfirmedOrJoiningDuel()) {
       throw new Error('Du hast bereits ein aktives Event. Schließe zuerst dein Duell ab.');
     }
@@ -2501,7 +2512,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
 
   const confirmMatchReady = async () => {
     if (!matchedDuel || !authUser || readyBusy || matchedDuel.startAt ||
-        !isSprintDistance(matchedDuel.targetDistanceM)) return;
+        !isSprintDistance(matchedDuel.targetDistanceM) || legacySprint60(matchedDuel.targetDistanceM)) return;
     const mine = matchedDuel.hostUserId === authUser.id
       ? matchedDuel.hostReady : matchedDuel.challengerReady;
     if (mine) return;
@@ -2573,6 +2584,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
 
     if (!isSprintDistance(run.targetDistanceM ?? run.distanceMeters)) {
       setRaceNotice('Diese Distanz ist nur im Archiv verfügbar.');
+      return;
+    }
+    if (!run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters)) {
+      setRaceNotice('60 m sind im 1v1 noch nicht verfügbar.');
       return;
     }
     // Signed-in runners may try explicitly labeled, non-scored sample races.
@@ -2688,6 +2703,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     isOwn: Boolean(authUser && (run.hostUserId === authUser.id || hostedOpenDuels.some(own => own.id === run.id))),
     isDemo: run.id.startsWith('demo-run-'),
     joinBlocked: hasOpenOffer,
+    trainingOnly: !run.id.startsWith('demo-run-') && legacySprint60(run.targetDistanceM ?? run.distanceMeters),
     expiresAt: run.expiresAt,
   })), [hasOpenOffer, shownRuns, userCoords?.lat, userCoords?.lng, authUser?.id, hostedOpenDuels]);
   const arcadeMapRuns = useMemo(() => shownRuns.map((run, index) => ({

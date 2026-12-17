@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { legacySprintBuild } from './scripts/synthetic-test-target.mjs'
 import path from 'path'
 import { verifyPreviewBundle, assertSharedCourseBuild } from './scripts/build-native-preview-web.mjs'
 import { readFileSync } from 'node:fs'
@@ -17,6 +18,7 @@ export default defineConfig(({ command, mode }) => {
   }
   const identity = command === 'build' ? previewBuildIdentity(process.env) : null
   return {
+    define: { __RUNNIT_LEGACY_951__: JSON.stringify(legacySprintBuild(process.env, env)) },
     plugins: [react(), {
       name: 'runnit-preview-build-identity',
       apply: 'build',

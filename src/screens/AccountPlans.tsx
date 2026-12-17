@@ -4,6 +4,7 @@ import {CalendarClock, Check, LockKeyhole, RefreshCw, X} from 'lucide-react';
 import {Screen} from '../street/social/RankingUI';
 import {supabase} from '../lib/supabaseClient';
 import {SPRINT_DISTANCES, type SprintDistance} from '../lib/sprintDistance';
+import {legacySprint60} from '../lib/legacySprint60';
 import type {RivalContact} from '../db/rivalContacts';
 import {rivalDuelPlans, RivalPlanDenied, RivalPlansUnavailable,
   type RivalDuelPlan, type RivalPlanCommand} from '../db/rivalDuelPlans';
@@ -109,6 +110,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
 
   if(session.aborted || peer.state!=='accepted' || !peer.version || userId===peer.id)return null;
   const mine=plan?.host_id===userId;
+  const blocked=legacySprint60(plan?.distance ?? distance);
   const closing=plan?.slot?'Absagen':mine?'Zurückziehen':'Ablehnen';
   const times=proposalTimes(slots,now);
   const elapsed=plan && (plan.slot ? plan.slot+3600000 : plan.slots[plan.slots.length-1])<=now;
@@ -126,15 +128,17 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
       {error && <p role="alert">{error}</p>}
       {plan===null && <form onSubmit={event=>{
         event.preventDefault();
+        if(blocked)return;
         const sorted=proposalTimes(slots,Date.now());
         if(!sorted){tick(Date.now());return;}
         if(typeof crypto?.randomUUID!=='function'){warn('Für eine sichere Anfrage ist ein aktueller Browser erforderlich.');return;}
         void request({action:'propose',id:crypto.randomUUID(),distance,slots:sorted});
       }}>
         <div className="soc-tabs aero-glass" role="group" aria-label="Distanz">
-          {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy}
+          {SPRINT_DISTANCES.map(m=><button key={m} type="button" disabled={busy || legacySprint60(m)}
             aria-pressed={m===distance} onClick={()=>select(m)}>{m} m</button>)}
         </div>
+        {blocked ? <p role="status">60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.</p> : <>
         <p>Schlag bis zu vier Startzeiten vor. Ihr seht die Uhrzeiten jeweils in eurer Ortszeit.</p>
         {slots.map((value,i)=><div className="plan-input" key={i}>
           <input type="datetime-local" required disabled={busy} value={value} aria-label={'Termin '+(i+1)}
@@ -149,20 +153,22 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
             onClick={()=>edit([...slots,''])}>+ Termin</button>}
           <button className="aero-cta" disabled={!times||busy}>Anfrage senden</button>
         </div>
+        </>}
       </form>}
       {(plan===null || (elapsed && checkIn)) && <Link className="aero-button" to="/map?view=list">Aktives Duell suchen</Link>}
       {elapsed ? <p role="status">Der Termin ist abgelaufen. Bitte aktualisieren.</p> : plan && <>
         <div className="plan-track"><strong>1v1 · {plan.distance} m</strong>
           <span>{plan.slot?'Zugesagt':mine?'Antwort offen':'Rennanfrage'}</span></div>
+        {blocked && <p role="status">60 m sind im 1v1 noch nicht verfügbar. {plan.slot ? 'Der Check-in ist gesperrt.' : 'Eine Zusage ist derzeit nicht möglich.'}</p>}
         {(plan.slot?[plan.slot]:plan.slots).map(time=><div className="plan-slot aero-glass" key={time}>
           <time dateTime={new Date(time).toISOString()}>{format.format(time)}</time>
           {plan.slot?<Check size={22} aria-label="Zugesagt"/>:time<=now?<span>Abgelaufen</span>:!mine &&
-            <button className="aero-cta" disabled={busy||confirm}
+            <button className="aero-cta" disabled={busy||confirm||blocked}
               onClick={()=>void request({action:'accept',plan,slot:time})}>Zusagen</button>}
         </div>)}
-        {checkIn ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
+        {checkIn && !blocked ? <AccountDuelCheckIn key={plan.revision} userId={userId} session={session} peer={peer}
           plan={plan} close={()=>enter(false)}/> : <>
-        {plan.slot && !confirm && (Math.abs(plan.slot-now)<3600000 ?
+        {plan.slot && !blocked && !confirm && (Math.abs(plan.slot-now)<3600000 ?
           <button className="aero-cta" disabled={busy} onClick={()=>enter(true)}>Zum Check-in</button> :
           <p>Check-in ab {format.format(plan.slot-3600000)}</p>)}
         {confirm ? <div className="soc-tools">
@@ -172,7 +178,8 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
         </div>:<button className="aero-button" disabled={busy} onClick={()=>ask(true)}>{closing}</button>}
         </>}
       </>}
-      {plan!==undefined && !checkIn && <small>Der Termin enthält keinen Standort. Der Check-in ist von einer Stunde vor bis eine Stunde nach dem Termin möglich.</small>}
+      {plan!==undefined && !checkIn && <small>Der Termin enthält keinen Standort.
+        {!blocked && ' Der Check-in ist von einer Stunde vor bis eine Stunde nach dem Termin möglich.'}</small>}
     </section>
   </Screen>;
 }

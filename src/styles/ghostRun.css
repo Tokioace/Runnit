@@ -119,3 +119,14 @@
   [data-sprint=running] .runnit-ghost-card{gap:6px;padding:8px}
   [data-sprint=running] .runnit-ghost-grid svg{display:none}
 }
+.runnit-ghost-card [data-legacy-sprint] {
+  border-inline-start: 3px solid #61e9ff;
+  background: linear-gradient(110deg, #123f65, #0b2744);
+  border-radius: 6px 12px 12px 6px;
+  padding: 8px 10px;
+  font-size: .84rem;
+  line-height: 1.35;
+  color: #e2fbff;
+}
+.runnit-ghost-card [data-legacy-sprint] p { margin: 0 }
+.runnit-ghost-card [data-legacy-sprint] label { min-height: 44px; align-items: center; cursor: pointer }

@@ -3,6 +3,7 @@ import type { RivalContact } from './rivalContacts.ts';
 import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts';
+import { legacySprint60 } from '../lib/legacySprint60.ts';
 
 export type RivalDuelPlan = Readonly<{
   id:string; revision:string; host_id:string; distance:SprintDistance; slots:readonly number[]; slot:number|null;
@@ -96,7 +97,7 @@ function parameters(owner:string,peer:string,version:string,latest?:Snapshot,com
   const action=command.action;
   if (action==='propose') {
     if (!fields(command,'action,distance,id,slots') || latest.plan!==null ||
-        !v4(command.id) || !isSprintDistance(command.distance)) throw failed();
+        !v4(command.id) || !isSprintDistance(command.distance) || legacySprint60(command.distance)) throw failed();
     const slots=times(command.slots);
     if (slots[0]<=Date.now()) throw failed();
     return {...base,p_action:action,p_plan_id:command.id,p_distance:command.distance,p_slots:slots};
@@ -107,7 +108,7 @@ function parameters(owner:string,peer:string,version:string,latest?:Snapshot,com
       (action==='cancel')!==(owner===plan.host_id)) throw failed();
   const existing={...base,p_plan_id:plan.id,p_revision:plan.revision};
   if (action!=='accept') return {...existing,p_action:action};
-  if (plan.slot!==null || !plan.slots.includes(command.slot) || command.slot<=Date.now()) throw failed();
+  if (legacySprint60(plan.distance) || plan.slot!==null || !plan.slots.includes(command.slot) || command.slot<=Date.now()) throw failed();
   return {...existing,p_action:action,p_slot:command.slot};
 }
 

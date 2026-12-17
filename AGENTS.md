@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V387
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V388
 
 ## Jetzt einsteigen
 
@@ -18,6 +18,7 @@ Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritt
 
 - Vorrang seit 17.12. hat die externe Beta. Die Überarbeitung der Hände ist beendet. Creator und Replay parallel zur Integration weiterentwickeln. Die bisherige interne TestFlight-Diagnose ist keine externe Freigabe.
 - Eine eigene Art Direction prüft den vollständigen Ablauf mit der Referenzmatrix und realen Renderings, schlägt konkrete Verbesserungen vor und setzt die ausgewählten Entwürfe um. Regelmäßig die Übersicht aktualisieren und kleine Bildschirme, Fehlerzustände und Zwischenansichten einschließen.
+- V388 [60 m auf dem bisherigen Server](docs/street-qa.md#v388--60-m-auf-dem-bisherigen-server). Die bekannte 951-Konfiguration muss vor dem Start über lokales Training aufklären. Ghost auf ausdrücklichen Wunsch. Keine fehlerhaften 60-m-Kontoschreibversuche, kein 60-m-Duell auf diesem Ziel. Andere Builds und 75-m-Archiv unverändert. Kein Eingriff in RUNNIT-BETA.
 - V387 [Gerätezeit und Wiederanmeldung](docs/street-qa.md#v387--gerätezeit-und-wiederanmeldung). Die reguläre 1v1-Anzeige kennzeichnet einen Start ohne Zeitabgleich. 951-Test mit abgelaufener Sitzung und zwei Neustarts je Ausgang. Sechs Workflows für V386 grün. Keine Aussage über Geräte oder eine externe Freigabe.
 - V386 [Zielzeit im schmalen Replay](docs/street-qa.md#v386--zielzeit-im-schmalen-replay) sowie [U09-Auswertung](docs/ghost-native-acceptance.md#v386--native-kurzversuche-mit-widersprüchlicher-spur). Keine Änderung am Messverfahren. V385 hat alle sechs Workflows bestanden. [Zielflaggen](docs/review/v385-replay.webp) und [Abbruchmeldung](docs/review/v385-abort.webp) mit V384 verglichen. 1.1 (1167) nur vorbereitet. Nächste visuelle Prüfung bei 320 Pixel Breite einschließlich dreistelliger Nachkommastellen.
 - V385 [Zielflaggen und Abbruch nach Verbindungsverlust](docs/street-qa.md#v385--beide-zieleinläufe-direkt-ansehen). [Lokale Prüfung des ursprünglichen 951-Exports](docs/ios-native-preview.md#historische-app-id-auf-dem-mac-prüfen) mit Apple-Werkzeugen nur auf dem Mac. V384 hat alle sechs Workflows bestanden. [Replay](docs/review/v384-replay.webp) und [Zielzustände](docs/review/v384-duel.webp) aus der Browserprobe geprüft. 1.1 (1166) nur vorbereitet. Originalexport, Gerätemessungen und Freigabe offen.

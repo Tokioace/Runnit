@@ -75,6 +75,27 @@ async function setup(t){
   return f;
 }
 
+test('951 allows a 60 m status probe but prevents arrival and preserves other distances',async t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true;
+  t.after(()=>delete globalThis.__RUNNIT_LEGACY_951__);
+  const f=await setup(t);
+  assert.equal((await f.run()).state,'idle');
+  await assert.rejects(f.run(arrive));
+  assert.equal(rivalAttemptId(f.scope.session,peer,f.plan,5),undefined);
+  assert.deepEqual(f.actions(),['probe']);
+  for(const distance of [50,100]){
+    f.raw={...plan,id:id(distance),distance};
+    await f.refresh();
+    f.answer=reply(idle);
+    await f.run();
+    f.answer=reply(waiting);
+    assert.equal((await f.run(arrive)).state,'waiting');
+    f.answer=reply({...idle,generation:6});
+    assert.equal((await f.run(leave)).state,'idle');
+  }
+  assert.deepEqual(f.actions(),['probe','probe','arrive','leave','probe','arrive','leave']);
+});
+
 test('real SDK verifies and pins the bearer for one explicit start RPC at a time',async t=>{
   const {scope:scopeValue}=scope(), active=login(),calls=[];
   const fetch=async(url,init)=>{

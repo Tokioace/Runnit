@@ -13,6 +13,7 @@ export type ArcadeMapEntry = {
   distanceAwayMeters: number | null;
   isOwn: boolean;
   joinBlocked?: boolean;
+  trainingOnly?: boolean;
   reserved?: boolean;
   isDemo: boolean;
   expiresAt?: string;
@@ -70,6 +71,8 @@ function ArcadeRunCard({ street, entry, onJoin, onCancel, selected = false, vari
       <div className="runnit-arcade-map-race-actions">
         {entry.isOwn ? (
           <button className="runnit-arcade-map-action is-cancel" type="button" onClick={() => onCancel(entry.id)}>ABSAGEN</button>
+        ) : entry.trainingOnly ? (
+          <span className="st-host-blocked">Nur Solo und Ghost</span>
         ) : entry.joinBlocked ? (
           <span className="st-host-blocked">Erst dein Duell absagen</span>
         ) : (

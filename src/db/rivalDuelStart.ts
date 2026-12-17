@@ -4,6 +4,7 @@ import { isCurrentRivalPlan, type RivalDuelPlan } from './rivalDuelPlans.ts';
 import { readActiveDuelId } from '../lib/activeDuelStorage.ts';
 import { hasPendingDuelFinish } from '../lib/pendingDuelFinish.ts';
 import { duelClockDiscontinuous } from '../lib/duelClock.ts';
+import { legacySprint60 } from '../lib/legacySprint60.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 type Scope={userId:string;session:AbortSignal;signal:AbortSignal};
@@ -94,7 +95,7 @@ export async function rivalDuelStart(client:SupabaseClient,{userId,session,signa
     write={action,attemptId,generation};
   }
   const checkArrival=()=>{
-    if (write?.action==='arrive' && (Math.abs(slot-Date.now())>=hour ||
+    if (write?.action==='arrive' && (legacySprint60(plan.distance) || Math.abs(slot-Date.now())>=hour ||
         hasPendingDuelFinish(userId) || readActiveDuelId(userId))) throw failed();
   };
   checkArrival();

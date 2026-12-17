@@ -50,6 +50,32 @@ function fixture(plan=null){
   return f;
 }
 
+test('951 keeps 60 m plans readable and cancellable without sending proposals or acceptances',async t=>{
+  globalThis.__RUNNIT_LEGACY_951__=true;
+  t.after(()=>delete globalThis.__RUNNIT_LEGACY_951__);
+  const f=fixture();
+  await f.run();
+  await assert.rejects(f.run(propose));
+  assert.deepEqual(f.calls.map(c=>c.args.p_action),['list']);
+  for(const distance of [50,100]){
+    f.response=reply({...sent,distance});
+    const plan=await f.run({...propose,distance});
+    assert.equal(plan.distance,distance);
+    f.response=reply(null);
+    await f.run({action:'cancel',plan});
+  }
+  for(const raw of [sent,incoming,accepted]){
+    f.response=reply(raw);
+    const plan=await f.run();
+    assert.deepEqual(plan,raw);
+    if(raw===incoming)await assert.rejects(f.run({action:'accept',plan,slot:slots[1]}));
+    f.response=reply(null);
+    const action=raw===sent?'cancel':'decline';
+    assert.equal(await f.run({action,plan}),null);
+    assert.deepEqual(f.calls.slice(-2).map(c=>c.args.p_action),['list',action]);
+  }
+});
+
 test('a different login for the same account cannot authorize the first plan read',async()=>{
   const f=fixture(accepted);
   f.active=login(id(23));

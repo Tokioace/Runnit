@@ -1,3 +1,4 @@
+import {legacySprint60} from '../src/lib/legacySprint60.ts';
 import { isSprintDistance } from '../src/lib/sprintDistance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,7 +75,7 @@ test('timed-out join releases its lock without retiring the marker or starting a
  const joinDuel=new Function('withRequestDeadline',js+'return joinDuel;')(fn=>withRequestDeadline(fn,25));
  const map=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const block=map.slice(map.indexOf('const handleJoinRun ='),map.indexOf('// Both views use the exact same secure callbacks')).replace('(run: OpenRun)','(run)');
- const setup=new Function('requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish',block+'return handleJoinRun;');
+ const setup=new Function('legacySprint60','requireRaceAccount','currentUser','authUser','joiningRunRef','finishAccountRef','race','activeDuelIdRef','unconfirmedRecoveryHintRef','hostingRunPendingRef','knownNonOpenRunIdsRef','isOpenEventAvailable','setOpenRuns','setHostedOpenDuels','setRegionalRuns','setSelectedRunId','setDiscoveryRefreshTick','setRaceNotice','supabase','joinDuel','applyMatchedDuel','endedDuelIdsRef','completedDuelIdsRef','classifyDuelJoinError','requestMatchRecoveryRef','removeRaceById','isSprintDistance','awaitingFinish',block+'return handleJoinRun;').bind(null,legacySprint60);
  for(const target of [50,60,100])for(const retire of ['none','account','matched']){
   const run={id:'race',hostUserId:'host',targetDistanceM:target,distanceMeters:target};
   const account={current:'runner'},joining={current:null},active={current:null},known={current:new Set()},notices=[],calls=[],transitions=[],reads=[],markers=[];

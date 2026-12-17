@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V387 · Startuhr und Rückkehr nach einer Pause · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V388 · 60 m und der bisherige Kontospeicher · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V387
+## Aktueller Prüfstand V388
+
+[60 m auf dem bisherigen Server](street-qa.md#v388--60-m-auf-dem-bisherigen-server) bleiben für Solo und Ghost nutzbar. Es gibt keinen Kontoeintrag. Der beste Ghost bleibt auf Wunsch auf diesem Gerät. Die App verhindert hier neue 60-m-Duelle und unzulässige Schreibversuche. Für die vollständige externe Beta bleiben das nachgewiesene Server-Upgrade und die echten 60-m-Kontoläufe erforderlich. Lokale Prüfung mit 2.565 Tests, zwei regulären Buildvarianten, Street-Build, 67 iOS-Projektprüfungen, 41 Python-Tests und zehn paketierten API-Tests.
+
+[V387](https://github.com/Tokioace/Runnit/commit/97cd25db3f66ae8d18aa8c45ac2b4353f64bcf98) bestand alle sechs Workflows einschließlich der abgelaufenen Testsitzung. [Sichtprüfung der Startuhr](review/v387-clock.webp). [iOS-Prüfprojekt 1.1 (1169)](https://github.com/Tokioace/Runnit/actions/runs/50124980375/job/154556807408) unsigniert. Das geprüfte Paket der [isolierten Datenbankprobe](https://github.com/Tokioace/Runnit/actions/runs/50124980384) stimmte mit den Quelldateien überein.
+
+### V387
 
 [Gerätezeit und Wiederanmeldung](street-qa.md#v387--gerätezeit-und-wiederanmeldung) ergänzen die regulären Abläufe für beide Läufer und für eine ältere, inzwischen abgelaufene Testsitzung. Der fehlende Zeitdienst auf der bisherigen Beta und die noch ausstehende Bestätigung der Keychain-Gruppe von 951 bleiben offen.
 

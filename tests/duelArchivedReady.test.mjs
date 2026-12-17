@@ -15,24 +15,25 @@ function section(from, to) {
   return source.slice(start, end);
 }
 function run(code, bindings) {
-  return new Function(...Object.keys(bindings), code)(...Object.values(bindings));
+  return new Function('legacySprint60', ...Object.keys(bindings), code)(meters=>bindings.legacy && meters===60,...Object.values(bindings));
 }
 
 test('recovered 75 m lobby blocks the Ready gesture before audio, motion or network in both builds', () => {
   const controls = section('const archivedLobby =', 'const gpsSignal =');
   const handler = section('onReady={() => {', 'onSoundToggle=');
-  for (const street of [false, true]) for (const targetDistanceM of [50, 60, 75, 100]) {
+  for (const legacy of [false,true]) for (const street of (legacy?[false]:[false,true])) for (const targetDistanceM of [50, 60, 75, 100]) {
     const calls = [];
     const readyHandler = handler.slice('onReady={'.length, handler.lastIndexOf('}'));
     const hold = run(controls + '(' + readyHandler + ')(); return readyHold;', {
-      street, ownReady:false, readyRequestError:null, matchedDuel:{...lobby, targetDistanceM}, isSprintDistance, sessionChecking:false,
+      legacy, street, ownReady:false, readyRequestError:null, matchedDuel:{...lobby, targetDistanceM}, isSprintDistance, sessionChecking:false,
       sessionProblem:false, insecureContext:false, unsupported:false, locating:false, locationError:null,
       gpsProblem:null, displayedGps:{issue:'ready'}, retrySession:{current:false}, document:{hidden:false},
       raceSoundEnabled:true, unlockRaceAudio:()=>calls.push('audio'),
       requestDuelMotionPermission:()=>calls.push('motion'), confirmMatchReady:()=>calls.push('ready'),
     });
-    assert.equal(Boolean(hold), targetDistanceM === 75);
-    assert.deepEqual(calls, targetDistanceM === 75 ? [] : ['audio','motion','ready']);
+    const blocked = targetDistanceM === 75 || legacy && targetDistanceM === 60;
+    assert.equal(Boolean(hold), blocked);
+    assert.deepEqual(calls, blocked ? [] : ['audio','motion','ready']);
   }
 });
 

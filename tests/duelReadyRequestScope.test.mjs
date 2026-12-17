@@ -1,3 +1,4 @@
+import {legacySprint60} from '../src/lib/legacySprint60.ts';
 import test from 'node:test';
 import {isSprintDistance} from '../src/lib/sprintDistance.ts';
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ test('timed-out Ready releases its duel gate without a local start or stale UI u
  const js=db.slice(db.indexOf('export async function')).replace('export async function readyForDuel(supabase: SupabaseClient, duelId: string)','async function readyForDuel(supabase, duelId)');
  const readyForDuel=new Function('withRequestDeadline',js+'return readyForDuel;')(fn=>withRequestDeadline(fn,25));
  const block=map.slice(map.indexOf('const confirmMatchReady ='),map.indexOf('// Joining and starting races'));
- const setup=new Function('matchedDuel','authUser','readyBusy','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','setReadyBusy','setReadyError','supabase','readyForDuel','applyMatchedDuel','requestMatchRecoveryRef','clearReadyRequest','isSprintDistance',block+'return confirmMatchReady;');
+ const setup=new Function('legacySprint60','matchedDuel','authUser','readyBusy','finishAccountRef','activeDuelIdRef','endedDuelIdsRef','completedDuelIdsRef','duelWriteGate','setReadyBusy','setReadyError','supabase','readyForDuel','applyMatchedDuel','requestMatchRecoveryRef','clearReadyRequest','isSprintDistance',block+'return confirmMatchReady;').bind(null,legacySprint60);
  for(const target of [50,60,100])for(const retire of [false,true]){
   const lobby={id:'race',hostUserId:'runner',challengerUserId:'rival',hostReady:false,challengerReady:false,startAt:null,targetDistanceM:target};
   const active={current:'race'},ended={current:new Set()},completed={current:new Set()},gate=createDuelWriteGate(),errors=[],reads=[],transitions=[],calls=[];
@@ -67,7 +68,7 @@ test('a Ready acknowledgement must match the exact lobby before any countdown',a
  const lobby={id:'race',hostUserId:'host',challengerUserId:'peer',targetDistanceM:60}
  for(const target_distance_m of [undefined,null,0,'60',50,75,100,60]){
   const events=[]
-  const scope={matchedDuel:lobby,authUser:{id:'host'},readyBusy:false,finishAccountRef:{current:'host'},
+  const scope={legacySprint60,matchedDuel:lobby,authUser:{id:'host'},readyBusy:false,finishAccountRef:{current:'host'},
    activeDuelIdRef:{current:'race'},endedDuelIdsRef:{current:new Set()},completedDuelIdsRef:{current:new Set()},
    duelWriteGate:{current:{tryAcquire:()=>()=>events.push('release')}},setReadyBusy:()=>{},setReadyError:()=>{},
    supabase:{},readyForDuel:async()=>({data:{id:'race',status:'matched',host_user_id:'host',challenger_user_id:'peer',

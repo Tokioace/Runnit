@@ -10,6 +10,7 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
 import { type SprintDistance as Distance } from '../../lib/sprintDistance';
+import { legacySprint60 } from '../../lib/legacySprint60';
 import { raceSessionKey } from '../../lib/authSessionLifetime';
 import { saveTrackDraft } from '../../lib/trackDraft';
 import { nearbyTracks, type Track } from './sprintLocations';
@@ -289,6 +290,7 @@ function GhostReplayEntry({run,userId,distance,session,verify,refresh,hint}:{
   const loading=!!current&&!Player
   const message=removal==='failed'?'Entfernen nicht bestätigt. Prüfe den Gerätespeicher.':
     removal==='changed'?'Ghost hat sich geändert. Bitte prüfe deine Auswahl.':null
+  if(!run&&!removal&&hint===null)return null
   if(!run)return <p ref={notice} role="status" tabIndex={-1} aria-live="polite"><span>
     {removal==='removed'?'Lokaler Ghost entfernt. Deine Rekorde bleiben erhalten.':message??hint}
   </span></p>
@@ -384,13 +386,18 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
   const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
+  const localOnly = !preview && legacySprint60(distance);
+  const localHint = live ? '60 m sind im 1v1 noch nicht verfügbar. Wähle 50 m oder 100 m.' :
+    firstSolo ? '60 m ohne Kontoeintrag. Wähle beim Solo, ob du den schnellsten Ghost auf diesem Gerät behältst.' :
+    '60 m ohne Kontoeintrag. Der schnellste Ghost bleibt nur auf Wunsch auf diesem Gerät.';
   const choice = {userId,mode,distance};
   const description = preview?.describe(choice);
   const href = description?.href ?? (live ? map : '/ghost-run?mode='+(firstSolo?'solo':mode.id)+'&distance='+distance);
   const label = description?.label ?? (live ? 'Zur Duellkarte' : firstSolo ? 'Solo für Ghost starten' : mode.name+' starten');
   const hint = description?.hint ?? (firstSolo ? 'Speichere zuerst einen Solo-Lauf als Ghost.' :
     !live && localTime ? <><Ghost size={17} aria-hidden/>Ghost auf diesem Gerät <b>{formatRaceTime(localTime)}</b></> : mode.hint);
-  const start = <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}>
+  const start = localOnly && live ? null : <Link className={userId||live?'aero-cta':'sr-demo-link'} to={userId ? href : '/login?next='+encodeURIComponent(href)}
+    aria-describedby={localOnly?'sr-local-sprint':undefined}>
     <Play size={18} fill="currentColor" aria-hidden /> {userId ? label : 'Zum Rennen anmelden'} <ChevronsRight aria-hidden />
   </Link>;
   return <main className="aero-page sr-races" data-city={cityMode || undefined}>
@@ -399,7 +406,8 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
         <Link to={preview?'/':'/home'} className="aero-glass" aria-label="Zur Startseite"><ArrowLeft aria-hidden /></Link>
         <h1 className="sr-only">Rennen</h1>
         <Wordmark />
-        <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="aero-glass" aria-label="Duellkarte öffnen"><MapIcon aria-hidden /></Link>
+        {localOnly ? <span aria-hidden style={{width:44}}/> :
+          <Link to={userId?map:'/login?next='+encodeURIComponent(map)} className="aero-glass" aria-label="Duellkarte öffnen"><MapIcon aria-hidden /></Link>}
       </header>
       <nav className="aero-glass sr-race-tabs" aria-label="Rennart">
         <span aria-current="page"><Zap fill="currentColor" aria-hidden />Sprint</span>
@@ -420,10 +428,11 @@ export function SprintMenu({userId,sessionSignal,preview,reportGhost}:SprintMenu
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>
+            {localOnly && <p id="sr-local-sprint" role="status" aria-live="polite"><span>{localHint}</span></p>}
             {!preview && !live && userId && sessionSignal && !sessionSignal.aborted ?
               <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
-                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={hint}/> :
-              <p aria-live="polite"><span>{hint}</span></p>}
+                userId={userId} session={sessionSignal} distance={distance} run={run} verify={verify} refresh={refresh} hint={localOnly?null:hint}/> :
+              !localOnly && <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
           </div>

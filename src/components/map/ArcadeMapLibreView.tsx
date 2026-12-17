@@ -252,9 +252,9 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   button.type = 'button';
   button.className = 'runnit-gl-run-cta' + (run.isOwn ? ' is-cancel' : '');
   button.textContent = run.isOwn ? 'ABSAGEN' : 'BEITRETEN »';
-  if (run.joinBlocked && !run.isOwn) {
+  if ((run.joinBlocked || run.trainingOnly) && !run.isOwn) {
     button.disabled = true;
-    button.textContent = 'Erst dein Duell absagen';
+    button.textContent = run.trainingOnly ? 'Nur Solo und Ghost' : 'Erst dein Duell absagen';
   }
   button.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -330,7 +330,7 @@ export default function ArcadeMapLibreView({
   const regionalMarkerKey = useMemo(() => JSON.stringify(regionalRuns.map(run => [run.id, run.location.lat, run.location.lng])), [regionalRuns]);
   const runMarkerKey = useMemo(() => JSON.stringify(runs.map(run => [
     run.id, run.location.lat, run.location.lng, run.isOwn, run.isDemo,
-    run.hostUsername, run.distanceMeters, Boolean(run.expiresAt), run.joinBlocked,
+    run.hostUsername, run.distanceMeters, Boolean(run.expiresAt), run.joinBlocked, run.trainingOnly,
   ])), [runs]);
 
   useEffect(() => {
@@ -1045,7 +1045,7 @@ export default function ArcadeMapLibreView({
           if (!popupCurrent()) return null;
           const live = liveRunsRef.current.find(run => run.id === selectedRun.id);
           // A pending render may not have cleaned up this popup yet.
-          if (!live || live.joinBlocked !== selectedRun.joinBlocked || live.isOwn !== selectedRun.isOwn || live.isDemo !== selectedRun.isDemo ||
+          if (!live || live.joinBlocked !== selectedRun.joinBlocked || live.trainingOnly !== selectedRun.trainingOnly || live.isOwn !== selectedRun.isOwn || live.isDemo !== selectedRun.isDemo ||
               live.location.lat !== selectedRun.location.lat || live.location.lng !== selectedRun.location.lng ||
               live.hostUsername !== selectedRun.hostUsername || live.distanceMeters !== selectedRun.distanceMeters ||
               Boolean(live.expiresAt) !== Boolean(selectedRun.expiresAt)) {
