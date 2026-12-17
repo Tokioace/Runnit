@@ -1,6 +1,6 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V337
+Stand 17.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) · `experiment/runnit-next-gen-street-rivals` · V338
 
 ## Jetzt einsteigen
 
@@ -16,6 +16,7 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 Der [Integrationsstand](docs/street-rivals-status.md) führt die offenen Schritte. Die [Entwicklung V173 bis V259](docs/archive/agents-v173-v259.md) enthält die bisherigen Entscheidungen, Risiken und Nachweise. Die darin benannten Abnahmen gelten fort, soweit sie nicht inzwischen belegt oder durch eine neuere Entscheidung ersetzt sind.
 
+- V338 [Eigenen Ghost erneut ansehen](docs/street-studio.md#v338--eigenen-ghost-erneut-ansehen). Chromium für Solo und Ghost prüfen und ghost-menu mit dem bisherigen Sprintmenü vergleichen. V337 `30a9af0a` bestand alle sechs Prüfungen inklusive [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49982265937). [Streckenleiste](docs/review/v337-replay.webp) sowie Start, Ziel und beide Breiten gesichtet. Geräteeinsatz und signierter Test bleiben offen.
 - V337 [Streckenleiste im großen Replay](docs/street-studio.md#v337--streckenleiste-im-großen-replay). In Chromium 320/390 und die Aufnahmen replay-start, replay-team und replay-line mit V336 vergleichen. V336 `e8ade37c` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49979725685). [Armbewegung in der App](docs/review/v336-browser.webp) bei 0,3 und 30 m mit V335 verglichen. Unabhängige Geräteabnahme weiter offen.
 - V336 [Armschwung beim Abdruck](docs/street-studio.md#v336--armschwung-beim-abdruck). Im Browserarchiv replay-drive und replay-team gegen V335 vergleichen. Der [lokale Vergleich](docs/review/v336-arms.webp) zeigt den maximalen Rückschwung beim Antritt. V335 `63646e4b` bestand alle sechs Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49977707289) mit Grafikverlust und Wiederherstellung. Start, Abdruck, halbe Strecke und Ziel gesichtet. Geräteleistung und echte Unterbrechungen bleiben offen.
 - V335 [Start bei Grafikausfall](docs/street-studio.md#v335--start-bei-grafikausfall). Die Browserprüfung soll den Verlust und die Rückkehr des 3D-Kontexts bei pausiertem Tiefstart abdecken. V334 `5c9dfed7` mit sechs erfolgreichen Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49976534799). [Vorher und nachher](docs/review/v334-replay.webp) sowie die Bedienelemente bei 320 und 390 Pixeln gesichtet. Auf echten Geräten bleiben die Unterbrechungen zu prüfen.

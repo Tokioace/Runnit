@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { X, ArrowLeft, ChevronRight, ChevronsRight, Crosshair, Ghost, Map as MapIcon, Play, ShieldCheck, MapPin, Route, UserRound, UsersRound, Zap } from 'lucide-react';
 import { SprintNumber, Wordmark } from './Home';
 import { subscribeVisibleRefresh } from '../../lib/visibleRefresh'
-import { getSprintGhost, ghostKey } from '../../lib/sprintGhost'
+import { getSprintGhost, ghostKey, type SprintGhost } from '../../lib/sprintGhost'
 import { formatRaceTime } from '../../lib/runnerHistory'
 import { streetAuthPulse } from '../sessionPulse';
 import SprintPicker from './SprintPicker';
@@ -206,23 +206,81 @@ function Locations({distance,userId,action,sessionSignal}: {distance:Distance;us
 
 // The local training ghost can change in another tab without a server
 // event. Refresh only the matching record and never cache it across owners.
-function useGhostTime(userId:string|undefined,distance:Distance,scope:'street'|'account'){
+function useLocalGhost(userId:string|undefined,distance:Distance,scope:'street'|'account',session?:AbortSignal){
   const [revision,update] = useState(0)
-  useEffect(()=>{
+  const refresh=()=>update(n=>n+1)
+  useLayoutEffect(()=>{
     if(!userId)return
-    const refresh=()=>update(n=>n+1)
     const key=ghostKey(userId,distance,scope)
     const changed=(e:StorageEvent)=>{
       if(e.key===null||e.key===key)refresh()
     }
     const stop=subscribeVisibleRefresh(refresh,window,document)
+    session?.addEventListener('abort',refresh)
     window.addEventListener('storage',changed)
     return ()=>{
       stop()
+      session?.removeEventListener('abort',refresh)
       window.removeEventListener('storage',changed)
     }
-  },[userId,distance,scope])
-  return useMemo(()=>userId ? getSprintGhost(userId,distance,scope)?.timeMs : undefined,[userId,distance,scope,revision])
+  },[userId,distance,scope,session])
+  const run=useMemo(()=>userId && !session?.aborted ? getSprintGhost(userId,distance,scope) : null,
+    [userId,distance,scope,session,revision])
+  return {run,refresh}
+}
+
+function sameRun(a:SprintGhost,b:SprintGhost|null){
+  return a===b || !!b && a.timeMs===b.timeMs && a.points.length===b.points.length &&
+    a.points.every(({m,ms},i)=>m===b.points[i].m && ms===b.points[i].ms)
+}
+
+function GhostReplayEntry({run,userId,distance,session,refresh}:{
+  run:SprintGhost;userId:string;distance:Distance;session:AbortSignal;refresh:()=>void
+}){
+  const trigger=useRef<HTMLButtonElement>(null)
+  const [selected,select]=useState<SprintGhost|null>(null)
+  const [failed,fail]=useState(false)
+  const [Player,loaded]=useState<typeof import('./SprintReplay').default|null>(null)
+  // Keep playback when returning to the same trace. A replacement with
+  // identical finish time but different splits must retire the old view.
+  const current=selected && sameRun(selected,run) ? selected : null
+  useLayoutEffect(()=>{
+    if(!current && selected){
+      select(null)
+      if(!session.aborted)trigger.current?.focus({preventScroll:true})
+    }
+  },[current,selected,session])
+  useEffect(()=>{
+    if(!current||Player)return
+    let active=true
+    import('./SprintReplay').then(module=>{
+      if(!active||session.aborted)return
+      if(document.activeElement!==trigger.current)return select(null)
+      loaded(()=>module.default)
+    },()=>{
+      if(active){fail(true);select(null)}
+    })
+    return ()=>{active=false}
+  },[current,Player,session])
+  const loading=!!current&&!Player
+  return <>
+    <button ref={trigger} type="button" className="sr-ghost-replay" aria-haspopup="dialog"
+      aria-label={loading?'Laden abbrechen':'Ghost-Replay ansehen'} aria-describedby="ghost-summary"
+      onClick={event=>{
+        if(loading)return select(null)
+        if(session.aborted||!sameRun(run,getSprintGhost(userId,distance,'account')))return refresh()
+        event.currentTarget.focus({preventScroll:true})
+        fail(false)
+        select(run)
+      }}>
+      <Ghost aria-hidden size={18}/>
+      <span id="ghost-summary">Lokaler Ghost <b>{formatRaceTime(run.timeMs)}</b></span>
+      <strong>{loading?<><X aria-hidden size={15}/>Abbrechen</>:<><Play aria-hidden size={14} fill="currentColor"/>Replay</>}</strong>
+    </button>
+    {failed&&<p role="status">Replay konnte nicht geladen werden. Bitte erneut versuchen.</p>}
+    {current&&Player&&<Player mode="ghost" label="Auf diesem Gerät" userId={userId} distance={distance}
+      points={current.points} ms={current.timeMs} onGhostClose={()=>select(null)}/>}
+  </>
 }
 
 export function practiceActions({userId, distance, mode, start}:SprintChoice) {
@@ -257,7 +315,8 @@ export function SprintMenu({userId,sessionSignal,preview}:{
   },[distance,mode.id,previewOnly]);
 
   const map = '/map?distance='+distance;
-  const localTime = useGhostTime(cityMode ? undefined : userId,distance,preview?'street':'account');
+  const {run,refresh} = useLocalGhost(cityMode ? undefined : userId,distance,preview?'street':'account',sessionSignal);
+  const localTime = run?.timeMs;
   const firstSolo = !cityMode && !!userId && mode.id==='ghost' && !localTime;
   const live = mode.id==='live';
   const choice = {userId,mode,distance};
@@ -296,7 +355,10 @@ export function SprintMenu({userId,sessionSignal,preview}:{
                 <m.icon size={24} aria-hidden />{m.name}
               </button>)}
             </div>
-            <p aria-live="polite"><span>{hint}</span></p>
+            {!preview && !live && userId && sessionSignal && !sessionSignal.aborted && run ?
+              <GhostReplayEntry key={raceSessionKey({id:userId,sessionSignal})+mode.id+distance}
+                userId={userId} session={sessionSignal} distance={distance} run={run} refresh={refresh}/> :
+              <p aria-live="polite"><span>{hint}</span></p>}
             {preview ? preview.actions({...choice,start}) : practiceActions({...choice,start})}
             <p><ShieldCheck size={18} aria-hidden /> {cityMode?'Simulation · Ohne GPS und Wertung':'Prüfe Bahn und Auslauf vor dem Start.'}</p>
           </div>

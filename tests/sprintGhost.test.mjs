@@ -135,3 +135,20 @@ test('a brief pause just under the line is not a premature crossing in the repla
   assert.equal(recordedSprint(state,trace.map(f=>({...f,distance_m:Number(f.distance_m.toFixed(2))}))),null)
   assert.ok(recordedSprint(state,trace))
 })
+
+test('account Ghost rejects a premature finish on read and write and preserves pre-finish holds and reversals', t => {
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const trace=meters=>({timeMs:8000,points:meters.map((m,i)=>({ms:i*1600,m}))})
+  const damaged=trace([0,14,26,60,54,60])
+  let stored=JSON.stringify(damaged)
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:()=>stored,setItem:(_,data)=>{stored=data}
+  }})
+  t.after(()=>{ if(prior)Object.defineProperty(globalThis,'localStorage',prior);else delete globalThis.localStorage })
+  assert.equal(getSprintGhost('runner',60,'account'),null)
+  assert.equal(keepSprintGhost('runner',60,damaged,'account'),false)
+  assert.equal(stored,JSON.stringify(damaged))
+  const valid=trace([0,14,26,26,24,60])
+  assert.equal(keepSprintGhost('runner',60,valid,'account'),true)
+  assert.deepEqual(getSprintGhost('runner',60,'account'),valid)
+})

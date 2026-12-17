@@ -1,10 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V337 · Bedienung der Replay-Bahn · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V338 · Lokales Ghost-Replay · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V337
+## Aktueller Prüfstand V338
+
+[Eigenen Ghost erneut ansehen](street-studio.md#v338--eigenen-ghost-erneut-ansehen) in Solo und Ghost der regulären App. Die komplette Spur bleibt lokal und an das Konto und die Distanz gebunden. 2.347 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Der lokale Lauf enthält keine Browser- oder Geräteabnahme.
+
+### V337
+
+Alle sechs GitHub-Prüfungen einschließlich [Chromium](https://github.com/Tokioace/Runnit/actions/runs/49982265937) bestanden. [Bildvergleich](review/v337-replay.webp) bei 30 m sowie separate Sichtung von Start, Ziel und Bedienung bei 320 und 390 Pixeln Breite. Die Streckensprünge mit Touch und Maus sowie die Pfeiltasten wurden mit synthetischen Konten geprüft.
 
 [Streckenleiste im großen Replay](street-studio.md#v337--streckenleiste-im-großen-replay). Kamerarand und Bedienfläche sind getrennt. Die Zielfahne sitzt am Ende der Streckenleiste. 2.345 lokale Tests in 392 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, TypeScript und beide Web-Builds bestanden. Tests auf dem iPhone und der separate City-Browsertest stehen aus.
 

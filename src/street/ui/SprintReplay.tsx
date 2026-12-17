@@ -23,6 +23,7 @@ export type SprintReplayProps = {
   path?:Point[]
   mode?:'solo'|'ghost'|'duel'|'route'
   label?:string
+  onGhostClose?:()=>void
 }
 
 // Sprint traces can pause or move backwards. A distance jump seeks its
@@ -81,7 +82,7 @@ function SprintLane({outfit,m,distance,goTo,expanded,follow,ready,model}:{model:
   </div>
 }
 
-export default function SprintReplay({points,distance,ms,userId,path,mode,label='RUNNIT'}:SprintReplayProps){
+export default function SprintReplay({points,distance,ms,userId,path,mode,label='RUNNIT',onGhostClose}:SprintReplayProps){
   // The set animation is a visual lead-in only. Never pass negative
   // time to the trace, controls, split selection or race clock.
   const leadIn=780
@@ -96,7 +97,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
   const [cut,recut]=useState(0)
   const theater=useRef<HTMLDialogElement>(null)
   const inline=useRef<HTMLElement>(null)
-  const [expanded,expand]=useState(0)
+  const [expanded,expand]=useState(onGhostClose?1:0)
   useLayoutEffect(()=>{
     if(expanded && !theater.current?.open)theater.current?.showModal()
   },[expanded])
@@ -204,7 +205,7 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
     <span className="st-reconstruction">{onCourse?'Rekonstruktion':'Illustration'} · Zwischenwerte interpoliert</span>
   </>
   return <>
-    <section ref={inline} className="st-timeline aero-glass" style={expanded?{height:expanded}:undefined}>
+    {!onGhostClose&&<section ref={inline} className="st-timeline aero-glass" style={expanded?{height:expanded}:undefined}>
       <div className="st-readout">
         {!canExpand?<small><Play size={14} fill="currentColor" aria-hidden/>Replay</small>:
           <button type="button" className="st-expand" aria-label="Replay vergrößern" aria-haspopup="dialog"
@@ -214,11 +215,15 @@ export default function SprintReplay({points,distance,ms,userId,path,mode,label=
         {readout}
       </div>
       {!expanded&&controls}
-    </section>
-    {canExpand&&<dialog className="st-theater" ref={theater} aria-label="Sprint-Replay" onClose={()=>{if(pos.current<0)jump(0);expand(0)}}>
+    </section>}
+    {canExpand&&<dialog className="st-theater" ref={theater} aria-label={onGhostClose?'Ghost-Replay':'Sprint-Replay'} onClose={()=>{
+      if(onGhostClose)return onGhostClose()
+      if(pos.current<0)jump(0)
+      expand(0)
+    }}>
       {expanded>0&&<section className="st-timeline">
         <div className="st-cut-title">
-          <div><small>{label} · {distance} m</small><h2>Sprint Replay</h2></div>
+          <div><small>{label} · {distance} m</small><h2>{onGhostClose?'Ghost-Replay':'Sprint Replay'}</h2></div>
           <button type="button" aria-label="Replay schließen" className="st-close aero-glass" onClick={()=>theater.current?.close()}><X/></button>
         </div>
         <div className="st-clock" data-set={stamp<0}><b>{replayTime(elapsed)}</b><span>{stamp<0?(ready<.45?'Startposition':'Fertig'):replayDistance(m)}</span></div>

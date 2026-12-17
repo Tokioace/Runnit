@@ -4,7 +4,7 @@ import { createDistrict } from './street-qa-district.mjs'
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -25,6 +25,105 @@ function account(n, display_name) {
   }
 }
 const owner = account(1, 'AeroPilot')
+
+async function inspectGhostMenu(menu,seed){
+  const key=id=>'runnit:account:sprint:v1:'+id+':60'
+  const mine=key(owner.user.id),foreign=key(account(2,'NeonRush').user.id)
+  const trace=JSON.stringify({timeMs:8000,points:[0,1,2,3,4].map(i=>({ms:i*2000,m:i*15}))})
+  const store=id=>seed.evaluate(([id,data])=>localStorage.setItem(id,data),[id,trace])
+  const open=menu.getByRole('button',{name:'Ghost-Replay ansehen',exact:true})
+  const dialog=menu.getByRole('dialog',{name:'Ghost-Replay',exact:true})
+  const choose=name=>menu.getByRole('group',{name:'Rennmodus'}).getByRole('button',{name,exact:true}).tap()
+  await menu.addInitScript(()=>{
+    window.gpsRequests=0
+    navigator.geolocation.getCurrentPosition=navigator.geolocation.watchPosition=()=>++window.gpsRequests
+  })
+  await store(foreign)
+  await menu.goto(origin+'/races?distance=60&mode=ghost')
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await open.count(),0,'Another account’s Ghost must stay private')
+  await store(mine)
+  await open.waitFor()
+  await seed.evaluate(ids=>{
+    window.ghostChanges=0
+    window.addEventListener('storage',e=>{if(e.key===null||ids.includes(e.key))window.ghostChanges++})
+  },[mine,foreign])
+  await choose('1v1')
+  await menu.locator('.sr-race-hero[data-mode=live]').waitFor()
+  assert.equal(await open.count(),0)
+  for(const [name,width,height] of [['Solo',320,568],['Ghost',390,844]]){
+    await menu.setViewportSize({width,height})
+    await choose(name)
+    await menu.locator('.sr-race-hero[data-mode='+name.toLowerCase()+']').waitFor()
+    await open.waitFor()
+    await menu.evaluate(async()=>{
+      scrollTo(0,0)
+      await document.fonts.ready
+      await document.querySelector('.sr-mode-art').decode()
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    })
+    assert.ok(await menu.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await open.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.height>=44 && r.width>=44 && r.top>=0 && r.bottom<=innerHeight &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))
+    if(width===320){
+      const chunk=Promise.withResolvers()
+      await menu.route(/\/assets\/SprintReplay-[^/]+\.js$/,async route=>{
+        await chunk.promise
+        await route.fallback()
+      },{times:1})
+      try{
+        await open.tap()
+        await menu.getByRole('button',{name:'Laden abbrechen',exact:true}).tap()
+        assert.equal(await dialog.count(),0)
+      }finally{chunk.resolve()}
+    }
+    if(width===390){
+      const session=await menu.context().newCDPSession(menu)
+      const {data}=await session.send('Page.captureScreenshot',{format:'webp',quality:74})
+      await session.detach()
+      await writeFile(resolve(output,'../ghost-menu.webp'),Buffer.from(data,'base64'))
+    }
+    await open.tap()
+    await dialog.getByRole('heading',{name:'Ghost-Replay',exact:true}).waitFor()
+    assert.ok(await dialog.evaluate(el=>el.matches(':modal')&&el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1))
+    const time=dialog.getByRole('slider',{name:'Zeit im Replay'})
+    assert.equal(await time.inputValue(),'0')
+    await dialog.locator('.st-cuts button').last().tap()
+    assert.equal(await time.inputValue(),'8000')
+    assert.equal(await dialog.getByRole('slider',{name:'Streckenposition im Replay'}).inputValue(),'60')
+    await dialog.getByRole('button',{name:'Replay schließen'}).tap()
+    await dialog.waitFor({state:'hidden'})
+    await open.and(menu.locator(':focus')).waitFor()
+    assert.equal(await menu.evaluate(()=>window.gpsRequests),0)
+    assert.equal(await seed.evaluate(()=>window.ghostChanges),0)
+    assert.equal(await menu.evaluate(id=>localStorage.getItem(id),mine),trace)
+  }
+  await open.tap()
+  await dialog.waitFor()
+  await dialog.locator('.st-cuts button').last().tap()
+  await menu.evaluate(()=>{
+    window.dispatchEvent(new Event('online'))
+    return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
+  assert.equal(await dialog.getByRole('slider',{name:'Zeit im Replay'}).inputValue(),'8000')
+  await seed.evaluate(([key,raw])=>{
+    const run=JSON.parse(raw)
+    run.points[1].m=13
+    localStorage.setItem(key,JSON.stringify(run))
+  },[mine,trace])
+  await dialog.waitFor({state:'hidden'})
+  await open.and(menu.locator(':focus')).waitFor()
+  await open.tap()
+  await dialog.waitFor()
+  await seed.evaluate(ids=>ids.forEach(id=>localStorage.removeItem(id)),[mine,foreign])
+  await dialog.waitFor({state:'hidden'})
+  await menu.getByText('Solo für Ghost starten').waitFor()
+  assert.equal(await open.count(),0)
+}
+
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
@@ -313,6 +412,7 @@ try {
     })
     assert.equal(await page.locator('.sr-race-setup a.aero-cta').getAttribute('href'),
       mode==='live'?'/map?distance=60':'/ghost-run?mode=solo&distance=60')
+    assert.equal(await page.getByRole('button',{name:'Ghost-Replay ansehen',exact:true}).count(),0)
     await capture('races-'+mode)
     for(const [width,height,top,bottom] of [[402,874,62,34],[375,812,44,34],[390,844,47,34],[393,852,59,34],[440,956,62,34]]){
       await page.setViewportSize({width,height})
@@ -442,6 +542,11 @@ try {
   assert.deepEqual(chapters,['0','4'])
   await tap('Tutorial überspringen')
   await lesson.waitFor({state:'hidden'})
+  const menu=await context.newPage()
+  menu.setDefaultTimeout(7500)
+  menu.on('pageerror',err=>errors.push(err.message))
+  await inspectGhostMenu(menu,tour)
+  await menu.close()
   assert.deepEqual(errors,[])
   await context.close()
 } finally { await browser.close() }

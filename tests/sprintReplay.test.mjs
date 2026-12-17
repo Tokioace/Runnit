@@ -66,3 +66,14 @@ test('a planned route uses its reconstruction without a stadium or GPS coordinat
   assert.match(html,/Rekonstruktion · Zwischenwerte interpoliert/)
   assert.doesNotMatch(html,/10[.]123456|10[.]124456|st-stadium|Replay vergrößern/)
 })
+
+test('the saved account Ghost opens a single full player with start slow motion and all four splits',t=>{
+  const html=render(t,{mode:'ghost',label:'Auf diesem Gerät',onGhostClose:()=>{}})
+  assert.match(html,/Auf diesem Gerät · 60 m/)
+  assert.match(html,/<h2>Ghost-Replay<\/h2>/)
+  assert.equal(html.match(/aria-label="Zeit im Replay"/g)?.length,1)
+  assert.match(html,/Start in Zeitlupe/)
+  assert.match(html,/Illustration · Zwischenwerte interpoliert/)
+  assert.match(html,/45–60 m/)
+  assert.doesNotMatch(html,/Replay vergrößern|private-owner/)
+})

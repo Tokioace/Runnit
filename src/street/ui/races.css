@@ -318,3 +318,18 @@ body:has(.sr-search[open]) {overflow:hidden}
 .sr-loc-detail>label:has(:checked) {background:#0b5059;box-shadow:inset 0 0 0 1px #a5ed74}
 .sr-loc-detail input {accent-color:var(--aero-lime)}
 .sr-loc-detail>.aero-button:enabled {color:#052140;text-shadow:none;background:var(--aero-press)}
+
+.sr-race-setup .sr-ghost-replay {
+  display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px 4px 10px;
+  color:#defaff;background:linear-gradient(105deg,#042447e8,#064672a6);
+  border:1px solid #6fcfff99;border-radius:15px;box-shadow:inset 0 1px 4px #3da7fc57;
+  font:700 clamp(.81rem,3.6vw,.94rem)/1.15 var(--aero-font);text-align:left;cursor:pointer;
+}
+.sr-ghost-replay>svg {color:var(--aero-cyan);flex:none}
+.sr-ghost-replay b {color:var(--aero-lime);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sr-ghost-replay strong {
+  margin-left:auto;display:flex;align-items:center;gap:4px;flex:none;padding:7px 9px;
+  background:var(--aero-glass);border:1px solid #a4eaff;box-shadow:var(--aero-rim);border-radius:18px;color:white;
+}
+.sr-ghost-replay strong svg {color:var(--aero-cyan)}
+.sr-ghost-replay:is(:focus-visible,:hover) {border-color:var(--aero-cyan)}
