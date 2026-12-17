@@ -1093,6 +1093,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     };
   }, [authUser?.id, authUser?.sessionSignal]);
   const lobbyClockRef = useRef<{ accountId: string; duelId: string; sample: NonNullable<Awaited<ReturnType<typeof fetchDuelClock>>> } | null>(null);
+  const [clockWarning, setClockWarning] = useState<{ accountId: string; duelId: string } | null>(null);
   const [matchedDuel, setMatchedDuel] = useState<MatchedDuelState | null>(null);
   const [dismissedMatchId, setDismissedMatchId] = useState<string | null>(null);
   const [readyBusyDuelId, setReadyBusy] = useState<string | null>(null);
@@ -1212,6 +1213,10 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   const gpsSignal = streetRace ? <DuelGpsSignal fix={displayedGps} problem={gpsProblem}
     retry={!matchOverlay && !locating && !insecureContext && !unsupported
       ? requestOnce : undefined}/> : null;
+  const lobbyHint = clockWarning && clockWarning.accountId === authUser?.id &&
+    clockWarning.duelId === matchedDuel?.id && matchedDuel.startAt === null && !archivedLobby
+    ? [readyHint, 'Ohne Zeitabgleich könnt ihr versetzt starten.'].filter(Boolean).join(' ')
+    : readyHint;
   // The host modal hides the map's recovery controls. Keep the chosen point
   // and distance through a wake-up check. Retrying must never submit a duel.
   const hostRecovery = !streetRace || !hostOpen || userCoords ? undefined
@@ -1416,8 +1421,11 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
   // Calibrate only while a confirmed, not-yet-started lobby is active.
   // Missing staged RPCs must not prevent Ready or existing race recovery.
   useEffect(() => {
-    if (!authUser || !matchedDuel || matchedDuel.startAt !== null) return;
+    setClockWarning(null);
+    if (!authUser || authUser.sessionSignal?.aborted || !matchedDuel || matchedDuel.startAt !== null) return;
     const controller = new AbortController();
+    const cancel = () => controller.abort();
+    authUser.sessionSignal?.addEventListener('abort', cancel, { once: true });
     const accountId = authUser.id;
     const duelId = matchedDuel.id;
     let refreshing = false;
@@ -1429,6 +1437,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
         if (controller.signal.aborted || finishAccountRef.current !== accountId ||
             activeDuelIdRef.current !== duelId) return;
         if (sample) lobbyClockRef.current = { accountId, duelId, sample };
+        if (!street && isSprintDistance(matchedDuel.targetDistanceM)) {
+          // A failed refresh can still leave a usable previous sample.
+          // Apply the same freshness check used at countdown admission.
+          const last = lobbyClockRef.current;
+          const usable = last?.accountId === accountId && last.duelId === duelId &&
+            duelMonotonicDeadline(last.sample, last.sample.anchorServerMs, performance.now()) !== null;
+          setClockWarning(usable ? null : { accountId, duelId });
+        }
       } finally {
         refreshing = false;
       }
@@ -1438,13 +1454,14 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
     const onVisible = () => { void refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      authUser.sessionSignal?.removeEventListener('abort', cancel);
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       if (lobbyClockRef.current?.accountId === accountId &&
           lobbyClockRef.current.duelId === duelId) lobbyClockRef.current = null;
     };
-  }, [authUser?.id, matchedDuel?.id, matchedDuel?.startAt]);
+  }, [authUser?.id, authUser?.sessionSignal, matchedDuel?.id, matchedDuel?.startAt]);
 
   // Display only profile nicknames (never email addresses). Names are optional:
   // the lobby still works when public.users is temporarily unavailable.
@@ -2919,7 +2936,7 @@ export default function MapScreen({ auth, plan, onRematch, confirmedCity }: { au
           key={matchedDuel.id}
           gpsSignal={gpsSignal}
           readyHold={readyHold}
-          readyHint={readyHint}
+          readyHint={lobbyHint}
           runnerId={streetRace ? authUser?.id : undefined}
           hostName={matchedDuel.hostUserId === authUser?.id
             ? (authUser?.displayName || 'HOST')

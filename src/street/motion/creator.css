@@ -347,9 +347,11 @@
 .kit-title,.kit-confirm {display:flex;align-items:center;gap:8px;justify-content:space-between}
 .run-atelier .kit-title h2 {margin:0}
 .run-atelier .kit-looks p {font:500 .9rem/1.35 var(--aero-font);margin:10px 0}
-.kit-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+/* Share the title space across all three lockers. The second row only
+   exists for saved looks, each action directly below its own number. */
+.kit-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:7px}
 .run-atelier .kit-slot {
-  width:100%;min-width:0;padding:4px;
+  grid-row:1;width:100%;min-width:0;padding:4px;
   flex-direction:column;gap:4px;
   border-radius:17px;border:1px solid #7ccbf5;
   background:linear-gradient(150deg,#336f99ce,transparent 30%),linear-gradient(#011933,#1678b9 59%,#012652 83%);
@@ -357,7 +359,7 @@
 }
 .run-atelier .kit-slot[aria-current] {border-color:var(--aero-lime);box-shadow:inset 0 0 0 1px var(--aero-lime),0 0 12px #baff004d}
 .kit-slot b {
-  font:italic 880 1rem/1 var(--aero-font);padding:4px 11px 4px 6px;align-self:start;display:flex;gap:6px;
+  font:italic 880 1rem/1 var(--aero-font);padding:4px 11px 4px 6px;align-self:start;display:flex;gap:6px;min-height:25px;
   background:linear-gradient(115deg,#abedff 80%,transparent 82%);border-radius:11px 0;color:#001c38
 }
 .kit-slot[aria-current] b {background:linear-gradient(115deg,var(--aero-lime) 85%,transparent 87%)}
@@ -375,9 +377,15 @@
   border-radius:12px;
 }
 .kit-stage img,.kit-stage .runner,.kit-stage svg:not(.lucide) {position:absolute;width:100%;height:100%;object-fit:contain}
-.run-atelier .kit-slot strong {font:italic 800 clamp(12px,3.55vw,16px)/1.1 var(--aero-font);margin-top:7px;min-height:2.2em;display:grid;align-content:center}
+.run-atelier .kit-slot strong {font:italic 800 clamp(12px,3.55vw,16px)/1.1 var(--aero-font);margin-top:7px;min-height:2.2em;display:grid;align-content:center;flex:auto}
 .kit-stripes {width:56%;height:6px;transform:skew(-32deg);border-right:12px solid;box-shadow:0 0 0 1px #fff7;margin-bottom:5px}
-.run-atelier .kit-remove {width:100%;color:#dbf4ff}
+.run-atelier .kit-remove {
+  grid-row:2;justify-self:center;width:min(100%,66px);min-height:44px;gap:5px;
+  color:#dbf4ff;font:italic 800 .88rem/1 var(--aero-font);
+  background:linear-gradient(#011933,#074476);border:1px solid #7ccbf591;
+  border-top:0;border-radius:0 0 15px 15px;box-shadow:inset 0 -2px 4px #46c6ff44;
+}
+.run-atelier .kit-remove[aria-expanded=true] {background:#70204e;border-color:#ffb6d6;color:white}
 .run-atelier .kit-confirm {font:700 .88rem var(--aero-font)}
 .run-atelier .kit-confirm button {background:var(--studio-blue);box-shadow:var(--studio-rim);border-radius:16px}
 .run-atelier .kit-looks p[role=status]{font-size:.82rem;margin-bottom:0}

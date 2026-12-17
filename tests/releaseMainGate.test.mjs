@@ -116,7 +116,7 @@ test('branch pushes independently trigger all development validation checks', ()
   assert.equal(pushPaths[1], prPaths[1]);
   const archive = native.split('  testflight_archive:')[1];
   assert.ok(archive, 'signed archive job required');
-  assert.match(archive, /^    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator$/m);
+  assert.match(archive, /^    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/develop' && inputs.build_testflight && \(inputs.test_backend \|\| inputs.internal_beta\) && !inputs.build_simulator && \(!inputs.upload_testflight \|\| github\.run_attempt == '1'\)$/m);
   assert.match(archive, /^    needs: prepare$/m);
   const prepare = native.split('  simulator:')[0];
   const gate = prepare.indexOf('run: node scripts/build-native-preview-web.mjs --validate-dispatch');

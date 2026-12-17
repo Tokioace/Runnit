@@ -723,6 +723,10 @@ async function exerciseDuels(browser,root,output) {
       const user={id:actor,user_metadata:{display_name:names[actor]},app_metadata:{provider:'email'},aud:'authenticated'}
       const reads=[]
       const recovery=new Set()
+      // The regular 60 m host can still choose Ready. A denied GPS
+      // permission in the separate 50 m case must still block that action.
+      const checkClock=actor===host && (paired60 || distance===50)
+      let clockMissing=checkClock,clockFailures=0,clockSamples=0
       // Both reconnect and BFCache return revalidate the contact and replay.
       // Their two authenticated reads can interleave before either RPC.
       let verified=0
@@ -921,7 +925,14 @@ async function exerciseDuels(browser,root,output) {
               }
             }
             if (['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs'].includes(path)) return route.fulfill({json:[]})
-            if (path==='/rest/v1/rpc/duel_server_clock') return route.fulfill({json:Date.now()})
+            if (path==='/rest/v1/rpc/duel_server_clock'){
+              if(clockMissing){
+                clockFailures++
+                return route.fulfill({status:404,json:{code:'PGRST202',message:'Clock RPC unavailable'}})
+              }
+              clockSamples++
+              return route.fulfill({json:Date.now()})
+            }
             if (path==='/rest/v1/rpc/get_duel_results' && req.postDataJSON().p_duel_id===duel.id) {
               if (paired && results.size===1 && results.has(actor)) recovery.add('receipt')
               if (paired && results.size===2) recovery.add('pair')
@@ -969,7 +980,25 @@ async function exerciseDuels(browser,root,output) {
         if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
         if (distance===50) await page.locator('.race-arcade-primary').filter({hasText:/Standort gesperrt/i}).waitFor()
+        const lobby=page.locator('.race-arcade-lobby')
+        const notice=lobby.locator('.race-arcade-help[role=status][data-caution]').filter({hasText:/Ohne Zeitabgleich/})
+        if(checkClock){
+          await notice.waitFor()
+          assert.ok(clockFailures>=3 && clockSamples===0)
+          if(distance===50)assert.match(await notice.innerText(),/Standort in den Einstellungen erlauben/i)
+          else await lobby.locator('.race-arcade-primary').click({trial:true})
+          assert.ok(await lobby.locator('.race-arcade-danger-link').isEnabled())
+          assert.deepEqual(mutations,[])
+        }
         await capture('lobby')
+        if(checkClock && paired60){
+          clockMissing=false
+          await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+          await notice.waitFor({state:'hidden'})
+          assert.ok(clockSamples>=3)
+          assert.ok(await lobby.isVisible())
+          assert.deepEqual(mutations,[])
+        }
         if (distance===75) {
           assert.equal(await page.locator('.race-arcade-lobby .race-arcade-primary').count(),0)
           assert.doesNotMatch(await page.locator('.race-arcade-lobby').innerText(),/READY|75 M|GEGNER GEFUNDEN/i)

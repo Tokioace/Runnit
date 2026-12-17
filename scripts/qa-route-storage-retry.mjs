@@ -86,9 +86,24 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   async function capture(state){
     const cdp=await page.context().newCDPSession(page)
     try{
-      await page.evaluate(async()=>document.fonts.ready)
+      await page.evaluate(async()=>{await document.fonts.ready})
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height})
+        await button('Prüfen · zu den Streckenoptionen').click()
+        const safe=await page.locator('.rt-summary').evaluate(async el=>{
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+          const save=el.querySelector('.rt-commit button')
+          const rect=save.getBoundingClientRect()
+          const dock=document.querySelector('.aero-base').getBoundingClientRect()
+          return rect.top>=0&&rect.bottom<=dock.top&&rect.height>=44&&
+            [rect.top+3,rect.bottom-3].every(y=>save.contains(document.elementFromPoint(rect.x+rect.width/2,y)))&&
+            el.scrollWidth<=el.clientWidth
+        })
+        assert.ok(safe,'Route save covered after Prüfen at '+width+' ('+state+')')
+      }
       const clip=await page.locator('.rt-summary').evaluate(el=>{
         const {x,y,width,height}=el.getBoundingClientRect()
+        // Capture at the actual scroll position reached by the runner.
         return {x:x+scrollX,y:y+scrollY,width,height,scale:1}
       })
       assert.ok(clip.x>=0&&clip.x+clip.width<=390)

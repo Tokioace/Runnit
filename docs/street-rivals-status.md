@@ -1,12 +1,16 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 17. Dezember 2026 · V360 · Home, Sprint, Profil und Upgrade-Probe · Branch `experiment/runnit-next-gen-street-rivals`
+Stand 17. Dezember 2026 · V361 · Bildvergleich und Mischbetrieb · Branch `experiment/runnit-next-gen-street-rivals`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
-## Aktueller Prüfstand V360
+## Aktueller Prüfstand V361
 
-[Home, Sprint und Profil](street-qa.md#v360--home-sprint-und-profil) mit gemeinsamer Bildsprache und neuer Prüfung der Standortsuche bei 320 px. Erstmals im selben SQL-Test von 951 über das Sprint-Upgrade zu allen 16 Street-Signaturen und wieder zurück. Lokal 2.452 Tests in 399 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, 36 Python-Tests, TypeScript und beide Web-Builds bestanden. CI und neue Bildprüfung stehen aus.
+[Bildvergleich und Mischbetrieb](street-qa.md#v361--bildvergleich-und-mischbetrieb). Neuer Hinweis bei fehlender Zeitkalibrierung im 1v1, getrennte Aktionen im Streckeneditor und ausgerichtete Plätze im Creator. Wiederholte TestFlight-Uploads mit derselben Workflow-Nummer gesperrt. Lokal 2.454 Tests, TypeScript, beide Web-Builds, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess und 37 Python-Tests bestanden. Browserbilder und kombinierte Zwei-Sitzungs-Probe in CI prüfen. Der Serverabgleich auf zwei iPhones bleibt vor externer Freigabe offen.
+
+### V360
+
+[Home, Sprint und Profil](street-qa.md#v360--home-sprint-und-profil) mit gemeinsamer Bildsprache und neuer Prüfung der Standortsuche bei 320 px. Erstmals im selben SQL-Test von 951 über das Sprint-Upgrade zu allen 16 Street-Signaturen und wieder zurück. Lokal 2.452 Tests in 399 Dateien, 46 iOS-Projektprüfungen, zehn paketierte API-Tests im Prozess, 36 Python-Tests, TypeScript und beide Web-Builds bestanden. Sechs PR-Prüfungen bei `d6cc5b9b` bestanden. [Sichtprüfung](review/v360-design.webp) mit synthetischem Konto.
 
 ### V359
 

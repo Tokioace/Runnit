@@ -7,6 +7,8 @@ on:
       - 'src/**'
       - 'public/street/**'
       - 'scripts/qa-route-training.mjs'
+      - 'scripts/qa-route-storage-retry.mjs'
+      - 'scripts/qa-inbox-unavailable.mjs'
       - 'scripts/qa-street-sheets.mjs'
       - 'scripts/qa-account-street.mjs'
       - 'scripts/qa-account-login.mjs'
@@ -135,6 +137,13 @@ jobs:
             screens/account/account-*.png
             screens/training/history-ghost-finish-*.png
             screens/training/route-card-*.png
+      - name: Keep matched small and standard screens for art direction
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-design-review
+          retention-days: 3
+          if-no-files-found: error
+          path: screens/design/*.webp
       - name: Export synthetic portraits and runner models outside the app
         working-directory: candidate
         env:

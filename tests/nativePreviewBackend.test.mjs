@@ -136,7 +136,7 @@ test('native bundle refuses mixed beta even with matching config; explicit exter
 });
 
 const dispatchSha='a'.repeat(40);
-const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,
+const dispatchEnv={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/develop',GITHUB_SHA:dispatchSha,GITHUB_RUN_ATTEMPT:'1',
  RUNNIT_BUILD_TESTFLIGHT:'true',RUNNIT_UPLOAD_TESTFLIGHT:'false',RUNNIT_BUILD_SIMULATOR:'false',
  RUNNIT_TEST_BACKEND:'true',RUNNIT_EXPECTED_COMMIT:dispatchSha};
 test('manual signed archive and optional upload require exact selected and checked out source',()=>{
@@ -166,6 +166,17 @@ test('manual offline preparation and simulator retain their optional commit sele
 const internalEnv={...dispatchEnv,RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true',
  RUNNIT_NATIVE_BACKEND_MODE:'internal-beta',RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY};
+test('only the first dispatch attempt can upload, while signing rehearsals can be retried',()=>{
+ for(const env of [dispatchEnv,internalEnv]){
+  for(const attempt of [undefined,'','0','2','11','01','1.0','true']){
+   const rehearsal={...env,GITHUB_RUN_ATTEMPT:attempt};
+   assert.doesNotThrow(()=>validateNativeDispatch(rehearsal,dispatchSha));
+   const upload={...rehearsal,RUNNIT_UPLOAD_TESTFLIGHT:'true'};
+   assert.throws(()=>validateNativeDispatch(upload,dispatchSha),/requires the first attempt/);
+   if(env===internalEnv)assert.throws(()=>previewEnvironment(upload),/requires the first attempt/);
+  }
+ }
+});
 test('native builds override inherited history and statistics flags in every backend mode',()=>{
  const batch={VITE_HISTORY_PAIR_BATCH_ENABLED:'true'};
  const complete={VITE_COMPLETE_STATISTICS_ENABLED:'true'};

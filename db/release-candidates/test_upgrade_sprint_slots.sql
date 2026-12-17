@@ -219,6 +219,105 @@ BEGIN
 END
 $street_owner$;
 RESET ROLE;
+-- Two independent logins for the host. A capability header changes
+-- compatible reads only. It cannot grant a session or free a race slot.
+INSERT INTO auth.sessions(id,user_id,not_after) VALUES
+ ('10000000-0000-4000-8000-000000000073','00000000-0000-4000-8000-000000000071',NULL);
+SET LOCAL ROLE authenticated;
+SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
+INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+ VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,60,'open') RETURNING id AS mixed_id \gset
+SET LOCAL test.mixed_race=:'mixed_id';
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000072';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000072';
+DO $mixed_peer$
+DECLARE race uuid:=current_setting('test.mixed_race')::uuid; lobby public.duels;
+BEGIN
+ PERFORM public.join_duel(race);
+ lobby:=public.ready_for_duel(race);
+ IF lobby.challenger_ready IS NOT TRUE OR lobby.host_ready IS NOT FALSE OR lobby.start_at IS NOT NULL
+ THEN RAISE EXCEPTION 'Peer started the race without the host'; END IF;
+END
+$mixed_peer$;
+
+SET LOCAL test.actor='00000000-0000-4000-8000-000000000071';
+SET LOCAL test.session='10000000-0000-4000-8000-000000000073';
+SET LOCAL request.headers='{"x-client-info":"supabase-js-web/legacy"}';
+DO $mixed_951$
+DECLARE race uuid:=current_setting('test.mixed_race')::uuid;
+ denied constant jsonb:='{"ok":false,"generation":null,"ttl_ms":0}';
+BEGIN
+ IF runnit_session_private.has_live_session() IS NOT TRUE
+ OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+      IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
+ OR NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
+ THEN RAISE EXCEPTION 'Second login lost its own historical results'; END IF;
+ IF EXISTS(SELECT FROM public.duels WHERE id=race)
+ OR runnit_session_private.can_enter_duel() IS NOT FALSE
+ OR public.route_training_slot(auth.uid(),'probe',NULL,NULL) IS DISTINCT FROM denied
+ OR public.route_training_slot(auth.uid(),'claim',gen_random_uuid(),1) IS DISTINCT FROM denied
+ THEN RAISE EXCEPTION 'Hidden match exposed or race slot reused by second login'; END IF;
+ BEGIN
+  PERFORM public.ready_for_duel(race);
+  RAISE EXCEPTION 'Legacy login confirmed the hidden match';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  INSERT INTO public.duels(host_user_id,location,max_distance_km,target_distance_m,status)
+   VALUES(auth.uid(),'SRID=4326;POINT(0 0)',1,50,'open');
+  RAISE EXCEPTION 'Second login hosted a competing challenge';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$mixed_951$;
+
+-- Expire only the second login and present the newer header on it.
+RESET ROLE;
+UPDATE auth.sessions SET not_after=statement_timestamp()-interval '1 minute'
+ WHERE id='10000000-0000-4000-8000-000000000073' AND user_id='00000000-0000-4000-8000-000000000071';
+SET LOCAL ROLE authenticated;
+SET LOCAL request.headers='{"x-client-info":"runnit/sprint-60-v1"}';
+DO $mixed_expired$
+BEGIN
+ IF runnit_session_private.supports_sprint_60() IS NOT TRUE
+ OR runnit_session_private.has_live_session() IS NOT FALSE
+ OR EXISTS(SELECT FROM public.duels) OR EXISTS(SELECT FROM public.ghost_run_sessions)
+ THEN RAISE EXCEPTION 'Capability restored an expired login'; END IF;
+ BEGIN
+  PERFORM public.ready_for_duel(current_setting('test.mixed_race')::uuid);
+  RAISE EXCEPTION 'Expired login confirmed the match';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.route_training_slot(auth.uid(),'probe',NULL,NULL);
+  RAISE EXCEPTION 'Expired login probed training availability';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]);
+  RAISE EXCEPTION 'Expired login recovered historical results';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$mixed_expired$;
+
+SET LOCAL test.session='10000000-0000-4000-8000-000000000071';
+DO $mixed_recovery$
+DECLARE race uuid:=current_setting('test.mixed_race')::uuid; lobby public.duels;
+BEGIN
+ SELECT * INTO STRICT lobby FROM public.duels WHERE id=race AND host_user_id=auth.uid()
+  AND target_distance_m=60 AND status='matched' AND challenger_ready AND NOT host_ready AND start_at IS NULL;
+ lobby:=public.ready_for_duel(race);
+ IF lobby.start_at IS DISTINCT FROM statement_timestamp()+interval '10 seconds'
+ OR (SELECT results FROM public.get_duel_history_pairs(ARRAY[current_setting('test.history')::uuid]))
+      IS DISTINCT FROM current_setting('test.previous_pair')::jsonb
+ OR NOT EXISTS(SELECT FROM public.ghost_run_sessions WHERE target_distance_m=75 AND elapsed_ms=12340)
+ THEN RAISE EXCEPTION 'First login lost its original start or historical results'; END IF;
+ -- Simulate a headerless read, then authenticated REST recovery.
+ PERFORM set_config('request.headers','{}',true);
+ IF EXISTS(SELECT FROM public.duels WHERE id=race) THEN RAISE EXCEPTION 'Headerless countdown exposed'; END IF;
+ PERFORM set_config('request.headers','{"x-client-info":"runnit/sprint-60-v1"}',true);
+ IF (SELECT start_at FROM public.duels WHERE id=race) IS DISTINCT FROM lobby.start_at
+ THEN RAISE EXCEPTION 'First login could not recover the scheduled start'; END IF;
+END
+$mixed_recovery$;
+RESET ROLE;
+\echo [sprint-mixed] separate 951 and current logins, expiry, training lock and 60 m recovery verified
 ROLLBACK TO SAVEPOINT street_upgrade;
 RELEASE SAVEPOINT street_upgrade;
 DO $street_restored$

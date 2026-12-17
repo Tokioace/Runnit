@@ -63,6 +63,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
   const issue=routeIssue(points)
   const {distance,defaultName,loop,requestedLoop}=courseSummary(points,stops)
   const step=stops.length<2?0:!manual&&!chosen?1:2
+  const localNotice=allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur in diesem Tab. Beim Neuladen oder Abmelden geht der Entwurf verloren.'
   if(expired||sessionSignal?.aborted)return <p role="alert">Sitzung beendet. Bitte melde dich erneut an.</p>
   function cancelPlan(){
     current.current?.abort()
@@ -174,13 +175,13 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
           {allowPublic&&<button aria-pressed={visibility==='public'} disabled={busy} onClick={()=>{share('public');warn('')}}><Globe size={17}/>Öffentlich</button>}
         </div>}
         {accountStorage==='loading'&&<p role="status">Privater Speicher wird geprüft …</p>}
-        {accountStorage==='failed'&&<>
-          <p role="alert">Privater Speicher nicht erreichbar. Dein Entwurf bleibt in diesem Tab.</p>
+        {accountStorage==='failed'?<div className="rt-storage-warning">
+          <p role="alert"><strong>Privater Speicher nicht erreichbar.</strong> {localNotice}</p>
           {retryStorage&&<button type="button" className="aero-button" disabled={busy}
             onClick={retryStorage}><RotateCcw size={17} aria-hidden/>Speicher erneut prüfen</button>}
-        </>}
-        {visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
-         visibility==='device'?<p>{allowStart?'Beim Schließen des Tabs verfallen Strecke und Zeiten.':'Nur im Arbeitsspeicher. Beim Neuladen oder Abmelden geht der Entwurf verloren.'}</p>:
+        </div>:
+         visibility==='public'?<p role="alert">Alle sehen den genauen Verlauf inklusive Start und Ziel. Vermeide private Adressen. Frühere Versionen bleiben bestehen.</p>:
+         visibility==='device'?<p>{localNotice}</p>:
          accountStorage?<p>Name und genauer Verlauf werden privat in deinem RUNNIT-Konto gespeichert.</p>:
          <p>Privat · Kann bei Neustart verfallen.</p>}
         {issue&&<p role="status">{issue}</p>}

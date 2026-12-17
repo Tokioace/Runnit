@@ -111,3 +111,7 @@ Operator approved this separate build path on 10 December 2026 after manual synt
 ## V187 simulator evidence
 
 The startup check now supersedes the stage 9 welcome marker. The signed build paths disable the smoke flag. An unsigned debug simulator still requires a fresh native nonce. For the fresh default-motion launch the manual job captures both the V172 title and guest Home. It acknowledges the title screenshot before the web view activates the real Start button. The report records the build SHA, offline or synthetic mode, dimensions and SHA-256 of both PNGs. It omits the nonce and page contents. Review the screenshots against the pinned V172 reference separately. The job exercises neither device touch input nor live GPS or account recovery. See [startup checks](street-qa.md#simulatorstart-ab-v187).
+
+## V361 · TestFlight upload retries
+
+A workflow rerun keeps the original build number. The dispatch validator and the signed archive job therefore require the first run attempt for an upload. Rehearsals without upload can still be repeated. If Apple’s response was unclear, check processing and the existing build in App Store Connect. If another upload is needed, start a new approved dispatch from the verified develop commit and check its new build number. Retain the current tester assignments until the replacement has been processed and verified. The current internal diagnostic path does not authorize external distribution.

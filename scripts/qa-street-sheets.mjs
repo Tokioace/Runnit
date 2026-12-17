@@ -1,7 +1,7 @@
 // Compact review sheets for the offline fixtures. Only read the named
 // synthetic browser outputs. Never include app storage or diagnostic logs.
 import {createRequire} from 'node:module'
-import {readFile,writeFile} from 'node:fs/promises'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const root=resolve(process.argv[2])
@@ -43,4 +43,27 @@ try{
   await sheet('replay-drive',['duel/60-peer-drive-Zak','duel/60-drive-Zoe'],320)
   await sheet('replay-line',['duel/60-peer-line-Zak','duel/60-line-Zoe'],320)
   await sheet('replay-team',['duel/60-peer-team-Zak','duel/60-team-Zoe'],390)
+  // The same scenes, in the same order, at both viewport sizes. Keep
+  // unscaled rows in a separate artifact and only use named test captures.
+  const groups=[
+    ['menus','home races-solo races-ghost races-live trial stadium'],
+    ['menus','reaction rivals track-draft track-confirm solo-tip loading'],
+    ['studio','creator creator-second outfit-backup settings intro-title tutorial'],
+    ['map','map-classic-denied map-classic-ready map-retry map-ready map-list map-host'],
+    ['training','running history history-ghost-finish route-card history-explorer history-explorer-profile'],
+    ['realtime','realtime-list realtime-private realtime-abandoned realtime-pending finish-waiting finish-pair'],
+    ['rankings','rankings rankings-versus rankings-records rankings-ladder rankings-rivals rankings-archive'],
+    ['rankings','rankings-loading rankings-error rankings-empty rankings-unavailable ranking-consent ranking-private'],
+    ['history','history-profile history-all history-detail history-duel history-week history-trend'],
+    ['history','stats-empty stats-75 history-archive-form profile-clock dna-history history-goal-close']
+  ]
+  await mkdir(resolve(root,'design'),{recursive:true})
+  for(const [index,[area,names]] of groups.entries()){
+    for(const width of [320,390]){
+      const files=names.split(' ').map(scene=>area+'/'+scene+'-'+width)
+      await sheet('design/'+String(index+1).padStart(2,'0')+'-'+area+'-'+width,files,width)
+    }
+  }
+  // Compare unavailable and healthy clock probes before the shared start.
+  await sheet('design/duel-60',['lobby','peer-lobby','countdown','live','waiting','result'].map(name=>'duel/60-'+name),390)
 }finally{await browser.close()}

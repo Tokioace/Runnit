@@ -268,7 +268,8 @@ jobs:
 
   testflight_archive:
     name: Signed TestFlight archive and optional upload
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && (inputs.test_backend || inputs.internal_beta) && !inputs.build_simulator
+    # A job-only rerun can reuse prepare and the original build number.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.build_testflight && (inputs.test_backend || inputs.internal_beta) && !inputs.build_simulator && (!inputs.upload_testflight || github.run_attempt == '1')
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 35

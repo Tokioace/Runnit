@@ -16,6 +16,7 @@ export function validateNativeDispatch(env,checkoutCommit){
  if(internalFlag!=='true'&&internalFlag!=='false')throw Error('Invalid internal beta input');
  const internalBeta=internalFlag==='true';
  if(upload&&!signed)throw Error('TestFlight upload requires a signed archive');
+ if(upload&&env.GITHUB_RUN_ATTEMPT!=='1')throw Error('TestFlight upload requires the first attempt. Check App Store Connect before starting a new dispatch with a fresh build number.');
  if(internalBeta&&(!signed||connected||simulator))throw Error('Internal beta requires signed archive, no synthetic backend and no simulator');
  if(signed&&(!(connected||internalBeta)||simulator))throw Error('Signed archive requires the test backend without simulator compilation');
  if((connected||internalBeta)&&env.GITHUB_REF!=='refs/heads/develop')throw Error('Connected preview requires manual develop workflow');

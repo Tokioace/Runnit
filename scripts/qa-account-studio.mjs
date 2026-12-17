@@ -558,6 +558,15 @@ try {
             return r.width>=43&&r.height>=43&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
           }))
           assert.ok(fits,'Coach previews need a usable target at '+width)
+          const aligned=await closet.evaluate(el=>{
+            const slots=[...el.querySelectorAll('.kit-slot')]
+            const edge=(node,selector)=>node.querySelector(selector).getBoundingClientRect().bottom
+            const remove=el.querySelector('.kit-remove').getBoundingClientRect()
+            const first=slots[0].getBoundingClientRect()
+            return slots.length===3&&remove.top>=first.bottom-1&&remove.left>=first.left&&remove.right<=first.right&&
+              ['.kit-stage','.kit-stripes'].every(part=>slots.every(slot=>Math.abs(edge(slot,part)-edge(slots[0],part))<1))
+          })
+          assert.ok(aligned,'Locker stages or remove control misaligned at '+width)
         }
       }
       await button(name+' im Hoodie anprobieren').click()

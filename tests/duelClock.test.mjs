@@ -358,18 +358,66 @@ test('Ghost existing timer uses one monotonic observation for guard and live dis
   assert.ok(source.includes('ghostSummary(state, finalSteps,'));
 });
 
-test('calibrated, missing and stale server calibration keep a fixed GO across small wall corrections', async () => {
+async function mapDuelClockSteps() {
  const {readFileSync}=await import('node:fs');
  const {isDuelStartRecoverable}=await import('../src/lib/duelStartLatch.ts');
  const source=readFileSync(new URL('../src/screens/MapScreen.tsx',import.meta.url),'utf8');
  const start=source.indexOf('const calibratedDeadline =');
  const end=source.indexOf('if (isDuelStartRecoverable(deadline, monoNow)',start);
  assert.ok(start>=0&&end>start);
- const admit=new Function('calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {deadline,measurementStartedAt};');
+ const admit=new Function('calibration','authUser','row','serverStart','monoNow','localNow','duelMonotonicDeadline',source.slice(start,end)+'return {calibratedDeadline,deadline,measurementStartedAt};');
  const goStart=source.indexOf('const deadline = matchOverlay.monotonicDeadline;');
  const goEnd=source.indexOf('return true;',goStart);
  assert.ok(goStart>=0&&goEnd>goStart);
  const go=new Function('matchOverlay','Date','performance','duelClockDiscontinuous','isDuelStartRecoverable','setRace','setMatchedDuel','setDismissedMatchId','setRaceNotice','race','unconfirmed',source.slice(goStart,goEnd)+'return true;');
+ return {source,admit,go,isDuelStartRecoverable};
+}
+
+test('Street 1v1 reaches the same GO on skewed phones only with a valid RPC calibration', async () => {
+ const {admit,go,isDuelStartRecoverable}=await mapDuelClockSteps();
+ const epoch=1800000000000,serverStart=epoch+5000;
+ async function phone(id,origin,skew,offline){
+  // Simulated elapsed time is independent of each phone's two clocks.
+  // Only the middle request has symmetric transit and the shortest RTT.
+  let elapsed=0;
+  const transit=[[30,90],[10,10],[80,20]],calls=[];
+  const mono=()=>origin+elapsed,wall=()=>epoch+elapsed+skew;
+  const client={rpc(name){
+   calls.push(name);
+   return {async abortSignal(){
+    const [outward,back]=transit.shift();
+    const data=epoch+elapsed+outward;
+    elapsed+=outward+back;
+    if(offline)throw Error('offline');
+    return {data,error:null};
+   }};
+  }};
+  const sample=await fetchDuelClock(client,undefined,mono);
+  assert.deepEqual(calls,Array(3).fill('duel_server_clock'));
+  if(offline)assert.equal(sample,null);
+  else assert.equal(sample.uncertaintyMs,10);
+  const calibration=sample && {accountId:id,duelId:'d',sample};
+  const {calibratedDeadline,deadline,measurementStartedAt}=admit(
+   calibration,{id},{id:'d'},serverStart,mono(),wall(),duelMonotonicDeadline);
+  assert.equal(calibratedDeadline,offline?null:origin+5000);
+  assert.equal(measurementStartedAt,offline?serverStart:serverStart+skew);
+  const overlay={monotonicDeadline:deadline,clockEpochOffsetMs:wall()-mono()};
+  elapsed=deadline-origin;
+  let race;
+  assert.ok(go(overlay,{now:wall},{now:mono},duelClockDiscontinuous,isDuelStartRecoverable,
+   value=>{race=value},()=>{},()=>{},()=>{},{duelId:'d',startsAt:serverStart,targetDistanceM:60},false));
+  assert.equal(race.startedAt,serverStart);
+  assert.equal(race.measurementStartedAt,wall());
+  return epoch+elapsed;
+ }
+ const starts=offline=>Promise.all([phone('a',100,1500,offline),phone('b',90000,-2200,offline)]);
+ assert.deepEqual(await starts(false),[serverStart,serverStart]);
+ // A monotonic countdown alone cannot correct an existing wall-clock offset.
+ assert.deepEqual(await starts(true),[serverStart-1500,serverStart+2200]);
+});
+
+test('calibrated, missing and stale server calibration keep a fixed GO across small wall corrections', async () => {
+ const {source,admit,go,isDuelStartRecoverable}=await mapDuelClockSteps();
  const server=1800000000000, mono=1000, wall=server-30000;
  const serverStart=server+10000;
  const matching={accountId:'u',duelId:'d',sample:estimateDuelClock(mono,mono,server)};

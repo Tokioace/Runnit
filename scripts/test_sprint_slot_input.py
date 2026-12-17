@@ -57,6 +57,21 @@ class SprintInputTest(unittest.TestCase):
         self.assertIn('CREATE TEMP VIEW sprint_street_contract AS\n' + inventory, fixture_probe())
         self.assertNotIn('sprint_street_contract', real + synthetic)
 
+    def test_mixed_logins_remain_inside_combined_rollback(self):
+        fixture = (builder['SOURCE'] / 'test_upgrade_sprint_slots.sql').read_text(encoding='utf-8')
+        before, inside = fixture.split('$street_owner$;\nRESET ROLE;\n')
+        inside, after = inside.split('ROLLBACK TO SAVEPOINT street_upgrade;\n')
+        self.assertIn('SAVEPOINT street_upgrade;', before)
+        self.assertIn('DO $street_restored$', after)
+        self.assertNotRegex(inside, r'(?im)^\s*(?:COMMIT|ROLLBACK|END TRANSACTION|GRANT|ALTER|DROP)\b')
+        self.assertEqual(inside.count('SET LOCAL ROLE authenticated;'), 2)
+        self.assertEqual(inside.count('RESET ROLE;'), 2)
+        self.assertEqual(re.findall(r'^DO \$(mixed_\w+)\$', inside, re.M),
+                         ['mixed_peer', 'mixed_951', 'mixed_expired', 'mixed_recovery'])
+        for output in (real, synthetic):
+            self.assertNotIn('test.mixed_race', output)
+            self.assertNotIn('UPDATE auth.sessions', output)
+
     def test_transition_reverses_both_spellings_and_preserves_real_pins(self):
         transition = (builder['SOURCE'] / 'sprint_transition_preflight.sql').read_text()
         self.assertIn("replace(replace(p.prosrc,'(50, 60, 75, 100)','(50, 75, 100)'),'(50,60,75,100)','(50,75,100)')", transition)

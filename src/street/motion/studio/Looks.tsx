@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Shuffle, Layers, Plus, Shirt, Trash2, X } from 'lucide-react';
 import Athletes from './Athletes';
 import { teamLook } from './teamLook';
@@ -71,7 +71,7 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
           const id=slots[index];
           const current=item&&same(look,item.look);
           const title='Look '+id;
-          return <div key={id}>
+          return <Fragment key={id}>
             <button className="kit-slot" aria-current={current||undefined}
               aria-label={title+(item?' anprobieren':' ablegen')}
               onClick={()=>{
@@ -88,10 +88,11 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
                 borderColor:choices.accent[item.look.accent]}}/>}
               {!item&&<span className="kit-stripes" aria-hidden/>}
             </button>
-            {item&&<button className="kit-remove" aria-label={title+' entfernen'} onClick={()=>remove(id)}>
-              <Trash2 size={17}/>
+            {item&&<button className="kit-remove" style={{gridColumn:id}} aria-label={title+' entfernen'}
+              aria-expanded={pending===id} onClick={()=>remove(pending===id?undefined:id)}>
+              <Trash2 size={17} aria-hidden/>0{id}
             </button>}
-          </div>;
+          </Fragment>;
         })}
       </div>
       {!pending&&items.length===slots.length&&<div className="kit-inspiration" role="group" aria-label="Ganze Figur anprobieren">
